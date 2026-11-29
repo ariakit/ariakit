@@ -3290,9 +3290,9 @@ utility(
       // Half the frame height, estimated as the frame padding and border plus
       // half a line, which is exact for controls. CSS can't read the real
       // height, so a taller frame, such as a card, can count as rounder than it
-      // is. From a declared radius of three quarters of the estimate, its
-      // radius comes back sooner than at twice the parent radius, and from
-      // three times the estimate, later.
+      // is. With a declared radius above three quarters and below three times
+      // the estimate, its radius comes back sooner than at twice the parent
+      // radius, and above three times the estimate, later.
       const halfHeight = fn.add(vars.framePadding, vars.frameBorder, "0.5lh");
       // Also finite when the declared radius is the largest length of the
       // browser (rounded-full).
