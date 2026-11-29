@@ -441,8 +441,8 @@ importers:
         specifier: 1.80.0
         version: 1.80.0(@types/react@19.3.3)(react@19.3.1)
       match-sorter:
-        specifier: 8.3.1
-        version: 8.3.1
+        specifier: 8.3.2
+        version: 8.3.2
       motion:
         specifier: 14.14.0
         version: 14.14.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -592,8 +592,8 @@ importers:
         specifier: 4.18.1
         version: 4.18.1
       match-sorter:
-        specifier: 8.3.1
-        version: 8.3.1
+        specifier: 8.3.2
+        version: 8.3.2
       motion:
         specifier: 14.14.0
         version: 14.14.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -7442,8 +7442,8 @@ packages:
   match-sorter@8.2.0:
     resolution: {integrity: sha512-qRVB7wYMJXizAWR4TKo5UYwgW7oAVzA8V9jve0wGzRvV91ou9dcqL+/2gJtD0PZ/Pm2Fq6cVT4VHXHmDFVMGRA==}
 
-  match-sorter@8.3.1:
-    resolution: {integrity: sha512-tHtqmEREd+8EQHERElN1xp3eCnCJu2VnXpluj8bwsQvuRfLj5hldq/Mc3UhILZxT1Cff6o+ZdP4frAetZbqNbQ==}
+  match-sorter@8.3.2:
+    resolution: {integrity: sha512-XR53gtlnlFYooGPyxYyv3QDxeBKjpqWuiGLhcpu9JLs7KbUAU460FpNXBJ4VBy49oRnarPmx9+5y7M9dHzfJaA==}
 
   math-intrinsics@1.1.0:
     resolution: {integrity: sha512-/IXtbwEk5HTPyEwyKX6hGkYXxM9nbj64B+ilVJnC/R6B0pH5G4V3b0pVbL7DBj4tkhBAppbQUlf6F6Xl9LHu1g==}
@@ -16678,7 +16678,7 @@ snapshots:
       '@babel/runtime': 7.29.7
       remove-accents: 0.5.0
 
-  match-sorter@8.3.1:
+  match-sorter@8.3.2:
     dependencies:
       '@babel/runtime': 7.29.7
       remove-accents: 0.5.0
