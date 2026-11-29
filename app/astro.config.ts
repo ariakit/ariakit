@@ -110,6 +110,12 @@ export default defineConfig({
         "astro/app/manifest",
         "astro/zod",
       ],
+      // Keep the linked workspace @ariakit/react package out of Vite's
+      // optimizer when bundling @wordpress/components. Otherwise Vite's
+      // rolldownDepPlugin resolves .tsx modules as both external and bundled.
+      // https://github.com/vitejs/vite/blob/v8.4.0/packages/vite/src/node/optimizer/rolldownDepPlugin.ts#L138-L198
+      // https://github.com/rolldown/rolldown/pull/11421
+      exclude: ["@ariakit/react"],
     },
   },
 
