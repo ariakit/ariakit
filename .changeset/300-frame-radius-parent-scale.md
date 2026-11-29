@@ -12,7 +12,7 @@ The distances now scale with the parent radius, because the two corners read as 
 - **Half the parent radius, then the declared radius.** Farther away, the radius stays at half the parent radius, or at the declared radius if that is smaller, until a line from 0 at half the parent radius passes it. The line reaches the declared radius at twice the parent radius.
 - **Pills come back sooner.** A frame that draws a pill, such as one with `ak-frame-rounded-full`, is a pill again at the parent radius. Its roundness is estimated from its padding and border plus half a line, so a declared radius of half the height has the same shape as `ak-frame-rounded-full`.
 - **No drop to the declared radius.** A concentric radius that is larger than the declared radius now stays at any distance, so a frame in a pill stays a pill.
-- **Square parents.** A frame in a parent without a radius takes its declared radius from `0.5em` from the edge.
+- **Small parent radii.** A parent radius below `0.25em`, such as a square parent, counts as `0.25em` everywhere but in the concentric radius. So a frame in it is at least `0.125em`, or its declared radius if smaller, and takes its declared radius from `0.5em` from the edge.
 
 ```html
 <div class="ak-frame ak-frame-xl/4">
