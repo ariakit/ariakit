@@ -25,7 +25,8 @@ interface ButtonProps {
 }
 
 // A line and an 8px padding make the button 40px tall. The frame estimates half
-// its height as its padding plus half a line, which is exactly 20px here.
+// its height as its padding and border plus half a line, which is exactly 20px
+// here without a border.
 function Button({ className, children = "Book now" }: ButtonProps) {
   return (
     <div
@@ -135,6 +136,13 @@ export default function Example() {
             <Button className={className} />
           </Panel>
         ))}
+        {/* The 4px border makes the button 48px tall. */}
+        <Panel
+          label="12px panel, full button with a border"
+          className="ak-frame-rounded-[12px] ak-frame-p-[12px]"
+        >
+          <Button className="ak-frame-rounded-full ak-frame-border-4" />
+        </Panel>
       </div>
       <div className="flex flex-wrap gap-4">
         {TOKEN_PANELS.map(({ name, className }) => (

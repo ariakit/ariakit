@@ -8,7 +8,7 @@ type Query = ReturnType<typeof getQuery>;
 const DISTANCES = ["4px", "8px", "12px", "16px", "20px", "24px"];
 // Each engine has its own largest length, so a pill radius has no exact value.
 const PILL_RADIUS = 1e6;
-// The buttons are 40px tall.
+// The buttons without a border are 40px tall.
 const HALF_HEIGHT = 20;
 
 // Each engine serializes fractions of a pixel with its own precision.
@@ -115,6 +115,16 @@ withFramework(import.meta.dirname, async ({ test }) => {
       }),
     );
     expect(radii.map((radius) => round(radius ?? 0))).toEqual([6, 11.67, 20]);
+  });
+
+  // https://github.com/ariakit/ariakit/issues/8629
+  test("counts the border in the half height of a pill", async ({ q }) => {
+    // With its 4px border, the button is 48px tall, so it is a pill at 24px,
+    // which it reaches at the parent radius, here 12px.
+    const radii = await getButtonRadii(
+      q.region("12px panel, full button with a border"),
+    );
+    expect(radii.map(round)).toEqual([24]);
   });
 
   // https://github.com/ariakit/ariakit/issues/8629

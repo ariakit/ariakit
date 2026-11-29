@@ -3287,13 +3287,13 @@ utility(
       // radius, or at the parent radius for a pill. Nothing jumps.
       // https://github.com/ariakit/ariakit/issues/8629
       //
-      // Half the frame height, estimated as the frame padding plus half a line,
-      // which is exact for controls. CSS can't read the real height, so a
-      // taller frame, such as a card, can count as rounder than it is. From a
-      // declared radius of three quarters of the estimate, its radius comes
-      // back sooner than at twice the parent radius, and from three times the
-      // estimate, later.
-      const halfHeight = fn.add(vars.framePadding, "0.5lh");
+      // Half the frame height, estimated as the frame padding and border plus
+      // half a line, which is exact for controls. CSS can't read the real
+      // height, so a taller frame, such as a card, can count as rounder than it
+      // is. From a declared radius of three quarters of the estimate, its
+      // radius comes back sooner than at twice the parent radius, and from
+      // three times the estimate, later.
+      const halfHeight = fn.add(vars.framePadding, vars.frameBorder, "0.5lh");
       // Also finite when the declared radius is the largest length of the
       // browser (rounded-full).
       const roundRadius = fn.min(inputs.frameRadius, halfHeight);
