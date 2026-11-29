@@ -1313,6 +1313,74 @@ export default function NavExamples() {
       ))}
 
       <Example
+        title="Rows of a padded section"
+        description="A section body padded more than the radius of its rows. Its links, a button row, and a nested section keep the radius of the section rows, like the rows of a section without padding. Audit log sets its own radius, which it keeps."
+        code={`
+          <Nav>
+            <NavDisclosure
+              button={<NavDisclosureButton>Workspace</NavDisclosureButton>}
+              content={{ guide: false, body: { $p: 3 } }}
+            >
+              <NavList>
+                <NavLink>Members</NavLink>
+                <li>
+                  <NavButton>
+                    <NavButtonContent>Invite</NavButtonContent>
+                  </NavButton>
+                </li>
+                <NavDisclosure button={<NavDisclosureButton>Billing</NavDisclosureButton>}>
+                  <NavList>
+                    <NavLink>Invoices</NavLink>
+                  </NavList>
+                </NavDisclosure>
+                <NavLink $rounded="lg">Audit log</NavLink>
+              </NavList>
+            </NavDisclosure>
+          </Nav>
+        `}
+      >
+        <Nav aria-label="Rows of a padded section" className="w-full">
+          <NavDisclosure
+            defaultOpen
+            button={<NavDisclosureButton>Workspace</NavDisclosureButton>}
+            content={{ guide: false, body: { $p: 3 } }}
+          >
+            <NavList>
+              <NavLink
+                href="#members"
+                aria-current="page"
+                onClick={preventNavigation}
+              >
+                Members
+              </NavLink>
+              <li>
+                <NavButton>
+                  <NavButtonContent>Invite</NavButtonContent>
+                </NavButton>
+              </li>
+              <NavDisclosure
+                defaultOpen
+                button={<NavDisclosureButton>Billing</NavDisclosureButton>}
+              >
+                <NavList>
+                  <NavLink href="#invoices" onClick={preventNavigation}>
+                    Invoices
+                  </NavLink>
+                </NavList>
+              </NavDisclosure>
+              <NavLink
+                href="#audit-log"
+                $rounded="lg"
+                onClick={preventNavigation}
+              >
+                Audit log
+              </NavLink>
+            </NavList>
+          </NavDisclosure>
+        </Nav>
+      </Example>
+
+      <Example
         title="Empty, false, and unknown current values"
         description="Idle links carry an empty or false aria-current, which does not count as current, and the current link carries a token ARIA does not list, which does. The rows, the bar, and the guide line follow only the current link. Click a link to move it. With the current link in the section, close the section to leave no current row in view."
         code={`
@@ -1529,8 +1597,9 @@ export default function NavExamples() {
         `}
       >
         {/*
-          The padding is at least 1rem, so the rows keep their own radius
-          instead of turning square to stay concentric with the frame.
+          In this box, the padding is twice the radius of the frame, so the nav
+          keeps its own radius, and its rows follow it instead of turning square
+          to stay concentric with the frame.
         */}
         <Frame $layer="brand" $rounded="xl" $p={4} className="w-full">
           <Nav aria-label="On a brand layer">

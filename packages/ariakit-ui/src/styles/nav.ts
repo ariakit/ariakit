@@ -25,7 +25,8 @@ import {
   disclosureGroup,
 } from "./disclosure.ts";
 import { hasEdgeColor } from "./edge.ts";
-import { frame, frameBase } from "./frame.ts";
+import type { FrameRoundedValue } from "./frame.ts";
+import { frame, frameBase, getFrameRoundedClass } from "./frame.ts";
 import { list, listGuide, listItemMarker, listMarkerClasses } from "./list.ts";
 import {
   carouselFrameClass,
@@ -448,7 +449,23 @@ export const navLink = cv({
     // Stays a class to come after the gap of `slotFrame`, which it replaces.
     "gap-[calc(var(--nav-row-gap,--spacing(3))+var(--px)-var(--py))]",
   ],
+  variants: {
+    /**
+     * Sets the radius from a named step, CSS length, or expression. The link
+     * stays concentric with its parent frame unless `$forceRounded` is set, and
+     * moves to this radius farther from the parent edge. `auto` is `md`, except
+     * in the body of a navigation section, where the link takes the radius of
+     * the section rows at any body padding.
+     */
+    $rounded(value?: FrameRoundedValue | "auto" | (string & {})) {
+      if (value !== "auto") {
+        return getFrameRoundedClass(value);
+      }
+      return "ui-nav-link--rounded-auto ak-frame-md";
+    },
+  },
   defaultVariants: {
+    $rounded: "auto",
     $lightnessOffset: false,
     $selectedPush: true,
     // Idle links dim their text, which inherits into slots. Hover and the
@@ -519,8 +536,23 @@ export const navButton = cv({
     // Stays a class to come after the gap of `slotFrame`, which it replaces.
     "gap-[calc(var(--nav-row-gap,--spacing(3))+var(--px)-var(--py))]",
   ],
+  variants: {
+    /**
+     * Sets the radius from a named step, CSS length, or expression. The button
+     * stays concentric with its parent frame unless `$forceRounded` is set, and
+     * moves to this radius farther from the parent edge. `auto` is `lg`, except
+     * in the body of a navigation section, where the button takes the radius of
+     * the section rows at any body padding.
+     */
+    $rounded(value?: FrameRoundedValue | "auto" | (string & {})) {
+      if (value !== "auto") {
+        return getFrameRoundedClass(value);
+      }
+      return "ui-nav-button--rounded-auto ak-frame-lg";
+    },
+  },
   defaultVariants: {
-    $rounded: "lg",
+    $rounded: "auto",
     $lightnessOffset: false,
     $gap: "none",
     // The item padding of the navigation, or the padding of a control outside a
@@ -657,11 +689,24 @@ export const navDisclosure = cv({
         },
       };
     },
+    /**
+     * Sets the radius from a named step, CSS length, or expression. The section
+     * stays concentric with its parent frame unless `$forceRounded` is set, and
+     * moves to this radius farther from the parent edge. `auto` is `lg`, except
+     * in the body of another navigation section, where the section takes the
+     * radius of the rows around it at any body padding.
+     */
+    $rounded(value?: FrameRoundedValue | "auto" | (string & {})) {
+      if (value !== "auto") {
+        return getFrameRoundedClass(value);
+      }
+      return "ui-nav-disclosure--rounded-auto ak-frame-lg";
+    },
   },
   defaultVariants: {
     // Separate row and content spacing removes the need for a hover ramp.
     $contentPadding: true,
-    $rounded: "lg",
+    $rounded: "auto",
     // The item padding of the navigation, like its other rows.
     $p: "var(--list-item-padding)",
     // Keep the navigation surface visible through the disclosure root.

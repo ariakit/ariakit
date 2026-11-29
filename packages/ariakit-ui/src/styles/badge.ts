@@ -51,8 +51,8 @@ export const badge = cv({
       if (defaultValue !== "transparent") return defaultValue;
       return variants.$kind === "solid" ? "brand" : true;
     },
-    // Concentric rounding would collapse the pill in a parent frame with
-    // padding up to 0.5rem, such as a control with default padding.
+    // Concentric rounding would collapse the pill in a parent frame whose
+    // padding is less than its radius, such as a control with default padding.
     $forceRounded: true,
     $rounded(defaultValue, variants) {
       if (defaultValue != null) return defaultValue;

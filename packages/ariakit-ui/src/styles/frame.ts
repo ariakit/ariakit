@@ -109,8 +109,9 @@ export const frameBase = cv({
     /**
      * Sets the radius from a named step, CSS length, or expression. Nested
      * frames stay concentric unless `$forceRounded` is set. A nested frame that
-     * is more than `0.5rem` from the parent edge moves to this radius, which it
-     * reaches when parent padding plus child margin is `1rem`.
+     * is more than half the parent radius from the parent edge moves to this
+     * radius, which it reaches at twice the parent radius, or at the parent
+     * radius for a pill.
      */
     $rounded(value?: FrameRoundedValue | (string & {})) {
       return getFrameRoundedClass(value);
@@ -123,14 +124,14 @@ export const frameBase = cv({
     /**
      * Sets frame padding. Numbers scale the spacing token and round to a whole
      * pixel; strings pass through as raw lengths or expressions. Values below
-     * `1rem` affect nested corner rounding.
+     * twice the frame radius affect nested corner rounding.
      */
     $p(value?: FramePaddingValue) {
       return getFramePaddingClass(value);
     },
     /**
-     * Sets frame margin. Nested corner rounding applies while parent padding
-     * plus this margin is below `1rem`.
+     * Sets frame margin. The margin adds to the parent padding and border in
+     * the distance that sets the nested corner rounding.
      */
     $m(value?: "unset" | "none" | (string & {}) | number) {
       if (value == null) return;

@@ -5,27 +5,34 @@ import { withFramework } from "#app/test-utils/preview.ts";
 
 type Query = ReturnType<typeof getQuery>;
 
-const DISTANCES = ["4px", "8px", "10px", "12px", "14px", "15.75px", "16px"];
+const DISTANCES = ["4px", "8px", "12px", "16px", "20px", "24px"];
 // Each engine has its own largest length, so a pill radius has no exact value.
 const PILL_RADIUS = 1e6;
+// The buttons are 40px tall.
+const HALF_HEIGHT = 20;
 
-async function getCardRadii(panel: Locator) {
-  const cards = panel.locator("[data-card]");
-  await expect(cards.first()).toBeVisible();
-  return cards.evaluateAll((elements) =>
+// Each engine serializes fractions of a pixel with its own precision.
+function round(radius: number) {
+  return Math.round(radius * 100) / 100;
+}
+
+async function getButtonRadii(panel: Locator) {
+  const buttons = panel.locator("[data-button]");
+  await expect(buttons.first()).toBeVisible();
+  return buttons.evaluateAll((elements) =>
     elements.map((element) => {
       return Number.parseFloat(getComputedStyle(element).borderTopLeftRadius);
     }),
   );
 }
 
-// Returns the card radius at each distance from the panel edge.
+// Returns the button radius at each distance from the panel edge.
 async function getSweepRadii(q: Query, name: string) {
   const radii: number[] = [];
   for (const distance of DISTANCES) {
-    const [radius] = await getCardRadii(q.region(`${name}, ${distance}`));
+    const [radius] = await getButtonRadii(q.region(`${name}, ${distance}`));
     if (radius == null) {
-      throw new Error(`Card not found in ${name}, ${distance}`);
+      throw new Error(`Button not found in ${name}, ${distance}`);
     }
     radii.push(radius);
   }
@@ -33,72 +40,111 @@ async function getSweepRadii(q: Query, name: string) {
 }
 
 withFramework(import.meta.dirname, async ({ test }) => {
-  test("raises the nested radius in a line from 0.5rem to 1rem", async ({
+  // https://github.com/ariakit/ariakit/issues/8629
+  test("keeps half the parent radius and then brings back the declared radius at twice the parent radius", async ({
     q,
   }) => {
-    // The concentric radius is 5px at 0.5rem. From there, the radius goes to
-    // the declared radius at 1rem and does not fall to the 1.75px minimum. At
-    // 15.75px, it is still on the line and has no step to the declared radius.
-    expect(await getSweepRadii(q, "13px panel, 21px card")).toEqual([
-      9, 5, 9, 13, 17, 20.5, 21,
-    ]);
-    expect(await getSweepRadii(q, "13px panel, 9px card")).toEqual([
-      9, 5, 6, 7, 8, 8.875, 9,
+    // The radius is concentric down to half the parent radius, which it keeps
+    // until a line from 0 at half the parent radius passes it. The line reaches
+    // the declared radius at twice the parent radius.
+    const radii = await getSweepRadii(q, "12px panel, 12px button");
+    expect(radii.map(round)).toEqual([8, 6, 6, 6.67, 9.33, 12]);
+    // Half the parent radius is the declared radius here.
+    expect(await getSweepRadii(q, "24px panel, 12px button")).toEqual([
+      20, 16, 12, 12, 12, 12,
     ]);
   });
 
+  // https://github.com/ariakit/ariakit/issues/8629
   test("keeps a concentric radius that is larger than the declared radius", async ({
     q,
   }) => {
-    // The declared radius takes over within 0.5px of 1rem.
-    expect(await getSweepRadii(q, "24px panel, 8px card")).toEqual([
-      20, 16, 14, 12, 10, 8, 8,
+    // No step to the declared radius at any distance.
+    expect(await getSweepRadii(q, "32px panel, 8px button")).toEqual([
+      28, 24, 20, 16, 12, 8,
     ]);
-    expect(await getSweepRadii(q, "13px panel, card without a radius")).toEqual(
-      [9, 5, 3, 1, 0, 0, 0],
+    expect(
+      await getSweepRadii(q, "12px panel, button without a radius"),
+    ).toEqual([8, 4, 0, 0, 0, 0]);
+    // A button in a pill stays a pill.
+    for (const radius of await getSweepRadii(q, "Full panel, 8px button")) {
+      expect(radius).toBeGreaterThan(PILL_RADIUS);
+    }
+  });
+
+  // https://github.com/ariakit/ariakit/issues/8629
+  test("brings back a pill at the parent radius", async ({ q }) => {
+    // From 12px, the radius is at least half the button height.
+    const fullRadii = await getSweepRadii(q, "12px panel, full button");
+    expect(fullRadii.map(round)).toEqual([8, 6.67, 20, 33.33, 46.67, 60]);
+    // Before it is a pill, the radius stays at least half the parent radius.
+    const largeRadii = await getSweepRadii(q, "28px panel, full button");
+    expect(largeRadii.map(round)).toEqual([24, 20, 16, 14, 14, 14.29]);
+  });
+
+  // https://github.com/ariakit/ariakit/issues/8629
+  test("brings back the declared radius at 0.5em in a square parent", async ({
+    q,
+  }) => {
+    // A square parent counts as a 0.25em parent radius, which is 4px here.
+    expect(await getSweepRadii(q, "Square panel, 12px button")).toEqual([
+      4, 12, 12, 12, 12, 12,
+    ]);
+  });
+
+  // https://github.com/ariakit/ariakit/issues/8629
+  test("treats a declared radius of half the height as a pill", async ({
+    q,
+  }) => {
+    const fullRadii = await getSweepRadii(q, "12px panel, full button");
+    const halfHeightRadii = await getSweepRadii(q, "12px panel, 20px button");
+    expect(halfHeightRadii.map(round)).toEqual(
+      fullRadii.map((radius) => round(Math.min(radius, HALF_HEIGHT))),
     );
   });
 
-  test("keeps pills", async ({ q }) => {
-    const fullCard = await getSweepRadii(q, "13px panel, full card");
-    expect(fullCard.slice(0, 2)).toEqual([9, 5]);
-    for (const radius of fullCard.slice(2)) {
-      expect(radius).toBeGreaterThan(PILL_RADIUS);
-    }
-    // A card in a pill stays a pill until it takes its declared radius.
-    const fullPanel = await getSweepRadii(q, "Full panel, 8px card");
-    for (const radius of fullPanel.slice(0, 5)) {
-      expect(radius).toBeGreaterThan(PILL_RADIUS);
-    }
-    expect(fullPanel.slice(5)).toEqual([8, 8]);
+  // https://github.com/ariakit/ariakit/issues/8629
+  test("speeds up the line with the roundness of the button", async ({ q }) => {
+    // At three quarters of the half height, the line ends at twice the parent
+    // radius, and at the half height, it ends at the parent radius, here 12px.
+    // The speed changes without a jump between them.
+    const radii = await Promise.all(
+      ["15px button", "17.5px button", "20px button"].map(async (name) => {
+        const [radius] = await getButtonRadii(q.region(`12px panel, ${name}`));
+        return radius;
+      }),
+    );
+    expect(radii.map((radius) => round(radius ?? 0))).toEqual([6, 11.67, 20]);
   });
 
+  // https://github.com/ariakit/ariakit/issues/8629
   test("matches the documented radii of the default tokens", async ({ q }) => {
-    // The panel and the card declare 12px. The values are 0.25rem, 0.5rem,
-    // 0.625rem, and 0.75rem.
-    expect(await getCardRadii(q.region("ak-frame-xl/2"))).toEqual([4]);
-    expect(await getCardRadii(q.region("ak-frame-xl/3"))).toEqual([8]);
-    expect(await getCardRadii(q.region("ak-frame-xl/3.5"))).toEqual([10]);
-    expect(await getCardRadii(q.region("ak-frame-xl/4"))).toEqual([12]);
+    // The panel and the button declare 12px. The values are 0.5rem, 0.375rem,
+    // and 0.75rem.
+    expect(await getButtonRadii(q.region("ak-frame-xl/1"))).toEqual([8]);
+    expect(await getButtonRadii(q.region("ak-frame-xl/3"))).toEqual([6]);
+    expect(await getButtonRadii(q.region("ak-frame-xl/6"))).toEqual([12]);
   });
 
   test("measures the distance with the frame margin and the parent border", async ({
     q,
   }) => {
-    expect(await getCardRadii(q.region("Forced radius"))).toEqual([21]);
-    // Each card is 12px from the panel edge, like the 12px card above.
-    expect(await getCardRadii(q.region("Frame margin"))).toEqual([13]);
-    expect(await getCardRadii(q.region("Panel border"))).toEqual([13]);
-    expect(await getCardRadii(q.region("Panel ring"))).toEqual([13]);
+    expect(await getButtonRadii(q.region("Forced radius"))).toEqual([12]);
+    // Each button is 12px from the edge of a 32px panel, so its radius is the
+    // concentric 20px. A distance counted once too often or not at all gives
+    // another radius.
+    expect(await getButtonRadii(q.region("Frame margin"))).toEqual([20]);
+    expect(await getButtonRadii(q.region("Panel border"))).toEqual([20]);
+    // The ring is outside the panel, so it does not count.
+    expect(await getButtonRadii(q.region("Panel ring"))).toEqual([20]);
   });
 
   test("uses the radius of each parent frame in nested frames", async ({
     q,
   }) => {
-    // The cover takes the panel radius, and its card is 10px from its edge.
-    expect(await getCardRadii(q.region("Cover frame"))).toEqual([13, 9]);
-    expect(await getCardRadii(q.region("Three levels"))).toEqual([
-      13, 9, 16.1875,
-    ]);
+    // The cover takes the panel radius, and its button is 10px from its edge.
+    expect(await getButtonRadii(q.region("Cover frame"))).toEqual([24, 14]);
+    // The inner button follows the 16px radius of the outer button.
+    expect(await getButtonRadii(q.region("Three levels"))).toEqual([16, 8]);
   });
 });

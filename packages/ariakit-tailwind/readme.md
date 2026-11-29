@@ -939,28 +939,30 @@ Use `ak-frame-p-*` or the combined `ak-frame-<radius>/<padding>` form when paddi
 
 ### Distance from the parent edge
 
-A nested frame is concentric with its parent only when it is near the parent edge. The distance is the parent padding, plus the parent border, plus the margin of the nested frame.
+A nested frame is concentric with its parent only when it is near the parent edge. The distance is the parent padding, plus the parent border, plus the margin of the nested frame. The two corners read as a pair only while the distance is less than the parent radius, so the thresholds scale with the parent radius:
 
-| Distance           | Radius of the nested frame                                                                                                                                                                          |
-| ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Up to `0.5rem`     | The concentric radius: the parent radius less the distance.                                                                                                                                         |
-| `0.5rem` to `1rem` | The larger of the concentric radius and a straight line to the declared radius at `1rem`. The line starts at `0.5rem`, at the concentric radius there or at the declared radius if that is smaller. |
-| `1rem` or more     | The declared radius. A larger concentric radius stays until the parent padding plus the frame margin is `1rem`.                                                                                     |
+| Distance                        | Radius of the nested frame                                                                                                          |
+| ------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| Up to half the parent radius    | The concentric radius: the parent radius less the distance.                                                                         |
+| Half to twice the parent radius | The larger of half the parent radius and a line from 0 at half the parent radius to the declared radius at twice the parent radius. |
+| Twice the parent radius or more | The declared radius.                                                                                                                |
 
-Thus, a frame whose radius is smaller than its declared radius moves to the declared radius without a jump. The line only raises the radius. A frame with a full declared radius, such as `ak-frame-rounded-full`, is a pill when it is more than `0.5rem` from the parent edge. A frame whose concentric radius is larger than its declared radius, such as a frame in a pill, keeps the concentric radius until the parent padding plus the frame margin is `1rem`.
+The radius does not jump at any distance or declared radius. It is never larger than the declared radius, unless the concentric radius is larger, and that concentric radius stays at any distance. For example, a frame in a pill stays a pill. A square parent counts as a parent radius of `0.25em`, so a frame in it takes its declared radius from `0.5em` from the edge.
+
+A frame that draws a pill comes back sooner. Its roundness is the declared radius over half its height, which `ak-frame` estimates as the frame padding plus half a line. Up to a roundness of `0.75`, the line reaches the declared radius at twice the parent radius. At a roundness of `1`, it reaches half the height at the parent radius, and between the two, the end of the line moves without a jump. Thus, `ak-frame-rounded-full` and a declared radius of half the height have the same shape. The estimate is exact for controls, which are a line plus their padding. A frame that is taller, such as a card, counts as rounder than it is, so its radius comes back sooner.
 
 ```html
-<div class="ak-frame ak-frame-xl/2">
-  <!-- 0.5rem from the edge: concentric, 0.25rem -->
-  <div class="ak-frame ak-frame-xl"></div>
+<div class="ak-frame ak-frame-xl/1">
+  <!-- 0.25rem from the edge: concentric, 0.5rem -->
+  <div class="ak-frame ak-frame-xl/2"></div>
 </div>
 <div class="ak-frame ak-frame-xl/3">
-  <!-- 0.75rem from the edge: halfway to the declared radius, 0.5rem -->
-  <div class="ak-frame ak-frame-xl"></div>
+  <!-- 0.75rem from the edge: half the parent radius, 0.375rem -->
+  <div class="ak-frame ak-frame-xl/2"></div>
 </div>
-<div class="ak-frame ak-frame-xl/4">
-  <!-- 1rem from the edge: the declared radius, 0.75rem -->
-  <div class="ak-frame ak-frame-xl"></div>
+<div class="ak-frame ak-frame-xl/6">
+  <!-- 1.5rem from the edge: the declared radius, 0.75rem -->
+  <div class="ak-frame ak-frame-xl/2"></div>
 </div>
 ```
 
