@@ -200,7 +200,7 @@ packageExtensionsChecksum: sha256-QRbB427jafr2uug/EWFsqEu7c3tQtQOSJcLU8vaXoEA=
 
 patchedDependencies:
   '@changesets/apply-release-plan@8.1.1': 4cc5701c4fc577c33794ce6f4a2b288903f1867d14f75857145541b3ee03f89e
-  '@opennextjs/cloudflare@1.20.19': d6a49012e3b2385d17ff97c512c977306b93b13f2eff93ff1e65e0c113c88e61
+  '@opennextjs/cloudflare': d6a49012e3b2385d17ff97c512c977306b93b13f2eff93ff1e65e0c113c88e61
 
 importers:
 
