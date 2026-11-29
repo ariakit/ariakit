@@ -24,7 +24,7 @@
     "react-dom": "19.3.1"
   },
   "devDependencies": {
-    "@opennextjs/cloudflare": "1.20.18",
+    "@opennextjs/cloudflare": "1.20.19",
     "@tailwindcss/postcss": "4.3.5",
     "@types/node": "24.19.4",
     "@types/react": "19.3.3",
