@@ -22,8 +22,7 @@ const RADII = [
   { name: "3xl", className: "ak-frame-rounded-3xl" },
 ];
 
-// From 1rem of padding, a nested frame no longer derives its radius from its
-// parent, so the paddings stay below it.
+// The inner frame declares no radius, so it stays concentric at each padding.
 const PADDINGS = [
   "ak-frame-p-0",
   "ak-frame-p-1",

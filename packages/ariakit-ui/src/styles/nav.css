@@ -439,6 +439,12 @@
   /* The guide and the marker of the link read this class. */
   justify-content: flex-start;
   text-wrap: wrap;
+
+  .ui-nav-disclosure-content-body &:where(.ui-nav-link--rounded-auto) {
+    /* A row in a section body declares the radius of the section rows. The
+       ancestor class outranks the step class that `auto` also adds. */
+    @apply ak-frame-(--nav-row-radius);
+  }
 }
 
 @utility ui-nav-link-content {
@@ -475,6 +481,12 @@
   overflow: clip;
   white-space: normal;
   text-align: start;
+
+  .ui-nav-disclosure-content-body &:where(.ui-nav-button--rounded-auto) {
+    /* A row in a section body declares the radius of the section rows. The
+       ancestor class outranks the step class that `auto` also adds. */
+    @apply ak-frame-(--nav-row-radius);
+  }
 }
 
 @utility ui-nav-button-content {
@@ -570,6 +582,13 @@
     --nav-body-inset: 0px;
     --nav-body-row-radius: initial;
   }
+
+  .ui-nav-disclosure-content-body &:where(.ui-nav-disclosure--rounded-auto) {
+    /* A nested section is a row of the body around it, so it declares the
+       radius of the section rows. The ancestor class outranks the step class
+       that `auto` also adds. */
+    @apply ak-frame-(--nav-row-radius);
+  }
 }
 
 @utility ui-nav-disclosure-content-body {
@@ -577,6 +596,10 @@
      matches the disclosure radius. A split body sets a smaller row radius for
      its inset rows. */
   --nav-body-radius: calc(var(--nav-body-row-radius,var(--disclosure-radius)) + var(--ak-frame-padding));
+  /* The concentric radius reaches the row radius only while the body padding
+     is at most that radius, so rows with an automatic radius declare it. A
+     split inset can be larger than the radius, so it stops at zero. */
+  --nav-row-radius: max(0px, var(--nav-body-row-radius,var(--disclosure-radius)));
   /* The guide and the markers of the navigation join its top-level links,
      not the rows of a disclosure. */
   --nav-gutter: 0px;

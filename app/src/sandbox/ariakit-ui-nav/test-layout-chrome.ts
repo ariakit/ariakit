@@ -238,7 +238,9 @@ withFramework(import.meta.dirname, async ({ test, query }) => {
       await expect
         .poll(async () => (await start(alpha)) - (await start(buttonLink)))
         .toBeCloseTo(0, 0);
-      // Rows keep their button's radius, in the padded body too.
+      // Rows keep their button's radius, in the padded body too, where the body
+      // padding is more than half the body radius.
+      // https://github.com/ariakit/ariakit/issues/8629
       for (const [row, header] of [
         [themes, styling],
         [alpha, padded],
@@ -600,6 +602,33 @@ withFramework(import.meta.dirname, async ({ test, query }) => {
     await q.combobox("Bar length").selectOption("full");
     await expect.poll(getInsets).toEqual({ start: 0, length: 0 });
   });
+
+  // https://github.com/ariakit/ariakit/issues/8629
+  test("keeps the radius of the section rows in a padded section body", async ({
+    q,
+  }) => {
+    const nav = q.navigation("Rows of a padded section");
+    const radius = await query(nav)
+      .button("Workspace")
+      .evaluate((node) => getComputedStyle(node).borderRadius);
+    expect(radius).not.toBe("0px");
+    // The body padding is more than half the body radius, so a concentric
+    // radius would not reach the radius of the section rows.
+    for (const row of [
+      query(nav).link("Members"),
+      query(nav).button("Invite"),
+      query(nav).button("Billing"),
+      query(nav).link("Invoices"),
+    ]) {
+      await expect(row).toHaveCSS("border-radius", radius);
+    }
+    // A row that sets its own radius keeps it.
+    await expect(query(nav).link("Audit log")).not.toHaveCSS(
+      "border-radius",
+      radius,
+    );
+  });
+
   // https://github.com/ariakit/ariakit/issues/8327
   test("scrolls a focused link clear of the fades and the scroll buttons", async ({
     page,

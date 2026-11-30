@@ -75,8 +75,17 @@ withCaptures(import.meta.dirname, async ({ query, test }) => {
       .toBe(0);
     const frame = await getStickyFrame(list);
     test.expect(frame.sideSpace).toBeGreaterThan(0);
-    test.expect(frame.bottomStartCorner).toBe(12);
-    test.expect(frame.bottomEndCorner).toBe(12);
+    // The panel takes the radius of the frame of the tabs.
+    const panelCorner = await list.evaluate((node) => {
+      const root = node.closest(".ui-tabs");
+      if (!root) {
+        throw new Error("Missing tabs");
+      }
+      return Number.parseFloat(getComputedStyle(root).borderEndStartRadius);
+    });
+    test.expect(panelCorner).toBeGreaterThan(0);
+    test.expect(frame.bottomStartCorner).toBe(panelCorner);
+    test.expect(frame.bottomEndCorner).toBe(panelCorner);
   });
 
   test("lets the content in the frame of a sticky tab row take a press, but not the content under the margin", async ({

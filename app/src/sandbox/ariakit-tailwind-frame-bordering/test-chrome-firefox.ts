@@ -93,7 +93,9 @@ withFramework(import.meta.dirname, async ({ test }) => {
                 padding: style.paddingTop,
               };
             });
-            expect(style.radius).toBe("12px");
+            // The buttons are at least 1rem inside the 16px radius of their
+            // parent, so they take half that radius.
+            expect(style.radius).toBe("8px");
             expect(style.padding).toBe("8px");
             if (style.ring > 0) {
               rings += 1;

@@ -42,6 +42,47 @@ function Cell(props: CellProps) {
   );
 }
 
+// Full class names, so Tailwind finds them in the source. Each button is a line
+// and an 8px padding, so the frame estimates its half height exactly.
+// https://github.com/ariakit/ariakit/issues/8629
+const NESTED_RADII = [
+  { parent: "ak-frame-xl/2", button: "ak-frame-xl/2" },
+  { parent: "ak-frame-xl/4", button: "ak-frame-xl/2" },
+  { parent: "ak-frame-xl/6", button: "ak-frame-xl/2" },
+  {
+    parent: "ak-frame-xl ak-frame-p-[15px] ak-frame-border",
+    button: "ak-frame-xl/2",
+  },
+  { parent: "ak-frame-3xl/2", button: "ak-frame-xl/2" },
+  { parent: "ak-frame-3xl/4", button: "ak-frame-xl/2" },
+  { parent: "ak-frame-xl/2", button: "ak-frame-full/2" },
+  { parent: "ak-frame-xl/4", button: "ak-frame-full/2" },
+  { parent: "ak-frame-[28px]/2", button: "ak-frame-full/2" },
+  { parent: "ak-frame-[28px]/4", button: "ak-frame-full/2" },
+  { parent: "ak-frame-[28px]/6", button: "ak-frame-full/2" },
+  { parent: "ak-frame-full/2", button: "ak-frame-lg/2" },
+  { parent: "ak-frame-full/6", button: "ak-frame-lg/2" },
+];
+
+function NestedRadii() {
+  return (
+    <div className="flex flex-wrap items-start gap-4">
+      {NESTED_RADII.map(({ parent, button }) => (
+        <Layer
+          key={`${parent} ${button}`}
+          label={`${parent} > ${button}`}
+          className={cx("ak-layer ak-frame flex-col", parent)}
+        >
+          <Layer
+            label="button"
+            className={cx("ak-layer ak-layer-darken-10 ak-frame", button)}
+          />
+        </Layer>
+      ))}
+    </div>
+  );
+}
+
 function Layers() {
   return (
     <>
@@ -983,6 +1024,7 @@ export default function Example() {
           </Layer>
         </Layer>
       </Layer>
+      <NestedRadii />
     </div>
   );
 }
