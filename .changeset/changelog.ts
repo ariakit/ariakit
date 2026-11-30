@@ -8,15 +8,16 @@ import type {
  * Besides the standard Changesets `getReleaseLine` and
  * `getDependencyReleaseLine` functions, this module exports a non-standard
  * `getChangelogEntry` hook. It only works because
- * patches/@changesets__apply-release-plan@8.1.1.patch makes upstream's
+ * patches/@changesets__apply-release-plan.patch makes upstream's
  * getChangelogEntry delegate to it instead of rendering the default "###
  * Major/Minor/Patch Changes" sections.
  *
- * When bumping `@changesets/apply-release-plan`, regenerate the patch with
- * `pnpm patch @changesets/apply-release-plan`, re-insert the hook before the
- * final return of getChangelogEntry in `dist/index.mjs`, run
- * `pnpm patch-commit <dir>`, and verify with
- * `pnpm test .changeset/get-changelog-entry.test.ts`.
+ * If an `@changesets/apply-release-plan` update causes the patch to stop
+ * applying, regenerate it with `pnpm patch @changesets/apply-release-plan`,
+ * re-insert the hook before the final return of getChangelogEntry in
+ * `dist/index.mjs`, run `pnpm patch-commit <dir>`, keep the
+ * `patchedDependencies` entry versionless in `pnpm-workspace.yaml`, and verify
+ * with `pnpm test .changeset/get-changelog-entry.test.ts`.
  */
 
 interface ChangelogLines {
