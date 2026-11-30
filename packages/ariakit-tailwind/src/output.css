@@ -1698,8 +1698,8 @@
 
 @utility ak-frame-* {
   --_ak-frame-radius: --value(--radius-*, [*]);
-  --_ak-frame-padding: --modifier(--spacing-*, [*]);
-  --_ak-frame-padding: --spacing(--modifier(number));
+  --_ak-frame-padding: calc(--modifier(--spacing-*, [*]) + 0em);
+  --_ak-frame-padding: calc(--spacing(--modifier(number)) + 0em);
 }
 
 @utility ak-frame-rounded-* {
@@ -1711,8 +1711,8 @@
 }
 
 @utility ak-frame-p-* {
-  --_ak-frame-padding: --value(--spacing-*, [*]);
-  --_ak-frame-padding: --spacing(--value(number));
+  --_ak-frame-padding: calc(--value(--spacing-*, [*]) + 0em);
+  --_ak-frame-padding: calc(--spacing(--value(number)) + 0em);
 }
 
 @utility ak-frame-m-* {

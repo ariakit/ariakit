@@ -3360,11 +3360,20 @@ utility(
 
 utility("frame-force", set(inputs.frameForce, 1));
 
+// Firefox can compute a registered length before the text size of the element
+// when its em comes only through two or more custom properties, such as
+// var(--frame-padding) with --frame-padding: var(--step) and --step: 0.5em. The
+// em then uses the text size of the parent. A font-relative unit in the value
+// itself makes Firefox wait for the text size.
+function getFramePadding(value: string) {
+  return fn.exp`calc(${value} + 0em)`;
+}
+
 utility(
   "frame-*",
   set(inputs.frameRadius, fn.value(radius, "[*]")),
-  set(inputs.framePadding, fn.modifier(spacing, "[*]")),
-  set(inputs.framePadding, fn.spacing(fn.modifier("number"))),
+  set(inputs.framePadding, getFramePadding(fn.modifier(spacing, "[*]"))),
+  set(inputs.framePadding, getFramePadding(fn.spacing(fn.modifier("number")))),
 );
 
 utility("frame-rounded-*", set(inputs.frameRadius, fn.value(radius, "[*]")));
@@ -3372,8 +3381,8 @@ utility("frame-rounded-none", set(inputs.frameRadius, "0px"));
 
 utility(
   "frame-p-*",
-  set(inputs.framePadding, fn.value(spacing, "[*]")),
-  set(inputs.framePadding, fn.spacing(fn.value("number"))),
+  set(inputs.framePadding, getFramePadding(fn.value(spacing, "[*]"))),
+  set(inputs.framePadding, getFramePadding(fn.spacing(fn.value("number")))),
 );
 
 const frameMargin = utility(

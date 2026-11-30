@@ -38,6 +38,19 @@ function Button({ className, children = "Book now" }: ButtonProps) {
   );
 }
 
+// The padding is the em that a parent declares as --padding-step, through a
+// custom property of the button, so it follows the 20px text of the button.
+function EmPaddingButton() {
+  return (
+    <div
+      data-button
+      className="ak-layer ak-layer-darken-10 ak-frame ak-frame-rounded-[12px] ak-frame-p-(--button-padding) text-[20px]/[30px] [--button-padding:var(--padding-step)]"
+    >
+      Book now
+    </div>
+  );
+}
+
 // Full class names, so Tailwind finds them in the source.
 const DISTANCES = [
   { distance: "4px", className: "ak-frame-p-[4px]" },
@@ -195,6 +208,18 @@ export default function Example() {
             <Button className="ak-frame-rounded-[12px]" />
           </Button>
         </Panel>
+        <Panel
+          label="Inherited em padding in a frame panel"
+          className="ak-frame-rounded-[12px] ak-frame-p-[12px] [--padding-step:0.5em]"
+        >
+          <EmPaddingButton />
+        </Panel>
+        <section
+          aria-label="Inherited em padding without a frame parent"
+          className="w-48 text-[16px]/[24px] [--padding-step:0.5em]"
+        >
+          <EmPaddingButton />
+        </section>
       </div>
     </div>
   );

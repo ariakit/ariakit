@@ -157,4 +157,19 @@ withFramework(import.meta.dirname, async ({ test }) => {
     // The inner button follows the 16px radius of the outer button.
     expect(await getButtonRadii(q.region("Three levels"))).toEqual([16, 8]);
   });
+
+  test("resolves an em padding that comes through custom properties against the frame text", async ({
+    q,
+  }) => {
+    // A parent declares the em, and the button reads it through its own custom
+    // property. Half an em of the 20px button text is 10px, and of the 16px
+    // parent text, 8px.
+    for (const name of [
+      "Inherited em padding in a frame panel",
+      "Inherited em padding without a frame parent",
+    ]) {
+      const button = q.region(name).locator("[data-button]");
+      await expect(button).toHaveCSS("padding-top", "10px");
+    }
+  });
 });
