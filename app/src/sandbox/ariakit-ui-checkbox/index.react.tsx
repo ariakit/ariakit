@@ -229,6 +229,22 @@ function OptionalPropsSwitchCard({ role, mark }: OptionalSwitchCardProps) {
   );
 }
 
+/**
+ * A switch outside a checkbox field, at the end of a row whose label takes the
+ * free space with its own margin.
+ */
+function SwitchRow() {
+  const id = useId();
+  return (
+    <div className="flex w-60 max-w-full items-center">
+      <label htmlFor={id} className="me-auto">
+        Wi-Fi
+      </label>
+      <Checkbox id={id} $mark="switch" defaultChecked />
+    </div>
+  );
+}
+
 export default function CheckboxExamples() {
   return (
     <ExampleGrid>
@@ -340,16 +356,24 @@ export default function CheckboxExamples() {
 
       <Example
         title="Bordered field"
-        description="A border or a background makes the row visible, so the field keeps its padding around the box and the label. Without them, the box sits at the field edge."
+        description="A border or a background makes the row visible, so the field keeps its padding around the box and the label. Without them, the box sits at the field edge. A switch keeps about as much room from the label as a box."
         code={`
           <CheckboxField $border defaultChecked>
             <CheckboxLabel>Accept the terms</CheckboxLabel>
           </CheckboxField>
+          <CheckboxField $border $mark="switch" defaultChecked>
+            <CheckboxLabel>Wi-Fi</CheckboxLabel>
+          </CheckboxField>
         `}
       >
-        <CheckboxField $border defaultChecked>
-          <CheckboxLabel>Accept the terms</CheckboxLabel>
-        </CheckboxField>
+        <div className="flex flex-wrap items-start gap-3">
+          <CheckboxField $border defaultChecked>
+            <CheckboxLabel>Accept the terms</CheckboxLabel>
+          </CheckboxField>
+          <CheckboxField $border $mark="switch" defaultChecked>
+            <CheckboxLabel>Wi-Fi</CheckboxLabel>
+          </CheckboxField>
+        </div>
       </Example>
 
       <Example
@@ -1035,6 +1059,19 @@ export default function CheckboxExamples() {
             </label>
           ))}
         </div>
+      </Example>
+
+      <Example
+        title="Switch on its own"
+        description="A switch outside a field keeps the margins of the elements next to it, so a label can push it to the end of a row."
+        code={`
+          <div className="flex items-center">
+            <label htmlFor="wifi" className="me-auto">Wi-Fi</label>
+            <Checkbox id="wifi" $mark="switch" defaultChecked />
+          </div>
+        `}
+      >
+        <SwitchRow />
       </Example>
 
       <Example

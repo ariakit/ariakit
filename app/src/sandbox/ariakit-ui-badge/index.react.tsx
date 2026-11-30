@@ -13,6 +13,7 @@ import {
   BadgeLabel,
   BadgeSlot,
 } from "@ariakit/ui/components/badge.ariakit.react";
+import { Checkbox } from "@ariakit/ui/components/checkbox.ariakit.react";
 import { Frame } from "@ariakit/ui/components/frame.ariakit.react";
 import { Heading } from "@ariakit/ui/components/heading.ariakit.react";
 import { Text } from "@ariakit/ui/components/text.ariakit.react";
@@ -354,6 +355,22 @@ export default function BadgeExamples() {
           <BadgeSlot className="rtl:-scale-x-100">
             <ArrowRight />
           </BadgeSlot>
+        </Badge>
+      </Example>
+
+      <Example
+        title="Trailing switch"
+        description="A switch after the label. It fills its box, so, like a box slot, it keeps a bit more room from the label than an icon."
+        code={`
+          <Badge render={<label />}>
+            <BadgeLabel>Reduce motion</BadgeLabel>
+            <Checkbox $mark="switch" defaultChecked />
+          </Badge>
+        `}
+      >
+        <Badge render={<label />}>
+          <BadgeLabel>Reduce motion</BadgeLabel>
+          <Checkbox $mark="switch" defaultChecked />
         </Badge>
       </Example>
 

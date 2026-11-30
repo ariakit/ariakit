@@ -150,6 +150,15 @@ export const choice = cv({
       if (variants.$mark === "switch") return "lg";
       return defaultValue;
     },
+    // A switch fills its box, so it has none of the blank space at the sides of
+    // an icon its size. Like a box slot, it takes the xl margin, which adds a
+    // gap step next to the text.
+    $mx(defaultValue, variants) {
+      if (variants.$mark !== "switch") return defaultValue;
+      // Keep the margin of a floating switch and of other sizes.
+      if (defaultValue !== "lg") return defaultValue;
+      return "xl";
+    },
     $square(defaultValue, variants) {
       if (variants.$mark === "switch") return false;
       return defaultValue;

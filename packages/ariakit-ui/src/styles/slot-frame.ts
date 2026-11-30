@@ -221,17 +221,19 @@ export const slotFrameSlot = cv({
       // it styles.
       closeGap:
         "[&+*]:ms-[calc(var(--text-cut-start,0px)+var(--spacing)*-1*var(--control-inline,1))] [*:has(+&)]:me-[calc(var(--spacing)*-1*var(--control-inline,1))]",
+      // Only a slot frame sets --gap-step, so the steps that read it apply only
+      // in one. Elsewhere, the margin would be invalid and reset the margin of
+      // the sibling, such as the label of a switch on its own. Stays a class to
+      // keep its order with the classes of the elements that it styles.
+      xs: "[:where(.ui-slot-frame)_&+*]:ms-[calc(var(--text-cut-start,0px)+var(--gap-step)*-1*var(--control-inline,1))] [:where(.ui-slot-frame)_*:has(+&)]:me-[calc(var(--gap-step)*-1*var(--control-inline,1))]",
       // Stays a class to keep its order with the classes of the elements that
       // it styles.
-      xs: "[&+*]:ms-[calc(var(--text-cut-start,0px)+var(--gap-step)*-1*var(--control-inline,1))] [*:has(+&)]:me-[calc(var(--gap-step)*-1*var(--control-inline,1))]",
-      // Stays a class to keep its order with the classes of the elements that
-      // it styles.
-      sm: "[&+*]:ms-[calc(var(--text-cut-start,0px)+var(--gap-step)*-1*var(--control-inline,1))] [*:has(+&)]:me-[calc(var(--gap-step)*-1*var(--control-inline,1))]",
+      sm: "[:where(.ui-slot-frame)_&+*]:ms-[calc(var(--text-cut-start,0px)+var(--gap-step)*-1*var(--control-inline,1))] [:where(.ui-slot-frame)_*:has(+&)]:me-[calc(var(--gap-step)*-1*var(--control-inline,1))]",
       md: "",
       lg: "",
       // Stays a class to keep its order with the classes of the elements that
       // it styles.
-      xl: "[&+*]:ms-[calc(var(--text-cut-start,0px)+var(--gap-step)*var(--control-inline,1))] [*:has(+&)]:me-[calc(var(--gap-step)*var(--control-inline,1))]",
+      xl: "[:where(.ui-slot-frame)_&+*]:ms-[calc(var(--text-cut-start,0px)+var(--gap-step)*var(--control-inline,1))] [:where(.ui-slot-frame)_*:has(+&)]:me-[calc(var(--gap-step)*var(--control-inline,1))]",
       // Stays a class to keep its order with the classes of the elements that
       // it styles.
       "2xl":
