@@ -49,7 +49,10 @@ packageExtensions:
       "@emnapi/runtime": "1.11.3"
 
 patchedDependencies:
-  "@changesets/apply-release-plan@8.1.1": patches/@changesets__apply-release-plan@8.1.1.patch
+  # Delegates getChangelogEntry to .changeset/changelog.ts so Ariakit can render
+  # its custom changelog layout. Keep the key versionless so compatible updates
+  # reuse the patch and pnpm install fails loudly if upstream dist drifts.
+  "@changesets/apply-release-plan": patches/@changesets__apply-release-plan.patch
   # Cache Components renders hang or lose content on workerd without
   # https://github.com/opennextjs/opennextjs-cloudflare/pull/1318. The patch
   # applies that PR's compiled output to the published dist. Remove it once a
