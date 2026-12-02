@@ -101,7 +101,6 @@ const publicPackageWorkflows = [
 // continue to fail closed to full CI.
 const rootMainDependencies = new Set([
   "@testing-library/jest-dom",
-  "@types/cross-spawn",
   "@types/fs-extra",
   "@types/node",
   "@types/react",
