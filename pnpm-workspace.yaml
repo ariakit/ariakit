@@ -37,12 +37,6 @@ overrides:
   "@ariakit/tailwind": "workspace:*"
   "@ariakit/test": "workspace:*"
   "@ariakit/utils": "workspace:*"
-  # Prevent pnpm dedupe from downgrading cross-env's transitive cross-spawn to
-  # website's pinned 7.0.6 (vulnerable to GHSA-ghv9-86vm-4v8m,
-  # GHSA-m6qr-m48x-3xhh, and GHSA-w3gc-668g-rf8f). Remove alongside the matching
-  # renovate.json rule once cross-env requires cross-spawn >=7.1.2 or website no
-  # longer pins 7.0.6.
-  "cross-env>cross-spawn@>=7.0.0 <7.1.2": "^7.1.2"
 
 packageExtensions:
   # @astrojs/astro2tsx loads @napi-rs/wasm-runtime without declaring the
