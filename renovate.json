@@ -24,6 +24,13 @@
       "allowedVersions": "/^8\\./"
     },
     {
+      "description": "Keep the pnpm-workspace.yaml cross-env>cross-spawn override on 7.x so Renovate does not automerge it to 8.x across cross-env's declared ^7.0.6 range. Remove alongside the override in pnpm-workspace.yaml.",
+      "matchFileNames": ["pnpm-workspace.yaml"],
+      "matchDepTypes": ["pnpm-workspace.overrides"],
+      "matchPackageNames": ["cross-spawn"],
+      "allowedVersions": "/^7\\./"
+    },
+    {
       "matchPackageNames": ["tailwindcss"],
       "matchCurrentVersion": "/^3\\./",
       "enabled": false

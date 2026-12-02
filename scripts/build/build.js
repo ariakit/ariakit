@@ -1,5 +1,5 @@
 import { cpSync } from "node:fs";
-import spawn from "cross-spawn";
+import { spawnSync } from "cross-spawn";
 import { glob } from "glob";
 import { build } from "tsup";
 import { cwd, isFramework, isReact } from "./context.js";
@@ -32,7 +32,7 @@ const entry = getPublicFiles(sourcePath);
 const esmDir = getESMDir();
 const cjsDir = getCJSDir();
 
-const result = spawn.sync(
+const result = spawnSync(
   "tsc",
   [
     "--emitDeclarationOnly",
