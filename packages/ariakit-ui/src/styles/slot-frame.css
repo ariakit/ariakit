@@ -114,13 +114,17 @@
   /* What a text slot gives back at a side that faces text, so that the pair
      keeps the text gap. */
   --gap-cut: calc(var(--gap-text, var(--gap, 0px)) - var(--gap, 0px));
-  /* The room that text has at an end of the frame. The room after a slot is
-     the side padding less a fixed length, so in a compact frame, such as a
-     badge, the slot looks closer to the text than the text is to the end. So
-     each gap step below keeps at least a share of this room between a slot
-     and text, one step apart. 0.6 is a bit less than the share that the slots
-     of most controls have, so it widens only the rooms that look tight. */
+  /* The room that text has at an end of the frame. */
   --side-room: var(--px);
+  /* The room after a slot is the side padding less a fixed length, so in a
+     compact frame, such as a badge, the slot looks closer to the text than
+     the text is to the end. So each gap step below keeps a least room between
+     a slot and text, one step apart, from this room with md. The ink of an
+     icon slot is then about 0.8 as far from the text ink as the text ink is
+     from the end, like in a default button with an icon. 0.15em is about the
+     blank space at the sides of icons and glyphs, which doesn't grow with the
+     padding, so the share leaves it out. */
+  --slot-room: calc(var(--side-room) * 0.8 - 0.15em);
 
   &:where(.ui-slot-frame--balance-round-ends) {
     /* The radius r, up to the half height R of a pill, and r / R as a number:
@@ -184,7 +188,7 @@
 
   &:where(.ui-slot-frame--gap-sm) {
     --gap-text: var(--py);
-    --slot-mx-min: calc(var(--side-room) * 0.6 - var(--gap-step) - var(--gap));
+    --slot-mx-min: calc(var(--slot-room) - var(--gap-step) - var(--gap));
 
     &.ui-slot-frame--flush {
       --gap-text: calc(var(--flush-gap) - var(--gap-step));
@@ -193,7 +197,7 @@
 
   &:where(.ui-slot-frame--gap-md) {
     --gap-text: max(var(--spacing), calc(var(--px) - var(--px-extra) - var(--gap-step)));
-    --slot-mx-min: calc(var(--side-room) * 0.6 - var(--gap));
+    --slot-mx-min: calc(var(--slot-room) - var(--gap));
 
     &.ui-slot-frame--flush {
       --gap-text: var(--flush-gap);
@@ -202,7 +206,7 @@
 
   &:where(.ui-slot-frame--gap-lg) {
     --gap-text: max(var(--spacing), calc(var(--px) - var(--px-extra)));
-    --slot-mx-min: calc(var(--side-room) * 0.6 + var(--gap-step) - var(--gap));
+    --slot-mx-min: calc(var(--slot-room) + var(--gap-step) - var(--gap));
 
     &.ui-slot-frame--flush {
       --gap-text: calc(var(--flush-gap) + var(--gap-step));
@@ -211,7 +215,7 @@
 
   &:where(.ui-slot-frame--gap-xl) {
     --gap-text: max(var(--spacing), calc(var(--px) - var(--px-extra) + var(--gap-step)));
-    --slot-mx-min: calc(var(--side-room) * 0.6 + var(--gap-step) * 2 - var(--gap));
+    --slot-mx-min: calc(var(--slot-room) + var(--gap-step) * 2 - var(--gap));
 
     &.ui-slot-frame--flush {
       --gap-text: calc(var(--flush-gap) + var(--gap-step) * 2);
