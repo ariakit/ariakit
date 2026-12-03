@@ -257,7 +257,7 @@ export default function BadgeExamples() {
 
       <Example
         title="Shape padding"
-        description="A pill has more side padding than a tag. An explicit padding value applies to either shape."
+        description="A pill and a tag have the same side padding, but text at the round ends of a pill moves in further than at the corners of a tag. An explicit padding value applies to either shape."
         code={`
           <Badge><BadgeLabel>New</BadgeLabel></Badge>
           <Badge $rounded="md"><BadgeLabel>New</BadgeLabel></Badge>

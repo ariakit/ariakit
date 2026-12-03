@@ -67,7 +67,7 @@ export const tooltipArrow = cv({
 
 /**
  * The tooltip text beside its slots. Inline elements, such as `strong`, stay on
- * its lines, and a line-tall slot sits as far from it as from the side of the
- * tooltip. Without slots, bare text works too.
+ * its lines, and a line-tall slot sits at least as far from it as from the side
+ * of the tooltip. Without slots, bare text works too.
  */
 export const tooltipText = slotFrameText;
