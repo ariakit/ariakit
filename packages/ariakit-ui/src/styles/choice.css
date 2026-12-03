@@ -206,6 +206,15 @@
       /* The thumb takes the track's readable text color, because the edge
          color can fall below 3:1 against the track. */
       background-color: currentcolor;
+      /* A shadow lifts the thumb off the track, as on a slider thumb. */
+      @apply shadow-sm;
+    }
+
+    @variant ui-choice-disabled {
+      @variant after {
+        /* A disabled thumb is flat, as on a disabled slider. */
+        @apply shadow-none;
+      }
     }
 
     @variant motion-safe {
