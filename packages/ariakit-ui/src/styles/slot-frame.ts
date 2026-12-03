@@ -227,15 +227,19 @@ export const slotFrameSlot = cv({
         "[&+*]:ms-[calc(var(--text-cut-start,0px)+var(--spacing)*-1*var(--control-inline,1))] [*:has(+&)]:me-[calc(var(--spacing)*-1*var(--control-inline,1))]",
       xs: [
         "ui-slot-frame-slot--mx-xs",
+        // Only a slot frame sets --gap-step, so the steps that read it apply
+        // only in one. Elsewhere, the margin would reset the margin of the
+        // sibling, such as the label of an xl switch on its own, or take the
+        // --gap-step of a sibling that is a slot frame.
         // Stays a class to keep its order with the classes of the elements that
         // it styles.
-        "[&+*]:ms-[calc(var(--text-cut-start,0px)+var(--gap-step)*-1*var(--control-inline,1))] [*:has(+&)]:me-[calc(var(--gap-step)*-1*var(--control-inline,1))]",
+        "[:where(.ui-slot-frame)_&+*]:ms-[calc(var(--text-cut-start,0px)+var(--gap-step)*-1*var(--control-inline,1))] [:where(.ui-slot-frame)_*:has(+&)]:me-[calc(var(--gap-step)*-1*var(--control-inline,1))]",
       ],
       sm: [
         "ui-slot-frame-slot--mx-sm",
         // Stays a class to keep its order with the classes of the elements that
         // it styles.
-        "[&+*]:ms-[calc(var(--text-cut-start,0px)+var(--gap-step)*-1*var(--control-inline,1))] [*:has(+&)]:me-[calc(var(--gap-step)*-1*var(--control-inline,1))]",
+        "[:where(.ui-slot-frame)_&+*]:ms-[calc(var(--text-cut-start,0px)+var(--gap-step)*-1*var(--control-inline,1))] [:where(.ui-slot-frame)_*:has(+&)]:me-[calc(var(--gap-step)*-1*var(--control-inline,1))]",
       ],
       md: "",
       lg: "",
@@ -243,7 +247,7 @@ export const slotFrameSlot = cv({
         "ui-slot-frame-slot--mx-xl",
         // Stays a class to keep its order with the classes of the elements that
         // it styles.
-        "[&+*]:ms-[calc(var(--text-cut-start,0px)+var(--gap-step)*var(--control-inline,1))] [*:has(+&)]:me-[calc(var(--gap-step)*var(--control-inline,1))]",
+        "[:where(.ui-slot-frame)_&+*]:ms-[calc(var(--text-cut-start,0px)+var(--gap-step)*var(--control-inline,1))] [:where(.ui-slot-frame)_*:has(+&)]:me-[calc(var(--gap-step)*var(--control-inline,1))]",
       ],
       "2xl": [
         "ui-slot-frame-slot--mx-2xl",
