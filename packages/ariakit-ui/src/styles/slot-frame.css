@@ -39,6 +39,37 @@
   initial-value: 0px;
 }
 
+/* What a pulled slot adds at each side that faces text, so that the room
+   between them reaches the least room, and what the $mx value of a slot adds
+   to the room at its sides. They don't inherit, so nested slots read zero. */
+@property --text-room-start {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+@property --text-room-end {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+@property --mx-room {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+/* The least room between a pulled slot and the text next to it, less the
+   gap, so the margin of the slot makes up the rest. It resolves in the font of
+   the frame, like the gap, and inherits to the slots of the frame, which read
+   it only in a frame with padding and a gap step. */
+@property --slot-mx-min {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
+
 /* The room that text takes at a round end. It resolves in the font of the
    frame and inherits to the items of the frame, which read it only in a frame
    with $balanceRoundEnds. A frame inside with $balanceRoundEnds sets its
@@ -83,6 +114,13 @@
   /* What a text slot gives back at a side that faces text, so that the pair
      keeps the text gap. */
   --gap-cut: calc(var(--gap-text, var(--gap, 0px)) - var(--gap, 0px));
+  /* The room that text has at an end of the frame. The room after a slot is
+     the side padding less a fixed length, so in a compact frame, such as a
+     badge, the slot looks closer to the text than the text is to the end. So
+     each gap step below keeps at least a share of this room between a slot
+     and text, one step apart. 0.6 is a bit less than the share that the slots
+     of most controls have, so it widens only the rooms that look tight. */
+  --side-room: var(--px);
 
   &:where(.ui-slot-frame--balance-round-ends) {
     /* The radius r, up to the half height R of a pill, and r / R as a number:
@@ -101,6 +139,7 @@
        is 1 - π/4 of the radius of a pill. Slots and gaps don't change, so a
        frame with only slots keeps its shape. */
     --px-round: calc(var(--round-radius) * (1 - pi / 4) * var(--round-ratio));
+    --side-room: calc(var(--px) + var(--px-round));
     /* A rounder frame makes md wider by the same share of a pill, (r / R)², so
        a pill makes it as wide as lg. It counts as side padding beyond md, so
        the room after a slot grows with it. sm and the steps from lg up don't
@@ -145,6 +184,7 @@
 
   &:where(.ui-slot-frame--gap-sm) {
     --gap-text: var(--py);
+    --slot-mx-min: calc(var(--side-room) * 0.6 - var(--gap-step) - var(--gap));
 
     &.ui-slot-frame--flush {
       --gap-text: calc(var(--flush-gap) - var(--gap-step));
@@ -153,6 +193,7 @@
 
   &:where(.ui-slot-frame--gap-md) {
     --gap-text: max(var(--spacing), calc(var(--px) - var(--px-extra) - var(--gap-step)));
+    --slot-mx-min: calc(var(--side-room) * 0.6 - var(--gap));
 
     &.ui-slot-frame--flush {
       --gap-text: var(--flush-gap);
@@ -161,6 +202,7 @@
 
   &:where(.ui-slot-frame--gap-lg) {
     --gap-text: max(var(--spacing), calc(var(--px) - var(--px-extra)));
+    --slot-mx-min: calc(var(--side-room) * 0.6 + var(--gap-step) - var(--gap));
 
     &.ui-slot-frame--flush {
       --gap-text: calc(var(--flush-gap) + var(--gap-step));
@@ -169,6 +211,7 @@
 
   &:where(.ui-slot-frame--gap-xl) {
     --gap-text: max(var(--spacing), calc(var(--px) - var(--px-extra) + var(--gap-step)));
+    --slot-mx-min: calc(var(--side-room) * 0.6 + var(--gap-step) * 2 - var(--gap));
 
     &.ui-slot-frame--flush {
       --gap-text: calc(var(--flush-gap) + var(--gap-step) * 2);
@@ -199,6 +242,10 @@
      --slot-pull to zero to keep the text inset. */
   --my: calc((1lh - var(--size,1lh)) / 2 * var(--row-span) * var(--control-inline,1));
   --mx: calc((var(--py) - var(--px) + var(--my)) * var(--slot-pull,1) * var(--control-inline,1));
+  /* The margin class reads the margin at each side. A pulled slot adds room
+     next to text, and a text slot gives room back next to text and adds the
+     room of text at a round end. Each part is zero where it doesn't apply. */
+  --mx-inline: calc(var(--mx) + var(--text-room-start) + var(--text-cut-start) + var(--text-edge-start)) calc(var(--mx) + var(--text-room-end) + var(--text-cut-end) + var(--text-edge-end));
   min-width: var(--size);
   height: calc(var(--size) * var(--row-span));
   /* Publish the resolved height for flat keys and keycaps that fill the
@@ -255,8 +302,38 @@
        min-w-* class sorts after this utility, so a caller class replaces the
        zero minimum. */
     min-width: 0;
-    /* The margin class of a text slot reads this. */
-    --mx-inline: calc(var(--mx) + var(--text-cut-start) + var(--text-edge-start)) calc(var(--mx) + var(--text-cut-end) + var(--text-edge-end));
+  }
+
+  /* What the $mx value adds to the room at each side, like the margin classes
+     of the neighbors. The least room next to text includes it, so a step
+     changes only a room above the least room. closeGap isn't here, so it
+     reduces the least room too. */
+  &:where(.ui-slot-frame-slot--mx-xs, .ui-slot-frame-slot--mx-sm) {
+    --mx-room: calc(var(--gap-step) * -1);
+  }
+
+  &:where(.ui-slot-frame-slot--mx-xl) {
+    --mx-room: var(--gap-step);
+  }
+
+  &:where(.ui-slot-frame-slot--mx-2xl) {
+    --mx-room: var(--py);
+  }
+
+  &:where(.ui-slot-frame-slot--mx-full) {
+    --mx-room: 1cap;
+  }
+
+  /* A pulled slot keeps at least the least room next to text. A frame
+     without padding doesn't pull its slots, a text slot keeps the side padding
+     of text, and a floating slot is out of the row. Empty text and text that
+     the $show rules below hide don't count. */
+  .ui-slot-frame:where(.ui-slot-frame--gap-sm, .ui-slot-frame--gap-md, .ui-slot-frame--gap-lg, .ui-slot-frame--gap-xl):where(:not(.ui-slot-frame--flush)) > :where(:is(.ui-text, .ui-slot-frame-content):not([hidden], .ui-slot-frame-text--show-false, :empty)) + &:where(:not(.ui-slot-frame-slot--kind-text, .ui-slot-frame-floating)) {
+    --text-room-start: max(0px, calc((var(--slot-mx-min) - var(--mx-room)) * var(--control-inline, 1) - var(--mx)));
+  }
+
+  .ui-slot-frame:where(.ui-slot-frame--gap-sm, .ui-slot-frame--gap-md, .ui-slot-frame--gap-lg, .ui-slot-frame--gap-xl):where(:not(.ui-slot-frame--flush)) > &:where(:not(.ui-slot-frame-slot--kind-text, .ui-slot-frame-floating)):where(:has(+ :is(.ui-text, .ui-slot-frame-content):not([hidden], .ui-slot-frame-text--show-false, :empty))) {
+    --text-room-end: max(0px, calc((var(--slot-mx-min) - var(--mx-room)) * var(--control-inline, 1) - var(--mx)));
   }
 
   /* The row gap adds the extra for pulled slots, but a text slot doesn't
@@ -284,44 +361,53 @@
   }
 
   /* Each query is the one that hides the label, so the two always agree.
-     Outside a size container, neither applies. */
+     Outside a size container, neither applies. Then a slot next to the label
+     keeps its margin, so a control that shows only the slot stays even. */
   @variant @max-xs {
-    .ui-slot-frame > :where(.ui-slot-frame-text--show-xs) + &:where(.ui-slot-frame-slot--kind-text) {
+    .ui-slot-frame > :where(.ui-slot-frame-text--show-xs) + & {
       --text-cut-start: 0px;
+      --text-room-start: 0px;
     }
 
-    .ui-slot-frame > &:where(.ui-slot-frame-slot--kind-text):where(:has(+ .ui-slot-frame-text--show-xs)) {
+    .ui-slot-frame > &:where(:has(+ .ui-slot-frame-text--show-xs)) {
       --text-cut-end: 0px;
+      --text-room-end: 0px;
     }
   }
 
   @variant @max-sm {
-    .ui-slot-frame > :where(.ui-slot-frame-text--show-sm) + &:where(.ui-slot-frame-slot--kind-text) {
+    .ui-slot-frame > :where(.ui-slot-frame-text--show-sm) + & {
       --text-cut-start: 0px;
+      --text-room-start: 0px;
     }
 
-    .ui-slot-frame > &:where(.ui-slot-frame-slot--kind-text):where(:has(+ .ui-slot-frame-text--show-sm)) {
+    .ui-slot-frame > &:where(:has(+ .ui-slot-frame-text--show-sm)) {
       --text-cut-end: 0px;
+      --text-room-end: 0px;
     }
   }
 
   @variant @max-md {
-    .ui-slot-frame > :where(.ui-slot-frame-text--show-md) + &:where(.ui-slot-frame-slot--kind-text) {
+    .ui-slot-frame > :where(.ui-slot-frame-text--show-md) + & {
       --text-cut-start: 0px;
+      --text-room-start: 0px;
     }
 
-    .ui-slot-frame > &:where(.ui-slot-frame-slot--kind-text):where(:has(+ .ui-slot-frame-text--show-md)) {
+    .ui-slot-frame > &:where(:has(+ .ui-slot-frame-text--show-md)) {
       --text-cut-end: 0px;
+      --text-room-end: 0px;
     }
   }
 
   @variant @max-lg {
-    .ui-slot-frame > :where(.ui-slot-frame-text--show-lg) + &:where(.ui-slot-frame-slot--kind-text) {
+    .ui-slot-frame > :where(.ui-slot-frame-text--show-lg) + & {
       --text-cut-start: 0px;
+      --text-room-start: 0px;
     }
 
-    .ui-slot-frame > &:where(.ui-slot-frame-slot--kind-text):where(:has(+ .ui-slot-frame-text--show-lg)) {
+    .ui-slot-frame > &:where(:has(+ .ui-slot-frame-text--show-lg)) {
       --text-cut-end: 0px;
+      --text-room-end: 0px;
     }
   }
 }
