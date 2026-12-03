@@ -54,6 +54,11 @@
   --radius-3xl: calc(var(--radius) * 6);
   --radius-4xl: calc(var(--radius) * 8);
   --radius-full: calc(var(--radius) * infinity);
+
+  /* The font-adaptive weight: medium that grows to semibold as --contrast goes
+     from 0 to 100. Inline, the value reads --contrast on each element, so a
+     subtree with its own contrast gets its own weight. */
+  --font-weight-adaptive: calc(500 + var(--contrast, 0));
 }
 
 :root {

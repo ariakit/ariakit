@@ -17,6 +17,6 @@
 
 @utility ui-toc-link--selected-bold-true {
   @variant ui-selected {
-    @apply font-[calc(500+var(--contrast))];
+    @apply font-adaptive;
   }
 }

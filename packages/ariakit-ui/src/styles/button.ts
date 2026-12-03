@@ -80,6 +80,15 @@ export const button = cv({
     $hoverInk: 100,
     $focus: true,
     $active: true,
+    $weight(defaultValue, variants) {
+      // Text defaults to auto, so another value is the default of an extender.
+      if (defaultValue !== "auto") return defaultValue;
+      // Segments size to their text, so a heavier thumb would move the segments
+      // after it. Only a label with data-text turns heavier, because it keeps
+      // that width.
+      if (isSegmentedKind(variants.$kind)) return "normal";
+      return "adaptive";
+    },
     $lightnessOffset(defaultValue, variants) {
       if (defaultValue != null) return defaultValue;
       // An explicit lightness shift replaces the offset. The offset would add
@@ -144,13 +153,13 @@ export const button = cv({
  * A button label that truncates to one line by default.
  *
  * Set `data-text` to the label text to show the label of a selected, checked,
- * or current control in the button weight while the control uses a lighter
+ * or current control in the `adaptive` weight while the control uses a lighter
  * weight, as tabs and segments do. The label keeps the width of that heavier
  * text in advance, so the control keeps its size. Directly in a control, the
- * label centers its text in that width unless `$grow` is set. Weight and
- * alignment classes on the label apply in every state. A selected label with
- * `data-text` keeps the button weight over a weight class on the control, so a
- * weight above the button weight goes on the label.
+ * label centers its text in that width unless `$grow` is set. `$weight`, weight
+ * classes, and alignment classes on the label apply in every state. A selected
+ * label with `data-text` keeps the `adaptive` weight over `$weight` or a weight
+ * class on the control, so a heavier weight goes on the label.
  */
 export const buttonLabel = cv({
   extend: [controlLabel],

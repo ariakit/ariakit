@@ -282,21 +282,20 @@ export const tab = cv({
       // Tab kinds supply their own focus indicators. The button ring would
       // cross the folder seam and be clipped by the strip.
       const noRing = "ui-focus-visible:outline-none";
-      // Tabs size to their text, so a heavier selected tab would move the tabs
-      // after it. Only a label with data-text turns heavier, because it keeps
-      // that width. This sorts after the zero-specificity button weight, so it
-      // wins, and a weight class on the tab still wins over both.
-      const weight = "ui-base:font-normal";
-      if (value === "folder") return [tabFolder, noRing, weight];
+      if (value === "folder") return [tabFolder, noRing];
       if (value === "bevel") {
-        return [tabBox, noRing, weight, "ui-selected:ui-bevel-button"];
+        return [tabBox, noRing, "ui-selected:ui-bevel-button"];
       }
-      return [tabBox, noRing, weight];
+      return [tabBox, noRing];
     },
   },
   defaultVariants: {
     $kind: "folder",
     $layer: TABS_LAYER,
+    // Tabs size to their text, so a heavier selected tab would move the tabs
+    // after it. Only a label with data-text turns heavier, because it keeps
+    // that width.
+    $weight: "normal",
     // Flat and bevel tabs lift 1.5 steps, above the one-step hover state.
     // Folders use the same lightening as the panel.
     $selectedOffset(defaultValue, variants) {
