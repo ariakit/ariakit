@@ -229,18 +229,23 @@ function OptionalPropsSwitchCard({ role, mark }: OptionalSwitchCardProps) {
   );
 }
 
+interface SwitchRowProps {
+  label: string;
+  size?: "xl";
+}
+
 /**
  * A switch outside a checkbox field, at the end of a row whose label takes the
  * free space with its own margin.
  */
-function SwitchRow() {
+function SwitchRow({ label, size }: SwitchRowProps) {
   const id = useId();
   return (
     <div className="flex w-60 max-w-full items-center">
       <label htmlFor={id} className="me-auto">
-        Wi-Fi
+        {label}
       </label>
-      <Checkbox id={id} $mark="switch" defaultChecked />
+      <Checkbox id={id} $mark="switch" $size={size} defaultChecked />
     </div>
   );
 }
@@ -356,7 +361,7 @@ export default function CheckboxExamples() {
 
       <Example
         title="Bordered field"
-        description="A border or a background makes the row visible, so the field keeps its padding around the box and the label. Without them, the box sits at the field edge. A switch keeps about as much room from the label as a box."
+        description="A border or a background makes the row visible, so the field keeps its padding around the box and the label. Without them, the box sits at the field edge."
         code={`
           <CheckboxField $border defaultChecked>
             <CheckboxLabel>Accept the terms</CheckboxLabel>
@@ -1063,15 +1068,18 @@ export default function CheckboxExamples() {
 
       <Example
         title="Switch on its own"
-        description="A switch outside a field keeps the margins of the elements next to it, so a label can push it to the end of a row."
+        description="A switch outside a field keeps the margins of the elements next to it at any size, so a label can push it to the end of a row."
         code={`
           <div className="flex items-center">
-            <label htmlFor="wifi" className="me-auto">Wi-Fi</label>
-            <Checkbox id="wifi" $mark="switch" defaultChecked />
+            <label htmlFor="bluetooth" className="me-auto">Bluetooth</label>
+            <Checkbox id="bluetooth" $mark="switch" $size="xl" defaultChecked />
           </div>
         `}
       >
-        <SwitchRow />
+        <div className="grid gap-3">
+          <SwitchRow label="Wi-Fi" />
+          <SwitchRow label="Bluetooth" size="xl" />
+        </div>
       </Example>
 
       <Example

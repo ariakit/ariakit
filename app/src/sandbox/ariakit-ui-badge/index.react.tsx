@@ -360,7 +360,7 @@ export default function BadgeExamples() {
 
       <Example
         title="Trailing switch"
-        description="A switch after the label. It fills its box, so, like a box slot, it keeps a bit more room from the label than an icon."
+        description="A switch after the label is as far from the label as an icon."
         code={`
           <Badge render={<label />}>
             <BadgeLabel>Reduce motion</BadgeLabel>
