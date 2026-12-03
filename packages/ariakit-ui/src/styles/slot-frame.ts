@@ -26,16 +26,16 @@ export const slotFrame = cv({
   variants: {
     /**
      * Sets the gap between the element's content and its siblings. Side padding
-     * beyond `md`, from `$px` or `$balanceRoundEnds`, widens the room between a
-     * slot that moves into the side padding and the text next to it by the same
-     * amount. That room is also at least 0.8 of the room that text has at an
-     * end of the element, less `0.15em` for the blank space at the sides of
-     * icons and glyphs, so it stays in proportion in compact elements, such as
-     * badges. Each step moves this least room by `0.15em`. Text next to text,
-     * including text slots, keeps the room that it has with the `md` side
-     * padding. Text slots read this variant, so set the gap with it, not with a
-     * gap class. With `$p="none"`, `md` is `0.4375em`, the other steps are
-     * `0.15em` apart, and slots have no least room.
+     * beyond `md` widens the room between a slot that moves into the side
+     * padding and the text next to it by the same amount. That room is also at
+     * least 0.8 of the room that text has at an end of the element, including
+     * the room of a round end with `$balanceRoundEnds`, less `0.15em` for the
+     * blank space at the sides of icons and glyphs, so it stays in proportion
+     * in compact elements, such as badges. Each step moves this least room by
+     * `0.15em`. Text next to text, including text slots, keeps the room that it
+     * has with the `md` side padding. Text slots read this variant, so set the
+     * gap with it, not with a gap class. With `$p="none"`, `md` is `0.4375em`,
+     * the other steps are `0.15em` apart, and slots have no least room.
      * @default "md"
      */
     $gap: {
@@ -84,12 +84,12 @@ export const slotFrame = cv({
     },
     /**
      * Balances the space at round ends. Text next to a round end looks closer
-     * than its side padding, because the curve cuts the corners, so it moves
-     * in, and the `md` side padding widens toward `lg`. Slots stay where they
-     * are. Both grow with the area that the corners cut, so small corners get a
-     * little room, and a pill gets the most, with the `md` side padding as wide
-     * as `lg`. A frame taller than one line counts as rounder than it is. It's
-     * on by default with `$rounded="full"`, and in badges and segmented items.
+     * than its side padding, because the curve cuts the corners, so it moves in
+     * by the area that the corners cut, spread over the height. Slots and the
+     * side padding stay the same. Small corners get a little room, and a pill
+     * gets the most. A frame taller than one line counts as rounder than it is.
+     * It's on by default with `$rounded="full"`, and in badges and segmented
+     * items.
      */
     $balanceRoundEnds: "ui-slot-frame--balance-round-ends",
   },

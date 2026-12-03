@@ -88,15 +88,6 @@
   inherits: false;
 }
 
-/* The side padding that a round frame with $balanceRoundEnds adds to md,
-   which the side padding of a text frame reads. It doesn't inherit, so a text
-   frame inside reads its own. */
-@property --px-pill {
-  syntax: "<length>";
-  inherits: false;
-  initial-value: 0px;
-}
-
 @utility ui-slot-frame {
   display: flex;
   /* The gap steps are this far apart. The md gap is one step less than the
@@ -144,11 +135,6 @@
        frame with only slots keeps its shape. */
     --px-round: calc(var(--round-radius) * (1 - pi / 4) * var(--round-ratio));
     --side-room: calc(var(--px) + var(--px-round));
-    /* A rounder frame makes md wider by the same share of a pill, (r / R)², so
-       a pill makes it as wide as lg. It counts as side padding beyond md, so
-       the room after a slot grows with it. sm and the steps from lg up don't
-       change. */
-    --px-pill: calc(max(0px, (0.75 - var(--px-scale)) * (1lh - 1cap)) * clamp(0, (var(--px-scale) - 0.25) * 4, 1) * var(--round-ratio) * var(--round-ratio));
   }
 
   &:where(.ui-slot-frame--flush) {

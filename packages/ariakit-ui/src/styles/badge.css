@@ -32,10 +32,9 @@
 
   &:where(.ui-badge--round) {
     &.ui-badge {
-      /* A round count keeps compact side padding, so a single digit stays a
-         circle. The extra class wins over the values of the slot frame. */
+      /* A round count adds no room at its round ends, so a single digit stays
+         a circle. The extra class wins over the value of the slot frame. */
       --px-round: 0px;
-      --px-pill: 0px;
     }
 
     .ui-slot-frame-slot > &.ui-badge {
