@@ -457,7 +457,7 @@
 
 @utility ui-nav-link-label {
   :is(:where(.group\/control-content):has(> .ui-control-description) &) {
-    @apply ak-ink-100 font-[calc(500+var(--contrast))];
+    @apply ak-ink-100 font-adaptive;
   }
 
   :where(:is(.ui-nav.ui-nav--layout-horizontal > .ui-control, .ui-nav.ui-nav--layout-horizontal > .ui-nav-list > li > .ui-control)) & {

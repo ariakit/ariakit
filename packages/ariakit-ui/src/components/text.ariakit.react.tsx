@@ -20,6 +20,8 @@ export interface TextProps
  * @example
  * <Text $font="mono">v1.2.0</Text>
  * @example
+ * <Text $weight="semibold">3 items</Text>
+ * @example
  * <Text $text="success">Changes saved</Text>
  * @example
  * <Layer $layer="brand">

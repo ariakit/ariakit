@@ -15,14 +15,6 @@
       background-color: var(--ak-layer);
     }
   }
-
-  @variant ui-base {
-    /* Segments size to their text, so a heavier thumb would move the segments
-       after it. Only a label with data-text turns heavier, because it keeps
-       that width. This sorts after the zero-specificity button weight, so it
-       wins, and a weight class on the segment still wins over both. */
-    @apply font-normal;
-  }
 }
 
 @utility ui-segment--selected-shadow {

@@ -42,6 +42,25 @@ export type FontLeadingName = keyof typeof fontLeadingClasses;
 // classes and of a numeric $size reads first.
 const FONT_LEADING_CLASS = "ui-base:leading-(--font-leading)";
 
+// Zero specificity lets any weight class on the element win, whatever its
+// order. The adaptive weight comes from the --font-weight-adaptive token in
+// ui.css.
+const fontWeightClasses = {
+  auto: "",
+  thin: "ui-base:font-thin",
+  extralight: "ui-base:font-extralight",
+  light: "ui-base:font-light",
+  normal: "ui-base:font-normal",
+  medium: "ui-base:font-medium",
+  semibold: "ui-base:font-semibold",
+  bold: "ui-base:font-bold",
+  extrabold: "ui-base:font-extrabold",
+  black: "ui-base:font-black",
+  adaptive: "ui-base:font-adaptive",
+};
+
+export type FontWeightName = keyof typeof fontWeightClasses;
+
 function isFontSizeName(value: unknown): value is FontSizeName {
   if (typeof value !== "string") return false;
   return Object.hasOwn(fontSizeClasses, value);
@@ -50,6 +69,11 @@ function isFontSizeName(value: unknown): value is FontSizeName {
 function isFontLeadingName(value: unknown): value is FontLeadingName {
   if (typeof value !== "string") return false;
   return Object.hasOwn(fontLeadingClasses, value);
+}
+
+function isFontWeightName(value: unknown): value is FontWeightName {
+  if (typeof value !== "string") return false;
+  return Object.hasOwn(fontWeightClasses, value);
 }
 
 /**
@@ -362,6 +386,26 @@ export const text = cv({
       return getFontLeadingClass(value);
     },
     /**
+     * Sets the font weight. Named weights use the Tailwind font weight scale,
+     * so `semibold` has the weight of `font-semibold`. `adaptive` is `medium`
+     * at no contrast and grows to `semibold` as `--contrast` goes to `100`, so
+     * the text gets heavier in high contrast mode. Buttons use it. A number
+     * from `1` to `1000` is a weight, such as `450`. It has zero specificity,
+     * so a weight class or rule on the element, from the caller or an extender,
+     * wins over it. `auto`, the default, inherits the weight.
+     */
+    $weight(value?: FontWeightName | number) {
+      if (isFontWeightName(value)) return fontWeightClasses[value];
+      if (typeof value !== "number") return;
+      if (!Number.isFinite(value)) return;
+      if (value < 1) return;
+      if (value > 1000) return;
+      return {
+        class: "ui-base:font-[weight:var(--font-weight)]",
+        style: { "--font-weight": `${value}` },
+      };
+    },
+    /**
      * Sets the base text color. `true` adapts the parent layer color to meet
      * WCAG AA contrast; a color sets the base explicitly. `false` disables the
      * text system. Other text variants adjust this color. A variant that emits
@@ -393,6 +437,7 @@ export const text = cv({
     $font: "auto",
     $size: "auto",
     $leading: "auto",
+    $weight: "auto",
     $text(defaultValue, variants) {
       if (defaultValue != null) return defaultValue;
       // A color modifier needs the adaptive color to take effect. The font

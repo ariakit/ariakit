@@ -18,9 +18,6 @@
   }
 
   @variant ui-base {
-    /* Map the 0–100 contrast scale to font weights 500–600. Zero specificity
-       lets a weight class on the button win, whatever its order. */
-    @apply font-[calc(500+var(--contrast))];
     /* Zero specificity lets a plain cursor utility replace the pointer,
        whatever the order that Tailwind gives the two rules. */
     cursor: pointer;
@@ -32,7 +29,7 @@
     @variant before {
       /* A zero-height copy of data-text at the selected weight sets the label
          width, so the control keeps its size when it becomes selected. */
-      @apply content-[attr(data-text)] font-[calc(500+var(--contrast))];
+      @apply content-[attr(data-text)] font-adaptive;
       display: block;
       height: 0;
       overflow: hidden;
@@ -43,7 +40,7 @@
       @variant ui-base {
         /* Zero specificity lets a weight class on the label win in every
            state. */
-        @apply font-[calc(500+var(--contrast))];
+        @apply font-adaptive;
       }
     }
   }

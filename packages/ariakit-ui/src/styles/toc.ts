@@ -113,7 +113,7 @@ export const tocLink = cv({
     // Stays a class to come after the --tw-font-weight of `navLink`, which it
     // replaces.
     $parentBold:
-      "[li:has(>.ui-nav-list_[aria-current]:not([aria-current=''],[aria-current=false]))>&]:font-[calc(500+var(--contrast))]",
+      "[li:has(>.ui-nav-list_[aria-current]:not([aria-current=''],[aria-current=false]))>&]:font-adaptive",
   },
   defaultVariants: {
     // The guide, bar, and marker pieces sit inside the link, so press scaling
