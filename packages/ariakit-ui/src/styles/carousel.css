@@ -472,7 +472,7 @@
 }
 
 @utility ui-carousel-tab {
-  @apply size-5;
+  @apply size-6;
   align-items: center;
   justify-content: center;
 
