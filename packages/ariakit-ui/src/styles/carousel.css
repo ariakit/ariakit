@@ -477,7 +477,11 @@
   justify-content: center;
 
   @variant before {
-    @apply size-2 transition-[width,opacity];
+    /* The dot has the size of the selected dot, and the other dots scale down
+       to 8px. A transform grows the dot smoothly from its center, and the
+       selected dot shows at its own size. */
+    @apply size-3 transition-[scale,opacity];
+    scale: calc(2 / 3);
     border-radius: calc(var(--radius) * infinity);
     background-color: currentcolor;
     opacity: 0.4;
@@ -485,7 +489,7 @@
 
   @variant ui-selected {
     @variant before {
-      width: --spacing(4);
+      scale: 1;
       opacity: 1;
     }
   }
