@@ -1,5 +1,5 @@
 import type { AnyObject } from "@ariakit/utils";
-import spawn from "cross-spawn";
+import { spawnSync } from "cross-spawn";
 import type { UpdateItem } from "@/updates.ts";
 import updates from "@/updates.ts";
 
@@ -15,7 +15,7 @@ function getReleaseUpdates() {
     return releasesCache;
   }
   try {
-    const response = spawn.sync("pnpm", [
+    const response = spawnSync("pnpm", [
       "view",
       "@ariakit/react",
       "versions",

@@ -48,11 +48,10 @@
   "devDependencies": {
     "@ariakit/scripts": "workspace:*",
     "@ariakit/test": "workspace:*",
-    "@changesets/apply-release-plan": "8.1.1",
-    "@changesets/cli": "3.0.3",
-    "@changesets/types": "7.0.0",
+    "@changesets/apply-release-plan": "8.2.0",
+    "@changesets/cli": "3.1.0",
+    "@changesets/types": "7.1.0",
     "@testing-library/jest-dom": "8.0.0",
-    "@types/cross-spawn": "6.0.6",
     "@types/fs-extra": "11.0.4",
     "@types/node": "24.19.4",
     "@types/react": "19.3.3",
@@ -62,19 +61,19 @@
     "chalk": "6.0.1",
     "chokidar": "6.0.0",
     "cross-env": "10.1.0",
-    "cross-spawn": "7.0.6",
+    "cross-spawn": "8.0.0",
     "fs-extra": "11.4.1",
-    "glob": "14.0.6",
+    "glob": "15.0.0",
     "happy-dom": "21.0.4",
     "jsdom": "31.0.1",
     "lefthook": "2.2.4",
     "open-cli": "9.0.0",
-    "oxfmt": "0.80.0",
-    "oxlint": "1.95.0",
+    "oxfmt": "0.81.0",
+    "oxlint": "1.96.0",
     "oxlint-plugin-comment-reflow": "0.2.1",
     "oxlint-tailwindcss": "1.17.2",
     "oxlint-tsgolint": "7.0.2009",
-    "pkg-pr-new": "0.0.94",
+    "pkg-pr-new": "0.0.95",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "rimraf": "6.1.4",
@@ -92,9 +91,9 @@
   "devEngines": {
     "runtime": {
       "name": "node",
-      "version": "26.13.1",
+      "version": "26.14.0",
       "onFail": "download"
     }
   },
-  "packageManager": "pnpm@12.23.0"
+  "packageManager": "pnpm@12.25.1"
 }

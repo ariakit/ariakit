@@ -26,13 +26,16 @@ export const slotFrame = cv({
   variants: {
     /**
      * Sets the gap between the element's content and its siblings. Side padding
-     * beyond `md`, from `$px` or `$balanceRoundEnds`, widens the room between a
-     * slot that moves into the side padding and the text next to it by the same
-     * amount. Text next to text, including text slots, keeps the room that it
-     * has with the `md` side padding. Text that `$balanceRoundEnds` moves in at
-     * a round end changes neither room. Text slots read this variant, so set
-     * the gap with it, not with a gap class. With `$p="none"`, `md` is
-     * `0.4375em`, and the other steps are `0.15em` apart.
+     * beyond `md` widens the room between a slot that moves into the side
+     * padding and the text next to it by the same amount. That room is also at
+     * least 0.8 of the room that text has at an end of the element, including
+     * the room of a round end with `$balanceRoundEnds`, less `0.15em` for the
+     * blank space at the sides of icons and glyphs, so it stays in proportion
+     * in compact elements, such as badges. Each step moves this least room by
+     * `0.15em`. Text next to text, including text slots, keeps the room that it
+     * has with the `md` side padding. Text slots read this variant, so set the
+     * gap with it, not with a gap class. With `$p="none"`, `md` is `0.4375em`,
+     * the other steps are `0.15em` apart, and slots have no least room.
      * @default "md"
      */
     $gap: {
@@ -81,12 +84,12 @@ export const slotFrame = cv({
     },
     /**
      * Balances the space at round ends. Text next to a round end looks closer
-     * than its side padding, because the curve cuts the corners, so it moves
-     * in, and the `md` side padding widens toward `lg`. Slots stay where they
-     * are. Both grow with the area that the corners cut, so small corners get a
-     * little room, and a pill gets the most, with the `md` side padding as wide
-     * as `lg`. A frame taller than one line counts as rounder than it is. It's
-     * on by default with `$rounded="full"`, and in badges and segmented items.
+     * than its side padding, because the curve cuts the corners, so it moves in
+     * by the area that the corners cut, spread over the height. Slots and the
+     * side padding stay the same. Small corners get a little room, and a pill
+     * gets the most. A frame taller than one line counts as rounder than it is.
+     * It's on by default with `$rounded="full"`, and in badges and segmented
+     * items.
      */
     $balanceRoundEnds: "ui-slot-frame--balance-round-ends",
   },
@@ -197,16 +200,17 @@ export const slotFrameSlot = cv({
     // margin.
     // Stays a class, so that the margin of `ui-combobox-select-arrow` still
     // comes after it and replaces it.
-    "mx-(--mx,0px)",
+    "mx-(--mx-inline,var(--mx,0px))",
   ],
   variants: {
     /** Sets the slot size. */
     $size: slotSizeClasses,
     /**
      * Sets horizontal spacing around the slot. Named values adjust sibling
-     * elements, so wrap adjacent text in a label. `closeGap` reduces the gap;
-     * `auto` places the margin on a container-sized slot. Vertical cards remove
-     * these margins.
+     * elements, so wrap adjacent text in a label. `closeGap` reduces the gap,
+     * also below the least room that `$gap` keeps next to text; `auto` places
+     * the margin on a container-sized slot. Vertical cards remove these
+     * margins.
      */
     $mx: {
       // The start margin of the next sibling replaces its own, so it keeps what
@@ -216,31 +220,46 @@ export const slotFrameSlot = cv({
       // Add the far-side overflow of oversized icons to the label gap. Tailwind
       // emits me-* after mx-*, so this margin wins. Stays a class to come after
       // the margin of `controlFieldErrorIcon`, which it replaces.
-      auto: "me-[calc(var(--mx)+max(0px,(var(--size,1lh)-1lh)/2)*var(--slot-pull,1)*var(--control-inline,1))]",
+      auto: "me-[calc(var(--mx)+var(--text-room-end)+max(0px,(var(--size,1lh)-1lh)/2)*var(--slot-pull,1)*var(--control-inline,1))]",
       // Stays a class to keep its order with the classes of the elements that
       // it styles.
       closeGap:
         "[&+*]:ms-[calc(var(--text-cut-start,0px)+var(--spacing)*-1*var(--control-inline,1))] [*:has(+&)]:me-[calc(var(--spacing)*-1*var(--control-inline,1))]",
-      // Only a slot frame sets --gap-step, so the steps that read it apply only
-      // in one. Elsewhere, the margin would be invalid and reset the margin of
-      // the sibling, such as the label of a switch on its own. Stays a class to
-      // keep its order with the classes of the elements that it styles.
-      xs: "[:where(.ui-slot-frame)_&+*]:ms-[calc(var(--text-cut-start,0px)+var(--gap-step)*-1*var(--control-inline,1))] [:where(.ui-slot-frame)_*:has(+&)]:me-[calc(var(--gap-step)*-1*var(--control-inline,1))]",
-      // Stays a class to keep its order with the classes of the elements that
-      // it styles.
-      sm: "[:where(.ui-slot-frame)_&+*]:ms-[calc(var(--text-cut-start,0px)+var(--gap-step)*-1*var(--control-inline,1))] [:where(.ui-slot-frame)_*:has(+&)]:me-[calc(var(--gap-step)*-1*var(--control-inline,1))]",
+      xs: [
+        "ui-slot-frame-slot--mx-xs",
+        // Only a slot frame sets --gap-step, so the steps that read it apply
+        // only in one. Elsewhere, the margin would be invalid and reset the
+        // margin of the sibling, such as the label of a switch on its own.
+        // Stays a class to keep its order with the classes of the elements that
+        // it styles.
+        "[:where(.ui-slot-frame)_&+*]:ms-[calc(var(--text-cut-start,0px)+var(--gap-step)*-1*var(--control-inline,1))] [:where(.ui-slot-frame)_*:has(+&)]:me-[calc(var(--gap-step)*-1*var(--control-inline,1))]",
+      ],
+      sm: [
+        "ui-slot-frame-slot--mx-sm",
+        // Stays a class to keep its order with the classes of the elements that
+        // it styles.
+        "[:where(.ui-slot-frame)_&+*]:ms-[calc(var(--text-cut-start,0px)+var(--gap-step)*-1*var(--control-inline,1))] [:where(.ui-slot-frame)_*:has(+&)]:me-[calc(var(--gap-step)*-1*var(--control-inline,1))]",
+      ],
       md: "",
       lg: "",
-      // Stays a class to keep its order with the classes of the elements that
-      // it styles.
-      xl: "[:where(.ui-slot-frame)_&+*]:ms-[calc(var(--text-cut-start,0px)+var(--gap-step)*var(--control-inline,1))] [:where(.ui-slot-frame)_*:has(+&)]:me-[calc(var(--gap-step)*var(--control-inline,1))]",
-      // Stays a class to keep its order with the classes of the elements that
-      // it styles.
-      "2xl":
+      xl: [
+        "ui-slot-frame-slot--mx-xl",
+        // Stays a class to keep its order with the classes of the elements that
+        // it styles.
+        "[:where(.ui-slot-frame)_&+*]:ms-[calc(var(--text-cut-start,0px)+var(--gap-step)*var(--control-inline,1))] [:where(.ui-slot-frame)_*:has(+&)]:me-[calc(var(--gap-step)*var(--control-inline,1))]",
+      ],
+      "2xl": [
+        "ui-slot-frame-slot--mx-2xl",
+        // Stays a class to keep its order with the classes of the elements that
+        // it styles.
         "[&+*]:ms-[calc(var(--text-cut-start,0px)+var(--py)*var(--control-inline,1))] [*:has(+&)]:me-[calc(var(--py)*var(--control-inline,1))]",
-      // Stays a class to keep its order with the classes of the elements that
-      // it styles.
-      full: "[&+*]:ms-[calc(var(--text-cut-start,0px)+1cap*var(--control-inline,1))] [*:has(+&)]:me-[calc(1cap*var(--control-inline,1))]",
+      ],
+      full: [
+        "ui-slot-frame-slot--mx-full",
+        // Stays a class to keep its order with the classes of the elements that
+        // it styles.
+        "[&+*]:ms-[calc(var(--text-cut-start,0px)+1cap*var(--control-inline,1))] [*:has(+&)]:me-[calc(1cap*var(--control-inline,1))]",
+      ],
     },
     /**
      * Sets the radius from a named step, CSS length, or expression. `auto`
@@ -278,10 +297,6 @@ export const slotFrameSlot = cv({
         // Stays a class to keep its order with the classes of the elements that
         // it styles.
         "*:[--slot-pull:initial]",
-        // Adds what the slot gives back next to text to the slot margin. Stays
-        // a class to come after the slot margin, which it replaces, and before
-        // caller margins.
-        "mx-(--mx-inline,var(--mx,0px))",
       ],
     },
     /** Sets the slot to be a square. */

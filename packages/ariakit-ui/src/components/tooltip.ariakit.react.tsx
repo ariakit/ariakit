@@ -278,8 +278,8 @@ export interface TooltipTextProps
 
 /**
  * Renders the tooltip text beside its slots. Inline elements, such as `strong`,
- * stay on its lines, and a line-tall slot sits as far from it as from the side
- * of the tooltip. `Tooltip` renders its `text` in it.
+ * stay on its lines, and a line-tall slot sits at least as far from it as from
+ * the side of the tooltip. `Tooltip` renders its `text` in it.
  * @example
  * <TooltipPopover>
  *   <TooltipSlot>

@@ -35,10 +35,10 @@ export const badge = cv({
      */
     $kind: { tint: "", solid: "" },
     /**
-     * Keeps a short count round. Its round ends add no room, and `md` doesn't
-     * widen to `lg`, so a single digit stays a circle. In a slot, the side
-     * padding also follows the slot height, so longer text gets less of it.
-     * There, a raw `$px` length overrides it, and a named `$px` has no effect.
+     * Keeps a short count round. Its round ends add no room, so a single digit
+     * stays a circle. In a slot, the side padding also follows the slot height,
+     * so longer text gets less of it. There, a raw `$px` length overrides it,
+     * and a named `$px` has no effect.
      */
     $round: "ui-badge--round",
   },
@@ -135,7 +135,7 @@ export const badge = cv({
         // would sit outside the fill. --slot-height is a registered length that
         // keeps the font of the slot, and 1lh and 1cap follow the badge.
         "[.ui-slot-frame-slot>&]:[--py:max(0px,calc((var(--slot-height)-1lh)/2))]",
-        "[.ui-slot-frame-slot>&]:[--px:max(0px,calc((var(--slot-height)-1lh)/2+(1lh-1cap)*var(--px-scale)+var(--px-pill)))]",
+        "[.ui-slot-frame-slot>&]:[--px:max(0px,calc((var(--slot-height)-1lh)/2+(1lh-1cap)*var(--px-scale)))]",
       ]);
     }
     if (variants.$kind === "solid") return;
