@@ -229,6 +229,27 @@ function OptionalPropsSwitchCard({ role, mark }: OptionalSwitchCardProps) {
   );
 }
 
+interface SwitchRowProps {
+  label: string;
+  size?: "xl";
+}
+
+/**
+ * A switch outside a checkbox field, at the end of a row whose label takes the
+ * free space with its own margin.
+ */
+function SwitchRow({ label, size }: SwitchRowProps) {
+  const id = useId();
+  return (
+    <div className="flex w-60 max-w-full items-center">
+      <label htmlFor={id} className="me-auto">
+        {label}
+      </label>
+      <Checkbox id={id} $mark="switch" $size={size} defaultChecked />
+    </div>
+  );
+}
+
 export default function CheckboxExamples() {
   return (
     <ExampleGrid>
@@ -345,11 +366,19 @@ export default function CheckboxExamples() {
           <CheckboxField $border defaultChecked>
             <CheckboxLabel>Accept the terms</CheckboxLabel>
           </CheckboxField>
+          <CheckboxField $border $mark="switch" defaultChecked>
+            <CheckboxLabel>Wi-Fi</CheckboxLabel>
+          </CheckboxField>
         `}
       >
-        <CheckboxField $border defaultChecked>
-          <CheckboxLabel>Accept the terms</CheckboxLabel>
-        </CheckboxField>
+        <div className="flex flex-wrap items-start gap-3">
+          <CheckboxField $border defaultChecked>
+            <CheckboxLabel>Accept the terms</CheckboxLabel>
+          </CheckboxField>
+          <CheckboxField $border $mark="switch" defaultChecked>
+            <CheckboxLabel>Wi-Fi</CheckboxLabel>
+          </CheckboxField>
+        </div>
       </Example>
 
       <Example
@@ -1034,6 +1063,22 @@ export default function CheckboxExamples() {
               {size}
             </label>
           ))}
+        </div>
+      </Example>
+
+      <Example
+        title="Switch on its own"
+        description="A switch outside a field keeps the margins of the elements next to it at any size, so a label can push it to the end of a row."
+        code={`
+          <div className="flex items-center">
+            <label htmlFor="bluetooth" className="me-auto">Bluetooth</label>
+            <Checkbox id="bluetooth" $mark="switch" $size="xl" defaultChecked />
+          </div>
+        `}
+      >
+        <div className="grid gap-3">
+          <SwitchRow label="Wi-Fi" />
+          <SwitchRow label="Bluetooth" size="xl" />
         </div>
       </Example>
 
