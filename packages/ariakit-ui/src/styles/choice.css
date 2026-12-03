@@ -176,9 +176,16 @@
 
   &:where(.ui-choice--mark-dot) {
     @variant after {
-      @apply size-[calc((var(--size)-2*var(--border-width))*0.5)];
+      @apply size-(--choice-dot-size);
       /* The fill changes at once, and the bullet grows from the center. */
       @apply scale-0;
+      --choice-dot-inner: calc(var(--size) - 2 * var(--border-width));
+      /* The bullet is about half of the inner box. The browser rounds each
+         edge of the bullet to a device pixel, so a gap of half a pixel moves
+         it off center. A whole-pixel gap keeps both sides equal. */
+      --choice-dot-size: calc(
+        var(--choice-dot-inner) - 2 * round(var(--choice-dot-inner) / 4, 1px)
+      );
       border-radius: calc(var(--radius) * infinity);
       /* Like the check, the bullet takes the fill's readable text color, so it
          keeps its contrast against the box in checked and disabled states. */
