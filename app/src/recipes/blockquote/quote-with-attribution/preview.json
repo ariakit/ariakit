@@ -1,0 +1,4 @@
+{
+  "title": "Quote with Attribution",
+  "description": "A Blockquote with two paragraphs inside a BlockquoteFigure, followed by a BlockquoteCaption with the name of the author and the title of the work in a cite element. The caption sits outside the blockquote, so the name is not part of the quoted words, and it lines up with the text after the bar. Use it whenever a quote names its person or source; use the root Blockquote when the text around it already names the source."
+}

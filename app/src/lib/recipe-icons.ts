@@ -28,6 +28,7 @@ import {
   SquareDashed,
   TableOfContents,
   TextCursorInput,
+  TextQuote,
 } from "lucide-react";
 
 /**
@@ -54,6 +55,7 @@ export const recipeIcons = {
   "square-dashed": SquareDashed,
   "table-of-contents": TableOfContents,
   "text-cursor-input": TextCursorInput,
+  "text-quote": TextQuote,
 } satisfies Record<string, LucideIcon>;
 
 export type RecipeIcon = keyof typeof recipeIcons;

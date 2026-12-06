@@ -1,4 +1,5 @@
 import { Badge, BadgeLabel } from "@ariakit/ui/components/badge.ariakit.react";
+import { Blockquote } from "@ariakit/ui/components/blockquote.ariakit.react";
 import {
   Button,
   ButtonSlot,
@@ -36,7 +37,6 @@ import {
   SlotFrameSlot,
   SlotFrameText,
 } from "@ariakit/ui/components/slot-frame.ariakit.react";
-import { Text } from "@ariakit/ui/components/text.ariakit.react";
 import { BookOpen, Calendar, CircleUser, Hexagon } from "lucide-react";
 import { useState } from "react";
 
@@ -71,7 +71,7 @@ export default function Example() {
           <Badge className="w-fit">
             <BadgeLabel>Engineering</BadgeLabel>
           </Badge>
-          <Heading className="text-4xl">
+          <Heading id="article-title" className="text-4xl">
             Designing calm interfaces for long reads
           </Heading>
           <p className="ak-ink-70 flex flex-wrap items-center gap-x-4 gap-y-1">
@@ -84,7 +84,8 @@ export default function Example() {
             <span>6 min read</span>
           </p>
         </ShellMainIntro>
-        <ShellMainBody>
+        {/* The title is in the intro, so it names the article. */}
+        <ShellMainBody render={<article aria-labelledby="article-title" />}>
           <HeadingLevel level={2}>
             <Prose className={readingMode ? "text-lg leading-8" : undefined}>
               <p>{articleParagraphs[0]}</p>
@@ -112,14 +113,18 @@ export default function Example() {
               <p>{articleParagraphs[4]}</p>
             </Prose>
             <ShellPopout>
-              <Text
-                $text="brand"
-                render={<blockquote />}
-                className="block text-balance border-l-2 py-1 pl-6 text-2xl font-medium italic"
+              {/* A pull quote repeats words from the article, so it is an
+                  aside, not a quote from another source. Inside the article, it
+                  is not a landmark. */}
+              <Blockquote
+                render={<aside />}
+                $edge="brand"
+                $size={1.5}
+                $weight="medium"
+                className="text-balance italic"
               >
-                "Good reading design gets out of the way and lets the words do
-                the work."
-              </Text>
+                <p>{pullQuote}</p>
+              </Blockquote>
             </ShellPopout>
             <Prose className={readingMode ? "text-lg leading-8" : undefined}>
               <Heading id="keep-reading">Keep reading</Heading>
@@ -208,9 +213,12 @@ const relatedPosts = [
   { title: "Dark mode without surprises", category: "Color", minutes: 6 },
 ];
 
+const pullQuote =
+  "Calm does not mean empty. It means every element earns its place.";
+
 const articleParagraphs = [
   "Most interfaces compete for attention. A reading screen should do the opposite. When the chrome is quiet, the eye stays on the sentence, and the page feels like a page instead of a dashboard.",
-  "Calm does not mean empty. It means every element earns its place. A header that blurs over the text, a footer that does not draw a line, and a sidebar that appears only when the screen is wide enough to hold it.",
+  `${pullQuote} A header that blurs over the text, a footer that does not draw a line, and a sidebar that appears only when the screen is wide enough to hold it.`,
   "A line of text should fit about seventy characters. Narrower columns make the reader turn lines too often, and wider columns make it hard to find the start of the next one. Start with the width, then choose the type size and the leading.",
   "Contrast is a tool, not a decoration. Body text needs strong contrast against the page. Secondary labels can step back a little, but never so far that they disappear for readers in bright rooms or on cheap screens.",
   "Motion should respond to a request, not announce itself. Scrolling should land on a heading without a bounce, and the table of contents should follow the reader without flickering. When in doubt, remove the animation and check the page again.",

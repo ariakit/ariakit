@@ -1,0 +1,4 @@
+{
+  "title": "Testimonial Cards in a Grid",
+  "description": "A list of two customer quotes where each BlockquoteFigure is a card with $lighten, $border, $rounded, and $p, holding a Blockquote without a bar and a BlockquoteCaption. The caption holds a SlotFrame whose box slot spans the name and the role, so the Avatar is two text rows tall and stays at the top when the role wraps. The cards stack in one column and sit side by side through a named container query. Use it for testimonials on marketing and pricing pages; use Quote with Attribution for a quote inside an article."
+}

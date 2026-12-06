@@ -16,6 +16,7 @@
 /* Each style recipe CSS file comes after the files that its first comment
    lists, whose custom variants it can use. */
 @import "@ariakit/ui/styles/active.css";
+@import "@ariakit/ui/styles/blockquote.css";
 @import "@ariakit/ui/styles/check-mark.css";
 @import "@ariakit/ui/styles/code.css";
 @import "@ariakit/ui/styles/glider.css";
