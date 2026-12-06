@@ -434,6 +434,32 @@ withFramework(import.meta.dirname, async ({ query, test }) => {
     test.expect(getLargestGap(toDay, getTrail)).toBeLessThan(0.5);
   });
 
+  // Groups of each kind, with the two items after the selected item. The box
+  // travels the same way to both, along the axis of the group.
+  const longTaskGroups = [
+    {
+      name: "Glider",
+      kind: "radios",
+      role: "radio",
+      items: ["Grid", "Board"],
+      axis: "x",
+    },
+    {
+      name: "Tabs",
+      kind: "tabs",
+      role: "tab",
+      items: ["Week", "Month"],
+      axis: "x",
+    },
+    {
+      name: "Vertical navigation",
+      kind: "navigation links",
+      role: "link",
+      items: ["Components", "Styling"],
+      axis: "y",
+    },
+  ] as const;
+
   // The browser can report the start of a travel a frame or more after it
   // starts on the compositor, so the long task comes one or two frames after
   // the click.
@@ -441,92 +467,130 @@ withFramework(import.meta.dirname, async ({ query, test }) => {
     [1, "one frame"],
     [2, "two frames"],
   ] as const) {
-    test(`starts a new travel from where the box shows after a long task ${label} after a click`, async ({
-      q,
-    }) => {
-      // The very slow travel keeps the box short of Grid after the long task,
-      // so a catch-up that counted the long task twice would show.
-      await q
-        .combobox(/^Travel time/)
-        .selectOption({ label: "Very slow (3s)" });
-      // The box is presentation, so this probe reads it from the DOM. The
-      // travel to Grid runs on the compositor while a long task, such as a
-      // render, holds the page at the frame before it. Board is past Grid, so
-      // the box keeps going the same way.
-      const places = await q.article("Glider").evaluate(
-        async (node, { frames, longTask }) => {
-          const getRadio = (value: string) =>
-            node.querySelector<HTMLInputElement>(`input[value="${value}"]`);
-          const box = node.querySelector(
-            '.ui-glider-box[data-selected="true"]',
-          );
-          const grid = getRadio("Grid")?.closest(".ui-control");
-          const board = getRadio("Board")?.closest(".ui-control");
-          if (!box || !grid || !board) return null;
-          const getLeft = (element: Element) =>
-            element.getBoundingClientRect().left;
-          // The glider moves the box in a microtask after a click, and a frame
-          // shows after its callbacks, so each read waits for a task after a
-          // frame.
-          const afterPaint = () =>
-            new Promise((resolve) => {
-              requestAnimationFrame(() => setTimeout(resolve));
-            });
-          const start = getLeft(box);
-          getRadio("Grid")?.click();
-          const clickedAt = performance.now();
-          await afterPaint();
-          const shownAt = performance.now();
-          for (let frame = 1; frame < frames; frame++) {
+    for (const { name, kind, role, items, axis } of longTaskGroups) {
+      test(`starts a new travel from where the box shows after a long task ${label} after a click on ${kind}`, async ({
+        q,
+      }) => {
+        // The very slow travel keeps the box short of the first item after the
+        // long task, so a catch-up that counted the long task twice would show.
+        await q
+          .combobox(/^Travel time/)
+          .selectOption({ label: "Very slow (3s)" });
+        const article = q.article(name);
+        const [firstLabel, secondLabel] = items;
+        const firstItem = query(article)[role](firstLabel);
+        const secondItem = query(article)[role](secondLabel);
+        const [first, second] = await Promise.all([
+          firstItem.elementHandle(),
+          secondItem.elementHandle(),
+        ]);
+        // The box is presentation, so this probe reads it from the DOM. The
+        // travel to the first item runs on the compositor while a long task,
+        // such as a render, holds the page at the frame before it. The second
+        // item is past the first one, so the box keeps going the same way.
+        const places = await article.evaluate(
+          async (node, { first, second, axis, frames, longTask }) => {
+            const box = node.querySelector(
+              '.ui-glider-box[data-selected="true"]',
+            );
+            // The items come from this document, so they share its realm.
+            if (!(first instanceof HTMLElement)) return null;
+            if (!(second instanceof HTMLElement)) return null;
+            const firstControl = first.closest(".ui-control");
+            const secondControl = second.closest(".ui-control");
+            if (!box) return null;
+            if (!firstControl) return null;
+            if (!secondControl) return null;
+            const getPlace = (element: Element) => {
+              const rect = element.getBoundingClientRect();
+              return axis === "x" ? rect.left : rect.top;
+            };
+            // The glider moves the box in a microtask after a click, and a
+            // frame shows after its callbacks, so each read waits for a task
+            // after a frame.
+            const afterPaint = () =>
+              new Promise((resolve) => {
+                requestAnimationFrame(() => setTimeout(resolve));
+              });
+            const start = getPlace(box);
+            // A click can come right after a frame, such as while the hover box
+            // travels. Safari then still has the time of that frame on its
+            // timeline, and the travel must still show on the next frame.
             await afterPaint();
-          }
-          const blockStart = performance.now();
-          while (performance.now() - blockStart < longTask) {
-            // A long task.
-          }
-          getRadio("Board")?.click();
-          const changedAt = performance.now();
-          await afterPaint();
-          const next = getLeft(box);
-          const readAt = performance.now();
-          return {
-            start,
-            grid: getLeft(grid),
-            board: getLeft(board),
-            next,
-            times: { clickedAt, shownAt, changedAt, readAt },
-          };
-        },
-        { frames, longTask: LONG_TASK },
-      );
-      if (!places) {
-        throw new Error("The glider has no selected box");
-      }
-      // The new travel starts where the box shows after the long task, not
-      // where the page last drew it, which would show the box go back. It
-      // doesn't start where the box would show after twice the long task
-      // either, near Grid. The upper bound is halfway between these two places
-      // at the click on Board, plus the move of the new travel to Board from
-      // there until the read. A slow frame before the read raises the bound
-      // with the box.
-      const { clickedAt, changedAt, readAt } = places.times;
-      const distance = places.grid - places.start;
-      const progress = (places.next - places.start) / distance;
-      const range = getLongTaskRange(places.times, VERY_SLOW_TRAVEL);
-      const atChange =
-        (getTravelProgress(changedAt - clickedAt, VERY_SLOW_TRAVEL) +
-          getTravelProgress(
-            changedAt - clickedAt + LONG_TASK,
-            VERY_SLOW_TRAVEL,
-          )) /
-        2;
-      const toBoard = (places.board - places.start) / distance - atChange;
-      const max =
-        atChange +
-        getTravelProgress(readAt - changedAt, VERY_SLOW_TRAVEL) * toBoard;
-      test.expect(progress).toBeGreaterThan(range.min);
-      test.expect(progress).toBeLessThan(max);
-    });
+            first.click();
+            const clickedAt = performance.now();
+            await afterPaint();
+            const shownAt = performance.now();
+            for (let frame = 1; frame < frames; frame++) {
+              await afterPaint();
+            }
+            const blockStart = performance.now();
+            while (performance.now() - blockStart < longTask) {
+              // A long task.
+            }
+            second.click();
+            const changedAt = performance.now();
+            await afterPaint();
+            const next = getPlace(box);
+            // The new travel of the box, which can still wait for its start.
+            const travel = box
+              .closest(".ui-glider-mover")
+              ?.getAnimations()
+              .find((animation) => {
+                if (!("transitionProperty" in animation)) return false;
+                return animation.transitionProperty === "translate";
+              });
+            const travelTime =
+              typeof travel?.currentTime === "number" ? travel.currentTime : 0;
+            const readAt = performance.now();
+            return {
+              start,
+              first: getPlace(firstControl),
+              second: getPlace(secondControl),
+              next,
+              travelTime,
+              times: { clickedAt, shownAt, changedAt, readAt },
+            };
+          },
+          { first, second, axis, frames, longTask: LONG_TASK },
+        );
+        if (!places) {
+          throw new Error("The glider has no selected box");
+        }
+        // The new travel starts where the box shows after the long task, not
+        // where the page last drew it, which would show the box go back. It
+        // doesn't start where the box would show after twice the long task
+        // either, near the first item. Each bound is halfway to one of these
+        // places at the second click, and then moves toward the second item
+        // with the progress of the new travel at the read, as a box from there
+        // would. A new travel that still waits for its start, as in Chrome and
+        // Firefox, leaves the bounds where they were at the second click.
+        const { clickedAt, changedAt } = places.times;
+        const distance = places.first - places.start;
+        const progress = (places.next - places.start) / distance;
+        const range = getLongTaskRange(places.times, VERY_SLOW_TRAVEL);
+        const atChange =
+          (getTravelProgress(changedAt - clickedAt, VERY_SLOW_TRAVEL) +
+            getTravelProgress(
+              changedAt - clickedAt + LONG_TASK,
+              VERY_SLOW_TRAVEL,
+            )) /
+          2;
+        const toSecond = (places.second - places.start) / distance;
+        const newProgress = getTravelProgress(
+          places.travelTime,
+          VERY_SLOW_TRAVEL,
+        );
+        const min = range.min + newProgress * (toSecond - range.min);
+        const max = atChange + newProgress * (toSecond - atChange);
+        test.expect(progress).toBeGreaterThan(min);
+        test.expect(progress).toBeLessThan(max);
+        // The new travel goes to the second item, not to the first one.
+        await test.expect
+          .poll(() => getBoxOffset(secondItem))
+          .toBeLessThan(0.5);
+      });
+    }
   }
 
   test("keeps a travel on its way when an item changes after a long task", async ({
