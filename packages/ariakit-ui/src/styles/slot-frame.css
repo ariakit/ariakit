@@ -4,6 +4,33 @@
    @import "./ui.css";
    @import "./slot-frame.css"; */
 
+/* The items of a row are its children, except a hidden element, a label that
+   $show always hides, an element that floats over the frame by the
+   ui-slot-frame-floating class, such as a floating slot, a tooltip arrow, a
+   control bar, a list guide, or a navigation marker, and a choice, file, or
+   hidden input that isn't a slot, because it covers the frame or hides. A
+   label that $show hides below a container size still counts. Another child
+   out of the flow needs the class. These three variants repeat this list, so
+   change them together. */
+@custom-variant ui-slot-frame-first-item {
+  &:nth-child(1 of :not(:where(input:is([type=checkbox], [type=radio], [type=file], [type=hidden]):not(.ui-slot-frame-slot)), [hidden], .ui-slot-frame-text--show-false, .ui-slot-frame-floating)) {
+    @slot;
+  }
+}
+
+@custom-variant ui-slot-frame-last-item {
+  &:nth-last-child(1 of :not(:where(input:is([type=checkbox], [type=radio], [type=file], [type=hidden]):not(.ui-slot-frame-slot)), [hidden], .ui-slot-frame-text--show-false, .ui-slot-frame-floating)) {
+    @slot;
+  }
+}
+
+/* A frame without items has only plain text. */
+@custom-variant ui-slot-frame-plain {
+  &:not(:has(> :not(:where(input:is([type=checkbox], [type=radio], [type=file], [type=hidden]):not(.ui-slot-frame-slot)), [hidden], .ui-slot-frame-text--show-false, .ui-slot-frame-floating))) {
+    @slot;
+  }
+}
+
 /* Resolve the side padding beyond md in the font of the frame, so a part with
    other text metrics reads the same length. */
 @property --px-extra {
@@ -152,34 +179,30 @@
     --px-round: 0px;
   }
 
-  /* In a frame with $balanceRoundEnds, every child is an item of the row,
-     except a hidden element, a label that $show always hides, an element that
-     floats over the frame by the ui-slot-frame-floating class, such as a
-     floating slot, a tooltip arrow, a control bar, a list guide, or a
-     navigation marker, and a choice, file, or hidden input that isn't a slot,
-     because it covers the frame or hides. A label that $show hides below a
-     container size still counts. Another child out of the flow needs the
-     class. The rules that find items repeat this list, also in
-     ui-slot-frame-slot, so change them together. Without items, plain text
-     faces both ends, so the side padding class of the text frame adds the
-     room. A side padding class that replaces it replaces the room too, unless
-     it reads --px-plain. */
-  &:where(.ui-slot-frame--balance-round-ends):not(:has(> :not(:where(input:is([type=checkbox], [type=radio], [type=file], [type=hidden]):not(.ui-slot-frame-slot)), [hidden], .ui-slot-frame-text--show-false, .ui-slot-frame-floating))) {
-    --px-plain: calc(var(--px) + var(--px-round));
+  /* In a frame with $balanceRoundEnds without items, plain text faces both
+     ends, so the side padding class of the text frame adds the room. A side
+     padding class that replaces it replaces the room too, unless it reads
+     --px-plain. */
+  &:where(.ui-slot-frame--balance-round-ends) {
+    @variant ui-slot-frame-plain {
+      --px-plain: calc(var(--px) + var(--px-round));
+    }
   }
 
   /* Text as the first or the last item. A nested frame keeps its own margin,
      and zero specificity lets a caller margin win. Text slots read the room
      in their margin class instead. */
-  &:where(.ui-slot-frame--balance-round-ends) > :is(.ui-text, .ui-slot-frame-content):not(.ak-frame):nth-child(1 of :not(:where(input:is([type=checkbox], [type=radio], [type=file], [type=hidden]):not(.ui-slot-frame-slot)), [hidden], .ui-slot-frame-text--show-false, .ui-slot-frame-floating)) {
-    @variant ui-base {
-      margin-inline-start: calc(var(--px-round) * var(--control-inline, 1));
+  &:where(.ui-slot-frame--balance-round-ends) > :is(.ui-text, .ui-slot-frame-content):not(.ak-frame) {
+    @variant ui-slot-frame-first-item {
+      @variant ui-base {
+        margin-inline-start: calc(var(--px-round) * var(--control-inline, 1));
+      }
     }
-  }
 
-  &:where(.ui-slot-frame--balance-round-ends) > :is(.ui-text, .ui-slot-frame-content):not(.ak-frame):nth-last-child(1 of :not(:where(input:is([type=checkbox], [type=radio], [type=file], [type=hidden]):not(.ui-slot-frame-slot)), [hidden], .ui-slot-frame-text--show-false, .ui-slot-frame-floating)) {
-    @variant ui-base {
-      margin-inline-end: calc(var(--px-round) * var(--control-inline, 1));
+    @variant ui-slot-frame-last-item {
+      @variant ui-base {
+        margin-inline-end: calc(var(--px-round) * var(--control-inline, 1));
+      }
     }
   }
 
@@ -366,23 +389,31 @@
   }
 
   /* A text slot at a round end takes the room of text there, like a label. */
-  .ui-slot-frame:where(.ui-slot-frame--balance-round-ends) > &:where(.ui-slot-frame-slot--kind-text):nth-child(1 of :not(:where(input:is([type=checkbox], [type=radio], [type=file], [type=hidden]):not(.ui-slot-frame-slot)), [hidden], .ui-slot-frame-text--show-false, .ui-slot-frame-floating)) {
-    --round-end-room-start: calc(var(--px-round) * var(--control-inline, 1));
-  }
+  .ui-slot-frame:where(.ui-slot-frame--balance-round-ends) > &:where(.ui-slot-frame-slot--kind-text) {
+    @variant ui-slot-frame-first-item {
+      --round-end-room-start: calc(var(--px-round) * var(--control-inline, 1));
+    }
 
-  .ui-slot-frame:where(.ui-slot-frame--balance-round-ends) > &:where(.ui-slot-frame-slot--kind-text):nth-last-child(1 of :not(:where(input:is([type=checkbox], [type=radio], [type=file], [type=hidden]):not(.ui-slot-frame-slot)), [hidden], .ui-slot-frame-text--show-false, .ui-slot-frame-floating)) {
-    --round-end-room-end: calc(var(--px-round) * var(--control-inline, 1));
+    @variant ui-slot-frame-last-item {
+      --round-end-room-end: calc(var(--px-round) * var(--control-inline, 1));
+    }
   }
 
   /* A slot with $roundEndInset at a round end moves away from it. A slot that
-     is the only item stays centered. A text slot keeps the room of text,
-     because the rules above have more specificity. */
-  .ui-slot-frame:where(.ui-slot-frame--balance-round-ends) > &:where(.ui-slot-frame-slot--round-end-inset:nth-child(1 of :not(:where(input:is([type=checkbox], [type=radio], [type=file], [type=hidden]):not(.ui-slot-frame-slot)), [hidden], .ui-slot-frame-text--show-false, .ui-slot-frame-floating)):not(:nth-last-child(1 of :not(:where(input:is([type=checkbox], [type=radio], [type=file], [type=hidden]):not(.ui-slot-frame-slot)), [hidden], .ui-slot-frame-text--show-false, .ui-slot-frame-floating)))) {
-    --round-end-room-start: var(--round-end-room);
-  }
+     is the only item stays centered, and a text slot keeps the room of
+     text. */
+  .ui-slot-frame:where(.ui-slot-frame--balance-round-ends) > &:where(.ui-slot-frame-slot--round-end-inset):not(.ui-slot-frame-slot--kind-text) {
+    @variant ui-slot-frame-first-item {
+      @variant not-ui-slot-frame-last-item {
+        --round-end-room-start: var(--round-end-room);
+      }
+    }
 
-  .ui-slot-frame:where(.ui-slot-frame--balance-round-ends) > &:where(.ui-slot-frame-slot--round-end-inset:nth-last-child(1 of :not(:where(input:is([type=checkbox], [type=radio], [type=file], [type=hidden]):not(.ui-slot-frame-slot)), [hidden], .ui-slot-frame-text--show-false, .ui-slot-frame-floating)):not(:nth-child(1 of :not(:where(input:is([type=checkbox], [type=radio], [type=file], [type=hidden]):not(.ui-slot-frame-slot)), [hidden], .ui-slot-frame-text--show-false, .ui-slot-frame-floating)))) {
-    --round-end-room-end: var(--round-end-room);
+    @variant ui-slot-frame-last-item {
+      @variant not-ui-slot-frame-first-item {
+        --round-end-room-end: var(--round-end-room);
+      }
+    }
   }
 
   /* Each query is the one that hides the label, so the two always agree.
