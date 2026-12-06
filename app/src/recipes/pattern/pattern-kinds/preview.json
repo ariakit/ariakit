@@ -1,0 +1,4 @@
+{
+  "title": "Pattern Kinds",
+  "description": "Every built-in $kind of Pattern side by side, from dots and grid lines to stripes, a checkerboard, crosses, graph paper, and noise, each with its default size, thickness, and opacity and a PatternHalo label. Use it to pick a kind and see its defaults before tuning $size, $thickness, or $opacity."
+}
