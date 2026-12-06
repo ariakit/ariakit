@@ -1,4 +1,5 @@
 import { withFramework } from "#app/test-utils/preview.ts";
+import { getControl } from "./test-helpers.ts";
 
 // Returns how many places are on the way between the first and the last place,
 // at least a pixel from each, such as those of a tab that moves while another
@@ -77,6 +78,83 @@ withFramework(import.meta.dirname, async ({ query, test }) => {
       .toBe(true);
   });
 
+  test("changes a :has() rule on the checked value around the group with the selection", async ({
+    q,
+  }) => {
+    // The slow travel time keeps the copies in the box long enough to read the
+    // prices while the box travels.
+    await q.combobox(/^Travel time/).selectOption({ label: "Slow (800ms)" });
+    const box = query(q.article("Checked value around the group"));
+    const monthly = box.radio("Monthly");
+    const yearly = box.radio("Yearly");
+    const monthlyPrice = box.text("$12 per month");
+    const yearlyPrice = box.text("$120 per year");
+    // The mask is presentation, so these probes read it from the DOM. An item
+    // has it while the box travels to it, and loses it with the copies.
+    const yearlyControl = getControl(yearly);
+    const monthlyControl = getControl(monthly);
+    await yearly.click();
+    await test.expect(yearlyPrice).toBeVisible();
+    // A new selection while the box travels copies only the items between the
+    // box and Monthly, which can leave out Yearly. So the box first stops on
+    // Yearly.
+    await test.expect(yearlyControl).toHaveAttribute("data-glider-masked");
+    await test.expect(yearlyControl).not.toHaveAttribute("data-glider-masked");
+    await monthly.click();
+    await test.expect(monthlyControl).toHaveAttribute("data-glider-masked");
+    // These reads don't retry, because the prices must change before the copies
+    // leave. The box still travels after them, as the mask shows.
+    test.expect(await yearlyPrice.isVisible()).toBe(false);
+    test.expect(await monthlyPrice.isVisible()).toBe(true);
+    await test.expect(monthlyControl).toHaveAttribute("data-glider-masked");
+  });
+
+  test("changes a :has() rule on an unchecked value around the group with the selection", async ({
+    q,
+  }) => {
+    // The slow travel time keeps the copies in the box long enough to read the
+    // promo while the box travels.
+    await q.combobox(/^Travel time/).selectOption({ label: "Slow (800ms)" });
+    const box = query(q.article("Checked value around the group"));
+    const yearly = box.radio("Yearly");
+    const promo = box.text("Save $24 with yearly billing");
+    await test.expect(promo).toBeVisible();
+    await yearly.click();
+    // The mask is presentation, so these probes read it from the DOM. While
+    // Yearly has it, an idle copy of Yearly shows its content.
+    const control = getControl(yearly);
+    await test.expect(control).toHaveAttribute("data-glider-masked");
+    // This read doesn't retry, because the promo must hide before the copies
+    // leave. The box still travels after it, as the mask shows.
+    test.expect(await promo.isVisible()).toBe(false);
+    await test.expect(control).toHaveAttribute("data-glider-masked");
+  });
+
+  test("keeps a rule on the value of the checked item on its copy in the box", async ({
+    q,
+  }) => {
+    // The slow travel time keeps the copies in the box long enough to read
+    // them.
+    await q.combobox(/^Travel time/).selectOption({ label: "Slow (800ms)" });
+    const article = q.article("Checked value around the group");
+    const yearly = query(article).radio("Yearly");
+    const control = getControl(yearly);
+    await yearly.click();
+    await test.expect(control).toHaveCSS("text-decoration-line", "underline");
+    await test.expect(control).toHaveAttribute("data-glider-masked");
+    // The copies are presentation, so this probe reads them from the DOM. The
+    // copy of Yearly in the box shows its text while the box travels to it.
+    const decoration = await article.evaluate((node) => {
+      const copies = node.querySelectorAll(".ui-glider-window .ui-glider-copy");
+      const copy = Array.from(copies).find((element) =>
+        element.textContent?.includes("Yearly"),
+      );
+      if (!copy) return null;
+      return getComputedStyle(copy).textDecorationLine;
+    });
+    test.expect(decoration).toBe("underline");
+  });
+
   test("shows a new count in the copies while the box travels", async ({
     q,
   }) => {
@@ -87,9 +165,7 @@ withFramework(import.meta.dirname, async ({ query, test }) => {
     const box = query(article);
     const calendar = box.radio("Calendar");
     await calendar.click();
-    const control = calendar.locator(
-      "xpath=ancestor-or-self::*[contains(concat(' ', @class, ' '), ' ui-control ')][1]",
-    );
+    const control = getControl(calendar);
     await test.expect(control).toHaveAttribute("data-glider-masked");
     // The first card adds the badge to Board, and the second one changes only
     // the text of the badge.

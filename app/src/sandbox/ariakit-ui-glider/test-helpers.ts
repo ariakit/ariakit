@@ -24,6 +24,16 @@ export function getBoxOffset(item: Locator) {
 }
 
 /**
+ * Returns the control of an item, such as the label of a radio. The glider
+ * masks it while the box travels to it, and copies it into the box.
+ */
+export function getControl(item: Locator) {
+  return item.locator(
+    "xpath=ancestor-or-self::*[contains(concat(' ', @class, ' '), ' ui-control ')][1]",
+  );
+}
+
+/**
  * Items to select on a scaled page, in groups that place the box in different
  * ways: one in a row, one that scrolls, one that scrolls from right to left,
  * tabs, folder tabs, and a column.

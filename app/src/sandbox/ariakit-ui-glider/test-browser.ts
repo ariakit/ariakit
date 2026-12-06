@@ -2,6 +2,7 @@ import type { Locator } from "@playwright/test";
 import { flushFrames, withFramework } from "#app/test-utils/preview.ts";
 import {
   getBoxOffset,
+  getControl,
   getItemsToScale,
   getLargestTravel,
   getTravelProgress,
@@ -148,9 +149,7 @@ withFramework(import.meta.dirname, async ({ query, test }) => {
     const box = query(q.article("Glider"));
     const item = box.radio("Calendar");
     await item.click();
-    const control = item.locator(
-      "xpath=ancestor-or-self::*[contains(concat(' ', @class, ' '), ' ui-control ')][1]",
-    );
+    const control = getControl(item);
     await test.expect(control).toHaveAttribute("data-glider-masked");
     await test.expect(control).not.toHaveAttribute("data-glider-masked");
     await test.expect.poll(() => getBoxOffset(item)).toBeLessThan(0.5);
@@ -165,10 +164,6 @@ withFramework(import.meta.dirname, async ({ query, test }) => {
     // to read the separators.
     await q.combobox(/^Travel time/).selectOption({ label: "Very slow (3s)" });
     const box = query(q.article("Separators"));
-    const getControl = (item: Locator) =>
-      item.locator(
-        "xpath=ancestor-or-self::*[contains(concat(' ', @class, ' '), ' ui-control ')][1]",
-      );
     const calendar = getControl(box.radio("Calendar"));
     const board = getControl(box.radio("Board"));
     // The separators are presentation, so this probe reads the one before an

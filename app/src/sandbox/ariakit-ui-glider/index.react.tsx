@@ -202,6 +202,36 @@ function CountSegments({ name, glider }: GliderExampleProps) {
   );
 }
 
+const billingPeriods = ["Monthly", "Yearly"];
+
+// Rules on an element around the group read the radios by their value and
+// checked state, with no React state. They show the price of the checked
+// billing period, a promo while Yearly isn't checked, and underline Yearly
+// while it's checked.
+function BillingSegments({ name, glider }: GliderExampleProps) {
+  return (
+    <div className="group/billing flex flex-col items-start gap-3 [&_.ui-control:has(>[value=Yearly]:checked)]:underline">
+      <RadioGroup aria-label={name} defaultValue="Monthly" $kind="segmented">
+        {billingPeriods.map((period) => (
+          <RadioCard key={period} value={period} $kind="segmented">
+            <RadioCardLabel>{period}</RadioCardLabel>
+          </RadioCard>
+        ))}
+        <Glider {...glider} />
+      </RadioGroup>
+      <p className="group-has-[[value=Yearly]:checked]/billing:hidden">
+        $12 per month
+      </p>
+      <p className="hidden group-has-[[value=Yearly]:checked]/billing:block">
+        $120 per year
+      </p>
+      <p className="hidden group-has-[[value=Yearly]:not(:checked)]/billing:block">
+        Save $24 with yearly billing
+      </p>
+    </div>
+  );
+}
+
 // Buttons outside the group change the selection, like a keyboard shortcut or a
 // route. The pointer and the focus stay away from the items.
 function SeparatorSegments({ name, glider }: GliderExampleProps) {
@@ -814,6 +844,17 @@ export default function GliderExamples() {
           code={`<RadioCard>Board {count > 0 && <Badge>{count}</Badge>}</RadioCard><RadioCard className="flex-1">Calendar</RadioCard>`}
         >
           <CountSegments name="A count that changes" glider={glider} />
+        </Example>
+
+        <Example
+          title="Checked value around the group"
+          description="Rules on an element around the group read the radios by their value and checked state. They show the price of the checked billing period, a promo while Yearly isn't checked, and underline Yearly while it's checked. A copy that shows another checked state than its item has no value, so the price and the promo change with the selection, not when the box stops. The copy of Yearly in the box keeps its value and its underline. Set the travel time to slow, then select Yearly and Monthly."
+          code={`<p className="group-has-[[value=Yearly]:checked]/billing:hidden" />`}
+        >
+          <BillingSegments
+            name="Checked value around the group"
+            glider={glider}
+          />
         </Example>
 
         <Example
