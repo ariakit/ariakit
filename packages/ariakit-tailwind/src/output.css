@@ -1656,20 +1656,25 @@
     --ak-frame-border: var(--_ak-frame-border);
     --ak-frame-ring: var(--_ak-frame-ring);
     @supports (color: color-mix(in lab, red, red)) {
-      --ak-frame-backdrop: color-mix(in oklab, var(--_ak-frame-border-backdrop, var(--ak-layer)), var(--ak-layer-parent, canvas) calc(sign(var(--ak-frame-ring)) * 100%));
+      --_ak-frame-ring-backdrop: color-mix(in oklab, calc(var(--_ak-frame-ring-on) * sign(var(--ak-frame-ring)) * 100%) var(--ak-layer-parent, canvas), var(--_ak-frame-border-backdrop, var(--ak-layer)));
     }
+    --_ak-frame-bordering-border: calc(var(--_ak-frame-bordering-context) * var(--ak-frame-border));
+    --_ak-frame-bordering-ring: calc(var(--_ak-frame-bordering-context) * var(--ak-frame-ring));
+    --ak-frame-backdrop: var(--_ak-frame-ring-backdrop, var(--_ak-frame-border-backdrop, var(--ak-layer)));
     padding: var(--ak-frame-padding);
     scroll-padding: var(--ak-frame-padding);
     border-radius: var(--ak-frame-radius);
     margin: var(--ak-frame-margin);
     @container (style(--_context-2: even)) or (not style(--_context-2)) {
       --_context-2: odd;
-      --ak-frame-radius: calc((var(--_ak-frame-force) * var(--_ak-frame-radius)) + ((1 - var(--_ak-frame-force)) * max((var(--_ak-fprc-even, var(--_ak-frame-radius)) - (var(--_ak-fppc-even, 0px) + var(--_ak-fpbc-even, 0px) + var(--ak-frame-margin))), min(var(--_ak-frame-radius), max(0.125em, (var(--_ak-fprc-even, var(--_ak-frame-radius)) / 2), ((min(var(--_ak-frame-radius), (var(--ak-frame-padding) + var(--ak-frame-border) + 0.5lh)) * clamp(1, ((tan(atan2(min(var(--_ak-frame-radius), (var(--ak-frame-padding) + var(--ak-frame-border) + 0.5lh)), (var(--ak-frame-padding) + var(--ak-frame-border) + 0.5lh))) * 8) - 5), 3) * max(((tan(atan2((var(--_ak-fppc-even, 0px) + var(--_ak-fpbc-even, 0px) + var(--ak-frame-margin)), max(var(--_ak-fprc-even, var(--_ak-frame-radius)), 0.25em))) * 2) - 1), 0)) / 3))))));
+      --_ak-frame-half-height: var(--_ak-frame-forced-radius, calc(var(--_ak-frame-radius-on) * (var(--ak-frame-padding) + var(--ak-frame-border) + 0.5lh)));
+      --_ak-frame-ramp-radius: var(--_ak-frame-forced-radius, min((var(--_ak-frame-radius-on) * var(--_ak-frame-radius)), max(0.125em, (var(--_ak-fprc-even, var(--_ak-frame-radius)) / 2), ((min(var(--_ak-frame-radius), var(--_ak-frame-half-height)) * clamp(1, ((tan(atan2(min(var(--_ak-frame-radius), var(--_ak-frame-half-height)), var(--_ak-frame-half-height))) * 8) - 5), 3) * ((tan(atan2((var(--_ak-fppc-even, 0px) + var(--_ak-fpbc-even, 0px) + var(--ak-frame-margin)), max(var(--_ak-fprc-even, var(--_ak-frame-radius)), 0.25em))) * 2) - 1)) / 3))));
+      --ak-frame-radius: var(--_ak-frame-forced-radius, max((var(--_ak-fprc-even, var(--_ak-frame-radius)) - (var(--_ak-fppc-even, 0px) + var(--_ak-fpbc-even, 0px) + var(--ak-frame-margin))), var(--_ak-frame-ramp-radius)));
       --_ak-fprc-odd: var(--ak-frame-radius);
       --_ak-fppc-odd: var(--ak-frame-padding);
       --_ak-fpbc-odd: var(--ak-frame-border);
-      --_ak-fpbbc-odd: calc((var(--_ak-fpbbc-even, 0px) * (1 - var(--_ak-frame-bordering-context))) + (var(--_ak-frame-border) * var(--_ak-frame-bordering-context)));
-      --_ak-fpbgc-odd: calc((var(--_ak-fpbgc-even, 0px) * (1 - var(--_ak-frame-bordering-context))) + (var(--_ak-frame-ring) * var(--_ak-frame-bordering-context)));
+      --_ak-fpbbc-odd: var(--_ak-frame-bordering-border, var(--_ak-fpbbc-even, 0px));
+      --_ak-fpbgc-odd: var(--_ak-frame-bordering-ring, var(--_ak-fpbgc-even, 0px));
       --_ak-fpwc-odd: var(--_ak-frame-row);
       --_ak-fpcss-odd: 1;
       --_ak-fpcse-odd: 1;
@@ -1678,12 +1683,14 @@
     }
     @container style(--_context-2: odd) {
       --_context-2: even;
-      --ak-frame-radius: calc((var(--_ak-frame-force) * var(--_ak-frame-radius)) + ((1 - var(--_ak-frame-force)) * max((var(--_ak-fprc-odd, var(--_ak-frame-radius)) - (var(--_ak-fppc-odd, 0px) + var(--_ak-fpbc-odd, 0px) + var(--ak-frame-margin))), min(var(--_ak-frame-radius), max(0.125em, (var(--_ak-fprc-odd, var(--_ak-frame-radius)) / 2), ((min(var(--_ak-frame-radius), (var(--ak-frame-padding) + var(--ak-frame-border) + 0.5lh)) * clamp(1, ((tan(atan2(min(var(--_ak-frame-radius), (var(--ak-frame-padding) + var(--ak-frame-border) + 0.5lh)), (var(--ak-frame-padding) + var(--ak-frame-border) + 0.5lh))) * 8) - 5), 3) * max(((tan(atan2((var(--_ak-fppc-odd, 0px) + var(--_ak-fpbc-odd, 0px) + var(--ak-frame-margin)), max(var(--_ak-fprc-odd, var(--_ak-frame-radius)), 0.25em))) * 2) - 1), 0)) / 3))))));
+      --_ak-frame-half-height: var(--_ak-frame-forced-radius, calc(var(--_ak-frame-radius-on) * (var(--ak-frame-padding) + var(--ak-frame-border) + 0.5lh)));
+      --_ak-frame-ramp-radius: var(--_ak-frame-forced-radius, min((var(--_ak-frame-radius-on) * var(--_ak-frame-radius)), max(0.125em, (var(--_ak-fprc-odd, var(--_ak-frame-radius)) / 2), ((min(var(--_ak-frame-radius), var(--_ak-frame-half-height)) * clamp(1, ((tan(atan2(min(var(--_ak-frame-radius), var(--_ak-frame-half-height)), var(--_ak-frame-half-height))) * 8) - 5), 3) * ((tan(atan2((var(--_ak-fppc-odd, 0px) + var(--_ak-fpbc-odd, 0px) + var(--ak-frame-margin)), max(var(--_ak-fprc-odd, var(--_ak-frame-radius)), 0.25em))) * 2) - 1)) / 3))));
+      --ak-frame-radius: var(--_ak-frame-forced-radius, max((var(--_ak-fprc-odd, var(--_ak-frame-radius)) - (var(--_ak-fppc-odd, 0px) + var(--_ak-fpbc-odd, 0px) + var(--ak-frame-margin))), var(--_ak-frame-ramp-radius)));
       --_ak-fprc-even: var(--ak-frame-radius);
       --_ak-fppc-even: var(--ak-frame-padding);
       --_ak-fpbc-even: var(--ak-frame-border);
-      --_ak-fpbbc-even: calc((var(--_ak-fpbbc-odd, 0px) * (1 - var(--_ak-frame-bordering-context))) + (var(--_ak-frame-border) * var(--_ak-frame-bordering-context)));
-      --_ak-fpbgc-even: calc((var(--_ak-fpbgc-odd, 0px) * (1 - var(--_ak-frame-bordering-context))) + (var(--_ak-frame-ring) * var(--_ak-frame-bordering-context)));
+      --_ak-fpbbc-even: var(--_ak-frame-bordering-border, var(--_ak-fpbbc-odd, 0px));
+      --_ak-fpbgc-even: var(--_ak-frame-bordering-ring, var(--_ak-fpbgc-odd, 0px));
       --_ak-fpwc-even: var(--_ak-frame-row);
       --_ak-fpcss-even: 1;
       --_ak-fpcse-even: 1;
@@ -1694,17 +1701,19 @@
 }
 
 @utility ak-frame-force {
-  --_ak-frame-force: 1;
+  --_ak-frame-forced-radius: var(--_ak-frame-radius);
 }
 
 @utility ak-frame-* {
   --_ak-frame-radius: --value(--radius-*, [*]);
+  --_ak-frame-radius-on: 1;
   --_ak-frame-padding: calc(--modifier(--spacing-*, [*]) + 0em);
   --_ak-frame-padding: calc(--spacing(--modifier(number)) + 0em);
 }
 
 @utility ak-frame-rounded-* {
   --_ak-frame-radius: --value(--radius-*, [*]);
+  --_ak-frame-radius-on: 1;
 }
 
 @utility ak-frame-rounded-none {
@@ -1735,7 +1744,7 @@
     &:not(:has(~ *:not([hidden],template))) {
       --_ak-frame-end: 1;
     }
-    --_ak-frame-force: 1;
+    --_ak-frame-forced-radius: var(--_ak-frame-radius);
     --_ak-frame-radius: max((var(--_ak-fprc-even, 0px) - ((var(--_ak-fpbc-even, 0px) - var(--_ak-frame-border)) + var(--_ak-frame-margin))), 0px);
     --_ak-frame-padding: var(--_ak-fppc-even, 0px);
     --ak-frame-margin: calc(((var(--_ak-fppc-even, 0px) + var(--_ak-frame-border)) * -1) + var(--_ak-frame-margin));
@@ -1761,7 +1770,7 @@
     &:not(:has(~ *:not([hidden],template))) {
       --_ak-frame-end: 1;
     }
-    --_ak-frame-force: 1;
+    --_ak-frame-forced-radius: var(--_ak-frame-radius);
     --_ak-frame-radius: max((var(--_ak-fprc-odd, 0px) - ((var(--_ak-fpbc-odd, 0px) - var(--_ak-frame-border)) + var(--_ak-frame-margin))), 0px);
     --_ak-frame-padding: var(--_ak-fppc-odd, 0px);
     --ak-frame-margin: calc(((var(--_ak-fppc-odd, 0px) + var(--_ak-frame-border)) * -1) + var(--_ak-frame-margin));
@@ -1956,6 +1965,7 @@
 
 @utility ak-frame-ring {
   --_ak-frame-ring: 1px;
+  --_ak-frame-ring-on: 1;
   @apply ring-[length:var(--ak-frame-ring)];
   --tw-ring-shadow: var(--_ak-frame-join-ring-shadow, var(--tw-ring-inset,) 0 0 0 calc(var(--ak-frame-ring) + var(--tw-ring-offset-width)) var(--tw-ring-color, --theme(--default-ring-color, currentColor)));
   @variant forced-colors {
@@ -1979,6 +1989,7 @@
 @utility ak-frame-ring-* {
   --_ak-frame-ring: --value([*]);
   --_ak-frame-ring: calc(--value(number, [number], "0", "1", "2", "4", "8") * 1px);
+  --_ak-frame-ring-on: 1;
   @apply ring-[length:var(--ak-frame-ring)];
   --tw-ring-shadow: var(--_ak-frame-join-ring-shadow, var(--tw-ring-inset,) 0 0 0 calc(var(--ak-frame-ring) + var(--tw-ring-offset-width)) var(--tw-ring-color, --theme(--default-ring-color, currentColor)));
   @variant forced-colors {
@@ -2018,6 +2029,7 @@
     border-width: var(--_ak-frame-bordering);
     --_ak-frame-ring: 0px;
   }
+  --_ak-frame-ring-on: 1;
   @apply ring-[length:var(--ak-frame-ring)];
   --tw-ring-shadow: var(--_ak-frame-join-ring-shadow, var(--tw-ring-inset,) 0 0 0 calc(var(--ak-frame-ring) + var(--tw-ring-offset-width)) oklch(from var(--tw-ring-color, --theme(--default-ring-color, currentColor)) l c h / calc(alpha * sign(var(--ak-frame-ring)))));
   --_ak-frame-bordering-context: 1;
@@ -2034,6 +2046,7 @@
 }
 
 @utility ak-frame-bordering-inherit {
+  --_ak-frame-ring-on: 1;
   @apply ring-[length:var(--ak-frame-ring)];
   --tw-ring-shadow: var(--_ak-frame-join-ring-shadow, var(--tw-ring-inset,) 0 0 0 calc(var(--ak-frame-ring) + var(--tw-ring-offset-width)) oklch(from var(--tw-ring-color, --theme(--default-ring-color, currentColor)) l c h / calc(alpha * sign(var(--ak-frame-ring)))));
   @container (style(--_context-2: even)) or (not style(--_context-2)) {
@@ -2118,6 +2131,7 @@
     border-width: var(--_ak-frame-bordering);
     --_ak-frame-ring: 0px;
   }
+  --_ak-frame-ring-on: 1;
   @apply ring-[length:var(--ak-frame-ring)];
   --tw-ring-shadow: var(--_ak-frame-join-ring-shadow, var(--tw-ring-inset,) 0 0 0 calc(var(--ak-frame-ring) + var(--tw-ring-offset-width)) oklch(from var(--tw-ring-color, --theme(--default-ring-color, currentColor)) l c h / calc(alpha * sign(var(--ak-frame-ring)))));
   --_ak-frame-bordering-context: 1;
@@ -3073,6 +3087,16 @@
   inherits: false;
 }
 
+@property --_ak-frame-ring-backdrop {
+  syntax: "*";
+  inherits: false;
+}
+
+@property --_ak-frame-ring-on {
+  syntax: "*";
+  inherits: false;
+}
+
 @property --_ak-frame-backdrop-on {
   syntax: "<number>";
   inherits: false;
@@ -3086,9 +3110,18 @@
 }
 
 @property --_ak-frame-bordering-context {
-  syntax: "<number>";
+  syntax: "*";
   inherits: false;
-  initial-value: 0;
+}
+
+@property --_ak-frame-bordering-border {
+  syntax: "*";
+  inherits: false;
+}
+
+@property --_ak-frame-bordering-ring {
+  syntax: "*";
+  inherits: false;
 }
 
 @property --_ak-frame-row {
@@ -3109,10 +3142,26 @@
   initial-value: 0;
 }
 
-@property --_ak-frame-force {
-  syntax: "<number>";
+@property --_ak-frame-forced-radius {
+  syntax: "*";
   inherits: false;
-  initial-value: 0;
+}
+
+@property --_ak-frame-radius-on {
+  syntax: "*";
+  inherits: false;
+}
+
+@property --_ak-frame-half-height {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+@property --_ak-frame-ramp-radius {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
 }
 
 @property --_ak-frame-divide {

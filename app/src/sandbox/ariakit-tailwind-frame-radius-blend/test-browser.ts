@@ -158,6 +158,17 @@ withFramework(import.meta.dirname, async ({ test }) => {
     expect(await getButtonRadii(q.region("Three levels"))).toEqual([16, 8]);
   });
 
+  test("keeps the concentric radius of a frame without a declared radius", async ({
+    q,
+  }) => {
+    // The inner frame is 16px from the edge of the 24px outer button, through
+    // the button padding and its own margin, so its radius is the concentric
+    // 8px, not a radius from the 12px that the outer button declares.
+    expect(await getButtonRadii(q.region("Frame without a radius"))).toEqual([
+      24, 8,
+    ]);
+  });
+
   test("resolves an em padding that comes through custom properties against the frame text", async ({
     q,
   }) => {

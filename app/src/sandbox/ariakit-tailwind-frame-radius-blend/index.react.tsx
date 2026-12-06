@@ -209,6 +209,14 @@ export default function Example() {
           </Button>
         </Panel>
         <Panel
+          label="Frame without a radius"
+          className="ak-frame-rounded-[32px] ak-frame-p-[8px]"
+        >
+          <Button className="ak-frame-rounded-[12px]">
+            <Button className="ak-frame-m-[8px]" />
+          </Button>
+        </Panel>
+        <Panel
           label="Inherited em padding in a frame panel"
           className="ak-frame-rounded-[12px] ak-frame-p-[12px] [--padding-step:0.5em]"
         >

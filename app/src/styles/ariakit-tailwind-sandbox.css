@@ -43,3 +43,4 @@
 @source "../sandbox/ariakit-tailwind-*/*.tsx";
 @source not "../sandbox/ariakit-tailwind-7466";
 @source not "../sandbox/ariakit-tailwind-frame-bordering";
+@source not "../sandbox/ariakit-tailwind-frame-rounded-none";
