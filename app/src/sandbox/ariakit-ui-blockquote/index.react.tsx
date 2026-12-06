@@ -13,6 +13,7 @@ import {
   BlockquoteFigure,
 } from "@ariakit/ui/components/blockquote.ariakit.react";
 import { Kbd } from "@ariakit/ui/components/kbd.ariakit.react";
+import { Text } from "@ariakit/ui/components/text.ariakit.react";
 import {
   Example,
   ExampleGrid,
@@ -90,6 +91,27 @@ export default function BlockquoteExamples() {
         <Blockquote $edgeRaw $edgeDarken={40}>
           <p>The bar keeps its full color.</p>
         </Blockquote>
+      </Example>
+      <Example
+        title="Parent text color"
+        description="A figure and a quote without a surface keep the text color of their parent, as a paragraph does. Here, the parent sets brand text."
+        code={`
+          <Text $text="brand" render={<div />}>
+            <BlockquoteFigure>
+              <Blockquote>
+                <p>…</p>
+              </Blockquote>
+            </BlockquoteFigure>
+          </Text>
+        `}
+      >
+        <Text $text="brand" render={<div />}>
+          <BlockquoteFigure>
+            <Blockquote>
+              <p>The quote takes the brand text of its parent.</p>
+            </Blockquote>
+          </BlockquoteFigure>
+        </Text>
       </Example>
     </ExampleGrid>
   );

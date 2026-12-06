@@ -9,7 +9,8 @@ import { text } from "./text.ts";
  * edge color. The bar leaves out the line spacing above the first line and
  * below the last, so it is about as tall as the text. Paragraphs, lists, and
  * nested quotes inside are spaced like a prose column, and text directly inside
- * flows like a paragraph. It keeps the font, size, and ink of its parent.
+ * flows like a paragraph. It keeps the font, size, and ink of its parent, and
+ * also the text color unless it paints a surface.
  */
 export const blockquote = cv({
   extend: [frame, text],
@@ -46,33 +47,46 @@ export const blockquote = cv({
     },
   },
   refine({ variants, addClass }) {
+    if (!hasLayerBackground(variants)) {
+      // Keep the text color of the parent, as a paragraph does. A surface needs
+      // the text color of its layer for contrast.
+      addClass("ui-blockquote--clear");
+      return;
+    }
     // Forced colors remove the fill, which is the only boundary of a quote with
     // a surface and no bar.
     if (variants.$bar !== false) return;
     if (variants.$border != null) return;
-    if (!hasLayerBackground(variants)) return;
     addClass("forced-colors:ak-frame-border");
   },
 });
 
 /**
  * Groups a quote with a caption that names its source, so the name stays
- * outside the quoted words. It can be a card that holds both.
+ * outside the quoted words. It can be a card that holds both. Without a
+ * surface, it keeps the text color of its parent.
  */
 export const blockquoteFigure = cv({
   extend: [frame],
   class: "ui-blockquote-figure",
   refine({ variants, addClass }) {
+    if (!hasLayerBackground(variants)) {
+      // Keep the text color of the parent. A surface needs the text color of
+      // its layer for contrast.
+      addClass("ui-blockquote-figure--clear");
+      return;
+    }
     // Forced colors remove the fill, which may be the only boundary.
     if (variants.$border != null) return;
-    if (!hasLayerBackground(variants)) return;
     addClass("forced-colors:ak-frame-border");
   },
 });
 
 /**
  * The name of the person or the source of a quote, in smaller muted text. After
- * a quote with a bar, it lines up with the text of the quote.
+ * a quote with a bar, it lines up with the text of the quote. It can't read
+ * padding that is set on the quote, so set `$p` on the figure to keep them
+ * lined up.
  */
 export const blockquoteCaption = cv({
   extend: [text],

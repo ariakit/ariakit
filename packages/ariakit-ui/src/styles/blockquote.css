@@ -59,6 +59,15 @@
     --blockquote-gap: inherit;
   }
 
+  &:where(.ui-blockquote--clear) {
+    @variant ui-base {
+      /* Without a surface, keep the text color of the parent, as a paragraph
+         does. This beats the base color of the layer. Zero specificity lets
+         color classes and $ink replace it. */
+      color: inherit;
+    }
+  }
+
   &:where(.ui-blockquote--bar-false) {
     --blockquote-bar: 0px;
     --blockquote-gap: 0px;
@@ -104,6 +113,14 @@
 
   @variant ui-base {
     gap: --spacing(3);
+  }
+
+  &:where(.ui-blockquote-figure--clear) {
+    @variant ui-base {
+      /* Without a surface, keep the text color of the parent. Zero specificity
+         lets color classes and $ink replace it. */
+      color: inherit;
+    }
   }
 }
 

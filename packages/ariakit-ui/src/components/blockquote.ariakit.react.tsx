@@ -58,8 +58,9 @@ export interface BlockquoteCaptionProps
 /**
  * Renders a `figcaption` with the name of the person or the source of a quote,
  * in smaller muted text. Put it after the `Blockquote` in a `BlockquoteFigure`.
- * It lines up with the text of a quote with a bar. Use `cite` for the title of
- * a work, not for the name of a person.
+ * It lines up with the text of a quote with a bar. Padding on the quote moves
+ * only the quote text, so set `$p` on the `BlockquoteFigure` instead. Use
+ * `cite` for the title of a work, not for the name of a person.
  * @example
  * <BlockquoteCaption>
  *   Mira Okafor, <cite>Designing Calm Interfaces</cite>
