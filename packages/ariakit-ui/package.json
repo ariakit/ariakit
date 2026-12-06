@@ -27,6 +27,7 @@
   "exports": {
     "./components/avatar.ariakit.react": "./src/components/avatar.ariakit.react.tsx",
     "./components/badge.ariakit.react": "./src/components/badge.ariakit.react.tsx",
+    "./components/blockquote.ariakit.react": "./src/components/blockquote.ariakit.react.tsx",
     "./components/breadcrumb.ariakit.react": "./src/components/breadcrumb.ariakit.react.tsx",
     "./components/button.ariakit.react": "./src/components/button.ariakit.react.tsx",
     "./components/carousel.ariakit.react": "./src/components/carousel.ariakit.react.tsx",
@@ -78,6 +79,8 @@
     "./styles/avatar.css": "./src/styles/avatar.css",
     "./styles/badge": "./src/styles/badge.ts",
     "./styles/badge.css": "./src/styles/badge.css",
+    "./styles/blockquote": "./src/styles/blockquote.ts",
+    "./styles/blockquote.css": "./src/styles/blockquote.css",
     "./styles/breadcrumb": "./src/styles/breadcrumb.ts",
     "./styles/breadcrumb.css": "./src/styles/breadcrumb.css",
     "./styles/button": "./src/styles/button.ts",

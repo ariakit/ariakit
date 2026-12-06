@@ -1,0 +1,4 @@
+{
+  "title": "Blockquote",
+  "description": "Baseline article column where a Blockquote with one paragraph sits between two paragraphs of Prose. The quote draws a bar on the start side in the edge color, as tall as its text, and keeps the size and color of the column. Use it for quotes in articles, docs, and Markdown content, before adding a caption, quotation marks, or another look."
+}

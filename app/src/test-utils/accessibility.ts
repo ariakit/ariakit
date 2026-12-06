@@ -62,3 +62,24 @@ export async function createDismissAccessibilityReader(page: Page) {
     );
   };
 }
+
+/**
+ * Returns a function that lists the role and the name of each node in
+ * Chromium's own accessibility tree. The list follows the order that Chromium
+ * returns, level by level, not the document order. Playwright computes roles in
+ * the page and reports an `aside` inside an `article` as a complementary
+ * landmark, which Chromium does not. Text that CSS generates shows up here as
+ * `StaticText`, unless its alternative text is empty.
+ */
+export async function createAccessibilityNodesReader(page: Page) {
+  const readNodes = await createTreeReader(page);
+  return async () => {
+    const nodes = await readNodes();
+    return nodes
+      .filter((node) => !node.ignored)
+      .map((node) => ({
+        role: String(node.role?.value ?? ""),
+        name: String(node.name?.value ?? ""),
+      }));
+  };
+}

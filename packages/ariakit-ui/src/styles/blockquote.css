@@ -1,0 +1,123 @@
+/* The CSS of the blockquote style recipe in blockquote.ts. Import this file
+   after ui.css in the CSS file that imports Tailwind CSS:
+
+   @import "./ui.css";
+   @import "./blockquote.css"; */
+
+/* Resolve the space after the bar where it is set, so a caption with smaller
+   text lines up with the text of the quote. */
+@property --blockquote-gap {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
+
+@utility ui-blockquote {
+  /* The space after the bar and between paragraphs follows the text size of
+     the quote. */
+  @apply ui-spacing-em;
+  position: relative;
+  /* Text and inline elements directly inside share line boxes, as in a
+     paragraph. A flex or grid container would put each of them on its own
+     row. */
+  display: flow-root;
+  --blockquote-bar: 3px;
+  --blockquote-gap: --spacing(4);
+
+  @variant ui-base {
+    /* Zero specificity lets padding classes replace it. */
+    padding-inline-start: calc(var(--ak-frame-padding, 0px) + var(--blockquote-bar) + var(--blockquote-gap));
+  }
+
+  /* Only block elements get the space. A margin on an inline box, such as a
+     badge in text directly inside the quote, would make its line taller. */
+  & > * + :is(address, article, aside, blockquote, details, div, dl, fieldset, figure, footer, form, h1, h2, h3, h4, h5, h6, header, hgroup, hr, menu, nav, ol, p, pre, section, table, ul) {
+    @variant ui-base {
+      /* Tailwind's preflight removes the margins of paragraphs, so space them,
+         lists, and nested quotes like a prose column. Zero specificity lets
+         margin classes on the children replace it. */
+      margin-block-start: var(--prose-gap, --spacing(5));
+    }
+  }
+
+  @variant before {
+    /* A border keeps the bar in forced colors, where backgrounds go away. The
+       start side moves it to the right in right-to-left text. */
+    position: absolute;
+    inset-inline-start: 0;
+    /* Leave out the space that the line height adds above the first line and
+       below the last, so the bar is about as tall as the text. A bar trimmed
+       to the capitals looks like a tick mark next to one line. */
+    inset-block: calc(var(--ak-frame-padding, 0px) + (1lh - 1em) / 2);
+    border-inline-start: var(--blockquote-bar) solid var(--ak-edge);
+    pointer-events: none;
+  }
+
+  :where(.ui-blockquote-figure) > & {
+    /* In a figure, take the space after the bar from the figure, so the
+       caption lines up with the text of the quote. */
+    --blockquote-gap: inherit;
+  }
+
+  &:where(.ui-blockquote--bar-false) {
+    --blockquote-bar: 0px;
+    --blockquote-gap: 0px;
+
+    @variant before {
+      @apply content-none;
+    }
+  }
+
+  &:where(.ui-blockquote--marks) {
+    /* Pick the marks for the language of the quote. */
+    quotes: auto;
+
+    /* A nested quote uses its pseudo-elements for its own bar. */
+    & > :first-child:not(.ui-blockquote) {
+      position: relative;
+
+      @variant before {
+        /* Alternative text keeps the marks out of the accessibility tree. */
+        @apply content-[open-quote/''];
+        /* Hang the mark before the start edge, so the lines of text keep one
+           straight edge. */
+        position: absolute;
+        inset-inline-end: 100%;
+      }
+    }
+
+    & > :last-child:not(.ui-blockquote) {
+      @variant after {
+        @apply content-[close-quote/''];
+      }
+    }
+  }
+}
+
+@utility ui-blockquote-figure {
+  /* The space after the bar and the gap follow the text size of the figure. */
+  @apply ui-spacing-em;
+  display: flex;
+  flex-direction: column;
+  --blockquote-bar: 3px;
+  --blockquote-gap: --spacing(4);
+
+  @variant ui-base {
+    gap: --spacing(3);
+  }
+}
+
+@utility ui-blockquote-caption {
+  :where(.ui-blockquote) + & {
+    @variant ui-base {
+      /* Line up with the text of the quote before it. */
+      padding-inline-start: calc(var(--blockquote-bar) + var(--blockquote-gap));
+    }
+  }
+
+  :where(.ui-blockquote--bar-false) + & {
+    @variant ui-base {
+      padding-inline-start: 0;
+    }
+  }
+}
