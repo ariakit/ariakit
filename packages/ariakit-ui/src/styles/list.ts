@@ -76,9 +76,10 @@ export const list = cv({
      * is `true`, and `auto` otherwise. `auto` draws dashes, and a list nested
      * in it draws bullets, in turns. An `icon` marker is a chip that holds the
      * icon of its row. A `box` marker paints no surface, and what fills it,
-     * such as an `Avatar` or an image, takes the whole marker box. It gets the
-     * guide of an icon. With `none`, the rows have no marker and keep no room
-     * for one, and the guide is off by default.
+     * such as an `Avatar` or an image, takes the whole marker box, less the
+     * room around an arc of progress. It gets the guide of an icon. With
+     * `none`, the rows have no marker and keep no room for one, and the guide
+     * is off by default.
      */
     $marker: {
       counter: listMarkerClasses.counter,
@@ -158,18 +159,19 @@ export const list = cv({
     /**
      * Sets the size of the marker box, which the rows keep for their markers.
      * Counters, icons, checks, and progress grow with the box, the content of a
-     * `box` marker fills it, and bullets and dashes keep their size. Rows grow
-     * with a box taller than the lines that it spans, and the marker stays
-     * centered on those lines: the first line, unless `$markerSpan` sets more
-     * lines. The text keeps at least the item padding from the box with each
-     * size. In a vertical list, rows without frames also keep at least 0.75em
-     * from the marker, so a bullet or a dash on a guide, which stays on the
-     * center of a larger box, can move away from its text. The box is one line
-     * by default. A vertical list of bullets or dashes on a guide gets a box as
-     * wide as the font size, unless a row has a check or progress; set `1lh` to
-     * give it the box of one line. In such a list, the text of every row keeps
-     * its distance to the check, so a bullet or a dash is farther from its
-     * text. Nested lists don't inherit it. Numbers scale the spacing token.
+     * `box` marker fills it, less the room around an arc of progress, and
+     * bullets and dashes keep their size. Rows grow with a box taller than the
+     * lines that it spans, and the marker stays centered on those lines: the
+     * first line, unless `$markerSpan` sets more lines. The text keeps at least
+     * the item padding from the box with each size. In a vertical list, rows
+     * without frames also keep at least 0.75em from the marker, so a bullet or
+     * a dash on a guide, which stays on the center of a larger box, can move
+     * away from its text. The box is one line by default. A vertical list of
+     * bullets or dashes on a guide gets a box as wide as the font size, unless
+     * a row has a check or progress; set `1lh` to give it the box of one line.
+     * In such a list, the text of every row keeps its distance to the check, so
+     * a bullet or a dash is farther from its text. Nested lists don't inherit
+     * it. Numbers scale the spacing token.
      */
     $markerSize(value?: string | number) {
       if (value == null) return;

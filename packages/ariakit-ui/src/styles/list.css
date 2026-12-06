@@ -573,6 +573,10 @@
   /* A chip follows the font size, not the line height, so a counter has the
      same size in a tall line. Checks in a list of chips take that size too. */
   --list-chip-size: calc(var(--list-marker-box,calc(1.35em + var(--list-marker-inset) * 2)) - var(--list-marker-inset) * 2);
+  /* What fills the marker, such as an avatar, takes the marker size, within
+     the border of the marker, such as the edge of a checked marker, and the
+     room around an arc of progress. */
+  --list-marker-content-size: calc(var(--list-marker-size) - var(--ak-frame-border,0px) * 2 - var(--list-progress-room,0px));
   /* Center the marker box on the lines that it spans, from the first line, at
      the start of the row. Outside a row, such as in row content, it is
      centered in the one-line host. */
@@ -616,15 +620,29 @@
   @variant ui-list-icon {
     --list-marker-size: var(--list-chip-size);
     --list-progress-thickness: 0.15em;
+
+    &:has(> .ui-progress-circular-fill) {
+      /* An arc of progress keeps room around what fills the marker, as wide
+         as the arc and a gap of the same width on each side, like the room
+         around an icon. */
+      --list-progress-room: calc(var(--list-progress-thickness) * 4);
+    }
   }
 
   @variant ui-list-box {
     /* A box has no inset, so what fills it and a check take the whole box. */
     --list-marker-size: var(--list-marker-box,1lh);
     --list-progress-thickness: 0.15em;
+
     /* The cell of the content is the box, so content taller than wide, such
        as a portrait photo, does not stretch it. */
     grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+
+    &:has(> .ui-progress-circular-fill) {
+      /* An arc of progress keeps room around what fills the box, like in a
+         chip. */
+      --list-progress-room: calc(var(--list-progress-thickness) * 4);
+    }
   }
 
   @variant ui-list-horizontal {
@@ -632,6 +650,12 @@
     --list-marker-center-x: 50%;
     --list-marker-center-y: calc(var(--list-marker-offset,0px) + var(--list-marker-box,1lh) / 2);
     --list-marker-hang: 0;
+  }
+
+  & > .ui-progress-circular-fill {
+    /* The arc paints over content that still reaches it, such as the corners
+       of a square avatar, which comes after it and is positioned. */
+    z-index: 1;
   }
 
   & > [data-indeterminate] {
@@ -649,19 +673,21 @@
   }
 
   @variant ui-list-box {
-    :is(& > *) {
+    :is(& > :not(.ui-progress-circular-fill, .ui-list-item-marker-check)) {
       @variant ui-base {
-        /* What fills a box, such as an image, takes the whole box. A class on
-           it, such as a size or a radius, still applies. An avatar takes the
-           marker size from its own style recipe. */
-        @apply size-full;
+        /* What fills a box, such as an image, takes the whole box, less the
+           room around an arc of progress. A class on it, such as a size or a
+           radius, still applies. An avatar takes the same size from its own
+           style recipe. The arc and the check of the marker keep their own
+           size. */
+        @apply size-(--list-marker-content-size);
         object-fit: cover;
       }
     }
 
     & > svg {
       /* An icon in a box has no chip around it, so it fills the box too. */
-      @apply size-full;
+      @apply size-(--list-marker-content-size);
     }
   }
 

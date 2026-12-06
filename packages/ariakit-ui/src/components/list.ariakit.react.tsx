@@ -189,8 +189,9 @@ export interface ListItemProps
    * draws each marker as a chip, or with `$marker="box"`, where what you pass,
    * such as an `Avatar`, fills the marker box. Set `$markerSize` or
    * `$markerSpan` on the list to give the icons more room. On a checked row,
-   * the icon replaces the check. The marker is hidden from assistive
-   * technology, so the text of the row must name what the icon shows.
+   * the icon replaces the check, and with `progress`, the arc stays around the
+   * icon. The marker is hidden from assistive technology, so the text of the
+   * row must name what the icon shows.
    */
   icon?: React.ReactNode;
   /**

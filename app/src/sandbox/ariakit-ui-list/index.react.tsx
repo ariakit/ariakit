@@ -614,7 +614,7 @@ export default function ListExamples() {
 
       <Example
         title="Avatar markers"
-        description="A box marker paints no chip, so an avatar, an image, or an icon fills the box, and each box spans the first two lines of its row. A portrait image keeps the size of the box, a class on it still applies, and a check or progress fills the box too."
+        description="A box marker paints no chip, so an avatar, an image, or an icon fills the box, and each box spans the first two lines of its row. A portrait image keeps the size of the box, a class on it still applies, a check fills the box too, an arc of progress keeps room around an avatar and paints over the corners of a square one, and an avatar on a checked row stays within the edge of the marker."
         stretch
         code={`
           <List $marker="box" $markerSpan={2} $guide>
@@ -624,8 +624,9 @@ export default function ListExamples() {
             </ListItem>
             <ListItem icon={<img src={photo} alt="" className="rounded-full" />}>…</ListItem>
             <ListItem icon={<GlobeIcon />}>…</ListItem>
-            <ListItem progress={0.5}>…</ListItem>
+            <ListItem progress={0.5} icon={<Avatar $rounded="lg">OW</Avatar>}>…</ListItem>
             <ListItem checked>…</ListItem>
+            <ListItem checked icon={<Avatar>RD</Avatar>}>…</ListItem>
           </List>
         `}
       >
@@ -647,13 +648,45 @@ export default function ListExamples() {
             <p>The issue moved to the public tracker</p>
             <p className="ak-ink-60 text-sm">Yesterday</p>
           </ListItem>
-          <ListItem progress={0.5}>
-            <p>The fix is in review</p>
+          <ListItem progress={0.5} icon={<Avatar $rounded="lg">OW</Avatar>}>
+            <p>Owen Walsh is reviewing the fix</p>
             <p className="ak-ink-60 text-sm">Today</p>
           </ListItem>
           <ListItem checked>
             <p>Rosa Delgado closed the issue</p>
             <p className="ak-ink-60 text-sm">Today</p>
+          </ListItem>
+          <ListItem checked icon={<Avatar>RD</Avatar>}>
+            <p>Rosa Delgado confirmed the fix</p>
+            <p className="ak-ink-60 text-sm">Today</p>
+          </ListItem>
+        </List>
+      </Example>
+
+      <Example
+        title="Avatar chips with progress"
+        description="In a list of icon chips, an arc of progress keeps room around an avatar, as wide as the arc and a gap, and the initials stay centered in the smaller avatar. An icon keeps its size in the chip."
+        stretch
+        code={`
+          <List $marker="icon" $markerSize={8} $guide>
+            <ListItem progress={0.5} icon={<Avatar>HK</Avatar>}>…</ListItem>
+            <ListItem progress={0.75} icon={<GlobeIcon />}>…</ListItem>
+          </List>
+        `}
+      >
+        <List $marker="icon" $markerSize={8} $guide>
+          <ListItem
+            progress={0.5}
+            icon={
+              <Avatar $layer="brand" $hue="magenta">
+                HK
+              </Avatar>
+            }
+          >
+            Hana Kobayashi is uploading the photos
+          </ListItem>
+          <ListItem progress={0.75} icon={<GlobeIcon />}>
+            The site is publishing
           </ListItem>
         </List>
       </Example>
