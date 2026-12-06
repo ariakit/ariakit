@@ -298,6 +298,9 @@
 
   &:where(.ui-slot-frame-slot--aspect) {
     aspect-ratio: var(--slot-aspect);
+    /* The ratio sets the width, also below the slot size for a portrait
+       ratio. This rule comes after the base min-width, so it replaces it. */
+    min-width: 0;
   }
 
   &:where(.ui-slot-frame-slot--round-end-inset) {

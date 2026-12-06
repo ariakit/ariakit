@@ -223,10 +223,11 @@ export const slotFrameSlot = cv({
       // a next text slot gives back next to another text slot. That value is
       // zero on every other sibling.
       unset: "",
-      // Add the far-side overflow of oversized icons to the label gap. Tailwind
-      // emits me-* after mx-*, so this margin wins. Stays a class to come after
-      // the margin of `controlFieldErrorIcon`, which it replaces.
-      auto: "me-[calc(var(--mx)+var(--text-room-end)+max(0px,(var(--size,1lh)-1lh)/2)*var(--slot-pull,1)*var(--control-inline,1))]",
+      // Add the far-side overflow of oversized icons to the label gap, and keep
+      // the room at a round end. Tailwind emits me-* after mx-*, so this margin
+      // wins. Stays a class to come after the margin of
+      // `controlFieldErrorIcon`, which it replaces.
+      auto: "me-[calc(var(--mx)+var(--text-room-end)+var(--round-end-room-end)+max(0px,(var(--size,1lh)-1lh)/2)*var(--slot-pull,1)*var(--control-inline,1))]",
       // Stays a class to keep its order with the classes of the elements that
       // it styles.
       closeGap:

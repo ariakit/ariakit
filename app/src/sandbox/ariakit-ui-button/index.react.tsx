@@ -505,7 +505,7 @@ export default function ButtonExamples() {
 
       <Example
         title="Angular icons at round ends"
-        description="A slot moves away from a round end by a share of its icon size, for an icon whose ink reaches into the corners of its box. An icon alone stays centered, also when a container size hides the label, and a frame without balanced round ends adds no room."
+        description="A slot moves away from a round end by a share of its icon size, for an icon whose ink reaches into the corners of its box. A trailing slot with an auto margin keeps the room. An icon alone stays centered, also when a container size hides the label, and a frame without balanced round ends adds no room."
         code={`
           <Button $kind="bevel" $rounded="full">
             <ButtonSlot $roundEndInset="md"><TriangleAlert /></ButtonSlot>
@@ -514,6 +514,10 @@ export default function ButtonExamples() {
           <Button $kind="bevel" $rounded="full">
             <ButtonLabel>Open file</ButtonLabel>
             <ButtonSlot $roundEndInset="lg"><FileText /></ButtonSlot>
+          </Button>
+          <Button $kind="bevel" $rounded="full">
+            <ButtonLabel>Export file</ButtonLabel>
+            <ButtonSlot $mx="auto" $roundEndInset="lg"><FileText /></ButtonSlot>
           </Button>
           <Button $kind="bevel" $rounded="full" aria-label="Report issue">
             <ButtonSlot $roundEndInset="md"><TriangleAlert /></ButtonSlot>
@@ -540,6 +544,12 @@ export default function ButtonExamples() {
           <Button $kind="bevel" $rounded="full">
             <ButtonLabel>Open file</ButtonLabel>
             <ButtonSlot $roundEndInset="lg">
+              <FileText />
+            </ButtonSlot>
+          </Button>
+          <Button $kind="bevel" $rounded="full">
+            <ButtonLabel>Export file</ButtonLabel>
+            <ButtonSlot $mx="auto" $roundEndInset="lg">
               <FileText />
             </ButtonSlot>
           </Button>
@@ -883,7 +893,7 @@ export default function ButtonExamples() {
 
       <Example
         title="Thumbnail aspect"
-        description="A thumbnail is 4:3 by default. The aspect prop sets another ratio, such as 16:9 for a video."
+        description="A thumbnail is 4:3 by default. The aspect prop sets another ratio, such as 16:9 for a video or 3:4 for a book cover, which is narrower than the slot size."
         code={`
           <Button $border>
             <ButtonSlot $kind="thumbnail">
@@ -896,6 +906,12 @@ export default function ButtonExamples() {
               <img alt="" src={avatarImage} />
             </ButtonSlot>
             <ButtonLabel>Video</ButtonLabel>
+          </Button>
+          <Button $border>
+            <ButtonSlot $kind="thumbnail" $aspect="3/4">
+              <img alt="" src={avatarImage} />
+            </ButtonSlot>
+            <ButtonLabel>Book</ButtonLabel>
           </Button>
         `}
       >
@@ -910,6 +926,12 @@ export default function ButtonExamples() {
             <img alt="" src={avatarImage} />
           </ButtonSlot>
           <ButtonLabel>Video</ButtonLabel>
+        </Button>
+        <Button $border>
+          <ButtonSlot $kind="thumbnail" $aspect="3/4">
+            <img alt="" src={avatarImage} />
+          </ButtonSlot>
+          <ButtonLabel>Book</ButtonLabel>
         </Button>
       </Example>
 
