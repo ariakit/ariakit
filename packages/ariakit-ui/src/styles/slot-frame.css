@@ -304,11 +304,10 @@
   }
 
   &:where(.ui-slot-frame-slot--round-end-inset) {
-    /* A share of the icon size that --slot-icon-size sets, or else of the slot
-       size. A plain icon fills the slot, and a painted slot paints it, so its
-       surface, not its smaller icon, meets the curve. It shrinks with the
-       radius of the end. */
-    --round-end-room: calc(var(--slot-icon-size, var(--size)) * var(--round-end-inset) * var(--round-ratio) * var(--control-inline, 1));
+    /* A share of the slot size, not of --slot-icon-size: a plain icon fills the
+       slot, and the surface of a painted slot, such as a checkbox, meets the
+       curve, not its smaller mark. It shrinks with the radius of the end. */
+    --round-end-room: calc(var(--size) * var(--round-end-inset) * var(--round-ratio) * var(--control-inline, 1));
   }
 
   &:where(.ui-slot-frame-slot--kind-text) {
