@@ -206,6 +206,9 @@
 
   @variant ui-disclosure-group {
     border-radius: inherit;
+    /* The sections of a group meet, so a section button has no gap before it
+       to take, as ui-control-hit-gap-block describes. */
+    --control-hit-gap: 0px;
   }
 
   @container style(--disclosure-split: 1) {

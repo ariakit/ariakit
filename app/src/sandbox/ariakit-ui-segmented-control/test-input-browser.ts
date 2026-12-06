@@ -1,3 +1,5 @@
+import type { Locator } from "@playwright/test";
+import { expectHovered, moveToGap } from "#app/test-utils/ariakit-ui.ts";
 import { withFramework } from "#app/test-utils/preview.ts";
 
 // The input fills the segment in every engine, so a tooltip and keyboard
@@ -47,4 +49,23 @@ withFramework(import.meta.dirname, async ({ query, test }) => {
       )
       .toBeLessThanOrEqual(0);
   });
+
+  for (const example of ["Raised", "Separators"]) {
+    test(`gives the gap between two segments to the next segment in the ${example.toLowerCase()} example`, async ({
+      page,
+      q,
+    }) => {
+      const segments = query(q.radiogroup(example));
+      const board = segments.radio("Board");
+      const label = (radio: Locator) => radio.locator("xpath=ancestor::label");
+      const point = await moveToGap({
+        page,
+        first: label(segments.radio("Grid")),
+        second: label(board),
+      });
+      await expectHovered(label(board));
+      await page.mouse.click(point.x, point.y);
+      await test.expect(board).toBeChecked();
+    });
+  }
 });

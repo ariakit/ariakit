@@ -72,6 +72,72 @@
   initial-value: 0px;
 }
 
+/* The gap between the controls of a group, which the group resolves in its own
+   font, as it lays out the controls with it. The controls read it to cover the
+   gap whatever their own font. */
+@property --control-hit-gap {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
+
+/* Gives a control the gap before it in a group, so the pointer in a gap is on
+   a control, not on the group. Without it, the hover surface goes out and
+   comes back as the pointer moves from one control to the next, and a click in
+   the gap does nothing. A band over the gap takes the pointer for the control.
+   It covers only the gap, so it never covers the content of a control. It
+   starts at the border edge, so a bordered control leaves no strip. The group
+   sets --control-hit-gap.
+
+   The band has zero specificity and sets only its four insets, so a caller's
+   ::before class wins each property that it sets. A caller's ::before that
+   sets both insets of an axis, such as with before:inset-0, takes the place of
+   the band on that axis. A caller's ::before that sets a size and only one
+   inset of an axis also sets the other inset, such as with before:top-auto.
+
+   A control with the band must not clip its overflow, which would clip the
+   band too. A clip on one axis is not enough: Chrome then clips the pointer on
+   both axes while the control has a scale, as it does while pressed, so a
+   click that starts in the gap ends on the group.
+
+   A press scales a control from the middle of its bottom edge, by the
+   --active-scale-x and --active-scale-y that active.css sets, and the band
+   with it. So the band measures its far edges from that point and divides them
+   by the scale. Then it covers the same gap at rest and while pressed, and a
+   press that starts anywhere in the gap ends on the control. --control-hit-box
+   is the size of the border box of the control on the axis of the property
+   that reads it.
+
+   The block form covers the gap above a control in a column. */
+@utility ui-control-hit-gap-block {
+  @variant ui-base {
+    @variant before {
+      @apply content-[''];
+      --control-hit-box: calc(100% + 2 * var(--control-border, 0px));
+      position: absolute;
+      inset-inline: calc(50% - var(--control-hit-box) / 2 / var(--active-scale-x, 1));
+      inset-block-start: calc(100% + var(--control-border, 0px) - (var(--control-hit-box) + var(--control-hit-gap)) / var(--active-scale-y, 1));
+      inset-block-end: calc(100% + var(--control-border, 0px));
+    }
+  }
+}
+
+/* The inline form covers the gap before a control in a row, as
+   ui-control-hit-gap-block describes. */
+@utility ui-control-hit-gap-inline {
+  @variant ui-base {
+    @variant before {
+      @apply content-[''];
+      --control-hit-box: calc(100% + 2 * var(--control-border, 0px));
+      position: absolute;
+      inset-block-start: calc(100% + var(--control-border, 0px) - var(--control-hit-box) / var(--active-scale-y, 1));
+      inset-block-end: calc(var(--control-border, 0px) * -1);
+      inset-inline-start: calc(50% - (var(--control-hit-box) / 2 + var(--control-hit-gap)) / var(--active-scale-x, 1));
+      inset-inline-end: calc(100% + var(--control-border, 0px));
+    }
+  }
+}
+
 @utility ui-control {
   position: relative;
   justify-content: center;
@@ -456,6 +522,23 @@
   @apply ui-spacing-em;
   /* Bars inside the controls reach the group's padding edge. */
   --control-bar-gap: var(--ak-frame-padding);
+  /* Joined controls have no gap, so their bands have no size. */
+  --control-hit-gap: var(--group-gap, 0px);
+
+  & > .ui-control {
+    /* A navigation around the group sets the gap of its rows on each of its
+       elements, so the controls take the gap of their group again. */
+    --control-hit-gap: inherit;
+  }
+
+  /* Each control after the first takes the gap before it. Folder tabs draw
+     their curves with both pseudo-elements, so a gap beside them stays
+     empty. */
+  &:not(.ui-control-group--layout-vertical) {
+    & > .ui-control ~ .ui-control:not(.ui-folder) {
+      @apply ui-control-hit-gap-inline;
+    }
+  }
 
   &:where(.ui-control-group--layout-stretch) {
     display: flex;
@@ -477,6 +560,10 @@
 
     & > .ui-control {
       justify-content: flex-start;
+    }
+
+    & > .ui-control ~ .ui-control:not(.ui-folder) {
+      @apply ui-control-hit-gap-block;
     }
   }
 

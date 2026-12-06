@@ -219,6 +219,11 @@ export async function hoverOver(
 ) {
   await element.scrollIntoViewIfNeeded();
   await element.hover({ position });
+  await expectHovered(element);
+}
+
+/** Waits until the engine matches `:hover` on an element. */
+export async function expectHovered(element: Locator) {
   await expect
     .poll(() => element.evaluate((node) => node.matches(":hover")))
     .toBe(true);
@@ -283,6 +288,64 @@ export async function expectMedia(page: Page, mediaQuery: string) {
   await expect
     .poll(() => page.evaluate((media) => matchMedia(media).matches, mediaQuery))
     .toBe(true);
+}
+
+interface MoveToGapParams {
+  page: Page;
+  first: Locator;
+  second: Locator;
+  /**
+   * The distance of the point from the first item, as a fraction of the gap,
+   * more than 0.
+   * @default 0.5
+   */
+  position?: number;
+}
+
+/**
+ * Moves the pointer into the gap between two items of a group, in a column or
+ * in a row, and returns that point. Engines can round a fractional point, so
+ * the point moves to the next whole pixel away from the first item. It fails
+ * when the items are less than 2px apart, so the pointer can't land on one of
+ * them by accident.
+ */
+export async function moveToGap({
+  page,
+  first,
+  second,
+  position = 0.5,
+}: MoveToGapParams) {
+  await second.scrollIntoViewIfNeeded();
+  const [a, b] = await Promise.all([first.boundingBox(), second.boundingBox()]);
+  if (!a || !b) {
+    throw new Error("An item has no box");
+  }
+  const columnGap = Math.max(b.y - a.y - a.height, a.y - b.y - b.height);
+  const rowGap = Math.max(b.x - a.x - a.width, a.x - b.x - b.width);
+  // The middle of the range that the two items share on the other axis.
+  const x = (Math.max(a.x, b.x) + Math.min(a.x + a.width, b.x + b.width)) / 2;
+  const y = (Math.max(a.y, b.y) + Math.min(a.y + a.height, b.y + b.height)) / 2;
+  const inColumn = columnGap > rowGap;
+  const gap = inColumn ? columnGap : rowGap;
+  expect(gap).toBeGreaterThanOrEqual(2);
+  const offset = gap * position;
+  const point = inColumn
+    ? {
+        x,
+        y:
+          a.y <= b.y
+            ? Math.ceil(a.y + a.height + offset)
+            : Math.floor(a.y - offset),
+      }
+    : {
+        x:
+          a.x <= b.x
+            ? Math.ceil(a.x + a.width + offset)
+            : Math.floor(a.x - offset),
+        y,
+      };
+  await page.mouse.move(point.x, point.y);
+  return point;
 }
 
 /**
