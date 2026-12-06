@@ -2,7 +2,7 @@ diff --git a/dist/cli/build/bundle-server.js b/dist/cli/build/bundle-server.js
 index 9d0375ab175ff83d0476fc52be6f69e9fd06e9a4..4e856986c09823ec98c28b6892d77f7a3b7af2e6 100644
 --- a/dist/cli/build/bundle-server.js
 +++ b/dist/cli/build/bundle-server.js
-@@ -10,6 +10,7 @@ import { getOpenNextConfig } from "../../api/config.js";
+@@ -11,6 +11,7 @@ import { getOpenNextConfig } from "../../api/config.js";
  import { normalizePath } from "../utils/normalize-path.js";
  import { patchVercelOgLibrary } from "./patches/ast/patch-vercel-og-library.js";
  import { patchWebpackRuntime } from "./patches/ast/webpack-runtime.js";
@@ -10,7 +10,7 @@ index 9d0375ab175ff83d0476fc52be6f69e9fd06e9a4..4e856986c09823ec98c28b6892d77f7a
  import { inlineDynamicRequires } from "./patches/plugins/dynamic-requires.js";
  import { inlineFindDir } from "./patches/plugins/find-dir.js";
  import { patchInstrumentation } from "./patches/plugins/instrumentation.js";
-@@ -117,7 +118,16 @@ export async function bundleServer(buildOpts, projectOpts) {
+@@ -118,7 +119,16 @@ export async function bundleServer(buildOpts, projectOpts) {
      const updater = new ContentUpdater(buildOpts);
      const useWorkerdCondition = getOpenNextConfig(buildOpts).cloudflare?.useWorkerdCondition !== false;
      const result = await build({
@@ -28,9 +28,10 @@ index 9d0375ab175ff83d0476fc52be6f69e9fd06e9a4..4e856986c09823ec98c28b6892d77f7a
          bundle: true,
          outfile: openNextServerBundle,
          format: "esm",
-@@ -146,6 +156,7 @@ export async function bundleServer(buildOpts, projectOpts) {
+@@ -147,7 +157,8 @@ export async function bundleServer(buildOpts, projectOpts) {
              fixRequire(updater),
              handleOptionalDependencies(optionalDependencies),
+             stubNativeAddons(),
              patchInstrumentation(updater, buildOpts),
 +            patchCacheComponents(updater, buildOpts, nextConfig),
              patchPagesRouterContext(buildOpts),
@@ -49,9 +50,10 @@ index fb7815dd3cc702cef976ad720e0cfa8ba1b5d06a..4e969f95023a92ca73e73e6dfdc8b914
  import { bundleNextServer } from "@opennextjs/aws/build/bundleNextServer.js";
  import { compileCache } from "@opennextjs/aws/build/compileCache.js";
  import { copyTracedFiles } from "@opennextjs/aws/build/copyTracedFiles.js";
-@@ -135,7 +135,7 @@ async function generateBundle(name, options, fnOptions, codeCustomization) {
+@@ -136,8 +136,8 @@ async function generateBundle(name, options, fnOptions, codeCustomization) {
          awsPatches.patchBackgroundRevalidation,
          awsPatches.patchNodeEnvironment,
+         awsPatches.patchForwardedActionPath,
          // Cloudflare specific patches
 -        patchModuleLoadingSignal,
 +        patchModuleLoadingSignal(loadConfig(path.join(appBuildOutputPath, ".next"))),

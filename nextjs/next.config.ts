@@ -2,6 +2,8 @@ import { join } from "node:path";
 import { initOpenNextCloudflareForDev } from "@opennextjs/cloudflare";
 import type { NextConfig } from "next";
 
+void initOpenNextCloudflareForDev();
+
 const config: NextConfig = {
   reactCompiler: true,
   typedRoutes: true,
@@ -52,7 +54,4 @@ const config: NextConfig = {
   },
 };
 
-export default async function nextConfig(): Promise<NextConfig> {
-  await initOpenNextCloudflareForDev();
-  return config;
-}
+export default config;
