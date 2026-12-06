@@ -311,11 +311,19 @@ function forceState(element: HTMLElement, state: GliderState) {
     element.setAttribute("data-selected", "true");
   }
   // A checked input in a label selects the label, and a second checked radio
-  // with the same name would uncheck the real one.
+  // with the same name would uncheck the real one. A copy that shows another
+  // checked state than its item has no value, so a :has() rule around the group
+  // on the value and the checked state of an input reads only the item.
+  const checked = state === "selected";
   for (const input of element.querySelectorAll("input")) {
+    // The copy has the checked state of its item until this loop changes it.
+    const changesState = input.checked !== checked;
     input.removeAttribute("name");
     input.removeAttribute("checked");
-    input.checked = state === "selected";
+    if (changesState && (input.type === "checkbox" || input.type === "radio")) {
+      input.removeAttribute("value");
+    }
+    input.checked = checked;
   }
 }
 
