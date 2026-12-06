@@ -895,13 +895,23 @@ const inputs = {
   // The surface under the edge of a frame with a ring utility. A ring paints
   // over the parent layer, so frames without one skip the mix.
   frameRingBackdrop: _ak.prop("frame-ring-backdrop"),
+  // Set to 1 by the utilities that draw a ring: ak-frame-ring,
+  // ak-frame-bordering, their value variants, and ak-frame-bordering-inherit.
+  // ak-frame mixes the ring backdrop only on frames with this flag, so each of
+  // these utilities adds only the flag to the CSS.
+  frameRingOn: _ak.prop("frame-ring-on"),
   // Set by ak-frame-backdrop, so an inherited adaptive edge stays a border.
   frameBackdropOn: _ak.prop.zero("frame-backdrop-on"),
   // Set by ak-frame-bordering-inherit where its edge lies on a parent ring.
   frameOnParentRing: _ak.prop.zero("frame-on-parent-ring"),
-  // The edge widths that a frame with a border or ring utility passes to its
-  // nested frames, for ak-frame-bordering-inherit and ak-frame-divide-inherit.
-  // Without a value, ak-frame passes on the widths of its parent frame.
+  // Set to 1 by ak-frame-border, ak-frame-ring, ak-frame-bordering, and their
+  // value variants, but not by ak-frame-bordering-inherit. Only frames with
+  // this flag pass their own edge widths to nested frames, for
+  // ak-frame-bordering-inherit and ak-frame-divide-inherit. The others pass on
+  // the widths of their parent frame.
+  frameBorderingContext: _ak.prop("frame-bordering-context"),
+  // The edge widths of a frame with the flag above. Without the flag, the
+  // declarations are invalid, so these properties have no value.
   frameBorderingBorder: _ak.prop("frame-bordering-border"),
   frameBorderingRing: _ak.prop("frame-bordering-ring"),
   frameRow: _ak.prop.zero("frame-row", { inherits: true }),
@@ -910,11 +920,11 @@ const inputs = {
   // The radius that ak-frame uses instead of the radius it gets from its parent
   // frame.
   frameForcedRadius: _ak.prop("frame-forced-radius"),
-  // The declared radius, set by the radius utilities other than
-  // ak-frame-rounded-none, whose 0px gives the same result without it. ak-frame
-  // computes the half height and the radius that a nested frame keeps away from
-  // its parent edge only for frames with this value.
-  frameDeclaredRadius: _ak.prop("frame-declared-radius"),
+  // Set to 1 by the radius utilities other than ak-frame-rounded-none, whose
+  // 0px gives the same result without it. ak-frame computes the half height and
+  // the radius that a nested frame keeps away from its parent edge only for
+  // frames with this flag.
+  frameRadiusOn: _ak.prop("frame-radius-on"),
   frameHalfHeight: _ak.prop.len("frame-half-height", { initial: "0px" }),
   frameRampRadius: _ak.prop.len("frame-ramp-radius", { initial: "0px" }),
   frameDivide: _ak.prop.len("frame-divide", { initial: "0px" }),
@@ -3147,10 +3157,7 @@ const frameRingColor = fn.var(
 const frameBorderBackdrop = fn.var(inputs.frameBorderBackdrop, vars.layer);
 
 function getFrameBorderingContextDeclarations() {
-  return [
-    set(inputs.frameBorderingBorder, inputs.frameBorder),
-    set(inputs.frameBorderingRing, inputs.frameRing),
-  ];
+  return set(inputs.frameBorderingContext, 1);
 }
 
 /**
@@ -3169,17 +3176,7 @@ function getFrameRingDeclarations(transparentWhenZero = false) {
     : frameRingColor;
   const spread = fn.add(vars.frameRing, "var(--tw-ring-offset-width)");
   return [
-    withColorMixSupport(
-      set(
-        inputs.frameRingBackdrop,
-        fn.colorMix(
-          "oklab",
-          frameBorderBackdrop,
-          vars.layerParent,
-          fn.mul(fn.exp`sign(${vars.frameRing})`, "100%"),
-        ),
-      ),
-    ),
+    set(inputs.frameRingOn, 1),
     at.apply`ring-[length:${vars.frameRing}]`,
     set(
       "--tw-ring-shadow",
@@ -3341,6 +3338,36 @@ utility(
     set(vars.frameMargin, inputs.frameMargin),
     set(vars.frameBorder, inputs.frameBorder),
     set(vars.frameRing, inputs.frameRing),
+    // The next three values read a flag that only the edge utilities set, so
+    // each compiled variant of these utilities adds only the flag. Without the
+    // flag, a declaration is invalid at computed-value time, which costs
+    // almost nothing, and its property has no value. Each value reads its flag
+    // first, so Firefox can stop the substitution there.
+    //
+    // A ring paints over the parent layer. A border paints over the element's
+    // own layer, unless ak-frame-backdrop paints another surface under it.
+    withColorMixSupport(
+      set(
+        inputs.frameRingBackdrop,
+        fn.colorMix(
+          "oklab",
+          fn.exp`${fn.mul(
+            fn.var(inputs.frameRingOn),
+            fn.exp`sign(${vars.frameRing})`,
+            "100%",
+          )} ${vars.layerParent}`,
+          frameBorderBackdrop,
+        ),
+      ),
+    ),
+    set(
+      inputs.frameBorderingBorder,
+      fn.mul(fn.var(inputs.frameBorderingContext), vars.frameBorder),
+    ),
+    set(
+      inputs.frameBorderingRing,
+      fn.mul(fn.var(inputs.frameBorderingContext), vars.frameRing),
+    ),
     set(
       vars.frameBackdrop,
       fn.var(inputs.frameRingBackdrop, frameBorderBackdrop),
@@ -3383,14 +3410,12 @@ utility(
       // the estimate, its radius comes back sooner than at twice the parent
       // radius, and above three times the estimate, later.
       //
-      // A registered property resolves the line height once. Its clamp() adds
-      // 0px and reads the declared radius input, so like the ramp radius below,
-      // it is invalid on frames without a radius utility.
-      const halfHeightValue = fn.add(
-        vars.framePadding,
-        vars.frameBorder,
-        "0.5lh",
-        fn.clamp("0px", fn.var(inputs.frameDeclaredRadius), "0px"),
+      // A registered property resolves the line height once. It multiplies by
+      // the radius flag, so like the ramp radius below, it is invalid on frames
+      // without a radius utility.
+      const halfHeightValue = fn.mul(
+        fn.var(inputs.frameRadiusOn),
+        fn.add(vars.framePadding, vars.frameBorder, "0.5lh"),
       );
       const halfHeight = inputs.frameHalfHeight;
       // Also finite when the declared radius is the largest length of the
@@ -3418,11 +3443,12 @@ utility(
       // spacing tokens, so frames scaled down by font size stay concentric.
       //
       // Without a radius utility, the declared radius is 0, and so is this
-      // value. The declared radius input is missing on these frames, so the
-      // declaration is invalid at computed-value time, which costs almost
-      // nothing, and the property keeps its initial 0px.
+      // value. The radius flag is missing on these frames, so the declaration
+      // is invalid at computed-value time, which costs almost nothing, and the
+      // property keeps its initial 0px. It reads the radius input itself, so
+      // ak-frame-rounded-none over another radius utility gives 0 here too.
       const rampRadius = fn.min(
-        fn.var(inputs.frameDeclaredRadius),
+        fn.mul(fn.var(inputs.frameRadiusOn), inputs.frameRadius),
         fn.exp`max(0.125em, ${fn.half(parentRadius)}, ${lineRadius})`,
       );
       const autoRadius = fn.max(
@@ -3475,7 +3501,7 @@ function getFramePadding(value: string) {
 utility(
   "frame-*",
   set(inputs.frameRadius, fn.value(radius, "[*]")),
-  set(inputs.frameDeclaredRadius, inputs.frameRadius),
+  set(inputs.frameRadiusOn, 1),
   set(inputs.framePadding, getFramePadding(fn.modifier(spacing, "[*]"))),
   set(inputs.framePadding, getFramePadding(fn.spacing(fn.modifier("number")))),
 );
@@ -3483,7 +3509,7 @@ utility(
 utility(
   "frame-rounded-*",
   set(inputs.frameRadius, fn.value(radius, "[*]")),
-  set(inputs.frameDeclaredRadius, inputs.frameRadius),
+  set(inputs.frameRadiusOn, 1),
 );
 utility("frame-rounded-none", set(inputs.frameRadius, "0px"));
 
