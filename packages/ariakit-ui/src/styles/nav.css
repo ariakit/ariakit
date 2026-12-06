@@ -328,6 +328,7 @@
       --list-marker: initial;
       --list-counter: initial;
       --list-glyph: initial;
+      --list-circle: initial;
     }
   }
 }
@@ -696,6 +697,14 @@
     --nav-hole-y: calc(var(--py,0px) + 0.5lh - var(--nav-guide-joint) + (1 - var(--nav-guide-first)) * var(--guide-bend-height));
     --nav-hole: radial-gradient(circle at calc(var(--nav-hole-x) + 2em) calc(var(--nav-hole-y) + 2em),#0000 var(--nav-marker-cut),#000 0);
     mask-image: var(--nav-hole);
+
+    @variant ui-list-circle {
+      /* A circle has no fill to keep apart from the guide, so the guide and
+         the bar run into the middle of its edge. The piece snaps to device
+         pixels and the hole in its mask doesn't, so the overlap keeps them
+         joined. The corners of a wide bar reach farther. */
+      --nav-marker-cut: hypot(var(--list-bullet-size) / 2 - var(--list-circle-width) / 2, var(--guide-width) / 2);
+    }
   }
 
   .ui-nav-item > .ui-nav-list > li:first-child > * > & {
@@ -871,15 +880,22 @@
            marker. */
         --nav-bar-start: inherit;
         --nav-bar-end: inherit;
+        /* How far the ring reaches past the marker. A circle has no gap around
+           it, so its ring covers its edge and grows out of it by the rest of
+           the bar width, and the hollow of the circle stays open at every bar
+           width. */
+        --nav-ring-gap: calc(var(--nav-marker-gap) * (1 - var(--list-circle,0)) + (var(--nav-bar-size) - var(--list-circle-width,0px)) * var(--list-circle,0));
         /* The ring is clipped to the range widened by the gap, so a marker is
            either lit or not while the bar is still. An empty range, with no
-           link to cover, doesn't widen. */
-        --nav-ring-reach: min(var(--nav-marker-gap), max(0px, (var(--nav-bar-end) - var(--nav-bar-start)) * 1000));
+           link to cover, doesn't widen. The range around a circle widens by its
+           edge too, so the clip keeps the anti-aliased outer edge of its ring
+           at fractional device scales. */
+        --nav-ring-reach: min(var(--nav-ring-gap) + var(--list-circle-width,0px) * var(--list-circle,0), max(0px, (var(--nav-bar-end) - var(--nav-bar-start)) * 1000));
         position: absolute;
-        inset: calc(var(--nav-marker-gap) * -1);
+        inset: calc(var(--nav-ring-gap) * -1);
         border-radius: calc(var(--radius) * infinity);
         border-color: var(--nav-bar-color);
-        clip-path: inset(max(-2px, var(--nav-bar-start) - var(--nav-bar-top, 0px) + var(--nav-marker-gap) - var(--nav-ring-reach)) -2px max(-2px, var(--nav-bar-top, 0px) + 100% - var(--nav-bar-end) - var(--nav-marker-gap) - var(--nav-ring-reach)) -2px);
+        clip-path: inset(max(-2px, var(--nav-bar-start) - var(--nav-bar-top, 0px) + var(--nav-ring-gap) - var(--nav-ring-reach)) -2px max(-2px, var(--nav-bar-top, 0px) + 100% - var(--nav-bar-end) - var(--nav-ring-gap) - var(--nav-ring-reach)) -2px);
       }
     }
   }
