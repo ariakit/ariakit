@@ -8,6 +8,10 @@
  * SPDX-License-Identifier: UNLICENSED
  */
 
+import {
+  Callout,
+  CalloutTitle,
+} from "@ariakit/ui/components/callout.ariakit.react";
 import { Code } from "@ariakit/ui/components/code.ariakit.react";
 import {
   Heading,
@@ -25,6 +29,7 @@ import {
 } from "@ariakit/ui/components/table.ariakit.react";
 import type { ComponentProps } from "react";
 import { ExampleCard } from "#app/components/example-card.react.tsx";
+import { isCalloutType } from "#app/lib/remark-callout.ts";
 
 function H2(props: ComponentProps<"h2">) {
   return <Heading render={<h2 />} {...props} />;
@@ -86,6 +91,23 @@ function Th(props: ComponentProps<"th">) {
   return <TableCell header="column" {...props} />;
 }
 
+interface MdxCalloutProps extends ComponentProps<"div"> {
+  type?: string;
+  title?: string;
+}
+
+// The remarkCallouts plugin renders a GitHub alert as a callout element with
+// the type and the title of the alert. The title is a prop, so it isn't a
+// tooltip, and the callout finds it as a direct child.
+function MdxCallout({ type, title, children, ...props }: MdxCalloutProps) {
+  return (
+    <Callout type={isCalloutType(type) ? type : undefined} {...props}>
+      {title && <CalloutTitle>{title}</CalloutTitle>}
+      {children}
+    </Callout>
+  );
+}
+
 // The rehypeHtmlComponents plugin also applies these to HTML written as JSX,
 // and leaves the code of a fenced block out.
 const inlineComponents = { a: A, code: Code, kbd: Keycap };
@@ -99,6 +121,7 @@ export const mdxComponents = {
   ol: Ol,
   li: ListItem,
   hr: Separator,
+  callout: MdxCallout,
   table: MdxTable,
   thead: Thead,
   tbody: TableRowGroup,

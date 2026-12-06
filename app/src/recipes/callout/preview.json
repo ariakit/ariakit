@@ -1,0 +1,4 @@
+{
+  "title": "Callout",
+  "description": "Baseline warning Callout in a Prose column of document text, between a Heading and the paragraphs around it. The type prop sets the warning color, the icon, and the default title \"Warning\", and the body is plain paragraphs with inline Code. Use it for a note, a tip, or a warning in a document before you change the title or add actions."
+}
