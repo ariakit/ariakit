@@ -13,8 +13,8 @@ export default function Example() {
       $size={5}
       $opacity={40}
       $fade="hole"
-      // The clear middle of the hole is half its size: as wide as the text
-      // column, and most of the height.
+      // The hole stays clear for half of its size: 24rem across, a little wider
+      // than the 20rem text column, and 60% of the height.
       $fadeSize="24rem 60%"
       render={<section aria-labelledby="hole-title" />}
       className="grid w-3xl max-w-full justify-items-center gap-4 rounded-2xl bg-linear-to-br from-sky-500/15 to-fuchsia-500/15 px-6 py-16 text-center"

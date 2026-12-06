@@ -1,4 +1,4 @@
 {
   "title": "Hole Fade Over a Gradient",
-  "description": "Hero with a dotted Pattern over a gradient background and $fade=\"hole\", so the dots fade out behind the centered text and stay at full strength around it. $fadeSize takes the sizes of radial-gradient(), here 24rem 60%, so the clear middle of the hole is as wide as the text column. Use it when text sits on a pattern over a gradient or photo, where a PatternHalo patch would show."
+  "description": "Hero with a dotted Pattern over a gradient background and $fade=\"hole\", so the dots fade out behind the centered text and stay at full strength around it. $fadeSize takes the sizes of radial-gradient(), here 24rem 60%, so the hole stays clear for half of that size: 24rem across, a little wider than the 20rem text column, and 60% of the height. Use it when text sits on a pattern over a gradient or photo, where a PatternHalo patch would show."
 }
