@@ -193,11 +193,11 @@ export interface NavProps
   extends
     ak.RoleProps<"nav">,
     // `ordered` sets `$ordered`. The guide of a navigation bends into every
-    // nested list, its rows hold one line of content, and `$gap` always sets
-    // the space between them.
+    // nested list, its rows hold one line of content, `$gap` always sets the
+    // space between them, and each marker stays on the first line of its link.
     Omit<
       VariantProps<typeof nav>,
-      "$ordered" | "$branch" | "$itemGap" | "$baseGap"
+      "$ordered" | "$branch" | "$itemGap" | "$baseGap" | "$markerSpan"
     > {
   /**
    * The list that holds the rows, as an element or `NavList` props. Defaults to

@@ -49,6 +49,16 @@
        is a registered length, so it keeps the font of the slot. */
     --avatar-box: var(--slot-height);
   }
+
+  .ui-list-item-marker > & {
+    /* In a list marker, the marker sets the size, also with $size, so the
+       avatar stays centered on the guide and on the lines of its row. The
+       marker keeps room around it for an arc of progress. */
+    --avatar-box: var(--list-marker-content-size);
+    /* The cell of the initials is the avatar, so they stay centered in an
+       avatar shorter than their line, such as in a chip with progress. */
+    grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  }
 }
 
 @utility ui-avatar-image {
