@@ -112,11 +112,14 @@ export const pattern = cv({
       noise: "ui-pattern--kind-noise",
     },
     /**
-     * Paints any CSS image as the tile in place of `$kind`, such as an SVG data
-     * URL. The image is a mask: its opaque parts take the pattern color.
-     * `$size` sets the tile width, and the height follows the image. Use a data
-     * URL, a root-relative path, or an absolute URL: a path-relative URL
-     * resolves against the style sheet, not the page.
+     * Paints an image as the tile in place of `$kind`, such as an SVG data URL.
+     * The image is a mask: its opaque parts take the pattern color. `$size`
+     * sets the tile width, and the height follows the aspect ratio of the
+     * image, so use an image that has one, such as an SVG with `width` and
+     * `height`. A gradient has none, so its tile would fill the height of the
+     * element instead of repeating. Use a data URL, a root-relative path, or an
+     * absolute URL: a path-relative URL resolves against the style sheet, not
+     * the page.
      */
     $image(value?: string) {
       if (!value) return;
