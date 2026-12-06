@@ -10,6 +10,10 @@
 import * as Ariakit from "@ariakit/react";
 import { Avatar } from "@ariakit/ui/components/avatar.ariakit.react";
 import { Badge } from "@ariakit/ui/components/badge.ariakit.react";
+import {
+  Button,
+  ButtonGroup,
+} from "@ariakit/ui/components/button.ariakit.react";
 import { DisclosureButtonLabel } from "@ariakit/ui/components/disclosure.ariakit.react";
 import type { DisclosureButtonLabelProps } from "@ariakit/ui/components/disclosure.ariakit.react";
 import { Frame } from "@ariakit/ui/components/frame.ariakit.react";
@@ -33,6 +37,7 @@ import {
   NavDisclosureContentBody,
   NavGroup,
   NavGroupLabel,
+  NavItem,
   NavLink,
   NavLinkContent,
   NavLinkDescription,
@@ -623,6 +628,40 @@ export default function NavExamples() {
             Installation
           </NavLink>
           <NavLink href="#usage">Usage</NavLink>
+        </Nav>
+      </Example>
+
+      <Example
+        title="Button group in a list item"
+        description="A list item holds a joined button group. Its buttons keep the gap of their group, not the gap between the rows, so each button takes the pointer in all of its box. Only rows take the gap before them, so the gap above the group stays empty."
+        code={`
+          <Nav>
+            <NavLink>Calendar</NavLink>
+            <NavItem>
+              <ButtonGroup aria-label="Period" $p="none">
+                <Button $border $borderType="border">Day</Button>
+                <Button $border $borderType="border">Week</Button>
+                <Button $border $borderType="border">Month</Button>
+              </ButtonGroup>
+            </NavItem>
+          </Nav>
+        `}
+      >
+        <Nav aria-label="Button group in a list item" className="w-full">
+          <NavLink href="#calendar">Calendar</NavLink>
+          <NavItem>
+            <ButtonGroup aria-label="Period" $p="none">
+              <Button $border $borderType="border">
+                Day
+              </Button>
+              <Button $border $borderType="border">
+                Week
+              </Button>
+              <Button $border $borderType="border">
+                Month
+              </Button>
+            </ButtonGroup>
+          </NavItem>
         </Nav>
       </Example>
 
