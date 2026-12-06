@@ -2170,6 +2170,31 @@ export default function NavExamples() {
         </Nav>
       </Example>
       <Example
+        title="Nested navigation in touching rows"
+        description="The rows of the outer Nav touch, and the rows of the inner Nav have a gap. The first row of the inner Nav takes the gap of the outer Nav above it, which is none, so it doesn't take the pointer from the row above it."
+        code={`
+          <Nav aria-label="Library" list={false} $gap={0}>
+            <NavList>
+              <NavLink href="#books">Books</NavLink>
+            </NavList>
+            <Nav aria-label="Shelves" $p="none">
+              <NavLink href="#fiction">Fiction</NavLink>
+              <NavLink href="#poetry">Poetry</NavLink>
+            </Nav>
+          </Nav>
+        `}
+      >
+        <Nav aria-label="Library" list={false} $gap={0} className="w-full">
+          <NavList>
+            <NavLink href="#touching-books">Books</NavLink>
+          </NavList>
+          <Nav aria-label="Shelves" $p="none">
+            <NavLink href="#touching-fiction">Fiction</NavLink>
+            <NavLink href="#touching-poetry">Poetry</NavLink>
+          </Nav>
+        </Nav>
+      </Example>
+      <Example
         title="Horizontal navigation"
         description="One scrolling row with an independently styled bar."
         code={`<Nav $layout="horizontal" $p={3} bar><NavLink href="#overview" text="Overview" /></Nav>`}

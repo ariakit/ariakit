@@ -71,7 +71,7 @@
 
 /* Resolve the gap between rows at the nav root, so rows in another font cover
    the same gap. */
-@property --nav-hit-gap {
+@property --nav-row-hit-gap {
   syntax: "<length>";
   inherits: true;
   initial-value: 0px;
@@ -97,7 +97,11 @@
      ui-control-hit-gap-block describes. Only the gap between rows counts, so
      the rest of the space before a group stays empty. Touching rows leave no
      gap to cover. */
-  --nav-hit-gap: max(0px, var(--list-gap));
+  --nav-row-hit-gap: max(0px, var(--list-gap));
+  /* The gap that an element after the first child of its parent takes, as the
+     rows in it do. It is the gap of the navigation that holds the element,
+     which for a nested navigation is the gap of its parent. */
+  --nav-hit-gap: var(--nav-row-hit-gap);
   /* The first row has no row before it, so it takes no gap, and its band
      can't reach out of the navigation. The rows get this value through the
      first child of each element. Each other child takes the gap again, for
@@ -146,9 +150,19 @@
   }
 
   & .ui-nav {
-    /* A nested navigation is in a row of its parent, so its first row takes
-       the gap above it too. */
-    --control-hit-gap: var(--nav-hit-gap);
+    /* A nested navigation is in a row of its parent. So it takes the gap of its
+       parent, as any element there does, and its first row gets that gap. The
+       rows after its first row take its own gap. */
+    --nav-hit-gap: inherit;
+    --control-hit-gap: inherit;
+
+    &:not(:first-child) {
+      --control-hit-gap: var(--nav-hit-gap);
+    }
+
+    & > * {
+      --nav-hit-gap: var(--nav-row-hit-gap);
+    }
   }
 
   & :is(.ui-nav-button, .ui-disclosure-button) {

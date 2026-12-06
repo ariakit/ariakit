@@ -193,4 +193,38 @@ withFramework(import.meta.dirname, async ({ test, query }) => {
     );
     await expectHovered(day);
   });
+
+  test("gives the gap above a nested navigation to its first row", async ({
+    page,
+    q,
+  }) => {
+    const nav = query(q.navigation("Workspace"));
+    const drafts = nav.link("Drafts");
+    await moveToGap({ page, first: nav.link("Inbox"), second: drafts });
+    await expectHovered(drafts);
+  });
+
+  test("keeps a touching row above a nested navigation", async ({
+    page,
+    q,
+  }) => {
+    const books = query(q.navigation("Library")).link("Books");
+    const fiction = query(q.navigation("Shelves")).link("Fiction");
+    await fiction.scrollIntoViewIfNeeded();
+    const [booksBox, fictionBox] = await Promise.all([
+      books.boundingBox(),
+      fiction.boundingBox(),
+    ]);
+    if (!booksBox || !fictionBox) {
+      throw new Error("A link has no box");
+    }
+    // The rows of the outer navigation touch, so the end of Books just above
+    // the box of Fiction stays on Books, though the rows of the inner
+    // navigation have a gap.
+    await page.mouse.move(
+      booksBox.x + booksBox.width / 2,
+      Math.floor(fictionBox.y) - 2,
+    );
+    await expectHovered(books);
+  });
 });
