@@ -1,0 +1,4 @@
+{
+  "title": "Custom SVG Tile",
+  "description": "Wave motif from an SVG data URL passed to the $image variant of Pattern, which uses the image as a mask, so the motif takes the text color of the surface around it: the page, a brand frame, and an inverted frame. $size sets the tile width, and the height follows the image. Use it for a brand motif or a tile from a pattern library; pass a data URL, a root-relative path, or an absolute URL."
+}

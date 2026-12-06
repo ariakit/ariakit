@@ -1,0 +1,4 @@
+{
+  "title": "Danger Zone with Tinted Stripes",
+  "description": "Settings section for destructive actions, where a Pattern of $kind=\"stripes\" with $color=\"danger\" renders a bordered Frame through the render prop, so the stripes take the danger color while the frame keeps its own danger border. $fade=\"start\" with $fadeSize=\"70%\" fades the stripes in from the start edge, so they are faint behind the heading and the text and full behind the button, and the heading and the button text say the meaning. Use it when a pattern carries a status or brand color in place of the text color of the surface, which the other patterns on this page take."
+}

@@ -1,0 +1,370 @@
+/* The CSS of the pattern style recipe in pattern.ts. Import this file after
+   ui.css in the CSS file that imports Tailwind CSS:
+
+   @import "./ui.css";
+   @import "./pattern.css"; */
+
+/**
+ * Paints the pattern on a pseudo-element behind the children. The pattern is a
+ * mask over the pattern color: each kind sets the mask layers of its tile, and
+ * a fade adds its layers above them.
+ */
+@utility ui-pattern {
+  /* The element is the stacking context, so the pattern at z-index -1 paints
+     above the background of the element and below its content. */
+  isolation: isolate;
+  /* The origin of the tiles. A 1px line blurs when its tile starts between
+     device pixels, so centered origins round to whole pixels. */
+  --pattern-x: 0px;
+  --pattern-y: 0px;
+  /* The inline direction of vertical lines and of the start and end fades.
+     Lines sit at the start edge of their tile, so a right-to-left page
+     mirrors them, as it mirrors the origin. Shapes such as stripes keep their
+     orientation. */
+  --pattern-to-end: to right;
+  /* A pattern inside another one takes the text color of its own layer, not
+     the $color of the outer one. */
+  --pattern-color: initial;
+
+  @variant ui-base {
+    /* Zero specificity lets a caller place the element with absolute or fixed
+       positioning. */
+    position: relative;
+  }
+
+  @variant rtl {
+    --pattern-x: round(down, 100%, 1px);
+    --pattern-to-end: to left;
+  }
+
+  @variant before {
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    border-radius: inherit;
+    /* The text color of the layer, at an opacity that ignores the contrast
+       setting, so the pattern doesn't get stronger with the text. */
+    background-color: oklch(
+      from var(--pattern-color, var(--ak-text)) l c h / var(--pattern-opacity)
+    );
+    /* Each kind sets one value per mask layer in every list, because CSS
+       repeats a short list onto the other layers. */
+    mask-image: var(--pattern-tile);
+    mask-size: var(--pattern-tile-size);
+    mask-position: var(--pattern-tile-position);
+    mask-composite: var(--pattern-tile-composite);
+  }
+
+  &:where(.ui-pattern--center) {
+    --pattern-x: round(down, 50%, 1px);
+    --pattern-y: round(down, 50%, 1px);
+
+    @variant rtl {
+      /* Mirrored lines sit at the end edge of their tile, so the origin rounds
+         the other way to keep the same gaps at both sides. */
+      --pattern-x: round(up, 50%, 1px);
+    }
+  }
+
+  &:where(.ui-pattern--kind-dots) {
+    /* The edge of the dot blurs over 1px around its radius, so dots of any
+       size have the same soft edge. */
+    --pattern-tile: radial-gradient(
+      circle,
+      #000 calc(var(--pattern-thickness) / 2 - 0.5px),
+      #0000 calc(var(--pattern-thickness) / 2 + 0.5px)
+    );
+    --pattern-tile-size: var(--pattern-size) var(--pattern-size);
+    --pattern-tile-position: var(--pattern-x) var(--pattern-y);
+    --pattern-tile-composite: add;
+  }
+
+  &:where(.ui-pattern--kind-grid) {
+    --pattern-tile:
+      linear-gradient(
+        var(--pattern-to-end),
+        #000 var(--pattern-thickness),
+        #0000 0
+      ),
+      linear-gradient(to bottom, #000 var(--pattern-thickness), #0000 0);
+    --pattern-tile-size:
+      var(--pattern-size) var(--pattern-size),
+      var(--pattern-size) var(--pattern-size);
+    --pattern-tile-position:
+      var(--pattern-x) var(--pattern-y), var(--pattern-x) var(--pattern-y);
+    --pattern-tile-composite: add, add;
+  }
+
+  &:where(.ui-pattern--kind-lines) {
+    --pattern-tile: linear-gradient(
+      to bottom,
+      #000 var(--pattern-thickness),
+      #0000 0
+    );
+    --pattern-tile-size: var(--pattern-size) var(--pattern-size);
+    --pattern-tile-position: var(--pattern-x) var(--pattern-y);
+    --pattern-tile-composite: add;
+  }
+
+  &:where(.ui-pattern--kind-stripes) {
+    /* The diagonal of the tile and its two corners draw one line each, so the
+       lines join across tiles. On the 135deg gradient line, distances are
+       perpendicular to the lines, so each line is as wide as the thickness. */
+    --pattern-tile: linear-gradient(
+      135deg,
+      #000 0 calc(var(--pattern-thickness) / 2),
+      #0000 0 calc(50% - var(--pattern-thickness) / 2),
+      #000 0 calc(50% + var(--pattern-thickness) / 2),
+      #0000 0 calc(100% - var(--pattern-thickness) / 2),
+      #000 0
+    );
+    --pattern-tile-size: var(--pattern-size) var(--pattern-size);
+    --pattern-tile-position: var(--pattern-x) var(--pattern-y);
+    --pattern-tile-composite: add;
+  }
+
+  &:where(.ui-pattern--kind-checkerboard) {
+    /* One tile holds two squares on each side. */
+    --pattern-tile: repeating-conic-gradient(#000 0 25%, #0000 0 50%);
+    --pattern-tile-size: calc(var(--pattern-size) * 2)
+      calc(var(--pattern-size) * 2);
+    --pattern-tile-position: var(--pattern-x) var(--pattern-y);
+    --pattern-tile-composite: add;
+
+    @variant rtl {
+      /* A quarter turn swaps the squares, so the square at the start corner
+         is the same as on a left-to-right page. */
+      --pattern-tile: repeating-conic-gradient(
+        from 90deg,
+        #000 0 25%,
+        #0000 0 50%
+      );
+    }
+  }
+
+  &:where(.ui-pattern--kind-crosses) {
+    --pattern-arm: max(3px, round(down, calc(var(--pattern-size) / 5), 1px));
+    /* A cross is the grid kept only near each crossing: two bands around the
+       crossings intersect the union of the two lines. The bands reach one
+       thickness further after the crossing, so the arms are even on both
+       sides of the other line. */
+    --pattern-band:
+      #000 calc(var(--pattern-arm) + var(--pattern-thickness)),
+      #0000 0 calc(100% - var(--pattern-arm)),
+      #000 0;
+    --pattern-tile:
+      linear-gradient(var(--pattern-to-end), var(--pattern-band)),
+      linear-gradient(to bottom, var(--pattern-band)),
+      linear-gradient(
+        var(--pattern-to-end),
+        #000 var(--pattern-thickness),
+        #0000 0
+      ),
+      linear-gradient(to bottom, #000 var(--pattern-thickness), #0000 0);
+    --pattern-tile-size:
+      var(--pattern-size) var(--pattern-size),
+      var(--pattern-size) var(--pattern-size),
+      var(--pattern-size) var(--pattern-size),
+      var(--pattern-size) var(--pattern-size);
+    /* About half a tile from the origin, so no cross is cut at the start
+       edges. The inset rounds to 4px, because Firefox blurs crosses that start
+       between device pixels, such as at 10px with a 125% zoom. */
+    --pattern-cross-inset: round(calc(var(--pattern-size) / 2), 4px);
+    --pattern-cross-position:
+      calc(var(--pattern-x) + var(--pattern-cross-inset))
+      calc(var(--pattern-y) + var(--pattern-cross-inset));
+    --pattern-tile-position:
+      var(--pattern-cross-position), var(--pattern-cross-position),
+      var(--pattern-cross-position), var(--pattern-cross-position);
+    --pattern-tile-composite: intersect, intersect, add, add;
+
+    @variant rtl {
+      /* A mirrored tile has its crossing at the end edge, so it starts an inset
+         before the origin to keep the same distance from the start edge. */
+      --pattern-cross-position:
+        calc(var(--pattern-x) - var(--pattern-cross-inset))
+        calc(var(--pattern-y) + var(--pattern-cross-inset));
+    }
+  }
+
+  &:where(.ui-pattern--kind-graph) {
+    /* Major lines every five tiles, over minor lines at a lower opacity. */
+    --pattern-tile:
+      linear-gradient(
+        var(--pattern-to-end),
+        #000 var(--pattern-thickness),
+        #0000 0
+      ),
+      linear-gradient(to bottom, #000 var(--pattern-thickness), #0000 0),
+      linear-gradient(
+        var(--pattern-to-end),
+        rgb(0 0 0 / 45%) var(--pattern-thickness),
+        #0000 0
+      ),
+      linear-gradient(
+        to bottom,
+        rgb(0 0 0 / 45%) var(--pattern-thickness),
+        #0000 0
+      );
+    --pattern-tile-size:
+      calc(var(--pattern-size) * 5) calc(var(--pattern-size) * 5),
+      calc(var(--pattern-size) * 5) calc(var(--pattern-size) * 5),
+      var(--pattern-size) var(--pattern-size),
+      var(--pattern-size) var(--pattern-size);
+    --pattern-tile-position:
+      var(--pattern-x) var(--pattern-y), var(--pattern-x) var(--pattern-y),
+      var(--pattern-x) var(--pattern-y), var(--pattern-x) var(--pattern-y);
+    --pattern-tile-composite: add, add, add, add;
+  }
+
+  &:where(.ui-pattern--kind-noise) {
+    /* The turbulence filter draws seamless grain, and the color matrix turns
+       its red channel into the opacity of the mask. */
+    --pattern-tile: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1.8 0 0 0 -.7'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+    --pattern-tile-size: var(--pattern-size) var(--pattern-size);
+    --pattern-tile-position: var(--pattern-x) var(--pattern-y);
+    --pattern-tile-composite: add;
+  }
+
+  &:where(.ui-pattern--image) {
+    /* Comes after the kinds, so a custom image replaces their tile. */
+    --pattern-tile: var(--pattern-image);
+    --pattern-tile-size: var(--pattern-size) auto;
+    --pattern-tile-position: var(--pattern-x) var(--pattern-y);
+    --pattern-tile-composite: add;
+  }
+
+  &:where(.ui-pattern--fade-edges) {
+    --pattern-fade:
+      linear-gradient(
+        to right,
+        #0000,
+        #000 var(--pattern-fade-size) calc(100% - var(--pattern-fade-size)),
+        #0000
+      ),
+      linear-gradient(
+        to bottom,
+        #0000,
+        #000 var(--pattern-fade-size) calc(100% - var(--pattern-fade-size)),
+        #0000
+      );
+  }
+
+  &:where(.ui-pattern--fade-x) {
+    --pattern-fade: linear-gradient(
+      to right,
+      #0000,
+      #000 var(--pattern-fade-size) calc(100% - var(--pattern-fade-size)),
+      #0000
+    );
+  }
+
+  &:where(.ui-pattern--fade-y) {
+    --pattern-fade: linear-gradient(
+      to bottom,
+      #0000,
+      #000 var(--pattern-fade-size) calc(100% - var(--pattern-fade-size)),
+      #0000
+    );
+  }
+
+  &:where(.ui-pattern--fade-top) {
+    --pattern-fade: linear-gradient(
+      to bottom,
+      #0000,
+      #000 var(--pattern-fade-size)
+    );
+  }
+
+  &:where(.ui-pattern--fade-bottom) {
+    --pattern-fade: linear-gradient(to top, #0000, #000 var(--pattern-fade-size));
+  }
+
+  &:where(.ui-pattern--fade-start) {
+    --pattern-fade: linear-gradient(
+      var(--pattern-to-end),
+      #0000,
+      #000 var(--pattern-fade-size)
+    );
+  }
+
+  &:where(.ui-pattern--fade-end) {
+    --pattern-fade: linear-gradient(
+      var(--pattern-to-end),
+      #000 calc(100% - var(--pattern-fade-size)),
+      #0000
+    );
+  }
+
+  &:where(.ui-pattern--fade-radial) {
+    --pattern-fade: radial-gradient(
+      var(--pattern-fade-size) at var(--pattern-fade-at),
+      #000 50%,
+      #0000
+    );
+  }
+
+  &:where(.ui-pattern--fade-hole) {
+    --pattern-fade: radial-gradient(
+      var(--pattern-fade-size) at var(--pattern-fade-at),
+      #0000 50%,
+      #000
+    );
+  }
+
+  /* A fade is the first mask layer and intersects the tile layers below it.
+     Other orders leave some tile layers unfaded. */
+  &:where(
+    .ui-pattern--fade-x,
+    .ui-pattern--fade-y,
+    .ui-pattern--fade-top,
+    .ui-pattern--fade-bottom,
+    .ui-pattern--fade-start,
+    .ui-pattern--fade-end,
+    .ui-pattern--fade-radial,
+    .ui-pattern--fade-hole
+  ) {
+    @variant before {
+      mask-image: var(--pattern-fade), var(--pattern-tile);
+      mask-size: auto, var(--pattern-tile-size);
+      mask-position: 0 0, var(--pattern-tile-position);
+      mask-composite: intersect, var(--pattern-tile-composite);
+    }
+  }
+
+  /* The edges fade has two layers, one for each axis. */
+  &:where(.ui-pattern--fade-edges) {
+    @variant before {
+      mask-image: var(--pattern-fade), var(--pattern-tile);
+      mask-size: auto, auto, var(--pattern-tile-size);
+      mask-position: 0 0, 0 0, var(--pattern-tile-position);
+      mask-composite: intersect, intersect, var(--pattern-tile-composite);
+    }
+  }
+}
+
+/**
+ * Paints a soft patch of the surface color behind text, between the pattern
+ * and the text.
+ */
+@utility ui-pattern-halo {
+  position: relative;
+
+  @variant ui-base {
+    /* Zero specificity lets a caller set another display. */
+    display: inline-block;
+  }
+
+  @variant before {
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    border-radius: 0.5em;
+    background-color: var(--ak-layer);
+    /* A shadow feathers the patch past the text without adding scrollable
+       overflow, which a larger box would add near the edge of a page. */
+    box-shadow: 0 0 0.75em 0.5em var(--ak-layer);
+  }
+}
