@@ -46,6 +46,14 @@
   }
 }
 
+/* A circle is a bullet without fill, so the rules of a bullet apply to it too,
+   and this flag adds the differences. */
+@custom-variant ui-list-circle {
+  @container style(--list-circle: 1) {
+    @slot;
+  }
+}
+
 /* Heading level follows the document outline, so all levels count as blocks. */
 @custom-variant ui-list-item-blocks {
   &:has(:where(p, div, details, h1, h2, h3, h4, h5, h6)) {
@@ -247,6 +255,9 @@
   /* The size of a bullet, which equals seven pixels at a 16px font size.
      $bulletSize replaces it. */
   --list-bullet-size: 0.4375em;
+  /* The edge of a circle, as wide as the line of a guide, so the guide that
+     runs to it continues as its outline. */
+  --list-circle-width: 1px;
 
   :where(:is(.ui-prose)) & {
     /* Prose supplies the default base gap. Explicit `$baseGap` wins through the
@@ -332,6 +343,7 @@
     /* An icon chip takes the surface and the automatic guide of a counter. */
     --list-counter: 1;
     --list-glyph: 0;
+    --list-circle: 0;
   }
 
   &:where(.ui-list--marker-box) {
@@ -340,6 +352,7 @@
        like a chip nor like a glyph. */
     --list-counter: 0;
     --list-glyph: 0;
+    --list-circle: 0;
     /* What fills a box ends where the box ends. */
     --list-chip-space: 0px;
   }
@@ -349,6 +362,7 @@
     --list-counter: 0;
     --list-glyph: 1;
     --list-glyph-width: 0.5lh;
+    --list-circle: 0;
   }
 
   &:where(.ui-list--marker-auto) {
@@ -356,6 +370,7 @@
     --list-counter: 0;
     --list-glyph: 1;
     --list-glyph-width: 0.5lh;
+    --list-circle: 0;
 
     /* Each level of automatic lists outranks the level before it. */
     :is(& & & &) {
@@ -417,16 +432,22 @@
   /* The marker of this row is a check when the row is a list item with the
      check class, or a disclosure whose button has it. */
   --list-row-marker-reach: var(--list-row-check-reach);
+  /* A circle has no fill to keep apart from the guide, so the guide runs into
+     the middle of its edge, and the two read as one line. A circle and a
+     guide can snap to device pixels in different ways, and the overlap keeps
+     them joined. A check in such a list keeps the gap. */
+  --list-row-plain-gap: calc(var(--list-guide-gap,0px) * (1 - var(--list-circle,0)) - var(--list-circle-width,0px) / 2 * var(--list-circle,0));
+  --list-row-marker-gap: var(--list-guide-gap,0px);
   /* The guide stops one gap before the marker and starts again one gap after
      it. The pieces of the row, the stem of a branch list in the row, and
      that list read this distance. A row without a marker has none. */
-  --list-row-marker-cut: calc((var(--list-row-marker-reach) + var(--list-guide-gap,0px)) * var(--list-row-marker-on,1));
+  --list-row-marker-cut: calc((var(--list-row-marker-reach) + var(--list-row-marker-gap)) * var(--list-row-marker-on,1));
   /* The same distance for the marker of the next row, where the guide piece of
      this row stops and a branch list in this row returns to the guide. The next
      row can have a check when this row has none. That row is a list item, or a
      link or a disclosure in a list item. A row in its own list item, such as a
      link or a disclosure, reads the list item after that one. */
-  --list-row-next-marker-cut: calc(var(--list-row-plain-reach) + var(--list-guide-gap,0px));
+  --list-row-next-marker-cut: calc(var(--list-row-plain-reach) + var(--list-row-plain-gap));
   /* The text starts one marker gap after the marker, so it starts after the
      marker box by that gap, less the space that the marker leaves in the
      box. A nested list reads this length to find the text of its row. */
@@ -442,6 +463,7 @@
 
   &:not(:is(.ui-list-item-check, :has(> .ui-list-item-check))) {
     --list-row-marker-reach: var(--list-row-plain-reach);
+    --list-row-marker-gap: var(--list-row-plain-gap);
   }
 
   &:has(
@@ -553,6 +575,7 @@
   --list-marker: initial;
   --list-counter: initial;
   --list-glyph: initial;
+  --list-circle: initial;
   --list-marker-offset: initial;
   --list-marker-box: initial;
   --list-marker-span: initial;
@@ -564,8 +587,9 @@
   pointer-events: none;
   display: grid;
   place-items: center;
-  /* The guide stops before the marker and never runs behind it, so the
-     marker needs no paint around it to hide the guide. */
+  /* The guide stops before the marker, or in the edge of a circle, and never
+     runs behind it, so the marker needs no paint around it to hide the
+     guide. */
   z-index: 3;
   /* Bullets and dashes override these marker dimensions by stylesheet order. */
   --list-marker-inset: 0.2em;
@@ -700,6 +724,17 @@
       @apply bg-linear-to-b from-(--ak-edge) to-(--ak-edge);
       width: var(--list-bullet-size);
       height: var(--list-bullet-size);
+    }
+
+    @variant ui-list-circle {
+      /* A circle paints only its edge. An outline inside the box draws it,
+         because a border would shrink the padding box by the width that it
+         paints, which is less than its width at fractional device scales.
+         Outlines snap to device pixels like borders, so the edge stays as wide
+         as the line of the guide. */
+      outline: var(--list-circle-width) solid var(--ak-edge);
+      outline-offset: calc(var(--list-circle-width) * -1);
+      background-image: none;
     }
 
     @variant ui-list-dash {
@@ -894,7 +929,7 @@
     --list-guide-reach: max(0px, var(--list-gap));
     /* A row without a marker starts its piece where the piece of the row
        before it stops, one cut before the center of this row. */
-    --list-guide-lead: calc((var(--list-row-plain-reach) + var(--list-guide-gap,0px)) * (1 - var(--list-row-marker-on,1)) * (1 - var(--list-first-row,0)) * (1 - var(--list-row-solid,0)));
+    --list-guide-lead: calc((var(--list-row-plain-reach) + var(--list-row-plain-gap,0px)) * (1 - var(--list-row-marker-on,1)) * (1 - var(--list-first-row,0)) * (1 - var(--list-row-solid,0)));
     width: var(--guide-width);
     height: calc(100% + var(--list-guide-reach) - var(--list-guide-skip) + var(--list-guide-lead));
     /* The clip removes the line around the marker of the row and around
@@ -967,6 +1002,7 @@
     --list-marker: initial;
     --list-counter: initial;
     --list-glyph: initial;
+    --list-circle: initial;
     /* The button pads its label with the overhang, so a nested list in the
        content adds none. */
     --list-row-overhang: 0px;

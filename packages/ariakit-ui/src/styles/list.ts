@@ -25,17 +25,27 @@ const SLOT_LIGHTNESS = 1;
  * in a table of contents.
  */
 export const listMarkerClasses = {
-  counter: cx("[--list-marker:counter] [--list-counter:1] [--list-glyph:0]"),
+  counter: cx(
+    "[--list-marker:counter] [--list-counter:1] [--list-glyph:0]",
+    "[--list-circle:0]",
+  ),
   // The glyph width is the width that the marker draws a bullet with. The rows
   // read it to find where their text starts.
   bullet: cx(
     "[--list-marker:bullet] [--list-counter:0] [--list-glyph:1]",
-    "[--list-glyph-width:var(--list-bullet-size)]",
+    "[--list-glyph-width:var(--list-bullet-size)] [--list-circle:0]",
+  ),
+  // A circle is a bullet without fill, so it keeps the place and the size of a
+  // bullet. The circle flag paints only its edge and lets the guide reach it.
+  circle: cx(
+    "[--list-marker:bullet] [--list-counter:0] [--list-glyph:1]",
+    "[--list-glyph-width:var(--list-bullet-size)] [--list-circle:1]",
   ),
   // Clear the inherited flags, so a marker in a row, such as a status icon,
   // sits like a marker outside a list.
   none: cx(
     "[--list-marker:initial] [--list-counter:initial] [--list-glyph:initial]",
+    "[--list-circle:initial]",
   ),
 };
 
@@ -71,21 +81,25 @@ export const list = cv({
       };
     },
     /**
-     * Sets the row marker: `counter`, `icon`, `box`, `bullet`, `dash`, `auto`,
-     * or `none`. Defaults to counters for ordered lists, bullets when `$guide`
-     * is `true`, and `auto` otherwise. `auto` draws dashes, and a list nested
-     * in it draws bullets, in turns. An `icon` marker is a chip that holds the
-     * icon of its row. A `box` marker paints no surface, and what fills it,
-     * such as an `Avatar` or an image, takes the whole marker box, less the
-     * room around an arc of progress. It gets the guide of an icon. With
-     * `none`, the rows have no marker and keep no room for one, and the guide
-     * is off by default.
+     * Sets the row marker: `counter`, `icon`, `box`, `bullet`, `circle`,
+     * `dash`, `auto`, or `none`. Defaults to counters for ordered lists,
+     * bullets when `$guide` is `true`, and `auto` otherwise. `auto` draws
+     * dashes, and a list nested in it draws bullets, in turns. An `icon` marker
+     * is a chip that holds the icon of its row. A `box` marker paints no
+     * surface, and what fills it, such as an `Avatar` or an image, takes the
+     * whole marker box, less the room around an arc of progress. It gets the
+     * guide of an icon. A `circle` is a bullet without fill: a ring as wide as
+     * the line of the guide, which runs to it with no gap, so the circles and
+     * the guide read as one line, like the stops of a route. With `none`, the
+     * rows have no marker and keep no room for one, and the guide is off by
+     * default.
      */
     $marker: {
       counter: listMarkerClasses.counter,
       icon: "ui-list--marker-icon",
       box: "ui-list--marker-box",
       bullet: listMarkerClasses.bullet,
+      circle: listMarkerClasses.circle,
       dash: "ui-list--marker-dash",
       auto: "ui-list--marker-auto",
       none: listMarkerClasses.none,
@@ -160,18 +174,18 @@ export const list = cv({
      * Sets the size of the marker box, which the rows keep for their markers.
      * Counters, icons, checks, and progress grow with the box, the content of a
      * `box` marker fills it, less the room around an arc of progress, and
-     * bullets and dashes keep their size. Rows grow with a box taller than the
-     * lines that it spans, and the marker stays centered on those lines: the
-     * first line, unless `$markerSpan` sets more lines. The text keeps at least
-     * the item padding from the box with each size. In a vertical list, rows
-     * without frames also keep at least 0.75em from the marker, so a bullet or
-     * a dash on a guide, which stays on the center of a larger box, can move
-     * away from its text. The box is one line by default. A vertical list of
-     * bullets or dashes on a guide gets a box as wide as the font size, unless
-     * a row has a check or progress; set `1lh` to give it the box of one line.
-     * In such a list, the text of every row keeps its distance to the check, so
-     * a bullet or a dash is farther from its text. Nested lists don't inherit
-     * it. Numbers scale the spacing token.
+     * bullets, circles, and dashes keep their size. Rows grow with a box taller
+     * than the lines that it spans, and the marker stays centered on those
+     * lines: the first line, unless `$markerSpan` sets more lines. The text
+     * keeps at least the item padding from the box with each size. In a
+     * vertical list, rows without frames also keep at least 0.75em from the
+     * marker, so a bullet or a dash on a guide, which stays on the center of a
+     * larger box, can move away from its text. The box is one line by default.
+     * A vertical list of bullets, circles, or dashes on a guide gets a box as
+     * wide as the font size, unless a row has a check or progress; set `1lh` to
+     * give it the box of one line. In such a list, the text of every row keeps
+     * its distance to the check, so a bullet or a dash is farther from its
+     * text. Nested lists don't inherit it. Numbers scale the spacing token.
      */
     $markerSize(value?: string | number) {
       if (value == null) return;
@@ -198,9 +212,9 @@ export const list = cv({
       };
     },
     /**
-     * Sets the size of a bullet marker. The text of the rows keeps its distance
-     * to the bullet. Nested lists don't inherit it. Numbers scale the spacing
-     * token. Defaults to `0.4375em`.
+     * Sets the size of a bullet or a circle marker. The text of the rows keeps
+     * its distance to the marker. Nested lists don't inherit it. Numbers scale
+     * the spacing token. Defaults to `0.4375em`.
      */
     $bulletSize(value?: string | number) {
       if (value == null) return;
@@ -264,8 +278,8 @@ export const list = cv({
     },
   },
   refine({ variants, addClass }) {
-    // Bullets and dashes on a guide sit on the line, in the center of the
-    // marker box.
+    // Bullets, circles, and dashes on a guide sit on the line, in the center of
+    // the marker box.
     if (variants.$guide !== true) return;
     if (variants.$marker === "counter") return;
     if (variants.$marker === "icon") return;
@@ -434,9 +448,9 @@ export const listItemContent = cv({
 });
 
 /**
- * A list marker that can show a number, bullet, dash, icon, check, or progress,
- * or hold content that fills its box, such as an avatar. `$kind` paints it as a
- * solid fill or as a tint, like a badge.
+ * A list marker that can show a number, bullet, circle, dash, icon, check, or
+ * progress, or hold content that fills its box, such as an avatar. `$kind`
+ * paints it as a solid fill or as a tint, like a badge.
  */
 export const listItemMarker = cv({
   // The frame supplies the border variants and their edge. The tint supplies

@@ -319,9 +319,9 @@ export interface ListItemMarkerProps
 }
 
 /**
- * Marker rendered in a list item's gutter: a dash or a bullet in unordered
- * lists, a numbered chip in ordered ones, and a check slot when `checked` or
- * `progress` is set. The list's `$marker` picks the shape.
+ * Marker rendered in a list item's gutter: a dash, a bullet, or a circle in
+ * unordered lists, a numbered chip in ordered ones, and a check slot when
+ * `checked` or `progress` is set. The list's `$marker` picks the shape.
  *
  * The marker is absolutely positioned. Outside a list, for example as a status
  * icon, it fills the positioned box one line tall that holds it.

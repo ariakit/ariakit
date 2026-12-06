@@ -880,6 +880,49 @@ export default function ListExamples() {
       </Example>
 
       <Example
+        title="Circle track"
+        description="Circles are bullets without fill. The guide and the bends of a branch run to each circle with no gap, so they read as one line. The check slot keeps its gap. In a row, the guide reaches the sides of each circle."
+        stretch
+        code={`
+          <List $marker="circle" $guide>
+            <ListItem>Order placed</ListItem>
+            <ListItem>
+              Shipped
+              <List $marker="circle" $branch>
+                <ListItem>Left the warehouse</ListItem>
+                <ListItem>Reached the hub</ListItem>
+              </List>
+            </ListItem>
+            <ListItem checked>Delivered</ListItem>
+          </List>
+          <List $marker="circle" $guide $layout="horizontal">
+            <ListItem>Placed</ListItem>
+            <ListItem>Shipped</ListItem>
+            <ListItem>Delivered</ListItem>
+          </List>
+        `}
+      >
+        <div className="grid gap-6">
+          <List $marker="circle" $guide>
+            <ListItem>Order placed</ListItem>
+            <ListItem>
+              Shipped
+              <List $marker="circle" $branch>
+                <ListItem>Left the warehouse</ListItem>
+                <ListItem>Reached the hub</ListItem>
+              </List>
+            </ListItem>
+            <ListItem checked>Delivered</ListItem>
+          </List>
+          <List $marker="circle" $guide $layout="horizontal">
+            <ListItem>Placed</ListItem>
+            <ListItem>Shipped</ListItem>
+            <ListItem>Delivered</ListItem>
+          </List>
+        </div>
+      </Example>
+
+      <Example
         title="Guide on a gradient"
         description="The guide stops one gap away from each marker, so a surface that is not one flat color shows between them. Only number markers, and checks in a list of numbers, have a thin outline, in the flat color of the layer behind them. A row with its own gradient surface keeps that surface around its marker, apart from that outline."
         stretch

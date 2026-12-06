@@ -15,7 +15,7 @@ interface Entry {
   slug: string;
   text: string;
   ordered?: boolean;
-  marker?: "bullet";
+  marker?: "bullet" | "circle";
   children?: Entry[];
 }
 
@@ -60,6 +60,12 @@ const dotSteps: Entry[] = [
   },
   { slug: "dot-faq", text: "FAQ" },
 ];
+
+// The dot steps with circles, which the guide and the bar reach with no gap.
+const circleSteps = dotSteps.map((entry) => {
+  if (!entry.marker) return entry;
+  return { ...entry, marker: "circle" as const };
+});
 
 // A surface that is not one flat color, behind a table of contents.
 const gradientClass = "bg-linear-to-b from-sky-500/40 to-rose-500/40";
@@ -180,6 +186,7 @@ export default function Example() {
           entries={dotSteps}
           $barWidth={3}
         />
+        <Contents label="Circle steps" entries={circleSteps} />
         {/* The guide and the bar stop before each marker, so a surface that
             is not one flat color shows there. Only a number has a thin
             outline in the color of the surface around the rows. */}
