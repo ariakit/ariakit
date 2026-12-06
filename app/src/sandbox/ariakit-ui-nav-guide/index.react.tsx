@@ -45,8 +45,8 @@ function useCurrentLink(initialCurrent: string) {
 interface TreeNavProps extends NavProps {
   /** The name of the link that is current at first. */
   initialCurrent: string;
-  /** Draws a dot at each link of the nested list. */
-  dots?: boolean;
+  /** The dot at each link of the nested list. */
+  dots?: "bullet" | "circle";
 }
 
 /** A navigation with three levels of links. */
@@ -57,7 +57,7 @@ function TreeNav({ initialCurrent, dots, ...props }: TreeNavProps) {
       <NavLink {...getProps("Overview")} />
       <NavItem>
         <NavLink {...getProps("Guides")} />
-        <NavList $marker={dots ? "bullet" : undefined}>
+        <NavList $marker={dots}>
           <NavLink {...getProps("Install")} />
           <NavItem>
             <NavLink {...getProps("Configure")} />
@@ -345,8 +345,50 @@ export default function NavGuideExamples() {
           aria-label="Bar and dots"
           $guide="smooth"
           bar
-          dots
+          dots="bullet"
           initialCurrent="Configure"
+        />
+      </Example>
+
+      <Example
+        title="Bar and circles"
+        description="The guide and the bar run to each circle with no gap, and the circle of the current link fills with the bar color."
+        code={`
+          <Nav $guide="smooth" bar>
+            <NavItem>
+              <NavLink>Guides</NavLink>
+              <NavList $marker="circle">
+                <NavLink aria-current="page">Configure</NavLink>
+              </NavList>
+            </NavItem>
+          </Nav>
+        `}
+      >
+        <TreeNav
+          aria-label="Bar and circles"
+          $guide="smooth"
+          bar
+          dots="circle"
+          initialCurrent="Configure"
+        />
+      </Example>
+
+      <Example
+        title="Ringed circles"
+        description="A ring in the bar color covers the edge of the circle of the current link and grows out of it, so the circle stays hollow at every bar width."
+        code={`
+          <Nav $marker="circle" $guide="smooth" bar $markerHighlight="ring">
+            <NavLink aria-current="page">Guides</NavLink>
+          </Nav>
+        `}
+      >
+        <TreeNav
+          aria-label="Ringed circles"
+          $marker="circle"
+          $guide="smooth"
+          bar
+          $markerHighlight="ring"
+          initialCurrent="Guides"
         />
       </Example>
 

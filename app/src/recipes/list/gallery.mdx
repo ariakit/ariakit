@@ -10,11 +10,12 @@ import P6, { source as s6 } from "./prose/preview.astro";
 import P7, { source as s7 } from "./task-progress/preview.astro";
 import P8, { source as s8 } from "./onboarding-checklist/preview.astro";
 import P9, { source as s9 } from "./activity-timeline/preview.astro";
-import P10, { source as s10 } from "./branch-guides/preview.astro";
-import P11, { source as s11 } from "./branch-details/preview.astro";
-import P12, { source as s12 } from "./horizontal-steps/preview.astro";
-import P13, { source as s13 } from "./collapsible-steps/preview.astro";
-import P14, { source as s14 } from "./expandable-checklist/preview.astro";
+import P10, { source as s10 } from "./avatar-markers/preview.astro";
+import P11, { source as s11 } from "./branch-guides/preview.astro";
+import P12, { source as s12 } from "./branch-details/preview.astro";
+import P13, { source as s13 } from "./horizontal-steps/preview.astro";
+import P14, { source as s14 } from "./collapsible-steps/preview.astro";
+import P15, { source as s15 } from "./expandable-checklist/preview.astro";
 
 <PreviewGrid>
   <PreviewCard source={s0}>
@@ -47,19 +48,22 @@ import P14, { source as s14 } from "./expandable-checklist/preview.astro";
   <PreviewCard source={s9} class="col-span-full">
     <P9 />
   </PreviewCard>
-  <PreviewCard source={s10}>
+  <PreviewCard source={s10} class="col-span-full">
     <P10 />
   </PreviewCard>
   <PreviewCard source={s11}>
     <P11 />
   </PreviewCard>
-  <PreviewCard source={s12} class="col-span-full">
+  <PreviewCard source={s12}>
     <P12 />
   </PreviewCard>
-  <PreviewCard source={s13}>
+  <PreviewCard source={s13} class="col-span-full">
     <P13 />
   </PreviewCard>
   <PreviewCard source={s14}>
     <P14 />
+  </PreviewCard>
+  <PreviewCard source={s15}>
+    <P15 />
   </PreviewCard>
 </PreviewGrid>

@@ -9,6 +9,11 @@
      transition lists stay valid. */
   --active-transition: scale;
   --active-duration: 100ms;
+  /* The scale that a press gives the element, as numbers, so other rules can
+     divide by it, such as the band that takes the gap before a control. It is
+     1 at rest. */
+  --active-scale-x: 1;
+  --active-scale-y: 1;
 
   &:where(.ui-active--on) {
     &:has(:is(.ui-control-description)) {
@@ -21,8 +26,8 @@
       @apply scale-x-(--active-scale-x) scale-y-(--active-scale-y);
       /* Per-axis depths override the shared depth, including values set through
          the style attribute. */
-      --active-scale-x: min(100%, 98% + 2% * calc(1 - clamp(0, var(--active-depth-x,var(--active-depth)) / 10, 1)));
-      --active-scale-y: min(100%, 94% + 6% * calc(1 - clamp(0, var(--active-depth-y,var(--active-depth)) / 10, 1)));
+      --active-scale-x: min(1, 0.98 + 0.02 * calc(1 - clamp(0, var(--active-depth-x,var(--active-depth)) / 10, 1)));
+      --active-scale-y: min(1, 0.94 + 0.06 * calc(1 - clamp(0, var(--active-depth-y,var(--active-depth)) / 10, 1)));
     }
 
     @variant ui-settled {
@@ -33,6 +38,8 @@
          where it rests. */
       scale: none;
       --active-transition: --none;
+      --active-scale-x: 1;
+      --active-scale-y: 1;
     }
   }
 

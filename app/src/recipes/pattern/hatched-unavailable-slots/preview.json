@@ -1,0 +1,4 @@
+{
+  "title": "Hatched Unavailable Slots",
+  "description": "Appointment picker where every time slot is a Button that stacks the time and its status, and each booked slot is a disabled Button that a Pattern of $kind=\"stripes\" renders through the render prop. The button is the pattern element, so the hatching fills it behind the text and the slot keeps the padding of the others, while the disabled state and the text carry the meaning, also in forced colors. Use it to mark booked or blocked cells in a schedule, calendar, or seat map."
+}

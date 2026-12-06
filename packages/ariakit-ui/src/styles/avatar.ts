@@ -17,9 +17,11 @@ function getAvatarSizeStyle(value?: number | (string & {})) {
 /**
  * A round box for a photo, initials, or an icon. It is two lines of text tall
  * by default. In a slot, it fills the slot height, so the slot `$size` sets its
- * size. Use a `box` slot, which takes the width of the avatar. The initials
- * scale with the avatar. It does not clip its content, so a child can hang over
- * its edge.
+ * size. Use a `box` slot, which takes the width of the avatar. In the marker of
+ * a list item, it fills the marker, less the room around an arc of progress, so
+ * the list sets its size. Use a list with a `box` marker. The initials scale
+ * with the avatar. It does not clip its content, so a child can hang over its
+ * edge.
  */
 export const avatar = cv({
   extend: [frame, focus],
@@ -28,7 +30,8 @@ export const avatar = cv({
     /**
      * Sets the avatar size. Numbers scale the spacing token, so the avatar
      * follows the font size; strings apply directly as CSS lengths, such as
-     * `"1lh"` for one line of text. In a slot, the slot sets the size.
+     * `"1lh"` for one line of text. In a slot or a list marker, the slot or the
+     * marker sets the size.
      * @default "2lh"
      */
     $size: getAvatarSizeStyle,

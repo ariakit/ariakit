@@ -1,4 +1,5 @@
 import { expect } from "@playwright/test";
+import { expectHovered, moveToGap } from "#app/test-utils/ariakit-ui.ts";
 import { withFramework } from "#app/test-utils/preview.ts";
 import { getBox } from "../ariakit-ui-shell/test-helpers.ts";
 
@@ -75,4 +76,155 @@ withFramework(import.meta.dirname, async ({ test, query }) => {
       }
     });
   }
+
+  test("gives the gap between two links to the next link", async ({
+    page,
+    q,
+  }) => {
+    const nav = query(q.navigation("Bar without a guide"));
+    const usage = nav.link("Usage");
+    const point = await moveToGap({
+      page,
+      first: nav.link("Installation"),
+      second: usage,
+    });
+    await expectHovered(usage);
+    await page.mouse.click(point.x, point.y);
+    await expect(usage).toHaveAttribute("aria-current", "page");
+  });
+
+  test("keeps the gap on the next link while a press scales it", async ({
+    page,
+    q,
+  }) => {
+    const nav = query(q.navigation("Bar without a guide"));
+    const usage = nav.link("Usage");
+    // A press scales the link from the middle of its bottom edge, so the top of
+    // the gap is the part that a band without the scale in its size loses.
+    await moveToGap({
+      page,
+      first: nav.link("Installation"),
+      second: usage,
+      position: 0.1,
+    });
+    await page.mouse.down();
+    // Release only when the press scale has finished its transition.
+    await expect
+      .poll(() =>
+        usage.evaluate(
+          (element) =>
+            getComputedStyle(element).scale !== "none" &&
+            !element.getAnimations().length,
+        ),
+      )
+      .toBe(true);
+    await page.mouse.up();
+    await expect(usage).toHaveAttribute("aria-current", "page");
+  });
+
+  test("gives the gaps at the edges of a section to the rows beside them", async ({
+    page,
+    q,
+  }) => {
+    const nav = query(q.navigation("Bar on the guide line"));
+    // The section content clips its height, so the last link in it can't take
+    // the gap after it. The button of the next section takes that gap.
+    const introduction = nav.link("Introduction").first();
+    let point = await moveToGap({
+      page,
+      first: nav.button("Getting started"),
+      second: introduction,
+    });
+    await expectHovered(introduction);
+    await page.mouse.click(point.x, point.y);
+    await expect(introduction).toHaveAttribute("aria-current", "page");
+    const styling = nav.button("Styling");
+    point = await moveToGap({
+      page,
+      first: nav.link("Quickstart").first(),
+      second: styling,
+    });
+    await expectHovered(styling);
+    await page.mouse.click(point.x, point.y);
+    await expect(styling).toHaveAttribute("aria-expanded", "false");
+  });
+
+  for (const rtl of [false, true]) {
+    test(`gives the gap between two links in a row to the next link${rtl ? " in RTL" : ""}`, async ({
+      page,
+      q,
+    }) => {
+      if (rtl) {
+        await q.checkbox("Right to left").check();
+      }
+      const links = query(q.navigation("Project pages")).link();
+      const next = links.nth(2);
+      const point = await moveToGap({
+        page,
+        first: links.nth(1),
+        second: next,
+      });
+      await expectHovered(next);
+      await page.mouse.click(point.x, point.y);
+      await expect(next).toHaveAttribute("aria-current", "step");
+    });
+  }
+
+  test("keeps the gap of a button group in a list item", async ({
+    page,
+    q,
+  }) => {
+    const group = query(q.group("Period"));
+    const day = group.button("Day");
+    const week = group.button("Week");
+    await week.scrollIntoViewIfNeeded();
+    const [dayBox, weekBox] = await Promise.all([
+      day.boundingBox(),
+      week.boundingBox(),
+    ]);
+    if (!dayBox || !weekBox) {
+      throw new Error("A button has no box");
+    }
+    // The joined buttons have no gap, so the end of Day just before the box of
+    // Week stays on Day, though the rows of the navigation have a gap.
+    await page.mouse.move(
+      Math.floor(weekBox.x) - 2,
+      dayBox.y + dayBox.height / 2,
+    );
+    await expectHovered(day);
+  });
+
+  test("gives the gap above a nested navigation to its first row", async ({
+    page,
+    q,
+  }) => {
+    const nav = query(q.navigation("Workspace"));
+    const drafts = nav.link("Drafts");
+    await moveToGap({ page, first: nav.link("Inbox"), second: drafts });
+    await expectHovered(drafts);
+  });
+
+  test("keeps a touching row above a nested navigation", async ({
+    page,
+    q,
+  }) => {
+    const books = query(q.navigation("Library")).link("Books");
+    const fiction = query(q.navigation("Shelves")).link("Fiction");
+    await fiction.scrollIntoViewIfNeeded();
+    const [booksBox, fictionBox] = await Promise.all([
+      books.boundingBox(),
+      fiction.boundingBox(),
+    ]);
+    if (!booksBox || !fictionBox) {
+      throw new Error("A link has no box");
+    }
+    // The rows of the outer navigation touch, so the end of Books just above
+    // the box of Fiction stays on Books, though the rows of the inner
+    // navigation have a gap.
+    await page.mouse.move(
+      booksBox.x + booksBox.width / 2,
+      Math.floor(fictionBox.y) - 2,
+    );
+    await expectHovered(books);
+  });
 });

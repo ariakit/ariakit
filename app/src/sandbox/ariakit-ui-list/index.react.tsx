@@ -7,6 +7,7 @@
  *
  * SPDX-License-Identifier: UNLICENSED
  */
+import { Avatar } from "@ariakit/ui/components/avatar.ariakit.react";
 import { Badge } from "@ariakit/ui/components/badge.ariakit.react";
 import { Button } from "@ariakit/ui/components/button.ariakit.react";
 import {
@@ -28,11 +29,17 @@ import {
   ListItemMarker,
 } from "@ariakit/ui/components/list.ariakit.react";
 import { Prose } from "@ariakit/ui/components/prose.ariakit.react";
+import { GlobeIcon } from "lucide-react";
 import { useState } from "react";
 import {
   Example,
   ExampleGrid,
 } from "#app/components/ariakit-ui-example.react.tsx";
+
+// A photo taller than wide, which a box marker crops to its box.
+const PORTRAIT_IMAGE = `data:image/svg+xml,${encodeURIComponent(
+  '<svg xmlns="http://www.w3.org/2000/svg" width="30" height="60"><rect width="30" height="60" fill="#c2410c"/><circle cx="15" cy="26" r="9" fill="#fed7aa"/></svg>',
+)}`;
 
 function CustomLabel(props: DisclosureButtonLabelProps) {
   return <DisclosureButtonLabel {...props} />;
@@ -606,6 +613,230 @@ export default function ListExamples() {
       </Example>
 
       <Example
+        title="Avatar markers"
+        description="A box marker paints no chip, so an avatar, an image, or an icon fills the box, and each box spans the first two lines of its row. A portrait image keeps the size of the box, a class on it still applies, a check fills the box too, an arc of progress keeps room around an avatar and paints over the corners of a square one, and an avatar on a checked row stays within the edge of the marker."
+        stretch
+        code={`
+          <List $marker="box" $markerSpan={2} $guide>
+            <ListItem icon={<Avatar>HK</Avatar>}>
+              <p>Hana Kobayashi opened the issue</p>
+              <p>3 days ago</p>
+            </ListItem>
+            <ListItem icon={<img src={photo} alt="" className="rounded-full" />}>…</ListItem>
+            <ListItem icon={<GlobeIcon />}>…</ListItem>
+            <ListItem progress={0.5} icon={<Avatar $rounded="lg">OW</Avatar>}>…</ListItem>
+            <ListItem checked>…</ListItem>
+            <ListItem checked icon={<Avatar>RD</Avatar>}>…</ListItem>
+          </List>
+        `}
+      >
+        <List $marker="box" $markerSpan={2} $guide>
+          <ListItem icon={<Avatar>HK</Avatar>}>
+            <p>Hana Kobayashi opened the issue</p>
+            <p className="ak-ink-60 text-sm">3 days ago</p>
+          </ListItem>
+          <ListItem
+            icon={<img src={PORTRAIT_IMAGE} alt="" className="rounded-full" />}
+          >
+            <p>
+              Tom Becker added a screenshot of the date picker with the focus on
+              the wrong day
+            </p>
+            <p className="ak-ink-60 text-sm">2 days ago</p>
+          </ListItem>
+          <ListItem icon={<GlobeIcon />}>
+            <p>The issue moved to the public tracker</p>
+            <p className="ak-ink-60 text-sm">Yesterday</p>
+          </ListItem>
+          <ListItem progress={0.5} icon={<Avatar $rounded="lg">OW</Avatar>}>
+            <p>Owen Walsh is reviewing the fix</p>
+            <p className="ak-ink-60 text-sm">Today</p>
+          </ListItem>
+          <ListItem checked>
+            <p>Rosa Delgado closed the issue</p>
+            <p className="ak-ink-60 text-sm">Today</p>
+          </ListItem>
+          <ListItem checked icon={<Avatar>RD</Avatar>}>
+            <p>Rosa Delgado confirmed the fix</p>
+            <p className="ak-ink-60 text-sm">Today</p>
+          </ListItem>
+        </List>
+      </Example>
+
+      <Example
+        title="Avatar chips with progress"
+        description="In a list of icon chips, an arc of progress keeps room around an avatar, as wide as the arc and a gap, and the initials stay centered in the smaller avatar. An icon keeps its size in the chip."
+        stretch
+        code={`
+          <List $marker="icon" $markerSize={8} $guide>
+            <ListItem progress={0.5} icon={<Avatar>HK</Avatar>}>…</ListItem>
+            <ListItem progress={0.75} icon={<GlobeIcon />}>…</ListItem>
+          </List>
+        `}
+      >
+        <List $marker="icon" $markerSize={8} $guide>
+          <ListItem
+            progress={0.5}
+            icon={
+              <Avatar $layer="brand" $hue="magenta">
+                HK
+              </Avatar>
+            }
+          >
+            Hana Kobayashi is uploading the photos
+          </ListItem>
+          <ListItem progress={0.75} icon={<GlobeIcon />}>
+            The site is publishing
+          </ListItem>
+        </List>
+      </Example>
+
+      <Example
+        title="Avatar replies"
+        description="A list nested in a row with a two-line avatar starts at the text of the row and sets the box and the span again, because they don't inherit. A disclosure row is at least two lines tall, and the stem and the tail of a branch list stay one gap away from the avatar of its row."
+        stretch
+        code={`
+          <List $marker="box" $markerSpan={2} $guide>
+            <ListItem icon={<Avatar>TB</Avatar>}>
+              <p>Tom Becker asked for a smaller step</p>
+              <p>2 days ago</p>
+              <List $marker="box" $markerSpan={2}>
+                <ListItem icon={<Avatar>RD</Avatar>}>…</ListItem>
+              </List>
+            </ListItem>
+            <li>
+              <ListDisclosure button={<ListDisclosureButton icon={<Avatar>OW</Avatar>} description="Yesterday">…</ListDisclosureButton>}>
+                …
+              </ListDisclosure>
+            </li>
+            <ListItem icon={<Avatar>HK</Avatar>}>
+              …
+              <List $branch $marker="box" $markerSpan={2}>…</List>
+            </ListItem>
+            <ListItem icon={<Avatar>OW</Avatar>}>…</ListItem>
+          </List>
+        `}
+      >
+        <List $marker="box" $markerSpan={2} $guide>
+          <ListItem
+            icon={
+              <Avatar $layer="brand" $hue="blue">
+                TB
+              </Avatar>
+            }
+          >
+            <p>Tom Becker asked for a smaller step</p>
+            <p className="ak-ink-60 text-sm">2 days ago</p>
+            <List $marker="box" $markerSpan={2}>
+              <ListItem
+                icon={
+                  <Avatar $layer="brand" $hue="green">
+                    RD
+                  </Avatar>
+                }
+              >
+                <p>Rosa Delgado changed the step to five</p>
+                <p className="ak-ink-60 text-sm">Yesterday</p>
+              </ListItem>
+            </List>
+          </ListItem>
+          <li>
+            <ListDisclosure
+              button={
+                <ListDisclosureButton
+                  icon={<Avatar>OW</Avatar>}
+                  description="Yesterday"
+                >
+                  Owen Walsh commented
+                </ListDisclosureButton>
+              }
+            >
+              <p>The slider no longer jumps past fifty.</p>
+            </ListDisclosure>
+          </li>
+          <ListItem
+            icon={
+              <Avatar $layer="brand" $hue="magenta">
+                HK
+              </Avatar>
+            }
+          >
+            <p>Hana Kobayashi merged 2 commits</p>
+            <p className="ak-ink-60 text-sm">Today</p>
+            <List $branch $marker="box" $markerSpan={2}>
+              <ListItem
+                icon={
+                  <Avatar $layer="brand" $hue="green">
+                    RD
+                  </Avatar>
+                }
+              >
+                <p>Rosa Delgado changed the step</p>
+                <p className="ak-ink-60 text-sm">Yesterday</p>
+              </ListItem>
+              <ListItem
+                icon={
+                  <Avatar $layer="brand" $hue="blue">
+                    TB
+                  </Avatar>
+                }
+              >
+                <p>Tom Becker added a test</p>
+                <p className="ak-ink-60 text-sm">Today</p>
+              </ListItem>
+            </List>
+          </ListItem>
+          <ListItem icon={<Avatar>OW</Avatar>}>
+            <p>Owen Walsh released version 2.4</p>
+            <p className="ak-ink-60 text-sm">Today</p>
+          </ListItem>
+        </List>
+      </Example>
+
+      <Example
+        title="Horizontal avatar markers"
+        description="A horizontal row puts the box above its content, so $markerSpan sets only the size of the box, and each row stays as tall as its name."
+        stretch
+        code={`
+          <List $layout="horizontal" $marker="box" $markerSpan={2}>
+            <ListItem icon={<Avatar>HK</Avatar>}>Hana</ListItem>
+            <ListItem icon={<Avatar>TB</Avatar>}>Tom</ListItem>
+            <ListItem icon={<Avatar>RD</Avatar>}>Rosa</ListItem>
+          </List>
+        `}
+      >
+        <List $layout="horizontal" $marker="box" $markerSpan={2}>
+          <ListItem
+            icon={
+              <Avatar $layer="brand" $hue="magenta">
+                HK
+              </Avatar>
+            }
+          >
+            Hana
+          </ListItem>
+          <ListItem
+            icon={
+              <Avatar $layer="brand" $hue="blue">
+                TB
+              </Avatar>
+            }
+          >
+            Tom
+          </ListItem>
+          <ListItem
+            icon={
+              <Avatar $layer="brand" $hue="green">
+                RD
+              </Avatar>
+            }
+          >
+            Rosa
+          </ListItem>
+        </List>
+      </Example>
+
+      <Example
         title="Track"
         description="A guide on an unordered list turns the markers into bullets. The guide stops one gap away from each bullet and from the check slot."
         stretch
@@ -646,6 +877,49 @@ export default function ListExamples() {
             <p>Signed for at the front door.</p>
           </ListItem>
         </List>
+      </Example>
+
+      <Example
+        title="Circle track"
+        description="Circles are bullets without fill. The guide and the bends of a branch run to each circle with no gap, so they read as one line. The check slot keeps its gap. In a row, the guide reaches the sides of each circle."
+        stretch
+        code={`
+          <List $marker="circle" $guide>
+            <ListItem>Order placed</ListItem>
+            <ListItem>
+              Shipped
+              <List $marker="circle" $branch>
+                <ListItem>Left the warehouse</ListItem>
+                <ListItem>Reached the hub</ListItem>
+              </List>
+            </ListItem>
+            <ListItem checked>Delivered</ListItem>
+          </List>
+          <List $marker="circle" $guide $layout="horizontal">
+            <ListItem>Placed</ListItem>
+            <ListItem>Shipped</ListItem>
+            <ListItem>Delivered</ListItem>
+          </List>
+        `}
+      >
+        <div className="grid gap-6">
+          <List $marker="circle" $guide>
+            <ListItem>Order placed</ListItem>
+            <ListItem>
+              Shipped
+              <List $marker="circle" $branch>
+                <ListItem>Left the warehouse</ListItem>
+                <ListItem>Reached the hub</ListItem>
+              </List>
+            </ListItem>
+            <ListItem checked>Delivered</ListItem>
+          </List>
+          <List $marker="circle" $guide $layout="horizontal">
+            <ListItem>Placed</ListItem>
+            <ListItem>Shipped</ListItem>
+            <ListItem>Delivered</ListItem>
+          </List>
+        </div>
       </Example>
 
       <Example

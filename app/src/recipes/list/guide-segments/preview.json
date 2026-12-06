@@ -1,4 +1,4 @@
 {
-  "title": "Colored and Dashed Guide",
-  "description": "The stops of a train route with their times. The guide prop of the list sets $edge, which colors the line and the bullets, and each ListItem from the current stop on sets its own guide with $edge and $line, which replaces the guide of the list, so the part of the route that is still to come is dashed. aria-current marks the current stop. Use it for a single sequence whose line shows a state, such as a route or a delivery, rather than the neutral line of the bullet list with a guide."
+  "title": "Circles on a Colored and Dashed Guide",
+  "description": "The stops of a train route with their times, drawn as circles that the guide reaches with no gap, so the stops and the line read as one route. The List sets $marker to circle and passes $edge through its guide prop, which colors the line and the circles, and each ListItem from the current stop on sets its own guide with $edge and $line, so the part of the route that is still to come is dashed, while aria-current marks the current stop. Use it for a single sequence whose line shows a state, such as a route or a delivery, rather than the neutral line and filled bullets of the bullet list with a guide."
 }

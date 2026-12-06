@@ -657,7 +657,11 @@ export const controlGroup = cv({
       horizontal: "flex",
       vertical: "ui-vertical ui-control-group--layout-vertical flex-col",
     },
-    /** Sets the gap between controls. `auto` uses the group padding. */
+    /**
+     * Sets the gap between controls. `auto` uses the group padding. The pointer
+     * in a gap is on the control after it, so a click there reaches that
+     * control.
+     */
     $gap: {
       none: "[--group-gap:0px]",
       auto: "ui-control-group--gap-auto",

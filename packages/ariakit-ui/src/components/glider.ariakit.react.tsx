@@ -553,6 +553,47 @@ interface MoveTrackParams {
 }
 
 /**
+ * Whether a property travels with the box. The box moves with `translate` and
+ * changes its size and its distances from the ends of the group with the glider
+ * properties.
+ */
+function isTravelProperty(property: string) {
+  return property === "translate" || property.startsWith("--glider-");
+}
+
+/** Whether an animation is a CSS transition of a travel property. */
+function isTravel(animation: Animation) {
+  if (!("transitionProperty" in animation)) return false;
+  const property = animation.transitionProperty;
+  if (typeof property !== "string") return false;
+  return isTravelProperty(property);
+}
+
+/**
+ * Starts the new travels of a track at once in Safari. WebKit gives a new
+ * animation its start time in a task that it queues only when its timeline
+ * takes a new time. A travel that starts after the task of a frame, while the
+ * timeline still has the time of that frame, waits for the task of the next
+ * frame. It then doesn't move on the first frame, or during a long task after
+ * that frame.
+ */
+function startPendingTravels(track: GliderTrack) {
+  if (!isSafari()) return;
+  // The timeline can still have the time of a frame before a long task, and a
+  // travel from that time would jump ahead by the long task. The timeline has
+  // the same time origin as performance.now().
+  const now = getWindow(track.element).performance.now();
+  // Reading the animations flushes the style, which makes the new travels.
+  for (const element of [...track.movers, ...track.followers]) {
+    for (const animation of element.getAnimations()) {
+      if (!animation.pending) continue;
+      if (!isTravel(animation)) continue;
+      animation.startTime = now;
+    }
+  }
+}
+
+/**
  * Lets the travels of a track come back after it moved at once. The place
  * applies first, so the move doesn't travel.
  */
@@ -682,6 +723,9 @@ function moveTrack({
     track.shownRequest = view.requestAnimationFrame(() => {
       track.shownAt = view.performance.now();
     });
+  }
+  if (!instant) {
+    startPendingTravels(track);
   }
   // The first box replaces the surface of its item with no fade, so hydration
   // does not flash.
@@ -1167,11 +1211,7 @@ function createGlider({ root, group, ...variants }: GliderOptions) {
 
   const onTransitionEnd = (event: TransitionEvent) => {
     if (event.target !== selectedMover) return;
-    // The box moves with `translate` and changes its size with the glider
-    // properties.
-    const { propertyName } = event;
-    const isMove = propertyName === "translate";
-    if (!isMove && !propertyName.startsWith("--glider-")) return;
+    if (!isTravelProperty(event.propertyName)) return;
     // The properties of the mover can end at different times. For example, a
     // width transition that reverses takes less time than the move.
     if (selectedMover.getAnimations().length) return;

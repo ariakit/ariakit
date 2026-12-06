@@ -1,0 +1,4 @@
+{
+  "title": "Pattern",
+  "description": "Baseline decorative pattern: a hero section rendered by Pattern with a grid that fades out from the center through $fade=\"radial\", and a heading and summary wrapped in PatternHalo, so a soft patch of the surface color keeps the pattern off the letters. Start here for a section with a pattern behind its content before reaching for a specific kind, fade, or custom tile."
+}

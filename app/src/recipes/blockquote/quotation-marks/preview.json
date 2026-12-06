@@ -1,0 +1,4 @@
+{
+  "title": "Quotation Marks by Language",
+  "description": "Four Blockquote elements with lang set to English, German, French, and Japanese and $marks on, so CSS adds the quotation marks of each language and hangs the opening mark before the text. The marks stay out of the accessibility tree. Use it for display quotes that need marks in more than one language; block quotes in running text usually need no marks."
+}

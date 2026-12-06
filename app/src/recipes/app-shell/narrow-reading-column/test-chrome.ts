@@ -1,3 +1,4 @@
+import { createAccessibilityNodesReader } from "#app/test-utils/accessibility.ts";
 import { withFramework } from "#app/test-utils/preview.ts";
 
 withFramework(import.meta.dirname, async ({ test, query }) => {
@@ -32,5 +33,19 @@ withFramework(import.meta.dirname, async ({ test, query }) => {
         .expect(q.heading(name))
         .toHaveCSS("margin-top", afterParagraph);
     }
+  });
+
+  // A pull quote repeats words from the article. Inside the article, its aside
+  // is not a landmark, so it stays out of the landmark list.
+  test("keeps the pull quote out of the landmarks", async ({ page, q }) => {
+    const sentence = "Calm does not mean empty.";
+    await test.expect(q.text(sentence, { exact: false })).toHaveCount(2);
+    const readNodes = await createAccessibilityNodesReader(page);
+    await test.expect
+      .poll(async () => (await readNodes()).map((node) => node.name))
+      .toContain("Designing calm interfaces for long reads");
+    const roles = (await readNodes()).map((node) => node.role);
+    test.expect(roles).toContain("article");
+    test.expect(roles).not.toContain("complementary");
   });
 });

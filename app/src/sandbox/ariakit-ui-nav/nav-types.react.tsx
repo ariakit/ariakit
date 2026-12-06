@@ -106,3 +106,15 @@ expectTypeOf<NavDisclosureContentProps>().toExtend<
   $iconSize={8}
   button="Docs"
 />;
+
+// A navigation centers each marker on the first line of its link and draws only
+// numbers and dots, so it leaves out the box marker and the marker span of a
+// list.
+<Nav
+  // @ts-expect-error A link draws no box marker.
+  $marker="box"
+/>;
+<Nav
+  // @ts-expect-error A marker stays on the first line of its link.
+  $markerSpan={2}
+/>;

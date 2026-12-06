@@ -186,8 +186,12 @@ export interface ListItemProps
     Pick<ListItemMarkerProps, "checked" | "progress"> {
   /**
    * Icon shown in the marker. Use it in a list with `$marker="icon"`, which
-   * draws each marker as a chip. Set `$markerSize` on the list to give the
-   * icons more room. On a checked row, the icon replaces the check.
+   * draws each marker as a chip, or with `$marker="box"`, where what you pass,
+   * such as an `Avatar`, fills the marker box. Set `$markerSize` or
+   * `$markerSpan` on the list to give the icons more room. On a checked row,
+   * the icon replaces the check, and with `progress`, the arc stays around the
+   * icon. The marker is hidden from assistive technology, so the text of the
+   * row must name what the icon shows.
    */
   icon?: React.ReactNode;
   /**
@@ -216,6 +220,13 @@ export interface ListItemProps
  * <List $marker="icon" $markerSize={8} $guide>
  *   <ListItem icon={<GitCommitIcon />}>Pushed a commit</ListItem>
  *   <ListItem icon={<TagIcon />}>Added a tag</ListItem>
+ * </List>
+ * @example
+ * <List $marker="box" $markerSpan={2} $guide>
+ *   <ListItem icon={<Avatar>HK</Avatar>}>
+ *     <p>Hana Kobayashi pushed a commit</p>
+ *     <p>2 hours ago</p>
+ *   </ListItem>
  * </List>
  * @example
  * <List>
@@ -308,9 +319,9 @@ export interface ListItemMarkerProps
 }
 
 /**
- * Marker rendered in a list item's gutter: a dash or a bullet in unordered
- * lists, a numbered chip in ordered ones, and a check slot when `checked` or
- * `progress` is set. The list's `$marker` picks the shape.
+ * Marker rendered in a list item's gutter: a dash, a bullet, or a circle in
+ * unordered lists, a numbered chip in ordered ones, and a check slot when
+ * `checked` or `progress` is set. The list's `$marker` picks the shape.
  *
  * The marker is absolutely positioned. Outside a list, for example as a status
  * icon, it fills the positioned box one line tall that holds it.

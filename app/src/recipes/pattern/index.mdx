@@ -1,0 +1,29 @@
+---
+title: Pattern
+category: layout
+icon: grid-3x3
+---
+
+## Overview
+
+These examples paint decorative patterns behind content with the Ariakit UI `Pattern` components. The gallery includes a hero with a fading grid, every kind and fade side by side, hatched slots in a schedule, a spotlight that follows the pointer, a hole behind text over a gradient, a custom SVG tile, and a danger zone with stripes in the danger color.
+
+## Components
+
+`Pattern` renders an element that paints a pattern behind its children. Set `$kind` to `dots` (the default), `grid`, `lines`, `stripes`, `checkerboard`, `crosses`, `graph`, or `noise`, or pass an image to `$image` to use it as the tile. `$size` sets the size of the tile in spacing steps and rounds it to a multiple of 4px, so 1px lines stay sharp at common zoom levels. `$thickness` sets the line width in pixels, or the dot diameter. The tiles start at the start corner, so the pattern does not move when the element changes size. Set `$center` to start them at the center.
+
+The pattern takes the text color of the surface at a low opacity, so it follows light, dark, and colored layers, as the Custom SVG Tile example shows. Layer variants on `Pattern` paint its background, and the pattern follows that layer too. Each kind has a quiet default opacity. Set `$opacity` from `0` to `100` to change it, and `$color` to a named color, such as `danger`, or any CSS color to tint the pattern, as the Danger Zone with Tinted Stripes example does. A higher contrast setting makes text stronger but leaves the pattern as it is, so the pattern doesn't compete with the text. With `$image`, only the opaque pixels of the image matter, not its colors. The tile height follows the aspect ratio of the image, so use an image that has one, such as an SVG with `width` and `height`. A gradient has none, so its tile would fill the height of the element instead of repeating. Use a data URL, a root-relative path, or an absolute URL, because a path-relative URL loads from the style sheet, not from the page.
+
+`$fade` fades the pattern out toward the edges (`edges`, `x`, `y`, `top`, `bottom`, `start`, or `end`), away from a point (`radial`), or toward a point (`hole`). `$fadeSize` sets how far a ramp reaches from each faded edge, or the size of a radial or hole fade. `$fadeAt` sets the center of a radial or hole fade. Pass a `var()` to either one to change it from CSS, such as from a pointer handler.
+
+The pattern covers the box of the element. In a scroll container, it stays in the visible box and scrolls away with the content, so put `Pattern` inside the scroll container, around the content.
+
+`PatternHalo` paints a soft patch of the surface color behind text inside a `Pattern`, so the pattern does not cross the letters. The patch needs a flat surface. Over a gradient or a photo, use a hole fade instead.
+
+To give the pattern element a border, corners, or padding, render a `Frame` with `Pattern`, as in `<Pattern render={<Frame $border $rounded="xl" $p={4} />}>`. The Danger Zone with Tinted Stripes example does this. To paint a pattern on a control, such as a disabled button, render the control with `Pattern`, as in `<Pattern render={<Button disabled />}>`. The control keeps its padding, and the pattern stays behind its content, as the Hatched Unavailable Slots example shows. The pattern doesn't change the border of the frame or the control. The pattern paints on the `::before` pseudo-element of the element, so wrap a replaced element, such as `<input>` or `<img>`, instead of rendering it with `Pattern`. In a control group, such as a `ButtonGroup`, and in a navigation, each control or row after the first uses its `::before` to take the pointer in the gap before it. With a pattern, that gap belongs to the group or the navigation, which doesn't matter for a disabled control.
+
+To make a pattern component with frame variants of its own, pass a style recipe that extends `pattern` and `frameBase` to the `recipe` prop of `Pattern`. Extend `frameBase`, not `frame`: `pattern` already has a layer, and the `$fade` of `frame` is a layer fade.
+
+## Accessibility
+
+The pattern is decoration. It is not in the accessibility tree, it takes no pointer events, and forced colors hide it. When a pattern has a meaning, such as transparent pixels or a booked time slot, say it in text, as the Hatched Unavailable Slots example does. Text over a pattern must keep enough contrast against the strongest color of the pattern. The quiet default opacities and `PatternHalo` help.

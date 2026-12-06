@@ -16,12 +16,14 @@
 /* Each style recipe CSS file comes after the files that its first comment
    lists, whose custom variants it can use. */
 @import "@ariakit/ui/styles/active.css";
+@import "@ariakit/ui/styles/blockquote.css";
 @import "@ariakit/ui/styles/check-mark.css";
 @import "@ariakit/ui/styles/code.css";
 @import "@ariakit/ui/styles/glider.css";
 @import "@ariakit/ui/styles/heading.css";
 @import "@ariakit/ui/styles/kbd.css";
 @import "@ariakit/ui/styles/link.css";
+@import "@ariakit/ui/styles/pattern.css";
 @import "@ariakit/ui/styles/progress.css";
 @import "@ariakit/ui/styles/prose.css";
 @import "@ariakit/ui/styles/segment.css";
@@ -35,6 +37,7 @@
 @import "@ariakit/ui/styles/badge.css";
 @import "@ariakit/ui/styles/button.css";
 @import "@ariakit/ui/styles/breadcrumb.css";
+@import "@ariakit/ui/styles/callout.css";
 @import "@ariakit/ui/styles/carousel.css";
 @import "@ariakit/ui/styles/choice.css";
 @import "@ariakit/ui/styles/disclosure.css";

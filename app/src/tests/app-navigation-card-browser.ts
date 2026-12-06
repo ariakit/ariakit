@@ -25,8 +25,12 @@ test("site navigation card keeps the size that the person gives it", async ({
   // time, which can take most of the default budget in Firefox on CI.
   test.setTimeout(test.info().timeout * 2);
   const navigation = await gotoPage(page);
-  await navigation.link("Radio").hover();
-  const card = query(page).dialog("Radio");
+  // Playwright's Firefox reports a move past the viewport as a move to a point
+  // above its corner with no pressed button, which collapses the box. The card
+  // of the first link opens at the top, so the drag stays in the viewport.
+  const name = "App Shell";
+  await navigation.link(name).hover();
+  const card = query(page).dialog(name);
   // The card holds the box that the person resizes, inside its padding.
   const box = card.locator(":scope > div");
   const getSize = () =>
@@ -73,7 +77,7 @@ test("site navigation card keeps the size that the person gives it", async ({
   expect(JSON.parse((await getStoredSize()) ?? "null")).toEqual(size);
   // The card opens with that size after the page loads again.
   await gotoPage(page);
-  await navigation.link("Radio").hover();
+  await navigation.link(name).hover();
   await expect(card).toBeVisible();
   await expect.poll(getSize).toEqual(size);
   // A double click on the grip gives the card its default size again, and

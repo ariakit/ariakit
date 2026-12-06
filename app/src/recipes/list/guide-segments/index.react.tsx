@@ -13,9 +13,13 @@ const currentIndex = 2;
 
 export default function Example() {
   return (
-    // The guide prop turns the guide on and sets its color. The bullets take
-    // the color of their guide.
-    <List guide={{ $edge: "success" }} className="w-72 max-w-full">
+    // The guide prop turns the guide on and sets its color. Each stop is a
+    // circle in the color of its guide, which runs to it with no gap.
+    <List
+      $marker="circle"
+      guide={{ $edge: "success" }}
+      className="w-72 max-w-full"
+    >
       {stops.map((stop, index) => {
         const current = index === currentIndex;
         return (

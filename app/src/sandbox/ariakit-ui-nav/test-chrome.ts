@@ -8,9 +8,9 @@ import { withFramework } from "#app/test-utils/preview.ts";
 import { getBox } from "../ariakit-ui-shell/test-helpers.ts";
 
 withFramework(import.meta.dirname, async ({ query, test }) => {
-  // On a dark layer an idle row dims its label, and the ink inherits through
-  // the icon slot layer, so the icon dims with it. A hovered or current row
-  // brings both back to full strength.
+  // On a dark layer an idle row dims its label, and the ink inherits into the
+  // icon slot, so the icon dims with it. A hovered or current row brings both
+  // back to full strength.
   test("dims a row's icon with its label on a dark layer", async ({
     page,
     q,

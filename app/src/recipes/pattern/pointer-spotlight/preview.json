@@ -1,0 +1,4 @@
+{
+  "title": "Pointer Spotlight on a Grid",
+  "description": "Grid Pattern with a radial fade whose center follows the pointer: $fadeAt reads two custom properties that a pointer move handler sets on the element, and the fade returns to the center when the pointer leaves. The pattern itself never animates, so the effect needs no reduced motion rule. Use it for an interactive hero or card where the pattern answers the pointer."
+}

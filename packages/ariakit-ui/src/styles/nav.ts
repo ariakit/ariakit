@@ -41,20 +41,22 @@ import { text } from "./text.ts";
 /**
  * A navigation region: a list whose rows are links, with groups and current-row
  * bars. Like a list, `$itemPadding` sets the padding of its rows, `$gap` sets
- * the space between them, and `$layout` sets their direction. A small default
- * padding keeps bars at named offsets outside their rows. With `$cover`, it
- * takes the parent's padding instead, such as in a shell sidebar.
+ * the space between them, and `$layout` sets their direction. The pointer in
+ * the space between two rows is on the row after it, so the hover state stays
+ * on from one row to the next, and a click there reaches that row. A small
+ * default padding keeps bars at named offsets outside their rows. With
+ * `$cover`, it takes the parent's padding instead, such as in a shell sidebar.
  *
  * The links can have the markers and the guide of a list. `$marker` sets the
  * marker of the top-level links: `counter` for numbers, which `$ordered` also
- * sets, or `bullet` for dots. It defaults to `none`. `$markerSize` sets the
- * size of the numbers, and `$bulletSize` the size of the dots. `$guide` joins
- * the links with a guide that bends into nested lists, and `$indent` sets how
- * far the links of a nested list move in, which is also the width of a bend.
- * The indent and the bends stop at the third level. The markers and the guide
- * sit in a gutter before the links, so the surface of a link doesn't cover
- * them. They need a vertical navigation, and they don't join the rows of a
- * disclosure.
+ * sets, `bullet` for dots, or `circle` for dots without fill, which the guide
+ * reaches with no gap. It defaults to `none`. `$markerSize` sets the size of
+ * the numbers, and `$bulletSize` the size of the dots. `$guide` joins the links
+ * with a guide that bends into nested lists, and `$indent` sets how far the
+ * links of a nested list move in, which is also the width of a bend. The indent
+ * and the bends stop at the third level. The markers and the guide sit in a
+ * gutter before the links, so the surface of a link doesn't cover them. They
+ * need a vertical navigation, and they don't join the rows of a disclosure.
  *
  * With a guide, the bar of a link draws over the guide, and CSS shows it along
  * each current link. A style component can also measure the links and set one
@@ -141,11 +143,12 @@ export const nav = cv({
         style: { "--nav-slot-size": getEmSpacingValue(value) },
       };
     },
-    // A link draws only numbers and dots, so the type leaves out the icons and
-    // the dashes of a list. The default of a list resolves through `auto`, so
-    // that value stays.
+    // A link draws only numbers and dots, so the type leaves out the icons, the
+    // boxes, and the dashes of a list. The default of a list resolves through
+    // `auto`, so that value stays.
     $marker: {
       icon: null,
+      box: null,
       dash: null,
     },
     /**
@@ -163,8 +166,10 @@ export const nav = cv({
     /**
      * Sets how a marker shows that the bar on the guide covers it. `fill` fills
      * the marker with the bar color. `ring` draws a ring in the bar color
-     * outside the marker, so the bar runs through it. `false` leaves it as it
-     * is. Needs markers, a guide, and a bar. Defaults to `fill`.
+     * outside the marker, so the bar runs through it. A circle has no gap
+     * around it, so its ring covers its edge and grows out of it. `false`
+     * leaves it as it is. Needs markers, a guide, and a bar. Defaults to
+     * `fill`.
      */
     $markerHighlight: {
       fill: "ui-nav--marker-highlight-fill",
@@ -272,13 +277,15 @@ export const navList = cv({
      * component also sets it and renders an ordered list. The rows stay in
      * place, so a number overlaps the start of the surface of a current row.
      * Without a guide, a nested list also makes room for its numbers. `bullet`
-     * draws a dot, which needs a guide. Defaults to `none`, which shows no
-     * marker in a nested list and keeps the marker of the navigation in the
-     * outermost list.
+     * draws a dot, which needs a guide. `circle` draws a dot without fill,
+     * which the guide and the bar reach with no gap. Defaults to `none`, which
+     * shows no marker in a nested list and keeps the marker of the navigation
+     * in the outermost list.
      */
     $marker: {
       counter: ["ui-nav-list--marker-counter", listMarkerClasses.counter],
       bullet: listMarkerClasses.bullet,
+      circle: listMarkerClasses.circle,
       // A navigation with a marker shows it only at the rows of its outermost
       // list.
       none: "ui-nav-list--marker-none",
@@ -847,13 +854,14 @@ export const navLinkGuideBar = cv({
 
 /**
  * A hidden marker on the guide at a link. It is the marker of a list, so the
- * list flags of the navigation and of each `navList` pick a number or a dot,
- * `$markerSize` on the navigation sets the size of the numbers, and
- * `$bulletSize` sets the size of the dots. Unlike in a list row, it sits on the
- * guide before the link, and the guide and the bar stop one gap before it. A
- * dot needs a guide. With `$markerHighlight` on the navigation, the marker
- * fills with the bar color where a bar on the guide passes, or a ring in the
- * gap lights up.
+ * list flags of the navigation and of each `navList` pick a number, a dot, or a
+ * circle, `$markerSize` on the navigation sets the size of the numbers, and
+ * `$bulletSize` sets the size of the dots and the circles. Unlike in a list
+ * row, it sits on the guide before the link, and the guide and the bar stop one
+ * gap before it, or run into the edge of a circle. A dot or a circle needs a
+ * guide. With `$markerHighlight` on the navigation, the marker fills with the
+ * bar color where a bar on the guide passes, or a ring lights up in the gap, or
+ * over the edge of a circle.
  */
 export const navLinkMarker = cv({
   extend: [listItemMarker],

@@ -25,6 +25,7 @@ const restingTocs = {
     "dot-steps-diagonal": "Dot steps, diagonal",
     "dot-steps-rail": "Dot steps, rail",
     "dot-steps-wide-bar": "Dot steps, wide bar",
+    "circle-steps": "Circle steps",
     "dot-steps-gradient": "Dot steps on a gradient",
     "right-to-left-dot-steps": "Right to left, dot steps",
   },
@@ -87,6 +88,16 @@ withCaptures(import.meta.dirname, async ({ id, test, query }) => {
         colorScheme,
         item: `${id}/right-to-left-dot-steps-lit`,
       });
+      const circles = q.navigation("Circle steps");
+      await test
+        .expect(query(circles).link("Install"))
+        .toHaveAttribute("aria-current", "location");
+      await captureInView({
+        visual,
+        box: circles,
+        colorScheme,
+        item: `${id}/circle-steps-lit`,
+      });
     });
   });
 
@@ -109,6 +120,16 @@ withCaptures(import.meta.dirname, async ({ id, test, query }) => {
         box: nav,
         colorScheme,
         item: `${id}/dot-steps-forced-colors`,
+      });
+      const circles = q.navigation("Circle steps");
+      await test
+        .expect(query(circles).link("Install"))
+        .toHaveAttribute("aria-current", "location");
+      await captureInView({
+        visual,
+        box: circles,
+        colorScheme,
+        item: `${id}/circle-steps-forced-colors`,
       });
     });
   });

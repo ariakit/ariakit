@@ -19,6 +19,8 @@ import {
   Ellipsis,
   FolderClosed,
   GalleryHorizontal,
+  Grid3x3,
+  Info,
   List,
   ListFilter,
   MessageSquareText,
@@ -27,6 +29,7 @@ import {
   SquareDashed,
   TableOfContents,
   TextCursorInput,
+  TextQuote,
 } from "lucide-react";
 
 /**
@@ -44,6 +47,8 @@ export const recipeIcons = {
   ellipsis: Ellipsis,
   "folder-closed": FolderClosed,
   "gallery-horizontal": GalleryHorizontal,
+  "grid-3x3": Grid3x3,
+  info: Info,
   list: List,
   "list-filter": ListFilter,
   "message-square-text": MessageSquareText,
@@ -52,6 +57,7 @@ export const recipeIcons = {
   "square-dashed": SquareDashed,
   "table-of-contents": TableOfContents,
   "text-cursor-input": TextCursorInput,
+  "text-quote": TextQuote,
 } satisfies Record<string, LucideIcon>;
 
 export type RecipeIcon = keyof typeof recipeIcons;

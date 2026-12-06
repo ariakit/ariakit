@@ -69,6 +69,14 @@
   initial-value: 0px;
 }
 
+/* Resolve the gap between rows at the nav root, so rows in another font cover
+   the same gap. */
+@property --nav-row-hit-gap {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
+
 @utility ui-nav {
   /* Keep rows at the start when the navigation region stretches. */
   align-content: flex-start;
@@ -85,6 +93,20 @@
   isolation: isolate;
   /* Bars in top-level rows reach the navigation padding edge. */
   --nav-bar-gap: var(--ak-frame-padding);
+  /* Each row after another row takes the gap before it, as
+     ui-control-hit-gap-block describes. Only the gap between rows counts, so
+     the rest of the space before a group stays empty. Touching rows leave no
+     gap to cover. */
+  --nav-row-hit-gap: max(0px, var(--list-gap));
+  /* The gap that an element after the first child of its parent takes, as the
+     rows in it do. It is the gap of the navigation that holds the element,
+     which for a nested navigation is the gap of its parent. */
+  --nav-hit-gap: var(--nav-row-hit-gap);
+  /* The first row has no row before it, so it takes no gap, and its band
+     can't reach out of the navigation. The rows get this value through the
+     first child of each element. Each other child takes the gap again, for
+     the rows in it. */
+  --control-hit-gap: 0px;
   --nav-guide-width: 1px;
   /* The indent of a nested list, which is also the width of a bend of the
      guide. A list in a link row keeps the automatic indent of a list. */
@@ -120,6 +142,36 @@
   --nav-bar-traveler-y: var(--glider-y);
   --nav-bar-traveler-width: var(--glider-width);
   --nav-bar-traveler-height: var(--glider-height);
+
+  /* The navigation has its own :where(), so Chrome rejects the rule with its
+     fast ancestor filter on each element outside a navigation. */
+  :where(&) :where(:not(:first-child)) {
+    --control-hit-gap: var(--nav-hit-gap);
+  }
+
+  & .ui-nav {
+    /* A nested navigation is in a row of its parent. So it takes the gap of its
+       parent, as any element there does, and its first row gets that gap. The
+       rows after its first row take its own gap. */
+    --nav-hit-gap: inherit;
+    --control-hit-gap: inherit;
+
+    &:not(:first-child) {
+      --control-hit-gap: var(--nav-hit-gap);
+    }
+
+    & > * {
+      --nav-hit-gap: var(--nav-row-hit-gap);
+    }
+  }
+
+  & :is(.ui-nav-button, .ui-disclosure-button) {
+    /* These buttons clip a long label outside a navigation. In one, they
+       don't clip, like the links, so the band of each row can reach out of
+       it. A section button clips its label in its content box. The ancestor
+       class outranks the clip of the button classes. */
+    overflow: visible;
+  }
 
   @variant after {
     /* The bar that travels from the bar of the last current link to the bar of
@@ -197,6 +249,12 @@
          nested rows can reach the navigation padding. */
       overflow-x: visible;
     }
+
+    /* The content of a section clips its height, so the last row in it can't
+       reach below it. The row after the section takes that gap instead. */
+    & :is(.ui-nav-link, .ui-nav-button, .ui-disclosure-button) {
+      @apply ui-control-hit-gap-block;
+    }
   }
 
   &:where(.ui-nav--layout-horizontal) {
@@ -212,6 +270,7 @@
     overscroll-behavior-x: none;
 
     & > .ui-control, & > .ui-nav-list > li > .ui-control {
+      @apply ui-control-hit-gap-inline;
       flex-shrink: 0;
       white-space: nowrap;
       /* The wider row gap lines up labels in a column, which a row lacks, so
@@ -219,6 +278,11 @@
       --gap-text: calc(var(--px) - var(--px-extra) - var(--gap-step));
       --gap: calc(var(--gap-text) + var(--px-extra) * 2);
       gap: var(--gap);
+    }
+
+    /* Groups and sections keep their rows in a column. */
+    & :is(.ui-nav-rows, .ui-disclosure-content) :is(.ui-nav-link, .ui-nav-button, .ui-disclosure-button) {
+      @apply ui-control-hit-gap-block;
     }
 
     .ui-carousel > & {
@@ -328,6 +392,7 @@
       --list-marker: initial;
       --list-counter: initial;
       --list-glyph: initial;
+      --list-circle: initial;
     }
   }
 }
@@ -569,6 +634,15 @@
     --disclosure-icon-size: var(--nav-slot-size);
   }
 
+  & > :not(.ui-disclosure-button, .ui-disclosure-content) {
+    /* A section without a button holds its rows itself, with no content box,
+       so they stack with no gap between them, and they have no gap to take.
+       Its first row still takes the gap before the section. A :has() check for
+       the content box would make Chrome restyle more, as the group closed flag
+       in disclosure.css describes. */
+    --nav-hit-gap: 0px;
+  }
+
   &:where(.ui-nav-disclosure--split-true) {
     /* Inset rows on the body surface so their text lines up with the button
        text at both ends. */
@@ -696,6 +770,14 @@
     --nav-hole-y: calc(var(--py,0px) + 0.5lh - var(--nav-guide-joint) + (1 - var(--nav-guide-first)) * var(--guide-bend-height));
     --nav-hole: radial-gradient(circle at calc(var(--nav-hole-x) + 2em) calc(var(--nav-hole-y) + 2em),#0000 var(--nav-marker-cut),#000 0);
     mask-image: var(--nav-hole);
+
+    @variant ui-list-circle {
+      /* A circle has no fill to keep apart from the guide, so the guide and
+         the bar run into the middle of its edge. The piece snaps to device
+         pixels and the hole in its mask doesn't, so the overlap keeps them
+         joined. The corners of a wide bar reach farther. */
+      --nav-marker-cut: hypot(var(--list-bullet-size) / 2 - var(--list-circle-width) / 2, var(--guide-width) / 2);
+    }
   }
 
   .ui-nav-item > .ui-nav-list > li:first-child > * > & {
@@ -871,15 +953,22 @@
            marker. */
         --nav-bar-start: inherit;
         --nav-bar-end: inherit;
+        /* How far the ring reaches past the marker. A circle has no gap around
+           it, so its ring covers its edge and grows out of it by the rest of
+           the bar width, and the hollow of the circle stays open at every bar
+           width. */
+        --nav-ring-gap: calc(var(--nav-marker-gap) * (1 - var(--list-circle,0)) + (var(--nav-bar-size) - var(--list-circle-width,0px)) * var(--list-circle,0));
         /* The ring is clipped to the range widened by the gap, so a marker is
            either lit or not while the bar is still. An empty range, with no
-           link to cover, doesn't widen. */
-        --nav-ring-reach: min(var(--nav-marker-gap), max(0px, (var(--nav-bar-end) - var(--nav-bar-start)) * 1000));
+           link to cover, doesn't widen. The range around a circle widens by its
+           edge too, so the clip keeps the anti-aliased outer edge of its ring
+           at fractional device scales. */
+        --nav-ring-reach: min(var(--nav-ring-gap) + var(--list-circle-width,0px) * var(--list-circle,0), max(0px, (var(--nav-bar-end) - var(--nav-bar-start)) * 1000));
         position: absolute;
-        inset: calc(var(--nav-marker-gap) * -1);
+        inset: calc(var(--nav-ring-gap) * -1);
         border-radius: calc(var(--radius) * infinity);
         border-color: var(--nav-bar-color);
-        clip-path: inset(max(-2px, var(--nav-bar-start) - var(--nav-bar-top, 0px) + var(--nav-marker-gap) - var(--nav-ring-reach)) -2px max(-2px, var(--nav-bar-top, 0px) + 100% - var(--nav-bar-end) - var(--nav-marker-gap) - var(--nav-ring-reach)) -2px);
+        clip-path: inset(max(-2px, var(--nav-bar-start) - var(--nav-bar-top, 0px) + var(--nav-ring-gap) - var(--nav-ring-reach)) -2px max(-2px, var(--nav-bar-top, 0px) + 100% - var(--nav-bar-end) - var(--nav-ring-gap) - var(--nav-ring-reach)) -2px);
       }
     }
   }
