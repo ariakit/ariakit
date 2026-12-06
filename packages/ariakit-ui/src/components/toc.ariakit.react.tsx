@@ -706,12 +706,12 @@ export interface TocProps
   extends
     ak.RoleProps<"nav">,
     // `ordered` sets `$ordered`. The guide of a table of contents bends into
-    // every nested list, its rows hold one line of content, and `$gap` always
-    // sets the space between them. The sections on screen set the range of the
-    // bar.
+    // every nested list, its rows hold one line of content, `$gap` always sets
+    // the space between them, and each marker stays on the first line of its
+    // link. The sections on screen set the range of the bar.
     Omit<
       VariantProps<typeof toc>,
-      "$ordered" | "$branch" | "$itemGap" | "$baseGap"
+      "$ordered" | "$branch" | "$itemGap" | "$baseGap" | "$markerSpan"
     > {
   /**
    * A visible title above the rows, as content or `TocLabel` props. It names

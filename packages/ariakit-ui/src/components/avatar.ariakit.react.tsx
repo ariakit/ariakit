@@ -38,7 +38,9 @@ function getAvatarImageRoleProps(props: AvatarProps) {
  * because the name of the person usually follows it. Pass `aria-label` when the
  * avatar stands alone, and it becomes one image with that name. With `render`
  * or `role`, such as for a link, the avatar keeps the role and the name you
- * give it. In a control, put it in a `box` slot, which sets its size.
+ * give it. In a control, put it in a `box` slot, which sets its size. In a
+ * list, pass it as the `icon` of a `ListItem` in a list with `$marker="box"`,
+ * which sets its size.
  * @example
  * <Avatar>HK</Avatar>
  * @example
@@ -53,6 +55,13 @@ function getAvatarImageRoleProps(props: AvatarProps) {
  *   </ButtonSlot>
  *   <ButtonLabel>Maya Rivera</ButtonLabel>
  * </Button>
+ * @example
+ * <List $marker="box" $markerSpan={2}>
+ *   <ListItem icon={<Avatar>MR</Avatar>}>
+ *     <p>Maya Rivera joined the team</p>
+ *     <p>Yesterday</p>
+ *   </ListItem>
+ * </List>
  */
 export function Avatar(props: AvatarProps) {
   const [variantProps, rest] = splitProps(props, avatar);

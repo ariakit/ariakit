@@ -3783,6 +3783,59 @@ export default function TabsExamples() {
         </Frame>
       </Example>
 
+      <Example
+        title="Without outer edge on a vivid light layer"
+        description="A light layer without a chroma cap. The strip keeps the color around the root at full chroma, as a strip without fades does."
+        stretch
+        code={`
+          <Frame $layer="#fef08a" $chromaMax={null} $rounded="xl" $p={4}>
+            <Tabs $outerEdge={false} $darken={false}>
+              <TabList>
+                <Tab>
+                  <TabLabel>Preview</TabLabel>
+                </Tab>
+                <Tab>
+                  <TabLabel>Code</TabLabel>
+                </Tab>
+                <Tab>
+                  <TabLabel>Usage</TabLabel>
+                </Tab>
+              </TabList>
+              <TabPanels>
+                <TabPanel single>
+                  …
+                </TabPanel>
+              </TabPanels>
+            </Tabs>
+          </Frame>
+        `}
+      >
+        <Frame $layer="#fef08a" $chromaMax={null} $rounded="xl" $p={4}>
+          <Tabs
+            $outerEdge={false}
+            $darken={false}
+            defaultSelectedId="vivid-light-code"
+          >
+            <TabList aria-label="Without outer edge on a vivid light layer">
+              <Tab id="vivid-light-preview">
+                <TabLabel>Preview</TabLabel>
+              </Tab>
+              <Tab id="vivid-light-code">
+                <TabLabel>Code</TabLabel>
+              </Tab>
+              <Tab id="vivid-light-usage">
+                <TabLabel>Usage</TabLabel>
+              </Tab>
+            </TabList>
+            <TabPanels>
+              <TabPanel single>
+                <p className="text-sm">The strip keeps the vivid layer.</p>
+              </TabPanel>
+            </TabPanels>
+          </Tabs>
+        </Frame>
+      </Example>
+
       {/*
         Regression fixtures: Tabs scenarios migrated from the
         tab-panel-shared-store sandbox.

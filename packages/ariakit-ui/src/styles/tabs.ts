@@ -388,6 +388,11 @@ export const tabRemove = cv({
     $ink: 60,
     $hoverInk: 100,
     $hoverOffset: true,
+    // The hover surface needs the layer that a slot leaves out by default.
+    $layer(defaultValue) {
+      if (defaultValue === false) return "transparent";
+      return defaultValue;
+    },
   },
 });
 

@@ -2871,7 +2871,7 @@ export default function ButtonExamples() {
       </Example>
       <Example
         title="Dimmed button"
-        description="$ink dims the label and the slots together, because the ink inherits through the slot layers. A badge only dims down to its own readable floor. The button returns to full strength under the pointer through its $hoverInk default, unless that default is cleared."
+        description="$ink dims the label and the slots together, because the ink inherits into the slots. A badge only dims down to its own readable floor. The button returns to full strength under the pointer through its $hoverInk default, unless that default is cleared."
         code={`
           <Button $ink={60}>
             <ButtonSlot><Share2 /></ButtonSlot>

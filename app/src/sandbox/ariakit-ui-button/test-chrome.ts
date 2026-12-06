@@ -18,8 +18,8 @@ withFramework(import.meta.dirname, async ({ query, test }) => {
     await test.expect(button).toHaveCSS("cursor", "default");
   });
 
-  // The ink inherits through the slot layers, so the icon dims with the label
-  // and both come back to full strength under the pointer.
+  // The ink inherits into the slots, so the icon dims with the label and both
+  // come back to full strength under the pointer.
   test("dims the slots with the label and restores them on hover", async ({
     q,
   }) => {

@@ -132,8 +132,11 @@ export const edge = cv({
     /**
      * Sets edge opacity on dark surfaces, in place of `$edgeWeight`. Takes a
      * named weight or a number (0–100). Table parts apply it to their own edge.
-     * Unlike `$edgeWeight`, it isn't a default for nested cells and doesn't
-     * turn on the automatic border of a row or cell.
+     * Unlike `$edgeWeight`, it isn't a default for the edges of nested cells,
+     * but a row without a border still gives its edge to the grid lines of its
+     * cells, except cells without a border that have a layer of their own, such
+     * as pinned cells or cells with edge variants. It doesn't turn on the
+     * automatic border of a row or cell.
      */
     $darkEdgeWeight(
       value?: EdgeWeightValues | "unset" | (string & {}) | number,

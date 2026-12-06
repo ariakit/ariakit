@@ -19,10 +19,6 @@ export type Framework = z.infer<typeof FrameworkSchema>;
 
 export const RECIPE_CATEGORIES = keys(recipeCategories);
 
-export const ADMONITION_TYPES = ["note", "tip", "warning", "caution"] as const;
-export const AdmonitionTypeSchema = z.enum(ADMONITION_TYPES).catch("note");
-export type AdmonitionType = z.infer<typeof AdmonitionTypeSchema>;
-
 export const PLUS_TYPES = ["personal", "team"] as const;
 export const PlusTypeSchema = z.enum(PLUS_TYPES);
 export type PlusType = z.infer<typeof PlusTypeSchema>;

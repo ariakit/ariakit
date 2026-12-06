@@ -116,3 +116,35 @@ export async function getEdgeContrast(element: Locator, surface?: Locator) {
   const painted = await getPaintedBackgrounds(element, surface);
   return getContrastRatio(painted.edge, painted.surface);
 }
+
+/**
+ * Returns the WCAG contrast between the text color of an element and the
+ * painted background of a surface that holds it, such as a callout around its
+ * title. The surface background is painted over the closest ancestor that
+ * paints a background, and a translucent text color over both.
+ */
+export async function getTextContrast(element: Locator, surface: Locator) {
+  const painted = await getPaintedBackgrounds(surface);
+  // A canvas paints the computed text color the way the page does, over the
+  // painted surface, and reads it back in 8-bit sRGB.
+  const text = await element.evaluate((node, background) => {
+    const canvas = document.createElement("canvas");
+    canvas.width = 1;
+    canvas.height = 1;
+    const context = canvas.getContext("2d", { willReadFrequently: true });
+    if (!context) {
+      throw new Error("Missing 2D context");
+    }
+    const [red = 0, green = 0, blue = 0] = background.map((value) => {
+      return Math.round(value * 255);
+    });
+    context.fillStyle = `rgb(${red} ${green} ${blue})`;
+    context.fillRect(0, 0, 1, 1);
+    context.fillStyle = getComputedStyle(node).color;
+    context.fillRect(0, 0, 1, 1);
+    return [...context.getImageData(0, 0, 1, 1).data]
+      .slice(0, 3)
+      .map((value) => value / 255);
+  }, painted.background);
+  return getContrastRatio(text, painted.background);
+}

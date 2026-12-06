@@ -141,11 +141,12 @@ export const nav = cv({
         style: { "--nav-slot-size": getEmSpacingValue(value) },
       };
     },
-    // A link draws only numbers and dots, so the type leaves out the icons and
-    // the dashes of a list. The default of a list resolves through `auto`, so
-    // that value stays.
+    // A link draws only numbers and dots, so the type leaves out the icons, the
+    // boxes, and the dashes of a list. The default of a list resolves through
+    // `auto`, so that value stays.
     $marker: {
       icon: null,
+      box: null,
       dash: null,
     },
     /**
