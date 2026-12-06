@@ -305,7 +305,8 @@
 
   &:where(.ui-slot-frame-slot--round-end-inset) {
     /* A share of the icon size that --slot-icon-size sets, or else of the slot
-       size, which a plain icon and a painted tile fill. It shrinks with the
+       size. A plain icon fills the slot, and a painted slot paints it, so its
+       surface, not its smaller icon, meets the curve. It shrinks with the
        radius of the end. */
     --round-end-room: calc(var(--slot-icon-size, var(--size)) * var(--round-end-inset) * var(--round-ratio) * var(--control-inline, 1));
   }

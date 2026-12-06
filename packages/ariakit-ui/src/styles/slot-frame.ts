@@ -331,13 +331,14 @@ export const slotFrameSlot = cv({
      * curve all around, but the corners of other shapes come closer. Each step
      * is a share of the icon size: `xs` (1/16) for a star, `sm` (1/8) for a
      * square or an envelope, `md` (3/16) for a warning triangle or a calendar,
-     * and `lg` (1/4) for a file or a lock. A number sets another share. The
-     * frame grows by the same amount, so the gap to the text stays the same.
-     * The room shrinks with the radius of the end. It applies only in a frame
-     * with `$balanceRoundEnds`, and only to a slot at an end of the row that
-     * isn't the only item. Bare text isn't an item, so put the text next to the
-     * slot in a label. When a container size hides the label next to the slot,
-     * the slot goes back to its concentric place.
+     * and `lg` (1/4) for a file or a lock. A number sets another share. In a
+     * painted slot, the surface meets the curve, so the share is of the slot
+     * size. The frame grows by the same amount, so the gap to the text stays
+     * the same. The room shrinks with the radius of the end. It applies only in
+     * a frame with `$balanceRoundEnds`, and only to a slot at an end of the row
+     * that isn't the only item. Bare text isn't an item, so put the text next
+     * to the slot in a label. When a container size hides the label next to the
+     * slot, the slot goes back to its concentric place.
      */
     $roundEndInset(value?: SlotRoundEndInset | number) {
       if (value == null) return;
