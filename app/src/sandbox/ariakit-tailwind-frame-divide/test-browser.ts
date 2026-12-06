@@ -71,6 +71,12 @@ withFramework(import.meta.dirname, async ({ test }) => {
     );
   });
 
+  test("inherits the width through a frame without an edge", async ({ q }) => {
+    expect(await getBorderWidths(q.group("Width through a frame"))).toBe(
+      "4px 0px 0px 0px",
+    );
+  });
+
   // https://github.com/ariakit/ariakit/pull/8467#discussion_r4581298207
   test("skips hidden siblings on both sides", async ({ q }) => {
     const first = q.group("First visible");

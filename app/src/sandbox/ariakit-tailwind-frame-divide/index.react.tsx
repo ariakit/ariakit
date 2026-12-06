@@ -87,6 +87,20 @@ export default function Example() {
           <div className="grow" />
         </div>
       </section>
+      {/* A frame without an edge passes on the width of its parent frame. */}
+      <section
+        aria-label="Intermediate frame"
+        className="ak-layer ak-frame ak-frame-2xl/4 ak-frame-border-4 flex h-48 w-64 flex-col"
+      >
+        <div className="ak-frame flex grow flex-col">
+          <div className="grow" />
+          <div
+            role="group"
+            aria-label="Width through a frame"
+            className={`${cover} ak-frame-divide-inherit`}
+          />
+        </div>
+      </section>
       <section
         aria-label="Without cover"
         className="ak-layer ak-frame ak-frame-2xl/0 ak-frame-border flex w-64 flex-col"
