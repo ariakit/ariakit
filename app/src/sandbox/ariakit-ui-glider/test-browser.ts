@@ -477,9 +477,13 @@ withFramework(import.meta.dirname, async ({ query, test }) => {
           .combobox(/^Travel time/)
           .selectOption({ label: "Very slow (3s)" });
         const article = q.article(name);
-        const [first, second] = await Promise.all(
-          items.map((item) => query(article)[role](item).elementHandle()),
-        );
+        const [firstLabel, secondLabel] = items;
+        const firstItem = query(article)[role](firstLabel);
+        const secondItem = query(article)[role](secondLabel);
+        const [first, second] = await Promise.all([
+          firstItem.elementHandle(),
+          secondItem.elementHandle(),
+        ]);
         // The box is presentation, so this probe reads it from the DOM. The
         // travel to the first item runs on the compositor while a long task,
         // such as a render, holds the page at the frame before it. The second
@@ -528,12 +532,23 @@ withFramework(import.meta.dirname, async ({ query, test }) => {
             const changedAt = performance.now();
             await afterPaint();
             const next = getPlace(box);
+            // The new travel of the box, which can still wait for its start.
+            const travel = box
+              .closest(".ui-glider-mover")
+              ?.getAnimations()
+              .find((animation) => {
+                if (!("transitionProperty" in animation)) return false;
+                return animation.transitionProperty === "translate";
+              });
+            const travelTime =
+              typeof travel?.currentTime === "number" ? travel.currentTime : 0;
             const readAt = performance.now();
             return {
               start,
               first: getPlace(firstControl),
               second: getPlace(secondControl),
               next,
+              travelTime,
               times: { clickedAt, shownAt, changedAt, readAt },
             };
           },
@@ -545,11 +560,12 @@ withFramework(import.meta.dirname, async ({ query, test }) => {
         // The new travel starts where the box shows after the long task, not
         // where the page last drew it, which would show the box go back. It
         // doesn't start where the box would show after twice the long task
-        // either, near the first item. The upper bound is halfway between these
-        // two places at the second click, plus the move of the new travel to
-        // the second item from there until the read. A slow frame before the
-        // read raises the bound with the box.
-        const { clickedAt, changedAt, readAt } = places.times;
+        // either, near the first item. Each bound is halfway to one of these
+        // places at the second click, and then moves toward the second item
+        // with the progress of the new travel at the read, as a box from there
+        // would. A new travel that still waits for its start, as in Chrome and
+        // Firefox, leaves the bounds where they were at the second click.
+        const { clickedAt, changedAt } = places.times;
         const distance = places.first - places.start;
         const progress = (places.next - places.start) / distance;
         const range = getLongTaskRange(places.times, VERY_SLOW_TRAVEL);
@@ -560,12 +576,19 @@ withFramework(import.meta.dirname, async ({ query, test }) => {
               VERY_SLOW_TRAVEL,
             )) /
           2;
-        const toSecond = (places.second - places.start) / distance - atChange;
-        const max =
-          atChange +
-          getTravelProgress(readAt - changedAt, VERY_SLOW_TRAVEL) * toSecond;
-        test.expect(progress).toBeGreaterThan(range.min);
+        const toSecond = (places.second - places.start) / distance;
+        const newProgress = getTravelProgress(
+          places.travelTime,
+          VERY_SLOW_TRAVEL,
+        );
+        const min = range.min + newProgress * (toSecond - range.min);
+        const max = atChange + newProgress * (toSecond - atChange);
+        test.expect(progress).toBeGreaterThan(min);
         test.expect(progress).toBeLessThan(max);
+        // The new travel goes to the second item, not to the first one.
+        await test.expect
+          .poll(() => getBoxOffset(secondItem))
+          .toBeLessThan(0.5);
       });
     }
   }
