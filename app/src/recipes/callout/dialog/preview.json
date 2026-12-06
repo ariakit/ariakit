@@ -1,0 +1,5 @@
+{
+  "title": "Callout in a Dialog",
+  "description": "A caution Callout inside an alert Dialog that confirms a destructive action, between the DialogHeader and the Cancel and Delete buttons, in the text size of the dialog. The callout hides its title with an empty CalloutTitle and $show={false}, because the dialog heading already says what happens, and aria-describedby on the Dialog adds the callout to the description after the DialogDescription. Use it to add the consequences of an action to a confirmation dialog.",
+  "open": true
+}

@@ -1,0 +1,31 @@
+---
+title: Callout
+category: content
+icon: info
+---
+
+## Overview
+
+These examples show notes, tips, and warnings with the Ariakit UI `Callout` component. A callout is a box beside the text around it, with an icon, a title, and a body. The body holds any content, such as paragraphs, lists, code blocks, links, and buttons.
+
+The gallery starts with a warning in a column of document text. Then it shows the five types, a custom title and a hidden title, a callout with buttons in an app screen, and a caution in a confirmation dialog.
+
+## Components
+
+`Callout` uses the `callout` style recipe, which extends `slotFrame` and `tint`. The `type` prop sets the kind of the callout: `note`, `tip`, `important`, `warning`, or `caution`. The types have the meanings of GitHub alerts. A note is information that readers should notice, even when they skim. A tip helps them do something better or more easily. Important information is what they need to reach their goal. A warning needs their attention right away to avoid problems. A caution tells them the risks of an action.
+
+The type sets the `$layer` color of the callout, its icon, and a default title, which is the type word, such as "Warning". The tint colors the icon and the title, and text components in the body, such as links, lean toward the same color. Plain body text keeps the color of the text around it. Without a type, the callout is neutral, with no icon and no title. Pass `$layer` to use another color, and `$kind="solid"` to fill the callout with its color.
+
+The `icon` prop replaces the icon of the type, and `icon={false}` hides it. The icon is a slot of the slot frame, so it centers on the first line of the title, or of the body when there is no title. It sits as far from the start edge as from the top, at any text size.
+
+A `CalloutTitle` replaces the default title, as in the Custom Title and No Title example. Put it directly in the `Callout`, so the callout finds it. Without children, it shows the type word. Use `$show={false}` to hide the title for sighted readers only, such as when the text around the callout already says what it is about. The title is a paragraph by default. Pass `render={<h3 />}` when the callout starts a section of the page.
+
+Put the body in the callout as plain children. The callout keeps a gap between its blocks. For buttons, put them in a row after the text, as in the Callout with Actions example.
+
+## Accessibility
+
+`Callout` renders a `div` with the `note` role. It is not a landmark, so it doesn't add an entry to the landmark list of the page. Pass another `role` to change it, such as `role="complementary"` with an `aria-label` for a callout that is a landmark of its own. A `render` element keeps the `note` role unless you also pass `role`.
+
+Color and the icon show the type to sighted readers, and the icon is hidden from assistive technology. So the type word is always in the text. With the default title, it is the title, also when the title is hidden. With a custom title, the callout adds the type word in a visually hidden text before its content, such as "Warning:", so screen readers say it once.
+
+A callout is static. It doesn't announce changes, so don't use it for a message that appears after an action, such as a form error summary or a save confirmation. Use a live region or a dialog with the `alertdialog` role for those.

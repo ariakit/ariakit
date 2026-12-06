@@ -1,0 +1,21 @@
+/* The CSS of the callout style recipe in callout.ts. Import this file in the
+   CSS file that imports Tailwind CSS, after ui.css and the CSS files of the
+   style recipes that callout.ts imports:
+
+   @import "./ui.css";
+   @import "./slot-frame.css";
+   @import "./callout.css"; */
+
+@utility ui-callout {
+  /* Keep visually hidden text, such as a hidden title, inside the box. */
+  position: relative;
+  /* A long line, such as a code block, scrolls inside the callout instead of
+     widening a grid or flex parent. */
+  min-width: 0;
+  /* The icon centers on the first line, not on the whole content. */
+  align-items: start;
+
+  &:where(.ui-callout--gap-y-auto) {
+    --gap-y: 0.625em;
+  }
+}

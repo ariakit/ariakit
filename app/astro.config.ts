@@ -22,6 +22,7 @@ import { resolvePreviewRoots } from "./src/lib/preview-discovery.ts";
 import { previewFenceSourceIntegration } from "./src/lib/preview-fence-source.ts";
 import { previewIntegration } from "./src/lib/preview-integration.ts";
 import { rehypeHtmlComponents } from "./src/lib/rehype.ts";
+import { remarkCallouts } from "./src/lib/remark-callout.ts";
 import { remarkCodeFences } from "./src/lib/remark-code-fence.server.ts";
 import { remarkGalleryExamples } from "./src/lib/remark-gallery.ts";
 import { remarkPreviewFences } from "./src/lib/remark-preview-fence.ts";
@@ -123,6 +124,9 @@ export default defineConfig({
     syntaxHighlight: false,
     processor: unified({
       remarkPlugins: [
+        // GitHub alerts must be at the top level of the page, which the code
+        // fence plugin wraps in JSX elements, so this plugin runs first.
+        remarkCallouts,
         [remarkGalleryExamples, { roots: previewRoots, srcDir }],
         // The preview plugin removes its word from the info string, which the
         // code fence plugin would report as an unknown option.
