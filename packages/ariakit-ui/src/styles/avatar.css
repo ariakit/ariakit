@@ -49,6 +49,12 @@
        is a registered length, so it keeps the font of the slot. */
     --avatar-box: var(--slot-height);
   }
+
+  .ui-list-item-marker > & {
+    /* In a list marker, the marker sets the size, also with $size, so the
+       avatar stays centered on the guide and on the lines of its row. */
+    --avatar-box: var(--list-marker-size);
+  }
 }
 
 @utility ui-avatar-image {

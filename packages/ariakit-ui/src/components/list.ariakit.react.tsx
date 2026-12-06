@@ -186,8 +186,11 @@ export interface ListItemProps
     Pick<ListItemMarkerProps, "checked" | "progress"> {
   /**
    * Icon shown in the marker. Use it in a list with `$marker="icon"`, which
-   * draws each marker as a chip. Set `$markerSize` on the list to give the
-   * icons more room. On a checked row, the icon replaces the check.
+   * draws each marker as a chip, or with `$marker="box"`, where what you pass,
+   * such as an `Avatar`, fills the marker box. Set `$markerSize` or
+   * `$markerSpan` on the list to give the icons more room. On a checked row,
+   * the icon replaces the check. The marker is hidden from assistive
+   * technology, so the text of the row must name what the icon shows.
    */
   icon?: React.ReactNode;
   /**
@@ -216,6 +219,13 @@ export interface ListItemProps
  * <List $marker="icon" $markerSize={8} $guide>
  *   <ListItem icon={<GitCommitIcon />}>Pushed a commit</ListItem>
  *   <ListItem icon={<TagIcon />}>Added a tag</ListItem>
+ * </List>
+ * @example
+ * <List $marker="box" $markerSpan={2} $guide>
+ *   <ListItem icon={<Avatar>HK</Avatar>}>
+ *     <p>Hana Kobayashi pushed a commit</p>
+ *     <p>2 hours ago</p>
+ *   </ListItem>
  * </List>
  * @example
  * <List>

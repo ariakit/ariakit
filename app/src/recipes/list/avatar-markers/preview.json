@@ -1,0 +1,4 @@
+{
+  "title": "Avatar Markers Spanning Two Lines",
+  "description": "An activity feed where the list sets $marker to box, so the Avatar that each ListItem passes through its icon prop fills the marker box with no chip around it, and $markerSpan set to 2 makes each avatar as tall as the first two lines of its row, such as a name and a time. A reply is a nested List that sets the same props, because a nested list doesn't inherit them, a guide joins the avatars of each list, and a square bot avatar shows that the content of a box sets its own shape. Use it for a feed of events by people, such as reviews or comments with replies, rather than the icon chips of the timeline with icon markers."
+}

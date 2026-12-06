@@ -28,6 +28,12 @@
   }
 }
 
+@custom-variant ui-list-box {
+  @container style(--list-marker: box) {
+    @slot;
+  }
+}
+
 @custom-variant ui-list-bullet {
   @container style(--list-marker: bullet) {
     @slot;
@@ -305,10 +311,12 @@
     margin-inline-start: calc(var(--list-indent, var(--list-indent-auto)) - var(--list-indent-auto));
     /* A list in a row of another list keeps the gap of its parent, and its
        indent shows the level. Below the text of its row, or below the marker
-       box when it is taller, it keeps the space that its own rows have between
-       them. A row with blocks already adds part of it as a gap. A list that
-       another list holds outside its rows, such as the list of a navigation,
-       is not nested. */
+       box when it extends past the lines that it spans, it keeps the space
+       that its own rows have between them. CSS can't count the lines of the
+       text, so a list in a row with less text than the marker spans starts
+       beside the box. A row with blocks already adds part of the space as a
+       gap. A list that another list holds outside its rows, such as the list
+       of a navigation, is not nested. */
     margin-top: calc(var(--list-gap) + var(--list-item-padding) + var(--list-row-overhang) - var(--list-item-gap) * var(--list-row-blocks, 0));
 
     @variant last {
@@ -324,6 +332,16 @@
     /* An icon chip takes the surface and the automatic guide of a counter. */
     --list-counter: 1;
     --list-glyph: 0;
+  }
+
+  &:where(.ui-list--marker-box) {
+    --list-marker: box;
+    /* A box paints no surface, so it moves the colors of its content neither
+       like a chip nor like a glyph. */
+    --list-counter: 0;
+    --list-glyph: 0;
+    /* What fills a box ends where the box ends. */
+    --list-chip-space: 0px;
   }
 
   &:where(.ui-list--marker-dash) {
@@ -358,6 +376,11 @@
 
   &:where(.ui-list--guide-auto) {
     --list-guide: calc(var(--list-counter) * var(--list-blocks));
+
+    &:where(.ui-list--marker-box) {
+      /* A box takes the automatic guide of a counter. */
+      --list-guide: var(--list-blocks);
+    }
   }
 }
 
@@ -375,6 +398,10 @@
   --list-row-solid: 0;
   /* Pass the marker box of this row to a list nested in it. */
   --list-row-marker-box: var(--list-marker-box,1lh);
+  /* Pass the lines that the marker spans to the guide pieces of this row,
+     also to the stem and the tail of a branch list in its content, which
+     resets the span. */
+  --list-row-marker-span: var(--list-marker-span,1);
   /* Tell a nested list how far the marker of this row is from the center of
      its box. A check row sets its own space. */
   --list-row-marker-shift: calc((var(--list-row-glyph-space,var(--list-glyph-space,0px)) - var(--list-chip-space,0px)) * var(--list-glyph,0) * (1 - var(--list-guide,0)));
@@ -406,9 +433,9 @@
   --list-text-inset: calc(var(--list-marker-gap,0px) - var(--list-marker-space,0px));
   /* Tell a nested list whether this row lays out its content as blocks. */
   --list-row-blocks: 0;
-  /* How far a marker box taller than one line extends past the first line,
-     above and below it. */
-  --list-marker-overhang: max(0px, (var(--list-marker-box,1lh) - 1lh) / 2);
+  /* How far a marker box taller than the lines that it spans extends past
+     them, above and below. */
+  --list-marker-overhang: max(0px, (var(--list-marker-box,1lh) - var(--list-marker-span,1) * 1lh) / 2);
   /* Tell a nested list how much padding the overhang adds around the content
      of this row. A horizontal row puts the marker box above its content. */
   --list-row-overhang: var(--list-marker-overhang);
@@ -431,6 +458,11 @@
 
   @variant ui-list-icon {
     --list-row-check-reach: calc(var(--list-marker-box,1.75em) / 2 - 0.2em);
+  }
+
+  @variant ui-list-box {
+    /* What fills a box, and a check in a list of boxes, take the whole box. */
+    --list-row-check-reach: calc(var(--list-marker-box,1lh) / 2);
   }
 
   @variant ui-list-bullet {
@@ -461,6 +493,20 @@
 @utility ui-list-item {
   /* Put the marker in the padding corner. The content resets this offset. */
   --list-marker-offset: var(--ak-frame-padding);
+
+  @variant ui-base {
+    /* A row is at least as tall as the lines that its marker spans, so the
+       marker fits in a row with less text. Without $markerSpan, the value is
+       invalid, and the row takes the height of its content. */
+    min-block-size: calc(var(--list-marker-span) * 1lh + (var(--py) + var(--list-marker-overhang) + var(--ak-frame-border)) * 2);
+  }
+
+  @variant ui-list-horizontal {
+    @variant ui-base {
+      /* A horizontal row puts the marker box above its content. */
+      min-block-size: auto;
+    }
+  }
 
   @variant ui-list-item-blocks {
     /* A stretched row, such as a short column next to a taller one in a
@@ -509,6 +555,7 @@
   --list-glyph: initial;
   --list-marker-offset: initial;
   --list-marker-box: initial;
+  --list-marker-span: initial;
   --list-row-glyph-space: initial;
 }
 
@@ -526,11 +573,11 @@
   /* A chip follows the font size, not the line height, so a counter has the
      same size in a tall line. Checks in a list of chips take that size too. */
   --list-chip-size: calc(var(--list-marker-box,calc(1.35em + var(--list-marker-inset) * 2)) - var(--list-marker-inset) * 2);
-  /* Center the marker box on the first line, at the start of the row.
-     Outside a row, such as in row content, it is centered in the one-line
-     host. */
+  /* Center the marker box on the lines that it spans, from the first line, at
+     the start of the row. Outside a row, such as in row content, it is
+     centered in the one-line host. */
   --list-marker-center-x: calc(var(--list-marker-offset,0px) + var(--list-marker-box,1lh) / 2);
-  --list-marker-center-y: calc(var(--list-marker-offset,0px) + var(--list-marker-overhang,0px) + 0.5lh);
+  --list-marker-center-y: calc(var(--list-marker-offset,0px) + var(--list-marker-overhang,0px) + var(--list-marker-span,1) * 0.5lh);
   /* Without a guide, a bullet, a dash, or a check ends where a counter chip
      ends, so all kinds of markers end at one line and have the same distance
      to the text. On a guide and in a horizontal list, they stay on the
@@ -571,6 +618,15 @@
     --list-progress-thickness: 0.15em;
   }
 
+  @variant ui-list-box {
+    /* A box has no inset, so what fills it and a check take the whole box. */
+    --list-marker-size: var(--list-marker-box,1lh);
+    --list-progress-thickness: 0.15em;
+    /* The cell of the content is the box, so content taller than wide, such
+       as a portrait photo, does not stretch it. */
+    grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  }
+
   @variant ui-list-horizontal {
     /* A horizontal row centers the marker box above its content. */
     --list-marker-center-x: 50%;
@@ -590,6 +646,23 @@
        clear. */
     @apply size-[60%];
     stroke-width: 1.5;
+  }
+
+  @variant ui-list-box {
+    :is(& > *) {
+      @variant ui-base {
+        /* What fills a box, such as an image, takes the whole box. A class on
+           it, such as a size or a radius, still applies. An avatar takes the
+           marker size from its own style recipe. */
+        @apply size-full;
+        object-fit: cover;
+      }
+    }
+
+    & > svg {
+      /* An icon in a box has no chip around it, so it fills the box too. */
+      @apply size-full;
+    }
   }
 
   &:where(.ui-list-item-marker--checked-none) {
@@ -767,9 +840,9 @@
 
 @utility ui-list-item-guide {
   --guide-width: calc(var(--list-guide,0) * 1px);
-  /* The marker of a row is centered on its first line, after its padding and
-     the overhang of the marker box. */
-  --list-guide-start: calc(var(--ak-frame-padding) + var(--list-marker-overhang,0px) + 0.5lh);
+  /* The marker of a row is centered on the lines that it spans, after its
+     padding and the overhang of the marker box. */
+  --list-guide-start: calc(var(--ak-frame-padding) + var(--list-marker-overhang,0px) + var(--list-row-marker-span,1) * 0.5lh);
   /* Center the line on the marker column. */
   --list-guide-x: calc(var(--ak-frame-padding) + var(--list-marker-box,1lh) / 2 - var(--guide-width) / 2);
 
@@ -892,6 +965,7 @@
     /* The content reads the marker box for its guide, so reset it one level
        down. */
     --list-marker-box: initial;
+    --list-marker-span: initial;
   }
 
   & > .ui-list-item-guide {
@@ -914,6 +988,12 @@
   z-index: 3;
   /* Put the marker in the padding corner. Label content resets this offset. */
   --list-marker-offset: var(--ak-frame-padding);
+
+  @variant ui-base {
+    /* Like a list item, the button is at least as tall as the lines that its
+       marker spans. Without $markerSpan, the value is invalid. */
+    min-block-size: calc(var(--list-marker-span) * 1lh + (var(--py) + var(--list-marker-overhang) + var(--ak-frame-border)) * 2);
+  }
 
   &:where(.ui-list-disclosure-button--marker-true) {
     --disclosure-ps: calc(var(--py) + var(--list-marker-box,1lh) + var(--list-text-inset));
