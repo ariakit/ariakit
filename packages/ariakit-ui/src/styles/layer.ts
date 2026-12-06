@@ -45,6 +45,23 @@ export function hasLayerBackground(variants: VariantProps<typeof layer>) {
   });
 }
 
+/**
+ * Resolves the `$layer` default of a part that only lays out content on the
+ * surface around it, such as an icon slot or a table cell. The part gets no
+ * layer, and skips its color calculations, unless a layer variant would paint
+ * it. Its text and edge colors then come from the element around it. A recipe
+ * that adds a state, or a border that needs the part's own edge color, keeps
+ * `"transparent"` instead.
+ */
+export function getStructuralLayer(variants: VariantProps<typeof layer>) {
+  // Test the modifiers on a transparent layer, because `$layer` can hold the
+  // `true` default of `layer` or the result of an earlier pass.
+  if (hasLayerBackground({ ...variants, $layer: "transparent" })) {
+    return "transparent";
+  }
+  return false;
+}
+
 // Recipes check layer modifiers on every pass, and most values repeat.
 const layerModifierCache = new Map<string, boolean>();
 

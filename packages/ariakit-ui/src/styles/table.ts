@@ -6,7 +6,7 @@ import { button, buttonSlot } from "./button.ts";
 import { edge, getEdgeColorValue, getEdgeWeightValue } from "./edge.ts";
 import { frame } from "./frame.ts";
 import { hover } from "./hover.ts";
-import { layer } from "./layer.ts";
+import { getStructuralLayer, layer } from "./layer.ts";
 import { textFrame } from "./text-frame.ts";
 import { text } from "./text.ts";
 
@@ -43,6 +43,20 @@ function hasEdgeModifier(variants: VariantProps<typeof edge>) {
     if (value === "unset") return false;
     return true;
   });
+}
+
+/**
+ * Checks whether a table part resolves an edge of its own, for its border or,
+ * without one, for the grid lines that edge variants color.
+ */
+function hasOwnEdge(
+  variants: VariantProps<typeof edge> & { $border?: TableBorderValue },
+) {
+  if (variants.$border) return true;
+  if (hasEdgeModifier(variants)) return true;
+  // Unlike the other edge variants, it doesn't turn on the border.
+  if (variants.$darkEdgeWeight == null) return false;
+  return variants.$darkEdgeWeight !== "unset";
 }
 
 // Border widths are unitless pixel counts because border-image slices require
@@ -356,10 +370,13 @@ export const tableCell = cv({
       if (variants.$sticky) {
         return defaultValue ?? true;
       }
+      if (defaultValue !== true) return defaultValue;
+      // The border and the grid lines of a cell with edge variants derive their
+      // color from a layer on the cell.
+      if (hasOwnEdge(variants)) return "transparent";
       // Keep the row surface visible until a cell modifier paints its own
-      // layer.
-      if (defaultValue === true) return "transparent";
-      return defaultValue;
+      // layer. Until then, the cell takes the grid edge of its row.
+      return getStructuralLayer(variants);
     },
   },
   refine({ variants, addClass }) {

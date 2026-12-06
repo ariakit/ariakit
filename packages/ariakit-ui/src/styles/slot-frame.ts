@@ -2,7 +2,11 @@ import type { VariantProps } from "clava";
 import { cv } from "clava";
 import type { FrameRoundedValue } from "./frame.ts";
 import { frame, getFrameRoundedClass } from "./frame.ts";
-import { hasLayerBackground, isLayerColor } from "./layer.ts";
+import {
+  getStructuralLayer,
+  hasLayerBackground,
+  isLayerColor,
+} from "./layer.ts";
 import { textFrame } from "./text-frame.ts";
 import { text } from "./text.ts";
 
@@ -155,6 +159,14 @@ export function hasSlotSurface(variants: VariantProps<typeof frame>) {
   return Boolean(variants.$border);
 }
 
+/** Whether a slot draws a border, a divider, or a border type of its own. */
+function drawsBorder(variants: VariantProps<typeof frame>) {
+  if (variants.$border) return true;
+  if (variants.$divide) return true;
+  if (variants.$borderType == null) return false;
+  return variants.$borderType !== "unset";
+}
+
 const floatingClass = [
   // The rules that find the first and last item of a row skip an element
   // that floats over the frame by this class.
@@ -196,7 +208,10 @@ const floatingCornerClasses = {
  * A text-aligned slot in a slot frame for an icon, avatar, badge, thumbnail,
  * keyboard key, or short text. Its margins follow the padding of the frame.
  * Controls extend it, and so can static rows, such as tooltips. An avatar or a
- * badge goes inside a `box` slot.
+ * badge goes inside a `box` slot. A slot has no layer unless a variant paints
+ * it or draws its border, so its content takes the text color of the element
+ * around it. An extender that adds a state to the slot, such as a hover
+ * surface, returns `"transparent"` from a computed `$layer` default.
  */
 export const slotFrameSlot = cv({
   extend: [frame],
@@ -403,7 +418,9 @@ export const slotFrameSlot = cv({
       if (defaultValue !== "transparent") return defaultValue;
       // A floating slot paints its own surface.
       if (variants.$floating) return true;
-      return defaultValue;
+      // A border derives its edge color from a layer on the same element.
+      if (drawsBorder(variants)) return defaultValue;
+      return getStructuralLayer(variants);
     },
     $rounded(defaultValue, variants) {
       if (defaultValue != null) return defaultValue;

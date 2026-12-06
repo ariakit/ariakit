@@ -41,6 +41,9 @@ const choiceBase = cv({
   extend: [controlSlot, hover],
   defaultVariants: {
     $rounded: "sm",
+    // The box paints its own surface, so it starts with a layer instead of the
+    // slot default, which leaves the layer out without a border or a modifier.
+    $layer: true,
   },
 });
 
@@ -171,8 +174,9 @@ export const choice = cv({
     $lighten: true,
     $hoverOffset: true,
     $layer(defaultValue) {
-      // Replace only the slot's transparent default; explicit colors still
-      // apply.
+      // A static transparent layer of an extender gets here when the box draws
+      // a border or has a modifier, and the box keeps a layer of its own.
+      // Explicit colors still apply.
       if (defaultValue === "transparent") return true;
       return defaultValue;
     },
