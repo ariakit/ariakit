@@ -86,10 +86,10 @@ export const slotFrame = cv({
      * Balances the space at round ends. Text next to a round end looks closer
      * than its side padding, because the curve cuts the corners, so it moves in
      * by the area that the corners cut, spread over the height. Slots and the
-     * side padding stay the same. Small corners get a little room, and a pill
-     * gets the most. A frame taller than one line counts as rounder than it is.
-     * It's on by default with `$rounded="full"`, and in badges and segmented
-     * items.
+     * side padding stay the same, unless a slot sets `$roundEndInset`. Small
+     * corners get a little room, and a pill gets the most. A frame taller than
+     * one line counts as rounder than it is. It's on by default with
+     * `$rounded="full"`, and in badges and segmented items.
      */
     $balanceRoundEnds: "ui-slot-frame--balance-round-ends",
   },
@@ -142,6 +142,12 @@ export function getSlotSizeClass(value: unknown) {
   if (!isSlotSize(value)) return;
   return slotSizeClasses[value];
 }
+
+// Shares of the icon size, which are 1.5, 3, 4.5, and 6 units of a 24-unit icon
+// grid.
+const roundEndInsetSteps = { xs: 1 / 16, sm: 1 / 8, md: 3 / 16, lg: 1 / 4 };
+
+export type SlotRoundEndInset = "none" | keyof typeof roundEndInsetSteps;
 
 /** Whether a fill or a border draws a box around the content. */
 export function hasSlotSurface(variants: VariantProps<typeof frame>) {
@@ -277,10 +283,10 @@ export const slotFrameSlot = cv({
      * Sets the slot content type. `box` is one line tall and takes the width of
      * what fills it, such as a `Badge`, an `Avatar`, a flat `Kbd`, a keycap, or
      * a select. It sits as far from the side as from the top. `thumbnail` is a
-     * bordered 4:3 box that an image or another picture fills. `text`, such as
-     * a count or a duration, is one line tall and keeps the side padding of the
-     * row text, while other slots move into it. Put plain `Kbd` keys in a
-     * `text` slot. A chord can be one `Kbd` or one per key.
+     * bordered box, 4:3 by default, that an image or another picture fills.
+     * `text`, such as a count or a duration, is one line tall and keeps the
+     * side padding of the row text, while other slots move into it. Put plain
+     * `Kbd` keys in a `text` slot. A chord can be one `Kbd` or one per key.
      */
     $kind: {
       icon: "",
@@ -300,8 +306,51 @@ export const slotFrameSlot = cv({
         "*:[--slot-pull:initial]",
       ],
     },
-    /** Sets the slot to be a square. */
-    $square: "aspect-square",
+    /**
+     * Sets the aspect ratio of the slot box. `square` makes it as wide as it is
+     * tall, `auto` lets what fills it set the width, and a ratio, such as
+     * `"16/9"` or `1.5`, sets another shape. An icon is square, and a thumbnail
+     * is 4:3. Other kinds take the width of what fills them.
+     */
+    $aspect(value?: "auto" | "square" | (string & {}) | number) {
+      if (value == null) return;
+      if (value === "auto") return;
+      if (value === "square") return "aspect-square";
+      // Ignore unknown words; accept numbers, ratios, and expressions.
+      if (!/[(\d]/.test(`${value}`)) return;
+      return {
+        class: "ui-slot-frame-slot--aspect",
+        style: { "--slot-aspect": `${value}` },
+      };
+    },
+    /**
+     * Moves the slot away from a round end of the frame, for an icon whose ink
+     * reaches further into the corners of its box than a circle does. The slot
+     * box is concentric with a round end, so a round icon is as far from the
+     * curve all around, but the corners of other shapes come closer. Each step
+     * is a share of the icon size: `xs` (1/16) for a star, `sm` (1/8) for a
+     * square or an envelope, `md` (3/16) for a warning triangle or a calendar,
+     * and `lg` (1/4) for a file or a lock. A number sets another share. The
+     * frame grows by the same amount, so the gap to the text stays the same.
+     * The room shrinks with the radius of the end. It applies only in a frame
+     * with `$balanceRoundEnds`, and only to a slot at an end of the row that
+     * isn't the only item. When a container size hides the label next to the
+     * slot, the slot goes back to its concentric place.
+     */
+    $roundEndInset(value?: SlotRoundEndInset | number) {
+      if (value == null) return;
+      if (value === "none") return;
+      let share = value;
+      if (typeof share === "string") {
+        if (!Object.hasOwn(roundEndInsetSteps, share)) return;
+        share = roundEndInsetSteps[share];
+      }
+      if (!share) return;
+      return {
+        class: "ui-slot-frame-slot--round-end-inset",
+        style: { "--round-end-inset": `${share}` },
+      };
+    },
     /**
      * Renders the slot as a floating element on a corner of its parent. It
      * hangs over the corner by half its size, so a square slot is centered on
@@ -372,8 +421,10 @@ export const slotFrameSlot = cv({
       if (variants.$kind === "text") return "md";
       return variants.$size;
     },
-    $square(defaultValue, variants) {
-      if (variants.$kind === "icon") return defaultValue ?? true;
+    $aspect(defaultValue, variants) {
+      if (variants.$kind === "icon") return defaultValue ?? "square";
+      // A thumbnail shows a landscape picture.
+      if (variants.$kind === "thumbnail") return defaultValue ?? "4/3";
       return defaultValue;
     },
   },

@@ -150,8 +150,9 @@ export const choice = cv({
       if (variants.$mark === "switch") return "lg";
       return defaultValue;
     },
-    $square(defaultValue, variants) {
-      if (variants.$mark === "switch") return false;
+    // A switch track is wider than it is tall.
+    $aspect(defaultValue, variants) {
+      if (variants.$mark === "switch") return "auto";
       return defaultValue;
     },
     $rounded(defaultValue, variants) {
