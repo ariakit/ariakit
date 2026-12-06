@@ -217,8 +217,8 @@ export const layer = cv({
     /**
      * Caps background chroma (0–40) after other modifiers. `auto` follows
      * lightness so a fully light layer becomes white instead of a saturated
-     * color. It's the default on colored or modified layers. `null` removes the
-     * cap.
+     * color. It's the default on colored layers and on layers that a modifier
+     * other than `$fade` changes. `null` removes the cap.
      */
     $chromaMax(value?: ChromaValues | "auto" | (string & {}) | number | null) {
       const mapValues = [...CHROMA_VALUES, "auto"] as const;
@@ -371,9 +371,11 @@ export const layer = cv({
     if (!variants.$layer) return;
     // The cap marks the layer as modified, so add it only where a color or
     // another modifier already does. A bare layer keeps the parent color and
-    // contrast bias, and a transparent one stays unpainted.
+    // contrast bias, and a transparent one stays unpainted. A fade moves the
+    // color only toward the parent, so it needs no cap. A style recipe that
+    // extends this one can also give `$fade` another meaning.
     const $layer = variants.$layer === true ? "transparent" : variants.$layer;
-    if (!hasLayerBackground({ ...variants, $layer })) return;
+    if (!hasLayerBackground({ ...variants, $layer, $fade: undefined })) return;
     addClass("ak-layer-max-c-auto");
   },
 });

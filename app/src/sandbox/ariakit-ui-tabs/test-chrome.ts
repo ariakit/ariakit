@@ -188,6 +188,28 @@ withFramework(import.meta.dirname, async ({ query, test }) => {
     test.expect(layers.root).toBe(layers.parent);
   });
 
+  // The strip takes the layer of the root, also when the strip fades and the
+  // root has no chroma cap. A paler strip would show only in the folder edge
+  // and the hover pill, below the comparison threshold of the page visual
+  // capture.
+  test("keeps the chroma of a vivid root in a strip that fades", async ({
+    q,
+  }) => {
+    const title = "Without outer edge on a vivid light layer";
+    const layers = await query(q.article(title))
+      .tablist(title)
+      .evaluate((list) => {
+        const root = list.closest(".ui-tabs");
+        if (!root) {
+          throw new Error("Missing tabs root");
+        }
+        const getLayer = (element: Element) =>
+          getComputedStyle(element).getPropertyValue("--ak-layer");
+        return { strip: getLayer(list), root: getLayer(root) };
+      });
+    test.expect(layers.strip).toBe(layers.root);
+  });
+
   // Regression fixtures.
   for (const name of ["Project", "Team"]) {
     // https://github.com/ariakit/ariakit/pull/5240#discussion_r3973781700
