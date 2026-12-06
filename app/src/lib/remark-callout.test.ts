@@ -175,6 +175,14 @@ test("leaves a marker that a link definition makes a link", async () => {
   expect(warnings).toEqual([]);
 });
 
+// GitHub reads the marker only as plain text, so another node can't complete
+// it.
+test("leaves a marker that inline code completes", async () => {
+  const { quotes } = await compile("> [!`NOTE`]\n> Body.");
+  expect(quotes[0]?.element).toBe("blockquote");
+  expect(warnings).toEqual([]);
+});
+
 test("reads a title after the marker", async () => {
   const { quotes } = await compile(
     "> [!WARNING] Do not use `role` selectors\n> Use a class instead.",

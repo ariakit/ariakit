@@ -101,12 +101,15 @@ interface ParsedAlert {
 
 // Reads the marker on the first line of a blockquote, as GitHub does: the first
 // line must start with the marker as plain text. A marker in a link, such as
-// one that a link definition with the same name makes, is not a marker.
+// one that a link definition with the same name makes, is not a marker, and
+// neither is one that inline code completes, such as [!`NOTE`].
 function parseAlert(blockquote: MdastNode): ParsedAlert | undefined {
   const [paragraph, ...blocks] = blockquote.children ?? [];
   if (paragraph?.type !== "paragraph") return;
   const children = paragraph.children ?? [];
-  if (children[0]?.type !== "text") return;
+  const [first] = children;
+  if (first?.type !== "text") return;
+  if (!markerPattern.test(first.value?.trimStart() ?? "")) return;
   const { firstLine, rest } = splitFirstLine(children);
   const match = getText({ type: "root", children: firstLine })
     .trim()
