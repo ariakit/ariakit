@@ -1160,6 +1160,40 @@ export default function CheckboxExamples() {
       </Example>
 
       <Example
+        title="Square checks in filter chips"
+        description="A square check meets the round end of a pill chip with its corners, so it moves away from the curve by 1/8 of its size, like a square icon."
+        code={`
+          <CheckboxCard value="design" defaultChecked $rounded="full" $size="sm">
+            <CheckboxCardCheck $rounded="sm" $roundEndInset="sm" />
+            <CheckboxCardLabel>Design</CheckboxCardLabel>
+          </CheckboxCard>
+          <CheckboxCard value="docs" $rounded="full" $size="sm">
+            <CheckboxCardCheck $rounded="sm" $roundEndInset="sm" />
+            <CheckboxCardLabel>Docs</CheckboxCardLabel>
+          </CheckboxCard>
+        `}
+      >
+        <div
+          role="group"
+          aria-label="Square check tags"
+          className="flex flex-wrap gap-2"
+        >
+          {["Design", "Docs"].map((tag, index) => (
+            <CheckboxCard
+              key={tag}
+              value={tag.toLowerCase()}
+              defaultChecked={index === 0}
+              $rounded="full"
+              $size="sm"
+            >
+              <CheckboxCardCheck $rounded="sm" $roundEndInset="sm" />
+              <CheckboxCardLabel>{tag}</CheckboxCardLabel>
+            </CheckboxCard>
+          ))}
+        </div>
+      </Example>
+
+      <Example
         title="Fields on a brand layer"
         description="A checked box keeps its brand fill, and an unchecked box sinks into the surface. A neutral edge outlines both."
         code={`

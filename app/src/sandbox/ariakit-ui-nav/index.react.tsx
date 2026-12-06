@@ -46,11 +46,13 @@ import {
   FileCode,
   Hexagon,
   Inbox,
+  Lock,
   Palette,
   Rocket,
   Search,
   Settings,
   TextCursorInput,
+  TriangleAlert,
 } from "lucide-react";
 import type { MouseEvent } from "react";
 import { useState } from "react";
@@ -1269,6 +1271,45 @@ export default function NavExamples() {
           linkBalanceRoundEnds
           className="max-w-full"
         />
+      </Example>
+
+      <Example
+        title="Angular icons at the round ends of pill rows"
+        description="A slot with an angular icon moves away from the round end of a pill row by a share of its icon size. A slot after the label keeps that room with the auto margin of navigation slots."
+        code={`
+          <Nav>
+            <NavLink $rounded="full" $forceRounded>
+              <NavSlot $roundEndInset="md">
+                <TriangleAlert />
+              </NavSlot>
+              <NavLinkLabel>Incidents</NavLinkLabel>
+            </NavLink>
+            <NavLink $rounded="full" $forceRounded>
+              <NavLinkLabel>Billing</NavLinkLabel>
+              <NavSlot $roundEndInset="lg">
+                <Lock />
+              </NavSlot>
+            </NavLink>
+          </Nav>
+        `}
+      >
+        <Nav
+          aria-label="Angular icons at the round ends of pill rows"
+          className="w-full"
+        >
+          <NavLink href="#incidents" $rounded="full" $forceRounded>
+            <NavSlot $roundEndInset="md">
+              <TriangleAlert strokeWidth={1.5} />
+            </NavSlot>
+            <NavLinkLabel>Incidents</NavLinkLabel>
+          </NavLink>
+          <NavLink href="#billing" $rounded="full" $forceRounded>
+            <NavLinkLabel>Billing</NavLinkLabel>
+            <NavSlot $roundEndInset="lg">
+              <Lock strokeWidth={1.5} />
+            </NavSlot>
+          </NavLink>
+        </Nav>
       </Example>
 
       {(["ltr", "rtl"] as const).map((dir) => (

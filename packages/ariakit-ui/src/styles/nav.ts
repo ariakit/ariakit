@@ -389,9 +389,9 @@ const navSlotBase = cv({
     $mx: {
       auto: [
         "ui-nav-slot-base--mx-auto",
-        // Stays a class to come after the margin of `slotFrameSlot`, which it
-        // replaces.
-        "[*+&]:me-(--mx)",
+        // Keeps the room at a round end. Stays a class to come after the margin
+        // of `slotFrameSlot`, which it replaces.
+        "[*+&]:me-[calc(var(--mx)+var(--round-end-room-end))]",
       ],
     },
   },

@@ -380,7 +380,7 @@ export const tabRemove = cv({
     // A line-tall square sits as far from the side of the tab as from its top,
     // and gives the pointer more room than the icon.
     $size: "xl",
-    $square: true,
+    $aspect: "square",
     // A round hover surface sets the mark apart from the corners of the tab.
     $rounded: "full",
     // The mark has room around its icon, so it sits closer to the label.

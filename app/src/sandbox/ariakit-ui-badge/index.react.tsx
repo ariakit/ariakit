@@ -17,7 +17,7 @@ import { Checkbox } from "@ariakit/ui/components/checkbox.ariakit.react";
 import { Frame } from "@ariakit/ui/components/frame.ariakit.react";
 import { Heading } from "@ariakit/ui/components/heading.ariakit.react";
 import { Text } from "@ariakit/ui/components/text.ariakit.react";
-import { ArrowRight, Check } from "lucide-react";
+import { ArrowRight, Calendar, Check, TriangleAlert } from "lucide-react";
 import {
   Example,
   ExampleGrid,
@@ -354,6 +354,38 @@ export default function BadgeExamples() {
           <BadgeLabel>Updates</BadgeLabel>
           <BadgeSlot className="rtl:-scale-x-100">
             <ArrowRight />
+          </BadgeSlot>
+        </Badge>
+      </Example>
+
+      <Example
+        title="Angular icons at round ends"
+        description="A triangle and a calendar reach further into the corners of their boxes than a circle, so they move away from the round end by 3/16 of their size. The badge grows by that room, and the gap to the label stays the same."
+        code={`
+          <Badge $layer="warning">
+            <BadgeSlot $roundEndInset="md">
+              <TriangleAlert />
+            </BadgeSlot>
+            <BadgeLabel>Warning</BadgeLabel>
+          </Badge>
+          <Badge>
+            <BadgeLabel>Due</BadgeLabel>
+            <BadgeSlot $roundEndInset="md">
+              <Calendar />
+            </BadgeSlot>
+          </Badge>
+        `}
+      >
+        <Badge $layer="warning">
+          <BadgeSlot $roundEndInset="md">
+            <TriangleAlert />
+          </BadgeSlot>
+          <BadgeLabel>Warning</BadgeLabel>
+        </Badge>
+        <Badge>
+          <BadgeLabel>Due</BadgeLabel>
+          <BadgeSlot $roundEndInset="md">
+            <Calendar />
           </BadgeSlot>
         </Badge>
       </Example>

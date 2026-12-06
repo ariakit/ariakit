@@ -37,6 +37,7 @@ import {
   ArrowUpRight,
   ChevronDown,
   Command,
+  FileText,
   FolderOpen,
   Inbox,
   Plus,
@@ -46,6 +47,7 @@ import {
   ShoppingBag,
   Sparkles,
   Trash2,
+  TriangleAlert,
 } from "lucide-react";
 import { useState } from "react";
 import {
@@ -81,7 +83,7 @@ function AvatarShape() {
       <ButtonSlot
         $kind={round ? "box" : "icon"}
         $size="xl"
-        $square
+        $aspect="square"
         $rounded={round ? "full" : "auto"}
         className="overflow-clip"
       >
@@ -502,6 +504,82 @@ export default function ButtonExamples() {
       </Example>
 
       <Example
+        title="Angular icons at round ends"
+        description="A slot moves away from a round end by a share of its icon size, for an icon whose ink reaches into the corners of its box. A trailing slot with an auto margin keeps the room. An icon alone stays centered, also when a container size hides the label, and a frame without balanced round ends adds no room."
+        code={`
+          <Button $kind="bevel" $rounded="full">
+            <ButtonSlot $roundEndInset="md"><TriangleAlert /></ButtonSlot>
+            <ButtonLabel>Report issue</ButtonLabel>
+          </Button>
+          <Button $kind="bevel" $rounded="full">
+            <ButtonLabel>Open file</ButtonLabel>
+            <ButtonSlot $roundEndInset="lg"><FileText /></ButtonSlot>
+          </Button>
+          <Button $kind="bevel" $rounded="full">
+            <ButtonLabel>Export file</ButtonLabel>
+            <ButtonSlot $mx="auto" $roundEndInset="lg"><FileText /></ButtonSlot>
+          </Button>
+          <Button $kind="bevel" $rounded="full" aria-label="Report issue">
+            <ButtonSlot $roundEndInset="md"><TriangleAlert /></ButtonSlot>
+          </Button>
+          <div className="@container w-64">
+            <Button $kind="bevel" $rounded="full">
+              <ButtonSlot $roundEndInset="md"><TriangleAlert /></ButtonSlot>
+              <ButtonLabel $show="xs">Report issue</ButtonLabel>
+            </Button>
+          </div>
+          <Button $kind="bevel" $rounded="lg">
+            <ButtonSlot $roundEndInset="md"><TriangleAlert /></ButtonSlot>
+            <ButtonLabel>Report issue</ButtonLabel>
+          </Button>
+        `}
+      >
+        <div className="grid justify-items-start gap-2">
+          <Button $kind="bevel" $rounded="full">
+            <ButtonSlot $roundEndInset="md">
+              <TriangleAlert />
+            </ButtonSlot>
+            <ButtonLabel>Report issue</ButtonLabel>
+          </Button>
+          <Button $kind="bevel" $rounded="full">
+            <ButtonLabel>Open file</ButtonLabel>
+            <ButtonSlot $roundEndInset="lg">
+              <FileText />
+            </ButtonSlot>
+          </Button>
+          <Button $kind="bevel" $rounded="full">
+            <ButtonLabel>Export file</ButtonLabel>
+            <ButtonSlot $mx="auto" $roundEndInset="lg">
+              <FileText />
+            </ButtonSlot>
+          </Button>
+          <Button $kind="bevel" $rounded="full" aria-label="Report issue">
+            <ButtonSlot $roundEndInset="md">
+              <TriangleAlert />
+            </ButtonSlot>
+          </Button>
+          <div
+            role="group"
+            aria-label="Narrow container"
+            className="@container w-64"
+          >
+            <Button $kind="bevel" $rounded="full">
+              <ButtonSlot $roundEndInset="md">
+                <TriangleAlert />
+              </ButtonSlot>
+              <ButtonLabel $show="xs">Report issue</ButtonLabel>
+            </Button>
+          </div>
+          <Button $kind="bevel" $rounded="lg">
+            <ButtonSlot $roundEndInset="md">
+              <TriangleAlert />
+            </ButtonSlot>
+            <ButtonLabel>Report issue</ButtonLabel>
+          </Button>
+        </div>
+      </Example>
+
+      <Example
         title="Decorative icon"
         description="Hide a decorative symbol so it does not add text to the button name."
         code={`
@@ -779,7 +857,7 @@ export default function ButtonExamples() {
             $kind={round ? "box" : "icon"}
             $rounded={round ? "full" : "auto"}
             $size="xl"
-            $square
+            $aspect="square"
             className="overflow-clip"
           >
             <AvatarPicture />
@@ -810,6 +888,50 @@ export default function ButtonExamples() {
             </Avatar>
           </ButtonSlot>
           <ButtonLabel>Ariakit</ButtonLabel>
+        </Button>
+      </Example>
+
+      <Example
+        title="Thumbnail aspect"
+        description="A thumbnail is 4:3 by default. The aspect prop sets another ratio, such as 16:9 for a video or 3:4 for a book cover, which is narrower than the slot size."
+        code={`
+          <Button $border>
+            <ButtonSlot $kind="thumbnail">
+              <img alt="" src={avatarImage} />
+            </ButtonSlot>
+            <ButtonLabel>Photo</ButtonLabel>
+          </Button>
+          <Button $border>
+            <ButtonSlot $kind="thumbnail" $aspect="16/9">
+              <img alt="" src={avatarImage} />
+            </ButtonSlot>
+            <ButtonLabel>Video</ButtonLabel>
+          </Button>
+          <Button $border>
+            <ButtonSlot $kind="thumbnail" $aspect="3/4">
+              <img alt="" src={avatarImage} />
+            </ButtonSlot>
+            <ButtonLabel>Book</ButtonLabel>
+          </Button>
+        `}
+      >
+        <Button $border>
+          <ButtonSlot $kind="thumbnail">
+            <img alt="" src={avatarImage} />
+          </ButtonSlot>
+          <ButtonLabel>Photo</ButtonLabel>
+        </Button>
+        <Button $border>
+          <ButtonSlot $kind="thumbnail" $aspect="16/9">
+            <img alt="" src={avatarImage} />
+          </ButtonSlot>
+          <ButtonLabel>Video</ButtonLabel>
+        </Button>
+        <Button $border>
+          <ButtonSlot $kind="thumbnail" $aspect="3/4">
+            <img alt="" src={avatarImage} />
+          </ButtonSlot>
+          <ButtonLabel>Book</ButtonLabel>
         </Button>
       </Example>
 

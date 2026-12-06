@@ -12,9 +12,8 @@
   initial-value: 0px;
 }
 
-/* What a text slot gives back at each side, and what it adds at a round end.
-   They don't inherit, so the neighbors and the nested slots of a text slot
-   read zero. */
+/* What a text slot gives back at each side. They don't inherit, so the
+   neighbors and the nested slots of a text slot read zero. */
 @property --text-cut-start {
   syntax: "<length>";
   inherits: false;
@@ -27,16 +26,27 @@
   initial-value: 0px;
 }
 
-@property --text-edge-start {
+/* What a slot adds at a round end: the room of text for a text slot, or the
+   room of $roundEndInset. They don't inherit, so nested slots read zero. */
+@property --round-end-room-start {
   syntax: "<length>";
   inherits: false;
   initial-value: 0px;
 }
 
-@property --text-edge-end {
+@property --round-end-room-end {
   syntax: "<length>";
   inherits: false;
   initial-value: 0px;
+}
+
+/* How round the ends of a frame with $balanceRoundEnds are: 0 for square
+   corners and 1 for a pill. It resolves in the frame and inherits to its
+   slots, which read it for $roundEndInset. */
+@property --round-ratio {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 0;
 }
 
 /* What a pulled slot adds at each side that faces text, so that the room
@@ -149,10 +159,11 @@
      navigation marker, and a choice, file, or hidden input that isn't a slot,
      because it covers the frame or hides. A label that $show hides below a
      container size still counts. Another child out of the flow needs the
-     class. The five rules that find items repeat this list, so change them
-     together. Without items, plain text faces both ends, so the side padding
-     class of the text frame adds the room. A side padding class that replaces
-     it replaces the room too, unless it reads --px-plain. */
+     class. The rules that find items repeat this list, also in
+     ui-slot-frame-slot, so change them together. Without items, plain text
+     faces both ends, so the side padding class of the text frame adds the
+     room. A side padding class that replaces it replaces the room too, unless
+     it reads --px-plain. */
   &:where(.ui-slot-frame--balance-round-ends):not(:has(> :not(:where(input:is([type=checkbox], [type=radio], [type=file], [type=hidden]):not(.ui-slot-frame-slot)), [hidden], .ui-slot-frame-text--show-false, .ui-slot-frame-floating))) {
     --px-plain: calc(var(--px) + var(--px-round));
   }
@@ -233,9 +244,9 @@
   --my: calc((1lh - var(--size,1lh)) / 2 * var(--row-span) * var(--control-inline,1));
   --mx: calc((var(--py) - var(--px) + var(--my)) * var(--slot-pull,1) * var(--control-inline,1));
   /* The margin class reads the margin at each side. A pulled slot adds room
-     next to text, and a text slot gives room back next to text and adds the
-     room of text at a round end. Each part is zero where it doesn't apply. */
-  --mx-inline: calc(var(--mx) + var(--text-room-start) + var(--text-cut-start) + var(--text-edge-start)) calc(var(--mx) + var(--text-room-end) + var(--text-cut-end) + var(--text-edge-end));
+     next to text, a text slot gives room back next to text, and a slot can add
+     room at a round end. Each part is zero where it doesn't apply. */
+  --mx-inline: calc(var(--mx) + var(--text-room-start) + var(--text-cut-start) + var(--round-end-room-start)) calc(var(--mx) + var(--text-room-end) + var(--text-cut-end) + var(--round-end-room-end));
   min-width: var(--size);
   height: calc(var(--size) * var(--row-span));
   /* Publish the resolved height for flat keys and keycaps that fill the
@@ -283,7 +294,20 @@
 
   &:where(.ui-slot-frame-slot--kind-thumbnail) {
     overflow: clip;
-    aspect-ratio: 4/3;
+  }
+
+  &:where(.ui-slot-frame-slot--aspect) {
+    aspect-ratio: var(--slot-aspect);
+    /* The ratio sets the width, also below the slot size for a portrait
+       ratio. This rule comes after the base min-width, so it replaces it. */
+    min-width: 0;
+  }
+
+  &:where(.ui-slot-frame-slot--round-end-inset) {
+    /* A share of the slot size, not of --slot-icon-size: a plain icon fills the
+       slot, and the surface of a painted slot, such as a checkbox, meets the
+       curve, not its smaller mark. It shrinks with the radius of the end. */
+    --round-end-room: calc(var(--size) * var(--round-end-inset) * var(--round-ratio) * var(--control-inline, 1));
   }
 
   &:where(.ui-slot-frame-slot--kind-text) {
@@ -343,25 +367,41 @@
 
   /* A text slot at a round end takes the room of text there, like a label. */
   .ui-slot-frame:where(.ui-slot-frame--balance-round-ends) > &:where(.ui-slot-frame-slot--kind-text):nth-child(1 of :not(:where(input:is([type=checkbox], [type=radio], [type=file], [type=hidden]):not(.ui-slot-frame-slot)), [hidden], .ui-slot-frame-text--show-false, .ui-slot-frame-floating)) {
-    --text-edge-start: calc(var(--px-round) * var(--control-inline, 1));
+    --round-end-room-start: calc(var(--px-round) * var(--control-inline, 1));
   }
 
   .ui-slot-frame:where(.ui-slot-frame--balance-round-ends) > &:where(.ui-slot-frame-slot--kind-text):nth-last-child(1 of :not(:where(input:is([type=checkbox], [type=radio], [type=file], [type=hidden]):not(.ui-slot-frame-slot)), [hidden], .ui-slot-frame-text--show-false, .ui-slot-frame-floating)) {
-    --text-edge-end: calc(var(--px-round) * var(--control-inline, 1));
+    --round-end-room-end: calc(var(--px-round) * var(--control-inline, 1));
+  }
+
+  /* A slot with $roundEndInset at a round end moves away from it. A slot that
+     is the only item stays centered. A text slot keeps the room of text,
+     because the rules above have more specificity. */
+  .ui-slot-frame:where(.ui-slot-frame--balance-round-ends) > &:where(.ui-slot-frame-slot--round-end-inset:nth-child(1 of :not(:where(input:is([type=checkbox], [type=radio], [type=file], [type=hidden]):not(.ui-slot-frame-slot)), [hidden], .ui-slot-frame-text--show-false, .ui-slot-frame-floating)):not(:nth-last-child(1 of :not(:where(input:is([type=checkbox], [type=radio], [type=file], [type=hidden]):not(.ui-slot-frame-slot)), [hidden], .ui-slot-frame-text--show-false, .ui-slot-frame-floating)))) {
+    --round-end-room-start: var(--round-end-room);
+  }
+
+  .ui-slot-frame:where(.ui-slot-frame--balance-round-ends) > &:where(.ui-slot-frame-slot--round-end-inset:nth-last-child(1 of :not(:where(input:is([type=checkbox], [type=radio], [type=file], [type=hidden]):not(.ui-slot-frame-slot)), [hidden], .ui-slot-frame-text--show-false, .ui-slot-frame-floating)):not(:nth-child(1 of :not(:where(input:is([type=checkbox], [type=radio], [type=file], [type=hidden]):not(.ui-slot-frame-slot)), [hidden], .ui-slot-frame-text--show-false, .ui-slot-frame-floating)))) {
+    --round-end-room-end: var(--round-end-room);
   }
 
   /* Each query is the one that hides the label, so the two always agree.
      Outside a size container, neither applies. Then a slot next to the label
-     keeps its margin, so a control that shows only the slot stays even. */
+     keeps its margin, so a control that shows only the slot stays even. The
+     slot also drops the room of $roundEndInset, so a slot that the query
+     leaves alone stays centered. These rules have more specificity than the
+     rule that sets that room. */
   @variant @max-xs {
     .ui-slot-frame > :where(.ui-slot-frame-text--show-xs) + & {
       --text-cut-start: 0px;
       --text-room-start: 0px;
+      --round-end-room: 0px;
     }
 
     .ui-slot-frame > &:where(:has(+ .ui-slot-frame-text--show-xs)) {
       --text-cut-end: 0px;
       --text-room-end: 0px;
+      --round-end-room: 0px;
     }
   }
 
@@ -369,11 +409,13 @@
     .ui-slot-frame > :where(.ui-slot-frame-text--show-sm) + & {
       --text-cut-start: 0px;
       --text-room-start: 0px;
+      --round-end-room: 0px;
     }
 
     .ui-slot-frame > &:where(:has(+ .ui-slot-frame-text--show-sm)) {
       --text-cut-end: 0px;
       --text-room-end: 0px;
+      --round-end-room: 0px;
     }
   }
 
@@ -381,11 +423,13 @@
     .ui-slot-frame > :where(.ui-slot-frame-text--show-md) + & {
       --text-cut-start: 0px;
       --text-room-start: 0px;
+      --round-end-room: 0px;
     }
 
     .ui-slot-frame > &:where(:has(+ .ui-slot-frame-text--show-md)) {
       --text-cut-end: 0px;
       --text-room-end: 0px;
+      --round-end-room: 0px;
     }
   }
 
@@ -393,11 +437,13 @@
     .ui-slot-frame > :where(.ui-slot-frame-text--show-lg) + & {
       --text-cut-start: 0px;
       --text-room-start: 0px;
+      --round-end-room: 0px;
     }
 
     .ui-slot-frame > &:where(:has(+ .ui-slot-frame-text--show-lg)) {
       --text-cut-end: 0px;
       --text-room-end: 0px;
+      --round-end-room: 0px;
     }
   }
 }
