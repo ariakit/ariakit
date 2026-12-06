@@ -46,11 +46,13 @@ const FORBIDDEN_RANGE_LB_MAX = 0.9;
 
 const DARK_HIGH_MAX_L = roundToDecimals(LA_BASE / 2, 4);
 const LIGHT_LOW_MAX_L = roundToDecimals((LB_BASE + 0.99) / 2, 4);
+// The band variants match these levels. The band formula relies on their even
+// spacing.
+const BAND_LEVEL_STEP = 0.25;
 const BAND_LEVEL_DARK_HIGH = 0;
-const BAND_LEVEL_DARK_LOW = 0.25;
-const BAND_LEVEL_MID = 0.5;
-const BAND_LEVEL_LIGHT_LOW = 0.75;
-const BAND_LEVEL_LIGHT_HIGH = 1;
+const BAND_LEVEL_DARK_LOW = BAND_LEVEL_DARK_HIGH + BAND_LEVEL_STEP;
+const BAND_LEVEL_LIGHT_LOW = BAND_LEVEL_DARK_HIGH + 3 * BAND_LEVEL_STEP;
+const BAND_LEVEL_LIGHT_HIGH = BAND_LEVEL_DARK_HIGH + 4 * BAND_LEVEL_STEP;
 
 // The value of the outer layer's scheme and band while ak-outset hasn't written
 // them. No scheme or band has this color, since they are opaque.
@@ -78,6 +80,10 @@ const LCH_LAYER_LIGHT_CHROMA_DAMPING_START_L = 50;
 const LCH_LAYER_LIGHT_CHROMA_DAMPING_RANGE = 50;
 const LCH_LAYER_DARK_CHROMA_BOOST = 0.11;
 const LCH_LAYER_DARK_CHROMA_BOOST_MAX_L = 20;
+// Moves the parent lightness below and the chroma cap above every accessible
+// lightness, so the three values of a text step keep this order.
+const TEXT_STEP_VALUES_OFFSET = 1000;
+
 const OUTLINE_MIN_PUSH = 0.5;
 const INK_DARK_MID_ALPHA_BOOST_START_L = 0.25;
 const INK_DARK_MID_ALPHA_BOOST = 0.08;
@@ -133,22 +139,22 @@ const DISABLED_TEXT_CONTRAST_SCALE = 0.8;
 // background.
 const TEXT_CONTRAST_SCALE = CONTRAST_SCALE * 2;
 const TEXT_CONTRAST_L = fn.inflate(fn.sub(DARK_THRESHOLD_L, l));
+// The cyan bias applies only where chroma, hue, and lightness are all in their
+// ranges. The binary() of the smallest distance is 1 only when each distance is
+// positive, like the product of one binary() for each, but it is shorter.
+const TEXT_CONTRAST_CYAN_MASK = fn.binary(
+  fn.exp`min(${fn.join([
+    fn.sub(c, TEXT_CONTRAST_CYAN_CHROMA_START),
+    fn.sub(h, getMinMaskThreshold(TEXT_CONTRAST_CHROMA_HUE_MIN)),
+    fn.sub(TEXT_CONTRAST_CHROMA_HUE_MAX, h),
+    fn.sub(l, TEXT_CONTRAST_CYAN_LIGHTNESS_START),
+  ])})`,
+);
 const TEXT_FOREGROUND_CONTRAST_L = fn.inflate(
   fn.sub(
     DARK_THRESHOLD_L,
-    fn.add(
-      l,
-      fn.mul(
-        TEXT_CONTRAST_CYAN_BIAS,
-        fn.binary(fn.sub(c, TEXT_CONTRAST_CYAN_CHROMA_START)),
-        getRangeMask(
-          h,
-          TEXT_CONTRAST_CHROMA_HUE_MIN,
-          TEXT_CONTRAST_CHROMA_HUE_MAX,
-        ),
-        fn.binary(fn.sub(l, TEXT_CONTRAST_CYAN_LIGHTNESS_START)),
-      ),
-    ),
+    l,
+    fn.mul(TEXT_CONTRAST_CYAN_BIAS, TEXT_CONTRAST_CYAN_MASK),
   ),
 );
 const DARK_L = fn.clamp01(TEXT_CONTRAST_L);
@@ -206,8 +212,9 @@ const UNMODIFIED_LAYER_UTILITIES = new Set([
 function utility(...args: Parameters<typeof ak.utility>) {
   const [name, ...children] = args;
   // Any layer/state modifier preserves the existing global contrast bias. This
-  // flag lets bare nested ak-layer elements skip reapplying that bias, and
-  // ak-layer-transparent reads it to decide whether to paint at all.
+  // flag lets bare nested ak-layer elements skip reapplying that bias,
+  // ak-layer-transparent reads it to decide whether to paint at all, and
+  // ak-layer skips the color stages that only modifiers need without it.
   const modifiesLayer =
     (name.startsWith("layer-") || name.startsWith("state-")) &&
     !UNMODIFIED_LAYER_UTILITIES.has(name);
@@ -332,18 +339,18 @@ function getWcagLightnessTarget(parentLightness: number, isDark: boolean) {
 }
 
 /**
- * Returns whether `value` is greater than or equal to `min`. The epsilon keeps
+ * Returns the threshold that getMinMask() compares with. The epsilon keeps
  * adjacent bands from leaving a gap at shared boundaries.
  */
-function getMinMask(value: Value, min: number) {
-  return fn.binary(fn.sub(value, roundToDecimals(min - 1e-6, 6)));
+function getMinMaskThreshold(min: number) {
+  return roundToDecimals(min - 1e-6, 6);
 }
 
 /**
- * Returns whether `value` is within `[min, max)`.
+ * Returns whether `value` is greater than or equal to `min`.
  */
-function getRangeMask(value: Value, min: number, max: number) {
-  return fn.mul(getMinMask(value, min), fn.binary(fn.sub(max, value)));
+function getMinMask(value: Value, min: number) {
+  return fn.binary(fn.sub(value, getMinMaskThreshold(min)));
 }
 
 /**
@@ -364,45 +371,27 @@ function getForbiddenRangeMask(
 }
 
 /**
- * Returns which forbidden boundary should be used for `l`. The result is 0 on
- * the lower side and 1 on the upper side.
- */
-function getForbiddenBoundaryDirection(
-  currentLightness: Value,
-  lowerBoundary: Value,
-  upperBoundary: Value,
-) {
-  return fn.binary(
-    fn.sub(currentLightness, fn.half(fn.add(lowerBoundary, upperBoundary))),
-  );
-}
-
-/**
  * Keeps lightness outside the forbidden interval. When `l` enters it, the value
- * is blended toward `la` or `lb`.
+ * moves to `la` below the middle of the interval and to `lb` from the middle.
+ *
+ * The boundaries are macros that the browser expands at each reference, and its
+ * style cost grows with the expanded length, so each boundary appears only
+ * twice. The value is clamped between `min(l, la)` and `max(l, lb)`. Outside
+ * the interval, the end on the side of `l` is `l`, and the distance from the
+ * middle, scaled past any lightness, reaches it. Inside the interval, the ends
+ * are `la` and `lb`, and the sign of that distance picks one.
  */
 function getSafeLightness(
   currentLightness: Value,
   lowerBoundary: Value,
   upperBoundary: Value,
 ) {
-  const forbiddenBoundaryDirection = getForbiddenBoundaryDirection(
-    currentLightness,
-    lowerBoundary,
-    upperBoundary,
-  );
-  const forbiddenRangeMask = getForbiddenRangeMask(
-    currentLightness,
-    lowerBoundary,
-    upperBoundary,
-  );
-  const forbiddenBoundary = fn.add(
-    lowerBoundary,
-    fn.mul(forbiddenBoundaryDirection, fn.sub(upperBoundary, lowerBoundary)),
-  );
-  return fn.add(
-    currentLightness,
-    fn.mul(forbiddenRangeMask, fn.sub(forbiddenBoundary, currentLightness)),
+  const middle = fn.half(fn.add(lowerBoundary, upperBoundary));
+  const distanceFromMiddle = fn.mul(fn.sub(currentLightness, middle), 1e9);
+  return fn.clamp(
+    fn.min(currentLightness, lowerBoundary),
+    distanceFromMiddle,
+    fn.max(currentLightness, upperBoundary),
   );
 }
 
@@ -511,12 +500,6 @@ const radius = createNamespace("radius");
 const contrast = createVar("--contrast", 0);
 const globalContrastT = fn.div(fn.relu(contrast), CONTRAST_HIGH);
 
-// Band membership expressions — depend only on `l` and fixed constants.
-const bandDarkHigh = getRangeMask(l, 0, DARK_HIGH_MAX_L);
-const bandDarkLow = getRangeMask(l, DARK_HIGH_MAX_L, LA_BASE);
-const bandLightLow = getRangeMask(l, LB_BASE, LIGHT_LOW_MAX_L);
-const bandLightHigh = getMinMask(l, LIGHT_LOW_MAX_L);
-
 function getLayerTextLightness() {
   const lightChromaDamping = fn.mul(
     c,
@@ -585,18 +568,11 @@ const constantMathVars = {
   forbiddenLbBase: _ak.prop("flbb", {
     initial: fn.add(LB_BASE, fn.mul(fn.min(c, CHROMA_MAX), LB_CHROMA_SPREAD)),
   }),
-  layerLFloorBoost: _ak.prop("llfb", {
-    initial: fn.relu(fn.sub(LAYER_L_FLOOR, l)),
-  }),
   lightnessOffsetDirection: _ak.prop("lod", {
     initial: fn.sub(fn.double(DARK_L), 1),
   }),
   darkL: _ak.prop("dal", { initial: DARK_L }),
   lightL: _ak.prop("lil", { initial: LIGHT_L }),
-  bandDarkHigh: _ak.prop("bdh", { initial: bandDarkHigh }),
-  bandDarkLow: _ak.prop("bdl", { initial: bandDarkLow }),
-  bandLightLow: _ak.prop("bll", { initial: bandLightLow }),
-  bandLightHigh: _ak.prop("blh", { initial: bandLightHigh }),
   // The contrast floor stages repeat these two terms many times. A stage reads
   // them by name inside a relative color from a pack, so each compiled floor
   // rule holds the formulas once here instead of once per use.
@@ -632,12 +608,8 @@ const disabledVars = {
 const layerMathVars = {
   contrastT: _ak.prop.zero("ct", { inherits: true }),
   contrastPushScale: _ak.prop.number("cps", { inherits: true, initial: 1 }),
-  layerContrastBias: _ak.var("lcb"),
   forbiddenLa: _ak.var("fla"),
   forbiddenLb: _ak.var("flb"),
-  offsetDirectionToLight: _ak.var("odtl"),
-  forbiddenBandWidth: _ak.var("bw"),
-  forbiddenEntryBoundary: _ak.var("eb"),
   layerIdleLimitedL: _ak.prop("lill", { initial: l }),
   layerIdleLimitedDelta: _ak.prop("lild", { initial: 0 }),
   layerOffsetBaseL: _ak.prop("lobl", { initial: l }),
@@ -683,7 +655,7 @@ const layerColorVars = {
   // comparisons match computed colors rather than token streams.
   //
   // ak-text sets the base name to the copy on the parity of its parent, so its
-  // if() chains read one name on both parities. It does not inherit, so only
+  // if() chain reads one name on both parities. It does not inherit, so only
   // that element computes it.
   layerTextLContext: _ak.prop.canvas("ltlc"),
   layerTextLContextEven: _ak.prop.canvas("ltlc-even", { inherits: true }),
@@ -741,6 +713,15 @@ const outlineMathVars = {
 };
 
 const textMathVars = {
+  // The values of the parent layer's text step, which ak-text unpacks into the
+  // numbers below. getTextStepValues() describes the format.
+  textStepValues: _ak.prop("tsv", {
+    initial: getTextStepValues({
+      parentL: 0,
+      accessibleL: LCH_LIGHTNESS_MAX,
+      chromaCap: LCH_TEXT_CHROMA_CAP,
+    }),
+  }),
   textContrastDirection: _ak.prop.number("tcd", { initial: 1 }),
   textParentL: _ak.prop.zero("tpl"),
   textAccessibleL: _ak.prop.number("tal", { initial: LCH_LIGHTNESS_MAX }),
@@ -1162,7 +1143,7 @@ function getPushL(
   );
   const escapeBoundary = fn.add(
     lowerBoundary,
-    fn.mul(directionToLight, vars.forbiddenBandWidth),
+    fn.mul(directionToLight, forbiddenBandWidth),
   );
   return fn.clamp01(
     fn.add(
@@ -1178,9 +1159,8 @@ function getPushL(
 
 /**
  * Resolves layer lightness from relative offset and optional absolute input.
- * `baseLightness` defaults to the context's `l` channel; passing another
- * expression inlines the floor boost math because the registered
- * `layerLFloorBoost` initial value only evaluates against the raw channel.
+ * `baseLightness` defaults to the context's `l` channel. It must not be
+ * negative, which holds for color channels and clamped lightness.
  */
 function getLayerL(
   relativeLightness: Value,
@@ -1189,18 +1169,13 @@ function getLayerL(
 ) {
   // Boost lightness up to LAYER_L_FLOOR only when the relative shift is
   // strictly positive: ak-layer-0 (no shift) and ak-layer-l-*/ak-layer-darken-*
-  // downstream stages with rel=0 must preserve the current lightness.
-  const floorBoost = fn.mul(
-    fn.binary(relativeLightness),
-    baseLightness === l
-      ? vars.layerLFloorBoost
-      : fn.relu(fn.sub(LAYER_L_FLOOR, baseLightness)),
-  );
-  const fallbackLightness = fn.add(
+  // downstream stages with rel=0 must preserve the current lightness. The floor
+  // is 0 otherwise, so max() keeps the base, which appears only once.
+  const flooredLightness = fn.max(
     baseLightness,
-    relativeLightness,
-    floorBoost,
+    fn.mul(LAYER_L_FLOOR, fn.binary(relativeLightness)),
   );
+  const fallbackLightness = fn.add(flooredLightness, relativeLightness);
   return absoluteLightness
     ? fn.var(absoluteLightness, fallbackLightness)
     : fallbackLightness;
@@ -1234,7 +1209,7 @@ function getLayerOffsetL(
     vars.lightnessOffsetDirection,
     vars.forbiddenLa,
     vars.forbiddenLb,
-    vars.forbiddenEntryBoundary,
+    forbiddenEntryBoundary,
   );
   const offsetEnabled = fn.binary(fn.abs(relativeLightness));
   return fn.add(
@@ -1317,8 +1292,28 @@ interface TextLightnessStep {
 }
 
 /**
+ * Writes the values of a text step as the arguments `min, middle, max`: the
+ * parent lightness moved below the accessible lightness, which is in the
+ * middle, and the chroma cap moved above it. ak-text then resolves one if()
+ * chain instead of one for each value, and reads each value back with min(),
+ * clamp(), or max(). Each number keeps at most the six significant digits that
+ * the production CSS build keeps.
+ */
+function getTextStepValues({
+  parentL,
+  accessibleL,
+  chromaCap,
+}: Pick<TextLightnessStep, "parentL" | "accessibleL" | "chromaCap">) {
+  return fn.join([
+    roundToDecimals(parentL - TEXT_STEP_VALUES_OFFSET, 4),
+    accessibleL,
+    chromaCap + TEXT_STEP_VALUES_OFFSET,
+  ]);
+}
+
+/**
  * Precomputed text values per quantized parent lightness. Both ak-text delivery
- * paths (the if() chains and the container query fallback) read this table, so
+ * paths (the if() chain and the container query fallback) read this table, so
  * they always produce identical values.
  */
 function getTextLightnessSteps(): TextLightnessStep[] {
@@ -1398,6 +1393,24 @@ const forbiddenLb = fn.min(
   fn.add(vars.forbiddenLbBase, fn.mul(vars.contrastT, LB_CONTRAST_SPREAD)),
 );
 
+// These values depend on the color channels, so they are macros that each
+// reference expands. The style cost of an element grows with the expanded
+// length of each custom property that it sets, unregistered ones included.
+// Utilities write them inline where they read them instead of in variables that
+// each ak-layer element would set and pay for: only modifier utilities read the
+// first three, and the idle stage reads the contrast bias once.
+const offsetDirectionToLight = fn.clamp01(vars.lightnessOffsetDirection);
+const forbiddenBandWidth = fn.sub(vars.forbiddenLb, vars.forbiddenLa);
+const forbiddenEntryBoundary = fn.add(
+  vars.forbiddenLb,
+  fn.mul(offsetDirectionToLight, fn.sub(vars.forbiddenLa, vars.forbiddenLb)),
+);
+const layerContrastBias = fn.mul(
+  fn.neg(vars.contrastT),
+  CONTRAST_SCALE,
+  vars.lightnessOffsetDirection,
+);
+
 const layerBaseColor = fn.var(inputs.layerColor, vars.layerParent);
 const layerIdleBase = fn.oklch(layerBaseColor, idleLayerChannels);
 const layerIdleMixed = fn.var(inputs.layerMix, vars.layerIdleBase);
@@ -1428,11 +1441,11 @@ const layerIdleFaded = fn.var(inputs.layerFade, vars.layerIdleOffset);
 
 /**
  * Computes parent-relative contrast lightness. When `ak-layer-contrast` is
- * active (layerContrastDirection !== 0), derives the target lightness from the
- * parent layer's lightness rather than the current color's lightness. Falls
- * back to the self-relative `selfRelativeL` when inactive.
+ * active, the direction is 1 or -1, and the lightness moves toward a target
+ * derived from the parent layer's lightness rather than the current color's
+ * lightness. When it is inactive, the direction is 0, which keeps `l`.
  */
-function getContrastL(selfRelativeL: Value, contrastValue: Value) {
+function getContrastL(contrastValue: Value) {
   const direction = vars.layerContrastDirection;
   // Use the contrast value as the shift magnitude, pushed in the parent-
   // relative direction (positive = lighter, negative = darker).
@@ -1440,14 +1453,7 @@ function getContrastL(selfRelativeL: Value, contrastValue: Value) {
   const parentTargetL = fn.clamp01(
     fn.add(vars.layerContrastParentL, parentShift),
   );
-  const parentDirectedL = getDirectionalLightness(l, parentTargetL, direction);
-  // When ak-layer-contrast is active, direction is ±1 so |direction|=1. When
-  // inactive, direction=0. Use this as a blend mask.
-  const isActive = fn.mul(direction, direction);
-  return fn.add(
-    fn.mul(parentDirectedL, isActive),
-    fn.mul(selfRelativeL, fn.sub(1, isActive)),
-  );
+  return getDirectionalLightness(l, parentTargetL, direction);
 }
 
 const layerContrastInactive = fn.sub(
@@ -1455,14 +1461,14 @@ const layerContrastInactive = fn.sub(
   fn.mul(vars.layerContrastDirection, vars.layerContrastDirection),
 );
 const layerIdleContrastBias = fn.mul(
-  vars.layerContrastBias,
+  layerContrastBias,
   layerContrastInactive,
   vars.layerContrastBiasMask,
 );
 
 const layerIdle = fn.oklch(layerIdleFaded, {
   l: fn.add(
-    getContrastL(l, getPushValue(inputs.layerIdleContrastL)),
+    getContrastL(getPushValue(inputs.layerIdleContrastL)),
     fn.mul(layerIdleContrastBias, fn.sub(1, vars.layerIdlePushEnabled)),
   ),
 });
@@ -1519,28 +1525,8 @@ const layerMathDeclarations = [
   // contrast-scale math at each call site.
   set(vars.contrastT, fn.mul(globalContrastT, disabledVars.contrastScale)),
   set(vars.contrastPushScale, fn.add(1, fn.mul(vars.contrastT, 3.334))),
-  set(
-    vars.layerContrastBias,
-    fn.mul(
-      fn.neg(vars.contrastT),
-      CONTRAST_SCALE,
-      vars.lightnessOffsetDirection,
-    ),
-  ),
   set(vars.forbiddenLa, forbiddenLa),
   set(vars.forbiddenLb, forbiddenLb),
-  set(vars.offsetDirectionToLight, fn.clamp01(vars.lightnessOffsetDirection)),
-  set(vars.forbiddenBandWidth, fn.sub(vars.forbiddenLb, vars.forbiddenLa)),
-  set(
-    vars.forbiddenEntryBoundary,
-    fn.add(
-      vars.forbiddenLb,
-      fn.mul(
-        vars.offsetDirectionToLight,
-        fn.sub(vars.forbiddenLa, vars.forbiddenLb),
-      ),
-    ),
-  ),
   set(vars.edgeContrastValue, fn.mul(vars.contrastT, CONTRAST_SCALE)),
 ];
 
@@ -1554,6 +1540,28 @@ const layerColorDeclarations = [
   set(vars.layerBase, layerState),
   set(vars.layerOffset, layerOffset),
 ];
+
+/**
+ * Resolves to `modified` on an element with the layer-modified flag and to
+ * `unmodified` on other elements. Only use it where browsers support if().
+ */
+function ifLayerModified(modified: Value, unmodified: Value) {
+  return fn.if([[fn.style(vars.layerModified, 1), modified]], unmodified);
+}
+
+// Without a layer or state utility, the state stage only moves the idle color
+// out of the forbidden range, which the final stage does again, and the offset
+// stage keeps the color. Where browsers support if(), a layer without the
+// modified flag skips both stages, and the final stage reads the idle color.
+// Most layers in an interface, such as the frames of controls and cells, have
+// no modifiers. The branch that if() doesn't take costs almost nothing, but the
+// taken branch costs a bit more than the stage alone, which layers with
+// modifiers pay, so only the larger stages use it.
+const layerUnmodifiedDeclarations = at.supports(
+  IF_SUPPORTS_CONDITION,
+  set(vars.layerBase, ifLayerModified(layerState, "canvas")),
+  set(vars.layerOffset, ifLayerModified(layerOffset, fn.var(vars.layerIdle))),
+);
 
 const edgeBaseColor = fn.var(inputs.edgeColor, vars.layer);
 // Borders get a small extra push from the current contrast preference so they
@@ -2001,13 +2009,19 @@ function getLayerContrastFloorDeclarations() {
 }
 
 // Collapse the continuous layer scale into five semantic buckets so variants
-// can target broad tonal ranges instead of exact lightness values.
+// can target broad tonal ranges instead of exact lightness values. Each band
+// boundary that the lightness reaches adds one step to the dark-high level.
 const layerBandLightness = fn.add(
-  BAND_LEVEL_MID,
-  fn.mul(vars.bandDarkHigh, BAND_LEVEL_DARK_HIGH - BAND_LEVEL_MID),
-  fn.mul(vars.bandDarkLow, BAND_LEVEL_DARK_LOW - BAND_LEVEL_MID),
-  fn.mul(vars.bandLightLow, BAND_LEVEL_LIGHT_LOW - BAND_LEVEL_MID),
-  fn.mul(vars.bandLightHigh, BAND_LEVEL_LIGHT_HIGH - BAND_LEVEL_MID),
+  BAND_LEVEL_DARK_HIGH,
+  fn.mul(
+    BAND_LEVEL_STEP,
+    fn.add(
+      getMinMask(l, DARK_HIGH_MAX_L),
+      getMinMask(l, LA_BASE),
+      getMinMask(l, LB_BASE),
+      getMinMask(l, LIGHT_LOW_MAX_L),
+    ),
+  ),
 );
 
 /**
@@ -2081,6 +2095,7 @@ utility(
     getBaseDeclarations(vars.layer),
     layerMathDeclarations,
     layerColorDeclarations,
+    layerUnmodifiedDeclarations,
     at.variant(light, set(vars.edgePushDirection, -1)),
     at.variant(dark, set(vars.edgePushDirection, 1)),
     layerContext(({ provide, inherit }) => [
@@ -2318,7 +2333,7 @@ utility(
   ),
   set(
     vars.layerIdlePushL,
-    getPushL(vars.layerIdlePushBaseL, vars.offsetDirectionToLight),
+    getPushL(vars.layerIdlePushBaseL, offsetDirectionToLight),
   ),
   set(
     vars.layerIdlePushResolvedL,
@@ -2468,10 +2483,7 @@ utility(
     vars.layerPushBaseL,
     getLayerL(fn.mul(vars.layerPushValue, vars.lightnessOffsetDirection)),
   ),
-  set(
-    vars.layerPushL,
-    getPushL(vars.layerPushBaseL, vars.offsetDirectionToLight),
-  ),
+  set(vars.layerPushL, getPushL(vars.layerPushBaseL, offsetDirectionToLight)),
 );
 
 const stateSaturate = utility(
@@ -2709,16 +2721,60 @@ function getTextDirectional() {
 const textLightnessSteps = getTextLightnessSteps();
 
 /**
+ * Returns the parent lightness that splits the text steps by contrast
+ * direction. The if() path of ak-text derives the direction from the parent
+ * lightness of the step instead of resolving a chain of its own. The threshold
+ * is halfway between the two groups, so float noise in the unpacked value can't
+ * cross it.
+ */
+function getTextDirectionThresholdL() {
+  const getParentLs = (direction: number) =>
+    textLightnessSteps
+      .filter((step) => step.contrastDirection === direction)
+      .map((step) => step.parentL);
+  const darkParentL = Math.max(...getParentLs(1));
+  const lightParentL = Math.min(...getParentLs(-1));
+  if (darkParentL >= lightParentL) {
+    throw new Error(
+      "The parent lightness of the text steps doesn't split them by contrast direction.",
+    );
+  }
+  return roundToDecimals((darkParentL + lightParentL) / 2, 4);
+}
+
+const TEXT_DIRECTION_THRESHOLD_L = getTextDirectionThresholdL();
+
+/**
+ * Orders the text steps from both ends of the lightness range toward its
+ * middle, light before dark at the same distance. An if() chain stops at the
+ * first condition that matches, and each style() test costs about as much as a
+ * small relative color, so the light and dark surfaces of most interfaces match
+ * after a few tests instead of after most of the table. The conditions compare
+ * exact values, so their order doesn't change the result.
+ */
+function getTextStepsByLikelihood() {
+  const middle = LCH_LIGHTNESS_MAX / 2;
+  const getDistance = (step: TextLightnessStep) =>
+    Math.abs(step.parentLightness - middle);
+  return textLightnessSteps.toSorted(
+    (a, b) =>
+      getDistance(b) - getDistance(a) || b.parentLightness - a.parentLightness,
+  );
+}
+
+const textStepsByLikelihood = getTextStepsByLikelihood();
+
+/**
  * Resolves a per-step text value as a single if() chain over the parent layer's
  * quantized text lightness. The else value must match the variable's registered
  * initial so unmatched contexts keep today's behavior.
  */
 function getTextStepIf(
-  getStepValue: (step: TextLightnessStep) => number,
-  elseValue: number,
+  getStepValue: (step: TextLightnessStep) => Value,
+  elseValue: Value,
 ) {
   return fn.if(
-    textLightnessSteps.map((step): [string, Value] => [
+    textStepsByLikelihood.map((step): [string, Value] => [
       fn.style(vars.layerTextLContext, fn.lch({ l: step.parentLightness })),
       getStepValue(step),
     ]),
@@ -2734,32 +2790,41 @@ utility(
   // Each emitted rule is selector-matched per element, which gets expensive
   // under child variants like `*:ak-text` whose rules land in the universal
   // bucket. Where if() is available, deliver the whole quantized table as one
-  // if() chain per variable instead of one rule per step. The parity vars carry
+  // if() chain instead of one rule per step. The parity vars carry
   // the parent layer's quantized lightness, so values match the container query
   // fallback even when the same element is also a layer.
   at.supports(
     IF_SUPPORTS_CONDITION,
-    // The chains are the largest part of each compiled variant. The parity
-    // rules only point one name at the parent's copy, so the chains are written
-    // once instead of once per parity.
+    // The chain is the largest part of each compiled variant. The parity rules
+    // only point one name at the parent's copy, so the chain is written once
+    // instead of once per parity.
     ...layerContext.read(({ parityVar }) => [
       set(vars.layerTextLContext, parityVar(vars.layerTextLContext)),
     ]),
+    // Each style() test of a chain costs about as much as a small relative
+    // color, so the four values come from one chain.
     set(
-      vars.textContrastDirection,
-      getTextStepIf((step) => step.contrastDirection, 1),
+      vars.textStepValues,
+      getTextStepIf(getTextStepValues, vars.textStepValues.initial ?? ""),
     ),
     set(
       vars.textParentL,
-      getTextStepIf((step) => step.parentL, 0),
+      fn.add(fn.exp`min(${vars.textStepValues})`, TEXT_STEP_VALUES_OFFSET),
     ),
-    set(
-      vars.textAccessibleL,
-      getTextStepIf((step) => step.accessibleL, LCH_LIGHTNESS_MAX),
-    ),
+    set(vars.textAccessibleL, fn.exp`clamp(${vars.textStepValues})`),
     set(
       vars.textChromaCap,
-      getTextStepIf((step) => step.chromaCap, LCH_TEXT_CHROMA_CAP),
+      fn.sub(fn.exp`max(${vars.textStepValues})`, TEXT_STEP_VALUES_OFFSET),
+    ),
+    set(
+      vars.textContrastDirection,
+      fn.sub(
+        1,
+        fn.mul(
+          2,
+          fn.binary(fn.sub(vars.textParentL, TEXT_DIRECTION_THRESHOLD_L)),
+        ),
+      ),
     ),
   ),
   at.supports.not(
