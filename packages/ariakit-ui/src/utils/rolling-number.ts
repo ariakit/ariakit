@@ -211,9 +211,58 @@ export function getRollingNumberParts(
   return { value, text, parts };
 }
 
-/** Returns the absolute value as a number, to compare two values. */
-function getMagnitude(value: RollingNumberValue) {
-  return Math.abs(Number(value));
+// A decimal value: an optional sign, the digits before and after the point, and
+// an optional exponent, as in "-1.25e3".
+const DECIMAL_PATTERN = /^[+-]?(\d*)(?:\.(\d*))?(?:e([+-]?\d+))?$/i;
+// A hex, octal, or binary integer string, as in "0x1f".
+const NON_DECIMAL_INTEGER_PATTERN = /^0(?:x[\da-f]+|o[0-7]+|b[01]+)$/i;
+
+interface Magnitude {
+  /**
+   * The significant digits of the absolute value, without leading or trailing
+   * zeros. Empty for zero.
+   */
+  digits: string;
+  /** The place of the first significant digit, so `0.digits × 10^exponent`. */
+  exponent: number;
+}
+
+/**
+ * Returns the absolute value as its significant digits and an exponent, so a
+ * `bigint` or a numeric string beyond `Number` precision keeps every digit.
+ * Returns `null` for a value that isn't a finite decimal, such as `Infinity`.
+ */
+function getMagnitude(value: RollingNumberValue): Magnitude | null {
+  let text = String(value).trim();
+  // BigInt reads a hex, octal, or binary string exactly.
+  if (NON_DECIMAL_INTEGER_PATTERN.test(text)) {
+    text = String(BigInt(text));
+  }
+  const match = DECIMAL_PATTERN.exec(text);
+  if (!match) return null;
+  const [, whole = "", fraction = "", exponent = "0"] = match;
+  if (!whole && !fraction) return null;
+  const allDigits = whole + fraction;
+  const first = allDigits.search(/[1-9]/);
+  if (first < 0) {
+    return { digits: "", exponent: 0 };
+  }
+  const digits = allDigits.slice(first).replace(/0+$/, "");
+  return { digits, exponent: whole.length - first + Number(exponent) };
+}
+
+/** Compares two magnitudes: `1` when `a` is larger, `-1` when it's smaller. */
+function compareMagnitudes(a: Magnitude, b: Magnitude) {
+  if (!a.digits || !b.digits) {
+    return Math.sign(a.digits.length) - Math.sign(b.digits.length);
+  }
+  if (a.exponent !== b.exponent) {
+    return Math.sign(a.exponent - b.exponent);
+  }
+  // Without trailing zeros, the order of the digit strings is the order of the
+  // values.
+  if (a.digits === b.digits) return 0;
+  return a.digits > b.digits ? 1 : -1;
 }
 
 /**
@@ -224,7 +273,12 @@ function getRollingTrend(
   previous: RollingNumberValue,
   next: RollingNumberValue,
 ) {
-  return Math.sign(getMagnitude(next) - getMagnitude(previous));
+  const previousMagnitude = getMagnitude(previous);
+  const nextMagnitude = getMagnitude(next);
+  if (!previousMagnitude || !nextMagnitude) {
+    return Math.sign(Math.abs(Number(next)) - Math.abs(Number(previous)));
+  }
+  return compareMagnitudes(nextMagnitude, previousMagnitude);
 }
 
 /** Returns the steps from one digit to another, up and around the strip. */
