@@ -125,6 +125,25 @@ export const nav = cv({
      * `NavDisclosureGroup`, take the height left by the other rows.
      */
     $fill: "ui-nav--fill",
+    /**
+     * Draws a line in the edge color on the side that the same `$side` of a bar
+     * names. `end`, which `true` also sets, draws it below a horizontal
+     * navigation and after a vertical one, and `start` draws it above or before
+     * it. `edge` bars on that side cover the line. The corners on that side
+     * turn square, so the line stays straight to its ends, and the other
+     * corners keep the radius that the links stay concentric with. A horizontal
+     * navigation draws the line on the root of its carousel, so the line runs
+     * under the scroll buttons and doesn't fade with the links. A shell header,
+     * and a shell sidebar body that the navigation covers, already draw an edge
+     * that `edge` bars cover, so leave the line off there. The line would lie
+     * just inside that edge, so both would show, and the bars would cover the
+     * line and not the edge.
+     */
+    $divider: {
+      true: "ui-nav--divider-end",
+      start: "ui-nav--divider-start",
+      end: "ui-nav--divider-end",
+    },
     /** Sets the space between groups. Numbers scale the spacing token. */
     $groupGap(value?: string | number) {
       if (value == null) return;
@@ -614,15 +633,18 @@ export const navLinkBar = cv({
      * follows a row that a padded body insets. In disclosure content with a
      * guide line, named offsets at the start side put the bar on the guide.
      * This includes the guide of a list along its markers, in list disclosure
-     * content. In a vertical navigation, `edge` bars cover its border, and the
-     * facing edge of a shell sidebar when the navigation covers the sidebar
-     * body. A horizontal navigation scrolls, so it clips a bar outside its
-     * padding. It reaches over the border of its carousel root, and over the
-     * facing edge of a shell header around it, so `edge` bars cover those
-     * edges. In both layouts, `halfway` bars stay centered inside these edges,
-     * and a ring lies outside the border, so `edge` bars stop inside it. The
-     * rows of a horizontal navigation measure from their own height, so an
-     * `edge` bar under a row shorter than the others stops short of the edge.
+     * content. In a vertical navigation, `edge` bars cover its border and its
+     * `$divider` line. A horizontal navigation scrolls, so it clips a bar
+     * outside its padding. It reaches over the border and the `$divider` line
+     * of its carousel root, so `edge` bars cover them. A vertical navigation
+     * that covers a shell sidebar body, and a horizontal one in a shell header,
+     * reach over their border and the facing edge of the shell, so `edge` bars
+     * cover that edge. A `$divider` line there lies just inside that edge, so
+     * both show, and the bars cover the line and not the edge. In both layouts,
+     * `halfway` bars stay centered inside these edges, and a ring lies outside
+     * the border, so `edge` bars stop inside it. The rows of a horizontal
+     * navigation measure from their own height, so an `edge` bar under a row
+     * shorter than the others stops short of the edge.
      */
     $offset(value?: BarOffset) {
       if (!isNamedBarOffset(value)) return getBarOffset(value);
