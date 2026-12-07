@@ -1705,14 +1705,14 @@
 }
 
 @utility ak-frame-* {
-  --_ak-frame-radius: --value(--radius-*, [*]);
+  --_ak-frame-radius: calc(--value(--radius-*, [*]) + 0lh);
   --_ak-frame-radius-on: 1;
-  --_ak-frame-padding: calc(--modifier(--spacing-*, [*]) + 0em);
-  --_ak-frame-padding: calc(--spacing(--modifier(number)) + 0em);
+  --_ak-frame-padding: calc(--modifier(--spacing-*, [*]) + 0lh);
+  --_ak-frame-padding: calc(--spacing(--modifier(number)) + 0lh);
 }
 
 @utility ak-frame-rounded-* {
-  --_ak-frame-radius: --value(--radius-*, [*]);
+  --_ak-frame-radius: calc(--value(--radius-*, [*]) + 0lh);
   --_ak-frame-radius-on: 1;
 }
 
@@ -1721,18 +1721,18 @@
 }
 
 @utility ak-frame-p-* {
-  --_ak-frame-padding: calc(--value(--spacing-*, [*]) + 0em);
-  --_ak-frame-padding: calc(--spacing(--value(number)) + 0em);
+  --_ak-frame-padding: calc(--value(--spacing-*, [*]) + 0lh);
+  --_ak-frame-padding: calc(--spacing(--value(number)) + 0lh);
 }
 
 @utility ak-frame-m-* {
-  --_ak-frame-margin: --value(--spacing-*, [*]);
-  --_ak-frame-margin: --spacing(--value(number, [number]));
+  --_ak-frame-margin: calc(--value(--spacing-*, [*]) + 0lh);
+  --_ak-frame-margin: calc(--spacing(--value(number, [number])) + 0lh);
 }
 
 @utility -ak-frame-m-* {
-  --_ak-frame-margin: calc(--value(--spacing-*, [*]) * -1);
-  --_ak-frame-margin: calc(--spacing(--value(number, [number])) * -1);
+  --_ak-frame-margin: calc((--value(--spacing-*, [*]) + 0lh) * -1);
+  --_ak-frame-margin: calc((--spacing(--value(number, [number])) + 0lh) * -1);
 }
 
 @utility ak-frame-cover {
@@ -1806,7 +1806,7 @@
 }
 
 @utility ak-frame-divide-* {
-  --_ak-frame-divide: --value([*]);
+  --_ak-frame-divide: calc(--value([*]) + 0lh);
   --_ak-frame-divide: calc(--value(number, [number], "0", "1", "2", "4", "8") * 1px);
   &:nth-child(1 of :not([hidden],template)) {
     --_ak-frame-start: 1;
@@ -1947,7 +1947,7 @@
 }
 
 @utility ak-frame-border-* {
-  --_ak-frame-border: --value([*]);
+  --_ak-frame-border: calc(--value([*]) + 0lh);
   --_ak-frame-border: calc(--value(number, [number], "0", "1", "2", "4", "8") * 1px);
   border-width: var(--_ak-frame-border);
   --_ak-frame-bordering-context: 1;
@@ -1987,13 +1987,13 @@
 }
 
 @utility ak-frame-ring-* {
-  --_ak-frame-ring: --value([*]);
+  --_ak-frame-ring: calc(--value([*]) + 0lh);
   --_ak-frame-ring: calc(--value(number, [number], "0", "1", "2", "4", "8") * 1px);
   --_ak-frame-ring-on: 1;
   @apply ring-[length:var(--ak-frame-ring)];
   --tw-ring-shadow: var(--_ak-frame-join-ring-shadow, var(--tw-ring-inset,) 0 0 0 calc(var(--ak-frame-ring) + var(--tw-ring-offset-width)) var(--tw-ring-color, --theme(--default-ring-color, currentColor)));
   @variant forced-colors {
-    --_ak-frame-border: --value([*]);
+    --_ak-frame-border: calc(--value([*]) + 0lh);
     --_ak-frame-border: calc(--value(number, [number], "0", "1", "2", "4", "8") * 1px);
     border-width: var(--_ak-frame-border);
     --_ak-frame-ring: 0px;
@@ -2113,7 +2113,7 @@
 }
 
 @utility ak-frame-bordering-* {
-  --_ak-frame-bordering: --value([*]);
+  --_ak-frame-bordering: calc(--value([*]) + 0lh);
   --_ak-frame-bordering: calc(--value(number, [number], "0", "1", "2", "4", "8") * 1px);
   --_ak-fbd: clamp(0, ((var(--_ak-layer-idle-relative-lightness) * -1) * 1000000), 1);
   @variant ak-dark {
