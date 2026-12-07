@@ -3135,6 +3135,16 @@ utility(
   getRawPercentDeclarations(inputs.outlineCMin, CHROMA_TOKEN_OPTIONS),
 );
 
+// Firefox can compute a registered length before the font of the element when a
+// font-relative unit reaches it only through two or more custom properties,
+// such as --x: var(--step) and --step: 0.5em. The unit then uses the font of
+// the parent. A 0lh in the value itself makes Firefox wait for the font and the
+// line height, which covers em, lh, and the other font-relative units.
+// https://github.com/ariakit/ariakit/issues/8637
+function getFrameLength(value: string) {
+  return fn.exp`calc(${value} + 0lh)`;
+}
+
 /**
  * Restores the raw value of an arbitrary math function, such as `calc()`, which
  * the preceding `[number]` branch scales into an invalid length. Tailwind
@@ -3144,12 +3154,12 @@ utility(
  * overriding named values.
  */
 function getArbitraryMathDeclaration(target: VarProperty) {
-  return set(target, fn.value("[ratio]"));
+  return set(target, getFrameLength(fn.value("[ratio]")));
 }
 
 function getFrameBorderWidthDeclarations(target: VarProperty) {
   return [
-    set(target, fn.value("[*]")),
+    set(target, getFrameLength(fn.value("[*]"))),
     set(
       target,
       fn.toPx(fn.value("number", "[number]", '"0", "1", "2", "4", "8"')),
@@ -3502,40 +3512,34 @@ utility(
 
 utility("frame-force", set(inputs.frameForcedRadius, inputs.frameRadius));
 
-// Firefox can compute a registered length before the text size of the element
-// when its em comes only through two or more custom properties, such as
-// var(--frame-padding) with --frame-padding: var(--step) and --step: 0.5em. The
-// em then uses the text size of the parent. A font-relative unit in the value
-// itself makes Firefox wait for the text size.
-function getFramePadding(value: string) {
-  return fn.exp`calc(${value} + 0em)`;
-}
-
 utility(
   "frame-*",
-  set(inputs.frameRadius, fn.value(radius, "[*]")),
+  set(inputs.frameRadius, getFrameLength(fn.value(radius, "[*]"))),
   set(inputs.frameRadiusOn, 1),
-  set(inputs.framePadding, getFramePadding(fn.modifier(spacing, "[*]"))),
-  set(inputs.framePadding, getFramePadding(fn.spacing(fn.modifier("number")))),
+  set(inputs.framePadding, getFrameLength(fn.modifier(spacing, "[*]"))),
+  set(inputs.framePadding, getFrameLength(fn.spacing(fn.modifier("number")))),
 );
 
 utility(
   "frame-rounded-*",
-  set(inputs.frameRadius, fn.value(radius, "[*]")),
+  set(inputs.frameRadius, getFrameLength(fn.value(radius, "[*]"))),
   set(inputs.frameRadiusOn, 1),
 );
 utility("frame-rounded-none", set(inputs.frameRadius, "0px"));
 
 utility(
   "frame-p-*",
-  set(inputs.framePadding, getFramePadding(fn.value(spacing, "[*]"))),
-  set(inputs.framePadding, getFramePadding(fn.spacing(fn.value("number")))),
+  set(inputs.framePadding, getFrameLength(fn.value(spacing, "[*]"))),
+  set(inputs.framePadding, getFrameLength(fn.spacing(fn.value("number")))),
 );
 
 const frameMargin = utility(
   "frame-m-*",
-  set(inputs.frameMargin, fn.value(spacing, "[*]")),
-  set(inputs.frameMargin, fn.spacing(fn.value("number", "[number]"))),
+  set(inputs.frameMargin, getFrameLength(fn.value(spacing, "[*]"))),
+  set(
+    inputs.frameMargin,
+    getFrameLength(fn.spacing(fn.value("number", "[number]"))),
+  ),
   getArbitraryMathDeclaration(inputs.frameMargin),
 );
 utility("-frame-m-*", getNegatedDeclarations(frameMargin));
