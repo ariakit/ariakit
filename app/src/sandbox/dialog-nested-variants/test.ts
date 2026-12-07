@@ -18,7 +18,7 @@ function expectModalStyle(toHaveStyle: boolean) {
   expect(
     getComputedStyle(documentElement).getPropertyValue("--scrollbar-width"),
   ).toBe("");
-  expect(body).not.toHaveStyle("overflow: hidden");
+  expect(body).not.toHaveStyle("overflow-y: hidden");
   expect(body).not.toHaveStyle("padding-right: 1024px");
 }
 
@@ -54,14 +54,14 @@ test("fall back to body padding without scrollbar-gutter support", async () => {
   // The html overflow is visible here, so the fallback must leave the html
   // element's overflow alone and lock the body only.
   expect(documentElement).not.toHaveStyle("overflow-y: hidden");
-  expect(body).toHaveStyle("overflow: hidden");
+  expect(body).toHaveStyle("overflow-y: hidden");
   expect(body).toHaveStyle("padding-right: 1024px");
   await press.Escape();
   expect(q.dialog.maybe("Dialog")).not.toBeInTheDocument();
   expect(
     getComputedStyle(documentElement).getPropertyValue("--scrollbar-width"),
   ).toBe("");
-  expect(body).not.toHaveStyle("overflow: hidden");
+  expect(body).not.toHaveStyle("overflow-y: hidden");
   expect(body).not.toHaveStyle("padding-right: 1024px");
 });
 

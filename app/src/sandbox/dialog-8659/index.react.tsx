@@ -13,6 +13,17 @@ export default function Example() {
       {/* An inline style, so that happy-dom, which doesn't load the page CSS,
           resolves the accent color too. */}
       <p style={{ color: "var(--accent)" }}>Accent preview</p>
+      {/* Models a page that clips horizontal overflow with an inline style on
+          the body element. The scroll lock also hides the body overflow, so
+          its restore must keep this longhand. */}
+      <Ariakit.Button
+        {...button.jsx()}
+        onClick={() => {
+          document.body.style.setProperty("overflow-x", "hidden");
+        }}
+      >
+        Clip horizontal overflow
+      </Ariakit.Button>
       <Ariakit.DialogProvider>
         <Ariakit.DialogDisclosure {...button.jsx()}>
           Open settings
@@ -24,15 +35,7 @@ export default function Example() {
           <Ariakit.Button
             {...button.jsx()}
             onClick={() => {
-              // TODO: Set the accent on document.body again after
-              // https://github.com/ariakit/ariakit/issues/8659 is fixed. Until
-              // then, the scroll lock drops body styles that change while the
-              // dialog is open, but it keeps other inline styles on the html
-              // element.
-              document.documentElement.style.setProperty(
-                "--accent",
-                "rgb(220, 38, 38)",
-              );
+              document.body.style.setProperty("--accent", "rgb(220, 38, 38)");
             }}
           >
             Use red accent
