@@ -1227,6 +1227,70 @@ export default function NavExamples() {
       </Example>
 
       <Example
+        title="Divider before the rows"
+        description="The line runs before the rows on a square side, and the bar of the current row covers it. The corners on the other side stay round."
+        code={`
+          <Nav $layer $divider="start" bar>
+            <NavLink>Overview</NavLink>
+            <NavLink>Installation</NavLink>
+            <NavLink>Usage</NavLink>
+            <NavLink>Changelog</NavLink>
+          </Nav>
+        `}
+      >
+        <DemoNav
+          aria-label="Divider before the rows"
+          $layer
+          $divider="start"
+          bar
+          className="w-full"
+        />
+      </Example>
+
+      <Example
+        title="Divider after the rows"
+        description="The line runs after the rows, and a bar at the end covers it."
+        code={`
+          <Nav $layer $divider bar={{ $side: "end" }}>
+            <NavLink>Overview</NavLink>
+            <NavLink>Installation</NavLink>
+            <NavLink>Usage</NavLink>
+            <NavLink>Changelog</NavLink>
+          </Nav>
+        `}
+      >
+        <DemoNav
+          aria-label="Divider after the rows"
+          $layer
+          $divider
+          bar={{ $side: "end" }}
+          className="w-full"
+        />
+      </Example>
+
+      <Example
+        title="Divider above a row"
+        description="The line runs above a horizontal navigation, and a bar at the start covers it."
+        code={`
+          <Nav $layout="horizontal" $layer $divider="start" bar={{ $side: "start" }}>
+            <NavLink>Overview</NavLink>
+            <NavLink>Installation</NavLink>
+            <NavLink>Usage</NavLink>
+            <NavLink>Changelog</NavLink>
+          </Nav>
+        `}
+      >
+        <DemoNav
+          aria-label="Divider above a row"
+          $layout="horizontal"
+          $layer
+          $divider="start"
+          bar={{ $side: "start" }}
+          className="w-full"
+        />
+      </Example>
+
+      <Example
         title="Short bar in the padding"
         description="The bar sits in the middle of the frame padding, away from both the navigation edge and the row. It is shorter than the row by the row's corner radius."
         code={`

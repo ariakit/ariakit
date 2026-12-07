@@ -298,6 +298,64 @@
     }
   }
 
+  /* A column draws the line on its own side. The line lies outside the
+     padding, like a border, so `edge` bars on that side reach over it. Square
+     corners keep the line straight, and the other corners keep the radius
+     that the links stay concentric with. */
+  &:where(.ui-nav--layout-vertical:is(.ui-nav--divider-start, .ui-nav--divider-end)) {
+    --nav-divider-width: 1px;
+  }
+
+  &:where(.ui-nav--layout-vertical.ui-nav--divider-start) {
+    --nav-edge-start: var(--nav-divider-width);
+    border-inline-start: var(--nav-divider-width) solid var(--ak-edge);
+    border-start-start-radius: 0;
+    border-end-start-radius: 0;
+  }
+
+  &:where(.ui-nav--layout-vertical.ui-nav--divider-end) {
+    --nav-edge-end: var(--nav-divider-width);
+    border-inline-end: var(--nav-divider-width) solid var(--ak-edge);
+    border-start-end-radius: 0;
+    border-end-end-radius: 0;
+  }
+
+  /* A row scrolls and fades its links, so the root of its carousel draws the
+     line, under the scroll buttons too. The row inherits the width of the line
+     from the root and reaches over it, as it reaches over a border of the
+     root, so `edge` bars cover it. The row clips at its corners, so its
+     corners on that side turn square too, or they would cut the ends of the
+     first and the last bars. */
+  &:where(.ui-nav--layout-horizontal.ui-nav--divider-start) {
+    .ui-carousel > & {
+      --nav-edge-start: var(--nav-divider-width);
+      border-start-start-radius: 0;
+      border-start-end-radius: 0;
+    }
+
+    .ui-carousel:has(> &) {
+      --nav-divider-width: 1px;
+      border-block-start: var(--nav-divider-width) solid var(--ak-edge);
+      border-start-start-radius: 0;
+      border-start-end-radius: 0;
+    }
+  }
+
+  &:where(.ui-nav--layout-horizontal.ui-nav--divider-end) {
+    .ui-carousel > & {
+      --nav-edge-end: var(--nav-divider-width);
+      border-end-start-radius: 0;
+      border-end-end-radius: 0;
+    }
+
+    .ui-carousel:has(> &) {
+      --nav-divider-width: 1px;
+      border-block-end: var(--nav-divider-width) solid var(--ak-edge);
+      border-end-start-radius: 0;
+      border-end-end-radius: 0;
+    }
+  }
+
   &:where(.ui-nav--fill) {
     /* A flex column, unlike the grid, gives the free height to one child. */
     flex-grow: 1;
