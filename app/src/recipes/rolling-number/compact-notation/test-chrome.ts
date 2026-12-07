@@ -1,4 +1,5 @@
 import type { Locator } from "@playwright/test";
+import { isPreviewHydrated } from "#app/lib/preview-hydration.ts";
 import { withFramework } from "#app/test-utils/preview.ts";
 
 /** Returns the widths of the visual layer and the text layer of a number. */
@@ -47,11 +48,18 @@ function getGrowingWidths(number: Locator) {
   });
 }
 
-withFramework(import.meta.dirname, async ({ test }) => {
+withFramework(import.meta.dirname, async ({ framework, id, test }) => {
   test("grows and shrinks the parts that show and leave", async ({
     page,
     q,
   }) => {
+    // A leaving part goes away on a timer 650 ms after the change, the 600 ms
+    // width transition plus 50 ms. The paused clock holds that timer, so the
+    // checks below can't race it on a slow runner.
+    await page.clock.install();
+    await page.goto(`/${framework}/previews/${id}/`);
+    await page.waitForFunction(isPreviewHydrated);
+    await page.clock.pauseAt(Date.now() + 1000);
     const number = page.locator(".ui-rolling-number").first();
     const parts = number.locator(".ui-rolling-number-part");
     await test.expect(number).toHaveText("980");
@@ -68,6 +76,7 @@ withFramework(import.meta.dirname, async ({ test }) => {
       test.expect(middle).toBeLessThan(Math.max(start, end));
     }
     await test.expect(parts).toHaveCount(6);
+    await page.clock.runFor(1000);
     await test.expect(parts).toHaveCount(5);
     const [visual, text] = await getLayerWidths(number);
     test.expect(visual).toBe(text);

@@ -12,8 +12,13 @@ withFramework(import.meta.dirname, async ({ test }) => {
       ),
     );
     test.expect(durations).toEqual(["0.9s", "1.05s", "1.2s", "1.35s", "1.5s"]);
-    await q.button("Spin").click();
-    await test.expect(number).not.toHaveText("77777");
+    // A draw can repeat the number, so the test spins again until it changes.
+    await test
+      .expect(async () => {
+        await q.button("Spin").click();
+        await test.expect(number).not.toHaveText("77777", { timeout: 1000 });
+      })
+      .toPass();
     await pauseRolls(number, 1);
     const text = await number.textContent();
     test.expect(await getShownDigits(number)).toBe(text);
