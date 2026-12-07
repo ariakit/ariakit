@@ -607,6 +607,34 @@ test("markAndDisableTreeOutside keeps the pending elements when the dialog walks
   expect(isDisabled(nestedSibling)).toBe(false);
 });
 
+test.each([
+  ["keydown", KeyboardEvent],
+  ["pointerdown", PointerEvent],
+] as const)(
+  "markAndDisableTreeOutside disables the pending elements at once on %s before the paint",
+  (type, EventConstructor) => {
+    document.body.innerHTML = `
+      <div id="root">
+        <div id="dialog"></div>
+        <section id="outside"></section>
+      </div>
+    `;
+
+    const dialog = getElement("dialog");
+    const outside = getElement("outside");
+
+    const tree = markAndDisableTreeOutside("dialog", [dialog]);
+
+    expect(isDisabled(outside)).toBe(false);
+
+    dialog.dispatchEvent(new EventConstructor(type, { bubbles: true }));
+
+    expect(isDisabled(outside)).toBe(true);
+
+    restoreCleanups(tree);
+  },
+);
+
 test("markAndDisableTreeOutside disables the pending elements in a frame at once on a key press in the frame", () => {
   document.body.innerHTML = `
     <div id="root">
