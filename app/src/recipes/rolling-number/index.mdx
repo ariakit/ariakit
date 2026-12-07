@@ -22,7 +22,7 @@ The gallery starts with a profile card whose follower count rolls when people fo
 />
 ```
 
-Each digit keeps its place when the value changes: the ones stay the ones, and the tens stay the tens. A digit rolls through every digit between the old and the new digit, and 9 rolls to 0 in one step, not back through the strip. Digits roll up when the absolute value grows and down when it shrinks, so -9 to -10 rolls up. Set `trend` to `1` or `-1` to roll one way, such as `-1` in the Countdown with Forced Direction example. A new value in the middle of a roll continues from where the digits are.
+Each digit keeps its place when the value changes: the ones stay the ones, and the tens stay the tens. A digit rolls through every digit between the old and the new digit, and 9 rolls to 0 in one step, not back through the strip. Digits roll up when the absolute value grows and down when it shrinks, so -9 to -10 rolls up. With scientific or engineering notation, the digits of the exponent change at once, because the exponent can grow while the value shrinks, and some locales put it on the left of the digits. Its minus sign grows and shrinks like other parts. Set `trend` to `1` or `-1` to roll one way, such as `-1` in the Countdown with Forced Direction example. A new value in the middle of a roll continues from where the digits are.
 
 `digits` sets the largest digit of a place, where `0` is the ones place. In the countdown, `{ 1: { max: 5 } }` ends the tens of seconds at 5, so 00 rolls down to 59 in one step.
 
