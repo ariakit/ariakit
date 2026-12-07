@@ -3,6 +3,7 @@ import type { VariantProps } from "clava";
 import { splitProps } from "clava";
 import {
   slotFrame,
+  slotFrameContent,
   slotFrameSlot,
   slotFrameText,
 } from "../styles/slot-frame.ts";
@@ -45,6 +46,30 @@ export interface SlotFrameSlotProps
 export function SlotFrameSlot(props: SlotFrameSlotProps) {
   const [variantProps, rest] = splitProps(props, slotFrameSlot);
   return <ak.Role.span {...slotFrameSlot.jsx(variantProps)} {...rest} />;
+}
+
+export interface SlotFrameContentProps
+  extends ak.RoleProps<"div">, VariantProps<typeof slotFrameContent> {}
+
+/**
+ * Stacks the text of a `SlotFrame`, such as a name and a description. It fills
+ * the free space in the row, so the slots after it sit at the end, and it
+ * spaces the lines with the gaps of the frame. Give a slot beside two lines
+ * `$rowSpan={2}`.
+ * @example
+ * <SlotFrame $p="none">
+ *   <SlotFrameSlot $kind="box" $rowSpan={2}>
+ *     <Avatar>MC</Avatar>
+ *   </SlotFrameSlot>
+ *   <SlotFrameContent>
+ *     <SlotFrameText>Maya Chen</SlotFrameText>
+ *     <SlotFrameText $size="sm" $ink={70}>@maya</SlotFrameText>
+ *   </SlotFrameContent>
+ * </SlotFrame>
+ */
+export function SlotFrameContent(props: SlotFrameContentProps) {
+  const [variantProps, rest] = splitProps(props, slotFrameContent);
+  return <ak.Role.div {...slotFrameContent.jsx(variantProps)} {...rest} />;
 }
 
 export interface SlotFrameTextProps
