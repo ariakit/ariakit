@@ -117,7 +117,9 @@ export function usePreventBodyScroll(
       // Fallback for browsers without scrollbar-gutter support (Safari < 18.2):
       // compensate the removed scrollbar with body padding and expose
       // --scrollbar-width so userland position: fixed elements can compensate
-      // too.
+      // too. Read the scrollbar side before hiding the body overflow, which can
+      // remove a left scrollbar and shift the html element.
+      const paddingProperty = getPaddingProperty(documentElement);
       return withHiddenHtmlOverflow(
         chain(
           setCSSProperty(
@@ -126,11 +128,7 @@ export function usePreventBodyScroll(
             `${scrollbarWidth}px`,
           ),
           hideOverflow(body),
-          setCSSProperty(
-            body,
-            getPaddingProperty(documentElement),
-            `${scrollbarWidth}px`,
-          ),
+          setCSSProperty(body, paddingProperty, `${scrollbarWidth}px`),
         ),
       );
     };
@@ -142,6 +140,8 @@ export function usePreventBodyScroll(
       // iOS 12 does not support `visuaViewport`.
       const offsetLeft = visualViewport?.offsetLeft ?? 0;
       const offsetTop = visualViewport?.offsetTop ?? 0;
+      // Read the scrollbar side before the lock changes the body layout.
+      const paddingProperty = getPaddingProperty(documentElement);
 
       const restoreStyle = chain(
         setCSSProperty(body, "position", "fixed"),
@@ -153,11 +153,7 @@ export function usePreventBodyScroll(
           `${-(scrollX - Math.floor(offsetLeft))}px`,
         ),
         setCSSProperty(body, "right", "0"),
-        setCSSProperty(
-          body,
-          getPaddingProperty(documentElement),
-          `${scrollbarWidth}px`,
-        ),
+        setCSSProperty(body, paddingProperty, `${scrollbarWidth}px`),
       );
 
       return () => {
