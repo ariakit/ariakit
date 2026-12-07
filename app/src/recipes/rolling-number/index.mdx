@@ -1,0 +1,51 @@
+---
+title: Rolling Number
+category: content
+icon: arrow-up-0-1
+---
+
+## Overview
+
+These examples build numbers whose digits roll when the value changes, like the reels of a slot machine, with the Ariakit UI `RollingNumber` component. Each digit has a strip of digits in a window one line tall, and CSS moves the strip to the new digit.
+
+The gallery starts with a profile card whose follower count rolls when people follow it. Then it shows a shopping bag whose total rolls in English or in Arabic, a focus timer that rolls down, a product card that announces the cart count, page views that change units, and a slot machine spin. The last example rolls plan prices with no React state.
+
+## Components
+
+`RollingNumber` takes a `value` and formats it with `Intl.NumberFormat`. Pass the formatter options in `format`, such as a currency style or compact notation, and the locales in `locales`. Set `locales` when the server renders the page, so the server and the browser format the same text.
+
+```tsx
+<RollingNumber
+  value={total}
+  format={{ style: "currency", currency: "USD" }}
+  locales="en-US"
+/>
+```
+
+Each digit keeps its place when the value changes: the ones stay the ones, and the tens stay the tens. A digit rolls through every digit between the old and the new digit, and 9 rolls to 0 in one step, not back through the strip. Digits roll up when the absolute value grows and down when it shrinks, so -9 to -10 rolls up. With scientific or engineering notation, the digits of the exponent change at once, because the exponent can grow while the value shrinks, and some locales put it on the left of the digits. Its minus sign grows and shrinks like other parts. Set `trend` to `1` or `-1` to roll one way, such as `-1` in the Countdown with Forced Direction example. A new value in the middle of a roll continues from where the digits are.
+
+`digits` sets the largest digit of a place, where `0` is the ones place. In the countdown, `{ 1: { max: 5 } }` ends the tens of seconds at 5, so 00 rolls down to 59 in one step.
+
+Parts that show or leave, such as a new digit or a unit, grow and shrink in width. In the Compact Numbers that Change Units example, 980 changes to 12.4K: the hundreds leave, and the decimal separator, the fraction, and the unit show.
+
+`$duration` sets how long a roll takes, `600` milliseconds by default. `$easing` sets the curve: it eases out by default, and `overshoot` goes past the digit and settles back. `$stagger` makes each digit roll a step longer than the digit on its left, so the digits start together and stop one by one, as in the Staggered Slot Machine Spin example. `$edges` sets how the windows end while the digits roll: `soft` fades the digits out at the top and the bottom, and `hard` clips them. The digits are generated content in moving strips, so gradient text with `background-clip: text` doesn't paint them correctly in Chromium and Safari. Give the number a solid color.
+
+The first render shows the value at rest, so the server HTML has no motion. Only a new value needs JavaScript. The Billing Toggle Without JavaScript example has no state: `getRollingNumberParts` formats both prices, `getRollingPositions` returns where each digit rolls, and the `rollingNumber` style recipes render the parts. Each digit gets a `$position` that reads a `--yearly` flag, and a `:has()` class on the element around the plans sets the flag from the checked radio. So the prices roll before the page hydrates, and the same code works in a Server Component. Both prices must have the same parts.
+
+```tsx
+const monthly = getRollingNumberParts(35, { format: usd });
+const yearly = getRollingNumberParts(28, { format: usd });
+const positions = getRollingPositions(monthly, yearly); // { i1: 2, i0: -2 }
+```
+
+## Accessibility
+
+`RollingNumber` has two layers. The digit strips are generated content in a layer that screen readers skip. Over them, the formatted value is real text in a transparent color. Screen readers read the number as one piece of text, and people can select it, copy it, and find it on the page. The text has the same width as the digits, so a selection covers them. The text is a separate box, so a triple-click or a search for a phrase that spans the number and the words around it stops at the number. In forced colors mode, the text stays transparent, and the digits take the system text color.
+
+`RollingNumber` does not announce a change. Most numbers that change often, such as a clock or a live counter, would interrupt the person too much. When a change is a status message, put the number in an element with `role="status"`, with the words around it, as the Cart Count Announced as Status example does. A screen reader then reads the whole phrase after the action ([Status Messages](https://www.w3.org/WAI/WCAG22/Understanding/status-messages.html)). The countdown uses `role="timer"`, which does not announce each second.
+
+With reduced motion, the digits change at once, and the parts that show or leave do not grow or shrink ([Animation from Interactions](https://www.w3.org/WAI/WCAG22/Understanding/animation-from-interactions.html)).
+
+The number takes the direction of its own text, like a `bdi` element, so a price in dollars keeps its dollar sign on the left on a Hebrew page. The digits keep their order from the left, as in the text. In the Localized Currency Total example, the Arabic option formats an Egyptian pound total with the `ar-EG` locale, which uses Arabic-Indic digits. A format that changes direction inside the number, such as a negative amount in shekels, can show the sign on the other side of the digits ([#8700](https://github.com/ariakit/ariakit/issues/8700)).
+
+The root has `translate="no"`, so page translators do not replace the text that React updates.

@@ -1,0 +1,4 @@
+{
+  "title": "Staggered Slot Machine Spin",
+  "description": "A Spin button that draws a random five-digit number into an inset reel window, where RollingNumber with $stagger, $duration, $easing=\"overshoot\", and trend={1} starts all reels together, rolls them forward, and stops them one by one from the left with a small bounce. The result sits in role=\"status\" so it is announced. Use it for draws, scores, and other values where the motion is part of the show."
+}
