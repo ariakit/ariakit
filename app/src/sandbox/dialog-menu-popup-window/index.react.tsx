@@ -15,6 +15,21 @@ function Menu() {
   );
 }
 
+// A plain button opens the dialog, so no disclosure element tells the dialog
+// which document it's in.
+function SettingsDialog() {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <button onClick={() => setOpen(true)}>Open settings</button>
+      <Ariakit.Dialog open={open} onClose={() => setOpen(false)} unmountOnHide>
+        <Ariakit.DialogHeading>Settings</Ariakit.DialogHeading>
+        <Ariakit.DialogDismiss />
+      </Ariakit.Dialog>
+    </>
+  );
+}
+
 function usePopoutWindow() {
   const [popoutWindow, setPopoutWindow] = useState<Window | null>(null);
 
@@ -48,13 +63,21 @@ function usePopoutWindow() {
   return { open, window: popoutWindow };
 }
 
+// The popups render in a popup window through a React portal from the page.
 export default function Example() {
   const popout = usePopoutWindow();
 
   return (
     <>
       <button onClick={popout.open}>Open popout window</button>
-      {popout.window && createPortal(<Menu />, popout.window.document.body)}
+      {popout.window &&
+        createPortal(
+          <>
+            <Menu />
+            <SettingsDialog />
+          </>,
+          popout.window.document.body,
+        )}
     </>
   );
 }

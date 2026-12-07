@@ -30,7 +30,7 @@ import {
   size,
 } from "@floating-ui/dom";
 import type { ElementType, HTMLAttributes } from "react";
-import { useRef } from "react";
+import { useCallback, useRef } from "react";
 import type { DialogOptions } from "../dialog/dialog.tsx";
 import { createDialogComponent, useDialog } from "../dialog/dialog.tsx";
 import { isElementInside } from "../dialog/utils/tree-cleanup.ts";
@@ -377,6 +377,12 @@ export const usePopover = createHook<TagName, PopoverOptions>(
 
     const arrowElement = useStoreState(store, "arrowElement");
     const anchorElement = useStoreState(store, "anchorElement");
+    // The portal calls this while it renders to read its document from the
+    // anchor element.
+    const getContextElement = useCallback(
+      () => store?.getState().anchorElement,
+      [store],
+    );
     // The disclosure element is only used as the preserveTabOrder anchor, which
     // takes effect only on portals and is disabled by the dialog for modal
     // dialogs, so don't subscribe to it unless the feature can take effect.
@@ -846,6 +852,7 @@ export const usePopover = createHook<TagName, PopoverOptions>(
       preserveTabOrder,
       preserveTabOrderAnchor: disclosureElement || anchorElement,
       autoFocusOnShow: positioned && !!autoFocusOnShow && shouldAutoFocusOnShow,
+      unstable_getContextElement: getContextElement,
       ...props,
       portalRef,
       // The dialog element renders in the wrapper element, and React creates a

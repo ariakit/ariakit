@@ -17,8 +17,10 @@ import {
   disableFocusIn,
   getNextTabbable,
   getPreviousTabbable,
+  noop,
   restoreFocusIn,
 } from "@ariakit/utils";
+import * as React from "react";
 import type { ElementType, MutableRefObject, RefCallback } from "react";
 import { useContext, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -61,6 +63,65 @@ function getRootElement(
     return parentPortalNode;
   }
   return fullscreenElement;
+}
+
+interface ReactWithSyncExternalStore {
+  useSyncExternalStore?: <T>(
+    subscribe: (onStoreChange: () => void) => () => void,
+    getSnapshot: () => T,
+    getServerSnapshot?: () => T,
+  ) => T;
+}
+
+// See https://github.com/webpack/webpack/issues/14814
+const _React: ReactWithSyncExternalStore = { ...React };
+const useReactSyncExternalStore = _React.useSyncExternalStore;
+
+function subscribeToNothing() {
+  return noop;
+}
+
+function getClientSnapshot() {
+  return true;
+}
+
+function getServerSnapshot() {
+  return false;
+}
+
+// Returns false on the server and while React hydrates, and true in the other
+// renders, as React reads the server snapshot while it hydrates. React 17 can't
+// tell a hydration render apart, so every render counts as a server render.
+const useClientRender: () => boolean = useReactSyncExternalStore
+  ? () =>
+      useReactSyncExternalStore(
+        subscribeToNothing,
+        getClientSnapshot,
+        getServerSnapshot,
+      )
+  : getServerSnapshot;
+
+interface GetPortalContextElementParams {
+  portalElement: PortalOptions["portalElement"];
+  getContextElement: PortalOptions["unstable_getContextElement"];
+}
+
+// Returns the element from which the portal node gets its document instead of a
+// placeholder element in place, or null when the portal needs the placeholder.
+function getPortalContextElement({
+  portalElement,
+  getContextElement,
+}: GetPortalContextElementParams) {
+  // A portalElement callback receives the placeholder.
+  if (typeof portalElement === "function") return null;
+  const element = getContextElement?.();
+  if (!element?.isConnected) return null;
+  // A React tree can render parts of it into other documents, such as a
+  // same-origin iframe or a popup window. An element in one of them can be away
+  // from the place of the portal in the React tree, so only the placeholder can
+  // tell then.
+  if (getDocument(element) !== getDocument()) return null;
+  return element;
 }
 
 function getPortalElement(
@@ -162,12 +223,29 @@ export const usePortal = createHook<TagName, PortalOptions>(function usePortal({
   portalElement,
   portalRef,
   portal = true,
+  unstable_getContextElement: getContextElementProp,
   ...props
 }) {
   const ref = useRef<HTMLType>(null);
   const refProp = useMergeRefs(ref, props.ref);
   const context = useContext(PortalContext);
   const [portalNode, setPortalNode] = useState<HTMLElement | null>(null);
+  const clientRender = useClientRender();
+  // While the portal node doesn't exist, a placeholder element in place shows
+  // where the portal content is in the document. It's rendered only when no
+  // other element can tell, because adding an element to the parent restyles
+  // structural selectors there. The server and the hydration renders always
+  // render it, as there are no elements to tell on the server.
+  const contextElement =
+    portal && !portalNode && clientRender
+      ? getPortalContextElement({
+          portalElement,
+          getContextElement: getContextElementProp,
+        })
+      : null;
+  const renderPlaceholder = !contextElement;
+  const contextElementRef = useLiveRef(contextElement);
+  const idRef = useLiveRef(props.id);
   const [anchorPortalNode, setAnchorPortalNode] = useState<HTMLElement | null>(
     null,
   );
@@ -185,8 +263,14 @@ export const usePortal = createHook<TagName, PortalOptions>(function usePortal({
 
   // Create the portal node and attach it to the DOM.
   useSafeLayoutEffect(() => {
-    const element = ref.current;
-    if (!element || !portal) {
+    if (!portal) {
+      setPortalNode(null);
+      return;
+    }
+    // The rendered element or the placeholder, or the element that let the
+    // portal render nothing in place.
+    const element = ref.current || contextElementRef.current;
+    if (!element) {
       setPortalNode(null);
       return;
     }
@@ -204,8 +288,9 @@ export const usePortal = createHook<TagName, PortalOptions>(function usePortal({
     // If the portal element doesn't have an id already, set one.
     if (!portalEl.id) {
       // Use the element's id so rendering <Portal id="some-id" /> will produce
-      // predictable results.
-      portalEl.id = element.id ? `portal/${element.id}` : getRandomId();
+      // predictable results. The id prop stands in until an element renders.
+      const id = ref.current ? ref.current.id : idRef.current;
+      portalEl.id = id ? `portal/${id}` : getRandomId();
     }
     // Set the internal portal node state and attach the portalRef prop. The ref
     // is read through a live ref so its identity is not a dependency of this
@@ -237,7 +322,7 @@ export const usePortal = createHook<TagName, PortalOptions>(function usePortal({
         portalEl.remove();
       }
     };
-  }, [portal, portalElement, context, portalRefProp]);
+  }, [portal, portalElement, context, portalRefProp, idRef, contextElementRef]);
 
   // Re-fire the portalRef against the same portal node when only its identity
   // changes (e.g. an inline callback on a parent re-render), mirroring how
@@ -352,12 +437,13 @@ export const usePortal = createHook<TagName, PortalOptions>(function usePortal({
       if (!portal) return element;
 
       if (!portalNode) {
-        // If the element should be rendered within a portal, but the portal
-        // node is not yet in the DOM, we'll return an empty div element. We
-        // assign the id to the element so we can use it to set the portal id
-        // later on. We're using position: fixed here so that the browser
-        // doesn't add margin to the element when setting gap on a parent
-        // element.
+        // While the portal node is not in the DOM, nothing is rendered in
+        // place, unless the portal needs a placeholder element to find its
+        // document. The placeholder gets the ref and id of the element until
+        // the portal node exists. We're using position: fixed here so that the
+        // browser doesn't add margin to the element when setting gap on a
+        // parent element.
+        if (!renderPlaceholder) return <></>;
         return (
           <span
             ref={refProp}
@@ -482,7 +568,15 @@ export const usePortal = createHook<TagName, PortalOptions>(function usePortal({
         </>
       );
     },
-    [portalNode, context, portal, props.id, preserveTabOrder, anchorPortalNode],
+    [
+      portalNode,
+      context,
+      portal,
+      props.id,
+      preserveTabOrder,
+      anchorPortalNode,
+      renderPlaceholder,
+    ],
   );
 
   props = {
@@ -630,6 +724,16 @@ export interface PortalOptions<
     | ((element: HTMLElement) => HTMLElement | null)
     | HTMLElement
     | null;
+  /**
+   * Returns an element next to the place where the portal is rendered in the
+   * React tree, such as the anchor element of a popover. The portal reads its
+   * document from this element, so it doesn't render a placeholder element in
+   * place, unless `portalElement` is a callback. The portal calls it while
+   * rendering, and uses the element only when it's in the page's document.
+   * @deprecated
+   * @private
+   */
+  unstable_getContextElement?: () => HTMLElement | null | undefined;
 }
 
 export type PortalProps<T extends ElementType = TagName> = Props<
