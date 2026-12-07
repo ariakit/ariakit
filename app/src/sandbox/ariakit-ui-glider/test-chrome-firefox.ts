@@ -1,5 +1,6 @@
 import type { Locator } from "@playwright/test";
 import { withFramework } from "#app/test-utils/preview.ts";
+import { getControl, getHoverBoxOpacity } from "./test-helpers.ts";
 
 // The hover box is presentation with aria-hidden, so it has no accessible name.
 // This probe reads it from the DOM and compares it with the box of the hovered
@@ -37,6 +38,94 @@ withFramework(import.meta.dirname, async ({ query, test }) => {
     await page.mouse.move(0, 0);
     await test.expect.poll(() => getHoverBoxOffset(board)).toBeNull();
   });
+
+  // The hover box paints the hover surface of the items, so the content of an
+  // item, such as a badge, waits for the box and changes state at its edge.
+  test("shows the hovered item in the idle state until the hover box reaches it", async ({
+    q,
+  }) => {
+    // The slow travel time keeps the box away from the item long enough to
+    // observe the masked state.
+    await q.combobox(/^Travel time/).selectOption({ label: "Slow (800ms)" });
+    const box = query(q.article("Icons and a badge"));
+    // The text of a card covers its radio, so the pointer goes to the card.
+    const grid = getControl(box.radio("Grid"));
+    const board = getControl(box.radio(/^Board/));
+    // The group scrolls to show Board, which would move the items under the
+    // pointer between the two hovers.
+    await board.scrollIntoViewIfNeeded();
+    await grid.hover();
+    await test.expect.poll(() => getHoverBoxOffset(grid)).toBeLessThan(0.5);
+    // A box that fades in shows the items behind it, so the items change their
+    // own content at once until the box is fully shown.
+    await test.expect.poll(() => getHoverBoxOpacity(grid)).toBe("1");
+    await board.hover();
+    await test.expect(board).toHaveAttribute("data-glider-masked");
+    await test.expect(board).not.toHaveAttribute("data-glider-masked");
+    await test.expect.poll(() => getHoverBoxOffset(board)).toBeLessThan(0.5);
+  });
+
+  test("keeps the content of the item under the selected box while the hover box leaves it", async ({
+    q,
+  }) => {
+    await q.combobox(/^Travel time/).selectOption({ label: "Slow (800ms)" });
+    const box = query(q.article("Hover glider"));
+    await test.expect(box.radio("List")).toBeChecked();
+    // The text of a card covers its radio, so the pointer goes to the card.
+    const list = getControl(box.radio("List"));
+    const grid = getControl(box.radio("Grid"));
+    await list.scrollIntoViewIfNeeded();
+    await list.hover();
+    await test.expect.poll(() => getHoverBoxOffset(list)).toBeLessThan(0.5);
+    await test.expect.poll(() => getHoverBoxOpacity(list)).toBe("1");
+    await grid.hover();
+    await test.expect(grid).toHaveAttribute("data-glider-masked");
+    // The selected box paints over the hover box and its copies, so a mask
+    // would hide the content of List under it. The travel masks both items at
+    // once, and a wrong mask would go with the travel, so this read doesn't
+    // retry.
+    test.expect(await list.getAttribute("data-glider-masked")).toBeNull();
+  });
+
+  // A focused tab that isn't selected paints its own surface: a flat tab on
+  // itself, and a folder tab on a pseudo-element.
+  for (const [name, steps] of [
+    ["Flat", 2],
+    ["Folder two", 4],
+  ] as const) {
+    test(`keeps the content of the focused ${name} tab while the hover box leaves it`, async ({
+      page,
+      q,
+    }) => {
+      await q.combobox(/^Travel time/).selectOption({ label: "Slow (800ms)" });
+      const tabList = query(q.tablist("Focus without selection"));
+      // The arrow keys move the focus without selecting a tab.
+      await tabList.tab("Folder").focus();
+      for (let step = 0; step < steps; step++) {
+        await page.keyboard.press("ArrowRight");
+      }
+      const focusedTab = tabList.tab(name);
+      await test.expect(focusedTab).toBeFocused();
+      await test.expect(focusedTab).toHaveAttribute("aria-selected", "false");
+      const brandTab = tabList.tab("Brand");
+      // A scroll to show a tab would move the tabs under the pointer between
+      // the two hovers.
+      await brandTab.scrollIntoViewIfNeeded();
+      await focusedTab.scrollIntoViewIfNeeded();
+      await focusedTab.hover();
+      await test.expect
+        .poll(() => getHoverBoxOffset(focusedTab))
+        .toBeLessThan(0.5);
+      await test.expect.poll(() => getHoverBoxOpacity(focusedTab)).toBe("1");
+      await brandTab.hover();
+      await test.expect(brandTab).toHaveAttribute("data-glider-masked");
+      // The surface of the focused tab would cover its copies, which sit behind
+      // it. The travel masks both tabs at once, so this read doesn't retry.
+      test
+        .expect(await focusedTab.getAttribute("data-glider-masked"))
+        .toBeNull();
+    });
+  }
 
   test("starts the hover box on the item under the pointer", async ({
     page,

@@ -418,15 +418,22 @@ const flatFirstTabs: MixedTab[] = [
   { label: "Folder two", props: {} },
 ];
 
-interface MixedTabsProps extends GliderExampleProps {
+interface MixedTabsProps
+  extends GliderExampleProps, Pick<TabsProps, "selectOnMove"> {
   tabs?: MixedTab[];
 }
 
-function MixedTabs({ name, glider, tabs = mixedTabs }: MixedTabsProps) {
+function MixedTabs({
+  name,
+  glider,
+  tabs = mixedTabs,
+  selectOnMove,
+}: MixedTabsProps) {
   const [first] = tabs;
   return (
     <Tabs
       defaultSelectedId={first && getTabId(name, first.label)}
+      selectOnMove={selectOnMove}
       $p={3}
       className="w-full"
     >
@@ -561,7 +568,7 @@ export default function GliderExamples() {
 
         <Example
           title="Hover glider"
-          description="A second box follows the hovered item, and hides when the pointer leaves the group."
+          description="A second box follows the hovered item, and hides when the pointer leaves the group. While it travels, copies of the items under it show the hover text color."
           code={`<Glider $hover />`}
         >
           <Segments name="Hover glider" glider={hoverGlider} />
@@ -864,6 +871,19 @@ export default function GliderExamples() {
           stretch
         >
           <MixedTabs name="Mixed tab kinds" glider={hoverGlider} />
+        </Example>
+
+        <Example
+          title="Focus without selection"
+          description="The arrow keys move the focus without selecting a tab. A focused tab that isn't selected paints its own surface, on itself or, for a folder tab, on a pseudo-element, so it keeps its own content while the hover box travels over it."
+          code={`<Tabs selectOnMove={false}><TabList><Glider $hover /></TabList></Tabs>`}
+          stretch
+        >
+          <MixedTabs
+            name="Focus without selection"
+            selectOnMove={false}
+            glider={hoverGlider}
+          />
         </Example>
 
         <Example
