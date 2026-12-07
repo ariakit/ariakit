@@ -24,7 +24,15 @@ export default function Example() {
           <Ariakit.Button
             {...button.jsx()}
             onClick={() => {
-              document.body.style.setProperty("--accent", "rgb(220, 38, 38)");
+              // TODO: Set the accent on document.body again after
+              // https://github.com/ariakit/ariakit/issues/8659 is fixed. Until
+              // then, the scroll lock drops body styles that change while the
+              // dialog is open, but it keeps other inline styles on the html
+              // element.
+              document.documentElement.style.setProperty(
+                "--accent",
+                "rgb(220, 38, 38)",
+              );
             }}
           >
             Use red accent
