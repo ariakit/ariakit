@@ -54,6 +54,33 @@ withFramework(import.meta.dirname, async ({ test, query }) => {
   });
 
   // https://github.com/ariakit/ariakit/issues/8637
+  // https://github.com/ariakit/ariakit/issues/8699
+  test("resolves an em that reaches an arbitrary math frame length through custom properties against the frame text", async ({
+    q,
+  }) => {
+    const panel = query(q.region("Em math in a frame panel"));
+    await expect(panel.group("Margin")).toHaveCSS("margin-top", "10px");
+    await expect(panel.group("Negative margin")).toHaveCSS(
+      "margin-top",
+      "-10px",
+    );
+    await expect(panel.group("Border")).toHaveCSS("border-top-width", "10px");
+    await expect(panel.group("Ring")).toHaveCSS(
+      "box-shadow",
+      / 0px 0px 0px 10px\b/,
+    );
+    await expect(panel.group("Bordering")).toHaveCSS(
+      "border-top-width",
+      "10px",
+    );
+    await expect(panel.group("Divide")).toHaveCSS("border-top-width", "10px");
+    await expect(panel.group("Divide")).toHaveCSS(
+      "border-bottom-width",
+      "10px",
+    );
+  });
+
+  // https://github.com/ariakit/ariakit/issues/8637
   test("resolves an em that reaches the padding and radius of a frame without a frame parent against the frame text", async ({
     q,
   }) => {

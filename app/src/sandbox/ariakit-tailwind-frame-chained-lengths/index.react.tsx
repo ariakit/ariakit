@@ -68,11 +68,44 @@ function FramePanel({ label, className }: Omit<PanelProps, "children">) {
   );
 }
 
+// Arbitrary math values reach the frame lengths through another declaration
+// than the custom property forms above.
+function MathPanel({ label, className }: Omit<PanelProps, "children">) {
+  return (
+    <Panel
+      label={label}
+      className={`ak-layer ak-frame ak-frame-rounded-[4px] ak-frame-p-[4px] gap-3 ${className}`}
+    >
+      <Frame label="Margin" className="ak-frame-m-[calc(var(--length)+0px)]" />
+      <Frame
+        label="Negative margin"
+        className="-ak-frame-m-[calc(var(--length)+0px)]"
+      />
+      <Frame
+        label="Border"
+        className="ak-frame-border-[calc(var(--length)+0px)]"
+      />
+      <Frame label="Ring" className="ak-frame-ring-[calc(var(--length)+0px)]" />
+      <Frame
+        label="Bordering"
+        className="ak-frame-bordering-[calc(var(--length)+0px)]"
+      />
+      <div />
+      <Frame
+        label="Divide"
+        className="ak-frame-divide-[calc(var(--length)+0px)]"
+      />
+      <div />
+    </Panel>
+  );
+}
+
 export default function Example() {
   return (
     <div className="flex flex-wrap gap-4 p-4">
       <FramePanel label="Em in a frame panel" className="[--step:0.5em]" />
       <FramePanel label="Line in a frame panel" className="[--step:0.5lh]" />
+      <MathPanel label="Em math in a frame panel" className="[--step:0.5em]" />
       {/* Without a frame parent, the radius that a frame declares is its own
           radius. */}
       <Panel label="Em without a frame parent" className="gap-2 [--step:0.5em]">

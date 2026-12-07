@@ -3145,6 +3145,18 @@ function getFrameLength(value: string) {
   return fn.exp`calc(${value} + 0lh)`;
 }
 
+/**
+ * Restores the raw value of an arbitrary math function, such as `calc()`, which
+ * the preceding `[number]` branch scales into an invalid length. Tailwind
+ * infers math functions as ratios, but not plain numbers or literal lengths. A
+ * `[length]` branch would add a declaration to literal lengths too, and
+ * Tailwind sorts rules with more declarations first, so they would stop
+ * overriding named values.
+ */
+function getArbitraryMathDeclaration(target: VarProperty) {
+  return set(target, getFrameLength(fn.value("[ratio]")));
+}
+
 function getFrameBorderWidthDeclarations(target: VarProperty) {
   return [
     set(target, getFrameLength(fn.value("[*]"))),
@@ -3152,6 +3164,7 @@ function getFrameBorderWidthDeclarations(target: VarProperty) {
       target,
       fn.toPx(fn.value("number", "[number]", '"0", "1", "2", "4", "8"')),
     ),
+    getArbitraryMathDeclaration(target),
   ];
 }
 
@@ -3527,6 +3540,7 @@ const frameMargin = utility(
     inputs.frameMargin,
     getFrameLength(fn.spacing(fn.value("number", "[number]"))),
   ),
+  getArbitraryMathDeclaration(inputs.frameMargin),
 );
 utility("-frame-m-*", getNegatedDeclarations(frameMargin));
 
