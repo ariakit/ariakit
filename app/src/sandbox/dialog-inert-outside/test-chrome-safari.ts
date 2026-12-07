@@ -1,0 +1,161 @@
+import type { Locator } from "@playwright/test";
+import { withFramework } from "#app/test-utils/preview.ts";
+
+interface PaintedState {
+  dialog: boolean;
+  inert: boolean;
+}
+
+function isInert(element: Locator) {
+  return element.evaluate((element) => element.closest("[inert]") !== null);
+}
+
+// Clicks the element and reads the page after each of the next two paints. The
+// order of the paint and the `inert` change isn't observable from the rendered
+// experience, so this probe reads the DOM in a task right after each paint.
+function clickAndReadPaints(element: Locator, dialogName: string) {
+  return element.evaluate(async (element, dialogName) => {
+    const doc = element.ownerDocument;
+    const isDialogShown = () => {
+      const heading = [...doc.querySelectorAll("[role=dialog] h1")].find(
+        (heading) => heading.textContent === dialogName,
+      );
+      return !!heading?.checkVisibility();
+    };
+    const isPageInert = () => {
+      const task = [...doc.querySelectorAll("button")].find(
+        (button) => button.textContent === "Complete Task 1",
+      );
+      return !!task?.closest("[inert]");
+    };
+    const afterNextPaint = () =>
+      new Promise((resolve) => {
+        requestAnimationFrame(() => setTimeout(resolve));
+      });
+    if (!(element instanceof HTMLElement)) return [];
+    element.click();
+    const states: PaintedState[] = [];
+    for (let i = 0; i < 2; i++) {
+      await afterNextPaint();
+      states.push({ dialog: isDialogShown(), inert: isPageInert() });
+    }
+    return states;
+  }, dialogName);
+}
+
+withFramework(import.meta.dirname, async ({ test }) => {
+  test("shows the modal Dialog before it disables the page", async ({ q }) => {
+    const states = await clickAndReadPaints(
+      q.button("Open settings"),
+      "Settings",
+    );
+    // The first paint shows the dialog with the page still enabled, so the page
+    // doesn't restyle before the dialog shows. The next frame disables it.
+    test.expect(states).toEqual([
+      { dialog: true, inert: false },
+      { dialog: true, inert: true },
+    ]);
+    await test.expect(q.dialog("Settings")).toBeVisible();
+    await test.expect(q.textbox("Name")).toBeFocused();
+  });
+
+  test("shows the modal Dialog before it disables the page when it opens again", async ({
+    q,
+  }) => {
+    await q.button("Open filters").click();
+    await test.expect(q.dialog("Filters")).toBeVisible();
+    await test.expect
+      .poll(() => isInert(q.button("Complete Task 1")))
+      .toBe(true);
+    await q.button("Apply").click();
+    await test.expect(q.dialog("Filters")).toBeHidden();
+    await test.expect
+      .poll(() => isInert(q.button("Complete Task 1")))
+      .toBe(false);
+    const states = await clickAndReadPaints(
+      q.button("Open filters"),
+      "Filters",
+    );
+    // The dialog stays mounted, so it opens again with the id that enabled the
+    // page when it closed, in an earlier frame.
+    test.expect(states).toEqual([
+      { dialog: true, inert: false },
+      { dialog: true, inert: true },
+    ]);
+  });
+
+  test("disables the page before a Tab press that follows the key press that opens the modal Dialog", async ({
+    page,
+    q,
+  }) => {
+    await q.button("Open settings").focus();
+    // The second key press reaches the page before the next paint.
+    await Promise.all([
+      page.keyboard.press("Enter"),
+      page.keyboard.press("Shift+Tab"),
+    ]);
+    await test.expect(q.dialog("Settings")).toBeVisible();
+    await test.expect(q.button("Complete Task 40")).not.toBeFocused();
+    await test.expect(q.button("Open filters")).not.toBeFocused();
+    await test.expect(q.button("Open settings")).not.toBeFocused();
+  });
+
+  test("disables the page before a click that follows the key press that opens the modal Dialog", async ({
+    page,
+    q,
+  }) => {
+    const task = q.button("Complete Task 1");
+    const box = await task.boundingBox();
+    if (!box) throw new Error("The task button has no box");
+    await q.button("Open filters").focus();
+    // The click reaches the page before the next paint. The dialog has no
+    // backdrop, so only `inert` keeps the pointer away from the page.
+    await Promise.all([
+      page.keyboard.press("Enter"),
+      page.mouse.click(box.x + box.width / 2, box.y + box.height / 2),
+    ]);
+    await test.expect(q.status()).toHaveText("Completed tasks: 0");
+  });
+
+  test("shows a modal Dialog that replaces another one before it disables the page", async ({
+    q,
+  }) => {
+    await q.button("Open settings").click();
+    await test.expect(q.dialog("Settings")).toBeVisible();
+    await test.expect
+      .poll(() => isInert(q.button("Complete Task 1")))
+      .toBe(true);
+    const states = await clickAndReadPaints(q.button("Save"), "Saved");
+    // The closing dialog returns focus to its disclosure, which updates the
+    // style of the enabled page, so the next dialog disables the page after it
+    // paints too instead of updating the style twice before it paints.
+    test.expect(states).toEqual([
+      { dialog: true, inert: false },
+      { dialog: true, inert: true },
+    ]);
+    await test.expect(q.dialog("Saved")).toBeVisible();
+    await test.expect(q.dialog("Settings")).toBeHidden();
+  });
+
+  test("keeps the page disabled when the element of the modal Dialog changes", async ({
+    q,
+  }) => {
+    await q.button("Open profile").click();
+    await test.expect(q.dialog("Profile")).toBeVisible();
+    await test.expect
+      .poll(() => isInert(q.button("Complete Task 1")))
+      .toBe(true);
+    const states = await clickAndReadPaints(
+      q.button("Edit profile"),
+      "Profile",
+    );
+    // The dialog enables the page and disables it again in the same frame when
+    // its element changes, so the page doesn't lose `inert` while the dialog
+    // stays open.
+    test.expect(states).toEqual([
+      { dialog: true, inert: true },
+      { dialog: true, inert: true },
+    ]);
+    await test.expect(q.textbox("Bio")).toBeFocused();
+  });
+});

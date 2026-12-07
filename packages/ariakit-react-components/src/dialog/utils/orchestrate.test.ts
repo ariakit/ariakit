@@ -1,3 +1,4 @@
+import { afterPaint } from "@ariakit/utils";
 import { afterEach, expect, test } from "vitest";
 import {
   addOpenDialog,
@@ -25,14 +26,29 @@ import {
   walkTreeOutside,
 } from "./walk-tree-outside.ts";
 
-afterEach(() => {
+afterEach(async () => {
   document.body.innerHTML = "";
+  // The modal walks keep pending elements and the dialogs that enabled elements
+  // until the next frames, so the next test starts without them.
+  await waitForPaint();
 });
 
 function getElement(id: string) {
   const element = document.getElementById(id);
   if (!element) throw new Error(`Element not found: ${id}`);
   return element;
+}
+
+function isDisabled(element: HTMLElement) {
+  if (supportsInert()) {
+    return element.inert;
+  }
+  return element.getAttribute("aria-hidden") === "true";
+}
+
+// The first modal walk disables the elements after the next paint.
+function waitForPaint() {
+  return new Promise<void>((resolve) => afterPaint(resolve));
 }
 
 function getWalkedElementIds(id: string, elements: Array<Element | null>) {
@@ -419,7 +435,7 @@ test("markTreeOutside restores previous marks after nested cleanup", () => {
   expect(isElementMarked(outside, "two")).toBe(false);
 });
 
-test("markAndDisableTreeOutside skips focus traps and restores disabled elements", () => {
+test("markAndDisableTreeOutside skips focus traps and restores disabled elements", async () => {
   document.body.innerHTML = `
     <div id="root">
       <div id="dialog"></div>
@@ -439,6 +455,9 @@ test("markAndDisableTreeOutside skips focus traps and restores disabled elements
   expect(isElementMarked(outside, "dialog")).toBe(true);
   // Focus traps are marked as outside the dialog, but not disabled.
   expect(isElementMarked(focusTrap, "dialog")).toBe(true);
+  expect(isDisabled(outside)).toBe(false);
+
+  await waitForPaint();
 
   if (supportsInert()) {
     expect(outside.inert).toBe(true);
@@ -464,7 +483,7 @@ test("markAndDisableTreeOutside skips focus traps and restores disabled elements
 });
 
 // https://github.com/ariakit/ariakit/issues/7697
-test("markAndDisableTreeOutside keeps disabled elements between walks", () => {
+test("markAndDisableTreeOutside keeps disabled elements between walks", async () => {
   document.body.innerHTML = `
     <div id="root">
       <div id="dialog"></div>
@@ -484,14 +503,8 @@ test("markAndDisableTreeOutside keeps disabled elements between walks", () => {
   const nested = getElement("nested");
   const nestedSibling = getElement("nested-sibling");
 
-  const isDisabled = (element: HTMLElement) => {
-    if (supportsInert()) {
-      return element.inert;
-    }
-    return element.getAttribute("aria-hidden") === "true";
-  };
-
   const tree = markAndDisableTreeOutside("dialog", [dialog]);
+  await waitForPaint();
 
   expect(isDisabled(outside)).toBe(true);
   expect(isDisabled(container)).toBe(true);
@@ -531,8 +544,75 @@ test("markAndDisableTreeOutside keeps disabled elements between walks", () => {
   expect(isElementMarked(container, "dialog")).toBe(false);
 });
 
+test("markAndDisableTreeOutside keeps the pending elements when the dialog walks again before the paint", async () => {
+  document.body.innerHTML = `
+    <div id="root">
+      <div id="dialog"></div>
+      <section id="outside"></section>
+      <section id="container">
+        <div id="nested"></div>
+        <div id="nested-sibling"></div>
+      </section>
+    </div>
+  `;
+
+  const dialog = getElement("dialog");
+  const outside = getElement("outside");
+  const container = getElement("container");
+  const nested = getElement("nested");
+  const nestedSibling = getElement("nested-sibling");
+
+  const tree = markAndDisableTreeOutside("dialog", [dialog]);
+  // The nested dialog makes its container part of the modal context before the
+  // paint.
+  const nestedTree = markAndDisableTreeOutside(
+    "dialog",
+    [dialog, nested],
+    tree,
+  );
+
+  expect(isDisabled(outside)).toBe(false);
+  expect(isDisabled(nestedSibling)).toBe(false);
+
+  await waitForPaint();
+
+  expect(isDisabled(outside)).toBe(true);
+  expect(isDisabled(container)).toBe(false);
+  expect(isDisabled(nestedSibling)).toBe(true);
+
+  restoreCleanups(nestedTree);
+
+  expect(isDisabled(outside)).toBe(false);
+  expect(isDisabled(nestedSibling)).toBe(false);
+});
+
+test("markAndDisableTreeOutside doesn't disable the elements that the dialog restores before the paint", async () => {
+  document.body.innerHTML = `
+    <div id="root">
+      <div id="dialog"></div>
+      <section id="outside"></section>
+    </div>
+  `;
+
+  const dialog = getElement("dialog");
+  const outside = getElement("outside");
+
+  const tree = markAndDisableTreeOutside("dialog", [dialog]);
+  restoreCleanups(tree);
+  // A key press before the paint applies the pending elements at once, so it
+  // must not apply the restored ones.
+  document.dispatchEvent(new KeyboardEvent("keydown", { key: "Tab" }));
+
+  expect(isDisabled(outside)).toBe(false);
+  expect(isElementMarked(outside, "dialog")).toBe(false);
+
+  await waitForPaint();
+
+  expect(isDisabled(outside)).toBe(false);
+});
+
 // https://github.com/ariakit/ariakit/issues/7697
-test("markAndDisableTreeOutside disables tabbable elements again without inert", () => {
+test("markAndDisableTreeOutside disables tabbable elements again without inert", async () => {
   const inert = Object.getOwnPropertyDescriptor(HTMLElement.prototype, "inert");
   if (!inert) throw new Error("The test environment does not support inert");
   // @ts-expect-error Remove inert to exercise the fallback.
@@ -560,6 +640,7 @@ test("markAndDisableTreeOutside disables tabbable elements again without inert",
     const outside = getElement("outside");
 
     const tree = markAndDisableTreeOutside("dialog", [dialog]);
+    await waitForPaint();
 
     expect(container.getAttribute("aria-hidden")).toBe("true");
     expect(button.getAttribute("tabindex")).toBe("-1");
