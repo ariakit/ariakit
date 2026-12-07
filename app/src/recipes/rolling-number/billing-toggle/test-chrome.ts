@@ -37,17 +37,17 @@ withFramework(import.meta.dirname, async ({ test }) => {
     // The hidden text layer of each price is not in the inner text.
     await test
       .expect(prices)
-      .toHaveText(["$12", "$29"], { useInnerText: true });
+      .toHaveText(["$12", "$28"], { useInnerText: true });
     await pauseRolls(page.locator("ul"), 1);
     test.expect(await getShownDigits(starter)).toBe("12");
-    test.expect(await getShownDigits(team)).toBe("29");
+    test.expect(await getShownDigits(team)).toBe("28");
     await q.radio("Monthly").click();
     await test
       .expect(prices)
-      .toHaveText(["$15", "$36"], { useInnerText: true });
+      .toHaveText(["$15", "$35"], { useInnerText: true });
     await pauseRolls(page.locator("ul"), 1);
     test.expect(await getShownDigits(starter)).toBe("15");
-    test.expect(await getShownDigits(team)).toBe("36");
+    test.expect(await getShownDigits(team)).toBe("35");
   });
 
   test("starts the rolls at once in both directions", async ({ page, q }) => {

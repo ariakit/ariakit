@@ -33,9 +33,9 @@ Parts that show or leave, such as a new digit or a unit, grow and shrink in widt
 The first render shows the value at rest, so the server HTML has no motion. Only a new value needs JavaScript. The Billing Toggle Without JavaScript example has no state: `getRollingNumberParts` formats both prices, `getRollingPositions` returns where each digit rolls, and the `rollingNumber` style recipes render the parts. Each digit gets a `$position` that reads a `--yearly` flag, and a `:has()` class on the element around the plans sets the flag from the checked radio. So the prices roll before the page hydrates, and the same code works in a Server Component. Both prices must have the same parts.
 
 ```tsx
-const monthly = getRollingNumberParts(36, { format: usd });
-const yearly = getRollingNumberParts(29, { format: usd });
-const positions = getRollingPositions(monthly, yearly); // { i1: 2, i0: -1 }
+const monthly = getRollingNumberParts(35, { format: usd });
+const yearly = getRollingNumberParts(28, { format: usd });
+const positions = getRollingPositions(monthly, yearly); // { i1: 2, i0: -2 }
 ```
 
 ## Accessibility

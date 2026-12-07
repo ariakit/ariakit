@@ -46,8 +46,8 @@ const plans = [
     name: "Team",
     description: "For teams that ship every week.",
     Icon: UsersIcon,
-    monthly: 36,
-    yearly: 29,
+    monthly: 35,
+    yearly: 28,
   },
 ];
 
