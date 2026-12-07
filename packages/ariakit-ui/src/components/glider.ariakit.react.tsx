@@ -285,11 +285,17 @@ function isOnPath(from: ItemRect, to: ItemRect, rect: ItemRect) {
 }
 
 /**
- * Whether an element paints a surface that hides what is behind it. A gradient
- * counts as a surface.
+ * Whether an element, or one of its pseudo-elements with `pseudoElement`,
+ * paints a surface that hides what is behind it. A gradient counts as a
+ * surface.
  */
-function hasOpaqueSurface(element: HTMLElement) {
-  const style = getWindow(element).getComputedStyle(element);
+function hasOpaqueSurface(element: HTMLElement, pseudoElement?: string) {
+  const style = getWindow(element).getComputedStyle(element, pseudoElement);
+  if (pseudoElement) {
+    // A pseudo-element without content or display doesn't exist.
+    if (style.content === "none") return false;
+    if (style.display === "none") return false;
+  }
   if (style.backgroundImage !== "none") return true;
   const color = style.backgroundColor;
   if (color === "transparent") return false;
@@ -301,20 +307,39 @@ function hasOpaqueSurface(element: HTMLElement) {
   return true;
 }
 
-/** Makes an element show a state, whatever the state of its source. */
-function forceState(element: HTMLElement, state: GliderState) {
+/**
+ * Whether an item paints a surface that its mask doesn't hide. The mask hides
+ * the content of the item, but not its own box or its pseudo-elements, such as
+ * the focus surface of a folder tab.
+ */
+function hasOwnSurface(element: HTMLElement) {
+  if (hasOpaqueSurface(element)) return true;
+  if (hasOpaqueSurface(element, "::before")) return true;
+  return hasOpaqueSurface(element, "::after");
+}
+
+/**
+ * Makes an element show a state, whatever the state of its source. With
+ * `selected`, it also shows the selected state, such as a copy of the selected
+ * item in the hover state.
+ */
+function forceState(
+  element: HTMLElement,
+  state: GliderState,
+  selected = state === "selected",
+) {
   for (const attribute of stateAttributes) {
     element.removeAttribute(attribute);
   }
   element.classList.toggle("ui-hovered", state === "hover");
-  if (state === "selected") {
+  if (selected) {
     element.setAttribute("data-selected", "true");
   }
   // A checked input in a label selects the label, and a second checked radio
   // with the same name would uncheck the real one. A copy that shows another
   // checked state than its item has no value, so a :has() rule around the group
   // on the value and the checked state of an input reads only the item.
-  const checked = state === "selected";
+  const checked = selected;
   for (const input of element.querySelectorAll("input")) {
     // The copy has the checked state of its item until this loop changes it.
     const changesState = input.checked !== checked;
@@ -337,11 +362,21 @@ function hasStyle(node: Element): node is HTMLElement | SVGElement {
 }
 
 interface CreateCopyParams {
-  /** The item to copy. It must be in the state of the copy. */
+  /**
+   * The item to copy. It must be in the state of the copy when that state
+   * changes the values that the copy takes from it, such as the weight of a
+   * selected tab.
+   */
   element: HTMLElement;
   /** The place and the size of the copy. */
   rect: ItemRect;
   state: GliderState;
+  /**
+   * Whether the copy also shows the selected state, such as a copy of the
+   * selected item in the hover state. It defaults to whether `state` is
+   * `selected`.
+   */
+  selected?: boolean;
   /**
    * The item whose look the copy takes. The content of a copy in a box must fit
    * the surface of the box, which has the look of the item that the box travels
@@ -354,7 +389,13 @@ interface CreateCopyParams {
  * A copy of an item with its content, at the place of the item. The copy takes
  * from the item the values that depend on the place of the item.
  */
-function createCopy({ element, rect, state, look }: CreateCopyParams) {
+function createCopy({
+  element,
+  rect,
+  state,
+  selected,
+  look,
+}: CreateCopyParams) {
   // cloneNode keeps the element type of the source.
   const copy = element.cloneNode(true) as HTMLElement;
   if (look) {
@@ -381,7 +422,7 @@ function createCopy({ element, rect, state, look }: CreateCopyParams) {
       node.style.setProperty(property, style.getPropertyValue(property));
     }
   });
-  forceState(copy, state);
+  forceState(copy, state, selected);
   // An item can show its focus on its surface, which the box paints. Then its
   // content has the colors that fit that surface.
   if (look && isFocusVisible(look)) {
@@ -439,6 +480,8 @@ interface GliderTrack {
   shownAt: number | null;
   /** The frame request that sets `shownAt`. */
   shownRequest: number;
+  /** The timeout that ends a travel that sends no transitionend event. */
+  travelTimeout: number;
 }
 
 function createTrack(root: HTMLElement, state: GliderState) {
@@ -457,8 +500,34 @@ function createTrack(root: HTMLElement, state: GliderState) {
     key: null,
     shownAt: null,
     shownRequest: 0,
+    travelTimeout: 0,
   };
   return track;
+}
+
+/**
+ * Adds a window that travels with the box of a track. Returns the window and
+ * the layer in it that holds the copies of the items.
+ */
+function createWindow(track: GliderTrack) {
+  const element = createElement(track.element, gliderWindowClass);
+  const layer = createElement(element, gliderLayerClass);
+  track.movers.push(element, layer);
+  return { element, layer };
+}
+
+/**
+ * Creates the hover track with the parts that show the items under its box in
+ * the hover state while the box travels: a layer for idle copies of the items
+ * behind the box, which covers them, and a window for copies in the hover
+ * state.
+ */
+function createHoverTrack(root: HTMLElement) {
+  const track = createTrack(root, "hover");
+  // The layer sits behind the box even for copies with a z-index of their own,
+  // such as tabs.
+  const idleLayer = createElement(track.element, gliderIdleLayerClass);
+  return { track, idleLayer, ...createWindow(track) };
 }
 
 function hideTrack(track: GliderTrack) {
@@ -760,19 +829,15 @@ function createGlider({ root, group, ...variants }: GliderOptions) {
     createElement(root, gliderScaleClass),
     gliderScaleProbeClass,
   );
-  // Paint order: the hover box, the idle copy of the item that the selected box
-  // travels to, then the selected box and its window.
-  const hoverTrack = hover ? createTrack(root, "hover") : null;
+  // Paint order: the idle copies of the items that the hover box travels over,
+  // the hover box and its window, the idle copy of the item that the selected
+  // box travels to, then the selected box and its window.
+  const hoverParts = hover ? createHoverTrack(root) : null;
+  const hoverTrack = hoverParts?.track ?? null;
   const idleLayer = createElement(root, gliderIdleLayerClass);
   const selectedTrack = createTrack(root, "selected");
-  const selectedWindow = createElement(
-    selectedTrack.element,
-    gliderWindowClass,
-  );
-  const selectedLayer = createElement(selectedWindow, gliderLayerClass);
-  // The window and its layer travel with the box.
-  selectedTrack.movers.push(selectedWindow, selectedLayer);
-  const selectedMover = selectedTrack.mover;
+  const { element: selectedWindow, layer: selectedLayer } =
+    createWindow(selectedTrack);
   // The elements around the group that follow the selected box.
   const scope = getScope(group);
   const scopeFollowers = new Set<HTMLElement>();
@@ -785,9 +850,11 @@ function createGlider({ root, group, ...variants }: GliderOptions) {
   let maskedItem: HTMLElement | null = null;
   // The path that the copies show, with the places of its items.
   let copiedPath: CopiedPath | null = null;
+  // The items that the hover box travels over. Their copies show their content
+  // until the box stops.
+  let hoverMaskedItems: HTMLElement[] = [];
   // Whether items entered or left in the last sync.
   let settling = false;
-  let travelTimeout = 0;
   let groupWidth = 0;
   let groupHeight = 0;
   let groupPadding = "";
@@ -828,8 +895,25 @@ function createGlider({ root, group, ...variants }: GliderOptions) {
   };
 
   const endTravel = () => {
-    view.clearTimeout(travelTimeout);
+    view.clearTimeout(selectedTrack.travelTimeout);
     removeCopies();
+  };
+
+  // Without copies, the items that the hover box travels over show their own
+  // content again. A sync ends the hover copies before the selected box starts
+  // a travel, and they leave out the item that the selected box travels to, so
+  // the two boxes never mask the same item.
+  const endHoverTravel = () => {
+    if (!hoverParts) return;
+    view.clearTimeout(hoverParts.track.travelTimeout);
+    if (!hoverMaskedItems.length) return;
+    hoverParts.idleLayer.replaceChildren();
+    hoverParts.layer.replaceChildren();
+    for (const element of hoverMaskedItems) {
+      element.removeAttribute("data-glider-masked");
+    }
+    hoverMaskedItems = [];
+    dropOwnMutations();
   };
 
   // The items that the box covers on its way, with their places.
@@ -927,20 +1011,74 @@ function createGlider({ root, group, ...variants }: GliderOptions) {
   // that a new place for the box interrupts. The box can still move when the
   // timeout comes, because the item can change its place during the travel, so
   // the timeout waits for that move.
-  const waitForTravelEnd = () => {
-    const duration = getTransitionTime(selectedMover);
-    travelTimeout = view.setTimeout(() => {
-      if (selectedMover.getAnimations().length) {
-        waitForTravelEnd();
+  const waitForTravelEnd = (track: GliderTrack, onEnd: () => void) => {
+    const duration = getTransitionTime(track.mover);
+    track.travelTimeout = view.setTimeout(() => {
+      if (track.mover.getAnimations().length) {
+        waitForTravelEnd(track, onEnd);
         return;
       }
-      endTravel();
+      onEnd();
     }, duration + 100);
   };
 
   const startTravel = (from: ItemRect, target: HTMLElement, to: ItemRect) => {
-    waitForTravelEnd();
+    waitForTravelEnd(selectedTrack, endTravel);
     showCopies(from, target, to);
+  };
+
+  // The hover box stays behind the items, so the selected box can paint over
+  // it. While it travels, the items under its way hide their content, idle
+  // copies of the items show it behind the box, and the window of the box shows
+  // copies in the hover state. So the content of an item changes state at the
+  // edge of the box, as with the selected box.
+  const showHoverCopies = (from: ItemRect, target: HTMLElement) => {
+    if (!hoverParts) return;
+    const { track } = hoverParts;
+    // A box that shows what is behind it can't cover the idle copies, and a box
+    // that fades in shows them too.
+    if (!hasOpaqueSurface(track.box)) return;
+    if (view.getComputedStyle(track.element).opacity !== "1") return;
+    // The selected box paints over the hover box and its copies, so the item
+    // under an opaque selected box keeps its own content.
+    const coveredItem = hasOpaqueSurface(selectedTrack.box)
+      ? selectedItem
+      : null;
+    const to = getRect(scaleProbe, target);
+    const items: HTMLElement[] = [];
+    const idleCopies: HTMLElement[] = [];
+    const hoverCopies: HTMLElement[] = [];
+    for (const [element, rect] of getPath(from, to)) {
+      if (element === coveredItem) continue;
+      // The idle copy of the item that the selected box travels to already
+      // shows the hover state of that item.
+      if (element === maskedItem) continue;
+      // An item that paints its own surface, such as the fill of a focused tab,
+      // covers the copies behind it.
+      if (hasOwnSurface(element)) continue;
+      // The copies keep the selected state of their item, which the hover box
+      // doesn't paint.
+      const selected = element.matches(selectedSelector);
+      items.push(element);
+      idleCopies.push(createCopy({ element, rect, state: "idle", selected }));
+      hoverCopies.push(
+        createCopy({ element, rect, state: "hover", selected, look: target }),
+      );
+    }
+    if (!items.length) return;
+    // These read styles before the writes below change any, so they don't flush
+    // the style.
+    const borderRadius = view.getComputedStyle(target).borderRadius;
+    waitForTravelEnd(track, endHoverTravel);
+    // The window has the corners of the box, which has the corners of the item.
+    hoverParts.element.style.borderRadius = borderRadius;
+    hoverParts.idleLayer.replaceChildren(...idleCopies);
+    hoverParts.layer.replaceChildren(...hoverCopies);
+    for (const element of items) {
+      element.setAttribute("data-glider-masked", "");
+    }
+    hoverMaskedItems = items;
+    dropOwnMutations();
   };
 
   // The elements of nested scopes follow their own gliders.
@@ -958,25 +1096,43 @@ function createGlider({ root, group, ...variants }: GliderOptions) {
     selectedTrack.followers = [selectedTrack.box, ...followers];
   };
 
+  /** Places the hover box on the hovered item. Returns whether it moved. */
   const showHover = (animated: boolean) => {
-    if (!hoverTrack) return;
+    if (!hoverTrack) return false;
     // Like the selected box, the hover box goes to its item at once while the
     // items settle.
     if (!settling) {
       endInstant(hoverTrack);
     }
     if (!hoveredItem) {
+      endHoverTravel();
       hideTrack(hoverTrack);
-      return;
+      return false;
     }
     const rect = getRect(scaleProbe, hoveredItem);
-    moveTrack({
+    return moveTrack({
       track: hoverTrack,
       target: hoveredItem,
       rect,
       animated: animated && !settling,
       settling,
     });
+  };
+
+  // The hover box travels from where it shows to the hovered item. A box that
+  // was hidden goes to the item at once.
+  const travelHover = () => {
+    if (!hoverTrack) return;
+    endHoverTravel();
+    const shown = hoverTrack.key != null && !settling;
+    const from = shown
+      ? readShown(hoverTrack, () => getRect(scaleProbe, hoverTrack.box))
+      : null;
+    const moved = showHover(true);
+    if (!moved) return;
+    if (!from) return;
+    if (!hoveredItem) return;
+    showHoverCopies(from, hoveredItem);
   };
 
   // In a row with the ui-glider-row class, the followers also know how far the
@@ -1006,9 +1162,13 @@ function createGlider({ root, group, ...variants }: GliderOptions) {
 
   /**
    * Places the boxes on their items. A sync for a resize only, with no change
-   * of the items, keeps the copies when their items keep their places.
+   * of the items, keeps the copies of the selected box when their items keep
+   * their places. The copies of the hover box end on each sync.
    */
   const sync = (animated: boolean, resizeOnly = false) => {
+    // The hover copies show the items as they were before the sync, and the
+    // selected box can start a travel that masks an item.
+    endHoverTravel();
     // The framework can write the class attribute of the group in any update.
     addGroupClasses();
     const items = getItems(group, root);
@@ -1190,7 +1350,8 @@ function createGlider({ root, group, ...variants }: GliderOptions) {
   // A text change matters only to the copies, which exist during a travel.
   const needsSync = (record: MutationRecord) => {
     if (root.contains(record.target)) return false;
-    return record.type !== "characterData" || !!maskedItem;
+    if (record.type !== "characterData") return true;
+    return !!maskedItem || hoverMaskedItems.length > 0;
   };
   const mutationObserver = new view.MutationObserver((records) => {
     if (!records.some(needsSync)) return;
@@ -1209,15 +1370,22 @@ function createGlider({ root, group, ...variants }: GliderOptions) {
     subtree: true,
   });
 
-  const onTransitionEnd = (event: TransitionEvent) => {
-    if (event.target !== selectedMover) return;
-    if (!isTravelProperty(event.propertyName)) return;
-    // The properties of the mover can end at different times. For example, a
-    // width transition that reverses takes less time than the move.
-    if (selectedMover.getAnimations().length) return;
-    endTravel();
+  // Ends the travel of a track when its mover stops.
+  const endTravelOnStop = (track: GliderTrack, onEnd: () => void) => {
+    const { mover } = track;
+    mover.addEventListener("transitionend", (event) => {
+      if (event.target !== mover) return;
+      if (!isTravelProperty(event.propertyName)) return;
+      // The properties of the mover can end at different times. For example, a
+      // width transition that reverses takes less time than the move.
+      if (mover.getAnimations().length) return;
+      onEnd();
+    });
   };
-  selectedMover.addEventListener("transitionend", onTransitionEnd);
+  endTravelOnStop(selectedTrack, endTravel);
+  if (hoverTrack) {
+    endTravelOnStop(hoverTrack, endHoverTravel);
+  }
 
   // The idle copy stands for the item that the box travels to, so it shows the
   // hover state only while the pointer is over that item.
@@ -1242,7 +1410,7 @@ function createGlider({ root, group, ...variants }: GliderOptions) {
     const next = element.matches(disabledSelector) ? null : element;
     if (next === hoveredItem) return;
     hoveredItem = next;
-    showHover(true);
+    travelHover();
   };
   const onPointerLeave = () => {
     syncMaskedHover();
@@ -1278,6 +1446,7 @@ function createGlider({ root, group, ...variants }: GliderOptions) {
     rowObserver.disconnect();
     rowMutationObserver.disconnect();
     endTravel();
+    endHoverTravel();
     group.removeEventListener("pointerover", onPointerOver);
     group.removeEventListener("pointerleave", onPointerLeave);
     group.removeEventListener("change", scheduleSync);
@@ -1319,10 +1488,12 @@ export interface GliderProps
  * state. After hydration, it copies the box of the selected item into a
  * separate element that travels to the next selected item. While the box
  * travels, the content of the items under it shows in the selected state, so
- * text, icons, and badges change at the edge of the box. While an item enters
- * or leaves, such as a tab that grows in or one that closes, the boxes go to
- * their items at once and change with them. It stays off with forced colors and
- * with reduced motion. To change the travel time, set `--glider-duration` on an
+ * text, icons, and badges change at the edge of the box. With `$hover`, a
+ * second box follows the hovered item, and the content of the items under it
+ * shows in the hover state in the same way. While an item enters or leaves,
+ * such as a tab that grows in or one that closes, the boxes go to their items
+ * at once and change with them. It stays off with forced colors and with
+ * reduced motion. To change the travel time, set `--glider-duration` on an
  * element around the group, so other parts that follow the box, such as the
  * panel of folder tabs, take the same time.
  * @example

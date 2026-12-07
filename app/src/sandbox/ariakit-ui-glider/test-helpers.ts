@@ -24,6 +24,21 @@ export function getBoxOffset(item: Locator) {
 }
 
 /**
+ * Returns the opacity of the track of the hover box in the group of an item, or
+ * null without a hover box. The hover box fades in when the pointer enters the
+ * group, and the glider copies the items only under a box that is fully shown.
+ */
+export function getHoverBoxOpacity(item: Locator) {
+  return item.evaluate((element) => {
+    const group = element.closest(".ui-glider-group");
+    const box = group?.querySelector(".ui-glider-box.ui-hovered");
+    const track = box?.closest(".ui-glider-track");
+    if (!track) return null;
+    return getComputedStyle(track).opacity;
+  });
+}
+
+/**
  * Returns the control of an item, such as the label of a radio. The glider
  * masks it while the box travels to it, and copies it into the box.
  */
