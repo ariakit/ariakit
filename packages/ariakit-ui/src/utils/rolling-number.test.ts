@@ -56,3 +56,14 @@ test("rolls numbers by the change of the absolute value", () => {
   expect(getPosition(0.09, 0.9, "f0")).toBe(9);
   expect(getPosition("0.9", "1e-1", "f0")).toBe(1);
 });
+
+test("compares values that differ only in trailing zeros as equal", () => {
+  const from = getRollingNumberParts("1.50", { locales: "en-US" });
+  const to = getRollingNumberParts("1.5", {
+    locales: "en-US",
+    format: { maximumFractionDigits: 0 },
+  });
+  // 1.50 and 1.5 are equal, so 1 takes the shorter way up to 2.
+  expect(to.text).toBe("2");
+  expect(getRollingPositions(from, to)).toEqual({ i0: 2 });
+});

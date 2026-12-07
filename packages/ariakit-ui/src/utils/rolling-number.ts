@@ -247,7 +247,13 @@ function getMagnitude(value: RollingNumberValue): Magnitude | null {
   if (first < 0) {
     return { digits: "", exponent: 0 };
   }
-  const digits = allDigits.slice(first).replace(/0+$/, "");
+  // A loop finds the last significant digit in linear time, where a pattern for
+  // trailing zeros backtracks on long runs of zeros.
+  let last = allDigits.length - 1;
+  while (allDigits[last] === "0") {
+    last -= 1;
+  }
+  const digits = allDigits.slice(first, last + 1);
   return { digits, exponent: whole.length - first + Number(exponent) };
 }
 
