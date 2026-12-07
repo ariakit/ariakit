@@ -369,7 +369,9 @@ export interface RollingNumberProps
    * value grows and down when it shrinks. Set `1` or `-1` to roll one way, such
    * as `-1` for a countdown, or pass a function that returns the trend of a
    * change: positive for up, negative for down, and `0` for the shorter way
-   * around.
+   * around. The function gets the values as numbers, so values beyond `Number`
+   * precision can compare as equal. For those, compare the values yourself and
+   * pass `1` or `-1`.
    */
   trend?: 1 | -1 | ((previous: number, next: number) => number);
   /**
