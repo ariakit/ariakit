@@ -1,4 +1,12 @@
-import { contains, getAllTabbableIn, chain, noop } from "@ariakit/utils";
+import {
+  afterPaint,
+  beforePaint,
+  contains,
+  getAllTabbableIn,
+  getDocument,
+  chain,
+  noop,
+} from "@ariakit/utils";
 import { isHiddenDismiss } from "./__is-hidden-dismiss.ts";
 import { hideElementFromAccessibilityTree } from "./disable-accessibility-tree-outside.ts";
 import { isBackdrop } from "./is-backdrop.ts";
@@ -55,18 +63,152 @@ export function disableTree(
   );
 }
 
+// The cleanups of the modal dialogs that disable elements. A dialog that
+// restores its cleanups empties them, so empty ones don't count.
+const disablingWalks = new Set<Cleanups>();
+// The elements to disable after the next paint, in the order of the walks.
+const pendingDisables = new Set<() => void>();
+let cancelPaint: (() => void) | null = null;
+// The documents that listen to input while elements wait for the paint, with
+// the function that removes their listeners.
+const inputDocuments = new Map<Document, () => void>();
+// The ids of the dialogs that enabled elements in this frame.
+const dialogsEnabledInThisFrame = new Set<string>();
+
+function hasOtherDisablingWalk(previousCleanups?: Cleanups) {
+  for (const cleanups of disablingWalks) {
+    if (!cleanups.size) {
+      disablingWalks.delete(cleanups);
+      continue;
+    }
+    if (cleanups === previousCleanups) continue;
+    return true;
+  }
+  return false;
+}
+
+function cancelScheduledDisables() {
+  cancelPaint?.();
+  cancelPaint = null;
+  for (const removeListeners of inputDocuments.values()) {
+    removeListeners();
+  }
+  inputDocuments.clear();
+}
+
+function flushPendingDisables() {
+  cancelScheduledDisables();
+  for (const disable of pendingDisables) {
+    pendingDisables.delete(disable);
+    disable();
+  }
+}
+
+// Input that arrives before the paint, such as a Tab press queued while the
+// dialog opened, must find the elements already disabled. The documents of all
+// the walked elements listen, because a key press in any of them, such as in a
+// frame with a persistent element, can move focus to an element that waits for
+// the paint. The window of a frame isn't stored, because it throws when the
+// frame navigates to another origin.
+function listenToInput(doc: Document) {
+  if (inputDocuments.has(doc)) return;
+  const types = ["keydown", "pointerdown"] as const;
+  for (const type of types) {
+    doc.addEventListener(type, flushPendingDisables, true);
+  }
+  inputDocuments.set(doc, () => {
+    for (const type of types) {
+      doc.removeEventListener(type, flushPendingDisables, true);
+    }
+  });
+}
+
+function addPendingDisable(disable: () => void) {
+  pendingDisables.add(disable);
+  if (!cancelPaint) {
+    cancelPaint = afterPaint(flushPendingDisables);
+  }
+}
+
+function addDialogEnabledInThisFrame(id: string) {
+  if (!dialogsEnabledInThisFrame.size) {
+    beforePaint(() => dialogsEnabledInThisFrame.clear());
+  }
+  dialogsEnabledInThisFrame.add(id);
+}
+
+// Each `inert` change invalidates the style of the whole subtree, which can
+// take a large part of the time to open a modal dialog on a large page. Only
+// the dialog that disables the page first defers it until after the next paint,
+// so the dialog shows before the page updates its style.
+function canDeferDisable(id: string, previousCleanups?: Cleanups) {
+  // Other modal dialogs disable elements in the same order as before, so the
+  // disabled elements of one dialog never wait for the next paint while another
+  // dialog walks the tree.
+  if (hasOtherDisablingWalk(previousCleanups)) return false;
+  // The next walks of the dialog change only parts of the page once it's
+  // disabled, which is cheap.
+  if (previousCleanups?.size && !pendingDisables.size) return false;
+  // A dialog that enabled elements in this frame and walks again with the same
+  // id, such as when its element or snapshot key changes, disables them again
+  // at once, so the page doesn't lose `inert` while the dialog stays open. A
+  // dialog that replaces another one defers, because the other one usually
+  // moves focus on close, which updates the style of the enabled page anyway.
+  if (dialogsEnabledInThisFrame.has(id)) return false;
+  return true;
+}
+
+interface DisableTreeOutsideParams {
+  id: string;
+  element: Element;
+  elements: Elements;
+  defer: boolean;
+}
+
+function disableTreeOutside({
+  id,
+  element,
+  elements,
+  defer,
+}: DisableTreeOutsideParams) {
+  let restore: (() => void) | undefined;
+  const disable = () => {
+    restore = disableTree(element, elements);
+  };
+  if (defer) {
+    addPendingDisable(disable);
+  } else {
+    disable();
+  }
+  return () => {
+    if (pendingDisables.delete(disable)) {
+      if (!pendingDisables.size) {
+        cancelScheduledDisables();
+      }
+      return;
+    }
+    if (!restore) return;
+    restore();
+    addDialogEnabledInThisFrame(id);
+  };
+}
+
 interface AddDisabledElementCleanupParams {
   walk: CleanupWalk;
+  id: string;
   element: Element;
   elements: Elements;
   ids: Ids;
+  defer: boolean;
 }
 
 function addDisabledElementCleanup({
   walk,
+  id,
   element,
   elements,
   ids,
+  defer,
 }: AddDisabledElementCleanupParams) {
   if (isBackdrop(element, ...ids)) return;
   // Ignore focus trap elements connected to any of the dialog elements. See
@@ -84,7 +226,7 @@ function addDisabledElementCleanup({
     walk,
     element,
     kind: "disable",
-    setup: () => disableTree(element, elements),
+    setup: () => disableTreeOutside({ id, element, elements, defer }),
   });
 }
 
@@ -114,6 +256,9 @@ function addRoleNoneCleanup(
 // Each `inert` change invalidates the style of the whole subtree, so restoring
 // and disabling the same elements again is expensive on large pages.
 // https://github.com/ariakit/ariakit/issues/7697
+//
+// The marks are set at once. The elements are disabled after the next paint
+// when `canDeferDisable` allows it and the walk finds a backdrop.
 export function markAndDisableTreeOutside(
   id: string,
   elements: Elements,
@@ -125,15 +270,23 @@ export function markAndDisableTreeOutside(
   if (previousCleanups && !supportsInert()) {
     restoreCleanups(previousCleanups);
   }
+  const defer = canDeferDisable(id, previousCleanups);
+  if (!defer) {
+    flushPendingDisables();
+  }
   const walk = startCleanupWalk(previousCleanups);
   const ids = elements.map((el) => el?.id);
+  let hasBackdrop = false;
 
   walkTreeOutside(
     id,
     elements,
     (element) => {
+      if (isBackdrop(element, ...ids)) {
+        hasBackdrop = true;
+      }
       addElementMarkCleanup({ walk, element, id, ids });
-      addDisabledElementCleanup({ walk, element, elements, ids });
+      addDisabledElementCleanup({ walk, id, element, elements, ids, defer });
     },
     (ancestor, element) => {
       addAncestorMarkCleanup({ walk, ancestor, element, id });
@@ -143,5 +296,22 @@ export function markAndDisableTreeOutside(
 
   // This synchronously restores the elements that are no longer outside, so
   // that they can receive focus in the same commit.
-  return finishCleanupWalk(walk);
+  const cleanups = finishCleanupWalk(walk);
+  if (previousCleanups) {
+    disablingWalks.delete(previousCleanups);
+  }
+  disablingWalks.add(cleanups);
+  // Until the paint, the backdrop keeps the pointer away from the page below
+  // it, frames included. Without a backdrop, a click could reach them, so the
+  // elements are disabled at once.
+  if (!hasBackdrop) {
+    flushPendingDisables();
+  }
+  if (pendingDisables.size) {
+    for (const element of elements) {
+      if (!element) continue;
+      listenToInput(getDocument(element));
+    }
+  }
+  return cleanups;
 }

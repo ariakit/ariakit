@@ -1,3 +1,4 @@
+import { afterPaint, getWindow } from "@ariakit/utils";
 import { afterEach, expect, test } from "vitest";
 import {
   addOpenDialog,
@@ -25,14 +26,50 @@ import {
   walkTreeOutside,
 } from "./walk-tree-outside.ts";
 
-afterEach(() => {
+afterEach(async () => {
   document.body.innerHTML = "";
+  // The modal walks keep pending elements and the dialogs that enabled elements
+  // until the next frames, so the next test starts without them.
+  await waitForPaint();
 });
 
 function getElement(id: string) {
   const element = document.getElementById(id);
   if (!element) throw new Error(`Element not found: ${id}`);
   return element;
+}
+
+function isDisabled(element: HTMLElement) {
+  if (supportsInert()) {
+    return element.inert;
+  }
+  return element.getAttribute("aria-hidden") === "true";
+}
+
+// Renders a persistent element and an element outside it in the frame.
+function renderFrameElements(frame: HTMLElement) {
+  if (!(frame instanceof HTMLIFrameElement)) {
+    throw new Error("The frame is not an iframe");
+  }
+  const frameDocument = frame.contentDocument;
+  if (!frameDocument) {
+    throw new Error("The frame has no document");
+  }
+  frameDocument.body.innerHTML = `
+    <div id="toolbar"></div>
+    <section id="frame-outside"></section>
+  `;
+  const toolbar = frameDocument.getElementById("toolbar");
+  const frameOutside = frameDocument.getElementById("frame-outside");
+  if (!toolbar || !frameOutside) {
+    throw new Error("The frame elements are missing");
+  }
+  return { toolbar, frameOutside };
+}
+
+// The first modal walk disables the elements after the next paint.
+function waitForPaint() {
+  return new Promise<void>((resolve) => afterPaint(resolve));
 }
 
 function getWalkedElementIds(id: string, elements: Array<Element | null>) {
@@ -419,10 +456,11 @@ test("markTreeOutside restores previous marks after nested cleanup", () => {
   expect(isElementMarked(outside, "two")).toBe(false);
 });
 
-test("markAndDisableTreeOutside skips focus traps and restores disabled elements", () => {
+test("markAndDisableTreeOutside skips focus traps and restores disabled elements", async () => {
   document.body.innerHTML = `
     <div id="root">
       <div id="dialog"></div>
+      <div data-backdrop="dialog"></div>
       <span id="focus-trap" data-focus-trap="dialog"></span>
       <section id="outside">
         <button id="button">Button</button>
@@ -439,6 +477,9 @@ test("markAndDisableTreeOutside skips focus traps and restores disabled elements
   expect(isElementMarked(outside, "dialog")).toBe(true);
   // Focus traps are marked as outside the dialog, but not disabled.
   expect(isElementMarked(focusTrap, "dialog")).toBe(true);
+  expect(isDisabled(outside)).toBe(false);
+
+  await waitForPaint();
 
   if (supportsInert()) {
     expect(outside.inert).toBe(true);
@@ -464,10 +505,11 @@ test("markAndDisableTreeOutside skips focus traps and restores disabled elements
 });
 
 // https://github.com/ariakit/ariakit/issues/7697
-test("markAndDisableTreeOutside keeps disabled elements between walks", () => {
+test("markAndDisableTreeOutside keeps disabled elements between walks", async () => {
   document.body.innerHTML = `
     <div id="root">
       <div id="dialog"></div>
+      <div data-backdrop="dialog"></div>
       <section id="outside">
         <button>Button</button>
       </section>
@@ -484,14 +526,8 @@ test("markAndDisableTreeOutside keeps disabled elements between walks", () => {
   const nested = getElement("nested");
   const nestedSibling = getElement("nested-sibling");
 
-  const isDisabled = (element: HTMLElement) => {
-    if (supportsInert()) {
-      return element.inert;
-    }
-    return element.getAttribute("aria-hidden") === "true";
-  };
-
   const tree = markAndDisableTreeOutside("dialog", [dialog]);
+  await waitForPaint();
 
   expect(isDisabled(outside)).toBe(true);
   expect(isDisabled(container)).toBe(true);
@@ -531,8 +567,227 @@ test("markAndDisableTreeOutside keeps disabled elements between walks", () => {
   expect(isElementMarked(container, "dialog")).toBe(false);
 });
 
+test("markAndDisableTreeOutside keeps the pending elements when the dialog walks again before the paint", async () => {
+  document.body.innerHTML = `
+    <div id="root">
+      <div id="dialog"></div>
+      <div data-backdrop="dialog"></div>
+      <section id="outside"></section>
+      <section id="container">
+        <div id="nested"></div>
+        <div id="nested-sibling"></div>
+      </section>
+    </div>
+  `;
+
+  const dialog = getElement("dialog");
+  const outside = getElement("outside");
+  const container = getElement("container");
+  const nested = getElement("nested");
+  const nestedSibling = getElement("nested-sibling");
+
+  const tree = markAndDisableTreeOutside("dialog", [dialog]);
+  // The nested dialog makes its container part of the modal context before the
+  // paint.
+  const nestedTree = markAndDisableTreeOutside(
+    "dialog",
+    [dialog, nested],
+    tree,
+  );
+
+  expect(isDisabled(outside)).toBe(false);
+  expect(isDisabled(nestedSibling)).toBe(false);
+
+  await waitForPaint();
+
+  expect(isDisabled(outside)).toBe(true);
+  expect(isDisabled(container)).toBe(false);
+  expect(isDisabled(nestedSibling)).toBe(true);
+
+  restoreCleanups(nestedTree);
+
+  expect(isDisabled(outside)).toBe(false);
+  expect(isDisabled(nestedSibling)).toBe(false);
+});
+
+test.each([
+  ["keydown", KeyboardEvent],
+  ["pointerdown", PointerEvent],
+] as const)(
+  "markAndDisableTreeOutside disables the pending elements at once on %s before the paint",
+  (type, EventConstructor) => {
+    document.body.innerHTML = `
+      <div id="root">
+        <div id="dialog"></div>
+        <div data-backdrop="dialog"></div>
+        <section id="outside"></section>
+      </div>
+    `;
+
+    const dialog = getElement("dialog");
+    const outside = getElement("outside");
+
+    const tree = markAndDisableTreeOutside("dialog", [dialog]);
+
+    expect(isDisabled(outside)).toBe(false);
+
+    dialog.dispatchEvent(new EventConstructor(type, { bubbles: true }));
+
+    expect(isDisabled(outside)).toBe(true);
+
+    restoreCleanups(tree);
+  },
+);
+
+test("markAndDisableTreeOutside disables the pending elements in a frame at once on a key press in the frame", () => {
+  document.body.innerHTML = `
+    <div id="root">
+      <div id="dialog"></div>
+      <div data-backdrop="dialog"></div>
+      <iframe id="frame"></iframe>
+    </div>
+  `;
+
+  const dialog = getElement("dialog");
+  const { toolbar, frameOutside } = renderFrameElements(getElement("frame"));
+
+  // The toolbar in the frame is a persistent element, so the walk disables the
+  // elements around it in the frame too. A key press in the frame doesn't reach
+  // the document of the dialog.
+  const tree = markAndDisableTreeOutside("dialog", [dialog, toolbar]);
+
+  expect(isDisabled(frameOutside)).toBe(false);
+
+  const FrameKeyboardEvent = getWindow(toolbar).KeyboardEvent;
+  toolbar.dispatchEvent(new FrameKeyboardEvent("keydown", { bubbles: true }));
+
+  expect(isDisabled(frameOutside)).toBe(true);
+
+  restoreCleanups(tree);
+});
+
+test("markAndDisableTreeOutside disables the pending elements in a frame at once on a key press in the document of the dialog", () => {
+  document.body.innerHTML = `
+    <div id="root">
+      <div id="dialog"></div>
+      <div data-backdrop="dialog"></div>
+      <iframe id="frame"></iframe>
+    </div>
+  `;
+
+  const dialog = getElement("dialog");
+  const frame = getElement("frame");
+  const { toolbar, frameOutside } = renderFrameElements(frame);
+
+  // The frame and the toolbar in it are persistent elements, so only the
+  // element next to the toolbar waits for the paint. A key press in the dialog,
+  // such as Shift+Tab, could move focus to it.
+  const tree = markAndDisableTreeOutside("dialog", [dialog, frame, toolbar]);
+
+  expect(isDisabled(frameOutside)).toBe(false);
+
+  dialog.dispatchEvent(new KeyboardEvent("keydown", { bubbles: true }));
+
+  expect(isDisabled(frameOutside)).toBe(true);
+
+  restoreCleanups(tree);
+});
+
+test("markAndDisableTreeOutside disables the pending elements at once on a key press in a frame without pending elements", () => {
+  document.body.innerHTML = `
+    <div id="root">
+      <div id="dialog"></div>
+      <div data-backdrop="dialog"></div>
+      <section id="outside"></section>
+      <iframe id="frame"></iframe>
+    </div>
+  `;
+
+  const dialog = getElement("dialog");
+  const outside = getElement("outside");
+  const frame = getElement("frame");
+  const { toolbar, frameOutside } = renderFrameElements(frame);
+
+  // Every element in the frame is persistent, so only the element in the
+  // document of the dialog waits for the paint. A Tab press in the frame can
+  // move focus out of it to that element.
+  const tree = markAndDisableTreeOutside("dialog", [
+    dialog,
+    frame,
+    toolbar,
+    frameOutside,
+  ]);
+
+  expect(isDisabled(outside)).toBe(false);
+
+  const FrameKeyboardEvent = getWindow(toolbar).KeyboardEvent;
+  toolbar.dispatchEvent(new FrameKeyboardEvent("keydown", { bubbles: true }));
+
+  expect(isDisabled(outside)).toBe(true);
+
+  restoreCleanups(tree);
+});
+
+test("markAndDisableTreeOutside disables the pending elements after a frame with pending elements navigates to another origin", async () => {
+  document.body.innerHTML = `
+    <div id="root">
+      <div id="dialog"></div>
+      <div data-backdrop="dialog"></div>
+      <section id="outside"></section>
+      <iframe id="frame"></iframe>
+    </div>
+  `;
+
+  const dialog = getElement("dialog");
+  const outside = getElement("outside");
+  const { toolbar } = renderFrameElements(getElement("frame"));
+
+  const tree = markAndDisableTreeOutside("dialog", [dialog, toolbar]);
+  // happy-dom can't navigate a frame to another origin. The window of such a
+  // frame throws when the page reads its members, like this.
+  Object.defineProperty(getWindow(toolbar), "removeEventListener", {
+    configurable: true,
+    get() {
+      throw new DOMException("Blocked a cross-origin frame", "SecurityError");
+    },
+  });
+  await waitForPaint();
+
+  expect(isDisabled(outside)).toBe(true);
+
+  restoreCleanups(tree);
+
+  expect(isDisabled(outside)).toBe(false);
+});
+
+test("markAndDisableTreeOutside doesn't disable the elements that the dialog restores before the paint", async () => {
+  document.body.innerHTML = `
+    <div id="root">
+      <div id="dialog"></div>
+      <div data-backdrop="dialog"></div>
+      <section id="outside"></section>
+    </div>
+  `;
+
+  const dialog = getElement("dialog");
+  const outside = getElement("outside");
+
+  const tree = markAndDisableTreeOutside("dialog", [dialog]);
+  restoreCleanups(tree);
+  // A key press before the paint applies the pending elements at once, so it
+  // must not apply the restored ones.
+  document.dispatchEvent(new KeyboardEvent("keydown", { key: "Tab" }));
+
+  expect(isDisabled(outside)).toBe(false);
+  expect(isElementMarked(outside, "dialog")).toBe(false);
+
+  await waitForPaint();
+
+  expect(isDisabled(outside)).toBe(false);
+});
+
 // https://github.com/ariakit/ariakit/issues/7697
-test("markAndDisableTreeOutside disables tabbable elements again without inert", () => {
+test("markAndDisableTreeOutside disables tabbable elements again without inert", async () => {
   const inert = Object.getOwnPropertyDescriptor(HTMLElement.prototype, "inert");
   if (!inert) throw new Error("The test environment does not support inert");
   // @ts-expect-error Remove inert to exercise the fallback.
@@ -542,6 +797,7 @@ test("markAndDisableTreeOutside disables tabbable elements again without inert",
     document.body.innerHTML = `
       <div id="root">
         <div id="dialog"></div>
+        <div data-backdrop="dialog"></div>
         <section id="outside"></section>
         <section id="container">
           <div id="nested"></div>
@@ -560,6 +816,7 @@ test("markAndDisableTreeOutside disables tabbable elements again without inert",
     const outside = getElement("outside");
 
     const tree = markAndDisableTreeOutside("dialog", [dialog]);
+    await waitForPaint();
 
     expect(container.getAttribute("aria-hidden")).toBe("true");
     expect(button.getAttribute("tabindex")).toBe("-1");
