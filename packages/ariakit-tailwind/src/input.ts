@@ -475,9 +475,11 @@ function getLayerOffsetL(nextLightness: Value, amount: Value) {
       ),
     ),
   );
-  // The offset is the amount times a direction of 1 or -1, so its absolute
-  // value is the amount's, which is shorter.
-  const offsetEnabled = fn.binary(fn.abs(amount));
+  // The direction is 0 in the middle of its ramp at the dark threshold, where a
+  // nonzero amount must still leave the lightness alone.
+  const offsetEnabled = fn.binary(
+    fn.abs(fn.mul(amount, vars.lightnessOffsetDirection)),
+  );
   return fn.add(
     nextLightness,
     fn.mul(offsetEnabled, fn.sub(resolvedDelta, delta)),
@@ -3151,11 +3153,7 @@ const outlineDirectional = fn.oklch(outlineColorAdjusted, {
 
 utility(
   "outline",
-  // Inside a layer, the element inherits these values from the nearest layer,
-  // which computes them from the same layer color. Only an outline outside
-  // every layer computes them, so an outline inside a layer skips these
-  // colors.
-  at.container.not(fn.style(vars.layerL), ...getBaseDeclarations(vars.layer)),
+  getBaseDeclarations(vars.layer),
   set.outlineColor(vars.outline),
   at.container(fn.style(vars.layerL), set(vars.outline, outlineDirectional)),
   mapLayerLightnessSteps((parentL, isDark) => [
