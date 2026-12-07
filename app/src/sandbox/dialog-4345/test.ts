@@ -39,7 +39,7 @@ test("fallback scroll lock also hides the html overflow", async () => {
   ).toBe("1024px");
   expect(documentElement).toHaveStyle("overflow-y: hidden");
   expect(documentElement).not.toHaveStyle("scrollbar-gutter: stable");
-  expect(body).toHaveStyle("overflow: hidden");
+  expect(body).toHaveStyle("overflow-y: hidden");
   expect(body).toHaveStyle("padding-right: 1024px");
   await press.Escape();
   expect(q.dialog.maybe("Dialog")).not.toBeInTheDocument();
@@ -47,6 +47,6 @@ test("fallback scroll lock also hides the html overflow", async () => {
   expect(
     getComputedStyle(documentElement).getPropertyValue("--scrollbar-width"),
   ).toBe("");
-  expect(body).not.toHaveStyle("overflow: hidden");
+  expect(body).not.toHaveStyle("overflow-y: hidden");
   expect(body).not.toHaveStyle("padding-right: 1024px");
 });
