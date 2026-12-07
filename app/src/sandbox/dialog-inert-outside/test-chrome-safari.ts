@@ -62,24 +62,39 @@ withFramework(import.meta.dirname, async ({ test }) => {
   test("shows the modal Dialog before it disables the page when it opens again", async ({
     q,
   }) => {
-    await q.button("Open filters").click();
-    await test.expect(q.dialog("Filters")).toBeVisible();
+    await q.button("Open profile").click();
+    await test.expect(q.dialog("Profile")).toBeVisible();
     await test.expect
       .poll(() => isInert(q.button("Complete Task 1")))
       .toBe(true);
-    await q.button("Apply").click();
-    await test.expect(q.dialog("Filters")).toBeHidden();
+    await q.button("Close").click();
+    await test.expect(q.dialog("Profile")).toBeHidden();
     await test.expect
       .poll(() => isInert(q.button("Complete Task 1")))
       .toBe(false);
     const states = await clickAndReadPaints(
-      q.button("Open filters"),
-      "Filters",
+      q.button("Open profile"),
+      "Profile",
     );
     // The dialog stays mounted, so it opens again with the id that enabled the
     // page when it closed, in an earlier frame.
     test.expect(states).toEqual([
       { dialog: true, inert: false },
+      { dialog: true, inert: true },
+    ]);
+  });
+
+  test("disables the page before a modal Dialog without a backdrop paints", async ({
+    q,
+  }) => {
+    const states = await clickAndReadPaints(
+      q.button("Open filters"),
+      "Filters",
+    );
+    // Without a backdrop, a click could reach the page before the paint, so the
+    // dialog disables it at once.
+    test.expect(states).toEqual([
+      { dialog: true, inert: true },
       { dialog: true, inert: true },
     ]);
   });

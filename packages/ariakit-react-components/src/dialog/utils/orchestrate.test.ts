@@ -460,6 +460,7 @@ test("markAndDisableTreeOutside skips focus traps and restores disabled elements
   document.body.innerHTML = `
     <div id="root">
       <div id="dialog"></div>
+      <div data-backdrop="dialog"></div>
       <span id="focus-trap" data-focus-trap="dialog"></span>
       <section id="outside">
         <button id="button">Button</button>
@@ -508,6 +509,7 @@ test("markAndDisableTreeOutside keeps disabled elements between walks", async ()
   document.body.innerHTML = `
     <div id="root">
       <div id="dialog"></div>
+      <div data-backdrop="dialog"></div>
       <section id="outside">
         <button>Button</button>
       </section>
@@ -569,6 +571,7 @@ test("markAndDisableTreeOutside keeps the pending elements when the dialog walks
   document.body.innerHTML = `
     <div id="root">
       <div id="dialog"></div>
+      <div data-backdrop="dialog"></div>
       <section id="outside"></section>
       <section id="container">
         <div id="nested"></div>
@@ -616,6 +619,7 @@ test.each([
     document.body.innerHTML = `
       <div id="root">
         <div id="dialog"></div>
+        <div data-backdrop="dialog"></div>
         <section id="outside"></section>
       </div>
     `;
@@ -639,6 +643,7 @@ test("markAndDisableTreeOutside disables the pending elements in a frame at once
   document.body.innerHTML = `
     <div id="root">
       <div id="dialog"></div>
+      <div data-backdrop="dialog"></div>
       <iframe id="frame"></iframe>
     </div>
   `;
@@ -665,6 +670,7 @@ test("markAndDisableTreeOutside disables the pending elements in a frame at once
   document.body.innerHTML = `
     <div id="root">
       <div id="dialog"></div>
+      <div data-backdrop="dialog"></div>
       <iframe id="frame"></iframe>
     </div>
   `;
@@ -691,6 +697,7 @@ test("markAndDisableTreeOutside disables the pending elements at once on a key p
   document.body.innerHTML = `
     <div id="root">
       <div id="dialog"></div>
+      <div data-backdrop="dialog"></div>
       <section id="outside"></section>
       <iframe id="frame"></iframe>
     </div>
@@ -725,6 +732,7 @@ test("markAndDisableTreeOutside disables the pending elements after a frame with
   document.body.innerHTML = `
     <div id="root">
       <div id="dialog"></div>
+      <div data-backdrop="dialog"></div>
       <section id="outside"></section>
       <iframe id="frame"></iframe>
     </div>
@@ -756,6 +764,7 @@ test("markAndDisableTreeOutside doesn't disable the elements that the dialog res
   document.body.innerHTML = `
     <div id="root">
       <div id="dialog"></div>
+      <div data-backdrop="dialog"></div>
       <section id="outside"></section>
     </div>
   `;
@@ -788,6 +797,7 @@ test("markAndDisableTreeOutside disables tabbable elements again without inert",
     document.body.innerHTML = `
       <div id="root">
         <div id="dialog"></div>
+        <div data-backdrop="dialog"></div>
         <section id="outside"></section>
         <section id="container">
           <div id="nested"></div>

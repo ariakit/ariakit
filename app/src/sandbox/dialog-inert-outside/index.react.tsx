@@ -48,14 +48,14 @@ function SettingsDialogs() {
 }
 
 // A modal dialog without a backdrop, so only `inert` keeps the pointer away
-// from the page. It stays mounted when it closes, so it keeps its id when it
-// opens again.
+// from the page.
 function FiltersDialog() {
   return (
     <ak.DialogProvider>
       <ak.DialogDisclosure {...button.jsx()}>Open filters</ak.DialogDisclosure>
       <ak.Dialog
         backdrop={false}
+        unmountOnHide
         {...dialog.jsx({
           $placement: "top-end",
           className: "flex flex-col gap-3",
@@ -69,14 +69,14 @@ function FiltersDialog() {
 }
 
 // A modal dialog that turns into a form while it's open, which replaces its
-// element.
+// element. It stays mounted when it closes, so it keeps its id when it opens
+// again.
 function ProfileDialog() {
   const [editing, setEditing] = useState(false);
   return (
     <ak.DialogProvider>
       <ak.DialogDisclosure {...button.jsx()}>Open profile</ak.DialogDisclosure>
       <ak.Dialog
-        unmountOnHide
         render={
           editing ? (
             <form onSubmit={(event) => event.preventDefault()} />
@@ -98,6 +98,7 @@ function ProfileDialog() {
         <ak.Button {...button.jsx()} onClick={() => setEditing(true)}>
           Edit profile
         </ak.Button>
+        <ak.DialogDismiss {...button.jsx()}>Close</ak.DialogDismiss>
       </ak.Dialog>
     </ak.DialogProvider>
   );

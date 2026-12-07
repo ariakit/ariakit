@@ -257,8 +257,8 @@ function addRoleNoneCleanup(
 // and disabling the same elements again is expensive on large pages.
 // https://github.com/ariakit/ariakit/issues/7697
 //
-// The marks are set at once. See `canDeferDisable` for when the elements are
-// disabled after the next paint.
+// The marks are set at once. The elements are disabled after the next paint
+// when `canDeferDisable` allows it and the walk finds a backdrop.
 export function markAndDisableTreeOutside(
   id: string,
   elements: Elements,
@@ -276,11 +276,15 @@ export function markAndDisableTreeOutside(
   }
   const walk = startCleanupWalk(previousCleanups);
   const ids = elements.map((el) => el?.id);
+  let hasBackdrop = false;
 
   walkTreeOutside(
     id,
     elements,
     (element) => {
+      if (isBackdrop(element, ...ids)) {
+        hasBackdrop = true;
+      }
       addElementMarkCleanup({ walk, element, id, ids });
       addDisabledElementCleanup({ walk, id, element, elements, ids, defer });
     },
@@ -297,6 +301,12 @@ export function markAndDisableTreeOutside(
     disablingWalks.delete(previousCleanups);
   }
   disablingWalks.add(cleanups);
+  // Until the paint, the backdrop keeps the pointer away from the page below
+  // it, frames included. Without a backdrop, a click could reach them, so the
+  // elements are disabled at once.
+  if (!hasBackdrop) {
+    flushPendingDisables();
+  }
   if (pendingDisables.size) {
     for (const element of elements) {
       if (!element) continue;
