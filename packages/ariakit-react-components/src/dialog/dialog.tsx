@@ -220,6 +220,7 @@ export const useDialog = createHook<TagName, DialogOptions>(function useDialog({
   unmountOnHide,
   unstable_treeSnapshotKey,
   unstable_wrapperElement,
+  unstable_getContextElement: getContextElementProp,
   ...props
 }) {
   const context = useDialogProviderContext();
@@ -286,6 +287,19 @@ export const useDialog = createHook<TagName, DialogOptions>(function useDialog({
   );
   const portalNodeRef = useLiveRef(portalNode);
   const wrapperElementRef = useLiveRef(unstable_wrapperElement);
+
+  // Returns an element next to the dialog in the document, so that the portal
+  // can find the document without a placeholder element in place. The portal
+  // calls it while rendering, and only reads the element's document. A
+  // disclosure that a dialog captured from focus counts too, as the portal
+  // ignores an element in another document, where focus can be.
+  const getContextElement = useCallback(() => {
+    const element = getContextElementProp?.();
+    if (element?.isConnected) return element;
+    const { disclosureElement } = store.getState();
+    if (!disclosureElement?.isConnected) return null;
+    return disclosureElement;
+  }, [getContextElementProp, store]);
   // Modal dialogs don't use tab-order sentinels to match native <dialog>. Tab
   // may reach browser UI instead of cycling inside, which is intentional.
   // https://github.com/ariakit/ariakit/issues/7092#issuecomment-5227754640
@@ -539,17 +553,21 @@ export const useDialog = createHook<TagName, DialogOptions>(function useDialog({
   const previousContentElementRef = useRef<HTMLElement | null>(null);
 
   useSafeLayoutEffect(() => {
-    if (!isOpenAndReady) {
+    if (!open) {
       previousContentElementRef.current = null;
       return;
     }
+    // While the dialog moves to another portal node, it isn't ready and has no
+    // element for a moment. It keeps the previous element, so it can tell the
+    // other dialogs when the new one renders.
+    if (!isOpenAndReady) return;
     if (!contentElement) return;
     const previousContentElement = previousContentElementRef.current;
     previousContentElementRef.current = contentElement;
     if (!previousContentElement) return;
     if (previousContentElement === contentElement) return;
     notifyOpenDialogElementChange(ref);
-  }, [isOpenAndReady, contentElement]);
+  }, [open, isOpenAndReady, contentElement]);
 
   // Tells them too when this dialog gets a backdrop element, such as when the
   // backdrop prop changes while the dialog is open. The element of this dialog
@@ -675,7 +693,10 @@ export const useDialog = createHook<TagName, DialogOptions>(function useDialog({
     if (!id) return;
     if (!canTakeTreeSnapshot) return;
     const { disclosureElement } = store.getState();
-    const dialog = contentElement ?? ref.current;
+    // The state gets the element one commit after the element is rendered. The
+    // tree is marked only then, as a change of the state restores the tree and
+    // marks it again, and each time restyles the page.
+    const dialog = contentElement;
     if (!dialog) return;
     const persistentElements = getPersistentElementsProp() || [];
     const allElements = [
@@ -1193,7 +1214,13 @@ export const useDialog = createHook<TagName, DialogOptions>(function useDialog({
     unstable_otherElementRef: backdropRef,
   });
   props = useFocusable({ ...props, focusable });
-  props = usePortal({ portal, ...props, portalRef, preserveTabOrder });
+  props = usePortal({
+    portal,
+    ...props,
+    portalRef,
+    preserveTabOrder,
+    unstable_getContextElement: getContextElement,
+  });
 
   return props;
 });

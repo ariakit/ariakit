@@ -117,4 +117,15 @@ withFramework(import.meta.dirname, async ({ test, query }) => {
 
     await test.expect(q.dialog("Root popover")).toBeVisible();
   });
+
+  test("renders a dialog in the page when its disclosure is in an iframe", async ({
+    page,
+    q,
+  }) => {
+    const frame = query(page.frameLocator("iframe[title='Disclosure frame']"));
+    await frame.button("Open page dialog").click();
+
+    await test.expect(q.dialog("Page dialog")).toBeVisible();
+    await test.expect(frame.dialog("Page dialog")).toHaveCount(0);
+  });
 });

@@ -68,6 +68,30 @@ function RootPopover() {
   );
 }
 
+// The disclosure renders in an iframe, and the dialog renders in the page,
+// which it covers while it's open.
+function FrameDisclosureDialog() {
+  const [frameBody, setFrame] = useFrameBody();
+  const dialog = Ariakit.useDialogStore();
+
+  return (
+    <>
+      {frameBody
+        ? createPortal(
+            <Ariakit.DialogDisclosure store={dialog}>
+              Open page dialog
+            </Ariakit.DialogDisclosure>,
+            frameBody,
+          )
+        : null}
+      <iframe ref={setFrame} title="Disclosure frame" tabIndex={-1} />
+      <Ariakit.Dialog store={dialog} unmountOnHide aria-label="Page dialog">
+        Page dialog content
+      </Ariakit.Dialog>
+    </>
+  );
+}
+
 export default function Example() {
   const [embeddedFrameBody, setEmbeddedFrame] = useFrameBody();
   const [outsideFrameBody, setOutsideFrame] = useFrameBody();
@@ -109,6 +133,7 @@ export default function Example() {
       <iframe ref={setOutsideFrame} title="Outside frame" tabIndex={-1} />
       <iframe src="/icon.svg" title="Outside SVG frame" tabIndex={-1} />
       <RootPopover />
+      <FrameDisclosureDialog />
     </div>
   );
 }
