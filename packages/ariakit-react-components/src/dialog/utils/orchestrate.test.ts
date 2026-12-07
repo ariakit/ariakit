@@ -1,4 +1,4 @@
-import { afterPaint } from "@ariakit/utils";
+import { afterPaint, getWindow } from "@ariakit/utils";
 import { afterEach, expect, test } from "vitest";
 import {
   addOpenDialog,
@@ -44,6 +44,27 @@ function isDisabled(element: HTMLElement) {
     return element.inert;
   }
   return element.getAttribute("aria-hidden") === "true";
+}
+
+// Renders a persistent element and an element outside it in the frame.
+function renderFrameElements(frame: HTMLElement) {
+  if (!(frame instanceof HTMLIFrameElement)) {
+    throw new Error("The frame is not an iframe");
+  }
+  const frameDocument = frame.contentDocument;
+  if (!frameDocument) {
+    throw new Error("The frame has no document");
+  }
+  frameDocument.body.innerHTML = `
+    <div id="toolbar"></div>
+    <section id="frame-outside"></section>
+  `;
+  const toolbar = frameDocument.getElementById("toolbar");
+  const frameOutside = frameDocument.getElementById("frame-outside");
+  if (!toolbar || !frameOutside) {
+    throw new Error("The frame elements are missing");
+  }
+  return { toolbar, frameOutside };
 }
 
 // The first modal walk disables the elements after the next paint.
@@ -584,6 +605,123 @@ test("markAndDisableTreeOutside keeps the pending elements when the dialog walks
 
   expect(isDisabled(outside)).toBe(false);
   expect(isDisabled(nestedSibling)).toBe(false);
+});
+
+test("markAndDisableTreeOutside disables the pending elements in a frame at once on a key press in the frame", () => {
+  document.body.innerHTML = `
+    <div id="root">
+      <div id="dialog"></div>
+      <iframe id="frame"></iframe>
+    </div>
+  `;
+
+  const dialog = getElement("dialog");
+  const { toolbar, frameOutside } = renderFrameElements(getElement("frame"));
+
+  // The toolbar in the frame is a persistent element, so the walk disables the
+  // elements around it in the frame too. A key press in the frame doesn't reach
+  // the document of the dialog.
+  const tree = markAndDisableTreeOutside("dialog", [dialog, toolbar]);
+
+  expect(isDisabled(frameOutside)).toBe(false);
+
+  const FrameKeyboardEvent = getWindow(toolbar).KeyboardEvent;
+  toolbar.dispatchEvent(new FrameKeyboardEvent("keydown", { bubbles: true }));
+
+  expect(isDisabled(frameOutside)).toBe(true);
+
+  restoreCleanups(tree);
+});
+
+test("markAndDisableTreeOutside disables the pending elements in a frame at once on a key press in the document of the dialog", () => {
+  document.body.innerHTML = `
+    <div id="root">
+      <div id="dialog"></div>
+      <iframe id="frame"></iframe>
+    </div>
+  `;
+
+  const dialog = getElement("dialog");
+  const frame = getElement("frame");
+  const { toolbar, frameOutside } = renderFrameElements(frame);
+
+  // The frame and the toolbar in it are persistent elements, so only the
+  // element next to the toolbar waits for the paint. A key press in the dialog,
+  // such as Shift+Tab, could move focus to it.
+  const tree = markAndDisableTreeOutside("dialog", [dialog, frame, toolbar]);
+
+  expect(isDisabled(frameOutside)).toBe(false);
+
+  dialog.dispatchEvent(new KeyboardEvent("keydown", { bubbles: true }));
+
+  expect(isDisabled(frameOutside)).toBe(true);
+
+  restoreCleanups(tree);
+});
+
+test("markAndDisableTreeOutside disables the pending elements at once on a key press in a frame without pending elements", () => {
+  document.body.innerHTML = `
+    <div id="root">
+      <div id="dialog"></div>
+      <section id="outside"></section>
+      <iframe id="frame"></iframe>
+    </div>
+  `;
+
+  const dialog = getElement("dialog");
+  const outside = getElement("outside");
+  const frame = getElement("frame");
+  const { toolbar, frameOutside } = renderFrameElements(frame);
+
+  // Every element in the frame is persistent, so only the element in the
+  // document of the dialog waits for the paint. A Tab press in the frame can
+  // move focus out of it to that element.
+  const tree = markAndDisableTreeOutside("dialog", [
+    dialog,
+    frame,
+    toolbar,
+    frameOutside,
+  ]);
+
+  expect(isDisabled(outside)).toBe(false);
+
+  const FrameKeyboardEvent = getWindow(toolbar).KeyboardEvent;
+  toolbar.dispatchEvent(new FrameKeyboardEvent("keydown", { bubbles: true }));
+
+  expect(isDisabled(outside)).toBe(true);
+
+  restoreCleanups(tree);
+});
+
+test("markAndDisableTreeOutside disables the pending elements after a frame with pending elements navigates to another origin", async () => {
+  document.body.innerHTML = `
+    <div id="root">
+      <div id="dialog"></div>
+      <section id="outside"></section>
+      <iframe id="frame"></iframe>
+    </div>
+  `;
+
+  const dialog = getElement("dialog");
+  const outside = getElement("outside");
+  const { toolbar } = renderFrameElements(getElement("frame"));
+
+  const tree = markAndDisableTreeOutside("dialog", [dialog, toolbar]);
+  // happy-dom can't navigate a frame to another origin. The window of such a
+  // frame throws when the page reads its members, like this.
+  Object.defineProperty(getWindow(toolbar), "removeEventListener", {
+    configurable: true,
+    get() {
+      throw new DOMException("Blocked a cross-origin frame", "SecurityError");
+    },
+  });
+  await waitForPaint();
+
+  expect(isDisabled(outside)).toBe(true);
+
+  restoreCleanups(tree);
+
+  expect(isDisabled(outside)).toBe(false);
 });
 
 test("markAndDisableTreeOutside doesn't disable the elements that the dialog restores before the paint", async () => {

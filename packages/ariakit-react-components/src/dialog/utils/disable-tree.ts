@@ -3,7 +3,7 @@ import {
   beforePaint,
   contains,
   getAllTabbableIn,
-  getWindow,
+  getDocument,
   chain,
   noop,
 } from "@ariakit/utils";
@@ -68,7 +68,10 @@ export function disableTree(
 const disablingWalks = new Set<Cleanups>();
 // The elements to disable after the next paint, in the order of the walks.
 const pendingDisables = new Set<() => void>();
-let cancelSchedule: (() => void) | null = null;
+let cancelPaint: (() => void) | null = null;
+// The documents that listen to input while elements wait for the paint, with
+// the function that removes their listeners.
+const inputDocuments = new Map<Document, () => void>();
 // The ids of the dialogs that enabled elements in this frame.
 const dialogsEnabledInThisFrame = new Set<string>();
 
@@ -85,8 +88,12 @@ function hasOtherDisablingWalk(previousCleanups?: Cleanups) {
 }
 
 function cancelScheduledDisables() {
-  cancelSchedule?.();
-  cancelSchedule = null;
+  cancelPaint?.();
+  cancelPaint = null;
+  for (const removeListeners of inputDocuments.values()) {
+    removeListeners();
+  }
+  inputDocuments.clear();
 }
 
 function flushPendingDisables() {
@@ -97,22 +104,30 @@ function flushPendingDisables() {
   }
 }
 
-function schedulePendingDisables(win: Window) {
-  if (cancelSchedule) return;
-  if (!pendingDisables.size) return;
-  const cancelPaint = afterPaint(flushPendingDisables);
-  // Input that arrives before the paint, such as a Tab press queued while the
-  // dialog opened, must find the elements already disabled.
+// Input that arrives before the paint, such as a Tab press queued while the
+// dialog opened, must find the elements already disabled. The documents of all
+// the walked elements listen, because a key press in any of them, such as in a
+// frame with a persistent element, can move focus to an element that waits for
+// the paint. The window of a frame isn't stored, because it throws when the
+// frame navigates to another origin.
+function listenToInput(doc: Document) {
+  if (inputDocuments.has(doc)) return;
   const types = ["keydown", "pointerdown"] as const;
   for (const type of types) {
-    win.addEventListener(type, flushPendingDisables, true);
+    doc.addEventListener(type, flushPendingDisables, true);
   }
-  cancelSchedule = () => {
-    cancelPaint();
+  inputDocuments.set(doc, () => {
     for (const type of types) {
-      win.removeEventListener(type, flushPendingDisables, true);
+      doc.removeEventListener(type, flushPendingDisables, true);
     }
-  };
+  });
+}
+
+function addPendingDisable(disable: () => void) {
+  pendingDisables.add(disable);
+  if (!cancelPaint) {
+    cancelPaint = afterPaint(flushPendingDisables);
+  }
 }
 
 function addDialogEnabledInThisFrame(id: string) {
@@ -161,7 +176,7 @@ function disableTreeOutside({
     restore = disableTree(element, elements);
   };
   if (defer) {
-    pendingDisables.add(disable);
+    addPendingDisable(disable);
   } else {
     disable();
   }
@@ -282,6 +297,11 @@ export function markAndDisableTreeOutside(
     disablingWalks.delete(previousCleanups);
   }
   disablingWalks.add(cleanups);
-  schedulePendingDisables(getWindow(elements.find(Boolean)));
+  if (pendingDisables.size) {
+    for (const element of elements) {
+      if (!element) continue;
+      listenToInput(getDocument(element));
+    }
+  }
   return cleanups;
 }
