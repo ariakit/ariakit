@@ -1,0 +1,4 @@
+{
+  "title": "Rolling Number",
+  "description": "A profile card with an avatar, a name, and a handle in a SlotFrame, a Follow button, and a row of stats in a tinted footer, where RollingNumber shows the follower count and rolls each changed digit up when the count grows and down when it shrinks, so 1,299 rolls to 1,300 with each 9 moving one step to 0. A transparent text layer keeps the number selectable and readable as one piece of text. Use it as the baseline for any number that changes after an action."
+}

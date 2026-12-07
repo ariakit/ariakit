@@ -10,6 +10,7 @@
 import type { LucideIcon } from "lucide-react";
 import {
   AppWindow,
+  ArrowUp01,
   ChevronsRight,
   CircleDot,
   CircleUser,
@@ -38,6 +39,7 @@ import {
  */
 export const recipeIcons = {
   "app-window": AppWindow,
+  "arrow-up-0-1": ArrowUp01,
   "chevrons-right": ChevronsRight,
   "circle-dot": CircleDot,
   "circle-user": CircleUser,

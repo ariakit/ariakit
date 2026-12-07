@@ -1,0 +1,4 @@
+{
+  "title": "Localized Currency Total",
+  "description": "A shopping bag with an English and Arabic segmented RadioGroup with a Glider, a line item in a SlotFrame, a quantity InputGroup with a numeric text field between decrease and increase buttons, and a tinted summary footer, where RollingNumber with a currency format rolls the total when the quantity changes. The Arabic option sets dir=\"rtl\", the ar-EG locale, and EGP, so the total rolls Arabic-Indic digits in their left-to-right order inside right-to-left text, and the field reads and shows the digits of the language. Use it for prices and totals that Intl.NumberFormat formats, for numbering systems other than Latin digits, and for right-to-left pages."
+}

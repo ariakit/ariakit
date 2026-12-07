@@ -1,0 +1,4 @@
+{
+  "title": "Billing Toggle Without JavaScript",
+  "description": "Two plan cards under a Monthly and Yearly segmented RadioGroup with a Glider and a Save 20% badge, where the prices roll with no React state: getRollingNumberParts and getRollingPositions compute the parts and positions at render, the style recipes render the digits with a $position that reads a --yearly flag, and a :has() class sets the flag from the checked radio. Use it for values that CSS switches, which work before hydration and in a Server Component."
+}

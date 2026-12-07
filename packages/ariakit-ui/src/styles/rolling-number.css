@@ -1,0 +1,187 @@
+/* The CSS of the rolling number style recipe in rolling-number.ts. Import this
+   file after ui.css in the CSS file that imports Tailwind CSS:
+
+   @import "./ui.css";
+   @import "./rolling-number.css"; */
+
+/* Registered, so sibling-index() resolves on each part of the run, and the
+   digit strip inherits the result as a number. A browser without
+   sibling-index() drops the declaration, and the index stays 0. */
+@property --rolling-number-index {
+  syntax: "<integer>";
+  inherits: true;
+  initial-value: 0;
+}
+
+@utility ui-rolling-number {
+  /* Both layers must give each digit the same width, so the text layer lines
+     up with the digits. */
+  @apply tabular-nums;
+  --rolling-number-duration: 600ms;
+  --rolling-number-easing: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --rolling-number-stagger: 0ms;
+  display: inline-block;
+  white-space: nowrap;
+  unicode-bidi: isolate;
+  /* An inherited indent would move the first line of each part and of the
+     text, and hanging punctuation in Safari would drop the brackets of a
+     negative amount from the parts. */
+  text-indent: 0;
+  hanging-punctuation: none;
+  font-kerning: none;
+  font-variant-ligatures: none;
+
+  &:where(.ui-rolling-number--easing-overshoot) {
+    --rolling-number-easing: var(--ease-overshoot);
+  }
+}
+
+@utility ui-rolling-number-layers {
+  /* The layers have their own box, so the text lines up with the digits
+     whatever the display, padding, or alignment of the root. */
+  display: inline-block;
+  /* The text box stacks over the digit windows, which are stacking contexts,
+     inside this box. */
+  position: relative;
+  isolation: isolate;
+}
+
+@utility ui-rolling-number-visual {
+  /* The layer holds only generated content, but the windows in its parts are
+     grid items, so block boxes, and Chromium and Safari would add line breaks
+     to copied text around them. */
+  @apply select-none;
+
+  /* Without round(), the strip would run out of lines. The text layer shows
+     the value instead, with no motion. */
+  @supports not (translate: 0 calc(round(down, 1, 1) * 1lh)) {
+    display: none;
+  }
+}
+
+@utility ui-rolling-number-run {
+  /* Digits keep their order in right-to-left text. */
+  direction: ltr;
+  unicode-bidi: isolate;
+
+  & > * {
+    --rolling-number-index: calc(sibling-index() - 1);
+  }
+}
+
+@utility ui-rolling-number-part {
+  /* A grid column can shrink the part from its width to none. */
+  display: inline-grid;
+  grid-template-columns: 1fr;
+  vertical-align: bottom;
+  overflow-x: clip;
+  transition:
+    grid-template-columns var(--rolling-number-duration) var(--rolling-number-easing),
+    opacity var(--rolling-number-duration) var(--rolling-number-easing);
+
+  & > * {
+    min-width: 0;
+  }
+
+  &:where(.ui-rolling-number-part--entering) {
+    @variant starting {
+      grid-template-columns: 0fr;
+      opacity: 0;
+    }
+  }
+
+  &:where(.ui-rolling-number-part--leaving) {
+    grid-template-columns: 0fr;
+    opacity: 0;
+  }
+}
+
+@utility ui-rolling-number-digit {
+  --rolling-number-position: 0;
+  --rolling-number-base: 10;
+  --rolling-number-glyphs: "0\A 1\A 2\A 3\A 4\A 5\A 6\A 7\A 8\A 9\A ";
+  display: inline-block;
+  height: 1lh;
+  overflow: clip;
+  vertical-align: bottom;
+  text-align: center;
+
+  :where(.ui-rolling-number--edges-soft) & {
+    /* The fade ends where the cap height of a digit at rest starts. */
+    --rolling-number-fade: calc((1lh - 1cap) / 2);
+    mask-image: linear-gradient(
+      to bottom,
+      transparent,
+      #000 var(--rolling-number-fade),
+      #000 calc(100% - var(--rolling-number-fade)),
+      transparent
+    );
+  }
+
+  @variant before {
+    @apply content-(--rolling-number-strip);
+    /* Seven copies of the glyphs, one line each. The roll stays near the
+       middle copy, so it has three copies of room at each side. */
+    --rolling-number-strip: var(--rolling-number-glyphs) var(--rolling-number-glyphs)
+      var(--rolling-number-glyphs) var(--rolling-number-glyphs) var(--rolling-number-glyphs)
+      var(--rolling-number-glyphs) var(--rolling-number-glyphs);
+    display: block;
+    white-space: pre;
+    /* The roll moves the strip to the position, which has no limit. A
+       transition of translate runs on the compositor, so the roll keeps going
+       while the main thread is busy. */
+    translate: 0 calc(var(--rolling-number-position) * -1lh);
+    /* This transform has no transition. It moves the strip back by whole
+       copies at once, so the window always shows a line of the middle copy at
+       rest, and the glyph in the window does not change. */
+    transform: translateY(
+      calc(
+        (round(down, var(--rolling-number-position), var(--rolling-number-base)) -
+          3 * var(--rolling-number-base)) * 1lh
+      )
+    );
+    /* All digits start together, and each one rolls a stagger step longer than
+       the one before it, so they stop one by one from the left. */
+    transition: translate
+      calc(var(--rolling-number-duration) + var(--rolling-number-index) * var(--rolling-number-stagger))
+      var(--rolling-number-easing);
+  }
+}
+
+@utility ui-rolling-number-symbol {
+  @variant before {
+    @apply content-(--rolling-number-symbol);
+    white-space: pre;
+  }
+}
+
+@utility ui-rolling-number-text-box {
+  /* The box takes no space and stays at its place before the visual layer, so
+     the text starts where the digits start in both directions. */
+  position: absolute;
+  z-index: 1;
+  /* Forced colors would paint the text, and a backplate of the system
+     background behind it, over the digits. */
+  forced-color-adjust: none;
+
+  @supports not (translate: 0 calc(round(down, 1, 1) * 1lh)) {
+    position: static;
+    forced-color-adjust: auto;
+  }
+}
+
+@utility ui-rolling-number-text {
+  /* The text paints nothing over the digits, not even an inherited fill,
+     shadow, or stroke. */
+  color: transparent;
+  -webkit-text-fill-color: currentcolor;
+  text-shadow: none;
+  -webkit-text-stroke-width: 0;
+
+  @supports not (translate: 0 calc(round(down, 1, 1) * 1lh)) {
+    color: inherit;
+    -webkit-text-fill-color: inherit;
+    text-shadow: inherit;
+    -webkit-text-stroke-width: inherit;
+  }
+}

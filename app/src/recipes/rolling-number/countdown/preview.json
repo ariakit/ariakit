@@ -1,0 +1,4 @@
+{
+  "title": "Countdown with Forced Direction",
+  "description": "A two-minute focus timer in role=\"timer\", named by the title of the card, built from two RollingNumber components for minutes and seconds, with a colon between them, minimumIntegerDigits for leading zeros, trend={-1} while it runs so every digit rolls down, and the digits prop that ends the tens of seconds at 5, so 00 rolls down to 59 in one step. Use it for clocks and countdowns, or any value whose digits must roll one way."
+}

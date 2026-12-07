@@ -1,0 +1,4 @@
+{
+  "title": "Compact Numbers that Change Units",
+  "description": "An analytics card with a stretched segmented RadioGroup and a Glider that picks the period, where RollingNumber with compact notation goes from 980 to 12.4K, 386K, and 1.2M, and a second one with percent format rolls the change in a success Badge. Digits, the decimal separator, and the unit that show or leave grow and shrink in width, while digits at the same place roll. Use it when a change adds or removes characters, such as a new unit or a longer value."
+}

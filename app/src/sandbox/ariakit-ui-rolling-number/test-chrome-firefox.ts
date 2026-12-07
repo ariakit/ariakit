@@ -1,0 +1,41 @@
+import {
+  captureInView,
+  forEachColorScheme,
+  withCaptures,
+} from "#app/test-utils/ariakit-ui.ts";
+
+withCaptures(import.meta.dirname, async ({ test }) => {
+  test("shows the digits in forced colors @visual", async ({
+    page,
+    q,
+    visual,
+  }) => {
+    await page.emulateMedia({ forcedColors: "active" });
+    await forEachColorScheme(page, (colorScheme) =>
+      captureInView({
+        visual,
+        box: q.article("Numbers in a right-to-left page"),
+        colorScheme,
+        item: "ariakit-ui-rolling-number/forced-colors",
+      }),
+    );
+  });
+
+  test("shows a selected number in the system colors in forced colors @visual", async ({
+    page,
+    q,
+    visual,
+  }) => {
+    await page.emulateMedia({ forcedColors: "active" });
+    await forEachColorScheme(page, async (colorScheme) => {
+      const box = q.article("Numbers in a right-to-left page");
+      await box.locator("dl").selectText();
+      await captureInView({
+        visual,
+        box,
+        colorScheme,
+        item: "ariakit-ui-rolling-number/forced-colors-selected",
+      });
+    });
+  });
+});

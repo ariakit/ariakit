@@ -1,0 +1,4 @@
+{
+  "title": "Cart Count Announced as Status",
+  "description": "A product card with the name, description, and price in a SlotFrame, an Add to cart button, and a Remove one icon button with a tooltip, where a RollingNumber count sits in a footer row with role=\"status\", so screen readers read the whole phrase, such as 2 items in your cart, after each action. RollingNumber announces nothing by itself, so use this when a changed number is a status message that people must hear."
+}
