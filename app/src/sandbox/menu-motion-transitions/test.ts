@@ -26,7 +26,7 @@ test("show/hide on enter", async () => {
   await press.ShiftTab();
   await press.Enter();
   expect(q.button("Options")).toHaveFocus();
-  expect(q.menu()).toBeVisible();
+  expect(q.menu.hidden()).toBeVisible();
   await expect.poll(q.menu.maybe.lazy()).not.toBeInTheDocument();
 });
 
@@ -48,7 +48,7 @@ test("hide on esc", async () => {
   await click(q.button("Options"));
   await press.Escape();
   expect(q.button("Options")).toHaveFocus();
-  expect(q.menu()).toBeVisible();
+  expect(q.menu.hidden()).toBeVisible();
   await expect.poll(q.menu.maybe.lazy()).not.toBeInTheDocument();
 });
 
