@@ -271,7 +271,7 @@
     border-color: var(--disabled-border, transparent) !important;
     background-image: none !important;
 
-    :is(& > *) {
+    & > * {
       @apply ak-ink-0!;
     }
 
@@ -406,8 +406,8 @@
     grid-template-columns: max-content minmax(0, 1fr);
   }
 
-  :is(& > *) {
-    @variant ui-base {
+  @variant ui-base {
+    & > * {
       /* Every child takes a full row. Only direct fields use the columns as
          their own, so a field in another child, such as a fieldset, uses its
          own columns. */

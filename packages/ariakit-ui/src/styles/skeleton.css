@@ -304,7 +304,7 @@
   --skeleton-tint: var(--ak-layer);
   --skeleton-edge: var(--ak-edge);
 
-  :is(& > *) {
+  & > * {
     @variant placeholder {
       color: transparent !important;
     }
@@ -321,7 +321,7 @@
   }
 
   &[data-pending] {
-    :is(& > *) {
+    & > * {
       opacity: 0 !important;
     }
   }

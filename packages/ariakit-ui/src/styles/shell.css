@@ -540,45 +540,45 @@
      below the parts and content grids that read them, so neither restyles
      the content. Explicit inheritance would skip the content too, but WebKit
      doesn't update values derived from it. */
-  :where(
-      & > :not(.ui-shell-slot-state, .ui-shell-center-outer),
-      & > .ui-shell-slot-state > :not(.ui-shell-content-grid),
-      & > .ui-shell-slot-state > .ui-shell-content-grid > *
-    ) {
-    --shell-start-1-open: initial;
-    --shell-start-2-open: initial;
-    --shell-end-1-open: initial;
-    --shell-end-2-open: initial;
-    --shell-start-1-width: initial;
-    --shell-start-2-width: initial;
-    --shell-end-1-width: initial;
-    --shell-end-2-width: initial;
-    --shell-start-1-fit: initial;
-    --shell-start-2-fit: initial;
-    --shell-end-1-fit: initial;
-    --shell-end-2-fit: initial;
-    --shell-start-1-show-from: initial;
-    --shell-start-1-show-below: initial;
-    --shell-start-2-show-from: initial;
-    --shell-start-2-show-below: initial;
-    --shell-end-1-show-from: initial;
-    --shell-end-1-show-below: initial;
-    --shell-end-2-show-from: initial;
-    --shell-end-2-show-below: initial;
-    --shell-end-1-from-main: initial;
-    --shell-end-1-from-body: initial;
-    --shell-end-2-from-main: initial;
-    --shell-end-2-from-body: initial;
-    --shell-header-free-1: initial;
-    --shell-header-free-2: initial;
-    --shell-intro-free-1: initial;
-    --shell-intro-free-2: initial;
-    --shell-outer-start: initial;
-    --shell-outer-end: initial;
-    --shell-parent-start-1-open: initial;
-    --shell-parent-start-2-open: initial;
-    --shell-parent-end-1-open: initial;
-    --shell-parent-end-2-open: initial;
+  @variant ui-base {
+    & > :where(:not(.ui-shell-slot-state, .ui-shell-center-outer)),
+    & > :where(.ui-shell-slot-state) > :where(:not(.ui-shell-content-grid)),
+    & > :where(.ui-shell-slot-state) > :where(.ui-shell-content-grid) > * {
+      --shell-start-1-open: initial;
+      --shell-start-2-open: initial;
+      --shell-end-1-open: initial;
+      --shell-end-2-open: initial;
+      --shell-start-1-width: initial;
+      --shell-start-2-width: initial;
+      --shell-end-1-width: initial;
+      --shell-end-2-width: initial;
+      --shell-start-1-fit: initial;
+      --shell-start-2-fit: initial;
+      --shell-end-1-fit: initial;
+      --shell-end-2-fit: initial;
+      --shell-start-1-show-from: initial;
+      --shell-start-1-show-below: initial;
+      --shell-start-2-show-from: initial;
+      --shell-start-2-show-below: initial;
+      --shell-end-1-show-from: initial;
+      --shell-end-1-show-below: initial;
+      --shell-end-2-show-from: initial;
+      --shell-end-2-show-below: initial;
+      --shell-end-1-from-main: initial;
+      --shell-end-1-from-body: initial;
+      --shell-end-2-from-main: initial;
+      --shell-end-2-from-body: initial;
+      --shell-header-free-1: initial;
+      --shell-header-free-2: initial;
+      --shell-intro-free-1: initial;
+      --shell-intro-free-2: initial;
+      --shell-outer-start: initial;
+      --shell-outer-end: initial;
+      --shell-parent-start-1-open: initial;
+      --shell-parent-start-2-open: initial;
+      --shell-parent-end-1-open: initial;
+      --shell-parent-end-2-open: initial;
+    }
   }
 
   /* A shell directly inside this one with `$center="outer"` gets the state
@@ -3454,8 +3454,8 @@
   --shell-feature: 3.5rem;
   padding-inline: 0;
 
-  :is(& *) {
-    @variant ui-base {
+  @variant ui-base {
+    & * {
       /* Keep focused content above a sticky footer when it scrolls into
          view. */
       scroll-margin-block-end: var(--shell-foot);
@@ -3479,7 +3479,7 @@
     padding-block-start: 0;
   }
 
-  & > :is(.ui-control, .ui-badge) {
+  & > .ui-control, & > .ui-badge {
     /* Keep controls and badges at their content width instead of stretching to
        the column. */
     justify-self: flex-start;

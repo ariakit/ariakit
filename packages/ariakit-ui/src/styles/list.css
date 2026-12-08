@@ -697,8 +697,8 @@
   }
 
   @variant ui-list-box {
-    :is(& > :not(.ui-progress-circular-fill, .ui-list-item-marker-check)) {
-      @variant ui-base {
+    @variant ui-base {
+      & > :where(:not(.ui-progress-circular-fill, .ui-list-item-marker-check)) {
         /* What fills a box, such as an image, takes the whole box, less the
            room around an arc of progress. A class on it, such as a size or a
            radius, still applies. An avatar takes the same size from its own
