@@ -254,13 +254,22 @@ async function fillCheckout(page: Page, assertEmail?: string) {
   return frame;
 }
 
-async function expectBillingPortalAndPaidInvoice(page: Page, email: string) {
-  const q = query(page);
-  const user = await getCurrentUser(page);
+async function getStripeCustomerId(email: string) {
+  // Read the metadata from the Clerk backend, like the customer portal route
+  // does, because the browser can still be loading the signed-in user.
+  const [user] = await getClerkClient().users.getUserList({
+    emailAddress: [email],
+  });
   const stripeId = user?.publicMetadata.stripeId;
   if (typeof stripeId !== "string") {
-    throw new Error("The signed-in user has no Stripe customer");
+    throw new Error(`No Stripe customer for ${email}`);
   }
+  return stripeId;
+}
+
+async function expectBillingPortalAndPaidInvoice(page: Page, email: string) {
+  const q = query(page);
+  const stripeId = await getStripeCustomerId(email);
   await q.button("Plus").click();
   const pagePromise = page.context().waitForEvent("page");
   await q.menuitem("Billing").click();
