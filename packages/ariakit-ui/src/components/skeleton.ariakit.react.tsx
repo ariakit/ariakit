@@ -165,7 +165,7 @@ export interface SkeletonProps
  *   <SkeletonCircle className="size-10">
  *     <Avatar $size={10}>
  *       <AvatarImage src={user?.avatar} />
- *       {user?.initials}
+ *       <AvatarFallback>{user?.initials}</AvatarFallback>
  *     </Avatar>
  *   </SkeletonCircle>
  *   <SkeletonLine className="w-32">{user?.name}</SkeletonLine>
@@ -397,7 +397,7 @@ export interface SkeletonCircleProps
  * <SkeletonCircle className="size-10">
  *   <Avatar $size={10}>
  *     <AvatarImage src={user?.avatar} />
- *     {user?.initials}
+ *     <AvatarFallback>{user?.initials}</AvatarFallback>
  *   </Avatar>
  * </SkeletonCircle>
  */

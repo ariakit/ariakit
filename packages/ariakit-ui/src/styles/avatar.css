@@ -91,6 +91,27 @@
   border-radius: inherit;
 }
 
+@utility ui-avatar-fallback {
+  /* Fill the avatar and center the initials or the icon, as the avatar does
+     with plain children. */
+  display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  place-self: stretch;
+  place-items: center;
+
+  & > svg {
+    @apply size-[50%];
+    display: block;
+  }
+
+  /* Once the photo loads, a faded or transparent photo shows the avatar
+     surface, not the initials. The image can come before or after the
+     fallback. */
+  .ui-avatar:has(> .ui-avatar-image[data-loaded]) > & {
+    visibility: hidden;
+  }
+}
+
 @utility ui-avatar-group {
   /* A number size follows the text size of the group. */
   @apply ui-spacing-em;

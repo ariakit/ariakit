@@ -9,6 +9,7 @@
  */
 import {
   Avatar,
+  AvatarFallback,
   AvatarGroup,
   AvatarImage,
 } from "@ariakit/ui/components/avatar.ariakit.react";
@@ -50,6 +51,7 @@ const people = [
 
 function PhotoSource() {
   const [presses, setPresses] = useState(0);
+  const [loadedSource, setLoadedSource] = useState<string>();
   const broken = presses % 2 === 0;
   // Each press gives the missing source a new URL, so each one is a source that
   // the image has not tried. The Photo retry example covers a source that comes
@@ -58,12 +60,18 @@ function PhotoSource() {
   return (
     <div className="flex items-center gap-3">
       <Avatar aria-label="Maya Rivera" $layer="brand">
-        <AvatarImage src={src} />
-        MR
+        <AvatarImage src={src} onLoad={() => setLoadedSource(src)} />
+        <AvatarFallback>MR</AvatarFallback>
+      </Avatar>
+      <Avatar aria-label="Noah Patel" $layer="brand" $hue="green">
+        {/* The key makes a new image element for each source. */}
+        <AvatarImage src={src} render={<img key={src} alt="" />} />
+        <AvatarFallback>NP</AvatarFallback>
       </Avatar>
       <Button aria-pressed={!broken} onClick={() => setPresses(presses + 1)}>
         Working photo
       </Button>
+      <span>{loadedSource === src ? "Loaded" : "Not loaded"}</span>
     </div>
   );
 }
@@ -74,7 +82,7 @@ function PhotoRetry() {
     <div className="flex items-center gap-3">
       <Avatar aria-label="Rosa Delgado" $layer="brand" $hue="green">
         <AvatarImage src={other ? photo : firstPhoto} />
-        RD
+        <AvatarFallback>RD</AvatarFallback>
       </Avatar>
       <Button aria-pressed={other} onClick={() => setOther(!other)}>
         Other photo
@@ -91,7 +99,7 @@ function PhotoSourceSet() {
     <div className="flex items-center gap-3">
       <Avatar aria-label="Owen Walsh" $layer="brand" $hue="orange">
         <AvatarImage srcSet={`${candidate} 1x`} />
-        OW
+        <AvatarFallback>OW</AvatarFallback>
       </Avatar>
       <Button aria-pressed={!broken} onClick={() => setBroken(!broken)}>
         Working photo set
@@ -221,51 +229,67 @@ export default function AvatarExamples() {
 
       <Example
         title="Photo"
-        description="The photo covers the initials and takes the corners of the avatar."
+        description="The photo takes the corners of the avatar. Once it loads, the fallback hides, also when the fallback comes before the image."
         code={`
           <Avatar aria-label="Maya Rivera">
             <AvatarImage src={photo} />
-            MR
+            <AvatarFallback>MR</AvatarFallback>
           </Avatar>
           <Avatar aria-label="Acme" $rounded="lg" $size={14}>
+            <AvatarFallback>A</AvatarFallback>
             <AvatarImage src={photo} />
-            A
           </Avatar>
         `}
       >
         <Avatar aria-label="Maya Rivera">
           <AvatarImage src={photo} />
-          MR
+          <AvatarFallback>MR</AvatarFallback>
         </Avatar>
         <Avatar aria-label="Acme" $rounded="lg" $size={14}>
-          <AvatarImage src={photo} />A
+          <AvatarFallback>A</AvatarFallback>
+          <AvatarImage src={photo} />
         </Avatar>
       </Example>
 
       <Example
         title="Failed photo"
-        description="The photo fails to load, so the image removes itself and the initials stay."
+        description="The photo fails to load, so the image removes itself and the fallback stays. An icon in the fallback takes half of the avatar."
         code={`
           <Avatar aria-label="Noah Patel" $layer="brand">
             <AvatarImage src={brokenPhoto} />
-            NP
+            <AvatarFallback>NP</AvatarFallback>
+          </Avatar>
+          <Avatar aria-label="Acme" $rounded="lg" $layer="brand" $mix={false}>
+            <AvatarImage src={brokenPhoto} />
+            <AvatarFallback><Building2 /></AvatarFallback>
           </Avatar>
         `}
       >
         <Avatar aria-label="Noah Patel" $layer="brand">
           <AvatarImage src={brokenPhoto} />
-          NP
+          <AvatarFallback>NP</AvatarFallback>
+        </Avatar>
+        <Avatar aria-label="Acme" $rounded="lg" $layer="brand" $mix={false}>
+          <AvatarImage src={brokenPhoto} />
+          <AvatarFallback>
+            <Building2 />
+          </AvatarFallback>
         </Avatar>
       </Example>
 
       <Example
         title="Photo source"
-        description="The server does not have the first photo, so it fails after a request. The button gives the image a working source, and the photo shows. Press it again for a new missing source, which fails after the image mounts."
+        description="The server does not have the first photo, so it fails after a request. The button gives the image a working source, and the photo shows. Press it again for a new missing source, which fails after the image mounts. The second avatar renders a new image element for each source, so its fallback shows while the next photo loads, and the first one keeps the previous photo until then. The text after the button shows whether onLoad ran for the current source."
         code={`
           <Avatar aria-label="Maya Rivera" $layer="brand">
-            <AvatarImage src={src} />
-            MR
+            <AvatarImage src={src} onLoad={() => setLoadedSource(src)} />
+            <AvatarFallback>MR</AvatarFallback>
           </Avatar>
+          <Avatar aria-label="Noah Patel" $layer="brand" $hue="green">
+            <AvatarImage src={src} render={<img key={src} alt="" />} />
+            <AvatarFallback>NP</AvatarFallback>
+          </Avatar>
+          <span>{loadedSource === src ? "Loaded" : "Not loaded"}</span>
         `}
       >
         <PhotoSource />
@@ -277,7 +301,7 @@ export default function AvatarExamples() {
         code={`
           <Avatar aria-label="Owen Walsh" $layer="brand" $hue="orange">
             <AvatarImage srcSet={srcSet} />
-            OW
+            <AvatarFallback>OW</AvatarFallback>
           </Avatar>
         `}
       >
@@ -290,7 +314,7 @@ export default function AvatarExamples() {
         code={`
           <Avatar aria-label="Rosa Delgado" $layer="brand" $hue="green">
             <AvatarImage src={other ? photo : firstPhoto} />
-            RD
+            <AvatarFallback>RD</AvatarFallback>
           </Avatar>
         `}
       >
