@@ -642,8 +642,12 @@ export const controlGroup = cv({
   variants: {
     /**
      * Joins adjacent control edges in a single row or column with no gap.
-     * Active controls own their shared edges; later active controls win ties.
-     * Inner corners are square only when the group padding resolves to zero.
+     * Hovered, selected, and keyboard-focused controls own their shared edges.
+     * Keyboard focus comes before selection, and selection comes before hover,
+     * so a selected control keeps its edges while a neighbor is hovered. A
+     * choice card counts as focused while its input has keyboard focus. Later
+     * controls win ties. Inner corners are square only when the group padding
+     * resolves to zero.
      */
     $joined: "",
     /**

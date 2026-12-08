@@ -679,8 +679,8 @@ export const fn = {
     }
     return fn.calc(join([firstValue, ...values], " / "));
   },
-  min: (a: Value, b: Value) => cleanCalc(fn.exp`min(${a}, ${b})`),
-  max: (a: Value, b: Value) => cleanCalc(fn.exp`max(${a}, ${b})`),
+  min: (...args: Value[]) => cleanCalc(`min(${join(args)})`),
+  max: (...args: Value[]) => cleanCalc(`max(${join(args)})`),
   mod: (a: Value, b: Value) => cleanCalc(fn.exp`mod(${a}, ${b})`),
   abs: (x: Value) => fn.max(x, fn.neg(x)),
   neg: (x: Value) => fn.mul(x, "-1"),
