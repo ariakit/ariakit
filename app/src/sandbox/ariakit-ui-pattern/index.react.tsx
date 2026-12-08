@@ -7,6 +7,7 @@
  *
  * SPDX-License-Identifier: UNLICENSED
  */
+import { Frame } from "@ariakit/ui/components/frame.ariakit.react";
 import { Pattern } from "@ariakit/ui/components/pattern.ariakit.react";
 import { frameBase } from "@ariakit/ui/styles/frame";
 import { pattern } from "@ariakit/ui/styles/pattern";
@@ -16,8 +17,12 @@ import {
   ExampleGrid,
 } from "#app/components/ariakit-ui-example.react.tsx";
 
-// A pattern with frame variants of its own, for the recipe prop of Pattern.
-const framedPattern = cv({ extend: [pattern, frameBase] });
+// A pattern with frame variants of its own, for the recipe prop of Pattern. Its
+// border takes the edge colors of the transparent layer.
+const framedPattern = cv({
+  extend: [pattern, frameBase],
+  defaultVariants: { $layer: "transparent" },
+});
 
 const box = "h-24 w-full rounded-lg";
 
@@ -108,11 +113,41 @@ export default function PatternExamples() {
       </Example>
 
       <Example
+        title="On a painted frame"
+        description="A Pattern that renders a Frame with $layer keeps the fill of the frame, so the grid behind the card doesn't show through it."
+        stretch
+        code={`
+          <Pattern $kind="grid">
+            <Pattern
+              $kind="stripes"
+              $fade="start"
+              render={<Frame $layer $border $rounded="xl" $p={4} />}
+            >
+              Billing
+            </Pattern>
+          </Pattern>
+        `}
+      >
+        <Pattern $kind="grid" $opacity={30} className="grid rounded-lg p-4">
+          <Pattern
+            $kind="stripes"
+            $fade="start"
+            render={<Frame $layer $border $rounded="xl" $p={4} />}
+          >
+            Billing
+          </Pattern>
+        </Pattern>
+      </Example>
+
+      <Example
         title="Recipe with frame variants"
         description="A style recipe that extends pattern and frameBase, passed to the recipe prop, gives Pattern a border, corners, and padding of its own."
         stretch
         code={`
-          const framedPattern = cv({ extend: [pattern, frameBase] });
+          const framedPattern = cv({
+            extend: [pattern, frameBase],
+            defaultVariants: { $layer: "transparent" },
+          });
           <Pattern recipe={framedPattern} $border $rounded="xl" $p={4}>
             …
           </Pattern>

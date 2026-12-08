@@ -339,6 +339,14 @@
     --disabled-border: var(--ak-edge);
   }
 
+  /* The card shows the focus ring of its input, so in a joined group it takes
+     the highest level of ui-control, as a control with keyboard focus does.
+     The rule has a specificity above zero, so it wins over the levels of
+     ui-control, which have none, in any order. */
+  @variant ui-focus-visible-within {
+    @apply ak-frame-join-active-3;
+  }
+
   /* The input covers a segment, so it takes the hover and the focus of a
      tooltip anchored to it. Labels center in the segment instead of filling a
      card row. */

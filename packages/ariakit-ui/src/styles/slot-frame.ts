@@ -375,7 +375,9 @@ export const slotFrameSlot = cv({
      * hangs over the corner by half its size, so a square slot is centered on
      * the corner, and a wide badge grows into the parent. `true` is the top
      * corner at the end of the row, the same as `top-end`. `start` and `end`
-     * follow the text direction.
+     * follow the text direction. A floating `box` on another slot, such as a
+     * count on an icon, takes the size of that slot, and elsewhere it is one
+     * line tall. `$size` sets another size.
      */
     $floating: {
       true: [floatingClass, floatingCornerClasses["top-end"]],
@@ -403,6 +405,9 @@ export const slotFrameSlot = cv({
       if (variants.$kind === "thumbnail") return "xl";
       // Text takes a line of height, so it centers on the first label line.
       if (variants.$kind === "text") return "xl";
+      // A floating box sets no size class, so slot-frame.css gives it the size
+      // of the slot that it sits on, or a line of height elsewhere.
+      if (variants.$kind === "box" && variants.$floating) return "unset";
       // A box takes a line of height, so what fills it centers on the first
       // label line.
       if (variants.$kind === "box") return "xl";
@@ -455,10 +460,11 @@ export const slotFrameSlot = cv({
     // padding and border of the group and their own borders. Their side padding
     // follows, so an icon-only control stays square. A control without padding,
     // such as one that an avatar fills, gets none. An unset size leaves the
-    // slot height unknown, so the controls keep their size. Extenders add
+    // slot height unknown, so the controls keep their size, except in a
+    // floating slot, which takes its size from slot-frame.css. Extenders add
     // sizes, such as `auto` and numbers, so this tests for `unset` instead of
     // adding the classes to each size.
-    if (variants.$size !== "unset") {
+    if (variants.$size !== "unset" || variants.$floating) {
       addClass([
         "[&>.ui-control-group]:[--slot-control-height:calc(var(--slot-height)-(var(--ak-frame-padding)+var(--ak-frame-border))*2)]",
         "[&>.ui-control-group>.ui-control:not(.ui-slot-frame--flush)]:ak-frame-p-[max(0px,calc((var(--slot-control-height)-1lh)/2-var(--ak-frame-border)))]",

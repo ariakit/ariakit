@@ -319,6 +319,21 @@
     overflow: clip;
   }
 
+  /* A floating slot without a size class, such as a box without $size, is
+     one line tall. On another slot, such as a count on an icon, it takes the
+     size of that slot. Zero specificity lets a size class win. */
+  &:where(.ui-slot-frame-floating) {
+    @variant ui-base {
+      --size: 1lh;
+    }
+  }
+
+  :where(.ui-slot-frame-slot) > &:where(.ui-slot-frame-floating) {
+    @variant ui-base {
+      --size: inherit;
+    }
+  }
+
   &:where(.ui-slot-frame-slot--aspect) {
     aspect-ratio: var(--slot-aspect);
     /* The ratio sets the width, also below the slot size for a portrait

@@ -16,6 +16,7 @@ import {
   BadgeLabel,
   BadgeSlot,
 } from "@ariakit/ui/components/badge.ariakit.react";
+import { ButtonGroup } from "@ariakit/ui/components/button.ariakit.react";
 import {
   Checkbox,
   CheckboxCard,
@@ -1726,6 +1727,55 @@ export default function CheckboxExamples() {
             <CheckboxLabel>Arrow row</CheckboxLabel>
           </CheckboxField>
         </div>
+      </Example>
+
+      <Example
+        title="Joined segmented cards"
+        description="Segmented cards for more than one choice share their lines. A cell whose input has keyboard focus keeps its ring above a checked or hovered neighbor."
+        code={`
+          <ButtonGroup
+            aria-label="Text style"
+            $kind="segmented"
+            $layer="transparent"
+            $border={false}
+            $gap="none"
+            $p="none"
+          >
+            <CheckboxCard value="bold" defaultChecked $kind="segmented-flat" $layer="brand" $mix={20} $edgeWeight="normal" $borderType="border">
+              <CheckboxCardLabel>Bold</CheckboxCardLabel>
+            </CheckboxCard>
+            <CheckboxCard value="italic" $kind="segmented-flat" $layer="brand" $mix={20} $edgeWeight="normal" $borderType="border">
+              <CheckboxCardLabel>Italic</CheckboxCardLabel>
+            </CheckboxCard>
+            <CheckboxCard value="underline" $kind="segmented-flat" $layer="brand" $mix={20} $edgeWeight="normal" $borderType="border">
+              <CheckboxCardLabel>Underline</CheckboxCardLabel>
+            </CheckboxCard>
+          </ButtonGroup>
+        `}
+      >
+        <ButtonGroup
+          aria-label="Text style"
+          $kind="segmented"
+          $layer="transparent"
+          $border={false}
+          $gap="none"
+          $p="none"
+        >
+          {["Bold", "Italic", "Underline"].map((style, index) => (
+            <CheckboxCard
+              key={style}
+              value={style.toLowerCase()}
+              defaultChecked={index === 0}
+              $kind="segmented-flat"
+              $layer="brand"
+              $mix={20}
+              $edgeWeight="normal"
+              $borderType="border"
+            >
+              <CheckboxCardLabel>{style}</CheckboxCardLabel>
+            </CheckboxCard>
+          ))}
+        </ButtonGroup>
       </Example>
     </ExampleGrid>
   );
