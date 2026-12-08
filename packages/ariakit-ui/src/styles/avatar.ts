@@ -3,7 +3,10 @@ import { getSpacingValue } from "../utils/styles.ts";
 import { getDisabledContentClass } from "./control.ts";
 import { focus } from "./focus.ts";
 import { frame } from "./frame.ts";
-import { hasLayerBackground } from "./layer.ts";
+import { hasLayerBackground, isLayerColor } from "./layer.ts";
+
+// The share of a layer color in the surface of a tinted avatar.
+const TINT_MIX = 15;
 
 /**
  * Sets the size that an avatar reads, on the avatar itself or on a group around
@@ -22,6 +25,13 @@ function getAvatarSizeStyle(value?: number | (string & {})) {
  * the list sets its size. Use a list with a `box` marker. The initials scale
  * with the avatar. It does not clip its content, so a child can hang over its
  * edge.
+ *
+ * A layer color other than `canvas`, such as `$layer="brand"`, tints the
+ * avatar: `$mix` defaults to `15`, so the color mixes into the surface around
+ * it. Set `$mix={false}` for the full color. `$contrast` and `$invert` skip the
+ * tint. In a disabled control, the tint keeps its fill, like a neutral one, and
+ * another `$mix` fades like a full color. With a higher contrast setting, an
+ * avatar that paints a surface draws its border, as it does in forced colors.
  */
 export const avatar = cv({
   extend: [frame, focus],
@@ -52,6 +62,17 @@ export const avatar = cv({
       // surface of the same color.
       return true;
     },
+    $mix(defaultValue, variants) {
+      if (defaultValue != null) return defaultValue;
+      // A tint keeps avatars in many colors quiet next to the text. A neutral,
+      // canvas, or transparent layer has no color to tint, and $contrast and
+      // $invert ask for a surface apart from the one around it, not closer.
+      if (!isLayerColor(variants.$layer)) return defaultValue;
+      if (variants.$layer === "canvas") return defaultValue;
+      if (variants.$contrast) return defaultValue;
+      if (variants.$invert) return defaultValue;
+      return TINT_MIX;
+    },
     $rounded: "full",
     // Stay round inside padded frames, which would otherwise reduce the radius
     // to follow their corners.
@@ -59,12 +80,21 @@ export const avatar = cv({
     $p: "none",
   },
   refine({ variants, addClass }) {
-    // An avatar in a disabled control fades like the slots of the control.
-    addClass(getDisabledContentClass(variants));
-    // Forced colors remove the fill, which may be the only boundary.
+    // An avatar in a disabled control fades like the slots of the control. The
+    // fade moves a color toward the surface around it, which would hide the
+    // tint, so a tinted avatar takes the rule of a neutral fill: only its text
+    // and images fade. Another $mix fades like a full color.
+    const tinted = isLayerColor(variants.$layer) && variants.$mix === TINT_MIX;
+    const disabledVariants = tinted ? { ...variants, $layer: true } : variants;
+    addClass(getDisabledContentClass(disabledVariants));
+    // Forced colors remove the fill, and a higher contrast setting can move the
+    // fill to the color of the surface around it, such as a tint or a neutral
+    // fill on a white card. The fill may be the only boundary.
     if (variants.$border != null) return;
     if (!hasLayerBackground(variants)) return;
-    addClass("forced-colors:ak-frame-border");
+    // Stays a class to come after the classes of a caller, so that the forced
+    // colors and higher contrast rules still apply.
+    addClass("forced-colors:ak-frame-border contrast-more:ak-frame-border");
   },
 });
 

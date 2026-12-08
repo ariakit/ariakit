@@ -12,7 +12,7 @@ The gallery starts with a list of people, where each row has an avatar beside a 
 
 ## Components
 
-`Avatar` uses the `avatar` style recipe, which extends `frame` and `focus`. It is neutral by default. Set `$layer` to fill it with a color, and `$hue` to change that color. It is round, and `$rounded` takes a radius step for a rounded square, such as for a team or a workspace.
+`Avatar` uses the `avatar` style recipe, which extends `frame` and `focus`. It is neutral by default. Set `$layer` to a color other than `canvas` to tint it, and `$hue` to change that color. The tint mixes 15% of the color into the surface around the avatar, and `$mix={false}` keeps the full color. `$contrast` and `$invert` skip the tint. With a higher contrast setting, an avatar with a fill draws its border, because the fill can take the color of the surface around it. It is round, and `$rounded` takes a radius step for a rounded square, such as for a team or a workspace.
 
 Set the size with `$size`. A number is a count of spacing steps, so the avatar follows the font size. A string is a CSS length, such as `"1lh"` for one line of text. Without `$size`, the avatar is two lines of the text around it. The initials scale with the avatar, and an icon takes half of it.
 

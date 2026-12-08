@@ -173,13 +173,15 @@ export default function AvatarExamples() {
 
       <Example
         title="Colors"
-        description="A layer color fills the avatar, and a hue changes that color."
+        description="A layer color tints the avatar, and a hue changes that color. With $mix={false}, the avatar takes the full color. $contrast skips the tint."
         code={`
           <Avatar>HK</Avatar>
           <Avatar $layer="brand">HK</Avatar>
           <Avatar $layer="brand" $hue="green">HK</Avatar>
           <Avatar $layer="brand" $hue="magenta">HK</Avatar>
           <Avatar $layer="secondary">HK</Avatar>
+          <Avatar $layer="brand" $mix={false}>HK</Avatar>
+          <Avatar $layer="brand" $contrast>HK</Avatar>
         `}
       >
         <Avatar>HK</Avatar>
@@ -191,6 +193,12 @@ export default function AvatarExamples() {
           HK
         </Avatar>
         <Avatar $layer="secondary">HK</Avatar>
+        <Avatar $layer="brand" $mix={false}>
+          HK
+        </Avatar>
+        <Avatar $layer="brand" $contrast>
+          HK
+        </Avatar>
       </Example>
 
       <Example
