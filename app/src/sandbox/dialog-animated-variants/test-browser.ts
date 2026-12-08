@@ -23,4 +23,26 @@ withFramework(import.meta.dirname, async ({ test }) => {
     await test.expect(closingDialog).toBeVisible();
     await test.expect(q.dialog("Transition")).toHaveAttribute("data-open");
   });
+
+  test("lets clicks reach the page after the fading backdrop gets another element", async ({
+    page,
+    q,
+  }) => {
+    await q.button("TransitionBackdropSwap").click();
+    await test.expect(q.button("Close")).toBeFocused();
+    // As above, the backdrop paints over the Close button.
+    await q.button("Close").press("Enter");
+    const closingDialog = q.dialog("TransitionBackdropSwap", {
+      includeHidden: true,
+    });
+    await test.expect(closingDialog).not.toHaveAttribute("data-open");
+    // The fixture replaces the backdrop with a section element 50ms after the
+    // dialog starts to close. The section is hidden until then, since the
+    // fixture also renders it while the dialog is closed.
+    await test.expect(page.locator("section[data-backdrop]")).toBeVisible();
+    // As above, click at once, so the browser decides which element gets it.
+    await q.button("Transition").click({ force: true });
+    await test.expect(closingDialog).toBeVisible();
+    await test.expect(q.dialog("Transition")).toHaveAttribute("data-open");
+  });
 });

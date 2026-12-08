@@ -253,15 +253,16 @@ export const useDisclosureContent = createHook<
 
   // Closing content stays on the page until its exit animation ends. Make it
   // inert until then, so that it doesn't take clicks or focus from the elements
-  // under it, such as when a full-screen backdrop fades out.
+  // under it, such as when a full-screen backdrop fades out. The content
+  // element is a dependency, so an element that React renders in place of the
+  // content during the exit, such as a backdrop of another type, is inert too.
   useSafeLayoutEffect(() => {
     if (!supportsInert()) return;
     if (open) return;
     if (!mounted) return;
-    const element = ref.current;
-    if (!element) return;
-    return setProperty(element, "inert", true);
-  }, [open, mounted]);
+    if (!contentElement) return;
+    return setProperty(contentElement, "inert", true);
+  }, [open, mounted, contentElement]);
 
   props = useWrapElement(
     props,

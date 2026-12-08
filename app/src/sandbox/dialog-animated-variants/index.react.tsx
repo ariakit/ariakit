@@ -1,5 +1,5 @@
 import * as Ariakit from "@ariakit/react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 function getTransitionStyle(open: boolean, leave = true) {
   return {
@@ -14,6 +14,54 @@ function getAnimationStyle(open: boolean) {
     animationDuration: "500ms",
     animationName: open ? "pulse" : "ping",
   };
+}
+
+// The backdrop becomes a section element 50ms after the dialog closes, and a
+// div element again when it opens. So React replaces the backdrop element
+// during its 500ms exit transition.
+function TransitionBackdropSwap() {
+  const [open, setOpen] = useState(false);
+  const [swapped, setSwapped] = useState(false);
+  const backdropClassName =
+    "opacity-0 transition-opacity data-enter:opacity-100";
+
+  useEffect(() => {
+    if (open) return;
+    const timeout = setTimeout(() => setSwapped(true), 50);
+    return () => clearTimeout(timeout);
+  }, [open]);
+
+  return (
+    <>
+      <Ariakit.Button
+        onClick={() => {
+          setSwapped(false);
+          setOpen(true);
+        }}
+        className="button"
+      >
+        TransitionBackdropSwap
+      </Ariakit.Button>
+      <Ariakit.Dialog
+        open={open}
+        backdrop={
+          swapped ? (
+            <section className={backdropClassName} />
+          ) : (
+            <div className={backdropClassName} />
+          )
+        }
+        onClose={() => setOpen(false)}
+        className="opacity-0 transition-opacity duration-500 data-enter:opacity-100"
+        style={getTransitionStyle(open)}
+      >
+        <Ariakit.DialogHeading className="heading">
+          TransitionBackdropSwap
+        </Ariakit.DialogHeading>
+        <Ariakit.DialogDismiss className="button">Close</Ariakit.DialogDismiss>
+      </Ariakit.Dialog>
+    </>
+  );
 }
 
 export default function Example() {
@@ -65,6 +113,8 @@ export default function Example() {
         </Ariakit.DialogHeading>
         <Ariakit.DialogDismiss className="button">Close</Ariakit.DialogDismiss>
       </Ariakit.Dialog>
+
+      <TransitionBackdropSwap />
 
       <Ariakit.DialogProvider
         open={transitionUnmount}
