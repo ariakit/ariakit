@@ -113,6 +113,31 @@ withFramework(import.meta.dirname, async ({ test }) => {
     await test.expect(hovercard).toBeVisible();
   });
 
+  test("hideOnClick keeps the hovercard hidden while the pointer moves from the ::before of the anchor into it", async ({
+    page,
+    q,
+  }) => {
+    const anchor = q.link("Ariakit guide");
+    const hovercard = q.dialog("Guide preview");
+    await anchor.hover();
+    await test.expect(hovercard).toBeVisible();
+    await anchor.click();
+    await test.expect(hovercard).toBeHidden();
+    const box = await anchor.boundingBox();
+    test.expect(box).not.toBeNull();
+    if (!box) return;
+    const x = box.x + box.width / 2;
+    // The ::before of the anchor covers the 12px above it. Chrome fires
+    // mouseleave on the anchor as the pointer moves from there into the anchor,
+    // though the pointer stays on the anchor.
+    await page.mouse.move(x, box.y - 6);
+    await page.mouse.move(x, box.y + box.height / 2);
+    // The hovercard would show after the show timeout, and no state shows that
+    // the timeout passed without it.
+    await page.waitForTimeout(SHOW_TIMEOUT + 100);
+    await test.expect(hovercard).toBeHidden();
+  });
+
   test("hideOnClick blocks the hovercard after a click with no mouse move before it", async ({
     page,
     q,

@@ -126,7 +126,12 @@
 
    A control with a hit area must not clip its overflow, which would clip the
    ring too. A clip on one axis is not enough: Chrome then clips the pointer on
-   both axes while the control has a scale, as it does while pressed. */
+   both axes while the control has a scale, as it does while pressed.
+
+   When the document listens to mouseleave, Chrome fires it on the control as
+   the pointer moves from the ring into the box, though the pointer stays on
+   the control. The related target of that event is in the control, so a
+   listener can ignore it. */
 @utility ui-hit-area {
   @variant ui-base {
     @variant before {
