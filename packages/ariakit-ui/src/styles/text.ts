@@ -406,6 +406,20 @@ export const text = cv({
       };
     },
     /**
+     * Keeps the text on one line, so the element grows to fit it, such as a
+     * table column with dates. Descendants inherit it, and `false` wraps the
+     * text again inside a parent that doesn't wrap. It sets only the wrap mode,
+     * so balanced or pretty text keeps its wrap style, and preformatted text
+     * keeps its white space.
+     */
+    $nowrap(value?: boolean) {
+      // Without a value, the element keeps the wrap mode of its parent. The
+      // text-wrap shorthand of the text-nowrap class would also reset the wrap
+      // style.
+      if (value == null) return;
+      return value ? "[text-wrap-mode:nowrap]" : "[text-wrap-mode:wrap]";
+    },
+    /**
      * Sets the base text color. `true` adapts the parent layer color to meet
      * WCAG AA contrast; a color sets the base explicitly. `false` disables the
      * text system. Other text variants adjust this color. A variant that emits

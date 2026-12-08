@@ -1,0 +1,4 @@
+{
+  "title": "Table",
+  "description": "A team members table that a heading names through aria-labelledby, with a TableCellFrame in each row header cell, where an avatar spans the name and the email, and a Badge status in a box TableCellSlot. The Table sets $borderInline to false and gives its container a border, so only the lines between rows show, and $grow and $fit size the columns. Use it as the baseline for a data table with rich cells, before adding sorting, selection, or rows that open."
+}

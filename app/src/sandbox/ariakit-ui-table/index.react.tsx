@@ -21,6 +21,8 @@ import {
   Table,
   TableCaption,
   TableCell,
+  TableCellFrame,
+  TableCellSlot,
   TableRow,
   TableRowGroup,
 } from "@ariakit/ui/components/table.ariakit.react";
@@ -688,6 +690,94 @@ function SelectedRowsGrid() {
   );
 }
 
+/**
+ * Slots sit as far from the side lines as from the row lines, while the text
+ * cells keep the text padding. A slot directly in a cell is as wide as what
+ * fills it, so the numeric column puts its badge at the end. A frame that
+ * covers its cell lays out a row, here a slot that the input fills.
+ */
+function CellSlots() {
+  return (
+    <Table aria-label="Component tasks" container={{ $border: true }}>
+      <TableRowGroup group="head">
+        <TableRow>
+          <TableCell $fit>Component</TableCell>
+          <TableCell $fit>Status</TableCell>
+          <TableCell $grow>Notes</TableCell>
+          <TableCell numeric $fit>
+            Variants
+          </TableCell>
+          <TableCell $fit>
+            <span className="sr-only">Actions</span>
+          </TableCell>
+        </TableRow>
+      </TableRowGroup>
+      <TableRowGroup>
+        {cellSlotRows.map((row) => (
+          <TableRow key={row.component}>
+            <TableCell header="row">{row.component}</TableCell>
+            <TableCell>
+              <TableCellSlot $kind="box">
+                <Badge $layer={row.layer}>
+                  <BadgeLabel>{row.status}</BadgeLabel>
+                </Badge>
+              </TableCellSlot>
+            </TableCell>
+            <TableCell>
+              {/* A slot directly in a cell is as wide as what fills it. A frame
+                  that covers the cell lets this slot fill the row. The input is
+                  taller than a line, so it sets the slot height. */}
+              <TableCellFrame>
+                <TableCellSlot $kind="box" $size="unset" className="flex-1">
+                  <Input
+                    aria-label={`${row.component} notes`}
+                    defaultValue={row.notes}
+                    className="w-full"
+                  />
+                </TableCellSlot>
+              </TableCellFrame>
+            </TableCell>
+            <TableCell numeric>
+              <TableCellSlot $kind="box">
+                <Badge>
+                  <BadgeLabel>{row.variants}</BadgeLabel>
+                </Badge>
+              </TableCellSlot>
+            </TableCell>
+            <TableCell>
+              {/* A button fills its slot, one line tall and square. */}
+              <TableCellSlot $kind="box" $aspect="square">
+                <Button $p={1} aria-label={`Edit ${row.component}`}>
+                  <ButtonSlot>
+                    <Pencil />
+                  </ButtonSlot>
+                </Button>
+              </TableCellSlot>
+            </TableCell>
+          </TableRow>
+        ))}
+      </TableRowGroup>
+    </Table>
+  );
+}
+
+const cellSlotRows = [
+  {
+    component: "Button",
+    status: "Covered",
+    layer: "success",
+    notes: "Bevel and flat kinds",
+    variants: 12,
+  },
+  {
+    component: "Tabs",
+    status: "Partial",
+    layer: "warning",
+    notes: "Needs a sticky row",
+    variants: 8,
+  },
+] as const;
+
 function CellEdgeOverride() {
   const [border, setBorder] = useState(true);
   return (
@@ -1066,6 +1156,31 @@ export default function TableExamples() {
           rows={reviewRows}
           container={{ $border: true }}
         />
+      </Example>
+
+      <Example
+        title="Slots and frames in cells"
+        description="Badges and a button in TableCellSlot, and an input in a TableCellFrame, sit as far from the side lines as from the row lines. The text cells keep the text padding, and a slot in a numeric cell sits at the end."
+        wide
+        stretch
+        code={`
+          <TableCell>
+            <TableCellSlot $kind="box">
+              <Badge $layer="success">
+                <BadgeLabel>Covered</BadgeLabel>
+              </Badge>
+            </TableCellSlot>
+          </TableCell>
+          <TableCell>
+            <TableCellFrame>
+              <TableCellSlot $kind="box" $size="unset" className="flex-1">
+                <Input className="w-full" />
+              </TableCellSlot>
+            </TableCellFrame>
+          </TableCell>
+        `}
+      >
+        <CellSlots />
       </Example>
 
       <Example

@@ -1,0 +1,4 @@
+{
+  "title": "Sortable Columns with Pagination",
+  "description": "A payments table whose Amount, Customer, and Date head cells take a sort value and a sortButton, so a click sorts the rows and only the sorted column shows a strong arrow, with Previous and Next buttons that show eight rows at a time. A visually hidden caption names the current sort, because screen readers don't announce a change of aria-sort. Use it for long data that people order by a column, and use the row selection table when people also act on rows."
+}

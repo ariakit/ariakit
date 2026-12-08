@@ -1,0 +1,201 @@
+---
+title: Table
+category: content
+icon: table
+---
+
+## Overview
+
+These examples build data tables with the Ariakit UI `Table` components. A table shows records in rows and their fields in columns. Each cell has the padding of a text frame, so the text, the icons, and the controls in a cell line up with the cells around them.
+
+The gallery starts with a list of team members, with avatars and status badges in the cells. Then it shows payments with sortable columns and pages, files with row selection and bulk actions, deployments with rows that open to show their steps, and API keys in their loading, empty, and error states. Next are a wide revenue report with sticky columns and totals, and an invoice with summary rows. The last examples put tables in pages: a documentation page with tables of three widths, an issue list that fills an app screen, and a pricing page that compares plans.
+
+## Components
+
+`Table` renders a `table` element in a `TableContainer`, which draws the outer border and clips the corners, and a `TableScroller`, which scrolls the table when its columns don't fit. Pass props to them with `container` and `scroller`. `TableRowGroup` renders the head, a body, or the foot, as its `group` sets. `TableRow` and `TableCell` render the rows and the cells.
+
+```tsx
+<Table aria-label="Members" $borderInline={false} container={{ $border: true }}>
+  <TableRowGroup group="head">
+    <TableRow>
+      <TableCell $grow>Member</TableCell>
+      <TableCell numeric>Projects</TableCell>
+    </TableRow>
+  </TableRowGroup>
+  <TableRowGroup>
+    <TableRow>
+      <TableCell header="row">Maya Rossi</TableCell>
+      <TableCell numeric>12</TableCell>
+    </TableRow>
+  </TableRowGroup>
+</Table>
+```
+
+A cell in the head is a column header. In a body, `header="row"` makes a cell the header of its row. `numeric` aligns a column to the end and gives its digits the same width. `$grow` gives a column the width that the other columns don't use, and `$fit` keeps a column at the width of its content.
+
+A cell takes the text variants of `Text`, such as `$ink`, `$weight`, `$size`, `$font`, and `$nowrap`. A header is `semibold`, and a column header has an `$ink` of `70`. `$nowrap` keeps short values, such as dates, on one line. The `Table` takes the same variants, and its cells inherit them.
+
+```tsx
+<Table aria-label="Revenue" $size="sm" $nowrap>
+  …
+</Table>
+<TableCell header="row" $weight="normal">
+  Search ignores accents in customer names
+</TableCell>
+<TableCell numeric $ink={70} $nowrap>
+  Nov 28, 12:15 AM
+</TableCell>
+```
+
+`$truncate` on a cell keeps its text on one line with an ellipsis. The text doesn't widen the column, so the column takes its width from `$grow` on its header. Give that header a minimum width, such as `min-w-40`, so the table scrolls when it gets narrower than that.
+
+```tsx
+<TableCell $grow className="min-w-40">
+  Description
+</TableCell>
+…
+<TableCell $ink={70} $truncate>
+  {payment.description}
+</TableCell>
+```
+
+`$borderInline` sets the lines between columns, and `$borderBlock` sets the lines between rows. On the container, `$border` draws the outer border. `$p` on the `Table` sets the padding of the cells, `3` by default. Like a text frame, a cell adds an optical padding at the sides, so its text looks as far from the side lines as from the row lines.
+
+`$gutter` sets the side padding at the edges of the rows: at the start of the first column and at the end of the last column. Use `"none"` for a table without a border that lines up with the text around it, and a length to line up with a page, such as `var(--shell-gutter)` in a `Shell`. The caption and the slots, frames, and sort buttons in the edge cells follow it.
+
+```tsx
+<Table aria-label="Invoice items" $borderBlock $gutter="none">
+  …
+</Table>
+```
+
+### Cells with icons and controls
+
+Put an icon, a badge, or a control that is alone in a cell in a `TableCellSlot`. The slot moves into the side padding of the cell, so it sits as far from the side line as from the top line. `$kind="box"` fits a box, such as a badge or a button, to the line, so the row keeps its height. A `Checkbox` is a slot already, so it goes directly in the cell.
+
+For slots beside text, such as an icon or an avatar next to a name, put a `TableCellFrame` in the cell. It is a `SlotFrame` that covers the cell, so its text starts where the text of the column starts. Use `TableCellSlot` for its slots and `TableCellText` for its text. `TableCellContent` stacks lines of text, such as a name and an email, and a slot beside them takes `$rowSpan={2}`.
+
+```tsx
+<TableCell header="row" $truncate>
+  <TableCellFrame>
+    <TableCellSlot aria-hidden $ink={60}>
+      <FileText />
+    </TableCellSlot>
+    <TableCellText $truncate>q3-report.pdf</TableCellText>
+  </TableCellFrame>
+</TableCell>
+<TableCell>
+  <TableCellSlot $kind="box">
+    <Badge>
+      <BadgeLabel>Active</BadgeLabel>
+    </Badge>
+  </TableCellSlot>
+</TableCell>
+<TableCell>
+  <TableCellSlot $kind="box" $aspect="square">
+    <Button aria-label="Edit">
+      <ButtonSlot>
+        <Pencil />
+      </ButtonSlot>
+    </Button>
+  </TableCellSlot>
+</TableCell>
+```
+
+`TableCellText` and `TableCellContent` also go directly in a cell, without a frame. `TableCellContent` stacks lines, such as a commit message and its branch. In a cell with `$truncate`, set `$truncate` on each line that can be long, so each line gets its own ellipsis. A line with an icon and a link is a `SlotFrame` with `$p="none"`, where the branch name truncates and the link stays at the end.
+
+```tsx
+<TableCell $truncate>
+  <TableCellContent>
+    <TableCellText $truncate>{commit.message}</TableCellText>
+    <SlotFrame $p="none" $size="xs" $ink={70}>
+      <SlotFrameSlot aria-hidden>
+        <GitBranch />
+      </SlotFrameSlot>
+      <SlotFrameText $truncate>{commit.branch}</SlotFrameText>
+      <SlotFrameSlot $kind="text">
+        <Link href={commit.url}>{commit.id}</Link>
+      </SlotFrameSlot>
+    </SlotFrame>
+  </TableCellContent>
+</TableCell>
+```
+
+### Sorting
+
+`sort` on a column header makes the column sortable. The cell sets `aria-sort` and renders a `TableSortButton` across the cell, with an arrow for the direction. Handle the click in `sortButton`, then sort the rows and set the new `sort` values. A column that isn't sorted takes `"none"`.
+
+```tsx
+<TableCell
+  numeric
+  sort={sortKey === "amount" ? direction : "none"}
+  sortButton={{ onClick: () => toggleSort("amount") }}
+>
+  Amount
+</TableCell>
+```
+
+### Sticky columns and rows
+
+`$sticky` pins a column or a row group to an edge of the scroller. Set `$sticky="start"` or `$sticky="end"` on each cell of a column, including its header, and `$sticky="top"` or `$sticky="bottom"` on a row group. Give the container a maximum height, so the head and the foot stick in it.
+
+To make the head stick to the page, render the scroller as a plain element with `scroller={<div />}`. Then the page scrolls the table, and in a `Shell`, the head sticks below the sticky headers of the page.
+
+```tsx
+<Table aria-label="Compare plans" scroller={<div />}>
+  <TableRowGroup group="head" $sticky="top">
+    <TableRow>
+      <TableCell>Feature</TableCell>
+      <TableCell>Free</TableCell>
+    </TableRow>
+  </TableRowGroup>
+</Table>
+```
+
+### Clickable rows
+
+A click on a row can do what a control in the row does, such as toggle its checkbox or open its details. The control stays the way to use the row with a keyboard or a screen reader, and the row is only a larger target for a pointer. The row doesn't get a role or a tab stop of its own.
+
+The `row-click.ts` file has two helpers. `isPassiveRowClick` makes the row ignore clicks on links, buttons, and other controls in the row, clicks with Cmd, Ctrl, or Alt, clicks that a key sends, such as Enter on a grid cell, and clicks that end a text selection. A Shift-click still reaches the row, so the row can select a range. `preventRowClickSelection` stops a double click or a Shift-click on the row from selecting text, but a drag still selects text.
+
+```tsx
+<TableRow
+  onMouseDown={preventRowClickSelection}
+  onClick={(event) => {
+    if (!isPassiveRowClick(event)) return;
+    buttonRef.current?.click();
+  }}
+>
+  <TableCell>
+    <Button ref={buttonRef}>
+      <ButtonLabel>Details</ButtonLabel>
+    </Button>
+  </TableCell>
+</TableRow>
+```
+
+The row clicks the control, but doesn't focus it. When a script focuses a button after a click on text, Chrome shows the focus ring of the button, as for a keyboard user.
+
+`selected` on a `TableRow` sets `aria-selected` and tints the row.
+
+### Rows that open
+
+In the Expandable Rows example, `DisclosureContent` renders the details row, and its cells span the columns. The details open and close like the content of a disclosure: a `div` in each cell moves its `max-height` from `0` to `max-content` with `interpolate-size: allow-keywords`. The cells have no padding, and the `div` holds the padding and the content, so the padding collapses with the content. A browser without `interpolate-size` shows and hides the details at once.
+
+A closed details row is hidden, so it isn't an edge of the table. The last visible row takes the bottom corners, and it has no line under it.
+
+## Accessibility
+
+Give each table a name with a heading and `aria-labelledby`, with `aria-label`, or with a `caption`. A caption is part of the table, so it scrolls sideways with the columns. A heading above the scroller stays in view.
+
+Set `header="row"` on the cell that names each row. A screen reader then reads the row header with the other cells of the row, such as the name of a person with their role.
+
+Screen readers don't announce a change of `aria-sort`. In the Sortable Columns with Pagination example, a visually hidden caption names the sort, so screen readers read it with the name of the table. The range of rows is in a live region, so a screen reader reads the new range after a click on Previous or Next.
+
+Use a table without a role for data that people read. The Row Selection with Bulk Actions example has the `grid` role, with the Ariakit `Composite` components, because people act on its cells. The arrow keys move between the cells, and the grid is one tab stop ([Grid Pattern](https://www.w3.org/WAI/ARIA/apg/patterns/grid/)).
+
+An icon that shows information without text, such as a priority or a support result, has a visually hidden label. An icon next to its text has `aria-hidden`.
+
+The table that loads has `aria-busy`, and a live region says that it loads. The error message has the `alert` role. In the Expandable Rows example, the `Disclosure` button has `aria-expanded` and `aria-controls`, and its label names the deployment.
+
+Container queries hide columns when a table gets narrow. A hidden column is hidden from screen readers too. The props table in the Tables in Prose at Different Widths example moves the type and the default into the first cell, so the narrow table shows the same information.

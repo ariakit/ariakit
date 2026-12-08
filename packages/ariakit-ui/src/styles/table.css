@@ -23,11 +23,27 @@
   initial-value: 0px;
 }
 
+/* The side padding at the edges of the rows, which `$gutter` sets. It resolves
+   in the table's font like the cell padding. */
+@property --table-gutter {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
+
 /* A header slot uses the table's font size even when its label is smaller. */
 @property --table-size {
   syntax: "<length>";
   inherits: true;
   initial-value: 16px;
+}
+
+/* A header slot also uses the table's line height, which sets its size and its
+   margins. */
+@property --table-lh {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
 }
 
 @utility ui-table {
@@ -41,7 +57,10 @@
      Only cells receive padding; `!` clears the table frame padding. */
   --table-py: var(--py);
   --table-px: var(--px);
+  /* The style attribute of `$gutter` replaces this default. */
+  --table-gutter: var(--table-px);
   --table-size: 1em;
+  --table-lh: 1lh;
   padding: 0 !important;
 }
 
@@ -63,17 +82,33 @@
   --table-edge-color: initial;
   --table-edge-alpha: initial;
   --table-edge-push: initial;
+  /* 1 when the container draws an outer border or paints a surface, so its
+     edges are visible and the head takes its tint. The reset keeps a nested
+     table from reading the flag of the table around it. */
+  --table-edges: 0;
+
+  &:where(.ui-table-container--edges) {
+    --table-edges: 1;
+  }
 }
 
 @utility ui-table-caption {
-  padding-inline: var(--table-px);
+  /* The caption text starts where the text of the first column starts. */
+  padding-inline: var(--table-gutter);
   padding-block: var(--table-py);
   text-align: start;
+  /* The caption owns the line after it, like a row, so the line matches the
+     lines between rows. A hovered or selected first row repaints it. */
+  border-block-end: calc(var(--table-row-line,0) * 1px) solid var(--ak-edge);
 }
 
 @utility ui-table-scroller {
   max-height: inherit;
   overflow: auto;
+  /* Sticky groups stick to the edges of the scroller, not below the sticky
+     headers of the page. */
+  --scrollport-start: 0px;
+  --scrollport-end: 0px;
 
   @variant ak-dark {
     /* Scrollbars follow the surface even when the theme differs from the system
@@ -94,11 +129,21 @@
   --table-rowgroup-first: 0;
   --table-rowgroup-last: 0;
 
+  &:is(thead) {
+    /* Without visible container edges, the head has no tint, so a line under
+       it takes its place. A block-end border width that the caller sets, such
+       as 0 from `$border={false}`, replaces that line. */
+    --table-row-line: max(var(--table-border-bs,0), var(--table-border-be, 1 - var(--table-edges,0)));
+  }
+
   &:is(tfoot):last-of-type {
     --table-rowgroup-last: 1;
   }
 
-  &:is(thead):first-of-type {
+  /* A visible caption takes the top edge of the container, so the first group
+     after it has no top corners. A caption with the `sr-only` class leaves
+     that edge to the group. */
+  :not(:has(> caption:not(.sr-only))) > &:is(thead):first-of-type {
     --table-rowgroup-first: 1;
   }
 
@@ -106,20 +151,22 @@
     --table-rowgroup-last: 1;
   }
 
-  :not(:has(> thead)) > &:nth-child(1 of tbody, tfoot) {
+  :not(:has(> thead, > caption:not(.sr-only))) > &:nth-child(1 of tbody, tfoot) {
     --table-rowgroup-first: 1;
   }
 
   &:where(.ui-table-row-group--sticky-top) {
     z-index: 3;
     position: sticky;
-    top: 0;
+    /* Below the sticky headers of the page, such as in a `Shell`, when the
+       page scrolls the table. The table scroller resets this inset. */
+    top: var(--scrollport-start, 0px);
   }
 
   &:where(.ui-table-row-group--sticky-bottom) {
     z-index: 3;
     position: sticky;
-    bottom: 0;
+    bottom: var(--scrollport-end, 0px);
 
     /* A bottom-pinned group draws its own leading line because the previous
        row scrolls away. */
@@ -148,11 +195,13 @@
   --table-row-radius-bs: calc((var(--ak-frame-radius,0px) - var(--table-border-bs,0) * 1px) * var(--table-row-first,0));
   --table-row-radius-be: calc((var(--ak-frame-radius,0px) - var(--table-border-be,0) * 1px) * var(--table-row-last,0));
 
-  @variant first-of-type {
+  /* A hidden row, such as the closed details of an expandable row, isn't an
+     edge, so the visible row next to it takes the edge line and corners. */
+  &:nth-child(1 of :not([hidden])) {
     --table-row-first: var(--table-rowgroup-first,0);
   }
 
-  @variant last-of-type {
+  &:nth-last-child(1 of :not([hidden])) {
     --table-row-last: var(--table-rowgroup-last,0);
   }
 
@@ -179,7 +228,13 @@
      edge. The first shadow paints on top; zero offset keeps idle shadows
      under cells. */
   @apply shadow-[0_calc(var(--table-row-shadow,0)*-1px)_0_var(--table-cell-edge),0_calc(var(--table-row-shadow,0)*-1px)_0_var(--ak-layer)];
-  padding-inline: var(--table-px);
+  /* The side padding at each side, which frames, sort buttons, and slots in the
+     cell read. The first and last cells of a row take the gutter of the table
+     at the edge. One shorthand keeps the padding in the place of a single
+     declaration, so padding classes on the cell still replace it. */
+  --table-ps: var(--table-px);
+  --table-pe: var(--table-px);
+  padding-inline: var(--table-ps) var(--table-pe);
   padding-block: var(--table-py);
   /* Cells own their trailing row and column lines. End-pinned cells own
      their leading divider instead. Borders keep focus rings inside the grid;
@@ -192,11 +247,13 @@
   border-image-slice: var(--table-row-line-bs, 0) var(--table-cell-line-e, 0) var(--table-row-line-be, 0) var(--table-cell-line-s, 0);
 
   @variant first {
+    --table-ps: var(--table-gutter);
     border-start-start-radius: var(--table-row-radius-bs);
     border-end-start-radius: var(--table-row-radius-be);
   }
 
   @variant last {
+    --table-pe: var(--table-gutter);
     --table-cell-line-e: 0;
     border-start-end-radius: var(--table-row-radius-bs);
     border-end-end-radius: var(--table-row-radius-be);
@@ -218,11 +275,68 @@
     --table-cell-line-e: 0;
   }
 
+  & > .ui-slot-frame-slot {
+    /* A slot in the cell, such as a checkbox or a box slot with a badge, is as
+       wide as what fills it, so the text alignment of the cell places it, at
+       the end in a numeric cell. It sits at the top of the line, not on the
+       baseline. Its block margins make it one line tall, so the row keeps its
+       height. The compound selector wins over the display of the slot. */
+    display: inline-flex;
+    vertical-align: top;
+  }
+
+  &:first-child > .ui-slot-frame-slot:first-child,
+  &:first-child > .ak-frame-cover > .ui-slot-frame-slot:first-child {
+    /* A slot moves into the side padding by its side margin, which is
+       negative. A smaller gutter at the table edge stops it there, so a slot
+       in a table without a gutter starts at the edge, like a list bullet. At
+       the edge, the margin is --mx, because the rooms that --mx-inline adds
+       are next to text, and --mx-inline holds both sides, which max() can't
+       take. */
+    margin-inline-start: max(var(--mx, 0px), var(--table-ps) * -1);
+  }
+
+  &:last-child > .ui-slot-frame-slot:last-child,
+  &:last-child > .ak-frame-cover > .ui-slot-frame-slot:last-child {
+    margin-inline-end: max(var(--mx, 0px), var(--table-pe) * -1);
+  }
+
+  & > .ui-table-cell-text {
+    /* Text directly in the cell is a block, so `$truncate` cuts it off at the
+       side padding of the cell. In a frame or in content, the text is a flex
+       item, which is a block already. */
+    display: block;
+  }
+
+  & > .ak-frame-cover {
+    /* A frame that covers the cell, such as a `TableCellFrame`, pads its
+       content itself. Cover moves it out by the frame padding of the table,
+       which is the block padding of the cell. At the sides, it moves out by
+       the side padding of the column text and pads by the same length, like
+       the sort button. So its text starts where the text of the cell would
+       start, also when a caller changes the side padding of the cell. The
+       compound selector wins over the side padding of the text frame, also in
+       a head with smaller text. In an edge cell, the side at the edge takes
+       the gutter of the table. */
+    margin-inline: calc(var(--table-ps) * -1) calc(var(--table-pe) * -1);
+    padding-inline: var(--table-ps) var(--table-pe);
+    --px: var(--table-px);
+    /* The frame takes the corners of the cell, which are square except at the
+       corners of the table, not the corners that cover gives it from the
+       table. */
+    border-radius: inherit;
+  }
+
   &:where(.ui-table-cell--header-column) {
-    & > .ui-slot-frame-slot {
-      /* A bare choice or icon keeps the body size beside the smaller label.
-         Slots inside a control keep that control's own explicit size. */
+    & > .ui-slot-frame-slot,
+    & > .ak-frame-cover > .ui-slot-frame-slot {
+      /* A slot, such as a checkbox or a badge, keeps the font and the line of
+         the body beside the smaller label. Then it has the size and the side
+         margin of the slots in the column below it, and the head row grows to
+         the height of a body row. Slots inside a control keep that control's
+         own explicit size. */
       font-size: var(--table-size);
+      line-height: var(--table-lh);
     }
   }
 
@@ -262,8 +376,25 @@
     }
   }
 
+  & > .ui-table-sort-button {
+    /* The button pads like the cell, also at a table edge with a gutter. The
+       compound selector wins over the side padding of the button frame. */
+    padding-inline: var(--table-ps) var(--table-pe);
+  }
+
   &:where(.ui-table-cell--fit) {
     width: 0;
+    white-space: nowrap;
+  }
+
+  &:where(.ui-table-cell--truncate) {
+    /* A column is at least as wide as the text on one line in its cells. A
+       zero maximum width leaves the text out of the column width, so the
+       column takes the width that the table gives it, and the text cuts off at
+       the side padding. */
+    max-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
     white-space: nowrap;
   }
 }
@@ -272,9 +403,9 @@
   /* Use registered table padding, which the button frame does not replace.
      Negative margins cover the cell; an explicit width prevents button
      shrink-wrapping. */
-  margin-inline: calc(var(--table-px) * -1);
+  margin-inline: calc(var(--table-ps, var(--table-px)) * -1) calc(var(--table-pe, var(--table-px)) * -1);
   margin-block: calc(var(--table-py) * -1);
-  width: calc(100% + var(--table-px) * 2);
+  width: calc(100% + var(--table-ps, var(--table-px)) + var(--table-pe, var(--table-px)));
   justify-content: flex-start;
   text-align: start;
   /* Preserve the header weight and ink, including the stronger sorted state. */
