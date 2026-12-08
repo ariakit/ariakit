@@ -254,19 +254,31 @@ async function fillCheckout(page: Page, assertEmail?: string) {
   return frame;
 }
 
-async function expectPurchaseInBillingPortal(page: Page, email: string) {
+async function expectBillingPortalAndPaidInvoice(page: Page, email: string) {
   const q = query(page);
+  const user = await getCurrentUser(page);
+  const stripeId = user?.publicMetadata.stripeId;
+  if (typeof stripeId !== "string") {
+    throw new Error("The signed-in user has no Stripe customer");
+  }
   await q.button("Plus").click();
   const pagePromise = page.context().waitForEvent("page");
   await q.menuitem("Billing").click();
   const portalPage = await pagePromise;
-  const pq = query(portalPage);
-  await expect(pq.text(email)).toBeVisible();
-  // The Stripe billing portal lists only outstanding invoices on its overview
-  // page. Paid invoices are on the History page.
-  await pq.link(/^History$/).click();
-  await expect(pq.text("Paid")).toBeVisible();
-  await expect(pq.text("Ariakit Plus")).toBeVisible();
+  await expect(query(portalPage).text(email)).toBeVisible();
+  // Since December 2026, the Stripe billing portal shows no invoice history
+  // after a one-time Checkout payment, so check the paid invoice with the API.
+  const stripe = getStripeClient();
+  await expect(async () => {
+    const invoices = await stripe.invoices.list({
+      customer: stripeId,
+      status: "paid",
+    });
+    const descriptions = invoices.data.flatMap((invoice) =>
+      invoice.lines.data.map((line) => line.description),
+    );
+    expect(descriptions.join("\n")).toContain("Ariakit Plus");
+  }).toPass({ intervals: [2000, 5000, 10000] });
 }
 
 test.skip(() => !process.env.CLERK_SECRET_KEY);
@@ -413,7 +425,7 @@ test("purchase Plus from /plus, sign out, sign in again, and access the billing 
   await page.waitForURL(/\/sign-in/);
   await fillSignIn(page, { email, redirectUrl: "/" });
 
-  await expectPurchaseInBillingPortal(page, email);
+  await expectBillingPortalAndPaidInvoice(page, email);
 });
 
 test("purchase Plus from /components, sign out, sign in again, and access the billing page", async ({
@@ -456,7 +468,7 @@ test("purchase Plus from /components, sign out, sign in again, and access the bi
   await page.waitForURL(/\/sign-in/);
   await fillSignIn(page, { email, redirectUrl: "/components" });
 
-  await expectPurchaseInBillingPortal(page, email);
+  await expectBillingPortalAndPaidInvoice(page, email);
 });
 
 test.describe("with coupon", () => {
