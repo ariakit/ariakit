@@ -53,7 +53,7 @@ export default function Example() {
       </Skeleton>
       <Button
         $size="sm"
-        $lightnessOffset
+        $lightnessPush
         disabled={loading}
         onClick={() => setRequestId((id) => id + 1)}
       >

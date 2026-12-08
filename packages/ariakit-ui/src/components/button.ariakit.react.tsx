@@ -55,6 +55,10 @@ export type ButtonProps<
  *   <Button>Undo</Button>
  *   <Button separator>Redo</Button>
  * </ButtonGroup>
+ * @example
+ * // An action at the end of a card shows its box at rest, so the box lines up
+ * // with the text above it.
+ * <Button $lightnessPush>View invoice history</Button>
  */
 export function Button<R extends RecipeLike<typeof button, R> = typeof button>({
   recipe,
