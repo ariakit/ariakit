@@ -56,11 +56,10 @@
   --scrollport-end: 0px;
 
   @variant ui-base {
-    /* An extender can set --popover-open-ease to change the opening curve, and
-       --popover-hidden-scale to change the scale of the hidden popup. Each
-       popup sets the defaults with zero specificity, so a popup inside another
-       one, such as a side sheet, doesn't inherit the values of that one. */
-    --popover-open-ease: var(--ease-overshoot);
+    /* An extender can set --popover-hidden-scale to change the scale of the
+       hidden popup. Each popup sets the default with zero specificity, so a
+       popup inside another one, such as a side sheet, doesn't inherit the
+       value of that one. */
     --popover-hidden-scale: 95%;
     /* Content that fits in its scroll area, such as a code block, fits in the
        room that Ariakit leaves for the popover, inside its padding and edge.
@@ -70,11 +69,22 @@
   }
 
   @variant ui-open {
-    @apply duration-(--duration-overshoot) ease-(--popover-open-ease);
+    /* The popup opens at full speed and slows into place without passing its
+       size. An overshoot would scale the popup past its size and back after it
+       looks open, which moves the field or the button that has focus. */
+    @apply duration-150 ease-out;
 
     @variant starting {
       scale: var(--popover-hidden-scale);
       opacity: 0;
+    }
+
+    @variant motion-safe {
+      /* While the popup opens, the browser draws it on a layer of its own. If
+         the layer went away when the transition ended, a popup at a fraction
+         of a pixel, such as a centered dialog, would move to the nearest pixel
+         on a 1x display, so it keeps the layer while it shows. */
+      will-change: scale;
     }
   }
 

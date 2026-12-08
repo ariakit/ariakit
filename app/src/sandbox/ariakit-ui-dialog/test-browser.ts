@@ -4,6 +4,10 @@ import {
   getViewportCapture,
   withCaptures,
 } from "#app/test-utils/ariakit-ui.ts";
+import {
+  captureOpeningEnd,
+  trackOpeningFocusMotion,
+} from "#app/test-utils/popover.ts";
 
 withCaptures(import.meta.dirname, async ({ query, test }) => {
   const dialogs = [
@@ -75,5 +79,46 @@ withCaptures(import.meta.dirname, async ({ query, test }) => {
         ),
       );
     });
+  });
+
+  // The dialog scales in from slightly smaller. With an overshoot, it went past
+  // its size and back after it looked open, which moved the focus ring of the
+  // field by about a pixel.
+  test("keeps the focused field still once the dialog is opaque", async ({
+    page,
+    q,
+  }) => {
+    const motion = trackOpeningFocusMotion(page);
+    await query(q.article("Form")).button("Rename project").click();
+    const dialog = q.dialog("Rename project");
+    await test.expect(query(dialog).textbox("Project name")).toBeFocused();
+    const { faded, driftAfterOpaque } = await motion;
+    test.expect(faded).toBe(true);
+    test.expect(driftAfterOpaque).toBeLessThan(0.25);
+  });
+
+  // A centered dialog can sit at a fraction of a pixel. The browser draws it on
+  // a layer of its own while it opens, and if the layer went away when the
+  // opening ended, the dialog would move to the nearest pixel, as Chrome does
+  // on a 1x display.
+  test("keeps the dialog in place when its opening ends", async ({
+    page,
+    q,
+  }) => {
+    const dialog = q.dialog("Rename project");
+    const field = query(dialog).textbox("Project name");
+    // Each pixel of window height moves the centered dialog by half a pixel, so
+    // two heights put it at both fractions of a pixel that its height allows.
+    for (const height of [800, 801]) {
+      await page.setViewportSize({ width: 1280, height });
+      const { beforeEnd, afterEnd } = await captureOpeningEnd(page, field, () =>
+        query(q.article("Form")).button("Rename project").click(),
+      );
+      test
+        .expect(afterEnd.equals(beforeEnd), `window height ${height}px`)
+        .toBe(true);
+      await page.keyboard.press("Escape");
+      await test.expect(dialog).toBeHidden();
+    }
   });
 });
