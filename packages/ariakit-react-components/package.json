@@ -120,8 +120,6 @@
     "./dialog/utils/is-backdrop": "./src/dialog/utils/is-backdrop.ts",
     "./dialog/utils/is-focus-trap": "./src/dialog/utils/is-focus-trap.ts",
     "./dialog/utils/mark-tree-outside": "./src/dialog/utils/mark-tree-outside.ts",
-    "./dialog/utils/orchestrate": "./src/dialog/utils/orchestrate.ts",
-    "./dialog/utils/supports-inert": "./src/dialog/utils/supports-inert.ts",
     "./dialog/utils/tree-cleanup": "./src/dialog/utils/tree-cleanup.ts",
     "./dialog/utils/use-hide-on-interact-outside": "./src/dialog/utils/use-hide-on-interact-outside.ts",
     "./dialog/utils/use-nested-dialogs": "./src/dialog/utils/use-nested-dialogs.tsx",

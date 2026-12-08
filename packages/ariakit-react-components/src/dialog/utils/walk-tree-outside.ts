@@ -1,11 +1,10 @@
-import { contains, getDocument, chain } from "@ariakit/utils";
+import { contains, getDocument, chain, setProperty } from "@ariakit/utils";
 import {
   addAncestorsToWalkTreeSnapshot,
   addToWalkTreeSnapshot,
   getSnapshotAncestorPropertyName,
   getSnapshotPropertyName,
 } from "./__walk-tree-snapshot.ts";
-import { setProperty } from "./orchestrate.ts";
 
 type Elements = Array<Element | null>;
 

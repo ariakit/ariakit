@@ -284,6 +284,18 @@ export function isVisible(element: Element) {
 }
 
 /**
+ * Checks if the browser supports the `inert` attribute. It's `false` when it's
+ * not running in a browser environment (SSR).
+ * @example
+ * if (supportsInert()) {
+ *   element.inert = true;
+ * }
+ */
+export function supportsInert() {
+  return canUseDOM && "inert" in HTMLElement.prototype;
+}
+
+/**
  * Check whether the given element is a text field, where text field is defined
  * by the ability to select within the input.
  * @example

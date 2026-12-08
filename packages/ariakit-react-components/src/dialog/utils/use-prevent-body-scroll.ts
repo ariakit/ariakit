@@ -1,9 +1,15 @@
 // Based on
 // https://github.com/floating-ui/floating-ui/blob/1201e72e67a80e479122293d46d96c9bbc8f156d/packages/react-dom-interactions/src/FloatingOverlay.tsx
 import { useSafeLayoutEffect } from "@ariakit/react-utils";
-import { getDocument, getWindow, chain, isApple, isMac } from "@ariakit/utils";
+import {
+  getDocument,
+  getWindow,
+  chain,
+  isApple,
+  isMac,
+  setCSSProperty,
+} from "@ariakit/utils";
 import { useEffect } from "react";
-import { setCSSProperty } from "./orchestrate.ts";
 import { useRootDialog } from "./use-root-dialog.ts";
 
 // Only iOS doesn't respect `overflow: hidden` on document.body.

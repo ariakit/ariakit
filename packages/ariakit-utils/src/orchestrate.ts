@@ -1,3 +1,10 @@
+/**
+ * Helpers that change an element and return a function that undoes the change.
+ * Changes to the same element and key stack, so several callers can change the
+ * same value, and the element gets its first value back when all of them undo.
+ * @module Orchestration utilities
+ */
+
 interface CleanupEntry {
   cleanup: () => void;
   disposed: boolean;
@@ -23,6 +30,21 @@ function flushCleanupStack(
   elementCleanups.delete(key);
 }
 
+/**
+ * Runs `setup` to change `element` and returns a function that undoes the
+ * change. The changes to the same element and `key` stack: the cleanup that
+ * `setup` returns runs only after the changes made later are undone too, so the
+ * cleanups run in reverse order.
+ * @example
+ * const restore = orchestrate(element, "title", () => {
+ *   const previousTitle = element.title;
+ *   element.title = "Loading";
+ *   return () => {
+ *     element.title = previousTitle;
+ *   };
+ * });
+ * restore();
+ */
 export function orchestrate(
   element: Element,
   key: string,
@@ -49,6 +71,14 @@ export function orchestrate(
   };
 }
 
+/**
+ * Sets the `attr` attribute of `element` to `value` and returns a function that
+ * restores the previous value, or removes the attribute if there was none. The
+ * changes stack with `orchestrate`, keyed by the attribute.
+ * @example
+ * const restore = setAttribute(element, "aria-hidden", "true");
+ * restore();
+ */
 export function setAttribute(element: Element, attr: string, value: string) {
   const setup = () => {
     const previousValue = element.getAttribute(attr);
@@ -65,6 +95,14 @@ export function setAttribute(element: Element, attr: string, value: string) {
   return orchestrate(element, attr, setup);
 }
 
+/**
+ * Sets the `property` of `element` to `value` and returns a function that
+ * restores the previous value, or deletes the property if the element didn't
+ * have it. The changes stack with `orchestrate`, keyed by the property.
+ * @example
+ * const restore = setProperty(element, "inert", true);
+ * restore();
+ */
 export function setProperty<T extends Element, K extends keyof T & string>(
   element: T,
   property: K,
@@ -86,6 +124,14 @@ export function setProperty<T extends Element, K extends keyof T & string>(
   return orchestrate(element, property, setup);
 }
 
+/**
+ * Assigns `style` to the inline style of `element` and returns a function that
+ * restores the previous inline style. It does nothing without an element. The
+ * changes stack with `orchestrate`, keyed by `"style"`.
+ * @example
+ * const restore = assignStyle(element, { pointerEvents: "none" });
+ * restore();
+ */
 export function assignStyle(
   element: HTMLElement | null | undefined,
   style: Partial<CSSStyleDeclaration>,
@@ -103,6 +149,15 @@ export function assignStyle(
   return orchestrate(element, "style", setup);
 }
 
+/**
+ * Sets the `property` CSS property, such as a custom property, in the inline
+ * style of `element` and returns a function that restores the previous value
+ * and priority. It does nothing without an element. The changes stack with
+ * `orchestrate`, keyed by the property.
+ * @example
+ * const restore = setCSSProperty(element, "--offset", "8px");
+ * restore();
+ */
 export function setCSSProperty(
   element: HTMLElement | null | undefined,
   property: string,
