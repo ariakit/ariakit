@@ -163,8 +163,8 @@ withCaptures(import.meta.dirname, async ({ query, test }) => {
   });
 
   // A higher contrast setting can move the fill of an avatar to the color of
-  // the surface around it, such as a tint on a white page, so the avatar draws
-  // a border, as in forced colors.
+  // the surface around it, such as a tint on a white page, so the adaptive edge
+  // of its border shows, as in forced colors.
   test("keeps avatar boundaries in high contrast @visual", async ({
     page,
     q,

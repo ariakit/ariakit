@@ -14,6 +14,19 @@ function getFillChroma(element: Locator) {
   });
 }
 
+/** Reads the alpha of the 1px ring that a frame draws as a box shadow. */
+function getRingAlpha(element: Locator) {
+  return element.evaluate((node) => {
+    const shadow = getComputedStyle(node).boxShadow;
+    const ring = /oklch\([^/)]*(?:\/\s*([\d.e-]+))?\) 0px 0px 0px 1px/;
+    const match = ring.exec(shadow);
+    if (match == null) {
+      throw new Error(`Expected a 1px oklch() ring, got ${shadow}`);
+    }
+    return Number(match[1] ?? 1);
+  });
+}
+
 withFramework(import.meta.dirname, async ({ query, test }) => {
   test("shows the pointer on enabled buttons only", async ({ q }) => {
     const command = query(q.article("Default")).button("Cancel");
@@ -29,6 +42,21 @@ withFramework(import.meta.dirname, async ({ query, test }) => {
   test("lets a plain cursor utility replace the pointer", async ({ q }) => {
     const button = query(q.article("Custom cursor")).button("Keep the arrow");
     await test.expect(button).toHaveCSS("cursor", "default");
+  });
+
+  // The edge of an avatar border shows only with a higher contrast setting, so
+  // a disabled control keeps it hidden. The 5% edge of a disabled control would
+  // be below the threshold of the page capture.
+  // https://github.com/ariakit/ariakit/pull/8715#discussion_r4835419967
+  test("keeps the adaptive edge of an avatar hidden in a disabled control", async ({
+    q,
+  }) => {
+    const example = query(q.article("Disabled avatars"));
+    // The tinted and the full color avatar, which both draw an adaptive edge.
+    for (const initials of ["J", "R"]) {
+      const alpha = await getRingAlpha(example.text(initials));
+      test.expect(alpha, initials).toBe(0);
+    }
   });
 
   // An avatar with $contrast doesn't take the tint, also with an explicit 15%

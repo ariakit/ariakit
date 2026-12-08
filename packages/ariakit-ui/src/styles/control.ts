@@ -1,6 +1,7 @@
 import type { VariantProps } from "clava";
 import { cv, cx } from "clava";
 import { getSpacingValue } from "../utils/styles.ts";
+import type { edge } from "./edge.ts";
 import { frame } from "./frame.ts";
 import { hasLayerBackground, isLayerColor, layer } from "./layer.ts";
 import { segmentGroup } from "./segment.ts";
@@ -77,7 +78,7 @@ export const control = cv({
  * as a badge or a slot, by the rule of the control's own surface: a colored or
  * inverted surface fades, a neutral fill stays, and images fade.
  */
-export function getDisabledContentClass(variants: VariantProps<typeof layer>) {
+export function getDisabledContentClass(variants: VariantProps<typeof edge>) {
   // An input group is disabled through its entry controls, so its rules leave
   // out the content of an enabled action button in the group.
   const classes = [
@@ -102,6 +103,11 @@ export function getDisabledContentClass(variants: VariantProps<typeof layer>) {
     "group-ui-disabled/control:ak-layer-fade-80",
     "group-ui-disabled-within/choice:ak-layer-fade-80",
     "not-[:is(button,input,a):not(:disabled,[aria-disabled='true'])_*]:group-ui-field-disabled/control:ak-layer-fade-80",
+  );
+  // An adaptive edge shows only with a higher contrast setting, so it stays
+  // hidden in a disabled control too.
+  if (variants.$edgeWeight === "adaptive") return classes;
+  classes.push(
     // An edge can follow the surface color, so it would still look enabled.
     "group-ui-disabled/control:ak-edge-5",
     "group-ui-disabled-within/choice:ak-edge-5",

@@ -468,11 +468,11 @@ export default function AvatarExamples() {
 
       <Example
         title="Group with bordered avatars"
-        description="A border, also one inherited from a frame, stays on the edge of each avatar, inside the ring in the color of the surface."
+        description="A border with an edge weight, also one inherited from a frame, stays on the edge of each avatar, inside the ring in the color of the surface. Without the weight, the edge shows only with a higher contrast setting."
         code={`
           <AvatarGroup>
-            <Avatar $border>HK</Avatar>
-            <Avatar $border>TB</Avatar>
+            <Avatar $border $edgeWeight="normal">HK</Avatar>
+            <Avatar $border $edgeWeight="normal">TB</Avatar>
           </AvatarGroup>
           <Frame $border $p={2} $rounded="xl">
             <AvatarGroup>
@@ -485,7 +485,7 @@ export default function AvatarExamples() {
         <div className="flex flex-wrap items-center gap-4">
           <AvatarGroup aria-label="Bordered members">
             {people.map((person) => (
-              <Avatar key={person.name} $border>
+              <Avatar key={person.name} $border $edgeWeight="normal">
                 {person.initials}
               </Avatar>
             ))}

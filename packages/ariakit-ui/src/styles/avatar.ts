@@ -44,8 +44,13 @@ function getAvatarSizeStyle(value?: number | (string & {})) {
  * avatar: `$mix` defaults to `15`, so the color mixes into the surface around
  * it. Set `$mix={false}` for the full color. `$contrast` and `$invert` skip the
  * tint. In a disabled control, the tint keeps its fill, like a neutral one, and
- * another `$mix` fades like a full color. With a higher contrast setting, an
- * avatar that paints a surface draws its border, as it does in forced colors.
+ * another `$mix` fades like a full color.
+ *
+ * An avatar that paints a surface has a border with an adaptive edge, which
+ * shows only with a higher contrast setting and in forced colors. An explicit
+ * `$border` on a fill takes the adaptive edge too, so set `$edgeWeight` for an
+ * edge that shows at rest. The border of an avatar with a fill is a ring, so it
+ * takes no room.
  */
 export const avatar = cv({
   extend: [frame, focus],
@@ -82,6 +87,32 @@ export const avatar = cv({
       if (!takesTint(variants)) return defaultValue;
       return TINT_MIX;
     },
+    // Forced colors remove the fill, and a higher contrast setting can move the
+    // fill to the color of the surface around it, such as a tint or a neutral
+    // fill on a white card. The fill may be the only boundary.
+    $border(defaultValue, variants) {
+      if (defaultValue != null) return defaultValue;
+      if (!hasLayerBackground(variants)) return defaultValue;
+      return true;
+    },
+    $edgeWeight(defaultValue, variants) {
+      if (defaultValue != null) return defaultValue;
+      if (!variants.$border) return defaultValue;
+      if (variants.$edgeRaw) return defaultValue;
+      // Without a fill, such as on an outlined avatar, the border is the
+      // boundary, so it keeps the edge of the frame.
+      if (!hasLayerBackground(variants)) return defaultValue;
+      // The edge shows only in those modes, unless the caller sets a weight.
+      return "adaptive";
+    },
+    $borderType(defaultValue, variants) {
+      // Replace only frame's auto default, which draws a border on a dark
+      // surface. A ring takes no room, so the border doesn't move the initials
+      // or the image. Without a fill, the border keeps the type of the frame.
+      if (defaultValue !== "auto") return defaultValue;
+      if (!hasLayerBackground(variants)) return defaultValue;
+      return "ring";
+    },
     $rounded: "full",
     // Stay round inside padded frames, which would otherwise reduce the radius
     // to follow their corners.
@@ -96,14 +127,6 @@ export const avatar = cv({
     const tinted = variants.$mix === TINT_MIX && takesTint(variants);
     const disabledVariants = tinted ? { ...variants, $layer: true } : variants;
     addClass(getDisabledContentClass(disabledVariants));
-    // Forced colors remove the fill, and a higher contrast setting can move the
-    // fill to the color of the surface around it, such as a tint or a neutral
-    // fill on a white card. The fill may be the only boundary.
-    if (variants.$border != null) return;
-    if (!hasLayerBackground(variants)) return;
-    // Stays a class to come after the classes of a caller, so that the forced
-    // colors and higher contrast rules still apply.
-    addClass("forced-colors:ak-frame-border contrast-more:ak-frame-border");
   },
 });
 
