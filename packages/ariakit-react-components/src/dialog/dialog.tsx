@@ -75,17 +75,13 @@ import {
   removeOpenDialog,
 } from "./utils/__open-dialogs.ts";
 import { addToWalkTreeSnapshot } from "./utils/__walk-tree-snapshot.ts";
-import {
-  disableTree,
-  markAndDisableTreeOutside,
-} from "./utils/disable-tree.ts";
+import { markAndDisableTreeOutside } from "./utils/disable-tree.ts";
 import {
   isElementInside,
   isElementMarked,
   markTreeInside,
   markTreeOutside,
 } from "./utils/mark-tree-outside.ts";
-import { supportsInert } from "./utils/supports-inert.ts";
 import { restoreCleanups } from "./utils/tree-cleanup.ts";
 import type { Cleanups } from "./utils/tree-cleanup.ts";
 import { useHideOnInteractOutside } from "./utils/use-hide-on-interact-outside.ts";
@@ -465,18 +461,6 @@ export const useDialog = createHook<TagName, DialogOptions>(function useDialog({
     observer.observe(contentElement, { childList: true, subtree: true });
     return () => observer.disconnect();
   }, [modal, open, domReady, contentElement]);
-
-  // TODO: Move this behavior into DisclosureContent. Keep closing animated
-  // content inert until its mounted state ends.
-  useSafeLayoutEffect(() => {
-    if (!supportsInert()) return;
-    if (open) return;
-    if (!mounted) return;
-    if (!domReady) return;
-    const dialog = ref.current;
-    if (!dialog) return;
-    return disableTree(dialog);
-  }, [open, mounted, domReady]);
 
   const canTakeTreeSnapshot = open && domReady;
   const openingCohortRef = useRef<{

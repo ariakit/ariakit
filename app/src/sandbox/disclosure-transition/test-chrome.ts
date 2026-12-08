@@ -43,4 +43,35 @@ withFramework(import.meta.dirname, async ({ test }) => {
     await test.expect(wrapper).toHaveCSS("grid-template-rows", "0fr");
     await test.expect(wrapper).not.toBeVisible();
   });
+
+  test("makes the content inert only while it collapses", async ({
+    page,
+    q,
+  }) => {
+    const disclosure = q.button("What are vegetables?");
+    const wrapper = page.locator(".content-wrapper");
+    // The content has no controls, so being inert has no other effect that the
+    // page shows. Read it in the same round trip as the visibility, so both
+    // values come from the same moment of the 200ms transition.
+    const getState = () =>
+      wrapper.evaluate((element) => ({
+        visible: element.checkVisibility(),
+        inert: !!element.closest("[inert]"),
+      }));
+    // The default poll intervals (100ms, then 250ms) can skip the 200ms
+    // transition, so sample about once per frame instead.
+    const intervals = [16];
+
+    await disclosure.click();
+    await test.expect.poll(getState).toEqual({ visible: true, inert: false });
+
+    await disclosure.click();
+    await test.expect
+      .poll(getState, { intervals })
+      .toEqual({ visible: true, inert: true });
+    await test.expect.poll(getState).toEqual({ visible: false, inert: false });
+
+    await disclosure.click();
+    await test.expect.poll(getState).toEqual({ visible: true, inert: false });
+  });
 });
