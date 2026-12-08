@@ -144,16 +144,28 @@
   /* Bars measure from the border edge, but frame borders do not inherit. */
   --control-border: var(--ak-frame-border);
 
+  /* In a joined group, a control owns the edges that it shares with a neighbor
+     of a lower level. A hovered neighbor doesn't take the edges of the selected
+     control, and the selected control doesn't cover the focus ring of a
+     neighbor with keyboard focus. ui-base removes the specificity of each
+     state, so the last rule that matches wins, and the levels go up in source
+     order. */
   @variant ui-hover {
-    @apply ak-frame-join-active;
-  }
-
-  @variant ui-focus-visible {
-    @apply ak-frame-join-active;
+    @variant ui-base {
+      @apply ak-frame-join-active;
+    }
   }
 
   @variant ui-selected {
-    @apply ak-frame-join-active;
+    @variant ui-base {
+      @apply ak-frame-join-active-2;
+    }
+  }
+
+  @variant ui-focus-visible {
+    @variant ui-base {
+      @apply ak-frame-join-active-3;
+    }
   }
 }
 

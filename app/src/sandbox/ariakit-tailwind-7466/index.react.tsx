@@ -169,6 +169,26 @@ export default function Example() {
           </button>
         </div>
       </section>
+      <section>
+        <h2>Active levels</h2>
+        <div
+          role="group"
+          aria-label="Active levels"
+          className="ak-frame ak-frame-row ak-frame-xl/0 ak-frame-join flex w-fit"
+        >
+          {["Day", "Week", "Month"].map((label) => (
+            <button
+              key={label}
+              type="button"
+              tabIndex={0}
+              aria-pressed={label === "Week"}
+              className="ak-layer ak-frame ak-frame-lg/2 ak-frame-border-2 ak-frame-join-item w-24 h-12 hover:ak-layer-10 hover:ak-frame-join-active aria-pressed:ak-layer-amber-200 aria-pressed:ak-frame-join-active-2"
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      </section>
       <Group
         title="Shadow without edge"
         edge="ak-frame-border-0"
