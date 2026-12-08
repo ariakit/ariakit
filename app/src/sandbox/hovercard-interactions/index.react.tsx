@@ -52,6 +52,20 @@ export default function Example() {
           <Ariakit.HovercardHeading>Docs preview</Ariakit.HovercardHeading>
         </Ariakit.Hovercard>
       </Ariakit.HovercardProvider>
+      <Ariakit.HovercardProvider hideTimeout={200} showTimeout={20}>
+        {/* The ::before takes the pointer in the space above the anchor, as a
+            larger hit area does. */}
+        <Ariakit.HovercardAnchor
+          href="#guide"
+          hideOnClick
+          className="relative inline-block before:absolute before:inset-x-0 before:-top-3 before:h-3"
+        >
+          Ariakit guide
+        </Ariakit.HovercardAnchor>
+        <Ariakit.Hovercard>
+          <Ariakit.HovercardHeading>Guide preview</Ariakit.HovercardHeading>
+        </Ariakit.Hovercard>
+      </Ariakit.HovercardProvider>
       <TeamHovercard />
     </>
   );

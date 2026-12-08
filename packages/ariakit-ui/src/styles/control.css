@@ -81,43 +81,139 @@
   initial-value: 0px;
 }
 
-/* Gives a control the gap before it in a group, so the pointer in a gap is on
-   a control, not on the group. Without it, the hover surface goes out and
-   comes back as the pointer moves from one control to the next, and a click in
-   the gap does nothing. A band over the gap takes the pointer for the control.
-   It covers only the gap, so it never covers the content of a control. It
-   starts at the border edge, so a bordered control leaves no strip. The group
-   sets --control-hit-gap.
+/* Gives a control a hit area that reaches past its box by an outset on each
+   side, so the pointer there is on the control. Set the outsets on the
+   ::before with --hit-block-start, --hit-block-end, --hit-inline-start, and
+   --hit-inline-end. Each is 0px by default.
 
-   The band has zero specificity and sets only its four insets, so a caller's
-   ::before class wins each property that it sets. A caller's ::before that
-   sets both insets of an axis, such as with before:inset-0, takes the place of
-   the band on that axis. A caller's ::before that sets a size and only one
-   inset of an axis also sets the other inset, such as with before:top-auto.
+   The hit area is a ring: the ::before covers the box and the outsets, and a
+   clip-path cuts the box of the control out of it. So the ring doesn't cover
+   the middle of the box, where the content of the control is. Positioned
+   content, such as the input of an input group, comes after the ::before, so
+   it stays above the ring anyway. The ring has zero specificity, so a
+   caller's ::before can replace it, as a pattern does. A ::before that sets
+   its own insets must also remove the clip-path, which depends on them.
 
-   A control with the band must not clip its overflow, which would clip the
-   band too. A clip on one axis is not enough: Chrome then clips the pointer on
-   both axes while the control has a scale, as it does while pressed, so a
-   click that starts in the gap ends on the group.
+   The pointer outside a round corner doesn't hit the control, so the cut
+   leaves each corner to the ring, as far as the radius and at most half of
+   each side. The cut line stays inside the round corner, so the ring covers
+   all the space outside it. A pill has a radius larger than its box, so its
+   cut reaches the middle of each side, and the ring also covers the ends of
+   its label, which take the pointer for the control either way. The cut is
+   also half a pixel smaller than the box on each side, so the ring overlaps
+   the edge of the box. Firefox otherwise leaves a seam between the two while
+   a press scales the control. Both take the pointer for the control, so the
+   overlap is harmless. The outer edge of the polygon is a pixel outside the
+   ::before, so the box of the ::before bounds the ring, not the clip-path.
+   Engines hit-test the edge of a box a little more loosely than the edge of
+   a clip-path, so the ring keeps the outermost fraction of a pixel, such as
+   at the ends of a gap.
 
    A press scales a control from the middle of its bottom edge, by the
-   --active-scale-x and --active-scale-y that active.css sets, and the band
-   with it. So the band measures its far edges from that point and divides them
-   by the scale. Then it covers the same gap at rest and while pressed, and a
-   press that starts anywhere in the gap ends on the control. --control-hit-box
-   is the size of the border box of the control on the axis of the property
-   that reads it.
+   --active-scale-x and --active-scale-y that active.css sets, and the ring
+   with it. So each outer edge measures its distance from that point and
+   divides it by the scale. Then the ring keeps its resting outer edges while
+   pressed, so the gaps, the corners, and the space that the pressed box
+   leaves keep the pointer on the control. Engines hit-test a scaled edge less
+   exactly, so a press that starts within about half a pixel of an outer edge
+   that the press moves can still end outside the ring. The scale variables
+   change at once while the scale transitions, so for the frames of that
+   transition, the ring reaches past the resting edges that the press moves.
+
+   The cut is in the coordinates of the ::before, where 100% is the size of
+   the ::before, so it derives the box from the outsets and the scale. The
+   radius is a length in the coordinates of the control, which the ::before
+   shares, so it needs no scale.
+
+   A control with a hit area must not clip its overflow, which would clip the
+   ring too. A clip on one axis is not enough: Chrome then clips the pointer on
+   both axes while the control has a scale, as it does while pressed.
+
+   When the document listens to mouseleave, Chrome fires it on the control as
+   the pointer moves from the ring into the box, though the pointer stays on
+   the control. The related target of that event is in the control, so a
+   listener can ignore it.
+
+   Each @apply copies the ring into a new rule, and a browser can test each
+   rule on each element that it restyles. So apply ui-hit-area once to all the
+   selectors that need it, and set the outsets in other rules. Give each rule
+   a subject with one class that all its elements have, such as .ui-control,
+   and write a list of selectors as .ui-control:is(<selectors>). Chrome then
+   tests the rule only on elements with that class. A subject that is only an
+   :is() with several classes gives Chrome no class, and ui-base wraps a list
+   of selectors in :where(), which hides the class of each one. Chrome then
+   tests the rule on every element that it restyles, on every page that loads
+   the CSS. */
+@utility ui-hit-area {
+  @variant ui-base {
+    @variant before {
+      @apply content-[''];
+      position: absolute;
+      --_hit-border: var(--control-border, 0px);
+      --_hit-sx: var(--active-scale-x, 1);
+      --_hit-sy: var(--active-scale-y, 1);
+      --_hit-top: var(--hit-block-start, 0px);
+      --_hit-bottom: var(--hit-block-end, 0px);
+      --_hit-left: var(--hit-inline-start, 0px);
+      --_hit-right: var(--hit-inline-end, 0px);
+      --_hit-seam: 0.5px;
+      top: calc(100% + var(--_hit-border) - (100% + 2 * var(--_hit-border) + var(--_hit-top)) / var(--_hit-sy));
+      bottom: calc(-1 * var(--_hit-border) - var(--_hit-bottom) / var(--_hit-sy));
+      left: calc(50% - ((100% + 2 * var(--_hit-border)) / 2 + var(--_hit-left)) / var(--_hit-sx));
+      right: calc(50% - ((100% + 2 * var(--_hit-border)) / 2 + var(--_hit-right)) / var(--_hit-sx));
+      /* The edges of the box of the control, as offsets in the ::before. The
+         top and the left are from its start, the bottom and the right are from
+         its end. */
+      --_hit-cut-top: calc(100% - 100% * var(--_hit-sy) - var(--_hit-bottom) / var(--_hit-sy) + var(--_hit-top) + var(--_hit-bottom) + var(--_hit-seam));
+      --_hit-cut-bottom: calc(var(--_hit-bottom) / var(--_hit-sy) + var(--_hit-seam));
+      --_hit-cut-left: calc(50% - 50% * var(--_hit-sx) + (var(--_hit-left) - var(--_hit-right)) / (2 * var(--_hit-sx)) + (var(--_hit-left) + var(--_hit-right)) / 2 + var(--_hit-seam));
+      --_hit-cut-right: calc(50% - 50% * var(--_hit-sx) - (var(--_hit-left) - var(--_hit-right)) / (2 * var(--_hit-sx)) + (var(--_hit-left) + var(--_hit-right)) / 2 + var(--_hit-seam));
+      /* The corners of the cut, which the seam makes smaller, so that a pill
+         gives a cut that doesn't cross itself. */
+      --_hit-corner-x: min(var(--ak-frame-radius, 0px), (100% * var(--_hit-sx) - var(--_hit-left) - var(--_hit-right)) / 2 - var(--_hit-seam));
+      --_hit-corner-y: min(var(--ak-frame-radius, 0px), (100% * var(--_hit-sy) - var(--_hit-top) - var(--_hit-bottom)) / 2 - var(--_hit-seam));
+      clip-path: polygon(
+        evenodd,
+        -1px -1px,
+        calc(100% + 1px) -1px,
+        calc(100% + 1px) calc(100% + 1px),
+        -1px calc(100% + 1px),
+        -1px -1px,
+        calc(var(--_hit-cut-left) + var(--_hit-corner-x)) var(--_hit-cut-top),
+        calc(100% - var(--_hit-cut-right) - var(--_hit-corner-x)) var(--_hit-cut-top),
+        calc(100% - var(--_hit-cut-right)) calc(var(--_hit-cut-top) + var(--_hit-corner-y)),
+        calc(100% - var(--_hit-cut-right)) calc(100% - var(--_hit-cut-bottom) - var(--_hit-corner-y)),
+        calc(100% - var(--_hit-cut-right) - var(--_hit-corner-x)) calc(100% - var(--_hit-cut-bottom)),
+        calc(var(--_hit-cut-left) + var(--_hit-corner-x)) calc(100% - var(--_hit-cut-bottom)),
+        var(--_hit-cut-left) calc(100% - var(--_hit-cut-bottom) - var(--_hit-corner-y)),
+        var(--_hit-cut-left) calc(var(--_hit-cut-top) + var(--_hit-corner-y)),
+        calc(var(--_hit-cut-left) + var(--_hit-corner-x)) var(--_hit-cut-top)
+      );
+    }
+
+    @variant rtl {
+      @variant before {
+        /* The inline start is on the right. */
+        --_hit-left: var(--hit-inline-end, 0px);
+        --_hit-right: var(--hit-inline-start, 0px);
+      }
+    }
+  }
+}
+
+/* Gives the hit area of a control the gap before it in a group, so the pointer
+   in a gap is on a control, not on the group. Without it, the hover surface
+   goes out and comes back as the pointer moves from one control to the next,
+   and a click in the gap does nothing. The group sets --control-hit-gap. This
+   sets only the outset, so apply ui-hit-area to the control too. It uses
+   ::before, not the before variant, which also sets content, so without
+   ui-hit-area the control gets no ::before in its flow.
 
    The block form covers the gap above a control in a column. */
 @utility ui-control-hit-gap-block {
   @variant ui-base {
-    @variant before {
-      @apply content-[''];
-      --control-hit-box: calc(100% + 2 * var(--control-border, 0px));
-      position: absolute;
-      inset-inline: calc(50% - var(--control-hit-box) / 2 / var(--active-scale-x, 1));
-      inset-block-start: calc(100% + var(--control-border, 0px) - (var(--control-hit-box) + var(--control-hit-gap)) / var(--active-scale-y, 1));
-      inset-block-end: calc(100% + var(--control-border, 0px));
+    &::before {
+      --hit-block-start: var(--control-hit-gap);
     }
   }
 }
@@ -126,14 +222,8 @@
    ui-control-hit-gap-block describes. */
 @utility ui-control-hit-gap-inline {
   @variant ui-base {
-    @variant before {
-      @apply content-[''];
-      --control-hit-box: calc(100% + 2 * var(--control-border, 0px));
-      position: absolute;
-      inset-block-start: calc(100% + var(--control-border, 0px) - var(--control-hit-box) / var(--active-scale-y, 1));
-      inset-block-end: calc(var(--control-border, 0px) * -1);
-      inset-inline-start: calc(50% - (var(--control-hit-box) / 2 + var(--control-hit-gap)) / var(--active-scale-x, 1));
-      inset-inline-end: calc(100% + var(--control-border, 0px));
+    &::before {
+      --hit-inline-start: var(--control-hit-gap);
     }
   }
 }
@@ -534,7 +624,7 @@
   @apply ui-spacing-em;
   /* Bars inside the controls reach the group's padding edge. */
   --control-bar-gap: var(--ak-frame-padding);
-  /* Joined controls have no gap, so their bands have no size. */
+  /* Joined controls have no gap, so they take none. */
   --control-hit-gap: var(--group-gap, 0px);
 
   & > .ui-control {
@@ -543,9 +633,15 @@
     --control-hit-gap: inherit;
   }
 
-  /* Each control after the first takes the gap before it. Folder tabs draw
-     their curves with both pseudo-elements, so a gap beside them stays
+  /* Each control has a hit area, so its round corners and the space that a
+     press leaves take the pointer for it, and each control after the first
+     also takes the gap before it. Folder tabs draw their curves with both
+     pseudo-elements, so they have no hit area, and a gap beside them stays
      empty. */
+  & > .ui-control:not(.ui-folder) {
+    @apply ui-hit-area;
+  }
+
   &:not(.ui-control-group--layout-vertical) {
     & > .ui-control ~ .ui-control:not(.ui-folder) {
       @apply ui-control-hit-gap-inline;

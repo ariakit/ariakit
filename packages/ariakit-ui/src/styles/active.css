@@ -10,8 +10,8 @@
   --active-transition: scale;
   --active-duration: 100ms;
   /* The scale that a press gives the element, as numbers, so other rules can
-     divide by it, such as the band that takes the gap before a control. It is
-     1 at rest. */
+     divide by it, such as the hit area of a control in a group. It is 1 at
+     rest. */
   --active-scale-x: 1;
   --active-scale-y: 1;
 

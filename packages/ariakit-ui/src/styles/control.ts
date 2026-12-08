@@ -669,8 +669,8 @@ export const controlGroup = cv({
     },
     /**
      * Sets the gap between controls. `auto` uses the group padding. The pointer
-     * in a gap is on the control after it, so a click there reaches that
-     * control.
+     * in a gap is on the control after it, and the pointer outside the round
+     * corners of a control is on that control, so a click there reaches it.
      */
     $gap: {
       none: "[--group-gap:0px]",
