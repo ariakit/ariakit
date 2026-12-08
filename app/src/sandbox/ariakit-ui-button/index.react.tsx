@@ -211,6 +211,35 @@ export default function ButtonExamples() {
       </Example>
 
       <Example
+        title="Card action"
+        description="Set $lightnessPush on an action at the end of a card, so its box shows at rest and lines up with the text above it, instead of its icon and text looking indented."
+        code={`
+          <Frame $border $rounded="2xl" $p={5}>
+            <p>Pro plan, $12 per month.</p>
+            <Button $lightnessPush>
+              <ButtonSlot><FileText /></ButtonSlot>
+              <ButtonLabel>View invoice history</ButtonLabel>
+            </Button>
+          </Frame>
+        `}
+      >
+        <Frame
+          $border
+          $rounded="2xl"
+          $p={5}
+          className="grid justify-items-start gap-3 text-sm"
+        >
+          <p>Pro plan, $12 per month.</p>
+          <Button $lightnessPush>
+            <ButtonSlot>
+              <FileText />
+            </ButtonSlot>
+            <ButtonLabel>View invoice history</ButtonLabel>
+          </Button>
+        </Frame>
+      </Example>
+
+      <Example
         title="Layer disabled"
         description="Disable the layer system while keeping the button's spacing. A bevel still paints its own surface."
         code={`
@@ -226,7 +255,7 @@ export default function ButtonExamples() {
 
       <Example
         title="Lifted"
-        description="A neutral surface that stays visible at rest, for a button that stands alone."
+        description="A neutral surface that shows at rest. Increased contrast reduces the lift, so a button that must keep its box, such as a card action, uses $lightnessPush."
         code={`
           <Button $lightnessOffset>Edit</Button>
         `}

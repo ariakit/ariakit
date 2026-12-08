@@ -369,7 +369,8 @@ export default function Example() {
                 <p>{selectedMessage.body}</p>
               </Prose>
               {selectedMessage.attachment && (
-                <Button>
+                // The box shows at rest, so it lines up with the message text.
+                <Button $lightnessPush>
                   <ButtonSlot>
                     <FileText strokeWidth={1.5} />
                   </ButtonSlot>

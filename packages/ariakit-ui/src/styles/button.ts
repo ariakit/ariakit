@@ -54,7 +54,10 @@ function hasLightnessShift(variants: LightnessShiftVariants) {
 
 /**
  * An interactive control with hover, focus, press, selected, and disabled
- * styles.
+ * styles. A flat button is transparent at rest, so only its icon and text show,
+ * inset by its padding. Set `$lightnessPush` on a button that stands alone at a
+ * content edge, such as an action at the end of a card, so its box shows at
+ * rest and lines up with the content around it.
  */
 export const button = cv({
   extend: [control, hover, focusHighlight, active, selected, segment],
