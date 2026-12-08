@@ -254,6 +254,21 @@ async function fillCheckout(page: Page, assertEmail?: string) {
   return frame;
 }
 
+async function expectPurchaseInBillingPortal(page: Page, email: string) {
+  const q = query(page);
+  await q.button("Plus").click();
+  const pagePromise = page.context().waitForEvent("page");
+  await q.menuitem("Billing").click();
+  const portalPage = await pagePromise;
+  const pq = query(portalPage);
+  await expect(pq.text(email)).toBeVisible();
+  // The Stripe billing portal lists only outstanding invoices on its overview
+  // page. Paid invoices are on the History page.
+  await pq.link(/^History$/).click();
+  await expect(pq.text("Paid")).toBeVisible();
+  await expect(pq.text("Ariakit Plus")).toBeVisible();
+}
+
 test.skip(() => !process.env.CLERK_SECRET_KEY);
 
 test.afterEach(async () => {
@@ -398,15 +413,7 @@ test("purchase Plus from /plus, sign out, sign in again, and access the billing 
   await page.waitForURL(/\/sign-in/);
   await fillSignIn(page, { email, redirectUrl: "/" });
 
-  await q.button("Plus").click();
-  const pagePromise = page.context().waitForEvent("page");
-  await q.menuitem("Billing").click();
-  const newPage = await pagePromise;
-  const nq = query(newPage);
-
-  await expect(nq.text(email)).toBeVisible();
-  await expect(nq.text("Paid")).toBeVisible();
-  await expect(nq.text("Ariakit Plus")).toBeVisible();
+  await expectPurchaseInBillingPortal(page, email);
 });
 
 test("purchase Plus from /components, sign out, sign in again, and access the billing page", async ({
@@ -449,15 +456,7 @@ test("purchase Plus from /components, sign out, sign in again, and access the bi
   await page.waitForURL(/\/sign-in/);
   await fillSignIn(page, { email, redirectUrl: "/components" });
 
-  await q.button("Plus").click();
-  const pagePromise = page.context().waitForEvent("page");
-  await q.menuitem("Billing").click();
-  const newPage = await pagePromise;
-  const nq = query(newPage);
-
-  await expect(nq.text(email)).toBeVisible();
-  await expect(nq.text("Paid")).toBeVisible();
-  await expect(nq.text("Ariakit Plus")).toBeVisible();
+  await expectPurchaseInBillingPortal(page, email);
 });
 
 test.describe("with coupon", () => {
