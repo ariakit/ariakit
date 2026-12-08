@@ -214,7 +214,7 @@ export default function ButtonExamples() {
         title="Card action"
         description="Set $lightnessPush on an action at the end of a card, so its box shows at rest and lines up with the text above it, instead of its icon and text looking indented."
         code={`
-          <Frame $border $rounded="2xl" $p={5}>
+          <Frame $border $rounded="2xl" $p={5} className="grid justify-items-start gap-3 text-sm">
             <p>Pro plan, $12 per month.</p>
             <Button $lightnessPush>
               <ButtonSlot><FileText /></ButtonSlot>
