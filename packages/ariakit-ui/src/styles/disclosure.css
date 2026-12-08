@@ -86,7 +86,7 @@
     min-height: 0;
     display: flex;
 
-    :is(& > *) {
+    & > * {
       @variant last {
         border-color: var(--ak-edge);
       }

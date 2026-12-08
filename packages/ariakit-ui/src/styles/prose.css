@@ -19,17 +19,15 @@
     @apply text-(length:--prose-size,1rem)/[1.75];
   }
 
-  & :is(p, li) {
-    @variant ak-dark {
-      @variant ui-base {
-        /* Keep markup defaults at zero specificity. Paragraphs and list items
-           restore muted ink inside nested surfaces. */
+  /* Keep markup defaults at zero specificity. Paragraphs and list items
+     restore muted ink inside nested surfaces. */
+  @variant ui-base {
+    & :where(p), & :where(li) {
+      @variant ak-dark {
         @apply ak-ink-75;
       }
-    }
 
-    @variant ak-light {
-      @variant ui-base {
+      @variant ak-light {
         @apply ak-ink-90;
       }
     }
@@ -57,14 +55,14 @@
     }
   }
 
-  & > :is(h1, h2, h3, h4, h5, h6) + :is(h1, h2, h3, h4, h5, h6) {
-    @variant ui-base {
+  @variant ui-base {
+    & > :where(h1, h2, h3, h4, h5, h6) + :where(h1, h2, h3, h4, h5, h6) {
       margin-top: 0.35em;
     }
   }
 
-  & > :not(h1, h2, h3, h4, h5, h6) + :is(h1, h2, h3, h4, h5, h6) {
-    @variant ui-base {
+  @variant ui-base {
+    & > :where(:not(h1, h2, h3, h4, h5, h6)) + :where(h1, h2, h3, h4, h5, h6) {
       /* A heading starts a new part of the column, so it adds space above the
          gap. Adjacent headings stay closer. Zero specificity lets caller mt-*
          classes win, and em values follow the size of each heading. A spacing
@@ -73,8 +71,8 @@
     }
   }
 
-  :is(.ui-shell-popout, .ui-shell-feature, .ui-shell-full) + & > :is(h1, h2, h3, h4, h5, h6):first-child {
-    @variant ui-base {
+  @variant ui-base {
+    :where(.ui-shell-popout, .ui-shell-feature, .ui-shell-full) + & > :where(:is(h1, h2, h3, h4, h5, h6):first-child) {
       /* A column after a popout, feature, or full band between two columns,
          such as a code block, a figure, or a callout in an article, continues
          the same text, so its first heading starts a new part too. */

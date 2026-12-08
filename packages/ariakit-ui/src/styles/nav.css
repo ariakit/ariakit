@@ -178,7 +178,7 @@
     @apply ui-hit-area;
   }
 
-  & :is(.ui-nav-button, .ui-disclosure-button) {
+  & .ui-nav-button, & .ui-disclosure-button {
     /* These buttons clip a long label outside a navigation. In one, they
        don't clip, like the links, so the hit area of each row can reach out
        of it. A section button clips its label in its content box. The ancestor

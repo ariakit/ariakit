@@ -1065,8 +1065,8 @@
     margin-inline-start: calc(var(--tab-row-area) * -1);
   }
 
-  & > :not(.ui-tab-strip, .ui-carousel-button-area) {
-    @variant ui-base {
+  @variant ui-base {
+    & > :where(:not(.ui-tab-strip, .ui-carousel-button-area)) {
       /* The strip reaches under the parts beside it, so they stack above it to
          show and to take the pointer. Zero specificity lets a class on a part
          win. */
@@ -1194,8 +1194,8 @@
       animation-name: none;
     }
 
-    & > * {
-      @variant ui-base {
+    @variant ui-base {
+      & > * {
         pointer-events: auto;
       }
     }

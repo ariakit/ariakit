@@ -34,8 +34,8 @@
      `:not(:first-child)` matches the same elements as `* + ...`. With `* +`,
      Chrome restyles every block element in a parent, at any depth, when an
      element is added before another anywhere in the page. */
-  & > :is(address, article, aside, blockquote, details, div, dl, fieldset, figure, footer, form, h1, h2, h3, h4, h5, h6, header, hgroup, hr, menu, nav, ol, p, pre, section, table, ul):not(:first-child) {
-    @variant ui-base {
+  @variant ui-base {
+    & > :where(:is(address, article, aside, blockquote, details, div, dl, fieldset, figure, footer, form, h1, h2, h3, h4, h5, h6, header, hgroup, hr, menu, nav, ol, p, pre, section, table, ul):not(:first-child)) {
       /* Tailwind's preflight removes the margins of paragraphs, so space them,
          lists, and nested quotes like a prose column. Zero specificity lets
          margin classes on the children replace it. */

@@ -99,7 +99,7 @@
      and the avatars inherit it. */
   --avatar-size: 2lh;
 
-  :is(& > *) {
+  & > * {
     @variant not-first {
       margin-inline-start: calc(var(--avatar-size) / -8);
     }

@@ -168,7 +168,23 @@ body > * {
 }
 
 /* Zero specificity, so any caller class overrides the default it sets. Place it
-   last in a variant stack so that it wraps the whole selector. */
+   last in a variant stack so that it wraps the whole selector, except as the
+   next paragraph describes.
+
+   A browser tests a rule only on the elements that have the class, ID,
+   attribute, or tag of its subject, the last compound of its selector. It tests
+   a rule whose subject has none, such as `& > *`, on each element that it
+   restyles, on every page that loads the CSS. Chrome then skips most elements
+   fast by the classes of their ancestors, but not when the subject is a
+   :where() or an :is() that holds the ancestors too, such as the
+   `:where(.a > *)` that this variant gives `& > *`. So for such a rule, put the
+   @variant ui-base block around it, which wraps only the element of the
+   utility, and keep the rest of the selector at zero specificity with * or
+   :where(), such as `& > :where(:not(.b))`. Chrome also can't read the class of
+   a subject that is only an :is() or a :where() with a list, such as
+   `& :is(.b, .c)`. Write such a list as `& .b, & .c`, or as
+   `& :where(.b), & :where(.c)` for a :where(), and nest no selector in it,
+   which would wrap the list in an :is() again. */
 @custom-variant ui-base (:where(&));
 
 /* Also match the class that the $disabled variant of the control style recipe
