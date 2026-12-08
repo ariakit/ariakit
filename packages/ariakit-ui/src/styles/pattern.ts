@@ -6,7 +6,7 @@ import {
   getSpacingValue,
 } from "../utils/styles.ts";
 import type { ColorValues } from "../utils/styles.ts";
-import { layer } from "./layer.ts";
+import { getStructuralLayer, layer } from "./layer.ts";
 
 type PatternKind =
   | "dots"
@@ -64,9 +64,10 @@ const FADE_SIZE = {
  * grid lines, or a checkerboard. The pattern is decoration: forced colors hide
  * it, so say any meaning in text. It takes the text color of the layer of the
  * element at a low opacity, so it follows light, dark, and colored layers,
- * including one that layer variants paint on the element. A higher contrast
- * setting makes the text stronger but leaves the pattern as it is, so the
- * pattern doesn't compete with the text.
+ * including one that layer variants paint on the element. Without them, it adds
+ * no layer of its own, so an element that it renders keeps its layer, such as a
+ * `Frame` with `$layer`. A higher contrast setting makes the text stronger but
+ * leaves the pattern as it is, so the pattern doesn't compete with the text.
  *
  * The pattern paints on the `::before` pseudo-element of the element, over its
  * box. Wrap a replaced element, such as `<input>` or `<img>`, instead of
@@ -221,8 +222,16 @@ export const pattern = cv({
     },
   },
   defaultVariants: {
-    // Take the color of the surrounding surface without painting a layer.
-    $layer: "transparent",
+    $layer(defaultValue, variants) {
+      // Replace only the true default of layer. An extender default of true is
+      // the same value, so it takes this default too.
+      if (defaultValue !== true) return defaultValue;
+      // Take the color of the surface around it without a layer of its own, so
+      // an element that it renders keeps its layer, unless a layer variant
+      // paints the pattern. The $fade of a pattern fades the pattern, not the
+      // layer.
+      return getStructuralLayer({ ...variants, $fade: undefined });
+    },
     $kind: "dots",
     $size(defaultValue, variants) {
       if (defaultValue != null) return defaultValue;

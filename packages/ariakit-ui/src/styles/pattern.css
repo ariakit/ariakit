@@ -22,8 +22,8 @@
      mirrors them, as it mirrors the origin. Shapes such as stripes keep their
      orientation. */
   --pattern-to-end: to right;
-  /* A pattern inside another one takes the text color of its own layer, not
-     the $color of the outer one. */
+  /* A pattern inside another one takes the text color of its surface, not the
+     $color of the outer one. */
   --pattern-color: initial;
 
   @variant ui-base {
