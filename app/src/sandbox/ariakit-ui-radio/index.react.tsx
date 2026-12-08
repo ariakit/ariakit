@@ -905,7 +905,7 @@ export default function RadioExamples() {
       </Example>
       <Example
         title="Disabled card slots"
-        description="The disabled group fades the card's badge and the initials of its tinted avatar without a disabled prop on the card."
+        description="The disabled group fades the card's badge and avatar without a disabled prop on the card."
         code={`
           const [disabled, setDisabled] = useState(true);
 

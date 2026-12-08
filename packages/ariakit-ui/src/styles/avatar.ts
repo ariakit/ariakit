@@ -1,14 +1,11 @@
 import { cv } from "clava";
 import type { VariantProps } from "clava";
 import { getSpacingValue } from "../utils/styles.ts";
-import { getDisabledContentClass } from "./control.ts";
+import { fadesDisabledSurface, getDisabledContentClass } from "./control.ts";
 import { focus } from "./focus.ts";
 import { frame } from "./frame.ts";
 import type { layer } from "./layer.ts";
 import { hasLayerBackground, isLayerColor } from "./layer.ts";
-
-// The share of a layer color in the surface of a tinted avatar.
-const TINT_MIX = 15;
 
 /**
  * Checks whether the layer of an avatar takes the tint. A neutral, canvas, or
@@ -43,8 +40,8 @@ function getAvatarSizeStyle(value?: number | (string & {})) {
  * A layer color other than `canvas`, such as `$layer="brand"`, tints the
  * avatar: `$mix` defaults to `15`, so the color mixes into the surface around
  * it. Set `$mix={false}` for the full color. `$contrast` and `$invert` skip the
- * tint. In a disabled control, the tint keeps its fill, like a neutral one, and
- * another `$mix` fades like a full color.
+ * tint. In a disabled control, a mix goes back to the full color before the
+ * fade, so every color avatar fades to the same surface as a full color one.
  *
  * An avatar that paints a surface has a border with an adaptive edge, which
  * shows only with a higher contrast setting and in forced colors. An explicit
@@ -85,7 +82,7 @@ export const avatar = cv({
       if (defaultValue != null) return defaultValue;
       // A tint keeps avatars in many colors quiet next to the text.
       if (!takesTint(variants)) return defaultValue;
-      return TINT_MIX;
+      return 15;
     },
     // Forced colors remove the fill, and a higher contrast setting can move the
     // fill to the color of the surface around it, such as a tint or a neutral
@@ -120,13 +117,14 @@ export const avatar = cv({
     $p: "none",
   },
   refine({ variants, addClass }) {
-    // An avatar in a disabled control fades like the slots of the control. The
-    // fade moves a color toward the surface around it, which would hide the
-    // tint, so a tinted avatar takes the rule of a neutral fill: only its text
-    // and images fade. Another $mix fades like a full color.
-    const tinted = variants.$mix === TINT_MIX && takesTint(variants);
-    const disabledVariants = tinted ? { ...variants, $layer: true } : variants;
-    addClass(getDisabledContentClass(disabledVariants));
+    // An avatar in a disabled control fades like the slots of the control.
+    addClass(getDisabledContentClass(variants));
+    // The fade would leave almost nothing of a mix, such as the tint, so the
+    // mix goes back to the full color first. Only a surface that fades needs
+    // it.
+    if (!variants.$mix) return;
+    if (!fadesDisabledSurface(variants)) return;
+    addClass("ui-avatar--fade-mix");
   },
 });
 

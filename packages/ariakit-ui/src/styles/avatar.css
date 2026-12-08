@@ -59,6 +59,27 @@
        avatar shorter than their line, such as in a chip with progress. */
     grid-template: minmax(0, 1fr) / minmax(0, 1fr);
   }
+
+  &:where(.ui-avatar--fade-mix) {
+    /* An avatar with a mix whose surface fades in a disabled control. The
+       fade would leave almost nothing of a mix, such as a tint, so the mix
+       goes back to the full color first, in the disabled states of
+       getDisabledContentClass in control.ts. Every color avatar then fades to
+       the same surface as a full color one. */
+    @variant group-ui-disabled/control {
+      @apply ak-layer-mix-amount-100;
+    }
+
+    @variant group-ui-disabled-within/choice {
+      @apply ak-layer-mix-amount-100;
+    }
+
+    @variant group-ui-field-disabled/control {
+      &:not(:is(button, input, a):not(:disabled, [aria-disabled='true']) *) {
+        @apply ak-layer-mix-amount-100;
+      }
+    }
+  }
 }
 
 @utility ui-avatar-image {

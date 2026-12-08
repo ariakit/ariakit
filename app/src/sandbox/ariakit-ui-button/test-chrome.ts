@@ -59,19 +59,18 @@ withFramework(import.meta.dirname, async ({ query, test }) => {
     }
   });
 
-  // An avatar with $contrast doesn't take the tint, also with an explicit 15%
-  // mix, so a disabled control fades it like a full color. The contrast applies
-  // again after the fade and keeps the lightness, and the chroma that the fade
-  // removes is below the threshold of the page capture.
-  // https://github.com/ariakit/ariakit/pull/8715#discussion_r4834436621
-  test("fades a $contrast avatar with an explicit mix in a disabled control", async ({
+  // A disabled control fades an avatar with a mix from its full color, also one
+  // with $contrast and an explicit mix. The contrast keeps the lightness, so
+  // the chroma that the mix would remove is below the threshold of the page
+  // capture.
+  // https://github.com/ariakit/ariakit/pull/8715#discussion_r4835424431
+  test("fades a $contrast avatar with a mix from its full color in a disabled control", async ({
     q,
   }) => {
     const example = query(q.article("Disabled avatars"));
-    const tint = await getFillChroma(example.text("J"));
+    const fullColor = await getFillChroma(example.text("R"));
     const contrast = await getFillChroma(example.text("C"));
-    // The tint keeps its fill, and the fade removes most of the chroma.
-    test.expect(contrast).toBeLessThan(tint / 2);
+    test.expect(contrast).toBeCloseTo(fullColor, 2);
   });
 
   // The ink inherits into the slots, so the icon dims with the label and both
