@@ -69,6 +69,8 @@ A cell takes the text variants of `Text`, such as `$ink`, `$weight`, `$size`, `$
 </Table>
 ```
 
+The table clips what reaches past its edges, and a slot in an edge cell moves into the gutter. So with `"none"` or a small gutter, the table cuts off the outer focus ring of a checkbox, a link, or another control in an edge column. For a table with controls in its edge columns, keep the default gutter, or use a gutter with room for the ring.
+
 ### Cells with icons and controls
 
 Put an icon, a badge, or a control that is alone in a cell in a `TableCellSlot`. The slot moves into the side padding of the cell, so it sits as far from the side line as from the top line. `$kind="box"` fits a box, such as a badge or a button, to the line, so the row keeps its height. A `Checkbox` is a slot already, so it goes directly in the cell.
