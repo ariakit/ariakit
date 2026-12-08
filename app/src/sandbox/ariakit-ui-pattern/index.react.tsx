@@ -7,6 +7,10 @@
  *
  * SPDX-License-Identifier: UNLICENSED
  */
+import {
+  Button,
+  ButtonGroup,
+} from "@ariakit/ui/components/button.ariakit.react";
 import { Frame } from "@ariakit/ui/components/frame.ariakit.react";
 import { Pattern } from "@ariakit/ui/components/pattern.ariakit.react";
 import { frameBase } from "@ariakit/ui/styles/frame";
@@ -181,6 +185,28 @@ export default function PatternExamples() {
           className={box}
         />
         <Pattern $kind="dots" $fade="hole" $fadeAt="50% 0%" className={box} />
+      </Example>
+
+      <Example
+        title="On grouped controls"
+        description="A Pattern that renders a control in a group covers the box of the control. The gap before the control and the space outside its round corners go to the group."
+        code={`
+          <ButtonGroup aria-label="Days" $gap="sm">
+            <Pattern $kind="stripes" render={<Button $border />}>Mon</Pattern>
+            <Pattern $kind="stripes" render={<Button $border />}>Tue</Pattern>
+            <Button $border>Wed</Button>
+          </ButtonGroup>
+        `}
+      >
+        <ButtonGroup aria-label="Days" $gap="sm">
+          <Pattern $kind="stripes" render={<Button $border />}>
+            Mon
+          </Pattern>
+          <Pattern $kind="stripes" render={<Button $border />}>
+            Tue
+          </Pattern>
+          <Button $border>Wed</Button>
+        </ButtonGroup>
       </Example>
     </ExampleGrid>
   );

@@ -90,8 +90,9 @@
    clip-path cuts the box of the control out of it. So the ring doesn't cover
    the middle of the box, where the content of the control is. Positioned
    content, such as the input of an input group, comes after the ::before, so
-   it stays above the ring anyway. The ring has zero specificity, but a
-   caller's ::before must not set its insets, which the cut depends on.
+   it stays above the ring anyway. The ring has zero specificity, so a
+   caller's ::before can replace it, as a pattern does. A ::before that sets
+   its own insets must also remove the clip-path, which depends on them.
 
    The pointer outside a round corner doesn't hit the control, so the cut
    leaves each corner to the ring, as far as the radius and at most half of
