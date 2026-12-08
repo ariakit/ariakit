@@ -274,4 +274,30 @@ withCaptures(import.meta.dirname, async ({ query, test }) => {
       },
     );
   });
+
+  // The card draws the focus ring of its input, so keyboard focus on the input
+  // ranks Italic above the checked Bold in the joined group, also under the
+  // pointer, and Bold doesn't cover the ring.
+  test("keeps the ring of a focused joined card above a checked neighbor @visual", async ({
+    page,
+    q,
+    visual,
+  }) => {
+    await forEachColorSchemeOf(
+      page,
+      ["Joined segmented cards"],
+      async (colorScheme) => {
+        const group = q.group("Text style");
+        const italic = query(group).checkbox("Italic");
+        await tabTo(page, italic);
+        await expectFocusVisible(italic);
+        await hoverOver(italic);
+        await visual(
+          getCapture(group, colorScheme, {
+            item: "ariakit-ui-checkbox/joined-segmented-cards/focus-hover",
+          }),
+        );
+      },
+    );
+  });
 });

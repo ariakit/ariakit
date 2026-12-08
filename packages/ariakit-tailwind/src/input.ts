@@ -3841,6 +3841,12 @@ utility(
 
 utility("frame-join-auto", set(inputs.frameJoin, "auto"));
 utility("frame-join-active", set(inputs.frameJoinActive, 1));
+// The level ranks active states. An item owns the edges that it shares with a
+// neighbor of a lower level, and the later item wins a tie.
+utility(
+  "frame-join-active-*",
+  set(inputs.frameJoinActive, fn.value("integer", "[integer]")),
+);
 
 utility(
   "frame-border",

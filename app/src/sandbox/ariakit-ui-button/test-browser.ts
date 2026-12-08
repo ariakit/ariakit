@@ -107,4 +107,52 @@ withCaptures(import.meta.dirname, async ({ query, test }) => {
       });
     });
   }
+
+  // Selection comes before hover, so the hovered Month doesn't take the edge
+  // that it shares with the current Week.
+  test("keeps the shared edges of the current control while a neighbor is hovered @visual", async ({
+    page,
+    q,
+    visual,
+  }) => {
+    await forEachColorSchemeOf(
+      page,
+      ["Joined selection"],
+      async (colorScheme) => {
+        const group = q.group("Joined selection");
+        await hoverOver(query(group).button("Month"));
+        await visual(
+          getCapture(group, colorScheme, {
+            item: "ariakit-ui-button/joined-selection/neighbor-hover",
+          }),
+        );
+      },
+    );
+  });
+
+  // Focus comes before selection, so the current Week, which is later in the
+  // DOM, doesn't cover the focus ring of Day. Hover on the focused Day must not
+  // lower it below the current Week.
+  test("shows the whole focus ring of a hovered control beside the current control @visual", async ({
+    page,
+    q,
+    visual,
+  }) => {
+    await forEachColorSchemeOf(
+      page,
+      ["Joined selection"],
+      async (colorScheme) => {
+        const group = q.group("Joined selection");
+        const day = query(group).button("Day");
+        await tabTo(page, day);
+        await expectFocusVisible(day);
+        await hoverOver(day);
+        await visual(
+          getCapture(group, colorScheme, {
+            item: "ariakit-ui-button/joined-selection/focus-hover",
+          }),
+        );
+      },
+    );
+  });
 });

@@ -165,4 +165,24 @@ withFramework(import.meta.dirname, async ({ test, query }) => {
       styles: {},
     });
   });
+
+  // A pressed item of level 2 keeps the edge that it shares with a hovered
+  // neighbor of level 1, which would win a tie as the later item.
+  test("keeps the edges of a higher level next to a hovered neighbor @visual", async ({
+    q,
+    visual,
+  }) => {
+    const group = query(q.group("Active levels"));
+    const week = group.button("Week");
+    const month = group.button("Month");
+    await month.scrollIntoViewIfNeeded();
+    await month.hover();
+    await expect(month).toHaveCSS("z-index", "1");
+    await expect(week).toHaveCSS("z-index", "2");
+    await visual({
+      item: "ariakit-tailwind-7466/active-levels",
+      element: q.group("Active levels"),
+      styles: {},
+    });
+  });
 });
