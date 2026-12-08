@@ -1,4 +1,4 @@
-import { setProperty } from "./orchestrate.ts";
+import { setProperty } from "@ariakit/utils";
 
 export function getSnapshotPropertyName(id: string) {
   return `__ariakit-dialog-snapshot-${id}` as keyof Element;

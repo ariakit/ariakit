@@ -42,10 +42,11 @@ import { text } from "./text.ts";
  * A navigation region: a list whose rows are links, with groups and current-row
  * bars. Like a list, `$itemPadding` sets the padding of its rows, `$gap` sets
  * the space between them, and `$layout` sets their direction. The pointer in
- * the space between two rows is on the row after it, so the hover state stays
- * on from one row to the next, and a click there reaches that row. A small
- * default padding keeps bars at named offsets outside their rows. With
- * `$cover`, it takes the parent's padding instead, such as in a shell sidebar.
+ * the space between two rows is on the row after it, and the pointer outside
+ * the round corners of a row is on that row, so the hover state stays on from
+ * one row to the next, and a click there reaches that row. A small default
+ * padding keeps bars at named offsets outside their rows. With `$cover`, it
+ * takes the parent's padding instead, such as in a shell sidebar.
  *
  * The links can have the markers and the guide of a list. `$marker` sets the
  * marker of the top-level links: `counter` for numbers, which `$ordered` also

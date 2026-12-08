@@ -42,6 +42,10 @@
     inset: 0;
     z-index: -1;
     pointer-events: none;
+    /* A control in a group and a row in a navigation cut their box out of
+       their ::before with a clip-path, for a hit area around the box. The
+       pattern covers the box, so it removes the cut. */
+    clip-path: none;
     border-radius: inherit;
     /* The text color of the layer, at an opacity that ignores the contrast
        setting, so the pattern doesn't get stronger with the text. */

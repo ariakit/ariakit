@@ -6,18 +6,16 @@ import {
   getDocument,
   chain,
   noop,
+  assignStyle,
+  orchestrate,
+  setAttribute,
+  setProperty,
+  supportsInert,
 } from "@ariakit/utils";
 import { isHiddenDismiss } from "./__is-hidden-dismiss.ts";
 import { hideElementFromAccessibilityTree } from "./disable-accessibility-tree-outside.ts";
 import { isBackdrop } from "./is-backdrop.ts";
 import { isFocusTrap } from "./is-focus-trap.ts";
-import {
-  assignStyle,
-  orchestrate,
-  setAttribute,
-  setProperty,
-} from "./orchestrate.ts";
-import { supportsInert } from "./supports-inert.ts";
 import {
   addAncestorMarkCleanup,
   addCleanup,

@@ -8,9 +8,11 @@ import {
 import { subscribe } from "@ariakit/store";
 import {
   addGlobalEventListener,
+  contains,
   disabledFromElement,
   disabledFromProps,
   isDownloading,
+  isNode,
   isOpeningInNewTab,
 } from "@ariakit/utils";
 import type { BooleanOrCallback } from "@ariakit/utils";
@@ -29,6 +31,16 @@ import type { HovercardStore } from "./hovercard-store.ts";
 const TagName = "a" satisfies ElementType;
 type TagName = typeof TagName;
 type HTMLType = HTMLElementTagNameMap[TagName];
+
+// When the document listens to mouseleave, Chrome also fires it on an element
+// as the mouse moves from a pseudo-element of the element into the element,
+// such as from a hit area on its ::before. The related target is then in the
+// element, which it never is when the mouse leaves the element.
+function isMouseStillIn(element: Element, event: MouseEvent) {
+  const { relatedTarget } = event;
+  if (!isNode(relatedTarget)) return false;
+  return contains(element, relatedTarget);
+}
 
 /**
  * Returns props that add hovercard trigger behavior to an element.
@@ -84,10 +96,14 @@ export const useHovercardTrigger = createHook<TagName, HovercardTriggerOptions>(
       // The mouse can leave the trigger without a move in this document, such
       // as straight to a parent frame or out of the window. The trigger itself
       // still gets mouseleave then, even in a shadow root.
-      trigger.addEventListener("mouseleave", unhover);
+      const onMouseLeave = (event: MouseEvent) => {
+        if (isMouseStillIn(trigger, event)) return;
+        unhover();
+      };
+      trigger.addEventListener("mouseleave", onMouseLeave);
       unhoverRef.current = () => {
         removeMoveListener();
-        trigger.removeEventListener("mouseleave", unhover);
+        trigger.removeEventListener("mouseleave", onMouseLeave);
         unhoverRef.current = null;
         hoverBlockedRef.current = false;
       };
@@ -130,6 +146,7 @@ export const useHovercardTrigger = createHook<TagName, HovercardTriggerOptions>(
         const trigger = triggerRef.current;
         if (!trigger) return;
         if (event.target !== trigger) return;
+        if (isMouseStillIn(trigger, event)) return;
         window.clearTimeout(showTimeoutRef.current);
         showTimeoutRef.current = 0;
       };

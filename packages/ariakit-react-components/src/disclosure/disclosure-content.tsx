@@ -9,7 +9,13 @@ import {
   forwardRef,
 } from "@ariakit/react-utils";
 import type { Options, Props } from "@ariakit/react-utils";
-import { afterPaint, invariant, removeUndefinedValues } from "@ariakit/utils";
+import {
+  afterPaint,
+  invariant,
+  removeUndefinedValues,
+  setProperty,
+  supportsInert,
+} from "@ariakit/utils";
 import type { ElementType, RefObject } from "react";
 import { useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
@@ -244,6 +250,19 @@ export const useDisclosureContent = createHook<
     open,
     transition,
   ]);
+
+  // Closing content stays on the page until its exit animation ends. Make it
+  // inert until then, so that it doesn't take clicks or focus from the elements
+  // under it, such as when a full-screen backdrop fades out. The content
+  // element is a dependency, so an element that React renders in place of the
+  // content during the exit, such as a backdrop of another type, is inert too.
+  useSafeLayoutEffect(() => {
+    if (!supportsInert()) return;
+    if (open) return;
+    if (!mounted) return;
+    if (!contentElement) return;
+    return setProperty(contentElement, "inert", true);
+  }, [open, mounted, contentElement]);
 
   props = useWrapElement(
     props,

@@ -1,6 +1,5 @@
-import { chain } from "@ariakit/utils";
+import { chain, setProperty } from "@ariakit/utils";
 import { isBackdrop } from "./is-backdrop.ts";
-import { setProperty } from "./orchestrate.ts";
 
 export type Elements = Array<Element | null>;
 export type Ids = Array<string | undefined>;

@@ -102,10 +102,10 @@
      rows in it do. It is the gap of the navigation that holds the element,
      which for a nested navigation is the gap of its parent. */
   --nav-hit-gap: var(--nav-row-hit-gap);
-  /* The first row has no row before it, so it takes no gap, and its band
-     can't reach out of the navigation. The rows get this value through the
-     first child of each element. Each other child takes the gap again, for
-     the rows in it. */
+  /* The first row has no row before it, so it takes no gap, and its hit
+     area can't reach out of the navigation. The rows get this value through
+     the first child of each element. Each other child takes the gap again,
+     for the rows in it. */
   --control-hit-gap: 0px;
   --nav-guide-width: 1px;
   /* The indent of a nested list, which is also the width of a bend of the
@@ -165,10 +165,23 @@
     }
   }
 
+  /* Each row has a hit area, so the pointer outside its round corners and in
+     the space that a press leaves is on the row. The rules of each layout
+     below give a row the gap before it. One rule gives every row its hit
+     area, with .ui-control as its subject, as ui-hit-area describes. */
+  .ui-control:is(
+    &:where(.ui-nav--layout-vertical) :is(.ui-nav-link, .ui-nav-button, .ui-disclosure-button),
+    &:where(.ui-nav--layout-horizontal) :is(.ui-nav-rows, .ui-disclosure-content) :is(.ui-nav-link, .ui-nav-button, .ui-disclosure-button),
+    &:where(.ui-nav--layout-horizontal) > *,
+    &:where(.ui-nav--layout-horizontal) > .ui-nav-list > li > *
+  ) {
+    @apply ui-hit-area;
+  }
+
   & :is(.ui-nav-button, .ui-disclosure-button) {
     /* These buttons clip a long label outside a navigation. In one, they
-       don't clip, like the links, so the band of each row can reach out of
-       it. A section button clips its label in its content box. The ancestor
+       don't clip, like the links, so the hit area of each row can reach out
+       of it. A section button clips its label in its content box. The ancestor
        class outranks the clip of the button classes. */
     overflow: visible;
   }
@@ -252,7 +265,7 @@
 
     /* The content of a section clips its height, so the last row in it can't
        reach below it. The row after the section takes that gap instead. */
-    & :is(.ui-nav-link, .ui-nav-button, .ui-disclosure-button) {
+    & .ui-control:is(.ui-nav-link, .ui-nav-button, .ui-disclosure-button) {
       @apply ui-control-hit-gap-block;
     }
   }
@@ -269,8 +282,14 @@
     overflow-x: auto;
     overscroll-behavior-x: none;
 
-    & > .ui-control, & > .ui-nav-list > li > .ui-control {
+    /* This rule has .ui-control as its subject, as ui-hit-area describes. The
+       next rule keeps the other declarations, with the specificity of each of
+       its selectors. */
+    .ui-control:is(& > *, & > .ui-nav-list > li > *) {
       @apply ui-control-hit-gap-inline;
+    }
+
+    & > .ui-control, & > .ui-nav-list > li > .ui-control {
       flex-shrink: 0;
       white-space: nowrap;
       /* The wider row gap lines up labels in a column, which a row lacks, so
@@ -281,7 +300,7 @@
     }
 
     /* Groups and sections keep their rows in a column. */
-    & :is(.ui-nav-rows, .ui-disclosure-content) :is(.ui-nav-link, .ui-nav-button, .ui-disclosure-button) {
+    & :is(.ui-nav-rows, .ui-disclosure-content) .ui-control:is(.ui-nav-link, .ui-nav-button, .ui-disclosure-button) {
       @apply ui-control-hit-gap-block;
     }
 

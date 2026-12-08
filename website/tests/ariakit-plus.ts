@@ -254,6 +254,42 @@ async function fillCheckout(page: Page, assertEmail?: string) {
   return frame;
 }
 
+async function getStripeCustomerId(email: string) {
+  // Read the metadata from the Clerk backend, like the customer portal route
+  // does, because the browser can still be loading the signed-in user.
+  const [user] = await getClerkClient().users.getUserList({
+    emailAddress: [email],
+  });
+  const stripeId = user?.publicMetadata.stripeId;
+  if (typeof stripeId !== "string") {
+    throw new Error(`No Stripe customer for ${email}`);
+  }
+  return stripeId;
+}
+
+async function expectBillingPortalAndPaidInvoice(page: Page, email: string) {
+  const q = query(page);
+  const stripeId = await getStripeCustomerId(email);
+  await q.button("Plus").click();
+  const pagePromise = page.context().waitForEvent("page");
+  await q.menuitem("Billing").click();
+  const portalPage = await pagePromise;
+  await expect(query(portalPage).text(email)).toBeVisible();
+  // Since December 2026, the Stripe billing portal shows no invoice history
+  // after a one-time Checkout payment, so check the paid invoice with the API.
+  const stripe = getStripeClient();
+  await expect(async () => {
+    const invoices = await stripe.invoices.list({
+      customer: stripeId,
+      status: "paid",
+    });
+    const descriptions = invoices.data.flatMap((invoice) =>
+      invoice.lines.data.map((line) => line.description),
+    );
+    expect(descriptions.join("\n")).toContain("Ariakit Plus");
+  }).toPass({ intervals: [2000, 5000, 10000] });
+}
+
 test.skip(() => !process.env.CLERK_SECRET_KEY);
 
 test.afterEach(async () => {
@@ -398,15 +434,7 @@ test("purchase Plus from /plus, sign out, sign in again, and access the billing 
   await page.waitForURL(/\/sign-in/);
   await fillSignIn(page, { email, redirectUrl: "/" });
 
-  await q.button("Plus").click();
-  const pagePromise = page.context().waitForEvent("page");
-  await q.menuitem("Billing").click();
-  const newPage = await pagePromise;
-  const nq = query(newPage);
-
-  await expect(nq.text(email)).toBeVisible();
-  await expect(nq.text("Paid")).toBeVisible();
-  await expect(nq.text("Ariakit Plus")).toBeVisible();
+  await expectBillingPortalAndPaidInvoice(page, email);
 });
 
 test("purchase Plus from /components, sign out, sign in again, and access the billing page", async ({
@@ -449,15 +477,7 @@ test("purchase Plus from /components, sign out, sign in again, and access the bi
   await page.waitForURL(/\/sign-in/);
   await fillSignIn(page, { email, redirectUrl: "/components" });
 
-  await q.button("Plus").click();
-  const pagePromise = page.context().waitForEvent("page");
-  await q.menuitem("Billing").click();
-  const newPage = await pagePromise;
-  const nq = query(newPage);
-
-  await expect(nq.text(email)).toBeVisible();
-  await expect(nq.text("Paid")).toBeVisible();
-  await expect(nq.text("Ariakit Plus")).toBeVisible();
+  await expectBillingPortalAndPaidInvoice(page, email);
 });
 
 test.describe("with coupon", () => {

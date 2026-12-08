@@ -71,12 +71,12 @@ const FADE_SIZE = {
  *
  * The pattern paints on the `::before` pseudo-element of the element, over its
  * box. Wrap a replaced element, such as `<input>` or `<img>`, instead of
- * rendering it with the pattern. A control after the first in a control group,
- * and a row after the first in a navigation, use their `::before` to take the
- * pointer in the gap before them. With a pattern, that gap belongs to the group
- * or the navigation. In a scroll container, the pattern stays in the visible
- * box and scrolls away with the content, so put the pattern inside the scroll
- * container, on an element that wraps the content.
+ * rendering it with the pattern. A control in a control group and a row in a
+ * navigation use their `::before` to take the pointer in the gap before them
+ * and outside their round corners. With a pattern, that space belongs to the
+ * group or the navigation. In a scroll container, the pattern stays in the
+ * visible box and scrolls away with the content, so put the pattern inside the
+ * scroll container, on an element that wraps the content.
  */
 export const pattern = cv({
   extend: [layer],
