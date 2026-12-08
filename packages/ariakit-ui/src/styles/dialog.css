@@ -62,8 +62,8 @@
 
   /* A side sheet fills the height of the viewport, closer to its edges than a
      centered dialog. It slides in from its side, by its width and the inset,
-     without the scale of a popover. An overshoot would move it away from its
-     edge, so it eases out without one. */
+     without the scale of a popover. Its path is longer than the scale of a
+     popover, so it eases out more gently over the whole duration. */
   &:where(.ui-dialog--sheet) {
     --dialog-height: var(--dialog-max-height);
     --dialog-inset: --spacing(2);

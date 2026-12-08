@@ -63,6 +63,13 @@ withFramework(import.meta.dirname, async ({ query, test }) => {
   test("fits the expanded block in a popover", async ({ page, q }) => {
     await q.button("Preview use-users.ts").click();
     const popover = q.dialog("Preview of use-users.ts");
+    // The popover scales in. A click on a moving button retries, and a retry
+    // can scroll the button to the top of the screen, which leaves the popover
+    // less room. The code block inside keeps its scroll-driven animations, so
+    // only the transitions of the popover itself end.
+    await test.expect
+      .poll(() => popover.evaluate((node) => node.getAnimations().length))
+      .toBe(0);
     await query(popover).button("Show all 36 lines").click();
     await test
       .expect(query(popover).button("Show fewer lines"))
