@@ -190,7 +190,7 @@ Give each table a name with a heading and `aria-labelledby`, with `aria-label`, 
 
 Set `header="row"` on the cell that names each row. A screen reader then reads the row header with the other cells of the row, such as the name of a person with their role.
 
-Screen readers don't announce a change of `aria-sort`. In the Sortable Columns with Pagination example, a visually hidden caption names the sort, so screen readers read it with the name of the table. The range of rows is in a live region, so a screen reader reads the new range after a click on Previous or Next.
+Screen readers don't announce a change of `aria-sort`. In the Sortable Columns with Pagination example, a visually hidden status message announces each new sort, and in the table, the column headers give the sort with `aria-sort`. The range of rows is in a live region, so a screen reader reads the new range after a click on Previous or Next.
 
 Use a table without a role for data that people read. The Row Selection with Bulk Actions example has the `grid` role, with the Ariakit `Composite` components, because people act on its cells. The arrow keys move between the cells, and the grid is one tab stop ([Grid Pattern](https://www.w3.org/WAI/ARIA/apg/patterns/grid/)).
 

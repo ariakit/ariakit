@@ -5,13 +5,14 @@ const getFirstRow = () => q.row.all()[1];
 
 test("sorts the rows by the column that people choose", async () => {
   expect(q.columnheader("Date")).toHaveAttribute("aria-sort", "descending");
-  expect(q.text("Sorted by Date, descending")).toBeInTheDocument();
+  // The status message announces only the sorts that people make.
+  expect(q.status()).toBeEmptyDOMElement();
 
   // Amounts start with the largest value.
   await click(q.button("Amount"));
   expect(q.columnheader("Amount")).toHaveAttribute("aria-sort", "descending");
   expect(q.columnheader("Date")).toHaveAttribute("aria-sort", "none");
-  expect(q.text("Sorted by Amount, descending")).toBeInTheDocument();
+  expect(q.status()).toHaveTextContent("Sorted by Amount, descending");
   expect(getFirstRow()).toHaveTextContent("$487.14");
 
   await click(q.button("Amount"));
@@ -26,6 +27,8 @@ test("sorts the rows by the column that people choose", async () => {
 
 test("shows the rows one page at a time", async () => {
   expect(q.text("1–8 of 21 results")).toBeInTheDocument();
+  // Screen readers read the whole range, not only the numbers that change.
+  expect(q.text("1–8 of 21 results")).toHaveAttribute("aria-atomic", "true");
   expect(q.button("Previous")).toHaveAttribute("aria-disabled", "true");
 
   await click(q.button("Next"));

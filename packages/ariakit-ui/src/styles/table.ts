@@ -73,9 +73,15 @@ function hasOwnEdge(
 // numbers. Inherited channels supply both cells and the outer border.
 type TableBorderValue = boolean | number;
 
+function getBorderWidth(value: TableBorderValue) {
+  if (value === false) return 0;
+  if (value === true) return 1;
+  return value;
+}
+
 function getBorderStyle(channels: readonly string[], value?: TableBorderValue) {
   if (value == null) return;
-  const width = value === false ? 0 : value === true ? 1 : value;
+  const width = getBorderWidth(value);
   const style: Record<string, string> = {};
   for (const channel of channels) {
     style[`--table-border-${channel}`] = `${width}`;
@@ -145,26 +151,31 @@ const tableBorderVariants = {
   },
 };
 
-// The border variants that can draw an outer side of the container.
-const outerBorderKeys = [
-  "$border",
-  "$borderInline",
-  "$borderBlock",
-  "$borderInlineStart",
-  "$borderInlineEnd",
-  "$borderBlockStart",
-  "$borderBlockEnd",
+// The border variants of each outer side of the container, from the side
+// variant to the axis variant, which `$border` follows. A narrower variant
+// replaces a broader one, like the style that the variants set.
+const outerBorderSides = [
+  ["$borderInlineStart", "$borderInline"],
+  ["$borderInlineEnd", "$borderInline"],
+  ["$borderBlockStart", "$borderBlock"],
+  ["$borderBlockEnd", "$borderBlock"],
 ] as const;
 
+type OuterBorderKey = "$border" | (typeof outerBorderSides)[number][number];
+
 /**
- * Checks whether a table container draws an outer border or paints a surface,
- * so its edges are visible.
+ * Checks whether a table container draws an outer border on a side or paints a
+ * surface, so its edges are visible.
  */
 function hasVisibleEdges(
   variants: VariantProps<typeof layer> &
-    Partial<Record<(typeof outerBorderKeys)[number], TableBorderValue>>,
+    Partial<Record<OuterBorderKey, TableBorderValue>>,
 ) {
-  if (outerBorderKeys.some((key) => variants[key])) return true;
+  for (const [sideKey, axisKey] of outerBorderSides) {
+    const value = variants[sideKey] ?? variants[axisKey] ?? variants.$border;
+    if (value == null) continue;
+    if (getBorderWidth(value) > 0) return true;
+  }
   return hasLayerBackground(variants);
 }
 

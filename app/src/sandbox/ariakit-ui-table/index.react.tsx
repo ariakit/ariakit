@@ -1391,6 +1391,28 @@ export default function TableExamples() {
       </Example>
 
       <Example
+        title="Outer border off on every side"
+        description="The axis variants turn off each side that $border turns on, so the container has no visible edges. It's square, and the head has no tint, like a container without a border. The zero widths also remove the lines in the table."
+        stretch
+        code={`
+          <Table
+            rows={[…]}
+            container={{ $border: true, $borderInline: false, $borderBlock: false }}
+          />
+        `}
+      >
+        <Table
+          aria-label="Component coverage"
+          rows={componentRows}
+          container={{
+            $border: true,
+            $borderInline: false,
+            $borderBlock: false,
+          }}
+        />
+      </Example>
+
+      <Example
         title="Inset column dividers"
         description="The lines between columns stop short of the lines between rows, so each one reads as a separate stroke."
         stretch

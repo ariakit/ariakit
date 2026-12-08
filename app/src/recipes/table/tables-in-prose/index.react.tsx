@@ -238,7 +238,7 @@ const keys: { keys: string[]; action: ReactNode }[] = [
   { keys: ["Enter"], action: "Selects the active item and closes the list." },
   {
     keys: ["Esc"],
-    action: "Closes the list. A second press clears the input.",
+    action: "Closes the list.",
   },
   { keys: ["Home", "End"], action: "Moves the caret in the input." },
 ];
@@ -281,7 +281,7 @@ const props: {
     type: "boolean",
     defaultValue: "false",
     description:
-      "Clears the input when the list closes without a selection, so the input never shows text that doesn't match an item.",
+      "Restores the initial value of the input after the list closes.",
   },
 ];
 

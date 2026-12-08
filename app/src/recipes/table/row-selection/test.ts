@@ -4,6 +4,7 @@ import { expect, test } from "vitest";
 const getRow = (name: string) => q.row(new RegExp(`^Select ${name} `));
 
 test("selects rows with clicks, Shift-clicks, and checkboxes", async () => {
+  expect(q.grid("Files")).toHaveAttribute("aria-multiselectable", "true");
   const selectAll = q.checkbox("Select all files");
   expect(q.text("1 selected")).toBeInTheDocument();
   expect(selectAll).toHaveAttribute("aria-checked", "mixed");

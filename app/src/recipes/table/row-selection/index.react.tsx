@@ -135,6 +135,7 @@ export default function Example() {
       <ak.Composite
         store={composite}
         role="grid"
+        aria-multiselectable
         aria-label="Files"
         render={
           <Table $borderInline={false} container={{ $border: true }} $nowrap />

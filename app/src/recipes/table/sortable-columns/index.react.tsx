@@ -17,8 +17,8 @@ import { Text } from "@ariakit/ui/components/text.ariakit.react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useId, useState } from "react";
 
-// Only the sorted column shows a strong arrow. A hidden caption names the sort,
-// because screen readers don't announce a change of aria-sort.
+// Only the sorted column shows a strong arrow. Screen readers don't announce a
+// change of aria-sort, so a status message announces each new sort.
 type SortKey = "amount" | "customer" | "date";
 
 interface Sort {
@@ -41,11 +41,15 @@ export default function Example() {
     direction: "descending",
   });
   const [page, setPage] = useState(0);
+  // The status message stays empty until the first sort, so it announces only
+  // the sorts that people make.
+  const [sortChanged, setSortChanged] = useState(false);
   const sorted = sortPayments(payments, sort);
   const pageCount = Math.ceil(sorted.length / PAGE_SIZE);
   const start = page * PAGE_SIZE;
   const visible = sorted.slice(start, start + PAGE_SIZE);
   const sortLabel = columns.find((column) => column.key === sort.key)?.label;
+  const sortMessage = `Sorted by ${sortLabel}, ${sort.direction}`;
 
   const getSort = (key: SortKey): TableSortValue => {
     if (sort.key !== key) return "none";
@@ -54,6 +58,7 @@ export default function Example() {
 
   const toggleSort = (key: SortKey) => {
     setPage(0);
+    setSortChanged(true);
     setSort((current) => {
       if (current.key !== key) {
         // Numbers and dates start with the largest value, text with A.
@@ -85,17 +90,14 @@ export default function Example() {
       <Heading id={headingId} $level={4}>
         Payments
       </Heading>
-      {/* The heading names the table. The hidden caption describes it, so
-          screen readers say the sort, which aria-sort changes don't
-          announce. */}
+      {/* In the table, the column headers give the sort with aria-sort. */}
+      <p className="sr-only" role="status">
+        {sortChanged && sortMessage}
+      </p>
       <Table
         aria-labelledby={headingId}
         $borderInline={false}
         container={{ $border: true }}
-        caption={{
-          className: "sr-only",
-          children: `Sorted by ${sortLabel}, ${sort.direction}`,
-        }}
       >
         <TableRowGroup group="head">
           <TableRow>
@@ -137,7 +139,9 @@ export default function Example() {
         aria-label="Payment pages"
         className="flex items-center justify-between gap-3 text-sm"
       >
-        <Text $ink={70} aria-live="polite" render={<p />}>
+        {/* The range has several text nodes, so the live region reads all of
+            it, not only the numbers that change. */}
+        <Text $ink={70} aria-live="polite" aria-atomic render={<p />}>
           {start + 1}–{start + visible.length} of {sorted.length} results
         </Text>
         <div className="flex gap-1">

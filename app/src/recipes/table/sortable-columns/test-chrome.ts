@@ -7,7 +7,8 @@ withFramework(import.meta.dirname, async ({ query, test }) => {
     await test
       .expect(table.columnheader("Date"))
       .toHaveAttribute("aria-sort", "descending");
-    await test.expect(q.text("Sorted by Date, descending")).toBeAttached();
+    // The status message announces only the sorts that people make.
+    await test.expect(q.status()).toBeEmpty();
 
     // Amounts start with the largest value.
     await table.button("Amount").click();
@@ -17,7 +18,7 @@ withFramework(import.meta.dirname, async ({ query, test }) => {
     await test
       .expect(table.columnheader("Date"))
       .toHaveAttribute("aria-sort", "none");
-    await test.expect(q.text("Sorted by Amount, descending")).toBeAttached();
+    await test.expect(q.status()).toHaveText("Sorted by Amount, descending");
     await test.expect(firstRow).toContainText("$487.14");
 
     await table.button("Amount").click();
@@ -37,6 +38,10 @@ withFramework(import.meta.dirname, async ({ query, test }) => {
   test("shows the rows one page at a time", async ({ q }) => {
     const table = query(q.table("Payments"));
     await test.expect(q.text("1–8 of 21 results")).toBeVisible();
+    // Screen readers read the whole range, not only the numbers that change.
+    await test
+      .expect(q.text("1–8 of 21 results"))
+      .toHaveAttribute("aria-atomic", "true");
     await test
       .expect(q.button("Previous"))
       .toHaveAttribute("aria-disabled", "true");

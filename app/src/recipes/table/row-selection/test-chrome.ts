@@ -6,6 +6,9 @@ withFramework(import.meta.dirname, async ({ query, test }) => {
     q,
   }) => {
     const grid = query(q.grid("Files"));
+    await test
+      .expect(q.grid("Files"))
+      .toHaveAttribute("aria-multiselectable", "true");
     const selectAll = grid.checkbox("Select all files");
     const rowOf = (name: string) => grid.row(new RegExp(`^Select ${name} `));
     await test.expect(q.text("1 selected")).toBeVisible();
