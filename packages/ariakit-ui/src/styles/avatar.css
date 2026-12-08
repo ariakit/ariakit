@@ -17,6 +17,10 @@
   @apply leading-[1lh];
   position: relative;
   display: inline-grid;
+  /* The cell of the initials is the avatar, so they stay centered in an
+     avatar shorter than their line, such as in a navigation slot or in a chip
+     with progress. */
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
   flex: none;
   place-items: center;
   white-space: nowrap;
@@ -55,9 +59,6 @@
        avatar stays centered on the guide and on the lines of its row. The
        marker keeps room around it for an arc of progress. */
     --avatar-box: var(--list-marker-content-size);
-    /* The cell of the initials is the avatar, so they stay centered in an
-       avatar shorter than their line, such as in a chip with progress. */
-    grid-template: minmax(0, 1fr) / minmax(0, 1fr);
   }
 
   &:where(.ui-avatar--fade-mix) {
