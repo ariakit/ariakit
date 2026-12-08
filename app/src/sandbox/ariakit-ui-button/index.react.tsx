@@ -35,6 +35,7 @@ import {
   Archive,
   ArrowRight,
   ArrowUpRight,
+  Bell,
   ChevronDown,
   Command,
   FileText,
@@ -1305,6 +1306,54 @@ export default function ButtonExamples() {
               "أسفل النهاية",
             ]}
           />
+        </div>
+      </Example>
+
+      <Example
+        title="Floating count on an icon"
+        description="A floating box on the icon slot of a button takes the size of the icon, so the count stays smaller than the line. The icon slot is relative, so the count hangs on the corner of the icon."
+        code={`
+          <Button aria-label="Notifications, 3 unread">
+            <ButtonSlot className="relative">
+              <Bell />
+              <ButtonSlot $kind="box" $floating aria-hidden>
+                <Badge $kind="solid" $layer="danger" $round>3</Badge>
+              </ButtonSlot>
+            </ButtonSlot>
+          </Button>
+          <Button aria-label="Inbox, 12 unread">
+            <ButtonSlot className="relative">
+              <Inbox />
+              <ButtonSlot $kind="box" $floating aria-hidden>
+                <Badge $kind="solid" $round>12</Badge>
+              </ButtonSlot>
+            </ButtonSlot>
+            <ButtonLabel>Inbox</ButtonLabel>
+          </Button>
+        `}
+      >
+        <div className="flex flex-wrap gap-3 pt-2">
+          <Button aria-label="Notifications, 3 unread">
+            <ButtonSlot className="relative">
+              <Bell />
+              <ButtonSlot $kind="box" $floating aria-hidden>
+                <Badge $kind="solid" $layer="danger" $round>
+                  3
+                </Badge>
+              </ButtonSlot>
+            </ButtonSlot>
+          </Button>
+          <Button aria-label="Inbox, 12 unread">
+            <ButtonSlot className="relative">
+              <Inbox />
+              <ButtonSlot $kind="box" $floating aria-hidden>
+                <Badge $kind="solid" $round>
+                  12
+                </Badge>
+              </ButtonSlot>
+            </ButtonSlot>
+            <ButtonLabel>Inbox</ButtonLabel>
+          </Button>
         </div>
       </Example>
 

@@ -1145,7 +1145,25 @@ Joining uses declared edge widths for overlap. Native border joins require the b
 
 The group overlaps each edge once and paints the owner's surface beneath it. This prevents translucent borders from darkening at shared boundaries. Use opaque layer colors for joined surfaces. A bordered `ak-layer-transparent` item paints its resolved layer while joined; an item with no edge keeps its normal transparency. Background images extend beneath the border. Tailwind shadows, inset shadows, and outlines remain in place.
 
-`ak-frame-join-active` gives an item ownership of both neighboring edges without changing layout. Apply it through hover, selection, or other variants. Active items paint above inactive items. When two neighbors have the same state, the later item in DOM order owns their boundary, including in RTL. Keep edge widths stable across states. A focus outline remains separate from the edge; use an explicit higher `z-index` when focus must take precedence over another active item.
+`ak-frame-join-active` gives an item ownership of both neighboring edges without changing layout. Apply it through hover, selection, or other variants. Active items paint above inactive items. When two neighbors have the same level, the later item in DOM order owns their boundary, including in RTL. Keep edge widths stable across states.
+
+`ak-frame-join-active-*` sets an integer level, and `ak-frame-join-active` is level 1. An item owns the edges that it shares with a neighbor of a lower level. A focus outline remains separate from the edge, so a neighbor of a higher level paints over it. Give keyboard focus the highest level, then selection, then hover. Then a selected item keeps its edges while a neighbor is hovered, and a neighbor of a selected item shows all of its focus outline. When one item has more than one state, the last rule that matches sets its level. Put the rules in order from the lowest level to the highest, with the same specificity:
+
+```css
+.segment:hover {
+  @apply ak-frame-join-active;
+}
+
+.segment[aria-pressed="true"] {
+  @apply ak-frame-join-active-2;
+}
+
+.segment:focus-visible {
+  @apply ak-frame-join-active-3;
+}
+```
+
+With variant classes, Tailwind sets the order of the rules, and that order doesn't follow the levels. For example, `aria-pressed:` comes after `focus-visible:`, so `aria-pressed:ak-frame-join-active-2` replaces `focus-visible:ak-frame-join-active-3` on an item that is pressed and focused. Also add the combined variant, such as `aria-pressed:focus-visible:ak-frame-join-active-3`. It has a higher specificity, so it sets the higher level.
 
 Joining keeps the child padding and frame radius. Inner corners become square only when the group padding resolves to zero. A padded group with a zero gap therefore keeps its inner corner radii. Add `ak-frame-join-auto` beside `ak-frame-join` when the group gap follows `--ak-frame-padding`; it disables joining when that padding is nonzero. Equivalent zero lengths and expressions have the same result.
 

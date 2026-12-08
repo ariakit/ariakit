@@ -1939,6 +1939,10 @@
   --_ak-frame-join-active: 1;
 }
 
+@utility ak-frame-join-active-* {
+  --_ak-frame-join-active: --value(integer, [integer]);
+}
+
 @utility ak-frame-border {
   --_ak-frame-border: 1px;
   border-width: var(--_ak-frame-border);
