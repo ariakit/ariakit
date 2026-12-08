@@ -56,32 +56,10 @@
   --scrollport-end: 0px;
 
   @variant ui-base {
-    /* An extender can set --popover-open-ease to change the opening curve, and
-       --popover-hidden-scale to change the scale of the hidden popup. Each
-       popup sets the defaults with zero specificity, so a popup inside another
-       one, such as a side sheet, doesn't inherit the values of that one.
-
-       The default curve follows --ease-overshoot up to 0.881, then eases into
-       1 and holds it from 40%, without passing it. An overshoot would scale
-       the popup past its size and back after it looks open, which moves the
-       field or the button that has focus. */
-    --popover-open-ease: linear(
-      0,
-      0.008 1.1%,
-      0.031 2.2%,
-      0.129 4.8%,
-      0.257 7.2%,
-      0.671 14.2%,
-      0.789 16.5%,
-      0.881 18.6%,
-      0.929 20%,
-      0.966 22%,
-      0.984 24%,
-      0.992 26%,
-      0.996 28%,
-      0.999 31%,
-      1 40% 100%
-    );
+    /* An extender can set --popover-hidden-scale to change the scale of the
+       hidden popup. Each popup sets the default with zero specificity, so a
+       popup inside another one, such as a side sheet, doesn't inherit the
+       value of that one. */
     --popover-hidden-scale: 95%;
     /* Content that fits in its scroll area, such as a code block, fits in the
        room that Ariakit leaves for the popover, inside its padding and edge.
@@ -91,7 +69,10 @@
   }
 
   @variant ui-open {
-    @apply duration-(--duration-overshoot) ease-(--popover-open-ease);
+    /* The popup opens at full speed and slows into place without passing its
+       size. An overshoot would scale the popup past its size and back after it
+       looks open, which moves the field or the button that has focus. */
+    @apply duration-150 ease-out;
 
     @variant starting {
       scale: var(--popover-hidden-scale);

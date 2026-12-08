@@ -94,13 +94,13 @@ export interface OpeningEndCaptures {
 }
 
 /**
- * Runs `open`, holds the transitions of the popup that receives focus one
- * millisecond before they end, captures `element`, and captures it again after
- * they end. Every other animation of the page, such as the fade of a backdrop,
- * ends before the first capture. The popup then has its final size and opacity
- * in both captures, so they differ only when the browser draws it elsewhere
- * after its transitions. Pass an element inside the popup, away from its edges:
- * a popup at a fraction of a pixel shows the page behind its edges, which can
+ * Runs `open`, holds the transitions of the popup that receives focus right
+ * before they end, captures `element`, and captures it again after they end.
+ * Every other animation of the page, such as the fade of a backdrop, ends
+ * before the first capture. The popup then has its final size and opacity in
+ * both captures, so they differ only when the browser draws it elsewhere after
+ * its transitions. Pass an element inside the popup, away from its edges: a
+ * popup at a fraction of a pixel shows the page behind its edges, which can
  * still change, such as the hover state of the button that opened it.
  */
 export async function captureOpeningEnd(
@@ -108,7 +108,7 @@ export async function captureOpeningEnd(
   element: Locator,
   open: () => Promise<void>,
 ): Promise<OpeningEndCaptures> {
-  // Holds them in the first frame that has them, as a 500ms opening can end
+  // Holds them in the first frame that has them, as a 150ms opening can end
   // before a later call from the test reaches the page.
   const held = page.evaluate(() => {
     // Long enough for any popup to open, which takes a few frames.
@@ -122,7 +122,10 @@ export async function captureOpeningEnd(
           for (const animation of animations) {
             const end = Number(animation.effect?.getComputedTiming().endTime);
             animation.pause();
-            animation.currentTime = end - 1;
+            // The ease-out curve of a popup ends flat, so 0.01ms before the end
+            // its opacity and scale already compute to 1. At 1ms, a scale of
+            // 0.999999 draws the popup differently in Firefox and Safari.
+            animation.currentTime = end - 0.01;
           }
           resolve();
           return;
