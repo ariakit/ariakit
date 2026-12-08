@@ -10,7 +10,11 @@ export type PatternProps<
     /**
      * The recipe applied in place of `pattern`, such as one that extends it and
      * `frameBase` for a border, corners, and padding. It must supply every
-     * `pattern` variant.
+     * `pattern` variant. Give it a `$layer` default of `"transparent"` when it
+     * draws a border, which takes its color from a layer on the element. A
+     * static `$layer` default of `true` adds no layer, because `pattern` reads
+     * it as the default of `layer`. To paint the pattern, use a computed
+     * default, as in `$layer: () => true`, or a layer color.
      */
     recipe?: R;
   };
