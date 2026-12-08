@@ -3,7 +3,7 @@ import { useMergeRefs, useSafeLayoutEffect } from "@ariakit/react-utils";
 import type { VariantProps } from "clava";
 import { splitProps } from "clava";
 import type { SyntheticEvent } from "react";
-import { useRef, useState } from "react";
+import { useState } from "react";
 import {
   avatar,
   avatarFallback,
@@ -119,8 +119,10 @@ export function AvatarImage({ ref, ...props }: AvatarImageProps) {
     props,
     avatarImage,
   );
-  const imageRef = useRef<HTMLImageElement>(null);
-  const mergedRef = useMergeRefs(ref, imageRef);
+  // The image element is state, so the check below also runs when a render
+  // element with a new key replaces it.
+  const [image, setImage] = useState<HTMLImageElement | null>(null);
+  const mergedRef = useMergeRefs(ref, setImage);
   const [result, setResult] = useState<AvatarImageResult | null>(null);
   const { src, srcSet } = rest;
   const isCurrentResult =
@@ -141,7 +143,6 @@ export function AvatarImage({ ref, ...props }: AvatarImageProps) {
   // the image mounts, before the browser paints, so the fallback does not show
   // for a frame under a photo that has already loaded.
   useSafeLayoutEffect(() => {
-    const image = imageRef.current;
     if (!image) return;
     if (!image.complete) {
       // A new image element, such as a render element with a key, paints
@@ -151,7 +152,7 @@ export function AvatarImage({ ref, ...props }: AvatarImageProps) {
     }
     const imageStatus = image.naturalWidth > 0 ? "loaded" : "failed";
     setResult({ src, srcSet, status: imageStatus, image });
-  }, [src, srcSet]);
+  }, [image, src, srcSet]);
 
   if (failed) return null;
 
