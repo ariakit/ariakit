@@ -30,6 +30,9 @@ export const heading = cv({
   defaultVariants: {
     // Full strength, also inside a parent with weaker ink.
     $ink: 100,
+    // A default, not a rule in the CSS file, so `$weight` and weight classes
+    // replace it.
+    $weight: "medium",
   },
 });
 

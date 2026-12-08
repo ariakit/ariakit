@@ -12,6 +12,10 @@ import {
   table,
   tableCaption,
   tableCell,
+  tableCellContent,
+  tableCellFrame,
+  tableCellSlot,
+  tableCellText,
   tableContainer,
   tableFoot,
   tableHead,
@@ -521,6 +525,112 @@ export function TableCell({
       </Component>
     </TableCellContext.Provider>
   );
+}
+
+export interface TableCellFrameProps
+  extends ak.RoleProps<"div">, VariantProps<typeof tableCellFrame> {}
+
+/**
+ * Renders a slot frame that covers its table cell, for slots beside the text of
+ * the cell, such as an icon or an avatar. Its text starts where the text of the
+ * column starts, and its slots sit as far from the side line as from the top
+ * line.
+ * @example
+ * <TableCell header="row">
+ *   <TableCellFrame>
+ *     <TableCellSlot aria-hidden>
+ *       <FileText />
+ *     </TableCellSlot>
+ *     q3-report.pdf
+ *   </TableCellFrame>
+ * </TableCell>
+ */
+export function TableCellFrame(props: TableCellFrameProps) {
+  const [variantProps, rest] = splitProps(props, tableCellFrame);
+  return <ak.Role.div {...tableCellFrame.jsx(variantProps)} {...rest} />;
+}
+
+export interface TableCellSlotProps
+  extends ak.RoleProps<"span">, VariantProps<typeof tableCellSlot> {}
+
+/**
+ * Renders an icon, a badge, a control, or other content in a table cell or in a
+ * `TableCellFrame`. It moves into the side padding of the cell, so it sits as
+ * far from the side line as from the top line. `$kind="box"` fits a box, such
+ * as a badge or a button, to the line, so the row keeps its height. Pass
+ * `aria-hidden` when the slot is decorative.
+ * @example
+ * <TableCell>
+ *   <TableCellSlot $kind="box">
+ *     <Badge>
+ *       <BadgeLabel>Active</BadgeLabel>
+ *     </Badge>
+ *   </TableCellSlot>
+ * </TableCell>
+ */
+export function TableCellSlot(props: TableCellSlotProps) {
+  const [variantProps, rest] = splitProps(props, tableCellSlot);
+  return <ak.Role.span {...tableCellSlot.jsx(variantProps)} {...rest} />;
+}
+
+export interface TableCellContentProps
+  extends ak.RoleProps<"div">, VariantProps<typeof tableCellContent> {}
+
+/**
+ * Stacks lines of text in a table cell or in a `TableCellFrame`, such as a name
+ * and an email. In a frame, it fills the free space in the row, so the slots
+ * after it sit at the end. Give a slot beside two lines `$rowSpan={2}`.
+ * @example
+ * <TableCell $truncate>
+ *   <TableCellContent>
+ *     <TableCellText $truncate>Add the delivery window</TableCellText>
+ *     <TableCellText $size="xs" $ink={70}>feat/delivery</TableCellText>
+ *   </TableCellContent>
+ * </TableCell>
+ * @example
+ * <TableCellFrame>
+ *   <TableCellSlot $kind="box" $size="md" $rowSpan={2}>
+ *     <Avatar $size={8}>MR</Avatar>
+ *   </TableCellSlot>
+ *   <TableCellContent>
+ *     <TableCellText $truncate>Maya Rossi</TableCellText>
+ *     <TableCellText $truncate $size="sm" $ink={70}>
+ *       maya@example.com
+ *     </TableCellText>
+ *   </TableCellContent>
+ * </TableCellFrame>
+ */
+export function TableCellContent(props: TableCellContentProps) {
+  const [variantProps, rest] = splitProps(props, tableCellContent);
+  return <ak.Role.div {...tableCellContent.jsx(variantProps)} {...rest} />;
+}
+
+export interface TableCellTextProps
+  extends ak.RoleProps<"span">, VariantProps<typeof tableCellText> {}
+
+/**
+ * Renders text in a table cell, in a `TableCellFrame`, or in a
+ * `TableCellContent`. Use `$truncate` to keep it on one line with an ellipsis,
+ * in a cell with `$truncate`, so the text doesn't widen the column. In a frame,
+ * use `$grow` to push the slots after it to the end of the row.
+ * @example
+ * <TableCell $truncate>
+ *   <TableCellText $truncate render={<a href="/issues/1042" />}>
+ *     Search ignores accents in customer names
+ *   </TableCellText>
+ * </TableCell>
+ * @example
+ * <TableCellFrame>
+ *   <TableCellSlot aria-hidden>
+ *     <CircleDot />
+ *   </TableCellSlot>
+ *   <TableCellText>In progress</TableCellText>
+ *   <TableCellText $ink={60}>3</TableCellText>
+ * </TableCellFrame>
+ */
+export function TableCellText(props: TableCellTextProps) {
+  const [variantProps, rest] = splitProps(props, tableCellText);
+  return <ak.Role.span {...tableCellText.jsx(variantProps)} {...rest} />;
 }
 
 export interface TableSortButtonProps

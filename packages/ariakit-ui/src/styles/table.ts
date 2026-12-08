@@ -1,12 +1,22 @@
 import { cv } from "clava";
 import type { VariantProps } from "clava";
 import { keys } from "../utils/keys.ts";
-import { getScaledStyleValue, getSpacingValue } from "../utils/styles.ts";
+import {
+  getPaddingValue,
+  getScaledStyleValue,
+  getSpacingValue,
+} from "../utils/styles.ts";
 import { button, buttonSlot } from "./button.ts";
 import { edge, getEdgeColorValue, getEdgeWeightValue } from "./edge.ts";
 import { frame } from "./frame.ts";
 import { hover } from "./hover.ts";
-import { getStructuralLayer, layer } from "./layer.ts";
+import { getStructuralLayer, hasLayerBackground, layer } from "./layer.ts";
+import {
+  slotFrame,
+  slotFrameContent,
+  slotFrameSlot,
+  slotFrameText,
+} from "./slot-frame.ts";
 import { textFrame } from "./text-frame.ts";
 import { text } from "./text.ts";
 
@@ -63,9 +73,15 @@ function hasOwnEdge(
 // numbers. Inherited channels supply both cells and the outer border.
 type TableBorderValue = boolean | number;
 
+function getBorderWidth(value: TableBorderValue) {
+  if (value === false) return 0;
+  if (value === true) return 1;
+  return value;
+}
+
 function getBorderStyle(channels: readonly string[], value?: TableBorderValue) {
   if (value == null) return;
-  const width = value === false ? 0 : value === true ? 1 : value;
+  const width = getBorderWidth(value);
   const style: Record<string, string> = {};
   for (const channel of channels) {
     style[`--table-border-${channel}`] = `${width}`;
@@ -135,14 +151,66 @@ const tableBorderVariants = {
   },
 };
 
+// The border variants of each outer side of the container, from the side
+// variant to the axis variant, which `$border` follows. A narrower variant
+// replaces a broader one, like the style that the variants set.
+const outerBorderSides = [
+  ["$borderInlineStart", "$borderInline"],
+  ["$borderInlineEnd", "$borderInline"],
+  ["$borderBlockStart", "$borderBlock"],
+  ["$borderBlockEnd", "$borderBlock"],
+] as const;
+
+type OuterBorderKey = "$border" | (typeof outerBorderSides)[number][number];
+
 /**
- * A table with shared cell spacing, border widths, and adaptive edge colors.
+ * Checks whether a table container draws an outer border on a side or paints a
+ * surface, so its edges are visible.
+ */
+function hasVisibleEdges(
+  variants: VariantProps<typeof layer> &
+    Partial<Record<OuterBorderKey, TableBorderValue>>,
+) {
+  for (const [sideKey, axisKey] of outerBorderSides) {
+    const value = variants[sideKey] ?? variants[axisKey] ?? variants.$border;
+    if (value == null) continue;
+    if (getBorderWidth(value) > 0) return true;
+  }
+  return hasLayerBackground(variants);
+}
+
+/**
+ * A table with shared cell spacing, border widths, and adaptive edge colors. It
+ * takes the text variants of `text`, which the cells inherit.
  */
 export const table = cv({
-  extend: [textFrame],
+  extend: [textFrame, text],
   class: "ui-table-edge-inputs ui-table",
   variants: {
     ...tableBorderVariants,
+    /**
+     * Sets the side padding at the start of the first column and at the end of
+     * the last column, so the text at the edges of the table lines up with the
+     * content around it. `"none"` puts the text on the edges, such as in prose,
+     * and a length, such as `var(--shell-gutter)`, lines it up with the page.
+     * Numbers scale the spacing token and round to a whole pixel. The caption
+     * and the slots, frames, and sort buttons in the edge cells follow it.
+     * Defaults to the side padding of the other cells. The table container, the
+     * scroller, and a cell with `$truncate` clip what reaches past their edges.
+     * A slot in an edge cell also moves into the gutter. So with `"none"` or a
+     * small gutter, the table cuts off the outer focus ring of an edge control,
+     * such as a checkbox in the first column. For a table with controls in its
+     * edge columns, keep the default gutter, or use a gutter with room for the
+     * ring.
+     */
+    $gutter(value?: "none" | (string & {}) | number) {
+      if (value == null) return;
+      return {
+        style: {
+          "--table-gutter": getPaddingValue(value === "none" ? 0 : value),
+        },
+      };
+    },
   },
   defaultVariants: {
     // Disable frame borders; cells draw grid lines from the border channels.
@@ -154,7 +222,12 @@ export const table = cv({
   },
 });
 
-/** A rounded table container that clips corners and draws the outer border. */
+/**
+ * A table container that clips the corners of the table and draws its outer
+ * border. It's rounded when it has a border or a surface, or when it covers a
+ * frame, and square otherwise, so a table without visible edges is as square as
+ * the space around it.
+ */
 export const tableContainer = cv({
   extend: [frame],
   class: [
@@ -172,10 +245,29 @@ export const tableContainer = cv({
   defaultVariants: {
     // Disable frame borders because the width channels draw the outer borders.
     $borderType: "unset",
-    $rounded: "xl",
+    $rounded(defaultValue, variants) {
+      if (defaultValue != null) return defaultValue;
+      // A covering container takes its corners from the frame that it covers.
+      if (variants.$cover) return "xl";
+      if (hasVisibleEdges(variants)) return "xl";
+      // Without visible edges, the table is as square as the space around it,
+      // and so are its rows and the focus rings at its edges.
+      return "none";
+    },
+    $forceRounded(defaultValue, variants) {
+      if (defaultValue != null) return defaultValue;
+      if (variants.$cover) return false;
+      // A nested frame keeps a concentric radius from the frame around it, so
+      // only a forced radius keeps the container square.
+      return variants.$rounded === "none";
+    },
     $p: "none",
   },
-  refine({ variants }) {
+  refine({ variants, addClass }) {
+    // The head takes a tint only inside visible edges.
+    if (hasVisibleEdges(variants)) {
+      addClass("ui-table-container--edges");
+    }
     return { style: getTableEdgeStyle(variants) };
   },
 });
@@ -206,12 +298,19 @@ export const tableRowGroup = cv({
   },
 });
 
-/** A table header group with smaller text and a distinct surface. */
+/**
+ * A table header group with smaller text. In a container with a border or a
+ * surface, the head has a distinct surface too.
+ */
 export const tableHead = cv({
   extend: [tableRowGroup],
   class: "whitespace-nowrap text-sm",
   defaultVariants: {
-    $lightnessOffset: 0.5,
+    // Without visible container edges, a tinted head would float as a band, so
+    // it takes the surface around it. It still paints that surface, which a
+    // sticky head needs to cover the rows. The zero fallback covers a table
+    // without a container.
+    $lightnessOffset: "calc(var(--table-edges, 0) * 0.5)",
   },
 });
 
@@ -318,17 +417,21 @@ export const tableRow = cv({
 });
 
 /**
- * A table cell with grid borders, keyboard focus, and optional column pinning.
+ * A table cell with grid borders, keyboard focus, optional column pinning, and
+ * the text variants of `Text`.
  */
 export const tableCell = cv({
-  extend: [tableItem],
+  extend: [tableItem, text],
   class: "ui-table-edge-inputs ui-table-cell",
   variants: {
-    /** Whether the cell is a header, and which kind. */
+    /**
+     * Whether the cell is a header, and which kind. A header sets `$weight` to
+     * `semibold` by default, and a column header also sets `$ink` to `70`.
+     */
     $header: {
       false: "",
-      column: "ui-table-cell--header-column ak-ink-70 font-semibold",
-      row: "font-semibold",
+      column: "ui-table-cell--header-column",
+      row: "",
     },
     /** Aligns and formats the cell for numbers. */
     $numeric: "ui-table-cell--numeric",
@@ -362,6 +465,14 @@ export const tableCell = cv({
      * content width.
      */
     $grow: "w-full",
+    /**
+     * Truncates the text of the cell to one line with an ellipsis. The text
+     * doesn't widen the column, so the column takes its width from `$grow` on
+     * its header, or from a width class. In a `TableCellContent` or a
+     * `TableCellFrame`, also set `$truncate` on each `TableCellText` that can
+     * be long.
+     */
+    $truncate: "ui-table-cell--truncate",
   },
   defaultVariants: {
     $header: false,
@@ -377,6 +488,16 @@ export const tableCell = cv({
       // Keep the row surface visible until a cell modifier paints its own
       // layer. Until then, the cell takes the grid edge of its row.
       return getStructuralLayer(variants);
+    },
+    $ink(defaultValue, variants) {
+      if (defaultValue != null) return defaultValue;
+      if (variants.$header !== "column") return;
+      return 70;
+    },
+    $weight(defaultValue, variants) {
+      if (defaultValue != null && defaultValue !== "auto") return defaultValue;
+      if (!variants.$header) return defaultValue;
+      return "semibold";
     },
   },
   refine({ variants, addClass }) {
@@ -400,6 +521,46 @@ export const tableCell = cv({
       );
     }
   },
+});
+
+/**
+ * A slot frame that covers its table cell, for slots beside the text of the
+ * cell, such as an icon or an avatar. Its text starts where the text of the
+ * column starts, and its slots sit as far from the side line as from the top
+ * line.
+ */
+export const tableCellFrame = cv({
+  extend: [slotFrame],
+  defaultVariants: {
+    $cover: true,
+  },
+});
+
+/**
+ * A slot in a table cell or in a `TableCellFrame`, such as an icon, a badge, or
+ * a button. It moves into the side padding of the cell, so it sits as far from
+ * the side line as from the top line.
+ */
+export const tableCellSlot = cv({
+  extend: [slotFrameSlot],
+});
+
+/**
+ * Stacks lines of text in a table cell or in a `TableCellFrame`, such as a name
+ * and an email. In a frame, it fills the free space in the row, so the slots
+ * after it sit at the end.
+ */
+export const tableCellContent = cv({
+  extend: [slotFrameContent],
+});
+
+/**
+ * Text in a table cell, in a `TableCellFrame`, or in a `TableCellContent`, with
+ * the text variants of `Text`.
+ */
+export const tableCellText = cv({
+  extend: [slotFrameText],
+  class: "ui-table-cell-text",
 });
 
 /**

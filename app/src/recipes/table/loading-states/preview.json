@@ -1,0 +1,4 @@
+{
+  "title": "Loading, Empty, and Error States",
+  "description": "An API keys table with a radio group that switches it between the loaded, loading, empty, and error states, where the head stays in place in every state. The columns have minimum widths that fit the placeholders and the values, so they don't move when the rows load. Loading rows are Skeleton lines in the body TableRowGroup while the table has aria-busy, and the empty and error states are one cell that spans every column, with a message that stays centered in the visible width of the scroller. Use it to plan what a data table shows before its rows load and when it has no rows to show."
+}

@@ -41,6 +41,7 @@ import {
 import {
   Table,
   TableCell,
+  TableCellSlot,
   TableRow,
   TableRowGroup,
 } from "@ariakit/ui/components/table.ariakit.react";
@@ -216,7 +217,7 @@ export default function Example() {
                   Recent orders
                 </ak.Heading>
               </HeadingLevel>
-              <Table $borderBlock>
+              <Table $borderBlock container={{ $cover: true }}>
                 <TableRowGroup group="head">
                   <TableRow>
                     <TableCell header>Order</TableCell>
@@ -235,11 +236,13 @@ export default function Example() {
                         {order.id}
                       </TableCell>
                       <TableCell>{order.customer}</TableCell>
-                      <TableCell className="ak-ink-70">{order.date}</TableCell>
+                      <TableCell $ink={70}>{order.date}</TableCell>
                       <TableCell>
-                        <Badge $layer={statusLayers[order.status]}>
-                          <BadgeLabel>{order.status}</BadgeLabel>
-                        </Badge>
+                        <TableCellSlot $kind="box">
+                          <Badge $layer={statusLayers[order.status]}>
+                            <BadgeLabel>{order.status}</BadgeLabel>
+                          </Badge>
+                        </TableCellSlot>
                       </TableCell>
                       <TableCell numeric>{order.amount}</TableCell>
                     </TableRow>

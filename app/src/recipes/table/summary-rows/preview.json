@@ -1,0 +1,4 @@
+{
+  "title": "Summary Rows in the Foot",
+  "description": "An invoice card with a table of line items and a foot TableRowGroup that holds the subtotal, the tax, and the total due, with row header cells that span the other columns and align their labels to the end. $gutter set to none removes the side padding of the first and last cells, so the table lines up with the text above it in the card. Use it for a table that ends with computed values, such as an invoice, an order, or a receipt."
+}

@@ -5,7 +5,6 @@
    @import "./heading.css"; */
 
 @utility ui-heading {
-  @apply font-medium;
   --heading-size-1: 2.25em;
   --heading-size-2: 1.75em;
   --heading-size-3: 1.4em;

@@ -1,0 +1,5 @@
+{
+  "title": "Grouped Rows under a Sticky Header",
+  "description": "An issue list in a Shell with a navigation sidebar, where ShellFull lets the table fill the main width and its head sticks below the sticky ShellMainHeader. Each status is a body TableRowGroup that starts with a row header cell with scope set to rowgroup, $gutter on the Table gives the first and last cells the shell gutter, so the text lines up with the toolbar, and container queries hide less important columns as the table gets narrow. Use it for an app screen whose main content is a table of grouped records.",
+  "fullscreen": true
+}
