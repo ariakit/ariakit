@@ -1,3 +1,4 @@
+import { countAnimations } from "#app/test-utils/ariakit-ui.ts";
 import { gotoAndHydrate, withFramework } from "#app/test-utils/preview.ts";
 
 // The hovercards of the sandbox show after 20ms and hide after 200ms.
@@ -41,6 +42,10 @@ withFramework(import.meta.dirname, async ({ test }) => {
     await anchor.focus();
     await anchor.hover();
     await test.expect(hovercard).toBeVisible();
+    // The hovercard scales in. A hover on a moving link retries, and a retry
+    // can scroll the link to the top of the screen, which cancels the pending
+    // show.
+    await test.expect.poll(() => countAnimations(hovercard)).toBe(0);
     await nestedAnchor.hover();
     await test.expect(nestedHovercard).toBeVisible();
     // The mouse moves away from both hovercards, which schedules their hides.
