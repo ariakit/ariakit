@@ -1676,9 +1676,11 @@
       --_ak-frame-half-height: var(--_ak-frame-forced-radius, calc(var(--_ak-frame-radius-on) * (var(--ak-frame-padding) + var(--ak-frame-border) + 0.5lh)));
       --_ak-frame-ramp-radius: var(--_ak-frame-forced-radius, min((var(--_ak-frame-radius-on) * var(--_ak-frame-radius)), max(0.125em, (var(--_ak-fprc-even, var(--_ak-frame-radius)) / 2), ((min(var(--_ak-frame-radius), var(--_ak-frame-half-height)) * clamp(1, ((tan(atan2(min(var(--_ak-frame-radius), var(--_ak-frame-half-height)), var(--_ak-frame-half-height))) * 8) - 5), 3) * ((tan(atan2((var(--_ak-fppc-even, 0px) + var(--_ak-fpbc-even, 0px) + var(--ak-frame-margin)), max(var(--_ak-fprc-even, var(--_ak-frame-radius)), 0.25em))) * 2) - 1)) / 3))));
       --ak-frame-radius: var(--_ak-frame-forced-radius, max((var(--_ak-fprc-even, var(--_ak-frame-radius)) - (var(--_ak-fppc-even, 0px) + var(--_ak-fpbc-even, 0px) + var(--ak-frame-margin))), var(--_ak-frame-ramp-radius)));
-      --_ak-fprc-odd: var(--ak-frame-radius);
+      --_ak-frame-provided-radius: calc(((1 - ((1 - max(var(--_ak-frame-radius-on, 0), var(--_ak-frame-bordering-context, 0), var(--_ak-frame-ring-on, 0))) * sin(atan2((var(--_ak-fprc-even, -1px) + 1px), 0px)))) * var(--ak-frame-radius)) + (((1 - max(var(--_ak-frame-radius-on, 0), var(--_ak-frame-bordering-context, 0), var(--_ak-frame-ring-on, 0))) * sin(atan2((var(--_ak-fprc-even, -1px) + 1px), 0px))) * var(--_ak-fprc-even, var(--_ak-frame-radius))));
+      --_ak-frame-provided-border: calc(var(--ak-frame-border) + (((1 - max(var(--_ak-frame-radius-on, 0), var(--_ak-frame-bordering-context, 0), var(--_ak-frame-ring-on, 0))) * sin(atan2((var(--_ak-fprc-even, -1px) + 1px), 0px))) * (var(--_ak-fppc-even, 0px) + var(--_ak-fpbc-even, 0px) + var(--ak-frame-margin))));
+      --_ak-fprc-odd: var(--_ak-frame-provided-radius);
       --_ak-fppc-odd: var(--ak-frame-padding);
-      --_ak-fpbc-odd: var(--ak-frame-border);
+      --_ak-fpbc-odd: var(--_ak-frame-provided-border);
       --_ak-fpbbc-odd: var(--_ak-frame-bordering-border, var(--_ak-fpbbc-even, 0px));
       --_ak-fpbgc-odd: var(--_ak-frame-bordering-ring, var(--_ak-fpbgc-even, 0px));
       --_ak-fpwc-odd: var(--_ak-frame-row);
@@ -1692,9 +1694,11 @@
       --_ak-frame-half-height: var(--_ak-frame-forced-radius, calc(var(--_ak-frame-radius-on) * (var(--ak-frame-padding) + var(--ak-frame-border) + 0.5lh)));
       --_ak-frame-ramp-radius: var(--_ak-frame-forced-radius, min((var(--_ak-frame-radius-on) * var(--_ak-frame-radius)), max(0.125em, (var(--_ak-fprc-odd, var(--_ak-frame-radius)) / 2), ((min(var(--_ak-frame-radius), var(--_ak-frame-half-height)) * clamp(1, ((tan(atan2(min(var(--_ak-frame-radius), var(--_ak-frame-half-height)), var(--_ak-frame-half-height))) * 8) - 5), 3) * ((tan(atan2((var(--_ak-fppc-odd, 0px) + var(--_ak-fpbc-odd, 0px) + var(--ak-frame-margin)), max(var(--_ak-fprc-odd, var(--_ak-frame-radius)), 0.25em))) * 2) - 1)) / 3))));
       --ak-frame-radius: var(--_ak-frame-forced-radius, max((var(--_ak-fprc-odd, var(--_ak-frame-radius)) - (var(--_ak-fppc-odd, 0px) + var(--_ak-fpbc-odd, 0px) + var(--ak-frame-margin))), var(--_ak-frame-ramp-radius)));
-      --_ak-fprc-even: var(--ak-frame-radius);
+      --_ak-frame-provided-radius: calc(((1 - ((1 - max(var(--_ak-frame-radius-on, 0), var(--_ak-frame-bordering-context, 0), var(--_ak-frame-ring-on, 0))) * sin(atan2((var(--_ak-fprc-odd, -1px) + 1px), 0px)))) * var(--ak-frame-radius)) + (((1 - max(var(--_ak-frame-radius-on, 0), var(--_ak-frame-bordering-context, 0), var(--_ak-frame-ring-on, 0))) * sin(atan2((var(--_ak-fprc-odd, -1px) + 1px), 0px))) * var(--_ak-fprc-odd, var(--_ak-frame-radius))));
+      --_ak-frame-provided-border: calc(var(--ak-frame-border) + (((1 - max(var(--_ak-frame-radius-on, 0), var(--_ak-frame-bordering-context, 0), var(--_ak-frame-ring-on, 0))) * sin(atan2((var(--_ak-fprc-odd, -1px) + 1px), 0px))) * (var(--_ak-fppc-odd, 0px) + var(--_ak-fpbc-odd, 0px) + var(--ak-frame-margin))));
+      --_ak-fprc-even: var(--_ak-frame-provided-radius);
       --_ak-fppc-even: var(--ak-frame-padding);
-      --_ak-fpbc-even: var(--ak-frame-border);
+      --_ak-fpbc-even: var(--_ak-frame-provided-border);
       --_ak-fpbbc-even: var(--_ak-frame-bordering-border, var(--_ak-fpbbc-odd, 0px));
       --_ak-fpbgc-even: var(--_ak-frame-bordering-ring, var(--_ak-fpbgc-odd, 0px));
       --_ak-fpwc-even: var(--_ak-frame-row);
@@ -1708,6 +1712,7 @@
 
 @utility ak-frame-force {
   --_ak-frame-forced-radius: var(--_ak-frame-radius);
+  --_ak-frame-radius-on: 1;
 }
 
 @utility ak-frame-* {
@@ -1724,6 +1729,7 @@
 
 @utility ak-frame-rounded-none {
   --_ak-frame-radius: 0px;
+  --_ak-frame-radius-on: 1;
 }
 
 @utility ak-frame-p-* {
@@ -1753,6 +1759,7 @@
       --_ak-frame-end: 1;
     }
     --_ak-frame-forced-radius: var(--_ak-frame-radius);
+    --_ak-frame-radius-on: 1;
     --_ak-frame-radius: max((var(--_ak-fprc-even, 0px) - ((var(--_ak-fpbc-even, 0px) - var(--_ak-frame-border)) + var(--_ak-frame-margin))), 0px);
     --_ak-frame-padding: var(--_ak-fppc-even, 0px);
     --ak-frame-margin: calc(((var(--_ak-fppc-even, 0px) + var(--_ak-frame-border)) * -1) + var(--_ak-frame-margin));
@@ -1779,6 +1786,7 @@
       --_ak-frame-end: 1;
     }
     --_ak-frame-forced-radius: var(--_ak-frame-radius);
+    --_ak-frame-radius-on: 1;
     --_ak-frame-radius: max((var(--_ak-fprc-odd, 0px) - ((var(--_ak-fpbc-odd, 0px) - var(--_ak-frame-border)) + var(--_ak-frame-margin))), 0px);
     --_ak-frame-padding: var(--_ak-fppc-odd, 0px);
     --ak-frame-margin: calc(((var(--_ak-fppc-odd, 0px) + var(--_ak-frame-border)) * -1) + var(--_ak-frame-margin));
@@ -3136,6 +3144,18 @@
 @property --_ak-frame-radius-on {
   syntax: "*";
   inherits: false;
+}
+
+@property --_ak-frame-provided-radius {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+@property --_ak-frame-provided-border {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
 }
 
 @property --_ak-frame-half-height {

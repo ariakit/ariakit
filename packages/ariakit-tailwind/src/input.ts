@@ -964,7 +964,8 @@ const inputs = {
   // Set to 1 by the utilities that draw a ring: ak-frame-ring,
   // ak-frame-bordering, their value variants, and ak-frame-bordering-inherit.
   // ak-frame mixes the ring backdrop only on frames with this flag, so each of
-  // these utilities adds only the flag to the CSS.
+  // these utilities adds only the flag to the CSS. A nested frame with this
+  // flag also keeps its corners for the frames inside it.
   frameRingOn: _ak.prop("frame-ring-on"),
   // Set by ak-frame-backdrop, so an inherited adaptive edge stays a border.
   frameBackdropOn: _ak.prop.zero("frame-backdrop-on"),
@@ -974,7 +975,8 @@ const inputs = {
   // value variants, but not by ak-frame-bordering-inherit. Only frames with
   // this flag pass their own edge widths to nested frames, for
   // ak-frame-bordering-inherit and ak-frame-divide-inherit. The others pass on
-  // the widths of their parent frame.
+  // the widths of their parent frame. A nested frame with this flag also keeps
+  // its corners for the frames inside it.
   frameBorderingContext: _ak.prop("frame-bordering-context"),
   // The edge widths of a frame with the flag above. Without the flag, the
   // declarations are invalid, so these properties have no value.
@@ -986,11 +988,20 @@ const inputs = {
   // The radius that ak-frame uses instead of the radius it gets from its parent
   // frame.
   frameForcedRadius: _ak.prop("frame-forced-radius"),
-  // Set to 1 by the radius utilities other than ak-frame-rounded-none, whose
-  // 0px gives the same result without it. ak-frame computes the half height and
-  // the radius that a nested frame keeps away from its parent edge only for
-  // frames with this flag.
+  // Set to 1 by the radius utilities, ak-frame-rounded-none, ak-frame-force,
+  // and ak-frame-cover. ak-frame computes the half height and the radius that a
+  // nested frame keeps away from its parent edge only for frames with this
+  // flag. A nested frame without it or an edge passes its parent frame through.
   frameRadiusOn: _ak.prop("frame-radius-on"),
+  // The radius and the border that a frame provides to the frames inside it.
+  // Registered lengths resolve to plain lengths, so the values that pass
+  // through nested frames don't grow with each level.
+  frameProvidedRadius: _ak.prop.len("frame-provided-radius", {
+    initial: "0px",
+  }),
+  frameProvidedBorder: _ak.prop.len("frame-provided-border", {
+    initial: "0px",
+  }),
   frameHalfHeight: _ak.prop.len("frame-half-height", { initial: "0px" }),
   frameRampRadius: _ak.prop.len("frame-ramp-radius", { initial: "0px" }),
   frameDivide: _ak.prop.len("frame-divide", { initial: "0px" }),
@@ -3439,6 +3450,10 @@ function getFrameStretchDeclarations({
     // Keep the frame model aligned with the visual stretch so descendant
     // frames inherit the corrected geometry.
     set(inputs.frameForcedRadius, inputs.frameRadius),
+    // The forced radius follows the parent edge that the cover lies on, so
+    // the cover keeps its corners for the frames inside it, like
+    // ak-frame-force, instead of passing its parent frame through.
+    set(inputs.frameRadiusOn, 1),
     set(inputs.frameRadius, childRadius),
     set(inputs.framePadding, childPadding),
     // Override frameMargin so descendants see the total effective margin.
@@ -3602,13 +3617,48 @@ utility(
       // frame radius takes first.
       const preferForcedRadius = (value: string) =>
         fn.var(inputs.frameForcedRadius, value);
+      // A nested frame without a declared radius or an edge, such as a wrapper
+      // that only adds padding, has no corners of its own for the frames inside
+      // it: its radius is only concentric, and it keeps no minimum radius. So
+      // it passes its parent radius through and adds its distance from the
+      // parent edge to the border that it provides. The frames inside then keep
+      // the minimum radius that the parent gives at their whole distance. The
+      // distance goes into the border, because ak-frame-cover stretches over
+      // the parent padding, but not over the parent border. An edge shows the
+      // corners, so a frame with an edge utility keeps them. A top-level frame
+      // has no parent edge, so it keeps its own radius. Parent radii are never
+      // negative, so the -1px fallback marks a missing parent.
+      const parentRadiusOrMissing = inherit(
+        vars.frameParentRadiusContext,
+        "-1px",
+      );
+      // sin(atan2(a, 0px)) is the sign of a length without sign(), which needs
+      // a newer Chrome.
+      const hasParent = fn.exp`sin(atan2(${fn.add(parentRadiusOrMissing, "1px")}, 0px))`;
+      const hasCorners = fn.max(
+        fn.var(inputs.frameRadiusOn, 0),
+        fn.var(inputs.frameBorderingContext, 0),
+        fn.var(inputs.frameRingOn, 0),
+      );
+      const passes = fn.mul(fn.sub(1, hasCorners), hasParent);
       return [
         set(inputs.frameHalfHeight, preferForcedRadius(halfHeightValue)),
         set(inputs.frameRampRadius, preferForcedRadius(rampRadius)),
         set(vars.frameRadius, preferForcedRadius(autoRadius)),
-        set(provide(vars.frameParentRadiusContext), vars.frameRadius),
+        set(
+          inputs.frameProvidedRadius,
+          fn.add(
+            fn.mul(fn.sub(1, passes), vars.frameRadius),
+            fn.mul(passes, parentRadius),
+          ),
+        ),
+        set(
+          inputs.frameProvidedBorder,
+          fn.add(vars.frameBorder, fn.mul(passes, parentDistance)),
+        ),
+        set(provide(vars.frameParentRadiusContext), inputs.frameProvidedRadius),
         set(provide(vars.frameParentPaddingContext), vars.framePadding),
-        set(provide(vars.frameParentBorderContext), vars.frameBorder),
+        set(provide(vars.frameParentBorderContext), inputs.frameProvidedBorder),
         // Plain widths, so that the values don't grow with each nested frame.
         set(
           provide(vars.frameParentBorderingBorderContext),
@@ -3629,7 +3679,13 @@ utility(
   ),
 );
 
-utility("frame-force", set(inputs.frameForcedRadius, inputs.frameRadius));
+// A forced radius is a declared shape, also without a radius utility, so the
+// frame keeps its corners for the frames inside it.
+utility(
+  "frame-force",
+  set(inputs.frameForcedRadius, inputs.frameRadius),
+  set(inputs.frameRadiusOn, 1),
+);
 
 utility(
   "frame-*",
@@ -3644,7 +3700,15 @@ utility(
   set(inputs.frameRadius, getFrameLength(fn.value(radius, "[*]"))),
   set(inputs.frameRadiusOn, 1),
 );
-utility("frame-rounded-none", set(inputs.frameRadius, "0px"));
+// A declared radius of 0 is a declared shape, so the frame keeps its corners
+// for the frames inside it. Near the parent edge, a nested frame still takes
+// the concentric radius. Its minimum radius is 0, because it takes the smaller
+// of the declared radius and the minimum.
+utility(
+  "frame-rounded-none",
+  set(inputs.frameRadius, "0px"),
+  set(inputs.frameRadiusOn, 1),
+);
 
 utility(
   "frame-p-*",
