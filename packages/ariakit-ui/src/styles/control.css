@@ -132,7 +132,18 @@
    When the document listens to mouseleave, Chrome fires it on the control as
    the pointer moves from the ring into the box, though the pointer stays on
    the control. The related target of that event is in the control, so a
-   listener can ignore it. */
+   listener can ignore it.
+
+   Each @apply copies the ring into a new rule, and a browser can test each
+   rule on each element that it restyles. So apply ui-hit-area once to all the
+   selectors that need it, and set the outsets in other rules. Give each rule
+   a subject with one class that all its elements have, such as .ui-control,
+   and write a list of selectors as .ui-control:is(<selectors>). Chrome then
+   tests the rule only on elements with that class. A subject that is only an
+   :is() with several classes gives Chrome no class, and ui-base wraps a list
+   of selectors in :where(), which hides the class of each one. Chrome then
+   tests the rule on every element that it restyles, on every page that loads
+   the CSS. */
 @utility ui-hit-area {
   @variant ui-base {
     @variant before {
@@ -190,17 +201,18 @@
   }
 }
 
-/* Gives a control the gap before it in a group, so the pointer in a gap is on
-   a control, not on the group. Without it, the hover surface goes out and
-   comes back as the pointer moves from one control to the next, and a click in
-   the gap does nothing. The group sets --control-hit-gap.
+/* Gives the hit area of a control the gap before it in a group, so the pointer
+   in a gap is on a control, not on the group. Without it, the hover surface
+   goes out and comes back as the pointer moves from one control to the next,
+   and a click in the gap does nothing. The group sets --control-hit-gap. This
+   sets only the outset, so apply ui-hit-area to the control too. It uses
+   ::before, not the before variant, which also sets content, so without
+   ui-hit-area the control gets no ::before in its flow.
 
    The block form covers the gap above a control in a column. */
 @utility ui-control-hit-gap-block {
-  @apply ui-hit-area;
-
   @variant ui-base {
-    @variant before {
+    &::before {
       --hit-block-start: var(--control-hit-gap);
     }
   }
@@ -209,10 +221,8 @@
 /* The inline form covers the gap before a control in a row, as
    ui-control-hit-gap-block describes. */
 @utility ui-control-hit-gap-inline {
-  @apply ui-hit-area;
-
   @variant ui-base {
-    @variant before {
+    &::before {
       --hit-inline-start: var(--control-hit-gap);
     }
   }
