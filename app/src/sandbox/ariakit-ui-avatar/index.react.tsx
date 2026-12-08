@@ -203,17 +203,17 @@ export default function AvatarExamples() {
 
       <Example
         title="Shapes and icons"
-        description="A radius step makes a rounded square, such as for a team or a workspace. An icon takes half of the avatar."
+        description="A radius step makes a rounded square, such as for a team or a workspace. A team avatar keeps the full color of its layer with $mix={false}. An icon takes half of the avatar."
         code={`
           <Avatar><User /></Avatar>
-          <Avatar $rounded="lg" $layer="brand"><Building2 /></Avatar>
+          <Avatar $rounded="lg" $layer="brand" $mix={false}><Building2 /></Avatar>
           <Avatar $rounded="md">A</Avatar>
         `}
       >
         <Avatar>
           <User />
         </Avatar>
-        <Avatar $rounded="lg" $layer="brand">
+        <Avatar $rounded="lg" $layer="brand" $mix={false}>
           <Building2 />
         </Avatar>
         <Avatar $rounded="md">A</Avatar>

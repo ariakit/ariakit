@@ -40,7 +40,9 @@ export default function Example() {
         <Button className="min-w-0 flex-1">
           {/* A box slot takes one line, and the avatar fills it. */}
           <ButtonSlot $kind="box">
-            <Avatar $layer="brand" $rounded="md">
+            {/* A workspace logo takes the full color of its layer, not the
+                tint of an avatar for a person. */}
+            <Avatar $layer="brand" $rounded="md" $mix={false}>
               A
             </Avatar>
           </ButtonSlot>
