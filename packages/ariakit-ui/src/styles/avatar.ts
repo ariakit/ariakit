@@ -1,12 +1,26 @@
 import { cv } from "clava";
+import type { VariantProps } from "clava";
 import { getSpacingValue } from "../utils/styles.ts";
 import { getDisabledContentClass } from "./control.ts";
 import { focus } from "./focus.ts";
 import { frame } from "./frame.ts";
+import type { layer } from "./layer.ts";
 import { hasLayerBackground, isLayerColor } from "./layer.ts";
 
 // The share of a layer color in the surface of a tinted avatar.
 const TINT_MIX = 15;
+
+/**
+ * Checks whether the layer of an avatar takes the tint. A neutral, canvas, or
+ * transparent layer has no color to tint, and `$contrast` and `$invert` ask for
+ * a surface apart from the one around it, not closer.
+ */
+function takesTint(variants: VariantProps<typeof layer>) {
+  if (!isLayerColor(variants.$layer)) return false;
+  if (variants.$layer === "canvas") return false;
+  if (variants.$contrast) return false;
+  return !variants.$invert;
+}
 
 /**
  * Sets the size that an avatar reads, on the avatar itself or on a group around
@@ -64,13 +78,8 @@ export const avatar = cv({
     },
     $mix(defaultValue, variants) {
       if (defaultValue != null) return defaultValue;
-      // A tint keeps avatars in many colors quiet next to the text. A neutral,
-      // canvas, or transparent layer has no color to tint, and $contrast and
-      // $invert ask for a surface apart from the one around it, not closer.
-      if (!isLayerColor(variants.$layer)) return defaultValue;
-      if (variants.$layer === "canvas") return defaultValue;
-      if (variants.$contrast) return defaultValue;
-      if (variants.$invert) return defaultValue;
+      // A tint keeps avatars in many colors quiet next to the text.
+      if (!takesTint(variants)) return defaultValue;
       return TINT_MIX;
     },
     $rounded: "full",
@@ -84,7 +93,7 @@ export const avatar = cv({
     // fade moves a color toward the surface around it, which would hide the
     // tint, so a tinted avatar takes the rule of a neutral fill: only its text
     // and images fade. Another $mix fades like a full color.
-    const tinted = isLayerColor(variants.$layer) && variants.$mix === TINT_MIX;
+    const tinted = variants.$mix === TINT_MIX && takesTint(variants);
     const disabledVariants = tinted ? { ...variants, $layer: true } : variants;
     addClass(getDisabledContentClass(disabledVariants));
     // Forced colors remove the fill, and a higher contrast setting can move the

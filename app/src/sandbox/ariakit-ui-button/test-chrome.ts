@@ -1,5 +1,18 @@
+import type { Locator } from "@playwright/test";
 import { hoverOver, inkAlpha, tabInto } from "#app/test-utils/ariakit-ui.ts";
 import { withFramework } from "#app/test-utils/preview.ts";
+
+/** Reads the OKLCH chroma of the computed background color of an element. */
+function getFillChroma(element: Locator) {
+  return element.evaluate((node) => {
+    const color = getComputedStyle(node).backgroundColor;
+    const chroma = /^oklch\(\S+\s+([\d.e-]+)/.exec(color)?.[1];
+    if (chroma == null) {
+      throw new Error(`Expected an oklch() background, got ${color}`);
+    }
+    return Number(chroma);
+  });
+}
 
 withFramework(import.meta.dirname, async ({ query, test }) => {
   test("shows the pointer on enabled buttons only", async ({ q }) => {
@@ -16,6 +29,21 @@ withFramework(import.meta.dirname, async ({ query, test }) => {
   test("lets a plain cursor utility replace the pointer", async ({ q }) => {
     const button = query(q.article("Custom cursor")).button("Keep the arrow");
     await test.expect(button).toHaveCSS("cursor", "default");
+  });
+
+  // An avatar with $contrast doesn't take the tint, also with an explicit 15%
+  // mix, so a disabled control fades it like a full color. The contrast applies
+  // again after the fade and keeps the lightness, and the chroma that the fade
+  // removes is below the threshold of the page capture.
+  // https://github.com/ariakit/ariakit/pull/8715#discussion_r4834436621
+  test("fades a $contrast avatar with an explicit mix in a disabled control", async ({
+    q,
+  }) => {
+    const example = query(q.article("Disabled avatars"));
+    const tint = await getFillChroma(example.text("J"));
+    const contrast = await getFillChroma(example.text("C"));
+    // The tint keeps its fill, and the fade removes most of the chroma.
+    test.expect(contrast).toBeLessThan(tint / 2);
   });
 
   // The ink inherits into the slots, so the icon dims with the label and both

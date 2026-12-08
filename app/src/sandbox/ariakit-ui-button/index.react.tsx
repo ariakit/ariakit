@@ -1459,7 +1459,7 @@ export default function ButtonExamples() {
 
       <Example
         title="Disabled avatars"
-        description="Disabled controls with a tinted avatar, a full color avatar, and an image avatar. The tinted avatar keeps its fill, like a neutral one, and the full color fades."
+        description="Disabled controls with a tinted avatar, a full color avatar, a $contrast avatar with an explicit $mix, and an image avatar. The tinted avatar keeps its fill, like a neutral one, and the full color and the $contrast avatar fade."
         code={`
           <Button disabled>
             <ButtonSlot $kind="box"><Avatar $layer="brand">J</Avatar></ButtonSlot>
@@ -1470,6 +1470,12 @@ export default function ButtonExamples() {
               <Avatar $layer="brand" $mix={false}>R</Avatar>
             </ButtonSlot>
             <ButtonLabel>Rosa Delgado</ButtonLabel>
+          </Button>
+          <Button disabled>
+            <ButtonSlot $kind="box">
+              <Avatar $layer="brand" $contrast $mix={15}>C</Avatar>
+            </ButtonSlot>
+            <ButtonLabel>Carmen Ruiz</ButtonLabel>
           </Button>
           <Button disabled>
             <ButtonSlot $kind="box">
@@ -1494,6 +1500,14 @@ export default function ButtonExamples() {
             </Avatar>
           </ButtonSlot>
           <ButtonLabel>Rosa Delgado</ButtonLabel>
+        </Button>
+        <Button disabled>
+          <ButtonSlot $kind="box">
+            <Avatar $layer="brand" $contrast $mix={15}>
+              C
+            </Avatar>
+          </ButtonSlot>
+          <ButtonLabel>Carmen Ruiz</ButtonLabel>
         </Button>
         <Button disabled>
           <ButtonSlot $kind="box">
