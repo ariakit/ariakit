@@ -1537,7 +1537,7 @@ export default function ButtonExamples() {
 
       <Example
         title="Disabled avatars"
-        description="Disabled controls with a tinted avatar, a full color avatar, a $contrast avatar with an explicit $mix, and an image avatar. A mix goes back to the full color before the fade, so the tinted avatar fades to the same surface as the full color one."
+        description="Disabled controls with a tinted avatar, a full color avatar, a $contrast avatar with an explicit $mix, an image avatar, and image avatars over initials. A mix goes back to the full color before the fade, so the tinted avatar fades to the same surface as the full color one. The faded image still covers the initials."
         code={`
           <Button disabled>
             <ButtonSlot $kind="box"><Avatar $layer="brand">J</Avatar></ButtonSlot>
@@ -1562,6 +1562,24 @@ export default function ButtonExamples() {
               </Avatar>
             </ButtonSlot>
             <ButtonLabel>Ariakit</ButtonLabel>
+          </Button>
+          <Button disabled>
+            <ButtonSlot $kind="box">
+              <Avatar>
+                <AvatarImage src={avatarImage} />
+                MR
+              </Avatar>
+            </ButtonSlot>
+            <ButtonLabel>Maya Rivera</ButtonLabel>
+          </Button>
+          <Button disabled>
+            <ButtonSlot $kind="box">
+              <Avatar $layer="brand">
+                <AvatarImage src={avatarImage} />
+                NP
+              </Avatar>
+            </ButtonSlot>
+            <ButtonLabel>Noah Patel</ButtonLabel>
           </Button>
         `}
       >
@@ -1594,6 +1612,24 @@ export default function ButtonExamples() {
             </Avatar>
           </ButtonSlot>
           <ButtonLabel>Ariakit</ButtonLabel>
+        </Button>
+        <Button disabled>
+          <ButtonSlot $kind="box">
+            <Avatar>
+              <AvatarImage src={avatarImage} />
+              MR
+            </Avatar>
+          </ButtonSlot>
+          <ButtonLabel>Maya Rivera</ButtonLabel>
+        </Button>
+        <Button disabled>
+          <ButtonSlot $kind="box">
+            <Avatar $layer="brand">
+              <AvatarImage src={avatarImage} />
+              NP
+            </Avatar>
+          </ButtonSlot>
+          <ButtonLabel>Noah Patel</ButtonLabel>
         </Button>
       </Example>
 

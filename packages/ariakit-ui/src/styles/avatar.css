@@ -89,6 +89,37 @@
   inset: 0;
   object-fit: cover;
   border-radius: inherit;
+  /* The color of the avatar surface under the image. */
+  --_avatar-image-surface: var(--ak-layer);
+  /* In a disabled control, the image fades toward the avatar surface, as other
+     images fade, but it stays opaque, so the initials stay covered. Each drop
+     shadow paints the surface under the faded pixels, and three of them let
+     less than 1% of the initials through. An image that is still loading has
+     no pixels, so the initials show. The filter utilities of the image, such
+     as grayscale, apply before the fade. */
+  --_avatar-image-fade: var(--tw-blur,) var(--tw-brightness,)
+    var(--tw-contrast,) var(--tw-grayscale,) var(--tw-hue-rotate,)
+    var(--tw-invert,) var(--tw-saturate,) var(--tw-sepia,)
+    var(--tw-drop-shadow,) opacity(50%)
+    drop-shadow(0 0 var(--_avatar-image-surface))
+    drop-shadow(0 0 var(--_avatar-image-surface))
+    drop-shadow(0 0 var(--_avatar-image-surface));
+
+  @variant group-ui-disabled/control {
+    filter: var(--_avatar-image-fade);
+  }
+
+  @variant group-ui-disabled-within/choice {
+    filter: var(--_avatar-image-fade);
+  }
+
+  @variant group-ui-field-disabled/control {
+    &:not(:is(button, input, a):not(:disabled, [aria-disabled='true']) *) {
+      /* A disabled input group leaves out the content of an enabled action
+         button in the group. */
+      filter: var(--_avatar-image-fade);
+    }
+  }
 }
 
 @utility ui-avatar-group {

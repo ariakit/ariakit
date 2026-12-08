@@ -131,10 +131,18 @@ export const avatar = cv({
 /**
  * An image that covers the avatar and what is under it, such as the initials.
  * The avatar does not clip, so the image takes the corners of the avatar. A
- * transparent image shows what is under it.
+ * transparent image shows what is under it. In a disabled control, the image
+ * fades and still covers the initials.
  */
 export const avatarImage = cv({
-  class: "ui-avatar-image",
+  class: [
+    "ui-avatar-image",
+    // Forced colors paint the avatar surface with the canvas color, so a
+    // disabled image fades toward it.
+    // Stays a class to come after the classes of a caller, so that the forced
+    // colors rule still applies.
+    "forced-colors:[--_avatar-image-surface:Canvas]",
+  ],
 });
 
 /**
