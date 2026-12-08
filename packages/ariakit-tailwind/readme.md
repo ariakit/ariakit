@@ -16,7 +16,7 @@ Ariakit Tailwind is framework and library agnostic. It works with any frontend f
 - [`ak-disabled`](#ak-disabled): disabled contrast for custom control surfaces
 - [`ak-ink`](#ak-ink): text opacity inside a layer
 - [`ak-text`](#ak-text): colored text with automatic contrast
-- [`ak-edge`](#ak-edge): border and ring colors
+- [`ak-edge-*`](#ak-edge): border and ring colors of a layer
 - [`ak-outline`](#ak-outline): outline colors
 - [`ak-outset`](#ak-outset): color context from the layer around the parent layer
 - [`ak-frame`](#ak-frame): radius, padding, margin, borders, and layout
@@ -530,7 +530,7 @@ A layer automatically sets border and ring colors through the shared `--ak-edge`
 <div class="ak-layer ak-frame ak-frame-ring">Ring from ak-layer</div>
 ```
 
-Use [`ak-edge`](#ak-edge) to fine-tune border and ring colors without touching the layer background.
+Use [`ak-edge-*`](#ak-edge) utilities on the same element to fine-tune border and ring colors without touching the layer background.
 
 Some controls open a layer only to give their descendants a color context, not to paint a new surface. `ak-layer` still paints the resolved color, which is invisible against the parent but opaque, so it covers anything drawn behind the control. Add `ak-layer-transparent` when the element must stay see-through until something moves its color:
 
@@ -766,9 +766,9 @@ Normal text should inherit the layer's text color without an extra utility. Use 
 
 ## `ak-edge`
 
-`ak-edge` controls border and ring colors for the element's own [`ak-layer`](#ak-layer). Useful for giving borders their own hue, saturation, or opacity without affecting the surface.
+`ak-edge-*` utilities set the border and ring colors of an element with [`ak-layer`](#ak-layer). Use them to give a border its own hue, chroma, or opacity without changing the surface. There is no bare `ak-edge` class.
 
-`ak-edge-*` utilities require the static `ak-layer` class on the same element so the edge color can resolve against that layer.
+The static `ak-layer` class sets the edge color, so it must be applied to the same element as `ak-edge-*`. Without `ak-layer`, `ak-edge-*` has no effect, and a border keeps its default color, which Tailwind sets to the text color. The edge shows only where the element has a border or ring width, such as [`ak-frame-border`](#borders-and-rings) or [`ak-frame-ring`](#borders-and-rings).
 
 ```html
 <div class="ak-layer ak-frame ak-frame-border ak-edge-10">10% edge opacity</div>
@@ -1263,9 +1263,9 @@ When the parent of the element is not a layer, these variants match the nearest 
 
 ### Accessibility
 
-| Variant         | Matches when…                                                                                                                                                                                           |
-| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `contrast-more` | The user has requested higher contrast (`@media (prefers-contrast: more)`). Automatically sets `--contrast: 100`, which pushes `ak-text`, `ak-edge`, and `ak-outline` lightness farther from the layer. |
+| Variant         | Matches when…                                                                                                                                                                                                    |
+| --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `contrast-more` | The user has requested higher contrast (`@media (prefers-contrast: more)`). Automatically sets `--contrast: 100`, which pushes the lightness of `ak-text`, `ak-outline`, and layer edges farther from the layer. |
 
 You can opt extra utilities into high-contrast mode with `contrast-more:`:
 

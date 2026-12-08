@@ -4,9 +4,9 @@ description: Border and ring colors that follow the current layer.
 order: 6
 ---
 
-`ak-edge` controls border and ring colors for the element's own [`ak-layer`](/tailwind/styles/ak-layer/). Useful for giving borders their own hue, saturation, or opacity without affecting the surface.
+`ak-edge-*` utilities set the border and ring colors of an element with [`ak-layer`](/tailwind/styles/ak-layer/). Use them to give a border its own hue, chroma, or opacity without changing the surface. There is no bare `ak-edge` class.
 
-`ak-edge-*` utilities require the static `ak-layer` class on the same element so the edge color can resolve against that layer.
+The static `ak-layer` class sets the edge color, so it must be applied to the same element as `ak-edge-*`. Without `ak-layer`, `ak-edge-*` has no effect, and a border keeps its default color, which Tailwind sets to the text color. The edge shows only where the element has a border or ring width, such as [`ak-frame-border`](/tailwind/styles/ak-frame/#borders-and-rings) or [`ak-frame-ring`](/tailwind/styles/ak-frame/#borders-and-rings).
 
 ```html preview
 <div class="ak-layer ak-frame ak-frame-border ak-edge-10">10% edge opacity</div>
