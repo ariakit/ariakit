@@ -102,10 +102,10 @@
      rows in it do. It is the gap of the navigation that holds the element,
      which for a nested navigation is the gap of its parent. */
   --nav-hit-gap: var(--nav-row-hit-gap);
-  /* The first row has no row before it, so it takes no gap, and its band
-     can't reach out of the navigation. The rows get this value through the
-     first child of each element. Each other child takes the gap again, for
-     the rows in it. */
+  /* The first row has no row before it, so it takes no gap, and its hit
+     area can't reach out of the navigation. The rows get this value through
+     the first child of each element. Each other child takes the gap again,
+     for the rows in it. */
   --control-hit-gap: 0px;
   --nav-guide-width: 1px;
   /* The indent of a nested list, which is also the width of a bend of the
@@ -167,8 +167,8 @@
 
   & :is(.ui-nav-button, .ui-disclosure-button) {
     /* These buttons clip a long label outside a navigation. In one, they
-       don't clip, like the links, so the band of each row can reach out of
-       it. A section button clips its label in its content box. The ancestor
+       don't clip, like the links, so the hit area of each row can reach out
+       of it. A section button clips its label in its content box. The ancestor
        class outranks the clip of the button classes. */
     overflow: visible;
   }

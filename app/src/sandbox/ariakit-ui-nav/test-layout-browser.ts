@@ -138,6 +138,40 @@ withFramework(import.meta.dirname, async ({ test, query }) => {
     await expectHovered(introduction);
     await page.mouse.click(point.x, point.y);
     await expect(introduction).toHaveAttribute("aria-current", "page");
+    // The section content starts at the bottom edge of the section button and
+    // can take the pointer there, past the edge of the ring of the first row. A
+    // pointer can't sweep every point in a test, so a hit test checks that each
+    // whole-pixel point from the middle of the button to the middle of the row
+    // hits one of the two.
+    const missed = await page.evaluate(() => {
+      const nav = document.querySelector(
+        'nav[aria-label="Bar on the guide line"]',
+      );
+      const rows = Array.from(nav?.querySelectorAll("a, button") ?? []);
+      const button = rows.find(
+        (row) => row.textContent?.trim() === "Getting started",
+      );
+      const link = rows.find(
+        (row) => row.textContent?.trim() === "Introduction",
+      );
+      if (!button || !link) {
+        throw new Error("The section has no button or no first row");
+      }
+      const buttonBox = button.getBoundingClientRect();
+      const linkBox = link.getBoundingClientRect();
+      const x = Math.round(linkBox.left + linkBox.width / 2);
+      const from = Math.ceil(buttonBox.top + buttonBox.height / 2);
+      const to = linkBox.top + linkBox.height / 2;
+      const points: number[] = [];
+      for (let y = from; y < to; y++) {
+        const hit = document.elementFromPoint(x, y)?.closest("a, button");
+        if (hit === button) continue;
+        if (hit === link) continue;
+        points.push(y);
+      }
+      return points;
+    });
+    expect(missed).toEqual([]);
     const styling = nav.button("Styling");
     point = await moveToGap({
       page,
@@ -169,6 +203,36 @@ withFramework(import.meta.dirname, async ({ test, query }) => {
       await expect(next).toHaveAttribute("aria-current", "step");
     });
   }
+
+  test("keeps the top edge of a link in a row while a press scales it", async ({
+    page,
+    q,
+  }) => {
+    const link = query(q.navigation("Project pages")).link().nth(2);
+    await link.scrollIntoViewIfNeeded();
+    const box = await link.boundingBox();
+    if (!box) {
+      throw new Error("The link has no box");
+    }
+    // A press scales the link from the middle of its bottom edge, so its top
+    // edge moves down by about 1.2px, and a press that starts on its first
+    // pixel row would end on the navigation. Engines can round a fractional
+    // point, so the point is on a whole pixel.
+    await page.mouse.move(Math.round(box.x + box.width / 2), Math.ceil(box.y));
+    await page.mouse.down();
+    // Release only when the press scale has finished its transition.
+    await expect
+      .poll(() =>
+        link.evaluate(
+          (element) =>
+            getComputedStyle(element).scale !== "none" &&
+            !element.getAnimations().length,
+        ),
+      )
+      .toBe(true);
+    await page.mouse.up();
+    await expect(link).toHaveAttribute("aria-current", "step");
+  });
 
   test("keeps the gap of a button group in a list item", async ({
     page,
