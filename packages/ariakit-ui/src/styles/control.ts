@@ -84,11 +84,9 @@ export function getDisabledContentClass(variants: VariantProps<typeof edge>) {
   const classes = [
     // Fade image pixels only; fading the whole element would reduce text
     // contrast. DOM disabled state can change without rerendering the recipe.
-    // An avatar image covers the initials, so avatar.css fades it and keeps it
-    // opaque.
-    "group-ui-disabled/control:[&_img:not(.ui-avatar-image)]:opacity-50",
-    "group-ui-disabled-within/choice:[&_img:not(.ui-avatar-image)]:opacity-50",
-    "group-ui-field-disabled/control:[&_img:not(.ui-avatar-image,:is(button,input,a):not(:disabled,[aria-disabled='true'])_*)]:opacity-50",
+    "group-ui-disabled/control:[&_img]:opacity-50",
+    "group-ui-disabled-within/choice:[&_img]:opacity-50",
+    "group-ui-field-disabled/control:[&_img:not(:is(button,input,a):not(:disabled,[aria-disabled='true'])_*)]:opacity-50",
   ];
   // Without a fill, the content takes the text color of the control.
   if (!hasLayerBackground(variants)) return classes;

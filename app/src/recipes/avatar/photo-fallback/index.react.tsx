@@ -1,5 +1,6 @@
 import {
   Avatar,
+  AvatarFallback,
   AvatarImage,
 } from "@ariakit/ui/components/avatar.ariakit.react";
 
@@ -42,10 +43,11 @@ export default function Example() {
       {people.map((person) => (
         <li key={person.name} className="grid justify-items-center gap-2">
           {/* The avatar stands alone, so the label names it. The photo is
-              decorative, and the initials show while it loads or if it fails. */}
+              decorative. The fallback shows while the photo loads, if it
+              fails, or without a photo, and it hides once the photo loads. */}
           <Avatar aria-label={person.name} $layer="brand" $size={14}>
             {person.photo && <AvatarImage src={person.photo} />}
-            {getInitials(person.name)}
+            <AvatarFallback>{getInitials(person.name)}</AvatarFallback>
           </Avatar>
           <span className="ak-ink-70">{person.state}</span>
         </li>

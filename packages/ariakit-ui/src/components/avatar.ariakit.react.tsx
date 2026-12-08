@@ -1,10 +1,15 @@
 import * as ak from "@ariakit/react";
-import { useMergeRefs } from "@ariakit/react-utils";
+import { useMergeRefs, useSafeLayoutEffect } from "@ariakit/react-utils";
 import type { VariantProps } from "clava";
 import { splitProps } from "clava";
 import type { SyntheticEvent } from "react";
-import { useEffect, useRef, useState } from "react";
-import { avatar, avatarGroup, avatarImage } from "../styles/avatar.ts";
+import { useRef, useState } from "react";
+import {
+  avatar,
+  avatarFallback,
+  avatarGroup,
+  avatarImage,
+} from "../styles/avatar.ts";
 
 interface LabelProps {
   "aria-label"?: string;
@@ -46,7 +51,7 @@ function getAvatarImageRoleProps(props: AvatarProps) {
  * @example
  * <Avatar aria-label="Hana Kobayashi" $layer="brand" $size={10}>
  *   <AvatarImage src="/hana.jpg" />
- *   HK
+ *   <AvatarFallback>HK</AvatarFallback>
  * </Avatar>
  * @example
  * <Button>
@@ -77,57 +82,87 @@ export function Avatar(props: AvatarProps) {
 export interface AvatarImageProps
   extends ak.RoleProps<"img">, VariantProps<typeof avatarImage> {}
 
-interface AvatarImageFailure {
-  /** The `src` prop of the image that failed. */
+interface AvatarImageResult {
+  /** The `src` prop of the image when it loaded or failed. */
   src?: AvatarImageProps["src"];
-  /** The `srcSet` prop of the image that failed. */
+  /** The `srcSet` prop of the image when it loaded or failed. */
   srcSet?: AvatarImageProps["srcSet"];
+  /** Whether the photo loaded or failed. */
+  status: "loaded" | "failed";
+  /** The image element that loaded the photo. */
+  image?: HTMLImageElement;
 }
 
 /**
- * A photo that covers the avatar. Put the initials or an icon after it in the
- * `Avatar`: they show while the photo loads, and stay when it fails, because
- * the image then removes itself. The image is decorative, so the name goes on
- * the `Avatar`. It renders again when `src` or `srcSet` changes. Pass `render`
- * to use the image component of a framework. `onError` runs only for errors
- * after the page hydrates. An image in the server HTML that fails before that
- * still removes itself, but no event reaches `onError`.
+ * A photo that covers the avatar. Put the initials or an icon in an
+ * `AvatarFallback` next to it: they show while the photo loads and stay when it
+ * fails, because the image then removes itself, and they hide once the photo
+ * loads. The image sets `data-loaded` when its photo loads, also when the photo
+ * loaded before the page hydrated. When `src` or `srcSet` changes on the same
+ * image element, it keeps the flag until the new photo loads or fails, because
+ * the browser shows the previous photo until then. Initials as plain text next
+ * to the image are not supported, because nothing hides them. The image is
+ * decorative, so the name goes on the `Avatar`. It renders again when `src` or
+ * `srcSet` changes. Pass `render` to use the image component of a framework,
+ * and keep `src` or `srcSet` on `AvatarImage` too, so that it knows when the
+ * photo changes. `onLoad` and `onError` run only for events after the page
+ * hydrates. An image in the server HTML that loads or fails before that still
+ * gets its result, but no event reaches them.
  * @example
  * <Avatar aria-label="Hana Kobayashi">
  *   <AvatarImage src="/hana.jpg" />
- *   HK
+ *   <AvatarFallback>HK</AvatarFallback>
  * </Avatar>
  */
 export function AvatarImage({ ref, ...props }: AvatarImageProps) {
-  const [variantProps, { onError, ...rest }] = splitProps(props, avatarImage);
+  const [variantProps, { onError, onLoad, ...rest }] = splitProps(
+    props,
+    avatarImage,
+  );
   const imageRef = useRef<HTMLImageElement>(null);
   const mergedRef = useMergeRefs(ref, imageRef);
-  const [failure, setFailure] = useState<AvatarImageFailure | null>(null);
+  const [result, setResult] = useState<AvatarImageResult | null>(null);
   const { src, srcSet } = rest;
-  const failed =
-    failure != null && failure.src === src && failure.srcSet === srcSet;
+  const isCurrentResult =
+    result != null && result.src === src && result.srcSet === srcSet;
+  const failed = isCurrentResult && result.status === "failed";
+  // The browser keeps painting a loaded photo until the next source loads or
+  // fails, so the flag stays through a source change on the same element.
+  const loaded = result?.status === "loaded";
 
   // Forget a failure once the source changes, so a source that failed before
   // gets a new try when it comes back, such as after a network error.
-  if (failure != null && !failed) {
-    setFailure(null);
+  if (result?.status === "failed" && !isCurrentResult) {
+    setResult(null);
   }
 
-  // An image in the server HTML can fail before React attaches onError, and
-  // React does not replay that event. Read the result once the image mounts.
-  useEffect(() => {
+  // An image in the server HTML can load or fail before React attaches onLoad
+  // and onError, and React does not replay those events. Read the result once
+  // the image mounts, before the browser paints, so the fallback does not show
+  // for a frame under a photo that has already loaded.
+  useSafeLayoutEffect(() => {
     const image = imageRef.current;
     if (!image) return;
-    if (!image.complete) return;
-    if (image.naturalWidth > 0) return;
-    setFailure({ src, srcSet });
+    if (!image.complete) {
+      // A new image element, such as a render element with a key, paints
+      // nothing until its photo loads, so it does not keep the flag.
+      setResult((result) => (result?.image === image ? result : null));
+      return;
+    }
+    const imageStatus = image.naturalWidth > 0 ? "loaded" : "failed";
+    setResult({ src, srcSet, status: imageStatus, image });
   }, [src, srcSet]);
 
   if (failed) return null;
 
+  const handleLoad = (event: SyntheticEvent<HTMLImageElement, Event>) => {
+    onLoad?.(event);
+    setResult({ src, srcSet, status: "loaded", image: event.currentTarget });
+  };
+
   const handleError = (event: SyntheticEvent<HTMLImageElement, Event>) => {
     onError?.(event);
-    setFailure({ src, srcSet });
+    setResult({ src, srcSet, status: "failed" });
   };
 
   return (
@@ -136,9 +171,30 @@ export function AvatarImage({ ref, ...props }: AvatarImageProps) {
       alt=""
       {...avatarImage.jsx(variantProps)}
       {...rest}
+      data-loaded={loaded || undefined}
+      onLoad={handleLoad}
       onError={handleError}
     />
   );
+}
+
+export interface AvatarFallbackProps
+  extends ak.RoleProps<"span">, VariantProps<typeof avatarFallback> {}
+
+/**
+ * The initials or an icon of an avatar that has a photo. It shows while the
+ * `AvatarImage` loads and after it fails, and it hides once the photo loads. It
+ * can come before or after the image. An avatar without a photo takes the
+ * initials as plain children instead.
+ * @example
+ * <Avatar aria-label="Hana Kobayashi">
+ *   <AvatarImage src="/hana.jpg" />
+ *   <AvatarFallback>HK</AvatarFallback>
+ * </Avatar>
+ */
+export function AvatarFallback(props: AvatarFallbackProps) {
+  const [variantProps, rest] = splitProps(props, avatarFallback);
+  return <ak.Role.span {...avatarFallback.jsx(variantProps)} {...rest} />;
 }
 
 export interface AvatarGroupProps

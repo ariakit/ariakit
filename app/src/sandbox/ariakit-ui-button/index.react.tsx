@@ -10,6 +10,7 @@
 import * as ak from "@ariakit/react";
 import {
   Avatar,
+  AvatarFallback,
   AvatarImage,
 } from "@ariakit/ui/components/avatar.ariakit.react";
 import {
@@ -1537,7 +1538,7 @@ export default function ButtonExamples() {
 
       <Example
         title="Disabled avatars"
-        description="Disabled controls with a tinted avatar, a full color avatar, a $contrast avatar with an explicit $mix, an image avatar, and image avatars over initials. A mix goes back to the full color before the fade, so the tinted avatar fades to the same surface as the full color one. The faded image still covers the initials."
+        description="Disabled controls with a tinted avatar, a full color avatar, a $contrast avatar with an explicit $mix, an image avatar, and image avatars with initials in a fallback. A mix goes back to the full color before the fade, so the tinted avatar fades to the same surface as the full color one. The fallback hides once the image loads, so the faded image shows the avatar surface, not the initials."
         code={`
           <Button disabled>
             <ButtonSlot $kind="box"><Avatar $layer="brand">J</Avatar></ButtonSlot>
@@ -1567,7 +1568,7 @@ export default function ButtonExamples() {
             <ButtonSlot $kind="box">
               <Avatar>
                 <AvatarImage src={avatarImage} />
-                MR
+                <AvatarFallback>MR</AvatarFallback>
               </Avatar>
             </ButtonSlot>
             <ButtonLabel>Maya Rivera</ButtonLabel>
@@ -1576,7 +1577,7 @@ export default function ButtonExamples() {
             <ButtonSlot $kind="box">
               <Avatar $layer="brand">
                 <AvatarImage src={avatarImage} />
-                NP
+                <AvatarFallback>NP</AvatarFallback>
               </Avatar>
             </ButtonSlot>
             <ButtonLabel>Noah Patel</ButtonLabel>
@@ -1617,7 +1618,7 @@ export default function ButtonExamples() {
           <ButtonSlot $kind="box">
             <Avatar>
               <AvatarImage src={avatarImage} />
-              MR
+              <AvatarFallback>MR</AvatarFallback>
             </Avatar>
           </ButtonSlot>
           <ButtonLabel>Maya Rivera</ButtonLabel>
@@ -1626,7 +1627,7 @@ export default function ButtonExamples() {
           <ButtonSlot $kind="box">
             <Avatar $layer="brand">
               <AvatarImage src={avatarImage} />
-              NP
+              <AvatarFallback>NP</AvatarFallback>
             </Avatar>
           </ButtonSlot>
           <ButtonLabel>Noah Patel</ButtonLabel>

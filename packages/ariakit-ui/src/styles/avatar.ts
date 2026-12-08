@@ -129,20 +129,23 @@ export const avatar = cv({
 });
 
 /**
- * An image that covers the avatar and what is under it, such as the initials.
- * The avatar does not clip, so the image takes the corners of the avatar. A
- * transparent image shows what is under it. In a disabled control, the image
- * fades and still covers the initials.
+ * An image that covers the avatar. The avatar does not clip, so the image takes
+ * the corners of the avatar. Set `data-loaded` on the image once its photo
+ * loads, so that the fallback of the avatar hides. The `AvatarImage` component
+ * sets it.
  */
 export const avatarImage = cv({
-  class: [
-    "ui-avatar-image",
-    // Forced colors paint the avatar surface with the canvas color, so a
-    // disabled image fades toward it.
-    // Stays a class to come after the classes of a caller, so that the forced
-    // colors rule still applies.
-    "forced-colors:[--_avatar-image-surface:Canvas]",
-  ],
+  class: "ui-avatar-image",
+});
+
+/**
+ * The initials or an icon of an avatar that has a photo. It fills the avatar,
+ * and an icon in it takes half of the avatar. A rule on the avatar hides it
+ * once the image has `data-loaded`. The fallback and the image must be direct
+ * children of the avatar, in any order.
+ */
+export const avatarFallback = cv({
+  class: "ui-avatar-fallback",
 });
 
 /**
