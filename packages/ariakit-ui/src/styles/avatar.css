@@ -17,6 +17,10 @@
   @apply leading-[1lh];
   position: relative;
   display: inline-grid;
+  /* The cell of the initials is the avatar, so they stay centered in an
+     avatar shorter than their line, such as in a navigation slot or in a chip
+     with progress. */
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
   flex: none;
   place-items: center;
   white-space: nowrap;
@@ -55,9 +59,27 @@
        avatar stays centered on the guide and on the lines of its row. The
        marker keeps room around it for an arc of progress. */
     --avatar-box: var(--list-marker-content-size);
-    /* The cell of the initials is the avatar, so they stay centered in an
-       avatar shorter than their line, such as in a chip with progress. */
-    grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  }
+
+  &:where(.ui-avatar--fade-mix) {
+    /* An avatar with a mix whose surface fades in a disabled control. The
+       fade would leave almost nothing of a mix, such as a tint, so the mix
+       goes back to the full color first, in the disabled states of
+       getDisabledContentClass in control.ts. Every color avatar then fades to
+       the same surface as a full color one. */
+    @variant group-ui-disabled/control {
+      @apply ak-layer-mix-amount-100;
+    }
+
+    @variant group-ui-disabled-within/choice {
+      @apply ak-layer-mix-amount-100;
+    }
+
+    @variant group-ui-field-disabled/control {
+      &:not(:is(button, input, a):not(:disabled, [aria-disabled='true']) *) {
+        @apply ak-layer-mix-amount-100;
+      }
+    }
   }
 }
 

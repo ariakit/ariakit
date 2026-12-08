@@ -173,13 +173,15 @@ export default function AvatarExamples() {
 
       <Example
         title="Colors"
-        description="A layer color fills the avatar, and a hue changes that color."
+        description="A layer color tints the avatar, and a hue changes that color. With $mix={false}, the avatar takes the full color. $contrast skips the tint."
         code={`
           <Avatar>HK</Avatar>
           <Avatar $layer="brand">HK</Avatar>
           <Avatar $layer="brand" $hue="green">HK</Avatar>
           <Avatar $layer="brand" $hue="magenta">HK</Avatar>
           <Avatar $layer="secondary">HK</Avatar>
+          <Avatar $layer="brand" $mix={false}>HK</Avatar>
+          <Avatar $layer="brand" $contrast>HK</Avatar>
         `}
       >
         <Avatar>HK</Avatar>
@@ -191,21 +193,27 @@ export default function AvatarExamples() {
           HK
         </Avatar>
         <Avatar $layer="secondary">HK</Avatar>
+        <Avatar $layer="brand" $mix={false}>
+          HK
+        </Avatar>
+        <Avatar $layer="brand" $contrast>
+          HK
+        </Avatar>
       </Example>
 
       <Example
         title="Shapes and icons"
-        description="A radius step makes a rounded square, such as for a team or a workspace. An icon takes half of the avatar."
+        description="A radius step makes a rounded square, such as for a team or a workspace. A team avatar keeps the full color of its layer with $mix={false}. An icon takes half of the avatar."
         code={`
           <Avatar><User /></Avatar>
-          <Avatar $rounded="lg" $layer="brand"><Building2 /></Avatar>
+          <Avatar $rounded="lg" $layer="brand" $mix={false}><Building2 /></Avatar>
           <Avatar $rounded="md">A</Avatar>
         `}
       >
         <Avatar>
           <User />
         </Avatar>
-        <Avatar $rounded="lg" $layer="brand">
+        <Avatar $rounded="lg" $layer="brand" $mix={false}>
           <Building2 />
         </Avatar>
         <Avatar $rounded="md">A</Avatar>
@@ -460,11 +468,11 @@ export default function AvatarExamples() {
 
       <Example
         title="Group with bordered avatars"
-        description="A border, also one inherited from a frame, stays on the edge of each avatar, inside the ring in the color of the surface."
+        description="A border with an edge weight, also one inherited from a frame, stays on the edge of each avatar, inside the ring in the color of the surface. Without the weight, the edge shows only with a higher contrast setting."
         code={`
           <AvatarGroup>
-            <Avatar $border>HK</Avatar>
-            <Avatar $border>TB</Avatar>
+            <Avatar $border $edgeWeight="normal">HK</Avatar>
+            <Avatar $border $edgeWeight="normal">TB</Avatar>
           </AvatarGroup>
           <Frame $border $p={2} $rounded="xl">
             <AvatarGroup>
@@ -477,7 +485,7 @@ export default function AvatarExamples() {
         <div className="flex flex-wrap items-center gap-4">
           <AvatarGroup aria-label="Bordered members">
             {people.map((person) => (
-              <Avatar key={person.name} $border>
+              <Avatar key={person.name} $border $edgeWeight="normal">
                 {person.initials}
               </Avatar>
             ))}

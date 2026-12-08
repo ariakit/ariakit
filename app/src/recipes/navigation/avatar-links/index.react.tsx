@@ -86,7 +86,14 @@ export default function Example() {
                     {item.artist ? (
                       <Avatar>{item.artist}</Avatar>
                     ) : (
-                      <Avatar $rounded="md" $layer="brand" $hue={item.hue}>
+                      // Cover art takes the full color of its hue, not the
+                      // tint of an avatar for a person.
+                      <Avatar
+                        $rounded="md"
+                        $layer="brand"
+                        $hue={item.hue}
+                        $mix={false}
+                      >
                         {item.icon && <item.icon />}
                       </Avatar>
                     )}
