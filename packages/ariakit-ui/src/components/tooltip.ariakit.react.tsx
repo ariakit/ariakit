@@ -17,6 +17,7 @@ import {
   tooltipSlot,
   tooltipText,
 } from "../styles/tooltip.ts";
+import { getMarqueeSpeed } from "../utils/marquee.ts";
 import { usePopoverPositionerProps } from "./popover.ariakit.react.tsx";
 
 type TooltipProviderPropKey =
@@ -49,7 +50,10 @@ export interface TooltipProps
    * keeps focus if it's focusable without a tooltip, such as a button or a
    * link. A `TruncatedText` in the anchor also turns the tooltip off while its
    * text shows in full. While it is cut off, the tooltip uses the popover
-   * surface with an edge, as with `$invert={false}`, unless `$invert` is set.
+   * surface with an edge, as with `$invert={false}`, unless `$invert` is set. A
+   * `TruncatedText` with `marquee` moves its text while the tooltip would show,
+   * and the tooltip then shows no popup, unless another `TruncatedText` in the
+   * anchor is cut off and can't move.
    */
   text?: React.ReactNode;
   /**
@@ -131,6 +135,27 @@ export function Tooltip({
     hideTimeout,
     skipTimeout,
   });
+  const { setTruncation, distance } = truncation;
+  // The text of a TruncatedText with marquee moves while the tooltip is open,
+  // after the same delay, so the delay is the rest before it moves. Only a
+  // tooltip with text that can move follows its open state, so other tooltips
+  // don't render again each time they show and hide.
+  const tooltipOpen = ak.useStoreState(
+    distance ? tooltipStore : undefined,
+    "open",
+  );
+  const showDelay = ak.useStoreState(
+    tooltipStore,
+    (state) => state.showTimeout ?? state.timeout,
+  );
+  const truncationContext = React.useMemo(
+    () => ({
+      setTruncation,
+      moving: !!tooltipOpen,
+      speed: getMarqueeSpeed(distance, showDelay),
+    }),
+    [setTruncation, tooltipOpen, distance, showDelay],
+  );
   const arrowElement = createOptionalRender(
     TooltipArrow,
     arrow === true ? {} : arrow,
@@ -141,7 +166,7 @@ export function Tooltip({
           anchor and move focus out of it. Without text, hover and focus on the
           anchor don't show the tooltip, so they can't hide another one or skip
           the next delay. */}
-      <TruncationContext.Provider value={truncation.context}>
+      <TruncationContext.Provider value={truncationContext}>
         <ak.TooltipAnchor
           store={tooltipStore}
           render={children}
@@ -156,6 +181,11 @@ export function Tooltip({
           // it keeps the popover surface and edge instead of a label that
           // inverts the page colors.
           $invert={truncation.truncated ? false : undefined}
+          // While all the text that is cut off moves to show its end, the popup
+          // has nothing to add. It stays mounted but hidden, so that its
+          // handling of the pointer leaving, blur, and Escape still closes the
+          // tooltip, which takes the text back to its start.
+          hidden={truncation.moves || undefined}
           {...props}
         >
           {arrowElement}

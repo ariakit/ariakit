@@ -4,6 +4,8 @@ import P0, { source as s0 } from "./preview.astro";
 import P1, { source as s1 } from "./button-labels/preview.astro";
 import P2, { source as s2 } from "./clamped-lines/preview.astro";
 import P3, { source as s3 } from "./label-and-description/preview.astro";
+import P4, { source as s4 } from "./fade/preview.astro";
+import P5, { source as s5 } from "./marquee/preview.astro";
 
 <PreviewGrid>
   <PreviewCard source={s0}>
@@ -17,5 +19,11 @@ import P3, { source as s3 } from "./label-and-description/preview.astro";
   </PreviewCard>
   <PreviewCard source={s3}>
     <P3 />
+  </PreviewCard>
+  <PreviewCard source={s4}>
+    <P4 />
+  </PreviewCard>
+  <PreviewCard source={s5}>
+    <P5 />
   </PreviewCard>
 </PreviewGrid>

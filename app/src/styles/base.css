@@ -53,6 +53,7 @@
 @import "@ariakit/ui/styles/code-block.css";
 @import "@ariakit/ui/styles/toc.css";
 @import "@ariakit/ui/styles/tooltip.css";
+@import "@ariakit/ui/styles/truncated-text.css";
 
 @source "../../../packages/ariakit-ui/src/**";
 

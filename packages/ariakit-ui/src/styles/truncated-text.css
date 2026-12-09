@@ -1,0 +1,39 @@
+/* The CSS of the truncated text style recipe in truncated-text.ts. Import this
+   file after ui.css in the CSS file that imports Tailwind CSS:
+
+   @import "./ui.css";
+   @import "./truncated-text.css"; */
+
+/* How far the marquee of TruncatedText has moved the text toward its start. It
+   is registered, so the fade follows the text while the marquee animates it.
+   TruncatedText also sets --truncated-text-overflow, how far the text goes past
+   the end of the line at rest, which stays unregistered so the fade can tell
+   when it isn't set. */
+@property --truncated-text-offset {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+@utility ui-truncated-text--fade {
+  /* About two letters wide, so it follows the text size. */
+  --truncated-text-fade-size: 2em;
+  /* Each end fades only as far as the text goes past it, so the end fade
+     shrinks to nothing as the text comes to fit, or as the marquee brings the
+     end in. At rest, nothing is hidden at the start. */
+  --truncated-text-fade-start: min(var(--truncated-text-fade-size), var(--truncated-text-offset));
+  --truncated-text-fade-end: min(var(--truncated-text-fade-size), calc(var(--truncated-text-overflow, var(--truncated-text-fade-size)) - var(--truncated-text-offset)));
+
+  /* TruncatedText sets the attribute only while the element cuts the text off.
+     Otherwise, the fade would hide the end of text that fits. The attribute
+     adds specificity, so the clip replaces the ellipsis of truncate on the
+     same element. */
+  &[data-truncated] {
+    text-overflow: clip;
+    mask-image: linear-gradient(var(--truncated-text-fade-direction, to right), transparent, #000 var(--truncated-text-fade-start), #000 calc(100% - var(--truncated-text-fade-end)), transparent);
+
+    &:dir(rtl) {
+      --truncated-text-fade-direction: to left;
+    }
+  }
+}

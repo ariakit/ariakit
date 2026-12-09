@@ -1,0 +1,4 @@
+{
+  "title": "Fade Instead of Ellipsis",
+  "description": "A resizable list of tab buttons where TruncatedText with $fade renders the ButtonLabel, so a long title fades out at the end of the line instead of ending in an ellipsis, and only while it is cut off. The Tooltip around each button still shows the full title while the label cuts it off. Use it when an ellipsis takes too much room or looks too heavy, and keep the fade on the text inside the control so it doesn't fade the focus ring."
+}
