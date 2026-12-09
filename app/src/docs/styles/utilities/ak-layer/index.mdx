@@ -27,7 +27,7 @@ A layer automatically sets border and ring colors through the shared `--ak-edge`
 <div class="ak-layer ak-frame ak-frame-ring">Ring from ak-layer</div>
 ```
 
-Use [`ak-edge`](/tailwind/styles/ak-edge/) to fine-tune border and ring colors without touching the layer background.
+Use [`ak-edge-*`](/tailwind/styles/ak-edge/) utilities on the same element to fine-tune border and ring colors without touching the layer background.
 
 Some controls open a layer only to give their descendants a color context, not to paint a new surface. `ak-layer` still paints the resolved color, which is invisible against the parent but opaque, so it covers anything drawn behind the control. Add `ak-layer-transparent` when the element must stay see-through until something moves its color:
 
