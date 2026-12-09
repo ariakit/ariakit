@@ -218,11 +218,13 @@ interface SplitBodyContentParams {
 }
 
 // Puts each run of text in a Prose in the content column, each fence and popout
-// component in a ShellPopout, like the Code Blocks in Prose example, and each
-// feature in a ShellFeature. A band around them spaces them with the gap of a
-// Prose, so the text keeps the rhythm of one Prose column. It is the first of
-// the two band levels that a shell allows, and it spans the widest part,
-// because the parts can only use the column lines inside it.
+// component in a ShellPopout, and each feature in a ShellFeature. A band around
+// them spaces them with the gap of a Prose, so the text keeps the rhythm of one
+// Prose column. It is the first of the two band levels that a shell allows, and
+// it spans the widest part, because the parts can only use the column lines
+// inside it. Unlike the Code Blocks in Prose example, the parts aren't in one
+// Prose, because the figures in the bands would take the text of the Prose,
+// such as its line height.
 function splitBodyContent({
   tree,
   isPopout,
@@ -258,7 +260,16 @@ function splitBodyContent({
   }
   flush();
   const band = hasFeature ? names.feature : names.popout;
-  const body = createWrapper(band, "ui-spacing-em gap-y-5", parts);
+  // Like a box in a Prose, each part that isn't a Prose takes the leading of
+  // the text on each side, so a code block sits as far from the text as two
+  // paragraphs. The band keeps its own text, which the parts inherit, so the
+  // parts measure the leading at the line height of a Prose, 1.75, not at the
+  // line height of the band.
+  const body = createWrapper(
+    band,
+    "ui-spacing-em gap-y-5 *:ui-prose-box:my-[calc((1.75em-1cap)/2)]",
+    parts,
+  );
   tree.children = [...moduleNodes, body];
   tree.children.unshift(createImport("Prose", names.prose, proseModule));
   // Each band is imported only when the content uses it, as a part or around

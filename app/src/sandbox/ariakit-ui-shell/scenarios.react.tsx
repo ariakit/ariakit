@@ -469,6 +469,23 @@ export function GeometryScenario({ controls }: ScenarioProps) {
               </tbody>
             </table>
           </ShellFull>
+          {/* One Prose can hold an article with bands, such as code blocks in
+              popouts. */}
+          <Prose aria-label="Prose with bands">
+            <p>Prose text</p>
+            <ShellPopout aria-label="Prose popout band">
+              <p>Prose popout text</p>
+            </ShellPopout>
+            <ShellFeature aria-label="Prose feature band">
+              <p>Prose feature text</p>
+            </ShellFeature>
+            <ShellWide aria-label="Prose wide band">
+              <p>Prose wide text</p>
+            </ShellWide>
+            <ShellFull aria-label="Prose full band">
+              <p>Prose full text</p>
+            </ShellFull>
+          </Prose>
           <div className="h-[1000px]">
             <p>Scroll to see the contents below the introduction.</p>
           </div>

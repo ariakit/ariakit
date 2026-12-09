@@ -644,7 +644,10 @@ export const shellSidebarFooter = cv({
 
 /**
  * A content grid with named columns. Children occupy `content`; use `Prose` for
- * text because grid-item margins do not collapse. Unequal gutters keep content
+ * text because grid-item margins do not collapse. A `Prose` child that holds
+ * main bands lays out on the same columns, so its text stays in `content` and
+ * each band takes its own columns. A main header with side parts has no named
+ * columns, so a `Prose` in it stays a column. Unequal gutters keep content
  * centered in the shell; compensation decreases before the content narrows.
  */
 const content = cx(
@@ -984,11 +987,12 @@ export const shellMainBody = cv({
 
 /**
  * A band across named main columns. Children fill its width. Limit nesting to
- * two levels to avoid WebKit hangs. Query containers, auto margins, and inline
- * padding break column alignment. In a bar, or a main header with side parts,
- * the band is a content area in the middle track, which has no named columns,
- * so it can't hold other bands. Its width doesn't depend on its content, so a
- * side part can take room from it. A `min-w-*` class stops it.
+ * two levels to avoid WebKit hangs. A `Prose` that holds bands in a main
+ * header, intro, or body counts as a level. Query containers, auto margins, and
+ * inline padding break column alignment. In a bar, or a main header with side
+ * parts, the band is a content area in the middle track, which has no named
+ * columns, so it can't hold other bands. Its width doesn't depend on its
+ * content, so a side part can take room from it. A `min-w-*` class stops it.
  * https://bugs.webkit.org/show_bug.cgi?id=268595
  *
  * A band is a layer, not a frame. Its children sit in grid columns, not inside

@@ -28,7 +28,10 @@ export const proseColumn = cv({
 });
 
 /**
- * A prose column with readable text spacing and low-specificity text styles.
+ * A prose column with readable text spacing and low-specificity text styles. A
+ * child that isn't text, such as a code block, a callout, or a table, takes the
+ * leading of a line of its text on each side, so it sits as far from the text
+ * as two paragraphs. So does a block in a list row with blocks.
  */
 export const prose = cv({
   extend: [proseColumn],

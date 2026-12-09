@@ -314,7 +314,9 @@ function CollapsedSection() {
             Before
           </Heading>
           <p>The next section is collapsed.</p>
-          <div className="invisible h-0 overflow-clip">
+          {/* A collapsed panel of text takes no space, so it doesn't take the
+              space that a Prose gives a box. */}
+          <div className="invisible my-0 h-0 overflow-clip">
             <Heading id="collapsed-hidden" render={<h2 />} $level={5}>
               Collapsed
             </Heading>

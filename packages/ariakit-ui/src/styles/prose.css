@@ -4,6 +4,18 @@
    @import "./ui.css";
    @import "./prose.css"; */
 
+/* A block of a column that isn't text, such as a code block, a callout, a
+   table, or a figure. Its edges show, so it has no leading around it. Text
+   blocks are paragraphs, headings, lists, quotes, native disclosures, rules,
+   sections, and Prose columns. A cover frame keeps its own margins, which
+   reach the edges of its frame. The :where() keeps the classes in the list at
+   zero specificity. */
+@custom-variant ui-prose-box {
+  &:where(:not(p, h1, h2, h3, h4, h5, h6, hgroup, ul, ol, menu, dl, address, blockquote, details, hr, section, .ui-prose, .ui-blockquote, .ui-blockquote-figure, .ak-frame-cover)) {
+    @slot;
+  }
+}
+
 @utility ui-prose-column {
   /* The gaps of the column follow its text size. */
   @apply ui-spacing-em;
@@ -17,6 +29,32 @@
        against the parent here, so the column follows the text around it. A
        unitless line height keeps smaller text inside in proportion. */
     @apply text-(length:--prose-size,1rem)/[1.75];
+  }
+
+  @variant ui-base {
+    & > * {
+      @variant ui-prose-box {
+        /* A box takes the leading of a line on each side, so it sits as far
+           from the text as two paragraphs. The units resolve on the box, so a
+           box with smaller text takes a smaller leading. A custom property on
+           the column would trigger the Chromium bug below on more page loads.
+           https://github.com/ariakit/ariakit/issues/8350 */
+        margin-block: calc((1lh - 1cap) / 2);
+      }
+    }
+  }
+
+  & > .ui-separator + * {
+    @variant ui-prose-box {
+      @variant not-first {
+        /* A separator removes the top margin of the next block, so a box after
+           it takes its leading again, like a paragraph after it. The block
+           after a separator is never first, so `not-first` only raises the
+           specificity above the rule of the separator. Like that rule, this
+           one also replaces a margin class on the box. */
+        margin-top: calc((1lh - 1cap) / 2);
+      }
+    }
   }
 
   /* Keep markup defaults at zero specificity. Paragraphs and list items

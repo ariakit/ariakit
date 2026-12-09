@@ -48,9 +48,12 @@ export default function Example({
             </HeadingDescription>
           </Prose>
         </ShellMainIntro>
-        {/* Each code block is a popout, so it's wider than the text column,
-            and the code has more room before it scrolls. */}
         <ShellMainBody>
+          {/* One Prose holds the whole article. Each code block is a popout in
+              it, so it's wider than the text column, and the code has more
+              room before it scrolls. The Prose spaces the popouts like its
+              other blocks, so they sit as far from the text as two
+              paragraphs. */}
           <Prose>
             <Heading render={<h2 />}>Installation</Heading>
             <p>
@@ -59,31 +62,29 @@ export default function Example({
             </p>
             <Heading render={<h3 />}>Install the prerequisites</Heading>
             <p>The components need React and React DOM:</p>
-          </Prose>
-          <ShellPopout>
-            <InstallBlock commands={prerequisites} />
-          </ShellPopout>
-          <Prose>
+            <ShellPopout>
+              <InstallBlock commands={prerequisites} />
+            </ShellPopout>
             <Heading render={<h3 />}>Install the library</Heading>
             <p>Then install the package:</p>
-          </Prose>
-          <ShellPopout>
-            <InstallBlock commands={library} />
-          </ShellPopout>
-          <Prose>
+            <ShellPopout>
+              <InstallBlock commands={library} />
+            </ShellPopout>
             <Heading render={<h2 />}>Usage</Heading>
             <p>
               Put the button and the content in a{" "}
               <Code>DisclosureProvider</Code>. The provider holds the open
               state, so both parts stay in sync without props between them.
             </p>
-          </Prose>
-          <ShellPopout>
-            <CodeBlock title={getTitle(usage)}>
-              <CodeBlockCode html={usage.html} copy={usage.text} $lineNumbers />
-            </CodeBlock>
-          </ShellPopout>
-          <Prose>
+            <ShellPopout>
+              <CodeBlock title={getTitle(usage)}>
+                <CodeBlockCode
+                  html={usage.html}
+                  copy={usage.text}
+                  $lineNumbers
+                />
+              </CodeBlock>
+            </ShellPopout>
             <p>
               The <Code>Disclosure</Code> on line 6 is a button. A click on it
               opens the content, and another click closes it again.
@@ -93,12 +94,12 @@ export default function Example({
               The content gets a <Code>data-enter</Code> attribute while it
               opens, so a CSS animation can run at that moment:
             </p>
+            <ShellPopout>
+              <CodeBlock title={getTitle(styles)}>
+                <CodeBlockCode html={styles.html} copy={styles.text} />
+              </CodeBlock>
+            </ShellPopout>
           </Prose>
-          <ShellPopout>
-            <CodeBlock title={getTitle(styles)}>
-              <CodeBlockCode html={styles.html} copy={styles.text} />
-            </CodeBlock>
-          </ShellPopout>
         </ShellMainBody>
       </ShellMain>
     </Shell>
