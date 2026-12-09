@@ -43,7 +43,8 @@ withFramework(import.meta.dirname, async ({ test, query }) => {
     page,
     q,
   }) => {
-    const navs = [q.navigation("Numbered steps"), q.navigation("Dot steps")];
+    const numberedSteps = q.navigation("Numbered steps");
+    const navs = [numberedSteps, q.navigation("Dot steps")];
     const getMarkerTransitions = () => {
       return Promise.all(
         navs.map((nav) => {
@@ -64,7 +65,21 @@ withFramework(import.meta.dirname, async ({ test, query }) => {
       );
     };
     // The first range grows on the highlights of the markers after the page
-    // loads, so the theme changes only after that growth ends.
+    // loads, so the theme changes only after that growth ends. The growth
+    // starts a few frames after hydration, when the collapsed range of the
+    // numbered steps opens. The dot steps have no sections on screen, and their
+    // empty range doesn't grow.
+    const marker = query(numberedSteps)
+      .link("Install")
+      .locator(".ui-toc-link-marker");
+    const isRangeOpen = () => {
+      return marker.evaluate((element) => {
+        const start = element.style.getPropertyValue("--nav-bar-start");
+        const end = element.style.getPropertyValue("--nav-bar-end");
+        return start !== end;
+      });
+    };
+    await test.expect.poll(isRangeOpen).toBe(true);
     await test.expect.poll(getMarkerTransitions).toEqual([[], []]);
     await page.emulateMedia({ colorScheme: "dark" });
     test.expect(await getMarkerTransitions()).toEqual([[], []]);
