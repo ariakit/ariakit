@@ -1,0 +1,4 @@
+{
+  "title": "Cell Rows over a Gradient Surface",
+  "description": "Hero section where Pattern with the cells prop paints a gradient through $surface, which each PatternCell repaints over the lines, lined up with the section, and a PatternRow puts three stats side by side with the same $columns, so they share one width, center on the grid with a line between them, and wrap on a narrow grid. $space leaves empty squares before the buttons and the row. Use it for cells over a gradient or a photo, or for stats and cards of equal width; the root Pattern shows the same cells over a flat surface."
+}

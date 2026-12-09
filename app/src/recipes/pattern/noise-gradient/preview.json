@@ -1,0 +1,4 @@
+{
+  "title": "Noise That Smooths a Gradient",
+  "description": "Dark hero with a radial glow from $surface under a Pattern of $kind=\"noise\" at a low $opacity, so fine grain breaks up the rings of color that a dark gradient over a large area shows on most screens. $layer sets a dark color, so the section stays dark in both themes, and the glow comes from that layer with relative colors, so the text keeps its contrast. Use it for a large dark gradient that must look smooth; it needs no cells and no tile alignment."
+}
