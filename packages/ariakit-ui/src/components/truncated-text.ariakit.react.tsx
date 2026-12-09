@@ -19,11 +19,13 @@ export interface TruncatedTextProps
    * The text moves at a steady speed, the same for every `TruncatedText` in the
    * anchor, so a text with less to show stops first. All of them move faster
    * when the tooltip delay and the longest move would take more than 5 seconds,
-   * so that they end within 5 seconds. The tooltip shows its popup only while a
-   * text in the anchor is cut off and can't move. With reduced motion, the text
-   * doesn't move, and the tooltip shows. Text that the element cuts off by
-   * lines, such as with `line-clamp-*`, doesn't move. Outside a `Tooltip`, the
-   * text doesn't move.
+   * so that they end within 5 seconds. The faster speed still gives the longest
+   * move at least a second, so after a tooltip delay longer than 4 seconds, the
+   * move can end later. The tooltip shows its popup only while a text in the
+   * anchor is cut off and can't move. With reduced motion, the text doesn't
+   * move, and the tooltip shows. Text that the element cuts off by lines, such
+   * as with `line-clamp-*`, doesn't move. Outside a `Tooltip`, the text doesn't
+   * move.
    *
    * The children move in a span inside the element, so the element must hold
    * the text as its children, not through its `render` element.

@@ -36,10 +36,12 @@ withFramework(import.meta.dirname, async ({ query, test }) => {
     await test.expect
       .poll(async () => Math.abs((await getHiddenText(text)).end))
       .toBeLessThan(1);
-    // The text moves by a distance in whole pixels, so it can stop a fraction
-    // of a pixel off.
+    // The text moves to the right by the part that was hidden at its end. The
+    // move is in whole pixels, and the text can rest a fraction of a pixel
+    // inside its line, so the move counts from where the text rested.
     const atEnd = await getHiddenText(text);
-    test.expect(Math.abs(atEnd.start - atRest.end)).toBeLessThan(1);
+    const moved = atEnd.start - atRest.start;
+    test.expect(Math.abs(moved - atRest.end)).toBeLessThan(1);
     await test.expect(q.tooltip()).toHaveCount(0);
     await page.mouse.move(0, 0);
     await test.expect

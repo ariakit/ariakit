@@ -1,7 +1,12 @@
 import { useSafeLayoutEffect } from "@ariakit/react-utils";
 import { getDocument, getWindow } from "@ariakit/utils";
 import * as React from "react";
-import { cancelMarquee, playMarquee, stopMarquee } from "../utils/marquee.ts";
+import {
+  canPlayMarquee,
+  cancelMarquee,
+  playMarquee,
+  stopMarquee,
+} from "../utils/marquee.ts";
 
 /** What text reports to a `TruncationContext` about how its element cuts it. */
 export interface TruncationReport {
@@ -185,8 +190,13 @@ export function useTruncation(
       }
       const overflow = getOverflow(element);
       // The marquee shows the end of a line, so it can't show a hidden line.
-      // With reduced motion, a tooltip around the text shows it instead.
-      const moves = !!marquee && !overflow.block && !reducedMotion?.matches;
+      // With reduced motion, or without Web Animations to move the text, a
+      // tooltip around the text shows it instead.
+      const moves =
+        !!marquee &&
+        canPlayMarquee(marquee) &&
+        !overflow.block &&
+        !reducedMotion?.matches;
       const report: TruncationReport = {
         truncated: overflow.inline > 0 || overflow.block,
         distance: moves ? overflow.inline : 0,

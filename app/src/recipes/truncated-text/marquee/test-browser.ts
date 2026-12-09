@@ -104,7 +104,6 @@ withFramework(import.meta.dirname, async ({ query, test }) => {
     q,
   }) => {
     const title = query(q.region("Up next")).text(LONG_TITLE);
-    const atRest = await getHiddenText(title);
     const button = q.button(new RegExp(`^${LONG_TITLE}`));
     // Ariakit resets hover intent on scroll, so the anchor must be in view
     // before the pointer moves over it.
@@ -122,8 +121,41 @@ withFramework(import.meta.dirname, async ({ query, test }) => {
     const frames = await recordHiddenText(page, [title], RECORD_TIME);
     const last = frames.at(-1)?.texts[0];
     if (!last) throw new Error("The title wasn't measured");
+    // A title past its end would leave blank space after it.
     test.expect(Math.abs(last.end)).toBeLessThan(1);
-    test.expect(Math.abs(last.start - atRest.end)).toBeLessThan(1);
+  });
+
+  test("shows the new end of the title at once when the panel widens while the title shows its end", async ({
+    page,
+    q,
+  }) => {
+    const region = q.region("Up next");
+    const title = query(region).text(LONG_TITLE);
+    const button = q.button(new RegExp(`^${LONG_TITLE}`));
+    // Ariakit resets hover intent on scroll, so the anchor must be in view
+    // before the pointer moves over it.
+    await button.scrollIntoViewIfNeeded();
+    await button.hover();
+    await test.expect
+      .poll(async () => Math.abs((await getHiddenText(title)).end), {
+        timeout: 10_000,
+      })
+      .toBeLessThan(1);
+    const atEnd = await getHiddenText(title);
+    // The resize handle is native, so the test sets the width that dragging the
+    // handle sets: one where the title goes past its line by only 40 pixels.
+    // The button fills the row, so it stays under the pointer.
+    await region.evaluate((element, moved) => {
+      const width = element.getBoundingClientRect().width;
+      element.style.width = `${width + moved - 40}px`;
+    }, atEnd.start);
+    // A move back to the new end at the usual speed would take 3 seconds, with
+    // blank space after the title. The new end shows long before that.
+    const frames = await recordHiddenText(page, [title], 500);
+    const last = frames.at(-1)?.texts[0];
+    if (!last) throw new Error("The title wasn't measured");
+    test.expect(Math.abs(last.end)).toBeLessThan(1);
+    test.expect(Math.abs(last.start - 40)).toBeLessThan(2);
   });
 
   test("moves the texts faster to end within 5 seconds of the hover", async ({

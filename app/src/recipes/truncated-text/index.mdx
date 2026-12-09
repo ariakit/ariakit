@@ -32,7 +32,7 @@ Set `$fade` to fade the end of the line instead of an ellipsis, as in the Fade I
 
 Set `marquee` to move the text in place of the tooltip popup, as in the Marquee on Hover and Focus example. While the tooltip would show, the text moves toward its start once, until its end shows, and stays there. When the tooltip would hide, the text goes back to its start. So the text moves with the same rules as the tooltip: after its delay on hover, at once on keyboard focus or when another tooltip just showed, and it stops on Escape.
 
-The text moves at a steady 75 pixels each second. All the `TruncatedText` elements of one anchor move at the same speed, so a text with less to show stops first. When the tooltip delay and the longest move would take more than 5 seconds, they all move faster to end within 5 seconds. With `$fade`, the start fades too while it is hidden, and the end fade goes away as the end arrives. Text that a line clamp cuts off doesn't move.
+The text moves at a steady 75 pixels each second. All the `TruncatedText` elements of one anchor move at the same speed, so a text with less to show stops first. When the tooltip delay and the longest move would take more than 5 seconds, they all move faster to end within 5 seconds. The faster speed still gives the longest move at least a second, so after a tooltip delay longer than 4 seconds, the move can end later. With `$fade`, the start fades too while it is hidden, and the end fade goes away as the end arrives. Text that a line clamp cuts off doesn't move.
 
 Text that moves needs a `Tooltip` around it. Outside a tooltip anchor, the text doesn't move. The tooltip shows its popup only while a text in the anchor is cut off and can't move, such as with reduced motion.
 

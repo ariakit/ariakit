@@ -78,11 +78,21 @@ function getMarqueeOffset(wrapper: HTMLElement) {
 }
 
 /**
+ * Whether a marquee can move the text in `wrapper` and take it back. Some
+ * environments, such as jsdom, don't implement Web Animations.
+ */
+export function canPlayMarquee(wrapper: HTMLElement) {
+  return !!wrapper.animate && !!wrapper.getAnimations;
+}
+
+/**
  * The speed of the marquee for the texts of one anchor, in pixels per second.
  * It's 75, or faster when the longest text, which moves by `distance` pixels,
  * would take longer than 5 seconds minus `delay`, so that the delay and the
- * move end within 5 seconds. `delay` is the time before the texts start to
- * move, such as the show delay of a tooltip, in milliseconds.
+ * move end within 5 seconds. The faster speed still gives the move at least a
+ * second, so with a delay longer than 4 seconds, the delay and the move can end
+ * later. `delay` is the time before the texts start to move, such as the show
+ * delay of a tooltip, in milliseconds.
  */
 export function getMarqueeSpeed(distance: number, delay = 0) {
   const time = Math.max(MAX_TIME - delay, MIN_MOVE_TIME);
@@ -104,7 +114,8 @@ export interface PlayMarqueeParams {
  * Moves the text in `wrapper` toward its start at `speed` pixels per second,
  * until it has moved by `distance` pixels. Then the text stays there. A marquee
  * that already moves the text to the same distance at the same speed keeps
- * going, and another one goes on from where the text is.
+ * going, and another one goes on from where the text is, or from `distance` if
+ * the text has moved further.
  */
 export function playMarquee({
   element,
@@ -112,11 +123,13 @@ export function playMarquee({
   distance,
   speed,
 }: PlayMarqueeParams) {
+  if (!canPlayMarquee(wrapper)) return;
   const current = getMarquee(wrapper);
   const move = current && moves.get(current);
   if (move?.to === distance && move.speed === speed) return;
-  if (!wrapper.animate) return;
-  const from = getMarqueeOffset(wrapper);
+  // When the text goes past the line by less than before, such as on a wider
+  // line or with new text, its end shows at once instead of after a move back.
+  const from = Math.min(getMarqueeOffset(wrapper), distance);
   cancelMarquee(element, wrapper);
   startMove(element, wrapper, { from, to: distance, speed });
 }
