@@ -12,9 +12,11 @@ import {
   Button,
   ButtonGroup,
   ButtonLabel,
+  ButtonSlot,
 } from "@ariakit/ui/components/button.ariakit.react";
 import type { FrameProps } from "@ariakit/ui/components/frame.ariakit.react";
 import { Frame } from "@ariakit/ui/components/frame.ariakit.react";
+import { ChevronDown, Plus } from "lucide-react";
 import { useState } from "react";
 import {
   Example,
@@ -82,6 +84,73 @@ export default function FrameGapExamples() {
       >
         <Cards aria-label="Gap 3" role="group" $p={2} $gap={3} />
         <Cards aria-label="Gap 10px" role="group" $p={2} $gap="10px" />
+      </Example>
+      <Example
+        title="Length gap next to a slot"
+        description="A length is the gap next to slots and text alike. An icon at an end moves into the side padding, but its side that faces the label or another icon keeps the gap."
+        code={`
+          <Button $p="8px" $px="24px" $gap="16px">
+            <ButtonSlot><Plus /></ButtonSlot>
+            <ButtonLabel>Add item</ButtonLabel>
+          </Button>
+          <Button $p="8px" $px="24px" $gap={0}>…</Button>
+          <Button $p="8px" $px="24px" $gap="4px">
+            <ButtonSlot><Plus /></ButtonSlot>
+            <ButtonSlot><ChevronDown /></ButtonSlot>
+          </Button>
+          <Button $p="8px" $px="24px" $gap="4px">
+            <ButtonSlot><Plus /></ButtonSlot>
+            <ButtonLabel $show={false}>Add</ButtonLabel>
+            <ButtonSlot><ChevronDown /></ButtonSlot>
+          </Button>
+          <div className="@container w-64">
+            <Button $p="8px" $px="24px" $gap="4px">
+              <ButtonSlot><Plus /></ButtonSlot>
+              <ButtonLabel $show="xs">Add</ButtonLabel>
+              <ButtonSlot><ChevronDown /></ButtonSlot>
+            </Button>
+          </div>
+        `}
+      >
+        <div className="flex flex-wrap gap-4">
+          {(["16px", 0] as const).map((gap) => (
+            <Button key={gap} $p="8px" $px="24px" $gap={gap} $border>
+              <ButtonSlot>
+                <Plus />
+              </ButtonSlot>
+              <ButtonLabel>Add item</ButtonLabel>
+            </Button>
+          ))}
+          <Button aria-label="Add" $p="8px" $px="24px" $gap="4px" $border>
+            <ButtonSlot>
+              <Plus />
+            </ButtonSlot>
+            <ButtonSlot>
+              <ChevronDown />
+            </ButtonSlot>
+          </Button>
+          <Button $p="8px" $px="24px" $gap="4px" $border>
+            <ButtonSlot>
+              <Plus />
+            </ButtonSlot>
+            <ButtonLabel $show={false}>Add</ButtonLabel>
+            <ButtonSlot>
+              <ChevronDown />
+            </ButtonSlot>
+          </Button>
+          {/* The container is narrower than xs, so the label hides. */}
+          <div className="@container w-64">
+            <Button $p="8px" $px="24px" $gap="4px" $border>
+              <ButtonSlot>
+                <Plus />
+              </ButtonSlot>
+              <ButtonLabel $show="xs">Add</ButtonLabel>
+              <ButtonSlot>
+                <ChevronDown />
+              </ButtonSlot>
+            </Button>
+          </div>
+        </div>
       </Example>
       <Example
         title="Pointer in the gap"

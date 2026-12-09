@@ -45,8 +45,12 @@ export function getSlotFrameGapClass(value?: SlotFrameGapStep | GapValue) {
   if (isSlotFrameGapStep(value)) return slotFrameGapSteps[value];
   const length = getGapLength(value);
   if (length == null) return;
-  // Same class as the steps, so the gap keeps their order with `choiceCard`.
-  return { class: "gap-(--gap)", style: { "--gap": length } };
+  // Same gap class as the steps, so the gap keeps their order with
+  // `choiceCard`.
+  return {
+    class: "ui-slot-frame--gap-length gap-(--gap)",
+    style: { "--gap": length },
+  };
 }
 
 /**

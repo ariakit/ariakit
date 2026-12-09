@@ -10,7 +10,7 @@
    control bar, a list guide, or a navigation marker, and a choice, file, or
    hidden input that isn't a slot, because it covers the frame or hides. A
    label that $show hides below a container size still counts. Another child
-   out of the flow needs the class. These three variants repeat this list, so
+   out of the flow needs the class. The variants below repeat this list, so
    change them together. */
 @custom-variant ui-slot-frame-first-item {
   &:nth-child(1 of :not(:where(input:is([type=checkbox], [type=radio], [type=file], [type=hidden]):not(.ui-slot-frame-slot)), [hidden], .ui-slot-frame-text--show-false, .ui-slot-frame-floating)) {
@@ -20,6 +20,20 @@
 
 @custom-variant ui-slot-frame-last-item {
   &:nth-last-child(1 of :not(:where(input:is([type=checkbox], [type=radio], [type=file], [type=hidden]):not(.ui-slot-frame-slot)), [hidden], .ui-slot-frame-text--show-false, .ui-slot-frame-floating)) {
+    @slot;
+  }
+}
+
+/* The first and the last items that a container size can't hide, so a label
+   that $show hides below a container size doesn't count. */
+@custom-variant ui-slot-frame-first-fixed-item {
+  &:nth-child(1 of :not(:where(input:is([type=checkbox], [type=radio], [type=file], [type=hidden]):not(.ui-slot-frame-slot)), [hidden], .ui-slot-frame-text--show-false, .ui-slot-frame-text--show-xs, .ui-slot-frame-text--show-sm, .ui-slot-frame-text--show-md, .ui-slot-frame-text--show-lg, .ui-slot-frame-floating)) {
+    @slot;
+  }
+}
+
+@custom-variant ui-slot-frame-last-fixed-item {
+  &:nth-last-child(1 of :not(:where(input:is([type=checkbox], [type=radio], [type=file], [type=hidden]):not(.ui-slot-frame-slot)), [hidden], .ui-slot-frame-text--show-false, .ui-slot-frame-text--show-xs, .ui-slot-frame-text--show-sm, .ui-slot-frame-text--show-md, .ui-slot-frame-text--show-lg, .ui-slot-frame-floating)) {
     @slot;
   }
 }
@@ -100,7 +114,7 @@
 /* The least room between a pulled slot and the text next to it, less the
    gap, so the margin of the slot makes up the rest. It resolves in the font of
    the frame, like the gap, and inherits to the slots of the frame, which read
-   it only in a frame with padding and a gap step. */
+   it only in a frame with padding and a gap step or a length gap. */
 @property --slot-mx-min {
   syntax: "<length>";
   inherits: true;
@@ -250,6 +264,13 @@
     --gap: calc(var(--gap-text) + var(--px-extra) * 2);
   }
 
+  /* A length is the gap next to slots and text alike, so the least room
+     next to a pulled slot is the gap itself. It doesn't inherit the least room
+     of an outer frame. */
+  &:where(.ui-slot-frame--gap-length) {
+    --slot-mx-min: 0px;
+  }
+
   &:where(.ui-slot-frame--gap-y-auto) {
     --gap-y: calc(var(--gap-text, var(--gap)) / 4);
   }
@@ -386,6 +407,36 @@
 
   .ui-slot-frame:where(.ui-slot-frame--gap-sm, .ui-slot-frame--gap-md, .ui-slot-frame--gap-lg, .ui-slot-frame--gap-xl):where(:not(.ui-slot-frame--flush)) > &:where(:not(.ui-slot-frame-slot--kind-text, .ui-slot-frame-floating)):where(:has(+ :is(.ui-text, .ui-slot-frame-content):not([hidden], .ui-slot-frame-text--show-false, :empty))) {
     --text-room-end: max(0px, calc((var(--slot-mx-min) - var(--mx-room)) * var(--control-inline, 1) - var(--mx)));
+  }
+
+  /* With a length gap, a pulled slot keeps the gap next to any item in the
+     row, a slot too, so it moves into the side padding only at the ends of
+     the row. The room next to any item has no specificity, so the rules below
+     for a label that a container size hides can drop it, and a slot that the
+     query leaves alone stays even. An item that a container size can't hide
+     keeps the room over those rules. */
+  .ui-slot-frame:where(.ui-slot-frame--gap-length):where(:not(.ui-slot-frame--flush)) > &:where(:not(.ui-slot-frame-slot--kind-text, .ui-slot-frame-floating)) {
+    --length-gap-room: max(0px, calc((var(--slot-mx-min) - var(--mx-room)) * var(--control-inline, 1) - var(--mx)));
+
+    @variant not-ui-slot-frame-first-item {
+      @variant ui-base {
+        --text-room-start: var(--length-gap-room);
+      }
+    }
+
+    @variant not-ui-slot-frame-last-item {
+      @variant ui-base {
+        --text-room-end: var(--length-gap-room);
+      }
+    }
+
+    @variant not-ui-slot-frame-first-fixed-item {
+      --text-room-start: var(--length-gap-room);
+    }
+
+    @variant not-ui-slot-frame-last-fixed-item {
+      --text-room-end: var(--length-gap-room);
+    }
   }
 
   /* The row gap adds the extra for pulled slots, but a text slot doesn't
