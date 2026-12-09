@@ -69,6 +69,17 @@ A cell takes the text variants of `Text`, such as `$ink`, `$weight`, `$size`, `$
 </Table>
 ```
 
+A table can fill a card with `container={{ $cover: true }}`. The container then covers the padding of the card, and the gutter defaults to that padding, less any margin or outer border of the container, so the text at the edges lines up with the other content of the card. In a card without padding, the gutter stays the side padding of the cells.
+
+```tsx
+<Frame $layer $rounded="xl" $p={4} $border>
+  <h2>Recent orders</h2>
+  <Table $borderBlock container={{ $cover: true }}>
+    …
+  </Table>
+</Frame>
+```
+
 The table clips what reaches past its edges, and a slot in an edge cell moves into the gutter. So with `"none"` or a small gutter, the table cuts off the outer focus ring of a checkbox, a link, or another control in an edge column. For a table with controls in its edge columns, keep the default gutter, or use a gutter with room for the ring.
 
 ### Cells with icons and controls

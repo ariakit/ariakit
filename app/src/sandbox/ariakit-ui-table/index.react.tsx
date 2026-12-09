@@ -1841,6 +1841,79 @@ export default function TableExamples() {
         </Frame>
       </Example>
 
+      <Example
+        title="Covering a card"
+        description="The container covers the padding of the card. The text at the edges of the table lines up with the heading of the card, also with smaller text in the table."
+        stretch
+        code={`
+          <Frame $layer $rounded="xl" $p={5} $border>
+            <h3>Component coverage</h3>
+            <Table rows={[…]} $size="sm" $borderBlock container={{ $cover: true }} />
+          </Frame>
+        `}
+      >
+        <Frame $layer $rounded="xl" $p={5} $border>
+          <h3 className="mb-3 font-semibold">Component coverage</h3>
+          <Table
+            aria-label="Component coverage"
+            rows={componentRows}
+            $size="sm"
+            $borderBlock
+            container={{ $cover: true }}
+          />
+        </Frame>
+      </Example>
+
+      <Example
+        title="Covering a card with a start border"
+        description="The container draws an outer border at the start only. Each edge of the table takes the border on its side out of the gutter, so the text lines up with the heading of the card at both edges."
+        stretch
+        code={`
+          <Frame $layer $rounded="xl" $p={5} $border>
+            <h3>Component coverage</h3>
+            <Table
+              rows={[…]}
+              $borderBlock
+              $borderInline={false}
+              container={{ $cover: true, $borderInlineStart: 4 }}
+            />
+          </Frame>
+        `}
+      >
+        <Frame $layer $rounded="xl" $p={5} $border>
+          <h3 className="mb-3 font-semibold">Component coverage</h3>
+          <Table
+            aria-label="Component coverage"
+            rows={componentRows}
+            $borderBlock
+            // The cells take the border widths of the container unless the
+            // table sets its own, so the columns keep no lines between them.
+            $borderInline={false}
+            container={{ $cover: true, $borderInlineStart: 4 }}
+          />
+        </Frame>
+      </Example>
+
+      <Example
+        title="Covering a card without padding"
+        description="The container takes the corners of the card. It covers no padding, so the text at the edges keeps the side padding of the cells."
+        stretch
+        code={`
+          <Frame $layer $rounded="xl" $p="none" $border>
+            <Table rows={[…]} $borderBlock container={{ $cover: true }} />
+          </Frame>
+        `}
+      >
+        <Frame $layer $rounded="xl" $p="none" $border>
+          <Table
+            aria-label="Component coverage"
+            rows={componentRows}
+            $borderBlock
+            container={{ $cover: true }}
+          />
+        </Frame>
+      </Example>
+
       {/*
         Regression fixtures: Table scenarios migrated from the table-cell-layer
         and table-rows sandboxes, plus element values in declarative rows.
