@@ -46,6 +46,13 @@ export default function Example() {
       <Panel label="Square from sm over a radius and padding utility">
         <Button className="ak-frame-[12px]/[8px] sm:ak-frame-rounded-none" />
       </Panel>
+      {/* A wrapper without a radius would pass the panel through to the button,
+          but square corners are a declared shape that the button follows. */}
+      <Panel label="Button in a square wrapper">
+        <div className="ak-frame ak-frame-rounded-none">
+          <Button className="ak-frame-rounded-[12px]" />
+        </div>
+      </Panel>
     </div>
   );
 }

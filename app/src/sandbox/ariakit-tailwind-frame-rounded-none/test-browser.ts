@@ -34,4 +34,15 @@ withFramework(import.meta.dirname, async ({ test }) => {
       ),
     ).toBe("0px");
   });
+
+  test("keeps the square corners of ak-frame-rounded-none for the frames inside", async ({
+    q,
+  }) => {
+    // The button follows the square wrapper: the 0.125em minimum of a square
+    // parent. Through a wrapper without a radius, it would keep half the panel
+    // radius, 8px.
+    expect(await getButtonRadius(q.region("Button in a square wrapper"))).toBe(
+      "2px",
+    );
+  });
 });
