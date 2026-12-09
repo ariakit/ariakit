@@ -1,0 +1,4 @@
+{
+  "title": "Marquee on Hover and Focus",
+  "description": "A resizable queue of track buttons where TruncatedText with marquee and $fade renders the ButtonLabel and the ButtonDescription, so while the Tooltip around a button would show, a cut-off title and artist move once to their end at one steady speed instead of a popup. With reduced motion, the text stays and the Tooltip shows the full text. Use it instead of a tooltip popup when the full text should show in place, such as in a media queue or a compact sidebar."
+}

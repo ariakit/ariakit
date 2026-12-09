@@ -130,32 +130,72 @@ function EnlargedText() {
   );
 }
 
+// A marquee moves the text only in place of a tooltip, so a button without a
+// tooltip keeps its text still.
+function MarqueeWithoutTooltip() {
+  return (
+    <Button className="w-40 justify-start">
+      <TruncatedText $fade marquee render={<ButtonLabel />}>
+        Archived project files from last year
+      </TruncatedText>
+    </Button>
+  );
+}
+
+// "Notes from the quarterly planning meeting of the team", in Arabic.
+const RTL_NAME = "ملاحظات اجتماع التخطيط الفصلي للفريق";
+
+// The text moves toward its start, which is on the right in right-to-left text.
+function RightToLeftMarquee() {
+  return (
+    <div dir="rtl" lang="ar">
+      <Tooltip text={RTL_NAME}>
+        <Button className="w-40 justify-start">
+          <TruncatedText $fade marquee render={<ButtonLabel />}>
+            {RTL_NAME}
+          </TruncatedText>
+        </Button>
+      </Tooltip>
+    </div>
+  );
+}
+
 export default function Example() {
   return (
-    <div className="flex flex-col items-start gap-8">
-      <RenamedLink />
-      <CollapsibleItem />
-      <HideableLabelItem />
-      {/* Static text gets a tab stop from the tooltip only while it is cut
-          off. */}
-      <div className="flex flex-col gap-2">
-        <Tooltip text="Quarterly revenue by region and product line">
-          <TruncatedText className="block w-40 truncate">
-            Quarterly revenue by region and product line
-          </TruncatedText>
-        </Tooltip>
-        <Tooltip text="Revenue">
-          <TruncatedText className="block w-40 truncate">Revenue</TruncatedText>
-        </Tooltip>
-        {/* The glyphs are taller than the tight lines, so they overflow below
-            the text that shows in full. */}
-        <Tooltip text="Gross margin">
-          <TruncatedText className="w-40 text-lg leading-none line-clamp-2">
-            Gross margin
-          </TruncatedText>
-        </Tooltip>
+    // The marquee column is shorter than the first one, so it doesn't move the
+    // link at the top, which needs room above it for its tooltip.
+    <div className="flex items-start gap-16">
+      <div className="flex flex-col items-start gap-8">
+        <RenamedLink />
+        <CollapsibleItem />
+        <HideableLabelItem />
+        {/* Static text gets a tab stop from the tooltip only while it is cut
+            off. */}
+        <div className="flex flex-col gap-2">
+          <Tooltip text="Quarterly revenue by region and product line">
+            <TruncatedText className="block w-40 truncate">
+              Quarterly revenue by region and product line
+            </TruncatedText>
+          </Tooltip>
+          <Tooltip text="Revenue">
+            <TruncatedText className="block w-40 truncate">
+              Revenue
+            </TruncatedText>
+          </Tooltip>
+          {/* The glyphs are taller than the tight lines, so they overflow
+              below the text that shows in full. */}
+          <Tooltip text="Gross margin">
+            <TruncatedText className="w-40 text-lg leading-none line-clamp-2">
+              Gross margin
+            </TruncatedText>
+          </Tooltip>
+        </div>
+        <EnlargedText />
       </div>
-      <EnlargedText />
+      <div className="flex flex-col items-start gap-8">
+        <MarqueeWithoutTooltip />
+        <RightToLeftMarquee />
+      </div>
     </div>
   );
 }

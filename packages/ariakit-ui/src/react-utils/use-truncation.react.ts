@@ -1,38 +1,82 @@
 import { useSafeLayoutEffect } from "@ariakit/react-utils";
 import { getDocument, getWindow } from "@ariakit/utils";
 import * as React from "react";
+import { cancelMarquee, playMarquee, stopMarquee } from "../utils/marquee.ts";
+
+/** What text reports to a `TruncationContext` about how its element cuts it. */
+export interface TruncationReport {
+  /** Whether the element cuts the text off. */
+  truncated: boolean;
+  /**
+   * How far a marquee can move the text toward its start to show its end, in
+   * pixels. It's 0 when the text can't move.
+   */
+  distance: number;
+}
+
+/** How the element cuts its text off. */
+export interface Truncation extends TruncationReport {
+  /**
+   * How far the text goes past the end of the line, in pixels. It's 0 unless
+   * the element is measured with `measure`, so other text doesn't render again
+   * each time its overflow changes by a pixel.
+   */
+  overflow: number;
+}
 
 interface TruncationContextValue {
-  setTruncated: (id: string, truncated: boolean | null) => void;
+  setTruncation: (id: string, report: TruncationReport | null) => void;
+  /**
+   * Whether the text that can move moves now, such as while the tooltip around
+   * it would show.
+   */
+  moving: boolean;
+  /** How fast the text moves, in pixels per second. */
+  speed: number;
 }
 
 /**
- * Lets text report whether its element cuts it off, so an element around it,
- * such as the anchor of a tooltip, can react to it.
+ * Lets text report how its element cuts it off, so an element around it, such
+ * as the anchor of a tooltip, can react to it and move it.
  */
 export const TruncationContext =
   React.createContext<TruncationContextValue | null>(null);
 
+const REST: Truncation = { truncated: false, overflow: 0, distance: 0 };
+
+function isSameReport(a: TruncationReport, b: TruncationReport) {
+  return a.truncated === b.truncated && a.distance === b.distance;
+}
+
+function isSameTruncation(a: Truncation, b: Truncation) {
+  return isSameReport(a, b) && a.overflow === b.overflow;
+}
+
 /**
  * Tracks the text that reports through a `TruncationContext` provider with the
- * returned `context`. `truncated` is `undefined` while no text reports, and
- * otherwise tells whether any of the text is cut off.
+ * returned `setTruncation`. `truncated` is `undefined` while no text reports,
+ * and otherwise tells whether any of the text is cut off. `moves` tells whether
+ * all the text that is cut off can move to show its end, and `distance` is the
+ * longest distance that a text can move, in pixels.
  */
 export function useTruncationRegistry() {
-  const [entries, setEntries] = React.useState<ReadonlyMap<string, boolean>>(
-    () => new Map(),
-  );
+  const [entries, setEntries] = React.useState<
+    ReadonlyMap<string, TruncationReport>
+  >(() => new Map());
 
-  const setTruncated = React.useCallback(
-    (id: string, truncated: boolean | null) => {
+  const setTruncation = React.useCallback(
+    (id: string, report: TruncationReport | null) => {
       setEntries((current) => {
-        if (truncated === null && !current.has(id)) return current;
-        if (current.get(id) === truncated) return current;
+        const previous = current.get(id);
+        if (!report && !previous) return current;
+        if (report && previous && isSameReport(report, previous)) {
+          return current;
+        }
         const next = new Map(current);
-        if (truncated === null) {
-          next.delete(id);
+        if (report) {
+          next.set(id, report);
         } else {
-          next.set(id, truncated);
+          next.delete(id);
         }
         return next;
       });
@@ -40,61 +84,126 @@ export function useTruncationRegistry() {
     [],
   );
 
-  const context = React.useMemo(() => ({ setTruncated }), [setTruncated]);
+  const values = Array.from(entries.values());
   const truncated = entries.size
-    ? Array.from(entries.values()).some(Boolean)
+    ? values.some((entry) => entry.truncated)
     : undefined;
+  const moves =
+    !!truncated &&
+    values.every((entry) => !entry.truncated || entry.distance > 0);
+  const distance = Math.max(0, ...values.map((entry) => entry.distance));
 
-  return { truncated, context };
+  return { truncated, moves, distance, setTruncation };
+}
+
+interface Overflow {
+  /** How far the content goes past the end of the line, in pixels. */
+  inline: number;
+  /** Whether the element hides a line of the content. */
+  block: boolean;
 }
 
 /**
- * Whether an element cuts off its content, such as with `truncate`,
- * `line-clamp-*`, or a `$truncate` variant.
+ * How far an element cuts off its content, such as with `truncate`,
+ * `line-clamp-*`, or a `$truncate` variant. A marquee moves the content with a
+ * transform, which doesn't change the line box, so the scroll width stays the
+ * same while the content moves.
  */
-function isTruncated(element: HTMLElement) {
-  if (element.scrollWidth > element.clientWidth) return true;
+function getOverflow(element: HTMLElement): Overflow {
+  const inline = Math.max(0, element.scrollWidth - element.clientWidth);
   const overflowY = element.scrollHeight - element.clientHeight;
-  if (overflowY <= 0) return false;
+  if (overflowY <= 0) return { inline, block: false };
   // Glyphs taller than a short line overflow below it by less than half a line,
   // while a hidden line overflows by a whole line.
   const style = getWindow(element).getComputedStyle(element);
   const fontSize = Number.parseFloat(style.fontSize);
   // A line height of "normal" depends on the font and is close to 1.2.
   const lineHeight = Number.parseFloat(style.lineHeight) || fontSize * 1.2;
-  return overflowY > lineHeight / 2;
+  return { inline, block: overflowY > lineHeight / 2 };
+}
+
+function prefersReducedMotion(element: HTMLElement) {
+  // Some environments, such as jsdom, don't implement it.
+  const win: Partial<typeof globalThis> = getWindow(element);
+  return win.matchMedia?.("(prefers-reduced-motion: reduce)");
+}
+
+export interface UseTruncationOptions {
+  /**
+   * Measures the element also outside a `TruncationContext`, and returns how
+   * far the text goes past the end of the line in `overflow`, such as for
+   * styles that apply only while the text is cut off and follow the part that
+   * is cut off.
+   */
+  measure?: boolean;
+  /**
+   * An inline element in the element that holds all its text. In a
+   * `TruncationContext` that moves its text, such as the anchor of a tooltip
+   * that would show, it moves the text toward its start so that its end shows.
+   * Text that hides a line, such as with a line clamp, doesn't move, and
+   * nothing moves with reduced motion.
+   */
+  marquee?: HTMLElement | null;
 }
 
 /**
- * Reports to the nearest `TruncationContext` whether the element cuts off its
- * content. It measures again when the element resizes, when its text or
- * attributes change, and when a font loads. New text, a class, a style, or a
- * font can change the size of the text and keep the size of an element that
- * cuts it off. An element without layout boxes, such as one with
+ * Measures whether the element cuts off its content and reports it to the
+ * nearest `TruncationContext`. Returns how the element cuts the content off. It
+ * measures only in a `TruncationContext` or with `measure`, and returns a
+ * truncation at rest otherwise. It measures again when the element resizes,
+ * when its text or attributes change, and when a font loads. New text, a class,
+ * a style, or a font can change the size of the text and keep the size of an
+ * element that cuts it off. An element without layout boxes, such as one with
  * `display: none`, counts as if it weren't rendered. An element with
  * `visibility: hidden` keeps its boxes and still counts: its visibility can
  * change through an element around it or a state such as hover, and nothing
  * here would measure it again.
  */
-export function useTruncation(element: HTMLElement | null) {
+export function useTruncation(
+  element: HTMLElement | null,
+  { measure = false, marquee = null }: UseTruncationOptions = {},
+) {
   const context = React.useContext(TruncationContext);
-  const setTruncated = context?.setTruncated;
+  const setTruncation = context?.setTruncation;
   const id = React.useId();
+  const [truncation, setTruncationState] = React.useState(REST);
 
   useSafeLayoutEffect(() => {
     if (!element) return;
-    if (!setTruncated) return;
-    const update = () => {
-      const hidden = !element.getClientRects().length;
-      setTruncated(id, hidden ? null : isTruncated(element));
-    };
-    // The measure runs before paint, so the first frame already knows whether
-    // the text is cut off.
-    update();
+    if (!setTruncation && !measure) return;
     // Some environments, such as jsdom and happy-dom, don't implement all of
     // these APIs.
     const win: Partial<typeof globalThis> = getWindow(element);
     const doc: Partial<Document> = getDocument(element);
+    const reducedMotion = marquee ? prefersReducedMotion(element) : undefined;
+
+    const update = () => {
+      if (!element.getClientRects().length) {
+        setTruncationState(REST);
+        setTruncation?.(id, null);
+        return;
+      }
+      const overflow = getOverflow(element);
+      // The marquee shows the end of a line, so it can't show a hidden line.
+      // With reduced motion, a tooltip around the text shows it instead.
+      const moves = !!marquee && !overflow.block && !reducedMotion?.matches;
+      const report: TruncationReport = {
+        truncated: overflow.inline > 0 || overflow.block,
+        distance: moves ? overflow.inline : 0,
+      };
+      const next: Truncation = {
+        ...report,
+        overflow: measure ? overflow.inline : 0,
+      };
+      setTruncationState((current) =>
+        isSameTruncation(current, next) ? current : next,
+      );
+      setTruncation?.(id, report);
+    };
+
+    // The measure runs before paint, so the first frame already knows whether
+    // the text is cut off.
+    update();
     const resizeObserver = win.ResizeObserver && new win.ResizeObserver(update);
     resizeObserver?.observe(element);
     // Text can change below the element, such as in a child component that
@@ -109,11 +218,42 @@ export function useTruncation(element: HTMLElement | null) {
       subtree: true,
     });
     doc.fonts?.addEventListener("loadingdone", update);
+    reducedMotion?.addEventListener("change", update);
     return () => {
       resizeObserver?.disconnect();
       mutationObserver?.disconnect();
       doc.fonts?.removeEventListener("loadingdone", update);
-      setTruncated(id, null);
+      reducedMotion?.removeEventListener("change", update);
+      setTruncationState(REST);
+      setTruncation?.(id, null);
     };
-  }, [element, setTruncated, id]);
+  }, [element, marquee, setTruncation, id, measure]);
+
+  const moving = !!context?.moving && truncation.distance > 0;
+  const speed = context?.speed ?? 0;
+
+  useSafeLayoutEffect(() => {
+    if (!element) return;
+    if (!marquee) return;
+    if (moving) {
+      playMarquee({
+        element,
+        wrapper: marquee,
+        distance: truncation.distance,
+        speed,
+      });
+    } else if (prefersReducedMotion(element)?.matches) {
+      cancelMarquee(element, marquee);
+    } else {
+      stopMarquee(element, marquee);
+    }
+  }, [element, marquee, moving, truncation.distance, speed]);
+
+  useSafeLayoutEffect(() => {
+    if (!element) return;
+    if (!marquee) return;
+    return () => cancelMarquee(element, marquee);
+  }, [element, marquee]);
+
+  return truncation;
 }
