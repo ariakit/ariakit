@@ -390,8 +390,8 @@ export const slotFrameSlot = cv({
      * same. The room shrinks with the radius of the end. It applies only in a
      * frame with `$balanceRoundEnds`, and only to a slot at an end of the row
      * that isn't the only item. Bare text isn't an item, so put the text next
-     * to the slot in a label. When a container size hides the label next to the
-     * slot, the slot goes back to its concentric place.
+     * to the slot in a label. When a container size hides the labels and leaves
+     * the slot as the only item, the slot goes back to its concentric place.
      */
     $roundEndInset(value?: SlotRoundEndInset | number) {
       if (value == null) return;
