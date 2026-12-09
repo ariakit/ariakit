@@ -27,6 +27,10 @@ type PatternFade =
   | "bottom"
   | "start"
   | "end"
+  | "top-start"
+  | "top-end"
+  | "bottom-start"
+  | "bottom-end"
   | "radial"
   | "hole";
 
@@ -56,6 +60,10 @@ const FADE_SIZE = {
   bottom: "40%",
   start: "40%",
   end: "40%",
+  "top-start": "40%",
+  "top-end": "40%",
+  "bottom-start": "40%",
+  "bottom-end": "40%",
   radial: "farthest-side",
   hole: "farthest-side",
 } satisfies Record<PatternFade, string>;
@@ -157,6 +165,8 @@ export const pattern = cv({
      * Fades the pattern out:
      * - `edges`, `x`, and `y`: toward the edges on both axes, or on one.
      * - `top`, `bottom`, `start`, and `end`: toward one edge.
+     * - `top-start`, `top-end`, `bottom-start`, and `bottom-end`: toward the
+     *   two edges at a corner.
      * - `radial`: away from a point, in an ellipse.
      * - `hole`: toward a point, so that text there stays clear.
      */
@@ -168,6 +178,10 @@ export const pattern = cv({
       bottom: "ui-pattern--fade-bottom",
       start: "ui-pattern--fade-start",
       end: "ui-pattern--fade-end",
+      "top-start": "ui-pattern--fade-top-start",
+      "top-end": "ui-pattern--fade-top-end",
+      "bottom-start": "ui-pattern--fade-bottom-start",
+      "bottom-end": "ui-pattern--fade-bottom-end",
       radial: "ui-pattern--fade-radial",
       hole: "ui-pattern--fade-hole",
     },
@@ -176,9 +190,9 @@ export const pattern = cv({
      * radial or hole fade, which takes the sizes of `radial-gradient()`, such
      * as `"60% 40%"`. Numbers scale the spacing token, and a single length
      * makes a circle. A circle can't take a percentage, such as `"50%"`.
-     * Defaults to `"40%"` for a fade at one edge, `"20%"` for fades at two
-     * ends, and `"farthest-side"` for radial and hole fades. Chrome and Firefox
-     * reject a radial size that mixes a length and a percentage in one
+     * Defaults to `"40%"` for a fade at one edge or a corner, `"20%"` for fades
+     * at two ends, and `"farthest-side"` for radial and hole fades. Chrome and
+     * Firefox reject a radial size that mixes a length and a percentage in one
      * function, such as `"min(24rem, 90%) 60%"`. An invalid radial size fills
      * the whole element with the pattern color.
      */
@@ -196,24 +210,27 @@ export const pattern = cv({
     },
     /**
      * Starts the tiles at the center of the element instead of the start
-     * corner, so the partial tiles at both sides have the same size. It has no
-     * effect with `$cells`.
+     * corner, so the partial tiles at both sides have the same size. With
+     * `$cells`, it centers the grid of cells and defaults to `true`. Set it to
+     * `false` to start the grid at the start edge, such as for cells whose text
+     * lines up with text outside the pattern.
      */
     $center: "ui-pattern--center",
     /**
      * Lays out the children on a grid of modules, where `$size` is the module.
      * Put an element with `patternCells` inside the pattern, around elements
-     * with `patternCell` and `patternRow`. The tiles start one gutter before
-     * the cells, so lines run between them, and the gutter is the line
-     * thickness, or 1px for a kind with no lines. Each cell repaints the
-     * surface of the pattern over the lines: `$surface` if set, or else the
-     * layer color. So paint a gradient or a photo with `$surface`, not with a
-     * background class. The grid takes its width from the element, so give the
-     * element a width that doesn't come from its content, such as a `w-*`
-     * class, when a flex or grid parent would size it to its content. A cell
-     * needs `calc-size()` to round its size to whole modules. A browser without
-     * it, such as Firefox or Safari, keeps the pattern, and the cells hug their
-     * content, with a quarter of a module above and below it, off the modules.
+     * with `patternCell` and `patternRow`. The grid is centered, unless
+     * `$center` is `false`. The tiles start one gutter before the cells, so
+     * lines run between them, and the gutter is the line thickness, or 1px for
+     * a kind with no lines. Each cell repaints the surface of the pattern over
+     * the lines: `$surface` if set, or else the layer color. So paint a
+     * gradient or a photo with `$surface`, not with a background class. The
+     * grid takes its width from the element, so give the element a width that
+     * doesn't come from its content, such as a `w-*` class, when a flex or grid
+     * parent would size it to its content. A cell needs `calc-size()` to round
+     * its size to whole modules. A browser without it, such as Firefox or
+     * Safari, keeps the pattern, and the cells hug their content, with a
+     * quarter of a module above and below it, off the modules.
      */
     $cells: "ui-pattern--cells",
     /**
@@ -273,6 +290,13 @@ export const pattern = cv({
       return getStructuralLayer({ ...variants, $fade: undefined });
     },
     $kind: "dots",
+    $center(defaultValue, variants) {
+      if (defaultValue != null) return defaultValue;
+      // Cells center by default, such as in a hero section, so their grid
+      // starts at the start edge only when $center is false.
+      if (variants.$cells) return true;
+      return defaultValue;
+    },
     $size(defaultValue, variants) {
       if (defaultValue != null) return defaultValue;
       // A custom image replaces the tile of the kind.
@@ -316,11 +340,13 @@ function getSpaceStyle(value?: number) {
 /**
  * The grid of modules that cells sit on, inside an element with `pattern` and
  * `$cells`. Its columns are one module wide, gutter included, and its width is
- * a whole number of module pairs, centered on a whole pixel, so the middle of
- * the grid is a gutter. A child that isn't a cell or a row takes a whole row,
- * centered, at its own size. It has no surface, so the lines run behind it, and
- * the cells after it leave the modules unless its height is whole modules minus
- * one gutter, as the height of a cell is. So wrap content in a cell.
+ * a whole number of module pairs, so the middle of the grid is a gutter. It's
+ * centered on a whole pixel, or at the start edge when the pattern has
+ * `$center` set to `false`. A child that isn't a cell or a row takes a whole
+ * row, centered, at its own size. It has no surface, so the lines run behind
+ * it, and the cells after it leave the modules unless its height is whole
+ * modules minus one gutter, as the height of a cell is. So wrap content in a
+ * cell.
  */
 export const patternCells = cv({ class: "ui-pattern-cells" });
 
@@ -347,12 +373,15 @@ export const patternCell = cv({
     /**
      * Places the cell in its row of the grid, and its content in the cell. A
      * centered cell rounds its width to two modules, so it stays centered. A
-     * cell at the start or the end rounds to one module. Defaults to `center`.
+     * cell at the start or the end rounds to one module. A stretched cell fills
+     * its row, and its content fills the cell, such as for a paragraph that
+     * wraps at the end of the grid. Defaults to `center`.
      */
     $justify: {
       start: "ui-pattern-cell--justify-start",
       center: "",
       end: "ui-pattern-cell--justify-end",
+      stretch: "ui-pattern-cell--justify-stretch",
     },
     /**
      * Sets the width of the cell in modules, such as for cards. Cells with

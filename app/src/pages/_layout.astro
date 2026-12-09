@@ -615,7 +615,9 @@ const hasSidebar = sidebar && navigation.length > 0;
               use main bands. */}
           {
             Astro.slots.has("intro") && (
-              <ShellMainIntro>
+              // The intro clips its width, and here its height too, so the
+              // graph paper of a page intro ends at the bars around main.
+              <ShellMainIntro className="overflow-y-clip">
                 <slot name="intro" />
               </ShellMainIntro>
             )

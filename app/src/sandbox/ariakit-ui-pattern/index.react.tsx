@@ -224,6 +224,19 @@ export default function PatternExamples() {
       </Example>
 
       <Example
+        title="Fades toward a corner"
+        description="A fade toward a corner fades the pattern toward the two edges that meet there, and keeps it whole at the opposite corner."
+        stretch
+        code={`
+          <Pattern $fade="top-start" />
+          <Pattern $fade="bottom-end" />
+        `}
+      >
+        <Pattern $kind="grid" $size={6} $fade="top-start" className={box} />
+        <Pattern $kind="graph" $fade="bottom-end" className={box} />
+      </Example>
+
+      <Example
         title="On grouped controls"
         description="A Pattern that renders a control in a group covers the box of the control. The gap before the control and the space outside its round corners go to the group."
         code={`
@@ -276,6 +289,41 @@ export default function PatternExamples() {
       </Example>
 
       <Example
+        title="Cells from the start edge"
+        description='With $center={false}, the grid starts at the start edge of the pattern. The text of a cell sits one $px from that edge, so text outside the pattern with the same room at its side lines up with it. A cell with $justify="stretch" fills its row, so a paragraph wraps at the end of the grid.'
+        wide
+        stretch
+        code={`
+          <p className="px-4">Changelog</p>
+          <Pattern $kind="graph" $center={false} cells>
+            <PatternCell $justify="start">Version 4.2</PatternCell>
+            <PatternCell $justify="stretch">
+              <p>Faster builds, new color tokens, ...</p>
+            </PatternCell>
+          </Pattern>
+        `}
+      >
+        <div className="grid">
+          {/* The room of a cell at its sides, so this text lines up with the
+              text of the cells. */}
+          <Text render={<p />} $ink={70} className="px-4 pb-2 text-sm">
+            Changelog
+          </Text>
+          <Pattern $kind="graph" $center={false} cells className="pb-6">
+            <PatternCell $justify="start">
+              <Text className="text-lg font-semibold">Version 4.2</Text>
+            </PatternCell>
+            <PatternCell $justify="stretch" $py={2}>
+              <Text render={<p />} $ink={70}>
+                Faster builds, new color tokens, and a calmer dark theme. Every
+                change in this version, with notes on how to update.
+              </Text>
+            </PatternCell>
+          </Pattern>
+        </div>
+      </Example>
+
+      <Example
         title="Cards in a row"
         description="Cells with $columns in a PatternRow keep their width and center as a group. When their modules add up to an odd number, the spare module stays after the last card."
         wide
@@ -309,6 +357,39 @@ export default function PatternExamples() {
           >
             {oddPlans.map((plan) => (
               <PatternCell key={plan} $columns={5} $py={3} render={<li />}>
+                {plan}
+              </PatternCell>
+            ))}
+          </PatternRow>
+        </Pattern>
+      </Example>
+
+      <Example
+        title="Stretched cards with columns"
+        description='Cells with $columns keep their width in a PatternRow, also with $justify="stretch", so cards that share the props of a stretched cell stay side by side.'
+        wide
+        stretch
+        code={`
+          <Pattern $kind="grid" cells>
+            <PatternRow render={<ul />}>
+              <PatternCell $columns={6} $justify="stretch" render={<li />}>
+                Free
+              </PatternCell>
+              …
+            </PatternRow>
+          </Pattern>
+        `}
+      >
+        <Pattern $kind="grid" $size={6} cells className="py-6">
+          <PatternRow render={<ul aria-label="Stretched plans" />}>
+            {evenPlans.map((plan) => (
+              <PatternCell
+                key={plan}
+                $columns={6}
+                $justify="stretch"
+                $py={3}
+                render={<li />}
+              >
                 {plan}
               </PatternCell>
             ))}

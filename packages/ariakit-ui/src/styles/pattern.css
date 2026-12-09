@@ -288,14 +288,19 @@
             var(--pattern-size) * 2
           ) - var(--pattern-gutter)
       );
-      /* The middle of the cells is a gutter, so the major lines start there
-         and stay centered at any width. */
+      /* The major lines start at the gutter that the grid aligns on: the
+         middle one for centered cells, so they stay centered at any width, or
+         the one before the cells at the start. */
+      --pattern-major-start: round(
+        down,
+        (var(--pattern-major-content) - var(--pattern-major-width)) *
+          var(--pattern-cells-align),
+        1px
+      );
       --pattern-major-x: calc(
-        round(
-            down,
-            (var(--pattern-major-content) - var(--pattern-major-width)) / 2,
-            1px
-          ) + (var(--pattern-major-width) - var(--pattern-gutter)) / 2
+        var(--pattern-major-start) +
+          (var(--pattern-major-width) + var(--pattern-gutter)) *
+          var(--pattern-cells-align) - var(--pattern-gutter)
       );
       --pattern-tile-position:
         var(--pattern-major-x) var(--pattern-y),
@@ -306,11 +311,9 @@
         /* A mirrored line sits at the end edge of its tile, one gutter
            later. */
         --pattern-major-x: calc(
-          round(
-              down,
-              (var(--pattern-major-content) - var(--pattern-major-width)) / 2,
-              1px
-            ) + (var(--pattern-major-width) + var(--pattern-gutter)) / 2
+          var(--pattern-major-start) +
+            (var(--pattern-major-width) + var(--pattern-gutter)) *
+            var(--pattern-cells-align)
         );
       }
     }
@@ -344,6 +347,9 @@
        cells. The ::before takes the padding of the element, so its content
        box is the same. Fades keep the whole box. */
     --pattern-origin: content-box;
+    /* The share of the free width before the grid, from the left edge. The
+       grid inherits it. With $center={false}, it starts at the start edge. */
+    --pattern-cells-align: 0;
     /* In mask-position, a percentage resolves against the content box minus
        the tile, so adding the tile gives the width of the content box. These
        repeat the width and the margin of ui-pattern-cells. */
@@ -359,7 +365,8 @@
     );
     --pattern-cells-start: round(
       down,
-      (var(--pattern-cells-content) - var(--pattern-cells-width)) / 2,
+      (var(--pattern-cells-content) - var(--pattern-cells-width)) *
+        var(--pattern-cells-align),
       1px
     );
     /* The lines run in the gutter before each cell. */
@@ -369,6 +376,8 @@
     --pattern-cross-inset: 0px;
 
     @variant rtl {
+      /* The start edge is at the right. */
+      --pattern-cells-align: 1;
       /* The cells keep their columns on a right-to-left page, and a mirrored
          line sits at the end edge of its tile, one gutter later. */
       --pattern-x: var(--pattern-cells-start);
@@ -376,6 +385,10 @@
 
     @variant before {
       padding: inherit;
+    }
+
+    &:where(.ui-pattern--center) {
+      --pattern-cells-align: 0.5;
     }
   }
 
@@ -454,6 +467,47 @@
     );
   }
 
+  /* A fade toward a corner fades toward its two edges. */
+  &:where(.ui-pattern--fade-top-start) {
+    --pattern-fade:
+      linear-gradient(to bottom, #0000, #000 var(--pattern-fade-size)),
+      linear-gradient(
+        var(--pattern-to-end),
+        #0000,
+        #000 var(--pattern-fade-size)
+      );
+  }
+
+  &:where(.ui-pattern--fade-top-end) {
+    --pattern-fade:
+      linear-gradient(to bottom, #0000, #000 var(--pattern-fade-size)),
+      linear-gradient(
+        var(--pattern-to-end),
+        #000 calc(100% - var(--pattern-fade-size)),
+        #0000
+      );
+  }
+
+  &:where(.ui-pattern--fade-bottom-start) {
+    --pattern-fade:
+      linear-gradient(to top, #0000, #000 var(--pattern-fade-size)),
+      linear-gradient(
+        var(--pattern-to-end),
+        #0000,
+        #000 var(--pattern-fade-size)
+      );
+  }
+
+  &:where(.ui-pattern--fade-bottom-end) {
+    --pattern-fade:
+      linear-gradient(to top, #0000, #000 var(--pattern-fade-size)),
+      linear-gradient(
+        var(--pattern-to-end),
+        #000 calc(100% - var(--pattern-fade-size)),
+        #0000
+      );
+  }
+
   &:where(.ui-pattern--fade-radial) {
     --pattern-fade: radial-gradient(
       var(--pattern-fade-size) at var(--pattern-fade-at),
@@ -491,8 +545,14 @@
     }
   }
 
-  /* The edges fade has two layers, one for each axis. */
-  &:where(.ui-pattern--fade-edges) {
+  /* The edges and corner fades have two layers, one for each axis. */
+  &:where(
+    .ui-pattern--fade-edges,
+    .ui-pattern--fade-top-start,
+    .ui-pattern--fade-top-end,
+    .ui-pattern--fade-bottom-start,
+    .ui-pattern--fade-bottom-end
+  ) {
     @variant before {
       mask-image: var(--pattern-fade), var(--pattern-tile);
       mask-size: auto, auto, var(--pattern-tile-size);
@@ -532,7 +592,7 @@
  * The module grid of a pattern with cells: columns one module minus the gutter
  * wide, with a gutter between them. Its width is a whole number of module
  * pairs, so the middle of the grid is a gutter and a centered cell stays on the
- * modules.
+ * modules, also in a grid at the start edge.
  */
 @utility ui-pattern-cells {
   /* The 100% resolves where each property uses it, against the width of the
@@ -548,12 +608,16 @@
   );
   gap: var(--pattern-gutter);
   width: var(--pattern-cells-box);
-  /* The grid is centered on a whole pixel, where the pattern starts its tiles.
-     The margins are physical, so the columns stay in place on a right-to-left
-     page. There, a box with both margins set ignores its left margin, so the
-     right margin is auto. */
+  /* The grid is centered, or at the start edge, on a whole pixel, where the
+     pattern starts its tiles. The margins are physical, so the columns stay in
+     place on a right-to-left page. There, a box with both margins set ignores
+     its left margin, so the right margin is auto. */
   margin-right: auto;
-  margin-left: round(down, (100% - var(--pattern-cells-box)) / 2, 1px);
+  margin-left: round(
+    down,
+    (100% - var(--pattern-cells-box)) * var(--pattern-cells-align),
+    1px
+  );
 
   /* A child that isn't a cell takes a whole row, centered, at its own size. The
      rule has no specificity, so cells and rows keep their own placement. */
@@ -607,6 +671,18 @@
     --pattern-cell-step: var(--pattern-size);
     --pattern-cell-justify: end;
     justify-self: end;
+  }
+
+  /* $columns sets the width of a cell, as it does with any $justify, so a
+     stretched cell with columns keeps its width in a pattern row too. */
+  &:where(.ui-pattern-cell--justify-stretch:not(.ui-pattern-cell--columns)) {
+    --pattern-cell-step: var(--pattern-size);
+    --pattern-cell-justify: stretch;
+    justify-self: start;
+    /* A minimum width fills the row of the grid, which is whole modules minus
+       one gutter, so the cell stays on the modules, also without calc-size().
+       In a pattern row, it fills a line of the row. */
+    min-width: 100%;
   }
 
   &:where(.ui-pattern-cell--columns) {

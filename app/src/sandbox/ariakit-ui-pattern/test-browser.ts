@@ -41,4 +41,28 @@ withCaptures(import.meta.dirname, async ({ test }) => {
       },
     );
   });
+
+  // On a right-to-left page, a grid with $center={false} starts at the right
+  // edge, and a stretched cell still fills its row.
+  test("starts the grid of cells at the right edge on a right-to-left page @visual", async ({
+    page,
+    q,
+    visual,
+  }) => {
+    await forEachColorSchemeOf(
+      page,
+      ["Cells from the start edge"],
+      async (colorScheme) => {
+        await page.evaluate(() => {
+          document.documentElement.dir = "rtl";
+        });
+        await captureInView({
+          visual,
+          box: q.article("Cells from the start edge"),
+          colorScheme,
+          item: "ariakit-ui-pattern/rtl/cells-from-the-start-edge",
+        });
+      },
+    );
+  });
 });

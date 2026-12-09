@@ -9,6 +9,10 @@
  * SPDX-License-Identifier: UNLICENSED
  */
 import { Heading } from "@ariakit/ui/components/heading.ariakit.react";
+import {
+  Pattern,
+  PatternCell,
+} from "@ariakit/ui/components/pattern.ariakit.react";
 import { Prose } from "@ariakit/ui/components/prose.ariakit.react";
 import { AppBreadcrumb } from "#app/components/app-breadcrumb.react.tsx";
 import type { AppTrail } from "#app/lib/trail.ts";
@@ -17,17 +21,56 @@ interface Props {
   title: string;
   /** The trail above the title. */
   trail?: AppTrail;
+  /**
+   * Puts the trail, the title, and the description in cells on graph paper
+   * that fills the intro from its start and top edges.
+   */
+  pattern?: boolean;
 }
 
-const { title, trail } = Astro.props;
+const { title, trail, pattern } = Astro.props;
 ---
 
-{/* The trail stays outside the Prose, which adds space above a heading that
-    follows other content. */}
-<div class="flex min-w-0 flex-col gap-2">
-  {trail && <AppBreadcrumb {trail} />}
-  <Prose>
-    <Heading>{title}</Heading>
-    <slot />
-  </Prose>
-</div>
+{
+  pattern ? (
+    // The cells start one side room of a cell before the content column and
+    // end one after it, so their text lines up with the body at any width, and
+    // the tiles line up with the cells. The padding takes the pattern past the
+    // start and the top of the intro, which clips it. A percentage fade would
+    // follow that padding, so the fade size is a length from the bottom and
+    // end edges. Print doesn't clip the intro, so there the pattern hides and
+    // the box ends inside the intro.
+    <Pattern
+      $kind="graph"
+      $center={false}
+      $fade="bottom-end"
+      $fadeSize={40}
+      cells
+      className="-ms-[calc(100vw+--spacing(4))] -me-4 -mt-[100vh] ps-[100vw] pt-[100vh] pb-8 print:me-0 print:before:hidden"
+    >
+      {trail && (
+        <PatternCell $justify="start">
+          <AppBreadcrumb {trail} />
+        </PatternCell>
+      )}
+      <PatternCell $justify="start" $py={2}>
+        <Heading>{title}</Heading>
+      </PatternCell>
+      <PatternCell $justify="stretch" $py={2}>
+        <Prose>
+          <slot />
+        </Prose>
+      </PatternCell>
+    </Pattern>
+  ) : (
+    // The trail stays outside the Prose, which adds space above a heading that
+    // follows other content.
+    <div class="flex min-w-0 flex-col gap-2">
+      {trail && <AppBreadcrumb {trail} />}
+      <Prose>
+        <Heading>{title}</Heading>
+        <slot />
+      </Prose>
+    </div>
+  )
+}
