@@ -23,9 +23,15 @@
   initial-value: 0px;
 }
 
-/* The side padding at the edges of the rows, which `$gutter` sets. It resolves
-   in the table's font like the cell padding. */
-@property --table-gutter {
+/* The side padding at the start and at the end of the rows. They resolve in the
+   table's font like the cell padding. */
+@property --table-gutter-s {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
+
+@property --table-gutter-e {
   syntax: "<length>";
   inherits: true;
   initial-value: 0px;
@@ -57,12 +63,15 @@
      Only cells receive padding; `!` clears the table frame padding. */
   --table-py: var(--py);
   --table-px: var(--px);
-  /* The style attribute of `$gutter` replaces this default. In a container
-     that covers the padding of a frame, the gutter is the padding that it
-     covers, so the text at the edges lines up with the content of that frame.
-     Otherwise, sign() gives 0, and the gutter is the side padding of the
-     cells. */
-  --table-gutter: calc(var(--table-cover-gutter, 0px) + var(--table-px) * (1 - sign(var(--table-cover-gutter, 0px))));
+  /* The style attribute of `$gutter` replaces this reset and sets both edges.
+     The reset keeps a nested table from reading the `$gutter` of the table
+     around it. Without `$gutter`, an edge takes the gutter of a covering
+     container at that edge. When that gutter is 0, such as outside a covering
+     container or when nothing is left of the padding of the frame, sign()
+     gives 0, and the edge takes the side padding of the cells. */
+  --table-gutter: initial;
+  --table-gutter-s: var(--table-gutter, calc(var(--table-cover-gutter-s, 0px) + var(--table-px) * (1 - sign(var(--table-cover-gutter-s, 0px)))));
+  --table-gutter-e: var(--table-gutter, calc(var(--table-cover-gutter-e, 0px) + var(--table-px) * (1 - sign(var(--table-cover-gutter-e, 0px)))));
   --table-size: 1em;
   --table-lh: 1lh;
   padding: 0 !important;
@@ -90,28 +99,32 @@
      edges are visible and the head takes its tint. The reset keeps a nested
      table from reading the flag of the table around it. */
   --table-edges: 0;
-  /* The padding that a covering container covers. The reset keeps a nested
-     table from reading the gutter of the table around it. */
-  --table-cover-gutter: 0px;
+  /* The gutters of a covering container. The reset keeps a nested table from
+     reading the gutters of the table around it. */
+  --table-cover-gutter-s: 0px;
+  --table-cover-gutter-e: 0px;
 
   &:where(.ui-table-container--edges) {
     --table-edges: 1;
   }
 
   &:where(.ak-frame-cover) {
-    /* Cover moves the container out past the content of the frame by its
-       negative margin, which doesn't inherit, so the container reads it. The
-       outer border that the container draws at the start takes part of that
-       length, and the rest is the padding that it covers. In a frame without
-       padding, nothing is left, and max() keeps a margin from making it less
-       than zero. */
-    --table-cover-gutter: max(0px, calc(var(--ak-frame-margin) * -1 - var(--table-border-s, 0) * 1px));
+    /* Cover sets the margin of the container to the padding of the frame,
+       negated, plus any `$m`. The margin doesn't inherit, so the container
+       reads it here and takes out the outer border that it draws at each
+       edge. The rest is the gutter at that edge, so the text lines up with the
+       content of the frame. Like the padding that cover gives a frame, it
+       stays at an edge where the container doesn't reach out, such as between
+       the frames of a horizontal frame. max() keeps `$m` or a border from
+       making it less than zero. */
+    --table-cover-gutter-s: max(0px, calc(var(--ak-frame-margin) * -1 - var(--table-border-s, 0) * 1px));
+    --table-cover-gutter-e: max(0px, calc(var(--ak-frame-margin) * -1 - var(--table-border-e, 0) * 1px));
   }
 }
 
 @utility ui-table-caption {
   /* The caption text starts where the text of the first column starts. */
-  padding-inline: var(--table-gutter);
+  padding-inline: var(--table-gutter-s) var(--table-gutter-e);
   padding-block: var(--table-py);
   text-align: start;
   /* The caption owns the line after it, like a row, so the line matches the
@@ -264,13 +277,13 @@
   border-image-slice: var(--table-row-line-bs, 0) var(--table-cell-line-e, 0) var(--table-row-line-be, 0) var(--table-cell-line-s, 0);
 
   @variant first {
-    --table-ps: var(--table-gutter);
+    --table-ps: var(--table-gutter-s);
     border-start-start-radius: var(--table-row-radius-bs);
     border-end-start-radius: var(--table-row-radius-be);
   }
 
   @variant last {
-    --table-pe: var(--table-gutter);
+    --table-pe: var(--table-gutter-e);
     --table-cell-line-e: 0;
     border-start-end-radius: var(--table-row-radius-bs);
     border-end-end-radius: var(--table-row-radius-be);

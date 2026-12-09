@@ -196,15 +196,16 @@ export const table = cv({
      * Numbers scale the spacing token and round to a whole pixel. The caption
      * and the slots, frames, and sort buttons in the edge cells follow it.
      * Defaults to the side padding of the other cells. In a container with
-     * `$cover`, it defaults to the padding that the container covers, so the
-     * text lines up with the other content of the frame. In a frame without
-     * padding, it stays the side padding of the cells. The table container, the
-     * scroller, and a cell with `$truncate` clip what reaches past their edges.
-     * A slot in an edge cell also moves into the gutter. So with `"none"` or a
-     * small gutter, the table cuts off the outer focus ring of an edge control,
-     * such as a checkbox in the first column. For a table with controls in its
-     * edge columns, keep the default gutter, or use a gutter with room for the
-     * ring.
+     * `$cover`, it defaults to the padding of the frame that the container
+     * covers, less the margin of the container and the outer border that it
+     * draws at each edge, so the text lines up with the other content of the
+     * frame. When nothing is left, such as in a frame without padding, it stays
+     * the side padding of the cells. The table container, the scroller, and a
+     * cell with `$truncate` clip what reaches past their edges. A slot in an
+     * edge cell also moves into the gutter. So with `"none"` or a small gutter,
+     * the table cuts off the outer focus ring of an edge control, such as a
+     * checkbox in the first column. For a table with controls in its edge
+     * columns, keep the default gutter, or use a gutter with room for the ring.
      */
     $gutter(value?: "none" | (string & {}) | number) {
       if (value == null) return;

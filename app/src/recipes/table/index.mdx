@@ -69,7 +69,7 @@ A cell takes the text variants of `Text`, such as `$ink`, `$weight`, `$size`, `$
 </Table>
 ```
 
-A table can fill a card with `container={{ $cover: true }}`. The container then covers the padding of the card, and the gutter defaults to the padding that it covers, so the text at the edges lines up with the other content of the card. In a card without padding, the gutter stays the side padding of the cells.
+A table can fill a card with `container={{ $cover: true }}`. The container then covers the padding of the card, and the gutter defaults to that padding, less any margin or outer border of the container, so the text at the edges lines up with the other content of the card. In a card without padding, the gutter stays the side padding of the cells.
 
 ```tsx
 <Frame $layer $rounded="xl" $p={4} $border>
