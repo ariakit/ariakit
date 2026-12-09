@@ -105,7 +105,12 @@
       "allowedVersions": "/^24\\./"
     },
     {
-      "matchPackageNames": ["lefthook", "vite", "/^@vitejs/"],
+      "matchPackageNames": [
+        "@fontsource-variable/inter",
+        "lefthook",
+        "vite",
+        "/^@vitejs/"
+      ],
       "matchUpdateTypes": ["minor", "patch"],
       "automerge": true,
       "automergeType": "pr",
