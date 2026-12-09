@@ -1,0 +1,26 @@
+---
+/**
+ * @license
+ * Copyright 2025-present Ariakit FZ-LLC. All Rights Reserved.
+ *
+ * This software is proprietary. See the license.md file in the root of this
+ * package for licensing terms.
+ *
+ * SPDX-License-Identifier: UNLICENSED
+ */
+// Loads the Inter font faces and preloads the Latin subset. Render it in the
+// head of a page. Without the preload, the browser finds the font file only
+// during the first layout, and when the file arrives, the swap causes a second
+// full style and layout pass. The preload URL must be the same file that the
+// Latin @font-face loads, or the browser downloads the font twice.
+import "@fontsource-variable/inter";
+import interLatinUrl from "@fontsource-variable/inter/files/inter-latin-wght-normal.woff2?url";
+---
+
+<link
+  rel="preload"
+  as="font"
+  type="font/woff2"
+  href={interLatinUrl}
+  crossorigin
+/>

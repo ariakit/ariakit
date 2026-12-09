@@ -9,7 +9,6 @@
  * SPDX-License-Identifier: UNLICENSED
  */
 import "#app/styles/global.css";
-import "@fontsource-variable/inter";
 import {
   Button,
   ButtonLabel,
@@ -31,6 +30,7 @@ import {
   ShellSidebarFooter,
   ShellSidebarHeader,
 } from "@ariakit/ui/components/shell.ariakit.react";
+import InterFont from "#app/components/inter-font.astro";
 import Meta from "#app/components/meta.astro";
 import PanelScript from "#app/components/panel-script.astro";
 import {
@@ -283,6 +283,7 @@ const drawerNavigation = navigation.map((group) => ({
 <html lang="en" transition:animate="none">
   <head>
     <slot name="meta"><Meta {title} /></slot>
+    <InterFont />
     <ClientRouter />
     <ThemeScript />
     <script is:inline>
