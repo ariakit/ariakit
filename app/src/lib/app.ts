@@ -42,8 +42,8 @@ export interface AppLink {
   /** The icon before the link label, such as `square-check`. */
   icon?: RecipeIcon;
   /**
-   * The examples of the page, in page order. A card shows them while the mouse
-   * pointer rests on the link.
+   * The examples of the page, in page order, which an `AppNavigationCard` shows
+   * while the mouse pointer rests on the link.
    */
   examples?: AppLinkExample[];
 }
@@ -118,8 +118,6 @@ export function isAppTocData(value: unknown): value is AppTocData {
 export interface AppExample {
   previewId: string;
   title: string;
-  /** Whether the preview fills a whole page, such as an app shell. */
-  fullscreen?: boolean;
 }
 
 /**

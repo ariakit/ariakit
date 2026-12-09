@@ -7,11 +7,6 @@
  *
  * SPDX-License-Identifier: UNLICENSED
  */
-import * as ak from "@ariakit/react";
-import {
-  HovercardAnchor,
-  HovercardProvider,
-} from "@ariakit/ui/components/hovercard.ariakit.react";
 import {
   Nav,
   NavDisclosure,
@@ -24,7 +19,6 @@ import {
   NavSlot,
 } from "@ariakit/ui/components/nav.ariakit.react";
 import { useId, useState } from "react";
-import { AppNavigationCard } from "#app/components/app-navigation-card.react.tsx";
 import type { AppLink, AppNavigationGroup } from "#app/lib/app.ts";
 import { isCurrentLink } from "#app/lib/app.ts";
 import { recipeCategories } from "#app/lib/recipe-categories.ts";
@@ -81,9 +75,7 @@ export interface AppNavigationProps {
  * The site's navigation links, with each group in a disclosure by default. Only
  * one group opens at a time, starting with the group of the current page.
  * Render it inside a labelled navigation landmark, such as a `ShellSidebar`
- * rendered as `nav`. When the mouse pointer rests on a link with `examples`, a
- * card next to it shows them. The links share the card, which slides from one
- * link to the next.
+ * rendered as `nav`.
  */
 export function AppNavigation({
   groups: groupsProp,
@@ -108,10 +100,7 @@ export function AppNavigation({
     setLastCurrentLabel(currentLabel);
     setOpenLabel(currentLabel ?? groups[0]?.label);
   }
-  const cardLinks = groups
-    .flatMap((group) => group.links)
-    .filter((link) => !!link.examples?.length);
-  const nav = (
+  return (
     <Nav
       list={false}
       // Astro renders the surrounding sidebar, which is already the navigation
@@ -156,18 +145,6 @@ export function AppNavigation({
         </NavDisclosureGroup>
       )}
     </Nav>
-  );
-  if (!cardLinks.length) {
-    return nav;
-  }
-  return (
-    // The card opens beside the sidebar, centered on the link. It shows after
-    // half the default timeout of a hovercard, and hides a little sooner than a
-    // hovercard does by default.
-    <HovercardProvider placement="right" showTimeout={250} hideTimeout={300}>
-      {nav}
-      <AppNavigationCard links={cardLinks} />
-    </HovercardProvider>
   );
 }
 
@@ -258,28 +235,12 @@ interface AppNavigationLinkProps {
 
 function AppNavigationLink({ link }: AppNavigationLinkProps) {
   const countId = useId();
-  // A link with examples opens the card. A scroll of the sidebar that brings
-  // the link under a resting mouse pointer counts as hovering it, so the card
-  // follows the pointer while the links scroll. A click on the link hides the
-  // card, since the page of the link loads next.
-  const anchor = link.examples?.length ? (
-    <HovercardAnchor hoverOnScroll hideOnClick />
-  ) : undefined;
-  // The link of the card looks hovered while the pointer moves onto the card.
-  // Links outside a card provider, such as in the drawer, have no store.
-  const store = ak.useHovercardContext();
-  const showsCard = ak.useStoreState(store, (state) => {
-    if (!state?.open) return false;
-    return state.anchorElement?.getAttribute("href") === link.href;
-  });
   const Icon = link.icon ? recipeIcons[link.icon] : undefined;
   return (
     <NavLink
       href={link.href}
       aria-current={link.current ? "page" : undefined}
       aria-describedby={link.count != null ? countId : undefined}
-      render={anchor}
-      $hovered={showsCard}
     >
       {Icon && (
         <NavSlot>

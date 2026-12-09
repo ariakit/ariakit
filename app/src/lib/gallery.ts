@@ -9,7 +9,6 @@
  */
 import { getEntry, render } from "astro:content";
 import type { AppExample } from "./app.ts";
-import { getGalleryIds } from "./app.ts";
 import type { ComponentRecipeEntry, PreviewOwnerEntry } from "./content.ts";
 import type { Framework } from "./schemas.ts";
 
@@ -34,33 +33,14 @@ export async function getGalleryExamples(
   return previews.flatMap((preview): AppExample[] => {
     if (!preview) return [];
     if (!preview.data.frameworks.includes(framework)) return [];
-    return [
-      {
-        previewId: preview.id,
-        title: preview.data.title,
-        fullscreen: preview.data.fullscreen,
-      },
-    ];
+    return [{ previewId: preview.id, title: preview.data.title }];
   });
 }
 
-/** An example of an entry, with its place in the gallery of its page. */
-export interface EntryExample extends AppExample {
-  /** The URL of the example in the gallery of its page. */
-  href: string;
-}
-
-// The site navigation lists the examples of every entry on each page, so
+// The site navigation counts the examples of every entry on each page, so
 // production builds read each gallery once. Development reads stay uncached, so
 // gallery edits show up.
-const entryGalleryCache = new Map<string, Promise<EntryExample[]>>();
-
-function getEntryPage(entry: PreviewOwnerEntry) {
-  if (entry.collection === "recipes") {
-    return getEntry("recipes", entry.id);
-  }
-  return getEntry("components", entry.id);
-}
+const entryGalleryCache = new Map<string, Promise<AppExample[]>>();
 
 /** Returns the examples of the page gallery of an entry, in page order. */
 function getEntryGalleryExamples(
@@ -74,28 +54,11 @@ function getEntryGalleryExamples(
   if (cached) {
     return cached;
   }
-  const read = async (): Promise<EntryExample[]> => {
-    const [gallery, page] = await Promise.all([
-      getEntry("galleries", galleryId),
-      getEntryPage(entry),
-    ]);
+  const read = async (): Promise<AppExample[]> => {
+    const gallery = await getEntry("galleries", galleryId);
     if (!gallery) return [];
-    const [{ remarkPluginFrontmatter }, headings] = await Promise.all([
-      render(gallery),
-      page ? render(page).then((rendered) => rendered.headings) : [],
-    ]);
-    const examples = await getGalleryExamples(
-      remarkPluginFrontmatter,
-      framework,
-    );
-    // The cards take their ids from the headings of their page, as the layout
-    // gives them.
-    const { exampleIds } = getGalleryIds(headings, examples);
-    const pageHref = `/${framework}/${entry.collection}/${entry.id}/`;
-    return examples.map((example) => {
-      const id = exampleIds.get(example.previewId);
-      return { ...example, href: id ? `${pageHref}#${id}` : pageHref };
-    });
+    const { remarkPluginFrontmatter } = await render(gallery);
+    return getGalleryExamples(remarkPluginFrontmatter, framework);
   };
   const examples = read();
   if (import.meta.env.PROD) {

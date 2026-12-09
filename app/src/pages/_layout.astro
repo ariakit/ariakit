@@ -212,12 +212,6 @@ const getEntryLinks = async (type: EntrySection) => {
         category: recipe?.category,
         icon: recipe?.icon,
         count: examples.length,
-        examples: examples.map((example) => ({
-          title: example.title,
-          href: example.href,
-          previewHref: `/${navigationFramework}/previews/${example.previewId}/`,
-          fullscreen: example.fullscreen,
-        })),
       };
     }),
   );
@@ -268,12 +262,6 @@ const navigation = await getNavigation();
 // The Styles navigation is short, so it shows all its groups at once.
 const collapsibleNavigation = section !== "styles";
 const hasSidebar = sidebar && navigation.length > 0;
-// Only the sidebar shows the example card, so the drawer links leave out the
-// examples, which would only add to the page size.
-const drawerNavigation = navigation.map((group) => ({
-  ...group,
-  links: group.links.map(({ examples: _examples, ...link }) => link),
-}));
 ---
 
 <!doctype html>
@@ -563,7 +551,7 @@ const drawerNavigation = navigation.map((group) => ({
               client:load
               transition:persist={`drawer-navigation-${section ?? "site"}`}
               links={drawerSections}
-              groups={drawerNavigation}
+              groups={navigation}
               collapsible={collapsibleNavigation}
               {pathname}
             />
