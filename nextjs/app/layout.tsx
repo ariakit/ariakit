@@ -1,12 +1,10 @@
+// Loads the same Inter font faces as the Astro app, which declare the "Inter
+// Variable" family that the Ariakit UI sans font asks for.
+import "@fontsource-variable/inter";
+import interLatinUrl from "@fontsource-variable/inter/files/inter-latin-wght-normal.woff2";
 import type { Metadata } from "next";
-import { Inter } from "next/font/google";
 import { previewEmbedScript } from "../../app/src/lib/preview-embed-script.ts";
 import "./globals.css";
-
-const inter = Inter({
-  variable: "--font-inter",
-  subsets: ["latin"],
-});
 
 export const metadata: Metadata = {
   title: "Ariakit Next.js previews",
@@ -25,8 +23,18 @@ export default function RootLayout({
         {/* Runs before hydration, so focus calls on mount already respect an
             inactive preview card. */}
         <script dangerouslySetInnerHTML={{ __html: previewEmbedScript }} />
+        {/* Preloads the Latin Inter file, like the Astro preview page. The
+            import resolves to the same file that the Latin @font-face loads,
+            so the browser downloads it once. */}
+        <link
+          rel="preload"
+          as="font"
+          type="font/woff2"
+          href={interLatinUrl}
+          crossOrigin=""
+        />
       </head>
-      <body className={inter.variable}>
+      <body>
         {/* Centers the page in the viewport, like the Astro preview page, so
             the examples don't center themselves. The preview embed script fits
             the preview card frame to the content of this element. The padding

@@ -641,6 +641,9 @@ importers:
       '@ariakit/ui':
         specifier: workspace:*
         version: link:../packages/ariakit-ui
+      '@fontsource-variable/inter':
+        specifier: 5.3.1
+        version: 5.3.1
       next:
         specifier: 16.5.0
         version: 16.5.0(@babel/core@7.29.0(supports-color@10.2.2))(@playwright/test@1.65.2)(@types/node@24.19.4)(babel-plugin-react-compiler@1.0.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
