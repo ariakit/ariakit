@@ -365,6 +365,39 @@ export default function PatternExamples() {
       </Example>
 
       <Example
+        title="Stretched cards with columns"
+        description='Cells with $columns keep their width in a PatternRow, also with $justify="stretch", so cards that share the props of a stretched cell stay side by side.'
+        wide
+        stretch
+        code={`
+          <Pattern $kind="grid" cells>
+            <PatternRow render={<ul />}>
+              <PatternCell $columns={6} $justify="stretch" render={<li />}>
+                Free
+              </PatternCell>
+              …
+            </PatternRow>
+          </Pattern>
+        `}
+      >
+        <Pattern $kind="grid" $size={6} cells className="py-6">
+          <PatternRow render={<ul aria-label="Stretched plans" />}>
+            {evenPlans.map((plan) => (
+              <PatternCell
+                key={plan}
+                $columns={6}
+                $justify="stretch"
+                $py={3}
+                render={<li />}
+              >
+                {plan}
+              </PatternCell>
+            ))}
+          </PatternRow>
+        </Pattern>
+      </Example>
+
+      <Example
         title="Long text in a row"
         description="Cells in a PatternRow are never wider than the row, so long text wraps, also in a browser without calc-size(), where the cells hug their content."
         stretch

@@ -673,7 +673,9 @@
     justify-self: end;
   }
 
-  &:where(.ui-pattern-cell--justify-stretch) {
+  /* $columns sets the width of a cell, as it does with any $justify, so a
+     stretched cell with columns keeps its width in a pattern row too. */
+  &:where(.ui-pattern-cell--justify-stretch:not(.ui-pattern-cell--columns)) {
     --pattern-cell-step: var(--pattern-size);
     --pattern-cell-justify: stretch;
     justify-self: start;
