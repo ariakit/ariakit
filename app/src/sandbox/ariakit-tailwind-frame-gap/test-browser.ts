@@ -33,6 +33,10 @@ withFramework(import.meta.dirname, async ({ test }) => {
     expect(await getGaps(q.group("Nested frame"))).toEqual([0, 0]);
   });
 
+  test("publishes the gap of an element that isn't a frame", async ({ q }) => {
+    expect(await getGaps(q.group("Gap without a frame"))).toEqual([8, 8]);
+  });
+
   test("publishes 0px for a gap that isn't a length", async ({ q }) => {
     expect(await getGaps(q.group("Unitless zero"))).toEqual([0, 0]);
     expect(await getGaps(q.group("Percentage"))).toEqual([0, 0]);

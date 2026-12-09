@@ -94,6 +94,11 @@ export default function FrameGapExamples() {
         `}
       >
         <TextStyles aria-label="Wide gap" $gap={4} />
+        <TextStyles
+          aria-label="Gap class"
+          $gap="unset"
+          className="ak-frame-gap-4"
+        />
       </Example>
       <Example
         title="Small group in larger text"
@@ -119,6 +124,26 @@ export default function FrameGapExamples() {
       >
         <Frame $gap={6} className="grid">
           <TextStyles aria-label="Unset gap" $gap="unset" />
+        </Frame>
+      </Example>
+      <Example
+        title="Group that isn't a frame in a frame with a gap"
+        description='A group with $frame={false} still publishes its own gap, or 0px with $gap="unset", so its buttons take the pointer only in that gap.'
+        code={`
+          <Frame $gap={6} className="grid">
+            <ButtonGroup $frame={false} $gap="md" $border>…</ButtonGroup>
+            <ButtonGroup $frame={false} $gap="unset" className="gap-2">…</ButtonGroup>
+          </Frame>
+        `}
+      >
+        <Frame $gap={6} className="grid">
+          <TextStyles aria-label="No frame" $frame={false} $gap="md" />
+          <TextStyles
+            aria-label="No frame or gap"
+            $frame={false}
+            $gap="unset"
+            className="gap-2"
+          />
         </Frame>
       </Example>
     </ExampleGrid>

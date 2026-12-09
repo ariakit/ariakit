@@ -845,9 +845,9 @@ const frameVars = {
     inherits: true,
     initial: "0px",
   }),
-  // Each frame sets its own gap, 0px without ak-frame-gap-*, so a nested frame
-  // never reads the gap of a frame around it. Elements inside a frame that are
-  // not frames read the gap of the nearest frame.
+  // ak-frame-gap-* sets it, and a frame without it sets 0px, so a nested frame
+  // never reads the gap of a frame around it. Other elements read the gap of
+  // the nearest frame or element with ak-frame-gap-*.
   frameGap: ak.prop.len("frame-gap", { inherits: true, initial: "0px" }),
   frameMargin: ak.prop.len("frame-margin", { initial: "0px" }),
   frameBorder: ak.prop.len("frame-border", { initial: "0px" }),
@@ -3738,8 +3738,10 @@ utility(
   "frame-gap-*",
   set(inputs.frameGap, fn.value(spacing, "[*]")),
   set(inputs.frameGap, fn.spacing(fn.value("number"))),
-  // Only frames with a gap compute the length.
+  // Only elements with a gap compute the length. They publish it also when
+  // they aren't frames, such as a group with its frame turned off.
   set(inputs.frameGapLength, getFrameLength(fn.var(inputs.frameGap))),
+  set(vars.frameGap, inputs.frameGapLength),
   base(set.gap(fn.var(inputs.frameGap))),
 );
 

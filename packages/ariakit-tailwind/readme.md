@@ -1032,7 +1032,7 @@ Sharing a name between radius and spacing tokens lets one modifier set both valu
 
 ### Gap
 
-`ak-frame-gap-*` sets the gap between the children of a flex or grid frame. Each frame publishes its gap as `--ak-frame-gap`. A frame without `ak-frame-gap-*` publishes `0px`, so a nested frame doesn't read the gap of a frame around it. An element inside a frame that isn't a frame reads the gap of the nearest frame.
+`ak-frame-gap-*` sets the gap between the children of a flex or grid frame and publishes it as `--ak-frame-gap`, also on an element that isn't a frame. A frame without `ak-frame-gap-*` publishes `0px`, so a nested frame doesn't read the gap of a frame around it. Other elements read the gap of the nearest frame or element with `ak-frame-gap-*`.
 
 ```html
 <div class="ak-frame ak-frame-xl/2 ak-frame-gap-2 flex flex-col">

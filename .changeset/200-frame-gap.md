@@ -4,7 +4,7 @@
 
 Frame gap with `ak-frame-gap-*`
 
-`ak-frame-gap-*` sets the gap between the children of a flex or grid frame. It takes the same values as `ak-frame-p-*`. Each frame publishes its gap as `--ak-frame-gap`, so other rules can read it. A frame without `ak-frame-gap-*` publishes `0px`, so a nested frame doesn't read the gap of a frame around it, and an element inside a frame that isn't a frame reads the gap of the nearest frame.
+`ak-frame-gap-*` sets the gap between the children of a flex or grid frame. It takes the same values as `ak-frame-p-*`. It publishes the gap as `--ak-frame-gap`, so other rules can read it. A frame without `ak-frame-gap-*` publishes `0px`, so a nested frame doesn't read the gap of a frame around it, and other elements read the gap of the nearest frame or element with `ak-frame-gap-*`.
 
 ```html
 <div class="ak-frame ak-frame-xl/2 ak-frame-gap-2 flex">

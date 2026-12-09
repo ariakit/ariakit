@@ -1742,6 +1742,7 @@
   --_ak-frame-gap: --value(--spacing-*, [*]);
   --_ak-frame-gap: --spacing(--value(number));
   --_ak-frame-gap-length: calc(var(--_ak-frame-gap) + 0lh);
+  --ak-frame-gap: var(--_ak-frame-gap-length);
   @layer ak {
     gap: var(--_ak-frame-gap);
   }

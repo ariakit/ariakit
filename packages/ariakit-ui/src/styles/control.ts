@@ -698,6 +698,11 @@ export const controlGroup = cv({
      * a click there reaches it.
      */
     $gap(value?: ControlGroupGapStep | GapValue) {
+      // Hit areas read the gap that the group publishes. A group with its frame
+      // turned off doesn't reset it, so it would read the gap of a frame around
+      // it. The zero has no specificity, so a gap class on the group still
+      // publishes its own gap.
+      if (value === "unset") return "ui-base:[--ak-frame-gap:0px]";
       if (isControlGroupGapStep(value)) return controlGroupGapSteps[value];
       return getFrameGapClass(value);
     },

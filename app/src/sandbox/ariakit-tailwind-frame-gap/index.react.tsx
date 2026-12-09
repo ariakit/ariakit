@@ -79,6 +79,11 @@ export default function Example() {
             label="Nested frame"
             className="ak-frame ak-frame-p-2 gap-(--ak-frame-gap)"
           />
+          {/* Not a frame, but it publishes its own gap. */}
+          <Row
+            label="Gap without a frame"
+            className="ak-frame-gap-2 gap-(--ak-frame-gap)"
+          />
           {/* A gap that isn't a length publishes 0px too. */}
           <Row
             label="Unitless zero"
