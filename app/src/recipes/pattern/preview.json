@@ -1,4 +1,4 @@
 {
   "title": "Pattern",
-  "description": "Baseline decorative pattern: a hero section rendered by Pattern with a grid that fades out from the center through $fade=\"radial\", and a heading and summary wrapped in PatternHalo, so a soft patch of the surface color keeps the pattern off the letters. Start here for a section with a pattern behind its content before reaching for a specific kind, fade, or custom tile."
+  "description": "Baseline decorative pattern: a hero section rendered by Pattern with the cells prop, where the heading, the summary, and the button each sit in a PatternCell that rounds its size up to whole squares, so the lines of a grid that fades out from the center through $fade=\"radial\" run between them, and $space leaves an empty square before the button. Start here for a section with a pattern behind its content before reaching for a specific kind, fade, surface, or custom tile."
 }

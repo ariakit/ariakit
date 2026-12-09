@@ -57,9 +57,14 @@ export default function Example() {
           <Button>Read the guide</Button>
         </div>
       </PatternCell>
-      <PatternRow $space={2} render={<ul />}>
+      {/* Each stat is eight columns, an even number, so a wrapped line of
+          stats centers on the modules too. */}
+      <PatternRow $space={2} render={<ul />} className="justify-center">
         {stats.map((stat) => (
-          <PatternCell key={stat.label} render={<li />}>
+          // Eight columns fit the widest stat and make an even row of 24
+          // modules, so the stats share one width and the row centers on the
+          // grid.
+          <PatternCell key={stat.label} $columns={8} render={<li />}>
             <strong className="block text-2xl font-semibold">
               {stat.value}
             </strong>

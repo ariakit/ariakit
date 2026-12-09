@@ -4,7 +4,7 @@ import {
 } from "@ariakit/ui/components/heading.ariakit.react";
 import {
   Pattern,
-  PatternHalo,
+  PatternCell,
 } from "@ariakit/ui/components/pattern.ariakit.react";
 import { Text } from "@ariakit/ui/components/text.ariakit.react";
 import type { PointerEvent } from "react";
@@ -28,25 +28,28 @@ export default function Example() {
     <Pattern
       $kind="grid"
       $size={6}
-      $opacity={30}
+      $opacity={20}
       $fade="radial"
       $fadeSize={40}
       $fadeAt="var(--spotlight-x, 50%) var(--spotlight-y, 50%)"
+      cells
       render={<section aria-labelledby="spotlight-title" />}
       onPointerMove={moveSpotlight}
       onPointerLeave={resetSpotlight}
-      className="grid w-2xl max-w-full justify-items-center gap-3 px-6 py-20 text-center"
+      className="w-2xl max-w-full px-6 py-16 text-center"
     >
-      <HeadingLevel level={2}>
-        <Heading id="spotlight-title" $level={2}>
-          <PatternHalo>Built for every screen</PatternHalo>
-        </Heading>
-      </HeadingLevel>
-      <Text render={<p />} $ink={70} className="max-w-sm">
-        <PatternHalo>
+      <PatternCell>
+        <HeadingLevel level={2}>
+          <Heading id="spotlight-title" $level={2}>
+            Built for every screen
+          </Heading>
+        </HeadingLevel>
+      </PatternCell>
+      <PatternCell>
+        <Text render={<p />} $ink={70} className="max-w-sm text-balance">
           Move the pointer over this section to light up the grid around it.
-        </PatternHalo>
-      </Text>
+        </Text>
+      </PatternCell>
     </Pattern>
   );
 }

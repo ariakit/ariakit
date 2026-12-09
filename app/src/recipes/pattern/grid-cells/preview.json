@@ -1,4 +1,4 @@
 {
-  "title": "Content Snapped to Grid Cells",
-  "description": "Hero section where Pattern with the cells prop lays out PatternCell and PatternRow elements on a grid of modules, so each block rounds its width and height up to whole squares and the grid lines run between the blocks at any width. $surface paints a gradient that the cells repaint over the lines, lined up with the section, and $space leaves empty modules before the buttons and the row of stats. Use it for a hero, a feature list, or stats where the lines of the pattern frame the content; the root Pattern instead clears the lines behind text with PatternHalo."
+  "title": "Cell Rows over a Gradient Surface",
+  "description": "Hero section where Pattern with the cells prop paints a gradient through $surface, which each PatternCell repaints over the lines, lined up with the section, and a PatternRow puts three stats side by side with the same $columns, so they share one width, center on the grid with a line between them, and wrap on a narrow grid. $space leaves empty squares before the buttons and the row. Use it for cells over a gradient or a photo, or for stats and cards of equal width; the root Pattern shows the same cells over a flat surface."
 }
