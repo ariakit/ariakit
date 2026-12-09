@@ -86,12 +86,14 @@ function renderPartCell(recipe: BarPartRecipe, props: ShellPartProps) {
  * </Shell>
  * @example
  * // The breadcrumb scrolls when the start shrinks, so the end stays in view.
- * <ShellHeader>
- *   <ShellStart $shrink>
- *     <Breadcrumb aria-label="Breadcrumb" $scroll>…</Breadcrumb>
- *   </ShellStart>
- *   <ShellEnd>…</ShellEnd>
- * </ShellHeader>
+ * <Shell>
+ *   <ShellHeader>
+ *     <ShellStart $shrink>
+ *       <Breadcrumb aria-label="Breadcrumb" $scroll>…</Breadcrumb>
+ *     </ShellStart>
+ *     <ShellEnd>…</ShellEnd>
+ *   </ShellHeader>
+ * </Shell>
  */
 export function ShellStart(props: ShellPartProps) {
   return renderPartCell(shellStart, props);
