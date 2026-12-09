@@ -3,9 +3,10 @@ import { expect } from "@playwright/test";
 import { PNG } from "pngjs";
 import { withFramework } from "#app/test-utils/preview.ts";
 
-// A cell rounds its size to whole modules with calc-size(), which Chrome and
-// Safari support. In Firefox, cells hug their content, so these tests run only
-// in Chrome and Safari.
+// A cell rounds its size to whole modules with calc-size(). Chrome has it, and
+// so does the WebKit build of the Safari project, though Safari releases don't
+// have it yet. Without it, as in Firefox, cells hug their content, so these
+// tests run only in Chrome and Safari.
 
 // The lines are too faint for the threshold of a visual diff, and a cell can
 // leave the modules while its text stays in place, so screenshots can't show

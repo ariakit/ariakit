@@ -1,9 +1,10 @@
 import type { Locator } from "@playwright/test";
 import { withFramework } from "#app/test-utils/preview.ts";
 
-// Cells round their size with calc-size(), which Chrome and Safari support. In
-// Firefox, cells hug their content, so these tests run only in Chrome and
-// Safari.
+// Cells round their size with calc-size(). Chrome has it, and so does the
+// WebKit build of the Safari project, though Safari releases don't have it yet.
+// Without it, as in Firefox, cells hug their content, so these tests run only
+// in Chrome and Safari.
 
 // The module and the gutter of the pattern around an element, and the box of
 // its grid of cells. Neither has an accessible state, so they're read from the

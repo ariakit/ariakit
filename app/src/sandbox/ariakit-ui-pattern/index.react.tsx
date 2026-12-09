@@ -35,6 +35,12 @@ const framedPattern = cv({
 
 const box = "h-24 w-full rounded-lg";
 
+// The width and height of the image set the tile when $size is "auto". The
+// image is a mask, so only its opaque pixels matter.
+const plusTile = `url("data:image/svg+xml,${encodeURIComponent(
+  `<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20"><path d="M10 6v8M6 10h8" stroke="black" stroke-width="1.5"/></svg>`,
+)}")`;
+
 const evenPlans = ["Free", "Pro", "Team"];
 const oddPlans = ["Hobby", "Studio", "Agency"];
 
@@ -97,6 +103,17 @@ export default function PatternExamples() {
       >
         <Pattern $kind="grid" $size={6} $thickness={2} className={box} />
         <Pattern $kind="dots" $thickness={4} className={box} />
+      </Example>
+
+      <Example
+        title="Image at its own size"
+        description='$size="auto" gives an image tile the width of the image, and the height follows its aspect ratio.'
+        stretch
+        code={`
+          <Pattern $image={plusTile} $size="auto" />
+        `}
+      >
+        <Pattern $image={plusTile} $size="auto" className={box} />
       </Example>
 
       <Example

@@ -212,8 +212,8 @@ export const pattern = cv({
      * element a width that doesn't come from its content, such as a `w-*`
      * class, when a flex or grid parent would size it to its content. A cell
      * needs `calc-size()` to round its size to whole modules. A browser without
-     * it, such as Firefox, keeps the pattern, and the cells hug their content,
-     * off the modules.
+     * it, such as Firefox or Safari, keeps the pattern, and the cells hug their
+     * content, with a quarter of a module above and below it, off the modules.
      */
     $cells: "ui-pattern--cells",
     /**

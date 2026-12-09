@@ -5,9 +5,10 @@
    @import "./pattern.css"; */
 
 /* The module of the cells. Registered, so a size in em resolves on the
-   pattern, and cells with another text size keep the same module. */
+   pattern, and cells with another text size keep the same module. It also
+   takes auto, so an image tile can keep the width of the image. */
 @property --pattern-size {
-  syntax: "<length-percentage>";
+  syntax: "<length-percentage> | auto";
   inherits: true;
   initial-value: 0px;
 }
@@ -655,6 +656,14 @@
     round(up, size + var(--pattern-gutter), var(--pattern-size)) -
       var(--pattern-gutter)
   );
+
+  /* Without calc-size(), the cells hug their content and stack one gutter
+     apart, so a heading would sit on its text. A quarter of a module above and
+     below the content keeps room between them. A margin adds to any $py, and
+     the surface of the cell, in the same grid area, still covers it. */
+  @supports not (width: calc-size(auto, size)) {
+    margin-block: calc(var(--pattern-size) / 4);
+  }
 }
 
 /**
