@@ -143,6 +143,19 @@
   --nav-bar-traveler-width: var(--glider-width);
   --nav-bar-traveler-height: var(--glider-height);
 
+  /* Only the pseudo-element reads the values of the bar that travels. The
+     children of the navigation take fixed ones, so a frame of the travel that
+     changes them restyles the navigation and its direct children, not every
+     row. A nested navigation outranks this rule with its own values. */
+  :where(&) > * {
+    --nav-bar-traveler-x: initial;
+    --nav-bar-traveler-y: initial;
+    --nav-bar-traveler-width: initial;
+    --nav-bar-traveler-height: initial;
+    --nav-bar-traveler-color: initial;
+    --nav-bar-traveler-radius: initial;
+  }
+
   /* The navigation has its own :where(), so Chrome rejects the rule with its
      fast ancestor filter on each element outside a navigation. */
   :where(&) :where(:not(:first-child)) {
