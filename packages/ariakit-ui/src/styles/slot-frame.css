@@ -24,16 +24,53 @@
   }
 }
 
-/* The first and the last items that a container size can't hide, so a label
-   that $show hides below a container size doesn't count. */
-@custom-variant ui-slot-frame-first-fixed-item {
-  &:nth-child(1 of :not(:where(input:is([type=checkbox], [type=radio], [type=file], [type=hidden]):not(.ui-slot-frame-slot)), [hidden], .ui-slot-frame-text--show-false, .ui-slot-frame-text--show-xs, .ui-slot-frame-text--show-sm, .ui-slot-frame-text--show-md, .ui-slot-frame-text--show-lg, .ui-slot-frame-floating)) {
+/* An item after or before another item that shows below a container size,
+   where the labels that $show shows from that size up are hidden. They add
+   no specificity, so the order of the rules that use them decides. */
+@custom-variant ui-slot-frame-after-item-below-xs {
+  &:where(:not(:nth-child(1 of :not(:where(input:is([type=checkbox], [type=radio], [type=file], [type=hidden]):not(.ui-slot-frame-slot)), [hidden], .ui-slot-frame-text--show-false, .ui-slot-frame-text--show-xs, .ui-slot-frame-text--show-sm, .ui-slot-frame-text--show-md, .ui-slot-frame-text--show-lg, .ui-slot-frame-floating)))) {
     @slot;
   }
 }
 
-@custom-variant ui-slot-frame-last-fixed-item {
-  &:nth-last-child(1 of :not(:where(input:is([type=checkbox], [type=radio], [type=file], [type=hidden]):not(.ui-slot-frame-slot)), [hidden], .ui-slot-frame-text--show-false, .ui-slot-frame-text--show-xs, .ui-slot-frame-text--show-sm, .ui-slot-frame-text--show-md, .ui-slot-frame-text--show-lg, .ui-slot-frame-floating)) {
+@custom-variant ui-slot-frame-before-item-below-xs {
+  &:where(:not(:nth-last-child(1 of :not(:where(input:is([type=checkbox], [type=radio], [type=file], [type=hidden]):not(.ui-slot-frame-slot)), [hidden], .ui-slot-frame-text--show-false, .ui-slot-frame-text--show-xs, .ui-slot-frame-text--show-sm, .ui-slot-frame-text--show-md, .ui-slot-frame-text--show-lg, .ui-slot-frame-floating)))) {
+    @slot;
+  }
+}
+
+@custom-variant ui-slot-frame-after-item-below-sm {
+  &:where(:not(:nth-child(1 of :not(:where(input:is([type=checkbox], [type=radio], [type=file], [type=hidden]):not(.ui-slot-frame-slot)), [hidden], .ui-slot-frame-text--show-false, .ui-slot-frame-text--show-sm, .ui-slot-frame-text--show-md, .ui-slot-frame-text--show-lg, .ui-slot-frame-floating)))) {
+    @slot;
+  }
+}
+
+@custom-variant ui-slot-frame-before-item-below-sm {
+  &:where(:not(:nth-last-child(1 of :not(:where(input:is([type=checkbox], [type=radio], [type=file], [type=hidden]):not(.ui-slot-frame-slot)), [hidden], .ui-slot-frame-text--show-false, .ui-slot-frame-text--show-sm, .ui-slot-frame-text--show-md, .ui-slot-frame-text--show-lg, .ui-slot-frame-floating)))) {
+    @slot;
+  }
+}
+
+@custom-variant ui-slot-frame-after-item-below-md {
+  &:where(:not(:nth-child(1 of :not(:where(input:is([type=checkbox], [type=radio], [type=file], [type=hidden]):not(.ui-slot-frame-slot)), [hidden], .ui-slot-frame-text--show-false, .ui-slot-frame-text--show-md, .ui-slot-frame-text--show-lg, .ui-slot-frame-floating)))) {
+    @slot;
+  }
+}
+
+@custom-variant ui-slot-frame-before-item-below-md {
+  &:where(:not(:nth-last-child(1 of :not(:where(input:is([type=checkbox], [type=radio], [type=file], [type=hidden]):not(.ui-slot-frame-slot)), [hidden], .ui-slot-frame-text--show-false, .ui-slot-frame-text--show-md, .ui-slot-frame-text--show-lg, .ui-slot-frame-floating)))) {
+    @slot;
+  }
+}
+
+@custom-variant ui-slot-frame-after-item-below-lg {
+  &:where(:not(:nth-child(1 of :not(:where(input:is([type=checkbox], [type=radio], [type=file], [type=hidden]):not(.ui-slot-frame-slot)), [hidden], .ui-slot-frame-text--show-false, .ui-slot-frame-text--show-lg, .ui-slot-frame-floating)))) {
+    @slot;
+  }
+}
+
+@custom-variant ui-slot-frame-before-item-below-lg {
+  &:where(:not(:nth-last-child(1 of :not(:where(input:is([type=checkbox], [type=radio], [type=file], [type=hidden]):not(.ui-slot-frame-slot)), [hidden], .ui-slot-frame-text--show-false, .ui-slot-frame-text--show-lg, .ui-slot-frame-floating)))) {
     @slot;
   }
 }
@@ -409,36 +446,6 @@
     --text-room-end: max(0px, calc((var(--slot-mx-min) - var(--mx-room)) * var(--control-inline, 1) - var(--mx)));
   }
 
-  /* With a length gap, a pulled slot keeps the gap next to any item in the
-     row, a slot too, so it moves into the side padding only at the ends of
-     the row. The room next to any item has no specificity, so the rules below
-     for a label that a container size hides can drop it, and a slot that the
-     query leaves alone stays even. An item that a container size can't hide
-     keeps the room over those rules. */
-  .ui-slot-frame:where(.ui-slot-frame--gap-length):where(:not(.ui-slot-frame--flush)) > &:where(:not(.ui-slot-frame-slot--kind-text, .ui-slot-frame-floating)) {
-    --length-gap-room: max(0px, calc((var(--slot-mx-min) - var(--mx-room)) * var(--control-inline, 1) - var(--mx)));
-
-    @variant not-ui-slot-frame-first-item {
-      @variant ui-base {
-        --text-room-start: var(--length-gap-room);
-      }
-    }
-
-    @variant not-ui-slot-frame-last-item {
-      @variant ui-base {
-        --text-room-end: var(--length-gap-room);
-      }
-    }
-
-    @variant not-ui-slot-frame-first-fixed-item {
-      --text-room-start: var(--length-gap-room);
-    }
-
-    @variant not-ui-slot-frame-last-fixed-item {
-      --text-room-end: var(--length-gap-room);
-    }
-  }
-
   /* The row gap adds the extra for pulled slots, but a text slot doesn't
      pull. So a text slot gives that part back at its start when it follows
      text or another text slot, and at its end when text follows it. Then the
@@ -541,6 +548,80 @@
       --text-cut-end: 0px;
       --text-room-end: 0px;
       --round-end-room: 0px;
+    }
+  }
+
+  /* With a length gap, a pulled slot keeps the gap next to any item in the
+     row, a slot too, so it moves into the side padding only at the ends of
+     the row. Below a container size, it takes the room only next to an item
+     that shows at that size, so these rules replace the ones above in such a
+     frame. The rules for each size have the same specificity, so the larger
+     sizes come first, and the smallest size that applies decides. */
+  .ui-slot-frame:where(.ui-slot-frame--gap-length):where(:not(.ui-slot-frame--flush)) > &:where(:not(.ui-slot-frame-slot--kind-text, .ui-slot-frame-floating)) {
+    --length-gap-room: max(0px, calc((var(--slot-mx-min) - var(--mx-room)) * var(--control-inline, 1) - var(--mx)));
+
+    @variant not-ui-slot-frame-first-item {
+      @variant ui-base {
+        --text-room-start: var(--length-gap-room);
+      }
+    }
+
+    @variant not-ui-slot-frame-last-item {
+      @variant ui-base {
+        --text-room-end: var(--length-gap-room);
+      }
+    }
+
+    @variant @max-lg {
+      --text-room-start: 0px;
+      --text-room-end: 0px;
+
+      @variant ui-slot-frame-after-item-below-lg {
+        --text-room-start: var(--length-gap-room);
+      }
+
+      @variant ui-slot-frame-before-item-below-lg {
+        --text-room-end: var(--length-gap-room);
+      }
+    }
+
+    @variant @max-md {
+      --text-room-start: 0px;
+      --text-room-end: 0px;
+
+      @variant ui-slot-frame-after-item-below-md {
+        --text-room-start: var(--length-gap-room);
+      }
+
+      @variant ui-slot-frame-before-item-below-md {
+        --text-room-end: var(--length-gap-room);
+      }
+    }
+
+    @variant @max-sm {
+      --text-room-start: 0px;
+      --text-room-end: 0px;
+
+      @variant ui-slot-frame-after-item-below-sm {
+        --text-room-start: var(--length-gap-room);
+      }
+
+      @variant ui-slot-frame-before-item-below-sm {
+        --text-room-end: var(--length-gap-room);
+      }
+    }
+
+    @variant @max-xs {
+      --text-room-start: 0px;
+      --text-room-end: 0px;
+
+      @variant ui-slot-frame-after-item-below-xs {
+        --text-room-start: var(--length-gap-room);
+      }
+
+      @variant ui-slot-frame-before-item-below-xs {
+        --text-room-end: var(--length-gap-room);
+      }
     }
   }
 }

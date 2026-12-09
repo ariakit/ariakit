@@ -109,6 +109,18 @@ export default function FrameGapExamples() {
               <ButtonLabel $show="xs">Add</ButtonLabel>
               <ButtonSlot><ChevronDown /></ButtonSlot>
             </Button>
+            <Button $p="8px" $px="24px" $gap="4px">
+              <ButtonSlot><Plus /></ButtonSlot>
+              <ButtonLabel $show={false}>New</ButtonLabel>
+              <ButtonLabel $show="xs">Add</ButtonLabel>
+            </Button>
+          </div>
+          <div className="@container w-88">
+            <Button $p="8px" $px="24px" $gap="16px">
+              <ButtonLabel $show="xs">Add</ButtonLabel>
+              <ButtonLabel $show="sm">item</ButtonLabel>
+              <ButtonSlot><ChevronDown /></ButtonSlot>
+            </Button>
           </div>
         `}
       >
@@ -138,13 +150,31 @@ export default function FrameGapExamples() {
               <ChevronDown />
             </ButtonSlot>
           </Button>
-          {/* The container is narrower than xs, so the label hides. */}
-          <div className="@container w-64">
+          {/* The container is narrower than xs, so the labels hide. */}
+          <div className="@container flex w-64 flex-wrap gap-4">
             <Button $p="8px" $px="24px" $gap="4px" $border>
               <ButtonSlot>
                 <Plus />
               </ButtonSlot>
               <ButtonLabel $show="xs">Add</ButtonLabel>
+              <ButtonSlot>
+                <ChevronDown />
+              </ButtonSlot>
+            </Button>
+            <Button $p="8px" $px="24px" $gap="4px" $border>
+              <ButtonSlot>
+                <Plus />
+              </ButtonSlot>
+              <ButtonLabel $show={false}>New</ButtonLabel>
+              <ButtonLabel $show="xs">Add</ButtonLabel>
+            </Button>
+          </div>
+          {/* The container is between xs and sm, so only the second label
+              hides. */}
+          <div className="@container w-88">
+            <Button $p="8px" $px="24px" $gap="16px" $border>
+              <ButtonLabel $show="xs">Add</ButtonLabel>
+              <ButtonLabel $show="sm">item</ButtonLabel>
               <ButtonSlot>
                 <ChevronDown />
               </ButtonSlot>
