@@ -9,7 +9,9 @@ import { tint } from "./tint.ts";
  * frame. With `$forceRounded={false}`, it follows the parent corners, and its
  * radius defaults to `lg`. In a slot, it fills the slot height, so it grows
  * with the control. Use a `box` slot, which is one line tall and takes the
- * width of the badge.
+ * width of the badge. The badge leaves flex and grid alignment to its
+ * container, so a flex row stretches it to the height of text with more lines
+ * beside it. Put it in a `box` slot there too.
  */
 export const badge = cv({
   // The tint supplies the mix and the text colors of each kind.
@@ -36,9 +38,10 @@ export const badge = cv({
     $kind: { tint: "", solid: "" },
     /**
      * Keeps a short count round. Its round ends add no room, so a single digit
-     * stays a circle. In a slot, the side padding also follows the slot height,
-     * so longer text gets less of it. There, a raw `$px` length overrides it,
-     * and a named `$px` has no effect.
+     * stays a circle. Use it for counts, not for words, such as "New". In a
+     * slot, the side padding also follows the slot height, so longer text gets
+     * less of it. There, a raw `$px` length overrides it, and a named `$px` has
+     * no effect.
      */
     $round: "ui-badge--round",
   },

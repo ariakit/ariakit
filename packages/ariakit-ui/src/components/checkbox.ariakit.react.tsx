@@ -84,6 +84,12 @@ export interface CheckboxFieldProps
  *   <CheckboxLabel>Email updates</CheckboxLabel>
  *   <CheckboxDescription>Receive product news.</CheckboxDescription>
  * </CheckboxField>
+ * @example
+ * // Unlike a `CheckboxCard`, a checked row gets no tinted surface.
+ * <CheckboxField name="digest" $mark="switch">
+ *   <CheckboxLabel>Weekly digest</CheckboxLabel>
+ *   <CheckboxDescription>A summary of team activity.</CheckboxDescription>
+ * </CheckboxField>
  */
 export function CheckboxField({ children, ...props }: CheckboxFieldProps) {
   const [variantProps, rest] = splitProps(props, checkboxField);
@@ -165,7 +171,9 @@ const CheckboxCardMarkContext = React.createContext<CheckboxMark>(undefined);
  * checkbox, and a `CheckboxCardDescription` describes it before any
  * `aria-describedby` passed to the card. `$mark` sets the mark of its
  * `CheckboxCardCheck`, and `$mark="switch"` also sets the `switch` role on the
- * input by default.
+ * input by default. A checked card gets a tinted surface, so it looks selected.
+ * For rows of settings inside a card, use `CheckboxField` with
+ * `$mark="switch"`.
  * @example
  * <CheckboxCard name="updates">
  *   <CheckboxCardCheck />

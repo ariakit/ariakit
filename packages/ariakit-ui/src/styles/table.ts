@@ -539,7 +539,8 @@ export const tableCellFrame = cv({
 /**
  * A slot in a table cell or in a `TableCellFrame`, such as an icon, a badge, or
  * a button. It moves into the side padding of the cell, so it sits as far from
- * the side line as from the top line.
+ * the side line as from the top line. A `box` slot is one line tall by default,
+ * so it fits a badge or an icon button but shrinks a button with text.
  */
 export const tableCellSlot = cv({
   extend: [slotFrameSlot],

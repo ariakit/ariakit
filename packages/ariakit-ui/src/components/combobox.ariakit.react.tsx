@@ -258,7 +258,10 @@ export interface ComboboxPopoverProps
 
 /**
  * The popup that contains combobox suggestions. Uses a portal and an 8px gap
- * from the input by default.
+ * from the input by default. The portal puts it outside a `Shell`, so it
+ * doesn't take the text size of the shell. Set the size on the popup, such as
+ * with `className="text-sm"`. A hidden popup keeps its elements in the page, so
+ * set `unmountOnHide` when it holds many items.
  * @example
  * <Combobox label="Fruit" popover={<ComboboxPopover gutter={4} />}>
  *   <ComboboxItem value="Apple" />

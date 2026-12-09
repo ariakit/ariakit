@@ -279,6 +279,12 @@ export interface NavProps
  *   <NavLink href="/docs">Docs</NavLink>
  * </Nav>
  * @example
+ * // The bar of the current link covers the line under the navigation.
+ * <Nav aria-label="Settings" $layout="horizontal" $divider bar>
+ *   <NavLink href="#members" currentUrl="#members" text="Members" />
+ *   <NavLink href="#billing" currentUrl="#members" text="Billing" />
+ * </Nav>
+ * @example
  * <Nav aria-label="Docs" list={false}>
  *   <NavGroup>
  *     <NavGroupLabel>Getting started</NavGroupLabel>

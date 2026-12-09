@@ -109,11 +109,24 @@ export interface InputSlotProps
   extends ak.RoleProps<"span">, VariantProps<typeof inputSlot> {}
 
 /**
- * An icon or other content beside a field in an `InputGroup`.
+ * An icon or other content beside a field in an `InputGroup`. It's an icon slot
+ * by default, which is square, so it fits one button. Put more than one button
+ * in a `ButtonGroup` in a slot with `$kind="box"`, which takes the width of the
+ * group.
  * @example
  * <InputGroup>
  *   <InputSlot aria-hidden>$</InputSlot>
  *   <Input aria-label="Amount in dollars" type="number" />
+ * </InputGroup>
+ * @example
+ * <InputGroup>
+ *   <Input aria-label="API key" readOnly />
+ *   <InputSlot $kind="box" $size="2xl">
+ *     <ButtonGroup aria-label="API key actions" $p="none" $gap="sm">
+ *       <Button $size="sm" aria-label="Show API key">…</Button>
+ *       <CopyButton $size="sm" value={apiKey} label="Copy API key" />
+ *     </ButtonGroup>
+ *   </InputSlot>
  * </InputGroup>
  */
 export function InputSlot(props: InputSlotProps) {

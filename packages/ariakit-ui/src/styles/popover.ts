@@ -5,7 +5,9 @@ import { hasSelectedSurface } from "./selected.ts";
 
 /**
  * A floating surface with open, close, and backdrop animations. Static markup
- * needs `data-open` to appear open.
+ * needs `data-open` to appear open. It sets no text size, so a popup in a
+ * portal, such as a menu with `portal`, takes the text size of the document,
+ * not of a `Shell`. Set the size on the popup, such as with `text-sm`.
  */
 export const popover = cv({
   extend: [frame],

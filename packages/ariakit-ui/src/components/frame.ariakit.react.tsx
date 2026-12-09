@@ -13,6 +13,15 @@ export interface FrameProps
  * <Frame $p={3} $rounded="lg" $border>
  *   <p>Project details</p>
  * </Frame>
+ * @example
+ * // A box in a card takes the edge of the card, and its surface stands apart
+ * // from the card in both color schemes: darker on a light card and lighter on
+ * // a dark card. `$darken` makes it darker in both schemes.
+ * <Frame $layer $border $rounded="2xl" $p={5}>
+ *   <Frame $layer $border="inherit" $lightnessOffset $rounded="xl" $p={3}>
+ *     <p>Visa ending in 4242</p>
+ *   </Frame>
+ * </Frame>
  */
 export function Frame(props: FrameProps) {
   const [variantProps, rest] = splitProps(props, frame);

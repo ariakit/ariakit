@@ -138,7 +138,9 @@ export const nav = cv({
      * and a shell sidebar body that the navigation covers, already draw an edge
      * that `edge` bars cover, so leave the line off there. The line would lie
      * just inside that edge, so both would show, and the bars would cover the
-     * line and not the edge.
+     * line and not the edge. Use it instead of a border class, such as
+     * `border-b`, which keeps the rounded corners and stops the bars above the
+     * line.
      */
     $divider: {
       true: "ui-nav--divider-end",
