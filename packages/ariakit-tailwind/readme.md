@@ -59,7 +59,7 @@ Ariakit Tailwind is framework and library agnostic. It works with any frontend f
 
 ### Base styles and other utilities
 
-The base styles of `ak-layer`, `ak-frame`, `ak-frame-cover`, and `ak-frame-backdrop` are in a nested `ak` cascade layer inside the Tailwind `utilities` layer. Another utility on the same element overrides them, whatever order Tailwind gives the two rules. Modifier utilities, such as `ak-layer-10` and `ak-frame-p-2`, are not in that layer.
+The base styles of `ak-layer`, `ak-frame`, `ak-frame-cover`, and `ak-frame-backdrop`, and the gap that `ak-frame-gap-*` sets, are in a nested `ak` cascade layer inside the Tailwind `utilities` layer. Another utility on the same element overrides them, whatever order Tailwind gives the two rules. Modifier utilities, such as `ak-layer-10` and `ak-frame-p-2`, are not in that layer.
 
 ```html
 <!-- The margin of sr-only applies. -->
@@ -1030,6 +1030,27 @@ Sharing a name between radius and spacing tokens lets one modifier set both valu
 | `ak-frame-m-<spacing>`  | Frame margin. Affects concentric radius math so nested frames stay correctly rounded after an offset. |
 | `-ak-frame-m-<spacing>` | Negative frame margin (e.g. `-ak-frame-m-2`).                                                         |
 
+### Gap
+
+`ak-frame-gap-*` sets the gap between the children of a flex or grid frame. Each frame publishes its gap as `--ak-frame-gap`. A frame without `ak-frame-gap-*` publishes `0px`, so a nested frame doesn't read the gap of a frame around it. An element inside a frame that isn't a frame reads the gap of the nearest frame.
+
+```html
+<div class="ak-frame ak-frame-xl/2 ak-frame-gap-2 flex flex-col">
+  <!-- Not a frame: a 0.5rem gap, the same as the frame -->
+  <div class="flex gap-(--ak-frame-gap)"></div>
+  <!-- A frame without ak-frame-gap-*: --ak-frame-gap is 0px -->
+  <div class="ak-frame flex gap-(--ak-frame-gap)"></div>
+</div>
+```
+
+To make the gap follow the frame padding, use `ak-frame-gap-(--ak-frame-padding)`.
+
+The gap is a base style, so another gap utility on the element, such as `gap-4`, replaces it, and `--ak-frame-gap` keeps the value of `ak-frame-gap-*`. `ak-frame` doesn't set the gap, so a frame without `ak-frame-gap-*` keeps the gap of other rules. Use lengths: a percentage sets the gap, but `--ak-frame-gap` and `ak-frame-join-auto` read it as `0px`.
+
+| Utility                  | Description                                                                                                                                |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| `ak-frame-gap-<spacing>` | Gap between children. Accepts `--spacing-*` tokens, numeric values, or arbitrary values. `ak-frame-join-auto` joins items when it is zero. |
+
 ### Borders and rings
 
 The first three utilities accept no argument (defaults to `1px`), named widths (`0`, `1`, `2`, `4`, `8`), or arbitrary values (`[3px]`).
@@ -1177,7 +1198,7 @@ The group overlaps each edge once and paints the owner's surface beneath it. Thi
 
 With variant classes, Tailwind sets the order of the rules, and that order doesn't follow the levels. For example, `aria-pressed:` comes after `focus-visible:`, so `aria-pressed:ak-frame-join-active-2` replaces `focus-visible:ak-frame-join-active-3` on an item that is pressed and focused. Also add the combined variant, such as `aria-pressed:focus-visible:ak-frame-join-active-3`. It has a higher specificity, so it sets the higher level.
 
-Joining keeps the child padding and frame radius. Inner corners become square only when the group padding resolves to zero. A padded group with a zero gap therefore keeps its inner corner radii. Add `ak-frame-join-auto` beside `ak-frame-join` when the group gap follows `--ak-frame-padding`; it disables joining when that padding is nonzero. Equivalent zero lengths and expressions have the same result.
+Joining keeps the child padding and frame radius. Inner corners become square only when the group padding resolves to zero. A padded group with a zero gap therefore keeps its inner corner radii. Add `ak-frame-join-auto` beside `ak-frame-join` to join the items only when there is no space between them. A group with `ak-frame-gap-*` joins when that gap is zero. A group without it joins when its padding is zero, for a gap that follows `--ak-frame-padding`. Equivalent zero lengths and expressions have the same result.
 
 Joining also composes with `ak-frame-cover`. Cover stretches the outer and cross-axis edges toward the parent, while joining overlaps only the internal edges. Squared corners propagate to nested covers. The start and end flags also define the outside edges for cover.
 
@@ -1197,7 +1218,7 @@ The item utility carries its own declarations, so both group and item utilities 
 }
 ```
 
-Items with `[hidden]` do not participate. The first and last visible DOM children get the start and end flags automatically; `[hidden]` siblings and `template` elements are skipped. If the group has decoration siblings or other nonparticipating children, apply `ak-frame-start` and `ak-frame-end` to the first and last joined items. Keep nonparticipating children out of layout flow. The control-group recipe sets these flags for its controls, so a separator does not change the outer corners. For CSS-hidden items, use `[hidden]` or set the boundary flags explicitly. Do not apply joining to wrapped or reordered layouts, unequal edge widths, or items separated by in-flow content. Omit the group utility for independent surfaces or nonzero gaps that do not follow frame padding.
+Items with `[hidden]` do not participate. The first and last visible DOM children get the start and end flags automatically; `[hidden]` siblings and `template` elements are skipped. If the group has decoration siblings or other nonparticipating children, apply `ak-frame-start` and `ak-frame-end` to the first and last joined items. Keep nonparticipating children out of layout flow. The control-group recipe sets these flags for its controls, so a separator does not change the outer corners. For CSS-hidden items, use `[hidden]` or set the boundary flags explicitly. Do not apply joining to wrapped or reordered layouts, unequal edge widths, or items separated by in-flow content. Omit the group utility for independent surfaces, and for a nonzero gap that neither `ak-frame-gap-*` sets nor follows the frame padding.
 
 ## Variants
 

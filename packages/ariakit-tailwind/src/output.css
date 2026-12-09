@@ -1658,6 +1658,7 @@
 @utility ak-frame {
   @layer ak {
     --ak-frame-padding: var(--_ak-frame-padding);
+    --ak-frame-gap: var(--_ak-frame-gap-length);
     --ak-frame-margin: var(--_ak-frame-margin);
     --ak-frame-border: var(--_ak-frame-border);
     --ak-frame-ring: var(--_ak-frame-ring);
@@ -1735,6 +1736,15 @@
 @utility ak-frame-p-* {
   --_ak-frame-padding: calc(--value(--spacing-*, [*]) + 0lh);
   --_ak-frame-padding: calc(--spacing(--value(number)) + 0lh);
+}
+
+@utility ak-frame-gap-* {
+  --_ak-frame-gap: --value(--spacing-*, [*]);
+  --_ak-frame-gap: --spacing(--value(number));
+  --_ak-frame-gap-length: calc(var(--_ak-frame-gap) + 0lh);
+  @layer ak {
+    gap: var(--_ak-frame-gap);
+  }
 }
 
 @utility ak-frame-m-* {
@@ -1880,7 +1890,7 @@
 }
 
 @utility ak-frame-join-item {
-  @container (style(--_ak-frame-join: 1)) or ((style(--_ak-frame-join: auto)) and (style(--ak-frame-padding: 0px))) {
+  @container (style(--_ak-frame-join: 1)) or ((style(--_ak-frame-join: auto)) and (style(--_ak-frame-join-gap: 0px))) {
     z-index: var(--_ak-frame-join-active);
     &:not([hidden]) {
       position: relative;
@@ -1941,6 +1951,7 @@
 
 @utility ak-frame-join-auto {
   --_ak-frame-join: auto;
+  --_ak-frame-join-gap: var(--_ak-frame-gap, var(--ak-frame-padding));
 }
 
 @utility ak-frame-join-active {
@@ -2645,6 +2656,12 @@
   initial-value: 0px;
 }
 
+@property --ak-frame-gap {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
+
 @property --ak-frame-margin {
   syntax: "<length>";
   inherits: false;
@@ -3047,6 +3064,17 @@
   initial-value: 0px;
 }
 
+@property --_ak-frame-gap {
+  syntax: "*";
+  inherits: false;
+}
+
+@property --_ak-frame-gap-length {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
 @property --_ak-frame-margin {
   syntax: "<length>";
   inherits: false;
@@ -3192,4 +3220,10 @@
   syntax: "*";
   inherits: false;
   initial-value: 0;
+}
+
+@property --_ak-frame-join-gap {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
 }
