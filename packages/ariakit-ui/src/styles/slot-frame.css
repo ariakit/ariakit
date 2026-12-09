@@ -10,7 +10,7 @@
    control bar, a list guide, or a navigation marker, and a choice, file, or
    hidden input that isn't a slot, because it covers the frame or hides. A
    label that $show hides below a container size still counts. Another child
-   out of the flow needs the class. These three variants repeat this list, so
+   out of the flow needs the class. The variants below repeat this list, so
    change them together. */
 @custom-variant ui-slot-frame-first-item {
   &:nth-child(1 of :not(:where(input:is([type=checkbox], [type=radio], [type=file], [type=hidden]):not(.ui-slot-frame-slot)), [hidden], .ui-slot-frame-text--show-false, .ui-slot-frame-floating)) {
@@ -20,6 +20,57 @@
 
 @custom-variant ui-slot-frame-last-item {
   &:nth-last-child(1 of :not(:where(input:is([type=checkbox], [type=radio], [type=file], [type=hidden]):not(.ui-slot-frame-slot)), [hidden], .ui-slot-frame-text--show-false, .ui-slot-frame-floating)) {
+    @slot;
+  }
+}
+
+/* An item after or before another item that shows below a container size,
+   where the labels that $show shows from that size up are hidden. They add
+   no specificity, so the order of the rules that use them decides. */
+@custom-variant ui-slot-frame-after-item-below-xs {
+  &:where(:not(:nth-child(1 of :not(:where(input:is([type=checkbox], [type=radio], [type=file], [type=hidden]):not(.ui-slot-frame-slot)), [hidden], .ui-slot-frame-text--show-false, .ui-slot-frame-text--show-xs, .ui-slot-frame-text--show-sm, .ui-slot-frame-text--show-md, .ui-slot-frame-text--show-lg, .ui-slot-frame-floating)))) {
+    @slot;
+  }
+}
+
+@custom-variant ui-slot-frame-before-item-below-xs {
+  &:where(:not(:nth-last-child(1 of :not(:where(input:is([type=checkbox], [type=radio], [type=file], [type=hidden]):not(.ui-slot-frame-slot)), [hidden], .ui-slot-frame-text--show-false, .ui-slot-frame-text--show-xs, .ui-slot-frame-text--show-sm, .ui-slot-frame-text--show-md, .ui-slot-frame-text--show-lg, .ui-slot-frame-floating)))) {
+    @slot;
+  }
+}
+
+@custom-variant ui-slot-frame-after-item-below-sm {
+  &:where(:not(:nth-child(1 of :not(:where(input:is([type=checkbox], [type=radio], [type=file], [type=hidden]):not(.ui-slot-frame-slot)), [hidden], .ui-slot-frame-text--show-false, .ui-slot-frame-text--show-sm, .ui-slot-frame-text--show-md, .ui-slot-frame-text--show-lg, .ui-slot-frame-floating)))) {
+    @slot;
+  }
+}
+
+@custom-variant ui-slot-frame-before-item-below-sm {
+  &:where(:not(:nth-last-child(1 of :not(:where(input:is([type=checkbox], [type=radio], [type=file], [type=hidden]):not(.ui-slot-frame-slot)), [hidden], .ui-slot-frame-text--show-false, .ui-slot-frame-text--show-sm, .ui-slot-frame-text--show-md, .ui-slot-frame-text--show-lg, .ui-slot-frame-floating)))) {
+    @slot;
+  }
+}
+
+@custom-variant ui-slot-frame-after-item-below-md {
+  &:where(:not(:nth-child(1 of :not(:where(input:is([type=checkbox], [type=radio], [type=file], [type=hidden]):not(.ui-slot-frame-slot)), [hidden], .ui-slot-frame-text--show-false, .ui-slot-frame-text--show-md, .ui-slot-frame-text--show-lg, .ui-slot-frame-floating)))) {
+    @slot;
+  }
+}
+
+@custom-variant ui-slot-frame-before-item-below-md {
+  &:where(:not(:nth-last-child(1 of :not(:where(input:is([type=checkbox], [type=radio], [type=file], [type=hidden]):not(.ui-slot-frame-slot)), [hidden], .ui-slot-frame-text--show-false, .ui-slot-frame-text--show-md, .ui-slot-frame-text--show-lg, .ui-slot-frame-floating)))) {
+    @slot;
+  }
+}
+
+@custom-variant ui-slot-frame-after-item-below-lg {
+  &:where(:not(:nth-child(1 of :not(:where(input:is([type=checkbox], [type=radio], [type=file], [type=hidden]):not(.ui-slot-frame-slot)), [hidden], .ui-slot-frame-text--show-false, .ui-slot-frame-text--show-lg, .ui-slot-frame-floating)))) {
+    @slot;
+  }
+}
+
+@custom-variant ui-slot-frame-before-item-below-lg {
+  &:where(:not(:nth-last-child(1 of :not(:where(input:is([type=checkbox], [type=radio], [type=file], [type=hidden]):not(.ui-slot-frame-slot)), [hidden], .ui-slot-frame-text--show-false, .ui-slot-frame-text--show-lg, .ui-slot-frame-floating)))) {
     @slot;
   }
 }
@@ -429,25 +480,57 @@
         --round-end-room-end: var(--round-end-room);
       }
     }
+
+    /* Below a container size, the labels that $show hides there don't count.
+       So a slot without an item that shows at either side is alone, and it
+       drops the room to stay centered, whatever else sits next to it. Each
+       query is the one that hides the labels, so the two always agree. These
+       rules have more specificity than the rule that sets the room. */
+    @variant @max-lg {
+      @variant not-ui-slot-frame-after-item-below-lg {
+        @variant not-ui-slot-frame-before-item-below-lg {
+          --round-end-room: 0px;
+        }
+      }
+    }
+
+    @variant @max-md {
+      @variant not-ui-slot-frame-after-item-below-md {
+        @variant not-ui-slot-frame-before-item-below-md {
+          --round-end-room: 0px;
+        }
+      }
+    }
+
+    @variant @max-sm {
+      @variant not-ui-slot-frame-after-item-below-sm {
+        @variant not-ui-slot-frame-before-item-below-sm {
+          --round-end-room: 0px;
+        }
+      }
+    }
+
+    @variant @max-xs {
+      @variant not-ui-slot-frame-after-item-below-xs {
+        @variant not-ui-slot-frame-before-item-below-xs {
+          --round-end-room: 0px;
+        }
+      }
+    }
   }
 
   /* Each query is the one that hides the label, so the two always agree.
      Outside a size container, neither applies. Then a slot next to the label
-     keeps its margin, so a control that shows only the slot stays even. The
-     slot also drops the room of $roundEndInset, so a slot that the query
-     leaves alone stays centered. These rules have more specificity than the
-     rule that sets that room. */
+     keeps its margin, so a control that shows only the slot stays even. */
   @variant @max-xs {
     .ui-slot-frame > :where(.ui-slot-frame-text--show-xs) + & {
       --text-cut-start: 0px;
       --text-room-start: 0px;
-      --round-end-room: 0px;
     }
 
     .ui-slot-frame > &:where(:has(+ .ui-slot-frame-text--show-xs)) {
       --text-cut-end: 0px;
       --text-room-end: 0px;
-      --round-end-room: 0px;
     }
   }
 
@@ -455,13 +538,11 @@
     .ui-slot-frame > :where(.ui-slot-frame-text--show-sm) + & {
       --text-cut-start: 0px;
       --text-room-start: 0px;
-      --round-end-room: 0px;
     }
 
     .ui-slot-frame > &:where(:has(+ .ui-slot-frame-text--show-sm)) {
       --text-cut-end: 0px;
       --text-room-end: 0px;
-      --round-end-room: 0px;
     }
   }
 
@@ -469,13 +550,11 @@
     .ui-slot-frame > :where(.ui-slot-frame-text--show-md) + & {
       --text-cut-start: 0px;
       --text-room-start: 0px;
-      --round-end-room: 0px;
     }
 
     .ui-slot-frame > &:where(:has(+ .ui-slot-frame-text--show-md)) {
       --text-cut-end: 0px;
       --text-room-end: 0px;
-      --round-end-room: 0px;
     }
   }
 
@@ -483,13 +562,11 @@
     .ui-slot-frame > :where(.ui-slot-frame-text--show-lg) + & {
       --text-cut-start: 0px;
       --text-room-start: 0px;
-      --round-end-room: 0px;
     }
 
     .ui-slot-frame > &:where(:has(+ .ui-slot-frame-text--show-lg)) {
       --text-cut-end: 0px;
       --text-room-end: 0px;
-      --round-end-room: 0px;
     }
   }
 }
