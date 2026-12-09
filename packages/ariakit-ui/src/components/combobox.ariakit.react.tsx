@@ -261,7 +261,8 @@ export interface ComboboxPopoverProps
  * from the input by default. The portal puts it outside a `Shell`, so it
  * doesn't take the text size of the shell. Set the size on the popup, such as
  * with `className="text-sm"`. A hidden popup keeps its elements in the page, so
- * set `unmountOnHide` when it holds many items.
+ * set `unmountOnHide` when it holds many items. Then a `ComboboxSelect` without
+ * a selected value selects its first item only when the popup opens.
  * @example
  * <Combobox label="Fruit" popover={<ComboboxPopover gutter={4} />}>
  *   <ComboboxItem value="Apple" />
