@@ -12,7 +12,12 @@ import {
   ButtonGroup,
 } from "@ariakit/ui/components/button.ariakit.react";
 import { Frame } from "@ariakit/ui/components/frame.ariakit.react";
-import { Pattern } from "@ariakit/ui/components/pattern.ariakit.react";
+import {
+  Pattern,
+  PatternCell,
+  PatternRow,
+} from "@ariakit/ui/components/pattern.ariakit.react";
+import { Text } from "@ariakit/ui/components/text.ariakit.react";
 import { frameBase } from "@ariakit/ui/styles/frame";
 import { pattern } from "@ariakit/ui/styles/pattern";
 import { cv } from "clava";
@@ -29,6 +34,20 @@ const framedPattern = cv({
 });
 
 const box = "h-24 w-full rounded-lg";
+
+const evenPlans = ["Free", "Pro", "Team"];
+const oddPlans = ["Hobby", "Studio", "Agency"];
+
+const features = [
+  {
+    title: "Fast builds",
+    text: "Only the files that changed build again, so a small edit ships in seconds.",
+  },
+  {
+    title: "Calm colors",
+    text: "Every color comes from the layer behind it, so dark and light themes match.",
+  },
+];
 
 export default function PatternExamples() {
   return (
@@ -207,6 +226,135 @@ export default function PatternExamples() {
           </Pattern>
           <Button $border>Wed</Button>
         </ButtonGroup>
+      </Example>
+
+      <Example
+        title="Cells at the start"
+        description='Cells with $justify="start" round to one module and keep their content at the start, so stacked cells share one text edge.'
+        wide
+        stretch
+        code={`
+          <Pattern $kind="grid" cells>
+            <PatternCell $justify="start">Plan the week</PatternCell>
+            <PatternCell $justify="start">Drag tasks between days.</PatternCell>
+            <PatternCell $justify="start">
+              <Button>Open planner</Button>
+            </PatternCell>
+          </Pattern>
+        `}
+      >
+        <Pattern $kind="grid" $size={6} cells className="py-6">
+          <PatternCell $justify="start">
+            <Text className="text-lg font-semibold">Plan the week</Text>
+          </PatternCell>
+          <PatternCell $justify="start">
+            <Text render={<p />} $ink={70}>
+              Drag tasks between days.
+            </Text>
+          </PatternCell>
+          <PatternCell $justify="start">
+            <Button $border>Open planner</Button>
+          </PatternCell>
+        </Pattern>
+      </Example>
+
+      <Example
+        title="Cards in a row"
+        description="Cells with $columns in a PatternRow keep their width and center as a group. When their modules add up to an odd number, the spare module stays after the last card."
+        wide
+        stretch
+        code={`
+          <Pattern $kind="grid" cells>
+            <PatternRow render={<ul />}>
+              <PatternCell $columns={6} render={<li />}>Free</PatternCell>
+              <PatternCell $columns={6} render={<li />}>Pro</PatternCell>
+              <PatternCell $columns={6} render={<li />}>Team</PatternCell>
+            </PatternRow>
+            <PatternRow $space={1} render={<ul />}>
+              <PatternCell $columns={5} render={<li />}>Hobby</PatternCell>
+              <PatternCell $columns={5} render={<li />}>Studio</PatternCell>
+              <PatternCell $columns={5} render={<li />}>Agency</PatternCell>
+            </PatternRow>
+          </Pattern>
+        `}
+      >
+        <Pattern $kind="grid" $size={6} cells className="py-6">
+          <PatternRow render={<ul aria-label="Plans on six columns" />}>
+            {evenPlans.map((plan) => (
+              <PatternCell key={plan} $columns={6} $py={3} render={<li />}>
+                {plan}
+              </PatternCell>
+            ))}
+          </PatternRow>
+          <PatternRow
+            $space={1}
+            render={<ul aria-label="Plans on five columns" />}
+          >
+            {oddPlans.map((plan) => (
+              <PatternCell key={plan} $columns={5} $py={3} render={<li />}>
+                {plan}
+              </PatternCell>
+            ))}
+          </PatternRow>
+        </Pattern>
+      </Example>
+
+      <Example
+        title="Long text in a row"
+        description="Cells in a PatternRow are never wider than the row, so long text wraps, also in a browser without calc-size(), where the cells hug their content."
+        stretch
+        code={`
+          <Pattern $kind="grid" cells>
+            <PatternRow>
+              <PatternCell>
+                <strong>Fast builds</strong>
+                <Text>Only the files that changed build again, ...</Text>
+              </PatternCell>
+              <PatternCell>
+                <strong>Calm colors</strong>
+                <Text>Every color comes from the layer behind it, ...</Text>
+              </PatternCell>
+            </PatternRow>
+          </Pattern>
+        `}
+      >
+        <Pattern $kind="grid" $size={6} cells className="py-6">
+          <PatternRow>
+            {features.map((feature) => (
+              <PatternCell key={feature.title} $py={2}>
+                <strong className="block">{feature.title}</strong>
+                <Text $ink={70} className="block text-sm">
+                  {feature.text}
+                </Text>
+              </PatternCell>
+            ))}
+          </PatternRow>
+        </Pattern>
+      </Example>
+
+      <Example
+        title="Inline text in a cell"
+        description="The content of a cell is a block, so text with strong words or a link stays on its lines."
+        wide
+        stretch
+        code={`
+          <Pattern $kind="grid" cells>
+            <PatternCell>
+              Trusted by <strong>40k</strong> teams.{" "}
+              <a href="#stories">Read their stories</a>.
+            </PatternCell>
+          </Pattern>
+        `}
+      >
+        <Pattern $kind="grid" $size={6} cells className="py-6">
+          <PatternCell>
+            Trusted by <strong>40k</strong> teams.{" "}
+            <a href="#stories" className="underline">
+              Read their stories
+            </a>
+            .
+          </PatternCell>
+        </Pattern>
       </Example>
     </ExampleGrid>
   );

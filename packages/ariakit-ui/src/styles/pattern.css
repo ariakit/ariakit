@@ -4,6 +4,35 @@
    @import "./ui.css";
    @import "./pattern.css"; */
 
+/* The module of the cells. Registered, so a size in em resolves on the
+   pattern, and cells with another text size keep the same module. */
+@property --pattern-size {
+  syntax: "<length-percentage>";
+  inherits: true;
+  initial-value: 0px;
+}
+
+/* The space between cells, which is also the width of the lines. */
+@property --pattern-gutter {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 1px;
+}
+
+/* The empty modules before a cell or a row. They don't inherit, so a cell in a
+   row doesn't take the space of the row. */
+@property --pattern-space {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 0;
+}
+
+@property --pattern-columns {
+  syntax: "<integer>";
+  inherits: false;
+  initial-value: 1;
+}
+
 /**
  * Paints the pattern on a pseudo-element behind the children. The pattern is a
  * mask over the pattern color: each kind sets the mask layers of its tile, and
@@ -25,6 +54,14 @@
   /* A pattern inside another one takes the text color of its surface, not the
      $color of the outer one. */
   --pattern-color: initial;
+  /* Kinds with lines set the gutter to their thickness. */
+  --pattern-gutter: 1px;
+  /* The box that the tiles start at. Cells move it to the content box. */
+  --pattern-origin: border-box;
+  /* The modules in the tile of a kind, which places it on the cells. */
+  --pattern-tile-span: 1;
+  /* A pattern inside a cell paints its own surface, if any. */
+  --pattern-surface: initial;
 
   @variant ui-base {
     /* Zero specificity lets a caller place the element with absolute or fixed
@@ -57,6 +94,7 @@
     mask-image: var(--pattern-tile);
     mask-size: var(--pattern-tile-size);
     mask-position: var(--pattern-tile-position);
+    mask-origin: var(--pattern-tile-origin);
     mask-composite: var(--pattern-tile-composite);
   }
 
@@ -81,6 +119,7 @@
     );
     --pattern-tile-size: var(--pattern-size) var(--pattern-size);
     --pattern-tile-position: var(--pattern-x) var(--pattern-y);
+    --pattern-tile-origin: var(--pattern-origin);
     --pattern-tile-composite: add;
   }
 
@@ -97,7 +136,9 @@
       var(--pattern-size) var(--pattern-size);
     --pattern-tile-position:
       var(--pattern-x) var(--pattern-y), var(--pattern-x) var(--pattern-y);
+    --pattern-tile-origin: var(--pattern-origin), var(--pattern-origin);
     --pattern-tile-composite: add, add;
+    --pattern-gutter: var(--pattern-thickness);
   }
 
   &:where(.ui-pattern--kind-lines) {
@@ -108,7 +149,9 @@
     );
     --pattern-tile-size: var(--pattern-size) var(--pattern-size);
     --pattern-tile-position: var(--pattern-x) var(--pattern-y);
+    --pattern-tile-origin: var(--pattern-origin);
     --pattern-tile-composite: add;
+    --pattern-gutter: var(--pattern-thickness);
   }
 
   &:where(.ui-pattern--kind-stripes) {
@@ -125,7 +168,9 @@
     );
     --pattern-tile-size: var(--pattern-size) var(--pattern-size);
     --pattern-tile-position: var(--pattern-x) var(--pattern-y);
+    --pattern-tile-origin: var(--pattern-origin);
     --pattern-tile-composite: add;
+    --pattern-gutter: var(--pattern-thickness);
   }
 
   &:where(.ui-pattern--kind-checkerboard) {
@@ -133,7 +178,9 @@
     --pattern-tile: repeating-conic-gradient(#000 0 25%, #0000 0 50%);
     --pattern-tile-size: calc(var(--pattern-size) * 2)
       calc(var(--pattern-size) * 2);
+    --pattern-tile-span: 2;
     --pattern-tile-position: var(--pattern-x) var(--pattern-y);
+    --pattern-tile-origin: var(--pattern-origin);
     --pattern-tile-composite: add;
 
     @variant rtl {
@@ -181,7 +228,11 @@
     --pattern-tile-position:
       var(--pattern-cross-position), var(--pattern-cross-position),
       var(--pattern-cross-position), var(--pattern-cross-position);
+    --pattern-tile-origin:
+      var(--pattern-origin), var(--pattern-origin), var(--pattern-origin),
+      var(--pattern-origin);
     --pattern-tile-composite: intersect, intersect, add, add;
+    --pattern-gutter: var(--pattern-thickness);
 
     @variant rtl {
       /* A mirrored tile has its crossing at the end edge, so it starts an inset
@@ -219,7 +270,49 @@
     --pattern-tile-position:
       var(--pattern-x) var(--pattern-y), var(--pattern-x) var(--pattern-y),
       var(--pattern-x) var(--pattern-y), var(--pattern-x) var(--pattern-y);
+    --pattern-tile-origin:
+      var(--pattern-origin), var(--pattern-origin), var(--pattern-origin),
+      var(--pattern-origin);
     --pattern-tile-composite: add, add, add, add;
+    --pattern-gutter: var(--pattern-thickness);
+
+    &:where(.ui-pattern--cells) {
+      /* The major tile is five modules, so the width of the content box comes
+         from its own percentage. See the cells block below. */
+      --pattern-major-content: calc(100% + var(--pattern-size) * 5);
+      --pattern-major-width: calc(
+        round(
+            down,
+            var(--pattern-major-content) + var(--pattern-gutter),
+            var(--pattern-size) * 2
+          ) - var(--pattern-gutter)
+      );
+      /* The middle of the cells is a gutter, so the major lines start there
+         and stay centered at any width. */
+      --pattern-major-x: calc(
+        round(
+            down,
+            (var(--pattern-major-content) - var(--pattern-major-width)) / 2,
+            1px
+          ) + (var(--pattern-major-width) - var(--pattern-gutter)) / 2
+      );
+      --pattern-tile-position:
+        var(--pattern-major-x) var(--pattern-y),
+        var(--pattern-major-x) var(--pattern-y),
+        var(--pattern-x) var(--pattern-y), var(--pattern-x) var(--pattern-y);
+
+      @variant rtl {
+        /* A mirrored line sits at the end edge of its tile, one gutter
+           later. */
+        --pattern-major-x: calc(
+          round(
+              down,
+              (var(--pattern-major-content) - var(--pattern-major-width)) / 2,
+              1px
+            ) + (var(--pattern-major-width) + var(--pattern-gutter)) / 2
+        );
+      }
+    }
   }
 
   &:where(.ui-pattern--kind-noise) {
@@ -228,6 +321,7 @@
     --pattern-tile: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1.8 0 0 0 -.7'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
     --pattern-tile-size: var(--pattern-size) var(--pattern-size);
     --pattern-tile-position: var(--pattern-x) var(--pattern-y);
+    --pattern-tile-origin: var(--pattern-origin);
     --pattern-tile-composite: add;
   }
 
@@ -235,8 +329,66 @@
     /* Comes after the kinds, so a custom image replaces their tile. */
     --pattern-tile: var(--pattern-image);
     --pattern-tile-size: var(--pattern-size) auto;
+    --pattern-tile-span: 1;
     --pattern-tile-position: var(--pattern-x) var(--pattern-y);
+    --pattern-tile-origin: var(--pattern-origin);
     --pattern-tile-composite: add;
+    --pattern-gutter: 1px;
+  }
+
+  /* Comes after the kinds and $center, so the cells replace their origin and
+     the inset of the crosses. */
+  &:where(.ui-pattern--cells) {
+    /* The tiles start at the content box, where ui-pattern-cells places the
+       cells. The ::before takes the padding of the element, so its content
+       box is the same. Fades keep the whole box. */
+    --pattern-origin: content-box;
+    /* In mask-position, a percentage resolves against the content box minus
+       the tile, so adding the tile gives the width of the content box. These
+       repeat the width and the margin of ui-pattern-cells. */
+    --pattern-cells-content: calc(
+      100% + var(--pattern-size) * var(--pattern-tile-span)
+    );
+    --pattern-cells-width: calc(
+      round(
+          down,
+          var(--pattern-cells-content) + var(--pattern-gutter),
+          var(--pattern-size) * 2
+        ) - var(--pattern-gutter)
+    );
+    --pattern-cells-start: round(
+      down,
+      (var(--pattern-cells-content) - var(--pattern-cells-width)) / 2,
+      1px
+    );
+    /* The lines run in the gutter before each cell. */
+    --pattern-x: calc(var(--pattern-cells-start) - var(--pattern-gutter));
+    --pattern-y: calc(var(--pattern-gutter) * -1);
+    /* The crossings are in the gutters, so the crosses need no inset. */
+    --pattern-cross-inset: 0px;
+
+    @variant rtl {
+      /* The cells keep their columns on a right-to-left page, and a mirrored
+         line sits at the end edge of its tile, one gutter later. */
+      --pattern-x: var(--pattern-cells-start);
+    }
+
+    @variant before {
+      padding: inherit;
+    }
+  }
+
+  &:where(.ui-pattern--surface) {
+    @variant after {
+      position: absolute;
+      inset: 0;
+      /* Below the pattern at -1 and above the background of the element, so
+         the layer color shows through a surface that isn't opaque. */
+      z-index: -2;
+      pointer-events: none;
+      border-radius: inherit;
+      background: var(--pattern-surface);
+    }
   }
 
   &:where(.ui-pattern--fade-edges) {
@@ -333,6 +485,7 @@
       mask-image: var(--pattern-fade), var(--pattern-tile);
       mask-size: auto, var(--pattern-tile-size);
       mask-position: 0 0, var(--pattern-tile-position);
+      mask-origin: border-box, var(--pattern-tile-origin);
       mask-composite: intersect, var(--pattern-tile-composite);
     }
   }
@@ -343,6 +496,7 @@
       mask-image: var(--pattern-fade), var(--pattern-tile);
       mask-size: auto, auto, var(--pattern-tile-size);
       mask-position: 0 0, 0 0, var(--pattern-tile-position);
+      mask-origin: border-box, border-box, var(--pattern-tile-origin);
       mask-composite: intersect, intersect, var(--pattern-tile-composite);
     }
   }
@@ -370,5 +524,200 @@
     /* A shadow feathers the patch past the text without adding scrollable
        overflow, which a larger box would add near the edge of a page. */
     box-shadow: 0 0 0.75em 0.5em var(--ak-layer);
+  }
+}
+
+/**
+ * The module grid of a pattern with cells: columns one module minus the gutter
+ * wide, with a gutter between them. Its width is a whole number of module
+ * pairs, so the middle of the grid is a gutter and a centered cell stays on the
+ * modules.
+ */
+@utility ui-pattern-cells {
+  /* The 100% resolves where each property uses it, against the width of the
+     pattern. */
+  --pattern-cells-box: calc(
+    round(down, 100% + var(--pattern-gutter), var(--pattern-size) * 2) -
+      var(--pattern-gutter)
+  );
+  display: grid;
+  grid-template-columns: repeat(
+    auto-fill,
+    calc(var(--pattern-size) - var(--pattern-gutter))
+  );
+  gap: var(--pattern-gutter);
+  width: var(--pattern-cells-box);
+  /* The grid is centered on a whole pixel, where the pattern starts its tiles.
+     The margins are physical, so the columns stay in place on a right-to-left
+     page. There, a box with both margins set ignores its left margin, so the
+     right margin is auto. */
+  margin-right: auto;
+  margin-left: round(down, (100% - var(--pattern-cells-box)) / 2, 1px);
+
+  /* A child that isn't a cell takes a whole row, centered, at its own size. The
+     rule has no specificity, so cells and rows keep their own placement. */
+  :where(&) > * {
+    grid-column: 1 / -1;
+    justify-self: center;
+  }
+}
+
+/**
+ * A cell rounds its size up to whole modules, so it starts on a module and ends
+ * one gutter before the next one. Its surface and its content share one grid
+ * area, and the content takes the room and the rounding.
+ */
+@utility ui-pattern-cell {
+  --pattern-cell-px: round(calc(var(--spacing) * 4), 1px);
+  --pattern-cell-py: 0px;
+  --pattern-cell-align: center;
+  --pattern-cell-justify: center;
+  /* A centered cell rounds to two modules, so it stays centered on the grid. */
+  --pattern-cell-step: calc(var(--pattern-size) * 2);
+  display: grid;
+  grid-template: 1fr / 1fr;
+  grid-column: 1 / -1;
+  justify-self: center;
+  /* Whole modules keep the cell on the grid, because the margin adds to the
+     row of the grid. */
+  margin-block-start: calc(var(--pattern-space) * var(--pattern-size));
+  /* Without calc-size(), the cell hugs its content. */
+  width: calc-size(
+    fit-content,
+    round(up, size + var(--pattern-gutter), var(--pattern-cell-step)) -
+      var(--pattern-gutter)
+  );
+
+  &:where(.ui-pattern-cell--align-start) {
+    --pattern-cell-align: start;
+  }
+
+  &:where(.ui-pattern-cell--align-end) {
+    --pattern-cell-align: end;
+  }
+
+  &:where(.ui-pattern-cell--justify-start) {
+    --pattern-cell-step: var(--pattern-size);
+    --pattern-cell-justify: start;
+    justify-self: start;
+  }
+
+  &:where(.ui-pattern-cell--justify-end) {
+    --pattern-cell-step: var(--pattern-size);
+    --pattern-cell-justify: end;
+    justify-self: end;
+  }
+
+  &:where(.ui-pattern-cell--columns) {
+    --pattern-cell-justify: stretch;
+    grid-column: span var(--pattern-columns);
+    justify-self: stretch;
+    width: auto;
+  }
+}
+
+/**
+ * Repaints the surface of the pattern on the cell, over the lines. The cell,
+ * the grid, and a row aren't positioned, so the ::before covers the pattern as
+ * its background does, and a gradient or a photo lines up.
+ */
+@utility ui-pattern-cell-surface {
+  grid-area: 1 / 1;
+  /* After the pattern, which is also at -1, and below the content. */
+  z-index: -1;
+  /* Clips the copy of the surface to the cell. A clip on the cell would also
+     clip what overflows it, such as a focus ring at its edge. */
+  clip-path: inset(0);
+  background-color: var(--ak-layer);
+
+  @variant before {
+    position: absolute;
+    inset: 0;
+    background: var(--pattern-surface);
+  }
+}
+
+@utility ui-pattern-cell-content {
+  /* A block keeps inline content, such as text with a link, on its lines. Every
+     browser with calc-size() takes align-content on a block. */
+  display: flow-root;
+  grid-area: 1 / 1;
+  /* The content takes its own width at the side of the rounded cell that the
+     cell takes in its row, so cells at the start keep one text edge. */
+  justify-self: var(--pattern-cell-justify);
+  align-content: var(--pattern-cell-align);
+  padding: var(--pattern-cell-py) var(--pattern-cell-px);
+  /* A minimum height lets cells in a row, and cells with columns in one row of
+     the grid, stretch to the tallest one. calc-size() takes fit-content here,
+     because a minimum height of auto is zero. */
+  min-height: calc-size(
+    fit-content,
+    round(up, size + var(--pattern-gutter), var(--pattern-size)) -
+      var(--pattern-gutter)
+  );
+}
+
+/**
+ * Cells side by side, one gutter apart. Each cell rounds to one module, and the
+ * row rounds to two, so the last cell takes the spare module.
+ */
+@utility ui-pattern-row {
+  --pattern-row-step: calc(var(--pattern-size) * 2);
+  display: flex;
+  /* A narrow row wraps its cells onto lines one gutter apart, which keeps
+     them on the modules. */
+  flex-wrap: wrap;
+  gap: var(--pattern-gutter);
+  grid-column: 1 / -1;
+  justify-self: center;
+  margin-block-start: calc(var(--pattern-space) * var(--pattern-size));
+  width: calc-size(
+    fit-content,
+    round(up, size + var(--pattern-gutter), var(--pattern-row-step)) -
+      var(--pattern-gutter)
+  );
+
+  &:where(.ui-pattern-row--justify-start) {
+    --pattern-row-step: var(--pattern-size);
+    justify-self: start;
+  }
+
+  &:where(.ui-pattern-row--justify-end) {
+    --pattern-row-step: var(--pattern-size);
+    justify-self: end;
+  }
+
+  & > .ui-pattern-cell {
+    --pattern-cell-step: var(--pattern-size);
+    flex: none;
+    margin-block-start: 0;
+
+    &:not(.ui-pattern-cell--columns) {
+      /* A cell can't grow wider than its row, so long text wraps. Where
+         calc-size() rounds the cell, its width already fits. */
+      max-width: 100%;
+    }
+
+    &:where(.ui-pattern-cell--columns) {
+      /* A row isn't a grid, so the columns set the width. */
+      width: calc(
+        var(--pattern-columns) * var(--pattern-size) - var(--pattern-gutter)
+      );
+    }
+
+    /* The last cell takes the spare module of a row with an odd number of
+       modules, and no more on a line of a wrapped row. A cell with columns
+       keeps its width, so the spare module stays empty after it. Without
+       calc-size(), cells hug their content, and the cap wouldn't apply. */
+    @supports (width: calc-size(auto, size)) {
+      &:last-child:not(.ui-pattern-cell--columns) {
+        flex-grow: 1;
+        max-width: calc-size(
+          fit-content,
+          round(up, size + var(--pattern-gutter), var(--pattern-size)) +
+            var(--pattern-size) - var(--pattern-gutter)
+        );
+      }
+    }
   }
 }

@@ -2,6 +2,7 @@ import { cv } from "clava";
 import { includes } from "../utils/includes.ts";
 import {
   COLOR_VALUES,
+  getPaddingValue,
   getScaledStyleValue,
   getSpacingValue,
 } from "../utils/styles.ts";
@@ -195,9 +196,48 @@ export const pattern = cv({
     },
     /**
      * Starts the tiles at the center of the element instead of the start
-     * corner, so the partial tiles at both sides have the same size.
+     * corner, so the partial tiles at both sides have the same size. It has no
+     * effect with `$cells`.
      */
     $center: "ui-pattern--center",
+    /**
+     * Lays out the children on a grid of modules, where `$size` is the module.
+     * Put an element with `patternCells` inside the pattern, around elements
+     * with `patternCell` and `patternRow`. The tiles start one gutter before
+     * the cells, so lines run between them, and the gutter is the line
+     * thickness, or 1px for a kind with no lines. Each cell repaints the
+     * surface of the pattern over the lines: `$surface` if set, or else the
+     * layer color. So paint a gradient or a photo with `$surface`, not with a
+     * background class. The grid takes its width from the element, so give the
+     * element a width that doesn't come from its content, such as a `w-*`
+     * class, when a flex or grid parent would size it to its content. A cell
+     * needs `calc-size()` to round its size to whole modules. A browser without
+     * it, such as Firefox, keeps the pattern, and the cells hug their content,
+     * off the modules.
+     */
+    $cells: "ui-pattern--cells",
+    /**
+     * Paints a background under the pattern, as a value of the CSS `background`
+     * property, such as a gradient or a photo. It paints over the layer color
+     * of the element, and the text color still comes from the layer, so check
+     * the contrast of the text on the surface. Cells repaint the same surface,
+     * lined up with the pattern. It paints on the `::after` pseudo-element of
+     * the element, and forced colors hide it. Use a data URL, a root-relative
+     * path, or an absolute URL: a path-relative URL resolves against the style
+     * sheet, not the page.
+     */
+    $surface(value?: string) {
+      if (!value) return;
+      return {
+        class: [
+          "ui-pattern--surface",
+          // Stays a class to come after the classes of a caller, so that the
+          // forced colors rule still applies.
+          "forced-colors:after:hidden",
+        ],
+        style: { "--pattern-surface": value },
+      };
+    },
     /**
      * Sets the color of the pattern, as a named color, such as `brand`, or any
      * CSS color. `$opacity` still applies. Defaults to the text color of the
@@ -264,6 +304,149 @@ export const pattern = cv({
       if (defaultValue != null) return defaultValue;
       return KIND_OPACITY[variants.$kind ?? "dots"];
     },
+  },
+});
+
+/** Sets the empty modules before a cell or a row. */
+function getSpaceStyle(value?: number) {
+  if (value == null) return;
+  return { style: { "--pattern-space": `${value}` } };
+}
+
+/**
+ * The grid of modules that cells sit on, inside an element with `pattern` and
+ * `$cells`. Its columns are one module wide, gutter included, and its width is
+ * a whole number of module pairs, centered on a whole pixel, so the middle of
+ * the grid is a gutter. A child that isn't a cell or a row takes a whole row,
+ * centered, at its own size. It has no surface, so the lines run behind it, and
+ * the cells after it leave the modules unless its height is whole modules minus
+ * one gutter, as the height of a cell is. So wrap content in a cell.
+ */
+export const patternCells = cv({ class: "ui-pattern-cells" });
+
+/**
+ * A box on the grid of `patternCells` that rounds its width and height up to
+ * whole modules, minus one gutter, so the lines of the pattern run around it.
+ * Render an element with `patternCellSurface` and then an element with
+ * `patternCellContent` inside it. The surface copies the background of the
+ * pattern, so no element between the cell and the pattern may be positioned,
+ * including the cell itself. Without `calc-size()`, the cell hugs its content.
+ */
+export const patternCell = cv({
+  class: "ui-pattern-cell",
+  variants: {
+    /**
+     * Places the content in the height of the cell, such as toward a related
+     * cell above or below it. Defaults to `center`.
+     */
+    $align: {
+      start: "ui-pattern-cell--align-start",
+      center: "",
+      end: "ui-pattern-cell--align-end",
+    },
+    /**
+     * Places the cell in its row of the grid, and its content in the cell. A
+     * centered cell rounds its width to two modules, so it stays centered. A
+     * cell at the start or the end rounds to one module. Defaults to `center`.
+     */
+    $justify: {
+      start: "ui-pattern-cell--justify-start",
+      center: "",
+      end: "ui-pattern-cell--justify-end",
+    },
+    /**
+     * Sets the width of the cell in modules, such as for cards. Cells with
+     * columns flow side by side from the start of the grid, and cells in the
+     * same row of the grid take the height of the tallest one. To center them,
+     * put them in a `patternRow`, where they keep their width. A span wider
+     * than the grid overflows it, so pass a `var()` to change the span with a
+     * container query.
+     */
+    $columns(value?: number | string) {
+      if (value == null) return;
+      const columns =
+        typeof value === "number" ? `${Math.max(1, Math.trunc(value))}` : value;
+      return {
+        class: "ui-pattern-cell--columns",
+        style: { "--pattern-columns": columns },
+      };
+    },
+    /**
+     * Sets the empty modules before the cell. It has no effect on a cell in a
+     * row.
+     */
+    $space: getSpaceStyle,
+    /**
+     * Sets the room at the sides of the content. Numbers scale the spacing
+     * token and round to a whole pixel. Strings pass through, such as `"0px"`.
+     * Defaults to `4`.
+     */
+    $px(value?: string | number) {
+      if (value == null) return;
+      return { style: { "--pattern-cell-px": getPaddingValue(value) } };
+    },
+    /**
+     * Sets the room above and below the content, as `$px` does. The rounding
+     * already adds room when the content isn't whole modules tall. Defaults to
+     * `0`.
+     */
+    $py(value?: string | number) {
+      if (value == null) return;
+      return { style: { "--pattern-cell-py": getPaddingValue(value) } };
+    },
+  },
+  defaultVariants: {
+    $align: "center",
+    $justify: "center",
+  },
+});
+
+/**
+ * The surface of a cell: an empty element, hidden from assistive technologies,
+ * that repaints the surface of the pattern over the lines and clips it to the
+ * cell. A focus ring or a shadow that overflows the cell stays whole.
+ */
+export const patternCellSurface = cv({
+  class: [
+    "ui-pattern-cell-surface",
+    // Stays a class to come after the classes of a caller, so that the forced
+    // colors rule still applies.
+    "forced-colors:before:hidden",
+  ],
+});
+
+/**
+ * The content of a cell: a block at its own width, placed in the cell with the
+ * `$justify` of the cell, or as wide as a cell with columns. It places its
+ * children in the height of the cell with the `$align` of the cell, and takes
+ * the room and the rounding of the height.
+ */
+export const patternCellContent = cv({ class: "ui-pattern-cell-content" });
+
+/**
+ * Cells side by side on the grid of `patternCells`, one gutter apart. Each cell
+ * rounds its width to one module, and the row rounds to two when it's centered,
+ * so its last cell takes the spare module. A cell with columns keeps its width,
+ * so the spare module stays empty after it. On a narrow grid, the cells wrap
+ * onto lines that start at the start of the row.
+ */
+export const patternRow = cv({
+  class: "ui-pattern-row",
+  variants: {
+    /**
+     * Places the row in its row of the grid, as the `$justify` of a cell does.
+     * Defaults to `center`.
+     */
+    $justify: {
+      start: "ui-pattern-row--justify-start",
+      center: "",
+      end: "ui-pattern-row--justify-end",
+    },
+    /** Sets the empty modules before the row. */
+    $space: getSpaceStyle,
+  },
+  defaultVariants: {
+    $justify: "center",
   },
 });
 
