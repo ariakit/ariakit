@@ -1,4 +1,4 @@
 {
   "title": "Fade Shapes",
-  "description": "Every $fade value of Pattern on the same grid: edges, x, y, top, bottom, start, and end ramp the pattern out toward the edges, radial fades it away from a point, and hole clears a point. Use it to choose a fade shape, then set $fadeSize for the ramp or radius and $fadeAt for the center of a radial or hole fade."
+  "description": "Every $fade value of Pattern on the same grid: edges, x, y, top, bottom, start, and end ramp the pattern out toward the edges, top-start, top-end, bottom-start, and bottom-end ramp it out toward the two edges at a corner, radial fades it away from a point, and hole clears a point. Use it to choose a fade shape, then set $fadeSize for the ramp or radius and $fadeAt for the center of a radial or hole fade."
 }

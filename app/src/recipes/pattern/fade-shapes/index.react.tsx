@@ -12,6 +12,10 @@ const fades = [
   { fade: "bottom", label: "Bottom" },
   { fade: "start", label: "Start" },
   { fade: "end", label: "End" },
+  { fade: "top-start", label: "Top start" },
+  { fade: "top-end", label: "Top end" },
+  { fade: "bottom-start", label: "Bottom start" },
+  { fade: "bottom-end", label: "Bottom end" },
   { fade: "radial", label: "Radial" },
   { fade: "hole", label: "Hole" },
 ] satisfies { fade: PatternProps["$fade"]; label: string }[];
