@@ -10,7 +10,7 @@
  */
 // The page of a preview. It loads no app CSS entry point. The route pages that
 // render it load global.css or sandbox.css. See getPreviewPagePaths.
-import "@fontsource-variable/inter";
+import InterFont from "#app/components/inter-font.astro";
 import ThemeScript from "#app/components/theme-script.astro";
 import { previewEmbedScript } from "#app/lib/preview-embed-script.ts";
 import type { CollectionEntry } from "astro:content";
@@ -47,6 +47,7 @@ const contentSized = !fullscreen && !open;
     <meta name="viewport" content="width=device-width" />
     <link rel="icon" type="image/svg+xml" href="/icon.svg" />
     <title>Preview {title} - Ariakit</title>
+    <InterFont />
     <ThemeScript />
     {/* Runs before the preview renders, so focus calls on mount already
         respect an inactive preview card. */}
