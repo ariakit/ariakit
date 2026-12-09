@@ -93,6 +93,24 @@
     height: 1lh;
   }
 
+  @supports (font: -apple-system-body) {
+    /* WebKit on Apple platforms draws password dots with a glyph of the system
+       font while the system font is the primary font. When a web font loads
+       after the first layout, a password that the field already has can keep
+       that glyph, and the web font draws a missing-glyph box for each dot until
+       the value changes. The system font keeps the dots of native password
+       fields. The placeholder keeps the font of the field. Zero specificity
+       lets a font class on the input win, but a font that the input inherits,
+       such as from a group, doesn't reach the dots.
+       https://github.com/ariakit/ariakit/issues/8745 */
+    @variant ui-base {
+      & :where(input[type=password]:not(:placeholder-shown)),
+      &:where(input[type=password]:not(:placeholder-shown)) {
+        font-family: ui-sans-serif, system-ui, sans-serif;
+      }
+    }
+  }
+
   :is(& &) {
     /* Nested fields use the outer geometry; ! also overrides their focus-state
        ring. */
