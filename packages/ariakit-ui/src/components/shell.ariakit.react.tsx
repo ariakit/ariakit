@@ -329,7 +329,9 @@ export interface ShellMainBodyProps
  * so a sidebar fold restyles only that content in WebKit. Use `ShellPopout`,
  * `ShellFeature`, `ShellWide`, or `ShellFull` as a direct child to select a
  * wider span. Children are grid items; use `Prose` for text with collapsing
- * margins.
+ * margins. A direct `Prose` child can hold these bands too, so one `Prose` can
+ * hold an article with code blocks in popouts. It spaces the bands like its
+ * other blocks, and its text stays in the content column.
  *
  * Fragment links clear the configured sticky headers. For keyboard focus, also
  * set scroll padding on the page's scroll port to their total height, for
@@ -389,9 +391,10 @@ export interface ShellPopoutProps
 /**
  * Extends past the content column into the popout tracks. Direct element
  * children fill its width. Use `ShellContent` inside to return to the content
- * column. It must be a direct child of a main header, intro, body, or wider
- * main band. As a direct child of `ShellHeader` or `ShellFooter`, it aligns
- * with the same span of main while it has room. A band in a bar, or in a main
+ * column. It must be a direct child of a main header, intro, body, wider main
+ * band, or a `Prose` that is a direct child of a main header, intro, or body.
+ * As a direct child of `ShellHeader` or `ShellFooter`, it aligns with the same
+ * span of main while it has room. A band or a `Prose` in a bar, or in a main
  * header with side parts, can't hold other bands.
  * @example
  * <Shell>
@@ -413,10 +416,11 @@ export interface ShellFeatureProps
 /**
  * Extends past the popout tracks into the feature tracks. Direct element
  * children fill its width. Use a narrower main band inside to select its
- * columns. It must be a direct child of a main header, intro, body, or wide or
- * full band. As a direct child of `ShellHeader` or `ShellFooter`, it aligns
- * with the same span of main while it has room. A band in a bar, or in a main
- * header with side parts, can't hold other bands.
+ * columns. It must be a direct child of a main header, intro, body, wide or
+ * full band, or a `Prose` that is a direct child of a main header, intro, or
+ * body. As a direct child of `ShellHeader` or `ShellFooter`, it aligns with the
+ * same span of main while it has room. A band or a `Prose` in a bar, or in a
+ * main header with side parts, can't hold other bands.
  * @example
  * <Shell>
  *   <ShellMain>
@@ -440,9 +444,11 @@ export interface ShellWideProps
  * this band leaves that offset out, while `ShellFull` covers it. Without the
  * offset, both bands match. Direct element children fill its width. Use a
  * narrower main band inside to select its columns. It must be a direct child of
- * a main header, intro, body, or full band. As a direct child of `ShellHeader`
- * or `ShellFooter`, it aligns with the same span of main while it has room. A
- * band in a bar, or in a main header with side parts, can't hold other bands.
+ * a main header, intro, body, full band, or a `Prose` that is a direct child of
+ * a main header, intro, or body. As a direct child of `ShellHeader` or
+ * `ShellFooter`, it aligns with the same span of main while it has room. A band
+ * or a `Prose` in a bar, or in a main header with side parts, can't hold other
+ * bands.
  * @example
  * <Shell>
  *   <ShellSidebar>
@@ -464,14 +470,17 @@ export interface ShellFullProps
   extends ak.RoleProps<"div">, VariantProps<typeof shellFull> {}
 
 /**
- * Fills a main header, intro, or body's width, including the outer gutters. As
- * a direct child of `ShellHeader` or `ShellFooter`, it fills the space between
- * `ShellStart` and `ShellEnd`. Direct element children fill its width.
- * Elsewhere in main, use a narrower main band to select its columns. A band in
- * a bar, or in a main header with side parts, can't hold other bands, so render
- * `ShellContent` directly in that part for that column. Keep main bands to two
- * nested levels: deeper subgrids can hang Safari. Inline padding and auto
- * margins shift the shared columns; put padding on a child element instead.
+ * Fills a main header, intro, or body's width, including the outer gutters. It
+ * can also be a direct child of a `Prose` that is a direct child of one of
+ * these, except a main header with side parts. As a direct child of
+ * `ShellHeader` or `ShellFooter`, it fills the space between `ShellStart` and
+ * `ShellEnd`. Direct element children fill its width. Elsewhere in main, use a
+ * narrower main band to select its columns. A band in a bar, or in a main
+ * header with side parts, can't hold other bands, so render `ShellContent`
+ * directly in that part for that column. Keep main bands to two nested levels,
+ * and count a `Prose` that holds bands as a level: deeper subgrids can hang
+ * Safari. Inline padding and auto margins shift the shared columns; put padding
+ * on a child element instead.
  * @example
  * <Shell>
  *   <ShellMain>

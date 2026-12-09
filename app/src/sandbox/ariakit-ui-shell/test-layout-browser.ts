@@ -113,6 +113,31 @@ withFramework(import.meta.dirname, async ({ test, query }) => {
     });
   }
 
+  for (const width of [1440, 560]) {
+    test(`places the text of a Prose in the centered column and its bands in their own columns at ${width}px`, async ({
+      page,
+      q,
+    }) => {
+      await page.setViewportSize({ width, height: 900 });
+      const content = await getBox(q.main().locator("#layout-content"));
+      const prose = page.locator('[aria-label="Prose with bands"]');
+      const text = await getBox(
+        query(prose).text("Prose text", { exact: true }),
+      );
+      expect(text.x).toBeCloseTo(content.x, 0);
+      expect(text.width).toBeCloseTo(content.width, 0);
+      // A band in the Prose takes the same columns as a band in the body.
+      for (const name of ["Popout", "Feature", "Wide", "Full"]) {
+        const outer = await getBox(page.locator(`[aria-label="${name} band"]`));
+        const inner = await getBox(
+          page.locator(`[aria-label="Prose ${name.toLowerCase()} band"]`),
+        );
+        expect(inner.x).toBeCloseTo(outer.x, 0);
+        expect(inner.width).toBeCloseTo(outer.width, 0);
+      }
+    });
+  }
+
   test("keeps the wide band centered on the content beside an open start sidebar while the full band fills the main body", async ({
     page,
     q,

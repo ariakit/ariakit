@@ -3484,6 +3484,30 @@
        the column. */
     justify-self: flex-start;
   }
+
+  &:not(:has(> .ui-shell-bar-part)) > .ui-prose:has(> .ui-shell-main-band) {
+    /* A Prose that holds bands, such as a code block in a popout, lays out on
+       the columns of the shell, so each band in it takes its own columns. The
+       bands stay blocks of the Prose, which spaces them like its other blocks.
+       Its rows don't stretch, like the blocks of a flex column. A main header
+       with side parts uses the tracks of a bar, which have no named columns,
+       so a Prose there stays a column. */
+    display: grid;
+    grid-template-columns: subgrid;
+    grid-column: full;
+    align-content: flex-start;
+    /* A column gap on a subgrid would inset its children from the lines. */
+    column-gap: 0;
+  }
+
+  @variant ui-base {
+    & > :where(.ui-prose:has(> .ui-shell-main-band)) > * {
+      /* The text of the Prose stays in the content column, and a long line
+         can't widen it. Zero specificity lets a column class place a child. */
+      grid-column: content;
+      min-width: 0;
+    }
+  }
 }
 
 @utility ui-shell-main-intro {
@@ -3590,6 +3614,12 @@
     @apply contain-inline-size;
   }
 
+  .ui-shell-content-grid > .ui-prose > & {
+    /* A band in a Prose that lays out on the columns of the shell is contained
+       like a band in the shell, so wide content can't widen the columns. */
+    @apply contain-inline-size;
+  }
+
   :is(.ui-shell-bar, .ui-shell-main-header:has(> .ui-shell-bar-part)) > & {
     @apply contain-inline-size;
     grid-column: 2;
@@ -3606,6 +3636,10 @@
   .ui-shell-content-grid > & {
     grid-column: content;
   }
+
+  .ui-shell-content-grid > .ui-prose > & {
+    grid-column: content;
+  }
 }
 
 @utility ui-shell-popout {
@@ -3614,6 +3648,10 @@
   }
 
   .ui-shell-content-grid > & {
+    grid-column: popout;
+  }
+
+  .ui-shell-content-grid > .ui-prose > & {
     grid-column: popout;
   }
 }
@@ -3626,6 +3664,10 @@
   .ui-shell-content-grid > & {
     grid-column: feature;
   }
+
+  .ui-shell-content-grid > .ui-prose > & {
+    grid-column: feature;
+  }
 }
 
 @utility ui-shell-wide {
@@ -3636,6 +3678,10 @@
   .ui-shell-content-grid > & {
     grid-column: wide;
   }
+
+  .ui-shell-content-grid > .ui-prose > & {
+    grid-column: wide;
+  }
 }
 
 @utility ui-shell-full {
@@ -3644,6 +3690,10 @@
   }
 
   .ui-shell-content-grid > & {
+    grid-column: full;
+  }
+
+  .ui-shell-content-grid > .ui-prose > & {
     grid-column: full;
   }
 }

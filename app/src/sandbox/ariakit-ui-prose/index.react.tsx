@@ -7,6 +7,11 @@
  *
  * SPDX-License-Identifier: UNLICENSED
  */
+import { Callout } from "@ariakit/ui/components/callout.ariakit.react";
+import {
+  CodeBlock,
+  CodeBlockCode,
+} from "@ariakit/ui/components/code-block.ariakit.react";
 import { Code } from "@ariakit/ui/components/code.ariakit.react";
 import { Frame } from "@ariakit/ui/components/frame.ariakit.react";
 import {
@@ -18,10 +23,13 @@ import { Link } from "@ariakit/ui/components/link.ariakit.react";
 import { List, ListItem } from "@ariakit/ui/components/list.ariakit.react";
 import { Prose } from "@ariakit/ui/components/prose.ariakit.react";
 import { Separator } from "@ariakit/ui/components/separator.ariakit.react";
+import type { TableRows } from "@ariakit/ui/components/table.ariakit.react";
+import { Table } from "@ariakit/ui/components/table.ariakit.react";
 import {
   Example,
   ExampleGrid,
 } from "#app/components/ariakit-ui-example.react.tsx";
+import type { load } from "./index.server.ts";
 
 // The short column each box that changes one Prose setting reuses, so the
 // setting is the only difference between those boxes.
@@ -42,7 +50,17 @@ function renderColumn(title: string) {
   );
 }
 
-export default function ProseExamples() {
+// A table right after a code block, so two boxes sit in a row.
+const partRows: TableRows<"part" | "role"> = [
+  { group: "head", part: "Part", role: "Role" },
+  { part: "DisclosureProvider", role: "Holds the open state" },
+  { part: "Disclosure", role: "Toggles the content" },
+];
+
+export default function ProseExamples({
+  install,
+  provider,
+}: ReturnType<typeof load>) {
   return (
     <ExampleGrid>
       {/*
@@ -216,6 +234,114 @@ export default function ProseExamples() {
             </List>
           </Frame>
           <p>The column continues below the callout on the same rhythm.</p>
+        </Prose>
+      </Example>
+
+      <Example
+        title="Boxes between paragraphs"
+        description="A callout, a code block, and a table take the leading of the text on each side, so they sit as far from the text as two paragraphs, and as far from each other. A list row spaces its blocks the same way, and a box after a separator sits as far from it as a paragraph."
+        stretch
+        code={`
+          <Prose>
+            …
+            <Callout type="note">…</Callout>
+            …
+            <CodeBlock title="disclosure.tsx">…</CodeBlock>
+            <Table rows={…} />
+            …
+            <List ordered>
+              <ListItem>
+                …
+                <CodeBlock>…</CodeBlock>
+                …
+                <Separator />
+                <Callout type="note">…</Callout>
+              </ListItem>
+            </List>
+            <Separator />
+            <Callout type="note">…</Callout>
+          </Prose>
+        `}
+      >
+        <Prose>
+          <p>Put the button and the content in a provider.</p>
+          <Callout type="note">
+            <p>The provider holds the open state of both parts.</p>
+          </Callout>
+          <p>The two boxes below are in a row:</p>
+          <CodeBlock title="disclosure.tsx">
+            <CodeBlockCode html={provider.html} copy={provider.text} />
+          </CodeBlock>
+          <Table
+            aria-label="Parts"
+            $border
+            container={{ $border: true }}
+            rows={partRows}
+          />
+          <p>A list row with blocks spaces them the same way.</p>
+          <List ordered>
+            <ListItem>
+              <p>Install the package:</p>
+              <CodeBlock>
+                <CodeBlockCode
+                  html={install.html}
+                  copy={install.text}
+                  aria-label="Install command"
+                />
+              </CodeBlock>
+              <p>Then restart the development server.</p>
+              <Separator />
+              <Callout type="note">
+                <p>A box after a separator in a row takes the same space.</p>
+              </Callout>
+            </ListItem>
+          </List>
+          <Separator />
+          <Callout type="note">
+            <p>A box after a separator sits as far from it as a paragraph.</p>
+          </Callout>
+        </Prose>
+      </Example>
+
+      <Example
+        title="Cover frame in a Prose card"
+        description="A padded card that is a Prose starts with a cover frame. The cover keeps its own margins, so it reaches the top and side edges of the card."
+        stretch
+        code={`
+          <Frame $border $rounded="xl" $p={4} render={<Prose />}>
+            <Frame $cover $layer="brand" className="h-16" />
+            <p>…</p>
+          </Frame>
+        `}
+      >
+        <Frame $border $rounded="xl" $p={4} render={<Prose />}>
+          <Frame $cover $layer="brand" className="h-16" />
+          <p>The cover reaches the top and side edges of the card.</p>
+        </Frame>
+      </Example>
+
+      <Example
+        title="Native disclosure between paragraphs"
+        description="A details element shows a line of text, so it keeps the rhythm of the paragraphs and takes no extra space like a box."
+        stretch
+        code={`
+          <Prose>
+            <p>…</p>
+            <details>
+              <summary>…</summary>
+              <p>…</p>
+            </details>
+            <p>…</p>
+          </Prose>
+        `}
+      >
+        <Prose>
+          <p>The order ships from the closest warehouse.</p>
+          <details>
+            <summary>Show the shipping times</summary>
+            <p>Most orders arrive in two to three days.</p>
+          </details>
+          <p>The column continues on the same rhythm.</p>
         </Prose>
       </Example>
     </ExampleGrid>

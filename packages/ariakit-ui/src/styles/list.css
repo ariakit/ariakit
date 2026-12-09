@@ -537,6 +537,27 @@
     display: grid;
     align-content: flex-start;
     gap: var(--list-item-gap);
+
+    :where(:is(.ui-prose)) & {
+      @variant ui-base {
+        & > :where(.ui-list-item-content) > * {
+          @variant ui-prose-box {
+            /* In a Prose, a row spaces its blocks like the Prose: a block that
+               isn't text takes the leading of the text on each side. */
+            margin-block: calc((1lh - 1cap) / 2);
+          }
+        }
+      }
+
+      & > .ui-list-item-content > .ui-separator + * {
+        @variant ui-prose-box {
+          /* Like in a Prose, a box after a separator takes its leading again.
+             The selector outranks the rule of the separator, which removes the
+             top margin of the next block. */
+          margin-top: calc((1lh - 1cap) / 2);
+        }
+      }
+    }
   }
 
   @variant ui-list-horizontal {
