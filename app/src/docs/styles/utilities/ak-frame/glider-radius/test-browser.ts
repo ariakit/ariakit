@@ -228,6 +228,26 @@ withDeferredVisualLoad(import.meta.dirname, async ({ id, test }) => {
       .toBeCloseTo(0, 0);
   });
 
+  test("shows the end of the travel when the focus ring ends it", async ({
+    page,
+    q,
+  }) => {
+    const figure = q.figure();
+    const time = q.slider("Time");
+    await q.radio("0.1×", { exact: true }).click();
+    await q.tab("Members").click();
+    await test.expect(q.button("Replay")).toBeEnabled();
+    await test.expect(time).not.toHaveAttribute("aria-valuetext", "100%");
+    // A key on the clicked tab shows its focus ring, and the box goes there at
+    // once, which cancels the transitions of the travel.
+    await page.keyboard.press("Shift");
+    await test.expect(q.tab("Members")).toHaveAttribute("data-focus-visible");
+    await test.expect(time).toHaveAttribute("aria-valuetext", "100%");
+    test
+      .expect(await getEndOffset(page, figure, q.tab("Members")))
+      .toBeCloseTo(0, 0);
+  });
+
   test("shows the end of the travel when a faster replay of it ends", async ({
     page,
     q,

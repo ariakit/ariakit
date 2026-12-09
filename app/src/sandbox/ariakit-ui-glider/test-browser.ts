@@ -25,6 +25,19 @@ function getCorners(panel: Locator) {
   });
 }
 
+// Whether the element around the tab panels still travels to the place of the
+// box. The glider writes that place to it as properties that transition.
+function hasFollowerTravel(panel: Locator) {
+  return panel.evaluate((node) => {
+    const panels = node.closest(".ui-glider-follower");
+    if (!panels) return false;
+    return panels.getAnimations().some((animation) => {
+      if (!(animation instanceof CSSTransition)) return false;
+      return animation.transitionProperty.startsWith("--glider-");
+    });
+  });
+}
+
 // The travel times of the "Very slow (3s)" and "Slow (800ms)" options.
 const VERY_SLOW_TRAVEL = 3000;
 const SLOW_TRAVEL = 800;
@@ -154,6 +167,48 @@ withFramework(import.meta.dirname, async ({ query, test }) => {
     await test.expect(control).not.toHaveAttribute("data-glider-masked");
     await test.expect.poll(() => getBoxOffset(item)).toBeLessThan(0.5);
     await test.expect(item).toBeChecked();
+  });
+
+  test("moves the selected box at once to the item that the keyboard selects", async ({
+    page,
+    q,
+  }) => {
+    // A travel would keep the box away from the item for 3s.
+    await q.combobox(/^Travel time/).selectOption({ label: "Very slow (3s)" });
+    // The arrow key moves the focus ring at once, and selects the item with it.
+    const pressArrowTo = async (item: Locator, selected: string) => {
+      await page.keyboard.press("ArrowRight");
+      await test.expect(item).toBeFocused();
+      await test.expect(item).toHaveAttribute(selected, "true");
+      // The ring of the item. After a click, Firefox shows it only when Ariakit
+      // sets this attribute, a frame after the selection.
+      await test.expect(item).toHaveAttribute("data-focus-visible");
+      // A travel would bring the box to the item only after 3s, so the read
+      // doesn't retry.
+      test.expect(await getBoxOffset(item)).toBeLessThan(0.5);
+    };
+    const radios = query(q.article("Glider"));
+    const tabs = query(q.article("Tabs"));
+    const folderTabs = query(q.article("Folder tabs"));
+
+    // A click focuses the selected item without its ring.
+    await radios.radio("List").click();
+    await pressArrowTo(radios.radio("Grid"), "aria-checked");
+    await tabs.tab("Day").click();
+    await pressArrowTo(tabs.tab("Week"), "aria-selected");
+    await folderTabs.tab("Day").click();
+    await pressArrowTo(folderTabs.tab("Week"), "aria-selected");
+    test.expect(await hasFollowerTravel(folderTabs.tabpanel())).toBe(false);
+
+    // A focus after the keyboard shows the ring, and the arrow key passes it
+    // on.
+    await radios.radio("Grid").focus();
+    await pressArrowTo(radios.radio("Board"), "aria-checked");
+    await tabs.tab("Week").focus();
+    await pressArrowTo(tabs.tab("Month"), "aria-selected");
+    await folderTabs.tab("Week").focus();
+    await pressArrowTo(folderTabs.tab("Month"), "aria-selected");
+    test.expect(await hasFollowerTravel(folderTabs.tabpanel())).toBe(false);
   });
 
   test("fades the separators beside an item with the travel of the box", async ({

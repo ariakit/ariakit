@@ -357,6 +357,16 @@ function isFocusVisible(element: HTMLElement) {
   return element.matches(":focus-visible, [data-focus-visible]");
 }
 
+/**
+ * Whether an element or an element in it shows keyboard focus, as the
+ * ui-focus-visible-within variant. The item of a radio card is a label, and the
+ * input in it takes the focus.
+ */
+function isFocusVisibleWithin(element: HTMLElement) {
+  if (isFocusVisible(element)) return true;
+  return !!element.querySelector(":focus-visible, [data-focus-visible]");
+}
+
 function hasStyle(node: Element): node is HTMLElement | SVGElement {
   return "style" in node;
 }
@@ -845,6 +855,8 @@ function createGlider({ root, group, ...variants }: GliderOptions) {
   const addedClasses = new Set<string>();
   let selectedItem: HTMLElement | null = null;
   let hoveredItem: HTMLElement | null = null;
+  // The item that the selected box travels to, until the travel ends.
+  let travelTarget: HTMLElement | null = null;
   // The item that the selected box travels to. Its idle copy shows its content
   // until the box arrives.
   let maskedItem: HTMLElement | null = null;
@@ -896,6 +908,7 @@ function createGlider({ root, group, ...variants }: GliderOptions) {
 
   const endTravel = () => {
     view.clearTimeout(selectedTrack.travelTimeout);
+    travelTarget = null;
     removeCopies();
   };
 
@@ -1023,6 +1036,7 @@ function createGlider({ root, group, ...variants }: GliderOptions) {
   };
 
   const startTravel = (from: ItemRect, target: HTMLElement, to: ItemRect) => {
+    travelTarget = target;
     waitForTravelEnd(selectedTrack, endTravel);
     showCopies(from, target, to);
   };
@@ -1187,6 +1201,17 @@ function createGlider({ root, group, ...variants }: GliderOptions) {
     // leaves the list with the gap beside it, so the boxes go there at once
     // too.
     const boxesAnimated = animated && !settling && !wasSettling;
+    // The keyboard moves the focus ring at once, such as with the arrow keys in
+    // a radio group, so the selected box goes to the item that the keyboard
+    // selects at once too. A box that travels there would lag behind the ring.
+    // After a click, Firefox shows the ring of the next item only when Ariakit
+    // sets data-focus-visible, before the next frame, so that ring also ends a
+    // travel to its item.
+    const followsKeyboard =
+      !!selectedItem &&
+      (selectedItem !== previousItem || selectedItem === travelTarget) &&
+      isFocusVisibleWithin(selectedItem);
+    const selectedAnimated = boxesAnimated && !followsKeyboard;
     // The track stayed instant while the items settled.
     if (!settling) {
       endInstant(selectedTrack);
@@ -1198,7 +1223,7 @@ function createGlider({ root, group, ...variants }: GliderOptions) {
       ? view.getComputedStyle(selectedItem).borderRadius
       : "";
     const travels =
-      boxesAnimated &&
+      selectedAnimated &&
       !!previousItem &&
       !!selectedItem &&
       selectedItem !== previousItem;
@@ -1206,11 +1231,11 @@ function createGlider({ root, group, ...variants }: GliderOptions) {
     // so the copies start again from the place of the box. The travel keeps its
     // timeout.
     const refreshes =
-      boxesAnimated &&
+      selectedAnimated &&
       !!maskedItem &&
       !!selectedItem &&
       selectedItem === previousItem;
-    if (!boxesAnimated || selectedItem !== previousItem) {
+    if (!selectedAnimated || selectedItem !== previousItem) {
       endTravel();
     }
     if (selectedItem) {
@@ -1233,7 +1258,7 @@ function createGlider({ root, group, ...variants }: GliderOptions) {
         track: selectedTrack,
         target: selectedItem,
         rect: to,
-        animated: boxesAnimated,
+        animated: selectedAnimated,
         offsets,
         settling,
       });
@@ -1488,14 +1513,15 @@ export interface GliderProps
  * state. After hydration, it copies the box of the selected item into a
  * separate element that travels to the next selected item. While the box
  * travels, the content of the items under it shows in the selected state, so
- * text, icons, and badges change at the edge of the box. With `$hover`, a
- * second box follows the hovered item, and the content of the items under it
- * shows in the hover state in the same way. While an item enters or leaves,
- * such as a tab that grows in or one that closes, the boxes go to their items
- * at once and change with them. It stays off with forced colors and with
- * reduced motion. To change the travel time, set `--glider-duration` on an
- * element around the group, so other parts that follow the box, such as the
- * panel of folder tabs, take the same time.
+ * text, icons, and badges change at the edge of the box. An item that the
+ * keyboard selects, such as with the arrow keys, gets the box at once, like its
+ * focus ring. With `$hover`, a second box follows the hovered item, and the
+ * content of the items under it shows in the hover state in the same way. While
+ * an item enters or leaves, such as a tab that grows in or one that closes, the
+ * boxes go to their items at once and change with them. It stays off with
+ * forced colors and with reduced motion. To change the travel time, set
+ * `--glider-duration` on an element around the group, so other parts that
+ * follow the box, such as the panel of folder tabs, take the same time.
  * @example
  * <RadioGroup aria-label="View" $kind="segmented">
  *   <RadioCard value="list" $kind="segmented">List</RadioCard>

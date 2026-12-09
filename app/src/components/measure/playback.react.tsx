@@ -96,6 +96,11 @@ function getEndTime(animation: Animation) {
 }
 
 function getCurrentTime(animation: Animation) {
+  // A transition that the subject cancels has no time, and the subject shows
+  // its end, such as a glider box that goes to the focus ring at once.
+  if (animation.playState === "idle") {
+    return getEndTime(animation);
+  }
   const currentTime = animation.currentTime;
   return typeof currentTime === "number" ? currentTime : 0;
 }
