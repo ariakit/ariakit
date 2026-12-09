@@ -1,5 +1,10 @@
 import { cv, cx } from "clava";
-import { getPaddingValue, getSpacingValue } from "../utils/styles.ts";
+import type { GapValue } from "../utils/styles.ts";
+import {
+  getGapLength,
+  getPaddingValue,
+  getSpacingValue,
+} from "../utils/styles.ts";
 import { frame, frameBase, getFramePaddingClass } from "./frame.ts";
 import type { FramePaddingValue } from "./frame.ts";
 import { layer } from "./layer.ts";
@@ -174,6 +179,8 @@ const seam = cv({
  * gutter and the sidebar body's padding, so they all keep one edge.
  */
 const barInsetDefault = "var(--shell-bar-inset)";
+// Unrounded, like the spacing of the bar parts.
+const barGapDefault = "calc(var(--spacing) * 2)";
 
 /** The padding at the sides of a bar, apart from the space that `$p` sets. */
 const barPaddingVariants = {
@@ -318,6 +325,7 @@ export const shellHeader = cv({
     $sticky: true,
     $p: 3,
     $px: barInsetDefault,
+    $gap: barGapDefault,
   },
 });
 
@@ -476,6 +484,7 @@ export const shellFooter = cv({
   defaultVariants: {
     $p: 3,
     $px: barInsetDefault,
+    $gap: barGapDefault,
   },
 });
 
@@ -670,11 +679,13 @@ const content = cx(
 const contentVariants = {
   /**
    * Sets the vertical space between children. Numbers scale the spacing token.
-   * Defaults to 6.
+   * By default, and with `auto` or `true`, it is 6. `false` and `0` remove it,
+   * and `unset` leaves it to the CSS.
    */
-  $gap(value?: string | number) {
-    if (value == null) return;
-    return { style: { "--shell-content-gap": getSpacingValue(value) } };
+  $gap(value?: GapValue) {
+    const length = getGapLength(value, getSpacingValue);
+    if (length == null) return;
+    return { style: { "--shell-content-gap": length } };
   },
   /**
    * Sets the maximum width of a centered content column. Numbers scale the

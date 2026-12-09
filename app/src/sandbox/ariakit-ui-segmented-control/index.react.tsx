@@ -113,7 +113,7 @@ const outlined = {
 const joinedGroup = {
   $layer: "transparent",
   $border: false,
-  $gap: "none",
+  $gap: 0,
   $p: "none",
 } satisfies RadioGroupProps;
 
@@ -258,7 +258,7 @@ export default function SegmentedControlExamples() {
       <Example
         title="Joined cells"
         description="Cells share lines and keep them while disabled."
-        code={`<RadioGroup $kind="segmented" $layer="transparent" $border={false} $gap="none" $p="none" />`}
+        code={`<RadioGroup $kind="segmented" $layer="transparent" $border={false} $gap={0} $p="none" />`}
       >
         <Segments
           name="Joined cells"

@@ -1,5 +1,7 @@
 import { cv, cx } from "clava";
-import { getSpacingValue } from "../utils/styles.ts";
+import { includes } from "../utils/includes.ts";
+import type { GapValue } from "../utils/styles.ts";
+import { getGapLength, getSpacingValue, isAutoGap } from "../utils/styles.ts";
 import {
   button,
   buttonContent,
@@ -23,6 +25,7 @@ import { focusHighlight, focusWithin } from "./focus.ts";
 import { hover } from "./hover.ts";
 import { hasLayerBackground } from "./layer.ts";
 import { isSegmentedKind } from "./segment.ts";
+import { getGapYClass } from "./slot-frame.ts";
 
 const disabledWithinDescendants = cx(
   "ui-choice-disabled-within-descendants",
@@ -363,17 +366,19 @@ export const choiceCard = cv({
       ],
     },
     /**
-     * Sets the vertical gap between the element's label and description.
-     * @default "card"
+     * Sets the vertical gap between the element's label and description. `auto`
+     * and `true` are half the block padding, the gap of a wrapped row. Other
+     * values work as in the slot frame `$gapY`.
+     * @default "auto"
      */
-    $gapY: {
-      // Share the smaller wrapped-row gap with the content wrapper.
-      card: [
+    $gapY(value?: GapValue) {
+      return getGapYClass(value, [
+        // Share the smaller wrapped-row gap with the content wrapper.
         "[--gap-y:calc(var(--py)/2)]",
         // Stays a class to come after the gap of `slotFrame`, which it
         // replaces.
         "gap-y-(--gap-y)",
-      ],
+      ]);
     },
     /** Applies disabled styles while keeping a faint card boundary. */
     $disabled: "ui-choice-card--disabled ak-edge-5",
@@ -389,7 +394,7 @@ export const choiceCard = cv({
     },
     $gapY(defaultValue, variants) {
       if (isSegmentedKind(variants.$kind)) return defaultValue;
-      return "card";
+      return "auto";
     },
     $border: true,
     $darkEdgeWeight(defaultValue, variants) {
@@ -525,16 +530,39 @@ export const choiceCardLabel = cv({
 /** Secondary choice card text that truncates by default. */
 export const choiceCardDescription = buttonDescription;
 
-// The gaps between the items of a list or a grid other than `auto`, with the
-// keywords of a control group.
-const choiceItemsGap = {
-  none: "ui-base:gap-0",
+// The named gap steps of choice groups, lists, and grids, with the keywords of
+// a control group.
+const CHOICE_GAP_STEPS = ["xs", "sm", "md", "lg", "xl"] as const;
+
+type ChoiceGapStep = (typeof CHOICE_GAP_STEPS)[number];
+
+// The gaps between the items of a list or a grid. Zero specificity lets caller
+// gap classes win.
+const choiceItemsGapSteps = {
   xs: "ui-base:gap-0.5",
   sm: "ui-base:gap-1",
   md: "ui-base:gap-2",
   lg: "ui-base:gap-3",
   xl: "ui-base:gap-4",
-};
+} satisfies Record<ChoiceGapStep, string>;
+
+/**
+ * Resolves the gap between the items of a choice list or grid, whose `auto` gap
+ * has its own class.
+ */
+function getChoiceItemsGapClass(
+  value: ChoiceGapStep | GapValue | undefined,
+  autoClass: string,
+) {
+  if (isAutoGap(value)) return autoClass;
+  if (includes(CHOICE_GAP_STEPS, value)) return choiceItemsGapSteps[value];
+  const length = getGapLength(value);
+  if (length == null) return;
+  return {
+    class: "ui-base:gap-(--choice-items-gap)",
+    style: { "--choice-items-gap": length },
+  };
+}
 
 /** A responsive grid of choice cards with equal row heights. */
 export const choiceCardGrid = cv({
@@ -554,13 +582,13 @@ export const choiceCardGrid = cv({
     /**
      * Sets the gap between the cards. `auto` takes two thirds of the gap of the
      * choice group around the grid, so the group label stays further from the
-     * cards than they are from each other. Zero specificity lets caller gap
-     * classes win.
+     * cards than they are from each other. `false` and `0` remove the gap,
+     * `unset` leaves it to the CSS, numbers scale the spacing token, and
+     * strings pass through. Zero specificity lets caller gap classes win.
      * @default "auto"
      */
-    $gap: {
-      auto: "ui-choice-card-grid--gap-auto",
-      ...choiceItemsGap,
+    $gap(value?: ChoiceGapStep | GapValue) {
+      return getChoiceItemsGapClass(value, "ui-choice-card-grid--gap-auto");
     },
   },
   defaultVariants: {
@@ -568,6 +596,14 @@ export const choiceCardGrid = cv({
     $gap: "auto",
   },
 });
+
+const choiceGroupGapSteps = {
+  xs: "ui-choice-group--gap-xs",
+  sm: "ui-choice-group--gap-sm",
+  md: "ui-choice-group--gap-md",
+  lg: "ui-choice-group--gap-lg",
+  xl: "ui-choice-group--gap-xl",
+} satisfies Record<ChoiceGapStep, string>;
 
 /**
  * A labeled group of choice fields or cards, such as a radio group or a
@@ -586,16 +622,20 @@ export const choiceGroup = cv({
      * fields with descriptions, which have more weight. For example, `md` is
      * three spacing steps for simple fields and four for cards. A list or a
      * grid of items with an `auto` gap takes two thirds of it, so the label
-     * stays further from the items than they are from each other.
+     * stays further from the items than they are from each other. `auto` and
+     * `true` are `md`. Other values set the gap as it is, without the extra
+     * step for cards: `false` and `0` remove it, `unset` leaves it to the CSS,
+     * numbers scale the spacing token, and strings pass through.
      * @default "md"
      */
-    $gap: {
-      none: "[--choice-group-gap:0px]",
-      xs: "ui-choice-group--gap-xs",
-      sm: "ui-choice-group--gap-sm",
-      md: "ui-choice-group--gap-md",
-      lg: "ui-choice-group--gap-lg",
-      xl: "ui-choice-group--gap-xl",
+    $gap(value?: ChoiceGapStep | GapValue) {
+      if (isAutoGap(value)) {
+        value = "md";
+      }
+      if (includes(CHOICE_GAP_STEPS, value)) return choiceGroupGapSteps[value];
+      const length = getGapLength(value);
+      if (length == null) return;
+      return { style: { "--choice-group-gap": length } };
     },
   },
   defaultVariants: {
@@ -652,13 +692,13 @@ export const choiceList = cv({
     /**
      * Sets the gap between the items. `auto` takes two thirds of the gap of the
      * choice group around the list, so the group label stays further from the
-     * items than they are from each other. Zero specificity lets caller gap
-     * classes win.
+     * items than they are from each other. `false` and `0` remove the gap,
+     * `unset` leaves it to the CSS, numbers scale the spacing token, and
+     * strings pass through. Zero specificity lets caller gap classes win.
      * @default "auto"
      */
-    $gap: {
-      auto: "ui-choice-list--gap-auto",
-      ...choiceItemsGap,
+    $gap(value?: ChoiceGapStep | GapValue) {
+      return getChoiceItemsGapClass(value, "ui-choice-list--gap-auto");
     },
   },
   defaultVariants: {

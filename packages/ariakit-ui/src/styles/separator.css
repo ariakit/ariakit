@@ -7,8 +7,8 @@
 @utility ui-separator {
   /* Set a border width for elements other than hr. */
   @apply border-bs;
-  margin-block: var(--separator-gap);
-  --separator-gap: calc(var(--prose-gap,--spacing(5)) * 0.5);
+  margin-block: var(--separator-my);
+  --separator-my: calc(var(--prose-gap,--spacing(5)) * 0.5);
 
   & + * {
     @variant not-first {

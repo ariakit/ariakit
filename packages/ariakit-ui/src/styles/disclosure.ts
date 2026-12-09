@@ -1,5 +1,10 @@
 import { cv } from "clava";
-import { getContextSpacingValue, getSpacingValue } from "../utils/styles.ts";
+import type { GapValue } from "../utils/styles.ts";
+import {
+  getContextSpacingValue,
+  getSpacingValue,
+  isAutoGap,
+} from "../utils/styles.ts";
 import {
   button,
   buttonContent,
@@ -11,7 +16,12 @@ import { edge } from "./edge.ts";
 import type { FrameRoundedValue } from "./frame.ts";
 import { frame, getFrameRoundedClass } from "./frame.ts";
 import { prose } from "./prose.ts";
-import { getIconSlotSize } from "./slot-frame.ts";
+import type { SlotFrameGapStep } from "./slot-frame.ts";
+import {
+  getGapYClass,
+  getIconSlotSize,
+  getSlotFrameGapClass,
+} from "./slot-frame.ts";
 
 /** A shared frame with dividers between disclosures. */
 export const disclosureGroup = cv({
@@ -187,21 +197,27 @@ export const disclosureButton = cv({
       ];
     },
     /**
-     * Adds `auto` spacing from the disclosure frame: half its padding, at least
-     * one base spacing step. Keep `auto` to align body text with the label.
+     * Sets the gap of the button content. `auto` and `true` use spacing from
+     * the disclosure frame: half its padding, at least one base spacing step.
+     * Keep `auto` to align body text with the label. Other values work as in
+     * the slot frame `$gap`.
      */
-    $gap: {
-      auto: "ui-disclosure-button--gap-auto",
+    $gap(value?: SlotFrameGapStep | GapValue) {
+      if (isAutoGap(value)) return "ui-disclosure-button--gap-auto";
+      return getSlotFrameGapClass(value);
     },
     /**
-     * Sets the vertical label-to-description gap to half the frame padding,
-     * capped at one base spacing step.
+     * Sets the vertical label-to-description gap. `auto`, the default, and
+     * `true` are half the frame padding, capped at two base spacing steps.
+     * Other values work as in the slot frame `$gapY`.
      */
-    $gapY(value?: "none" | "auto") {
+    $gapY(value?: GapValue) {
       // Replace the inherited gap variant instead of adding a competing
       // --gap-y.
-      if (value !== "auto") return;
-      return "[--gap-y:min(var(--py)/2,--spacing(2))] gap-y-(--gap-y)";
+      return getGapYClass(
+        value,
+        "[--gap-y:min(var(--py)/2,--spacing(2))] gap-y-(--gap-y)",
+      );
     },
     /**
      * Extends the focus ring offsets with `inset`, which draws the ring inside

@@ -2341,7 +2341,7 @@ export default function ButtonExamples() {
             {...buttonGroup.jsx({
               $border: 2,
               $layout: "horizontal",
-              $gap: "none",
+              $gap: 0,
               $p: "none",
             })}
           >
@@ -2364,7 +2364,7 @@ export default function ButtonExamples() {
             {...buttonGroup.jsx({
               $border: 2,
               $layout: "horizontal",
-              $gap: "none",
+              $gap: 0,
               $p: "none",
             })}
           >
@@ -2398,7 +2398,7 @@ export default function ButtonExamples() {
             {...buttonGroup.jsx({
               $border: 2,
               $layout: "horizontal",
-              $gap: "none",
+              $gap: 0,
               $p: "none",
               $joined: false,
             })}
@@ -2422,7 +2422,7 @@ export default function ButtonExamples() {
             {...buttonGroup.jsx({
               $border: 2,
               $layout: "horizontal",
-              $gap: "none",
+              $gap: 0,
               $p: "none",
               $joined: false,
             })}
@@ -2552,7 +2552,7 @@ export default function ButtonExamples() {
             {...buttonGroup.jsx({
               $border: 2,
               $layout: "stretch",
-              $gap: "none",
+              $gap: 0,
               $p: "none",
             })}
           >
@@ -2575,7 +2575,7 @@ export default function ButtonExamples() {
             {...buttonGroup.jsx({
               $border: 2,
               $layout: "stretch",
-              $gap: "none",
+              $gap: 0,
               $p: "none",
             })}
           >
@@ -2602,7 +2602,7 @@ export default function ButtonExamples() {
             {...buttonGroup.jsx({
               $border: 2,
               $layout: "horizontal",
-              $gap: "none",
+              $gap: 0,
               $p: 2,
             })}
           >
@@ -2625,7 +2625,7 @@ export default function ButtonExamples() {
             {...buttonGroup.jsx({
               $border: 2,
               $layout: "horizontal",
-              $gap: "none",
+              $gap: 0,
               $p: 2,
             })}
           >

@@ -364,8 +364,9 @@ export function Nav({
     // A horizontal navigation scrolls in a carousel row. Its fades would fade
     // its surface too, so the carousel paints the surface with the frame of the
     // navigation, and the navigation covers the carousel. The buttons sit
-    // outside the landmark.
-    const [surfaceProps] = splitProps(variants, frame);
+    // outside the landmark. The gap is between the links, not the parts of the
+    // carousel.
+    const [{ $gap, ...surfaceProps }] = splitProps(variants, frame);
     const { className, style, ...navProps } = variantProps;
     return (
       <Carousel

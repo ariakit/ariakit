@@ -14,14 +14,14 @@ export const separator = cv({
       dotted: "border-dotted",
     },
     /**
-     * Adds space above and below the divider. Numbers scale the spacing token.
-     * Defaults to half the surrounding column gap; `0` uses only the column
-     * gap.
+     * Sets the margin above and below the divider. Numbers scale the spacing
+     * token. Defaults to half the surrounding column gap; `0` uses only the
+     * column gap.
      */
-    $gap(value?: string | number) {
+    $my(value?: string | number) {
       if (value == null) return;
       return {
-        style: { "--separator-gap": getSpacingValue(value) },
+        style: { "--separator-my": getSpacingValue(value) },
       };
     },
   },

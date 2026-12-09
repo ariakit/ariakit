@@ -69,6 +69,10 @@ export const blockquote = cv({
 export const blockquoteFigure = cv({
   extend: [frame],
   class: "ui-blockquote-figure",
+  defaultVariants: {
+    // Unrounded, so the gap follows the text size of the figure exactly.
+    $gap: "calc(var(--spacing) * 3)",
+  },
   refine({ variants, addClass }) {
     if (!hasLayerBackground(variants)) {
       // Keep the text color of the parent. A surface needs the text color of

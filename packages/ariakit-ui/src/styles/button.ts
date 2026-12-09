@@ -78,7 +78,7 @@ export const button = cv({
     // Keep the resting surface transparent for the parent; color modifiers can
     // still paint it.
     $layer: "transparent",
-    $gapY: "none",
+    $gapY: "unset",
     $hoverOffset: true,
     $hoverInk: 100,
     $focus: true,

@@ -1738,7 +1738,7 @@ export default function CheckboxExamples() {
             $kind="segmented"
             $layer="transparent"
             $border={false}
-            $gap="none"
+            $gap={0}
             $p="none"
           >
             <CheckboxCard value="bold" defaultChecked $kind="segmented-flat" $layer="brand" $mix={20} $edgeWeight="normal" $borderType="border">
@@ -1758,7 +1758,7 @@ export default function CheckboxExamples() {
           $kind="segmented"
           $layer="transparent"
           $border={false}
-          $gap="none"
+          $gap={0}
           $p="none"
         >
           {["Bold", "Italic", "Underline"].map((style, index) => (

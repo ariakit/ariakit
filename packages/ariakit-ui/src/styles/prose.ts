@@ -1,5 +1,6 @@
 import { cv } from "clava";
-import { getSpacingValue } from "../utils/styles.ts";
+import type { GapValue } from "../utils/styles.ts";
+import { getGapLength, getSpacingValue } from "../utils/styles.ts";
 
 /**
  * A column with text-relative vertical spacing. Nested columns reset the gap.
@@ -17,12 +18,13 @@ export const proseColumn = cv({
   variants: {
     /**
      * Sets the vertical gap between children. Numbers scale the spacing token.
+     * By default, and with `auto` or `true`, it is 5. `false` and `0` remove
+     * it, and `unset` leaves it to the CSS.
      */
-    $gap(value?: string | number) {
-      if (value == null) return;
-      return {
-        style: { "--prose-gap": getSpacingValue(value) },
-      };
+    $gap(value?: GapValue) {
+      const length = getGapLength(value, getSpacingValue);
+      if (length == null) return;
+      return { style: { "--prose-gap": length } };
     },
   },
 });

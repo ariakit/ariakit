@@ -973,8 +973,9 @@ export function TabList({
     // A segmented list with padding scrolls in a carousel row too. Its fades
     // would fade its surface, so the carousel paints the surface with the frame
     // of the list, and the list covers the carousel. The fade of the list is
-    // not the layer fade of the surface.
-    const [{ $fade, ...surfaceProps }] = splitProps(variants, frame);
+    // not the layer fade of the surface. The gap is between the tabs, not the
+    // parts of the carousel.
+    const [{ $fade, $gap, ...surfaceProps }] = splitProps(variants, frame);
     const { className, style, ...listProps } = variantProps;
     return (
       <Carousel

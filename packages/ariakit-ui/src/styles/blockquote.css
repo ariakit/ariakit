@@ -114,10 +114,6 @@
   --blockquote-bar: 3px;
   --blockquote-gap: --spacing(4);
 
-  @variant ui-base {
-    gap: --spacing(3);
-  }
-
   &:where(.ui-blockquote-figure--clear) {
     @variant ui-base {
       /* Without a surface, keep the text color of the parent. Zero specificity

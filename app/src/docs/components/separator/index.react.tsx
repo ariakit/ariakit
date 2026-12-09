@@ -8,7 +8,7 @@ export default function Example() {
       Item
       <Separator
         orientation="horizontal"
-        {...separator.jsx({ $line: "solid", $gap: 0 })}
+        {...separator.jsx({ $line: "solid", $my: 0 })}
       />
       Item
     </Frame>

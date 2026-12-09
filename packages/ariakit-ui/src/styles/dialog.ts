@@ -1,5 +1,6 @@
 import type { VariantProps } from "clava";
 import { cv, cx } from "clava";
+import type { GapValue } from "../utils/styles.ts";
 import { getSpacingValue } from "../utils/styles.ts";
 import { button } from "./button.ts";
 import {
@@ -9,6 +10,7 @@ import {
   popoverScroll,
 } from "./popover.ts";
 import {
+  getGapYClass,
   hasSlotSurface,
   slotFrame,
   slotFrameContent,
@@ -139,14 +141,17 @@ export const dialogHeader = cv({
   variants: {
     /**
      * Sets the vertical gap between the title and the description in a
-     * `DialogHeaderContent`. `auto`, the default, is half the gap of the
-     * header, so a large title stays apart from the smaller description.
+     * `DialogHeaderContent`. `auto`, the default, and `true` are half the gap
+     * of the header, so a large title stays apart from the smaller description.
+     * Other values work as in the slot frame `$gapY`.
      */
-    $gapY(value?: "none" | "auto") {
+    $gapY(value?: GapValue) {
       // Replace the inherited gap variant instead of adding a competing
       // --gap-y.
-      if (value !== "auto") return;
-      return "[--gap-y:calc(var(--gap)/2)] gap-y-(--gap-y)";
+      return getGapYClass(
+        value,
+        "[--gap-y:calc(var(--gap)/2)] gap-y-(--gap-y)",
+      );
     },
   },
   defaultVariants: {

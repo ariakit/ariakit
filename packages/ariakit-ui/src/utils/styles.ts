@@ -66,6 +66,40 @@ export function getPaddingValue(value: string | number) {
 }
 
 /**
+ * The values that every `$gap` and `$gapY` variant takes. `auto` and `true` use
+ * the gap that the style recipe works out. `false` and `0` remove the gap, and
+ * `unset` leaves it to the CSS. Numbers scale the spacing token. Strings are
+ * CSS lengths or expressions. A style recipe can add named steps.
+ */
+export type GapValue = "unset" | "auto" | boolean | (string & {}) | number;
+
+/**
+ * Checks whether a gap value asks for the gap that the style recipe works out.
+ */
+export function isAutoGap(value: unknown): value is "auto" | true {
+  return value === "auto" || value === true;
+}
+
+/**
+ * Converts a gap value to a CSS length. Returns nothing for `auto`, `true`, and
+ * `unset`, which the style recipe resolves. `toLength` converts numbers and
+ * strings; it defaults to frame padding, which rounds to a whole pixel.
+ */
+export function getGapLength(
+  value?: GapValue,
+  toLength: (value: string | number) => string = getPaddingValue,
+) {
+  if (value == null) return;
+  if (value === "unset") return;
+  if (isAutoGap(value)) return;
+  if (value === false) return "0px";
+  if (value === 0) return "0px";
+  // Ignore named steps of other style recipes; accept lengths and expressions.
+  if (typeof value === "string" && !/[(.\d%]/.test(value)) return;
+  return toLength(value);
+}
+
+/**
  * Converts a spacing prop value to CSS, like `getSpacingValue`, but numbers
  * scale the resolved step of the nearest spacing context. Use it on a spacing
  * context for a length that its parts share, such as the indentation of the

@@ -143,8 +143,9 @@ export function ButtonGroup({
   }
   // A segmented group with padding scrolls in a carousel row. Its fades would
   // fade its surface too, so the carousel paints the surface with the frame of
-  // the group, and the group covers the carousel.
-  const [surfaceProps] = splitProps(variants, frame);
+  // the group, and the group covers the carousel. The gap is between the
+  // buttons, not the parts of the carousel.
+  const [{ $gap, ...surfaceProps }] = splitProps(variants, frame);
   const { className, style, ...groupProps } = variantProps;
   return (
     <Carousel

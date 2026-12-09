@@ -1,8 +1,11 @@
 import { cv, cx } from "clava";
+import type { GapValue } from "../utils/styles.ts";
 import {
   getEmPaddingValue,
   getContextSpacingValue,
   getEmSpacingValue,
+  getGapLength,
+  isAutoGap,
 } from "../utils/styles.ts";
 import {
   button,
@@ -27,7 +30,13 @@ import {
 import { hasEdgeColor } from "./edge.ts";
 import type { FrameRoundedValue } from "./frame.ts";
 import { frame, frameBase, getFrameRoundedClass } from "./frame.ts";
-import { list, listGuide, listItemMarker, listMarkerClasses } from "./list.ts";
+import {
+  getListGapStyle,
+  list,
+  listGuide,
+  listItemMarker,
+  listMarkerClasses,
+} from "./list.ts";
 import {
   carouselFrameClass,
   isSegmentedKind,
@@ -37,6 +46,19 @@ import type { SlotSize } from "./slot-frame.ts";
 import { getSlotSizeClass, isSlotSize } from "./slot-frame.ts";
 import { textFrame } from "./text-frame.ts";
 import { text } from "./text.ts";
+
+/**
+ * The space between the rows of a navigation. A navigation always sets it,
+ * because its rows have their own surfaces, so it derives none from a base gap.
+ * Segments keep the same space between them as around them, as in a control
+ * group.
+ */
+function getNavGap(variants: { $kind?: unknown; $p?: unknown }) {
+  if (variants.$kind !== "segmented") return 1;
+  // A navigation has no joined corners, so its cells can't touch.
+  if (variants.$p === "none") return 1;
+  return "var(--ak-frame-padding)";
+}
 
 /**
  * A navigation region: a list whose rows are links, with groups and current-row
@@ -77,6 +99,15 @@ export const nav = cv({
     "forced-colors:[--nav-bar-color:CanvasText]",
   ],
   variants: {
+    /**
+     * Sets the space between two rows, like the list `$gap`. Nested lists
+     * inherit it. Numbers scale the spacing token.
+     */
+    // The frame `$gap` sets the gap of this element only. The rows of nested
+    // lists and the hit areas read the list gap, so it stays the input.
+    $gap(value?: GapValue) {
+      return getListGapStyle(value);
+    },
     /**
      * Sets the look of the guide along the links: `smooth` bends into nested
      * lists with curves, `diagonal` with slanted lines, `rail` keeps one
@@ -219,18 +250,15 @@ export const nav = cv({
       // bar offsets keep the bar outside its row.
       return defaultValue ?? 1;
     },
-    // A navigation always sets the space between its rows, which have their own
-    // surfaces, so it derives none from a base gap. Segments keep the same
-    // space between them as around them, as in a control group.
     $gap(defaultValue, variants) {
-      if (defaultValue != null) return defaultValue;
-      if (variants.$kind !== "segmented") return 1;
-      // A navigation has no joined corners, so its cells can't touch.
-      if (variants.$p === "none") return 1;
-      return "var(--ak-frame-padding)";
+      return defaultValue ?? getNavGap(variants);
     },
   },
-  refine({ variants, addClass }) {
+  refine({ variants, addClass, setVariants }) {
+    // A caller's auto gap is the gap that the navigation sets by default.
+    if (isAutoGap(variants.$gap)) {
+      setVariants({ $gap: getNavGap(variants) });
+    }
     // Segments rarely draw bars, and a selected segment's shadow would paint
     // over an edge that the navigation reached over, so it stays inside.
     if (variants.$kind === "segmented") {
@@ -501,7 +529,7 @@ export const navLink = cv({
     // current link restore full ink.
     $ink: 80,
     $selectedInk: 100,
-    $gap: "none",
+    $gap: "unset",
     // The item padding of the navigation, like a list row, or the padding of a
     // control outside a navigation.
     $p: `var(--list-item-padding, ${getEmPaddingValue(2)})`,
@@ -583,7 +611,7 @@ export const navButton = cv({
   defaultVariants: {
     $rounded: "auto",
     $lightnessOffset: false,
-    $gap: "none",
+    $gap: "unset",
     // The item padding of the navigation, or the padding of a control outside a
     // navigation.
     $p: `var(--list-item-padding, ${getEmPaddingValue(2)})`,
@@ -771,6 +799,20 @@ export const navDisclosureContentBody = cv({
     navRowsClass,
     listMarkerClasses.none,
   ],
+  variants: {
+    /**
+     * Sets the space between the rows of the section, like the nav `$gap`.
+     * Nested lists inherit it. By default, and with `auto` or `true`, the rows
+     * keep the space of the nav.
+     */
+    // The rows read the list gap, so the frame `$gap` can't set it. Nested
+    // lists start from the root value.
+    $gap(value?: GapValue) {
+      const length = getGapLength(value, getEmSpacingValue);
+      if (length == null) return;
+      return { style: { "--list-gap-root": length, "--list-gap": length } };
+    },
+  },
   // Without a split, leave the body unpadded so row ends and bars align with
   // top-level rows. Caller padding preserves the start indent.
   defaultVariants: {

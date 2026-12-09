@@ -1,5 +1,7 @@
-import type { VariantProps } from "clava";
+import type { ClassValue, VariantProps } from "clava";
 import { cv } from "clava";
+import type { GapValue } from "../utils/styles.ts";
+import { getGapLength, isAutoGap } from "../utils/styles.ts";
 import type { FrameRoundedValue } from "./frame.ts";
 import { frame, getFrameRoundedClass } from "./frame.ts";
 import {
@@ -9,6 +11,66 @@ import {
 } from "./layer.ts";
 import { textFrame } from "./text-frame.ts";
 import { text } from "./text.ts";
+
+// The gap of each step stays a class, so that the gap of `choiceCard` still
+// comes after it and replaces it.
+const slotFrameGapSteps = {
+  // With padding, sm follows the block padding, and the other steps follow the
+  // md side padding. Without padding, the slots have no side margins, so the
+  // gap alone keeps them apart from the text.
+  sm: "ui-slot-frame--gap-sm gap-(--gap)",
+  // Keep content apart in rows with little side padding.
+  md: "ui-slot-frame--gap-md gap-(--gap)",
+  lg: "ui-slot-frame--gap-lg gap-(--gap)",
+  xl: "ui-slot-frame--gap-xl gap-(--gap)",
+};
+
+export type SlotFrameGapStep = keyof typeof slotFrameGapSteps;
+
+function isSlotFrameGapStep(value: unknown): value is SlotFrameGapStep {
+  if (typeof value !== "string") return false;
+  return Object.hasOwn(slotFrameGapSteps, value);
+}
+
+/**
+ * Resolves the gap of a slot frame. `auto` and `true` are the `md` step. A
+ * length sets the gap as it is: text next to text and a slot next to text both
+ * keep that gap, without the least room of the steps. Style recipes that
+ * declare `$gap` again must call this for values they do not handle.
+ */
+export function getSlotFrameGapClass(value?: SlotFrameGapStep | GapValue) {
+  if (isAutoGap(value)) {
+    value = "md";
+  }
+  if (isSlotFrameGapStep(value)) return slotFrameGapSteps[value];
+  const length = getGapLength(value);
+  if (length == null) return;
+  // Same gap class as the steps, so the gap keeps their order with
+  // `choiceCard`.
+  return {
+    class: "ui-slot-frame--gap-length gap-(--gap)",
+    style: { "--gap": length },
+  };
+}
+
+/**
+ * Resolves the gap between a label and its description, which the element
+ * publishes as `--gap-y`. `auto` and `true` use `autoClass`, the gap that the
+ * style recipe works out, and `unset` leaves it to `$gap`. Other values work as
+ * in `$gap`. `lengthClass` applies a length; a style recipe whose parts read
+ * `--gap-y` themselves can pass an empty string. Style recipes that declare
+ * `$gapY` again must call this.
+ */
+export function getGapYClass(
+  value: GapValue | undefined,
+  autoClass: ClassValue,
+  lengthClass = "gap-y-(--gap-y)",
+) {
+  if (isAutoGap(value)) return autoClass;
+  const length = getGapLength(value);
+  if (length == null) return;
+  return { class: lengthClass, style: { "--gap-y": length } };
+}
 
 /**
  * A text frame that lays out slots and text in a row. Its gaps and the margins
@@ -39,52 +101,27 @@ export const slotFrame = cv({
      * `0.15em`. Text next to text, including text slots, keeps the room that it
      * has with the `md` side padding. Text slots read this variant, so set the
      * gap with it, not with a gap class. With `$p="none"`, `md` is `0.4375em`,
-     * the other steps are `0.15em` apart, and slots have no least room.
+     * the other steps are `0.15em` apart, and slots have no least room. `auto`
+     * and `true` are `md`. Other values work as in the frame `$gap`, and a
+     * length is the gap next to slots and text alike.
      * @default "md"
      */
-    $gap: {
-      none: "",
-      // With padding, sm follows the block padding, and the other steps follow
-      // the md side padding. Without padding, the slots have no side margins,
-      // so the gap alone keeps them apart from the text.
-      sm: [
-        "ui-slot-frame--gap-sm",
-        // Stays a class, so that the gap of `choiceCard` still comes after it
-        // and replaces it.
-        "gap-(--gap)",
-      ],
-      // Keep content apart in rows with little side padding.
-      md: [
-        "ui-slot-frame--gap-md",
-        // Stays a class, so that the gap of `choiceCard` still comes after it
-        // and replaces it.
-        "gap-(--gap)",
-      ],
-      lg: [
-        "ui-slot-frame--gap-lg",
-        // Stays a class, so that the gap of `choiceCard` still comes after it
-        // and replaces it.
-        "gap-(--gap)",
-      ],
-      xl: [
-        "ui-slot-frame--gap-xl",
-        // Stays a class, so that the gap of `choiceCard` still comes after it
-        // and replaces it.
-        "gap-(--gap)",
-      ],
+    $gap(value?: SlotFrameGapStep | GapValue) {
+      return getSlotFrameGapClass(value);
     },
     /**
-     * Sets the vertical gap between the element's label and description.
+     * Sets the vertical gap between the element's label and description. `auto`
+     * and `true` are a quarter of the gap next to text, and `unset` leaves it
+     * to `$gap`. Other values work as in `$gap`.
      * @default "auto"
      */
-    $gapY: {
-      none: "",
-      auto: [
+    $gapY(value?: GapValue) {
+      return getGapYClass(value, [
         "ui-slot-frame--gap-y-auto",
         // Stays a class to come after the gap of `controlFieldError`, which it
         // replaces.
         "gap-y-(--gap-y)",
-      ],
+      ]);
     },
     /**
      * Balances the space at round ends. Text next to a round end looks closer

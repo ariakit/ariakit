@@ -845,6 +845,10 @@ const frameVars = {
     inherits: true,
     initial: "0px",
   }),
+  // ak-frame-gap-* sets it, and a frame without it sets 0px, so a nested frame
+  // never reads the gap of a frame around it. Other elements read the gap of
+  // the nearest frame or element with ak-frame-gap-*.
+  frameGap: ak.prop.len("frame-gap", { inherits: true, initial: "0px" }),
   frameMargin: ak.prop.len("frame-margin", { initial: "0px" }),
   frameBorder: ak.prop.len("frame-border", { initial: "0px" }),
   frameRing: ak.prop.len("frame-ring", { initial: "0px" }),
@@ -950,6 +954,13 @@ const inputs = {
   outlineH: _ak.prop("outline-hue"),
   frameRadius: _ak.prop.len("frame-radius", { initial: "0px" }),
   framePadding: _ak.prop.len("frame-padding", { initial: "0px" }),
+  // Unset without ak-frame-gap-*, so that a frame without it keeps the normal
+  // gap and ak-frame-join-auto can follow its padding instead.
+  frameGap: _ak.prop("frame-gap"),
+  // The gap as a length, which ak-frame publishes. A gap that isn't a length,
+  // such as a percentage or a unitless 0 with the 0lh term, takes the initial
+  // value instead of the gap of a frame around it.
+  frameGapLength: _ak.prop.len("frame-gap-length", { initial: "0px" }),
   frameMargin: _ak.prop.len("frame-margin", { initial: "0px" }),
   frameBorder: _ak.prop.len("frame-border", { initial: "0px" }),
   frameRing: _ak.prop.len("frame-ring", { initial: "0px" }),
@@ -1009,6 +1020,9 @@ const inputs = {
   frameJoinFill: _ak.prop.zero("frame-join-fill"),
   // Keep joining scoped to the immediate parent.
   frameJoin: _ak.prop("frame-join", { initial: 0 }),
+  // The space between the items that ak-frame-join-auto compares with zero. A
+  // registered length, so that equal zero lengths and expressions match.
+  frameJoinGap: _ak.prop.len("frame-join-gap", { initial: "0px" }),
 };
 
 const theme = at.theme(
@@ -3300,7 +3314,7 @@ function getFrameBorderWidthDeclarations(target: VarProperty) {
 
 const frameContext = createContext();
 
-const FRAME_JOIN_CONDITION = `(${fn.style(inputs.frameJoin, 1)}) or ((${fn.style(inputs.frameJoin, "auto")}) and (${fn.style(vars.framePadding, "0px")}))`;
+const FRAME_JOIN_CONDITION = `(${fn.style(inputs.frameJoin, 1)}) or ((${fn.style(inputs.frameJoin, "auto")}) and (${fn.style(inputs.frameJoinGap, "0px")}))`;
 const frameRingColor = fn.var(
   "--tw-ring-color",
   "--theme(--default-ring-color, currentColor)",
@@ -3492,6 +3506,7 @@ utility(
   "frame",
   base(
     set(vars.framePadding, inputs.framePadding),
+    set(vars.frameGap, inputs.frameGapLength),
     set(vars.frameMargin, inputs.frameMargin),
     set(vars.frameBorder, inputs.frameBorder),
     set(vars.frameRing, inputs.frameRing),
@@ -3716,6 +3731,20 @@ utility(
   set(inputs.framePadding, getFrameLength(fn.spacing(fn.value("number")))),
 );
 
+// Unlike the padding, ak-frame doesn't set the gap property, so frames without
+// this utility keep the gap of other rules, also from a lower cascade layer.
+// It's a base style, so a gap utility on the element replaces it.
+utility(
+  "frame-gap-*",
+  set(inputs.frameGap, fn.value(spacing, "[*]")),
+  set(inputs.frameGap, fn.spacing(fn.value("number"))),
+  // Only elements with a gap compute the length. They publish it also when
+  // they aren't frames, such as a group with its frame turned off.
+  set(inputs.frameGapLength, getFrameLength(fn.var(inputs.frameGap))),
+  set(vars.frameGap, inputs.frameGapLength),
+  base(set.gap(fn.var(inputs.frameGap))),
+);
+
 const frameMargin = utility(
   "frame-m-*",
   set(inputs.frameMargin, getFrameLength(fn.value(spacing, "[*]"))),
@@ -3903,7 +3932,13 @@ utility(
   ),
 );
 
-utility("frame-join-auto", set(inputs.frameJoin, "auto"));
+// A group without ak-frame-gap-* joins by its padding, which its gap often
+// follows, as in a gap of --ak-frame-padding.
+utility(
+  "frame-join-auto",
+  set(inputs.frameJoin, "auto"),
+  set(inputs.frameJoinGap, fn.var(inputs.frameGap, vars.framePadding)),
+);
 utility("frame-join-active", set(inputs.frameJoinActive, 1));
 // The level ranks active states. An item owns the edges that it shares with a
 // neighbor of a lower level, and the later item wins a tie.
