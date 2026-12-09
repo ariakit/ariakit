@@ -57,8 +57,12 @@
      Only cells receive padding; `!` clears the table frame padding. */
   --table-py: var(--py);
   --table-px: var(--px);
-  /* The style attribute of `$gutter` replaces this default. */
-  --table-gutter: var(--table-px);
+  /* The style attribute of `$gutter` replaces this default. In a container
+     that covers the padding of a frame, the gutter is the padding that it
+     covers, so the text at the edges lines up with the content of that frame.
+     Otherwise, sign() gives 0, and the gutter is the side padding of the
+     cells. */
+  --table-gutter: calc(var(--table-cover-gutter, 0px) + var(--table-px) * (1 - sign(var(--table-cover-gutter, 0px))));
   --table-size: 1em;
   --table-lh: 1lh;
   padding: 0 !important;
@@ -86,9 +90,22 @@
      edges are visible and the head takes its tint. The reset keeps a nested
      table from reading the flag of the table around it. */
   --table-edges: 0;
+  /* The padding that a covering container covers. The reset keeps a nested
+     table from reading the gutter of the table around it. */
+  --table-cover-gutter: 0px;
 
   &:where(.ui-table-container--edges) {
     --table-edges: 1;
+  }
+
+  &:where(.ak-frame-cover) {
+    /* Cover moves the container out past the content of the frame by its
+       negative margin, which doesn't inherit, so the container reads it. The
+       outer border that the container draws at the start takes part of that
+       length, and the rest is the padding that it covers. In a frame without
+       padding, nothing is left, and max() keeps a margin from making it less
+       than zero. */
+    --table-cover-gutter: max(0px, calc(var(--ak-frame-margin) * -1 - var(--table-border-s, 0) * 1px));
   }
 }
 

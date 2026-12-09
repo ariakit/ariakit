@@ -195,7 +195,10 @@ export const table = cv({
      * and a length, such as `var(--shell-gutter)`, lines it up with the page.
      * Numbers scale the spacing token and round to a whole pixel. The caption
      * and the slots, frames, and sort buttons in the edge cells follow it.
-     * Defaults to the side padding of the other cells. The table container, the
+     * Defaults to the side padding of the other cells. In a container with
+     * `$cover`, it defaults to the padding that the container covers, so the
+     * text lines up with the other content of the frame. In a frame without
+     * padding, it stays the side padding of the cells. The table container, the
      * scroller, and a cell with `$truncate` clip what reaches past their edges.
      * A slot in an edge cell also moves into the gutter. So with `"none"` or a
      * small gutter, the table cuts off the outer focus ring of an edge control,
