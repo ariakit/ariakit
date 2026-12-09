@@ -1,8 +1,9 @@
-import { query } from "@ariakit/test/playwright";
-import { invariant } from "@ariakit/utils";
 import type { Locator, Page } from "@playwright/test";
-import { gotoAndHydrate, withFramework } from "#app/test-utils/preview.ts";
-import { largestStyleRecalculation } from "#app/test-utils/style.ts";
+import { withFramework } from "#app/test-utils/preview.ts";
+import {
+  largestStyleRecalculation,
+  measureOnPageLoads,
+} from "#app/test-utils/style.ts";
 import { getPanel, getSidebar } from "./test-helpers.ts";
 
 interface SidebarToggleRestyles {
@@ -16,11 +17,6 @@ interface ArrivalOptions {
   firstMissing?: Locator;
   /** Runs while the part is missing, after the browser resolves styles. */
   whileMissing?: () => Promise<void>;
-}
-
-interface PreviewHelpers {
-  page: Page;
-  q: ReturnType<typeof query>;
 }
 
 function isCached({ closing, opening, limit }: SidebarToggleRestyles) {
@@ -39,76 +35,6 @@ function readCustomProperties(locator: Locator) {
   });
 }
 
-/**
- * Returns the custom property names in the stylesheets and inline styles of the
- * page. Runs in the browser.
- */
-function readCustomPropertyNames() {
-  const texts: string[] = [];
-  for (const sheet of Array.from(document.styleSheets)) {
-    for (const rule of Array.from(sheet.cssRules)) {
-      texts.push(rule.cssText);
-    }
-  }
-  for (const element of Array.from(document.querySelectorAll("[style]"))) {
-    if (!(element instanceof HTMLElement)) continue;
-    texts.push(element.style.cssText);
-  }
-  const names = new Set<string>();
-  for (const text of texts) {
-    for (const [name] of text.matchAll(/--[\w-]+/g)) {
-      names.add(name);
-    }
-  }
-  return Array.from(names);
-}
-
-/**
- * Creates the custom property names before the page loads its stylesheets. Runs
- * in the browser as an init script.
- */
-function createCustomPropertyNames(names: string[]) {
-  const style = document.createElement("div").style;
-  for (const name of names) {
-    style.setProperty(name, "0");
-  }
-  // Keeps the names in memory for the life of the page.
-  Object.assign(window, { customPropertyNames: style });
-}
-
-// TODO: Measure only once when the Chromium bug is fixed. The bug restyles the
-// whole content on some page loads, depending on where custom property names
-// land in memory. An Ariakit regression shows on every load, so a test measures
-// again in a new renderer process (a reload keeps the process) that creates
-// every name before the stylesheets load. Which creation order avoids the bug
-// depends on the stylesheet, so each new process tries another order.
-// https://github.com/ariakit/ariakit/issues/8350
-// https://github.com/ariakit/ariakit/issues/8084
-// https://issues.chromium.org/issues/577199085
-async function measureOnPageLoads(
-  page: Page,
-  measure: (helpers: PreviewHelpers) => Promise<SidebarToggleRestyles>,
-) {
-  let restyles = await measure({ page, q: query(page) });
-  if (isCached(restyles)) return restyles;
-  const browser = page.context().browser();
-  invariant(browser, "The test page must belong to a browser");
-  const names = await page.evaluate(readCustomPropertyNames);
-  const orders = [names, [...names].reverse(), [...names].sort()];
-  for (const order of orders) {
-    // Inside a test, Playwright applies the project and test.use() context
-    // options to every new context, so it matches the test page.
-    await using context = await browser.newContext();
-    await context.addInitScript(createCustomPropertyNames, order);
-    const freshPage = await context.newPage();
-    await gotoAndHydrate(freshPage, page.url());
-    // Awaits before `context` is disposed at the end of the iteration.
-    restyles = await measure({ page: freshPage, q: query(freshPage) });
-    if (isCached(restyles)) return restyles;
-  }
-  return restyles;
-}
-
 withFramework(import.meta.dirname, async ({ test }) => {
   // https://github.com/ariakit/ariakit/issues/8026
   test("keeps main content styles cached when a sidebar closes and opens", async ({
@@ -116,6 +42,7 @@ withFramework(import.meta.dirname, async ({ test }) => {
   }) => {
     const { closing, opening, limit } = await measureOnPageLoads(
       page,
+      isCached,
       async ({ page, q }) => {
         const toggle = q.button("Toggle sidebar");
         const sidebar = q.navigation("Documentation");
@@ -140,6 +67,7 @@ withFramework(import.meta.dirname, async ({ test }) => {
   }) => {
     const { closing, opening, limit } = await measureOnPageLoads(
       page,
+      isCached,
       async ({ page, q }) => {
         const toggle = q.checkbox("Start sidebar");
         const sidebar = q.navigation("Start sidebar");
@@ -181,6 +109,7 @@ withFramework(import.meta.dirname, async ({ test }) => {
     }) => {
       const { closing, opening, limit } = await measureOnPageLoads(
         page,
+        isCached,
         async ({ page, q }) => {
           await q.combobox("Scenario").selectOption("center");
           if (direct) {
@@ -212,6 +141,7 @@ withFramework(import.meta.dirname, async ({ test }) => {
   }) => {
     const { closing, opening, limit } = await measureOnPageLoads(
       page,
+      isCached,
       async ({ page, q }) => {
         await q.combobox("Scenario").selectOption("reveal");
         // The end sidebar has few links, so its own restyles stay below the
@@ -241,6 +171,7 @@ withFramework(import.meta.dirname, async ({ test }) => {
   }) => {
     const { opening, limit } = await measureOnPageLoads(
       page,
+      isCached,
       async ({ page, q }) => {
         await q.combobox("Scenario").selectOption("reveal");
         const toggle = q.checkbox("Start sidebar");
@@ -268,6 +199,7 @@ withFramework(import.meta.dirname, async ({ test }) => {
   }) => {
     const { closing, opening, limit } = await measureOnPageLoads(
       page,
+      isCached,
       async ({ page, q }) => {
         await page.setViewportSize({ width: 1600, height: 900 });
         const toggle = q.checkbox("Start sidebar");
@@ -331,6 +263,7 @@ withFramework(import.meta.dirname, async ({ test }) => {
   }) => {
     const { opening: arriving, limit } = await measureOnPageLoads(
       page,
+      isCached,
       async ({ page, q }) => {
         const limit = await q.main().locator("*").count();
         const arriving = await measureArrival(page, q.contentinfo());
@@ -366,6 +299,7 @@ withFramework(import.meta.dirname, async ({ test }) => {
     }) => {
       const { opening: arriving, limit } = await measureOnPageLoads(
         page,
+        isCached,
         async ({ page, q }) => {
           await page.setViewportSize({ width, height: 800 });
           const limit = await q.banner().locator("*").count();
@@ -394,6 +328,7 @@ withFramework(import.meta.dirname, async ({ test }) => {
     }) => {
       const { opening: arriving, limit } = await measureOnPageLoads(
         page,
+        isCached,
         async ({ page, q }) => {
           await q.combobox("Scenario").selectOption("parts");
           await q.checkbox("Sticky main header").uncheck();
