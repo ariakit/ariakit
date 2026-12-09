@@ -225,6 +225,26 @@ withFramework(import.meta.dirname, async ({ test }) => {
     test.expect(opening).toBeLessThan(limit);
   });
 
+  test("keeps main content styles cached when an outer sidebar narrows a shell past a breakpoint", async ({
+    page,
+    q,
+  }) => {
+    // At 900px, the app sidebar of the outer shell takes the nested shell below
+    // 48rem, where the default `$show` folds its sidebars.
+    await page.setViewportSize({ width: 900, height: 900 });
+    await q.combobox("Scenario").selectOption("page");
+    const sidebar = q.navigation("Start sidebar");
+    const readBodyValues = () => readCustomProperties(q.group("Body column"));
+    await test.expect(sidebar).toBeVisible();
+    const values = await readBodyValues();
+    await q.checkbox("App sidebar").check();
+    await test.expect(sidebar).toBeHidden();
+    // Chrome restyles for a container query inside layout, where the trace
+    // doesn't count elements. A value that changes in the content restyles all
+    // of it, so the test compares the values.
+    test.expect(await readBodyValues()).toEqual(values);
+  });
+
   // While HTML streams in, the browser can resolve styles before the parser
   // adds a part. This removes the part and the elements after it, resolves
   // styles, and adds the part back last, as the parser does. The first missing

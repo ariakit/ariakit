@@ -187,7 +187,8 @@
 
 /* Each main publishes the width that each sidebar of its shell takes when it
    opens, for a shell inside it with `$center="outer"`. The values follow
-   `$width` and `$show`, not a toggle, so a toggle doesn't restyle main. */
+   `$width`, not a toggle or `$show`, so neither a toggle nor a resize past a
+   breakpoint restyles main. */
 @property --shell-outer-start-1-width {
   syntax: "<length>";
   inherits: true;
@@ -213,8 +214,9 @@
 }
 
 /* A shell with `$center="outer"` reads whether each sidebar of the outer shell
-   is open. These flags don't inherit, so a toggle restyles that shell, not the
-   content inside it. */
+   is open and shows at the size of that shell. These flags don't inherit, so a
+   toggle or a resize past a breakpoint restyles the shell with
+   `$center="outer"`, not the content inside it. */
 @property --shell-outer-start-1-open {
   syntax: "<number>";
   inherits: false;
@@ -1234,21 +1236,23 @@
 /* Centers the content of a shell on the outer shell: content grids and bars
    add the space of its open sidebars to their own. Inside the main of the outer
    shell, behind any wrappers, the shell asks the nearest main, a named
-   container, whether each sidebar is open. A value that inherits through main
-   would restyle all of main on each toggle. A style query restyles the shell
-   and, in Chrome, every element in that main that uses a style query. */
+   container, whether each sidebar is open and shows at the size of the outer
+   shell. A value that inherits through main would restyle all of main on each
+   toggle and on each resize past a breakpoint of `$show`. A style query
+   restyles the shell and, in Chrome, every element in that main that uses a
+   style query. */
 @utility ui-shell-center-outer {
   &:not(.ui-shell > *) {
-    @container shell-main style(--shell-start-1-open: 1) {
+    @container shell-main style(--shell-start-1-open: 1) and style(--shell-start-1-fit: 1) {
       --shell-outer-start-1-open: 1;
     }
-    @container shell-main style(--shell-start-2-open: 1) {
+    @container shell-main style(--shell-start-2-open: 1) and style(--shell-start-2-fit: 1) {
       --shell-outer-start-2-open: 1;
     }
-    @container shell-main style(--shell-end-1-open: 1) {
+    @container shell-main style(--shell-end-1-open: 1) and style(--shell-end-1-fit: 1) {
       --shell-outer-end-1-open: 1;
     }
-    @container shell-main style(--shell-end-2-open: 1) {
+    @container shell-main style(--shell-end-2-open: 1) and style(--shell-end-2-fit: 1) {
       --shell-outer-end-2-open: 1;
     }
   }
@@ -3119,15 +3123,16 @@
   --shell-main-py: initial;
   --shell-main-intro-pbs: initial;
   --scrollport-start: calc(var(--shell-top) + var(--shell-head) + var(--shell-main-head));
-  --shell-outer-start-1-width: calc(var(--shell-start-1-width) * var(--shell-start-1-fit));
-  --shell-outer-start-2-width: calc(var(--shell-start-2-width) * var(--shell-start-2-fit));
-  --shell-outer-end-1-width: calc(var(--shell-end-1-width) * var(--shell-end-1-fit));
-  --shell-outer-end-2-width: calc(var(--shell-end-2-width) * var(--shell-end-2-fit));
+  --shell-outer-start-1-width: var(--shell-start-1-width);
+  --shell-outer-start-2-width: var(--shell-start-2-width);
+  --shell-outer-end-1-width: var(--shell-end-1-width);
+  --shell-outer-end-2-width: var(--shell-end-2-width);
 
   @variant ui-base {
     /* A shell inside main with `$center="outer"` queries the nearest main for
-       the open sidebars and reads their widths here. The widths don't change
-       when a sidebar opens or closes, so they don't restyle main.
+       the sidebars that are open and show, and reads their widths here. The
+       widths don't change when a sidebar opens, closes, shows, or hides, so
+       they don't restyle main.
        Zero specificity lets a container name of the caller win. */
     container-name: shell-main;
   }
