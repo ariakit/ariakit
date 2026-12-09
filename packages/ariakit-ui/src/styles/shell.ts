@@ -25,8 +25,10 @@ export const shell = cv({
     /**
      * Sets the base text size. Bar heights, sidebar rows, and spacing follow
      * it; `Prose` stays at 1rem unless `ShellMain` sets `$size`. `auto` uses
-     * `sm`, or the outer shell's size in a nested shell. Use another value to
-     * change a nested shell's size. Defaults to `auto`.
+     * `sm`, so a top-level shell doesn't need `sm`. A nested shell takes the
+     * text size around it, or the outer shell's size inside a sized
+     * `ShellMain`, and keeps the bar heights of the outer shell. Use another
+     * value to change a nested shell's size. Defaults to `auto`.
      */
     // Each size also sets the bar step in rem. Firefox resolves a registered em
     // length against the parent font when the element changes its own size. The
@@ -497,7 +499,7 @@ export const shellSidebar = cv({
     /**
      * Sets this sidebar's width and publishes it to the shell. `3xs` fits a
      * rail of square icon buttons in a vertical button group at any shell size.
-     * Defaults to `md`.
+     * Defaults to `md` (16rem), which fits the navigation of an app.
      */
     $width: {
       "3xs": "ui-shell-sidebar--width-3xs",

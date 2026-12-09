@@ -31,6 +31,17 @@ function isPlainText(children: ReactNode) {
  *     <Badge $kind="solid" $round>3</Badge>
  *   </ButtonSlot>
  * </Button>
+ * @example
+ * // A box slot keeps the badge one line tall beside text with more lines.
+ * <SlotFrame $p="none">
+ *   <SlotFrameContent>
+ *     <SlotFrameText>Maya Chen joined the team</SlotFrameText>
+ *     <SlotFrameText $size="sm" $ink={70}>2 hours ago</SlotFrameText>
+ *   </SlotFrameContent>
+ *   <SlotFrameSlot $kind="box">
+ *     <Badge>New</Badge>
+ *   </SlotFrameSlot>
+ * </SlotFrame>
  */
 export function Badge(props: BadgeProps) {
   const [variantProps, rest] = splitProps(props, badge);

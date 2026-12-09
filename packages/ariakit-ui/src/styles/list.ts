@@ -92,7 +92,8 @@ export const list = cv({
      * the line of the guide, which runs to it with no gap, so the circles and
      * the guide read as one line, like the stops of a route. With `none`, the
      * rows have no marker and keep no room for one, and the guide is off by
-     * default.
+     * default. A check isn't a marker kind: set `checked` on a `ListItem`
+     * instead.
      */
     $marker: {
       counter: listMarkerClasses.counter,
@@ -199,11 +200,12 @@ export const list = cv({
      * at least that many lines tall. When it spans more than one line, the box
      * is as tall as those lines, unless `$markerSize` sets its size. So `2`
      * gives an avatar as tall as a name and a time below it, and a smaller
-     * `$markerSize` centers the avatar on both lines. In a horizontal list, the
-     * box sits above the content, and only its size applies. A list nested in a
-     * row starts after the text of the row, so give such a row at least as many
-     * lines of text as the box spans. Nested lists don't inherit it. Defaults
-     * to `1`.
+     * `$markerSize`, such as `1.5lh`, centers the avatar on both lines. `1.5`
+     * gives a row of one line a larger avatar that starts at the top of the
+     * line. In a horizontal list, the box sits above the content, and only its
+     * size applies. A list nested in a row starts after the text of the row, so
+     * give such a row at least as many lines of text as the box spans. Nested
+     * lists don't inherit it. Defaults to `1`.
      */
     $markerSpan(value?: number) {
       if (value == null) return;

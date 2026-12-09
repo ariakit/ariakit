@@ -557,14 +557,25 @@ export interface TableCellSlotProps
  * Renders an icon, a badge, a control, or other content in a table cell or in a
  * `TableCellFrame`. It moves into the side padding of the cell, so it sits as
  * far from the side line as from the top line. `$kind="box"` fits a box, such
- * as a badge or a button, to the line, so the row keeps its height. Pass
- * `aria-hidden` when the slot is decorative.
+ * as a badge or an icon button, to the line, so the row keeps its height. A
+ * `box` slot shrinks a button with text, so put such a button straight in the
+ * cell. Pass `aria-hidden` when the slot is decorative.
  * @example
  * <TableCell>
  *   <TableCellSlot $kind="box">
  *     <Badge>
  *       <BadgeLabel>Active</BadgeLabel>
  *     </Badge>
+ *   </TableCellSlot>
+ * </TableCell>
+ * @example
+ * <TableCell $fit>
+ *   <TableCellSlot $kind="box" $aspect="square">
+ *     <Button $p={1} aria-label="Edit">
+ *       <ButtonSlot>
+ *         <Pencil />
+ *       </ButtonSlot>
+ *     </Button>
  *   </TableCellSlot>
  * </TableCell>
  */

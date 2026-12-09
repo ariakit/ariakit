@@ -84,6 +84,16 @@ function renderPartCell(recipe: BarPartRecipe, props: ShellPartProps) {
  *     <ShellStart $shrink>Docs</ShellStart>
  *   </ShellHeader>
  * </Shell>
+ * @example
+ * // The breadcrumb scrolls when the start shrinks, so the end stays in view.
+ * <Shell>
+ *   <ShellHeader>
+ *     <ShellStart $shrink>
+ *       <Breadcrumb aria-label="Breadcrumb" $scroll>…</Breadcrumb>
+ *     </ShellStart>
+ *     <ShellEnd>…</ShellEnd>
+ *   </ShellHeader>
+ * </Shell>
  */
 export function ShellStart(props: ShellPartProps) {
   return renderPartCell(shellStart, props);
@@ -252,6 +262,13 @@ export interface ShellMainProps
  *     <ShellMainHeader><div>Docs</div></ShellMainHeader>
  *     <ShellMainIntro><h1>Getting started</h1></ShellMainIntro>
  *     <ShellMainBody><p>Install Ariakit.</p></ShellMainBody>
+ *   </ShellMain>
+ * </Shell>
+ * @example
+ * // An app screen keeps the text size of the shell.
+ * <Shell>
+ *   <ShellMain $size="auto">
+ *     <ShellMainBody><h1>Team settings</h1></ShellMainBody>
  *   </ShellMain>
  * </Shell>
  */

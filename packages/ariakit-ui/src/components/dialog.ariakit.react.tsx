@@ -60,7 +60,10 @@ export interface DialogProps
   extends ak.DialogProps, VariantProps<typeof dialog> {}
 
 /**
- * Renders a modal dialog with focus management.
+ * Renders a modal dialog with focus management. By default, it's in a portal
+ * outside a `Shell`, so it doesn't take the text size of the shell. Set the
+ * size on the dialog, such as with `className="text-sm"`. A closed dialog keeps
+ * its elements in the page, so set `unmountOnHide` when it holds much content.
  * @example
  * <DialogProvider>
  *   <DialogDisclosure>View details</DialogDisclosure>
