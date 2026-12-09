@@ -1,5 +1,11 @@
 import { cv } from "clava";
-import { getPaddingValue, getSpacingValue } from "../utils/styles.ts";
+import type { GapValue } from "../utils/styles.ts";
+import {
+  getGapLength,
+  getPaddingValue,
+  getSpacingValue,
+  isAutoGap,
+} from "../utils/styles.ts";
 import { button } from "./button.ts";
 import { frame, frameBase } from "./frame.ts";
 import { isLayerColor } from "./layer.ts";
@@ -135,6 +141,11 @@ export const carouselViewportBase = cv({
   },
 });
 
+/** The space between the items of a carousel row or between its slides. */
+function getCarouselGap(variants: { $kind?: unknown }) {
+  return variants.$kind === "row" ? 2 : 3;
+}
+
 /**
  * The scrolling part of a carousel, in the first cell of the root, under the
  * buttons. It hides its scrollbar, and its scroll-padding keeps focused items
@@ -165,11 +176,14 @@ export const carouselViewport = cv({
     },
     /**
      * Sets the space between items. Numbers multiply the spacing token. Slides
-     * use it to share the row, so set it instead of a gap class on slides.
+     * use it to share the row, so set it instead of a gap class on slides. By
+     * default, and with `auto` or `true`, it is 2 in a row and 3 between
+     * slides. `false` and `0` remove it, and `unset` leaves it to the CSS.
      */
-    $gap(value?: string | number) {
-      if (value == null) return;
-      return { style: { "--carousel-gap": getSpacingValue(value) } };
+    $gap(value?: GapValue) {
+      const length = getGapLength(value, getSpacingValue);
+      if (length == null) return;
+      return { style: { "--carousel-gap": length } };
     },
   },
   defaultVariants: {
@@ -185,9 +199,13 @@ export const carouselViewport = cv({
       return variants.$kind === "row";
     },
     $gap(defaultValue, variants) {
-      if (defaultValue != null) return defaultValue;
-      return variants.$kind === "row" ? 2 : 3;
+      return defaultValue ?? getCarouselGap(variants);
     },
+  },
+  refine({ variants, setVariants }) {
+    // A caller's auto gap is the gap that the carousel sets by default.
+    if (!isAutoGap(variants.$gap)) return;
+    setVariants({ $gap: getCarouselGap(variants) });
   },
 });
 

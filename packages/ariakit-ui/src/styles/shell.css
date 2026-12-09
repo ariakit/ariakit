@@ -2030,7 +2030,6 @@
   display: grid;
   grid-template-columns: 1fr auto 1fr;
   align-items: center;
-  gap: --spacing(2);
   /* In a shell inside a shell with `$maxWidth`, the bar spans the inner shell
      and its parts start at its box. The safe area stays the smallest space
      from the screen edge. */

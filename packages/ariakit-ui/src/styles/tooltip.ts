@@ -1,6 +1,13 @@
 import { cv } from "clava";
+import type { GapValue } from "../utils/styles.ts";
 import { popover } from "./popover.ts";
-import { slotFrame, slotFrameSlot, slotFrameText } from "./slot-frame.ts";
+import type { SlotFrameGapStep } from "./slot-frame.ts";
+import {
+  getSlotFrameGapClass,
+  slotFrame,
+  slotFrameSlot,
+  slotFrameText,
+} from "./slot-frame.ts";
 
 /**
  * A compact popover with the optical side padding of a text frame and wrapping
@@ -14,6 +21,17 @@ export const tooltip = cv({
   // with the optical side padding and gaps of a control.
   extend: [popover, slotFrame],
   class: "ui-tooltip",
+  variants: {
+    /**
+     * Sets the gap between the tooltip text and its slots, like the slot frame
+     * `$gap`.
+     */
+    // The popover reaches the frame `$gap` too. Declaring the slot frame steps
+    // here keeps the frame from adding a second gap.
+    $gap(value?: SlotFrameGapStep | GapValue) {
+      return getSlotFrameGapClass(value);
+    },
+  },
   defaultVariants: {
     $size: "sm",
     $shadow: "md",

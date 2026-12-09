@@ -27,7 +27,7 @@ export default function Example() {
         <InputLabel htmlFor={`${id}-website`}>Website</InputLabel>
         {/* The value continues the prefix text, so the group gap doesn't
             separate them. */}
-        <InputGroup $gap="none">
+        <InputGroup $gap={0}>
           <InputSlot aria-hidden $kind="text" $ink={60}>
             https://
           </InputSlot>

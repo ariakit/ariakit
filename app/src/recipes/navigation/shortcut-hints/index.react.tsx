@@ -160,7 +160,7 @@ export default function Example() {
             </NavList>
           </NavGroup>
         </Nav>
-        <Separator $line="solid" $edgeWeight="normal" $gap={0} />
+        <Separator $line="solid" $edgeWeight="normal" $my={0} />
         <Nav aria-label="Support" $p="none">
           <NavLink href="#help">
             <NavSlot>

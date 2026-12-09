@@ -1,6 +1,7 @@
 import type { VariantProps } from "clava";
 import { cv } from "clava";
-import { getSpacingValue } from "../utils/styles.ts";
+import type { GapValue } from "../utils/styles.ts";
+import { getGapLength, getSpacingValue } from "../utils/styles.ts";
 import { button, buttonLabel, buttonSlot } from "./button.ts";
 import { controlSeparator } from "./control.ts";
 import type { hover } from "./hover.ts";
@@ -18,12 +19,15 @@ export const breadcrumb = cv({
      * `$truncate` stay whole, because the row has all the room it needs.
      */
     $scroll: "ui-breadcrumb--scroll",
-    /** Sets the space between steps. Numbers scale the spacing token. */
-    $gap(value?: string | number) {
-      if (value == null) return;
-      return {
-        style: { "--breadcrumb-gap": getSpacingValue(value) },
-      };
+    /**
+     * Sets the space between steps. Numbers scale the spacing token. By
+     * default, and with `auto` or `true`, it is one spacing step. `false` and
+     * `0` remove it, and `unset` leaves it to the CSS.
+     */
+    $gap(value?: GapValue) {
+      const length = getGapLength(value, getSpacingValue);
+      if (length == null) return;
+      return { style: { "--breadcrumb-gap": length } };
     },
   },
 });

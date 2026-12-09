@@ -188,8 +188,9 @@ export function RadioGroup({
     }
     // Segments with padding scroll in a carousel row. Their fades would fade
     // their surface too, so the carousel paints the surface with the frame of
-    // the segments, and the segments cover the carousel.
-    const [surfaceProps] = splitProps(resolved, frame);
+    // the segments, and the segments cover the carousel. The gap is between the
+    // segments, not the parts of the carousel.
+    const [{ $gap, ...surfaceProps }] = splitProps(resolved, frame);
     return (
       <Carousel
         $kind="row"
@@ -228,8 +229,8 @@ export function RadioGroup({
       );
     }
     // A segmented group's gap spaces the segments, so the texts above them keep
-    // the default gap. The auto gap of segments has no group size.
-    const groupGap = segmented || $gap === "auto" ? undefined : $gap;
+    // the default gap.
+    const groupGap = segmented ? undefined : $gap;
     return (
       <ak.RadioGroup
         ref={ref}

@@ -1,11 +1,14 @@
 import type { VariantProps } from "clava";
 import { cv, cx } from "clava";
-import { getSpacingValue } from "../utils/styles.ts";
+import type { GapValue } from "../utils/styles.ts";
+import { getSpacingValue, isAutoGap } from "../utils/styles.ts";
 import type { edge } from "./edge.ts";
-import { frame } from "./frame.ts";
+import { frame, getFrameGapClass } from "./frame.ts";
 import { hasLayerBackground, isLayerColor, layer } from "./layer.ts";
 import { segmentGroup } from "./segment.ts";
+import type { SlotFrameGapStep } from "./slot-frame.ts";
 import {
+  getSlotFrameGapClass,
   hasSlotSurface,
   slotFrame,
   slotFrameContent,
@@ -324,11 +327,13 @@ export const controlFieldError = cv({
      * text lines up with the label of a checkbox or radio field. With padding,
      * the fallback is the icon's distance from the top edge, less one step of
      * the gap scale, like the space after the icon of a control, and at least
-     * `0.375em`. Side padding beyond `md` widens it by the same amount.
+     * `0.375em`. Side padding beyond `md` widens it by the same amount. Other
+     * values work as in the slot frame `$gap`.
      */
-    $gap: {
+    $gap(value?: SlotFrameGapStep | GapValue) {
       // The refine picks the gap for the padding.
-      auto: "",
+      if (isAutoGap(value)) return;
+      return getSlotFrameGapClass(value);
     },
   },
   defaultVariants: {
@@ -349,6 +354,7 @@ export const controlFieldError = cv({
   },
   refine({ variants, addClass }) {
     const padded = variants.$p !== "none";
+    const autoGap = isAutoGap(variants.$gap);
     // An empty panel would still paint its box, for example while an alert
     // waits for its text. sr-only keeps the alert in the accessibility tree,
     // where display: none would remove it.
@@ -360,7 +366,7 @@ export const controlFieldError = cv({
     // the one in the icon part. The icon has no margin on the text side, so the
     // side padding beyond md widens the gap once, like the room after a slot in
     // other rows.
-    if (variants.$gap === "auto" && padded) {
+    if (autoGap && padded) {
       addClass(
         "[--gap:var(--field-error-icon-gap,calc(max(0.375em,calc(var(--py)+(1lh-var(--field-error-icon-size,1.125em))/2-var(--gap-step)))+var(--px-extra)))] gap-(--gap)",
       );
@@ -369,7 +375,7 @@ export const controlFieldError = cv({
     // bullet, so it lines up with the field label and hints. A panel moves the
     // icon into its side padding, like the slots of a control. The error text
     // is 0.875em, so scale the gap back to the size of the field text.
-    if (variants.$gap === "auto" && !padded) {
+    if (autoGap && !padded) {
       addClass(
         "[--gap:var(--field-error-icon-gap,calc(var(--flush-gap)/0.875))] gap-(--gap)",
       );
@@ -633,6 +639,22 @@ export const controlBar = cv({
   },
 });
 
+// Named gap steps follow the text size of the group, like its controls.
+const controlGroupGapSteps = {
+  xs: "ui-control-group--gap-xs ak-frame-gap-(--frame-gap)",
+  sm: "ui-control-group--gap-sm ak-frame-gap-(--frame-gap)",
+  md: "ui-control-group--gap-md ak-frame-gap-(--frame-gap)",
+  lg: "ui-control-group--gap-lg ak-frame-gap-(--frame-gap)",
+  xl: "ui-control-group--gap-xl ak-frame-gap-(--frame-gap)",
+};
+
+type ControlGroupGapStep = keyof typeof controlGroupGapSteps;
+
+function isControlGroupGapStep(value: unknown): value is ControlGroupGapStep {
+  if (typeof value !== "string") return false;
+  return Object.hasOwn(controlGroupGapSteps, value);
+}
+
 /** A control group with shared spacing and optional joined edges. */
 export const controlGroup = cv({
   extend: [frame, segmentGroup, text],
@@ -647,7 +669,8 @@ export const controlGroup = cv({
   ],
   variants: {
     /**
-     * Joins adjacent control edges in a single row or column with no gap.
+     * Joins adjacent control edges in a single row or column when the gap
+     * resolves to zero, as with `$gap={0}`, or with `auto` and no padding.
      * Hovered, selected, and keyboard-focused controls own their shared edges.
      * Keyboard focus comes before selection, and selection comes before hover,
      * so a selected control keeps its edges while a neighbor is hovered. A
@@ -668,18 +691,15 @@ export const controlGroup = cv({
       vertical: "ui-vertical ui-control-group--layout-vertical flex-col",
     },
     /**
-     * Sets the gap between controls. `auto` uses the group padding. The pointer
-     * in a gap is on the control after it, and the pointer outside the round
-     * corners of a control is on that control, so a click there reaches it.
+     * Sets the gap between controls. `true` and `auto` use the group padding.
+     * The named steps follow the text size of the group; other values work as
+     * in the frame `$gap`. The pointer in a gap is on the control after it, and
+     * the pointer outside the round corners of a control is on that control, so
+     * a click there reaches it.
      */
-    $gap: {
-      none: "[--group-gap:0px]",
-      auto: "ui-control-group--gap-auto",
-      xs: "ui-control-group--gap-xs",
-      sm: "ui-control-group--gap-sm",
-      md: "ui-control-group--gap-md",
-      lg: "ui-control-group--gap-lg",
-      xl: "ui-control-group--gap-xl",
+    $gap(value?: ControlGroupGapStep | GapValue) {
+      if (isControlGroupGapStep(value)) return controlGroupGapSteps[value];
+      return getFrameGapClass(value);
     },
   },
   defaultVariants: {
@@ -703,14 +723,11 @@ export const controlGroup = cv({
     ) {
       return;
     }
-    if (variants.$gap !== "none" && variants.$gap !== "auto") return;
-    // Resolve zero padding in any CSS unit. Wrapped rows have no adjacency
-    // contract.
-    if (variants.$gap === "none") {
-      addClass("ak-frame-join");
-    } else {
-      addClass("ak-frame-join ak-frame-join-auto");
-    }
+    // Without a frame gap, ak-frame-join-auto would follow the padding instead.
+    if (variants.$gap === "unset") return;
+    // The frame gap decides in CSS, so a zero gap in any CSS unit joins.
+    // Wrapped rows have no adjacency contract.
+    addClass("ak-frame-join ak-frame-join-auto");
     addClass(variants.$layout === "vertical" ? "ak-frame-col" : "ak-frame-row");
     // Ignore separators and hidden controls when finding the first and last
     // controls.

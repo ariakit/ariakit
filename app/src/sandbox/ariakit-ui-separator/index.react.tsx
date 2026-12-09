@@ -184,20 +184,20 @@ export default function SeparatorExamples() {
       </Example>
 
       <Example
-        title="Explicit gap"
-        description="A set gap replaces the half-rhythm margin of the rule. The column gap still applies on top of it."
+        title="Explicit margin"
+        description="A set margin replaces the half-rhythm margin of the rule. The column gap still applies on top of it."
         stretch
         code={`
           <Prose>
             …
-            <Separator $gap={8} />
+            <Separator $my={8} />
             …
           </Prose>
         `}
       >
         <Prose>
           <p>A paragraph before the rule.</p>
-          <Separator $gap={8} />
+          <Separator $my={8} />
           <p>A paragraph after the rule.</p>
         </Prose>
       </Example>

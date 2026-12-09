@@ -762,7 +762,7 @@ export default function InputExamples() {
           <InputGroup>
             <Input aria-label="Invite link" readOnly />
             <InputSlot $kind="box" $size="2xl">
-              <ButtonGroup aria-label="Link" $p="none" $gap="none" $layer>
+              <ButtonGroup aria-label="Link" $p="none" $gap={0} $layer>
                 <Button $size="sm" aria-label="Open link">…</Button>
                 <ButtonSeparator />
                 <Button $size="sm">
@@ -783,7 +783,7 @@ export default function InputExamples() {
               readOnly
             />
             <InputSlot $size="2xl" $kind="box">
-              <ButtonGroup aria-label="Link" $p="none" $gap="none" $layer>
+              <ButtonGroup aria-label="Link" $p="none" $gap={0} $layer>
                 <Button $size="sm" aria-label="Open link">
                   <ButtonSlot>
                     <ExternalLink />

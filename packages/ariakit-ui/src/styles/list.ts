@@ -1,5 +1,10 @@
 import { cv, cx } from "clava";
-import { getEmPaddingValue, getEmSpacingValue } from "../utils/styles.ts";
+import type { GapValue } from "../utils/styles.ts";
+import {
+  getEmPaddingValue,
+  getEmSpacingValue,
+  getGapLength,
+} from "../utils/styles.ts";
 import { checkMark } from "./check-mark.ts";
 import {
   disclosure,
@@ -9,7 +14,7 @@ import {
 import { edge, hasEdgeColor } from "./edge.ts";
 import { frame } from "./frame.ts";
 import { hasLayerBackground, isLayerColor } from "./layer.ts";
-import { hasSlotSurface } from "./slot-frame.ts";
+import { getGapYClass, hasSlotSurface } from "./slot-frame.ts";
 import { textFrame } from "./text-frame.ts";
 import { text } from "./text.ts";
 import { tint } from "./tint.ts";
@@ -48,6 +53,16 @@ export const listMarkerClasses = {
     "[--list-circle:initial]",
   ),
 };
+
+/**
+ * Sets the space between two rows on a list root. Nested lists inherit it.
+ * Numbers scale the spacing token of the list text.
+ */
+export function getListGapStyle(value?: GapValue) {
+  const length = getGapLength(value, getEmSpacingValue);
+  if (length == null) return;
+  return { style: { "--list-gap-root": length } };
+}
 
 /** A list with adaptive item spacing, markers, and optional guides. */
 export const list = cv({
@@ -149,13 +164,12 @@ export const list = cv({
      * Sets the space between two rows. It applies as it is, whatever the rows
      * hold and whatever their padding is, so `0` makes the frames of the rows
      * touch. Nested lists inherit it. Numbers scale the spacing token. By
-     * default, the space derives from `$baseGap`.
+     * default, and with `auto` or `true`, the space derives from `$baseGap`.
+     * `false` also makes the frames touch, and `unset` leaves the space to the
+     * CSS.
      */
-    $gap(value?: string | number) {
-      if (value == null) return;
-      return {
-        style: { "--list-gap-root": getEmSpacingValue(value) },
-      };
+    $gap(value?: GapValue) {
+      return getListGapStyle(value);
     },
     /**
      * Sets the base gap that the default space between two rows derives from:
@@ -966,14 +980,17 @@ export const listDisclosureButton = cv({
      */
     $check: "ui-list-item-check",
     /**
-     * Sets the gap between the label and the description. `auto` uses the gap
-     * between the blocks of a list item, so the description is as far below the
-     * label as the second block of other rows.
+     * Sets the gap between the label and the description. `auto` and `true` use
+     * the gap between the blocks of a list item, so the description is as far
+     * below the label as the second block of other rows. Other values work as
+     * in the slot frame `$gapY`.
      */
-    $gapY(value?: "none" | "auto") {
+    $gapY(value?: GapValue) {
       // Replace the inherited variant instead of adding a competing --gap-y.
-      if (value !== "auto") return;
-      return "[--gap-y:var(--list-item-gap)] gap-y-(--gap-y)";
+      return getGapYClass(
+        value,
+        "[--gap-y:var(--list-item-gap)] gap-y-(--gap-y)",
+      );
     },
   },
   defaultVariants: {

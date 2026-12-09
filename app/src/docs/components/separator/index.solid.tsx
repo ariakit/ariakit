@@ -15,7 +15,7 @@ export default function Example() {
       Item
       <Separator
         orientation="horizontal"
-        {...separator.html({ $line: "solid", $gap: 0 })}
+        {...separator.html({ $line: "solid", $my: 0 })}
       />
       Item
     </div>

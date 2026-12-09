@@ -1,6 +1,8 @@
 import { cv } from "clava";
+import type { GapValue } from "../utils/styles.ts";
 import { isLayerColor } from "./layer.ts";
 import {
+  getGapYClass,
   slotFrame,
   slotFrameContent,
   slotFrameSlot,
@@ -32,16 +34,15 @@ export const callout = cv({
      */
     $kind: { tint: "", solid: "" },
     /**
-     * Sets the gap between the title and the blocks of the body. `auto` is
-     * `0.625em`, so paragraphs, lists, and code blocks stay apart at any text
-     * size.
+     * Sets the gap between the title and the blocks of the body. `auto` and
+     * `true` are `0.625em`, so paragraphs, lists, and code blocks stay apart at
+     * any text size. Other values work as in the slot frame `$gapY`.
      * @default "auto"
      */
-    $gapY(value?: "none" | "auto") {
+    $gapY(value?: GapValue) {
       // Replace the inherited gap variant instead of adding a competing
       // --gap-y. The content column reads it.
-      if (value !== "auto") return;
-      return "ui-callout--gap-y-auto";
+      return getGapYClass(value, "ui-callout--gap-y-auto", "");
     },
   },
   defaultVariants: {

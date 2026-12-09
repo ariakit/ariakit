@@ -1,6 +1,12 @@
 import { cv } from "clava";
 import { includes } from "../utils/includes.ts";
-import { getPaddingValue, getSpacingValue } from "../utils/styles.ts";
+import type { GapValue } from "../utils/styles.ts";
+import {
+  getGapLength,
+  getPaddingValue,
+  getSpacingValue,
+  isAutoGap,
+} from "../utils/styles.ts";
 import { edge } from "./edge.ts";
 
 const ROUNDED_VALUES = [
@@ -70,6 +76,22 @@ export function getFramePaddingClass(value?: FramePaddingValue) {
 }
 
 /**
+ * Resolves the gap between frame children. The frame publishes it as
+ * `--ak-frame-gap`, so rules on the frame and its descendants can read the gap
+ * that applies. `auto` is the frame padding. Extenders that replace `$gap` must
+ * call this for values they do not handle.
+ */
+export function getFrameGapClass(value?: GapValue) {
+  if (isAutoGap(value)) return "ak-frame-gap-(--ak-frame-padding)";
+  const length = getGapLength(value);
+  if (length == null) return;
+  return {
+    class: "ak-frame-gap-(--frame-gap)",
+    style: { "--frame-gap": length },
+  };
+}
+
+/**
  * Frame geometry and concentric corners without a background layer. Use `frame`
  * when the element also needs layer and edge colors.
  */
@@ -124,7 +146,15 @@ export const frameBase = cv({
     /**
      * Sets frame padding. Numbers scale the spacing token and round to a whole
      * pixel; strings pass through as raw lengths or expressions. Values below
-     * twice the frame radius affect nested corner rounding.
+     * twice the frame radius affect nested corner rounding. In a text frame,
+     * such as a button, a number adds to the room that the text keeps at its
+     * sides, so `0` keeps that room. `none` removes it too, so the content
+     * lines up with the edge.
+     * @example
+     * // No block padding. The text keeps room at its sides.
+     * <Button $p={0}>Add item</Button>
+     * // No padding. The text starts at the edge.
+     * <Button $p="none">Add item</Button>
      */
     $p(value?: FramePaddingValue) {
       return getFramePaddingClass(value);
@@ -133,14 +163,24 @@ export const frameBase = cv({
      * Sets frame margin. The margin adds to the parent padding and border in
      * the distance that sets the nested corner rounding.
      */
-    $m(value?: "unset" | "none" | (string & {}) | number) {
+    $m(value?: "unset" | (string & {}) | number) {
       if (value == null) return;
       if (value === "unset") return;
-      if (value === "none") return "ak-frame-m-0";
       return {
         class: "ak-frame-m-(--frame-margin)",
         style: { "--frame-margin": getSpacingValue(value) },
       };
+    },
+    /**
+     * Sets the gap between children and publishes it as `--ak-frame-gap`.
+     * `true` and `auto` use the frame padding, so the gap follows `$p`. `false`
+     * and `0` remove the gap, and `unset` leaves it to the CSS. Numbers scale
+     * the spacing token and round to a whole pixel, like `$p`; strings pass
+     * through as raw lengths or expressions. The gap applies only to a flex or
+     * grid element, and a gap class on the element replaces it.
+     */
+    $gap(value?: GapValue) {
+      return getFrameGapClass(value);
     },
     /**
      * Specifies how the border is rendered. Setting it to `auto` uses either a

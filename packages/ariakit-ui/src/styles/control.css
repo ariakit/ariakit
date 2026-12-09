@@ -624,6 +624,10 @@
   @apply ui-spacing-em;
   /* Bars inside the controls reach the group's padding edge. */
   --control-bar-gap: var(--ak-frame-padding);
+  /* The frame publishes the gap between controls, also from a named step, and
+     0px without one. Hit areas, separators, and tabs read it as the group
+     gap. */
+  --group-gap: var(--ak-frame-gap);
   /* Joined controls have no gap, so they take none. */
   --control-hit-gap: var(--group-gap, 0px);
 
@@ -675,33 +679,23 @@
     }
   }
 
-  &:where(.ui-control-group--gap-auto) {
-    --group-gap: var(--ak-frame-padding,0px);
-    gap: var(--group-gap);
-  }
-
   &:where(.ui-control-group--gap-xs) {
-    --group-gap: --spacing(0.5);
-    gap: var(--group-gap);
+    --frame-gap: --spacing(0.5);
   }
 
   &:where(.ui-control-group--gap-sm) {
-    --group-gap: var(--spacing);
-    gap: var(--group-gap);
+    --frame-gap: var(--spacing);
   }
 
   &:where(.ui-control-group--gap-md) {
-    --group-gap: --spacing(2);
-    gap: var(--group-gap);
+    --frame-gap: --spacing(2);
   }
 
   &:where(.ui-control-group--gap-lg) {
-    --group-gap: --spacing(3);
-    gap: var(--group-gap);
+    --frame-gap: --spacing(3);
   }
 
   &:where(.ui-control-group--gap-xl) {
-    --group-gap: --spacing(4);
-    gap: var(--group-gap);
+    --frame-gap: --spacing(4);
   }
 }
