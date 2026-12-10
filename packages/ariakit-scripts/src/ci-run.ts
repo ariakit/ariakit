@@ -1,4 +1,5 @@
 import { runCIGate, runCIPlan } from "./ci.ts";
+import { runPerfBaselineCommit } from "./perf-baseline.ts";
 
 function getEnvironmentVariable(name: string) {
   const value = process.env[name];
@@ -26,6 +27,15 @@ async function runCICommand(command: string | undefined) {
       repository: getEnvironmentVariable("GITHUB_REPOSITORY"),
       runId: getEnvironmentVariable("GITHUB_RUN_ID"),
       token: getEnvironmentVariable("GITHUB_TOKEN"),
+    });
+    return;
+  }
+
+  if (command === "perf-baseline") {
+    runPerfBaselineCommit({
+      merge: getEnvironmentVariable("GITHUB_SHA"),
+      head: getEnvironmentVariable("HEAD_SHA"),
+      output: getEnvironmentVariable("GITHUB_OUTPUT"),
     });
     return;
   }
