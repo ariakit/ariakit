@@ -156,8 +156,8 @@
 /* -------------------------------------------------------------------------- */
 
 /* A tile bar has no rule below it, so an inline example that scrolls in its
-   tile fades at each edge that hides content. Scroll-driven animations move the
-   fades. Browsers without them show none. */
+   tile fades at the top and bottom edges that hide content. Scroll-driven
+   animations move the fades. Browsers without them show none. */
 
 @property --tile-fade-start {
   syntax: "<length>";
@@ -183,21 +183,25 @@
   }
 }
 
-[data-preview-tile] [data-preview-inline] {
-  mask-image: linear-gradient(
-    to bottom,
-    #0000,
-    #000 var(--tile-fade-start),
-    #000 calc(100% - var(--tile-fade-end)),
-    #0000
-  );
-  animation:
-    tile-fade-start linear both,
-    tile-fade-end linear both;
-  animation-timeline: scroll(self), scroll(self);
-  animation-range:
-    0 2rem,
-    calc(100% - 2rem) 100%;
+/* Without a scroll timeline, the animations would run on time and fill
+   forwards, which would keep the top fade on an example that doesn't scroll. */
+@supports (animation-timeline: scroll()) {
+  [data-preview-tile] [data-preview-inline] {
+    mask-image: linear-gradient(
+      to bottom,
+      #0000,
+      #000 var(--tile-fade-start),
+      #000 calc(100% - var(--tile-fade-end)),
+      #0000
+    );
+    animation:
+      tile-fade-start linear both,
+      tile-fade-end linear both;
+    animation-timeline: scroll(self), scroll(self);
+    animation-range:
+      0 2rem,
+      calc(100% - 2rem) 100%;
+  }
 }
 
 /* -------------------------------------------------------------------------- */
