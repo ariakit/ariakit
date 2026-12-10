@@ -49,6 +49,35 @@ runs:
           cat "$mirrors"
         fi
 
+    # Some runners start with an empty ubuntu.sources file, so apt sees no
+    # Ubuntu repository and can't find the Playwright system dependencies.
+    # Write the default Ubuntu source only when the file is empty.
+    # TODO: Remove this step once the upstream issue is fixed:
+    # https://github.com/actions/runner-images/issues/15501
+    - name: Restore an empty Ubuntu apt source
+      if: runner.os == 'Linux'
+      shell: bash
+      run: |
+        sources=/etc/apt/sources.list.d/ubuntu.sources
+        if [[ ! -f "$sources" || -s "$sources" ]]; then
+          exit 0
+        fi
+        codename=$(. /etc/os-release && echo "$VERSION_CODENAME")
+        keyring=/usr/share/keyrings/ubuntu-archive-keyring.gpg
+        if [[ -z "$codename" || ! -f "$keyring" ]]; then
+          echo "::error::Can't restore the empty $sources file"
+          exit 1
+        fi
+        echo "::warning::Restoring the empty $sources file"
+        sudo tee "$sources" > /dev/null <<EOF
+        Types: deb
+        URIs: mirror+file:/etc/apt/apt-mirrors.txt
+        Suites: $codename $codename-updates $codename-backports $codename-security
+        Components: main restricted universe multiverse
+        Signed-By: $keyring
+        EOF
+        cat "$sources"
+
     - name: Install Playwright
       if: steps.cache-playwright.outputs.cache-hit != 'true'
       shell: bash
