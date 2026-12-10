@@ -29,11 +29,18 @@ export async function waitForShownFrame(page: Page, title: string) {
   return iframe;
 }
 
-// The Combobox Group card is outside a preview grid and has no minimum height,
-// so its frame has no floor and no grid row to fill. The frame loads another
-// preview, as it does after a link in the page.
+// A page with the Combobox Group example in a card outside a gallery. The cards
+// of a gallery are tiles, and this card keeps the window, with no minimum
+// height, so its frame has no floor and no grid row to fill.
+export const COMBOBOX_GROUP_GUIDE = "/react/components/getting-started/";
+
+// The frame of the Combobox Group card loads another preview, as it does after
+// a link in the page.
 export async function gotoPreviewInCard(page: Page, src: string) {
-  await gotoAndSettle(page, "/react/recipes/combobox-group/");
+  await gotoAndSettle(page, COMBOBOX_GROUP_GUIDE);
+  // The card is below the start of the guide, and its frame loads lazily as it
+  // comes near the viewport.
+  await page.locator('iframe[title="Combobox Group"]').scrollIntoViewIfNeeded();
   const iframe = await waitForShownFrame(page, "Combobox Group");
   await loadInFrame(iframe, src);
   return iframe;
@@ -94,7 +101,15 @@ export async function waitForArticle(article: Locator) {
 // The viewport edge is a ring. The border color follows the edge color even
 // with no border to paint, so it would not show that the edge changed.
 export async function getViewportEdge(viewport: Locator) {
-  return viewport.evaluate((element) => getComputedStyle(element).boxShadow);
+  return viewport.evaluate((element) => {
+    // A gallery tile rings the whole tile instead of its viewport, with a layer
+    // that shows while the preview is active.
+    const tile = element.closest("[data-preview-tile]");
+    const ring = tile?.querySelector(":scope > [data-preview-ring]");
+    if (!ring) return getComputedStyle(element).boxShadow;
+    const { display, boxShadow } = getComputedStyle(ring);
+    return `${display} ${boxShadow}`;
+  });
 }
 
 // Routes the modules that the islands in preview frames import to hydrate their

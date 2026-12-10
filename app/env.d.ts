@@ -29,6 +29,11 @@ declare namespace App {
      * layout picks before the page renders.
      */
     galleryIds?: Map<string, string>;
+    /**
+     * The places of the preview cards in the gallery grid by preview id, which
+     * the layout computes before the page renders.
+     */
+    galleryTiles?: Map<string, import("./src/lib/app.ts").AppGalleryTile>;
   }
 }
 

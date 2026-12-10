@@ -33,13 +33,18 @@ export const PREVIEW_FRAME_MARGIN = "200px";
 /**
  * Returns the inner corner radius of the element around a preview frame, which
  * the frame takes through a `viewport` message, so app shells in it keep their
- * corners concentric with that element.
+ * corners concentric with that element. Returns an empty string for a square
+ * element.
  */
 export function getInnerRadius(element: Element) {
   const style = getComputedStyle(element);
   const radius = Number.parseFloat(style.borderStartStartRadius);
   const border = Number.parseFloat(style.borderBlockStartWidth);
-  return `${Math.max(0, radius - border)}px`;
+  const inner = Math.max(0, radius - border);
+  // A square viewport, such as a gallery tile, is like a browser window, where
+  // an app shell keeps the radius of its own size.
+  if (!inner) return "";
+  return `${inner}px`;
 }
 
 /** Sends a message to the preview page in a frame. */

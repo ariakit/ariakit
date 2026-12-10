@@ -390,11 +390,10 @@ async function measureInViewport(viewport: Locator, element: Locator) {
   };
 }
 
-// The Collapsing Labels card grows to the taller Collapsed Sidebar card in its
-// row, with calc-size(), which only Chrome supports. Its frame keeps the
-// minimum height of the card, where its page centers the example, and the
-// height that the row adds goes below the frame.
-test("preview card frames center their examples within the minimum height", async ({
+// The Collapsing Labels tile shares its row with the taller Collapsed Sidebar
+// tile. Its frame fills the tile below the bar, and its page centers the
+// example there, like an inline example in a tile of the same height.
+test("preview card frames fill their tile, past the minimum height", async ({
   page,
   q,
 }) => {
@@ -407,13 +406,13 @@ test("preview card frames center their examples within the minimum height", asyn
   const viewport = await getPreviewViewport(article);
   const frame = await measureInViewport(viewport, iframe);
   expect(frame.viewport).toBeGreaterThan(frame.minHeight);
-  expect(frame.height).toBeCloseTo(frame.minHeight, 0);
+  expect(frame.height).toBeCloseTo(frame.viewport, 0);
   expect(frame.top).toBeCloseTo(0, 0);
 });
 
-// While the Collapsing Labels page loads, its card already grows to the taller
-// Collapsed Sidebar card in its row. The loader shows where the page will
-// center the example, in the middle of the frame, not of the taller card.
+// While the Collapsing Labels page loads, its tile already grows to the taller
+// Collapsed Sidebar tile in its row. The loader shows where the page will
+// center the example, in the middle of the frame, which fills the tile.
 test("preview card frames show their loader where their page centers the example", async ({
   page,
   q,

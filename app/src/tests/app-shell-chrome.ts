@@ -867,27 +867,32 @@ test("table of contents lists the gallery examples", async ({ page, q }) => {
   const examples = query(
     toc.listitem().filter({ has: q.link("Examples", { exact: true }) }),
   );
-  await expect(examples.link("Keyboard Shortcuts")).toBeVisible();
+  await expect(examples.link("02 Keyboard Shortcuts")).toBeVisible();
   await expect(examples.link("Overview")).toHaveCount(0);
-  // Nested rows get dots, in a list that stays unordered. Top-level rows don't.
+  // The examples are a tile map, in a list that stays unordered. A cell shows
+  // the number of its tile, and its name is the number and the title. No row
+  // gets a dot.
   await expect(examples.list()).toHaveJSProperty("tagName", "UL");
   await expect(
-    toc.link("Keyboard Shortcuts").locator(".ui-toc-link-marker"),
+    query(toc.link("02 Keyboard Shortcuts")).text("02", { exact: true }),
   ).toBeVisible();
+  await expect(
+    toc.link("02 Keyboard Shortcuts").locator(".ui-toc-link-marker"),
+  ).toBeHidden();
   await expect(
     toc.link("Overview").locator(".ui-toc-link-marker"),
   ).toBeHidden();
 
   await query(cardTitle).link("Keyboard Shortcuts").click();
   await expect(page).toHaveURL(/#shortcuts$/);
-  await expect(toc.link("Keyboard Shortcuts")).toHaveAttribute(
+  await expect(toc.link("02 Keyboard Shortcuts")).toHaveAttribute(
     "aria-current",
     "location",
   );
   // Cards side by side share a row, so their titles reach the top together. The
   // one that a link scrolled to is current.
-  await toc.link("Truncated Text").click();
-  await expect(toc.link("Truncated Text")).toHaveAttribute(
+  await toc.link(/^\d+ Truncated Text$/).click();
+  await expect(toc.link(/^\d+ Truncated Text$/)).toHaveAttribute(
     "aria-current",
     "location",
   );
@@ -900,13 +905,20 @@ test("table of contents lists the gallery examples", async ({ page, q }) => {
   // card of its row. The pointer stays over the header, since the focused card
   // would take the wheel.
   const current = q.navigation("On this page").locator("[aria-current]");
+  // The name of a cell of the tile map starts with the number of its tile. The
+  // title alone is the visually hidden text.
+  const getCurrentTitle = () =>
+    current.evaluate((element) => {
+      const title = element.querySelector(".sr-only") ?? element;
+      return title.textContent;
+    });
   const visited = new Set<string | null>();
   await page.mouse.move(1100, 24);
   await expect
     .poll(
       async () => {
         await page.mouse.wheel(0, 20);
-        const text = await current.textContent();
+        const text = await getCurrentTitle();
         visited.add(text);
         return text;
       },
@@ -914,12 +926,14 @@ test("table of contents lists the gallery examples", async ({ page, q }) => {
     )
     .toBe("Collapsed Sidebar");
   expect([...visited]).toEqual(["Truncated Text", "Collapsed Sidebar"]);
-  await toc.link("Disabled Action").click();
-  await expect(toc.link("Disabled Action")).toHaveAttribute(
+  await toc.link(/^\d+ Disabled Action$/).click();
+  await expect(toc.link(/^\d+ Disabled Action$/)).toHaveAttribute(
     "aria-current",
     "location",
   );
-  await expect(toc.link("Truncated Text")).not.toHaveAttribute("aria-current");
+  await expect(toc.link(/^\d+ Truncated Text$/)).not.toHaveAttribute(
+    "aria-current",
+  );
   // A preview frame becomes active too, and a card far below takes focus before
   // it hydrates, and then becomes active.
   await q.navigation("On this page").locator('a[href="#tooltip"]').click();
@@ -927,7 +941,7 @@ test("table of contents lists the gallery examples", async ({ page, q }) => {
   await expect(
     page.locator('iframe[title="Tooltip"]').contentFrame().locator("html"),
   ).toHaveAttribute("data-preview-active", "");
-  await toc.link("Placements").click();
+  await toc.link(/^\d+ Placements$/).click();
   await expect(getCard("Placements")).toBeFocused();
   await expect(
     q.region("Placements", { exact: true }).locator("astro-island").first(),
@@ -949,7 +963,7 @@ test("table of contents lists the gallery examples", async ({ page, q }) => {
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
 });
 
-test("table of contents marks a shorter card in a gallery row", async ({
+test("table of contents marks the second tile of a gallery row", async ({
   page,
   q,
 }) => {
@@ -958,12 +972,11 @@ test("table of contents marks a shorter card in a gallery row", async ({
   const toc = query(q.navigation("On this page"));
   const island = q.navigation("On this page").locator("astro-island");
   await expect(island).not.toHaveAttribute("ssr");
-  // The Password Visibility Toggle card is shorter than the other card in its
-  // row, so it sticks below the headers while the row scrolls. Its title would
-  // stay below the place where the link scrolls to, but the link goes to the
-  // card section, which shares the top of the row.
-  await toc.link("Password Visibility Toggle").click();
-  await expect(toc.link("Password Visibility Toggle")).toHaveAttribute(
+  // At this width, the Password Visibility Toggle tile is the second tile of
+  // its row, so its section starts at the same top as the tile before it. The
+  // link marks the tile that it goes to, not the first tile of the row.
+  await toc.link(/^\d+ Password Visibility Toggle$/).click();
+  await expect(toc.link(/^\d+ Password Visibility Toggle$/)).toHaveAttribute(
     "aria-current",
     "location",
   );
@@ -972,7 +985,9 @@ test("table of contents marks a shorter card in a gallery row", async ({
   ).toBeInViewport();
 });
 
-test("app shells in preview cards keep corners concentric with the card", async ({
+// A gallery tile is square, like a browser window, so it sends no radius, and
+// an app shell in it keeps the corners of its own size, as in a browser.
+test("app shells in gallery tiles keep the corners of their own size", async ({
   page,
   q,
 }) => {
@@ -982,43 +997,55 @@ test("app shells in preview cards keep corners concentric with the card", async 
   const iframe = page.locator('iframe[title="App Shell"]');
   await iframe.scrollIntoViewIfNeeded();
   const frame = iframe.contentFrame();
-  await expect(frame.locator("html")).toHaveAttribute(
-    "data-preview-hydrated",
-    "",
-  );
+  const html = frame.locator("html");
+  await expect(html).toHaveAttribute("data-preview-hydrated", "");
   const handle = query(q.region("App Shell", { exact: true })).separator(
     "Resize preview",
   );
   const viewportId = await handle.getAttribute("aria-controls");
   const viewport = page.locator(`[id="${viewportId}"]`);
+  await expect(viewport).toHaveCSS("border-top-left-radius", "0px");
+  await expect(html).not.toHaveAttribute("data-preview-viewport-radius");
   // The button sits in the top-left corner of the frame. Its radius plus its
   // inset is the radius of a concentric outer corner.
   const button = query(frame).button("Toggle navigation");
-  const getViewportRadius = () =>
-    viewport.evaluate((element) => {
-      const style = getComputedStyle(element);
-      const radius = Number.parseFloat(style.borderTopLeftRadius);
-      return radius - Number.parseFloat(style.borderTopWidth);
-    });
   const getButtonOuterRadius = () =>
     button.evaluate((element) => {
       const radius = getComputedStyle(element).borderTopLeftRadius;
       return Number.parseFloat(radius) + element.getBoundingClientRect().left;
     });
+  await expect.poll(getButtonOuterRadius).toBeGreaterThan(0);
+  const radius = await getButtonOuterRadius();
 
-  const radius = await getViewportRadius();
-  await expect.poll(getButtonOuterRadius).toBeCloseTo(radius, 1);
-
-  // A larger theme radius rounds both the card and the frame content.
+  // A larger theme radius still rounds the frame content.
   await q.button("Theme", { exact: true }).click();
   const theme = query(q.complementary("Theme"));
   await query(q.radiogroup("Radius")).radio("Round").click();
   // The open panel narrows the page, which hides the button in the frame.
   await theme.button("Close theme").click();
   await expect(button).toBeVisible();
-  await expect.poll(getViewportRadius).toBeGreaterThan(radius);
-  const roundRadius = await getViewportRadius();
-  await expect.poll(getButtonOuterRadius).toBeCloseTo(roundRadius, 1);
+  await expect.poll(getButtonOuterRadius).toBeGreaterThan(radius);
+});
+
+// A card outside a gallery keeps its window, so the frame takes the inner
+// radius of the window, which app shells in the frame round their corners to.
+test("preview card frames outside a gallery take the radius of the card", async ({
+  page,
+}) => {
+  await gotoAndSettle(page, "/react/components/getting-started/");
+  const iframe = page.locator('iframe[title="Combobox Group"]');
+  await iframe.scrollIntoViewIfNeeded();
+  const html = iframe.contentFrame().locator("html");
+  await expect(html).toHaveAttribute("data-preview-viewport-radius", "");
+  await expect
+    .poll(() =>
+      html.evaluate((element) =>
+        Number.parseFloat(
+          element.style.getPropertyValue("--preview-viewport-radius"),
+        ),
+      ),
+    )
+    .toBeGreaterThan(0);
 });
 
 // On a wider viewport, the fold only moves the cards: the free space keeps the

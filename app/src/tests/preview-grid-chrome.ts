@@ -1,58 +1,47 @@
 import { query } from "@ariakit/test/playwright";
-import type { Locator } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 import { expect } from "@playwright/test";
 import { test } from "#app/test-utils/fixtures.ts";
 import { gotoAndSettle } from "#app/test-utils/preview.ts";
 
-// Only Chrome supports the calc-size() rule that lines up the cards. Other
-// browsers keep the card heights, which preview-cards-browser.ts covers.
-test("preview grid cards of similar heights line up", async ({ page, q }) => {
+const getBox = (locator: Locator) =>
+  locator.evaluate((element) => {
+    const { left, top, width, height } = element.getBoundingClientRect();
+    return { left, top, width, height };
+  });
+
+test("gallery tiles in a row share its height", async ({ page, q }) => {
   await page.setViewportSize({ width: 1440, height: 1400 });
   await gotoAndSettle(page, "/react/recipes/skeleton/");
-  // An example can name its own region like its card, and the card region comes
+  // An example can name its own region like its tile, and the tile region comes
   // first.
-  const getCard = (title: string) =>
-    q.region(title, { exact: true }).first().locator(":scope > *");
-  const getHeight = (locator: Locator) =>
-    locator.evaluate((element) => element.getBoundingClientRect().height);
-  const timing = q.region("Timing", { exact: true });
-  const article = q.region("Paragraph Lines", { exact: true });
-  // Cards hydrate when they scroll into view. Each of these cards shares its
-  // row with a card that the test measures too.
-  await timing.scrollIntoViewIfNeeded();
-  await expect(query(timing).status()).toHaveText("Contact loaded");
-  await expect(
-    query(getCard("Skeleton")).status().filter({ hasText: "Profile loaded" }),
-  ).toBeVisible();
+  const getTile = (title: string) => q.region(title, { exact: true }).first();
+  const article = getTile("Paragraph Lines");
   await article.scrollIntoViewIfNeeded();
   await expect(query(article).status()).toHaveText("Article loaded");
-
-  // The timing card is a little shorter than the skeleton card, so it grows to
-  // the row. The thumbnails card is much shorter than the article card, so it
-  // keeps its height.
-  await expect
-    .poll(
-      async () =>
-        (await getHeight(getCard("Timing"))) -
-        (await getHeight(getCard("Skeleton"))),
-    )
-    .toBeCloseTo(0, 0);
-  expect(await getHeight(getCard("Static Shapes"))).toBeLessThan(
-    (await getHeight(getCard("Paragraph Lines"))) * 0.8,
-  );
+  // Each pair shares a row, and the shorter example doesn't make its tile
+  // shorter.
+  for (const [first, second] of [
+    ["Skeleton", "Timing"],
+    ["Static Shapes", "Paragraph Lines"],
+  ] as const) {
+    const firstBox = await getBox(getTile(first));
+    const secondBox = await getBox(getTile(second));
+    expect(firstBox.top).toBeCloseTo(secondBox.top, 0);
+    expect(firstBox.height).toBeCloseTo(secondBox.height, 0);
+    // A tile is at least as tall as it is wide, up to 32rem.
+    expect(firstBox.height).toBeGreaterThanOrEqual(
+      Math.min(firstBox.width, 32 * 16) - 1,
+    );
+  }
 });
 
-test("a preview grid browser card fills one column at its minimum height", async ({
+test("a gallery browser tile fills its tile below the bar", async ({
   page,
   q,
 }) => {
   await page.setViewportSize({ width: 1440, height: 1400 });
   await gotoAndSettle(page, "/react/recipes/tabs/");
-  const getBox = (locator: Locator) =>
-    locator.evaluate((element) => {
-      const { top, width, height } = element.getBoundingClientRect();
-      return { top, width, height };
-    });
   const nextjs = q.region("Tabs with the Next.js App Router", { exact: true });
   const router = q.region("Tabs with React Router", { exact: true });
   await nextjs.scrollIntoViewIfNeeded();
@@ -60,40 +49,105 @@ test("a preview grid browser card fills one column at its minimum height", async
   const routerBox = await getBox(router);
   expect(nextjsBox.width).toBeCloseTo(routerBox.width, 0);
   expect(nextjsBox.top).toBeCloseTo(routerBox.top, 0);
-  // The example asks for 18rem in its preview.json, which differs from the
-  // 16rem minimum of the grid.
+  expect(nextjsBox.height).toBeCloseTo(routerBox.height, 0);
+  // The frame reaches the bottom of the tile, past the 18rem that the example
+  // asks for in its preview.json.
   const iframe = page.locator(
     'iframe[title="Tabs with the Next.js App Router"]',
   );
-  expect((await getBox(iframe)).height).toBeCloseTo(18 * 16, 0);
+  const frameBox = await getBox(iframe);
+  expect(frameBox.top + frameBox.height).toBeCloseTo(
+    nextjsBox.top + nextjsBox.height,
+    0,
+  );
+  expect(frameBox.height).toBeGreaterThan(18 * 16);
 });
 
-test("a preview grid card that would sit alone takes the whole row", async ({
+// Returns the place of each element relative to all of them: its row, and its
+// start and size in percent of the width they span.
+function getPlaces(page: Page, selector: string) {
+  return page.locator(selector).evaluateAll((elements) => {
+    const boxes = elements.map((element) => element.getBoundingClientRect());
+    const left = Math.min(...boxes.map((box) => box.left));
+    const right = Math.max(...boxes.map((box) => box.right));
+    const tops = [...new Set(boxes.map((box) => Math.round(box.top)))];
+    return boxes.map((box) => ({
+      row: tops.indexOf(Math.round(box.top)),
+      start: Math.round(((box.left - left) / (right - left)) * 100),
+      size: Math.round((box.width / (right - left)) * 100),
+    }));
+  });
+}
+
+// The table of contents and the gallery are in different containers, so the map
+// reads the column count from the width of the shell and the open sidebars.
+for (const [width, navigation] of [
+  [1600, true],
+  [1600, false],
+  [2560, true],
+] as const) {
+  test(`the tile map copies the gallery grid at ${width}px with the navigation ${navigation ? "open" : "closed"}`, async ({
+    page,
+    q,
+  }) => {
+    await page.setViewportSize({ width, height: 1000 });
+    await gotoAndSettle(page, "/react/recipes/navigation/");
+    if (!navigation) {
+      await q.button("Toggle navigation").click();
+      await expect(q.navigation("Site")).toBeHidden();
+    }
+    const tiles = await getPlaces(page, ".preview-grid > section");
+    const cells = await getPlaces(page, "[data-tile-map] > li > a");
+    expect(cells).toEqual(tiles);
+    // More than one column, so the map has places to copy.
+    expect(new Set(tiles.map((tile) => tile.start)).size).toBeGreaterThan(1);
+  });
+}
+
+// The map is in a sidebar panel, a size container whose size stays the same
+// when only the shell resizes, and Chrome then keeps the old column count of
+// the map unless a value that the map inherits changes. With the navigation
+// open, the gallery has 3 columns at 1900px and 4 at 2400px.
+test("the tile map follows the gallery grid when the window resizes", async ({
   page,
   q,
 }) => {
-  await page.setViewportSize({ width: 1440, height: 1400 });
+  await page.setViewportSize({ width: 1900, height: 1000 });
   await gotoAndSettle(page, "/react/recipes/navigation/");
-  const getRegion = (title: string) => q.region(title, { exact: true }).first();
-  const getBox = (title: string) =>
-    getRegion(title).evaluate((element) => {
-      const { left, top, width } = element.getBoundingClientRect();
-      return { left, top, width };
-    });
-  // The gallery pairs every half-width card, so removing the second card of the
-  // first pair leaves Navigation alone before the full-width Top Bar.
-  await getRegion("Custom Current Link").evaluate((element) =>
-    element.remove(),
+  await expect(q.navigation("Site")).toBeVisible();
+  const getColumns = async (selector: string) => {
+    const places = await getPlaces(page, selector);
+    return new Set(places.map((place) => place.start)).size;
+  };
+  await expect.poll(() => getColumns(".preview-grid > section")).toBe(3);
+  await expect.poll(() => getColumns("[data-tile-map] > li > a")).toBe(3);
+  await page.setViewportSize({ width: 2400, height: 1000 });
+  await expect.poll(() => getColumns(".preview-grid > section")).toBe(4);
+  const tiles = await getPlaces(page, ".preview-grid > section");
+  await expect
+    .poll(() => getPlaces(page, "[data-tile-map] > li > a"))
+    .toEqual(tiles);
+});
+
+async function getSurface(page: Page, title: string) {
+  return page
+    .locator("[data-tile-map] > li > a")
+    .filter({ hasText: title })
+    .evaluate((element) => getComputedStyle(element).backgroundColor);
+}
+
+test("the tile map lights the row of the current tile", async ({ page, q }) => {
+  await page.setViewportSize({ width: 1600, height: 1000 });
+  await gotoAndSettle(page, "/react/recipes/navigation/");
+  const toc = query(q.navigation("On this page"));
+  // The link scrolls to the tile, which shares its row with the next one.
+  await toc.link(/^\d+ Progress Tracking$/).click();
+  await expect(toc.link(/^\d+ Progress Tracking$/)).toHaveAttribute(
+    "aria-current",
+    "location",
   );
-  const [navigation, topBar, course, workspace] = await Promise.all([
-    getBox("Navigation"),
-    getBox("Top Bar"),
-    getBox("Progress Tracking"),
-    getBox("Shortcut Hints"),
-  ]);
-  expect(navigation.left).toBeCloseTo(topBar.left, 0);
-  expect(navigation.width).toBeCloseTo(topBar.width, 0);
-  // The next pair still shares a row.
-  expect(workspace.top).toBeCloseTo(course.top, 0);
-  expect(workspace.left).toBeGreaterThan(course.left + course.width);
+  const current = await getSurface(page, "Progress Tracking");
+  expect(await getSurface(page, "Shortcut Hints")).toBe(current);
+  expect(await getSurface(page, "Accordion Sections")).not.toBe(current);
+  expect(await getSurface(page, "Top Bar")).not.toBe(current);
 });

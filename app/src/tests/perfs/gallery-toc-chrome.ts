@@ -18,14 +18,15 @@ type Query = ReturnType<typeof query>;
 const recipePath = "/react/recipes/tooltip/";
 
 // The first example of each gallery row at 1600px, which becomes the current
-// link, and then the first section after the gallery. Each step moves the rows
-// on screen, so the bar glides again.
+// link, and then the first section after the gallery. A cell of the tile map is
+// named by its number and its title. Each step moves the rows on screen, so the
+// bar glides again.
 const steps = [
-  { id: "disabled", link: "Disabled Action" },
-  { id: "sidebar", link: "Collapsed Sidebar" },
-  { id: "copy", link: "Copy Feedback" },
-  { id: "exact-timestamp", link: "Exact Timestamp" },
-  { id: "appearance", link: "Colors and Shapes" },
+  { id: "disabled", link: /^\d+ Disabled Action$/ },
+  { id: "sidebar", link: /^\d+ Collapsed Sidebar$/ },
+  { id: "copy", link: /^\d+ Copy Feedback$/ },
+  { id: "exact-timestamp", link: /^\d+ Exact Timestamp$/ },
+  { id: "appearance", link: /^\d+ Colors and Shapes$/ },
   { id: "overview", link: "Overview" },
 ];
 

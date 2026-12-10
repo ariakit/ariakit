@@ -23,6 +23,7 @@ import {
   InputGroup,
   InputSlot,
 } from "@ariakit/ui/components/input.ariakit.react";
+import { Pattern } from "@ariakit/ui/components/pattern.ariakit.react";
 import { TextFrame } from "@ariakit/ui/components/text-frame.ariakit.react";
 import { Tooltip } from "@ariakit/ui/components/tooltip.ariakit.react";
 import { cx } from "clava";
@@ -125,6 +126,22 @@ export interface PreviewCardProps {
    */
   browser?: boolean;
   /**
+   * Renders the card as a tile of a gallery grid. The tile is the window: the
+   * top bar shows the number of the tile before the title, and a darker canvas
+   * with dots fills the room that a narrower preview leaves.
+   */
+  tile?: boolean;
+  /**
+   * The number of the tile in the gallery, such as `01`.
+   */
+  number?: string;
+  /**
+   * Whether the handle can resize the preview. A tile that shares its row in a
+   * gallery grid keeps its width.
+   * @default true
+   */
+  resizable?: boolean;
+  /**
    * The inline preview.
    */
   children?: ReactNode;
@@ -151,6 +168,9 @@ export function PreviewCard({
   fullscreen,
   minHeight,
   browser,
+  tile,
+  number,
+  resizable = true,
   children,
   files,
 }: PreviewCardProps) {
@@ -195,7 +215,13 @@ export function PreviewCard({
       className="ui-spacing-em grid grid-cols-1 text-base"
       style={
         minHeight
-          ? ({ "--preview-card-min-height": minHeight } as CSSProperties)
+          ? ({
+              // A tile keeps at least its own minimum height below its bar. See
+              // gallery.css.
+              "--preview-card-min-height": tile
+                ? `max(var(--tile-stage-min-height), ${minHeight})`
+                : minHeight,
+            } as CSSProperties)
           : undefined
       }
     >
@@ -212,21 +238,29 @@ export function PreviewCard({
           // bar, lets the preview scroll. A click on the window moves focus to
           // it, so focus stays in the window.
           data-preview-card
+          data-preview-tile={tile || undefined}
           tabIndex={-1}
-          $border
+          // A tile is the window, on the surface of the gallery, between the
+          // lines of the grid.
+          $border={!tile}
           // The viewport corners take this radius minus the padding and border,
           // so they match the macOS browser window (20px at the default
           // radius). The first value keeps the card sharp when the theme radius
           // is zero, since the second never reaches zero.
-          $rounded="min(var(--radius)*7, var(--radius)*5 + var(--ak-frame-padding) + var(--ak-frame-border))"
-          $forceRounded
-          $lighten={0.3}
+          $rounded={
+            tile
+              ? "none"
+              : "min(var(--radius)*7, var(--radius)*5 + var(--ak-frame-padding) + var(--ak-frame-border))"
+          }
+          $forceRounded={!tile}
+          $lighten={tile ? undefined : 0.3}
           $orientation="vertical"
-          $p={1}
-          className={[
+          $p={tile ? 0 : 1}
+          className={cx(
             "grid grid-cols-1 grid-rows-[auto_minmax(0,1fr)]",
+            tile && "relative",
             getMaxHeight({ inline, popupRoom: frame.popupRoom }),
-          ].join(" ")}
+          )}
         >
           <Frame
             // TODO: Make the bar a size container again, and remove
@@ -239,46 +273,83 @@ export function PreviewCard({
             // preview-card-bars.ts.
             data-preview-bar={browser || undefined}
             suppressHydrationWarning={browser}
-            $cover
+            $cover={!tile}
             // Slightly more than the card padding, to suit the rounder corners.
-            $p={1.5}
-            className={[
-              "flex items-center gap-2 text-sm",
-              browser ? "group/bar" : "",
-            ].join(" ")}
+            // A tile bar has no rules, and its parts set their own space.
+            $p={tile ? 0 : 1.5}
+            className={cx(
+              "flex items-center text-sm",
+              // The tile sets the minimum height of its example from the
+              // height of its bar.
+              tile ? "h-(--tile-bar-height)" : "gap-2",
+              browser && "group/bar",
+              // A line separates the bar from a page that fills its tile, as
+              // in a window, and from a preview with a handle, which would
+              // otherwise have no edge at its top. It's a shadow, so the bar
+              // keeps its height.
+              tile &&
+                (fullscreen || resizable) &&
+                "shadow-[inset_0_-1px_0_var(--tile-edge)]",
+            )}
           >
             <TextFrame
               id={headingId}
               render={headingLevel === 3 ? <h3 /> : <h2 />}
-              $p={2}
+              $p={tile ? 0 : 2}
               $layer="transparent"
-              // Browser controls replace the visible title.
-              className={
-                browser ? "sr-only" : "min-w-0 flex-1 truncate font-medium"
-              }
+              className={cx(
+                // Browser controls replace the visible title. A tile keeps
+                // its number.
+                !tile && (browser ? "sr-only" : "min-w-0 flex-1 truncate"),
+                // The title starts as far from the start line as the last
+                // icon of the toolbar ends from the end line.
+                tile && "flex items-baseline gap-2.5 ps-4 text-[0.8125rem]",
+                tile && (browser ? "flex-none pe-2.5" : "min-w-0 flex-1 pe-3"),
+                "font-medium",
+              )}
             >
+              {/* The number is decoration, so the title names the section. */}
+              {number && (
+                <span
+                  aria-hidden
+                  className="flex-none font-mono text-[0.6875rem] font-normal ak-ink-60"
+                >
+                  {number}
+                </span>
+              )}
               {/* A hidden title has no link, which would take focus without
                   showing it. */}
               {browser ? (
-                title
+                <span className={tile ? "sr-only" : undefined}>{title}</span>
               ) : (
                 <a
                   href={`#${sectionId}`}
                   // A long title truncates, so a tooltip shows the full text.
                   title={title}
-                  className="hover:underline hover:decoration-1 hover:underline-offset-[0.25em]"
+                  className={cx(
+                    "hover:underline hover:decoration-1 hover:underline-offset-[0.25em]",
+                    tile && "truncate",
+                  )}
                 >
                   {title}
                 </a>
               )}
             </TextFrame>
-            {browser && <PreviewCardBrowserControls frame={frame} />}
+            {browser && (
+              <PreviewCardBrowserControls frame={frame} tile={tile} />
+            )}
             <ButtonGroup
               $rounded="xl"
+              // A tile has square corners and no padding, which would square
+              // the nested corners too, so the controls of its bar keep their
+              // own corners.
+              $forceRounded={tile}
               $p={0}
               $joined={false}
               $gap="xs"
               $layer="transparent"
+              // The toolbar has the same space on its top, end, and bottom.
+              className={tile ? "m-1.5 flex-none" : undefined}
             >
               <DialogDisclosure
                 $ink={80}
@@ -337,7 +408,12 @@ export function PreviewCard({
             </ButtonGroup>
           </Frame>
           {inline ? (
-            <PreviewCardInline active={active} onActiveChange={setActive}>
+            <PreviewCardInline
+              active={active}
+              onActiveChange={setActive}
+              tile={tile}
+              resizable={resizable}
+            >
               {children}
             </PreviewCardInline>
           ) : (
@@ -348,6 +424,20 @@ export function PreviewCard({
               href={href}
               fullscreen={fullscreen}
               minHeight={minHeight}
+              tile={tile}
+              resizable={resizable}
+            />
+          )}
+          {tile && (
+            // While the preview scrolls instead of the page, the brand edge
+            // rings the whole tile, above the bar and the preview. It stays in
+            // the tile, where the sidebars can't cover it. It always renders,
+            // so the page doesn't restyle as elements come and go.
+            <span
+              aria-hidden
+              data-preview-ring
+              data-active={active || undefined}
+              className="pointer-events-none absolute inset-0 z-2 not-data-active:hidden ring-1 ring-(--color-brand) ring-inset"
             />
           )}
         </Frame>
@@ -621,17 +711,29 @@ function usePreviewFrame(
   };
 }
 
-function PreviewCardBrowserControls({ frame }: { frame: PreviewFrame }) {
+interface PreviewCardBrowserControlsProps {
+  frame: PreviewFrame;
+  /** Whether the controls are in the top bar of a tile. */
+  tile?: boolean;
+}
+
+function PreviewCardBrowserControls({
+  frame,
+  tile,
+}: PreviewCardBrowserControlsProps) {
   const { history, send } = frame;
   return (
     <>
       <ButtonGroup
         aria-label="Navigation"
         $rounded="xl"
+        // A tile would square the nested corners. See the toolbar.
+        $forceRounded={tile}
         $p={0}
         $joined={false}
         $gap="xs"
         $layer="transparent"
+        className={tile ? "my-1.5 flex-none" : undefined}
       >
         <Tooltip text="Back">
           <Button
@@ -669,13 +771,15 @@ function PreviewCardBrowserControls({ frame }: { frame: PreviewFrame }) {
         </Tooltip>
       </ButtonGroup>
       <InputGroup
-        $rounded="full"
+        // In a tile, the field keeps the default corners of a field.
+        $rounded={tile ? undefined : "full"}
+        $forceRounded={tile}
         $border={false}
         // The card is already white in light mode, where lightening would hide
         // the address bar.
         $lighten={false}
         $lightnessOffset
-        className="min-w-0 flex-1"
+        className={cx("min-w-0 flex-1", tile && "ms-1.5 me-1")}
       >
         <InputSlot aria-hidden $ink={60}>
           <GlobeIcon />
@@ -700,6 +804,10 @@ interface PreviewCardViewportProps {
   href: string;
   fullscreen?: boolean;
   minHeight?: string;
+  /** Whether the card is a tile of a gallery grid. */
+  tile?: boolean;
+  /** Whether the handle can resize the preview. */
+  resizable?: boolean;
 }
 
 /**
@@ -728,6 +836,8 @@ function PreviewCardViewport({
   href,
   fullscreen,
   minHeight,
+  tile,
+  resizable,
 }: PreviewCardViewportProps) {
   const { ref, viewportRef, ready, onLoad, activate } = frame;
   const near = useNearViewport(ref);
@@ -741,16 +851,24 @@ function PreviewCardViewport({
   const reloading = usePreviewLoading(shown && !ready);
   const loading = shown ? reloading : !ready;
   return (
-    <PreviewCardStage measuring={near} onResize={activate}>
+    <PreviewCardStage
+      measuring={near}
+      onResize={activate}
+      tile={tile}
+      resizable={resizable}
+    >
       {({ viewportId, resizing }) => (
         <Frame
           ref={viewportRef}
           id={viewportId}
-          $border
+          // A tile is the window, so its viewport has no edge or corners. The
+          // brand ring of the tile shows that the preview scrolls.
+          $border={!tile}
           $borderType="ring"
           // The brand border shows that the preview scrolls, not the page.
-          $edge={active ? "brand" : undefined}
-          $edgeRaw={active}
+          $edge={active && !tile ? "brand" : undefined}
+          $edgeRaw={active && !tile}
+          $rounded={tile ? "none" : undefined}
           $layer="canvas"
           $p="none"
           className={[
@@ -774,11 +892,16 @@ function PreviewCardViewport({
               // The box keeps the minimum height of the card. The height that a
               // grid row adds goes below it, as in an inline preview, so the
               // example stays in place when the row changes. A fullscreen page,
-              // such as an app shell, fills the whole card.
-              "self-start",
+              // such as an app shell, fills the whole card. A page in a tile
+              // fills the tile, as tall as the tallest tile in its row, and
+              // keeps the minimum height in a shorter window, where the
+              // viewport scrolls.
+              tile ? "self-stretch" : "self-start",
               fullscreen
                 ? "min-h-full"
-                : "min-h-[var(--preview-card-min-height,100%)]",
+                : tile
+                  ? "min-h-[max(100%,var(--preview-card-min-height,0px))]"
+                  : "min-h-[var(--preview-card-min-height,100%)]",
               getFallbackHeight({ fullscreen, minHeight }),
             ].join(" ")}
           >
@@ -840,6 +963,10 @@ interface PreviewCardInlineProps {
    * Called when the example starts or stops scrolling instead of the page.
    */
   onActiveChange: (active: boolean) => void;
+  /** Whether the card is a tile of a gallery grid. */
+  tile?: boolean;
+  /** Whether the handle can resize the preview. */
+  resizable?: boolean;
 }
 
 /** Renders an example directly in the card, without an iframe. */
@@ -847,12 +974,14 @@ function PreviewCardInline({
   active,
   children,
   onActiveChange,
+  tile,
+  resizable,
 }: PreviewCardInlineProps) {
   const viewportRef = useRef<HTMLDivElement>(null);
   const activate = useInactiveScroll(viewportRef, onActiveChange);
   useScrollportHeight(viewportRef);
   return (
-    <PreviewCardStage onResize={activate}>
+    <PreviewCardStage onResize={activate} tile={tile} resizable={resizable}>
       {({ viewportId }) => (
         // The card text matches the font size of the preview page. It also makes
         // the em-based padding reach the 1rem frame cap, so the example keeps
@@ -863,11 +992,13 @@ function PreviewCardInline({
           // A click anywhere in the example moves focus into it, which lets it
           // scroll, like a click in a preview frame.
           tabIndex={-1}
-          $border
+          data-preview-inline
+          $border={!tile}
           $borderType="ring"
           // The brand border shows that the example scrolls, not the page.
-          $edge={active ? "brand" : undefined}
-          $edgeRaw={active}
+          $edge={active && !tile ? "brand" : undefined}
+          $edgeRaw={active && !tile}
+          $rounded={tile ? "none" : undefined}
           $layer="canvas"
           $p={8}
           className={[
@@ -909,33 +1040,78 @@ interface PreviewCardStageProps {
    * Called when the person starts a drag or presses a key on the resize handle.
    */
   onResize?: () => void;
+  /** Whether the card is a tile of a gallery grid. */
+  tile?: boolean;
+  /**
+   * Whether the handle can resize the preview.
+   * @default true
+   */
+  resizable?: boolean;
 }
 
 /**
  * Holds the preview viewport and the handle that resizes it. The viewport fills
- * the stage until the handle makes it narrower.
+ * the stage until the handle makes it narrower. In a tile, the handle is a bar
+ * of its own at the end of the viewport.
  */
 function PreviewCardStage({
   children,
   measuring = true,
   onResize,
+  tile,
+  resizable = true,
 }: PreviewCardStageProps) {
   const viewportId = useId();
   const stageRef = useRef<HTMLDivElement>(null);
-  const resize = usePreviewResize(stageRef, measuring, onResize);
+  const barRef = useRef<HTMLDivElement>(null);
+  const resize = usePreviewResize({
+    stageRef,
+    // In a tile, the handle is a bar in a column of its own beside the
+    // viewport.
+    barRef: tile ? barRef : undefined,
+    measuring,
+    onResize,
+  });
   return (
     <div
       ref={stageRef}
       data-preview-stage
       // The rows pass a limited window height down to the viewport.
-      className="grid grid-cols-1 grid-rows-[minmax(0,1fr)]"
+      className="relative grid grid-cols-1 grid-rows-[minmax(0,1fr)]"
     >
+      {tile && resizable && (
+        // The room that a narrower preview leaves is a darker canvas with
+        // dots. The canvas is a sibling of the preview, so the preview and
+        // its handle keep the layer of the tile.
+        <Pattern
+          aria-hidden
+          $kind="dots"
+          $size={3}
+          $opacity={16}
+          $darken={0.5}
+          className="absolute inset-0"
+        />
+      )}
       <div
-        className="relative grid w-full max-w-full grid-cols-1 grid-rows-[minmax(0,1fr)] justify-self-start"
-        style={resize.width == null ? undefined : { width: resize.width }}
+        className={cx(
+          "relative grid w-full max-w-full grid-rows-[minmax(0,1fr)] justify-self-start",
+          // A hidden handle, such as on a touch screen, leaves an empty column.
+          tile ? "grid-cols-[minmax(0,1fr)_auto]" : "grid-cols-1",
+        )}
+        style={
+          resize.width == null
+            ? undefined
+            : { width: resize.width + resize.barWidth }
+        }
       >
         {children({ viewportId, resizing: resize.resizing })}
-        <PreviewCardResizeHandle resize={resize} viewportId={viewportId} />
+        <PreviewCardResizeHandle
+          resize={resize}
+          viewportId={viewportId}
+          barRef={tile ? barRef : undefined}
+          tile={tile}
+          resizable={resizable}
+        />
       </div>
     </div>
   );
@@ -968,19 +1144,33 @@ function useNearViewport(ref: RefObject<Element | null>) {
 
 type PreviewResize = ReturnType<typeof usePreviewResize>;
 
+interface UsePreviewResizeParams {
+  stageRef: RefObject<HTMLElement | null>;
+  /**
+   * The bar of the handle, when it takes a column of its own beside the
+   * viewport, as in a tile. The viewport is the stage less the bar.
+   */
+  barRef?: RefObject<HTMLElement | null>;
+  measuring: boolean;
+  onResize?: () => void;
+}
+
 /**
  * Keeps the width of a preview viewport between the narrowest phone width and
- * the full width of the stage element. A viewport at the full width follows the
- * stage when the page resizes. The stage is measured only while `measuring` is
- * true, so offscreen cards do not render on each step of a page resize.
+ * the full width of the stage element, less the bar of the handle when it has
+ * one. A viewport at the full width follows the stage when the page resizes.
+ * The stage is measured only while `measuring` is true, so offscreen cards do
+ * not render on each step of a page resize.
  */
-function usePreviewResize(
-  stageRef: RefObject<HTMLElement | null>,
-  measuring: boolean,
-  onResize?: () => void,
-) {
+function usePreviewResize({
+  stageRef,
+  barRef,
+  measuring,
+  onResize,
+}: UsePreviewResizeParams) {
   const dragRef = useRef<{ x: number; width: number; sign: number }>(null);
   const [stageWidth, setStageWidth] = useState<number>();
+  const [barWidth, setBarWidth] = useState(0);
   const [width, setWidth] = useState<number | null>(null);
   const [resizing, setResizing] = useState(false);
 
@@ -988,14 +1178,23 @@ function usePreviewResize(
     if (!measuring) return;
     const stage = stageRef.current;
     if (!stage) return;
+    const bar = barRef?.current;
     // A new observer reports the current size, so the stage width catches up
-    // with resizes that happened while the card was offscreen.
+    // with resizes that happened while the card was offscreen. The bar is
+    // observed too, as it hides on a touch screen.
     const observer = new ResizeObserver(() => {
-      setStageWidth(Math.floor(stage.getBoundingClientRect().width));
+      const nextBarWidth = bar ? bar.getBoundingClientRect().width : 0;
+      setBarWidth(nextBarWidth);
+      setStageWidth(
+        Math.floor(stage.getBoundingClientRect().width - nextBarWidth),
+      );
     });
     observer.observe(stage);
+    if (bar) {
+      observer.observe(bar);
+    }
     return () => observer.disconnect();
-  }, [stageRef, measuring]);
+  }, [stageRef, barRef, measuring]);
 
   const maxWidth = stageWidth ?? 0;
   const minWidth = Math.min(MIN_VIEWPORT_WIDTH, maxWidth);
@@ -1040,6 +1239,7 @@ function usePreviewResize(
 
   return {
     width,
+    barWidth,
     resizing,
     // The handle needs a measured card, and room to resize.
     enabled: maxWidth > MIN_VIEWPORT_WIDTH,
@@ -1057,6 +1257,12 @@ function usePreviewResize(
 interface PreviewCardResizeHandleProps {
   resize: PreviewResize;
   viewportId: string;
+  /** Takes the element of the handle when it is the bar of a tile. */
+  barRef?: RefObject<HTMLDivElement | null>;
+  /** Whether the handle is the bar at the end of the preview in a tile. */
+  tile?: boolean;
+  /** Whether the handle shows. */
+  resizable?: boolean;
 }
 
 /**
@@ -1067,6 +1273,9 @@ interface PreviewCardResizeHandleProps {
 function PreviewCardResizeHandle({
   resize,
   viewportId,
+  barRef,
+  tile,
+  resizable,
 }: PreviewCardResizeHandleProps) {
   const { minWidth, maxWidth, currentWidth, resizeTo } = resize;
 
@@ -1095,6 +1304,7 @@ function PreviewCardResizeHandle({
 
   return (
     <div
+      ref={barRef}
       role="separator"
       tabIndex={0}
       aria-label="Resize preview"
@@ -1113,22 +1323,32 @@ function PreviewCardResizeHandle({
       onPointerCancel={resize.endDrag}
       onLostPointerCapture={resize.endDrag}
       onDoubleClick={() => resizeTo(maxWidth)}
-      className={[
-        // Centers the grip on the 1-step card padding at the full width, though
-        // the grip is as wide as the padding. The hit area overlaps the frame by
-        // 1.5 steps, less than a classic scrollbar at the end edge of the frame.
-        "group/resize absolute inset-y-0 -inset-e-2.5 z-1 grid w-4 place-items-center",
+      className={cx(
+        "group/resize grid place-items-center",
         "cursor-ew-resize touch-none outline-none",
-        // The handle renders from the start and shows once the card has room
-        // to resize. Inserting it later would match broad :has() rules of the
-        // page shell, which restyles the whole page as each card hydrates.
-        "not-data-enabled:hidden",
-        // A card that shares a row in a preview grid keeps its width, even
-        // when a narrow grid stacks the cards.
-        "[.preview-grid>:not(.col-span-full)_&]:hidden!",
+        tile
+          ? // The bar of a tile has the surface of the tile and a line between
+            // it and the preview. Its column is there from the first paint, so
+            // the preview doesn't get narrower when the card hydrates.
+            "relative w-3 border-s border-(--tile-edge) bg-(--ak-layer) hover:bg-(--tile-push) data-resizing:bg-(--tile-push)"
+          : [
+              // Centers the grip on the 1-step card padding at the full width,
+              // though the grip is as wide as the padding. The hit area
+              // overlaps the frame by 1.5 steps, less than a classic scrollbar
+              // at the end edge of the frame.
+              "absolute inset-y-0 -inset-e-2.5 z-1 w-4",
+              // The handle renders from the start and shows once the card has
+              // room to resize. Inserting it later would match broad :has()
+              // rules of the page shell, which restyles the whole page as each
+              // card hydrates.
+              "not-data-enabled:hidden",
+            ],
+        // A card that keeps its width still names its viewport with a hidden
+        // handle. Its column then has no width.
+        !resizable && "hidden!",
         // On touch screens, the handle would take swipes at the card edge.
         "pointer-coarse:hidden!",
-      ].join(" ")}
+      )}
     >
       <Frame
         render={<span />}

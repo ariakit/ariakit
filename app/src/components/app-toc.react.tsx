@@ -16,6 +16,12 @@ import {
 } from "@ariakit/ui/components/toc.ariakit.react";
 import type { AppHeading, AppTocData } from "#app/lib/app.ts";
 import { APP_TOC_DATA_ID, APP_TOP_ID, isAppTocData } from "#app/lib/app.ts";
+import {
+  formatGalleryTileNumber,
+  getGalleryTileColumns,
+  getGalleryTileStyle,
+  isGalleryTileMap,
+} from "#app/lib/gallery-tiles.ts";
 import { usePageData } from "#app/lib/use-page.react.ts";
 
 interface AppTocEntry extends AppHeading {
@@ -44,21 +50,44 @@ function getEntries(headings: AppHeading[]) {
   return entries;
 }
 
-function Entries({ entries }: { entries: AppTocEntry[] }) {
+interface EntriesProps {
+  entries: AppTocEntry[];
+  tileMap?: boolean;
+}
+
+function Entries({ entries, tileMap }: EntriesProps) {
   return entries.map((entry) => {
     const href = `#${entry.slug}`;
     if (!entry.children.length) {
+      if (tileMap && entry.tile) {
+        // A cell of the tile map takes the place of its tile in the gallery,
+        // and shows its number. The name starts with the number that shows,
+        // such as "02 Keyboard Shortcuts", so speech input can say it.
+        return (
+          <TocLink
+            key={entry.slug}
+            href={href}
+            style={getGalleryTileStyle(entry.tile)}
+            data-tile-columns={getGalleryTileColumns(entry.tile)}
+          >
+            <span data-tile-number>{formatGalleryTileNumber(entry.tile)}</span>{" "}
+            <span className="sr-only">{entry.text}</span>
+          </TocLink>
+        );
+      }
       return (
         <TocLink key={entry.slug} href={href}>
           {entry.text}
         </TocLink>
       );
     }
+    // The examples are a tile map when each one is a tile. See gallery.css.
+    const childTileMap = isGalleryTileMap(entry.children);
     return (
       <TocItem key={entry.slug}>
         <TocLink href={href}>{entry.text}</TocLink>
-        <TocList $marker="bullet">
-          <Entries entries={entry.children} />
+        <TocList $marker="bullet" data-tile-map={childTileMap || undefined}>
+          <Entries entries={entry.children} tileMap={childTileMap} />
         </TocList>
       </TocItem>
     );
