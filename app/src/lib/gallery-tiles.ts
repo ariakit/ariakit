@@ -7,7 +7,12 @@
  *
  * SPDX-License-Identifier: UNLICENSED
  */
-import type { AppExample, AppGalleryColumns, AppGalleryTile } from "./app.ts";
+import type {
+  AppExample,
+  AppGalleryColumns,
+  AppGalleryTile,
+  AppHeading,
+} from "./app.ts";
 
 /** The column counts of the gallery grid that have more than one column. */
 export const GALLERY_COLUMNS = [2, 3, 4] as const satisfies AppGalleryColumns[];
@@ -86,6 +91,16 @@ export function getGalleryTileColumns(tile?: AppGalleryTile) {
   return GALLERY_COLUMNS.map((columns) => {
     return `${columns}-${tile.columns[columns]}`;
   }).join(" ");
+}
+
+/**
+ * Returns whether the headings of the examples of a gallery make a tile map in
+ * the table of contents. The map has no place for a card outside the grid, so
+ * each example must be a tile.
+ */
+export function isGalleryTileMap(headings: AppHeading[]) {
+  if (!headings.length) return false;
+  return headings.every((heading) => heading.tile);
 }
 
 /** Returns the number of a tile with at least two digits, such as `01`. */

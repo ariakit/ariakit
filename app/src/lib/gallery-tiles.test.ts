@@ -14,6 +14,7 @@ import {
   getGalleryTileColumns,
   getGalleryTileStyle,
   getGalleryTiles,
+  isGalleryTileMap,
 } from "./gallery-tiles.ts";
 
 function getExample(previewId: string, example?: Partial<AppExample>) {
@@ -94,4 +95,19 @@ test("writes the place of a tile for the page", () => {
   expect(tile && formatGalleryTileNumber(tile)).toBe("02");
   expect(getGalleryTileStyle()).toBeUndefined();
   expect(getGalleryTileColumns()).toBeUndefined();
+});
+
+// https://github.com/ariakit/ariakit/pull/8763#discussion_r4866424806
+test("makes a tile map only of a gallery whose examples are all tiles", () => {
+  const examples = [getExample("card", { tile: false }), getExample("a")];
+  const tiles = getGalleryTiles(examples);
+  const headings = examples.map((example) => ({
+    slug: example.previewId,
+    text: example.title,
+    depth: 3,
+    tile: tiles.get(example.previewId),
+  }));
+  expect(isGalleryTileMap(headings)).toBe(false);
+  expect(isGalleryTileMap(headings.slice(1))).toBe(true);
+  expect(isGalleryTileMap([])).toBe(false);
 });

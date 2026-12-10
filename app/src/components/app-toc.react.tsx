@@ -20,6 +20,7 @@ import {
   formatGalleryTileNumber,
   getGalleryTileColumns,
   getGalleryTileStyle,
+  isGalleryTileMap,
 } from "#app/lib/gallery-tiles.ts";
 import { usePageData } from "#app/lib/use-page.react.ts";
 
@@ -49,11 +50,16 @@ function getEntries(headings: AppHeading[]) {
   return entries;
 }
 
-function Entries({ entries }: { entries: AppTocEntry[] }) {
+interface EntriesProps {
+  entries: AppTocEntry[];
+  tileMap?: boolean;
+}
+
+function Entries({ entries, tileMap }: EntriesProps) {
   return entries.map((entry) => {
     const href = `#${entry.slug}`;
     if (!entry.children.length) {
-      if (entry.tile) {
+      if (tileMap && entry.tile) {
         // A cell of the tile map takes the place of its tile in the gallery,
         // and shows its number. The name starts with the number that shows,
         // such as "02 Keyboard Shortcuts", so speech input can say it.
@@ -75,13 +81,13 @@ function Entries({ entries }: { entries: AppTocEntry[] }) {
         </TocLink>
       );
     }
-    // The examples of a gallery of tiles are a tile map. See gallery.css.
-    const tileMap = entry.children.some((child) => child.tile);
+    // The examples are a tile map when each one is a tile. See gallery.css.
+    const childTileMap = isGalleryTileMap(entry.children);
     return (
       <TocItem key={entry.slug}>
         <TocLink href={href}>{entry.text}</TocLink>
-        <TocList $marker="bullet" data-tile-map={tileMap || undefined}>
-          <Entries entries={entry.children} />
+        <TocList $marker="bullet" data-tile-map={childTileMap || undefined}>
+          <Entries entries={entry.children} tileMap={childTileMap} />
         </TocList>
       </TocItem>
     );

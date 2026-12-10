@@ -905,8 +905,8 @@ test("table of contents lists the gallery examples", async ({ page, q }) => {
   // card of its row. The pointer stays over the header, since the focused card
   // would take the wheel.
   const current = q.navigation("On this page").locator("[aria-current]");
-  // A cell of the tile map shows the number of its tile after the title, which
-  // stays out of its name.
+  // The name of a cell of the tile map starts with the number of its tile. The
+  // title alone is the visually hidden text.
   const getCurrentTitle = () =>
     current.evaluate((element) => {
       const title = element.querySelector(".sr-only") ?? element;
