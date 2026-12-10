@@ -66,8 +66,39 @@ jobs:
           retention-days: 7
           include-hidden-files: true
 
+  baseline-commit:
+    name: Resolve baseline commit
+    runs-on: ubuntu-latest
+    outputs:
+      sha: ${{ steps.baseline-commit.outputs.sha }}
+    steps:
+      # Fetch the parents of the pull request merge commit that the current
+      # side builds.
+      - name: Checkout repository
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+          sparse-checkout: packages/ariakit-scripts/src
+
+      - name: Set up Node
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: package.json
+
+      # Use the base commit that the merge commit contains. After the base
+      # branch moves, `pull_request.base.sha` can still name the commit that
+      # the pull request branched from, so the current side would also contain
+      # newer base commits that the baseline lacks.
+      - name: Resolve baseline commit
+        id: baseline-commit
+        env:
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: node packages/ariakit-scripts/src/ci-run.ts perf-baseline
+
   chrome-baseline:
     name: Prepare Chrome baseline
+    needs: baseline-commit
     runs-on: ubuntu-latest
     permissions:
       actions: read
@@ -76,7 +107,7 @@ jobs:
       - name: Checkout baseline repository
         uses: actions/checkout@v7
         with:
-          ref: ${{ github.event.pull_request.base.sha }}
+          ref: ${{ needs.baseline-commit.outputs.sha }}
           persist-credentials: false
 
       # Keep the current setup action in a separate checkout while the
@@ -93,20 +124,21 @@ jobs:
         continue-on-error: true
         uses: actions/github-script@v9
         env:
+          BASELINE_SHA: ${{ needs.baseline-commit.outputs.sha }}
           BRANCH_REF: ${{ github.event.pull_request.base.ref }}
         with:
           script: |
-            const baseSha = '${{ github.event.pull_request.base.sha }}';
+            const baselineSha = process.env.BASELINE_SHA;
             const branchRef = process.env.BRANCH_REF;
             const runs = await github.rest.actions.listWorkflowRuns({
               owner: context.repo.owner,
               repo: context.repo.repo,
               workflow_id: 'ci.yml',
               branch: branchRef,
-              head_sha: baseSha,
+              head_sha: baselineSha,
               // Only push runs build exactly at head_sha. Pull request runs
               // check out the merge ref, so their artifacts are not a build
-              // of base.sha and would corrupt stacked PR baselines.
+              // of the baseline commit and would corrupt stacked PR baselines.
               event: 'push',
               status: 'success',
               per_page: 1,
@@ -114,7 +146,7 @@ jobs:
             const run = runs.data.workflow_runs[0];
             if (!run) {
               core.notice(
-                `No successful push CI run found for base SHA ${baseSha}. ` +
+                `No successful push CI run found for baseline commit ${baselineSha}. ` +
                   'Building base artifacts in this job.',
               );
               return;
@@ -234,6 +266,7 @@ jobs:
 
   node-baseline:
     name: Prepare Node baseline
+    needs: baseline-commit
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -243,11 +276,12 @@ jobs:
           persist-credentials: false
 
       - name: Set up baseline worktree
+        env:
+          BASE_SHA: ${{ needs.baseline-commit.outputs.sha }}
         run: |
           BASELINE_DIR="$RUNNER_TEMP/perf-node-baseline"
           echo "BASELINE_DIR=$BASELINE_DIR" >> "$GITHUB_ENV"
-          git worktree add --detach "$BASELINE_DIR" \
-            ${{ github.event.pull_request.base.sha }}
+          git worktree add --detach "$BASELINE_DIR" "$BASE_SHA"
 
       - name: Copy benchmark files to baseline
         run: |
@@ -357,7 +391,8 @@ jobs:
 
   chrome:
     name: Chrome (${{ matrix.title }})
-    needs: [build, build-nextjs, chrome-baseline, chrome-matrix]
+    needs:
+      [baseline-commit, build, build-nextjs, chrome-baseline, chrome-matrix]
     runs-on: ubuntu-latest
     strategy:
       # Let all jobs finish even if one fails, so each job's logs and uploaded
@@ -408,7 +443,7 @@ jobs:
 
       - name: Set up baseline worktree
         env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          BASE_SHA: ${{ needs.baseline-commit.outputs.sha }}
           BASE_REF: ${{ github.event.pull_request.base.ref }}
         run: |
           BASELINE_DIR="$RUNNER_TEMP/perf-baseline"
@@ -685,7 +720,7 @@ jobs:
 
   node:
     name: Node
-    needs: [node-baseline]
+    needs: [baseline-commit, node-baseline]
     runs-on: ubuntu-latest
     permissions:
       actions: read
@@ -710,7 +745,7 @@ jobs:
 
       - name: Set up baseline worktree
         env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          BASE_SHA: ${{ needs.baseline-commit.outputs.sha }}
           BASE_REF: ${{ github.event.pull_request.base.ref }}
         run: |
           BASELINE_DIR="$RUNNER_TEMP/perf-node-baseline"
