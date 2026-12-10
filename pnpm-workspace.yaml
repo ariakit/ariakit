@@ -60,6 +60,14 @@ patchedDependencies:
   # versionless so compatible adapter updates reuse the patch and pnpm install
   # fails loudly if a new version drifts or ships the PR.
   "@opennextjs/cloudflare": patches/@opennextjs__cloudflare.patch
+  # oxlint 1.97.0 added `attributes` to the TSModuleDeclaration visitor keys,
+  # so getNodeByRangeIndex throws in JS plugins, such as comment-reflow, for
+  # comments inside `declare module`, `declare global`, and `namespace` blocks.
+  # The patch applies https://github.com/oxc-project/oxc/pull/30961 to the
+  # published dist. Remove it once a released oxlint version fixes
+  # https://github.com/oxc-project/oxc/issues/30960. Keep the key versionless
+  # so pnpm install fails loudly if a new version drifts or ships the PR.
+  oxlint: patches/oxlint.patch
 
 peerDependencyRules:
   allowedVersions:
