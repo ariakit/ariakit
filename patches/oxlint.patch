@@ -1,0 +1,19 @@
+diff --git a/dist/lint.js b/dist/lint.js
+index 27aca3c79a8d7a67133709361e406ae706f46467..9be732af52ae523d3613128e8d1fcd13e0c716e4 100644
+--- a/dist/lint.js
++++ b/dist/lint.js
+@@ -477,12 +477,12 @@ function traverse(node) {
+ 		let child = node[keys[keyIndex]];
+ 		if (ArrayIsArray$6(child)) for (let arrIndex = 0, arrLen = child.length; arrIndex < arrLen; arrIndex++) {
+ 			let entry = child[arrIndex];
+-			if (entry !== null) {
++			if (entry != null) {
+ 				if (entry.start > index) break;
+ 				if (entry.end > index) return traverse(entry);
+ 			}
+ 		}
+-		else if (child !== null) {
++		else if (child != null) {
+ 			if (child.start > index) break;
+ 			if (child.end > index) return traverse(child);
+ 		}

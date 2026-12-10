@@ -123,7 +123,7 @@ export const Menu = React.forwardRef<HTMLDivElement, MenuProps>(function Menu(
           render={renderMenuButton}
         />
       ) : (
-        renderMenuButton({ ref, ...props })
+        <Ariakit.Role ref={ref} {...props} render={renderMenuButton} />
       )}
       <Ariakit.Menu
         store={menu}
