@@ -339,9 +339,11 @@ export function PreviewCard({
               <PreviewCardBrowserControls frame={frame} tile={tile} />
             )}
             <ButtonGroup
-              // The buttons of a tile keep the radius of their own size, with
-              // no round window corner to follow.
-              $rounded={tile ? undefined : "xl"}
+              $rounded="xl"
+              // A tile has square corners and no padding, which would square
+              // the nested corners too, so the controls of its bar keep their
+              // own corners.
+              $forceRounded={tile}
               $p={0}
               $joined={false}
               $gap="xs"
@@ -724,7 +726,9 @@ function PreviewCardBrowserControls({
     <>
       <ButtonGroup
         aria-label="Navigation"
-        $rounded={tile ? undefined : "xl"}
+        $rounded="xl"
+        // A tile would square the nested corners. See the toolbar.
+        $forceRounded={tile}
         $p={0}
         $joined={false}
         $gap="xs"
@@ -767,18 +771,15 @@ function PreviewCardBrowserControls({
         </Tooltip>
       </ButtonGroup>
       <InputGroup
-        // A tile bar is a set of fields with the radius of the buttons around
-        // it, not a round address bar.
-        $rounded={tile ? "lg" : "full"}
+        // In a tile, the field keeps the default corners of a field.
+        $rounded={tile ? undefined : "full"}
+        $forceRounded={tile}
         $border={false}
         // The card is already white in light mode, where lightening would hide
         // the address bar.
         $lighten={false}
         $lightnessOffset
-        className={cx(
-          "min-w-0 flex-1",
-          tile && "ms-1.5 me-1 h-7.5 font-mono text-xs",
-        )}
+        className={cx("min-w-0 flex-1", tile && "ms-1.5 me-1")}
       >
         <InputSlot aria-hidden $ink={60}>
           <GlobeIcon />
