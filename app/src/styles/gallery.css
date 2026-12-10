@@ -1,0 +1,581 @@
+/**
+ * Copyright 2025-present Ariakit FZ-LLC. All Rights Reserved.
+ *
+ * This software is proprietary. See the license.md file in the root of this
+ * package for licensing terms.
+ *
+ * SPDX-License-Identifier: UNLICENSED
+ */
+
+/* The gallery of a recipe or a component page: tiles in a grid, with lines of
+   1px between them and no gaps, across the whole width of main. The layout
+   places each tile for each column count at build time, and container queries
+   pick the count, so the gallery and its tile map in the table of contents need
+   no script. See gallery-tiles.ts and the columns at the end of this file. */
+
+/* -------------------------------------------------------------------------- */
+/* Grid                                                                       */
+/* -------------------------------------------------------------------------- */
+
+/* The values that change with the column count don't inherit. A new value
+   that inherits restyles all of the content of each tile, which takes about
+   100ms in Chrome each time the column count changes, such as during the fold
+   of a sidebar. The few children that read these values inherit them
+   explicitly. */
+@property --tile-cols {
+  syntax: "<integer>";
+  inherits: false;
+  initial-value: 1;
+}
+
+@property --tile-span {
+  syntax: "<integer>";
+  inherits: false;
+  initial-value: 1;
+}
+
+@property --tile-column {
+  syntax: "<integer>";
+  inherits: false;
+  initial-value: 1;
+}
+
+/* A number, a ratio, or auto. */
+@property --tile-ratio {
+  syntax: "*";
+  inherits: false;
+}
+
+.preview-grid {
+  /* The lines of the grid continue the edges of the shell. */
+  --tile-edge: var(--ak-edge);
+  /* The surface of the handle bar while it's in use. */
+  --tile-push: color-mix(in oklab, var(--ak-text) 7%, var(--ak-layer));
+  --tile-cols: 1;
+  /* The top bar of a tile: its buttons and the space around them. */
+  --tile-bar-height: 2.875rem;
+  /* The tallest that a tile gets without its content: a card fits on the
+     screen below the sticky headers, so its example scrolls in a short window.
+     See preview-grid.astro. */
+  --tile-max-height: var(--preview-card-max-height, 100svh);
+  /* An inline example centers within this height below the bar, and the
+     height that its row adds goes below it, so the example stays in place when
+     it or its row grows. It's the height of a tile at the minimum tile width.
+     See preview-card.react.tsx. */
+  --tile-stage-min-height: calc(
+    min(28rem, var(--preview-card-max-height, 28rem)) - var(--tile-bar-height)
+  );
+  grid-template-columns: repeat(var(--tile-cols), minmax(0, 1fr));
+  gap: 1px;
+  position: relative;
+  isolation: isolate;
+
+  /* The lines are the background of the grid, which shows through the gaps
+     between the tiles, and above and below them. An edge over the surface
+     paints the same color as the edges of the shell. */
+  &::before {
+    content: "";
+    position: absolute;
+    inset: -1px 0;
+    z-index: -1;
+    background:
+      linear-gradient(var(--tile-edge), var(--tile-edge)), var(--ak-layer);
+    pointer-events: none;
+  }
+
+  & > section {
+    grid-column: span var(--tile-span, 1);
+    min-width: 0;
+    background-color: var(--ak-layer);
+    /* A link to a tile scrolls its top line onto the line under the header. */
+    scroll-margin-top: var(--shell-head);
+    /* A tile is at least as tall as a column is wide, and grows to its
+       content. A row is as tall as its tallest tile, which the others stretch
+       to. The ratio follows the span, so a tile that spans the row is as tall
+       as one column. */
+    --tile-ratio: var(--tile-span, 1);
+    --preview-card-min-height: var(--tile-stage-min-height);
+
+    /* The ratio is on an empty box in the cell of the card, which the tile
+       grows to, so the tile itself stretches to its row in every browser. It
+       resolves in layout: a height in container units would restyle every
+       tile and the grids in its card on each frame of a sidebar fold, which
+       stalls the layout in Chrome for many seconds.
+       https://issues.chromium.org/issues/578117951 */
+    &::before {
+      --tile-ratio: inherit;
+      content: "";
+      grid-area: 1 / 1;
+      aspect-ratio: var(--tile-ratio);
+      max-height: var(--tile-max-height);
+    }
+
+    & > * {
+      grid-area: 1 / 1;
+    }
+  }
+
+  /* A page that fills its tile, such as an app shell, takes a whole row as a
+     16:10 window, up to the height of the screen below the header. */
+  & > section[data-fullscreen] {
+    --tile-ratio: 16 / 10;
+    --tile-max-height: calc(100svh - var(--shell-head) - 1rem);
+  }
+}
+
+/* -------------------------------------------------------------------------- */
+/* Stage                                                                      */
+/* -------------------------------------------------------------------------- */
+
+/* A resizable tile has a darker canvas with dots behind its preview. See
+   PreviewCardStage in preview-card.react.tsx. The box of the preview and its
+   handle is the last child of the stage, and its end line closes a narrower
+   preview. At the full width, the stage clips the line. The line is an edge
+   over the surface of the tile, so it has the color of the other lines over
+   the darker canvas too. The box has the surface of the tile, so the scroll
+   fades of an inline example show the tile, not the canvas. */
+[data-preview-tile] [data-preview-stage] {
+  overflow-x: clip;
+
+  & > div:last-child {
+    background-color: var(--ak-layer);
+    box-shadow:
+      1px 0 0 var(--tile-edge),
+      1px 0 0 var(--ak-layer);
+
+    &:dir(rtl) {
+      box-shadow:
+        -1px 0 0 var(--tile-edge),
+        -1px 0 0 var(--ak-layer);
+    }
+  }
+}
+
+/* -------------------------------------------------------------------------- */
+/* Scroll fades                                                               */
+/* -------------------------------------------------------------------------- */
+
+/* A tile bar has no rule below it, so an inline example that scrolls in its
+   tile fades at each edge that hides content. Scroll-driven animations move the
+   fades. Browsers without them show none. */
+
+@property --tile-fade-start {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+@property --tile-fade-end {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+@keyframes tile-fade-start {
+  to {
+    --tile-fade-start: 2rem;
+  }
+}
+
+@keyframes tile-fade-end {
+  from {
+    --tile-fade-end: 2rem;
+  }
+}
+
+[data-preview-tile] [data-preview-inline] {
+  mask-image: linear-gradient(
+    to bottom,
+    #0000,
+    #000 var(--tile-fade-start),
+    #000 calc(100% - var(--tile-fade-end)),
+    #0000
+  );
+  animation:
+    tile-fade-start linear both,
+    tile-fade-end linear both;
+  animation-timeline: scroll(self), scroll(self);
+  animation-range:
+    0 2rem,
+    calc(100% - 2rem) 100%;
+}
+
+/* -------------------------------------------------------------------------- */
+/* Table of contents                                                          */
+/* -------------------------------------------------------------------------- */
+
+/* Next to a gallery, the table of contents is a tile as tall as the screen.
+   Its start line is the end line of the grid, and stays past the gallery. Its
+   top line continues the top line of the tiles, and once it sticks, it covers
+   the line under the header, so there is one line, not two. */
+[data-tile-gallery] {
+  --tile-edge: var(--ak-edge);
+  top: calc(var(--shell-top, 0px) + var(--shell-head) - 1px);
+  /* The panel is an item of the sidebar column, which would grow it to the
+     height of the page, and a panel that tall can't stick. */
+  flex: none;
+  height: calc(100svh - var(--shell-top, 0px) - var(--shell-head) + 1px);
+  max-height: calc(100svh - var(--shell-top, 0px) - var(--shell-head) + 1px);
+  /* The panel starts with the body of main, and the gallery starts below the
+     padding of the body: three bar steps after the intro, which both pages
+     with a gallery have. See ui-shell-main-body in shell.css. */
+  margin-block-start: calc(
+    round(calc(var(--shell-header-step) * 3), 1px) - 1px
+  );
+  border-block-start: 1px solid var(--tile-edge);
+
+  /* The start line is in the scroll box, not on the panel: the sidebar clips
+     what passes its edge, and the bar runs on this line, which it can't do on
+     a border outside its scroll box. */
+  & > .ui-shell-sidebar-body {
+    flex: 1 1 auto;
+    min-height: 0;
+    background-image: linear-gradient(var(--tile-edge), var(--tile-edge));
+    background-size: 1px 100%;
+    background-repeat: no-repeat;
+  }
+
+  /* The start line is the guide, so the guide is a rail with no bends and no
+     color of its own, and only the bar shows on the line. The rows lose the
+     gutter that held the guide, and sit the padding of the table of contents
+     from the line, as from the other edges. */
+  & .ui-toc {
+    --nav-guide-color: transparent;
+    --nav-guide-bends: 0;
+    --nav-gutter: 0px;
+    /* From the start of the rows to the middle of the line. It resolves here,
+       where the padding is the padding of the table of contents. */
+    --toc-rail-offset: calc(var(--ak-frame-padding) - 0.5px);
+  }
+
+  & .ui-toc .ui-nav-link-piece {
+    --nav-guide-offset: var(--toc-rail-offset);
+  }
+}
+
+/* The examples are a tile map: a small copy of the gallery, with the same
+   columns and spans. The map spans the tile from its start line, and its rows
+   share one short height. A cell shows the number of its tile, and its title
+   stays for assistive technology. */
+[data-tile-map] {
+  --tile-cols: 1;
+  display: grid;
+  grid-template-columns: repeat(var(--tile-cols), minmax(0, 1fr));
+  gap: 1px;
+  padding: 0;
+  /* The rows sit the padding of the table of contents from the start line and
+     from the end. The map starts one pixel after the line, which stays its
+     side. Twice the gap between two rows separates it from the rows. */
+  margin-inline: calc(1px - var(--ak-frame-padding))
+    calc(-1 * var(--ak-frame-padding));
+  margin-block: var(--list-gap, 0px);
+  border-block: 1px solid var(--tile-edge);
+  /* The lines show through the gaps, as in the gallery. The background stays
+     off the borders, where the edge would paint twice. */
+  background: var(--tile-edge) padding-box;
+
+  & > li > .ui-toc-link {
+    grid-column: span var(--tile-span, 1);
+    /* The cell holds its pieces. */
+    position: relative;
+    /* The link is a slot frame with columns of its own. */
+    display: grid;
+    grid-template: 1fr / 1fr;
+    place-items: center;
+    height: 1.75rem;
+    min-height: 0;
+    margin: 0;
+    padding: 0;
+    border-radius: 0;
+    /* The surface is the layer of the link, so the hover offset and the push
+       of the current link are the ones of the other links. */
+    background-color: var(--ak-layer);
+    color: color-mix(in oklab, var(--ak-text) 60%, #0000);
+
+    &:is(:hover, [aria-current="location"]) {
+      color: var(--ak-text);
+    }
+  }
+
+  /* Only the number takes the small text. The gaps of the list are in em, and
+     the pieces of a cell reach across them, so the link keeps the text size
+     of the table of contents. */
+  & [data-tile-number] {
+    font-family: var(--font-mono);
+    font-size: 0.625rem;
+  }
+
+  & .ui-list-item-marker {
+    display: none;
+  }
+
+  /* The pieces of a cell run on the start line, from the line above the cell
+     to its bottom, so the cells of a column join. Only the first column shows
+     them. Their boxes stay in the other columns, where the bar measures them.
+     A cell starts one pixel after the line, and the rail of a nested row would
+     move back by the indent. The selector outranks the offset of the rail. */
+  & > li > .ui-toc-link .ui-list-guide {
+    --tile-column: inherit;
+    --nav-guide-offset: 0.5px;
+    --nav-depth: 0;
+    top: -1px;
+    bottom: 0;
+    opacity: clamp(0, 2 - var(--tile-column, 1), 1);
+    /* A bar piece cuts a hole around the marker of its row, which a cell
+       doesn't show. */
+    mask-image: none;
+  }
+
+  /* The first cell reaches up to the end of the piece of the row above the
+     map, which stops the joint before the bottom of its link. On the way, it
+     crosses the gap of that item, the gap above the map, and the line. So the
+     bar has no break between them. */
+  & > li:first-child .ui-list-guide {
+    top: calc(-1 * var(--nav-guide-joint) - 2 * var(--list-gap, 0px) - 1px);
+  }
+}
+
+/* The row after the map reaches up to the bottom of the last cell, across
+   the line, the gap below the map, and the gap between the items. */
+.ui-toc-item:has(> [data-tile-map]) + li > .ui-toc-link .ui-list-guide {
+  top: calc(-2 * var(--list-gap, 0px) - 1px);
+}
+
+/* -------------------------------------------------------------------------- */
+/* Columns                                                                    */
+/* -------------------------------------------------------------------------- */
+
+/* The column count of the gallery grid and of its tile map follows the width
+   of main, which container queries on the shell read: the shell, less the
+   table of contents (16rem) from 72rem, and less the open site navigation
+   (16rem) from 48rem. C columns need C tiles of 28rem and C lines of 1px. A
+   size container on the gallery would be simpler, but the shell lays out its
+   nested grids again for each frame of a sidebar fold around a size
+   container, which stalls the layout in Chrome for seconds.
+   https://issues.chromium.org/issues/578117951
+
+   The sidebar around the table of contents takes the column count too, as a
+   value that inherits and that nothing reads. The map is in the panel of the
+   sidebar, a size container whose size stays the same, and Chrome doesn't
+   evaluate the queries of the map again when only the shell resizes. It does
+   when a value that the map inherits changes. The table of contents is short,
+   so the restyle is fast there.
+
+   The cells of the tile map in the row of the current cell light up with it:
+   a cell k places before or after the current cell shares its row when the
+   later of the two starts in a column after k. */
+
+/* With the site navigation closed, main is the shell less the table of
+   contents from 72rem. */
+
+@container shell (56.125rem <= width < 72rem) or (72.125rem <= width < 100.1875rem) {
+  .ui-shell-sidebar:has(> #app-navigation:not([data-open]))
+    ~ :is(.ui-shell-main, .ui-shell-sidebar)
+    :is(.preview-grid, [data-tile-map]) {
+    --tile-cols: 2;
+
+    & > section {
+      --tile-span: var(--tile-span-2);
+    }
+
+    & > li > .ui-toc-link {
+      --tile-span: var(--tile-span-2);
+      --tile-column: var(--tile-column-2);
+    }
+
+    & > li:has(> [aria-current="location"]) + li > [data-tile-columns~="2-2"],
+    & > li:has(+ li > [aria-current="location"][data-tile-columns~="2-2"]) > .ui-toc-link {
+      @apply ak-state-push-(--selected-push);
+      color: var(--ak-text);
+    }
+  }
+
+  .ui-shell-sidebar:has(> #app-navigation:not([data-open]))
+    ~ .ui-shell-sidebar:has(> [data-tile-gallery]) {
+    --tile-map-refresh: 2;
+  }
+}
+
+@container shell (100.1875rem <= width < 128.25rem) {
+  .ui-shell-sidebar:has(> #app-navigation:not([data-open]))
+    ~ :is(.ui-shell-main, .ui-shell-sidebar)
+    :is(.preview-grid, [data-tile-map]) {
+    --tile-cols: 3;
+
+    & > section {
+      --tile-span: var(--tile-span-3);
+    }
+
+    & > li > .ui-toc-link {
+      --tile-span: var(--tile-span-3);
+      --tile-column: var(--tile-column-3);
+    }
+
+    & > li:has(> [aria-current="location"]) + li > :is([data-tile-columns~="3-2"], [data-tile-columns~="3-3"]),
+    & > li:has(+ li > [aria-current="location"]:is([data-tile-columns~="3-2"], [data-tile-columns~="3-3"])) > .ui-toc-link,
+    & > li:has(> [aria-current="location"]) + li + li > [data-tile-columns~="3-3"],
+    & > li:has(+ li + li > [aria-current="location"][data-tile-columns~="3-3"]) > .ui-toc-link {
+      @apply ak-state-push-(--selected-push);
+      color: var(--ak-text);
+    }
+  }
+
+  .ui-shell-sidebar:has(> #app-navigation:not([data-open]))
+    ~ .ui-shell-sidebar:has(> [data-tile-gallery]) {
+    --tile-map-refresh: 3;
+  }
+}
+
+@container shell (width >= 128.25rem) {
+  .ui-shell-sidebar:has(> #app-navigation:not([data-open]))
+    ~ :is(.ui-shell-main, .ui-shell-sidebar)
+    :is(.preview-grid, [data-tile-map]) {
+    --tile-cols: 4;
+
+    & > section {
+      --tile-span: var(--tile-span-4);
+    }
+
+    & > li > .ui-toc-link {
+      --tile-span: var(--tile-span-4);
+      --tile-column: var(--tile-column-4);
+    }
+
+    & > li:has(> [aria-current="location"]) + li > :is([data-tile-columns~="4-2"], [data-tile-columns~="4-3"], [data-tile-columns~="4-4"]),
+    & > li:has(+ li > [aria-current="location"]:is([data-tile-columns~="4-2"], [data-tile-columns~="4-3"], [data-tile-columns~="4-4"])) > .ui-toc-link,
+    & > li:has(> [aria-current="location"]) + li + li > :is([data-tile-columns~="4-3"], [data-tile-columns~="4-4"]),
+    & > li:has(+ li + li > [aria-current="location"]:is([data-tile-columns~="4-3"], [data-tile-columns~="4-4"])) > .ui-toc-link,
+    & > li:has(> [aria-current="location"]) + li + li + li > [data-tile-columns~="4-4"],
+    & > li:has(+ li + li + li > [aria-current="location"][data-tile-columns~="4-4"]) > .ui-toc-link {
+      @apply ak-state-push-(--selected-push);
+      color: var(--ak-text);
+    }
+  }
+
+  .ui-shell-sidebar:has(> #app-navigation:not([data-open]))
+    ~ .ui-shell-sidebar:has(> [data-tile-gallery]) {
+    --tile-map-refresh: 4;
+  }
+}
+
+/* With the site navigation open, main is 16rem narrower, from 48rem, where
+   the navigation shows. */
+
+@container shell (88.125rem <= width < 116.1875rem) {
+  .ui-shell-sidebar:has(> #app-navigation[data-open])
+    ~ :is(.ui-shell-main, .ui-shell-sidebar)
+    :is(.preview-grid, [data-tile-map]) {
+    --tile-cols: 2;
+
+    & > section {
+      --tile-span: var(--tile-span-2);
+    }
+
+    & > li > .ui-toc-link {
+      --tile-span: var(--tile-span-2);
+      --tile-column: var(--tile-column-2);
+    }
+
+    & > li:has(> [aria-current="location"]) + li > [data-tile-columns~="2-2"],
+    & > li:has(+ li > [aria-current="location"][data-tile-columns~="2-2"]) > .ui-toc-link {
+      @apply ak-state-push-(--selected-push);
+      color: var(--ak-text);
+    }
+  }
+
+  .ui-shell-sidebar:has(> #app-navigation[data-open])
+    ~ .ui-shell-sidebar:has(> [data-tile-gallery]) {
+    --tile-map-refresh: 2;
+  }
+}
+
+@container shell (116.1875rem <= width < 144.25rem) {
+  .ui-shell-sidebar:has(> #app-navigation[data-open])
+    ~ :is(.ui-shell-main, .ui-shell-sidebar)
+    :is(.preview-grid, [data-tile-map]) {
+    --tile-cols: 3;
+
+    & > section {
+      --tile-span: var(--tile-span-3);
+    }
+
+    & > li > .ui-toc-link {
+      --tile-span: var(--tile-span-3);
+      --tile-column: var(--tile-column-3);
+    }
+
+    & > li:has(> [aria-current="location"]) + li > :is([data-tile-columns~="3-2"], [data-tile-columns~="3-3"]),
+    & > li:has(+ li > [aria-current="location"]:is([data-tile-columns~="3-2"], [data-tile-columns~="3-3"])) > .ui-toc-link,
+    & > li:has(> [aria-current="location"]) + li + li > [data-tile-columns~="3-3"],
+    & > li:has(+ li + li > [aria-current="location"][data-tile-columns~="3-3"]) > .ui-toc-link {
+      @apply ak-state-push-(--selected-push);
+      color: var(--ak-text);
+    }
+  }
+
+  .ui-shell-sidebar:has(> #app-navigation[data-open])
+    ~ .ui-shell-sidebar:has(> [data-tile-gallery]) {
+    --tile-map-refresh: 3;
+  }
+}
+
+@container shell (width >= 144.25rem) {
+  .ui-shell-sidebar:has(> #app-navigation[data-open])
+    ~ :is(.ui-shell-main, .ui-shell-sidebar)
+    :is(.preview-grid, [data-tile-map]) {
+    --tile-cols: 4;
+
+    & > section {
+      --tile-span: var(--tile-span-4);
+    }
+
+    & > li > .ui-toc-link {
+      --tile-span: var(--tile-span-4);
+      --tile-column: var(--tile-column-4);
+    }
+
+    & > li:has(> [aria-current="location"]) + li > :is([data-tile-columns~="4-2"], [data-tile-columns~="4-3"], [data-tile-columns~="4-4"]),
+    & > li:has(+ li > [aria-current="location"]:is([data-tile-columns~="4-2"], [data-tile-columns~="4-3"], [data-tile-columns~="4-4"])) > .ui-toc-link,
+    & > li:has(> [aria-current="location"]) + li + li > :is([data-tile-columns~="4-3"], [data-tile-columns~="4-4"]),
+    & > li:has(+ li + li > [aria-current="location"]:is([data-tile-columns~="4-3"], [data-tile-columns~="4-4"])) > .ui-toc-link,
+    & > li:has(> [aria-current="location"]) + li + li + li > [data-tile-columns~="4-4"],
+    & > li:has(+ li + li + li > [aria-current="location"][data-tile-columns~="4-4"]) > .ui-toc-link {
+      @apply ak-state-push-(--selected-push);
+      color: var(--ak-text);
+    }
+  }
+
+  .ui-shell-sidebar:has(> #app-navigation[data-open])
+    ~ .ui-shell-sidebar:has(> [data-tile-gallery]) {
+    --tile-map-refresh: 4;
+  }
+}
+
+/* Where a column is wider than 32rem, a tile is 32rem tall instead, so wide
+   columns don't make tall empty tiles. Below 48rem, main is the shell. */
+
+@container shell (32.0625rem < width < 48rem) {
+  .preview-grid > section:not([data-fullscreen]) {
+    --tile-ratio: auto;
+    min-height: min(32rem, var(--tile-max-height));
+  }
+}
+
+@container shell (48rem <= width < 56.125rem) or (64.125rem < width < 72.125rem) or (80.125rem < width < 100.1875rem) or (112.1875rem < width < 128.25rem) or (width > 144.25rem) {
+  .ui-shell-sidebar:has(> #app-navigation:not([data-open]))
+    ~ .ui-shell-main
+    .preview-grid > section:not([data-fullscreen]) {
+    --tile-ratio: auto;
+    min-height: min(32rem, var(--tile-max-height));
+  }
+}
+
+@container shell (48.0625rem < width < 88.125rem) or (96.125rem < width < 116.1875rem) or (128.1875rem < width < 144.25rem) or (width > 160.25rem) {
+  .ui-shell-sidebar:has(> #app-navigation[data-open])
+    ~ .ui-shell-main
+    .preview-grid > section:not([data-fullscreen]) {
+    --tile-ratio: auto;
+    min-height: min(32rem, var(--tile-max-height));
+  }
+}
+

@@ -4,6 +4,7 @@ import { expect } from "@playwright/test";
 import { test } from "#app/test-utils/fixtures.ts";
 import { flushFrames, gotoAndSettle } from "#app/test-utils/preview.ts";
 import {
+  COMBOBOX_GROUP_GUIDE,
   gotoPreviewInCard,
   loadInFrame,
   waitForFrameHydration,
@@ -356,7 +357,7 @@ test("preview card frames fit their viewport in a grid card shorter than its min
   page,
 }) => {
   // The grid limit leaves less room for the frame than the 16rem minimum height
-  // of the grid.
+  // of the example. The tile keeps its own minimum height within that limit.
   await page.setViewportSize({ width: 1280, height: 320 });
   await gotoAndSettle(page, "/react/recipes/tooltip/");
   const title = "Collapsing Labels";
@@ -423,21 +424,22 @@ test("preview card frames follow the minimum height of a centered Next.js exampl
   await page.locator(`iframe[title="${title}"]`).scrollIntoViewIfNeeded();
   const iframe = await waitForShownFrame(page, title);
   // The Next.js root layout centers the example in the viewport, so the frame
-  // takes its minimum height of 18rem.
-  await expect.poll(() => getHeight(iframe)).toBe(18 * 16);
+  // fills its tile, which is taller than the 18rem that the example asks for.
+  await expect.poll(() => getHeight(iframe)).toBeGreaterThan(18 * 16);
+  const height = await getHeight(iframe);
 
-  // A larger text size raises the minimum height. A page that reported the
-  // height of its viewport would keep the frame at the larger height after the
-  // text size goes back.
+  // A larger text size makes the tile taller. A page that reported the height
+  // of its viewport would keep the frame at the larger height after the text
+  // size goes back.
   const setFontSize = (fontSize: string) => {
     return page.evaluate((value) => {
       document.documentElement.style.fontSize = value;
     }, fontSize);
   };
   await setFontSize("24px");
-  await expect.poll(() => getHeight(iframe)).toBe(18 * 24);
+  await expect.poll(() => getHeight(iframe)).toBeGreaterThan(height);
   await setFontSize("");
-  await expect.poll(() => getHeight(iframe)).toBe(18 * 16);
+  await expect.poll(() => getHeight(iframe)).toBe(height);
 });
 
 test("preview card frames stay at the minimum height of their example", async ({
@@ -446,12 +448,17 @@ test("preview card frames stay at the minimum height of their example", async ({
   await gotoAndSettle(page, "/react/recipes/tooltip/");
   const iframe = page.locator('iframe[title="Collapsing Labels"]');
   await waitForFrameHydration(iframe);
-  // The preview grid gives every card the same minimum height as `minHeight` in
-  // the metadata of this example, so the grid drops its own.
-  await page.locator(".preview-grid").evaluate((grid) => {
-    if (!(grid instanceof HTMLElement)) return;
-    grid.style.setProperty("--preview-card-min-height", "0px");
-  });
+  // A tile is taller than `minHeight` in the metadata of this example, so the
+  // tile drops its own minimum height.
+  await page
+    .locator(".preview-grid > section")
+    .filter({ has: iframe })
+    .evaluate((tile) => {
+      if (!(tile instanceof HTMLElement)) return;
+      tile.style.setProperty("--tile-ratio", "auto");
+      tile.style.setProperty("min-height", "0px");
+      tile.style.setProperty("--tile-stage-min-height", "0px");
+    });
   // The example is shorter than its minimum height.
   await expect.poll(() => getContentHeight(iframe)).toBeLessThan(16 * 16);
   await expect.poll(() => getHeight(iframe)).toBe(16 * 16);
@@ -488,7 +495,7 @@ test("preview card frames keep the fallback height of a page without a content h
   expect(await getHeight(shell)).toBe(40 * 16);
 
   // An open popup needs its room before the frame can measure it.
-  await gotoAndSettle(page, "/react/recipes/combobox-group/");
+  await gotoAndSettle(page, COMBOBOX_GROUP_GUIDE);
   const combobox = await waitForShownFrame(page, "Combobox Group");
   expect(await getHeight(combobox)).toBeGreaterThanOrEqual(25 * 16);
 });

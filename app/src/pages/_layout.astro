@@ -24,6 +24,7 @@ import {
   ShellMain,
   ShellMainBody,
   ShellMainIntro,
+  ShellFull,
   ShellWide,
   ShellSidebar,
   ShellSidebarBody,
@@ -54,6 +55,7 @@ import type {
 import { getCachedCollection } from "#app/lib/collection-cache.ts";
 import { compareNavigationOrder, getGuideDetail } from "#app/lib/content.ts";
 import { getEntryExamples } from "#app/lib/gallery.ts";
+import { getGalleryTiles } from "#app/lib/gallery-tiles.ts";
 import { STYLE_GROUPS, STYLES_PATH, getStylePages } from "#app/lib/styles.ts";
 import { serializeStructuredData } from "#app/lib/trail.ts";
 import {
@@ -121,10 +123,19 @@ const pathname = getLinkPathname(Astro.url.pathname);
 // and the cards find their ids here.
 const { examplesId, exampleIds } = getGalleryIds(headings, examples);
 Astro.locals.galleryIds = exampleIds;
+// The tiles of the gallery and their links in the tile map of the table of
+// contents take the same places.
+const galleryTiles = getGalleryTiles(examples);
+Astro.locals.galleryTiles = galleryTiles;
+// A gallery of tiles fills main, and the table of contents becomes a tile
+// beside it.
+const tileGallery = galleryTiles.size > 0;
+const GalleryBand = tileGallery ? ShellFull : ShellWide;
 const exampleHeadings = examples.flatMap((example) => {
   const slug = exampleIds.get(example.previewId);
   if (!slug) return [];
-  return { slug, text: example.title, depth: 3 };
+  const tile = galleryTiles.get(example.previewId);
+  return { slug, text: example.title, depth: 3, tile };
 });
 const tocHeadings = [
   ...(examples.length > 0
@@ -575,6 +586,7 @@ const hasSidebar = sidebar && navigation.length > 0;
               $layer="transparent"
               landmark="nav"
               aria-label="On this page"
+              data-tile-gallery={tileGallery || undefined}
               className="text-sm"
             >
               <ShellSidebarBody>
@@ -629,12 +641,12 @@ const hasSidebar = sidebar && navigation.length > 0;
                 first row of examples and doesn't tie with it. */}
             {
               examples.length > 0 ? (
-                <ShellWide className="relative gap-y-[1.75rem]">
+                <GalleryBand className="relative gap-y-[1.75rem]">
                   <h2 id={examplesId} class="sr-only -top-4">
                     Examples
                   </h2>
                   <slot name="gallery" />
-                </ShellWide>
+                </GalleryBand>
               ) : (
                 <slot name="gallery" />
               )

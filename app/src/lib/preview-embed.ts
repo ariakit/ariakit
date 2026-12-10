@@ -40,7 +40,8 @@ export interface PreviewThemeMessage {
 
 /**
  * Gives a preview frame the inner corner radius of the card viewport around it,
- * so app shells in the frame keep nested corners concentric with the card.
+ * so app shells in the frame keep nested corners concentric with the card. An
+ * empty radius leaves each shell the radius of its own size.
  */
 export interface PreviewViewportMessage {
   type: typeof PREVIEW_MESSAGE_TYPE;

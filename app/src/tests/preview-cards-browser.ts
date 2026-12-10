@@ -4,6 +4,7 @@ import { expect } from "@playwright/test";
 import { test } from "#app/test-utils/fixtures.ts";
 import { flushFrames, gotoAndSettle } from "#app/test-utils/preview.ts";
 import {
+  COMBOBOX_GROUP_GUIDE,
   getExampleBox,
   getPreviewViewport,
   getViewportEdge,
@@ -16,8 +17,10 @@ import {
 
 // The brand token and the computed edge write the same color in different
 // formats, so an element with the brand color resolves the token as the browser
-// writes the edge. The site theme can change the brand color.
-async function hasBrandViewportEdge(viewport: Locator) {
+// writes the edge. The site theme can change the brand color. A gallery tile
+// rings the whole tile instead of its viewport, with a layer that it marks
+// while the preview is active.
+async function hasBrandEdge(viewport: Locator) {
   return viewport.evaluate((element) => {
     const doc = element.ownerDocument;
     const probe = doc.createElement("div");
@@ -25,7 +28,12 @@ async function hasBrandViewportEdge(viewport: Locator) {
     doc.body.append(probe);
     const brand = getComputedStyle(probe).color;
     probe.remove();
-    return getComputedStyle(element).boxShadow.includes(brand);
+    const tile = element.closest("[data-preview-tile]");
+    const edge = tile
+      ? tile.querySelector(":scope > [data-preview-ring][data-active]")
+      : element;
+    if (!edge) return false;
+    return getComputedStyle(edge).boxShadow.includes(brand);
   });
 }
 
@@ -208,7 +216,7 @@ test("preview card frames scroll vertically after a horizontal scroll", async ({
     .poll(async () => (await getFrameScroll()).left)
     .toBeGreaterThan(frameScroll.left);
   await expect(html).toHaveAttribute("data-preview-active", "");
-  await expect.poll(() => hasBrandViewportEdge(viewport)).toBe(true);
+  await expect.poll(() => hasBrandEdge(viewport)).toBe(true);
 
   // WebKit applies the new root overflow to wheel scrolling on a later
   // rendering update, which no page state reports.
@@ -369,7 +377,7 @@ test("preview card frames scroll after a click on the card", async ({
     return card.evaluate((element) => element.getBoundingClientRect().height);
   };
   const inactiveEdge = await getViewportEdge(viewport);
-  expect(await hasBrandViewportEdge(viewport)).toBe(false);
+  expect(await hasBrandEdge(viewport)).toBe(false);
   const inactiveHeight = await getHeight();
 
   // A click on the title in the top bar moves focus to the card, which lets the
@@ -377,7 +385,7 @@ test("preview card frames scroll after a click on the card", async ({
   await query(region).heading("Combobox Group").click();
   await expect(card).toBeFocused();
   await expect(root).toHaveAttribute("data-preview-active", "");
-  await expect.poll(() => hasBrandViewportEdge(viewport)).toBe(true);
+  await expect.poll(() => hasBrandEdge(viewport)).toBe(true);
   // The brand border does not resize the card.
   expect(await getHeight()).toBe(inactiveHeight);
 
@@ -406,7 +414,7 @@ test("preview card frames scroll after a click on the card", async ({
   // https://github.com/ariakit/ariakit/issues/8207
   await iframe.click({ position: { x: 8, y: 8 } });
   await expect(root).toHaveAttribute("data-preview-active", "");
-  await expect.poll(() => hasBrandViewportEdge(viewport)).toBe(true);
+  await expect.poll(() => hasBrandEdge(viewport)).toBe(true);
 
   // A click in another preview frame sends no event to the docs page, but the
   // card loses its brand border, even after a click on its top bar.
@@ -619,6 +627,15 @@ test("preview cards resize their viewport from the end edge", async ({
   await expect(preview.navigation("Guides")).toBeVisible();
   const fullWidth = (await handle.getAttribute("aria-valuemax")) ?? "";
   await expect(handle).toHaveAttribute("aria-valuenow", fullWidth);
+  // The viewport is as wide as the handle says. In a tile, the bar of the
+  // handle is beside the viewport and takes none of that width.
+  const viewportId = await handle.getAttribute("aria-controls");
+  const viewport = page.locator(`[id="${viewportId}"]`);
+  const getViewportWidth = () =>
+    viewport.evaluate((element) =>
+      Math.floor(element.getBoundingClientRect().width),
+    );
+  await expect.poll(getViewportWidth).toBe(Number(fullWidth));
 
   const box = await handle.boundingBox();
   expect(box).not.toBeNull();
@@ -631,6 +648,7 @@ test("preview cards resize their viewport from the end edge", async ({
   await page.mouse.move(startX - (Number(fullWidth) - 480), y, { steps: 8 });
   await page.mouse.up();
   await expect(handle).toHaveAttribute("aria-valuenow", "480");
+  await expect.poll(getViewportWidth).toBe(480);
   await expect(preview.navigation("Guides")).not.toBeVisible();
 
   await handle.press("End");
@@ -638,6 +656,7 @@ test("preview cards resize their viewport from the end edge", async ({
   await expect(preview.navigation("Guides")).toBeVisible();
   await handle.press("Home");
   await expect(handle).toHaveAttribute("aria-valuenow", "320");
+  await expect.poll(getViewportWidth).toBe(320);
   await handle.press("Shift+ArrowRight");
   await expect(handle).toHaveAttribute("aria-valuenow", "480");
   await handle.press("ArrowLeft");
@@ -646,14 +665,11 @@ test("preview cards resize their viewport from the end edge", async ({
   await expect(handle).toHaveAttribute("aria-valuenow", fullWidth);
 });
 
-test("preview grid cards keep their heights and stick within their row", async ({
-  page,
-  q,
-}) => {
+test("gallery tiles fill their row and scroll with it", async ({ page, q }) => {
   await page.setViewportSize({ width: 1440, height: 700 });
   await gotoAndSettle(page, "/react/recipes/skeleton/");
-  // Each card region stretches to its grid row, and the card inside it keeps
-  // its own height.
+  // Each tile region stretches to its grid row, and the card inside it fills
+  // the tile.
   const getRow = (title: string) => q.region(title, { exact: true });
   const getCard = (title: string) => getRow(title).locator(":scope > *");
   const getRect = (locator: Locator) =>
@@ -666,48 +682,35 @@ test("preview grid cards keep their heights and stick within their row", async (
 
   const articleCard = await getRect(getCard("Paragraph Lines"));
   const thumbnailsCard = await getRect(getCard("Static Shapes"));
-  expect(thumbnailsCard.height).toBeLessThan(articleCard.height);
-  // The article card fits on the screen, so its example scrolls instead.
+  expect(thumbnailsCard.height).toBeCloseTo(articleCard.height, 0);
+  // The article tile fits on the screen, so its example scrolls instead.
   expect(articleCard.height).toBeLessThanOrEqual(700);
-  // A card that takes the whole row fills its width.
+  // A tile that takes the whole row fills its width.
   const fullRow = await getRect(getRow("Animations"));
   const fullRowCard = await getRect(getCard("Animations"));
   expect(fullRowCard.width).toBeCloseTo(fullRow.width, 0);
 
-  // In the middle of the row, the shorter card stays below the sticky headers
-  // while the taller card scrolls past.
+  // In the middle of the row, both tiles scroll with the row, below the sticky
+  // headers.
   await article.evaluate((element) => element.scrollIntoView());
   await page.evaluate(() => window.scrollBy(0, 200));
   await expect
-    .poll(async () => {
-      const thumbnails = await getRect(getCard("Static Shapes"));
-      const article = await getRect(getCard("Paragraph Lines"));
-      return thumbnails.top - article.top;
-    })
-    .toBeGreaterThan(100);
-
-  // Once the next row comes up, the cards of the previous row leave with their
-  // row instead of sticking over the next one.
-  const nextRow = getRow("Reload on Filter");
-  await nextRow.evaluate((element) => {
-    const { top } = element.getBoundingClientRect();
-    window.scrollBy(0, top - 300);
-  });
-  await expect.poll(async () => (await getRect(nextRow)).top).toBeLessThan(350);
-  const nextRowTop = (await getRect(nextRow)).top;
-  for (const title of ["Load More", "Form Controls"]) {
-    expect((await getRect(getCard(title))).bottom).toBeLessThanOrEqual(
-      nextRowTop,
-    );
+    .poll(async () => (await getRect(getRow("Paragraph Lines"))).top)
+    .toBeLessThan(0);
+  for (const title of ["Static Shapes", "Paragraph Lines"]) {
+    const row = await getRect(getRow(title));
+    expect((await getRect(getCard(title))).top).toBeCloseTo(row.top, 0);
   }
 });
 
+// The cards of a gallery grid are square tiles, so this gallery, which stacks
+// its cards without a grid, keeps the window corners.
 test("preview card viewports follow the theme radius, not the page text size", async ({
   page,
   q,
 }) => {
-  await gotoAndSettle(page, "/react/recipes/checkbox/");
-  const region = q.region("Checkbox", { exact: true });
+  await gotoAndSettle(page, COMBOBOX_GROUP_GUIDE);
+  const region = q.region("Combobox Group", { exact: true });
   const card = region.locator("[data-preview-card]");
   // The handle names the viewport it resizes.
   const handle = query(region).separator("Resize preview", {
@@ -826,7 +829,7 @@ test("inline previews scroll vertically after a horizontal scroll", async ({
   // before it.
   await flushFrames(page);
   expect(await getViewportScroll()).toEqual({ left: 0, top: 0 });
-  expect(await hasBrandViewportEdge(viewport)).toBe(false);
+  expect(await hasBrandEdge(viewport)).toBe(false);
   const pageScroll = await getPageScroll();
   // The preview takes a wheel gesture as horizontal once it moved more sideways
   // than up or down, and a gesture ends 200ms after its last event.
@@ -840,7 +843,7 @@ test("inline previews scroll vertically after a horizontal scroll", async ({
   await expect
     .poll(async () => (await getViewportScroll()).left)
     .toBeGreaterThan(0);
-  await expect.poll(() => hasBrandViewportEdge(viewport)).toBe(true);
+  await expect.poll(() => hasBrandEdge(viewport)).toBe(true);
   await page.mouse.wheel(0, 100);
   await expect
     .poll(async () => (await getViewportScroll()).top)
@@ -880,7 +883,7 @@ test("inline previews scroll a trail that starts at its end horizontally", async
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
   await page.mouse.wheel(-100, 0);
   await expect.poll(getTrailScroll).toBeLessThan(0);
-  await expect.poll(() => hasBrandViewportEdge(viewport)).toBe(true);
+  await expect.poll(() => hasBrandEdge(viewport)).toBe(true);
 });
 
 test("inline previews scroll after a click on their card", async ({
@@ -903,7 +906,7 @@ test("inline previews scroll after a click on their card", async ({
     .poll(() => viewport.evaluate((el) => el.scrollHeight > el.clientHeight))
     .toBe(true);
   const inactiveEdge = await getViewportEdge(viewport);
-  expect(await hasBrandViewportEdge(viewport)).toBe(false);
+  expect(await hasBrandEdge(viewport)).toBe(false);
 
   // A click on the title in the top bar moves focus to the card, which lets the
   // example scroll and gives the viewport a brand border. The title links to
@@ -912,7 +915,7 @@ test("inline previews scroll after a click on their card", async ({
   await titleLink.click();
   await expect(page).toHaveURL(/#paragraph-lines$/);
   await expect(card).toBeFocused();
-  await expect.poll(() => hasBrandViewportEdge(viewport)).toBe(true);
+  await expect.poll(() => hasBrandEdge(viewport)).toBe(true);
   // The click scrolls the title into view, which can leave the example below
   // the window.
   await viewport.evaluate((element) => element.scrollIntoView());
@@ -931,7 +934,7 @@ test("inline previews scroll after a click on their card", async ({
   // points to the card.
   await titleLink.click();
   await expect(card).toBeFocused();
-  await expect.poll(() => hasBrandViewportEdge(viewport)).toBe(true);
+  await expect.poll(() => hasBrandEdge(viewport)).toBe(true);
 });
 
 test("inline previews keep their padding around an example taller than the card", async ({
@@ -1028,11 +1031,11 @@ test("preview card links clicked while the page loads move focus to the card", a
     await route.fulfill({ contentType: "text/javascript", body: "" });
   });
   await page.goto("/react/recipes/tooltip/", { waitUntil: "commit" });
-  await toc.link("Keyboard Shortcuts").click();
+  await toc.link(/^\d+ Keyboard Shortcuts$/).click();
   await expect(page).toHaveURL(/#shortcuts$/);
   // The card of the last link clicked takes the focus, even when its section
   // arrives after the click.
-  await toc.link("Truncated Text").click();
+  await toc.link(/^\d+ Truncated Text$/).click();
   await expect(page).toHaveURL(/#truncated$/);
   await expect(q.region("Truncated Text", { exact: true })).toHaveCount(0);
   release(undefined);

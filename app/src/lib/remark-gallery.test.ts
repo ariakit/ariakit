@@ -54,10 +54,43 @@ import s3 from "nextjs/pages/tabs/nextjs?source";
   <PreviewCard source={s3} />
 </PreviewGrid>
 `);
+  const examples = [
+    "tooltip/shortcuts",
+    "tooltip",
+    "combobox-group",
+    "tabs/nextjs",
+  ];
   expect(getFrontmatter(code)).toEqual({
-    examples: ["tooltip/shortcuts", "tooltip", "combobox-group", "tabs/nextjs"],
+    examples,
+    tileExamples: examples,
+    wideExamples: [],
   });
   expect(code.match(/gallery: true/g)).toHaveLength(4);
+  expect(code.match(/tile: true/g)).toHaveLength(4);
+});
+
+test("lists the tiles of a grid and the cards that take a whole row", async () => {
+  const code = await compile(`
+import PreviewCard from "#app/components/preview-card.astro";
+import PreviewGrid from "#app/components/preview-grid.astro";
+import { source as s0 } from "./preview.astro";
+import { source as s1 } from "./shortcuts/preview.astro";
+import { source as s2 } from "#app/recipes/combobox-group/preview.astro";
+
+<PreviewCard source={s0} />
+
+<PreviewGrid>
+  <PreviewCard source={s1} class="col-span-full" />
+  <PreviewCard source={s2} />
+</PreviewGrid>
+`);
+  expect(getFrontmatter(code)).toEqual({
+    examples: ["tooltip", "tooltip/shortcuts", "combobox-group"],
+    tileExamples: ["tooltip/shortcuts", "combobox-group"],
+    wideExamples: ["tooltip/shortcuts"],
+  });
+  expect(code.match(/gallery: true/g)).toHaveLength(3);
+  expect(code.match(/tile: true/g)).toHaveLength(2);
 });
 
 test("reads galleries with Windows paths", async () => {
@@ -70,7 +103,11 @@ import s0 from "nextjs/pages/tabs/nextjs?source";
 `,
     "C:\\ariakit\\app\\src\\recipes\\tabs\\gallery.mdx",
   );
-  expect(getFrontmatter(code)).toEqual({ examples: ["tabs/nextjs"] });
+  expect(getFrontmatter(code)).toEqual({
+    examples: ["tabs/nextjs"],
+    tileExamples: [],
+    wideExamples: [],
+  });
 });
 
 test("fails on a card without a source import", async () => {

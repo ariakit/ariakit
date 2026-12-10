@@ -131,8 +131,8 @@ test("Next.js preview cards hide the code label in narrow browser chrome", async
   const label = query(card.button("Get code")).text("Get code");
   const getLabelWidth = async () => (await label.boundingBox())?.width;
   await expect.poll(getLabelWidth).toBeGreaterThan(1);
-  // A phone viewport makes the bar narrower than 32rem.
-  await page.setViewportSize({ width: 480, height: 800 });
+  // A small phone viewport makes the bar of the tile narrower than 24rem.
+  await page.setViewportSize({ width: 360, height: 800 });
   await expect.poll(getLabelWidth).toBeLessThanOrEqual(1);
   // The bar widens again, so the label shows again.
   await page.setViewportSize({ width: 1280, height: 720 });
@@ -145,6 +145,7 @@ test("preview card frames take focus from another frame after a horizontal scrol
   page,
   q,
 }) => {
+  // The gallery has two frames, one next to the other.
   await gotoAndSettle(page, "/react/recipes/combobox-group/");
   const card = q
     .region("Combobox Group", { exact: true })

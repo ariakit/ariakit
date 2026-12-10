@@ -11,6 +11,10 @@
 import { Frame } from "@ariakit/ui/components/frame.ariakit.react";
 import { ShellWide } from "@ariakit/ui/components/shell.ariakit.react";
 import { PreviewCard } from "#app/components/preview-card.react.tsx";
+import {
+  formatGalleryTileNumber,
+  getGalleryTileStyle,
+} from "#app/lib/gallery-tiles.ts";
 import { isNextjsPreviewId } from "#app/lib/nextjs.ts";
 import {
   getPreviewCodeFileUrl,
@@ -39,6 +43,11 @@ interface Props {
    * on the cards in `gallery.mdx` files.
    */
   gallery?: boolean;
+  /**
+   * Whether the card is a tile of a `PreviewGrid` in the page gallery.
+   * `remarkGalleryExamples` sets it on the cards in a grid.
+   */
+  tile?: boolean;
 }
 
 const {
@@ -51,9 +60,7 @@ const source = "files" in sources ? sources : sources[framework];
 if (!source) return null;
 // A card in the page gallery is an example under the examples heading, and
 // the table of contents links to it with the id that the layout picked.
-// The section around the card takes the id, and the title links to it. A
-// shorter card sticks below the headers while its grid row scrolls, so its
-// title would leave the row, while the sections of a row share their top.
+// The section around the card takes the id, and the title links to it.
 const galleryId = Astro.props.gallery
   ? Astro.locals.galleryIds?.get(source.name)
   : undefined;
@@ -61,6 +68,15 @@ const galleryId = Astro.props.gallery
 invariant(
   !Astro.props.gallery || galleryId,
   `The layout has no id for the gallery card ${source.name}`,
+);
+// The layout places the tiles of the grid, and the table of contents copies
+// their places in its tile map.
+const tile = Astro.props.tile
+  ? Astro.locals.galleryTiles?.get(source.name)
+  : undefined;
+invariant(
+  !Astro.props.tile || tile,
+  `The layout has no place for the gallery tile ${source.name}`,
 );
 const preview = await getEntry("previews", source.name);
 const title = preview?.data.title ?? source.name;
@@ -70,6 +86,11 @@ const headingId = id + "-title";
 const inline = Astro.slots.has("default");
 const browser =
   !inline && (Astro.props.browser ?? isNextjsPreviewId(source.name));
+const fullscreen = preview?.data.fullscreen;
+// A tile that takes a whole row resizes its preview. A tile that shares a row
+// keeps its width, even when a narrow grid gives each tile its own row.
+const wide = className?.split(/\s+/).includes("col-span-full");
+const resizable = tile ? !!(wide || fullscreen) : undefined;
 // The code dialog of the card loads each file from its partial page.
 const files = Object.entries(source.files).map(([name, file]) => ({
   name,
@@ -115,7 +136,14 @@ const files = Object.entries(source.files).map(([name, file]) => ({
 </script>
 
 <ShellWide
-  render={createElement("section", { id, "aria-labelledby": headingId })}
+  render={createElement("section", {
+    id,
+    "aria-labelledby": headingId,
+    // The spans of the tile for each column count of the grid.
+    style: getGalleryTileStyle(tile),
+    // A page that fills its tile takes a window of its own size.
+    "data-fullscreen": tile && fullscreen ? "" : undefined,
+  })}
   {className}
 >
   {
@@ -144,8 +172,11 @@ const files = Object.entries(source.files).map(([name, file]) => ({
       {href}
       {inline}
       {browser}
-      fullscreen={preview?.data.fullscreen}
+      {fullscreen}
       minHeight={preview?.data.minHeight}
+      tile={!!tile}
+      number={tile && formatGalleryTileNumber(tile)}
+      {resizable}
       {files}
     >
       {inline && <slot />}

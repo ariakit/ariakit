@@ -89,6 +89,11 @@ function getSourceName(attribute: MdxAttribute) {
  * a `gallery` prop. The page can then list the examples in the table of
  * contents before the gallery renders.
  *
+ * A card in a `PreviewGrid` is a tile of the grid: it gets a `tile` prop, and
+ * its preview id goes in the `tileExamples` field. A card with the
+ * `col-span-full` class goes in the `wideExamples` field. The page places the
+ * tiles in the grid from these fields, so the grid needs no script.
+ *
  * A card source resolves like the `?source` modules do: to the preview id of
  * the folder of the imported module, or to the route of a Next.js page.
  */
@@ -113,8 +118,11 @@ export function remarkGalleryExamples({
     };
 
     const examples: string[] = [];
-    const visit = (node: MdxNode) => {
-      if (node.type === "mdxJsxFlowElement" && node.name === "PreviewCard") {
+    const tileExamples: string[] = [];
+    const wideExamples: string[] = [];
+    const visit = (node: MdxNode, grid = false) => {
+      const element = node.type === "mdxJsxFlowElement";
+      if (element && node.name === "PreviewCard") {
         const attributes = node.attributes ?? [];
         const source = attributes.find((attribute) => {
           return attribute.name === "source";
@@ -130,19 +138,42 @@ export function remarkGalleryExamples({
           throw new Error(`Cannot find the preview of ${name} in ${filePath}`);
         }
         examples.push(previewId);
+        const className = attributes.find((attribute) => {
+          return attribute.name === "class";
+        })?.value;
+        if (
+          typeof className === "string" &&
+          className.split(/\s+/).includes("col-span-full")
+        ) {
+          wideExamples.push(previewId);
+        }
         attributes.push({
           type: "mdxJsxAttribute",
           name: "gallery",
           value: null,
         });
+        if (grid) {
+          tileExamples.push(previewId);
+          attributes.push({
+            type: "mdxJsxAttribute",
+            name: "tile",
+            value: null,
+          });
+        }
       }
+      const inGrid = grid || (element && node.name === "PreviewGrid");
       for (const child of node.children ?? []) {
-        visit(child);
+        visit(child, inGrid);
       }
     };
     visit(tree);
 
     file.data.astro ??= {};
-    file.data.astro.frontmatter = { ...file.data.astro.frontmatter, examples };
+    file.data.astro.frontmatter = {
+      ...file.data.astro.frontmatter,
+      examples,
+      tileExamples,
+      wideExamples,
+    };
   };
 }

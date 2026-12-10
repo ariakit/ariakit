@@ -3,13 +3,14 @@ import { expect } from "@playwright/test";
 import { test } from "#app/test-utils/fixtures.ts";
 import { gotoAndSettle } from "#app/test-utils/preview.ts";
 import {
+  COMBOBOX_GROUP_GUIDE,
   routeExampleModules,
   waitForFrameHydration,
   waitForShownFrame,
 } from "./preview-cards-helpers.ts";
 
 test("preview cards reload the page in their frame", async ({ page, q }) => {
-  await gotoAndSettle(page, "/react/recipes/combobox-group/");
+  await gotoAndSettle(page, COMBOBOX_GROUP_GUIDE);
   const iframe = page.locator('iframe[title="Combobox Group"]');
   const preview = query(await waitForFrameHydration(iframe));
   const combobox = preview.combobox("Find records");
@@ -30,7 +31,7 @@ test("preview cards show an example that fails to hydrate", async ({
   const routedFrames = await routeExampleModules(page, (route) =>
     route.abort(),
   );
-  await page.goto("/react/recipes/combobox-group/", { waitUntil: "commit" });
+  await page.goto(COMBOBOX_GROUP_GUIDE, { waitUntil: "commit" });
   const iframe = await waitForShownFrame(page, "Combobox Group");
   expect(routedFrames).toContain("/react/previews/combobox-group/");
   // The server-rendered combobox has no name until hydration labels it.
@@ -54,32 +55,32 @@ test("preview cards show a static example that opens its popup", async ({
     const body = html.replace("<html", "<html data-preview-open");
     await route.fulfill({ response, body });
   });
-  await page.goto("/react/recipes/combobox-group/", { waitUntil: "commit" });
+  await page.goto(COMBOBOX_GROUP_GUIDE, { waitUntil: "commit" });
   const iframe = await waitForShownFrame(page, "Combobox Group");
   const toggle = query(iframe.contentFrame()).button("Toggle sidebar");
   await expect(toggle).toHaveAttribute("aria-expanded", "true");
 });
 
-test("preview card frames at the grid minimum height match inline previews", async ({
+test("preview card frames fill their tiles like inline previews", async ({
   page,
   q,
 }) => {
   await gotoAndSettle(page, "/react/recipes/tooltip/");
   const iframe = page.locator('iframe[title="Tooltip"]');
-  // The next card in the grid renders its example inline, in a viewport that
-  // takes the minimum height of the grid. The card shares a row, so it hides
-  // its handle, which still names the viewport it resizes.
+  // The next tile in the grid renders its example inline. The tile shares a row
+  // on wider screens, so it hides its handle, which still names the viewport it
+  // resizes. At this width, each tile has a row of its own, as tall as the
+  // other.
   const card = query(q.region("Keyboard Shortcuts", { exact: true }));
   const handle = card.separator("Resize preview", { includeHidden: true });
   const viewportId = await handle.getAttribute("aria-controls");
   const inlineViewport = page.locator(`[id="${viewportId}"]`);
-  const minHeight = await inlineViewport.evaluate((element) => {
-    return Number.parseFloat(getComputedStyle(element).minHeight);
-  });
+  const inlineBox = await inlineViewport.boundingBox();
   const frameBox = await iframe.boundingBox();
   expect(frameBox).not.toBeNull();
-  if (!frameBox) return;
-  expect(frameBox.height).toBe(minHeight);
+  expect(inlineBox).not.toBeNull();
+  if (!frameBox || !inlineBox) return;
+  expect(frameBox.height).toBe(inlineBox.height);
 });
 
 test("preview cards show an example that throws", async ({ page }) => {
@@ -90,7 +91,7 @@ test("preview cards show an example that throws", async ({ page }) => {
       body: "export default function Example() { throw new Error('Example'); }",
     }),
   );
-  await page.goto("/react/recipes/combobox-group/", { waitUntil: "commit" });
+  await page.goto(COMBOBOX_GROUP_GUIDE, { waitUntil: "commit" });
   await waitForShownFrame(page, "Combobox Group");
   expect(routedFrames).toContain("/react/previews/combobox-group/");
 });
@@ -138,7 +139,7 @@ for (const framework of ["react", "solid"]) {
     const card = query(q.region("Separator"));
     // The card's resize handle is also a separator, so the example's separator
     // is queried within the viewport that the handle controls.
-    const handle = card.separator("Resize preview");
+    const handle = card.separator("Resize preview", { includeHidden: true });
     const viewportId = await handle.getAttribute("aria-controls");
     await expect(
       query(page.locator(`[id="${viewportId}"]`)).separator(),

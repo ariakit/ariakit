@@ -14,8 +14,8 @@ import type { Framework } from "./schemas.ts";
 
 /**
  * Returns the examples of a gallery that the framework of the page renders, in
- * page order, from the `examples` field that `remarkGalleryExamples` adds to
- * its remark plugin frontmatter.
+ * page order, from the fields that `remarkGalleryExamples` adds to its remark
+ * plugin frontmatter.
  */
 export async function getGalleryExamples(
   frontmatter: Record<string, unknown> | undefined,
@@ -23,6 +23,9 @@ export async function getGalleryExamples(
 ) {
   const examples = frontmatter?.examples;
   if (!Array.isArray(examples)) return [];
+  const getSet = (value: unknown) => new Set(Array.isArray(value) ? value : []);
+  const tile = getSet(frontmatter?.tileExamples);
+  const wide = getSet(frontmatter?.wideExamples);
   const previews = await Promise.all(
     examples.map(async (previewId: unknown) => {
       if (typeof previewId !== "string") return;
@@ -33,7 +36,15 @@ export async function getGalleryExamples(
   return previews.flatMap((preview): AppExample[] => {
     if (!preview) return [];
     if (!preview.data.frameworks.includes(framework)) return [];
-    return [{ previewId: preview.id, title: preview.data.title }];
+    return [
+      {
+        previewId: preview.id,
+        title: preview.data.title,
+        fullscreen: preview.data.fullscreen,
+        tile: tile.has(preview.id),
+        wide: wide.has(preview.id),
+      },
+    ];
   });
 }
 

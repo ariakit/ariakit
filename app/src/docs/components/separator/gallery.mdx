@@ -1,6 +1,9 @@
 import PreviewCard from "#app/components/preview-card.astro";
+import PreviewGrid from "#app/components/preview-grid.astro";
 import P0, { source as s0 } from "./preview.astro";
 
-<PreviewCard source={s0}>
-  <P0 />
-</PreviewCard>
+<PreviewGrid>
+  <PreviewCard source={s0} class="col-span-full">
+    <P0 />
+  </PreviewCard>
+</PreviewGrid>

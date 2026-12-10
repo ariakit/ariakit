@@ -71,7 +71,9 @@ test("Back after a link to a place on the page shows that page", async ({
   await gotoAndSettle(page, recipePath);
   const toc = q.navigation("On this page");
   await expect(toc.locator("astro-island")).not.toHaveAttribute("ssr");
-  await query(toc).link("Photo with Initials Fallback").click();
+  await query(toc)
+    .link(/^\d+ Photo with Initials Fallback$/)
+    .click();
   await expect(page).toHaveURL(/\/react\/recipes\/avatar\/#.+$/);
   const hashURL = page.url();
   await query(q.navigation("Site"))

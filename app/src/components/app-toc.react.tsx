@@ -16,6 +16,11 @@ import {
 } from "@ariakit/ui/components/toc.ariakit.react";
 import type { AppHeading, AppTocData } from "#app/lib/app.ts";
 import { APP_TOC_DATA_ID, APP_TOP_ID, isAppTocData } from "#app/lib/app.ts";
+import {
+  formatGalleryTileNumber,
+  getGalleryTileColumns,
+  getGalleryTileStyle,
+} from "#app/lib/gallery-tiles.ts";
 import { usePageData } from "#app/lib/use-page.react.ts";
 
 interface AppTocEntry extends AppHeading {
@@ -48,16 +53,34 @@ function Entries({ entries }: { entries: AppTocEntry[] }) {
   return entries.map((entry) => {
     const href = `#${entry.slug}`;
     if (!entry.children.length) {
+      if (entry.tile) {
+        // A cell of the tile map takes the place of its tile in the gallery,
+        // and shows its number. The name starts with the number that shows,
+        // such as "02 Keyboard Shortcuts", so speech input can say it.
+        return (
+          <TocLink
+            key={entry.slug}
+            href={href}
+            style={getGalleryTileStyle(entry.tile)}
+            data-tile-columns={getGalleryTileColumns(entry.tile)}
+          >
+            <span data-tile-number>{formatGalleryTileNumber(entry.tile)}</span>{" "}
+            <span className="sr-only">{entry.text}</span>
+          </TocLink>
+        );
+      }
       return (
         <TocLink key={entry.slug} href={href}>
           {entry.text}
         </TocLink>
       );
     }
+    // The examples of a gallery of tiles are a tile map. See gallery.css.
+    const tileMap = entry.children.some((child) => child.tile);
     return (
       <TocItem key={entry.slug}>
         <TocLink href={href}>{entry.text}</TocLink>
-        <TocList $marker="bullet">
+        <TocList $marker="bullet" data-tile-map={tileMap || undefined}>
           <Entries entries={entry.children} />
         </TocList>
       </TocItem>

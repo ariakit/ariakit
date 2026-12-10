@@ -49,17 +49,14 @@ test("reading pages name the scroll area of untitled code", async ({
   await expect(q.region("JSX code")).toHaveAttribute("tabindex", "0");
 });
 
-test("reading pages space gallery cards like the gutter around them", async ({
+test("reading pages lay out gallery tiles with only lines between them", async ({
   page,
 }) => {
+  // A gallery grid fills main with tiles, which only lines of 1px separate.
   await gotoAndSettle(page, "/react/recipes/text-field/");
   const grid = page.locator(".preview-grid").first();
-  await expect(grid).toHaveCSS("padding-inline-start", "28px");
-  await expect(grid).toHaveCSS("column-gap", "28px");
-  // This gallery stacks its cards directly in the band, without a grid.
-  await gotoAndSettle(page, "/react/recipes/combobox-group/");
-  const band = page.locator(".ui-shell-main-body > .ui-shell-wide").first();
-  await expect(band).toHaveCSS("row-gap", "28px");
+  await expect(grid).toHaveCSS("padding-inline-start", "0px");
+  await expect(grid).toHaveCSS("column-gap", "1px");
 });
 
 test("reading pages use base text and the gutter of the shell's text on a phone", async ({
