@@ -69,12 +69,6 @@ patchedDependencies:
   # so pnpm install fails loudly if a new version drifts or ships the PR.
   oxlint: patches/oxlint.patch
 
-peerDependencyRules:
-  allowedVersions:
-    "@clerk/astro>astro": "7"
-    react: "19"
-    react-dom: "19"
-
 saveExact: true
 
 tasks:
