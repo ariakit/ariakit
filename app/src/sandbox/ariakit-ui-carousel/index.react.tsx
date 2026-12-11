@@ -219,6 +219,33 @@ function TabbedSlides() {
 }
 
 /**
+ * A row of filters in a tab panel that isn't selected at first, so it mounts
+ * hidden and shows when the person picks its tab.
+ */
+function TabbedRow() {
+  return (
+    <Tabs defaultSelectedId="tabbed-row-details">
+      <TabList aria-label="Filter views">
+        <Tab id="tabbed-row-details">
+          <TabLabel>Details</TabLabel>
+        </Tab>
+        <Tab id="tabbed-row-filters">
+          <TabLabel>Filters</TabLabel>
+        </Tab>
+      </TabList>
+      <TabPanels>
+        <TabPanel tabId="tabbed-row-details">
+          <p className="text-sm">The filters are in the next tab.</p>
+        </TabPanel>
+        <TabPanel tabId="tabbed-row-filters">
+          <FilterRow label="Filters in a tab" />
+        </TabPanel>
+      </TabPanels>
+    </Tabs>
+  );
+}
+
+/**
  * A row of cards that steps by item, with a row of filters of the default step
  * in its first card.
  */
@@ -440,6 +467,15 @@ export default function CarouselExamples() {
         stretch
       >
         <TabbedSlides />
+      </Example>
+
+      <Example
+        title="Row in a tab panel"
+        description="A filter row in a tab panel that isn't selected at first. Once its tab is picked, the Tab key moves from the tab to the first filter, not to the row."
+        code={`<TabPanel><Carousel $kind="row"><CarouselViewport /></Carousel></TabPanel>`}
+        stretch
+      >
+        <TabbedRow />
       </Example>
 
       <Example

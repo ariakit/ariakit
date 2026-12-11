@@ -1,6 +1,10 @@
 import * as ak from "@ariakit/react";
 import { useEvent, useMergeRefs } from "@ariakit/react-utils";
-import { getActiveElement, getWindow } from "@ariakit/utils";
+import {
+  getActiveElement,
+  getFirstTabbableIn,
+  getWindow,
+} from "@ariakit/utils";
 import type { RecipeLike, VariantProps, VariantPropsWithRecipe } from "clava";
 import { splitProps } from "clava";
 import { ChevronLeftIcon, ChevronRightIcon } from "lucide-react";
@@ -724,6 +728,83 @@ function useWheelScroll(
   }, [element, viewport]);
 }
 
+// The attributes that can make an element in the viewport tabbable or not.
+const TABBABLE_ATTRIBUTES = [
+  "tabindex",
+  "disabled",
+  "hidden",
+  "inert",
+  "href",
+  "contenteditable",
+];
+
+/**
+ * Returns `-1` while the viewport holds a tabbable element, so the viewport
+ * isn't a tab stop of its own. Firefox puts a scroll container with no
+ * `tabindex` in the Tab order while it can scroll, even when it holds tabbable
+ * items, where Chrome and Safari don't. In a tab list, Ariakit then gives every
+ * tab `tabindex="-1"`, so the next Tab press skips the tabs. A viewport with
+ * nothing tabbable stays a tab stop, so the keyboard can still scroll it.
+ * https://github.com/ariakit/ariakit/issues/8757
+ */
+function useViewportTabIndex(viewport: HTMLElement | null) {
+  const [holdsTabStop, setHoldsTabStop] = useState(false);
+
+  useEffect(() => {
+    if (!viewport) return;
+    let holds = false;
+    const update = () => {
+      // A hidden viewport, such as one in a tab panel that isn't selected, has
+      // no tabbable items, so it keeps its state until it shows.
+      if (!viewport.clientWidth) return;
+      // A focused viewport without tabindex would lose focus. In a tab list,
+      // the tabs also leave the Tab order while the list has focus.
+      if (getActiveElement(viewport) === viewport) return;
+      holds = !!getFirstTabbableIn(viewport);
+      setHoldsTabStop(holds);
+    };
+    // A press on a part of the viewport that can't take focus, such as the
+    // space between items, would focus the viewport for its tabindex. Without
+    // the attribute, the press moves focus as it would with no tabindex, and
+    // text in the items can still be selected. The browser moves focus right
+    // after the mousedown, before a timer can run.
+    let pressTimer = 0;
+    const onMouseDown = () => {
+      if (!holds) return;
+      if (viewport.getAttribute("tabindex") !== "-1") return;
+      viewport.removeAttribute("tabindex");
+      clearTimeout(pressTimer);
+      pressTimer = window.setTimeout(() => {
+        if (!holds) return;
+        if (viewport.hasAttribute("tabindex")) return;
+        viewport.setAttribute("tabindex", "-1");
+      });
+    };
+    update();
+    viewport.addEventListener("mousedown", onMouseDown, true);
+    const win = getWindow(viewport);
+    const mutationObserver = new win.MutationObserver(update);
+    mutationObserver.observe(viewport, {
+      childList: true,
+      subtree: true,
+      attributes: true,
+      attributeFilter: TABBABLE_ATTRIBUTES,
+    });
+    // A viewport that shows again, such as when its tab panel is selected,
+    // changes size while nothing in it changes.
+    const resizeObserver = new win.ResizeObserver(update);
+    resizeObserver.observe(viewport);
+    return () => {
+      clearTimeout(pressTimer);
+      viewport.removeEventListener("mousedown", onMouseDown, true);
+      mutationObserver.disconnect();
+      resizeObserver.disconnect();
+    };
+  }, [viewport]);
+
+  return holdsTabStop ? -1 : undefined;
+}
+
 /** A previous or next button, as `true`, an element, or props. */
 export type CarouselButtonRender =
   | boolean
@@ -955,6 +1036,7 @@ export function CarouselViewport<
   const defaultId = useId();
   const id = props.id ?? defaultId;
   const mergedRef = useMergeRefs(ref, context.state.setViewport);
+  const tabIndex = useViewportTabIndex(context.state.viewport);
   const slides = context.kind === "slides";
   const getButtonProps = (side: "start" | "end") =>
     getCarouselButtonProps({
@@ -982,6 +1064,7 @@ export function CarouselViewport<
       {previous}
       <ak.Role
         ref={mergedRef}
+        tabIndex={tabIndex}
         {...(recipe
           ? styles.jsx(variantProps)
           : carouselViewport.jsx({ $kind: context.kind, ...variantProps }))}

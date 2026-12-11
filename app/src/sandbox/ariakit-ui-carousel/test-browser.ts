@@ -835,6 +835,24 @@ withCaptures(import.meta.dirname, async ({ test, query }) => {
     await test.expect(status).toHaveText("");
   });
 
+  // https://github.com/ariakit/ariakit/issues/8757
+  test("moves focus past a row that mounts hidden to its first item", async ({
+    page,
+    q,
+  }) => {
+    const box = query(q.article("Row in a tab panel"));
+    await box.tab("Filters").click();
+    const row = box.toolbar("Filters in a tab");
+    await test.expect(row).toBeVisible();
+    // Firefox makes the row a tab stop only while it can scroll.
+    await test.expect
+      .poll(() => row.evaluate((node) => node.scrollWidth > node.clientWidth))
+      .toBe(true);
+    await test.expect(box.tab("Filters")).toBeFocused();
+    await page.keyboard.press("Tab");
+    await test.expect(query(row).button("All")).toBeFocused();
+  });
+
   test("paints the selected slide of a hidden carousel first", async ({
     page,
     q,
