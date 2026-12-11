@@ -178,6 +178,20 @@ export const nav = cv({
       start: "ui-nav--divider-start",
       end: "ui-nav--divider-end",
     },
+    /**
+     * Sets the radius from a named step, CSS length, or expression. The
+     * navigation stays concentric with its parent frame unless `$forceRounded`
+     * is set, and moves to this radius farther from the parent edge. `auto` is
+     * the `lg` radius of a link plus the padding and border of the navigation,
+     * so the links directly in it keep `lg`, like an option. Defaults to
+     * `auto`.
+     */
+    $rounded(value?: FrameRoundedValue | "auto" | (string & {})) {
+      if (value !== "auto") {
+        return getFrameRoundedClass(value);
+      }
+      return "ui-nav--rounded-auto";
+    },
     /** Sets the space between groups. Numbers scale the spacing token. */
     $groupGap(value?: string | number) {
       if (value == null) return;
@@ -232,7 +246,7 @@ export const nav = cv({
   },
   defaultVariants: {
     $layer: "transparent",
-    $rounded: "xl",
+    $rounded: "auto",
     $markerHighlight: "fill",
     $marker(defaultValue) {
       // Links draw no marker. Replace only the automatic marker of a list, and
@@ -510,15 +524,15 @@ export const navLink = cv({
     /**
      * Sets the radius from a named step, CSS length, or expression. The link
      * stays concentric with its parent frame unless `$forceRounded` is set, and
-     * moves to this radius farther from the parent edge. `auto` is `md`, except
-     * in the body of a navigation section, where the link takes the radius of
-     * the section rows at any body padding.
+     * moves to this radius farther from the parent edge. `auto` is `lg`, like
+     * an option, except in the body of a navigation section, where the link
+     * takes the radius of the section rows at any body padding.
      */
     $rounded(value?: FrameRoundedValue | "auto" | (string & {})) {
       if (value !== "auto") {
         return getFrameRoundedClass(value);
       }
-      return "ui-nav-link--rounded-auto ak-frame-md";
+      return "ui-nav-link--rounded-auto ak-frame-lg";
     },
   },
   defaultVariants: {

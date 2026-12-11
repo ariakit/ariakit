@@ -129,9 +129,3 @@ astro-static-slot {
   overflow-y: hidden !important;
   overscroll-behavior-y: auto !important;
 }
-
-/* App shells round nested corners to the card viewport instead of a browser
-   window once the card sends its radius. */
-:root[data-preview-viewport-radius] .ui-shell {
-  --shell-radius: var(--preview-viewport-radius);
-}

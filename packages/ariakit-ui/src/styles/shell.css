@@ -1737,10 +1737,10 @@
   }
 
   .ak-frame &:not(.ui-shell *) {
-    /* A page shell keeps its radius for the frames inside it but paints square
-       corners, and fills the viewport or a size container. Inside another
-       frame, such as a dialog, a shell paints its concentric radius and fills
-       only a frame with a definite height. */
+    /* A page shell paints square corners, also with a `$rounded` radius that it
+       passes to the frames inside it, and fills the viewport or a size
+       container. Inside another frame, such as a dialog, a shell paints its
+       concentric radius and fills only a frame with a definite height. */
     border-radius: var(--ak-frame-radius) !important;
     min-height: min(100cqb, 100%);
   }
@@ -1785,7 +1785,6 @@
   &:where(.ui-shell--size-auto) {
     @apply text-sm;
     --shell-header-step: calc(0.875rem / 4);
-    --shell-radius: calc(var(--radius) * 5 / 0.875);
     --shell-leading: var(--text-sm--line-height);
 
     .ui-shell & {
@@ -1794,7 +1793,6 @@
       font-size: inherit;
       line-height: inherit;
       --shell-header-step: inherit;
-      --shell-radius: inherit;
       --shell-leading: inherit;
     }
 
@@ -1808,19 +1806,16 @@
 
   &:where(.ui-shell--size-sm) {
     --shell-header-step: calc(0.875rem / 4);
-    --shell-radius: calc(var(--radius) * 5 / 0.875);
     --shell-leading: var(--text-sm--line-height);
   }
 
   &:where(.ui-shell--size-md) {
     --shell-header-step: calc(1rem / 4);
-    --shell-radius: calc(var(--radius) * 5);
     --shell-leading: var(--text-base--line-height);
   }
 
   &:where(.ui-shell--size-lg) {
     --shell-header-step: calc(1.125rem / 4);
-    --shell-radius: calc(var(--radius) * 5 / 1.125);
     --shell-leading: var(--text-lg--line-height);
   }
 }

@@ -395,18 +395,10 @@ function AppNavigationTitle({
 }
 
 // The frame around the previews. It draws a border, which the previews sit
-// inside, and the canvas of the preview pages shows while they load. The pages
-// find it to round their app shells to its corners.
+// inside, and the canvas of the preview pages shows while they load.
 function AppNavigationFrame(props: ak.RoleProps<"div">) {
   return (
-    <Frame
-      data-app-navigation-frame
-      $border
-      $borderType="border"
-      $layer="canvas"
-      $p="none"
-      {...props}
-    />
+    <Frame $border $borderType="border" $layer="canvas" $p="none" {...props} />
   );
 }
 
@@ -427,9 +419,7 @@ function AppNavigationPreview({ example }: AppNavigationPreviewProps) {
     const iframe = ref.current;
     if (!iframe) return;
     const post = (message: PreviewHostMessage) => postToFrame(iframe, message);
-    // The frame around the page clips it to its corners, as in a preview card.
-    const postTheme = () =>
-      postFrameTheme(iframe, iframe.closest("[data-app-navigation-frame]"));
+    const postTheme = () => postFrameTheme(iframe);
     const onMessage = (event: MessageEvent) => {
       if (event.source !== iframe.contentWindow) return;
       if (!isPreviewFrameMessage(event.data)) return;
