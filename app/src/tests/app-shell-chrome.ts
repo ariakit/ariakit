@@ -257,6 +257,33 @@ test("site navigation fills the sidebar with the open group", async ({
   expect(guides.y + guides.height).toBeCloseTo(sidebar.y + sidebar.height, -1);
 });
 
+test("site navigation links take the lg radius of an option", async ({
+  page,
+  q,
+}) => {
+  await gotoAndSettle(page, "/react/components/getting-started/");
+  const links = [
+    // The corner of a navigation is the lg radius plus its padding and border,
+    // so its links get lg.
+    query(q.navigation("Main")).link("Recipes"),
+    // The sections of the sidebar paint square corners, so their rows keep lg.
+    query(q.navigation("Site")).link("Getting Started"),
+    // The table of contents is a navigation too.
+    query(q.navigation("On this page")).link("Installation"),
+  ];
+  // lg is two theme radius steps: 7px at the 14px text of the site.
+  for (const link of links) {
+    await expect(link).toHaveCSS("border-top-left-radius", "7px");
+  }
+  // The Round theme radius doubles the step.
+  await q.button("Theme", { exact: true }).click();
+  await query(q.radiogroup("Radius")).radio("Round").click();
+  await query(q.complementary("Theme")).button("Close theme").click();
+  for (const link of links) {
+    await expect(link).toHaveCSS("border-top-left-radius", "14px");
+  }
+});
+
 test("site navigation centers the current page bar before its row", async ({
   page,
   q,
@@ -985,67 +1012,37 @@ test("table of contents marks the second tile of a gallery row", async ({
   ).toBeInViewport();
 });
 
-// A gallery tile is square, like a browser window, so it sends no radius, and
-// an app shell in it keeps the corners of its own size, as in a browser.
-test("app shells in gallery tiles keep the corners of their own size", async ({
+// The theme panel sends its radius to the preview pages, so the controls of an
+// app shell in a gallery tile follow it.
+test("app shells in gallery tiles follow the theme radius", async ({
   page,
   q,
 }) => {
-  // The toggle button in the frame corner shows only at wide shell widths.
+  // The toggle button in the frame shows only at wide shell widths.
   await page.setViewportSize({ width: 1600, height: 900 });
   await gotoAndSettle(page, recipePath);
   const iframe = page.locator('iframe[title="App Shell"]');
   await iframe.scrollIntoViewIfNeeded();
   const frame = iframe.contentFrame();
-  const html = frame.locator("html");
-  await expect(html).toHaveAttribute("data-preview-hydrated", "");
-  const handle = query(q.region("App Shell", { exact: true })).separator(
-    "Resize preview",
+  await expect(frame.locator("html")).toHaveAttribute(
+    "data-preview-hydrated",
+    "",
   );
-  const viewportId = await handle.getAttribute("aria-controls");
-  const viewport = page.locator(`[id="${viewportId}"]`);
-  await expect(viewport).toHaveCSS("border-top-left-radius", "0px");
-  await expect(html).not.toHaveAttribute("data-preview-viewport-radius");
-  // The button sits in the top-left corner of the frame. Its radius plus its
-  // inset is the radius of a concentric outer corner.
   const button = query(frame).button("Toggle navigation");
-  const getButtonOuterRadius = () =>
-    button.evaluate((element) => {
-      const radius = getComputedStyle(element).borderTopLeftRadius;
-      return Number.parseFloat(radius) + element.getBoundingClientRect().left;
-    });
-  await expect.poll(getButtonOuterRadius).toBeGreaterThan(0);
-  const radius = await getButtonOuterRadius();
+  const getButtonRadius = () =>
+    button.evaluate((element) =>
+      Number.parseFloat(getComputedStyle(element).borderTopLeftRadius),
+    );
+  await expect.poll(getButtonRadius).toBeGreaterThan(0);
+  const radius = await getButtonRadius();
 
-  // A larger theme radius still rounds the frame content.
   await q.button("Theme", { exact: true }).click();
   const theme = query(q.complementary("Theme"));
   await query(q.radiogroup("Radius")).radio("Round").click();
   // The open panel narrows the page, which hides the button in the frame.
   await theme.button("Close theme").click();
   await expect(button).toBeVisible();
-  await expect.poll(getButtonOuterRadius).toBeGreaterThan(radius);
-});
-
-// A card outside a gallery keeps its window, so the frame takes the inner
-// radius of the window, which app shells in the frame round their corners to.
-test("preview card frames outside a gallery take the radius of the card", async ({
-  page,
-}) => {
-  await gotoAndSettle(page, "/react/components/getting-started/");
-  const iframe = page.locator('iframe[title="Combobox Group"]');
-  await iframe.scrollIntoViewIfNeeded();
-  const html = iframe.contentFrame().locator("html");
-  await expect(html).toHaveAttribute("data-preview-viewport-radius", "");
-  await expect
-    .poll(() =>
-      html.evaluate((element) =>
-        Number.parseFloat(
-          element.style.getPropertyValue("--preview-viewport-radius"),
-        ),
-      ),
-    )
-    .toBeGreaterThan(0);
+  await expect.poll(getButtonRadius).toBeGreaterThan(radius);
 });
 
 // On a wider viewport, the fold only moves the cards: the free space keeps the

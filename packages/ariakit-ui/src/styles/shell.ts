@@ -37,10 +37,7 @@ export const shell = cv({
      */
     // Each size also sets the bar step in rem. Firefox resolves a registered em
     // length against the parent font when the element changes its own size. The
-    // shell radius divides the theme radius by the text size, so the corner
-    // matches Chrome's macOS window (20px at the default radius) at every size
-    // without rounding the shell itself. The leading lets parts inside a sized
-    // main return to the shell's line height.
+    // leading lets parts inside a sized main return to the shell's line height.
     $size: {
       auto: "ui-shell--size-auto",
       sm: "ui-shell--size-sm text-sm",
@@ -108,7 +105,10 @@ export const shell = cv({
     $size: "auto",
     $center: "shell",
     $layer: "transparent",
-    $rounded: "var(--shell-radius)",
+    // A page shell paints square corners, so the frames inside its parts keep
+    // their own radius, except next to an edge. Inside another frame, such as a
+    // dialog, the shell takes that frame's concentric radius.
+    $rounded: "none",
     $p: "none",
   },
 });

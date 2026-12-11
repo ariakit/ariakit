@@ -400,6 +400,13 @@
   }
 }
 
+/* The lg radius of a link plus the distance from the navigation edge to its
+   links, so they keep lg, like an option. */
+@utility ui-nav--rounded-auto {
+  @apply ak-frame-(--nav-radius);
+  --nav-radius: calc(--theme(--radius-lg) + var(--ak-frame-padding) + var(--ak-frame-border));
+}
+
 /* The thickness of a bar on the guide. Normalize the 0–100 contrast scale so
    high contrast adds only 20%, like other bars. Borders snap to device pixels,
    so a fractional width would draw the bar beside the guide instead of over it.
@@ -711,11 +718,17 @@
 @utility ui-nav-disclosure-group--cover {
   /* Covering frames take the container radius, which a shell sidebar paints
      square at its edges. The group and its sections paint square corners
-     too, and keep the frame radius for the corners of their rows. */
+     too. */
   border-radius: 0 !important;
 
   & > * > .ui-disclosure-content > * {
     border-radius: 0 !important;
+  }
+
+  & > .ui-nav-disclosure {
+    /* A square section shows no corner for its rows to follow, so they keep
+       the lg radius of a link, like an option. */
+    --nav-body-row-radius: --theme(--radius-lg);
   }
 }
 
@@ -737,14 +750,16 @@
     /* Inset rows on the body surface so their text lines up with the button
        text at both ends. */
     --nav-body-inset: max(0px, calc(var(--disclosure-padding) - var(--nav-py,--spacing(2))));
-    /* The body spans the section, so its rows stay concentric with the
-       section corners at the inset distance. */
-    --nav-body-row-radius: calc(var(--disclosure-radius) - var(--nav-body-inset));
+    /* The body spans the section inside its border, so its rows stay
+       concentric with the section corners at the border and inset distance. */
+    --nav-body-row-radius: calc(var(--disclosure-radius) - var(--ak-frame-border) - var(--nav-body-inset));
   }
 
   &:where(.ui-nav-disclosure--split-false) {
     --nav-body-inset: 0px;
-    --nav-body-row-radius: initial;
+    /* Rows at the body edge stay concentric with the section corners inside
+       its border. */
+    --nav-body-row-radius: calc(var(--disclosure-radius) - var(--ak-frame-border));
   }
 
   .ui-nav-disclosure-content-body &:where(.ui-nav-disclosure--rounded-auto) {
@@ -756,10 +771,9 @@
 }
 
 @utility ui-nav-disclosure-content-body {
-  /* Compensate for body padding so the concentric radius of nested rows
-     matches the disclosure radius. A split body sets a smaller row radius for
-     its inset rows. */
-  --nav-body-radius: calc(var(--nav-body-row-radius,var(--disclosure-radius)) + var(--ak-frame-padding));
+  /* Compensate for body padding and border so the concentric radius of
+     nested rows matches the radius of the section rows. */
+  --nav-body-radius: calc(var(--nav-body-row-radius,var(--disclosure-radius)) + var(--ak-frame-padding) + var(--ak-frame-border));
   /* The concentric radius reaches the row radius only while the body padding
      is at most that radius, so rows with an automatic radius declare it. A
      split inset can be larger than the radius, so it stops at zero. */

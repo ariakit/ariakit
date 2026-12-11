@@ -38,23 +38,38 @@ withFramework(import.meta.dirname, async ({ test }) => {
   });
 
   // https://github.com/ariakit/ariakit/issues/7532
-  test("passes the gutter and square shell radius to nested frames", async ({
+  test("passes the gutter and square shell corners to nested frames", async ({
     page,
     q,
   }) => {
     const inset = page.locator('[aria-label="Inset frame"]');
     const flush = page.locator('[aria-label="Flush frame"]');
+    const mainBody = q.main().locator(":scope > .ui-shell-main-body");
+    const getGutter = () =>
+      mainBody.evaluate((element) =>
+        getComputedStyle(element).getPropertyValue("--ak-frame-padding"),
+      );
     await expect(page.locator(".ui-shell")).toHaveCSS(
       "border-top-left-radius",
       "0px",
     );
+    // The bar's padding keeps its controls more than half an em from the square
+    // edge, so they keep their own radius.
+    await expect(q.combobox("Scenario")).toHaveCSS(
+      "border-top-left-radius",
+      "5.25px",
+    );
     await expect(inset).toHaveCSS("border-top-left-radius", "8px");
+    // Half an em from a square edge, a frame keeps its own radius. The radius
+    // doesn't change, so the gutter shows that the frame is at that distance.
     await q.checkbox("Compact gutter").check();
-    await expect(inset).toHaveCSS("border-top-left-radius", "12px");
+    await expect.poll(getGutter).toBe("8px");
+    await expect(inset).toHaveCSS("border-top-left-radius", "8px");
+    // On the edge, a frame takes the 0.125em minimum of a square parent.
     await q.checkbox("Flush gutter").check();
-    await expect(flush).toHaveCSS("border-bottom-left-radius", "20px");
+    await expect(flush).toHaveCSS("border-bottom-left-radius", "2px");
     expect((await getBox(flush)).width).toBeCloseTo(
-      (await getBox(q.main().locator(":scope > .ui-shell-main-body"))).width,
+      (await getBox(mainBody)).width,
       0,
     );
   });

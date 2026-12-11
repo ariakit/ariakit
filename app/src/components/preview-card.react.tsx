@@ -503,9 +503,7 @@ function usePreviewFrame(
   useEffect(() => {
     const iframe = ref.current;
     if (!iframe) return;
-    // The site theme script subscribed first, so the computed radius of the
-    // viewport is already current.
-    const postTheme = () => postFrameTheme(iframe, viewportRef.current);
+    const postTheme = () => postFrameTheme(iframe);
     const isFocusInCard = () => {
       const card = iframe.closest("[data-preview-card]") ?? iframe;
       return card.contains(iframe.ownerDocument.activeElement);

@@ -39,17 +39,6 @@ export interface PreviewThemeMessage {
 }
 
 /**
- * Gives a preview frame the inner corner radius of the card viewport around it,
- * so app shells in the frame keep nested corners concentric with the card. An
- * empty radius leaves each shell the radius of its own size.
- */
-export interface PreviewViewportMessage {
-  type: typeof PREVIEW_MESSAGE_TYPE;
-  action: "viewport";
-  radius: string;
-}
-
-/**
  * Shows a preview page in a small frame, such as the navigation card. The page
  * takes the root font size, so an example that sizes its text and spacing in
  * `rem` or `em` draws smaller. It leaves no room to scroll below a short
@@ -959,14 +948,6 @@ export function setupPreviewEmbed() {
         root.toggleAttribute("data-preview-compact", true);
         if ("fontSize" in data && typeof data.fontSize === "string") {
           setProperty("font-size", data.fontSize);
-        }
-        break;
-      case "viewport":
-        // The site stylesheet passes this value to app shells. Until it
-        // arrives, each shell keeps the radius of its own size.
-        if ("radius" in data && typeof data.radius === "string") {
-          setProperty("--preview-viewport-radius", data.radius);
-          root.toggleAttribute("data-preview-viewport-radius", !!data.radius);
         }
         break;
     }

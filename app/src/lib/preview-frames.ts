@@ -13,7 +13,6 @@ import type {
   PreviewCommandMessage,
   PreviewCompactMessage,
   PreviewThemeMessage,
-  PreviewViewportMessage,
 } from "#app/lib/preview-embed.ts";
 import { PREVIEW_MESSAGE_TYPE } from "#app/lib/preview-embed.ts";
 
@@ -21,31 +20,13 @@ import { PREVIEW_MESSAGE_TYPE } from "#app/lib/preview-embed.ts";
 export type PreviewHostMessage =
   | PreviewCommandMessage
   | PreviewCompactMessage
-  | PreviewThemeMessage
-  | PreviewViewportMessage;
+  | PreviewThemeMessage;
 
 /**
  * A frame follows the card width again a little before it scrolls into view, so
  * its one catch-up layout happens offscreen.
  */
 export const PREVIEW_FRAME_MARGIN = "200px";
-
-/**
- * Returns the inner corner radius of the element around a preview frame, which
- * the frame takes through a `viewport` message, so app shells in it keep their
- * corners concentric with that element. Returns an empty string for a square
- * element.
- */
-export function getInnerRadius(element: Element) {
-  const style = getComputedStyle(element);
-  const radius = Number.parseFloat(style.borderStartStartRadius);
-  const border = Number.parseFloat(style.borderBlockStartWidth);
-  const inner = Math.max(0, radius - border);
-  // A square viewport, such as a gallery tile, is like a browser window, where
-  // an app shell keeps the radius of its own size.
-  if (!inner) return "";
-  return `${inner}px`;
-}
 
 /** Sends a message to the preview page in a frame. */
 export function postToFrame(
@@ -56,25 +37,12 @@ export function postToFrame(
   iframe.contentWindow?.postMessage(message, "*");
 }
 
-/**
- * Sends the theme of the app to the preview page in a frame, with the inner
- * radius of the element that clips the frame, which app shells in the page
- * round their corners to. The theme radius scales those corners.
- */
-export function postFrameTheme(
-  iframe: HTMLIFrameElement,
-  viewport: Element | null,
-) {
+/** Sends the theme of the app to the preview page in a frame. */
+export function postFrameTheme(iframe: HTMLIFrameElement) {
   postToFrame(iframe, {
     type: PREVIEW_MESSAGE_TYPE,
     action: "theme",
     theme: getAppThemeRootValues(),
-  });
-  if (!viewport) return;
-  postToFrame(iframe, {
-    type: PREVIEW_MESSAGE_TYPE,
-    action: "viewport",
-    radius: getInnerRadius(viewport),
   });
 }
 
