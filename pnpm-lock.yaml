@@ -475,8 +475,8 @@ importers:
         specifier: 1.9.20
         version: 1.9.20
       stripe:
-        specifier: 23.2.0
-        version: 23.2.0(@types/node@24.19.4)
+        specifier: 23.3.0
+        version: 23.3.0(@types/node@24.19.4)
       tailwindcss:
         specifier: 4.3.5
         version: 4.3.5
@@ -9329,8 +9329,8 @@ packages:
     resolution: {integrity: sha512-aT2BU9KkizY9SATf14WhhYVv2uOapBWX0OFWF4xvcj1mPaNotlSc2CsxpS4DS46ZueSppmCF5BX1sNYBtwBvfw==}
     engines: {node: '>=12.*'}
 
-  stripe@23.2.0:
-    resolution: {integrity: sha512-0W0J4yA9qFO2rnF61v8Y62OiO2SmAR+Cv04VJaFUMpCxiq8lG5bxEYbeSMSpMDR9ofFZGd+Z/iUIgSFbOolmUw==}
+  stripe@23.3.0:
+    resolution: {integrity: sha512-bRi5Ow6G0/d+S+lOhlLnpMUqg5j0ZmW/64/GO+Y37VuJghaRctpF0ypnUcC9WKlFczzyFOgZImZsEfR6PPXG6w==}
     engines: {node: '>=20'}
     peerDependencies:
       '@types/node': '>=20'
@@ -19276,7 +19276,7 @@ snapshots:
       '@types/node': 24.13.3
       qs: 6.16.0
 
-  stripe@23.2.0(@types/node@24.19.4):
+  stripe@23.3.0(@types/node@24.19.4):
     optionalDependencies:
       '@types/node': 24.19.4
 
