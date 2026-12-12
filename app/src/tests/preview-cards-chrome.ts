@@ -276,63 +276,79 @@ async function getLongestLayout(page: Page, action: () => Promise<void>) {
 }
 
 /**
- * Returns how much wider the example viewport of a card is than the card, from
- * one layout.
+ * Returns how much wider the stage of the inline example in a card is than the
+ * card, from one layout. The stage holds the example viewport and its resize
+ * handle. A card that renders its example in a frame has no inline viewport.
  */
-function getViewportOverflow(card: Locator) {
+function getStageOverflow(card: Locator) {
   return card.evaluate((element) => {
-    const viewport = element.querySelector("[data-preview-inline]");
-    if (!viewport) return Number.NaN;
+    const stage = element
+      .querySelector("[data-preview-inline]")
+      ?.closest("[data-preview-stage]");
+    if (!stage) return Number.NaN;
     const cardWidth = element.getBoundingClientRect().width;
-    return viewport.getBoundingClientRect().width - cardWidth;
+    return stage.getBoundingClientRect().width - cardWidth;
   });
 }
 
-// The Billing Toggle example has a size container that follows its card. While
+// Each of these examples has a size container that follows its card. While
 // Chrome sizes the rows of the row subgrid of the page shell, it lays out the
 // content again at other widths, so the query of the container flipped on each
 // of these layouts, and the nested grids of the card multiplied them. One
-// layout of a sidebar fold took about a second.
+// layout of a sidebar fold took up to 4 seconds.
 // https://issues.chromium.org/issues/578117951
-test("inline preview cards keep sidebar folds from stalling the layout", async ({
-  page,
-  q,
-}) => {
-  await page.setViewportSize({ width: 1440, height: 900 });
-  await gotoAndSettle(page, "/react/recipes/rolling-number/");
-  const navigationToggle = q.button("Toggle navigation");
-  const themeToggle = q.button("Theme", { exact: true });
-  const tile = q.region("Billing Toggle Without JavaScript", { exact: true });
-  const card = tile.locator("[data-preview-card]");
-  // The example gets a width in pixels, which must follow its tile. The tile
-  // has no resize handle, so the example fills it.
-  const expectExampleToFillTile = () =>
-    expect.poll(() => getViewportOverflow(card)).toBeCloseTo(0, 1);
-  await expectExampleToFillTile();
-  const longestLayout = await getLongestLayout(page, async () => {
-    // A closed sidebar leaves the accessibility tree when its fold ends, and an
-    // open one reaches its width.
-    await navigationToggle.click();
-    await expect(q.navigation("Site")).toBeHidden();
-    await expectExampleToFillTile();
-    await navigationToggle.click();
-    await expect(q.navigation("Site").locator("..")).toHaveCSS(
-      "width",
-      "256px",
-    );
-    await expectExampleToFillTile();
-    await themeToggle.click();
-    await expect(q.complementary("Theme").locator("..")).toHaveCSS(
-      "width",
-      "320px",
-    );
-    await expectExampleToFillTile();
-    await themeToggle.click();
-    await expect(q.complementary("Theme")).toBeHidden();
-    await expectExampleToFillTile();
+// https://github.com/ariakit/ariakit/issues/8122
+const containerExamples = [
+  {
+    path: "/react/recipes/rolling-number/",
+    title: "Billing Toggle Without JavaScript",
+  },
+  { path: "/react/recipes/tooltip/", title: "Collapsing Labels" },
+  { path: "/react/recipes/text-field/", title: "Horizontal" },
+  { path: "/react/recipes/carousel/", title: "Multiple Slides per View" },
+];
+
+for (const { path, title } of containerExamples) {
+  test(`inline preview cards keep sidebar folds from stalling the layout on ${path}`, async ({
+    page,
+    q,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await gotoAndSettle(page, path);
+    const navigationToggle = q.button("Toggle navigation");
+    const themeToggle = q.button("Theme", { exact: true });
+    const tile = q.region(title, { exact: true });
+    const card = tile.locator("[data-preview-card]");
+    // The stage of the example gets a width in pixels, which must follow its
+    // tile.
+    const expectStageToFillTile = () =>
+      expect.poll(() => getStageOverflow(card)).toBeCloseTo(0, 1);
+    await expectStageToFillTile();
+    const longestLayout = await getLongestLayout(page, async () => {
+      // A closed sidebar leaves the accessibility tree when its fold ends, and
+      // an open one reaches its width.
+      await navigationToggle.click();
+      await expect(q.navigation("Site")).toBeHidden();
+      await expectStageToFillTile();
+      await navigationToggle.click();
+      await expect(q.navigation("Site").locator("..")).toHaveCSS(
+        "width",
+        "256px",
+      );
+      await expectStageToFillTile();
+      await themeToggle.click();
+      await expect(q.complementary("Theme").locator("..")).toHaveCSS(
+        "width",
+        "320px",
+      );
+      await expectStageToFillTile();
+      await themeToggle.click();
+      await expect(q.complementary("Theme")).toBeHidden();
+      await expectStageToFillTile();
+    });
+    expect(longestLayout).toBeLessThan(200);
   });
-  expect(longestLayout).toBeLessThan(200);
-});
+}
 
 test("inline preview cards load the files of an example again after a reload", async ({
   page,
@@ -467,16 +483,17 @@ async function measureInViewport(viewport: Locator, element: Locator) {
   };
 }
 
-// The Collapsing Labels tile shares its row with the taller Collapsed Sidebar
-// tile. Its frame fills the tile below the bar, and its page centers the
-// example there, like an inline example in a tile of the same height.
+// The Tooltip tile is as tall as its column is wide, so its viewport is taller
+// than its minimum height. Its frame fills the tile below the bar, and its page
+// centers the example there, like an inline example in a tile of the same
+// height.
 test("preview card frames fill their tile, past the minimum height", async ({
   page,
   q,
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await gotoAndSettle(page, "/react/recipes/tooltip/");
-  const title = "Collapsing Labels";
+  const title = "Tooltip";
   const article = q.region(title, { exact: true });
   await article.scrollIntoViewIfNeeded();
   const iframe = await waitForShownFrame(page, title);
@@ -487,9 +504,10 @@ test("preview card frames fill their tile, past the minimum height", async ({
   expect(frame.top).toBeCloseTo(0, 0);
 });
 
-// While the Collapsing Labels page loads, its tile already grows to the taller
-// Collapsed Sidebar tile in its row. The loader shows where the page will
-// center the example, in the middle of the frame, which fills the tile.
+// While the Tooltip page loads, its tile is already as tall as its column is
+// wide, so its viewport is taller than its minimum height. The loader shows
+// where the page will center the example, in the middle of the frame, which
+// fills the tile.
 test("preview card frames show their loader where their page centers the example", async ({
   page,
   q,
@@ -497,12 +515,12 @@ test("preview card frames show their loader where their page centers the example
   await page.setViewportSize({ width: 1440, height: 900 });
   // Holding the document of the frame keeps the card loading.
   const { promise: released, resolve: release } = Promise.withResolvers();
-  await page.route("**/react/previews/tooltip/responsive/", async (route) => {
+  await page.route("**/react/previews/tooltip/", async (route) => {
     await released;
     await route.continue();
   });
   await page.goto("/react/recipes/tooltip/", { waitUntil: "commit" });
-  const title = "Collapsing Labels";
+  const title = "Tooltip";
   const article = q.region(title, { exact: true });
   await article.scrollIntoViewIfNeeded();
   const iframe = page.locator(`iframe[title="${title}"]`);
