@@ -78,6 +78,24 @@ export default function Example() {
           </div>
         </div>
       </Case>
+      {/* A frame without a parent frame keeps its radius at any frame margin,
+          so the sum doesn't move either. */}
+      <Case label="Margin">
+        <div
+          data-list
+          className="ak-layer ak-frame ak-frame-lg/1 ak-frame-inner ak-frame-border ak-frame-m-2"
+        >
+          <Item />
+        </div>
+      </Case>
+      <Case label="Negative margin">
+        <div
+          data-list
+          className="ak-layer ak-frame ak-frame-lg/1 ak-frame-inner ak-frame-border -ak-frame-m-2"
+        >
+          <Item />
+        </div>
+      </Case>
       {/* A square theme sets the theme radius to 0. */}
       <Case label="Square theme">
         <div

@@ -54,6 +54,17 @@ withFramework(import.meta.dirname, async ({ test }) => {
     expect(await getItem(example)).toBe("8px");
   });
 
+  // https://github.com/ariakit/ariakit/pull/8784
+  test("keeps the sum at any margin of a frame without a parent frame", async ({
+    q,
+  }) => {
+    for (const label of ["Margin", "Negative margin"]) {
+      const example = q.region(label);
+      expect(await getList(example)).toBe("13px");
+      expect(await getItem(example)).toBe("8px");
+    }
+  });
+
   test("keeps the corners square in a square theme", async ({ q }) => {
     const example = q.region("Square theme");
     // The padding and the border alone would round the list to 5px.
