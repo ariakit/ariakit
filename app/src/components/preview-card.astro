@@ -21,6 +21,11 @@ import {
   getPreviewCodeLines,
 } from "#app/lib/preview-code.ts";
 import { PREVIEW_FRAME_MARGIN } from "#app/lib/preview-frames.ts";
+import {
+  previewInlineStageScript,
+  previewInlineWidthCallScript,
+  previewInlineWidthScript,
+} from "#app/lib/preview-inline-width-script.ts";
 import type { Framework } from "#app/lib/schemas.ts";
 import type { Source } from "#app/lib/source.ts";
 import { getFileIcon } from "#app/recipes/code-block/file-icons.ts";
@@ -78,12 +83,21 @@ invariant(
   !Astro.props.tile || tile,
   `The layout has no place for the gallery tile ${source.name}`,
 );
+const inline = Astro.slots.has("default");
+// The first inline card of the page defines the function of its script, and
+// the cards after it call that function, so the page has one copy of it. Astro
+// starts the cards in page order and runs this before the first await.
+const inlineWidthScript = Astro.locals.previewInlineWidthScript
+  ? previewInlineWidthCallScript
+  : previewInlineWidthScript;
+if (inline) {
+  Astro.locals.previewInlineWidthScript = true;
+}
 const preview = await getEntry("previews", source.name);
 const title = preview?.data.title ?? source.name;
 const href = "/" + framework + "/previews/" + source.name + "/";
 const id = galleryId ?? "preview-card-" + source.name.replaceAll("/", "-");
 const headingId = id + "-title";
-const inline = Astro.slots.has("default");
 const browser =
   !inline && (Astro.props.browser ?? isNextjsPreviewId(source.name));
 const fullscreen = preview?.data.fullscreen;
@@ -123,15 +137,29 @@ const files = Object.entries(source.files).map(([name, file]) => ({
   function setupCards() {
     const stopFrames = setupPreviewFrames();
     const stopBars = setupPreviewCardBars();
-    const stopInlineWidths = setupPreviewInlineWidths();
     return () => {
       stopFrames();
       stopBars();
-      stopInlineWidths();
     };
   }
   let stopCards = setupCards();
+  let stopInlineWidths = setupPreviewInlineWidths();
   setupPreviewCardLinks();
+  // The client router scrolls the next page before astro:after-swap, such as
+  // to the place that Back restores, and the scroll lays out the page. So the
+  // inline examples get their widths in the swap, before that layout.
+  document.addEventListener("astro:before-swap", (event) => {
+    // Astro doesn't type its events on the document. The check doesn't use
+    // the class of the event, which another bundle can have its own copy of.
+    if (!("swap" in event)) return;
+    const { swap } = event;
+    if (typeof swap !== "function") return;
+    event.swap = () => {
+      swap();
+      stopInlineWidths();
+      stopInlineWidths = setupPreviewInlineWidths({ beforeLayout: true });
+    };
+  });
   document.addEventListener("astro:after-swap", () => {
     stopCards();
     stopCards = setupCards();
@@ -182,7 +210,20 @@ const files = Object.entries(source.files).map(([name, file]) => ({
       {resizable}
       {files}
     >
-      {inline && <slot />}
+      {
+        /* An example with a size container gets a width in pixels before the
+          first layout that includes it. The page can lay out what has parsed
+          before its page script runs, so the first script hides the stage
+          before the example parses, and the second one gives it the width of
+          the card after the card parses. See preview-inline-widths.ts. */
+        inline && (
+          <Fragment>
+            <script is:inline set:html={previewInlineStageScript} />
+            <slot />
+          </Fragment>
+        )
+      }
     </PreviewCard>
+    {inline && <script is:inline set:html={inlineWidthScript} />}
   </Frame>
 </ShellWide>
