@@ -34,6 +34,11 @@ declare namespace App {
      * the layout computes before the page renders.
      */
     galleryTiles?: Map<string, import("./src/lib/app.ts").AppGalleryTile>;
+    /**
+     * Whether an inline preview card of the page has rendered the script that
+     * the inline cards after it call. See `previewInlineWidthScript`.
+     */
+    previewInlineWidthScript?: boolean;
   }
 }
 
