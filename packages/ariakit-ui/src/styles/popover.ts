@@ -1,16 +1,17 @@
 import { cv } from "clava";
 import { button } from "./button.ts";
-import { frame, frameBase } from "./frame.ts";
+import { floatingFrame } from "./floating-frame.ts";
+import { frameBase } from "./frame.ts";
 import { hasSelectedSurface } from "./selected.ts";
 
 /**
- * A floating surface with open, close, and backdrop animations. Static markup
+ * A floating frame with open, close, and backdrop animations. Static markup
  * needs `data-open` to appear open. It sets no text size, so a popup in a
  * portal, such as a menu with `portal`, takes the text size of the document by
  * default, not of a `Shell`. Set the size on the popup, such as with `text-sm`.
  */
 export const popover = cv({
-  extend: [frame],
+  extend: [floatingFrame],
   class: [
     "ui-popover",
     // Animate only backdrop opacity. A display transition would delay removal
@@ -25,23 +26,6 @@ export const popover = cv({
     // motion rule still applies.
     "motion-reduce:transition-none",
   ],
-  variants: {
-    /** Sets the surface shadow. Use `none` to omit it. */
-    $shadow: {
-      none: "",
-      md: "shadow-md",
-      xl: "shadow-xl",
-    },
-  },
-  defaultVariants: {
-    $layer: "canvas",
-    $shadow: "xl",
-    $rounded: "2xl",
-    $forceRounded: true,
-    $p: 4,
-    $lighten: true,
-    $border: true,
-  },
 });
 
 /**
