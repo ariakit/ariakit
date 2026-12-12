@@ -1,5 +1,9 @@
 # @ariakit/test
 
+## 0.8.4
+
+- Updated dependencies: `@ariakit/utils@0.2.4`
+
 ## 0.8.3
 
 ### Text editing in test helpers

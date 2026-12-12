@@ -1,5 +1,47 @@
 # @ariakit/react-components
 
+## 0.8.0
+
+### Removed `dialog/utils/orchestrate` and `dialog/utils/supports-inert`
+
+**BREAKING** if you import from `@ariakit/react-components/dialog/utils/orchestrate` or `@ariakit/react-components/dialog/utils/supports-inert`.
+
+These helpers moved to `@ariakit/utils`.
+
+Before:
+
+```ts
+import { setProperty } from "@ariakit/react-components/dialog/utils/orchestrate";
+import { supportsInert } from "@ariakit/react-components/dialog/utils/supports-inert";
+```
+
+After:
+
+```ts
+import { setProperty, supportsInert } from "@ariakit/utils";
+```
+
+### Faster modal `Dialog` opening on large pages
+
+Opening a modal [`Dialog`](https://ariakit.com/reference/dialog) on a page with 3,000 cards now has a 50% lower Interaction to Next Paint (INP) in Chrome. The dialog makes the page around it inert after the next paint, so the browser shows the dialog before it updates the style of the page. The total work stays the same. This applies to all components built on [`Dialog`](https://ariakit.com/reference/dialog) with the [`modal`](https://ariakit.com/reference/dialog#modal) prop and a [`backdrop`](https://ariakit.com/reference/dialog#backdrop): [`Popover`](https://ariakit.com/reference/popover), [`Hovercard`](https://ariakit.com/reference/hovercard), [`Tooltip`](https://ariakit.com/reference/tooltip), [`Menu`](https://ariakit.com/reference/menu), and [`SelectPopover`](https://ariakit.com/reference/select-popover). A modal [`ComboboxPopover`](https://ariakit.com/reference/combobox-popover) renders no backdrop by default, so it gets the faster opening only with the [`backdrop`](https://ariakit.com/reference/combobox-popover#backdrop) prop.
+
+Until that paint, the dialog's backdrop keeps the pointer away from the page below it, and a key press makes the page inert at once, so it can't move focus to the page. A modal dialog without a backdrop, or one that opens while another modal dialog is open, makes the page inert at once, as before. Tests that check right after a modal dialog opens whether the page is inert or hidden from the accessibility tree may need to wait for the next frames.
+
+### Content is inert while it animates out
+
+[`DisclosureContent`](https://ariakit.com/reference/disclosure-content) is now inert while its CSS exit transition or animation runs, as [`Dialog`](https://ariakit.com/reference/dialog) already was. During that time, it doesn't take clicks or focus, and assistive technologies skip it.
+
+This fixes a [`Dialog`](https://ariakit.com/reference/dialog) backdrop that took the clicks on the page until its CSS exit transition or animation ended. A click during that time now reaches the element under the backdrop. This applies to all components built on [`Dialog`](https://ariakit.com/reference/dialog) that render a backdrop: [`Popover`](https://ariakit.com/reference/popover), [`Hovercard`](https://ariakit.com/reference/hovercard), [`Tooltip`](https://ariakit.com/reference/tooltip), [`Menu`](https://ariakit.com/reference/menu), [`SelectPopover`](https://ariakit.com/reference/select-popover), and [`ComboboxPopover`](https://ariakit.com/reference/combobox-popover).
+
+Other components built on [`DisclosureContent`](https://ariakit.com/reference/disclosure-content), such as [`TabPanel`](https://ariakit.com/reference/tab-panel), are inert while they animate out too.
+
+### Other updates
+
+- Fixed [`Dialog`](https://ariakit.com/reference/dialog) removing inline styles that changed on the body element while the dialog was open when it releases the [`preventBodyScroll`](https://ariakit.com/reference/dialog#preventbodyscroll) lock. This also applies to all components built on [`Dialog`](https://ariakit.com/reference/dialog), such as modal [`Popover`](https://ariakit.com/reference/popover) and [`Menu`](https://ariakit.com/reference/menu). Thanks to [@dan-b-hu](https://github.com/dan-b-hu) and [@narince](https://github.com/narince).
+- Fixed [`HovercardAnchor`](https://ariakit.com/reference/hovercard-anchor) in Chrome showing its hovercard again after a click with [`hideOnClick`](https://ariakit.com/reference/hovercard-anchor#hideonclick), or after Escape, when the mouse moved from a `::before` pseudo-element of the anchor, such as a larger hit area, into the anchor. This also applies to [`TooltipAnchor`](https://ariakit.com/reference/tooltip-anchor).
+- Fixed [`Dialog`](https://ariakit.com/reference/dialog) and [`Popover`](https://ariakit.com/reference/popover) briefly adding a hidden element to their parent element when they mount in a portal, which made the browser restyle the parent, such as when a dialog with [`unmountOnHide`](https://ariakit.com/reference/dialog#unmountonhide) opens from a [`DialogDisclosure`](https://ariakit.com/reference/dialog-disclosure). This applies to all components built on them, such as [`Menu`](https://ariakit.com/reference/menu) and [`Tooltip`](https://ariakit.com/reference/tooltip), in React 18 and later, when they already know their disclosure or anchor element and it's in the page's document.
+- Updated dependencies: `@ariakit/utils@0.2.4`, `@ariakit/components@0.1.17`, `@ariakit/react-store@0.1.15`, `@ariakit/react-utils@0.2.10`, `@ariakit/store@0.1.13`
+
 ## 0.7.3
 
 ### `hideOnClick` prop on hovercard and tooltip anchors
