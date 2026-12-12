@@ -679,6 +679,17 @@ test("gallery tiles fill their row and scroll with it", async ({ page, q }) => {
     });
   const article = q.region("Paragraph Lines", { exact: true });
   await waitForArticle(article);
+  const viewport = await getPreviewViewport(article);
+  // The status reports the load before the text replaces the placeholders row
+  // by row, and the text takes more lines, so the row grows after the status.
+  // It stops once the article tile fits on the screen and its example scrolls.
+  await expect
+    .poll(() =>
+      viewport.evaluate(
+        (element) => element.scrollHeight > element.clientHeight,
+      ),
+    )
+    .toBe(true);
 
   const articleCard = await getRect(getCard("Paragraph Lines"));
   const thumbnailsCard = await getRect(getCard("Static Shapes"));
