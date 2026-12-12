@@ -998,7 +998,7 @@ A nested frame without a declared radius or an edge, such as a wrapper that only
 | Utility          | Description                                                                                                                                                                                                                                                                                                             |
 | ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `ak-frame`       | Required base class. Sets up the frame context for radius and padding inheritance. An isolated frame declares zero radius until a radius modifier is applied, while a nested frame may derive a concentric radius. A nested frame without a declared radius or an edge passes its parent frame to the frames inside it. |
-| `ak-frame-force` | Uses the declared radius exactly, ignoring parent-frame context.                                                                                                                                                                                                                                                        |
+| `ak-frame-force` | Uses the declared radius exactly, ignoring parent-frame context. With `ak-frame-inner`, it uses the declared radius plus the padding and the border.                                                                                                                                                                    |
 
 ### Radius and padding
 
@@ -1021,7 +1021,19 @@ Sharing a name between radius and spacing tokens lets one modifier set both valu
 | `ak-frame-<radius>/<padding>` | Sets radius **and** padding. Padding accepts `--spacing-*` tokens or numeric values (`/4`).                                                                                |
 | `ak-frame-rounded-<radius>`   | Alias for radius-only.                                                                                                                                                     |
 | `ak-frame-rounded-none`       | Sets the declared radius to `0px`. Add `ak-frame-force` when a nested frame must remain exactly square.                                                                    |
+| `ak-frame-inner`              | Adds the padding and the border of the frame to its declared radius, so the frames inside it get the declared radius.                                                      |
 | `ak-frame-p-<spacing>`        | Padding only. Accepts `--spacing-*` tokens, numeric values, or arbitrary values.                                                                                           |
+
+Add `ak-frame-inner` when the items inside set the radius, such as the options of a menu or the links of a navigation. The frame adds its padding and border to its declared radius, so the frames at its padding edge get exactly the declared radius, at any padding:
+
+```html
+<!-- lg + padding 1 + border, so the links keep lg -->
+<nav class="ak-frame ak-frame-lg/1 ak-frame-inner ak-frame-border">
+  <a class="ak-frame ak-frame-lg/1.5">Home</a>
+</nav>
+```
+
+A frame inside with a larger declared radius can keep it when the padding is large. A ring takes no room, so the frame doesn't add it, and it doesn't add its margin either. A declared radius of zero adds nothing, so a square theme stays square. The frame still stays concentric with its parent frame, unless `ak-frame-force` sets the sum exactly.
 
 ### Margin
 

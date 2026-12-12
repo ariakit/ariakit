@@ -629,6 +629,24 @@ withFramework(import.meta.dirname, async ({ test, query }) => {
     );
   });
 
+  // https://github.com/ariakit/ariakit/pull/8786#discussion_r4895626038
+  test("rounds a covering card like the body of a padded split section", async ({
+    q,
+  }) => {
+    const nav = q.navigation("Covering card in a padded section");
+    const card = query(nav).text("Invite your team");
+    const body = card.locator("..");
+    // The split inset is larger than the section radius, so the rows of the
+    // body get a zero radius. The body still spans the section, so the card
+    // that covers its bottom edge takes the bottom corners of the section.
+    const radius = await body.evaluate(
+      (node) => getComputedStyle(node).borderBottomLeftRadius,
+    );
+    expect(radius).not.toBe("0px");
+    await expect(card).toHaveCSS("border-bottom-left-radius", radius);
+    await expect(card).toHaveCSS("border-bottom-right-radius", radius);
+  });
+
   // https://github.com/ariakit/ariakit/issues/8327
   test("scrolls a focused link clear of the fades and the scroll buttons", async ({
     page,

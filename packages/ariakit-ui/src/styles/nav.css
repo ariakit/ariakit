@@ -400,13 +400,6 @@
   }
 }
 
-/* The lg radius of a link plus the distance from the navigation edge to its
-   links, so they keep lg, like an option. */
-@utility ui-nav--rounded-auto {
-  @apply ak-frame-(--nav-radius);
-  --nav-radius: calc(--theme(--radius-lg) + var(--ak-frame-padding) + var(--ak-frame-border));
-}
-
 /* The thickness of a bar on the guide. Normalize the 0–100 contrast scale so
    high contrast adds only 20%, like other bars. Borders snap to device pixels,
    so a fractional width would draw the bar beside the guide instead of over it.
@@ -772,7 +765,9 @@
 
 @utility ui-nav-disclosure-content-body {
   /* Compensate for body padding and border so the concentric radius of
-     nested rows matches the radius of the section rows. */
+     nested rows matches the radius of the section rows. Unlike ak-frame-inner,
+     this also adds them to a row radius at or below zero, where a split inset
+     is larger than the section radius, so the body keeps the section corners. */
   --nav-body-radius: calc(var(--nav-body-row-radius,var(--disclosure-radius)) + var(--ak-frame-padding) + var(--ak-frame-border));
   /* The concentric radius reaches the row radius only while the body padding
      is at most that radius, so rows with an automatic radius declare it. A

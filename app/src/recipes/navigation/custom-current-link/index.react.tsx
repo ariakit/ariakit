@@ -31,7 +31,6 @@ function WorkspaceNav() {
     <Nav
       aria-label="Workspace"
       bar={{ $side: "start", $layer: "brand" }}
-      $rounded="2xl"
       $p={2}
       className="w-60"
     >

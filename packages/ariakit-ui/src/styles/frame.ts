@@ -140,9 +140,22 @@ export const frameBase = cv({
     },
     /**
      * Forces the element to use the `$rounded` value exactly for its radius,
-     * regardless of the parent frame context.
+     * regardless of the parent frame context. With `$innerRounded`, the radius
+     * is the `$rounded` value plus the padding and the border.
      */
     $forceRounded: "ak-frame-force",
+    /**
+     * Makes `$rounded` the radius of the frames inside: the frame adds its
+     * padding and border to it, so a frame at its padding edge gets that
+     * radius. A frame inside with a larger radius can get more when the padding
+     * is large. A radius of zero, as in a square theme, adds nothing, and the
+     * margin never counts. The frame still stays concentric with its parent
+     * frame unless `$forceRounded` is set.
+     * @example
+     * // The items keep the md radius.
+     * <Frame $rounded="md" $innerRounded $p={2} $border>
+     */
+    $innerRounded: "ak-frame-inner",
     /**
      * Sets frame padding. Numbers scale the spacing token and round to a whole
      * pixel; strings pass through as raw lengths or expressions. Values below

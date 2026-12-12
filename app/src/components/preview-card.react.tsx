@@ -243,15 +243,12 @@ export function PreviewCard({
           // A tile is the window, on the surface of the gallery, between the
           // lines of the grid.
           $border={!tile}
-          // The viewport corners take this radius minus the padding and border,
-          // so they match the macOS browser window (20px at the default
-          // radius). The first value keeps the card sharp when the theme radius
-          // is zero, since the second never reaches zero.
-          $rounded={
-            tile
-              ? "none"
-              : "min(var(--radius)*7, var(--radius)*5 + var(--ak-frame-padding) + var(--ak-frame-border))"
-          }
+          // The viewport corners take this radius, so they match the macOS
+          // browser window (20px at the default radius). The card adds its
+          // padding and border to it, and stays sharp when the theme radius is
+          // zero.
+          $rounded={tile ? "none" : "calc(var(--radius) * 5)"}
+          $innerRounded={!tile}
           $forceRounded={!tile}
           $lighten={tile ? undefined : 0.3}
           $orientation="vertical"
