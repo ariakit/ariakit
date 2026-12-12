@@ -33,6 +33,7 @@ import {
   TextCursorInput,
   TextQuote,
   ToggleRight,
+  ToolCase,
 } from "lucide-react";
 
 /**
@@ -64,6 +65,7 @@ export const recipeIcons = {
   "text-cursor-input": TextCursorInput,
   "text-quote": TextQuote,
   "toggle-right": ToggleRight,
+  "tool-case": ToolCase,
 } satisfies Record<string, LucideIcon>;
 
 export type RecipeIcon = keyof typeof recipeIcons;

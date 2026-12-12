@@ -1,0 +1,4 @@
+{
+  "title": "Toolbar with Actions at the End",
+  "description": "A flush Toolbar under a message field, with an attach item and a labeled Search ToolbarToggle at the start, and a model menu and a Send item that ms-auto pushes to the end. The menu item shows the current model, and Send stays in the arrow key order with accessibleWhenDisabled while the field is empty. Use it for composers and forms with a primary action; use the baseline Toolbar for a row of formatting controls."
+}
