@@ -258,15 +258,18 @@ test("inline preview cards fit an expanded code block", async ({ page, q }) => {
 });
 
 /**
- * Returns how much wider the example viewport of a card is than the card, from
- * one layout.
+ * Returns how much wider the stage of the inline example in a card is than the
+ * card, from one layout. The stage holds the example viewport and its resize
+ * handle. A card that renders its example in a frame has no inline viewport.
  */
-function getViewportOverflow(card: Locator) {
+function getStageOverflow(card: Locator) {
   return card.evaluate((element) => {
-    const viewport = element.querySelector("[data-preview-inline]");
-    if (!viewport) return Number.NaN;
+    const stage = element
+      .querySelector("[data-preview-inline]")
+      ?.closest("[data-preview-stage]");
+    if (!stage) return Number.NaN;
     const cardWidth = element.getBoundingClientRect().width;
-    return viewport.getBoundingClientRect().width - cardWidth;
+    return stage.getBoundingClientRect().width - cardWidth;
   });
 }
 
@@ -347,73 +350,115 @@ async function recordStage(card: Locator) {
   };
 }
 
-// The Billing Toggle example has a size container that follows its card. While
+// Each of these examples has a size container that follows its card. While
 // Chrome sizes the rows of the row subgrid of the page shell, it lays out the
 // content again at other widths, so the query of the container flipped on each
 // of these layouts, and the nested grids of the card multiplied them. One
-// layout of a sidebar fold took about a second. The duration of a layout
-// depends on the runner, so this test checks what prevents the stall: at the
-// start of each frame of a fold, before its layout, the stage keeps the width
-// of its card in pixels, which follows the card from the frame before.
+// layout of a sidebar fold took up to 4 seconds, and the first layouts of the
+// page stalled the same way. The `id` is the id of the gallery tile.
 // https://issues.chromium.org/issues/578117951
-test("inline preview cards keep sidebar folds from stalling the layout", async ({
-  page,
-  q,
-}) => {
-  await page.setViewportSize({ width: 1440, height: 900 });
-  await gotoAndSettle(page, "/react/recipes/rolling-number/");
-  const navigationToggle = q.button("Toggle navigation");
-  const themeToggle = q.button("Theme", { exact: true });
-  const tile = q.region("Billing Toggle Without JavaScript", { exact: true });
-  const card = tile.locator("[data-preview-card]");
-  // The example gets a width in pixels, which must follow its tile. The tile
-  // has no resize handle, so the example fills it.
-  const expectExampleToFillTile = () =>
-    expect.poll(() => getViewportOverflow(card)).toBeCloseTo(0, 1);
-  await expectExampleToFillTile();
-  const fold = async (toggle: Locator, folded: () => Promise<void>) => {
-    const recording = await recordStage(card);
-    await toggle.click();
-    await folded();
-    await expectExampleToFillTile();
-    // The fold must resize the card while the recording runs, or the recording
-    // checks nothing. The observer reports a size only in the rendering steps
-    // of a frame, which can come after the checks above see the fold end.
-    const getResizes = async () => (await recording.read()).resizes;
-    await expect.poll(getResizes).toBeGreaterThan(0);
-    const { states } = await recording.stop();
-    expect(states).toBe("pixels");
-  };
-  // A closed sidebar leaves the accessibility tree when its fold ends, and an
-  // open one reaches its width.
-  await fold(navigationToggle, () => expect(q.navigation("Site")).toBeHidden());
-  await fold(navigationToggle, () =>
-    expect(q.navigation("Site").locator("..")).toHaveCSS("width", "256px"),
-  );
-  await fold(themeToggle, () =>
-    expect(q.complementary("Theme").locator("..")).toHaveCSS("width", "320px"),
-  );
-  await fold(themeToggle, () => expect(q.complementary("Theme")).toBeHidden());
-});
+// https://github.com/ariakit/ariakit/issues/8122
+const containerExamples = [
+  {
+    path: "/react/recipes/rolling-number/",
+    id: "billing-toggle",
+    title: "Billing Toggle Without JavaScript",
+  },
+  {
+    path: "/react/recipes/tooltip/",
+    id: "responsive",
+    title: "Collapsing Labels",
+  },
+  { path: "/react/recipes/text-field/", id: "horizontal", title: "Horizontal" },
+  {
+    path: "/react/recipes/carousel/",
+    id: "multiple-slides",
+    title: "Multiple Slides per View",
+  },
+];
+
+// The duration of a layout depends on the runner, so this test checks what
+// prevents the stall: at the start of each frame of a fold, before its layout,
+// the stage keeps the width of its card in pixels, which follows the card from
+// the frame before.
+for (const { path, title } of containerExamples) {
+  test(`inline preview cards keep sidebar folds from stalling the layout on ${path}`, async ({
+    page,
+    q,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await gotoAndSettle(page, path);
+    const navigationToggle = q.button("Toggle navigation");
+    const themeToggle = q.button("Theme", { exact: true });
+    const tile = q.region(title, { exact: true });
+    const card = tile.locator("[data-preview-card]");
+    // The stage of the example gets a width in pixels, which must follow its
+    // tile.
+    const expectStageToFillTile = () =>
+      expect.poll(() => getStageOverflow(card)).toBeCloseTo(0, 1);
+    await expectStageToFillTile();
+    const fold = async (toggle: Locator, folded: () => Promise<void>) => {
+      const recording = await recordStage(card);
+      await toggle.click();
+      await folded();
+      await expectStageToFillTile();
+      // The fold must resize the card while the recording runs, or the
+      // recording checks nothing. The observer reports a size only in the
+      // rendering steps of a frame, which can come after the checks above see
+      // the fold end.
+      const getResizes = async () => (await recording.read()).resizes;
+      await expect.poll(getResizes).toBeGreaterThan(0);
+      const { states } = await recording.stop();
+      expect(states).toBe("pixels");
+    };
+    // A closed sidebar leaves the accessibility tree when its fold ends, and an
+    // open one reaches its width.
+    await fold(navigationToggle, () =>
+      expect(q.navigation("Site")).toBeHidden(),
+    );
+    await fold(navigationToggle, () =>
+      expect(q.navigation("Site").locator("..")).toHaveCSS("width", "256px"),
+    );
+    await fold(themeToggle, () =>
+      expect(q.complementary("Theme").locator("..")).toHaveCSS(
+        "width",
+        "320px",
+      ),
+    );
+    await fold(themeToggle, () =>
+      expect(q.complementary("Theme")).toBeHidden(),
+    );
+  });
+}
 
 /**
- * Records the stage of the Billing Toggle example at the start of each frame,
- * before the layout of the frame, once the size container of the example has
- * parsed: `hidden`, with a width in `pixels`, or following the `shell`. Also
- * records the width of the stage in the first layout that shows it, and the
- * stage on each `astro:after-swap` event, or `none` on a page without it.
+ * Records the stage of the inline example in the gallery tile with the given id
+ * at the start of each frame, before the layout of the frame, once a size
+ * container of the example has parsed: `hidden`, with a width in `pixels`, or
+ * following the `shell`. Also records the width of the stage in the first
+ * layout that shows it, and the stage on each `astro:after-swap` event, or
+ * `none` on a page without it.
  */
-function recordBillingToggleStage(page: Page) {
-  return page.addInitScript(() => {
+function recordContainerStage(page: Page, id: string) {
+  return page.addInitScript((id) => {
     const data: Record<string, string> = {};
     const getStage = () =>
-      document.querySelector<HTMLElement>(
-        "#billing-toggle [data-preview-stage]",
-      );
+      document.querySelector<HTMLElement>(`[id="${id}"] [data-preview-stage]`);
     const getState = (stage: HTMLElement) => {
       if (stage.style.display === "none") return "hidden";
       if (stage.style.width.endsWith("px")) return "pixels";
       return "shell";
+    };
+    // A style component of the example can make the size container, so no
+    // class in the example names it. Computing these styles can lay out the
+    // page, but the stage is hidden when its size container parses.
+    const hasSizeContainer = (stage: HTMLElement) => {
+      for (const element of stage.querySelectorAll("*")) {
+        if (getComputedStyle(element).containerType.includes("size")) {
+          return true;
+        }
+      }
+      return false;
     };
     // The client router scrolls the next page before this event, and the scroll
     // lays out the example as it is then.
@@ -434,10 +479,7 @@ function recordBillingToggleStage(page: Page) {
       // asks for after the previous frame.
       requestAnimationFrame(record);
       const current = getStage();
-      if (
-        current !== stage &&
-        current?.querySelector("[class*='@container']")
-      ) {
+      if (current && current !== stage && hasSizeContainer(current)) {
         stage = current;
         states = [];
         delete data.stageFirstWidth;
@@ -460,20 +502,20 @@ function recordBillingToggleStage(page: Page) {
       }
     };
     requestAnimationFrame(record);
-  });
+  }, id);
 }
 
 /**
- * Expects the stage of the Billing Toggle example to have the width of its card
- * in pixels in its first layout, after the given states at the start of each
- * frame since the example parsed.
+ * Expects the stage of the inline example in the gallery tile with the given id
+ * to have the width of its card in pixels in its first layout, after the given
+ * states at the start of each frame since a size container of the example
+ * parsed.
  */
-async function expectBillingToggleWidth(page: Page, states: string) {
+async function expectStageWidth(page: Page, id: string, states: string) {
   const root = page.locator("html");
-  const card = page.locator("#billing-toggle [data-preview-card]");
+  const card = page.locator(`[id="${id}"] [data-preview-card]`);
   await expect(root).toHaveAttribute("data-stage-states", states);
-  // The tile has no resize handle, so the example fills it.
-  await expect.poll(() => getViewportOverflow(card)).toBeCloseTo(0, 1);
+  await expect.poll(() => getStageOverflow(card)).toBeCloseTo(0, 1);
   const stageWidth = await card
     .locator("[data-preview-stage]")
     .evaluate((element) => element.getBoundingClientRect().width);
@@ -482,23 +524,23 @@ async function expectBillingToggleWidth(page: Page, states: string) {
   expect(Number(firstWidth)).toBeCloseTo(stageWidth, 1);
 }
 
-// The Billing Toggle example has a size container that follows its card. Its
-// width in pixels came after the first layouts of the page, which stalled like
-// the sidebar folds above, for about half a second each before the first paint.
-// The duration of a layout depends on the runner, so these tests check what
+// The width in pixels of these examples came after the first layouts of the
+// page, which stalled like the sidebar folds above before the first paint. The
+// duration of a layout depends on the runner, so these tests check what
 // prevents the stall: no layout since the example parsed lays it out at the
 // width of the shell. A width from an observer comes after a layout and counts
 // as a layout shift, so the first layout that shows the example must also give
 // it the width of its card.
-// https://issues.chromium.org/issues/578117951
-test("inline preview cards give size containers their widths before the first layout", async ({
-  page,
-}) => {
-  await page.setViewportSize({ width: 1440, height: 900 });
-  await recordBillingToggleStage(page);
-  await gotoAndSettle(page, "/react/recipes/rolling-number/");
-  await expectBillingToggleWidth(page, "hidden pixels");
-});
+for (const { path, id } of containerExamples) {
+  test(`inline preview cards give size containers their widths before the first layout on ${path}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await recordContainerStage(page, id);
+    await gotoAndSettle(page, path);
+    await expectStageWidth(page, id, "hidden pixels");
+  });
+}
 
 // The client router swaps in the next page and scrolls it before the page
 // script hears of it. Back restores the place on the page, which takes a layout
@@ -508,14 +550,14 @@ test("inline preview cards give size containers their widths before the client r
   q,
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
-  await recordBillingToggleStage(page);
+  await recordContainerStage(page, "billing-toggle");
   await gotoAndSettle(page, "/react/recipes/avatar/");
   const root = page.locator("html");
   const navigation = query(q.navigation("Site"));
   await navigation.link("Rolling Number", { exact: true }).click();
   await expect(page).toHaveURL(/\/react\/recipes\/rolling-number\/$/);
   await expect(root).toHaveAttribute("data-stage-at-swap", "pixels");
-  await expectBillingToggleWidth(page, "pixels");
+  await expectStageWidth(page, "billing-toggle", "pixels");
 
   const tile = q.region("Billing Toggle Without JavaScript", { exact: true });
   await tile.scrollIntoViewIfNeeded();
@@ -528,7 +570,7 @@ test("inline preview cards give size containers their widths before the client r
   await expect(page).toHaveURL(/\/react\/recipes\/rolling-number\/$/);
   await expect(root).toHaveAttribute("data-stage-at-swap", "pixels");
   await expect.poll(getScrollY).toBeGreaterThan(0);
-  await expectBillingToggleWidth(page, "pixels");
+  await expectStageWidth(page, "billing-toggle", "pixels");
 });
 
 // A page without preview cards doesn't load their page script. After a reload
@@ -540,7 +582,7 @@ test("inline preview cards give size containers their widths when the client rou
   q,
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
-  await recordBillingToggleStage(page);
+  await recordContainerStage(page, "billing-toggle");
   await gotoAndSettle(page, "/react/recipes/rolling-number/");
   const root = page.locator("html");
   const tile = q.region("Billing Toggle Without JavaScript", { exact: true });
@@ -555,7 +597,7 @@ test("inline preview cards give size containers their widths when the client rou
   await expect(page).toHaveURL(/\/react\/recipes\/rolling-number\/$/);
   await expect(root).toHaveAttribute("data-stage-at-swap", "pixels");
   await expect.poll(getScrollY).toBeGreaterThan(0);
-  await expectBillingToggleWidth(page, "pixels");
+  await expectStageWidth(page, "billing-toggle", "pixels");
 });
 
 test("inline preview cards load the files of an example again after a reload", async ({
@@ -691,16 +733,17 @@ async function measureInViewport(viewport: Locator, element: Locator) {
   };
 }
 
-// The Collapsing Labels tile shares its row with the taller Collapsed Sidebar
-// tile. Its frame fills the tile below the bar, and its page centers the
-// example there, like an inline example in a tile of the same height.
+// The Tooltip tile is as tall as its column is wide, so its viewport is taller
+// than its minimum height. Its frame fills the tile below the bar, and its page
+// centers the example there, like an inline example in a tile of the same
+// height.
 test("preview card frames fill their tile, past the minimum height", async ({
   page,
   q,
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await gotoAndSettle(page, "/react/recipes/tooltip/");
-  const title = "Collapsing Labels";
+  const title = "Tooltip";
   const article = q.region(title, { exact: true });
   await article.scrollIntoViewIfNeeded();
   const iframe = await waitForShownFrame(page, title);
@@ -711,9 +754,10 @@ test("preview card frames fill their tile, past the minimum height", async ({
   expect(frame.top).toBeCloseTo(0, 0);
 });
 
-// While the Collapsing Labels page loads, its tile already grows to the taller
-// Collapsed Sidebar tile in its row. The loader shows where the page will
-// center the example, in the middle of the frame, which fills the tile.
+// While the Tooltip page loads, its tile is already as tall as its column is
+// wide, so its viewport is taller than its minimum height. The loader shows
+// where the page will center the example, in the middle of the frame, which
+// fills the tile.
 test("preview card frames show their loader where their page centers the example", async ({
   page,
   q,
@@ -721,12 +765,12 @@ test("preview card frames show their loader where their page centers the example
   await page.setViewportSize({ width: 1440, height: 900 });
   // Holding the document of the frame keeps the card loading.
   const { promise: released, resolve: release } = Promise.withResolvers();
-  await page.route("**/react/previews/tooltip/responsive/", async (route) => {
+  await page.route("**/react/previews/tooltip/", async (route) => {
     await released;
     await route.continue();
   });
   await page.goto("/react/recipes/tooltip/", { waitUntil: "commit" });
-  const title = "Collapsing Labels";
+  const title = "Tooltip";
   const article = q.region(title, { exact: true });
   await article.scrollIntoViewIfNeeded();
   const iframe = page.locator(`iframe[title="${title}"]`);

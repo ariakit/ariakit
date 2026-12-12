@@ -340,7 +340,7 @@ test("preview cards in a preview grid stop at the grid height for content that f
 }) => {
   await gotoAndSettle(page, "/react/recipes/tooltip/");
   // The frame loads lazily, as it comes near the viewport.
-  const title = "Collapsing Labels";
+  const title = "Tooltip";
   await page.locator(`iframe[title="${title}"]`).scrollIntoViewIfNeeded();
   const iframe = await waitForShownFrame(page, title);
   await loadInFrame(iframe, SIZE_PREVIEW);
@@ -360,7 +360,7 @@ test("preview card frames fit their viewport in a grid card shorter than its min
   // of the example. The tile keeps its own minimum height within that limit.
   await page.setViewportSize({ width: 1280, height: 320 });
   await gotoAndSettle(page, "/react/recipes/tooltip/");
-  const title = "Collapsing Labels";
+  const title = "Tooltip";
   await page.locator(`iframe[title="${title}"]`).scrollIntoViewIfNeeded();
   const iframe = await waitForShownFrame(page, title);
   await waitForFrameHydration(iframe);
@@ -446,7 +446,11 @@ test("preview card frames stay at the minimum height of their example", async ({
   page,
 }) => {
   await gotoAndSettle(page, "/react/recipes/tooltip/");
-  const iframe = page.locator('iframe[title="Collapsing Labels"]');
+  const iframe = await waitForShownFrame(page, "Tooltip");
+  // The page of this example opens its tooltip, so it doesn't fit its content.
+  // The frame loads a shorter page that does, and the card keeps the 16rem
+  // `minHeight` of the example.
+  await loadInFrame(iframe, "/react/previews/tooltip/responsive/");
   await waitForFrameHydration(iframe);
   // A tile is taller than `minHeight` in the metadata of this example, so the
   // tile drops its own minimum height.
