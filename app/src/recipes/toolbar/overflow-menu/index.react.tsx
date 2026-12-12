@@ -34,7 +34,7 @@ import {
   StrikethroughIcon,
   UnderlineIcon,
 } from "lucide-react";
-import type { RefObject } from "react";
+import type { ReactNode, RefObject } from "react";
 import { useLayoutEffect, useRef, useState } from "react";
 
 type ItemKind = "toggle" | "radio" | "action";
@@ -287,6 +287,14 @@ export default function Example() {
     setAlign("start");
   };
 
+  // Each mark wraps the text in its own element, as in rich text. The underline
+  // and line-through classes set the same property, so one element can't show
+  // both.
+  const markedText = marks.reduce<ReactNode>(
+    (text, mark) => <span className={markClasses[mark]}>{text}</span>,
+    <span>Launch notes.</span>,
+  );
+
   // Splits each group into the items that fit and the items that move to the
   // More menu, in order.
   const parts = groups.map((group, groupIndex) => {
@@ -423,11 +431,8 @@ export default function Example() {
           typeof align === "string" && alignClasses[align],
         )}
       >
-        <span className={cx(marks.map((mark) => markClasses[mark]))}>
-          Launch notes.
-        </span>{" "}
-        The beta opens to every team on Monday. Share the invite link with your
-        group.
+        {markedText} The beta opens to every team on Monday. Share the invite
+        link with your group.
       </p>
     </Frame>
   );

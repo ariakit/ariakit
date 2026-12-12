@@ -7,6 +7,20 @@ const getBox = async (element: Locator) => {
   return box;
 };
 
+// Each mark has its own element around the text, so the decoration lines come
+// from the text element and its ancestors.
+const getDecorationLines = (element: Locator) =>
+  element.evaluate((node) => {
+    const lines: string[] = [];
+    let current: Element | null = node;
+    while (current) {
+      const line = getComputedStyle(current).textDecorationLine;
+      if (line !== "none") lines.push(line);
+      current = current.parentElement;
+    }
+    return lines.sort().join(" ");
+  });
+
 // The editor frame resizes from its bottom end corner, as people drag it.
 async function dragCorner(page: Page, frame: Locator, distance: number) {
   const box = await getBox(frame);
@@ -73,8 +87,15 @@ withFramework(import.meta.dirname, async ({ test, query }) => {
     await test
       .expect(q.menuitemcheckbox("Strikethrough"))
       .toHaveAttribute("aria-checked", "true");
-    await test
-      .expect(q.text("Launch notes."))
-      .toHaveCSS("text-decoration-line", "line-through");
+    await test.expect
+      .poll(() => getDecorationLines(q.text("Launch notes.")))
+      .toBe("line-through");
+    await page.keyboard.press("Escape");
+    await test.expect(q.menu()).toHaveCount(0);
+    // The marks of the toolbar and the menu show together.
+    await query(toolbar).button("Underline").click();
+    await test.expect
+      .poll(() => getDecorationLines(q.text("Launch notes.")))
+      .toBe("line-through underline");
   });
 });

@@ -10,6 +10,20 @@ import {
 const getScale = (element: Locator) =>
   element.evaluate((node) => getComputedStyle(node).scale);
 
+// Each mark has its own element around the text, so the decoration lines come
+// from the text element and its ancestors.
+const getDecorationLines = (element: Locator) =>
+  element.evaluate((node) => {
+    const lines: string[] = [];
+    let current: Element | null = node;
+    while (current) {
+      const line = getComputedStyle(current).textDecorationLine;
+      if (line !== "none") lines.push(line);
+      current = current.parentElement;
+    }
+    return lines.sort().join(" ");
+  });
+
 withCaptures(import.meta.dirname, async ({ id, test }) => {
   test("moves through every item with the arrow keys", async ({ page, q }) => {
     await page.keyboard.press("Tab");
@@ -46,6 +60,17 @@ withCaptures(import.meta.dirname, async ({ id, test }) => {
     await test.expect(q.button("Block type: Paragraph")).not.toBeFocused();
     await page.keyboard.press("Tab");
     await test.expect(q.button("Block type: Paragraph")).toBeFocused();
+  });
+
+  test("draws the underline and the line-through together", async ({ q }) => {
+    await q.button("Underline").click();
+    await q.button("Strikethrough").click();
+    await test
+      .expect(q.button("Strikethrough"))
+      .toHaveAttribute("aria-pressed", "true");
+    await test.expect
+      .poll(() => getDecorationLines(q.text("Launch notes.")))
+      .toBe("line-through underline");
   });
 
   test("scales a pressed toggle but not a checked radio while pressed", async ({

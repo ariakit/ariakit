@@ -34,6 +34,7 @@ import {
   UnderlineIcon,
   Undo2Icon,
 } from "lucide-react";
+import type { ReactNode } from "react";
 import { useState } from "react";
 
 interface Mark {
@@ -89,9 +90,15 @@ export default function Example() {
       pressed ? [...current, value] : current.filter((mark) => mark !== value),
     );
   };
-  const markClasses = marks
+  // Each mark wraps the text in its own element, as in rich text. The underline
+  // and line-through classes set the same property, so one element can't show
+  // both.
+  const markedText = marks
     .filter((mark) => active.includes(mark.value))
-    .map((mark) => mark.className);
+    .reduce<ReactNode>(
+      (text, mark) => <span className={mark.className}>{text}</span>,
+      "Launch notes.",
+    );
   return (
     <Frame
       $border
@@ -223,9 +230,9 @@ export default function Example() {
             render={<span />}
             $layer="brand"
             $mix={20}
-            className={cx("rounded-sm", markClasses)}
+            className="rounded-sm"
           >
-            Launch notes.
+            {markedText}
           </Layer>{" "}
           The beta opens to every team on Monday. Share the invite link with
           your group, and file feedback in the tracker.
