@@ -128,12 +128,11 @@ const files = Object.entries(source.files).map(([name, file]) => ({
   import { setupPreviewCardBars } from "#app/lib/preview-card-bars.ts";
   import { setupPreviewCardLinks } from "#app/lib/preview-card-links.ts";
   import { setupPreviewFrames } from "#app/lib/preview-frames.ts";
-  import { setupPreviewInlineWidths } from "#app/lib/preview-inline-widths.ts";
 
   // The client router runs this script once, so the cards of each next page
   // need their own setup. The observers of the previous page stop first, so
   // they don't run for its removed elements. The links listen on the
-  // document, which stays.
+  // document, which stays. The layout sets up the widths of inline examples.
   function setupCards() {
     const stopFrames = setupPreviewFrames();
     const stopBars = setupPreviewCardBars();
