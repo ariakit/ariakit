@@ -3259,6 +3259,48 @@ export default function ButtonExamples() {
         <Button className="cursor-default">Keep the arrow</Button>
       </Example>
 
+      <Example
+        title="Pressed toggles"
+        description="Toggle buttons with aria-pressed and a pressed surface from $selectedInvert or $selectedLayer. A description inside follows the pressed surface, a badge keeps its fill, a disabled toggle fades the surface, and a bevel inverts its gradient."
+        code={`
+          <Button aria-pressed $selectedInvert>
+            <ButtonContent>
+              <ButtonLabel>Inbox</ButtonLabel>
+              <ButtonDescription>Unread first</ButtonDescription>
+            </ButtonContent>
+            <ButtonSlot $kind="box">
+              <Badge $kind="solid" $round>3</Badge>
+            </ButtonSlot>
+          </Button>
+          <Button aria-pressed $selectedLayer="brand">Brand</Button>
+          <Button aria-pressed disabled $selectedInvert>Disabled</Button>
+          <Button aria-pressed $kind="bevel" $selectedInvert>Bevel</Button>
+        `}
+      >
+        <div className="flex flex-wrap items-center gap-2">
+          <Button aria-pressed $selectedInvert>
+            <ButtonContent>
+              <ButtonLabel>Inbox</ButtonLabel>
+              <ButtonDescription>Unread first</ButtonDescription>
+            </ButtonContent>
+            <ButtonSlot $kind="box">
+              <Badge $kind="solid" $round>
+                3
+              </Badge>
+            </ButtonSlot>
+          </Button>
+          <Button aria-pressed $selectedLayer="brand">
+            Brand
+          </Button>
+          <Button aria-pressed disabled $selectedInvert>
+            Disabled
+          </Button>
+          <Button aria-pressed $kind="bevel" $selectedInvert>
+            Bevel
+          </Button>
+        </div>
+      </Example>
+
       {/*
         This box stays last. It's taller than the other boxes in its row and has
         a fractional height, so earlier in the grid it would move the boxes in

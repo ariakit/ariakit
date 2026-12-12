@@ -3,7 +3,6 @@ import type { Locator, Page } from "@playwright/test";
 import { expect } from "@playwright/test";
 import { test } from "#app/test-utils/fixtures.ts";
 import { flushFrames, gotoAndSettle } from "#app/test-utils/preview.ts";
-import { traceTimeline } from "#app/test-utils/trace.ts";
 import {
   getExampleBox,
   getPreviewViewport,
@@ -259,23 +258,6 @@ test("inline preview cards fit an expanded code block", async ({ page, q }) => {
 });
 
 /**
- * Runs an action while Chrome traces it and returns the duration of its longest
- * layout, in milliseconds.
- */
-async function getLongestLayout(page: Page, action: () => Promise<void>) {
-  const events = await traceTimeline(page, action);
-  let longest = 0;
-  for (const event of events) {
-    if (event.name !== "Layout") continue;
-    const duration = event.dur;
-    if (typeof duration !== "number") continue;
-    // Trace event durations are in microseconds.
-    longest = Math.max(longest, duration / 1000);
-  }
-  return longest;
-}
-
-/**
  * Returns how much wider the stage of the inline example in a card is than the
  * card, from one layout. The stage holds the example viewport and its resize
  * handle. A card that renders its example in a frame has no inline viewport.
@@ -291,23 +273,114 @@ function getStageOverflow(card: Locator) {
   });
 }
 
+interface StageRecording {
+  /**
+   * The states of the stage at the start of each frame, without repeats:
+   * `pixels` with the last width of its card in pixels, `stale` with another
+   * width in pixels, `shell` without a width in pixels, so that it follows the
+   * layouts of the page shell, `hidden`, or `none` when the card has no stage.
+   */
+  states: string;
+  /** How many times the width of the card changed. */
+  resizes: number;
+}
+
+/**
+ * Records the stage of the inline example in a card at the start of each frame,
+ * before the layout of the frame, from the first frame after the call. The
+ * width of the card comes from a ResizeObserver, like the width that the page
+ * gives the stage, so the recording takes no layout of its own.
+ */
+async function recordStage(card: Locator) {
+  const recorder = await card.evaluateHandle(async (card) => {
+    const stage = card.querySelector<HTMLElement>(
+      ":scope > [data-preview-stage]",
+    );
+    const states: string[] = [];
+    let cardWidth: number | undefined;
+    let resizes = 0;
+    let frame = 0;
+    const getState = () => {
+      if (!stage) return "none";
+      if (cardWidth == null) return "none";
+      if (stage.style.display === "none") return "hidden";
+      if (!stage.style.width.endsWith("px")) return "shell";
+      // Chrome keeps six significant digits of a length in a style.
+      const width = Number.parseFloat(stage.style.width);
+      if (Math.abs(width - cardWidth) < 0.01) return "pixels";
+      return "stale";
+    };
+    const record = () => {
+      // This callback comes before the animation frame callbacks that the page
+      // asks for after the previous frame.
+      frame = requestAnimationFrame(record);
+      const state = getState();
+      if (states.at(-1) === state) return;
+      states.push(state);
+    };
+    const { promise: observed, resolve } = Promise.withResolvers<void>();
+    // The page observes the card too, and its observer sets the width of the
+    // stage in the same step as this one, after the layout of each frame.
+    const observer = new ResizeObserver(([entry]) => {
+      const width = entry?.contentBoxSize[0]?.inlineSize;
+      if (width == null) return;
+      if (cardWidth == null) {
+        frame = requestAnimationFrame(record);
+        resolve();
+      } else if (width !== cardWidth) {
+        resizes++;
+      }
+      cardWidth = width;
+    });
+    observer.observe(card);
+    await observed;
+    const read = (): StageRecording => ({ states: states.join(" "), resizes });
+    return {
+      read,
+      stop: () => {
+        cancelAnimationFrame(frame);
+        observer.disconnect();
+        return read();
+      },
+    };
+  });
+  return {
+    read: () => recorder.evaluate((recorder) => recorder.read()),
+    stop: () => recorder.evaluate((recorder) => recorder.stop()),
+  };
+}
+
 // Each of these examples has a size container that follows its card. While
 // Chrome sizes the rows of the row subgrid of the page shell, it lays out the
 // content again at other widths, so the query of the container flipped on each
 // of these layouts, and the nested grids of the card multiplied them. One
-// layout of a sidebar fold took up to 4 seconds.
+// layout of a sidebar fold took up to 4 seconds, and the first layouts of the
+// page stalled the same way. The `id` is the id of the gallery tile.
 // https://issues.chromium.org/issues/578117951
 // https://github.com/ariakit/ariakit/issues/8122
 const containerExamples = [
   {
     path: "/react/recipes/rolling-number/",
+    id: "billing-toggle",
     title: "Billing Toggle Without JavaScript",
   },
-  { path: "/react/recipes/tooltip/", title: "Collapsing Labels" },
-  { path: "/react/recipes/text-field/", title: "Horizontal" },
-  { path: "/react/recipes/carousel/", title: "Multiple Slides per View" },
+  {
+    path: "/react/recipes/tooltip/",
+    id: "responsive",
+    title: "Collapsing Labels",
+  },
+  { path: "/react/recipes/text-field/", id: "horizontal", title: "Horizontal" },
+  {
+    path: "/react/recipes/carousel/",
+    id: "multiple-slides",
+    title: "Multiple Slides per View",
+  },
 ];
 
+// The duration of a layout depends on the runner, so this test checks what
+// prevents the stall: at the start of each frame of a fold, before its layout,
+// the stage keeps the width of its card in pixels, which follows the card from
+// the frame before.
 for (const { path, title } of containerExamples) {
   test(`inline preview cards keep sidebar folds from stalling the layout on ${path}`, async ({
     page,
@@ -324,31 +397,208 @@ for (const { path, title } of containerExamples) {
     const expectStageToFillTile = () =>
       expect.poll(() => getStageOverflow(card)).toBeCloseTo(0, 1);
     await expectStageToFillTile();
-    const longestLayout = await getLongestLayout(page, async () => {
-      // A closed sidebar leaves the accessibility tree when its fold ends, and
-      // an open one reaches its width.
-      await navigationToggle.click();
-      await expect(q.navigation("Site")).toBeHidden();
+    const fold = async (toggle: Locator, folded: () => Promise<void>) => {
+      const recording = await recordStage(card);
+      await toggle.click();
+      await folded();
       await expectStageToFillTile();
-      await navigationToggle.click();
-      await expect(q.navigation("Site").locator("..")).toHaveCSS(
-        "width",
-        "256px",
-      );
-      await expectStageToFillTile();
-      await themeToggle.click();
-      await expect(q.complementary("Theme").locator("..")).toHaveCSS(
+      // The fold must resize the card while the recording runs, or the
+      // recording checks nothing. The observer reports a size only in the
+      // rendering steps of a frame, which can come after the checks above see
+      // the fold end.
+      const getResizes = async () => (await recording.read()).resizes;
+      await expect.poll(getResizes).toBeGreaterThan(0);
+      const { states } = await recording.stop();
+      expect(states).toBe("pixels");
+    };
+    // A closed sidebar leaves the accessibility tree when its fold ends, and an
+    // open one reaches its width.
+    await fold(navigationToggle, () =>
+      expect(q.navigation("Site")).toBeHidden(),
+    );
+    await fold(navigationToggle, () =>
+      expect(q.navigation("Site").locator("..")).toHaveCSS("width", "256px"),
+    );
+    await fold(themeToggle, () =>
+      expect(q.complementary("Theme").locator("..")).toHaveCSS(
         "width",
         "320px",
-      );
-      await expectStageToFillTile();
-      await themeToggle.click();
-      await expect(q.complementary("Theme")).toBeHidden();
-      await expectStageToFillTile();
-    });
-    expect(longestLayout).toBeLessThan(200);
+      ),
+    );
+    await fold(themeToggle, () =>
+      expect(q.complementary("Theme")).toBeHidden(),
+    );
   });
 }
+
+/**
+ * Records the stage of the inline example in the gallery tile with the given id
+ * at the start of each frame, before the layout of the frame, once a size
+ * container of the example has parsed: `hidden`, with a width in `pixels`, or
+ * following the `shell`. Also records the width of the stage in the first
+ * layout that shows it, and the stage on each `astro:after-swap` event, or
+ * `none` on a page without it.
+ */
+function recordContainerStage(page: Page, id: string) {
+  return page.addInitScript((id) => {
+    const data: Record<string, string> = {};
+    const getStage = () =>
+      document.querySelector<HTMLElement>(`[id="${id}"] [data-preview-stage]`);
+    const getState = (stage: HTMLElement) => {
+      if (stage.style.display === "none") return "hidden";
+      if (stage.style.width.endsWith("px")) return "pixels";
+      return "shell";
+    };
+    // A style component of the example can make the size container, so no
+    // class in the example names it. Computing these styles can lay out the
+    // page, but the stage is hidden when its size container parses.
+    const hasSizeContainer = (stage: HTMLElement) => {
+      for (const element of stage.querySelectorAll("*")) {
+        if (getComputedStyle(element).containerType.includes("size")) {
+          return true;
+        }
+      }
+      return false;
+    };
+    // The client router scrolls the next page before this event, and the scroll
+    // lays out the example as it is then.
+    document.addEventListener("astro:after-swap", () => {
+      const stage = getStage();
+      data.stageAtSwap = stage ? getState(stage) : "none";
+    });
+    let stage: HTMLElement | null = null;
+    let states: string[] = [];
+    const observer = new ResizeObserver(([entry]) => {
+      const width = entry?.contentBoxSize[0]?.inlineSize;
+      if (!width) return;
+      data.stageFirstWidth = String(width);
+      observer.disconnect();
+    });
+    const record = () => {
+      // This callback comes before the animation frame callbacks that the page
+      // asks for after the previous frame.
+      requestAnimationFrame(record);
+      const current = getStage();
+      if (current && current !== stage && hasSizeContainer(current)) {
+        stage = current;
+        states = [];
+        delete data.stageFirstWidth;
+        observer.disconnect();
+        observer.observe(stage);
+      }
+      if (stage) {
+        const state = getState(stage);
+        if (states.at(-1) !== state) {
+          states.push(state);
+        }
+        data.stageStates = states.join(" ");
+      }
+      // The client router replaces the attributes of the root element, so
+      // they're written again. The script runs before the root parses.
+      const root = document.documentElement;
+      for (const [key, value] of Object.entries(data)) {
+        if (root.dataset[key] === value) continue;
+        root.dataset[key] = value;
+      }
+    };
+    requestAnimationFrame(record);
+  }, id);
+}
+
+/**
+ * Expects the stage of the inline example in the gallery tile with the given id
+ * to have the width of its card in pixels in its first layout, after the given
+ * states at the start of each frame since a size container of the example
+ * parsed.
+ */
+async function expectStageWidth(page: Page, id: string, states: string) {
+  const root = page.locator("html");
+  const card = page.locator(`[id="${id}"] [data-preview-card]`);
+  await expect(root).toHaveAttribute("data-stage-states", states);
+  await expect.poll(() => getStageOverflow(card)).toBeCloseTo(0, 1);
+  const stageWidth = await card
+    .locator("[data-preview-stage]")
+    .evaluate((element) => element.getBoundingClientRect().width);
+  await expect(root).toHaveAttribute("data-stage-first-width", /\d/);
+  const firstWidth = await root.getAttribute("data-stage-first-width");
+  expect(Number(firstWidth)).toBeCloseTo(stageWidth, 1);
+}
+
+// The width in pixels of these examples came after the first layouts of the
+// page, which stalled like the sidebar folds above before the first paint. The
+// duration of a layout depends on the runner, so these tests check what
+// prevents the stall: no layout since the example parsed lays it out at the
+// width of the shell. A width from an observer comes after a layout and counts
+// as a layout shift, so the first layout that shows the example must also give
+// it the width of its card.
+for (const { path, id } of containerExamples) {
+  test(`inline preview cards give size containers their widths before the first layout on ${path}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await recordContainerStage(page, id);
+    await gotoAndSettle(page, path);
+    await expectStageWidth(page, id, "hidden pixels");
+  });
+}
+
+// The client router swaps in the next page and scrolls it before the page
+// script hears of it. Back restores the place on the page, which takes a layout
+// of the page, unlike a scroll to the top.
+test("inline preview cards give size containers their widths before the client router lays out the page", async ({
+  page,
+  q,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await recordContainerStage(page, "billing-toggle");
+  await gotoAndSettle(page, "/react/recipes/avatar/");
+  const root = page.locator("html");
+  const navigation = query(q.navigation("Site"));
+  await navigation.link("Rolling Number", { exact: true }).click();
+  await expect(page).toHaveURL(/\/react\/recipes\/rolling-number\/$/);
+  await expect(root).toHaveAttribute("data-stage-at-swap", "pixels");
+  await expectStageWidth(page, "billing-toggle", "pixels");
+
+  const tile = q.region("Billing Toggle Without JavaScript", { exact: true });
+  await tile.scrollIntoViewIfNeeded();
+  const getScrollY = () => page.evaluate(() => window.scrollY);
+  await expect.poll(getScrollY).toBeGreaterThan(0);
+  await navigation.link("Avatar", { exact: true }).click();
+  await expect(page).toHaveURL(/\/react\/recipes\/avatar\/$/);
+  await expect(root).toHaveAttribute("data-stage-at-swap", "none");
+  await page.goBack();
+  await expect(page).toHaveURL(/\/react\/recipes\/rolling-number\/$/);
+  await expect(root).toHaveAttribute("data-stage-at-swap", "pixels");
+  await expect.poll(getScrollY).toBeGreaterThan(0);
+  await expectStageWidth(page, "billing-toggle", "pixels");
+});
+
+// A page without preview cards doesn't load their page script. After a reload
+// of the home page, Back takes the client router to a page with cards and to
+// its place on that page, before the page script of the cards runs.
+// https://github.com/ariakit/ariakit/pull/8791#discussion_r4899621098
+test("inline preview cards give size containers their widths when the client router comes from a page without cards", async ({
+  page,
+  q,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await recordContainerStage(page, "billing-toggle");
+  await gotoAndSettle(page, "/react/recipes/rolling-number/");
+  const root = page.locator("html");
+  const tile = q.region("Billing Toggle Without JavaScript", { exact: true });
+  await tile.scrollIntoViewIfNeeded();
+  const getScrollY = () => page.evaluate(() => window.scrollY);
+  await expect.poll(getScrollY).toBeGreaterThan(0);
+  await q.link("Ariakit", { exact: true }).click();
+  await expect(page).toHaveURL((url) => url.pathname === "/");
+  await page.reload();
+  await expect(root).not.toHaveAttribute("data-stage-at-swap");
+  await page.goBack();
+  await expect(page).toHaveURL(/\/react\/recipes\/rolling-number\/$/);
+  await expect(root).toHaveAttribute("data-stage-at-swap", "pixels");
+  await expect.poll(getScrollY).toBeGreaterThan(0);
+  await expectStageWidth(page, "billing-toggle", "pixels");
+});
 
 test("inline preview cards load the files of an example again after a reload", async ({
   page,

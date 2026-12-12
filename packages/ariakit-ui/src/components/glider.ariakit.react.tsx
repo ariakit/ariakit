@@ -26,10 +26,11 @@ const selectedSelector = `:is(${[
   ":checked",
   "label:has(input:checked)",
   '[aria-checked="true"]',
+  '[aria-pressed="true"]',
   '[aria-selected="true"]',
   '[data-selected="true"]',
   '[aria-current]:not([aria-current=""], [aria-current="false"])',
-].join(",")})`;
+].join(",")}):not(:where([data-selected="false"]))`;
 
 const disabledSelector =
   ':is(:disabled, [aria-disabled="true"], label:has(input:disabled))';
@@ -39,6 +40,7 @@ const offQuery = "(forced-colors: active), (prefers-reduced-motion: reduce)";
 
 const stateAttributes = [
   "aria-checked",
+  "aria-pressed",
   "aria-selected",
   "aria-current",
   "data-selected",

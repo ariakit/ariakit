@@ -679,6 +679,17 @@ test("gallery tiles fill their row and scroll with it", async ({ page, q }) => {
     });
   const article = q.region("Paragraph Lines", { exact: true });
   await waitForArticle(article);
+  const viewport = await getPreviewViewport(article);
+  // The status reports the load before the text replaces the placeholders row
+  // by row, and the text takes more lines, so the row grows after the status.
+  // It stops once the article tile fits on the screen and its example scrolls.
+  await expect
+    .poll(() =>
+      viewport.evaluate(
+        (element) => element.scrollHeight > element.clientHeight,
+      ),
+    )
+    .toBe(true);
 
   const articleCard = await getRect(getCard("Paragraph Lines"));
   const thumbnailsCard = await getRect(getCard("Static Shapes"));
@@ -963,6 +974,30 @@ test("inline previews keep their padding around an example taller than the card"
   });
   const end = await getExampleBox(viewport);
   expect(end.bottom).toBeCloseTo(padding, 0);
+});
+
+// The inline examples hide until their cards have widths, and only the Billing
+// Toggle example has a size container, which keeps its width in pixels. The
+// others follow their cards in CSS again, which spares a layout on each frame
+// of a resize. Firefox reports the cards to their observer before their first
+// frame callback, so they need another report to be checked.
+test("inline previews keep widths in pixels only for size containers", async ({
+  page,
+  q,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await gotoAndSettle(page, "/react/recipes/rolling-number/");
+  await expect(q.region("Billing Toggle Without JavaScript")).toBeVisible();
+  const getStyledStages = () =>
+    page.evaluate(() => {
+      const stages = document.querySelectorAll<HTMLElement>(
+        "[data-preview-stage]",
+      );
+      return Array.from(stages)
+        .filter((stage) => stage.style.width || stage.style.display)
+        .map((stage) => stage.closest("section")?.id);
+    });
+  await expect.poll(getStyledStages).toEqual(["billing-toggle"]);
 });
 
 test("inline previews stay active when focus falls back to the page", async ({

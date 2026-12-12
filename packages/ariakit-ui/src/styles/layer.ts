@@ -17,6 +17,13 @@ const DEFAULT_FADE_AMOUNT = 50;
 const DEFAULT_CONTRAST_AMOUNT = 30;
 
 /**
+ * The lightness of an inverted layer: a push far past the lightness range,
+ * which the minimum and the maximum then bound. `$selectedInvert` of the
+ * selected style recipe uses the same values.
+ */
+export const INVERT_LIGHTNESS = { push: 20, min: 23, max: 96 } as const;
+
+/**
  * Checks whether `$layer` supplies a color rather than a boolean or
  * `"transparent"`.
  */
@@ -367,15 +374,15 @@ export const layer = cv({
       return defaultValue;
     },
     $lightnessPush(defaultValue, variants) {
-      if (variants.$invert) return 20;
+      if (variants.$invert) return INVERT_LIGHTNESS.push;
       return defaultValue;
     },
     $lightnessMin(defaultValue, variants) {
-      if (variants.$invert) return 23;
+      if (variants.$invert) return INVERT_LIGHTNESS.min;
       return defaultValue;
     },
     $lightnessMax(defaultValue, variants) {
-      if (variants.$invert) return 96;
+      if (variants.$invert) return INVERT_LIGHTNESS.max;
       return defaultValue;
     },
   },
