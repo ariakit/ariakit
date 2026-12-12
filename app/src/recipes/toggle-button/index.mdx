@@ -1,0 +1,26 @@
+---
+title: Toggle Button
+category: forms
+icon: toggle-right
+---
+
+## Overview
+
+These examples build toggle buttons with the Ariakit UI `Button` component. A toggle button turns a setting on and off, such as the shuffle of a music player, and tells its state with `aria-pressed`.
+
+The gallery starts with toggles whose pressed state inverts the surface. Then it shows the same toggles with a pressed state in the brand color.
+
+## Components
+
+`Button` has no pressed look of its own, so a toggle sets a variant that paints one. These variants apply while the button is pressed, checked, selected, or current:
+
+- `$selectedInvert` inverts the surface, like `$invert` of a layer. A pressed button is dark on a light page and light on a dark one.
+- `$selectedLayer` sets the color of the surface, such as `$selectedLayer="brand"`. `true` takes the color of the surface around the button. With `$selectedInvert`, the color of `$selectedLayer` inverts.
+
+Both variants paint the button while it is pressed, also when it is transparent at rest, and the hover state still shows on it. A press still scales the button, because a press turns it off. In forced colors mode, a pressed button takes the system highlight colors.
+
+## Accessibility
+
+Keep the name of a toggle button the same in both states, such as Shuffle, and set `aria-pressed` to `true` or `false`. A screen reader then reads the name with the state. A name that changes with the state, such as Shuffle on and Shuffle off, gives a screen reader two states to read.
+
+WCAG asks for a contrast of at least 3:1 between the pressed surface and the surface around it, so that the state shows without color alone. The inverted surface has more than 16:1 on the page canvas in both color schemes. A color from `$selectedLayer` can have less, so check it in both color schemes.

@@ -197,12 +197,22 @@ export function getScaledStyleClass({
   };
 }
 
+const LIGHTNESS_STYLE_MULTIPLIER = `calc(${LIGHTNESS_MULTIPLIER} * var(--layer-lightness-multiplier, 1))`;
+
 export function getLightnessStyleClass(params: GetScaledStyleClassParams) {
   return getScaledStyleClass({
     defaultValue: 1,
-    multiplier: `calc(${LIGHTNESS_MULTIPLIER} * var(--layer-lightness-multiplier, 1))`,
+    multiplier: LIGHTNESS_STYLE_MULTIPLIER,
     ...params,
   });
+}
+
+/**
+ * Converts a lightness step to CSS, like the value that
+ * `getLightnessStyleClass` writes.
+ */
+export function getLightnessStyleValue(value: StyleValue) {
+  return getScaledStyleValue(value, { multiplier: LIGHTNESS_STYLE_MULTIPLIER });
 }
 
 export function getChromaStyleClass(params: GetScaledStyleClassParams) {

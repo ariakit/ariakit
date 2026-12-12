@@ -1,0 +1,4 @@
+{
+  "title": "Colored Pressed State",
+  "description": "The same Shuffle and Repeat toggles with $selectedLayer=\"brand\" in place of $selectedInvert, so a pressed button takes the brand color. Use it when the pressed state needs a color, such as the brand or a status color, rather than the neutral inverted surface of the baseline Toggle Button."
+}

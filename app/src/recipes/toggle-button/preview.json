@@ -1,0 +1,4 @@
+{
+  "title": "Toggle Button",
+  "description": "Two Button toggles, Shuffle and Repeat, that keep their names and tell their state with aria-pressed. $selectedInvert inverts the surface of a pressed button, dark on a light page and light on a dark one, and the hover state still shows on it. Use it as the baseline for a button that turns a setting on and off."
+}

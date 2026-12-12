@@ -1095,10 +1095,12 @@ export interface TabRowButtonProps
 }
 
 /**
- * Renders a button in a `TabRow` that looks like a tab that is not selected. It
- * is not a tab: the Tab key reaches it, and screen readers announce a button.
- * Give it the same `$kind` as the tabs. An icon goes in a `TabSlot`, and an
- * icon-only button needs an `aria-label`.
+ * Renders a button in a `TabRow` that looks like a tab that is not selected,
+ * also while pressed, so a toggle doesn't look like a second selected tab. The
+ * selected variants, such as `$selectedInvert`, don't apply to it. It is not a
+ * tab: the Tab key reaches it, and screen readers announce a button. Give it
+ * the same `$kind` as the tabs. An icon goes in a `TabSlot`, and an icon-only
+ * button needs an `aria-label`.
  * @example
  * <TabRow>
  *   <TabList aria-label="Files">
@@ -1114,7 +1116,12 @@ export function TabRowButton({ separator, ...props }: TabRowButtonProps) {
   return prependOptionalSeparator(
     TabSeparator,
     separator,
-    <ak.Button {...tabRowButton.jsx(variantProps)} {...rest} />,
+    // A pressed toggle would take the look of a selected tab.
+    <ak.Button
+      data-selected="false"
+      {...tabRowButton.jsx(variantProps)}
+      {...rest}
+    />,
   );
 }
 

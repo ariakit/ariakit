@@ -230,4 +230,26 @@ withCaptures(import.meta.dirname, async ({ query, test }) => {
       });
     });
   });
+
+  // Forced colors replace a pressed surface with the canvas color, so the
+  // system highlight colors mark a pressed toggle.
+  test("paints pressed toggles with the highlight colors in forced colors @visual", async ({
+    page,
+    q,
+    visual,
+  }) => {
+    await page.emulateMedia({ forcedColors: "active" });
+    await forEachColorSchemeOf(
+      page,
+      ["Pressed toggles"],
+      async (colorScheme) => {
+        await captureInView({
+          visual,
+          box: q.article("Pressed toggles"),
+          colorScheme,
+          item: "ariakit-ui-button/forced-colors/pressed-toggles",
+        });
+      },
+    );
+  });
 });
