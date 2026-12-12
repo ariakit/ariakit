@@ -3,6 +3,7 @@ import type { Locator, Page } from "@playwright/test";
 import { expect } from "@playwright/test";
 import { test } from "#app/test-utils/fixtures.ts";
 import { flushFrames, gotoAndSettle } from "#app/test-utils/preview.ts";
+import { traceTimeline } from "#app/test-utils/trace.ts";
 import {
   getExampleBox,
   getPreviewViewport,
@@ -255,6 +256,82 @@ test("inline preview cards fit an expanded code block", async ({ page, q }) => {
   // The example scrolls in the card, so the button only shows in full when the
   // expanded block fits in the card.
   await expect(card.button("Show fewer lines")).toBeInViewport({ ratio: 1 });
+});
+
+/**
+ * Runs an action while Chrome traces it and returns the duration of its longest
+ * layout, in milliseconds.
+ */
+async function getLongestLayout(page: Page, action: () => Promise<void>) {
+  const events = await traceTimeline(page, action);
+  let longest = 0;
+  for (const event of events) {
+    if (event.name !== "Layout") continue;
+    const duration = event.dur;
+    if (typeof duration !== "number") continue;
+    // Trace event durations are in microseconds.
+    longest = Math.max(longest, duration / 1000);
+  }
+  return longest;
+}
+
+/**
+ * Returns how much wider the example viewport of a card is than the card, from
+ * one layout.
+ */
+function getViewportOverflow(card: Locator) {
+  return card.evaluate((element) => {
+    const viewport = element.querySelector("[data-preview-inline]");
+    if (!viewport) return Number.NaN;
+    const cardWidth = element.getBoundingClientRect().width;
+    return viewport.getBoundingClientRect().width - cardWidth;
+  });
+}
+
+// The Billing Toggle example has a size container that follows its card. While
+// Chrome sizes the rows of the row subgrid of the page shell, it lays out the
+// content again at other widths, so the query of the container flipped on each
+// of these layouts, and the nested grids of the card multiplied them. One
+// layout of a sidebar fold took about a second.
+// https://issues.chromium.org/issues/578117951
+test("inline preview cards keep sidebar folds from stalling the layout", async ({
+  page,
+  q,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await gotoAndSettle(page, "/react/recipes/rolling-number/");
+  const navigationToggle = q.button("Toggle navigation");
+  const themeToggle = q.button("Theme", { exact: true });
+  const tile = q.region("Billing Toggle Without JavaScript", { exact: true });
+  const card = tile.locator("[data-preview-card]");
+  // The example gets a width in pixels, which must follow its tile. The tile
+  // has no resize handle, so the example fills it.
+  const expectExampleToFillTile = () =>
+    expect.poll(() => getViewportOverflow(card)).toBeCloseTo(0, 1);
+  await expectExampleToFillTile();
+  const longestLayout = await getLongestLayout(page, async () => {
+    // A closed sidebar leaves the accessibility tree when its fold ends, and an
+    // open one reaches its width.
+    await navigationToggle.click();
+    await expect(q.navigation("Site")).toBeHidden();
+    await expectExampleToFillTile();
+    await navigationToggle.click();
+    await expect(q.navigation("Site").locator("..")).toHaveCSS(
+      "width",
+      "256px",
+    );
+    await expectExampleToFillTile();
+    await themeToggle.click();
+    await expect(q.complementary("Theme").locator("..")).toHaveCSS(
+      "width",
+      "320px",
+    );
+    await expectExampleToFillTile();
+    await themeToggle.click();
+    await expect(q.complementary("Theme")).toBeHidden();
+    await expectExampleToFillTile();
+  });
+  expect(longestLayout).toBeLessThan(200);
 });
 
 test("inline preview cards load the files of an example again after a reload", async ({
