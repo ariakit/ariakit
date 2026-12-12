@@ -26,6 +26,9 @@ export const selectedHoverClass =
  * an edge marks its state.
  */
 const selectedFillClass = cx(
+  // A control group reads this class to skip the forced colors edge that it
+  // gives a selected control, because the highlight already marks it.
+  "ui-selected-fill",
   "ui-selected:ui-disabled:ak-layer-fade-80",
   // Stays a class to come after the classes of a caller, so that the forced
   // colors rules still apply. Without it, the browser draws a canvas plate
