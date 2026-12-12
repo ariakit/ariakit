@@ -7,6 +7,7 @@
  *
  * SPDX-License-Identifier: UNLICENSED
  */
+import * as ak from "@ariakit/react";
 import { FloatingFrame } from "@ariakit/ui/components/floating-frame.ariakit.react";
 import {
   Toolbar,
@@ -97,7 +98,7 @@ function FormattingToolbar(props: ToolbarProps) {
 function CanvasTools(props: ToolbarProps) {
   return (
     <FloatingFrame $p={1}>
-      <Toolbar orientation="vertical" {...props}>
+      <Toolbar {...props}>
         <ToolbarRadioGroup aria-label="Tool" defaultValue="move">
           <ToolbarRadio value="move" aria-label="Move">
             <ToolbarSlot>
@@ -184,7 +185,7 @@ export default function ToolbarExamples() {
       </Example>
       <Example
         title="Vertical"
-        description="With orientation vertical, the items stack, the Up and Down arrow keys move between them, and a separator is a short horizontal line with the same space above and below it."
+        description="With orientation vertical, the items stack, the Up and Down arrow keys move between them, and a separator is a short horizontal line with the same space above and below it. A ToolbarProvider with the vertical orientation does the same without the prop."
         code={`
           <FloatingFrame $p={1}>
             <Toolbar aria-label="Canvas" orientation="vertical">
@@ -196,8 +197,16 @@ export default function ToolbarExamples() {
         `}
       >
         {sizes.map((size) => (
-          <CanvasTools key={size} aria-label={`Canvas ${size}`} $size={size} />
+          <CanvasTools
+            key={size}
+            aria-label={`Canvas ${size}`}
+            orientation="vertical"
+            $size={size}
+          />
         ))}
+        <ak.ToolbarProvider orientation="vertical">
+          <CanvasTools aria-label="Canvas from a provider" />
+        </ak.ToolbarProvider>
       </Example>
       <Example
         title="On looks"

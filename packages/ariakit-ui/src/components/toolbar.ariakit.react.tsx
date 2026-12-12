@@ -14,13 +14,34 @@ import {
 export interface ToolbarProps
   extends ak.ToolbarProps, VariantProps<typeof toolbar> {}
 
+interface ToolbarRootProps extends ak.RoleProps {
+  variantProps: VariantProps<typeof toolbar>;
+}
+
+function ToolbarRoot({ variantProps, style, ...props }: ToolbarRootProps) {
+  // ak.Toolbar sets aria-orientation from the orientation of its own store,
+  // which the prop, a store, or a ToolbarProvider can set.
+  const vertical = props["aria-orientation"] === "vertical";
+  const $layout = variantProps.$layout ?? (vertical ? "vertical" : undefined);
+  const recipeProps = toolbar.jsx({ ...variantProps, $layout });
+  // ak.Toolbar can add a style of its own, such as pointer-events while it is
+  // disabled, which must not replace the style of the recipe.
+  return (
+    <ak.Role
+      {...recipeProps}
+      {...props}
+      style={{ ...recipeProps.style, ...style }}
+    />
+  );
+}
+
 /**
  * A row of controls with one Tab stop, where the arrow keys move between the
  * items. It is flush by default, so its items line up with the content around
  * it. `$border`, or `$layer` with `$darken`, gives it a surface. `$size` sets
  * the size of the items. With `orientation="vertical"`, the items stack and the
- * Up and Down arrow keys move between them. `$layout="vertical"` sets the same
- * orientation.
+ * Up and Down arrow keys move between them. `$layout="vertical"`, or a store or
+ * `ToolbarProvider` with the vertical orientation, does the same.
  * @example
  * <Toolbar aria-label="Formatting">
  *   <ToolbarToggle aria-label="Bold">
@@ -34,18 +55,14 @@ export interface ToolbarProps
  */
 export function Toolbar({ orientation, ...props }: ToolbarProps) {
   const [variantProps, rest] = splitProps(props, toolbar);
-  const { $layout } = variantProps;
   return (
     <ak.Toolbar
       orientation={
-        orientation ?? ($layout === "vertical" ? "vertical" : undefined)
+        orientation ??
+        (variantProps.$layout === "vertical" ? "vertical" : undefined)
       }
-      {...toolbar.jsx({
-        ...variantProps,
-        $layout:
-          $layout ?? (orientation === "vertical" ? "vertical" : undefined),
-      })}
       {...rest}
+      render={<ToolbarRoot variantProps={variantProps} render={props.render} />}
     />
   );
 }

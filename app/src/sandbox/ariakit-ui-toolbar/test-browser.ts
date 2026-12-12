@@ -88,6 +88,25 @@ withCaptures(import.meta.dirname, async ({ test, query }) => {
       .toHaveAttribute("aria-checked", "false");
   });
 
+  test("stacks the items when a provider sets the vertical orientation", async ({
+    page,
+    q,
+  }) => {
+    const toolbar = q.toolbar("Canvas from a provider");
+    const hand = query(toolbar).radio("Hand");
+    const zoomIn = query(toolbar).button("Zoom in");
+    // Zoom in is outside the radio group, so only the toolbar layout puts it
+    // under Hand.
+    const handEdges = await getEdges(hand, true);
+    const zoomInEdges = await getEdges(zoomIn, true);
+    test.expect(zoomInEdges.start).toBeGreaterThan(handEdges.end);
+    const separator = await query(toolbar).separator().boundingBox();
+    test.expect(separator?.height).toBe(1);
+    await hand.focus();
+    await page.keyboard.press("ArrowDown");
+    await test.expect(zoomIn).toBeFocused();
+  });
+
   test("page @visual", async ({ page, visual }) => {
     await forEachColorScheme(page, (colorScheme) =>
       capturePage({
