@@ -26,4 +26,16 @@ withFramework(import.meta.dirname, async ({ test }) => {
     await q.button("Send").click();
     await test.expect(q.listitem()).toContainText("Hello");
   });
+
+  test("keeps the lines of a message from Shift+Enter", async ({ page, q }) => {
+    await q.textbox("Message").click();
+    await page.keyboard.type("Hello");
+    await page.keyboard.press("Shift+Enter");
+    await page.keyboard.type("world");
+    await page.keyboard.press("Enter");
+    // The rendered text, unlike the text content, shows the line break.
+    await test.expect
+      .poll(() => q.listitem().innerText())
+      .toContain("Hello\nworld");
+  });
 });

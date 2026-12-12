@@ -76,7 +76,8 @@ export default function Example() {
             $p={3}
             className="grid max-w-[80%] gap-1 text-sm"
           >
-            <span>{message.text}</span>
+            {/* The lines from Shift+Enter stay in the message. */}
+            <span className="whitespace-pre-wrap">{message.text}</span>
             <span className="ak-ink-70 text-xs">{message.details}</span>
           </Frame>
         ))}
