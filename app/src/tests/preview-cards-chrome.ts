@@ -334,6 +334,141 @@ test("inline preview cards keep sidebar folds from stalling the layout", async (
   expect(longestLayout).toBeLessThan(200);
 });
 
+/**
+ * Records the stage of the Billing Toggle example at the start of each frame,
+ * before the layout of the frame, once the size container of the example has
+ * parsed: `hidden`, with a width in `pixels`, or following the `shell`. Also
+ * records the width of the stage in the first layout that shows it, and the
+ * stage on each `astro:after-swap` event, or `none` on a page without it.
+ */
+function recordBillingToggleStage(page: Page) {
+  return page.addInitScript(() => {
+    const data: Record<string, string> = {};
+    const getStage = () =>
+      document.querySelector<HTMLElement>(
+        "#billing-toggle [data-preview-stage]",
+      );
+    const getState = (stage: HTMLElement) => {
+      if (stage.style.display === "none") return "hidden";
+      if (stage.style.width.endsWith("px")) return "pixels";
+      return "shell";
+    };
+    // The client router scrolls the next page before this event, and the scroll
+    // lays out the example as it is then.
+    document.addEventListener("astro:after-swap", () => {
+      const stage = getStage();
+      data.stageAtSwap = stage ? getState(stage) : "none";
+    });
+    let stage: HTMLElement | null = null;
+    let states: string[] = [];
+    const observer = new ResizeObserver(([entry]) => {
+      const width = entry?.contentBoxSize[0]?.inlineSize;
+      if (!width) return;
+      data.stageFirstWidth = String(width);
+      observer.disconnect();
+    });
+    const record = () => {
+      // This callback comes before the animation frame callbacks that the page
+      // asks for after the previous frame.
+      requestAnimationFrame(record);
+      const current = getStage();
+      if (
+        current !== stage &&
+        current?.querySelector("[class*='@container']")
+      ) {
+        stage = current;
+        states = [];
+        delete data.stageFirstWidth;
+        observer.disconnect();
+        observer.observe(stage);
+      }
+      if (stage) {
+        const state = getState(stage);
+        if (states.at(-1) !== state) {
+          states.push(state);
+        }
+        data.stageStates = states.join(" ");
+      }
+      // The client router replaces the attributes of the root element, so
+      // they're written again. The script runs before the root parses.
+      const root = document.documentElement;
+      for (const [key, value] of Object.entries(data)) {
+        if (root.dataset[key] === value) continue;
+        root.dataset[key] = value;
+      }
+    };
+    requestAnimationFrame(record);
+  });
+}
+
+/**
+ * Expects the stage of the Billing Toggle example to have the width of its card
+ * in pixels in its first layout, after the given states at the start of each
+ * frame since the example parsed.
+ */
+async function expectBillingToggleWidth(page: Page, states: string) {
+  const root = page.locator("html");
+  const card = page.locator("#billing-toggle [data-preview-card]");
+  await expect(root).toHaveAttribute("data-stage-states", states);
+  // The tile has no resize handle, so the example fills it.
+  await expect.poll(() => getViewportOverflow(card)).toBeCloseTo(0, 1);
+  const stageWidth = await card
+    .locator("[data-preview-stage]")
+    .evaluate((element) => element.getBoundingClientRect().width);
+  await expect(root).toHaveAttribute("data-stage-first-width", /\d/);
+  const firstWidth = await root.getAttribute("data-stage-first-width");
+  expect(Number(firstWidth)).toBeCloseTo(stageWidth, 1);
+}
+
+// The Billing Toggle example has a size container that follows its card. Its
+// width in pixels came after the first layouts of the page, which stalled like
+// the sidebar folds above, for about half a second each before the first paint.
+// The duration of a layout depends on the runner, so these tests check what
+// prevents the stall: no layout since the example parsed lays it out at the
+// width of the shell. A width from an observer comes after a layout and counts
+// as a layout shift, so the first layout that shows the example must also give
+// it the width of its card.
+// https://issues.chromium.org/issues/578117951
+test("inline preview cards give size containers their widths before the first layout", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await recordBillingToggleStage(page);
+  await gotoAndSettle(page, "/react/recipes/rolling-number/");
+  await expectBillingToggleWidth(page, "hidden pixels");
+});
+
+// The client router swaps in the next page and scrolls it before the page
+// script hears of it. Back restores the place on the page, which takes a layout
+// of the page, unlike a scroll to the top.
+test("inline preview cards give size containers their widths before the client router lays out the page", async ({
+  page,
+  q,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await recordBillingToggleStage(page);
+  await gotoAndSettle(page, "/react/recipes/avatar/");
+  const root = page.locator("html");
+  const navigation = query(q.navigation("Site"));
+  await navigation.link("Rolling Number", { exact: true }).click();
+  await expect(page).toHaveURL(/\/react\/recipes\/rolling-number\/$/);
+  await expect(root).toHaveAttribute("data-stage-at-swap", "pixels");
+  await expectBillingToggleWidth(page, "pixels");
+
+  const tile = q.region("Billing Toggle Without JavaScript", { exact: true });
+  await tile.scrollIntoViewIfNeeded();
+  const getScrollY = () => page.evaluate(() => window.scrollY);
+  await expect.poll(getScrollY).toBeGreaterThan(0);
+  await navigation.link("Avatar", { exact: true }).click();
+  await expect(page).toHaveURL(/\/react\/recipes\/avatar\/$/);
+  await expect(root).toHaveAttribute("data-stage-at-swap", "none");
+  await page.goBack();
+  await expect(page).toHaveURL(/\/react\/recipes\/rolling-number\/$/);
+  await expect(root).toHaveAttribute("data-stage-at-swap", "pixels");
+  await expect.poll(getScrollY).toBeGreaterThan(0);
+  await expectBillingToggleWidth(page, "pixels");
+});
+
 test("inline preview cards load the files of an example again after a reload", async ({
   page,
   q,

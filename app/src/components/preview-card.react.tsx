@@ -1070,11 +1070,11 @@ function PreviewCardStage({
   return (
     <div
       ref={stageRef}
-      // For an inline example with a size container, a page script sets the
-      // width of the card on the stage in pixels, so the example's width
-      // doesn't follow each layout of the page shell. The script can set it
-      // before the card hydrates, so hydration ignores that difference. See
-      // preview-inline-widths.ts.
+      // For an inline example with a size container, a script sets the width of
+      // the card on the stage in pixels, so the example's width doesn't follow
+      // each layout of the page shell. The script sets it while the page
+      // parses, before the card hydrates, so hydration ignores that difference.
+      // See preview-inline-widths.ts.
       data-preview-stage
       suppressHydrationWarning
       // The rows pass a limited window height down to the viewport.
