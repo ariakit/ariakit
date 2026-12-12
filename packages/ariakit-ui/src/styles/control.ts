@@ -662,10 +662,13 @@ export const controlGroup = cv({
     "ui-control-group",
     // Forced colors remove the selected surface, which may be the only mark of
     // the checked control, so it keeps an edge. A control with an edge keeps
-    // its own width.
+    // its own width. A selected fill paints the system highlight instead, and
+    // gives a disabled control its own edge, so it gets no edge here, which
+    // would make it larger than the other controls. The `:where()` keeps the
+    // specificity of the rule for the other controls.
     // Stays a class to come after the classes of a caller, so that the forced
     // colors rule still applies.
-    "[&>.ui-control]:ui-selected:forced-colors:ak-frame-border-[length:max(1px,var(--border-width,1px))]",
+    "[&>.ui-control:not(:where(.ui-selected-fill))]:ui-selected:forced-colors:ak-frame-border-[length:max(1px,var(--border-width,1px))]",
   ],
   variants: {
     /**
