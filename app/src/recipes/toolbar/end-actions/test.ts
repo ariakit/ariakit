@@ -1,4 +1,4 @@
-import { click, focus, press, q, type } from "@ariakit/test";
+import { click, focus, press, q, sleep, type } from "@ariakit/test";
 import { expect, test } from "vitest";
 
 test("keeps Send in the arrow key order while it's disabled", async () => {
@@ -28,4 +28,29 @@ test("sends the message with Enter", async () => {
   await type("Hello");
   await press.Enter();
   expect(q.listitem()).toHaveTextContent("HelloAuto");
+});
+
+test("doesn't send while an input method confirms the text", async () => {
+  await click(q.textbox("Message"));
+  await type("Hello");
+  await press.down.Enter(q.textbox("Message"), { isComposing: true });
+  expect(q.listitem.all()).toHaveLength(0);
+  expect(q.textbox("Message")).toHaveValue("Hello");
+});
+
+test("doesn't send on the confirming Enter from Safari", async () => {
+  await click(q.textbox("Message"));
+  await type("Hello");
+  // Safari can send the Enter that confirms the text after the composition
+  // ends, with the keyCode 229 of an input method.
+  const event = new KeyboardEvent("keydown", {
+    bubbles: true,
+    cancelable: true,
+    key: "Enter",
+  });
+  Object.defineProperty(event, "keyCode", { get: () => 229 });
+  q.textbox("Message").dispatchEvent(event);
+  await sleep();
+  expect(q.listitem.all()).toHaveLength(0);
+  expect(q.textbox("Message")).toHaveValue("Hello");
 });

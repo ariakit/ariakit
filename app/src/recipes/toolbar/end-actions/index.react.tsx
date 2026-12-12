@@ -51,10 +51,14 @@ export default function Example() {
     setFiles([]);
   };
 
-  // Enter sends, and Shift+Enter adds a line.
+  // Enter sends, and Shift+Enter adds a line. An Enter that confirms the text
+  // of an input method doesn't send.
   const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
     if (event.key !== "Enter") return;
     if (event.shiftKey) return;
+    if (event.nativeEvent.isComposing) return;
+    // Safari can send the confirming Enter after the composition ends.
+    if (event.keyCode === 229) return;
     event.preventDefault();
     send();
   };
