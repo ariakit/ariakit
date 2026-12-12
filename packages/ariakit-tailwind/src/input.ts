@@ -3576,7 +3576,13 @@ utility(
         vars.frameParentRadiusContext,
         declaredRadius,
       );
-      const parentPadding = inherit(vars.frameParentPaddingContext, "0px");
+      // A top-level frame has no parent edge, so its margin is no distance, and
+      // it keeps its declared radius. Without a parent, the fallback cancels
+      // the margin in the distance below, which costs nested frames nothing.
+      const parentPadding = inherit(
+        vars.frameParentPaddingContext,
+        fn.neg(vars.frameMargin),
+      );
       const parentBorder = inherit(vars.frameParentBorderContext, "0px");
       const parentBorderingBorder = inherit(
         vars.frameParentBorderingBorderContext,
