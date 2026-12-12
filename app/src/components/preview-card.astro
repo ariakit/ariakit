@@ -142,23 +142,7 @@ const files = Object.entries(source.files).map(([name, file]) => ({
     };
   }
   let stopCards = setupCards();
-  let stopInlineWidths = setupPreviewInlineWidths();
   setupPreviewCardLinks();
-  // The client router scrolls the next page before astro:after-swap, such as
-  // to the place that Back restores, and the scroll lays out the page. So the
-  // inline examples get their widths in the swap, before that layout.
-  document.addEventListener("astro:before-swap", (event) => {
-    // Astro doesn't type its events on the document. The check doesn't use
-    // the class of the event, which another bundle can have its own copy of.
-    if (!("swap" in event)) return;
-    const { swap } = event;
-    if (typeof swap !== "function") return;
-    event.swap = () => {
-      swap();
-      stopInlineWidths();
-      stopInlineWidths = setupPreviewInlineWidths({ beforeLayout: true });
-    };
-  });
   document.addEventListener("astro:after-swap", () => {
     stopCards();
     stopCards = setupCards();
