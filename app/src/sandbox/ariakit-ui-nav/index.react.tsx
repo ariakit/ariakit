@@ -1525,6 +1525,39 @@ export default function NavExamples() {
       </Example>
 
       <Example
+        title="Covering card in a padded split section"
+        description="A split section padded more than the radius of its rows, with a covering card at the end of its body. The card reaches the edges of the body and follows the bottom corners of the section."
+        code={`
+          <Nav>
+            <NavDisclosure $split $p={5} button="Team">
+              <NavList>
+                <NavLink>Members</NavLink>
+              </NavList>
+              <Frame $cover $layer="brand" $p={3}>Invite your team</Frame>
+            </NavDisclosure>
+          </Nav>
+        `}
+      >
+        <Nav aria-label="Covering card in a padded section" className="w-full">
+          <NavDisclosure
+            defaultOpen
+            $split
+            $p={5}
+            button={{ children: "Team" }}
+          >
+            <NavList>
+              <NavLink href="#team-members" onClick={preventNavigation}>
+                Members
+              </NavLink>
+            </NavList>
+            <Frame $cover $layer="brand" $p={3}>
+              Invite your team
+            </Frame>
+          </NavDisclosure>
+        </Nav>
+      </Example>
+
+      <Example
         title="Empty, false, and unknown current values"
         description="Idle links carry an empty or false aria-current, which does not count as current, and the current link carries a token ARIA does not list, which does. The rows, the bar, and the guide line follow only the current link. Click a link to move it. With the current link in the section, close the section to leave no current row in view."
         code={`

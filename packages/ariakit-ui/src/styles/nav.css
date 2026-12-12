@@ -764,6 +764,11 @@
 }
 
 @utility ui-nav-disclosure-content-body {
+  /* Compensate for body padding and border so the concentric radius of
+     nested rows matches the radius of the section rows. Unlike ak-frame-inner,
+     this also adds them to a row radius at or below zero, where a split inset
+     is larger than the section radius, so the body keeps the section corners. */
+  --nav-body-radius: calc(var(--nav-body-row-radius,var(--disclosure-radius)) + var(--ak-frame-padding) + var(--ak-frame-border));
   /* The concentric radius reaches the row radius only while the body padding
      is at most that radius, so rows with an automatic radius declare it. A
      split inset can be larger than the radius, so it stops at zero. */

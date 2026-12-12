@@ -830,11 +830,8 @@ export const navDisclosureContentBody = cv({
   // top-level rows. Caller padding preserves the start indent.
   defaultVariants: {
     $layer: "transparent",
-    // The body adds its padding and border to the radius of its rows, so the
-    // concentric radius of nested rows matches the radius of the section rows.
     $forceRounded: true,
-    $rounded: "var(--nav-body-row-radius, var(--disclosure-radius))",
-    $innerRounded: true,
+    $rounded: "var(--nav-body-radius)",
     $p: "var(--nav-body-inset, 0px)",
   },
 });
