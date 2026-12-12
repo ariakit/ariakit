@@ -1,5 +1,9 @@
 # @ariakit/solid
 
+## 0.2.12
+
+- Updated dependencies: `@ariakit/solid-components@0.1.12`
+
 ## 0.2.11
 
 - Updated dependencies: `@ariakit/solid-components@0.1.11`
