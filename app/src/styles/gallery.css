@@ -9,9 +9,10 @@
 
 /* The gallery of a recipe or a component page: tiles in a grid, with lines of
    1px between them and no gaps, across the whole width of main. The layout
-   places each tile for each column count at build time, and container queries
-   pick the count, so the gallery and its tile map in the table of contents need
-   no script. See gallery-tiles.ts and the columns at the end of this file. */
+   places each tile for each column count at build time, and the width of the
+   shell and its open sidebars pick the count, so the gallery and its tile map
+   in the table of contents need no script. See gallery-tiles.ts and the
+   columns at the end of this file. */
 
 /* -------------------------------------------------------------------------- */
 /* Grid                                                                       */
@@ -21,13 +22,8 @@
    that inherits restyles all of the content of each tile, which takes about
    100ms in Chrome each time the column count changes, such as during the fold
    of a sidebar. The few children that read these values inherit them
-   explicitly. */
-@property --tile-cols {
-  syntax: "<integer>";
-  inherits: false;
-  initial-value: 1;
-}
-
+   explicitly, and the count itself stops at the content of each tile. See the
+   columns at the end of this file. */
 @property --tile-span {
   syntax: "<integer>";
   inherits: false;
@@ -51,7 +47,6 @@
   --tile-edge: var(--ak-edge);
   /* The surface of the handle bar while it's in use. */
   --tile-push: color-mix(in oklab, var(--ak-text) 7%, var(--ak-layer));
-  --tile-cols: 1;
   /* The top bar of a tile: its buttons and the space around them. */
   --tile-bar-height: 2.875rem;
   /* The tallest that a tile gets without its content: a card fits on the
@@ -65,7 +60,7 @@
   --tile-stage-min-height: calc(
     min(28rem, var(--preview-card-max-height, 28rem)) - var(--tile-bar-height)
   );
-  grid-template-columns: repeat(var(--tile-cols), minmax(0, 1fr));
+  grid-template-columns: repeat(var(--tile-count), minmax(0, 1fr));
   gap: 1px;
   position: relative;
   isolation: isolate;
@@ -262,9 +257,8 @@
    share one short height. A cell shows the number of its tile, and its title
    stays for assistive technology. */
 [data-tile-map] {
-  --tile-cols: 1;
   display: grid;
-  grid-template-columns: repeat(var(--tile-cols), minmax(0, 1fr));
+  grid-template-columns: repeat(var(--tile-count), minmax(0, 1fr));
   gap: 1px;
   padding: 0;
   /* The rows sit the padding of the table of contents from the start line and
@@ -358,228 +352,194 @@
    container, which stalls the layout in Chrome for seconds.
    https://issues.chromium.org/issues/578117951
 
-   The sidebar around the table of contents takes the column count too, as a
-   value that inherits and that nothing reads. The map is in the panel of the
-   sidebar, a size container whose size stays the same, and Chrome doesn't
-   evaluate the queries of the map again when only the shell resizes. It does
-   when a value that the map inherits changes. The table of contents is short,
-   so the restyle is fast there.
+   The body of main and the sidebar around the table of contents are parts of
+   the shell, which tells them whether its first start sidebar, the site
+   navigation, is open and shows. They count the columns for both states and
+   take the count of the current one. A :has() that reads the navigation from
+   the elements after it, such as
+   `.ui-shell-sidebar:has(> #app-navigation[data-open]) ~ .ui-shell-main`,
+   anchors on the sidebars, and Chrome invalidates such an anchor with one set
+   for every :has() that isn't last in its selector, which restyles all of it.
+   Each sidebar that opened or closed, and each new current link of the table
+   of contents, restyled the other sidebars. Container units in place of the
+   queries would lay out the shell again for each frame of a fold around it. */
 
-   The cells of the tile map in the row of the current cell light up with it:
-   a cell k places before or after the current cell shares its row when the
-   later of the two starts in a column after k. */
+/* The counts with the site navigation open and closed, and whether a column is
+   wider than 32rem then, where a tile is 32rem tall instead, so wide columns
+   don't make tall empty tiles. */
+@property --tile-count-open {
+  syntax: "<integer>";
+  inherits: false;
+  initial-value: 1;
+}
 
-/* With the site navigation closed, main is the shell less the table of
-   contents from 72rem. */
+@property --tile-count-closed {
+  syntax: "<integer>";
+  inherits: false;
+  initial-value: 1;
+}
 
-@container shell (56.125rem <= width < 72rem) or (72.125rem <= width < 100.1875rem) {
-  .ui-shell-sidebar:has(> #app-navigation:not([data-open]))
-    ~ :is(.ui-shell-main, .ui-shell-sidebar)
-    :is(.preview-grid, [data-tile-map]) {
-    --tile-cols: 2;
+@property --tile-wide-open {
+  syntax: "<integer>";
+  inherits: false;
+  initial-value: 0;
+}
 
-    & > section {
-      --tile-span: var(--tile-span-2);
-    }
+@property --tile-wide-closed {
+  syntax: "<integer>";
+  inherits: false;
+  initial-value: 0;
+}
 
-    & > li > .ui-toc-link {
-      --tile-span: var(--tile-span-2);
-      --tile-column: var(--tile-column-2);
-    }
+/* The current count, and whether the columns are wide, inherit to the tiles
+   and to the cells of the map. As integers, they change only when the count
+   does, so a sidebar that opens or closes restyles them only then. */
+@property --tile-count {
+  syntax: "<integer>";
+  inherits: true;
+  initial-value: 1;
+}
 
-    & > li:has(> [aria-current="location"]) + li > [data-tile-columns~="2-2"],
-    & > li:has(+ li > [aria-current="location"][data-tile-columns~="2-2"]) > .ui-toc-link {
-      @apply ak-state-push-(--selected-push);
-      color: var(--ak-text);
-    }
+@property --tile-wide {
+  syntax: "<integer>";
+  inherits: true;
+  initial-value: 0;
+}
+
+.ui-shell-main-body:has(> [data-tile-band]),
+.ui-shell-sidebar:has(> [data-tile-gallery]) {
+  --tile-count: calc(
+    var(--tile-count-open) * var(--shell-start-1-open) *
+      var(--shell-start-1-fit) +
+      var(--tile-count-closed) *
+      (1 - var(--shell-start-1-open) * var(--shell-start-1-fit))
+  );
+
+  /* With the site navigation closed, main is the shell less the table of
+     contents from 72rem. */
+  @container shell (56.125rem <= width < 72rem) or (72.125rem <= width < 100.1875rem) {
+    --tile-count-closed: 2;
   }
 
-  .ui-shell-sidebar:has(> #app-navigation:not([data-open]))
-    ~ .ui-shell-sidebar:has(> [data-tile-gallery]) {
-    --tile-map-refresh: 2;
+  @container shell (100.1875rem <= width < 128.25rem) {
+    --tile-count-closed: 3;
+  }
+
+  @container shell (width >= 128.25rem) {
+    --tile-count-closed: 4;
+  }
+
+  /* With the site navigation open, main is 16rem narrower, from 48rem, where
+     the navigation shows. */
+  @container shell (88.125rem <= width < 116.1875rem) {
+    --tile-count-open: 2;
+  }
+
+  @container shell (116.1875rem <= width < 144.25rem) {
+    --tile-count-open: 3;
+  }
+
+  @container shell (width >= 144.25rem) {
+    --tile-count-open: 4;
   }
 }
 
-@container shell (100.1875rem <= width < 128.25rem) {
-  .ui-shell-sidebar:has(> #app-navigation:not([data-open]))
-    ~ :is(.ui-shell-main, .ui-shell-sidebar)
-    :is(.preview-grid, [data-tile-map]) {
-    --tile-cols: 3;
+/* Only the tiles read whether the columns are wide. In the sidebar, a new
+   value would restyle all of the table of contents. Below 48rem, where the
+   navigation doesn't show, main is the shell. */
+.ui-shell-main-body:has(> [data-tile-band]) {
+  --tile-wide: calc(
+    var(--tile-wide-open) * var(--shell-start-1-open) *
+      var(--shell-start-1-fit) +
+      var(--tile-wide-closed) *
+      (1 - var(--shell-start-1-open) * var(--shell-start-1-fit))
+  );
 
-    & > section {
-      --tile-span: var(--tile-span-3);
-    }
-
-    & > li > .ui-toc-link {
-      --tile-span: var(--tile-span-3);
-      --tile-column: var(--tile-column-3);
-    }
-
-    & > li:has(> [aria-current="location"]) + li > :is([data-tile-columns~="3-2"], [data-tile-columns~="3-3"]),
-    & > li:has(+ li > [aria-current="location"]:is([data-tile-columns~="3-2"], [data-tile-columns~="3-3"])) > .ui-toc-link,
-    & > li:has(> [aria-current="location"]) + li + li > [data-tile-columns~="3-3"],
-    & > li:has(+ li + li > [aria-current="location"][data-tile-columns~="3-3"]) > .ui-toc-link {
-      @apply ak-state-push-(--selected-push);
-      color: var(--ak-text);
-    }
+  @container shell (32.0625rem < width < 48rem) or (48rem <= width < 56.125rem) or (64.125rem < width < 72.125rem) or (80.125rem < width < 100.1875rem) or (112.1875rem < width < 128.25rem) or (width > 144.25rem) {
+    --tile-wide-closed: 1;
   }
 
-  .ui-shell-sidebar:has(> #app-navigation:not([data-open]))
-    ~ .ui-shell-sidebar:has(> [data-tile-gallery]) {
-    --tile-map-refresh: 3;
+  @container shell (32.0625rem < width < 48rem) or (48.0625rem < width < 88.125rem) or (96.125rem < width < 116.1875rem) or (128.1875rem < width < 144.25rem) or (width > 160.25rem) {
+    --tile-wide-open: 1;
   }
 }
 
-@container shell (width >= 128.25rem) {
-  .ui-shell-sidebar:has(> #app-navigation:not([data-open]))
-    ~ :is(.ui-shell-main, .ui-shell-sidebar)
-    :is(.preview-grid, [data-tile-map]) {
-    --tile-cols: 4;
-
-    & > section {
-      --tile-span: var(--tile-span-4);
-    }
-
-    & > li > .ui-toc-link {
-      --tile-span: var(--tile-span-4);
-      --tile-column: var(--tile-column-4);
-    }
-
-    & > li:has(> [aria-current="location"]) + li > :is([data-tile-columns~="4-2"], [data-tile-columns~="4-3"], [data-tile-columns~="4-4"]),
-    & > li:has(+ li > [aria-current="location"]:is([data-tile-columns~="4-2"], [data-tile-columns~="4-3"], [data-tile-columns~="4-4"])) > .ui-toc-link,
-    & > li:has(> [aria-current="location"]) + li + li > :is([data-tile-columns~="4-3"], [data-tile-columns~="4-4"]),
-    & > li:has(+ li + li > [aria-current="location"]:is([data-tile-columns~="4-3"], [data-tile-columns~="4-4"])) > .ui-toc-link,
-    & > li:has(> [aria-current="location"]) + li + li + li > [data-tile-columns~="4-4"],
-    & > li:has(+ li + li + li > [aria-current="location"][data-tile-columns~="4-4"]) > .ui-toc-link {
-      @apply ak-state-push-(--selected-push);
-      color: var(--ak-text);
-    }
-  }
-
-  .ui-shell-sidebar:has(> #app-navigation:not([data-open]))
-    ~ .ui-shell-sidebar:has(> [data-tile-gallery]) {
-    --tile-map-refresh: 4;
-  }
+/* The values stop at the content of each tile and at the parts of the body of
+   main around the gallery, which a new count would otherwise restyle. */
+.ui-shell-main-body > :not([data-tile-band]),
+.preview-grid > * > * {
+  --tile-count: initial;
+  --tile-wide: initial;
 }
 
-/* With the site navigation open, main is 16rem narrower, from 48rem, where
-   the navigation shows. */
-
-@container shell (88.125rem <= width < 116.1875rem) {
-  .ui-shell-sidebar:has(> #app-navigation[data-open])
-    ~ :is(.ui-shell-main, .ui-shell-sidebar)
-    :is(.preview-grid, [data-tile-map]) {
-    --tile-cols: 2;
-
-    & > section {
-      --tile-span: var(--tile-span-2);
-    }
-
-    & > li > .ui-toc-link {
-      --tile-span: var(--tile-span-2);
-      --tile-column: var(--tile-column-2);
-    }
-
-    & > li:has(> [aria-current="location"]) + li > [data-tile-columns~="2-2"],
-    & > li:has(+ li > [aria-current="location"][data-tile-columns~="2-2"]) > .ui-toc-link {
-      @apply ak-state-push-(--selected-push);
-      color: var(--ak-text);
-    }
-  }
-
-  .ui-shell-sidebar:has(> #app-navigation[data-open])
-    ~ .ui-shell-sidebar:has(> [data-tile-gallery]) {
-    --tile-map-refresh: 2;
-  }
+/* The layout places each tile, and its cell in the map, for each count. The
+   place of the current count follows the count that the tile or the cell
+   inherits. A style query on its parent would not: Chrome keeps an old result
+   in a panel that shows in the same frame as a new count, which then spans
+   cells past the columns of the map. */
+.preview-grid > section,
+[data-tile-map] > li > .ui-toc-link {
+  --tile-span: calc(
+    max(0, 1 - (var(--tile-count) - 1) * (var(--tile-count) - 1)) +
+      var(--tile-span-2, 1) * max(0, 1 - (var(--tile-count) - 2) * (var(--tile-count) - 2)) +
+      var(--tile-span-3, 1) * max(0, 1 - (var(--tile-count) - 3) * (var(--tile-count) - 3)) +
+      var(--tile-span-4, 1) * max(0, 1 - (var(--tile-count) - 4) * (var(--tile-count) - 4))
+  );
 }
 
-@container shell (116.1875rem <= width < 144.25rem) {
-  .ui-shell-sidebar:has(> #app-navigation[data-open])
-    ~ :is(.ui-shell-main, .ui-shell-sidebar)
-    :is(.preview-grid, [data-tile-map]) {
-    --tile-cols: 3;
-
-    & > section {
-      --tile-span: var(--tile-span-3);
-    }
-
-    & > li > .ui-toc-link {
-      --tile-span: var(--tile-span-3);
-      --tile-column: var(--tile-column-3);
-    }
-
-    & > li:has(> [aria-current="location"]) + li > :is([data-tile-columns~="3-2"], [data-tile-columns~="3-3"]),
-    & > li:has(+ li > [aria-current="location"]:is([data-tile-columns~="3-2"], [data-tile-columns~="3-3"])) > .ui-toc-link,
-    & > li:has(> [aria-current="location"]) + li + li > [data-tile-columns~="3-3"],
-    & > li:has(+ li + li > [aria-current="location"][data-tile-columns~="3-3"]) > .ui-toc-link {
-      @apply ak-state-push-(--selected-push);
-      color: var(--ak-text);
-    }
-  }
-
-  .ui-shell-sidebar:has(> #app-navigation[data-open])
-    ~ .ui-shell-sidebar:has(> [data-tile-gallery]) {
-    --tile-map-refresh: 3;
-  }
+[data-tile-map] > li > .ui-toc-link {
+  --tile-column: calc(
+    max(0, 1 - (var(--tile-count) - 1) * (var(--tile-count) - 1)) +
+      var(--tile-column-2, 1) * max(0, 1 - (var(--tile-count) - 2) * (var(--tile-count) - 2)) +
+      var(--tile-column-3, 1) * max(0, 1 - (var(--tile-count) - 3) * (var(--tile-count) - 3)) +
+      var(--tile-column-4, 1) * max(0, 1 - (var(--tile-count) - 4) * (var(--tile-count) - 4))
+  );
 }
 
-@container shell (width >= 144.25rem) {
-  .ui-shell-sidebar:has(> #app-navigation[data-open])
-    ~ :is(.ui-shell-main, .ui-shell-sidebar)
-    :is(.preview-grid, [data-tile-map]) {
-    --tile-cols: 4;
-
-    & > section {
-      --tile-span: var(--tile-span-4);
-    }
-
-    & > li > .ui-toc-link {
-      --tile-span: var(--tile-span-4);
-      --tile-column: var(--tile-column-4);
-    }
-
-    & > li:has(> [aria-current="location"]) + li > :is([data-tile-columns~="4-2"], [data-tile-columns~="4-3"], [data-tile-columns~="4-4"]),
-    & > li:has(+ li > [aria-current="location"]:is([data-tile-columns~="4-2"], [data-tile-columns~="4-3"], [data-tile-columns~="4-4"])) > .ui-toc-link,
-    & > li:has(> [aria-current="location"]) + li + li > :is([data-tile-columns~="4-3"], [data-tile-columns~="4-4"]),
-    & > li:has(+ li + li > [aria-current="location"]:is([data-tile-columns~="4-3"], [data-tile-columns~="4-4"])) > .ui-toc-link,
-    & > li:has(> [aria-current="location"]) + li + li + li > [data-tile-columns~="4-4"],
-    & > li:has(+ li + li + li > [aria-current="location"][data-tile-columns~="4-4"]) > .ui-toc-link {
-      @apply ak-state-push-(--selected-push);
-      color: var(--ak-text);
-    }
-  }
-
-  .ui-shell-sidebar:has(> #app-navigation[data-open])
-    ~ .ui-shell-sidebar:has(> [data-tile-gallery]) {
-    --tile-map-refresh: 4;
-  }
-}
-
-/* Where a column is wider than 32rem, a tile is 32rem tall instead, so wide
-   columns don't make tall empty tiles. Below 48rem, main is the shell. */
-
-@container shell (32.0625rem < width < 48rem) {
+@container style(--tile-wide: 1) {
   .preview-grid > section:not([data-fullscreen]) {
     --tile-ratio: auto;
     min-height: min(32rem, var(--tile-max-height));
   }
 }
 
-@container shell (48rem <= width < 56.125rem) or (64.125rem < width < 72.125rem) or (80.125rem < width < 100.1875rem) or (112.1875rem < width < 128.25rem) or (width > 144.25rem) {
-  .ui-shell-sidebar:has(> #app-navigation:not([data-open]))
-    ~ .ui-shell-main
-    .preview-grid > section:not([data-fullscreen]) {
-    --tile-ratio: auto;
-    min-height: min(32rem, var(--tile-max-height));
+/* The cells of the tile map in the row of the current cell light up with it:
+   a cell k places before or after the current cell shares its row when the
+   later of the two starts in a column after k. A style query reads the count
+   on the parent of each cell. */
+
+@container style(--tile-count: 2) {
+  [data-tile-map] {
+    & > li:has(> [aria-current="location"]) + li > [data-tile-columns~="2-2"],
+    & > li:has(+ li > [aria-current="location"][data-tile-columns~="2-2"]) > .ui-toc-link {
+      @apply ak-state-push-(--selected-push);
+      color: var(--ak-text);
+    }
   }
 }
 
-@container shell (48.0625rem < width < 88.125rem) or (96.125rem < width < 116.1875rem) or (128.1875rem < width < 144.25rem) or (width > 160.25rem) {
-  .ui-shell-sidebar:has(> #app-navigation[data-open])
-    ~ .ui-shell-main
-    .preview-grid > section:not([data-fullscreen]) {
-    --tile-ratio: auto;
-    min-height: min(32rem, var(--tile-max-height));
+@container style(--tile-count: 3) {
+  [data-tile-map] {
+    & > li:has(> [aria-current="location"]) + li > :is([data-tile-columns~="3-2"], [data-tile-columns~="3-3"]),
+    & > li:has(+ li > [aria-current="location"]:is([data-tile-columns~="3-2"], [data-tile-columns~="3-3"])) > .ui-toc-link,
+    & > li:has(> [aria-current="location"]) + li + li > [data-tile-columns~="3-3"],
+    & > li:has(+ li + li > [aria-current="location"][data-tile-columns~="3-3"]) > .ui-toc-link {
+      @apply ak-state-push-(--selected-push);
+      color: var(--ak-text);
+    }
   }
 }
 
+@container style(--tile-count: 4) {
+  [data-tile-map] {
+    & > li:has(> [aria-current="location"]) + li > :is([data-tile-columns~="4-2"], [data-tile-columns~="4-3"], [data-tile-columns~="4-4"]),
+    & > li:has(+ li > [aria-current="location"]:is([data-tile-columns~="4-2"], [data-tile-columns~="4-3"], [data-tile-columns~="4-4"])) > .ui-toc-link,
+    & > li:has(> [aria-current="location"]) + li + li > :is([data-tile-columns~="4-3"], [data-tile-columns~="4-4"]),
+    & > li:has(+ li + li > [aria-current="location"]:is([data-tile-columns~="4-3"], [data-tile-columns~="4-4"])) > .ui-toc-link,
+    & > li:has(> [aria-current="location"]) + li + li + li > [data-tile-columns~="4-4"],
+    & > li:has(+ li + li + li > [aria-current="location"][data-tile-columns~="4-4"]) > .ui-toc-link {
+      @apply ak-state-push-(--selected-push);
+      color: var(--ak-text);
+    }
+  }
+}
