@@ -552,4 +552,28 @@ withFramework(import.meta.dirname, async ({ query, test }) => {
     await test.expect(query(list).tab("Billin")).toBeFocused();
     await test.expect(query(list).tab()).toHaveCount(3);
   });
+
+  // A pressed toggle matches the selected state, which would give a button in a
+  // tab row the look of a second selected tab.
+  test("keeps a pressed tab row button like a tab that is not selected", async ({
+    page,
+    q,
+  }) => {
+    const box = query(q.article("Tab row with a glider"));
+    const button = box.button("Tab row glider fold hide name");
+    const getLook = () =>
+      button.evaluate((element) => {
+        const { backgroundColor, color } = getComputedStyle(element);
+        const { backgroundImage } = getComputedStyle(element, "::before");
+        return [backgroundColor, color, backgroundImage].join(" | ");
+      });
+    await button.scrollIntoViewIfNeeded();
+    await test.expect(button).toHaveAttribute("aria-pressed", "false");
+    const unpressed = await getLook();
+    await button.click();
+    // The pointer would keep the hover state on the button.
+    await page.mouse.move(0, 0);
+    await test.expect(button).toHaveAttribute("aria-pressed", "true");
+    await test.expect.poll(getLook).toBe(unpressed);
+  });
 });
