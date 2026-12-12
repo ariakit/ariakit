@@ -74,7 +74,10 @@ export const comboboxPopover = cv({
   extend: [popover],
   class: "ui-combobox-popover",
   defaultVariants: {
-    $rounded: "xl",
+    // The options keep their lg radius: the popup adds its padding and border
+    // to it.
+    $rounded: "lg",
+    $innerRounded: true,
     $p: 1,
   },
 });

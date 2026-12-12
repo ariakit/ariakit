@@ -179,18 +179,14 @@ export const nav = cv({
       end: "ui-nav--divider-end",
     },
     /**
-     * Sets the radius from a named step, CSS length, or expression. The
-     * navigation stays concentric with its parent frame unless `$forceRounded`
-     * is set, and moves to this radius farther from the parent edge. `auto` is
-     * the `lg` radius of a link plus the padding and border of the navigation,
-     * so the links directly in it keep `lg`, like an option. Defaults to
-     * `auto`.
+     * Sets the radius of the links directly in the navigation, from a named
+     * step, CSS length, or expression. With `$innerRounded`, which is on by
+     * default, the navigation adds its padding and border to it, so the links
+     * keep it at any padding. With `$innerRounded={false}`, it is the radius of
+     * the navigation itself. Defaults to `lg`, the radius of an option.
      */
-    $rounded(value?: FrameRoundedValue | "auto" | (string & {})) {
-      if (value !== "auto") {
-        return getFrameRoundedClass(value);
-      }
-      return "ui-nav--rounded-auto";
+    $rounded(value?: FrameRoundedValue | (string & {})) {
+      return getFrameRoundedClass(value);
     },
     /** Sets the space between groups. Numbers scale the spacing token. */
     $groupGap(value?: string | number) {
@@ -246,7 +242,10 @@ export const nav = cv({
   },
   defaultVariants: {
     $layer: "transparent",
-    $rounded: "auto",
+    // The links directly in the navigation keep the lg radius of an option: the
+    // navigation adds its padding and border to it.
+    $rounded: "lg",
+    $innerRounded: true,
     $markerHighlight: "fill",
     $marker(defaultValue) {
       // Links draw no marker. Replace only the automatic marker of a list, and
@@ -831,8 +830,11 @@ export const navDisclosureContentBody = cv({
   // top-level rows. Caller padding preserves the start indent.
   defaultVariants: {
     $layer: "transparent",
+    // The body adds its padding and border to the radius of its rows, so the
+    // concentric radius of nested rows matches the radius of the section rows.
     $forceRounded: true,
-    $rounded: "var(--nav-body-radius)",
+    $rounded: "var(--nav-body-row-radius, var(--disclosure-radius))",
+    $innerRounded: true,
     $p: "var(--nav-body-inset, 0px)",
   },
 });

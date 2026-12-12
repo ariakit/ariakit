@@ -999,6 +999,13 @@ const inputs = {
   // The radius that ak-frame uses instead of the radius it gets from its parent
   // frame.
   frameForcedRadius: _ak.prop("frame-forced-radius"),
+  // Set to 1 by ak-frame-inner. ak-frame then adds its padding and border to
+  // the declared radius, so the frames at its padding edge get that radius.
+  frameInnerOn: _ak.prop("frame-inner-on"),
+  // The padding and the border that ak-frame-inner adds to the declared radius.
+  // Without the flag above, the declaration is invalid, so frames without
+  // ak-frame-inner keep the initial 0px.
+  frameInnerDistance: _ak.prop.len("frame-inner-distance", { initial: "0px" }),
   // Set to 1 by the radius utilities, ak-frame-rounded-none, ak-frame-force,
   // and ak-frame-cover. ak-frame computes the half height and the radius that a
   // nested frame keeps away from its parent edge only for frames with this
@@ -3548,10 +3555,26 @@ utility(
     set.scrollPadding(vars.framePadding),
     set.borderRadius(vars.frameRadius),
     set.margin(vars.frameMargin),
+    // Reads the flag of ak-frame-inner first, like the edge values above. Only
+    // a positive declared radius grows, so square themes stay square.
+    set(
+      inputs.frameInnerDistance,
+      fn.mul(
+        fn.var(inputs.frameInnerOn),
+        fn.add(vars.framePadding, vars.frameBorder),
+        fn.max(0, fn.exp`sin(atan2(${inputs.frameRadius}, 0px))`),
+      ),
+    ),
     frameContext(({ provide, inherit }) => {
+      // The declared radius, plus the padding and the border with
+      // ak-frame-inner. The rest of the rule starts from it.
+      const declaredRadius = fn.add(
+        inputs.frameRadius,
+        inputs.frameInnerDistance,
+      );
       const parentRadius = inherit(
         vars.frameParentRadiusContext,
-        inputs.frameRadius,
+        declaredRadius,
       );
       const parentPadding = inherit(vars.frameParentPaddingContext, "0px");
       const parentBorder = inherit(vars.frameParentBorderContext, "0px");
@@ -3592,7 +3615,7 @@ utility(
       const halfHeight = inputs.frameHalfHeight;
       // Also finite when the declared radius is the largest length of the
       // browser (rounded-full).
-      const roundRadius = fn.min(inputs.frameRadius, halfHeight);
+      const roundRadius = fn.min(declaredRadius, halfHeight);
       // tan(atan2(a, b)) divides lengths where Firefox calc() cannot.
       const roundness = fn.exp`tan(atan2(${roundRadius}, ${halfHeight}))`;
       // 1 up to a roundness of 0.75, so the line ends at twice the parent
@@ -3617,10 +3640,10 @@ utility(
       // Without a radius utility, the declared radius is 0, and so is this
       // value. The radius flag is missing on these frames, so the declaration
       // is invalid at computed-value time, which costs almost nothing, and the
-      // property keeps its initial 0px. It reads the radius input itself, so
+      // property keeps its initial 0px. It reads the declared radius, so
       // ak-frame-rounded-none over another radius utility gives 0 here too.
       const rampRadius = fn.min(
-        fn.mul(fn.var(inputs.frameRadiusOn), inputs.frameRadius),
+        fn.mul(fn.var(inputs.frameRadiusOn), declaredRadius),
         fn.exp`max(0.125em, ${fn.half(parentRadius)}, ${lineRadius})`,
       );
       const autoRadius = fn.max(
@@ -3695,12 +3718,21 @@ utility(
 );
 
 // A forced radius is a declared shape, also without a radius utility, so the
-// frame keeps its corners for the frames inside it.
+// frame keeps its corners for the frames inside it. It includes the padding and
+// the border of ak-frame-inner.
 utility(
   "frame-force",
-  set(inputs.frameForcedRadius, inputs.frameRadius),
+  set(
+    inputs.frameForcedRadius,
+    fn.add(inputs.frameRadius, inputs.frameInnerDistance),
+  ),
   set(inputs.frameRadiusOn, 1),
 );
+
+// The declared radius becomes the radius at the padding edge: ak-frame adds the
+// padding and the border to it, so the frames inside get the declared radius.
+// The utility only sets a flag, so each variant adds one declaration.
+utility("frame-inner", set(inputs.frameInnerOn, 1));
 
 utility(
   "frame-*",

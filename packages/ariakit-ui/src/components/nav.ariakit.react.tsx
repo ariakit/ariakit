@@ -366,16 +366,12 @@ export function Nav({
     // navigation, and the navigation covers the carousel. The buttons sit
     // outside the landmark. The gap is between the links, not the parts of the
     // carousel.
-    const [{ $gap, $rounded, ...surfaceProps }] = splitProps(variants, frame);
+    const [{ $gap, ...surfaceProps }] = splitProps(variants, frame);
     const { className, style, ...navProps } = variantProps;
-    // Only the navigation knows its `auto` radius, so the carousel takes its
-    // class, which reads the padding and the border that the carousel takes.
-    const autoRounded = $rounded === "auto";
     return (
       <Carousel
         $kind="row"
         {...surfaceProps}
-        $rounded={autoRounded ? undefined : $rounded}
         $bleed="var(--ak-frame-padding)"
         buttons={buttons}
         previousButton={previousButton}
@@ -385,7 +381,6 @@ export function Nav({
         dir={rest.dir}
         hidden={rest.hidden}
         className={cx(
-          autoRounded && "ui-nav--rounded-auto",
           variants.$kind === "segmented" && "ui-base:w-fit",
           className,
         )}
