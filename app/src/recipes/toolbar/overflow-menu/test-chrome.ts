@@ -99,22 +99,39 @@ withFramework(import.meta.dirname, async ({ test, query }) => {
       .toBe("line-through underline");
   });
 
-  test("gives the focus to More when the focused item moves into it", async ({
+  test("keeps the focus in the toolbar when the focused item leaves it", async ({
     page,
     q,
   }) => {
     const viewport = page.viewportSize();
     if (!viewport) throw new Error("The page has no viewport size");
-    const code = query(q.toolbar("Formatting")).button("Code");
+    const toolbar = q.toolbar("Formatting");
+    const bold = query(toolbar).button("Bold");
+    const code = query(toolbar).button("Code");
+    const more = q.button("More formatting");
+    await dragCorner(page, toolbar.locator("xpath=.."), 320);
+    await test.expect(more).toHaveCount(0);
     await page.keyboard.press("Tab");
+    await test.expect(bold).toBeFocused();
+    // A narrow window makes the frame narrower than its own width. An item that
+    // stays in the toolbar keeps the focus.
+    await page.setViewportSize({ width: 260, height: viewport.height });
+    await test.expect(code).toHaveCount(0);
+    await test.expect(bold).toBeFocused();
+    await page.setViewportSize(viewport);
+    await test.expect(more).toHaveCount(0);
     for (let i = 0; i < 4; i++) {
       await page.keyboard.press("ArrowRight");
     }
     await test.expect(code).toBeFocused();
-    // A narrow window makes the frame narrower than its own width.
     await page.setViewportSize({ width: 260, height: viewport.height });
     await test.expect(code).toHaveCount(0);
-    await test.expect(q.button("More formatting")).toBeFocused();
+    await test.expect(more).toBeFocused();
+    // When all the items fit again, More goes away, so the last item, where
+    // More was, takes the focus.
+    await page.setViewportSize(viewport);
+    await test.expect(more).toHaveCount(0);
+    await test.expect(q.button("Clear formatting")).toBeFocused();
   });
 
   test("closes the More menu when all the items fit", async ({ page, q }) => {

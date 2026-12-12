@@ -99,6 +99,11 @@ const itemCount = groups.reduce(
 // The item at the end of the toolbar, where the More item shows.
 const lastItem = groups.at(-1)?.items.at(-1);
 
+function getLastItemElement(items: Map<string, HTMLElement>) {
+  if (!lastItem) return;
+  return items.get(lastItem.value);
+}
+
 // The place of the first item of each group among all the items.
 const groupStarts = groups.map((_, groupIndex) =>
   groups
@@ -167,28 +172,22 @@ function measure(toolbar: HTMLElement, items: Map<string, HTMLElement>) {
   return { ends, itemWidth, gap } satisfies Measures;
 }
 
-/** The position of the focused item in the order of the items, or -1. */
-function getFocusedIndex(
-  toolbar: HTMLElement,
-  items: Map<string, HTMLElement>,
-) {
-  const focused = toolbar.ownerDocument.activeElement;
-  const values = groups.flatMap((group) =>
-    group.items.map(({ value }) => value),
-  );
-  return values.findIndex((value) => items.get(value) === focused);
+interface FocusBeforeCount {
+  element: Element;
+  count: number;
 }
 
 /**
  * Returns how many items fit in the toolbar, with room for the More item when
  * some don't. All the items show until the toolbar first has a width, so it can
- * measure them, and it then keeps the ones that fit while it resizes. A focused
- * item that moves into the More menu gives the focus to the More item.
+ * measure them, and it then keeps the ones that fit while it resizes. When the
+ * focused item leaves the toolbar, More takes the focus, or the last item when
+ * all the items fit.
  */
 function useVisibleCount({ toolbarRef, itemRefs, moreRef }: OverflowParams) {
   const [count, setCount] = useState(itemCount);
-  // The count that moves the focus to the More item.
-  const focusMoreCountRef = useRef<number | undefined>(undefined);
+  // The toolbar element that has the focus when the count changes.
+  const focusRef = useRef<FocusBeforeCount | null>(null);
 
   useLayoutEffect(() => {
     const toolbar = toolbarRef.current;
@@ -207,10 +206,11 @@ function useVisibleCount({ toolbarRef, itemRefs, moreRef }: OverflowParams) {
         last <= available
           ? itemCount
           : ends.filter((end) => end <= room).length;
-      // A focused item that moves into the menu would leave the focus nowhere.
-      if (getFocusedIndex(toolbar, itemRefs.current) >= next) {
-        focusMoreCountRef.current = next;
-      }
+      const focused = toolbar.ownerDocument.activeElement;
+      focusRef.current =
+        focused && toolbar.contains(focused)
+          ? { element: focused, count: next }
+          : null;
       setCount(next);
     };
     update();
@@ -220,10 +220,13 @@ function useVisibleCount({ toolbarRef, itemRefs, moreRef }: OverflowParams) {
   }, [toolbarRef, itemRefs]);
 
   useLayoutEffect(() => {
-    if (focusMoreCountRef.current !== count) return;
-    focusMoreCountRef.current = undefined;
-    moreRef.current?.focus();
-  }, [count, moreRef]);
+    const focus = focusRef.current;
+    if (focus?.count !== count) return;
+    focusRef.current = null;
+    // A focused element that leaves the toolbar would leave the focus nowhere.
+    if (focus.element.isConnected) return;
+    (moreRef.current ?? getLastItemElement(itemRefs.current))?.focus();
+  }, [count, itemRefs, moreRef]);
 
   return count;
 }
@@ -444,8 +447,7 @@ export default function Example() {
             if (element) return true;
             // When all the items fit, the menu closes with More, so the focus
             // moves to the last item, where More was.
-            const last = lastItem && itemRefs.current.get(lastItem.value);
-            last?.focus();
+            getLastItemElement(itemRefs.current)?.focus();
             return false;
           }}
           {...popover.jsx({
