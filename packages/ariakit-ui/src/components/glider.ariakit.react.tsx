@@ -30,7 +30,7 @@ const selectedSelector = `:is(${[
   '[aria-selected="true"]',
   '[data-selected="true"]',
   '[aria-current]:not([aria-current=""], [aria-current="false"])',
-].join(",")})`;
+].join(",")}):not(:where([data-selected="false"]))`;
 
 const disabledSelector =
   ':is(:disabled, [aria-disabled="true"], label:has(input:disabled))';
