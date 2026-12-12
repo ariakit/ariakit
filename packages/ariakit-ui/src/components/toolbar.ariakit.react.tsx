@@ -211,6 +211,9 @@ export function ToolbarRadio({
         <ak.Radio
           value={value}
           checked={checked}
+          // The radio store keeps its own Tab stop on the checked radio, which
+          // can differ from the toolbar's. Only the toolbar's Tab stop applies.
+          tabbable
           // Until it mounts, a radio takes an element without a type for a
           // native radio input, so the button would miss its role.
           type={render ? undefined : "button"}

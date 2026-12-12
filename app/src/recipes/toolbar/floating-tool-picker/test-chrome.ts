@@ -21,6 +21,21 @@ withCaptures(import.meta.dirname, async ({ id, test }) => {
     await test.expect(q.group("Canvas")).toHaveCSS("cursor", "crosshair");
   });
 
+  // The shortcut checks a tool that the toolbar hasn't focused, and the toolbar
+  // keeps its one Tab stop on its own active item.
+  test("keeps the Tab stop after a shortcut picks another tool", async ({
+    page,
+    q,
+  }) => {
+    await q.group("Canvas").click({ position: { x: 40, y: 80 } });
+    await page.keyboard.press("p");
+    await test.expect(q.radio("Pen")).toHaveAttribute("aria-checked", "true");
+    await page.keyboard.press("Tab");
+    await test.expect(q.radio("Move")).toBeFocused();
+    await page.keyboard.press("Tab");
+    await test.expect(q.toolbar("Tools").locator(":focus")).toHaveCount(0);
+  });
+
   test("paints the on items with the brand color", async ({ page, q }) => {
     const move = q.radio("Move");
     const hand = q.radio("Hand");
