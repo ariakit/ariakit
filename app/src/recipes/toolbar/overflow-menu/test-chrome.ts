@@ -98,4 +98,45 @@ withFramework(import.meta.dirname, async ({ test, query }) => {
       .poll(() => getDecorationLines(q.text("Launch notes.")))
       .toBe("line-through underline");
   });
+
+  test("gives the focus to More when the focused item moves into it", async ({
+    page,
+    q,
+  }) => {
+    const viewport = page.viewportSize();
+    if (!viewport) throw new Error("The page has no viewport size");
+    const code = query(q.toolbar("Formatting")).button("Code");
+    await page.keyboard.press("Tab");
+    for (let i = 0; i < 4; i++) {
+      await page.keyboard.press("ArrowRight");
+    }
+    await test.expect(code).toBeFocused();
+    // A narrow window makes the frame narrower than its own width.
+    await page.setViewportSize({ width: 260, height: viewport.height });
+    await test.expect(code).toHaveCount(0);
+    await test.expect(q.button("More formatting")).toBeFocused();
+  });
+
+  test("closes the More menu when all the items fit", async ({ page, q }) => {
+    const viewport = page.viewportSize();
+    if (!viewport) throw new Error("The page has no viewport size");
+    const toolbar = q.toolbar("Formatting");
+    const more = q.button("More formatting");
+    await dragCorner(page, toolbar.locator("xpath=.."), 320);
+    await test.expect(more).toHaveCount(0);
+    // A narrow window makes the frame narrower than its own width.
+    await page.setViewportSize({ width: 360, height: viewport.height });
+    await more.focus();
+    await page.keyboard.press("Enter");
+    await test.expect(q.menu()).toBeVisible();
+    await page.setViewportSize(viewport);
+    await test.expect(more).toHaveCount(0);
+    await test.expect(q.menu()).toHaveCount(0);
+    // The focus moves from the closed menu to the last item, where More was.
+    await test.expect(q.button("Clear formatting")).toBeFocused();
+    // The menu stays closed when More comes back.
+    await page.setViewportSize({ width: 360, height: viewport.height });
+    await test.expect(more).toBeVisible();
+    await test.expect(q.menu()).toHaveCount(0);
+  });
 });
