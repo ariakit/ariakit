@@ -370,6 +370,29 @@ const hasSidebar = sidebar && navigation.length > 0;
         );
       });
     </script>
+    <script>
+      import { setupPreviewInlineWidths } from "#app/lib/preview-inline-widths.ts";
+
+      // The inline examples of preview cards get their widths here. Pages
+      // without cards run this too, since the client router can take them to a
+      // page with cards and lay it out before the scripts of its cards run.
+      let stopInlineWidths = setupPreviewInlineWidths();
+      // The client router scrolls the next page before astro:after-swap, such
+      // as to the place that Back restores, and the scroll lays out the page.
+      // So the examples get their widths in the swap, before that layout.
+      document.addEventListener("astro:before-swap", (event) => {
+        // Astro doesn't type its events on the document. The check doesn't use
+        // the class of the event, since another bundle can have its own copy.
+        if (!("swap" in event)) return;
+        const { swap } = event;
+        if (typeof swap !== "function") return;
+        event.swap = () => {
+          swap();
+          stopInlineWidths();
+          stopInlineWidths = setupPreviewInlineWidths({ beforeLayout: true });
+        };
+      });
+    </script>
   </head>
   <body>
     {/* The outer shell holds the page and a full-height theme panel at the

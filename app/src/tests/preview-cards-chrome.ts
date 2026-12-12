@@ -469,6 +469,33 @@ test("inline preview cards give size containers their widths before the client r
   await expectBillingToggleWidth(page, "pixels");
 });
 
+// A page without preview cards doesn't load their page script. After a reload
+// of the home page, Back takes the client router to a page with cards and to
+// its place on that page, before the page script of the cards runs.
+// https://github.com/ariakit/ariakit/pull/8791#discussion_r4899621098
+test("inline preview cards give size containers their widths when the client router comes from a page without cards", async ({
+  page,
+  q,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await recordBillingToggleStage(page);
+  await gotoAndSettle(page, "/react/recipes/rolling-number/");
+  const root = page.locator("html");
+  const tile = q.region("Billing Toggle Without JavaScript", { exact: true });
+  await tile.scrollIntoViewIfNeeded();
+  const getScrollY = () => page.evaluate(() => window.scrollY);
+  await expect.poll(getScrollY).toBeGreaterThan(0);
+  await q.link("Ariakit", { exact: true }).click();
+  await expect(page).toHaveURL((url) => url.pathname === "/");
+  await page.reload();
+  await expect(root).not.toHaveAttribute("data-stage-at-swap");
+  await page.goBack();
+  await expect(page).toHaveURL(/\/react\/recipes\/rolling-number\/$/);
+  await expect(root).toHaveAttribute("data-stage-at-swap", "pixels");
+  await expect.poll(getScrollY).toBeGreaterThan(0);
+  await expectBillingToggleWidth(page, "pixels");
+});
+
 test("inline preview cards load the files of an example again after a reload", async ({
   page,
   q,
