@@ -94,18 +94,6 @@
     opacity: 0;
   }
 
-  &[hidden] {
-    /* Ariakit adds the hidden attribute as the exit transitions end. Without
-       discrete transitions, the popup then leaves the page at once. A display
-       transition would keep it there, invisible, for another closing duration,
-       and Chrome makes an element inert while it transitions to display: none,
-       which restyles the elements in the popup. A native popover or dialog has
-       no hidden attribute, so it keeps its exit transition. Other markup that
-       closes with the hidden attribute has no exit transition.
-       https://github.com/w3c/csswg-drafts/issues/8389 */
-    transition-behavior: normal;
-  }
-
   @variant ui-open {
     @variant starting {
       @variant ui-backdrop {

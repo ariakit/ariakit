@@ -70,6 +70,9 @@ export default function Example() {
   const [transitionBackdrop, setTransitionBackdrop] = useState(false);
   const [transitionNoModal, setTransitionNoModal] = useState(false);
   const [transitionNoLeave, setTransitionNoLeave] = useState(false);
+  const [transitionDiscrete, setTransitionDiscrete] = useState(false);
+  const [transitionStyle, setTransitionStyle] = useState(false);
+  const [transitionStyleUnset, setTransitionStyleUnset] = useState(false);
   const [animation, setAnimation] = useState(false);
   const [animationUnmount, setAnimationUnmount] = useState(false);
   const [animationBackdrop, setAnimationBackdrop] = useState(false);
@@ -173,6 +176,65 @@ export default function Example() {
       >
         <Ariakit.DialogHeading className="heading">
           TransitionNoLeave
+        </Ariakit.DialogHeading>
+        <Ariakit.DialogDismiss className="button">Close</Ariakit.DialogDismiss>
+      </Ariakit.Dialog>
+
+      <Ariakit.Button
+        onClick={() => setTransitionDiscrete(true)}
+        className="button"
+      >
+        TransitionDiscrete
+      </Ariakit.Button>
+      {/* As in the React template, transition-discrete lets display
+          transition, which Ariakit must not start when it hides the dialog. */}
+      <Ariakit.Dialog
+        open={transitionDiscrete}
+        onClose={() => setTransitionDiscrete(false)}
+        className="opacity-0 transition-[display,opacity] transition-discrete duration-500 data-enter:opacity-100"
+      >
+        <Ariakit.DialogHeading className="heading">
+          TransitionDiscrete
+        </Ariakit.DialogHeading>
+        <Ariakit.DialogDismiss className="button">Close</Ariakit.DialogDismiss>
+      </Ariakit.Dialog>
+
+      <Ariakit.Button
+        onClick={() => setTransitionStyle(true)}
+        className="button"
+      >
+        TransitionStyle
+      </Ariakit.Button>
+      <Ariakit.Dialog
+        open={transitionStyle}
+        onClose={() => setTransitionStyle(false)}
+        style={{
+          opacity: transitionStyle ? 1 : 0,
+          transition: "opacity 500ms, display 500ms allow-discrete",
+        }}
+      >
+        <Ariakit.DialogHeading className="heading">
+          TransitionStyle
+        </Ariakit.DialogHeading>
+        <Ariakit.DialogDismiss className="button">Close</Ariakit.DialogDismiss>
+      </Ariakit.Dialog>
+
+      <Ariakit.Button
+        onClick={() => setTransitionStyleUnset(true)}
+        className="button"
+      >
+        TransitionStyleUnset
+      </Ariakit.Button>
+      {/* A style prop can set transition to undefined, such as when the user
+          prefers reduced motion, and the class sets the transition. */}
+      <Ariakit.Dialog
+        open={transitionStyleUnset}
+        onClose={() => setTransitionStyleUnset(false)}
+        className="opacity-0 transition-[display,opacity] transition-discrete duration-500 data-enter:opacity-100"
+        style={{ transition: undefined }}
+      >
+        <Ariakit.DialogHeading className="heading">
+          TransitionStyleUnset
         </Ariakit.DialogHeading>
         <Ariakit.DialogDismiss className="button">Close</Ariakit.DialogDismiss>
       </Ariakit.Dialog>

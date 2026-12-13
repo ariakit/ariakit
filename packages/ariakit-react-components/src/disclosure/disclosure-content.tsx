@@ -11,6 +11,7 @@ import {
 import type { Options, Props } from "@ariakit/react-utils";
 import {
   afterPaint,
+  hasOwnProperty,
   invariant,
   removeUndefinedValues,
   setProperty,
@@ -277,11 +278,26 @@ export const useDisclosureContent = createHook<
   const hidden = isHidden(mounted, props.hidden, alwaysVisible);
   const styleProp = props.style;
   const style = useMemo(() => {
-    if (hidden) {
-      return { ...styleProp, display: "none" };
+    if (!hidden) {
+      return styleProp;
     }
-    return styleProp;
-  }, [hidden, styleProp]);
+    const hiddenStyle = { ...styleProp, display: "none" };
+    if (!animated) {
+      return hiddenStyle;
+    }
+    // A transition shorthand in the style prop sets its own
+    // transition-behavior. The longhand would override it, and React would
+    // remove that part of the shorthand when the content shows again. React
+    // compares keys, so a transition key set to undefined counts too.
+    if (styleProp && hasOwnProperty(styleProp, "transition")) {
+      return hiddenStyle;
+    }
+    // Animated content is hidden only after its exit transitions end, display
+    // included. A discrete display transition that starts now would keep it on
+    // the page for another duration, and Chrome makes an element inert while it
+    // transitions to display: none, which restyles every element in it.
+    return { transitionBehavior: "normal", ...hiddenStyle };
+  }, [hidden, animated, styleProp]);
 
   props = {
     "data-open": open || undefined,
