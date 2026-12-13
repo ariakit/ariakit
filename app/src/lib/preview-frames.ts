@@ -12,6 +12,7 @@ import { getAppThemeRootValues } from "#app/lib/app-theme.ts";
 import type {
   PreviewCommandMessage,
   PreviewCompactMessage,
+  PreviewResizeMessage,
   PreviewThemeMessage,
 } from "#app/lib/preview-embed.ts";
 import { PREVIEW_MESSAGE_TYPE } from "#app/lib/preview-embed.ts";
@@ -20,6 +21,7 @@ import { PREVIEW_MESSAGE_TYPE } from "#app/lib/preview-embed.ts";
 export type PreviewHostMessage =
   | PreviewCommandMessage
   | PreviewCompactMessage
+  | PreviewResizeMessage
   | PreviewThemeMessage;
 
 /**
@@ -50,6 +52,8 @@ interface PreviewFrameState {
   iframe: HTMLIFrameElement;
   /** Follows the card width. */
   stage: Element;
+  /** The box that the frame fills. */
+  viewport: HTMLElement;
   stageWidth: number | null;
   /**
    * The width of the frame parent, which follows the stage, or the width that
@@ -59,16 +63,20 @@ interface PreviewFrameState {
   near: boolean;
   settleId: number;
   settling: boolean;
+  /** Whether the frame keeps its height while its card changes size. */
+  held: boolean;
 }
 
 /**
  * Gives each preview frame on the page the width of its viewport, but keeps
  * that width while the frame is away from the screen and while its card changes
- * width, such as during a sidebar animation or a window resize. Each frame lays
- * out a full page, and a browser lays out a frame again on each step of a
- * resize, even offscreen. A frame takes the new width once the card keeps its
- * width for a whole frame. The resize handle changes only the viewport, so the
- * frame follows it right away.
+ * width, such as during a sidebar animation or a window resize. The frame keeps
+ * its height too, since a card can change height with its width. Each frame
+ * lays out a full page, and a browser lays out a frame again on each step of a
+ * resize, even offscreen. A frame takes its new size once the card keeps its
+ * width for a whole frame, and the page in the frame takes that size without
+ * its transitions. The resize handle changes only the viewport, so the frame
+ * follows it right away.
  *
  * Cards hydrate as they come near the viewport, so this runs once for the page
  * and covers the frames of cards that have not hydrated yet. Returns a function
@@ -78,26 +86,63 @@ interface PreviewFrameState {
 export function setupPreviewFrames() {
   const states = new Map<Element, PreviewFrameState>();
 
+  // A card with an aspect ratio, such as a gallery tile, changes height with
+  // its width. The box of the frame keeps following the card and clips the
+  // frame. The box takes the height that the frame gives it, so the card keeps
+  // the minimum height that the frame sets.
+  const hold = (state: PreviewFrameState, height: number) => {
+    if (state.held) return;
+    state.held = true;
+    const { iframe, viewport } = state;
+    iframe.style.minHeight = `${height}px`;
+    iframe.style.maxHeight = `${height}px`;
+    viewport.style.contain = "size";
+    // The card sets the height of the frame from the page, or the class of the
+    // frame sets a fallback height.
+    viewport.style.containIntrinsicHeight =
+      iframe.style.height || "var(--preview-frame-height)";
+    viewport.style.overflow = "clip";
+  };
+
+  const release = (state: PreviewFrameState) => {
+    if (!state.held) return;
+    state.held = false;
+    const { iframe, viewport } = state;
+    iframe.style.removeProperty("min-height");
+    iframe.style.removeProperty("max-height");
+    viewport.style.removeProperty("contain");
+    viewport.style.removeProperty("contain-intrinsic-height");
+    viewport.style.removeProperty("overflow");
+  };
+
+  const canFollow = (state: PreviewFrameState) => {
+    if (!state.near) return false;
+    if (state.settling) return false;
+    return state.viewportWidth != null;
+  };
+
   const follow = (state: PreviewFrameState) => {
-    if (!state.near) return;
-    if (state.settling) return;
-    if (state.viewportWidth == null) return;
+    if (!canFollow(state)) return;
     state.iframe.style.width = `${state.viewportWidth}px`;
+    release(state);
   };
 
   // Frames take their new width after a resize one per animation frame, so
-  // their layouts do not add up to one long frame.
+  // their layouts do not add up to one long frame. A frame that can't follow,
+  // such as one away from the screen, takes no animation frame, so the frames
+  // on the screen take their new size soon after their pages got the resize
+  // message.
   const queue = new Set<PreviewFrameState>();
   let flushing = false;
   const flush = () => {
-    const [state] = queue;
-    if (!state) {
-      flushing = false;
+    for (const state of queue) {
+      queue.delete(state);
+      if (!canFollow(state)) continue;
+      follow(state);
+      requestAnimationFrame(flush);
       return;
     }
-    queue.delete(state);
-    follow(state);
-    requestAnimationFrame(flush);
+    flushing = false;
   };
   const enqueue = (state: PreviewFrameState) => {
     queue.add(state);
@@ -107,7 +152,8 @@ export function setupPreviewFrames() {
   };
 
   // Each step of a resize restarts the wait. The second callback runs after a
-  // whole frame, unless another step comes first.
+  // whole frame, unless another step comes first. The page in the frame gets
+  // the resize message at least a frame before the queue resizes the frame.
   const settle = (state: PreviewFrameState) => {
     const settleId = ++state.settleId;
     state.settling = true;
@@ -115,6 +161,13 @@ export function setupPreviewFrames() {
       requestAnimationFrame(() => {
         if (settleId !== state.settleId) return;
         state.settling = false;
+        const width = `${state.viewportWidth}px`;
+        if (canFollow(state) && state.iframe.style.width !== width) {
+          postToFrame(state.iframe, {
+            type: PREVIEW_MESSAGE_TYPE,
+            action: "resize",
+          });
+        }
         enqueue(state);
       });
     });
@@ -153,6 +206,16 @@ export function setupPreviewFrames() {
         resized.add(state);
       }
     }
+    // Reads the heights before the frames change, so the page doesn't lay out
+    // again here.
+    const heights = new Map<PreviewFrameState, number>();
+    for (const state of pageResized) {
+      if (state.held) continue;
+      heights.set(state, state.iframe.getBoundingClientRect().height);
+    }
+    for (const [state, height] of heights) {
+      hold(state, height);
+    }
     for (const state of pageResized) {
       settle(state);
     }
@@ -170,11 +233,13 @@ export function setupPreviewFrames() {
     const state: PreviewFrameState = {
       iframe,
       stage,
+      viewport,
       stageWidth: null,
       viewportWidth: null,
       near: true,
       settleId: 0,
       settling: false,
+      held: false,
     };
     states.set(iframe, state);
     states.set(stage, state);
