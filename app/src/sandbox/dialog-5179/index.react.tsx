@@ -301,6 +301,14 @@ export default function Example() {
         portal={false}
         stopOnEscapeCapture
       />
+      {/* The page outside a modal dialog is inert, so only a non-modal dialog
+      lets its disclosure keep focus and receive Escape while it's open. */}
+      <DialogExample
+        modal={false}
+        name="Outer capture outside dialog"
+        portal={false}
+        stopOnEscapeCapture
+      />
       <DialogExample name="Own bubble dialog" stopDialogOnEscape />
       <DialogExample name="Own capture dialog" stopDialogOnEscapeCapture />
       <DialogExample modal={false} name="Outside dialog" />
