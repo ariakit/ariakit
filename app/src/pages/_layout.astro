@@ -661,10 +661,15 @@ const hasSidebar = sidebar && navigation.length > 0;
             {/* The examples heading is out of the flow, so it doesn't add a
                 gap. It sits a little above the gallery, where the table of
                 contents scrolls, so it reaches the top of the page before the
-                first row of examples and doesn't tie with it. */}
+                first row of examples and doesn't tie with it. The body of
+                main counts the columns of a tile gallery in this band. See
+                gallery.css. */}
             {
               examples.length > 0 ? (
-                <GalleryBand className="relative gap-y-[1.75rem]">
+                <GalleryBand
+                  data-tile-band={tileGallery || undefined}
+                  className="relative gap-y-[1.75rem]"
+                >
                   <h2 id={examplesId} class="sr-only -top-4">
                     Examples
                   </h2>

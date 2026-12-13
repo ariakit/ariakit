@@ -2,7 +2,11 @@ import { query } from "@ariakit/test/playwright";
 import type { Locator, Page } from "@playwright/test";
 import { expect } from "@playwright/test";
 import { test } from "#app/test-utils/fixtures.ts";
-import { gotoAndSettle } from "#app/test-utils/preview.ts";
+import { flushFrames, gotoAndSettle } from "#app/test-utils/preview.ts";
+import {
+  largestStyleRecalculation,
+  measureOnPageLoads,
+} from "#app/test-utils/style.ts";
 
 const getBox = (locator: Locator) =>
   locator.evaluate((element) => {
@@ -150,4 +154,51 @@ test("the tile map lights the row of the current tile", async ({ page, q }) => {
   expect(await getSurface(page, "Shortcut Hints")).toBe(current);
   expect(await getSurface(page, "Accordion Sections")).not.toBe(current);
   expect(await getSurface(page, "Top Bar")).not.toBe(current);
+});
+
+interface SidebarRestyles {
+  closing: number;
+  opening: number;
+  limit: number;
+}
+
+// The gallery reads the open sidebars from the parts of the shell, not with a
+// :has() on the sidebars, which Chrome would restyle all of when a sidebar
+// opens or closes.
+test("keeps the table of contents styles cached when the site navigation closes and opens", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1512, height: 900 });
+  await gotoAndSettle(page, "/react/recipes/navigation/");
+  const { closing, opening, limit } = await measureOnPageLoads(
+    page,
+    ({ closing, opening, limit }: SidebarRestyles) =>
+      closing < limit && opening < limit,
+    async ({ page, q }) => {
+      // A new page load starts at the size of the project.
+      await page.setViewportSize({ width: 1512, height: 900 });
+      // When the display of a panel starts its transition to none, Chrome
+      // restyles all of the panel. This count leaves out that restyle of the
+      // site navigation.
+      await page.addStyleTag({
+        content: ".ui-shell-sidebar-panel { transition: none !important; }",
+      });
+      // The probe stylesheet must finish its own invalidation before the click.
+      await flushFrames(page);
+      const toggle = q.button("Toggle navigation");
+      const sidebar = q.navigation("Site");
+      const limit = await q.navigation("On this page").locator("*").count();
+      const closing = await largestStyleRecalculation(page, () =>
+        toggle.click(),
+      );
+      await expect(sidebar).toBeHidden();
+      const opening = await largestStyleRecalculation(page, () =>
+        toggle.click(),
+      );
+      await expect(sidebar).toBeVisible();
+      return { closing, opening, limit };
+    },
+  );
+  expect(closing).toBeLessThan(limit);
+  expect(opening).toBeLessThan(limit);
 });
