@@ -58,6 +58,15 @@ interface NavBarMarkerRow extends NavBarRow {
   element: HTMLElement;
 }
 
+/**
+ * Whether an animation end event comes from a visibility transition, which
+ * doesn't move or resize anything. A shell sidebar column ends one with its
+ * width, so a navigation in it would measure its pieces again for nothing.
+ */
+export function isVisibilityTransition(event: Event) {
+  return "propertyName" in event && event.propertyName === "visibility";
+}
+
 function isVisible(element: Element) {
   return element.getClientRects().length > 0;
 }
@@ -396,6 +405,7 @@ export function useNavBarRange({
     const onAnimationEnd = (event: Event) => {
       const { target } = event;
       if (target === root) return;
+      if (isVisibilityTransition(event)) return;
       // Event targets can come from another realm, which this check allows.
       if (!isNode(target)) return;
       if (!target.contains(root)) return;

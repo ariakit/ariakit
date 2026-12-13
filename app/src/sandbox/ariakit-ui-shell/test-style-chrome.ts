@@ -166,10 +166,34 @@ withFramework(import.meta.dirname, async ({ test }) => {
     test.expect(opening).toBeLessThan(limit);
   });
 
-  test("keeps the sidebar link styles cached while a zoom sidebar opens", async ({
+  test("keeps the sidebar link styles cached when a sidebar closes", async ({
     page,
   }) => {
-    const { opening, limit } = await measureOnPageLoads(
+    const { closing, limit } = await measureOnPageLoads(
+      page,
+      isCached,
+      async ({ page, q }) => {
+        const toggle = q.button("Toggle sidebar");
+        const panel = q.navigation("Documentation", { includeHidden: true });
+        // The panel stays in place while its column folds, and hides when the
+        // fold ends. Neither restyles its links.
+        const limit = await panel.locator("*").count();
+        // The action waits for the end of the fold, so the trace has every
+        // frame of it.
+        const closing = await largestStyleRecalculation(page, async () => {
+          await toggle.click();
+          await test.expect(panel).toBeHidden();
+        });
+        return { closing, opening: 0, limit };
+      },
+    );
+    test.expect(closing).toBeLessThan(limit);
+  });
+
+  test("keeps the sidebar link styles cached while a zoom sidebar opens and closes", async ({
+    page,
+  }) => {
+    const { closing, opening, limit } = await measureOnPageLoads(
       page,
       isCached,
       async ({ page, q }) => {
@@ -181,16 +205,20 @@ withFramework(import.meta.dirname, async ({ test }) => {
         // The panel fades on each frame of the fold, but the links don't
         // restyle.
         const limit = await panel.locator("*").count();
-        // The action waits for the end of the fold, so the trace has every
-        // frame of it. A sidebar that closes restyles its links once, also
-        // without `$reveal`, so only the opening is measured.
+        // Each action waits for the end of the fold, so the trace has every
+        // frame of it.
         const opening = await largestStyleRecalculation(page, async () => {
           await toggle.check();
           await test.expect.poll(getOpacity).toBe("1");
         });
-        return { closing: 0, opening, limit };
+        const closing = await largestStyleRecalculation(page, async () => {
+          await toggle.uncheck();
+          await test.expect(panel).toBeHidden();
+        });
+        return { closing, opening, limit };
       },
     );
+    test.expect(closing).toBeLessThan(limit);
     test.expect(opening).toBeLessThan(limit);
   });
 

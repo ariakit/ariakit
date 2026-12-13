@@ -2,7 +2,7 @@ import { query } from "@ariakit/test/playwright";
 import type { Locator, Page } from "@playwright/test";
 import { expect } from "@playwright/test";
 import { test } from "#app/test-utils/fixtures.ts";
-import { flushFrames, gotoAndSettle } from "#app/test-utils/preview.ts";
+import { gotoAndSettle } from "#app/test-utils/preview.ts";
 import {
   largestStyleRecalculation,
   measureOnPageLoads,
@@ -177,21 +177,15 @@ test("keeps the table of contents styles cached when the site navigation closes 
     async ({ page, q }) => {
       // A new page load starts at the size of the project.
       await page.setViewportSize({ width: 1512, height: 900 });
-      // When the display of a panel starts its transition to none, Chrome
-      // restyles all of the panel. This count leaves out that restyle of the
-      // site navigation.
-      await page.addStyleTag({
-        content: ".ui-shell-sidebar-panel { transition: none !important; }",
-      });
-      // The probe stylesheet must finish its own invalidation before the click.
-      await flushFrames(page);
       const toggle = q.button("Toggle navigation");
       const sidebar = q.navigation("Site");
       const limit = await q.navigation("On this page").locator("*").count();
-      const closing = await largestStyleRecalculation(page, () =>
-        toggle.click(),
-      );
-      await expect(sidebar).toBeHidden();
+      // The panel hides when its fold ends, so the action waits for it, and the
+      // trace has every frame of the fold.
+      const closing = await largestStyleRecalculation(page, async () => {
+        await toggle.click();
+        await expect(sidebar).toBeHidden();
+      });
       const opening = await largestStyleRecalculation(page, () =>
         toggle.click(),
       );

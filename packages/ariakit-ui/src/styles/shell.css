@@ -2389,8 +2389,31 @@
 }
 
 @utility ui-shell-sidebar {
-  @apply transition-[width] duration-(--shell-time) ease-(--shell-ease);
   --shell-sidebar-head: 0px;
+  /* A closed panel takes its display from --shell-panel-display, which a
+     closed column changes to none after a delay of one fold, so the panel
+     stays in place while the column folds. Only a closed state sets the
+     delay, so an opening panel shows at once. The panel doesn't transition
+     its own display: Chrome makes an element inert while it transitions to
+     display: none, and the inert state inherits, so Chrome would restyle each
+     element in the panel when a sidebar closes.
+     https://github.com/w3c/csswg-drafts/issues/8389 */
+  /* A close during an open reverses the width transition, which then ends
+     before the delay. Each closed state also hides the column, and its
+     visibility transitions with its width, so the panel leaves the tab order
+     when the fold ends. The visibility starts 0.01ms into an open, so an
+     opening panel is visible at once: it can take focus, and Chrome doesn't
+     restyle its content again in the next frame. min() gives it 0s when a
+     closed state sets the delay.
+     https://github.com/ariakit/ariakit/pull/8800#discussion_r4901941250 */
+  --shell-panel-display: flex;
+  transition-property: width, visibility, --shell-panel-display;
+  transition-duration: var(--shell-time), var(--shell-time), 0s;
+  transition-delay:
+    0s, min(0s, var(--shell-panel-delay, -0.01ms)),
+    var(--shell-panel-delay, 0s);
+  transition-timing-function: var(--shell-ease);
+  transition-behavior: allow-discrete;
   display: flex;
   box-sizing: border-box;
   border-radius: 0 !important;
@@ -2412,14 +2435,23 @@
        before the panel, so the column's own data-open stands in until then.
        https://github.com/ariakit/ariakit/issues/8147 */
     width: 0;
+    visibility: hidden;
+    --shell-panel-display: none;
+    --shell-panel-delay: var(--shell-time);
   }
 
   &:not([data-open]):not(:has(> .ui-shell-sidebar-panel)) {
     width: 0;
+    visibility: hidden;
+    /* A closed panel that arrives later doesn't change the value, so it
+       doesn't show for the delay. */
+    --shell-panel-display: none;
   }
 
+  /* The panel rules of the closed states outrank a display class of a caller,
+     so a closed panel leaves the tab order and the accessibility tree. */
   & > .ui-shell-sidebar-panel:not([data-open]) {
-    display: none;
+    display: var(--shell-panel-display);
   }
 
   .ui-shell-sidebar--side-end ~ &.ui-shell-sidebar--side-end {
@@ -2568,10 +2600,13 @@
   &:where(.ui-shell-sidebar--show-false) {
     &.ui-shell-sidebar {
       width: 0;
+      visibility: hidden;
+      --shell-panel-display: none;
+      --shell-panel-delay: var(--shell-time);
     }
 
     & > .ui-shell-sidebar-panel {
-      display: none;
+      display: var(--shell-panel-display);
     }
   }
 
@@ -2579,10 +2614,13 @@
     @variant @max-3xs/shell {
       &.ui-shell-sidebar {
         width: 0;
+        visibility: hidden;
+        --shell-panel-display: none;
+        --shell-panel-delay: var(--shell-time);
       }
 
       & > .ui-shell-sidebar-panel {
-        display: none;
+        display: var(--shell-panel-display);
       }
     }
   }
@@ -2591,10 +2629,13 @@
     @variant @max-2xs/shell {
       &.ui-shell-sidebar {
         width: 0;
+        visibility: hidden;
+        --shell-panel-display: none;
+        --shell-panel-delay: var(--shell-time);
       }
 
       & > .ui-shell-sidebar-panel {
-        display: none;
+        display: var(--shell-panel-display);
       }
     }
   }
@@ -2603,10 +2644,13 @@
     @variant @max-xs/shell {
       &.ui-shell-sidebar {
         width: 0;
+        visibility: hidden;
+        --shell-panel-display: none;
+        --shell-panel-delay: var(--shell-time);
       }
 
       & > .ui-shell-sidebar-panel {
-        display: none;
+        display: var(--shell-panel-display);
       }
     }
   }
@@ -2615,10 +2659,13 @@
     @variant @max-sm/shell {
       &.ui-shell-sidebar {
         width: 0;
+        visibility: hidden;
+        --shell-panel-display: none;
+        --shell-panel-delay: var(--shell-time);
       }
 
       & > .ui-shell-sidebar-panel {
-        display: none;
+        display: var(--shell-panel-display);
       }
     }
   }
@@ -2627,10 +2674,13 @@
     @variant @max-md/shell {
       &.ui-shell-sidebar {
         width: 0;
+        visibility: hidden;
+        --shell-panel-display: none;
+        --shell-panel-delay: var(--shell-time);
       }
 
       & > .ui-shell-sidebar-panel {
-        display: none;
+        display: var(--shell-panel-display);
       }
     }
   }
@@ -2639,10 +2689,13 @@
     @variant @max-lg/shell {
       &.ui-shell-sidebar {
         width: 0;
+        visibility: hidden;
+        --shell-panel-display: none;
+        --shell-panel-delay: var(--shell-time);
       }
 
       & > .ui-shell-sidebar-panel {
-        display: none;
+        display: var(--shell-panel-display);
       }
     }
   }
@@ -2651,10 +2704,13 @@
     @variant @max-xl/shell {
       &.ui-shell-sidebar {
         width: 0;
+        visibility: hidden;
+        --shell-panel-display: none;
+        --shell-panel-delay: var(--shell-time);
       }
 
       & > .ui-shell-sidebar-panel {
-        display: none;
+        display: var(--shell-panel-display);
       }
     }
   }
@@ -2663,10 +2719,13 @@
     @variant @max-2xl/shell {
       &.ui-shell-sidebar {
         width: 0;
+        visibility: hidden;
+        --shell-panel-display: none;
+        --shell-panel-delay: var(--shell-time);
       }
 
       & > .ui-shell-sidebar-panel {
-        display: none;
+        display: var(--shell-panel-display);
       }
     }
   }
@@ -2675,10 +2734,13 @@
     @variant @max-3xl/shell {
       &.ui-shell-sidebar {
         width: 0;
+        visibility: hidden;
+        --shell-panel-display: none;
+        --shell-panel-delay: var(--shell-time);
       }
 
       & > .ui-shell-sidebar-panel {
-        display: none;
+        display: var(--shell-panel-display);
       }
     }
   }
@@ -2687,10 +2749,13 @@
     @variant @max-4xl/shell {
       &.ui-shell-sidebar {
         width: 0;
+        visibility: hidden;
+        --shell-panel-display: none;
+        --shell-panel-delay: var(--shell-time);
       }
 
       & > .ui-shell-sidebar-panel {
-        display: none;
+        display: var(--shell-panel-display);
       }
     }
   }
@@ -2699,10 +2764,13 @@
     @variant @max-5xl/shell {
       &.ui-shell-sidebar {
         width: 0;
+        visibility: hidden;
+        --shell-panel-display: none;
+        --shell-panel-delay: var(--shell-time);
       }
 
       & > .ui-shell-sidebar-panel {
-        display: none;
+        display: var(--shell-panel-display);
       }
     }
   }
@@ -2711,10 +2779,13 @@
     @variant @max-6xl/shell {
       &.ui-shell-sidebar {
         width: 0;
+        visibility: hidden;
+        --shell-panel-display: none;
+        --shell-panel-delay: var(--shell-time);
       }
 
       & > .ui-shell-sidebar-panel {
-        display: none;
+        display: var(--shell-panel-display);
       }
     }
   }
@@ -2723,10 +2794,13 @@
     @variant @max-7xl/shell {
       &.ui-shell-sidebar {
         width: 0;
+        visibility: hidden;
+        --shell-panel-display: none;
+        --shell-panel-delay: var(--shell-time);
       }
 
       & > .ui-shell-sidebar-panel {
-        display: none;
+        display: var(--shell-panel-display);
       }
     }
   }
@@ -2735,10 +2809,13 @@
     @variant @3xs/shell {
       &.ui-shell-sidebar {
         width: 0;
+        visibility: hidden;
+        --shell-panel-display: none;
+        --shell-panel-delay: var(--shell-time);
       }
 
       & > .ui-shell-sidebar-panel {
-        display: none;
+        display: var(--shell-panel-display);
       }
     }
   }
@@ -2747,10 +2824,13 @@
     @variant @2xs/shell {
       &.ui-shell-sidebar {
         width: 0;
+        visibility: hidden;
+        --shell-panel-display: none;
+        --shell-panel-delay: var(--shell-time);
       }
 
       & > .ui-shell-sidebar-panel {
-        display: none;
+        display: var(--shell-panel-display);
       }
     }
   }
@@ -2759,10 +2839,13 @@
     @variant @xs/shell {
       &.ui-shell-sidebar {
         width: 0;
+        visibility: hidden;
+        --shell-panel-display: none;
+        --shell-panel-delay: var(--shell-time);
       }
 
       & > .ui-shell-sidebar-panel {
-        display: none;
+        display: var(--shell-panel-display);
       }
     }
   }
@@ -2771,10 +2854,13 @@
     @variant @sm/shell {
       &.ui-shell-sidebar {
         width: 0;
+        visibility: hidden;
+        --shell-panel-display: none;
+        --shell-panel-delay: var(--shell-time);
       }
 
       & > .ui-shell-sidebar-panel {
-        display: none;
+        display: var(--shell-panel-display);
       }
     }
   }
@@ -2783,10 +2869,13 @@
     @variant @md/shell {
       &.ui-shell-sidebar {
         width: 0;
+        visibility: hidden;
+        --shell-panel-display: none;
+        --shell-panel-delay: var(--shell-time);
       }
 
       & > .ui-shell-sidebar-panel {
-        display: none;
+        display: var(--shell-panel-display);
       }
     }
   }
@@ -2795,10 +2884,13 @@
     @variant @lg/shell {
       &.ui-shell-sidebar {
         width: 0;
+        visibility: hidden;
+        --shell-panel-display: none;
+        --shell-panel-delay: var(--shell-time);
       }
 
       & > .ui-shell-sidebar-panel {
-        display: none;
+        display: var(--shell-panel-display);
       }
     }
   }
@@ -2807,10 +2899,13 @@
     @variant @xl/shell {
       &.ui-shell-sidebar {
         width: 0;
+        visibility: hidden;
+        --shell-panel-display: none;
+        --shell-panel-delay: var(--shell-time);
       }
 
       & > .ui-shell-sidebar-panel {
-        display: none;
+        display: var(--shell-panel-display);
       }
     }
   }
@@ -2819,10 +2914,13 @@
     @variant @2xl/shell {
       &.ui-shell-sidebar {
         width: 0;
+        visibility: hidden;
+        --shell-panel-display: none;
+        --shell-panel-delay: var(--shell-time);
       }
 
       & > .ui-shell-sidebar-panel {
-        display: none;
+        display: var(--shell-panel-display);
       }
     }
   }
@@ -2831,10 +2929,13 @@
     @variant @3xl/shell {
       &.ui-shell-sidebar {
         width: 0;
+        visibility: hidden;
+        --shell-panel-display: none;
+        --shell-panel-delay: var(--shell-time);
       }
 
       & > .ui-shell-sidebar-panel {
-        display: none;
+        display: var(--shell-panel-display);
       }
     }
   }
@@ -2843,10 +2944,13 @@
     @variant @4xl/shell {
       &.ui-shell-sidebar {
         width: 0;
+        visibility: hidden;
+        --shell-panel-display: none;
+        --shell-panel-delay: var(--shell-time);
       }
 
       & > .ui-shell-sidebar-panel {
-        display: none;
+        display: var(--shell-panel-display);
       }
     }
   }
@@ -2855,10 +2959,13 @@
     @variant @5xl/shell {
       &.ui-shell-sidebar {
         width: 0;
+        visibility: hidden;
+        --shell-panel-display: none;
+        --shell-panel-delay: var(--shell-time);
       }
 
       & > .ui-shell-sidebar-panel {
-        display: none;
+        display: var(--shell-panel-display);
       }
     }
   }
@@ -2867,10 +2974,13 @@
     @variant @6xl/shell {
       &.ui-shell-sidebar {
         width: 0;
+        visibility: hidden;
+        --shell-panel-display: none;
+        --shell-panel-delay: var(--shell-time);
       }
 
       & > .ui-shell-sidebar-panel {
-        display: none;
+        display: var(--shell-panel-display);
       }
     }
   }
@@ -2879,10 +2989,13 @@
     @variant @7xl/shell {
       &.ui-shell-sidebar {
         width: 0;
+        visibility: hidden;
+        --shell-panel-display: none;
+        --shell-panel-delay: var(--shell-time);
       }
 
       & > .ui-shell-sidebar-panel {
-        display: none;
+        display: var(--shell-panel-display);
       }
     }
   }
@@ -2904,7 +3017,13 @@
      grows. */
   &:where(.ui-shell-sidebar--reveal-zoom) {
     &.ui-shell-sidebar {
-      @apply transition-[width,--shell-reveal];
+      transition-property: width, visibility, --shell-reveal,
+        --shell-panel-display;
+      transition-duration:
+        var(--shell-time), var(--shell-time), var(--shell-time), 0s;
+      transition-delay:
+        0s, min(0s, var(--shell-panel-delay, -0.01ms)), 0s,
+        var(--shell-panel-delay, 0s);
     }
 
     &.ui-shell-sidebar--side-end {
@@ -2981,9 +3100,6 @@
      their results. WebKit restyles everything inside query containers that
      change size, and lays out the page again, on each step of the fold. */
   @apply @container/shell-sidebar;
-  /* Supporting browsers defer removal until the fold ends. Others hide at
-     once. */
-  @apply transition-[display] duration-(--shell-time);
   box-sizing: border-box;
   width: var(--shell-slot-width);
   min-height: 0;
@@ -2992,7 +3108,9 @@
   /* A body reaches over the facing edge only while this padding plus the
      body's margin is zero. */
   --shell-panel-padding: var(--ak-frame-padding);
-  transition-behavior: allow-discrete;
+  /* A closing column sets its delay, which inherits. The value stops here, so
+     the change doesn't restyle what the panel holds. */
+  --shell-panel-delay: initial;
 
   .ui-shell-sidebar--side-end > & {
     align-self: flex-start;
