@@ -71,6 +71,7 @@ export default function Example() {
   const [transitionNoModal, setTransitionNoModal] = useState(false);
   const [transitionNoLeave, setTransitionNoLeave] = useState(false);
   const [transitionDiscrete, setTransitionDiscrete] = useState(false);
+  const [transitionDiscreteStyle, setTransitionDiscreteStyle] = useState(false);
   const [transitionStyle, setTransitionStyle] = useState(false);
   const [transitionStyleUnset, setTransitionStyleUnset] = useState(false);
   const [animation, setAnimation] = useState(false);
@@ -195,6 +196,25 @@ export default function Example() {
       >
         <Ariakit.DialogHeading className="heading">
           TransitionDiscrete
+        </Ariakit.DialogHeading>
+        <Ariakit.DialogDismiss className="button">Close</Ariakit.DialogDismiss>
+      </Ariakit.Dialog>
+
+      <Ariakit.Button
+        onClick={() => setTransitionDiscreteStyle(true)}
+        className="button"
+      >
+        TransitionDiscreteStyle
+      </Ariakit.Button>
+      {/* The style prop, not a class, allows the display transition. */}
+      <Ariakit.Dialog
+        open={transitionDiscreteStyle}
+        onClose={() => setTransitionDiscreteStyle(false)}
+        className="opacity-0 transition-[display,opacity] duration-500 data-enter:opacity-100"
+        style={{ transitionBehavior: "allow-discrete" }}
+      >
+        <Ariakit.DialogHeading className="heading">
+          TransitionDiscreteStyle
         </Ariakit.DialogHeading>
         <Ariakit.DialogDismiss className="button">Close</Ariakit.DialogDismiss>
       </Ariakit.Dialog>

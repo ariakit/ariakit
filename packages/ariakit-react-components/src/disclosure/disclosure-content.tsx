@@ -295,8 +295,9 @@ export const useDisclosureContent = createHook<
     // Animated content is hidden only after its exit transitions end, display
     // included. A discrete display transition that starts now would keep it on
     // the page for another duration, and Chrome makes an element inert while it
-    // transitions to display: none, which restyles every element in it.
-    return { transitionBehavior: "normal", ...hiddenStyle };
+    // transitions to display: none, which restyles every element in it. Like
+    // display, this overrides the same longhand in the style prop.
+    return { ...hiddenStyle, transitionBehavior: "normal" };
   }, [hidden, animated, styleProp]);
 
   props = {
