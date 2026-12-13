@@ -11,6 +11,7 @@ import {
 import type { Options, Props } from "@ariakit/react-utils";
 import {
   afterPaint,
+  getDocument,
   invariant,
   removeUndefinedValues,
   setProperty,
@@ -31,6 +32,36 @@ type TransitionState = "enter" | "leave" | null;
 function afterTimeout(timeoutMs: number, cb: () => void) {
   const timeoutId = setTimeout(cb, timeoutMs);
   return () => clearTimeout(timeoutId);
+}
+
+// Calls `callback` at the first input that could reach `element`: a key press
+// in its document, which can move focus into it, or a pointer that moves over
+// it or presses it. Returns a function that stops listening. The listeners
+// capture, so they run before the browser moves focus for that input, and a
+// pointer move runs them before the mouse events of the same move reach
+// handlers that focus on hover. A press elsewhere on the page can't reach the
+// element, so it doesn't pay for the style update.
+function onFirstInput(element: Element, callback: () => void) {
+  const doc = getDocument(element);
+  const listeners = [
+    [doc, "keydown"],
+    [element, "pointerdown"],
+    [element, "pointerover"],
+    [element, "pointermove"],
+  ] as const;
+  const removeListeners = () => {
+    for (const [target, type] of listeners) {
+      target.removeEventListener(type, listener, true);
+    }
+  };
+  const listener = () => {
+    removeListeners();
+    callback();
+  };
+  for (const [target, type] of listeners) {
+    target.addEventListener(type, listener, true);
+  }
+  return removeListeners;
 }
 
 function parseCSSTime(time: string | undefined) {
@@ -183,6 +214,41 @@ export const useDisclosureContent = createHook<
     });
   }, [animated, contentElement, open, mounted]);
 
+  const leaving = transition === "leave";
+
+  // Closing content stays on the page until its exit animation ends. Make it
+  // inert until then, so that it doesn't take clicks or focus from the elements
+  // under it, such as when a full-screen backdrop fades out. The content
+  // element is a dependency, so an element that React renders in place of the
+  // content during the exit, such as a backdrop of another type, is inert too.
+  useSafeLayoutEffect(() => {
+    if (!supportsInert()) return;
+    if (open) return;
+    if (!mounted) return;
+    if (!contentElement) return;
+    const makeInert = () => setProperty(contentElement, "inert", true);
+    // An element without children, such as a backdrop, is cheap to make inert,
+    // so the page under it takes clicks from the first frame.
+    if (!contentElement.firstElementChild) return makeInert();
+    // Chrome restyles the whole content when it becomes inert, which can take
+    // most of the first frame of the close. The content gets the leave state
+    // after that frame paints, so it becomes inert then, in the same style
+    // update. This effect runs before the effect below reads the computed
+    // style, which would otherwise update the style in two passes.
+    if (leaving) return makeInert();
+    // Until then, the content still looks open. A key press, or a pointer that
+    // moves over it or presses it, makes it inert at once, so no input can move
+    // focus into it, such as a menu item that takes focus on hover.
+    let restore: (() => void) | undefined;
+    const removeListeners = onFirstInput(contentElement, () => {
+      restore = makeInert();
+    });
+    return () => {
+      removeListeners();
+      restore?.();
+    };
+  }, [open, mounted, contentElement, leaving]);
+
   useSafeLayoutEffect(() => {
     if (!store) return;
     if (!animated) return;
@@ -250,19 +316,6 @@ export const useDisclosureContent = createHook<
     open,
     transition,
   ]);
-
-  // Closing content stays on the page until its exit animation ends. Make it
-  // inert until then, so that it doesn't take clicks or focus from the elements
-  // under it, such as when a full-screen backdrop fades out. The content
-  // element is a dependency, so an element that React renders in place of the
-  // content during the exit, such as a backdrop of another type, is inert too.
-  useSafeLayoutEffect(() => {
-    if (!supportsInert()) return;
-    if (open) return;
-    if (!mounted) return;
-    if (!contentElement) return;
-    return setProperty(contentElement, "inert", true);
-  }, [open, mounted, contentElement]);
 
   props = useWrapElement(
     props,
