@@ -891,11 +891,17 @@
     --nav-guide-first: var(--nav-guide-lead,0);
   }
 
-  li:has(> .ui-nav-list) + li > * > & {
+  /* The row after an item with a nested list bends out from it. These rules
+     read classes, not a :has() check on the earlier row: Chrome restyles each
+     such :has() anchor, with the rows inside it, when a link in it changes,
+     such as when the current link of a table of contents moves. An item whose
+     nested list ends with another item states it, and the next row bends out
+     by two levels. */
+  .ui-nav-item + li > * > & {
     --nav-guide-out-raw: 1;
   }
 
-  li:has(> .ui-nav-list > li:last-child > .ui-nav-list) + li > * > & {
+  .ui-nav-item.ui-nav-item--deep-end + li > * > & {
     --nav-guide-out-raw: 2;
   }
 }

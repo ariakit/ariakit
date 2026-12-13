@@ -369,6 +369,14 @@ export const navList = cv({
 /** A list item that holds a link and the nested list of its rows. */
 export const navItem = cv({
   class: ["ui-nav-item", navRowsClass],
+  variants: {
+    /**
+     * Marks an item whose nested list ends with another item that holds a
+     * nested list. The guide of the row after this item then bends out from two
+     * levels instead of one.
+     */
+    $deepEnd: "ui-nav-item--deep-end",
+  },
 });
 
 /**

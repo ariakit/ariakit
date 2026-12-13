@@ -11,7 +11,7 @@ import { expect, test } from "vitest";
 import type { AppExample } from "./app.ts";
 import {
   formatGalleryTileNumber,
-  getGalleryTileColumns,
+  getGalleryTileCurrentRows,
   getGalleryTileStyle,
   getGalleryTiles,
   isGalleryTileMap,
@@ -21,16 +21,35 @@ function getExample(previewId: string, example?: Partial<AppExample>) {
   return { previewId, title: previewId, tile: true, ...example };
 }
 
+// Three tiles, a wide one, two tiles, and a fullscreen one.
+const runs = [
+  getExample("a"),
+  getExample("b"),
+  getExample("c"),
+  getExample("wide", { wide: true }),
+  getExample("d"),
+  getExample("e"),
+  getExample("page", { fullscreen: true }),
+];
+
+// Returns the column counts at which each tile shares the row of the current
+// one, by preview id.
+function getCurrentRows(examples: AppExample[], currentId: string) {
+  const tiles = getGalleryTiles(examples);
+  const current = tiles.get(currentId);
+  if (!current) return;
+  const rows = getGalleryTileCurrentRows([...tiles.values()], current);
+  const entries: Array<[string, string]> = [];
+  for (const [previewId, tile] of tiles) {
+    const row = rows.get(tile);
+    if (row == null) continue;
+    entries.push([previewId, row]);
+  }
+  return Object.fromEntries(entries);
+}
+
 test("fills the last row of each run of tiles", () => {
-  const tiles = getGalleryTiles([
-    getExample("a"),
-    getExample("b"),
-    getExample("c"),
-    getExample("wide", { wide: true }),
-    getExample("d"),
-    getExample("e"),
-    getExample("page", { fullscreen: true }),
-  ]);
+  const tiles = getGalleryTiles(runs);
   expect(Object.fromEntries(tiles)).toEqual({
     a: {
       number: 1,
@@ -91,10 +110,16 @@ test("writes the place of a tile for the page", () => {
     "--tile-span-4": "3",
     "--tile-column-4": "2",
   });
-  expect(getGalleryTileColumns(tile)).toBe("2-2 3-2 4-2");
   expect(tile && formatGalleryTileNumber(tile)).toBe("02");
   expect(getGalleryTileStyle()).toBeUndefined();
-  expect(getGalleryTileColumns()).toBeUndefined();
+});
+
+test("finds the tiles in the row of the current tile", () => {
+  // With two columns, a and b share a row. With three or four, a, b, and c do.
+  expect(getCurrentRows(runs, "b")).toEqual({ a: "2 3 4", c: "3 4" });
+  expect(getCurrentRows(runs, "e")).toEqual({ d: "2 3 4" });
+  // A tile that takes a row shares it with no other tile.
+  expect(getCurrentRows(runs, "wide")).toEqual({});
 });
 
 // https://github.com/ariakit/ariakit/pull/8763#discussion_r4866424806

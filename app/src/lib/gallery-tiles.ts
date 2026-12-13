@@ -27,8 +27,8 @@ function isRowExample(example: AppExample) {
  * id, for each column count. A tile that takes a row spans all columns, and the
  * last tile of a run between them spans the columns left in its row, so no row
  * has a hole. A container query picks the column count of the gallery, so the
- * grid and its tile map in the table of contents need no script. Examples
- * outside the grid get no tile.
+ * grid and its tile map in the table of contents lay out with no script.
+ * Examples outside the grid get no tile.
  */
 export function getGalleryTiles(examples: AppExample[]) {
   const entries = examples
@@ -81,16 +81,39 @@ export function getGalleryTileStyle(tile?: AppGalleryTile) {
 }
 
 /**
- * Returns the column that a tile starts in for each column count, as
- * `<columns>-<column>` tokens, such as `2-1 3-2 4-2`. Selectors can't read
- * custom properties, so the tile map finds the links in the row of the current
- * link with these tokens.
+ * Returns the column counts at which each tile shares the row of the current
+ * tile, as tokens such as `2 3`, by tile. The current tile and the tiles in
+ * other rows have no entry. Pass the tiles of one gallery in order. A row
+ * starts at each tile in the first column.
  */
-export function getGalleryTileColumns(tile?: AppGalleryTile) {
-  if (!tile) return;
-  return GALLERY_COLUMNS.map((columns) => {
-    return `${columns}-${tile.columns[columns]}`;
-  }).join(" ");
+export function getGalleryTileCurrentRows(
+  tiles: AppGalleryTile[],
+  current: AppGalleryTile,
+) {
+  const tokens = new Map<AppGalleryTile, string[]>();
+  for (const columns of GALLERY_COLUMNS) {
+    const rows = new Map<AppGalleryTile, number>();
+    let row = -1;
+    for (const tile of tiles) {
+      if (tile.columns[columns] === 1) {
+        row += 1;
+      }
+      rows.set(tile, row);
+    }
+    const currentRow = rows.get(current);
+    for (const [tile, tileRow] of rows) {
+      if (tile === current) continue;
+      if (tileRow !== currentRow) continue;
+      const list = tokens.get(tile) ?? [];
+      list.push(String(columns));
+      tokens.set(tile, list);
+    }
+  }
+  const result = new Map<AppGalleryTile, string>();
+  for (const [tile, list] of tokens) {
+    result.set(tile, list.join(" "));
+  }
+  return result;
 }
 
 /**
