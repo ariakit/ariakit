@@ -10,6 +10,7 @@
 import { query } from "@ariakit/test/playwright";
 import type { FrameLocator, Locator } from "@playwright/test";
 import { expect } from "@playwright/test";
+import { PREVIEW_FRAME_MARGIN } from "#app/lib/preview-frames.ts";
 import { test } from "#app/test-utils/fixtures.ts";
 import { flushFrames, gotoAndSettle } from "#app/test-utils/preview.ts";
 
@@ -1176,6 +1177,55 @@ test("preview pages take their new width without transitions after a site fold",
 
   await query(q.complementary("Theme")).button("Close theme").click();
   await expect(sidebar).toBeVisible();
+  await expect(sidebar.locator("..")).toHaveCSS("width", "256px");
+  await expectWidths("0 256");
+});
+
+// A preview page away from the screen during a site fold keeps its width until
+// it comes near the screen again. The app shell in the page must not animate
+// its sidebar then either.
+test("preview pages away from the screen take their new width without transitions", async ({
+  page,
+  q,
+}) => {
+  await page.setViewportSize({ width: 1512, height: 900 });
+  await gotoAndSettle(page, recipePath);
+  const iframe = page.locator('iframe[title="App Shell"]');
+  await iframe.scrollIntoViewIfNeeded();
+  const frame = iframe.contentFrame();
+  await expect(frame.locator("html")).toHaveAttribute(
+    "data-preview-hydrated",
+    "",
+  );
+  const getUnfilledWidth = () => getUnfilledFrameWidth(iframe);
+  const sidebar = query(frame).navigation("Guides", { includeHidden: true });
+  await expect(sidebar).toBeVisible();
+
+  // The open panel narrows the card, which hides the sidebar in the page.
+  const theme = q.complementary("Theme");
+  await q.button("Theme", { exact: true }).click();
+  await expect(theme.locator("..")).toHaveCSS("width", "320px");
+  await expect.poll(getUnfilledWidth).toBe(0);
+  await expect(sidebar).toBeHidden();
+  await page.locator('iframe[title="Dashboard"]').scrollIntoViewIfNeeded();
+  await expect(iframe).not.toBeInViewport();
+  const expectWidths = await recordFrameWidths(frame, sidebar.locator(".."));
+  await expectWidths("0");
+
+  await query(theme).button("Close theme").click();
+  // The panel hides when the fold ends.
+  await expect(theme).not.toBeVisible();
+  // A frame tries to take its new size two animation frames after the last step
+  // of the fold, which must happen while it is away from the screen.
+  await flushFrames(page);
+  // The frame is farther from the screen than the margin in which it follows
+  // its card, and keeps its width there.
+  const box = await iframe.boundingBox();
+  const bottom = (box?.y ?? 0) + (box?.height ?? 0);
+  expect(bottom).toBeLessThan(-Number.parseFloat(PREVIEW_FRAME_MARGIN));
+  expect(await getUnfilledWidth()).toBeGreaterThan(0);
+
+  await iframe.scrollIntoViewIfNeeded();
   await expect(sidebar.locator("..")).toHaveCSS("width", "256px");
   await expectWidths("0 256");
 });

@@ -60,6 +60,11 @@ interface PreviewFrameState {
    * the resize handle gives it.
    */
   viewportWidth: number | null;
+  /**
+   * The width that the frame took last. The style of the frame can round a
+   * fractional width, so it can't tell whether the frame has its width.
+   */
+  frameWidth: number | null;
   near: boolean;
   settleId: number;
   settling: boolean;
@@ -74,9 +79,9 @@ interface PreviewFrameState {
  * its height too, since a card can change height with its width. Each frame
  * lays out a full page, and a browser lays out a frame again on each step of a
  * resize, even offscreen. A frame takes its new size once the card keeps its
- * width for a whole frame, and the page in the frame takes that size without
- * its transitions. The resize handle changes only the viewport, so the frame
- * follows it right away.
+ * width for a whole frame, or when it comes near the screen after a resize that
+ * it missed. The page in the frame takes that size without its transitions. The
+ * resize handle changes only the viewport, so the frame follows it right away.
  *
  * Cards hydrate as they come near the viewport, so this runs once for the page
  * and covers the frames of cards that have not hydrated yet. Returns a function
@@ -123,8 +128,16 @@ export function setupPreviewFrames() {
 
   const follow = (state: PreviewFrameState) => {
     if (!canFollow(state)) return;
+    state.frameWidth = state.viewportWidth;
     state.iframe.style.width = `${state.viewportWidth}px`;
     release(state);
+  };
+
+  // A frame that missed a resize away from the screen keeps its old width or
+  // its held height.
+  const missedResize = (state: PreviewFrameState) => {
+    if (state.held) return true;
+    return state.frameWidth !== state.viewportWidth;
   };
 
   // Frames take their new width after a resize one per animation frame, so
@@ -161,8 +174,7 @@ export function setupPreviewFrames() {
       requestAnimationFrame(() => {
         if (settleId !== state.settleId) return;
         state.settling = false;
-        const width = `${state.viewportWidth}px`;
-        if (canFollow(state) && state.iframe.style.width !== width) {
+        if (canFollow(state) && state.frameWidth !== state.viewportWidth) {
           postToFrame(state.iframe, {
             type: PREVIEW_MESSAGE_TYPE,
             action: "resize",
@@ -179,7 +191,11 @@ export function setupPreviewFrames() {
         const state = states.get(entry.target);
         if (!state) continue;
         state.near = entry.isIntersecting;
-        follow(state);
+        if (!canFollow(state)) continue;
+        if (!missedResize(state)) continue;
+        // The frame takes its new size like a frame on the screen, so its page
+        // gets the resize message first.
+        settle(state);
       }
     },
     { rootMargin: PREVIEW_FRAME_MARGIN },
@@ -236,6 +252,7 @@ export function setupPreviewFrames() {
       viewport,
       stageWidth: null,
       viewportWidth: null,
+      frameWidth: null,
       near: true,
       settleId: 0,
       settling: false,
