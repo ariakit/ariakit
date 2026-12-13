@@ -14,6 +14,15 @@
   initial-value: 0;
 }
 
+/* A flag that a Prose sets when it lays out its bands on the columns of a
+   content grid, for its children to read with a style query, like the flag of
+   a main header. */
+@property --shell-prose-bands {
+  syntax: "<integer>";
+  inherits: false;
+  initial-value: 0;
+}
+
 /* How far a sidebar with $reveal="zoom" is open, from 0 to 1. Its column
    animates the value, and its panel takes its opacity and its scale from it. */
 @property --shell-reveal {
@@ -3615,14 +3624,22 @@
     align-content: flex-start;
     /* A column gap on a subgrid would inset its children from the lines. */
     column-gap: 0;
+    /* A :has() before a selector with no class, attribute, or tag makes Chrome
+       restyle the whole subtree of each :has() anchor whose state changes, on
+       any page with the rule. So the Prose sets a flag that its children read
+       with a style query. */
+    --shell-prose-bands: 1;
   }
 
-  @variant ui-base {
-    & > :where(.ui-prose:has(> .ui-shell-main-band)) > * {
-      /* The text of the Prose stays in the content column, and a long line
-         can't widen it. Zero specificity lets a column class place a child. */
-      grid-column: content;
-      min-width: 0;
+  @container style(--shell-prose-bands: 1) {
+    @variant ui-base {
+      & > :where(.ui-prose) > * {
+        /* The text of the Prose stays in the content column, and a long line
+           can't widen it. Zero specificity lets a column class place a
+           child. */
+        grid-column: content;
+        min-width: 0;
+      }
     }
   }
 }
