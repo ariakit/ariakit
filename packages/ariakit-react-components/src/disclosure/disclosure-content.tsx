@@ -35,15 +35,17 @@ function afterTimeout(timeoutMs: number, cb: () => void) {
 }
 
 // Calls `callback` at the first input that could reach `element`: a key press
-// or a pointer press in its document, or a pointer that moves over it. Returns
-// a function that stops listening. The listeners capture, so they run before
-// the browser moves focus for that input, and a pointer move runs them before
-// the mouse events of the same move reach handlers that focus on hover.
+// in its document, which can move focus into it, or a pointer that moves over
+// it or presses it. Returns a function that stops listening. The listeners
+// capture, so they run before the browser moves focus for that input, and a
+// pointer move runs them before the mouse events of the same move reach
+// handlers that focus on hover. A press elsewhere on the page can't reach the
+// element, so it doesn't pay for the style update.
 function onFirstInput(element: Element, callback: () => void) {
   const doc = getDocument(element);
   const listeners = [
     [doc, "keydown"],
-    [doc, "pointerdown"],
+    [element, "pointerdown"],
     [element, "pointerover"],
     [element, "pointermove"],
   ] as const;
@@ -234,9 +236,9 @@ export const useDisclosureContent = createHook<
     // update. This effect runs before the effect below reads the computed
     // style, which would otherwise update the style in two passes.
     if (leaving) return makeInert();
-    // Until then, the content still looks open. A key press, a pointer press,
-    // or a pointer that moves over it makes it inert at once, so no input can
-    // move focus into it, such as a menu item that takes focus on hover.
+    // Until then, the content still looks open. A key press, or a pointer that
+    // moves over it or presses it, makes it inert at once, so no input can move
+    // focus into it, such as a menu item that takes focus on hover.
     let restore: (() => void) | undefined;
     const removeListeners = onFirstInput(contentElement, () => {
       restore = makeInert();

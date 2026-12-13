@@ -75,19 +75,30 @@ withFramework(import.meta.dirname, async ({ test }) => {
     await test.expect.poll(getState).toEqual({ visible: true, inert: false });
   });
 
-  test("makes the closing content inert at a key or pointer press before it leaves", async ({
+  test("makes the closing content inert at a key press, or a pointer press on it, before it leaves", async ({
     page,
     q,
   }) => {
     const disclosure = q.button("What are vegetables?");
     const wrapper = page.locator(".content-wrapper");
+    // A key press anywhere can move focus into the content, but a pointer press
+    // elsewhere on the page can't reach it, so only a press on the content
+    // makes it inert.
+    const expected = {
+      keydown: { beforePress: false, pressOutside: true, pressInside: true },
+      pointerdown: {
+        beforePress: false,
+        pressOutside: false,
+        pressInside: true,
+      },
+    };
     for (const type of ["keydown", "pointerdown"] as const) {
       await disclosure.click();
       await test.expect(wrapper).toHaveAttribute("data-enter");
       // The content becomes inert with its leave state, after the first paint
-      // of the close. The press must come before that, so the close and the
-      // press run in the same task. A dispatched press reaches the same capture
-      // listeners as a real one.
+      // of the close. The presses must come before that, so the close and the
+      // presses run in the same task. A dispatched press reaches the same
+      // capture listeners as a real one.
       const inert = await wrapper.evaluate(async (element, type) => {
         const button = document.querySelector("button[aria-expanded]");
         if (!(button instanceof HTMLElement)) return null;
@@ -102,16 +113,22 @@ withFramework(import.meta.dirname, async ({ test }) => {
         });
         button.click();
         await closed;
-        const beforePress = element.hasAttribute("inert");
-        const init = { bubbles: true, composed: true };
-        const event =
-          type === "keydown"
-            ? new KeyboardEvent(type, { ...init, key: "Tab" })
-            : new PointerEvent(type, init);
-        document.body.dispatchEvent(event);
-        return { beforePress, afterPress: element.hasAttribute("inert") };
+        const isInert = () => element.hasAttribute("inert");
+        const press = (target: Element) => {
+          const init = { bubbles: true, composed: true };
+          const event =
+            type === "keydown"
+              ? new KeyboardEvent(type, { ...init, key: "Tab" })
+              : new PointerEvent(type, init);
+          target.dispatchEvent(event);
+        };
+        const beforePress = isInert();
+        press(document.body);
+        const pressOutside = isInert();
+        press(element.querySelector(".content") ?? element);
+        return { beforePress, pressOutside, pressInside: isInert() };
       }, type);
-      test.expect(inert).toEqual({ beforePress: false, afterPress: true });
+      test.expect(inert).toEqual(expected[type]);
       await test.expect(wrapper).not.toBeVisible();
     }
   });
