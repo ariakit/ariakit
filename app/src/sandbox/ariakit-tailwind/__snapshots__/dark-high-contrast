@@ -33,19 +33,19 @@
     "children": {
       "local contrast": "bg-[oklch(0.9_0.245_262.881)] text-[oklch(0_0_0)] rounded-[15px] border-[1px] border-[oklch(1_0.245_262.881_/_0.4334)] p-[4px]",
       "[--contrast:50]": "bg-[oklch(0.8413_0.2568_284.997)] text-[oklch(0_0_0)] rounded-[15px] border-[1px] border-[oklch(1_0.2568_284.997_/_0.2667)] p-[4px]",
-      "#898989": "bg-[oklch(0_0.0082_0)] text-[oklch(1_0_0)] *:text-[lch(100_0.01_0)] rounded-[15px] border-[1px] border-[oklch(1_0.0082_0_/_0.4334)] p-[4px]",
-      "#808080": "bg-[oklch(0_0.0082_0)] text-[oklch(1_0_0)] *:text-[lch(100_0.01_0)] rounded-[15px] border-[1px] border-[oklch(1_0.0082_0_/_0.4334)] p-[4px]",
-      "#248CDF": "bg-[oklch(0_0.0091_0)] text-[oklch(1_0_0)] *:text-[lch(100_51.68_262.868)] rounded-[15px] border-[1px] border-[oklch(1_0.0091_0_/_0.4334)] p-[4px]",
+      "#898989": "bg-[oklch(0_0.0082_274.531)] text-[oklch(1_0_0)] *:text-[lch(100_0.01_0)] rounded-[15px] border-[1px] border-[oklch(1_0.0082_274.531_/_0.4334)] p-[4px]",
+      "#808080": "bg-[oklch(0_0.0082_274.531)] text-[oklch(1_0_0)] *:text-[lch(100_0.01_0)] rounded-[15px] border-[1px] border-[oklch(1_0.0082_274.531_/_0.4334)] p-[4px]",
+      "#248CDF": "bg-[oklch(0_0.0091_264.328)] text-[oklch(1_0_0)] *:text-[lch(100_51.68_262.868)] rounded-[15px] border-[1px] border-[oklch(1_0.0091_264.328_/_0.4334)] p-[4px]",
       "#53b4ff": "bg-[oklch(0_0.0318_254.884)] text-[oklch(1_0_0)] *:text-[lch(100_47.79_255.876)] rounded-[15px] border-[1px] border-[oklch(1_0.0318_254.884_/_0.4334)] p-[4px]",
       "#007acc": "bg-[oklch(0_0.0318_254.884)] text-[oklch(1_0_0)] *:text-[lch(100_51.53_264.726)] rounded-[15px] border-[1px] border-[oklch(1_0.0318_254.884_/_0.4334)] p-[4px]",
-      "L62 orange": "bg-[oklch(0_0.0091_0)] text-[oklch(1_0_0)] *:text-[lch(100_60.91_35.797)] rounded-[15px] border-[1px] border-[oklch(1_0.0091_0_/_0.4334)] p-[4px]",
-      "L62 green": "bg-[oklch(0_0.0091_0)] text-[oklch(1_0_0)] *:text-[lch(100_58.7_146.382)] rounded-[15px] border-[1px] border-[oklch(1_0.0091_0_/_0.4334)] p-[4px]",
-      "L62 magenta": "bg-[oklch(0_0.0091_0)] text-[oklch(1_0_0)] *:text-[lch(100_55.35_328.164)] rounded-[15px] border-[1px] border-[oklch(1_0.0091_0_/_0.4334)] p-[4px]",
+      "L62 orange": "bg-[oklch(0_0.0091_264.328)] text-[oklch(1_0_0)] *:text-[lch(100_60.91_35.797)] rounded-[15px] border-[1px] border-[oklch(1_0.0091_264.328_/_0.4334)] p-[4px]",
+      "L62 green": "bg-[oklch(0_0.0091_264.328)] text-[oklch(1_0_0)] *:text-[lch(100_58.7_146.382)] rounded-[15px] border-[1px] border-[oklch(1_0.0091_264.328_/_0.4334)] p-[4px]",
+      "L62 magenta": "bg-[oklch(0_0.0091_264.328)] text-[oklch(1_0_0)] *:text-[lch(100_55.35_328.164)] rounded-[15px] border-[1px] border-[oklch(1_0.0091_264.328_/_0.4334)] p-[4px]",
       "L57 orange": "bg-[oklch(0_0.0318_254.884)] text-[oklch(1_0_0)] *:text-[lch(100_61.8_36.387)] rounded-[15px] border-[1px] border-[oklch(1_0.0318_254.884_/_0.4334)] p-[4px]",
       "L57 green": "bg-[oklch(0_0.0318_254.884)] text-[oklch(1_0_0)] *:text-[lch(100_59.27_146.173)] rounded-[15px] border-[1px] border-[oklch(1_0.0318_254.884_/_0.4334)] p-[4px]",
       "L57 magenta": "bg-[oklch(0_0.0318_254.884)] text-[oklch(1_0_0)] *:text-[lch(100_55.47_328.213)] rounded-[15px] border-[1px] border-[oklch(1_0.0318_254.884_/_0.4334)] p-[4px]",
-      "#CB8CC6": "bg-[oklch(0_0.0082_0)] text-[oklch(1_0_0)] *:text-[lch(100_37.44_327.358)] rounded-[15px] border-[1px] border-[oklch(1_0.0082_0_/_0.4334)] p-[4px]",
-      "#CE9178": "bg-[oklch(0_0.0082_0)] text-[oklch(1_0_0)] *:text-[lch(100_31.52_46.871)] rounded-[15px] border-[1px] border-[oklch(1_0.0082_0_/_0.4334)] p-[4px]",
+      "#CB8CC6": "bg-[oklch(0_0.0082_274.531)] text-[oklch(1_0_0)] *:text-[lch(100_37.44_327.358)] rounded-[15px] border-[1px] border-[oklch(1_0.0082_274.531_/_0.4334)] p-[4px]",
+      "#CE9178": "bg-[oklch(0_0.0082_274.531)] text-[oklch(1_0_0)] *:text-[lch(100_31.52_46.871)] rounded-[15px] border-[1px] border-[oklch(1_0.0082_274.531_/_0.4334)] p-[4px]",
       "#165DFC": "bg-[oklch(0_0.0091_264.28)] text-[oklch(1_0_0)] *:text-[lch(100_80_288.704)] rounded-[15px] border-[1px] border-[oklch(1_0.0091_264.28_/_0.4334)] p-[4px]",
       "raw calc": "bg-[oklch(0_0.0091_264.28)] text-[oklch(1_0_0)] *:text-[lch(100_0_0)] rounded-[15px] border-[1px] border-[oklch(1_0.0091_264.28_/_0.4334)] p-[4px]",
       "raw l/c": "bg-[oklch(0.2_0.18_264.28)] text-[oklch(1_0_0)] *:text-[lch(100_79.92_306.787)] rounded-[15px] border-[1px] border-[oklch(1_0.18_264.28_/_0.4334)] p-[4px]",
@@ -74,7 +74,7 @@
           "state offset": "bg-[oklch(0.9_0.0091_264.28)] text-[oklch(0_0_0)] rounded-[10px] border-[1px] border-[oklch(1_0.0091_264.28_/_0.4334)] p-[4px]",
           "state push zero": "bg-[oklch(0_0.0091_264.28)] text-[oklch(1_0_0)] rounded-[10px] border-[1px] border-[oklch(1_0.0091_264.28_/_0.4334)] p-[4px]",
           "state push": "bg-[oklch(1_0.0091_264.28)] text-[oklch(0_0_0)] rounded-[10px] border-[1px] border-[oklch(1_0.0091_264.28_/_0.4334)] p-[4px]",
-          "contrast push": "bg-[oklch(1_0.0091_0)] text-[oklch(0_0_0)] rounded-[10px] border-[1px] border-[oklch(1_0.0091_0_/_0.4334)] p-[4px]"
+          "contrast push": "bg-[oklch(1_0.0091_264.286)] text-[oklch(0_0_0)] rounded-[10px] border-[1px] border-[oklch(1_0.0091_264.286_/_0.4334)] p-[4px]"
         }
       },
       "edge inherit": {
@@ -146,47 +146,47 @@
         "class": "bg-[oklch(0_0.0368_260.048)] text-[oklch(1_0_0)] rounded-[15px] border-[1px] border-[oklch(1_0.0368_260.048_/_0.4334)] p-[4px]",
         "children": {
           "ak-layer-[#e2e8f0]": {
-            "class": "bg-[oklch(1_0.0126_0)] text-[oklch(0_0_0)] rounded-[10px] border-[1px] border-[oklch(1_0.0126_0_/_0.4334)] p-[4px]",
+            "class": "bg-[oklch(1_0.0126_255.673)] text-[oklch(0_0_0)] rounded-[10px] border-[1px] border-[oklch(1_0.0126_255.673_/_0.4334)] p-[4px]",
             "children": {
-              "contrast": "bg-[oklch(0_0.0126_0)] text-[oklch(1_0_0)] rounded-[5px] border-[1px] border-[oklch(0_0.0126_0_/_0.4334)] p-[4px]",
-              "lighten": "bg-[oklch(1_0.0126_0)] text-[oklch(0_0_0)] rounded-[5px] border-[1px] border-[oklch(0_0.0126_0_/_0.4334)] p-[4px]",
-              "mix": "bg-[oklch(1_0.1219_265.819)] text-[oklch(0_0_0)] rounded-[5px] border-[1px] border-[oklch(0_0.1219_265.819_/_0.4334)] p-[4px]",
+              "contrast": "bg-[oklch(0_0.0126_255.664)] text-[oklch(1_0_0)] rounded-[5px] border-[1px] border-[oklch(0_0.0126_255.664_/_0.4334)] p-[4px]",
+              "lighten": "bg-[oklch(1_0.0126_255.673)] text-[oklch(0_0_0)] rounded-[5px] border-[1px] border-[oklch(0_0.0126_255.673_/_0.4334)] p-[4px]",
+              "mix": "bg-[oklch(1_0.1287_262.53)] text-[oklch(0_0_0)] rounded-[5px] border-[1px] border-[oklch(0_0.1287_262.53_/_0.4334)] p-[4px]",
               "text": "text-[lch(0_80_38.473)]",
-              "outline": "bg-[oklch(1_0.0126_0)] text-[oklch(0_0_0)] rounded-[5px] border-[1px] border-[oklch(0_0.0126_0_/_0.4334)] p-[4px] ring-[2px] ring-[oklch(0.1666_0.245_262.881)]"
+              "outline": "bg-[oklch(1_0.0126_255.673)] text-[oklch(0_0_0)] rounded-[5px] border-[1px] border-[oklch(0_0.0126_255.673_/_0.4334)] p-[4px] ring-[2px] ring-[oklch(0.1666_0.245_262.881)]"
             }
           },
           "contrast": {
-            "class": "bg-[oklch(1_0.0126_0)] text-[oklch(0_0_0)] rounded-[10px] border-[1px] border-[oklch(1_0.0126_0_/_0.4334)] p-[4px]",
+            "class": "bg-[oklch(1_0.0126_255.673)] text-[oklch(0_0_0)] rounded-[10px] border-[1px] border-[oklch(1_0.0126_255.673_/_0.4334)] p-[4px]",
             "children": {
               "outset": "bg-[oklch(1_0.0368_260.041)] text-[oklch(0_0_0)] rounded-[5px] border-[1px] border-[oklch(0_0.0368_260.041_/_0.4334)] p-[4px] mt-[4px]"
             }
           },
           "lighten": {
-            "class": "bg-[oklch(1_0.0126_0)] text-[oklch(0_0_0)] rounded-[10px] border-[1px] border-[oklch(1_0.0126_0_/_0.4334)] p-[4px]",
+            "class": "bg-[oklch(1_0.0126_255.673)] text-[oklch(0_0_0)] rounded-[10px] border-[1px] border-[oklch(1_0.0126_255.673_/_0.4334)] p-[4px]",
             "children": {
               "outset": "bg-[oklch(0_0.0368_260.048)] text-[oklch(1_0_0)] rounded-[5px] border-[1px] border-[oklch(0_0.0368_260.048_/_0.4334)] p-[4px] mt-[4px]"
             }
           },
           "mix": {
-            "class": "bg-[oklch(1_0.0126_0)] text-[oklch(0_0_0)] rounded-[10px] border-[1px] border-[oklch(1_0.0126_0_/_0.4334)] p-[4px]",
+            "class": "bg-[oklch(1_0.0126_255.673)] text-[oklch(0_0_0)] rounded-[10px] border-[1px] border-[oklch(1_0.0126_255.673_/_0.4334)] p-[4px]",
             "children": {
               "outset": "bg-[oklch(0_0.1409_262.511)] text-[oklch(1_0_0)] rounded-[5px] border-[1px] border-[oklch(0_0.1409_262.511_/_0.4334)] p-[4px] mt-[4px]"
             }
           },
           "text": {
-            "class": "bg-[oklch(1_0.0126_0)] text-[oklch(0_0_0)] rounded-[10px] border-[1px] border-[oklch(1_0.0126_0_/_0.4334)] p-[4px]",
+            "class": "bg-[oklch(1_0.0126_255.673)] text-[oklch(0_0_0)] rounded-[10px] border-[1px] border-[oklch(1_0.0126_255.673_/_0.4334)] p-[4px]",
             "children": {
               "outset": "text-[lch(100_80_38.473)] mt-[4px]"
             }
           },
           "outline": {
-            "class": "bg-[oklch(1_0.0126_0)] text-[oklch(0_0_0)] rounded-[10px] border-[1px] border-[oklch(1_0.0126_0_/_0.4334)] p-[4px]",
+            "class": "bg-[oklch(1_0.0126_255.673)] text-[oklch(0_0_0)] rounded-[10px] border-[1px] border-[oklch(1_0.0126_255.673_/_0.4334)] p-[4px]",
             "children": {
               "outset": "bg-[oklch(0_0.0368_260.048)] text-[oklch(1_0_0)] rounded-[5px] border-[1px] border-[oklch(0_0.0368_260.048_/_0.4334)] p-[4px] mt-[4px] ring-[2px] ring-[oklch(0.8334_0.245_262.881)]"
             }
           },
           "nested text": {
-            "class": "bg-[oklch(1_0.0126_0)] text-[oklch(0_0_0)] rounded-[10px] border-[1px] border-[oklch(1_0.0126_0_/_0.4334)] p-[4px]",
+            "class": "bg-[oklch(1_0.0126_255.673)] text-[oklch(0_0_0)] rounded-[10px] border-[1px] border-[oklch(1_0.0126_255.673_/_0.4334)] p-[4px]",
             "children": {
               "outset": "bg-[oklch(1_0.0368_260.041)] text-[oklch(0_0_0)] *:text-[lch(0_80_38.473)] rounded-[5px] border-[1px] border-[oklch(0_0.0368_260.041_/_0.4334)] p-[4px] mt-[4px]"
             }
@@ -206,7 +206,7 @@
             "class": "bg-[oklch(0.2_0.245_262.881)] text-[oklch(1_0_0)] rounded-[10px] border-[1px] border-[oklch(1_0.245_262.881_/_0.4334)] p-[4px]",
             "children": {
               "light parent": {
-                "class": "bg-[oklch(1_0.0126_0)] text-[oklch(0_0_0)] rounded-[5px] border-[1px] border-[oklch(1_0.0126_0_/_0.4334)] p-[4px]",
+                "class": "bg-[oklch(1_0.0126_255.673)] text-[oklch(0_0_0)] rounded-[5px] border-[1px] border-[oklch(1_0.0126_255.673_/_0.4334)] p-[4px]",
                 "children": {
                   "push fade": "bg-[oklch(0.9_0.245_262.881)] text-[oklch(0_0_0)] border-[1px] border-[oklch(0_0.245_262.881_/_0.4334)] p-[4px] mt-[4px]"
                 }
@@ -222,7 +222,7 @@
                   "light layer": {
                     "class": "bg-[oklch(1_0.02_250)] text-[oklch(0_0_0)] border-[1px] border-[oklch(0_0.02_250_/_0.4334)] p-[4px]",
                     "children": {
-                      "push fade": "bg-[oklch(0.9067_0.02_0)] text-[oklch(0_0_0)] *:text-[lch(0_6.75_0.5)] border-[1px] border-[oklch(0_0.02_0_/_0.4334)] p-[4px]"
+                      "push fade": "bg-[oklch(0.9067_0.02_250)] text-[oklch(0_0_0)] *:text-[lch(0_7.42_253.457)] border-[1px] border-[oklch(0_0.02_250_/_0.4334)] p-[4px]"
                     }
                   }
                 }
@@ -247,7 +247,7 @@
         "class": "bg-[oklch(0_0.0091_264.28)] text-[oklch(1_0_0)] rounded-[15px] border-[1px] border-[oklch(1_0.0091_264.28_/_0.4334)] p-[4px]",
         "children": {
           "base": "bg-[oklch(0.2_0.08_260)] text-[oklch(1_0_0)] rounded-[10px] border-[1px] border-[oklch(1_0.08_260_/_0.4334)] p-[4px]",
-          "mix": "bg-[oklch(0_0.0197_0)] text-[oklch(1_0_0)] rounded-[10px] border-[1px] border-[oklch(1_0.0197_0_/_0.4334)] p-[4px]",
+          "mix": "bg-[oklch(0_0.0197_261.677)] text-[oklch(1_0_0)] rounded-[10px] border-[1px] border-[oklch(1_0.0197_261.677_/_0.4334)] p-[4px]",
           "state": "bg-[oklch(0.1_0.08_260)] text-[oklch(1_0_0)] rounded-[10px] border-[1px] border-[oklch(1_0.08_260_/_0.4334)] p-[4px]",
           "state lighten": "bg-[oklch(0.2_0.08_260)] text-[oklch(1_0_0)] rounded-[10px] border-[1px] border-[oklch(1_0.08_260_/_0.4334)] p-[4px]",
           "state darken": "bg-[oklch(0.0166_0.08_260)] text-[oklch(1_0_0)] rounded-[10px] border-[1px] border-[oklch(1_0.08_260_/_0.4334)] p-[4px]",
@@ -427,8 +427,8 @@
           "ak-layer-mix-<number>": {
             "class": "bg-[oklch(0_0.0091_264.28)] text-[oklch(1_0_0)] border-[1px] border-[oklch(1_0.0091_264.28_/_0.4334)] p-[4px] mr-[-5px] ml-[-5px]",
             "children": {
-              "0": "bg-[oklch(0_0.0091_0)] text-[oklch(1_0_0)] rounded-[10px] border-[1px] border-[oklch(1_0.0091_0_/_0.4334)] p-[4px]",
-              "10": "bg-[oklch(0_0.0172_0)] text-[oklch(1_0_0)] *:text-[lch(100_15.03_116.918)] rounded-[10px] border-[1px] border-[oklch(1_0.0172_0_/_0.4334)] p-[4px]",
+              "0": "bg-[oklch(0_0.0091_264.28)] text-[oklch(1_0_0)] rounded-[10px] border-[1px] border-[oklch(1_0.0091_264.28_/_0.4334)] p-[4px]",
+              "10": "bg-[oklch(0_0.0172_22.0669)] text-[oklch(1_0_0)] *:text-[lch(100_15.03_116.918)] rounded-[10px] border-[1px] border-[oklch(1_0.0172_22.0669_/_0.4334)] p-[4px]",
               "20": "bg-[oklch(0_0.0394_33.8555)] text-[oklch(1_0_0)] *:text-[lch(100_39.53_95.767)] rounded-[10px] border-[1px] border-[oklch(1_0.0394_33.8555_/_0.4334)] p-[4px]",
               "30": "bg-[oklch(0_0.0621_37.0926)] text-[oklch(1_0_0)] *:text-[lch(100_0_0)] rounded-[10px] border-[1px] border-[oklch(1_0.0621_37.0926_/_0.4334)] p-[4px]",
               "40": "bg-[oklch(0_0.0849_38.5945)] text-[oklch(1_0_0)] *:text-[lch(100_1.37_297.01)] rounded-[10px] border-[1px] border-[oklch(1_0.0849_38.5945_/_0.4334)] p-[4px]",
@@ -444,7 +444,7 @@
             "class": "bg-[oklch(0_0.0091_264.28)] text-[oklch(1_0_0)] border-[1px] border-[oklch(1_0.0091_264.28_/_0.4334)] p-[4px] mr-[-5px] ml-[-5px]",
             "children": {
               "push": "bg-[oklch(0.9_0.0091_264.28)] text-[oklch(0_0_0)] *:text-[lch(0_3.45_265.986)] rounded-[10px] border-[1px] border-[oklch(1_0.0091_264.28_/_0.4334)] p-[4px]",
-              "push fade": "bg-[oklch(0.1253_0.0091_0)] text-[oklch(1_0_0)] *:text-[lch(100_1.15_0.56)] rounded-[10px] border-[1px] border-[oklch(1_0.0091_0_/_0.4334)] p-[4px]",
+              "push fade": "bg-[oklch(0.1253_0.0091_264.28)] text-[oklch(1_0_0)] *:text-[lch(100_1.39_268.967)] rounded-[10px] border-[1px] border-[oklch(1_0.0091_264.28_/_0.4334)] p-[4px]",
               "offset fade": "bg-[oklch(0_0.0394_33.8555)] text-[oklch(1_0_0)] *:text-[lch(100_0.07_0)] rounded-[10px] border-[1px] border-[oklch(1_0.0394_33.8555_/_0.4334)] p-[4px]",
               "color fade": "bg-[oklch(0_0.1077_39.4603)] text-[oklch(1_0_0)] *:text-[lch(100_2.17_102.972)] rounded-[10px] border-[1px] border-[oklch(1_0.1077_39.4603_/_0.4334)] p-[4px]"
             }
@@ -642,8 +642,8 @@
           "ak-layer-mix-<number>": {
             "class": "bg-[oklch(0_0.0091_264.28)] text-[oklch(1_0_0)] border-[1px] border-[oklch(1_0.0091_264.28_/_0.4334)] p-[4px] mr-[-5px] ml-[-5px]",
             "children": {
-              "0": "bg-[oklch(0_0.0091_0)] text-[oklch(1_0_0)] rounded-[10px] border-[1px] border-[oklch(1_0.0091_0_/_0.4334)] p-[4px]",
-              "10": "bg-[oklch(0_0.0172_0)] text-[oklch(1_0_0)] *:text-[lch(100_15.03_116.918)] rounded-[10px] border-[1px] border-[oklch(1_0.0172_0_/_0.4334)] p-[4px]",
+              "0": "bg-[oklch(0_0.0091_264.28)] text-[oklch(1_0_0)] rounded-[10px] border-[1px] border-[oklch(1_0.0091_264.28_/_0.4334)] p-[4px]",
+              "10": "bg-[oklch(0_0.0172_22.0669)] text-[oklch(1_0_0)] *:text-[lch(100_15.03_116.918)] rounded-[10px] border-[1px] border-[oklch(1_0.0172_22.0669_/_0.4334)] p-[4px]",
               "20": "bg-[oklch(0_0.0394_33.8555)] text-[oklch(1_0_0)] *:text-[lch(100_39.53_95.767)] rounded-[10px] border-[1px] border-[oklch(1_0.0394_33.8555_/_0.4334)] p-[4px]",
               "30": "bg-[oklch(0_0.0621_37.0926)] text-[oklch(1_0_0)] *:text-[lch(100_0_0)] rounded-[10px] border-[1px] border-[oklch(1_0.0621_37.0926_/_0.4334)] p-[4px]",
               "40": "bg-[oklch(0_0.0849_38.5945)] text-[oklch(1_0_0)] *:text-[lch(100_1.37_297.01)] rounded-[10px] border-[1px] border-[oklch(1_0.0849_38.5945_/_0.4334)] p-[4px]",
@@ -659,7 +659,7 @@
             "class": "bg-[oklch(0_0.0091_264.28)] text-[oklch(1_0_0)] border-[1px] border-[oklch(1_0.0091_264.28_/_0.4334)] p-[4px] mr-[-5px] ml-[-5px]",
             "children": {
               "push": "bg-[oklch(0.9_0.0091_264.28)] text-[oklch(0_0_0)] *:text-[lch(0_3.45_265.986)] rounded-[10px] border-[1px] border-[oklch(1_0.0091_264.28_/_0.4334)] p-[4px]",
-              "push fade": "bg-[oklch(0.1253_0.0091_0)] text-[oklch(1_0_0)] *:text-[lch(100_1.15_0.56)] rounded-[10px] border-[1px] border-[oklch(1_0.0091_0_/_0.4334)] p-[4px]",
+              "push fade": "bg-[oklch(0.1253_0.0091_264.28)] text-[oklch(1_0_0)] *:text-[lch(100_1.39_268.967)] rounded-[10px] border-[1px] border-[oklch(1_0.0091_264.28_/_0.4334)] p-[4px]",
               "offset fade": "bg-[oklch(0_0.0394_33.8555)] text-[oklch(1_0_0)] *:text-[lch(100_0.07_0)] rounded-[10px] border-[1px] border-[oklch(1_0.0394_33.8555_/_0.4334)] p-[4px]",
               "color fade": "bg-[oklch(0_0.1077_39.4603)] text-[oklch(1_0_0)] *:text-[lch(100_2.17_102.972)] rounded-[10px] border-[1px] border-[oklch(1_0.1077_39.4603_/_0.4334)] p-[4px]"
             }
@@ -857,8 +857,8 @@
           "ak-layer-mix-<number>": {
             "class": "bg-[oklch(0_0.0091_264.28)] text-[oklch(1_0_0)] border-[1px] border-[oklch(1_0.0091_264.28_/_0.4334)] p-[4px] mr-[-5px] ml-[-5px]",
             "children": {
-              "0": "bg-[oklch(0_0.0091_0)] text-[oklch(1_0_0)] rounded-[10px] border-[1px] border-[oklch(1_0.0091_0_/_0.4334)] p-[4px]",
-              "10": "bg-[oklch(0_0.0172_0)] text-[oklch(1_0_0)] *:text-[lch(100_15.03_116.918)] rounded-[10px] border-[1px] border-[oklch(1_0.0172_0_/_0.4334)] p-[4px]",
+              "0": "bg-[oklch(0_0.0091_264.28)] text-[oklch(1_0_0)] rounded-[10px] border-[1px] border-[oklch(1_0.0091_264.28_/_0.4334)] p-[4px]",
+              "10": "bg-[oklch(0_0.0172_22.0669)] text-[oklch(1_0_0)] *:text-[lch(100_15.03_116.918)] rounded-[10px] border-[1px] border-[oklch(1_0.0172_22.0669_/_0.4334)] p-[4px]",
               "20": "bg-[oklch(0_0.0394_33.8555)] text-[oklch(1_0_0)] *:text-[lch(100_39.53_95.767)] rounded-[10px] border-[1px] border-[oklch(1_0.0394_33.8555_/_0.4334)] p-[4px]",
               "30": "bg-[oklch(0_0.0621_37.0926)] text-[oklch(1_0_0)] *:text-[lch(100_0_0)] rounded-[10px] border-[1px] border-[oklch(1_0.0621_37.0926_/_0.4334)] p-[4px]",
               "40": "bg-[oklch(0_0.0849_38.5945)] text-[oklch(1_0_0)] *:text-[lch(100_1.37_297.01)] rounded-[10px] border-[1px] border-[oklch(1_0.0849_38.5945_/_0.4334)] p-[4px]",
@@ -874,7 +874,7 @@
             "class": "bg-[oklch(0_0.0091_264.28)] text-[oklch(1_0_0)] border-[1px] border-[oklch(1_0.0091_264.28_/_0.4334)] p-[4px] mr-[-5px] ml-[-5px]",
             "children": {
               "push": "bg-[oklch(0.9_0.0091_264.28)] text-[oklch(0_0_0)] *:text-[lch(0_3.45_265.986)] rounded-[10px] border-[1px] border-[oklch(1_0.0091_264.28_/_0.4334)] p-[4px]",
-              "push fade": "bg-[oklch(0.1253_0.0091_0)] text-[oklch(1_0_0)] *:text-[lch(100_1.15_0.56)] rounded-[10px] border-[1px] border-[oklch(1_0.0091_0_/_0.4334)] p-[4px]",
+              "push fade": "bg-[oklch(0.1253_0.0091_264.28)] text-[oklch(1_0_0)] *:text-[lch(100_1.39_268.967)] rounded-[10px] border-[1px] border-[oklch(1_0.0091_264.28_/_0.4334)] p-[4px]",
               "offset fade": "bg-[oklch(0_0.0394_33.8555)] text-[oklch(1_0_0)] *:text-[lch(100_0.07_0)] rounded-[10px] border-[1px] border-[oklch(1_0.0394_33.8555_/_0.4334)] p-[4px]",
               "color fade": "bg-[oklch(0_0.1077_39.4603)] text-[oklch(1_0_0)] *:text-[lch(100_2.17_102.972)] rounded-[10px] border-[1px] border-[oklch(1_0.1077_39.4603_/_0.4334)] p-[4px]"
             }
@@ -1072,8 +1072,8 @@
           "ak-layer-mix-<number>": {
             "class": "bg-[oklch(0_0.0091_264.28)] text-[oklch(1_0_0)] border-[1px] border-[oklch(1_0.0091_264.28_/_0.4334)] p-[4px] mr-[-5px] ml-[-5px]",
             "children": {
-              "0": "bg-[oklch(0_0.0091_0)] text-[oklch(1_0_0)] rounded-[10px] border-[1px] border-[oklch(1_0.0091_0_/_0.4334)] p-[4px]",
-              "10": "bg-[oklch(0_0.0172_0)] text-[oklch(1_0_0)] *:text-[lch(100_15.03_116.918)] rounded-[10px] border-[1px] border-[oklch(1_0.0172_0_/_0.4334)] p-[4px]",
+              "0": "bg-[oklch(0_0.0091_264.28)] text-[oklch(1_0_0)] rounded-[10px] border-[1px] border-[oklch(1_0.0091_264.28_/_0.4334)] p-[4px]",
+              "10": "bg-[oklch(0_0.0172_22.0669)] text-[oklch(1_0_0)] *:text-[lch(100_15.03_116.918)] rounded-[10px] border-[1px] border-[oklch(1_0.0172_22.0669_/_0.4334)] p-[4px]",
               "20": "bg-[oklch(0_0.0394_33.8555)] text-[oklch(1_0_0)] *:text-[lch(100_39.53_95.767)] rounded-[10px] border-[1px] border-[oklch(1_0.0394_33.8555_/_0.4334)] p-[4px]",
               "30": "bg-[oklch(0_0.0621_37.0926)] text-[oklch(1_0_0)] *:text-[lch(100_0_0)] rounded-[10px] border-[1px] border-[oklch(1_0.0621_37.0926_/_0.4334)] p-[4px]",
               "40": "bg-[oklch(0_0.0849_38.5945)] text-[oklch(1_0_0)] *:text-[lch(100_1.37_297.01)] rounded-[10px] border-[1px] border-[oklch(1_0.0849_38.5945_/_0.4334)] p-[4px]",
@@ -1089,7 +1089,7 @@
             "class": "bg-[oklch(0_0.0091_264.28)] text-[oklch(1_0_0)] border-[1px] border-[oklch(1_0.0091_264.28_/_0.4334)] p-[4px] mr-[-5px] ml-[-5px]",
             "children": {
               "push": "bg-[oklch(0.9_0.0091_264.28)] text-[oklch(0_0_0)] *:text-[lch(0_3.45_265.986)] rounded-[10px] border-[1px] border-[oklch(1_0.0091_264.28_/_0.4334)] p-[4px]",
-              "push fade": "bg-[oklch(0.1253_0.0091_0)] text-[oklch(1_0_0)] *:text-[lch(100_1.15_0.56)] rounded-[10px] border-[1px] border-[oklch(1_0.0091_0_/_0.4334)] p-[4px]",
+              "push fade": "bg-[oklch(0.1253_0.0091_264.28)] text-[oklch(1_0_0)] *:text-[lch(100_1.39_268.967)] rounded-[10px] border-[1px] border-[oklch(1_0.0091_264.28_/_0.4334)] p-[4px]",
               "offset fade": "bg-[oklch(0_0.0394_33.8555)] text-[oklch(1_0_0)] *:text-[lch(100_0.07_0)] rounded-[10px] border-[1px] border-[oklch(1_0.0394_33.8555_/_0.4334)] p-[4px]",
               "color fade": "bg-[oklch(0_0.1077_39.4603)] text-[oklch(1_0_0)] *:text-[lch(100_2.17_102.972)] rounded-[10px] border-[1px] border-[oklch(1_0.1077_39.4603_/_0.4334)] p-[4px]"
             }
@@ -1287,8 +1287,8 @@
           "ak-layer-mix-<number>": {
             "class": "bg-[oklch(0_0.0091_264.28)] text-[oklch(1_0_0)] border-[1px] border-[oklch(1_0.0091_264.28_/_0.4334)] p-[4px] mr-[-5px] ml-[-5px]",
             "children": {
-              "0": "bg-[oklch(0_0.0091_0)] text-[oklch(1_0_0)] rounded-[10px] border-[1px] border-[oklch(1_0.0091_0_/_0.4334)] p-[4px]",
-              "10": "bg-[oklch(0_0.0172_0)] text-[oklch(1_0_0)] *:text-[lch(100_15.03_116.918)] rounded-[10px] border-[1px] border-[oklch(1_0.0172_0_/_0.4334)] p-[4px]",
+              "0": "bg-[oklch(0_0.0091_264.28)] text-[oklch(1_0_0)] rounded-[10px] border-[1px] border-[oklch(1_0.0091_264.28_/_0.4334)] p-[4px]",
+              "10": "bg-[oklch(0_0.0172_22.0669)] text-[oklch(1_0_0)] *:text-[lch(100_15.03_116.918)] rounded-[10px] border-[1px] border-[oklch(1_0.0172_22.0669_/_0.4334)] p-[4px]",
               "20": "bg-[oklch(0_0.0394_33.8555)] text-[oklch(1_0_0)] *:text-[lch(100_39.53_95.767)] rounded-[10px] border-[1px] border-[oklch(1_0.0394_33.8555_/_0.4334)] p-[4px]",
               "30": "bg-[oklch(0_0.0621_37.0926)] text-[oklch(1_0_0)] *:text-[lch(100_0_0)] rounded-[10px] border-[1px] border-[oklch(1_0.0621_37.0926_/_0.4334)] p-[4px]",
               "40": "bg-[oklch(0_0.0849_38.5945)] text-[oklch(1_0_0)] *:text-[lch(100_1.37_297.01)] rounded-[10px] border-[1px] border-[oklch(1_0.0849_38.5945_/_0.4334)] p-[4px]",
@@ -1304,7 +1304,7 @@
             "class": "bg-[oklch(0_0.0091_264.28)] text-[oklch(1_0_0)] border-[1px] border-[oklch(1_0.0091_264.28_/_0.4334)] p-[4px] mr-[-5px] ml-[-5px]",
             "children": {
               "push": "bg-[oklch(0.9_0.0091_264.28)] text-[oklch(0_0_0)] *:text-[lch(0_3.45_265.986)] rounded-[10px] border-[1px] border-[oklch(1_0.0091_264.28_/_0.4334)] p-[4px]",
-              "push fade": "bg-[oklch(0.1253_0.0091_0)] text-[oklch(1_0_0)] *:text-[lch(100_1.15_0.56)] rounded-[10px] border-[1px] border-[oklch(1_0.0091_0_/_0.4334)] p-[4px]",
+              "push fade": "bg-[oklch(0.1253_0.0091_264.28)] text-[oklch(1_0_0)] *:text-[lch(100_1.39_268.967)] rounded-[10px] border-[1px] border-[oklch(1_0.0091_264.28_/_0.4334)] p-[4px]",
               "offset fade": "bg-[oklch(0_0.0394_33.8555)] text-[oklch(1_0_0)] *:text-[lch(100_0.07_0)] rounded-[10px] border-[1px] border-[oklch(1_0.0394_33.8555_/_0.4334)] p-[4px]",
               "color fade": "bg-[oklch(0_0.1077_39.4603)] text-[oklch(1_0_0)] *:text-[lch(100_2.17_102.972)] rounded-[10px] border-[1px] border-[oklch(1_0.1077_39.4603_/_0.4334)] p-[4px]"
             }
@@ -1502,8 +1502,8 @@
           "ak-layer-mix-<number>": {
             "class": "bg-[oklch(0_0.0091_264.28)] text-[oklch(1_0_0)] border-[1px] border-[oklch(1_0.0091_264.28_/_0.4334)] p-[4px] mr-[-5px] ml-[-5px]",
             "children": {
-              "0": "bg-[oklch(0_0.0091_0)] text-[oklch(1_0_0)] rounded-[10px] border-[1px] border-[oklch(1_0.0091_0_/_0.4334)] p-[4px]",
-              "10": "bg-[oklch(0_0.0172_0)] text-[oklch(1_0_0)] *:text-[lch(100_15.03_116.918)] rounded-[10px] border-[1px] border-[oklch(1_0.0172_0_/_0.4334)] p-[4px]",
+              "0": "bg-[oklch(0_0.0091_264.28)] text-[oklch(1_0_0)] rounded-[10px] border-[1px] border-[oklch(1_0.0091_264.28_/_0.4334)] p-[4px]",
+              "10": "bg-[oklch(0_0.0172_22.0669)] text-[oklch(1_0_0)] *:text-[lch(100_15.03_116.918)] rounded-[10px] border-[1px] border-[oklch(1_0.0172_22.0669_/_0.4334)] p-[4px]",
               "20": "bg-[oklch(0_0.0394_33.8555)] text-[oklch(1_0_0)] *:text-[lch(100_39.53_95.767)] rounded-[10px] border-[1px] border-[oklch(1_0.0394_33.8555_/_0.4334)] p-[4px]",
               "30": "bg-[oklch(0_0.0621_37.0926)] text-[oklch(1_0_0)] *:text-[lch(100_0_0)] rounded-[10px] border-[1px] border-[oklch(1_0.0621_37.0926_/_0.4334)] p-[4px]",
               "40": "bg-[oklch(0_0.0849_38.5945)] text-[oklch(1_0_0)] *:text-[lch(100_1.37_297.01)] rounded-[10px] border-[1px] border-[oklch(1_0.0849_38.5945_/_0.4334)] p-[4px]",
@@ -1519,7 +1519,7 @@
             "class": "bg-[oklch(0_0.0091_264.28)] text-[oklch(1_0_0)] border-[1px] border-[oklch(1_0.0091_264.28_/_0.4334)] p-[4px] mr-[-5px] ml-[-5px]",
             "children": {
               "push": "bg-[oklch(0.9_0.0091_264.28)] text-[oklch(0_0_0)] *:text-[lch(0_3.45_265.986)] rounded-[10px] border-[1px] border-[oklch(1_0.0091_264.28_/_0.4334)] p-[4px]",
-              "push fade": "bg-[oklch(0.1253_0.0091_0)] text-[oklch(1_0_0)] *:text-[lch(100_1.15_0.56)] rounded-[10px] border-[1px] border-[oklch(1_0.0091_0_/_0.4334)] p-[4px]",
+              "push fade": "bg-[oklch(0.1253_0.0091_264.28)] text-[oklch(1_0_0)] *:text-[lch(100_1.39_268.967)] rounded-[10px] border-[1px] border-[oklch(1_0.0091_264.28_/_0.4334)] p-[4px]",
               "offset fade": "bg-[oklch(0_0.0394_33.8555)] text-[oklch(1_0_0)] *:text-[lch(100_0.07_0)] rounded-[10px] border-[1px] border-[oklch(1_0.0394_33.8555_/_0.4334)] p-[4px]",
               "color fade": "bg-[oklch(0_0.1077_39.4603)] text-[oklch(1_0_0)] *:text-[lch(100_2.17_102.972)] rounded-[10px] border-[1px] border-[oklch(1_0.1077_39.4603_/_0.4334)] p-[4px]"
             }
@@ -1717,8 +1717,8 @@
           "ak-layer-mix-<number>": {
             "class": "bg-[oklch(0_0.0091_264.28)] text-[oklch(1_0_0)] border-[1px] border-[oklch(1_0.0091_264.28_/_0.4334)] p-[4px] mr-[-5px] ml-[-5px]",
             "children": {
-              "0": "bg-[oklch(0_0.0091_0)] text-[oklch(1_0_0)] rounded-[10px] border-[1px] border-[oklch(1_0.0091_0_/_0.4334)] p-[4px]",
-              "10": "bg-[oklch(0_0.0172_0)] text-[oklch(1_0_0)] *:text-[lch(100_15.03_116.918)] rounded-[10px] border-[1px] border-[oklch(1_0.0172_0_/_0.4334)] p-[4px]",
+              "0": "bg-[oklch(0_0.0091_264.28)] text-[oklch(1_0_0)] rounded-[10px] border-[1px] border-[oklch(1_0.0091_264.28_/_0.4334)] p-[4px]",
+              "10": "bg-[oklch(0_0.0172_22.0669)] text-[oklch(1_0_0)] *:text-[lch(100_15.03_116.918)] rounded-[10px] border-[1px] border-[oklch(1_0.0172_22.0669_/_0.4334)] p-[4px]",
               "20": "bg-[oklch(0_0.0394_33.8555)] text-[oklch(1_0_0)] *:text-[lch(100_39.53_95.767)] rounded-[10px] border-[1px] border-[oklch(1_0.0394_33.8555_/_0.4334)] p-[4px]",
               "30": "bg-[oklch(0_0.0621_37.0926)] text-[oklch(1_0_0)] *:text-[lch(100_0_0)] rounded-[10px] border-[1px] border-[oklch(1_0.0621_37.0926_/_0.4334)] p-[4px]",
               "40": "bg-[oklch(0_0.0849_38.5945)] text-[oklch(1_0_0)] *:text-[lch(100_1.37_297.01)] rounded-[10px] border-[1px] border-[oklch(1_0.0849_38.5945_/_0.4334)] p-[4px]",
@@ -1734,7 +1734,7 @@
             "class": "bg-[oklch(0_0.0091_264.28)] text-[oklch(1_0_0)] border-[1px] border-[oklch(1_0.0091_264.28_/_0.4334)] p-[4px] mr-[-5px] ml-[-5px]",
             "children": {
               "push": "bg-[oklch(0.9_0.0091_264.28)] text-[oklch(0_0_0)] *:text-[lch(0_3.45_265.986)] rounded-[10px] border-[1px] border-[oklch(1_0.0091_264.28_/_0.4334)] p-[4px]",
-              "push fade": "bg-[oklch(0.1253_0.0091_0)] text-[oklch(1_0_0)] *:text-[lch(100_1.15_0.56)] rounded-[10px] border-[1px] border-[oklch(1_0.0091_0_/_0.4334)] p-[4px]",
+              "push fade": "bg-[oklch(0.1253_0.0091_264.28)] text-[oklch(1_0_0)] *:text-[lch(100_1.39_268.967)] rounded-[10px] border-[1px] border-[oklch(1_0.0091_264.28_/_0.4334)] p-[4px]",
               "offset fade": "bg-[oklch(0_0.0394_33.8555)] text-[oklch(1_0_0)] *:text-[lch(100_0.07_0)] rounded-[10px] border-[1px] border-[oklch(1_0.0394_33.8555_/_0.4334)] p-[4px]",
               "color fade": "bg-[oklch(0_0.1077_39.4603)] text-[oklch(1_0_0)] *:text-[lch(100_2.17_102.972)] rounded-[10px] border-[1px] border-[oklch(1_0.1077_39.4603_/_0.4334)] p-[4px]"
             }
@@ -1932,8 +1932,8 @@
           "ak-layer-mix-<number>": {
             "class": "bg-[oklch(0_0.0091_264.28)] text-[oklch(1_0_0)] border-[1px] border-[oklch(1_0.0091_264.28_/_0.4334)] p-[4px] mr-[-5px] ml-[-5px]",
             "children": {
-              "0": "bg-[oklch(0_0.0091_0)] text-[oklch(1_0_0)] rounded-[10px] border-[1px] border-[oklch(1_0.0091_0_/_0.4334)] p-[4px]",
-              "10": "bg-[oklch(0_0.0172_0)] text-[oklch(1_0_0)] *:text-[lch(100_15.03_116.918)] rounded-[10px] border-[1px] border-[oklch(1_0.0172_0_/_0.4334)] p-[4px]",
+              "0": "bg-[oklch(0_0.0091_264.28)] text-[oklch(1_0_0)] rounded-[10px] border-[1px] border-[oklch(1_0.0091_264.28_/_0.4334)] p-[4px]",
+              "10": "bg-[oklch(0_0.0172_22.0669)] text-[oklch(1_0_0)] *:text-[lch(100_15.03_116.918)] rounded-[10px] border-[1px] border-[oklch(1_0.0172_22.0669_/_0.4334)] p-[4px]",
               "20": "bg-[oklch(0_0.0394_33.8555)] text-[oklch(1_0_0)] *:text-[lch(100_39.53_95.767)] rounded-[10px] border-[1px] border-[oklch(1_0.0394_33.8555_/_0.4334)] p-[4px]",
               "30": "bg-[oklch(0_0.0621_37.0926)] text-[oklch(1_0_0)] *:text-[lch(100_0_0)] rounded-[10px] border-[1px] border-[oklch(1_0.0621_37.0926_/_0.4334)] p-[4px]",
               "40": "bg-[oklch(0_0.0849_38.5945)] text-[oklch(1_0_0)] *:text-[lch(100_1.37_297.01)] rounded-[10px] border-[1px] border-[oklch(1_0.0849_38.5945_/_0.4334)] p-[4px]",
@@ -1949,7 +1949,7 @@
             "class": "bg-[oklch(0_0.0091_264.28)] text-[oklch(1_0_0)] border-[1px] border-[oklch(1_0.0091_264.28_/_0.4334)] p-[4px] mr-[-5px] ml-[-5px]",
             "children": {
               "push": "bg-[oklch(0.9_0.0091_264.28)] text-[oklch(0_0_0)] *:text-[lch(0_3.45_265.986)] rounded-[10px] border-[1px] border-[oklch(1_0.0091_264.28_/_0.4334)] p-[4px]",
-              "push fade": "bg-[oklch(0.1253_0.0091_0)] text-[oklch(1_0_0)] *:text-[lch(100_1.15_0.56)] rounded-[10px] border-[1px] border-[oklch(1_0.0091_0_/_0.4334)] p-[4px]",
+              "push fade": "bg-[oklch(0.1253_0.0091_264.28)] text-[oklch(1_0_0)] *:text-[lch(100_1.39_268.967)] rounded-[10px] border-[1px] border-[oklch(1_0.0091_264.28_/_0.4334)] p-[4px]",
               "offset fade": "bg-[oklch(0_0.0394_33.8555)] text-[oklch(1_0_0)] *:text-[lch(100_0.07_0)] rounded-[10px] border-[1px] border-[oklch(1_0.0394_33.8555_/_0.4334)] p-[4px]",
               "color fade": "bg-[oklch(0_0.1077_39.4603)] text-[oklch(1_0_0)] *:text-[lch(100_2.17_102.972)] rounded-[10px] border-[1px] border-[oklch(1_0.1077_39.4603_/_0.4334)] p-[4px]"
             }
@@ -2147,8 +2147,8 @@
           "ak-layer-mix-<number>": {
             "class": "bg-[oklch(1_0.0091_264.28)] text-[oklch(0_0_0)] border-[1px] border-[oklch(0_0.0091_264.28_/_0.4334)] p-[4px] mr-[-5px] ml-[-5px]",
             "children": {
-              "0": "bg-[oklch(1_0.0091_0)] text-[oklch(0_0_0)] rounded-[10px] border-[1px] border-[oklch(0_0.0091_0_/_0.4334)] p-[4px]",
-              "10": "bg-[oklch(1_0.0172_0)] text-[oklch(0_0_0)] *:text-[lch(0_60.86_102.462)] rounded-[10px] border-[1px] border-[oklch(0_0.0172_0_/_0.4334)] p-[4px]",
+              "0": "bg-[oklch(1_0.0091_264.28)] text-[oklch(0_0_0)] rounded-[10px] border-[1px] border-[oklch(0_0.0091_264.28_/_0.4334)] p-[4px]",
+              "10": "bg-[oklch(1_0.0172_22.0669)] text-[oklch(0_0_0)] *:text-[lch(0_60.86_102.462)] rounded-[10px] border-[1px] border-[oklch(0_0.0172_22.0669_/_0.4334)] p-[4px]",
               "20": "bg-[oklch(1_0.0394_33.8555)] text-[oklch(0_0_0)] *:text-[lch(0_80_42.036)] rounded-[10px] border-[1px] border-[oklch(0_0.0394_33.8555_/_0.4334)] p-[4px]",
               "30": "bg-[oklch(1_0.0621_37.0926)] text-[oklch(0_0_0)] *:text-[lch(0_0.01_0)] rounded-[10px] border-[1px] border-[oklch(0_0.0621_37.0926_/_0.4334)] p-[4px]",
               "40": "bg-[oklch(1_0.0849_38.5945)] text-[oklch(0_0_0)] *:text-[lch(0_30.91_308.259)] rounded-[10px] border-[1px] border-[oklch(0_0.0849_38.5945_/_0.4334)] p-[4px]",
@@ -2164,7 +2164,7 @@
             "class": "bg-[oklch(1_0.0091_264.28)] text-[oklch(0_0_0)] border-[1px] border-[oklch(0_0.0091_264.28_/_0.4334)] p-[4px] mr-[-5px] ml-[-5px]",
             "children": {
               "push": "bg-[oklch(0.2_0.0091_264.28)] text-[oklch(1_0_0)] *:text-[lch(100_3.34_267.669)] rounded-[10px] border-[1px] border-[oklch(0_0.0091_264.28_/_0.4334)] p-[4px]",
-              "push fade": "bg-[oklch(0.9067_0.0091_0)] text-[oklch(0_0_0)] *:text-[lch(0_3.08_0.409)] rounded-[10px] border-[1px] border-[oklch(0_0.0091_0_/_0.4334)] p-[4px]",
+              "push fade": "bg-[oklch(0.9067_0.0091_264.28)] text-[oklch(0_0_0)] *:text-[lch(0_3.45_265.984)] rounded-[10px] border-[1px] border-[oklch(0_0.0091_264.28_/_0.4334)] p-[4px]",
               "offset fade": "bg-[oklch(1_0.0394_33.8555)] text-[oklch(0_0_0)] *:text-[lch(0_14.06_37.569)] rounded-[10px] border-[1px] border-[oklch(0_0.0394_33.8555_/_0.4334)] p-[4px]",
               "color fade": "bg-[oklch(1_0.1077_39.4603)] text-[oklch(0_0_0)] *:text-[lch(0_40.32_43.336)] rounded-[10px] border-[1px] border-[oklch(0_0.1077_39.4603_/_0.4334)] p-[4px]"
             }
@@ -2362,8 +2362,8 @@
           "ak-layer-mix-<number>": {
             "class": "bg-[oklch(1_0.0091_264.28)] text-[oklch(0_0_0)] border-[1px] border-[oklch(0_0.0091_264.28_/_0.4334)] p-[4px] mr-[-5px] ml-[-5px]",
             "children": {
-              "0": "bg-[oklch(1_0.0091_0)] text-[oklch(0_0_0)] rounded-[10px] border-[1px] border-[oklch(0_0.0091_0_/_0.4334)] p-[4px]",
-              "10": "bg-[oklch(1_0.0172_0)] text-[oklch(0_0_0)] *:text-[lch(0_60.86_102.462)] rounded-[10px] border-[1px] border-[oklch(0_0.0172_0_/_0.4334)] p-[4px]",
+              "0": "bg-[oklch(1_0.0091_264.28)] text-[oklch(0_0_0)] rounded-[10px] border-[1px] border-[oklch(0_0.0091_264.28_/_0.4334)] p-[4px]",
+              "10": "bg-[oklch(1_0.0172_22.0669)] text-[oklch(0_0_0)] *:text-[lch(0_60.86_102.462)] rounded-[10px] border-[1px] border-[oklch(0_0.0172_22.0669_/_0.4334)] p-[4px]",
               "20": "bg-[oklch(1_0.0394_33.8555)] text-[oklch(0_0_0)] *:text-[lch(0_80_42.036)] rounded-[10px] border-[1px] border-[oklch(0_0.0394_33.8555_/_0.4334)] p-[4px]",
               "30": "bg-[oklch(1_0.0621_37.0926)] text-[oklch(0_0_0)] *:text-[lch(0_0.01_0)] rounded-[10px] border-[1px] border-[oklch(0_0.0621_37.0926_/_0.4334)] p-[4px]",
               "40": "bg-[oklch(1_0.0849_38.5945)] text-[oklch(0_0_0)] *:text-[lch(0_30.91_308.259)] rounded-[10px] border-[1px] border-[oklch(0_0.0849_38.5945_/_0.4334)] p-[4px]",
@@ -2379,7 +2379,7 @@
             "class": "bg-[oklch(1_0.0091_264.28)] text-[oklch(0_0_0)] border-[1px] border-[oklch(0_0.0091_264.28_/_0.4334)] p-[4px] mr-[-5px] ml-[-5px]",
             "children": {
               "push": "bg-[oklch(0.2_0.0091_264.28)] text-[oklch(1_0_0)] *:text-[lch(100_3.34_267.669)] rounded-[10px] border-[1px] border-[oklch(0_0.0091_264.28_/_0.4334)] p-[4px]",
-              "push fade": "bg-[oklch(0.9067_0.0091_0)] text-[oklch(0_0_0)] *:text-[lch(0_3.08_0.409)] rounded-[10px] border-[1px] border-[oklch(0_0.0091_0_/_0.4334)] p-[4px]",
+              "push fade": "bg-[oklch(0.9067_0.0091_264.28)] text-[oklch(0_0_0)] *:text-[lch(0_3.45_265.984)] rounded-[10px] border-[1px] border-[oklch(0_0.0091_264.28_/_0.4334)] p-[4px]",
               "offset fade": "bg-[oklch(1_0.0394_33.8555)] text-[oklch(0_0_0)] *:text-[lch(0_14.06_37.569)] rounded-[10px] border-[1px] border-[oklch(0_0.0394_33.8555_/_0.4334)] p-[4px]",
               "color fade": "bg-[oklch(1_0.1077_39.4603)] text-[oklch(0_0_0)] *:text-[lch(0_40.32_43.336)] rounded-[10px] border-[1px] border-[oklch(0_0.1077_39.4603_/_0.4334)] p-[4px]"
             }
@@ -2577,8 +2577,8 @@
           "ak-layer-mix-<number>": {
             "class": "bg-[oklch(1_0.0091_264.28)] text-[oklch(0_0_0)] border-[1px] border-[oklch(0_0.0091_264.28_/_0.4334)] p-[4px] mr-[-5px] ml-[-5px]",
             "children": {
-              "0": "bg-[oklch(1_0.0091_0)] text-[oklch(0_0_0)] rounded-[10px] border-[1px] border-[oklch(0_0.0091_0_/_0.4334)] p-[4px]",
-              "10": "bg-[oklch(1_0.0172_0)] text-[oklch(0_0_0)] *:text-[lch(0_60.86_102.462)] rounded-[10px] border-[1px] border-[oklch(0_0.0172_0_/_0.4334)] p-[4px]",
+              "0": "bg-[oklch(1_0.0091_264.28)] text-[oklch(0_0_0)] rounded-[10px] border-[1px] border-[oklch(0_0.0091_264.28_/_0.4334)] p-[4px]",
+              "10": "bg-[oklch(1_0.0172_22.0669)] text-[oklch(0_0_0)] *:text-[lch(0_60.86_102.462)] rounded-[10px] border-[1px] border-[oklch(0_0.0172_22.0669_/_0.4334)] p-[4px]",
               "20": "bg-[oklch(1_0.0394_33.8555)] text-[oklch(0_0_0)] *:text-[lch(0_80_42.036)] rounded-[10px] border-[1px] border-[oklch(0_0.0394_33.8555_/_0.4334)] p-[4px]",
               "30": "bg-[oklch(1_0.0621_37.0926)] text-[oklch(0_0_0)] *:text-[lch(0_0.01_0)] rounded-[10px] border-[1px] border-[oklch(0_0.0621_37.0926_/_0.4334)] p-[4px]",
               "40": "bg-[oklch(1_0.0849_38.5945)] text-[oklch(0_0_0)] *:text-[lch(0_30.91_308.259)] rounded-[10px] border-[1px] border-[oklch(0_0.0849_38.5945_/_0.4334)] p-[4px]",
@@ -2594,7 +2594,7 @@
             "class": "bg-[oklch(1_0.0091_264.28)] text-[oklch(0_0_0)] border-[1px] border-[oklch(0_0.0091_264.28_/_0.4334)] p-[4px] mr-[-5px] ml-[-5px]",
             "children": {
               "push": "bg-[oklch(0.2_0.0091_264.28)] text-[oklch(1_0_0)] *:text-[lch(100_3.34_267.669)] rounded-[10px] border-[1px] border-[oklch(0_0.0091_264.28_/_0.4334)] p-[4px]",
-              "push fade": "bg-[oklch(0.9067_0.0091_0)] text-[oklch(0_0_0)] *:text-[lch(0_3.08_0.409)] rounded-[10px] border-[1px] border-[oklch(0_0.0091_0_/_0.4334)] p-[4px]",
+              "push fade": "bg-[oklch(0.9067_0.0091_264.28)] text-[oklch(0_0_0)] *:text-[lch(0_3.45_265.984)] rounded-[10px] border-[1px] border-[oklch(0_0.0091_264.28_/_0.4334)] p-[4px]",
               "offset fade": "bg-[oklch(1_0.0394_33.8555)] text-[oklch(0_0_0)] *:text-[lch(0_14.06_37.569)] rounded-[10px] border-[1px] border-[oklch(0_0.0394_33.8555_/_0.4334)] p-[4px]",
               "color fade": "bg-[oklch(1_0.1077_39.4603)] text-[oklch(0_0_0)] *:text-[lch(0_40.32_43.336)] rounded-[10px] border-[1px] border-[oklch(0_0.1077_39.4603_/_0.4334)] p-[4px]"
             }
@@ -2797,8 +2797,8 @@
           "ak-layer-mix-<number>": {
             "class": "bg-[oklch(0_0.0091_264.28)] text-[oklch(1_0_0)] border-[1px] border-[oklch(1_0.0091_264.28_/_0.1834)] p-[4px] mr-[-5px] ml-[-5px]",
             "children": {
-              "0": "bg-[oklch(0_0.0091_0)] text-[oklch(1_0_0)] rounded-[10px] border-[1px] border-[oklch(1_0.0091_0_/_0.1834)] p-[4px]",
-              "10": "bg-[oklch(0_0.0172_0)] text-[oklch(1_0_0)] *:text-[lch(61.4645_15.03_116.918)] rounded-[10px] border-[1px] border-[oklch(1_0.0172_0_/_0.1834)] p-[4px]",
+              "0": "bg-[oklch(0_0.0091_264.28)] text-[oklch(1_0_0)] rounded-[10px] border-[1px] border-[oklch(1_0.0091_264.28_/_0.1834)] p-[4px]",
+              "10": "bg-[oklch(0_0.0172_22.0669)] text-[oklch(1_0_0)] *:text-[lch(61.4645_15.03_116.918)] rounded-[10px] border-[1px] border-[oklch(1_0.0172_22.0669_/_0.1834)] p-[4px]",
               "20": "bg-[oklch(0.0459_0.0394_33.8555)] text-[oklch(1_0_0)] *:text-[lch(61.4645_33.27_42.273)] rounded-[10px] border-[1px] border-[oklch(1_0.0394_33.8555_/_0.1834)] p-[4px]",
               "30": "bg-[oklch(0.1105_0.0621_37.0926)] text-[oklch(1_0_0)] *:text-[lch(61.4645_0_0)] rounded-[10px] border-[1px] border-[oklch(1_0.0621_37.0926_/_0.1834)] p-[4px]",
               "40": "bg-[oklch(0.1751_0.0849_38.5945)] text-[oklch(1_0_0)] *:text-[lch(65.5939_28.09_309.978)] rounded-[10px] border-[1px] border-[oklch(1_0.0849_38.5945_/_0.1834)] p-[4px]",
@@ -2814,7 +2814,7 @@
             "class": "bg-[oklch(0_0.0091_264.28)] text-[oklch(1_0_0)] border-[1px] border-[oklch(1_0.0091_264.28_/_0.1834)] p-[4px] mr-[-5px] ml-[-5px]",
             "children": {
               "push": "bg-[oklch(0.8767_0.0091_264.28)] text-[oklch(0_0_0)] *:text-[lch(27.8204_3.45_265.995)] rounded-[10px] border-[1px] border-[oklch(1_0.0091_264.28_/_0.1834)] p-[4px]",
-              "push fade": "bg-[oklch(0.1753_0.0091_0)] text-[oklch(1_0_0)] *:text-[lch(63.5464_2.25_0.543)] rounded-[10px] border-[1px] border-[oklch(1_0.0091_0_/_0.1834)] p-[4px]",
+              "push fade": "bg-[oklch(0.1753_0.0091_264.28)] text-[oklch(1_0_0)] *:text-[lch(63.5464_2.66_268.029)] rounded-[10px] border-[1px] border-[oklch(1_0.0091_264.28_/_0.1834)] p-[4px]",
               "offset fade": "bg-[oklch(0.0659_0.0394_33.8555)] text-[oklch(1_0_0)] *:text-[lch(61.4645_1.7_16.631)] rounded-[10px] border-[1px] border-[oklch(1_0.0394_33.8555_/_0.1834)] p-[4px]",
               "color fade": "bg-[oklch(0.2397_0.1077_39.4603)] text-[oklch(1_0_0)] *:text-[lch(70.456_38.84_33.723)] rounded-[10px] border-[1px] border-[oklch(1_0.1077_39.4603_/_0.1834)] p-[4px]"
             }
@@ -3012,8 +3012,8 @@
           "ak-layer-mix-<number>": {
             "class": "bg-[oklch(0.1467_0.0091_264.28)] text-[oklch(1_0_0)] border-[1px] border-[oklch(1_0.0091_264.28_/_0.1834)] p-[4px] mr-[-5px] ml-[-5px]",
             "children": {
-              "0": "bg-[oklch(0.0633_0.0091_0)] text-[oklch(1_0_0)] rounded-[10px] border-[1px] border-[oklch(1_0.0091_0_/_0.1834)] p-[4px]",
-              "10": "bg-[oklch(0.1132_0.0172_0)] text-[oklch(1_0_0)] *:text-[lch(61.4645_4_74.592)] rounded-[10px] border-[1px] border-[oklch(1_0.0172_0_/_0.1834)] p-[4px]",
+              "0": "bg-[oklch(0.0633_0.0091_264.28)] text-[oklch(1_0_0)] rounded-[10px] border-[1px] border-[oklch(1_0.0091_264.28_/_0.1834)] p-[4px]",
+              "10": "bg-[oklch(0.1132_0.0172_22.0669)] text-[oklch(1_0_0)] *:text-[lch(61.4645_4_74.592)] rounded-[10px] border-[1px] border-[oklch(1_0.0172_22.0669_/_0.1834)] p-[4px]",
               "20": "bg-[oklch(0.1632_0.0394_33.8555)] text-[oklch(1_0_0)] *:text-[lch(63.5464_80_6.157)] rounded-[10px] border-[1px] border-[oklch(1_0.0394_33.8555_/_0.1834)] p-[4px]",
               "30": "bg-[oklch(0.2131_0.0621_37.0926)] text-[oklch(1_0_0)] *:text-[lch(67.8802_0_0)] rounded-[10px] border-[1px] border-[oklch(1_0.0621_37.0926_/_0.1834)] p-[4px]",
               "40": "bg-[oklch(0.263_0.0849_38.5945)] text-[oklch(1_0_0)] *:text-[lch(70.456_31.63_312.007)] rounded-[10px] border-[1px] border-[oklch(1_0.0849_38.5945_/_0.1834)] p-[4px]",
@@ -3029,7 +3029,7 @@
             "class": "bg-[oklch(0.1467_0.0091_264.28)] text-[oklch(1_0_0)] border-[1px] border-[oklch(1_0.0091_264.28_/_0.1834)] p-[4px] mr-[-5px] ml-[-5px]",
             "children": {
               "push": "bg-[oklch(0.8767_0.0091_264.28)] text-[oklch(0_0_0)] *:text-[lch(27.8204_3.45_265.995)] rounded-[10px] border-[1px] border-[oklch(1_0.0091_264.28_/_0.1834)] p-[4px]",
-              "push fade": "bg-[oklch(0.2927_0.0091_0)] text-[oklch(1_0_0)] *:text-[lch(73.3066_3.07_0.527)] rounded-[10px] border-[1px] border-[oklch(1_0.0091_0_/_0.1834)] p-[4px]",
+              "push fade": "bg-[oklch(0.2927_0.0091_264.28)] text-[oklch(1_0_0)] *:text-[lch(73.3066_3.41_266.873)] rounded-[10px] border-[1px] border-[oklch(1_0.0091_264.28_/_0.1834)] p-[4px]",
               "offset fade": "bg-[oklch(0.1832_0.0394_33.8555)] text-[oklch(1_0_0)] *:text-[lch(63.5464_11.47_28.512)] rounded-[10px] border-[1px] border-[oklch(1_0.0394_33.8555_/_0.1834)] p-[4px]",
               "color fade": "bg-[oklch(0.313_0.1077_39.4603)] text-[oklch(1_0_0)] *:text-[lch(76.4118_44.69_45.018)] rounded-[10px] border-[1px] border-[oklch(1_0.1077_39.4603_/_0.1834)] p-[4px]"
             }
@@ -3227,8 +3227,8 @@
           "ak-layer-mix-<number>": {
             "class": "bg-[oklch(0.2467_0.0091_264.28)] text-[oklch(1_0_0)] border-[1px] border-[oklch(1_0.0091_264.28_/_0.1834)] p-[4px] mr-[-5px] ml-[-5px]",
             "children": {
-              "0": "bg-[oklch(0.1633_0.0091_0)] text-[oklch(1_0_0)] rounded-[10px] border-[1px] border-[oklch(1_0.0091_0_/_0.1834)] p-[4px]",
-              "10": "bg-[oklch(0.2032_0.0172_0)] text-[oklch(1_0_0)] *:text-[lch(65.5939_19.15_90.777)] rounded-[10px] border-[1px] border-[oklch(1_0.0172_0_/_0.1834)] p-[4px]",
+              "0": "bg-[oklch(0.1633_0.0091_264.28)] text-[oklch(1_0_0)] rounded-[10px] border-[1px] border-[oklch(1_0.0091_264.28_/_0.1834)] p-[4px]",
+              "10": "bg-[oklch(0.2032_0.0172_22.0669)] text-[oklch(1_0_0)] *:text-[lch(65.5939_19.15_90.777)] rounded-[10px] border-[1px] border-[oklch(1_0.0172_22.0669_/_0.1834)] p-[4px]",
               "20": "bg-[oklch(0.2432_0.0394_33.8555)] text-[oklch(1_0_0)] *:text-[lch(70.456_80_14.222)] rounded-[10px] border-[1px] border-[oklch(1_0.0394_33.8555_/_0.1834)] p-[4px]",
               "30": "bg-[oklch(0.2831_0.0621_37.0926)] text-[oklch(1_0_0)] *:text-[lch(73.3066_0_0)] rounded-[10px] border-[1px] border-[oklch(1_0.0621_37.0926_/_0.1834)] p-[4px]",
               "40": "bg-[oklch(0.323_0.0849_38.5945)] text-[oklch(1_0_0)] *:text-[lch(76.4118_31.36_311.149)] rounded-[10px] border-[1px] border-[oklch(1_0.0849_38.5945_/_0.1834)] p-[4px]",
@@ -3244,7 +3244,7 @@
             "class": "bg-[oklch(0.2467_0.0091_264.28)] text-[oklch(1_0_0)] border-[1px] border-[oklch(1_0.0091_264.28_/_0.1834)] p-[4px] mr-[-5px] ml-[-5px]",
             "children": {
               "push": "bg-[oklch(0.8767_0.0091_264.28)] text-[oklch(0_0_0)] *:text-[lch(27.8204_3.45_265.995)] rounded-[10px] border-[1px] border-[oklch(1_0.0091_264.28_/_0.1834)] p-[4px]",
-              "push fade": "bg-[oklch(0.3727_0.0091_0)] text-[oklch(1_0_0)] *:text-[lch(83.2889_3.07_0.508)] rounded-[10px] border-[1px] border-[oklch(1_0.0091_0_/_0.1834)] p-[4px]",
+              "push fade": "bg-[oklch(0.3727_0.0091_264.28)] text-[oklch(1_0_0)] *:text-[lch(83.2889_3.42_266.579)] rounded-[10px] border-[1px] border-[oklch(1_0.0091_264.28_/_0.1834)] p-[4px]",
               "offset fade": "bg-[oklch(0.2632_0.0394_33.8555)] text-[oklch(1_0_0)] *:text-[lch(70.456_14.64_38.194)] rounded-[10px] border-[1px] border-[oklch(1_0.0394_33.8555_/_0.1834)] p-[4px]",
               "color fade": "bg-[oklch(0.363_0.1077_39.4603)] text-[oklch(1_0_0)] *:text-[lch(83.2889_40_47.111)] rounded-[10px] border-[1px] border-[oklch(1_0.1077_39.4603_/_0.1834)] p-[4px]"
             }
@@ -3442,8 +3442,8 @@
           "ak-layer-mix-<number>": {
             "class": "bg-[oklch(0.3467_0.0091_264.28)] text-[oklch(1_0_0)] border-[1px] border-[oklch(1_0.0091_264.28_/_0.1834)] p-[4px] mr-[-5px] ml-[-5px]",
             "children": {
-              "0": "bg-[oklch(0.2633_0.0091_0)] text-[oklch(1_0_0)] rounded-[10px] border-[1px] border-[oklch(1_0.0091_0_/_0.1834)] p-[4px]",
-              "10": "bg-[oklch(0.2932_0.0172_0)] text-[oklch(1_0_0)] *:text-[lch(73.3066_45.82_95.163)] rounded-[10px] border-[1px] border-[oklch(1_0.0172_0_/_0.1834)] p-[4px]",
+              "0": "bg-[oklch(0.2633_0.0091_264.28)] text-[oklch(1_0_0)] rounded-[10px] border-[1px] border-[oklch(1_0.0091_264.28_/_0.1834)] p-[4px]",
+              "10": "bg-[oklch(0.2932_0.0172_22.0669)] text-[oklch(1_0_0)] *:text-[lch(73.3066_45.82_95.163)] rounded-[10px] border-[1px] border-[oklch(1_0.0172_22.0669_/_0.1834)] p-[4px]",
               "20": "bg-[oklch(0.3232_0.0394_33.8555)] text-[oklch(1_0_0)] *:text-[lch(76.4118_80_28.413)] rounded-[10px] border-[1px] border-[oklch(1_0.0394_33.8555_/_0.1834)] p-[4px]",
               "30": "bg-[oklch(0.3531_0.0621_37.0926)] text-[oklch(1_0_0)] *:text-[lch(79.7476_0_0)] rounded-[10px] border-[1px] border-[oklch(1_0.0621_37.0926_/_0.1834)] p-[4px]",
               "40": "bg-[oklch(0.383_0.0849_38.5945)] text-[oklch(1_0_0)] *:text-[lch(83.2889_31.21_310.531)] rounded-[10px] border-[1px] border-[oklch(1_0.0849_38.5945_/_0.1834)] p-[4px]",
@@ -3459,7 +3459,7 @@
             "class": "bg-[oklch(0.3467_0.0091_264.28)] text-[oklch(1_0_0)] border-[1px] border-[oklch(1_0.0091_264.28_/_0.1834)] p-[4px] mr-[-5px] ml-[-5px]",
             "children": {
               "push": "bg-[oklch(0.8767_0.0091_264.28)] text-[oklch(0_0_0)] *:text-[lch(27.8204_3.45_265.995)] rounded-[10px] border-[1px] border-[oklch(1_0.0091_264.28_/_0.1834)] p-[4px]",
-              "push fade": "bg-[oklch(0.4527_0.0091_0)] text-[oklch(1_0_0)] *:text-[lch(94.908_3.07_0.491)] rounded-[10px] border-[1px] border-[oklch(1_0.0091_0_/_0.1834)] p-[4px]",
+              "push fade": "bg-[oklch(0.4527_0.0091_264.28)] text-[oklch(1_0_0)] *:text-[lch(94.908_3.43_266.393)] rounded-[10px] border-[1px] border-[oklch(1_0.0091_264.28_/_0.1834)] p-[4px]",
               "offset fade": "bg-[oklch(0.3432_0.0394_33.8555)] text-[oklch(1_0_0)] *:text-[lch(79.7476_14.45_37.904)] rounded-[10px] border-[1px] border-[oklch(1_0.0394_33.8555_/_0.1834)] p-[4px]",
               "color fade": "bg-[oklch(0.413_0.1077_39.4603)] text-[oklch(1_0_0)] *:text-[lch(87.0112_40_45.902)] rounded-[10px] border-[1px] border-[oklch(1_0.1077_39.4603_/_0.1834)] p-[4px]"
             }
@@ -3657,8 +3657,8 @@
           "ak-layer-mix-<number>": {
             "class": "bg-[oklch(0.3771_0.0091_264.28)] text-[oklch(1_0_0)] border-[1px] border-[oklch(1_0.0091_264.28_/_0.1834)] p-[4px] mr-[-5px] ml-[-5px]",
             "children": {
-              "0": "bg-[oklch(0.2938_0.0091_0)] text-[oklch(1_0_0)] rounded-[10px] border-[1px] border-[oklch(1_0.0091_0_/_0.1834)] p-[4px]",
-              "10": "bg-[oklch(0.3206_0.0172_0)] text-[oklch(1_0_0)] *:text-[lch(76.4118_53.66_95.382)] rounded-[10px] border-[1px] border-[oklch(1_0.0172_0_/_0.1834)] p-[4px]",
+              "0": "bg-[oklch(0.2938_0.0091_264.28)] text-[oklch(1_0_0)] rounded-[10px] border-[1px] border-[oklch(1_0.0091_264.28_/_0.1834)] p-[4px]",
+              "10": "bg-[oklch(0.3206_0.0172_22.0669)] text-[oklch(1_0_0)] *:text-[lch(76.4118_53.66_95.382)] rounded-[10px] border-[1px] border-[oklch(1_0.0172_22.0669_/_0.1834)] p-[4px]",
               "20": "bg-[oklch(0.3475_0.0394_33.8555)] text-[oklch(1_0_0)] *:text-[lch(79.7476_80_32.48)] rounded-[10px] border-[1px] border-[oklch(1_0.0394_33.8555_/_0.1834)] p-[4px]",
               "30": "bg-[oklch(0.3744_0.0621_37.0926)] text-[oklch(1_0_0)] *:text-[lch(83.2889_0_0)] rounded-[10px] border-[1px] border-[oklch(1_0.0621_37.0926_/_0.1834)] p-[4px]",
               "40": "bg-[oklch(0.4013_0.0849_38.5945)] text-[oklch(1_0_0)] *:text-[lch(87.0112_31.18_310.376)] rounded-[10px] border-[1px] border-[oklch(1_0.0849_38.5945_/_0.1834)] p-[4px]",
@@ -3674,7 +3674,7 @@
             "class": "bg-[oklch(0.3771_0.0091_264.28)] text-[oklch(1_0_0)] border-[1px] border-[oklch(1_0.0091_264.28_/_0.1834)] p-[4px] mr-[-5px] ml-[-5px]",
             "children": {
               "push": "bg-[oklch(0.8767_0.0091_264.28)] text-[oklch(0_0_0)] *:text-[lch(27.8204_3.45_265.995)] rounded-[10px] border-[1px] border-[oklch(1_0.0091_264.28_/_0.1834)] p-[4px]",
-              "push fade": "bg-[oklch(0.7698_0.0091_0)] text-[oklch(0_0_0)] *:text-[lch(17.1886_3.08_0.433)] rounded-[10px] border-[1px] border-[oklch(1_0.0091_0_/_0.1834)] p-[4px]",
+              "push fade": "bg-[oklch(0.7698_0.0091_264.28)] text-[oklch(0_0_0)] *:text-[lch(17.1886_3.45_266.052)] rounded-[10px] border-[1px] border-[oklch(1_0.0091_264.28_/_0.1834)] p-[4px]",
               "offset fade": "bg-[oklch(0.3675_0.0394_33.8555)] text-[oklch(1_0_0)] *:text-[lch(83.2889_14.41_37.854)] rounded-[10px] border-[1px] border-[oklch(1_0.0394_33.8555_/_0.1834)] p-[4px]",
               "color fade": "bg-[oklch(0.4282_0.1077_39.4603)] text-[oklch(1_0_0)] *:text-[lch(90.8912_40_45.594)] rounded-[10px] border-[1px] border-[oklch(1_0.1077_39.4603_/_0.1834)] p-[4px]"
             }
@@ -3872,8 +3872,8 @@
           "ak-layer-mix-<number>": {
             "class": "bg-[oklch(1_0.0091_264.28)] text-[oklch(0_0_0)] border-[1px] border-[oklch(0_0.0091_264.28_/_0.1834)] p-[4px] mr-[-5px] ml-[-5px]",
             "children": {
-              "0": "bg-[oklch(1_0.0091_0)] text-[oklch(0_0_0)] rounded-[10px] border-[1px] border-[oklch(0_0.0091_0_/_0.1834)] p-[4px]",
-              "10": "bg-[oklch(1_0.0172_0)] text-[oklch(0_0_0)] *:text-[lch(37.4589_60.86_102.462)] rounded-[10px] border-[1px] border-[oklch(0_0.0172_0_/_0.1834)] p-[4px]",
+              "0": "bg-[oklch(1_0.0091_264.28)] text-[oklch(0_0_0)] rounded-[10px] border-[1px] border-[oklch(0_0.0091_264.28_/_0.1834)] p-[4px]",
+              "10": "bg-[oklch(1_0.0172_22.0669)] text-[oklch(0_0_0)] *:text-[lch(37.4589_60.86_102.462)] rounded-[10px] border-[1px] border-[oklch(0_0.0172_22.0669_/_0.1834)] p-[4px]",
               "20": "bg-[oklch(1_0.0394_33.8555)] text-[oklch(0_0_0)] *:text-[lch(37.4589_80_42.036)] rounded-[10px] border-[1px] border-[oklch(0_0.0394_33.8555_/_0.1834)] p-[4px]",
               "30": "bg-[oklch(0.9772_0.0621_37.0926)] text-[oklch(0_0_0)] *:text-[lch(32.7197_0.01_0)] rounded-[10px] border-[1px] border-[oklch(0_0.0621_37.0926_/_0.1834)] p-[4px]",
               "40": "bg-[oklch(0.9418_0.0849_38.5945)] text-[oklch(0_0_0)] *:text-[lch(30.2938_30.92_308.354)] rounded-[10px] border-[1px] border-[oklch(0_0.0849_38.5945_/_0.1834)] p-[4px]",
@@ -3889,7 +3889,7 @@
             "class": "bg-[oklch(1_0.0091_264.28)] text-[oklch(0_0_0)] border-[1px] border-[oklch(0_0.0091_264.28_/_0.1834)] p-[4px] mr-[-5px] ml-[-5px]",
             "children": {
               "push": "bg-[oklch(0.3134_0.0091_264.28)] text-[oklch(1_0_0)] *:text-[lch(76.4118_3.41_266.782)] rounded-[10px] border-[1px] border-[oklch(0_0.0091_264.28_/_0.1834)] p-[4px]",
-              "push fade": "bg-[oklch(0.8627_0.0091_0)] text-[oklch(0_0_0)] *:text-[lch(25.2896_3.08_0.416)] rounded-[10px] border-[1px] border-[oklch(0_0.0091_0_/_0.1834)] p-[4px]",
+              "push fade": "bg-[oklch(0.8627_0.0091_264.28)] text-[oklch(0_0_0)] *:text-[lch(25.2896_3.45_266.002)] rounded-[10px] border-[1px] border-[oklch(0_0.0091_264.28_/_0.1834)] p-[4px]",
               "offset fade": "bg-[oklch(1_0.0394_33.8555)] text-[oklch(0_0_0)] *:text-[lch(37.4589_14.06_37.569)] rounded-[10px] border-[1px] border-[oklch(0_0.0394_33.8555_/_0.1834)] p-[4px]",
               "color fade": "bg-[oklch(0.9064_0.1077_39.4603)] text-[oklch(0_0_0)] *:text-[lch(25.2896_40.54_43.4)] rounded-[10px] border-[1px] border-[oklch(0_0.1077_39.4603_/_0.1834)] p-[4px]"
             }
@@ -4522,8 +4522,8 @@
           "ak-layer-mix-<number>": {
             "class": "bg-[oklch(0_0.02_260)] text-[oklch(1_0_0)] border-[1px] border-[oklch(1_0.02_260_/_0.4334)] p-[4px] mr-[-5px] ml-[-5px]",
             "children": {
-              "0": "bg-[oklch(0_0.02_0)] text-[oklch(1_0_0)] rounded-[10px] border-[1px] border-[oklch(1_0.02_0_/_0.4334)] p-[4px]",
-              "10": "bg-[oklch(0_0.014_0)] text-[oklch(1_0_0)] *:text-[lch(100_15.03_116.918)] rounded-[10px] border-[1px] border-[oklch(1_0.014_0_/_0.4334)] p-[4px]",
+              "0": "bg-[oklch(0_0.02_260)] text-[oklch(1_0_0)] rounded-[10px] border-[1px] border-[oklch(1_0.02_260_/_0.4334)] p-[4px]",
+              "10": "bg-[oklch(0_0.014_347.046)] text-[oklch(1_0_0)] *:text-[lch(100_15.03_116.918)] rounded-[10px] border-[1px] border-[oklch(1_0.014_347.046_/_0.4334)] p-[4px]",
               "20": "bg-[oklch(0_0.0335_23.6623)] text-[oklch(1_0_0)] *:text-[lch(100_18.65_66.883)] rounded-[10px] border-[1px] border-[oklch(1_0.0335_23.6623_/_0.4334)] p-[4px]",
               "30": "bg-[oklch(0_0.0564_32.15)] text-[oklch(1_0_0)] *:text-[lch(100_0_0)] rounded-[10px] border-[1px] border-[oklch(1_0.0564_32.15_/_0.4334)] p-[4px]",
               "40": "bg-[oklch(0_0.0798_35.7004)] text-[oklch(1_0_0)] *:text-[lch(100_1.22_296.982)] rounded-[10px] border-[1px] border-[oklch(1_0.0798_35.7004_/_0.4334)] p-[4px]",
@@ -4539,7 +4539,7 @@
             "class": "bg-[oklch(0_0.02_260)] text-[oklch(1_0_0)] border-[1px] border-[oklch(1_0.02_260_/_0.4334)] p-[4px] mr-[-5px] ml-[-5px]",
             "children": {
               "push": "bg-[oklch(0.9_0.02_260)] text-[oklch(0_0_0)] *:text-[lch(0_7.5_262.627)] rounded-[10px] border-[1px] border-[oklch(1_0.02_260_/_0.4334)] p-[4px]",
-              "push fade": "bg-[oklch(0.1253_0.02_0)] text-[oklch(1_0_0)] *:text-[lch(100_2.6_0.605)] rounded-[10px] border-[1px] border-[oklch(1_0.02_0_/_0.4334)] p-[4px]",
+              "push fade": "bg-[oklch(0.1253_0.02_260)] text-[oklch(1_0_0)] *:text-[lch(100_3.39_269.566)] rounded-[10px] border-[1px] border-[oklch(1_0.02_260_/_0.4334)] p-[4px]",
               "offset fade": "bg-[oklch(0_0.0335_23.6623)] text-[oklch(1_0_0)] *:text-[lch(100_0.02_0)] rounded-[10px] border-[1px] border-[oklch(1_0.0335_23.6623_/_0.4334)] p-[4px]",
               "color fade": "bg-[oklch(0_0.1034_37.6356)] text-[oklch(1_0_0)] *:text-[lch(100_1.71_101.023)] rounded-[10px] border-[1px] border-[oklch(1_0.1034_37.6356_/_0.4334)] p-[4px]"
             }

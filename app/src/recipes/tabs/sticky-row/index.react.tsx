@@ -299,7 +299,7 @@ export default function Example() {
                 sidebarOpen ? "grid-cols-[0fr]" : "grid-cols-[1fr]"
               }`}
             >
-              <span className="flex min-w-0">
+              <span className="flex min-w-0 overflow-hidden">
                 <TabRowFrame $p="var(--tab-padding)" $m={0}>
                   <TabSlot />
                 </TabRowFrame>
