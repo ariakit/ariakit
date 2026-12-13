@@ -70,14 +70,15 @@ test("closes on an unclaimed Escape outside the dialog", async () => {
 });
 
 test("lets an ancestor capture handler own Escape outside the dialog", async () => {
-  const disclosure = q.button("Open outer capture dialog");
+  const disclosure = q.button("Open outer capture outside dialog");
   await click(disclosure);
-  expect(q.dialog("Outer capture dialog")).toBeVisible();
+  expect(q.dialog("Outer capture outside dialog")).toBeVisible();
 
   await focus(disclosure);
+  expect(disclosure).toHaveFocus();
   await press.Escape(disclosure);
 
-  expect(q.dialog("Outer capture dialog")).toBeVisible();
+  expect(q.dialog("Outer capture outside dialog")).toBeVisible();
 });
 
 test("hides after its own bubble handler stops Escape", async () => {

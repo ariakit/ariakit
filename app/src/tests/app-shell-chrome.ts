@@ -10,6 +10,7 @@
 import { query } from "@ariakit/test/playwright";
 import type { FrameLocator, Locator } from "@playwright/test";
 import { expect } from "@playwright/test";
+import { PREVIEW_FRAME_MARGIN } from "#app/lib/preview-frames.ts";
 import { test } from "#app/test-utils/fixtures.ts";
 import { flushFrames, gotoAndSettle } from "#app/test-utils/preview.ts";
 
@@ -1118,4 +1119,211 @@ test("site navigation folds without resizing visible preview pages on each step"
   // card with one layout.
   await expect.poll(getUnfilledWidth).toBe(0);
   await expect(resizeCount).toHaveText("1");
+});
+
+/**
+ * Lists the widths of an element of the preview page in the frame, once for
+ * each new width that a frame renders, in an attribute of the root element. An
+ * element with the list would take room from the example and change its layout.
+ */
+async function recordFrameWidths(frame: FrameLocator, element: Locator) {
+  await element.evaluate((element) => {
+    const widths: number[] = [];
+    const record = () => {
+      const width = Math.round(element.getBoundingClientRect().width);
+      if (widths.at(-1) !== width) {
+        widths.push(width);
+        document.documentElement.dataset.recordedWidths = widths.join(" ");
+      }
+      requestAnimationFrame(record);
+    };
+    record();
+  });
+  const root = frame.locator("html");
+  return (expected: string) =>
+    expect(root).toHaveAttribute("data-recorded-widths", expected);
+}
+
+// The preview page keeps its width while the Theme panel folds, and then takes
+// the width of the wider card in one step. The app shell in the page shows its
+// sidebar at that width, which must not animate after the site fold ended.
+test("preview pages take their new width without transitions after a site fold", async ({
+  page,
+  q,
+}) => {
+  await page.setViewportSize({ width: 1512, height: 900 });
+  await gotoAndSettle(page, recipePath);
+  const iframe = page.locator('iframe[title="App Shell"]');
+  await iframe.scrollIntoViewIfNeeded();
+  const frame = iframe.contentFrame();
+  await expect(frame.locator("html")).toHaveAttribute(
+    "data-preview-hydrated",
+    "",
+  );
+  const getUnfilledWidth = () => getUnfilledFrameWidth(iframe);
+  const sidebar = query(frame).navigation("Guides", { includeHidden: true });
+  await expect(sidebar).toBeVisible();
+
+  // The open panel narrows the card, which hides the sidebar in the page.
+  await q.button("Theme", { exact: true }).click();
+  await expect(q.complementary("Theme").locator("..")).toHaveCSS(
+    "width",
+    "320px",
+  );
+  await expect.poll(getUnfilledWidth).toBe(0);
+  await expect(sidebar).toBeHidden();
+  const expectWidths = await recordFrameWidths(frame, sidebar.locator(".."));
+  await expectWidths("0");
+
+  await query(q.complementary("Theme")).button("Close theme").click();
+  await expect(sidebar).toBeVisible();
+  await expect(sidebar.locator("..")).toHaveCSS("width", "256px");
+  await expectWidths("0 256");
+});
+
+// A preview page away from the screen during a site fold keeps its width until
+// it comes near the screen again. The app shell in the page must not animate
+// its sidebar then either.
+test("preview pages away from the screen take their new width without transitions", async ({
+  page,
+  q,
+}) => {
+  await page.setViewportSize({ width: 1512, height: 900 });
+  await gotoAndSettle(page, recipePath);
+  const iframe = page.locator('iframe[title="App Shell"]');
+  await iframe.scrollIntoViewIfNeeded();
+  const frame = iframe.contentFrame();
+  await expect(frame.locator("html")).toHaveAttribute(
+    "data-preview-hydrated",
+    "",
+  );
+  const getUnfilledWidth = () => getUnfilledFrameWidth(iframe);
+  const sidebar = query(frame).navigation("Guides", { includeHidden: true });
+  await expect(sidebar).toBeVisible();
+
+  // The open panel narrows the card, which hides the sidebar in the page.
+  const theme = q.complementary("Theme");
+  await q.button("Theme", { exact: true }).click();
+  await expect(theme.locator("..")).toHaveCSS("width", "320px");
+  await expect.poll(getUnfilledWidth).toBe(0);
+  await expect(sidebar).toBeHidden();
+  await page.locator('iframe[title="Dashboard"]').scrollIntoViewIfNeeded();
+  await expect(iframe).not.toBeInViewport();
+  const expectWidths = await recordFrameWidths(frame, sidebar.locator(".."));
+  await expectWidths("0");
+
+  await query(theme).button("Close theme").click();
+  // The panel hides when the fold ends.
+  await expect(theme).not.toBeVisible();
+  // A frame tries to take its new size two animation frames after the last step
+  // of the fold, which must happen while it is away from the screen.
+  await flushFrames(page);
+  // The frame is farther from the screen than the margin in which it follows
+  // its card, and keeps its width there.
+  const box = await iframe.boundingBox();
+  const bottom = (box?.y ?? 0) + (box?.height ?? 0);
+  expect(bottom).toBeLessThan(-Number.parseFloat(PREVIEW_FRAME_MARGIN));
+  expect(await getUnfilledWidth()).toBeGreaterThan(0);
+
+  await iframe.scrollIntoViewIfNeeded();
+  await expect(sidebar.locator("..")).toHaveCSS("width", "256px");
+  await expectWidths("0 256");
+});
+
+/**
+ * Lists the height of a tile and the width of the preview page in its frame,
+ * once for each change that a frame renders, as `height@width` entries in an
+ * attribute of the root element of the docs page.
+ */
+async function recordTileHeights(tile: Locator, iframe: Locator) {
+  await tile.evaluate(
+    (tile, iframe) => {
+      if (!(iframe instanceof HTMLIFrameElement)) {
+        throw new Error("Missing frame");
+      }
+      const entries: string[] = [];
+      const record = () => {
+        const height = Math.round(tile.getBoundingClientRect().height);
+        const entry = `${height}@${iframe.contentWindow?.innerWidth}`;
+        if (entries.at(-1) !== entry) {
+          entries.push(entry);
+          document.documentElement.dataset.recordedTileHeights =
+            entries.join(" ");
+        }
+        requestAnimationFrame(record);
+      };
+      record();
+    },
+    await iframe.elementHandle(),
+  );
+  const root = tile.page().locator("html");
+  return async () => {
+    const text = await root.getAttribute("data-recorded-tile-heights");
+    return (text ?? "").split(" ").map((entry) => {
+      const [height, width] = entry.split("@").map(Number);
+      return { height, width };
+    });
+  };
+}
+
+// A gallery tile follows its width through its aspect ratio, so the tile gets
+// shorter while the site navigation opens. The preview page keeps its size
+// during the fold, and the tile reaches its new height with the fold, not when
+// the page takes its new size.
+test("site navigation folds without resizing preview pages in tiles that change height", async ({
+  page,
+  q,
+}) => {
+  await page.setViewportSize({ width: 1512, height: 900 });
+  await gotoAndSettle(page, "/react/recipes/navigation/");
+  const iframe = page.locator('iframe[title="Top Bar"]');
+  await iframe.scrollIntoViewIfNeeded();
+  const frame = iframe.contentFrame();
+  await expect(frame.locator("html")).toHaveAttribute(
+    "data-preview-hydrated",
+    "",
+  );
+  const getUnfilledWidth = () => getUnfilledFrameWidth(iframe);
+  const toggle = q.button("Toggle navigation");
+  await toggle.click();
+  await expect(toggle).toHaveAttribute("aria-expanded", "false");
+  // The navigation panel hides when the sidebar fold ends.
+  await expect(q.navigation("Site")).not.toBeVisible();
+  await expect.poll(getUnfilledWidth).toBe(0);
+  const tile = q.region("Top Bar", { exact: true });
+  const readTileHeights = await recordTileHeights(tile, iframe);
+  const resizeCount = await countFrameResizes(frame);
+
+  await toggle.click();
+  await expect(q.navigation("Site").locator("..")).toHaveCSS("width", "256px");
+  await expect.poll(getUnfilledWidth).toBe(0);
+  // The recording reads the page width on the next frame of the docs page.
+  const getResized = async () => {
+    const entries = await readTileHeights();
+    const first = entries[0];
+    const resized = entries.findIndex((entry) => entry.width !== first?.width);
+    return { entries, first, resized };
+  };
+  await expect
+    .poll(async () => (await getResized()).resized)
+    .toBeGreaterThan(0);
+  const { entries, first, resized } = await getResized();
+  const before = entries[resized - 1];
+  const after = entries[resized];
+  // The fold must make the tile shorter, or the test checks nothing.
+  expect(before?.height).toBeLessThan(first?.height ?? 0);
+  expect(after?.height).toBe(before?.height);
+  // The page fires its resize event in the frame after it takes its new size,
+  // and the count must not grow after that.
+  await flushFrames(page);
+  // The tile keeps its height after the page takes its new size.
+  const heights = (await getResized()).entries
+    .slice(resized - 1)
+    .map((entry) => entry.height);
+  expect(heights).toEqual(heights.map(() => before?.height));
+  const resizes = Number(await resizeCount.textContent());
+  // The first step of the fold can resize the page before the docs page sees
+  // the card change. Then the page resizes once more, at its new size.
+  expect(resizes).toBeGreaterThanOrEqual(1);
+  expect(resizes).toBeLessThanOrEqual(2);
 });

@@ -875,7 +875,11 @@ function PreviewCardViewport({
             "min-h-(--preview-card-min-height,auto)",
           ].join(" ")}
         >
+          {/* The page script in preview-card.astro can hold the size of the frame
+              with a style on this box during a sidebar fold, before the card
+              hydrates. React renders no style here. */}
           <div
+            suppressHydrationWarning
             data-loading={loading ? "" : undefined}
             aria-busy={!ready}
             className={[

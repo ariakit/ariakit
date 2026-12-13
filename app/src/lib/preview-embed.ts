@@ -52,6 +52,19 @@ export interface PreviewCompactMessage {
   fontSize: string;
 }
 
+/**
+ * Tells a preview page that its frame takes a new size in one step, after the
+ * frame kept its old size while its card changed size, such as during a sidebar
+ * animation of the docs page. The page takes the new size without its
+ * transitions, so an example such as an app shell doesn't animate its own
+ * sidebars after the docs page did. Frames deployed before this message, such
+ * as a Next.js preview from an older deploy, ignore it.
+ */
+export interface PreviewResizeMessage {
+  type: typeof PREVIEW_MESSAGE_TYPE;
+  action: "resize";
+}
+
 /** Reports the current location of a preview frame to its card. */
 export interface PreviewLocationMessage {
   type: typeof PREVIEW_MESSAGE_TYPE;
@@ -151,6 +164,8 @@ export type PreviewFrameMessage =
  *   commands from the card.
  * - The page applies the site theme and the viewport radius that the card
  *   sends.
+ * - The page takes a new size of its frame without its transitions when the
+ *   docs page tells it that the frame catches up with its card.
  * - A page with `data-preview-content` on an element reports the height of the
  *   content of that element, plus the room that its open popups need, so the
  *   card fits the frame to the page.
@@ -162,6 +177,8 @@ export function setupPreviewEmbed() {
   if (window.self === window.top) return;
   const type = "ariakit-preview";
   const root = document.documentElement;
+  // Turns off the transitions of the page while its frame takes a new size.
+  const resizingAttribute = "data-preview-resizing";
   let opening = root.hasAttribute("data-preview-open");
   const openOnHover = root.getAttribute("data-preview-open") === "hover";
 
@@ -681,10 +698,13 @@ export function setupPreviewEmbed() {
     });
   };
   // The page becomes active or inactive, and scroll containers such as popups
-  // appear, with DOM changes.
+  // appear, with DOM changes. The resizing attribute comes with a resize, which
+  // schedules the lock already.
   const scrollLockObserver = new MutationObserver((records) => {
     const changed = records.some(
-      (record) => record.attributeName !== "data-preview-scroll-lock",
+      (record) =>
+        record.attributeName !== "data-preview-scroll-lock" &&
+        record.attributeName !== resizingAttribute,
     );
     if (!changed) return;
     scheduleScrollLock();
@@ -899,6 +919,45 @@ export function setupPreviewEmbed() {
     }
   };
 
+  // The page that embeds the frame sends the resize message a frame before the
+  // frame takes its new size. The page computes its styles for that size before
+  // the resize event, or right after it in a frame from another process, so the
+  // transitions come back two frames after the event. The rule stays in the
+  // page, and an attribute turns it on, because a style sheet that comes or
+  // goes lays out the whole page again. An adopted style sheet adds no element
+  // that a framework could find while it hydrates the page.
+  const resizingSheet = new CSSStyleSheet();
+  const resizing = `:root[${resizingAttribute}]`;
+  resizingSheet.replaceSync(
+    `${resizing} *, ${resizing} *::before, ${resizing} *::after { transition: none !important; }`,
+  );
+  document.adoptedStyleSheets = [...document.adoptedStyleSheets, resizingSheet];
+  let endResizeWithoutTransitions: (() => void) | undefined;
+  const resizeWithoutTransitions = () => {
+    endResizeWithoutTransitions?.();
+    root.toggleAttribute(resizingAttribute, true);
+    let frame = 0;
+    let timeout = 0;
+    const end = () => {
+      cancelAnimationFrame(frame);
+      clearTimeout(timeout);
+      window.removeEventListener("resize", onResize);
+      root.removeAttribute(resizingAttribute);
+      endResizeWithoutTransitions = undefined;
+    };
+    const onResize = () => {
+      window.removeEventListener("resize", onResize);
+      frame = requestAnimationFrame(() => {
+        frame = requestAnimationFrame(end);
+      });
+    };
+    window.addEventListener("resize", onResize);
+    // The frame can keep its size, such as when its card changes width again
+    // before the frame takes the new size.
+    timeout = window.setTimeout(end, 500);
+    endResizeWithoutTransitions = end;
+  };
+
   window.addEventListener("message", (event) => {
     if (event.source !== window.parent) return;
     const data: unknown = event.data;
@@ -943,6 +1002,9 @@ export function setupPreviewEmbed() {
         if ("theme" in data && data.theme && typeof data.theme === "object") {
           applyTheme(data.theme);
         }
+        break;
+      case "resize":
+        resizeWithoutTransitions();
         break;
       case "compact":
         root.toggleAttribute("data-preview-compact", true);

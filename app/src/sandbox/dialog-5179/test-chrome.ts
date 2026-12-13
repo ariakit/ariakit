@@ -60,14 +60,16 @@ withFramework(import.meta.dirname, async ({ test, query }) => {
   });
 
   test("lets an ancestor capture handler own Escape outside", async ({ q }) => {
-    const disclosure = q.button("Open outer capture dialog");
+    const disclosure = q.button("Open outer capture outside dialog");
+    const dialog = q.dialog("Outer capture outside dialog");
     await disclosure.click();
-    await test.expect(q.dialog("Outer capture dialog")).toBeVisible();
+    await test.expect(dialog).toBeVisible();
 
     await disclosure.focus();
+    await test.expect(disclosure).toBeFocused();
     await disclosure.press("Escape");
 
-    await test.expect(q.dialog("Outer capture dialog")).toBeVisible();
+    await test.expect(dialog).toBeVisible();
   });
 
   test("hides after its own bubble handler stops Escape", async ({
