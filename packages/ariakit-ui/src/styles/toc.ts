@@ -96,14 +96,15 @@ export const tocLink = cv({
      * the current link. The value inherits into slots.
      */
     $parentInk(value?: (string & {}) | number | false) {
-      // A parent's list item holds a nested list with the current link. The
-      // aria-current check matches the ui-selected variant.
+      // The item sets a flag while its nested rows hold the current link, and
+      // the link reads it with a style query. The item and the repeated class
+      // match or beat the specificity of the ink and weight of `navLink`.
       return getScaledStyleClass({
         value,
         allowZero: true,
         property: "--parent-ink",
         class:
-          "[li:has(>.ui-nav-list_[aria-current]:not([aria-current=''],[aria-current=false]))>&]:ak-ink-(--parent-ink)",
+          "[li.ui-toc-item>&&&]:[@container_style(--toc-item-nested-current:1)]:ak-ink-(--parent-ink)",
       });
     },
     /**
@@ -111,9 +112,9 @@ export const tocLink = cv({
      * weight.
      */
     // Stays a class to come after the --tw-font-weight of `navLink`, which it
-    // replaces.
+    // replaces. See `$parentInk` for the selector.
     $parentBold:
-      "[li:has(>.ui-nav-list_[aria-current]:not([aria-current=''],[aria-current=false]))>&]:font-adaptive",
+      "[li.ui-toc-item>&&&]:[@container_style(--toc-item-nested-current:1)]:font-adaptive",
   },
   defaultVariants: {
     // The guide, bar, and marker pieces sit inside the link, so press scaling
