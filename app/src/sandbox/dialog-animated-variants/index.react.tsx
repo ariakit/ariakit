@@ -267,16 +267,21 @@ export default function Example() {
         TransitionStyleMixed
       </Ariakit.Button>
       {/* A style prop can set longhands after the shorthand, such as when it
-          merges a shared transition with its own duration and an optional
-          delay. */}
+          merges a shared transition with its own values, a zero delay, and an
+          optional timing function. The class also allows a display
+          transition. */}
       <Ariakit.Dialog
         open={transitionStyleMixed}
         onClose={() => setTransitionStyleMixed(false)}
+        className="transition-[display,opacity] transition-discrete duration-500"
         style={{
           opacity: transitionStyleMixed ? 1 : 0,
-          transition: "opacity, display allow-discrete",
+          transition: "opacity, display",
+          transitionProperty: "opacity, display",
+          transitionBehavior: "allow-discrete",
           transitionDuration: "500ms",
-          transitionDelay: undefined,
+          transitionDelay: "0s",
+          transitionTimingFunction: undefined,
         }}
       >
         <Ariakit.DialogHeading className="heading">

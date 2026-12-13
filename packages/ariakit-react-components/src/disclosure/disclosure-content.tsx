@@ -306,12 +306,19 @@ export const useDisclosureContent = createHook<
         ...hiddenStyle,
         transition: "none",
       };
-      // React sets only the keys whose values change, so a longhand that kept
-      // its value would stay reset when the shorthand returns on reopen. Both
-      // values clear it, and the one that differs from the style prop counts.
+      // React sets only the keys whose values change, so each longhand that the
+      // style prop sets needs a value that differs from it, or the longhand
+      // would stay reset when the shorthand returns on reopen. A zero time
+      // keeps a class from starting a transition, and the other longhands are
+      // cleared.
       for (const key of TRANSITION_LONGHANDS) {
         if (!hasOwnProperty(styleProp, key)) continue;
-        transitionStyle[key] = styleProp[key] === undefined ? "" : undefined;
+        const value = styleProp[key];
+        if (key === "transitionDelay" || key === "transitionDuration") {
+          transitionStyle[key] = value === "0s" ? "0ms" : "0s";
+          continue;
+        }
+        transitionStyle[key] = value === undefined ? "" : undefined;
       }
       return transitionStyle;
     }
