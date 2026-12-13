@@ -18,7 +18,7 @@ import {
   setProperty,
   supportsInert,
 } from "@ariakit/utils";
-import type { CSSProperties, ElementType, RefObject } from "react";
+import type { ElementType, RefObject } from "react";
 import { useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { DialogScopedContextProvider } from "../dialog/dialog-context.tsx";
@@ -350,32 +350,19 @@ export const useDisclosureContent = createHook<
     // Animated content is hidden only after its exit transitions end, display
     // included. A discrete display transition that starts now would keep it on
     // the page for another duration, and Chrome makes an element inert while it
-    // transitions to display: none, which restyles every element in it. React
-    // can't update a shorthand and its longhand apart, and it compares keys, so
-    // a transition key in the style prop, even an undefined one, is replaced
-    // instead.
-    if (styleProp && hasOwnProperty(styleProp, "transition")) {
-      const transitionStyle: CSSProperties = {
-        ...hiddenStyle,
-        transition: "none",
-      };
-      // React sets only the keys whose values change, so each longhand that the
-      // style prop sets needs a value that differs from it, or the longhand
-      // would stay reset when the shorthand returns on reopen. A zero time
-      // keeps a class from starting a transition, and the other longhands are
-      // cleared.
-      for (const key of TRANSITION_LONGHANDS) {
-        if (!hasOwnProperty(styleProp, key)) continue;
-        const value = styleProp[key];
-        if (key === "transitionDelay" || key === "transitionDuration") {
-          transitionStyle[key] = value === "0s" ? "0ms" : "0s";
-          continue;
-        }
-        transitionStyle[key] = value === undefined ? "" : undefined;
-      }
-      return transitionStyle;
+    // transitions to display: none, which restyles every element in it.
+    if (!styleProp || !hasOwnProperty(styleProp, "transition")) {
+      return { ...hiddenStyle, transitionBehavior: "normal" };
     }
-    return { ...hiddenStyle, transitionBehavior: "normal" };
+    // React updates a shorthand and its longhands key by key, so it can't
+    // restore a longhand that a changed shorthand resets. A style prop that
+    // mixes them keeps its own transition values while hidden.
+    if (TRANSITION_LONGHANDS.some((key) => hasOwnProperty(styleProp, key))) {
+      return hiddenStyle;
+    }
+    // React compares keys, so a longhand next to a transition key, even an
+    // undefined one, would conflict. The key itself is replaced instead.
+    return { ...hiddenStyle, transition: "none" };
   }, [hidden, animated, styleProp]);
 
   props = {

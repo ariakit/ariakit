@@ -69,7 +69,8 @@ test("TransitionStyleUnset opens again", async () => {
 });
 
 // React logs an error, which fails this test, when the dialog changes the
-// transition shorthand but not a longhand that the style prop sets next to it.
+// transition shorthand but not the longhands that the style prop sets next to
+// it.
 test("TransitionStyleMixed opens again", async () => {
   await click(q.button("TransitionStyleMixed"));
   expect(q.dialog("TransitionStyleMixed")).toBeVisible();

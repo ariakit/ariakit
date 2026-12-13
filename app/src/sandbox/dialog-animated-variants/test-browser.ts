@@ -86,13 +86,13 @@ withFramework(import.meta.dirname, async ({ test }) => {
   // included. A display transition that started then kept the dialog on the
   // page, invisible, for another closing duration. A class, the
   // transition-behavior longhand, and the transition shorthand can each allow
-  // the display transition.
+  // the display transition. A style prop that mixes the shorthand with
+  // longhands keeps its own values, so TransitionStyleMixed isn't here.
   for (const name of [
     "TransitionDiscrete",
     "TransitionDiscreteStyle",
     "TransitionStyle",
     "TransitionStyleUnset",
-    "TransitionStyleMixed",
   ]) {
     test(`takes a dialog with a display transition off the page when Ariakit hides it (${name})`, async ({
       q,

@@ -64,6 +64,37 @@ function TransitionBackdropSwap() {
   );
 }
 
+// The style reads the open state from the store, so it changes in the same
+// render as the dialog shows or hides.
+function TransitionStyleMixed() {
+  const dialog = Ariakit.useDialogStore();
+  const open = Ariakit.useStoreState(dialog, "open");
+  return (
+    <>
+      <Ariakit.Button onClick={dialog.show} className="button">
+        TransitionStyleMixed
+      </Ariakit.Button>
+      {/* A style prop can set longhands next to the shorthand, such as a
+          duration that skips the enter transition. Ariakit leaves this mix
+          unchanged while the dialog is hidden. */}
+      <Ariakit.Dialog
+        store={dialog}
+        style={{
+          opacity: open ? 1 : 0,
+          transition: "opacity 500ms, display 500ms allow-discrete",
+          transitionDuration: open ? "0s" : "500ms",
+          transitionDelay: undefined,
+        }}
+      >
+        <Ariakit.DialogHeading className="heading">
+          TransitionStyleMixed
+        </Ariakit.DialogHeading>
+        <Ariakit.DialogDismiss className="button">Close</Ariakit.DialogDismiss>
+      </Ariakit.Dialog>
+    </>
+  );
+}
+
 export default function Example() {
   const [transition, setTransition] = useState(false);
   const [transitionUnmount, setTransitionUnmount] = useState(false);
@@ -74,7 +105,6 @@ export default function Example() {
   const [transitionDiscreteStyle, setTransitionDiscreteStyle] = useState(false);
   const [transitionStyle, setTransitionStyle] = useState(false);
   const [transitionStyleUnset, setTransitionStyleUnset] = useState(false);
-  const [transitionStyleMixed, setTransitionStyleMixed] = useState(false);
   const [animation, setAnimation] = useState(false);
   const [animationUnmount, setAnimationUnmount] = useState(false);
   const [animationBackdrop, setAnimationBackdrop] = useState(false);
@@ -260,35 +290,7 @@ export default function Example() {
         <Ariakit.DialogDismiss className="button">Close</Ariakit.DialogDismiss>
       </Ariakit.Dialog>
 
-      <Ariakit.Button
-        onClick={() => setTransitionStyleMixed(true)}
-        className="button"
-      >
-        TransitionStyleMixed
-      </Ariakit.Button>
-      {/* A style prop can set longhands after the shorthand, such as when it
-          merges a shared transition with its own values, a zero delay, and an
-          optional timing function. The class also allows a display
-          transition. */}
-      <Ariakit.Dialog
-        open={transitionStyleMixed}
-        onClose={() => setTransitionStyleMixed(false)}
-        className="transition-[display,opacity] transition-discrete duration-500"
-        style={{
-          opacity: transitionStyleMixed ? 1 : 0,
-          transition: "opacity, display",
-          transitionProperty: "opacity, display",
-          transitionBehavior: "allow-discrete",
-          transitionDuration: "500ms",
-          transitionDelay: "0s",
-          transitionTimingFunction: undefined,
-        }}
-      >
-        <Ariakit.DialogHeading className="heading">
-          TransitionStyleMixed
-        </Ariakit.DialogHeading>
-        <Ariakit.DialogDismiss className="button">Close</Ariakit.DialogDismiss>
-      </Ariakit.Dialog>
+      <TransitionStyleMixed />
 
       <Ariakit.Button onClick={() => setAnimation(true)} className="button">
         Animation

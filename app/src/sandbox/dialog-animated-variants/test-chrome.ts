@@ -20,19 +20,21 @@ withFramework(import.meta.dirname, async ({ test }) => {
       .toHaveCSS("transition-behavior", "normal, allow-discrete");
   });
 
-  // The transition shorthand resets its longhands while the dialog is hidden,
-  // also before the first open, so the dialog must set the longhand of the
-  // style prop again each time it opens.
+  // A changed transition shorthand would reset the longhand next to it, and
+  // React would not set the longhand again, so the dialog must leave this mix
+  // unchanged while hidden. The zero open duration makes Ariakit treat the
+  // dialog as not animated after the first open, so the hidden render before
+  // the first open is the one that covers the mix.
   test("keeps a transition longhand of the style prop each time the dialog opens", async ({
     q,
   }) => {
     const dialog = q.dialog("TransitionStyleMixed", { includeHidden: true });
     await q.button("TransitionStyleMixed").click();
-    await test.expect(dialog).toHaveCSS("transition-duration", "0.5s");
+    await test.expect(dialog).toHaveCSS("transition-duration", "0s");
     await q.button("Close").press("Enter");
     await test.expect(dialog).toHaveAttribute("hidden");
     await q.button("TransitionStyleMixed").click();
     await test.expect(dialog).toHaveAttribute("data-open");
-    await test.expect(dialog).toHaveCSS("transition-duration", "0.5s");
+    await test.expect(dialog).toHaveCSS("transition-duration", "0s");
   });
 });
