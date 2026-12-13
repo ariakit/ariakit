@@ -14,6 +14,8 @@ import { PREVIEW_FRAME_MARGIN } from "#app/lib/preview-frames.ts";
 import { test } from "#app/test-utils/fixtures.ts";
 import { flushFrames, gotoAndSettle } from "#app/test-utils/preview.ts";
 
+type Query = ReturnType<typeof query>;
+
 const recipePath = "/react/recipes/app-shell/";
 
 // Each load of the recipe page loads several App Shell previews and hydrates
@@ -1267,63 +1269,93 @@ async function recordTileHeights(tile: Locator, iframe: Locator) {
 }
 
 // A gallery tile follows its width through its aspect ratio, so the tile gets
-// shorter while the site navigation opens. The preview page keeps its size
-// during the fold, and the tile reaches its new height with the fold, not when
-// the page takes its new size.
-test("site navigation folds without resizing preview pages in tiles that change height", async ({
-  page,
-  q,
-}) => {
-  await page.setViewportSize({ width: 1512, height: 900 });
-  await gotoAndSettle(page, "/react/recipes/navigation/");
-  const iframe = page.locator('iframe[title="Top Bar"]');
-  await iframe.scrollIntoViewIfNeeded();
-  const frame = iframe.contentFrame();
-  await expect(frame.locator("html")).toHaveAttribute(
-    "data-preview-hydrated",
-    "",
-  );
-  const getUnfilledWidth = () => getUnfilledFrameWidth(iframe);
-  const toggle = q.button("Toggle navigation");
-  await toggle.click();
-  await expect(toggle).toHaveAttribute("aria-expanded", "false");
-  // The navigation panel hides when the sidebar fold ends.
-  await expect(q.navigation("Site")).not.toBeVisible();
-  await expect.poll(getUnfilledWidth).toBe(0);
-  const tile = q.region("Top Bar", { exact: true });
-  const readTileHeights = await recordTileHeights(tile, iframe);
-  const resizeCount = await countFrameResizes(frame);
+// shorter while a site sidebar opens. The preview page keeps its size from the
+// toggle, and the tile reaches its new height with the fold, not when the page
+// takes its new size.
+const tileFolds = [
+  {
+    name: "site navigation",
+    getToggle: (q: Query) => q.button("Toggle navigation"),
+    getSidebar: (q: Query) => q.navigation("Site").locator(".."),
+    width: "256px",
+  },
+  {
+    name: "theme panel",
+    getToggle: (q: Query) => q.button("Theme", { exact: true }),
+    getSidebar: (q: Query) => q.complementary("Theme").locator(".."),
+    width: "320px",
+  },
+];
 
-  await toggle.click();
-  await expect(q.navigation("Site").locator("..")).toHaveCSS("width", "256px");
-  await expect.poll(getUnfilledWidth).toBe(0);
-  // The recording reads the page width on the next frame of the docs page.
-  const getResized = async () => {
-    const entries = await readTileHeights();
-    const first = entries[0];
-    const resized = entries.findIndex((entry) => entry.width !== first?.width);
-    return { entries, first, resized };
-  };
-  await expect
-    .poll(async () => (await getResized()).resized)
-    .toBeGreaterThan(0);
-  const { entries, first, resized } = await getResized();
-  const before = entries[resized - 1];
-  const after = entries[resized];
-  // The fold must make the tile shorter, or the test checks nothing.
-  expect(before?.height).toBeLessThan(first?.height ?? 0);
-  expect(after?.height).toBe(before?.height);
-  // The page fires its resize event in the frame after it takes its new size,
-  // and the count must not grow after that.
-  await flushFrames(page);
-  // The tile keeps its height after the page takes its new size.
-  const heights = (await getResized()).entries
-    .slice(resized - 1)
-    .map((entry) => entry.height);
-  expect(heights).toEqual(heights.map(() => before?.height));
-  const resizes = Number(await resizeCount.textContent());
-  // The first step of the fold can resize the page before the docs page sees
-  // the card change. Then the page resizes once more, at its new size.
-  expect(resizes).toBeGreaterThanOrEqual(1);
-  expect(resizes).toBeLessThanOrEqual(2);
-});
+// A fold that a key press starts can wait a few frames before its first step,
+// and the frames must stay held through them.
+const tileFoldInputs = [
+  { name: "", open: (toggle: Locator) => toggle.click() },
+  {
+    name: " from the keyboard",
+    open: (toggle: Locator) => toggle.press("Enter"),
+  },
+];
+
+for (const fold of tileFolds) {
+  for (const input of tileFoldInputs) {
+    test(`${fold.name} folds${input.name} without resizing preview pages in tiles that change height`, async ({
+      page,
+      q,
+    }) => {
+      await page.setViewportSize({ width: 1512, height: 900 });
+      await gotoAndSettle(page, "/react/recipes/navigation/");
+      const iframe = page.locator('iframe[title="Top Bar"]');
+      await iframe.scrollIntoViewIfNeeded();
+      const frame = iframe.contentFrame();
+      await expect(frame.locator("html")).toHaveAttribute(
+        "data-preview-hydrated",
+        "",
+      );
+      const getUnfilledWidth = () => getUnfilledFrameWidth(iframe);
+      // The closed site navigation makes the tile wider and taller.
+      const toggle = q.button("Toggle navigation");
+      await toggle.click();
+      await expect(toggle).toHaveAttribute("aria-expanded", "false");
+      // The navigation panel hides when the sidebar fold ends.
+      await expect(q.navigation("Site")).not.toBeVisible();
+      await expect.poll(getUnfilledWidth).toBe(0);
+      const tile = q.region("Top Bar", { exact: true });
+      const readTileHeights = await recordTileHeights(tile, iframe);
+      const resizeCount = await countFrameResizes(frame);
+
+      await input.open(fold.getToggle(q));
+      await expect(fold.getSidebar(q)).toHaveCSS("width", fold.width);
+      await expect.poll(getUnfilledWidth).toBe(0);
+      // The recording reads the page width on the next frame of the docs page.
+      const getResized = async () => {
+        const entries = await readTileHeights();
+        const first = entries[0];
+        const resized = entries.findIndex(
+          (entry) => entry.width !== first?.width,
+        );
+        return { entries, first, resized };
+      };
+      await expect
+        .poll(async () => (await getResized()).resized)
+        .toBeGreaterThan(0);
+      const { entries, first, resized } = await getResized();
+      const before = entries[resized - 1];
+      const after = entries[resized];
+      // The fold must make the tile shorter, or the test checks nothing.
+      expect(before?.height).toBeLessThan(first?.height ?? 0);
+      expect(after?.height).toBe(before?.height);
+      // The page fires its resize event in the frame after it takes its new
+      // size, and the count must not grow after that.
+      await flushFrames(page);
+      // The tile keeps its height after the page takes its new size.
+      const heights = (await getResized()).entries
+        .slice(resized - 1)
+        .map((entry) => entry.height);
+      expect(heights).toEqual(heights.map(() => before?.height));
+      // The frame keeps its size from the start of the fold, so the page
+      // resizes only once, at its new size.
+      await expect(resizeCount).toHaveText("1");
+    });
+  }
+}

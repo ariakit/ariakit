@@ -749,6 +749,9 @@ const hasSidebar = sidebar && navigation.length > 0;
          * @param {boolean} open
          */
         const setOpen = (panel, open) => {
+          // Preview frames keep their size from here until the fold ends.
+          // APP_PANEL_TOGGLE_EVENT in app.ts names this event.
+          panel.dispatchEvent(new Event("app-panel-toggle", { bubbles: true }));
           panel.toggleAttribute("data-open", open);
           const selector = `[data-shell-toggle][aria-controls="${panel.id}"]`;
           const toggles = queryAll(document, selector);

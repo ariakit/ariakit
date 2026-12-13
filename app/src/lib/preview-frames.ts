@@ -9,6 +9,7 @@
  */
 
 import { getAppThemeRootValues } from "#app/lib/app-theme.ts";
+import { APP_PANEL_TOGGLE_EVENT } from "#app/lib/app.ts";
 import type {
   PreviewCommandMessage,
   PreviewCompactMessage,
@@ -76,8 +77,9 @@ interface PreviewFrameState {
  * Gives each preview frame on the page the width of its viewport, but keeps
  * that width while the frame is away from the screen and while its card changes
  * width, such as during a sidebar animation or a window resize. The frame keeps
- * its height too, since a card can change height with its width. Each frame
- * lays out a full page, and a browser lays out a frame again on each step of a
+ * its height too, since a card can change height with its width, and it keeps
+ * its size from the moment that a site panel opens or closes. Each frame lays
+ * out a full page, and a browser lays out a frame again on each step of a
  * resize, even offscreen. A frame takes its new size once the card keeps its
  * width for a whole frame, or when it comes near the screen after a resize that
  * it missed. The page in the frame takes that size without its transitions. The
@@ -90,6 +92,7 @@ interface PreviewFrameState {
  */
 export function setupPreviewFrames() {
   const states = new Map<Element, PreviewFrameState>();
+  const frameStates: PreviewFrameState[] = [];
 
   // A card with an aspect ratio, such as a gallery tile, changes height with
   // its width. The box of the frame keeps following the card and clips the
@@ -107,6 +110,20 @@ export function setupPreviewFrames() {
     viewport.style.containIntrinsicHeight =
       iframe.style.height || "var(--preview-frame-height)";
     viewport.style.overflow = "clip";
+  };
+
+  // Reads the heights before the frames change, so the page doesn't lay out
+  // again between them. Returns the frames that this call holds.
+  const holdAll = (toHold: Iterable<PreviewFrameState>) => {
+    const heights = new Map<PreviewFrameState, number>();
+    for (const state of toHold) {
+      if (state.held) continue;
+      heights.set(state, state.iframe.getBoundingClientRect().height);
+    }
+    for (const [state, height] of heights) {
+      hold(state, height);
+    }
+    return heights.keys();
   };
 
   const release = (state: PreviewFrameState) => {
@@ -222,16 +239,7 @@ export function setupPreviewFrames() {
         resized.add(state);
       }
     }
-    // Reads the heights before the frames change, so the page doesn't lay out
-    // again here.
-    const heights = new Map<PreviewFrameState, number>();
-    for (const state of pageResized) {
-      if (state.held) continue;
-      heights.set(state, state.iframe.getBoundingClientRect().height);
-    }
-    for (const [state, height] of heights) {
-      hold(state, height);
-    }
+    holdAll(pageResized);
     for (const state of pageResized) {
       settle(state);
     }
@@ -239,6 +247,47 @@ export function setupPreviewFrames() {
       follow(state);
     }
   });
+
+  // A transition that can resize cards: one on an element whose parent holds a
+  // card, as a sidebar resizes the main column next to it, but not one in the
+  // card, such as the fade of its frame.
+  const resizesCards = (animation: Animation) => {
+    if (!(animation instanceof CSSTransition)) return false;
+    if (!(animation.effect instanceof KeyframeEffect)) return false;
+    const { target } = animation.effect;
+    const parent = target?.parentElement;
+    if (!target || !parent) return false;
+    return frameStates.some(
+      (state) => parent.contains(state.stage) && !state.stage.contains(target),
+    );
+  };
+
+  // The observer reports a card after the layout that resized it, which can
+  // already change the height of the frame, such as when a gallery row gets
+  // shorter. So the frames keep the height that they have before a site panel
+  // opens or closes. A fold can start a frame or more after the toggle, so the
+  // frames take their new size as after a resize only once its transitions end.
+  const onPanelToggle = () => {
+    holdAll(frameStates);
+    const held = frameStates.filter((state) => state.held);
+    if (!held.length) return;
+    for (const state of held) {
+      // A frame that still waits to take its size after an earlier fold waits
+      // for this one instead, so the queue doesn't release it in this fold.
+      state.settleId++;
+      state.settling = true;
+    }
+    requestAnimationFrame(() => {
+      const folds = document.getAnimations().filter(resizesCards);
+      void Promise.allSettled(folds.map((fold) => fold.finished)).then(() => {
+        for (const state of held) {
+          if (!state.held) continue;
+          settle(state);
+        }
+      });
+    });
+  };
+  document.addEventListener(APP_PANEL_TOGGLE_EVENT, onPanelToggle);
 
   const iframes = document.querySelectorAll("iframe[data-preview-frame]");
   for (const iframe of iframes) {
@@ -261,6 +310,7 @@ export function setupPreviewFrames() {
     states.set(iframe, state);
     states.set(stage, state);
     states.set(viewport, state);
+    frameStates.push(state);
     intersectionObserver.observe(iframe);
     resizeObserver.observe(stage);
     resizeObserver.observe(viewport);
@@ -268,5 +318,6 @@ export function setupPreviewFrames() {
   return () => {
     intersectionObserver.disconnect();
     resizeObserver.disconnect();
+    document.removeEventListener(APP_PANEL_TOGGLE_EVENT, onPanelToggle);
   };
 }

@@ -189,3 +189,9 @@ export function getGalleryIds(headings: AppHeading[], examples: AppExample[]) {
 export const APP_NAVIGATION_ID = "app-navigation";
 export const APP_DRAWER_ID = "app-drawer";
 export const THEME_PANEL_ID = "app-theme";
+
+/**
+ * The inline script in the layout sends this event on a panel right before it
+ * opens or closes it. The script spells the name out, since it can't import.
+ */
+export const APP_PANEL_TOGGLE_EVENT = "app-panel-toggle";
