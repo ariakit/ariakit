@@ -81,4 +81,41 @@ withFramework(import.meta.dirname, async ({ test }) => {
     await test.expect(closingDialog).toBeVisible();
     await test.expect(q.dialog("Transition")).toHaveAttribute("data-open");
   });
+
+  // Ariakit hides a closed dialog when its exit transitions end, display
+  // included. A display transition that started then kept the dialog on the
+  // page, invisible, for another closing duration. A class, the
+  // transition-behavior longhand, and the transition shorthand can each allow
+  // the display transition. A style prop that mixes the shorthand with
+  // longhands keeps its own values, so TransitionStyleMixed isn't here.
+  for (const name of [
+    "TransitionDiscrete",
+    "TransitionDiscreteStyle",
+    "TransitionStyle",
+    "TransitionStyleUnset",
+  ]) {
+    test(`takes a dialog with a display transition off the page when Ariakit hides it (${name})`, async ({
+      q,
+    }) => {
+      await q.button(name).click();
+      const dialog = q.dialog(name);
+      await test.expect(dialog).toHaveAttribute("data-enter");
+      // Reads the display when the hidden attribute arrives, at the end of the
+      // exit transition, before a display transition could end.
+      const displayWhenHidden = dialog.evaluate(
+        (element) =>
+          new Promise<string>((resolve) => {
+            const observer = new MutationObserver(() => {
+              if (!element.hasAttribute("hidden")) return;
+              observer.disconnect();
+              resolve(getComputedStyle(element).display);
+            });
+            observer.observe(element, { attributeFilter: ["hidden"] });
+          }),
+      );
+      // As above, the backdrop paints over the Close button.
+      await q.button("Close").press("Enter");
+      test.expect(await displayWhenHidden).toBe("none");
+    });
+  }
 });

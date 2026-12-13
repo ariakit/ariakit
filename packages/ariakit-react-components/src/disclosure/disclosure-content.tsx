@@ -12,6 +12,7 @@ import type { Options, Props } from "@ariakit/react-utils";
 import {
   afterPaint,
   getDocument,
+  hasOwnProperty,
   invariant,
   removeUndefinedValues,
   setProperty,
@@ -28,6 +29,15 @@ const TagName = "div" satisfies ElementType;
 type TagName = typeof TagName;
 type HTMLType = HTMLElementTagNameMap[TagName];
 type TransitionState = "enter" | "leave" | null;
+
+// The longhands that the transition shorthand sets.
+const TRANSITION_LONGHANDS = [
+  "transitionBehavior",
+  "transitionDelay",
+  "transitionDuration",
+  "transitionProperty",
+  "transitionTimingFunction",
+] as const;
 
 function afterTimeout(timeoutMs: number, cb: () => void) {
   const timeoutId = setTimeout(cb, timeoutMs);
@@ -330,11 +340,30 @@ export const useDisclosureContent = createHook<
   const hidden = isHidden(mounted, props.hidden, alwaysVisible);
   const styleProp = props.style;
   const style = useMemo(() => {
-    if (hidden) {
-      return { ...styleProp, display: "none" };
+    if (!hidden) {
+      return styleProp;
     }
-    return styleProp;
-  }, [hidden, styleProp]);
+    const hiddenStyle = { ...styleProp, display: "none" };
+    if (!animated) {
+      return hiddenStyle;
+    }
+    // Animated content is hidden only after its exit transitions end, display
+    // included. A discrete display transition that starts now would keep it on
+    // the page for another duration, and Chrome makes an element inert while it
+    // transitions to display: none, which restyles every element in it.
+    if (!styleProp || !hasOwnProperty(styleProp, "transition")) {
+      return { ...hiddenStyle, transitionBehavior: "normal" };
+    }
+    // React updates a shorthand and its longhands key by key, so it can't
+    // restore a longhand that a changed shorthand resets. A style prop that
+    // mixes them keeps its own transition values while hidden.
+    if (TRANSITION_LONGHANDS.some((key) => hasOwnProperty(styleProp, key))) {
+      return hiddenStyle;
+    }
+    // React compares keys, so a longhand next to a transition key, even an
+    // undefined one, would conflict. The key itself is replaced instead.
+    return { ...hiddenStyle, transition: "none" };
+  }, [hidden, animated, styleProp]);
 
   props = {
     "data-open": open || undefined,
