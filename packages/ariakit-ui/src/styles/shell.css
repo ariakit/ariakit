@@ -2398,10 +2398,20 @@
      display: none, and the inert state inherits, so Chrome would restyle each
      element in the panel when a sidebar closes.
      https://github.com/w3c/csswg-drafts/issues/8389 */
+  /* A close during an open reverses the width transition, which then ends
+     before the delay. Each closed state also hides the column, and its
+     visibility transitions with its width, so the panel leaves the tab order
+     when the fold ends. The visibility starts 0.01ms into an open, so an
+     opening panel is visible at once: it can take focus, and Chrome doesn't
+     restyle its content again in the next frame. min() gives it 0s when a
+     closed state sets the delay.
+     https://github.com/ariakit/ariakit/pull/8800#discussion_r4901941250 */
   --shell-panel-display: flex;
-  transition-property: width, --shell-panel-display;
-  transition-duration: var(--shell-time), 0s;
-  transition-delay: 0s, var(--shell-panel-delay, 0s);
+  transition-property: width, visibility, --shell-panel-display;
+  transition-duration: var(--shell-time), var(--shell-time), 0s;
+  transition-delay:
+    0s, min(0s, var(--shell-panel-delay, -0.01ms)),
+    var(--shell-panel-delay, 0s);
   transition-timing-function: var(--shell-ease);
   transition-behavior: allow-discrete;
   display: flex;
@@ -2425,12 +2435,14 @@
        before the panel, so the column's own data-open stands in until then.
        https://github.com/ariakit/ariakit/issues/8147 */
     width: 0;
+    visibility: hidden;
     --shell-panel-display: none;
     --shell-panel-delay: var(--shell-time);
   }
 
   &:not([data-open]):not(:has(> .ui-shell-sidebar-panel)) {
     width: 0;
+    visibility: hidden;
     /* A closed panel that arrives later doesn't change the value, so it
        doesn't show for the delay. */
     --shell-panel-display: none;
@@ -2588,6 +2600,7 @@
   &:where(.ui-shell-sidebar--show-false) {
     &.ui-shell-sidebar {
       width: 0;
+      visibility: hidden;
       --shell-panel-display: none;
       --shell-panel-delay: var(--shell-time);
     }
@@ -2601,6 +2614,7 @@
     @variant @max-3xs/shell {
       &.ui-shell-sidebar {
         width: 0;
+        visibility: hidden;
         --shell-panel-display: none;
         --shell-panel-delay: var(--shell-time);
       }
@@ -2615,6 +2629,7 @@
     @variant @max-2xs/shell {
       &.ui-shell-sidebar {
         width: 0;
+        visibility: hidden;
         --shell-panel-display: none;
         --shell-panel-delay: var(--shell-time);
       }
@@ -2629,6 +2644,7 @@
     @variant @max-xs/shell {
       &.ui-shell-sidebar {
         width: 0;
+        visibility: hidden;
         --shell-panel-display: none;
         --shell-panel-delay: var(--shell-time);
       }
@@ -2643,6 +2659,7 @@
     @variant @max-sm/shell {
       &.ui-shell-sidebar {
         width: 0;
+        visibility: hidden;
         --shell-panel-display: none;
         --shell-panel-delay: var(--shell-time);
       }
@@ -2657,6 +2674,7 @@
     @variant @max-md/shell {
       &.ui-shell-sidebar {
         width: 0;
+        visibility: hidden;
         --shell-panel-display: none;
         --shell-panel-delay: var(--shell-time);
       }
@@ -2671,6 +2689,7 @@
     @variant @max-lg/shell {
       &.ui-shell-sidebar {
         width: 0;
+        visibility: hidden;
         --shell-panel-display: none;
         --shell-panel-delay: var(--shell-time);
       }
@@ -2685,6 +2704,7 @@
     @variant @max-xl/shell {
       &.ui-shell-sidebar {
         width: 0;
+        visibility: hidden;
         --shell-panel-display: none;
         --shell-panel-delay: var(--shell-time);
       }
@@ -2699,6 +2719,7 @@
     @variant @max-2xl/shell {
       &.ui-shell-sidebar {
         width: 0;
+        visibility: hidden;
         --shell-panel-display: none;
         --shell-panel-delay: var(--shell-time);
       }
@@ -2713,6 +2734,7 @@
     @variant @max-3xl/shell {
       &.ui-shell-sidebar {
         width: 0;
+        visibility: hidden;
         --shell-panel-display: none;
         --shell-panel-delay: var(--shell-time);
       }
@@ -2727,6 +2749,7 @@
     @variant @max-4xl/shell {
       &.ui-shell-sidebar {
         width: 0;
+        visibility: hidden;
         --shell-panel-display: none;
         --shell-panel-delay: var(--shell-time);
       }
@@ -2741,6 +2764,7 @@
     @variant @max-5xl/shell {
       &.ui-shell-sidebar {
         width: 0;
+        visibility: hidden;
         --shell-panel-display: none;
         --shell-panel-delay: var(--shell-time);
       }
@@ -2755,6 +2779,7 @@
     @variant @max-6xl/shell {
       &.ui-shell-sidebar {
         width: 0;
+        visibility: hidden;
         --shell-panel-display: none;
         --shell-panel-delay: var(--shell-time);
       }
@@ -2769,6 +2794,7 @@
     @variant @max-7xl/shell {
       &.ui-shell-sidebar {
         width: 0;
+        visibility: hidden;
         --shell-panel-display: none;
         --shell-panel-delay: var(--shell-time);
       }
@@ -2783,6 +2809,7 @@
     @variant @3xs/shell {
       &.ui-shell-sidebar {
         width: 0;
+        visibility: hidden;
         --shell-panel-display: none;
         --shell-panel-delay: var(--shell-time);
       }
@@ -2797,6 +2824,7 @@
     @variant @2xs/shell {
       &.ui-shell-sidebar {
         width: 0;
+        visibility: hidden;
         --shell-panel-display: none;
         --shell-panel-delay: var(--shell-time);
       }
@@ -2811,6 +2839,7 @@
     @variant @xs/shell {
       &.ui-shell-sidebar {
         width: 0;
+        visibility: hidden;
         --shell-panel-display: none;
         --shell-panel-delay: var(--shell-time);
       }
@@ -2825,6 +2854,7 @@
     @variant @sm/shell {
       &.ui-shell-sidebar {
         width: 0;
+        visibility: hidden;
         --shell-panel-display: none;
         --shell-panel-delay: var(--shell-time);
       }
@@ -2839,6 +2869,7 @@
     @variant @md/shell {
       &.ui-shell-sidebar {
         width: 0;
+        visibility: hidden;
         --shell-panel-display: none;
         --shell-panel-delay: var(--shell-time);
       }
@@ -2853,6 +2884,7 @@
     @variant @lg/shell {
       &.ui-shell-sidebar {
         width: 0;
+        visibility: hidden;
         --shell-panel-display: none;
         --shell-panel-delay: var(--shell-time);
       }
@@ -2867,6 +2899,7 @@
     @variant @xl/shell {
       &.ui-shell-sidebar {
         width: 0;
+        visibility: hidden;
         --shell-panel-display: none;
         --shell-panel-delay: var(--shell-time);
       }
@@ -2881,6 +2914,7 @@
     @variant @2xl/shell {
       &.ui-shell-sidebar {
         width: 0;
+        visibility: hidden;
         --shell-panel-display: none;
         --shell-panel-delay: var(--shell-time);
       }
@@ -2895,6 +2929,7 @@
     @variant @3xl/shell {
       &.ui-shell-sidebar {
         width: 0;
+        visibility: hidden;
         --shell-panel-display: none;
         --shell-panel-delay: var(--shell-time);
       }
@@ -2909,6 +2944,7 @@
     @variant @4xl/shell {
       &.ui-shell-sidebar {
         width: 0;
+        visibility: hidden;
         --shell-panel-display: none;
         --shell-panel-delay: var(--shell-time);
       }
@@ -2923,6 +2959,7 @@
     @variant @5xl/shell {
       &.ui-shell-sidebar {
         width: 0;
+        visibility: hidden;
         --shell-panel-display: none;
         --shell-panel-delay: var(--shell-time);
       }
@@ -2937,6 +2974,7 @@
     @variant @6xl/shell {
       &.ui-shell-sidebar {
         width: 0;
+        visibility: hidden;
         --shell-panel-display: none;
         --shell-panel-delay: var(--shell-time);
       }
@@ -2951,6 +2989,7 @@
     @variant @7xl/shell {
       &.ui-shell-sidebar {
         width: 0;
+        visibility: hidden;
         --shell-panel-display: none;
         --shell-panel-delay: var(--shell-time);
       }
@@ -2978,9 +3017,13 @@
      grows. */
   &:where(.ui-shell-sidebar--reveal-zoom) {
     &.ui-shell-sidebar {
-      transition-property: width, --shell-reveal, --shell-panel-display;
-      transition-duration: var(--shell-time), var(--shell-time), 0s;
-      transition-delay: 0s, 0s, var(--shell-panel-delay, 0s);
+      transition-property: width, visibility, --shell-reveal,
+        --shell-panel-display;
+      transition-duration:
+        var(--shell-time), var(--shell-time), var(--shell-time), 0s;
+      transition-delay:
+        0s, min(0s, var(--shell-panel-delay, -0.01ms)), 0s,
+        var(--shell-panel-delay, 0s);
     }
 
     &.ui-shell-sidebar--side-end {

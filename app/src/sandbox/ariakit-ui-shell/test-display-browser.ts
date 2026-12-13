@@ -25,6 +25,72 @@ withFramework(import.meta.dirname, async ({ test }) => {
     await expect(q.navigation("Layout navigation")).toHaveCount(0);
   });
 
+  // A close during an open reverses the fold, which then ends before a whole
+  // fold. The panel must leave the tab order when that fold ends.
+  // https://github.com/ariakit/ariakit/pull/8800#discussion_r4901941250
+  test("hides the sidebar panel when a close during an open ends its fold", async ({
+    q,
+  }) => {
+    await selectScenario(q, "geometry");
+    const body = q.navigation("Layout navigation", { includeHidden: true });
+    await expect(body).toHaveCSS("display", "none");
+    await using toggle = await q
+      .button("Toggle layout navigation")
+      .elementHandle();
+    const result = await body.evaluate(async (node, toggle) => {
+      const column = node.parentElement;
+      if (!column) {
+        throw new Error("Missing sidebar column");
+      }
+      if (!(toggle instanceof HTMLElement)) {
+        throw new Error("Missing sidebar toggle");
+      }
+      const link = node.querySelector("a");
+      if (!link) {
+        throw new Error("Missing sidebar link");
+      }
+      // Reading the animations updates the style, which starts the transitions
+      // of the toggle.
+      const setOpen = async (open: boolean) => {
+        toggle.click();
+        while (node.hasAttribute("data-open") !== open) {
+          await new Promise((resolve) => setTimeout(resolve));
+        }
+        return column
+          .getAnimations()
+          .find(
+            (animation) =>
+              animation instanceof CSSTransition &&
+              animation.transitionProperty === "width",
+          );
+      };
+      const opening = await setOpen(true);
+      // The scenario folds in 600ms, so the close comes during the open. The
+      // test doesn't wait for frames, because a busy runner can render none.
+      await new Promise((resolve) => setTimeout(resolve, 100));
+      const closing = await setOpen(false);
+      if (!opening || !closing) {
+        throw new Error("Missing width transition");
+      }
+      const timing = (animation: Animation) =>
+        Number(animation.effect?.getComputedTiming().endTime);
+      await closing.finished;
+      // The visibility of the column starts an open 0.01ms before its width, so
+      // it can end its fold a fraction of a millisecond later. The finished
+      // promise resolves before the callbacks of its frame, so the test waits
+      // two frames to reach the next one.
+      await new Promise(requestAnimationFrame);
+      await new Promise(requestAnimationFrame);
+      link.focus();
+      return {
+        reversed: timing(closing) < timing(opening),
+        focused: document.activeElement === link,
+      };
+    }, toggle);
+    expect(result.reversed).toBe(true);
+    expect(result.focused).toBe(false);
+  });
+
   for (const control of ["button", "breakpoint"]) {
     // https://github.com/ariakit/ariakit/pull/7533#discussion_r4020205511
     test(`removes the closed sidebar layout box and reopens through ${control} folds`, async ({
