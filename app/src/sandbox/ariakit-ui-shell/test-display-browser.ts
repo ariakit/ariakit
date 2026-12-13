@@ -5,6 +5,26 @@ import { getSidebar, selectScenario } from "./test-helpers.ts";
 withFramework(import.meta.dirname, async ({ test }) => {
   test.use({ viewport: { width: 800, height: 900 } });
 
+  // A display class that a caller passes to the sidebar reaches the panel. It
+  // wins while the panel is open, but a closed panel must still leave the page
+  // and the accessibility tree.
+  test("removes a closed sidebar panel whose class sets its display", async ({
+    q,
+  }) => {
+    await selectScenario(q, "geometry");
+    const body = q.navigation("Layout navigation", { includeHidden: true });
+    const toggle = q.button("Toggle layout navigation");
+    await toggle.click();
+    await expect(body).toBeVisible();
+    // The scenario has no option for a display class on the panel, so the test
+    // adds one, as the className of a caller would.
+    await body.evaluate((element) => element.classList.add("grid"));
+    await expect(body).toHaveCSS("display", "grid");
+    await toggle.click();
+    await expect(body).toHaveCSS("display", "none");
+    await expect(q.navigation("Layout navigation")).toHaveCount(0);
+  });
+
   for (const control of ["button", "breakpoint"]) {
     // https://github.com/ariakit/ariakit/pull/7533#discussion_r4020205511
     test(`removes the closed sidebar layout box and reopens through ${control} folds`, async ({
@@ -78,7 +98,7 @@ withFramework(import.meta.dirname, async ({ test }) => {
         // panel changes size, as the shell does on a breakpoint resize, and can
         // then close the column without a folding frame. The button folds only
         // the column, which is not a query container. Reopening must fold in
-        // every browser.
+        // every browser, and the panel stays displayed while its column folds.
         // https://github.com/ariakit/ariakit/issues/7972
         const mayCancelExit =
           browserName === "webkit" && control === "breakpoint";
@@ -88,11 +108,6 @@ withFramework(import.meta.dirname, async ({ test }) => {
           expect(transitions, `${phase} folds`).not.toContain(
             "transitioncancel",
           );
-        }
-        // Firefox cannot transition display yet, so it may hide immediately,
-        // like WebKit when it cancels the exit transition. Reopening must never
-        // grow empty.
-        if (open || (browserName !== "firefox" && !mayCancelExit)) {
           for (const sample of folding) {
             expect(sample.display).not.toBe("none");
           }
