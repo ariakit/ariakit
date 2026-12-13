@@ -334,8 +334,11 @@
 }
 
 /* The row after the map reaches up to the bottom of the last cell, across
-   the line, the gap below the map, and the gap between the items. */
-.ui-toc-item:has(> [data-tile-map]) + li > .ui-toc-link .ui-list-guide {
+   the line, the gap below the map, and the gap between the items. The item
+   that holds the map has an attribute for this rule. A :has() check on it
+   would make Chrome restyle the item with all its rows when a link in it
+   changes. */
+[data-tile-map-item] + li > .ui-toc-link .ui-list-guide {
   top: calc(-2 * var(--list-gap, 0px) - 1px);
 }
 
@@ -503,43 +506,30 @@
   }
 }
 
-/* The cells of the tile map in the row of the current cell light up with it:
-   a cell k places before or after the current cell shares its row when the
-   later of the two starts in a column after k. A style query reads the count
-   on the parent of each cell. */
+/* The cells of the tile map in the row of the current cell light up with it.
+   The table of contents lists in data-current-row the column counts at which
+   a cell shares the row of the current cell, and a style query reads the
+   count on the parent of each cell. A :has() check on the row of the current
+   cell would make Chrome restyle each item above a link whose aria-current
+   changes, with the rows inside it. */
 
 @container style(--tile-count: 2) {
-  [data-tile-map] {
-    & > li:has(> [aria-current="location"]) + li > [data-tile-columns~="2-2"],
-    & > li:has(+ li > [aria-current="location"][data-tile-columns~="2-2"]) > .ui-toc-link {
-      @apply ak-state-push-(--selected-push);
-      color: var(--ak-text);
-    }
+  [data-tile-map] > li > [data-current-row~="2"] {
+    @apply ak-state-push-(--selected-push);
+    color: var(--ak-text);
   }
 }
 
 @container style(--tile-count: 3) {
-  [data-tile-map] {
-    & > li:has(> [aria-current="location"]) + li > :is([data-tile-columns~="3-2"], [data-tile-columns~="3-3"]),
-    & > li:has(+ li > [aria-current="location"]:is([data-tile-columns~="3-2"], [data-tile-columns~="3-3"])) > .ui-toc-link,
-    & > li:has(> [aria-current="location"]) + li + li > [data-tile-columns~="3-3"],
-    & > li:has(+ li + li > [aria-current="location"][data-tile-columns~="3-3"]) > .ui-toc-link {
-      @apply ak-state-push-(--selected-push);
-      color: var(--ak-text);
-    }
+  [data-tile-map] > li > [data-current-row~="3"] {
+    @apply ak-state-push-(--selected-push);
+    color: var(--ak-text);
   }
 }
 
 @container style(--tile-count: 4) {
-  [data-tile-map] {
-    & > li:has(> [aria-current="location"]) + li > :is([data-tile-columns~="4-2"], [data-tile-columns~="4-3"], [data-tile-columns~="4-4"]),
-    & > li:has(+ li > [aria-current="location"]:is([data-tile-columns~="4-2"], [data-tile-columns~="4-3"], [data-tile-columns~="4-4"])) > .ui-toc-link,
-    & > li:has(> [aria-current="location"]) + li + li > :is([data-tile-columns~="4-3"], [data-tile-columns~="4-4"]),
-    & > li:has(+ li + li > [aria-current="location"]:is([data-tile-columns~="4-3"], [data-tile-columns~="4-4"])) > .ui-toc-link,
-    & > li:has(> [aria-current="location"]) + li + li + li > [data-tile-columns~="4-4"],
-    & > li:has(+ li + li + li > [aria-current="location"][data-tile-columns~="4-4"]) > .ui-toc-link {
-      @apply ak-state-push-(--selected-push);
-      color: var(--ak-text);
-    }
+  [data-tile-map] > li > [data-current-row~="4"] {
+    @apply ak-state-push-(--selected-push);
+    color: var(--ak-text);
   }
 }

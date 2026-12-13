@@ -481,7 +481,9 @@ export interface NavItemProps
 /**
  * A list item that holds a `NavLink` and the `NavList` of its nested links,
  * which always show. The link inside renders without its own list item. Use a
- * `NavDisclosure` for nested links that collapse.
+ * `NavDisclosure` for nested links that collapse. With a guide, the link after
+ * the item bends out of its nested list, so render the item with its `NavList`.
+ * Set `$deepEnd` when the nested list ends with another `NavItem`.
  * @example
  * <Nav aria-label="Docs" $guide="smooth">
  *   <NavItem>

@@ -140,7 +140,12 @@ function Entries({ entries, link }: { entries: Entry[]; link?: LinkProps }) {
       );
     }
     return (
-      <TocItem key={entry.text}>
+      // A nested list that ends with nested rows makes the next row bend out
+      // from two levels.
+      <TocItem
+        key={entry.text}
+        $deepEnd={!!entry.children.at(-1)?.children?.length}
+      >
         <TocLink href={href} {...link}>
           {entry.text}
         </TocLink>

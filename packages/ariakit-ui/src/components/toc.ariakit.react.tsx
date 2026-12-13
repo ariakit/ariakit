@@ -930,7 +930,9 @@ export interface TocItemProps
 
 /**
  * A list item that holds a `TocLink` and the `TocList` of its nested rows. The
- * link inside renders without its own list item.
+ * link inside renders without its own list item. The row after the item bends
+ * out of its nested rows, so render the item with its `TocList`. Set `$deepEnd`
+ * when the nested rows end with another `TocItem`.
  * @example
  * <Toc label="On this page">
  *   <TocItem>
