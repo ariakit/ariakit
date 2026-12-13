@@ -179,6 +179,10 @@ export const useHovercardTrigger = createHook<TagName, HovercardTriggerOptions>(
           // can be re-asked: the unstable_showOnHoverWhenDisabled callback
           // takes the mouse event, whose currentTarget React has nulled by now.
           if (isTrulyDisabled(element)) return;
+          // The trigger can also become inert while this timeout is pending,
+          // such as in a popup that closes, after a mouse move or a scroll
+          // under the resting mouse scheduled the show.
+          if (element.closest("[inert]")) return;
           if (setAnchorElement) {
             store.setAnchorElement(element);
           }
