@@ -211,6 +211,10 @@ export const useHovercardTrigger = createHook<TagName, HovercardTriggerOptions>(
       if (!isMouseMoving()) return;
       const element = event.currentTarget;
       if (isTrulyDisabled(element)) return;
+      // Inert content doesn't take the pointer. A pointer move can still reach
+      // a trigger in it when the move itself makes it inert, such as in a
+      // closing popup, so the trigger doesn't show its hovercard from there.
+      if (element.closest("[inert]")) return;
       // Kept next to showOnHover so both callbacks see the same hover intent.
       if (disabled || disabledFromElement(element)) {
         if (!showOnHoverWhenDisabledProp(event)) return;

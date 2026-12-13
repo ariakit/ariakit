@@ -131,4 +131,37 @@ withFramework(import.meta.dirname, async ({ test }) => {
       await page.keyboard.press("Enter");
     }, 10);
   });
+
+  test("keeps focus on the menu button when the pointer moves over the closing menu", async ({
+    page,
+  }) => {
+    await getMenuButton(page).click();
+    await expect(getMenu(page)).toHaveAttribute("data-enter");
+    // A hand keeps moving after the click that closes the menu. The move must
+    // come before the menu becomes inert with its leave state, after the first
+    // paint of the close, so the close and the move run in the same task. A
+    // menu item moves focus into the menu on mouse move.
+    await getMenu(page).evaluate(async (menu) => {
+      const dismiss = menu.querySelector("[data-dialog-dismiss]");
+      const item = menu.querySelector("[role=menuitemcheckbox]");
+      if (!(dismiss instanceof HTMLElement)) return;
+      if (!item) return;
+      // React commits the close in a microtask after the click. The observer
+      // runs after that commit and its layout effects, before any frame.
+      const closed = new Promise<void>((resolve) => {
+        const observer = new MutationObserver(() => {
+          observer.disconnect();
+          resolve();
+        });
+        observer.observe(menu, { attributeFilter: ["data-open"] });
+      });
+      dismiss.click();
+      await closed;
+      const init = { bubbles: true, composed: true, movementX: 1 };
+      item.dispatchEvent(new PointerEvent("pointermove", init));
+      item.dispatchEvent(new MouseEvent("mousemove", init));
+    });
+    await expect(getMenu(page)).toBeHidden();
+    await expect(getMenuButton(page)).toBeFocused();
+  });
 });
