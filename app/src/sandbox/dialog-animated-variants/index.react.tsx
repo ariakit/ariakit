@@ -74,6 +74,7 @@ export default function Example() {
   const [transitionDiscreteStyle, setTransitionDiscreteStyle] = useState(false);
   const [transitionStyle, setTransitionStyle] = useState(false);
   const [transitionStyleUnset, setTransitionStyleUnset] = useState(false);
+  const [transitionStyleMixed, setTransitionStyleMixed] = useState(false);
   const [animation, setAnimation] = useState(false);
   const [animationUnmount, setAnimationUnmount] = useState(false);
   const [animationBackdrop, setAnimationBackdrop] = useState(false);
@@ -255,6 +256,31 @@ export default function Example() {
       >
         <Ariakit.DialogHeading className="heading">
           TransitionStyleUnset
+        </Ariakit.DialogHeading>
+        <Ariakit.DialogDismiss className="button">Close</Ariakit.DialogDismiss>
+      </Ariakit.Dialog>
+
+      <Ariakit.Button
+        onClick={() => setTransitionStyleMixed(true)}
+        className="button"
+      >
+        TransitionStyleMixed
+      </Ariakit.Button>
+      {/* A style prop can set longhands after the shorthand, such as when it
+          merges a shared transition with its own duration and an optional
+          delay. */}
+      <Ariakit.Dialog
+        open={transitionStyleMixed}
+        onClose={() => setTransitionStyleMixed(false)}
+        style={{
+          opacity: transitionStyleMixed ? 1 : 0,
+          transition: "opacity, display allow-discrete",
+          transitionDuration: "500ms",
+          transitionDelay: undefined,
+        }}
+      >
+        <Ariakit.DialogHeading className="heading">
+          TransitionStyleMixed
         </Ariakit.DialogHeading>
         <Ariakit.DialogDismiss className="button">Close</Ariakit.DialogDismiss>
       </Ariakit.Dialog>

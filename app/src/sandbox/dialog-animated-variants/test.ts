@@ -67,3 +67,16 @@ test("TransitionStyleUnset opens again", async () => {
   await click(q.button("TransitionStyleUnset"));
   expect(q.button("Close")).toHaveFocus();
 });
+
+// React logs an error, which fails this test, when the dialog changes the
+// transition shorthand but not a longhand that the style prop sets next to it.
+test("TransitionStyleMixed opens again", async () => {
+  await click(q.button("TransitionStyleMixed"));
+  expect(q.dialog("TransitionStyleMixed")).toBeVisible();
+  await press.Enter();
+  await expect
+    .poll(q.dialog.maybe.lazy("TransitionStyleMixed"))
+    .not.toBeInTheDocument();
+  await click(q.button("TransitionStyleMixed"));
+  expect(q.button("Close")).toHaveFocus();
+});

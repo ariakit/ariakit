@@ -19,4 +19,20 @@ withFramework(import.meta.dirname, async ({ test }) => {
       .expect(dialog)
       .toHaveCSS("transition-behavior", "normal, allow-discrete");
   });
+
+  // The transition shorthand resets its longhands while the dialog is hidden,
+  // also before the first open, so the dialog must set the longhand of the
+  // style prop again each time it opens.
+  test("keeps a transition longhand of the style prop each time the dialog opens", async ({
+    q,
+  }) => {
+    const dialog = q.dialog("TransitionStyleMixed", { includeHidden: true });
+    await q.button("TransitionStyleMixed").click();
+    await test.expect(dialog).toHaveCSS("transition-duration", "0.5s");
+    await q.button("Close").press("Enter");
+    await test.expect(dialog).toHaveAttribute("hidden");
+    await q.button("TransitionStyleMixed").click();
+    await test.expect(dialog).toHaveAttribute("data-open");
+    await test.expect(dialog).toHaveCSS("transition-duration", "0.5s");
+  });
 });
