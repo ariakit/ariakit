@@ -180,10 +180,12 @@ test("keeps the table of contents styles cached when the site navigation closes 
       const toggle = q.button("Toggle navigation");
       const sidebar = q.navigation("Site");
       const limit = await q.navigation("On this page").locator("*").count();
-      const closing = await largestStyleRecalculation(page, () =>
-        toggle.click(),
-      );
-      await expect(sidebar).toBeHidden();
+      // The panel hides when its fold ends, so the action waits for it, and the
+      // trace has every frame of the fold.
+      const closing = await largestStyleRecalculation(page, async () => {
+        await toggle.click();
+        await expect(sidebar).toBeHidden();
+      });
       const opening = await largestStyleRecalculation(page, () =>
         toggle.click(),
       );
