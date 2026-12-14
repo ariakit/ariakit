@@ -27,17 +27,17 @@ jobs:
 
       - name: Build app
         env:
-          CLOUDFLARE_ENV: preview
           PERF_SOURCE_MAP: true
-        run: pnpm -F app run build
+        run: pnpm -F app run build --mode preview
 
       - name: Upload app artifact
         uses: actions/upload-artifact@v7
         with:
           name: perf-app-build
+          # The config file keeps `app` as the artifact root.
           path: |
-            app/dist
-            app/.wrangler/deploy/config.json
+            app/.cloudflare/output/v1
+            app/cloudflare.config.ts
           retention-days: 7
           include-hidden-files: true
 
@@ -180,7 +180,12 @@ jobs:
         if: steps.base-artifact.outcome == 'success'
         run: |
           shopt -s nullglob
-          maps=(app/dist/client/_astro/*.js.map)
+          # Base commits before @astrojs/cloudflare 15 build to app/dist. See the
+          # TODO in "Pack baseline artifacts".
+          maps=(
+            app/.cloudflare/output/v1/workers/default/assets/_astro/*.js.map
+            app/dist/client/_astro/*.js.map
+          )
           if [ ${#maps[@]} -gt 0 ]; then
             echo "missing=false" >> "$GITHUB_OUTPUT"
           elif grep -q "PERF_SOURCE_MAP" app/astro.config.ts; then
@@ -212,6 +217,7 @@ jobs:
         if: steps.baseline-rebuild.outputs.app == 'true'
         run: |
           rm -rf \
+            app/.cloudflare/output \
             app/dist \
             app/.wrangler
 
@@ -228,34 +234,36 @@ jobs:
       - name: Build base app
         if: steps.baseline-rebuild.outputs.app == 'true'
         env:
+          # TODO: Remove CLOUDFLARE_ENV once no base commit predates
+          # @astrojs/cloudflare 15, which reads the Vite mode instead.
           CLOUDFLARE_ENV: preview
           PERF_SOURCE_MAP: true
-        run: pnpm -F app run build
+        run: pnpm -F app run build --mode preview
 
       - name: Build base Next.js app
         if: steps.baseline-rebuild.outputs.nextjs == 'true'
         run: pnpm -F nextjs run build
 
-      - name: Check baseline artifacts
+      - name: Pack baseline artifacts
         run: |
-          for path in \
-            app/dist \
-            app/.wrangler/deploy/config.json \
-            nextjs/.open-next
+          # TODO: Keep only the cf layout once no base commit predates
+          # @astrojs/cloudflare 15, which builds to .cloudflare/output/v1.
+          if [ -e app/.cloudflare/output/v1/config.json ]; then
+            paths=(app/.cloudflare/output/v1)
+          else
+            paths=(app/dist app/.wrangler/deploy/config.json)
+          fi
+          paths+=(nextjs/.open-next)
+          for path in "${paths[@]}"
           do
             if [ ! -e "$path" ]; then
               echo "Missing baseline path: $path" >&2
               exit 1
             fi
           done
-
-      - name: Pack baseline artifacts
-        run: |
           tar -czf "$RUNNER_TEMP/perf-chrome-baseline-build.tar.gz" \
             -C . \
-            app/dist \
-            app/.wrangler/deploy/config.json \
-            nextjs/.open-next
+            "${paths[@]}"
 
       - name: Upload baseline artifacts
         uses: actions/upload-artifact@v7
@@ -476,7 +484,7 @@ jobs:
             -C "$BASELINE_DIR"
 
       - name: Clean current app artifacts
-        run: rm -rf app/dist app/.wrangler nextjs/.open-next
+        run: rm -rf app/.cloudflare/output app/dist app/.wrangler nextjs/.open-next
 
       - name: Download app artifact
         uses: actions/download-artifact@v8

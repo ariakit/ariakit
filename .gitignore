@@ -36,6 +36,7 @@ yarn-error.log*
 .vercel
 
 # cloudflare
+.cloudflare
 .wrangler
 
 # typescript
@@ -44,6 +45,7 @@ yarn-error.log*
 
 # generated types
 .astro/
+# Wrangler types that older checkouts generated before cf
 worker-configuration.d.ts
 
 # claude code

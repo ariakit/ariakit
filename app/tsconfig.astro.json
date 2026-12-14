@@ -1,4 +1,9 @@
 {
   "extends": "./tsconfig.workerd.json",
-  "include": [".astro/types.d.ts", "env.d.ts", "**/*.astro"]
+  "include": [
+    ".astro/types.d.ts",
+    ".cloudflare/types/index.d.ts",
+    "env.d.ts",
+    "**/*.astro"
+  ]
 }

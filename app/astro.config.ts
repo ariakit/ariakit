@@ -14,6 +14,7 @@ import mdx from "@astrojs/mdx";
 import react from "@astrojs/react";
 import solid from "@astrojs/solid-js";
 import tailwindcss from "@tailwindcss/vite";
+import type { AstroIntegration } from "astro";
 import { defineConfig } from "astro/config";
 import { Features } from "lightningcss";
 import rehypeAutolinkHeadings from "rehype-autolink-headings";
@@ -51,6 +52,34 @@ function isBodyContent(filePath: string) {
   );
 }
 
+// Wrap the Cloudflare preview entrypoint so local preview servers honor runtime
+// NEXTJS_PORT overrides without declaring a required Cloudflare secret.
+function withPreviewNextjsRedirect(
+  adapter: AstroIntegration,
+): AstroIntegration {
+  const onConfigDone = adapter.hooks["astro:config:done"];
+  return {
+    ...adapter,
+    hooks: {
+      ...adapter.hooks,
+      "astro:config:done": (options) => {
+        return onConfigDone?.({
+          ...options,
+          setAdapter: (adapterConfig) => {
+            options.setAdapter({
+              ...adapterConfig,
+              previewEntrypoint: join(
+                import.meta.dirname,
+                "src/lib/cloudflare-preview.ts",
+              ),
+            });
+          },
+        });
+      },
+    },
+  };
+}
+
 // https://astro.build/config
 export default defineConfig({
   site:
@@ -70,10 +99,12 @@ export default defineConfig({
     enabled: false,
   },
 
-  adapter: cloudflare({
-    imageService: "compile",
-    inspectorPort,
-  }),
+  adapter: withPreviewNextjsRedirect(
+    cloudflare({
+      imageService: "compile",
+      inspectorPort,
+    }),
+  ),
 
   build: {
     // Prerendering thousands of reference partial pages is the bulk of the
@@ -101,16 +132,7 @@ export default defineConfig({
       sourcemap: process.env.PERF_SOURCE_MAP === "true",
     },
     plugins: [tailwindcss(), sourcePlugin(previewRoots)],
-    // TODO: Remove this workaround once withastro/astro#17166 is fixed.
-    // Pre-optimize bare SSR imports so the Cloudflare adapter cannot reload
-    // React mid-request.
-    // https://github.com/withastro/astro/issues/17166
     optimizeDeps: {
-      include: [
-        "astro/virtual-modules/transitions.js",
-        "astro/app/manifest",
-        "astro/zod",
-      ],
       // Keep the linked workspace @ariakit/react package out of Vite's
       // optimizer when bundling @wordpress/components. Otherwise Vite's
       // rolldownDepPlugin resolves .tsx modules as both external and bundled.

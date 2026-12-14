@@ -619,7 +619,7 @@ app/src/lib/reference-tokenizer.ts:34:27: error typescript(no-redundant-type-con
 
 Your editor reads the same configuration. The recommended [oxc extension](https://marketplace.visualstudio.com/items?itemName=oxc.oxc-vscode) applies the same automatic fixes when you save a file, so generate the types after you install the dependencies. Without them, a save can remove code that the missing types make look unnecessary.
 
-Run `pnpm run tsc` for the full type check, or `pnpm -F app run check` for Astro only. The filtered command uses the workspace task graph to generate Wrangler types before `check`. A direct `pnpm run check` inside `app` does not run task prerequisites.
+Run `pnpm run tsc` for the full type check, or `pnpm -F app run check` for Astro only. The filtered command uses the workspace task graph to generate the Worker types (`cf workers types`) before `check`. A direct `pnpm run check` inside `app` does not run task prerequisites.
 
 <div align="right">
     <a href="#advanced-tutorial">&uarr; back to top</a></b>

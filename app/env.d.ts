@@ -52,8 +52,19 @@ declare interface ImportMeta {
   readonly env: ImportMetaEnv;
 }
 
+// TODO: Remove once `cf workers types` emits a config import that resolves in
+// this nodenext project. Its extensionless `../../cloudflare.config` import
+// fails, so the generated binding types are `any`.
+type CloudflareConfigEnv = import("cf/config").InferEnv<
+  import("cf/config").UnwrapConfig<
+    import("cf/config").UnwrapConfig<
+      typeof import("./cloudflare.config.ts").default
+    >["worker"]
+  >
+>;
+
 declare namespace Cloudflare {
-  interface Env extends ImportMetaEnv {}
+  interface Env extends ImportMetaEnv, CloudflareConfigEnv {}
 }
 
 declare namespace astroHTML.JSX {

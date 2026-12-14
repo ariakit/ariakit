@@ -125,7 +125,6 @@ export default defineConfig({
       command: `pnpm run preview --port ${port}`,
       env: {
         APP_INSPECTOR_PORT: String(inspectorPort),
-        CLOUDFLARE_INCLUDE_PROCESS_ENV: "true",
         NEXTJS_PORT: String(nextjsPort),
       },
       reuseExistingServer: !CI,

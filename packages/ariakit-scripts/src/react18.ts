@@ -33,6 +33,7 @@ const dependencyFields = [
 
 const excludedSegments = new Set([
   ".astro",
+  ".cloudflare",
   ".git",
   ".next",
   ".open-next",
