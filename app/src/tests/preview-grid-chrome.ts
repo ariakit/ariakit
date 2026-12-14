@@ -4,10 +4,7 @@ import { expect } from "@playwright/test";
 import { PREVIEW_FRAME_MARGIN } from "#app/lib/preview-frames.ts";
 import { test } from "#app/test-utils/fixtures.ts";
 import { gotoAndSettle } from "#app/test-utils/preview.ts";
-import {
-  largestStyleRecalculation,
-  measureOnPageLoads,
-} from "#app/test-utils/style.ts";
+import { largestStyleRecalculation } from "#app/test-utils/style.ts";
 
 const getBox = (locator: Locator) =>
   locator.evaluate((element) => {
@@ -157,48 +154,26 @@ test("the tile map lights the row of the current tile", async ({ page, q }) => {
   expect(await getSurface(page, "Top Bar")).not.toBe(current);
 });
 
-interface SidebarRestyles {
-  closing: number;
-  opening: number;
-  limit: number;
-}
-
-interface TocRestyles {
-  counts: number[];
-  limit: number;
-}
-
 // The gallery reads the open sidebars from the parts of the shell, not with a
 // :has() on the sidebars, which Chrome would restyle all of when a sidebar
 // opens or closes.
 test("keeps the table of contents styles cached when the site navigation closes and opens", async ({
   page,
+  q,
 }) => {
   await page.setViewportSize({ width: 1512, height: 900 });
   await gotoAndSettle(page, "/react/recipes/navigation/");
-  const { closing, opening, limit } = await measureOnPageLoads(
-    page,
-    ({ closing, opening, limit }: SidebarRestyles) =>
-      closing < limit && opening < limit,
-    async ({ page, q }) => {
-      // A new page load starts at the size of the project.
-      await page.setViewportSize({ width: 1512, height: 900 });
-      const toggle = q.button("Toggle navigation");
-      const sidebar = q.navigation("Site");
-      const limit = await q.navigation("On this page").locator("*").count();
-      // The panel hides when its fold ends, so the action waits for it, and the
-      // trace has every frame of the fold.
-      const closing = await largestStyleRecalculation(page, async () => {
-        await toggle.click();
-        await expect(sidebar).toBeHidden();
-      });
-      const opening = await largestStyleRecalculation(page, () =>
-        toggle.click(),
-      );
-      await expect(sidebar).toBeVisible();
-      return { closing, opening, limit };
-    },
-  );
+  const toggle = q.button("Toggle navigation");
+  const sidebar = q.navigation("Site");
+  const limit = await q.navigation("On this page").locator("*").count();
+  // The panel hides when its fold ends, so the action waits for it, and the
+  // trace has every frame of the fold.
+  const closing = await largestStyleRecalculation(page, async () => {
+    await toggle.click();
+    await expect(sidebar).toBeHidden();
+  });
+  const opening = await largestStyleRecalculation(page, () => toggle.click());
+  await expect(sidebar).toBeVisible();
   expect(closing).toBeLessThan(limit);
   expect(opening).toBeLessThan(limit);
 });
@@ -247,48 +222,36 @@ function countLoadingNearViewport(page: Page) {
 // it. So the guide and the tile map read classes and attributes there.
 test("keeps the table of contents styles cached when the current link moves", async ({
   page,
+  q,
 }) => {
   await page.setViewportSize({ width: 1600, height: 1000 });
   await gotoAndSettle(page, "/react/recipes/tooltip/");
-  const { counts, limit } = await measureOnPageLoads(
-    page,
-    ({ counts, limit }: TocRestyles) => counts.every((count) => count < limit),
-    async ({ page, q }) => {
-      // A new page load starts at the size of the project.
-      await page.setViewportSize({ width: 1600, height: 1000 });
-      // The bar of the table of contents glides to the new rows on each frame,
-      // which would add its pieces to the restyle of the current link.
-      await page.emulateMedia({ reducedMotion: "reduce" });
-      const toc = q.navigation("On this page");
-      // The table of contents is an island, which marks a current link once it
-      // hydrates.
-      const current = toc.locator("[aria-current]");
-      await expect(current).toHaveCount(1);
-      const firstHref = await current.getAttribute("href");
-      // Each section loads its previews before the steps measure, so the trace
-      // has only the work of the scroll.
-      for (const step of tocSteps) {
-        await scrollToSection(page, step.id);
-        await expect.poll(() => countLoadingNearViewport(page)).toBe(0);
-      }
-      await page.evaluate(() => window.scrollTo(0, 0));
-      await expect(current).toHaveAttribute("href", `${firstHref}`);
-      const limit = await toc.locator("*").count();
-      const counts: number[] = [];
-      for (const step of tocSteps) {
-        const count = await largestStyleRecalculation(page, async () => {
-          await scrollToSection(page, step.id);
-          await expect(query(toc).link(step.link)).toHaveAttribute(
-            "aria-current",
-            "location",
-          );
-        });
-        counts.push(count);
-      }
-      return { counts, limit };
-    },
-  );
-  for (const count of counts) {
+  // The bar of the table of contents glides to the new rows on each frame,
+  // which would add its pieces to the restyle of the current link.
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const toc = q.navigation("On this page");
+  // The table of contents is an island, which marks a current link once it
+  // hydrates.
+  const current = toc.locator("[aria-current]");
+  await expect(current).toHaveCount(1);
+  const firstHref = await current.getAttribute("href");
+  // Each section loads its previews before the steps measure, so the trace has
+  // only the work of the scroll.
+  for (const step of tocSteps) {
+    await scrollToSection(page, step.id);
+    await expect.poll(() => countLoadingNearViewport(page)).toBe(0);
+  }
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await expect(current).toHaveAttribute("href", `${firstHref}`);
+  const limit = await toc.locator("*").count();
+  for (const step of tocSteps) {
+    const count = await largestStyleRecalculation(page, async () => {
+      await scrollToSection(page, step.id);
+      await expect(query(toc).link(step.link)).toHaveAttribute(
+        "aria-current",
+        "location",
+      );
+    });
     expect(count).toBeLessThan(limit);
   }
 });
