@@ -3292,9 +3292,17 @@
   /* The values that those queries read. Only a main that holds such a shell
      or body sets them, so that a toggle elsewhere doesn't restyle all of main
      in WebKit. A shell directly inside a shell and a body directly inside
-     main don't query main. A main also sets them for a shell in a main
-     nested inside it, which queries the nested main. */
-  &:has(
+     main don't query main. A shell or body in a nested main queries that
+     main, so an outermost main skips it. A nested main still sets them for a
+     shell or body in a main nested further: no selector finds the nearest
+     main at any depth. */
+  &:not(.ui-shell-main *):has(
+      :is(
+          .ui-shell-center-outer:not(.ui-shell > *),
+          .ui-shell-main-body--center-outer:not(.ui-shell-main > *)
+        ):not(.ui-shell-main .ui-shell-main *)
+    ),
+  &:is(.ui-shell-main *):has(
       .ui-shell-center-outer:not(.ui-shell > *),
       .ui-shell-main-body--center-outer:not(.ui-shell-main > *)
     ) {

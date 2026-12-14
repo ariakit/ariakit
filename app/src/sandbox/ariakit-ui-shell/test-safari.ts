@@ -1,4 +1,4 @@
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 import { expect } from "@playwright/test";
 import { flushFrames, withFramework } from "#app/test-utils/preview.ts";
 import { getPanel, selectScenario } from "./test-helpers.ts";
@@ -50,6 +50,35 @@ function getChangedKeys(
   return [...keys].filter((key) => before[key] !== after[key]);
 }
 
+interface ExpectToggleKeepsQueriedPropertiesParams {
+  page: Page;
+  panel: Locator;
+  toggle: Locator;
+  open: boolean;
+}
+
+/**
+ * Closes and opens a sidebar, or opens and closes it, and expects that no
+ * custom property that a style query names changes on any element.
+ */
+async function expectToggleKeepsQueriedProperties({
+  page,
+  panel,
+  toggle,
+  open,
+}: ExpectToggleKeepsQueriedPropertiesParams) {
+  await expect(panel).toBeVisible({ visible: open });
+  const before = await readQueriedProperties(page);
+  await toggle.click();
+  await expect(panel).toBeVisible({ visible: !open });
+  const toggled = await readQueriedProperties(page);
+  expect(getChangedKeys(before, toggled)).toEqual([]);
+  await toggle.click();
+  await expect(panel).toBeVisible({ visible: open });
+  const restored = await readQueriedProperties(page);
+  expect(getChangedKeys(toggled, restored)).toEqual([]);
+}
+
 withFramework(import.meta.dirname, async ({ test }) => {
   test.use({ viewport: { width: 1440, height: 900 } });
 
@@ -84,19 +113,37 @@ withFramework(import.meta.dirname, async ({ test }) => {
       { name: "Documentation", toggle: "Toggle sidebar", open: true },
       { name: "On this page", toggle: "Toggle table of contents", open: false },
     ];
-    for (const { name, toggle: toggleName, open } of sidebars) {
-      const panel = getPanel(q, name);
-      const toggle = q.button(toggleName);
-      await expect(panel).toBeVisible({ visible: open });
-      const before = await readQueriedProperties(page);
-      await toggle.click();
-      await expect(panel).toBeVisible({ visible: !open });
-      const toggled = await readQueriedProperties(page);
-      expect(getChangedKeys(before, toggled)).toEqual([]);
-      await toggle.click();
-      await expect(panel).toBeVisible({ visible: open });
-      const restored = await readQueriedProperties(page);
-      expect(getChangedKeys(toggled, restored)).toEqual([]);
+    for (const { name, toggle, open } of sidebars) {
+      await expectToggleKeepsQueriedProperties({
+        page,
+        panel: getPanel(q, name),
+        toggle: q.button(toggle),
+        open,
+      });
+    }
+  });
+
+  // Only the main of the page shell holds a shell that queries main. The window
+  // main around it doesn't publish the state of the window sidebars, which the
+  // chat doesn't read.
+  test("changes no value that a style query names when window sidebars toggle around a page shell", async ({
+    page,
+    q,
+  }) => {
+    await selectScenario(q, "center");
+    await q.checkbox("Page shell").check();
+    await expect(q.group("Conversation")).toBeVisible();
+    const sidebars = [
+      { name: "Start sidebar", open: true },
+      { name: "End sidebar", open: false },
+    ];
+    for (const { name, open } of sidebars) {
+      await expectToggleKeepsQueriedProperties({
+        page,
+        panel: getPanel(q, name),
+        toggle: q.checkbox(name),
+        open,
+      });
     }
   });
 });
