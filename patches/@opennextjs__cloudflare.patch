@@ -50,7 +50,7 @@ index fb7815dd3cc702cef976ad720e0cfa8ba1b5d06a..4e969f95023a92ca73e73e6dfdc8b914
  import { bundleNextServer } from "@opennextjs/aws/build/bundleNextServer.js";
  import { compileCache } from "@opennextjs/aws/build/compileCache.js";
  import { copyTracedFiles } from "@opennextjs/aws/build/copyTracedFiles.js";
-@@ -136,8 +136,8 @@ async function generateBundle(name, options, fnOptions, codeCustomization) {
+@@ -137,8 +137,8 @@ async function generateBundle(name, options, fnOptions, codeCustomization) {
          awsPatches.patchBackgroundRevalidation,
          awsPatches.patchNodeEnvironment,
          awsPatches.patchForwardedActionPath,
@@ -59,7 +59,7 @@ index fb7815dd3cc702cef976ad720e0cfa8ba1b5d06a..4e969f95023a92ca73e73e6dfdc8b914
 +        patchModuleLoadingSignal(loadConfig(path.join(appBuildOutputPath, ".next"))),
          patchResRevalidate,
          patchUseCacheIO,
-         patchTurbopackRuntime,
+         patchUseCacheCrossRequestDedupe,
 diff --git a/dist/cli/build/patches/plugins/cache-components.d.ts b/dist/cli/build/patches/plugins/cache-components.d.ts
 new file mode 100644
 index 0000000000000000000000000000000000000000..811f5c6b741ec6d33f6e41446b7b0dc8d3980a91
