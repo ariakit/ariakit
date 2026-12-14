@@ -453,9 +453,10 @@ function getResolvedLightnessOffset(
  * Resolves the offset lightness `nextLightness`, which an offset of `amount`
  * moves from `l`, out of the forbidden interval. An `amount` of 0 keeps it.
  *
- * The next lightness and its delta are written inline: the browser expands a
- * variable at each reference anyway, and each variable that an element sets
- * adds its own expansion to the style cost. Keep the operations of
+ * Callers pass `alpha` as the next lightness, which a nested color computes
+ * once. Its delta is written inline: the browser expands a variable at each
+ * reference anyway, and each variable that an element sets adds its own
+ * expansion to the style cost. Keep the operations of
  * getResolvedLightnessOffset(). Colors that an earlier stage moved to a
  * boundary often sit inside the ramps of its binary() masks, where another
  * order of the same math rounds to a visibly different color.
@@ -691,6 +692,10 @@ const layerMathVars = {
   // offset in its alpha. See layerIdleOffset.
   layerIdlePushNext: _ak.prop("lipn"),
   layerIdleOffsetNext: _ak.prop("lion"),
+  // The sources of the state offset and of the final stage, with a lightness
+  // that they read many times in their alpha. See layerState and layer.
+  layerStateOffsetNext: _ak.prop("lson"),
+  layerPushNext: _ak.prop("lpn"),
   layerPushValue: _ak.prop.zero("lpv"),
   layerPushL: _ak.prop("lpl", { initial: l }),
   edgeContrastValue: _ak.prop.zero("ecv", { inherits: true }),
@@ -1584,21 +1589,30 @@ const layerIdle = fn.oklch(layerIdleFaded, {
   ),
 });
 
+// The state color outside the forbidden interval, which the state offset moves.
+const layerStateSafe = fn.oklch(fn.oklch(vars.layerIdle, stateLayerChannels), {
+  l: getSafeLightness(l, vars.forbiddenLa, vars.forbiddenLb),
+});
+
 // The state stage also applies the state offset, which only the state offset
-// utilities set, so ak-layer has no separate offset stage to resolve.
-const layerState = fn.oklch(
-  fn.oklch(fn.oklch(vars.layerIdle, stateLayerChannels), {
-    l: getSafeLightness(l, vars.forbiddenLa, vars.forbiddenLb),
-  }),
-  { l: fn.var(inputs.layerLOffsetL, l) },
-);
+// utilities set, so ak-layer has no separate offset stage to resolve. Like the
+// idle offset, those utilities set the source of this step to the same color
+// with the next lightness in its alpha, which the resolved lightness reads.
+// Layer colors are opaque, so the step sets the alpha back to 1.
+const layerState = fn.oklch(fn.var(vars.layerStateOffsetNext, layerStateSafe), {
+  l: fn.var(inputs.layerLOffsetL, l),
+  a: 1,
+});
 
 // The push stage folds into the final stage: layerPushL defaults to `l`, so
 // applying the safe-lightness math to it directly skips one relative color
-// resolution per ak-layer element.
-const layer = fn.oklch(vars.layerBase, {
+// resolution per ak-layer element. The safe-lightness math reads layerPushL
+// three times, so ak-state-push sets the source of this stage to the same color
+// with the pushed lightness in its alpha, and layerPushL reads it from there.
+const layer = fn.oklch(fn.var(vars.layerPushNext, vars.layerBase), {
   l: getSafeLightness(vars.layerPushL, vars.forbiddenLa, vars.forbiddenLb),
   c: fn.clamp(inputs.layerCMin, c, inputs.layerCMax),
+  a: 1,
 });
 
 /**
@@ -2631,10 +2645,7 @@ function getStateOffsetDeclarations() {
     amount: Value,
   ) => [
     set(inputs.layerLOffsetDelta, delta),
-    set(
-      inputs.layerLOffsetL,
-      getLayerOffsetL(getLayerL(inputs.layerLOffsetDelta), amount),
-    ),
+    set(inputs.layerLOffsetL, getLayerOffsetL(alpha, amount)),
   ];
   return [
     ...getDeclarations(
@@ -2645,6 +2656,12 @@ function getStateOffsetDeclarations() {
       fn.mul(arbitraryValue, vars.lightnessOffsetDirection),
       arbitraryValue,
     ),
+    // The next lightness goes in the alpha of the source of the state offset,
+    // which the resolved lightness reads.
+    set(
+      vars.layerStateOffsetNext,
+      fn.oklch(layerStateSafe, { a: getLayerL(inputs.layerLOffsetDelta) }),
+    ),
   ];
 }
 
@@ -2652,19 +2669,25 @@ utility("state-*", getStateOffsetDeclarations());
 
 utility("state-offset-*", getStateOffsetDeclarations());
 
+const statePushDelta = fn.mul(
+  vars.layerPushValue,
+  vars.lightnessOffsetDirection,
+);
+
 utility(
   "state-push-*",
   getRawPercentDeclarations(inputs.layerPushL),
   set(vars.layerPushValue, getPushValue(inputs.layerPushL)),
-  // The pushed lightness repeats the base lightness inline, where ak-layer-push
-  // reads it from the alpha of a nested color.
+  // The final stage reads the pushed lightness three times, so it reads it from
+  // the alpha of its source. The pushed lightness reads the next lightness four
+  // times, so a nested color computes that once in its own alpha.
   set(
-    vars.layerPushL,
-    getPushL(
-      getLayerL(fn.mul(vars.layerPushValue, vars.lightnessOffsetDirection)),
-      offsetDirectionToLight,
-    ),
+    vars.layerPushNext,
+    fn.oklch(fn.oklch(vars.layerBase, { a: getLayerL(statePushDelta) }), {
+      a: getPushL(alpha, offsetDirectionToLight),
+    }),
   ),
+  set(vars.layerPushL, alpha),
 );
 
 const stateSaturate = utility(
