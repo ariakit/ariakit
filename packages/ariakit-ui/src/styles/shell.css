@@ -222,6 +222,37 @@
   initial-value: 0px;
 }
 
+/* A main that holds a shell or a body with `$center="outer"` publishes whether
+   each sidebar of its shell is open and shows, for their style queries. Only
+   these names are in the queries: WebKit restyles every element inside an
+   element where the value of a name in any style query changes, so a query
+   on the open values that every shell sets would restyle the whole shell on
+   each toggle, also on pages without such a shell.
+   https://github.com/WebKit/WebKit/blob/3c5ae449825e18dafbb23316dcbea13e19e6cb2b/Source/WebCore/style/StyleTreeResolver.cpp#L316-L328 */
+@property --shell-main-start-1-open {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 0;
+}
+
+@property --shell-main-start-2-open {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 0;
+}
+
+@property --shell-main-end-1-open {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 0;
+}
+
+@property --shell-main-end-2-open {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 0;
+}
+
 /* A shell with `$center="outer"` reads whether each sidebar of the outer shell
    is open and shows at the size of that shell. These flags don't inherit, so a
    toggle or a resize past a breakpoint restyles the shell with
@@ -1249,19 +1280,19 @@
    shell. A value that inherits through main would restyle all of main on each
    toggle and on each resize past a breakpoint of `$show`. A style query
    restyles the shell and, in Chrome, every element in that main that uses a
-   style query. */
+   style query. In WebKit, it restyles all of that main. */
 @utility ui-shell-center-outer {
   &:not(.ui-shell > *) {
-    @container shell-main style(--shell-start-1-open: 1) and style(--shell-start-1-fit: 1) {
+    @container shell-main style(--shell-main-start-1-open: 1) {
       --shell-outer-start-1-open: 1;
     }
-    @container shell-main style(--shell-start-2-open: 1) and style(--shell-start-2-fit: 1) {
+    @container shell-main style(--shell-main-start-2-open: 1) {
       --shell-outer-start-2-open: 1;
     }
-    @container shell-main style(--shell-end-1-open: 1) and style(--shell-end-1-fit: 1) {
+    @container shell-main style(--shell-main-end-1-open: 1) {
       --shell-outer-end-1-open: 1;
     }
-    @container shell-main style(--shell-end-2-open: 1) and style(--shell-end-2-fit: 1) {
+    @container shell-main style(--shell-main-end-2-open: 1) {
       --shell-outer-end-2-open: 1;
     }
   }
@@ -3256,6 +3287,21 @@
        they don't restyle main.
        Zero specificity lets a container name of the caller win. */
     container-name: shell-main;
+  }
+
+  /* The values that those queries read. Only a main that holds such a shell
+     or body sets them, so that a toggle elsewhere doesn't restyle all of main
+     in WebKit. A shell directly inside a shell and a body directly inside
+     main don't query main. A main also sets them for a shell in a main
+     nested inside it, which queries the nested main. */
+  &:has(
+      .ui-shell-center-outer:not(.ui-shell > *),
+      .ui-shell-main-body--center-outer:not(.ui-shell-main > *)
+    ) {
+    --shell-main-start-1-open: calc(var(--shell-start-1-open) * var(--shell-start-1-fit));
+    --shell-main-start-2-open: calc(var(--shell-start-2-open) * var(--shell-start-2-fit));
+    --shell-main-end-1-open: calc(var(--shell-end-1-open) * var(--shell-end-1-fit));
+    --shell-main-end-2-open: calc(var(--shell-end-2-open) * var(--shell-end-2-fit));
   }
 
   .ui-shell .ui-shell:not(.ui-shell .ui-shell .ui-shell) > & {
