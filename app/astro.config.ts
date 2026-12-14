@@ -132,16 +132,7 @@ export default defineConfig({
       sourcemap: process.env.PERF_SOURCE_MAP === "true",
     },
     plugins: [tailwindcss(), sourcePlugin(previewRoots)],
-    // TODO: Remove this workaround once withastro/astro#17166 is fixed.
-    // Pre-optimize bare SSR imports so the Cloudflare adapter cannot reload
-    // React mid-request.
-    // https://github.com/withastro/astro/issues/17166
     optimizeDeps: {
-      include: [
-        "astro/virtual-modules/transitions.js",
-        "astro/app/manifest",
-        "astro/zod",
-      ],
       // Keep the linked workspace @ariakit/react package out of Vite's
       // optimizer when bundling @wordpress/components. Otherwise Vite's
       // rolldownDepPlugin resolves .tsx modules as both external and bundled.

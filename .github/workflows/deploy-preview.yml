@@ -9,7 +9,7 @@ jobs:
     runs-on: ubuntu-latest
     environment:
       name: Preview
-      url: ${{ steps.preview-url.outputs.commit_url }}
+      url: ${{ steps.versions.outputs.version-url }}
     concurrency:
       group: deploy-preview-${{ github.head_ref || github.ref_name }}
     permissions:
@@ -111,8 +111,8 @@ jobs:
             ${{ steps.alias.outputs.slug && format('--preview-alias {0}', steps.alias.outputs.slug) }}
 
       # @astrojs/cloudflare 15 builds to .cloudflare/output/v1, the cf build
-      # output that `--prebuilt` deploys. cf writes the same output file as
-      # Wrangler, which wrangler-action reads for its deployment URL.
+      # output that `--prebuilt` deploys. cf writes its results, including the
+      # version and alias URLs, to the same output file as Wrangler.
       - name: Upload app version
         id: versions
         if: steps.download-app-artifact.outcome == 'success'
@@ -121,13 +121,15 @@ jobs:
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CF_SEND_TELEMETRY: "false"
           PREVIEW_ALIAS: ${{ steps.alias.outputs.slug }}
           WRANGLER_OUTPUT_FILE_PATH: ${{ runner.temp }}/cf-app-versions.ndjson
         run: |
           pnpm exec cf workers versions create --prebuilt \
             ${PREVIEW_ALIAS:+--preview-alias "$PREVIEW_ALIAS"}
-          url=$(jq -r 'select(.type == "version-upload") | .preview_url // empty' "$WRANGLER_OUTPUT_FILE_PATH" | tail -n 1)
-          echo "deployment-url=$url" >> "$GITHUB_OUTPUT"
+          result=$(jq -c 'select(.type == "version-upload")' "$WRANGLER_OUTPUT_FILE_PATH" | tail -n 1)
+          echo "version-url=$(jq -r '.preview_url // empty' <<< "$result")" >> "$GITHUB_OUTPUT"
+          echo "alias-url=$(jq -r '.preview_alias_url // empty' <<< "$result")" >> "$GITHUB_OUTPUT"
 
       - name: Deploy Next.js app version
         if: steps.download-nextjs-artifact.outcome == 'success' && (github.head_ref || github.ref_name) == 'main'
@@ -149,29 +151,12 @@ jobs:
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CF_SEND_TELEMETRY: "false"
           WRANGLER_OUTPUT_FILE_PATH: ${{ runner.temp }}/cf-app-deploy.ndjson
         run: |
           pnpm exec cf deploy --prebuilt
           url=$(jq -r 'select(.type == "deploy") | .targets[0] // empty' "$WRANGLER_OUTPUT_FILE_PATH" | tail -n 1)
-          echo "deployment-url=$url" >> "$GITHUB_OUTPUT"
-
-      - name: Compute preview URLs
-        id: preview-url
-        env:
-          VERSION_URL: ${{ steps.versions.outputs.deployment-url }}
-          DEPLOY_URL: ${{ steps.deploy.outputs.deployment-url }}
-          ALIAS_SLUG: ${{ steps.alias.outputs.slug }}
-        run: |
-          version_url="${VERSION_URL:-}"
-          deploy_url="${DEPLOY_URL:-}"
-          alias_slug="${ALIAS_SLUG:-}"
-          alias_url=""
-          if [ -n "$alias_slug" ] && [ -n "$version_url" ]; then
-            alias_url=$(printf '%s' "$version_url" | sed -E "s#^(https?://)[^-]+#\\1${alias_slug}#")
-          fi
-          echo "commit_url=$version_url" >> "$GITHUB_OUTPUT"
-          echo "alias_url=$alias_url" >> "$GITHUB_OUTPUT"
-          echo "deploy_url=$deploy_url" >> "$GITHUB_OUTPUT"
+          echo "deploy-url=$url" >> "$GITHUB_OUTPUT"
 
       - name: Set commit status (result)
         if: always()
@@ -187,9 +172,9 @@ jobs:
           HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
           VERSIONS_SUCCESS: ${{ steps.versions.outcome == 'success' && steps.versions-nextjs.outcome == 'success' }}
           DEPLOY_SUCCESS: ${{ steps.deploy.outcome == 'success' && steps.deploy-nextjs.outcome == 'success' }}
-          COMMIT_URL: ${{ steps.preview-url.outputs.commit_url }}
-          ALIAS_URL: ${{ steps.preview-url.outputs.alias_url }}
-          DEPLOY_URL: ${{ steps.preview-url.outputs.deploy_url }}
+          COMMIT_URL: ${{ steps.versions.outputs.version-url }}
+          ALIAS_URL: ${{ steps.versions.outputs.alias-url }}
+          DEPLOY_URL: ${{ steps.deploy.outputs.deploy-url }}
         with:
           script: |
             const {
