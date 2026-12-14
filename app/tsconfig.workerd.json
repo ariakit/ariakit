@@ -1,6 +1,11 @@
 {
   "extends": "../tsconfig.node.json",
-  "include": [".astro/types.d.ts", "**/*.ts", "**/*.astro"],
+  "include": [
+    ".astro/types.d.ts",
+    ".cloudflare/types/index.d.ts",
+    "**/*.ts",
+    "**/*.astro"
+  ],
   "exclude": [
     "playwright.config.ts",
     "src/test-utils",
@@ -10,6 +15,7 @@
     "**/test-*.ts",
     "**/perf-*.ts",
     "**/*.react.ts",
-    "dist"
+    "dist",
+    "worker-configuration.d.ts"
   ]
 }

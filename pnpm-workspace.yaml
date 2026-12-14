@@ -74,7 +74,7 @@ saveExact: true
 tasks:
   check:
     dependsOn:
-      - wrangler-types
+      - worker-types
   clean:
     dependsOn: []
   dev:

@@ -4,9 +4,5 @@ export default defineConfig({
   printWidth: 80,
   jsdoc: false,
   sortImports: { newlinesBetween: false },
-  ignorePatterns: [
-    "*.css",
-    "**/worker-configuration.d.ts",
-    "packages/ariakit-*/package.json",
-  ],
+  ignorePatterns: ["*.css", "packages/ariakit-*/package.json"],
 });

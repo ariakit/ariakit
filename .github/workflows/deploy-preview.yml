@@ -110,19 +110,24 @@ jobs:
             versions upload
             ${{ steps.alias.outputs.slug && format('--preview-alias {0}', steps.alias.outputs.slug) }}
 
+      # @astrojs/cloudflare 15 builds to .cloudflare/output/v1, the cf build
+      # output that `--prebuilt` deploys. cf writes the same output file as
+      # Wrangler, which wrangler-action reads for its deployment URL.
       - name: Upload app version
         id: versions
         if: steps.download-app-artifact.outcome == 'success'
-        uses: cloudflare/wrangler-action@953926a2e2182532811c01a25e53647d93bf07c0 # v4
         continue-on-error: true
-        with:
-          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          gitHubToken: ${{ secrets.GITHUB_TOKEN }}
-          workingDirectory: app
-          command: >-
-            versions upload
-            ${{ steps.alias.outputs.slug && format('--preview-alias {0}', steps.alias.outputs.slug) }}
+        working-directory: app
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          PREVIEW_ALIAS: ${{ steps.alias.outputs.slug }}
+          WRANGLER_OUTPUT_FILE_PATH: ${{ runner.temp }}/cf-app-versions.ndjson
+        run: |
+          pnpm exec cf workers versions create --prebuilt \
+            ${PREVIEW_ALIAS:+--preview-alias "$PREVIEW_ALIAS"}
+          url=$(jq -r 'select(.type == "version-upload") | .preview_url // empty' "$WRANGLER_OUTPUT_FILE_PATH" | tail -n 1)
+          echo "deployment-url=$url" >> "$GITHUB_OUTPUT"
 
       - name: Deploy Next.js app version
         if: steps.download-nextjs-artifact.outcome == 'success' && (github.head_ref || github.ref_name) == 'main'
@@ -139,14 +144,16 @@ jobs:
       - name: Deploy app version
         if: steps.download-app-artifact.outcome == 'success' && (github.head_ref || github.ref_name) == 'main'
         id: deploy
-        uses: cloudflare/wrangler-action@953926a2e2182532811c01a25e53647d93bf07c0 # v4
         continue-on-error: true
-        with:
-          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          gitHubToken: ${{ secrets.GITHUB_TOKEN }}
-          workingDirectory: app
-          command: deploy
+        working-directory: app
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          WRANGLER_OUTPUT_FILE_PATH: ${{ runner.temp }}/cf-app-deploy.ndjson
+        run: |
+          pnpm exec cf deploy --prebuilt
+          url=$(jq -r 'select(.type == "deploy") | .targets[0] // empty' "$WRANGLER_OUTPUT_FILE_PATH" | tail -n 1)
+          echo "deployment-url=$url" >> "$GITHUB_OUTPUT"
 
       - name: Compute preview URLs
         id: preview-url
