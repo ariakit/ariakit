@@ -163,6 +163,10 @@ test("keeps the table of contents styles cached when the site navigation closes 
 }) => {
   await page.setViewportSize({ width: 1512, height: 900 });
   await gotoAndSettle(page, "/react/recipes/navigation/");
+  // Preview cards near the viewport hydrate and load their frames after the
+  // page loads, which restyles the page. The trace must have only the work of
+  // the toggle.
+  await expect.poll(() => countLoadingNearViewport(page)).toBe(0);
   const toggle = q.button("Toggle navigation");
   const sidebar = q.navigation("Site");
   const limit = await q.navigation("On this page").locator("*").count();
