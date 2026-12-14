@@ -56,7 +56,11 @@ interface GetNextjsUrlFromRequestParams {
  * request query string is preserved.
  *
  * URL mapping:
+ * - env.NEXTJS_URL (when valid) → {origin of NEXTJS_URL}
  * - localhost:* → http://localhost:{NEXTJS_PORT || 3000}
+ * - {slug}-ariakit.{subdomain}.workers.dev →
+ *   {slug}-ariakit-nextjs.{subdomain}.workers.dev
+ * - ariakit.{subdomain}.workers.dev → ariakit-nextjs.{subdomain}.workers.dev
  * - {alias}.ariakit-preview.workers.dev → {alias}.ariakit-nextjs.workers.dev
  * - ariakit-preview.workers.dev → ariakit-nextjs.workers.dev
  * - next.ariakit.com → nextjs.ariakit.com
@@ -76,6 +80,18 @@ export function getNextjsUrlFromRequest({
     // Copy the raw search string to keep repeated keys and encoded values that
     // shared example links can carry.
     const pathWithSearch = `${normalizedPath}${search}`;
+    // Explicit override (used by Workers Previews so immutable commit preview
+    // URLs pair with the matching Next.js deployment URL).
+    if (env?.NEXTJS_URL) {
+      try {
+        const nextjsUrl = new URL(env.NEXTJS_URL);
+        if (nextjsUrl.protocol === "http:" || nextjsUrl.protocol === "https:") {
+          return `${nextjsUrl.origin}${pathWithSearch}`;
+        }
+      } catch {
+        // Ignore invalid NEXTJS_URL and fall back to request hostname mapping.
+      }
+    }
     // Development: localhost
     if (
       hostname === "localhost" ||
@@ -87,11 +103,22 @@ export function getNextjsUrlFromRequest({
     }
     // Preview deployment on workers.dev
     if (hostname.endsWith(".workers.dev")) {
-      // Extract alias if present (e.g., pr-123.ariakit-preview.workers.dev)
-      const match = hostname.match(/^([^.]+)\.ariakit-preview\.workers\.dev$/);
-      if (match) {
-        const alias = match[1];
+      // Legacy dot-separated alias (e.g., pr-123.ariakit-preview.workers.dev)
+      const legacyMatch = hostname.match(
+        /^([^.]+)\.ariakit-preview\.workers\.dev$/,
+      );
+      if (legacyMatch) {
+        const alias = legacyMatch[1];
         return `${protocol}//${alias}.${NEXTJS_WORKERS_DOMAIN}${pathWithSearch}`;
+      }
+      // Worker Preview URLs use `<slug>-<worker>.<subdomain>.workers.dev`.
+      const workerMatch = hostname.match(
+        /^(?:([^.]+)-)?ariakit(?:-preview)?\.([^.]+)\.workers\.dev$/,
+      );
+      if (workerMatch) {
+        const [, slug, subdomain] = workerMatch;
+        const prefix = slug ? `${slug}-` : "";
+        return `${protocol}//${prefix}ariakit-nextjs.${subdomain}.workers.dev${pathWithSearch}`;
       }
       // No alias, use main workers domain
       return `${protocol}//${NEXTJS_WORKERS_DOMAIN}${pathWithSearch}`;

@@ -5,7 +5,7 @@
 // Build each side as the app workflow does, and save a copy of
 // `app/.cloudflare/output/v1/workers/default/assets`:
 //
-//   pnpm -F app run build --mode preview
+//   CLOUDFLARE_PREVIEW_BUILD=true pnpm -F app run build
 //
 // Then run:
 //

@@ -44,6 +44,71 @@ test.each([
     expected: "http://localhost:4324/react/previews/counter-nextjs/",
   },
   {
+    name: "uses NEXTJS_URL when configured for Workers Preview deployments",
+    requestUrl:
+      "https://a1b2c3d4-ariakit.ariakit.workers.dev/react/previews/counter-nextjs/?lang=fr",
+    path: "/counter-nextjs",
+    env: {
+      NEXTJS_URL: "https://e5f6a7b8-ariakit-nextjs.ariakit.workers.dev/ignored",
+    },
+    expected:
+      "https://e5f6a7b8-ariakit-nextjs.ariakit.workers.dev/counter-nextjs?lang=fr",
+  },
+  {
+    name: "falls back to hostname mapping when NEXTJS_URL is invalid",
+    requestUrl:
+      "https://pr-123-ariakit.ariakit.workers.dev/react/previews/counter-nextjs/",
+    path: "/counter-nextjs",
+    env: { NEXTJS_URL: "not-a-valid-url" },
+    expected:
+      "https://pr-123-ariakit-nextjs.ariakit.workers.dev/counter-nextjs",
+  },
+  {
+    name: "maps Cloudflare Workers Preview URLs",
+    requestUrl:
+      "https://pr-123-ariakit.ariakit.workers.dev/react/previews/counter-nextjs/?lang=fr",
+    path: "/counter-nextjs",
+    expected:
+      "https://pr-123-ariakit-nextjs.ariakit.workers.dev/counter-nextjs?lang=fr",
+  },
+  {
+    name: "maps main branch Cloudflare Workers Preview URLs",
+    requestUrl:
+      "https://main-ariakit.ariakit.workers.dev/react/previews/counter-nextjs/",
+    path: "/counter-nextjs",
+    expected: "https://main-ariakit-nextjs.ariakit.workers.dev/counter-nextjs",
+  },
+  {
+    name: "maps legacy ariakit-preview Workers Preview URLs",
+    requestUrl:
+      "https://pr-123-ariakit-preview.ariakit.workers.dev/react/previews/counter-nextjs/",
+    path: "/counter-nextjs",
+    expected:
+      "https://pr-123-ariakit-nextjs.ariakit.workers.dev/counter-nextjs",
+  },
+  {
+    name: "maps bare account-subdomain workers.dev URLs",
+    requestUrl:
+      "https://ariakit.ariakit.workers.dev/react/previews/counter-nextjs/",
+    path: "/counter-nextjs",
+    expected: "https://ariakit-nextjs.ariakit.workers.dev/counter-nextjs",
+  },
+  {
+    name: "maps bare legacy ariakit-preview account-subdomain workers.dev URLs",
+    requestUrl:
+      "https://ariakit-preview.ariakit.workers.dev/react/previews/counter-nextjs/",
+    path: "/counter-nextjs",
+    expected: "https://ariakit-nextjs.ariakit.workers.dev/counter-nextjs",
+  },
+  {
+    name: "maps legacy dot-separated aliases ending in -ariakit",
+    requestUrl:
+      "https://fix-ariakit.ariakit-preview.workers.dev/react/previews/",
+    path: "/react/previews/counter-nextjs/",
+    expected:
+      "https://fix-ariakit.ariakit-nextjs.workers.dev/react/previews/counter-nextjs/",
+  },
+  {
     name: "maps aliased workers.dev preview requests",
     requestUrl: "https://pr-123.ariakit-preview.workers.dev/react/previews/",
     path: "/react/previews/counter-nextjs/",

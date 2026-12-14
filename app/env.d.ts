@@ -46,6 +46,7 @@ declare interface ImportMetaEnv {
   readonly STRIPE_SECRET_KEY?: string;
   readonly STRIPE_WEBHOOK_SECRET?: string;
   readonly NEXTJS_PORT?: string;
+  readonly NEXTJS_URL?: string;
 }
 
 declare interface ImportMeta {

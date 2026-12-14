@@ -25,7 +25,9 @@ jobs:
           filters: app...
 
       - name: Build app
-        run: pnpm -F app run build --mode preview
+        env:
+          CLOUDFLARE_PREVIEW_BUILD: "true"
+        run: pnpm -F app run build
 
       - name: Upload app artifact
         uses: actions/upload-artifact@v7

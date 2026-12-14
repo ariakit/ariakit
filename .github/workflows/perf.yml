@@ -27,8 +27,9 @@ jobs:
 
       - name: Build app
         env:
+          CLOUDFLARE_PREVIEW_BUILD: "true"
           PERF_SOURCE_MAP: true
-        run: pnpm -F app run build --mode preview
+        run: pnpm -F app run build
 
       - name: Upload app artifact
         uses: actions/upload-artifact@v7
@@ -241,7 +242,7 @@ jobs:
           PERF_SOURCE_MAP: true
         run: |
           if [ -f app/cloudflare.config.ts ]; then
-            pnpm -F app run build --mode preview
+            CLOUDFLARE_PREVIEW_BUILD=true pnpm -F app run build
           else
             CLOUDFLARE_ENV=preview pnpm -F app run build
           fi
