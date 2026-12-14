@@ -15,6 +15,25 @@
    @import "./nav.css";
    @import "./toc.css"; */
 
+/* A flag that an item sets while its nested rows hold the current link, for its
+   link to read with a style query. See the tabs flags in tabs.css. A :has()
+   check before the link, such as `li:has(...) > a`, makes Chrome restyle each
+   item above a link, with the rows inside it, when the current link moves.
+   Without inheritance, a change of the flag restyles only the children that
+   read it. */
+@property --toc-item-nested-current {
+  syntax: "<integer>";
+  inherits: false;
+  initial-value: 0;
+}
+
+@utility ui-toc-item {
+  /* The aria-current check matches the ui-selected variant. */
+  &:has(> .ui-nav-list [aria-current]:not([aria-current=""], [aria-current="false"])) {
+    --toc-item-nested-current: 1;
+  }
+}
+
 @utility ui-toc-link--selected-bold-true {
   @variant ui-selected {
     @apply font-adaptive;
