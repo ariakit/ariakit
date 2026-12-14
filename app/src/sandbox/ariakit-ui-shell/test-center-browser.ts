@@ -110,6 +110,32 @@ withFramework(import.meta.dirname, async ({ test }) => {
     });
   }
 
+  // The chat queries the main of the page shell, which is nested in the window
+  // main.
+  test("keeps the chat in a page shell on the page shell center while the page sidebar opens and closes", async ({
+    page,
+    q,
+  }) => {
+    await q.checkbox("Page shell").check();
+    const conversation = q.group("Conversation");
+    // The window shell, the page shell, and the chat shell, in DOM order.
+    const pageShell = page.locator(".ui-shell").nth(1);
+    await expect(q.navigation("Page sidebar")).toBeVisible();
+    await expectCentered(conversation, pageShell);
+    // Closes the page sidebar, then opens it again.
+    for (const name of ["Page sidebar", "Page sidebar"]) {
+      await q.checkbox(name).click();
+      const largest = await sampleCenterOffset(
+        page,
+        conversation,
+        pageShell,
+        FOLD_MS,
+      );
+      expect(largest).toBeLessThan(1);
+      await expectCentered(conversation, pageShell);
+    }
+  });
+
   test("centers the chat on its own shell by default", async ({ page, q }) => {
     await q.checkbox("Center on the outer shell").uncheck();
     const conversation = q.group("Conversation");

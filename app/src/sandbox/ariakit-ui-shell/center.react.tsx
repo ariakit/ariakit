@@ -31,11 +31,15 @@ const messages = Array.from({ length: 80 }, (_, index) => (
  * `$center="outer"`, the chat stays on the center of the window while the
  * sidebars of the window and of the chat open and close. The end sidebar of the
  * window comes after main in the DOM. "Directly inside" renders the chat shell
- * as a direct child of the window shell, without a main around it.
+ * as a direct child of the window shell, without a main around it. "Page shell"
+ * puts the panel in the main of a page shell in the window main, so the chat
+ * centers on the page shell and its "Page sidebar".
  */
 export function CenterScenario({ controls }: { controls: ReactNode }) {
   const [outer, setOuter] = useState(true);
   const [direct, setDirect] = useState(false);
+  const [pageShell, setPageShell] = useState(false);
+  const [pageSidebarOpen, setPageSidebarOpen] = useState(true);
   const [startOpen, setStartOpen] = useState(true);
   const [endOpen, setEndOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(true);
@@ -69,6 +73,17 @@ export function CenterScenario({ controls }: { controls: ReactNode }) {
       </ShellSidebar>
     </Shell>
   );
+  // A panel in main, like a tab panel. The same space at both sides keeps the
+  // chat on the center of the shell of that main.
+  const panel = (
+    <div
+      role="group"
+      aria-label="Panel"
+      className="col-[main] row-[main-header-start/body-end] m-2"
+    >
+      {chat}
+    </div>
+  );
   return (
     // The chat sets no duration, so it takes the timing of the window.
     <Shell $duration={slowFolds ? 900 : undefined}>
@@ -84,6 +99,16 @@ export function CenterScenario({ controls }: { controls: ReactNode }) {
             label="Directly inside"
             checked={direct}
             onChange={setDirect}
+          />
+          <Checkbox
+            label="Page shell"
+            checked={pageShell}
+            onChange={setPageShell}
+          />
+          <Checkbox
+            label="Page sidebar"
+            checked={pageSidebarOpen}
+            onChange={setPageSidebarOpen}
           />
           <Checkbox
             label="Start sidebar"
@@ -125,15 +150,24 @@ export function CenterScenario({ controls }: { controls: ReactNode }) {
         chat
       ) : (
         <ShellMain $size="auto">
-          {/* A panel in main, like a tab panel. The same space at both sides
-              keeps the chat on the center of the window. */}
-          <div
-            role="group"
-            aria-label="Panel"
-            className="col-[main] row-[main-header-start/body-end] m-2"
-          >
-            {chat}
-          </div>
+          {pageShell ? (
+            <div className="col-[main] row-[main-header-start/body-end]">
+              <Shell>
+                <ShellSidebar
+                  landmark="nav"
+                  aria-label="Page sidebar"
+                  open={pageSidebarOpen}
+                  $show
+                  $width="sm"
+                >
+                  <ShellSidebarBody>Sections</ShellSidebarBody>
+                </ShellSidebar>
+                <ShellMain $size="auto">{panel}</ShellMain>
+              </Shell>
+            </div>
+          ) : (
+            panel
+          )}
         </ShellMain>
       )}
       <ShellSidebar
