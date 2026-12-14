@@ -90,6 +90,10 @@
        as one column. */
     --tile-ratio: var(--tile-span, 1);
     --preview-card-min-height: var(--tile-stage-min-height);
+    /* Where the columns are wide, a tile is 32rem tall instead, and the box
+       of the ratio below has no height. See the columns at the end of this
+       file. */
+    min-height: calc(var(--tile-wide) * min(32rem, var(--tile-max-height)));
 
     /* The ratio is on an empty box in the cell of the card, which the tile
        grows to, so the tile itself stretches to its row in every browser. It
@@ -102,7 +106,7 @@
       content: "";
       grid-area: 1 / 1;
       aspect-ratio: var(--tile-ratio);
-      max-height: var(--tile-max-height);
+      max-height: calc((1 - var(--tile-wide)) * var(--tile-max-height));
     }
 
     & > * {
@@ -115,6 +119,8 @@
   & > section[data-fullscreen] {
     --tile-ratio: 16 / 10;
     --tile-max-height: calc(100svh - var(--shell-head) - 1rem);
+    /* The window keeps its ratio in wide columns. */
+    --tile-wide: 0;
   }
 }
 
@@ -394,29 +400,40 @@
   initial-value: 0;
 }
 
-/* The current count, and whether the columns are wide, inherit to the tiles
-   and to the cells of the map. As integers, they change only when the count
-   does, so a sidebar that opens or closes restyles them only then. */
-@property --tile-count {
+/* The current count, and whether the columns are wide. As integers, they
+   change only when the count or the flag does, so a sidebar that opens or
+   closes changes them only then. */
+@property --tile-count-current {
   syntax: "<integer>";
-  inherits: true;
+  inherits: false;
   initial-value: 1;
 }
 
-@property --tile-wide {
+@property --tile-wide-current {
   syntax: "<integer>";
-  inherits: true;
+  inherits: false;
   initial-value: 0;
 }
 
+/* The tiles inherit the current values, and the cells of the map the count,
+   as plain numbers in --tile-count and --tile-wide, which aren't registered
+   and which no style query reads. In WebKit, a new value of a name that a
+   style query reads resolves every element inside the element where it
+   changes. Measurements show the same for a registered value that inherits,
+   even where the children of the element reset it. That would be all of the
+   body of main, or all of the table of contents, for each new count. A value
+   that isn't registered resolves only the elements that it reaches, as in
+   Chrome. The link shows the style query case.
+   https://github.com/WebKit/WebKit/blob/3c5ae449825e18dafbb23316dcbea13e19e6cb2b/Source/WebCore/style/StyleTreeResolver.cpp#L316-L328 */
 .ui-shell-main-body:has(> [data-tile-band]),
 .ui-shell-sidebar:has(> [data-tile-gallery]) {
-  --tile-count: calc(
+  --tile-count-current: calc(
     var(--tile-count-open) * var(--shell-start-1-open) *
       var(--shell-start-1-fit) +
       var(--tile-count-closed) *
       (1 - var(--shell-start-1-open) * var(--shell-start-1-fit))
   );
+  --tile-count: var(--tile-count-current);
 
   /* With the site navigation closed, main is the shell less the table of
      contents from 72rem. */
@@ -451,12 +468,13 @@
    value would restyle all of the table of contents. Below 48rem, where the
    navigation doesn't show, main is the shell. */
 .ui-shell-main-body:has(> [data-tile-band]) {
-  --tile-wide: calc(
+  --tile-wide-current: calc(
     var(--tile-wide-open) * var(--shell-start-1-open) *
       var(--shell-start-1-fit) +
       var(--tile-wide-closed) *
       (1 - var(--shell-start-1-open) * var(--shell-start-1-fit))
   );
+  --tile-wide: var(--tile-wide-current);
 
   @container shell (32.0625rem < width < 48rem) or (48rem <= width < 56.125rem) or (64.125rem < width < 72.125rem) or (80.125rem < width < 100.1875rem) or (112.1875rem < width < 128.25rem) or (width > 144.25rem) {
     --tile-wide-closed: 1;
@@ -499,35 +517,41 @@
   );
 }
 
-@container style(--tile-wide: 1) {
-  .preview-grid > section:not([data-fullscreen]) {
-    --tile-ratio: auto;
-    min-height: min(32rem, var(--tile-max-height));
-  }
-}
-
 /* The cells of the tile map in the row of the current cell light up with it.
    The table of contents lists in data-current-row the column counts at which
    a cell shares the row of the current cell, and a style query reads the
    count on the parent of each cell. A :has() check on the row of the current
    cell would make Chrome restyle each item above a link whose aria-current
-   changes, with the rows inside it. */
+   changes, with the rows inside it.
 
-@container style(--tile-count: 2) {
+   The query reads a copy of the count that only the items of the map hold.
+   Only the cell inside each item changes with it, so WebKit resolves only
+   the cells. See the count above. */
+@property --tile-map-count {
+  syntax: "<integer>";
+  inherits: false;
+  initial-value: 1;
+}
+
+[data-tile-map] > li {
+  --tile-map-count: var(--tile-count);
+}
+
+@container style(--tile-map-count: 2) {
   [data-tile-map] > li > [data-current-row~="2"] {
     @apply ak-state-push-(--selected-push);
     color: var(--ak-text);
   }
 }
 
-@container style(--tile-count: 3) {
+@container style(--tile-map-count: 3) {
   [data-tile-map] > li > [data-current-row~="3"] {
     @apply ak-state-push-(--selected-push);
     color: var(--ak-text);
   }
 }
 
-@container style(--tile-count: 4) {
+@container style(--tile-map-count: 4) {
   [data-tile-map] > li > [data-current-row~="4"] {
     @apply ak-state-push-(--selected-push);
     color: var(--ak-text);
