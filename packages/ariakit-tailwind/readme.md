@@ -1188,7 +1188,7 @@ Joining uses declared edge widths for overlap. Native border joins require the b
 </div>
 ```
 
-The group overlaps each edge once and paints the owner's surface beneath it. This prevents translucent borders from darkening at shared boundaries. A bordered `ak-layer-transparent` item paints its resolved layer while joined; an item with no edge keeps its normal transparency. Background images extend beneath the border. Tailwind shadows, inset shadows, and outlines remain in place.
+The group overlaps each edge once and paints the owner's surface beneath it. This prevents translucent borders from darkening at shared boundaries. Use opaque backgrounds for joined surfaces. A translucent background, such as one that a `bg-*` utility sets, shows the edge of the neighbor beneath it. A bordered `ak-layer-transparent` item paints its resolved layer while joined; an item with no edge keeps its normal transparency. Background images extend beneath the border. Tailwind shadows, inset shadows, and outlines remain in place.
 
 `ak-frame-join-active` gives an item ownership of both neighboring edges without changing layout. Apply it through hover, selection, or other variants. Active items paint above inactive items. When two neighbors have the same level, the later item in DOM order owns their boundary, including in RTL. Keep edge widths stable across states.
 
