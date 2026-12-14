@@ -200,7 +200,7 @@ packageExtensionsChecksum: sha256-QRbB427jafr2uug/EWFsqEu7c3tQtQOSJcLU8vaXoEA=
 
 patchedDependencies:
   '@changesets/apply-release-plan': c487e25d22cbc0bccc1e448bb4b78d376e0ac7f747e4f84d9f4dc273d5d02257
-  '@opennextjs/cloudflare': c993e17f90660dcf87e7211265c278ed6ef3fd49ae5bcc787ef0f222f2a757d5
+  '@opennextjs/cloudflare': 527a3978341b20c15babfdaa00d7c8c70cc8e9000dde5b559744187243049c6d
   oxlint: b29b831560746c7080af205dfe6fa8c00d20e17213064750b642944756f22690
 
 importers:
@@ -656,8 +656,8 @@ importers:
         version: 19.3.1(react@19.3.1)
     devDependencies:
       '@opennextjs/cloudflare':
-        specifier: 1.20.20
-        version: 1.20.20(patch_hash=c993e17f90660dcf87e7211265c278ed6ef3fd49ae5bcc787ef0f222f2a757d5)(diff@9.0.0)(encoding@0.1.13)(next@16.5.1(@babel/core@7.29.0(supports-color@10.2.2))(@playwright/test@1.66.0)(@types/node@24.19.5)(babel-plugin-react-compiler@1.0.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(supports-color@10.2.2)(wrangler@4.173.1(@types/node@24.19.5)(encoding@0.1.13)(vitest@5.1.2))
+        specifier: 1.21.0
+        version: 1.21.0(patch_hash=527a3978341b20c15babfdaa00d7c8c70cc8e9000dde5b559744187243049c6d)(diff@9.0.0)(next@16.5.1(@babel/core@7.29.0(supports-color@10.2.2))(@playwright/test@1.66.0)(@types/node@24.19.5)(babel-plugin-react-compiler@1.0.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(supports-color@10.2.2)(wrangler@4.173.1(@types/node@24.19.5)(encoding@0.1.13)(vitest@5.1.2))
       '@tailwindcss/postcss':
         specifier: 4.3.5
         version: 4.3.5
@@ -3636,8 +3636,8 @@ packages:
     resolution: {integrity: sha512-oGB+UxlgWcgQkgwo8GcEGwemoTFt3FIO9ababBmaGwXIoBKZ+GTy0pP185beGg7Llih/NSHSV2XAs1lnznocSg==}
     engines: {node: '>= 8'}
 
-  '@opennextjs/aws@4.2.2':
-    resolution: {integrity: sha512-Q2zVGGctmye30Jf5LLj26e2oTDVQIx9++3+Ftyp1rvOc6H7FspHoxYamhO8CPvKI5iSZaDXC+HmSPleg18Mmxw==}
+  '@opennextjs/aws@4.3.0':
+    resolution: {integrity: sha512-/Qun0gd39H7qlypEjVKMu4QOoypOp4wN2o8tJEscKJKhkihFMOrRqls6lpMbRMd4+jwsj3C7RUGVutkRJR+aXQ==}
     hasBin: true
     peerDependencies:
       diff: ^9.0.0
@@ -3646,13 +3646,13 @@ packages:
       diff:
         optional: true
 
-  '@opennextjs/cloudflare@1.20.20':
-    resolution: {integrity: sha512-qVATnpmNR7IjSB9xX5iUPKlqDJ0083lC20WkgI2Nxc1aKuLABuu2OoEJ701xdsFdCdArA6WJc9e5jd52jjNSUQ==}
+  '@opennextjs/cloudflare@1.21.0':
+    resolution: {integrity: sha512-fD9OmYLvGMDPfj/gb0C9lm1SgUm2BQhI9krR/k1KFUi4tl1/k/mP5Mkny+ek4dW77bjlJuoPp4UKnX6W18S8jw==}
     hasBin: true
     peerDependencies:
       next: '>=15.5.29 <16 || >=16.4.5'
       rclone.js: ^0.6.6
-      wrangler: ^4.148.0
+      wrangler: ^4.160.1
     peerDependenciesMeta:
       rclone.js:
         optional: true
@@ -6311,9 +6311,6 @@ packages:
   cliui@9.0.1:
     resolution: {integrity: sha512-k7ndgKhwoQveBL+/1tqGJYNz097I7WOvwbmmU2AR5+magtbjPWQTS1C5vzGkBC8Ym8UWRzfKUzUUqFLypY4Q+w==}
     engines: {node: '>=20'}
-
-  cloudflare@4.5.0:
-    resolution: {integrity: sha512-fPcbPKx4zF45jBvQ0z7PCdgejVAPBBCZxwqk1k7krQNfpM07Cfj97/Q6wBzvYqlWXx/zt1S9+m8vnfCe06umbQ==}
 
   cloudflare@5.2.0:
     resolution: {integrity: sha512-dVzqDpPFYR9ApEC9e+JJshFJZXcw4HzM8W+3DHzO5oy9+8rLC53G7x6fEf9A7/gSuSCxuvndzui5qJKftfIM9A==}
@@ -13150,7 +13147,7 @@ snapshots:
       '@nodelib/fs.scandir': 2.1.5
       fastq: 1.20.3
 
-  '@opennextjs/aws@4.2.2(diff@9.0.0)(next@16.5.1(@babel/core@7.29.0(supports-color@10.2.2))(@playwright/test@1.66.0)(@types/node@24.19.5)(babel-plugin-react-compiler@1.0.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(supports-color@10.2.2)':
+  '@opennextjs/aws@4.3.0(diff@9.0.0)(next@16.5.1(@babel/core@7.29.0(supports-color@10.2.2))(@playwright/test@1.66.0)(@types/node@24.19.5)(babel-plugin-react-compiler@1.0.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(supports-color@10.2.2)':
     dependencies:
       '@ast-grep/napi': 0.45.3
       '@aws-sdk/client-cloudfront': 3.984.0
@@ -13175,13 +13172,12 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  '@opennextjs/cloudflare@1.20.20(patch_hash=c993e17f90660dcf87e7211265c278ed6ef3fd49ae5bcc787ef0f222f2a757d5)(diff@9.0.0)(encoding@0.1.13)(next@16.5.1(@babel/core@7.29.0(supports-color@10.2.2))(@playwright/test@1.66.0)(@types/node@24.19.5)(babel-plugin-react-compiler@1.0.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(supports-color@10.2.2)(wrangler@4.173.1(@types/node@24.19.5)(encoding@0.1.13)(vitest@5.1.2))':
+  '@opennextjs/cloudflare@1.21.0(patch_hash=527a3978341b20c15babfdaa00d7c8c70cc8e9000dde5b559744187243049c6d)(diff@9.0.0)(next@16.5.1(@babel/core@7.29.0(supports-color@10.2.2))(@playwright/test@1.66.0)(@types/node@24.19.5)(babel-plugin-react-compiler@1.0.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(supports-color@10.2.2)(wrangler@4.173.1(@types/node@24.19.5)(encoding@0.1.13)(vitest@5.1.2))':
     dependencies:
       '@ast-grep/napi': 0.45.3
       '@dotenvx/dotenvx': 2.34.2
-      '@opennextjs/aws': 4.2.2(diff@9.0.0)(next@16.5.1(@babel/core@7.29.0(supports-color@10.2.2))(@playwright/test@1.66.0)(@types/node@24.19.5)(babel-plugin-react-compiler@1.0.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(supports-color@10.2.2)
+      '@opennextjs/aws': 4.3.0(diff@9.0.0)(next@16.5.1(@babel/core@7.29.0(supports-color@10.2.2))(@playwright/test@1.66.0)(@types/node@24.19.5)(babel-plugin-react-compiler@1.0.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(supports-color@10.2.2)
       ci-info: 4.5.0
-      cloudflare: 4.5.0(encoding@0.1.13)
       comment-json: 4.6.2
       enquirer: 2.4.1
       esbuild: 0.28.2
@@ -13193,7 +13189,6 @@ snapshots:
       yargs: 18.2.0
     transitivePeerDependencies:
       - diff
-      - encoding
       - supports-color
 
   '@oslojs/encoding@1.1.0': {}
@@ -15616,18 +15611,6 @@ snapshots:
       string-width: 7.2.0
       strip-ansi: 7.2.0
       wrap-ansi: 9.0.2
-
-  cloudflare@4.5.0(encoding@0.1.13):
-    dependencies:
-      '@types/node': 18.19.130
-      '@types/node-fetch': 2.6.13
-      abort-controller: 3.0.0
-      agentkeepalive: 4.6.0
-      form-data-encoder: 1.7.2
-      formdata-node: 4.4.1
-      node-fetch: 2.7.0(encoding@0.1.13)
-    transitivePeerDependencies:
-      - encoding
 
   cloudflare@5.2.0(encoding@0.1.13):
     dependencies:
