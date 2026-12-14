@@ -6,7 +6,7 @@ Opaque layer colors
 
 **BREAKING** if you pass a layer color with an alpha below 1, such as `ak-layer-[#0005]`.
 
-The `ak-layer` utility now ignores the alpha of its color, so every layer color is opaque. To paint a translucent surface, mix the layer color with `transparent` in a background utility on the same element.
+The `ak-layer` utility now paints every layer color opaque. To paint a translucent surface, mix the layer color with `transparent` in a background utility on the same element.
 
 Before:
 
