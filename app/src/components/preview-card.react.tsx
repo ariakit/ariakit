@@ -255,7 +255,9 @@ export function PreviewCard({
           $p={tile ? 0 : 1}
           className={cx(
             "grid grid-cols-1 grid-rows-[auto_minmax(0,1fr)]",
-            tile && "relative",
+            // TODO: Remove h-full once WebKit keeps a stretched grid item's
+            // height when toggling an absolute child's display.
+            tile && "relative h-full",
             getMaxHeight({ inline, popupRoom: frame.popupRoom }),
           )}
         >
