@@ -1,17 +1,5 @@
 import { flushFrames, withFramework } from "#app/test-utils/preview.ts";
-import {
-  largestStyleRecalculation,
-  measureOnPageLoads,
-} from "#app/test-utils/style.ts";
-
-interface BarTravelRestyles {
-  largest: number;
-  limit: number;
-}
-
-function isContained({ largest, limit }: BarTravelRestyles) {
-  return largest < limit;
-}
+import { largestStyleRecalculation } from "#app/test-utils/style.ts";
 
 withFramework(import.meta.dirname, async ({ query, test }) => {
   test.describe("portal container", () => {
@@ -54,42 +42,33 @@ withFramework(import.meta.dirname, async ({ query, test }) => {
 
   test("restyles only the navigation and its direct children while the bar travels", async ({
     page,
+    q,
   }) => {
-    const { largest, limit } = await measureOnPageLoads(
-      page,
-      isContained,
-      async ({ page, q }) => {
-        // Size containers move style work into layout, where Chrome omits the
-        // element count, so this probe removes that boundary. The travel needs
-        // its transition, and a slower one keeps its end inside the trace.
-        await page.addStyleTag({
-          content:
-            "* { container-type: normal !important; } :root { --glider-duration: 1s; }",
-        });
-        // The probe stylesheet must finish its own invalidation before the
-        // click.
-        await flushFrames(page);
-        const nav = q.navigation("Bar on the guide line");
-        // Quickstart is the last link, in the second section.
-        const link = query(nav).link("Quickstart").last();
-        await link.click();
-        await test.expect(link).toHaveAttribute("aria-current", "page");
-        await test.expect(nav).toHaveAttribute("data-bar-traveling");
-        // The click restyles the links whose current state changed. Past the
-        // frame that applies it, the travel only moves the bar and then removes
-        // its values from the navigation.
-        await flushFrames(page);
-        const largest = await largestStyleRecalculation(page, async () => {
-          // The end of the travel must fall inside the trace.
-          test
-            .expect(await nav.getAttribute("data-bar-traveling"))
-            .not.toBeNull();
-          await test.expect(nav).not.toHaveAttribute("data-bar-traveling");
-        });
-        const limit = (await nav.locator("*").count()) / 2;
-        return { largest, limit };
-      },
-    );
+    // Size containers move style work into layout, where Chrome omits the
+    // element count, so this probe removes that boundary. The travel needs its
+    // transition, and a slower one keeps its end inside the trace.
+    await page.addStyleTag({
+      content:
+        "* { container-type: normal !important; } :root { --glider-duration: 1s; }",
+    });
+    // The probe stylesheet must finish its own invalidation before the click.
+    await flushFrames(page);
+    const nav = q.navigation("Bar on the guide line");
+    // Quickstart is the last link, in the second section.
+    const link = query(nav).link("Quickstart").last();
+    await link.click();
+    await test.expect(link).toHaveAttribute("aria-current", "page");
+    await test.expect(nav).toHaveAttribute("data-bar-traveling");
+    // The click restyles the links whose current state changed. Past the frame
+    // that applies it, the travel only moves the bar and then removes its
+    // values from the navigation.
+    await flushFrames(page);
+    const largest = await largestStyleRecalculation(page, async () => {
+      // The end of the travel must fall inside the trace.
+      test.expect(await nav.getAttribute("data-bar-traveling")).not.toBeNull();
+      await test.expect(nav).not.toHaveAttribute("data-bar-traveling");
+    });
+    const limit = (await nav.locator("*").count()) / 2;
     test.expect(largest).toBeLessThan(limit);
   });
 });
