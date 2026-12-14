@@ -14,6 +14,7 @@ import mdx from "@astrojs/mdx";
 import react from "@astrojs/react";
 import solid from "@astrojs/solid-js";
 import tailwindcss from "@tailwindcss/vite";
+import type { AstroIntegration } from "astro";
 import { defineConfig } from "astro/config";
 import { Features } from "lightningcss";
 import rehypeAutolinkHeadings from "rehype-autolink-headings";
@@ -51,6 +52,34 @@ function isBodyContent(filePath: string) {
   );
 }
 
+// Wrap the Cloudflare preview entrypoint so local preview servers honor runtime
+// NEXTJS_PORT overrides without declaring a required Cloudflare secret.
+function withPreviewNextjsRedirect(
+  adapter: AstroIntegration,
+): AstroIntegration {
+  const onConfigDone = adapter.hooks["astro:config:done"];
+  return {
+    ...adapter,
+    hooks: {
+      ...adapter.hooks,
+      "astro:config:done": (options) => {
+        return onConfigDone?.({
+          ...options,
+          setAdapter: (adapterConfig) => {
+            options.setAdapter({
+              ...adapterConfig,
+              previewEntrypoint: join(
+                import.meta.dirname,
+                "src/lib/cloudflare-preview.ts",
+              ),
+            });
+          },
+        });
+      },
+    },
+  };
+}
+
 // https://astro.build/config
 export default defineConfig({
   site:
@@ -70,10 +99,12 @@ export default defineConfig({
     enabled: false,
   },
 
-  adapter: cloudflare({
-    imageService: "compile",
-    inspectorPort,
-  }),
+  adapter: withPreviewNextjsRedirect(
+    cloudflare({
+      imageService: "compile",
+      inspectorPort,
+    }),
+  ),
 
   build: {
     // Prerendering thousands of reference partial pages is the bulk of the
