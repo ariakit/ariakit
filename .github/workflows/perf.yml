@@ -27,17 +27,14 @@ jobs:
 
       - name: Build app
         env:
-          CLOUDFLARE_ENV: preview
           PERF_SOURCE_MAP: true
-        run: pnpm -F app run build
+        run: pnpm -F app run build --mode preview
 
       - name: Upload app artifact
         uses: actions/upload-artifact@v7
         with:
           name: perf-app-build
-          path: |
-            app/dist
-            app/.wrangler/deploy/config.json
+          path: app/.cloudflare/output/v1
           retention-days: 7
           include-hidden-files: true
 
@@ -153,6 +150,15 @@ jobs:
             }
             core.setOutput('run-id', String(run.id));
 
+      - name: Resolve baseline app artifact path
+        id: base-artifact-path
+        run: |
+          if [ -f app/cloudflare.config.ts ]; then
+            echo "path=app/.cloudflare/output/v1" >> "$GITHUB_OUTPUT"
+          else
+            echo "path=app" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Download base app artifact
         id: base-artifact
         if: steps.find-base-artifact.outputs.run-id != ''
@@ -160,7 +166,7 @@ jobs:
         uses: actions/download-artifact@v8
         with:
           name: app-build
-          path: app
+          path: ${{ steps.base-artifact-path.outputs.path }}
           github-token: ${{ github.token }}
           run-id: ${{ steps.find-base-artifact.outputs.run-id }}
 
@@ -180,7 +186,10 @@ jobs:
         if: steps.base-artifact.outcome == 'success'
         run: |
           shopt -s nullglob
-          maps=(app/dist/client/_astro/*.js.map)
+          maps=(
+            app/.cloudflare/output/v1/workers/default/assets/_astro/*.js.map
+            app/dist/client/_astro/*.js.map
+          )
           if [ ${#maps[@]} -gt 0 ]; then
             echo "missing=false" >> "$GITHUB_OUTPUT"
           elif grep -q "PERF_SOURCE_MAP" app/astro.config.ts; then
@@ -213,7 +222,8 @@ jobs:
         run: |
           rm -rf \
             app/dist \
-            app/.wrangler
+            app/.wrangler \
+            app/.cloudflare/output
 
       - name: Clean base Next.js artifact
         if: steps.baseline-rebuild.outputs.nextjs == 'true'
@@ -228,9 +238,13 @@ jobs:
       - name: Build base app
         if: steps.baseline-rebuild.outputs.app == 'true'
         env:
-          CLOUDFLARE_ENV: preview
           PERF_SOURCE_MAP: true
-        run: pnpm -F app run build
+        run: |
+          if [ -f app/cloudflare.config.ts ]; then
+            pnpm -F app run build --mode preview
+          else
+            CLOUDFLARE_ENV=preview pnpm -F app run build
+          fi
 
       - name: Build base Next.js app
         if: steps.baseline-rebuild.outputs.nextjs == 'true'
@@ -238,24 +252,28 @@ jobs:
 
       - name: Check baseline artifacts
         run: |
-          for path in \
-            app/dist \
-            app/.wrangler/deploy/config.json \
-            nextjs/.open-next
-          do
-            if [ ! -e "$path" ]; then
-              echo "Missing baseline path: $path" >&2
+          if [ -f app/cloudflare.config.ts ]; then
+            paths=(app/.cloudflare/output/v1 nextjs/.open-next)
+          else
+            paths=(app/dist app/.wrangler/deploy/config.json nextjs/.open-next)
+          fi
+          for target_path in "${paths[@]}"; do
+            if [ ! -e "$target_path" ]; then
+              echo "Missing baseline path: $target_path" >&2
               exit 1
             fi
           done
 
       - name: Pack baseline artifacts
         run: |
+          if [ -f app/cloudflare.config.ts ]; then
+            paths=(app/.cloudflare/output/v1 nextjs/.open-next)
+          else
+            paths=(app/dist app/.wrangler/deploy/config.json nextjs/.open-next)
+          fi
           tar -czf "$RUNNER_TEMP/perf-chrome-baseline-build.tar.gz" \
             -C . \
-            app/dist \
-            app/.wrangler/deploy/config.json \
-            nextjs/.open-next
+            "${paths[@]}"
 
       - name: Upload baseline artifacts
         uses: actions/upload-artifact@v7
@@ -476,13 +494,13 @@ jobs:
             -C "$BASELINE_DIR"
 
       - name: Clean current app artifacts
-        run: rm -rf app/dist app/.wrangler nextjs/.open-next
+        run: rm -rf app/dist app/.wrangler app/.cloudflare/output nextjs/.open-next
 
       - name: Download app artifact
         uses: actions/download-artifact@v8
         with:
           name: perf-app-build
-          path: app
+          path: app/.cloudflare/output/v1
 
       - name: Download Next.js artifact
         uses: actions/download-artifact@v8

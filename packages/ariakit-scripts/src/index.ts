@@ -99,7 +99,7 @@ program
   )
   .requiredOption(
     "--baseline <path>",
-    "Baseline build folder, such as a saved copy of app/dist/client",
+    "Baseline build folder, such as a saved copy of app/.cloudflare/output/v1/workers/default/assets",
   )
   .requiredOption("--current <path>", "Current build folder")
   .option(

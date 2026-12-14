@@ -36,6 +36,7 @@ yarn-error.log*
 .vercel
 
 # cloudflare
+.cloudflare
 .wrangler
 
 # typescript

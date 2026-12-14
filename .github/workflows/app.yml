@@ -25,17 +25,13 @@ jobs:
           filters: app...
 
       - name: Build app
-        env:
-          CLOUDFLARE_ENV: preview
-        run: pnpm -F app run build
+        run: pnpm -F app run build --mode preview
 
       - name: Upload app artifact
         uses: actions/upload-artifact@v7
         with:
           name: app-build
-          path: |
-            app/dist
-            app/.wrangler/deploy/config.json
+          path: app/.cloudflare/output/v1
           retention-days: 7
           include-hidden-files: true
 
@@ -146,7 +142,7 @@ jobs:
         uses: actions/download-artifact@v8
         with:
           name: app-build
-          path: app
+          path: app/.cloudflare/output/v1
 
       - name: Download Next.js artifact
         uses: actions/download-artifact@v8
@@ -249,7 +245,7 @@ jobs:
         uses: actions/download-artifact@v8
         with:
           name: app-build
-          path: app
+          path: app/.cloudflare/output/v1
 
       - name: Download Next.js artifact
         uses: actions/download-artifact@v8

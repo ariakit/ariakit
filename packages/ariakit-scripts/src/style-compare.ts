@@ -3,9 +3,9 @@
 // that a CSS refactor does not change what the pages render.
 //
 // Build each side as the app workflow does, and save a copy of
-// `app/dist/client`:
+// `app/.cloudflare/output/v1/workers/default/assets`:
 //
-//   CLOUDFLARE_ENV=preview pnpm -F app run build
+//   pnpm -F app run build --mode preview
 //
 // Then run:
 //
@@ -65,7 +65,10 @@ export type StyleCompareState = (typeof styleCompareStates)[number];
 export type StylePart = "self" | "::before" | "::after";
 
 export interface StyleCompareOptions {
-  /** Folder of the baseline build, such as a saved `app/dist/client`. */
+  /**
+   * Folder of the baseline build, such as a saved
+   * `app/.cloudflare/output/v1/workers/default/assets`.
+   */
   baseline: string;
   /** Folder of the current build. */
   current: string;
