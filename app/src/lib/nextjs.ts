@@ -11,8 +11,8 @@
 import fs from "node:fs";
 import { basename, dirname, join } from "node:path";
 
-// Cloudflare Workers domain for Next.js app
-const NEXTJS_WORKERS_DOMAIN = "ariakit-nextjs.workers.dev";
+// Worker script name of the Next.js app on workers.dev
+const NEXTJS_WORKER_NAME = "ariakit-nextjs";
 // Production domain for Next.js app
 const NEXTJS_PRODUCTION_DOMAIN = "nextjs.ariakit.com";
 // Default port for the Next.js dev server. The dev-app script overrides this
@@ -28,6 +28,16 @@ const NEXTJS_DEFAULT_PORT = "3000";
  * - /react/previews/menu-nextjs/nested/
  */
 const PREVIEW_PATTERN = /^\/\w+\/previews\/(.+?)\/?$/;
+
+// Matches the hosts of the ariakit-preview Worker on workers.dev:
+// "[<prefix>-]ariakit-preview.<account subdomain>.workers.dev". The prefix is a
+// preview alias or a version ID.
+const PREVIEW_WORKER_HOST_PATTERN =
+  /^(?:(.+)-)?ariakit-preview\.([^.]+)\.workers\.dev$/;
+
+// Cloudflare prefixes version preview URLs with the first 8 hex characters of
+// the version ID.
+const VERSION_ID_PREFIX_PATTERN = /^[0-9a-f]{8}$/;
 
 // Next.js App Router convention files that should be auto-included in the
 // source plugin
@@ -57,8 +67,14 @@ interface GetNextjsUrlFromRequestParams {
  *
  * URL mapping:
  * - localhost:* → http://localhost:{NEXTJS_PORT || 3000}
- * - {alias}.ariakit-preview.workers.dev → {alias}.ariakit-nextjs.workers.dev
- * - ariakit-preview.workers.dev → ariakit-nextjs.workers.dev
+ * - {alias}-ariakit-preview.{subdomain}.workers.dev →
+ *   {alias}-ariakit-nextjs.{subdomain}.workers.dev (the preview deploy uploads
+ *   both Workers with the same alias)
+ * - {version}-ariakit-preview.{subdomain}.workers.dev →
+ *   ariakit-nextjs.{subdomain}.workers.dev (the Next.js Worker has no version
+ *   with the same ID, so this uses its main host)
+ * - ariakit-preview.{subdomain}.workers.dev →
+ *   ariakit-nextjs.{subdomain}.workers.dev
  * - next.ariakit.com → nextjs.ariakit.com
  * - ariakit.com and *.ariakit.com → nextjs.ariakit.com
  * - ariakit.org and *.ariakit.org → nextjs.ariakit.com (legacy, redirected
@@ -85,16 +101,17 @@ export function getNextjsUrlFromRequest({
       const port = env?.NEXTJS_PORT || NEXTJS_DEFAULT_PORT;
       return `http://localhost:${port}${pathWithSearch}`;
     }
-    // Preview deployment on workers.dev
-    if (hostname.endsWith(".workers.dev")) {
-      // Extract alias if present (e.g., pr-123.ariakit-preview.workers.dev)
-      const match = hostname.match(/^([^.]+)\.ariakit-preview\.workers\.dev$/);
-      if (match) {
-        const alias = match[1];
-        return `${protocol}//${alias}.${NEXTJS_WORKERS_DOMAIN}${pathWithSearch}`;
+    // Preview Worker on workers.dev
+    const previewMatch = hostname.match(PREVIEW_WORKER_HOST_PATTERN);
+    if (previewMatch) {
+      const [, prefix, subdomain] = previewMatch;
+      const host = `${NEXTJS_WORKER_NAME}.${subdomain}.workers.dev`;
+      // A branch alias of 8 hex characters also maps to the main host, because
+      // it has the same form as a version ID.
+      if (!prefix || VERSION_ID_PREFIX_PATTERN.test(prefix)) {
+        return `${protocol}//${host}${pathWithSearch}`;
       }
-      // No alias, use main workers domain
-      return `${protocol}//${NEXTJS_WORKERS_DOMAIN}${pathWithSearch}`;
+      return `${protocol}//${prefix}-${host}${pathWithSearch}`;
     }
     // Production or custom domain on ariakit.com (or legacy ariakit.org)
     if (
