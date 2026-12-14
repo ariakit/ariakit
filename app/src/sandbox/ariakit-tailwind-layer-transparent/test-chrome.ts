@@ -2,13 +2,12 @@ import { expect } from "@playwright/test";
 import type { Locator } from "@playwright/test";
 import { withFramework } from "#app/test-utils/preview.ts";
 
-// `ak-layer-transparent` scales the layer color's alpha instead of replacing
+// `ak-layer-transparent` sets the alpha of the layer color instead of replacing
 // the color, so Chrome keeps the OKLCH channels and serializes an unpainted
 // element as `oklch(<l> <c> <h> / 0)`.
 const UNPAINTED = /\/ 0\)$/;
-// A painted translucent layer keeps a fractional alpha. An opaque one drops the
-// alpha component entirely.
-const TRANSLUCENT = /\/ 0\.\d+\)$/;
+// Chrome drops the alpha component of an opaque color.
+const OPAQUE = /^oklch\([^/]*\)$/;
 
 // The controls have no `ak-layer-transparent`, so they paint either way. An
 // unpainted one means the layer color itself resolved transparent, which would
@@ -81,14 +80,10 @@ withFramework(import.meta.dirname, async ({ test }) => {
     );
   });
 
-  test("keeps a translucent layer translucent once it paints", async ({
-    q,
-  }) => {
+  test("paints a translucent layer color opaque", async ({ q }) => {
     const control = q.button("Translucent control");
-    // Both buttons take their alpha from the same fixture color, so a collapse
-    // would move them together and the comparison below would still hold. This
-    // rejects a collapse in either direction.
-    await expect(control).toHaveCSS("background-color", TRANSLUCENT);
+    // The fixture color has an alpha of 0.6, which the layer must not keep.
+    await expect(control).toHaveCSS("background-color", OPAQUE);
     const painted = await getBackgroundColor(control);
     await expect(q.button("Translucent ghost")).toHaveCSS(
       "background-color",

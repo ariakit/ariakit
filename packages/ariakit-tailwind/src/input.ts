@@ -687,6 +687,10 @@ const layerMathVars = {
   stateModified: _ak.prop.zero("sm"),
   layerContrastBiasMask: _ak.var("lcbm", 1),
   layerIdlePushResolvedL: _ak.prop("liprl"),
+  // The idle color with the next lightness of ak-layer-push or a lightness
+  // offset in its alpha. See layerIdleOffset.
+  layerIdlePushNext: _ak.prop("lipn"),
+  layerIdleOffsetNext: _ak.prop("lion"),
   layerPushValue: _ak.prop.zero("lpv"),
   layerPushL: _ak.prop("lpl", { initial: l }),
   edgeContrastValue: _ak.prop.zero("ecv", { inherits: true }),
@@ -1507,13 +1511,23 @@ const layerIdleMixed = fn.var(inputs.layerMix, vars.layerIdleBase);
 //
 // Only the offset utilities set the offset, and they also set its resolved
 // lightness, so without it the lightness only takes the bounds.
-const layerIdleOffset = fn.oklch(layerIdleMixed, {
-  l: fn.var(
-    vars.layerIdlePushResolvedL,
-    inputs.layerIdleLOffsetL,
-    fn.clamp(inputs.layerLMin, l, inputs.layerLMax),
-  ),
-});
+//
+// The resolved lightness of a push or an offset reads the next lightness many
+// times. Those utilities also set the source of this stage to the same color
+// with the next lightness in its alpha, so the browser computes the next
+// lightness once and the resolved lightness reads it as `alpha`. Layer colors
+// are opaque, so this stage sets the alpha back to 1.
+const layerIdleOffset = fn.oklch(
+  fn.var(vars.layerIdlePushNext, vars.layerIdleOffsetNext, layerIdleMixed),
+  {
+    l: fn.var(
+      vars.layerIdlePushResolvedL,
+      inputs.layerIdleLOffsetL,
+      fn.clamp(inputs.layerLMin, l, inputs.layerLMax),
+    ),
+    a: 1,
+  },
+);
 
 // The fade stage follows the lightness offset, push, and bounds, so it fades
 // the color that they produce. The mix comes before them and can't fade a push
@@ -2076,21 +2090,30 @@ function getLayerContrastFloorDeclarations() {
     getContrastTargetLchLightness(target),
     direction,
   );
-  // Light parents darken the color, and dark parents tint it toward white. A
-  // color that passes gets a scale of 1 and a tint of 0 either way.
+  // Light parents darken the color by a scale, and dark parents tint it toward
+  // white. A color that passes gets a scale of 1 and a tint of 0 either way.
   const darker = fn.relu(fn.neg(direction));
   const lighter = fn.relu(direction);
+  // Each channel reads the same scale or tint, so a nested color computes the
+  // one that the direction selects once, in its alpha. `darker` and `lighter`
+  // are each 0 or 1, so the channels below get the scale and tint back from it.
+  const movement = fn.add(
+    fn.mul(darker, getContrastFloorScale(target, clippedY)),
+    fn.mul(lighter, getContrastFloorTint(target, clippedY)),
+  );
+  const unpacked = fn.exp`color(from ${vars.layerContrastRepack} srgb-linear ${packedRed} ${packedGreen} ${packedBlue} / ${movement})`;
   // Only a color that passes keeps the part that sRGB clips. A moved color is
-  // already in sRGB, and the packing adds float noise outside of it.
+  // already in sRGB, and the packing adds float noise outside of it. A color
+  // passes when its scale is 1 and its tint is 0.
+  const moved = fn.binary(
+    fn.add(fn.mul(darker, fn.sub(1, alpha)), fn.mul(lighter, alpha)),
+  );
   const getChannel = (channel: Value) =>
     getContrastFloorChannel({
       channel,
-      kept: passes,
-      scale: fn.sub(
-        1,
-        fn.mul(darker, fn.sub(1, getContrastFloorScale(target, clippedY))),
-      ),
-      tint: fn.mul(lighter, getContrastFloorTint(target, clippedY)),
+      kept: fn.sub(1, moved),
+      scale: fn.add(fn.mul(darker, alpha), fn.sub(1, darker)),
+      tint: fn.mul(lighter, alpha),
     });
   return [
     set(vars.layerContrastRatio, layerContrastRatio),
@@ -2117,7 +2140,7 @@ function getLayerContrastFloorDeclarations() {
     set(
       vars.layerIdleFloor,
       fn.oklch(
-        fn.exp`color(from ${vars.layerContrastRepack} srgb-linear ${getChannel(packedRed)} ${getChannel(packedGreen)} ${getChannel(packedBlue)} / 1)`,
+        fn.exp`color(from ${unpacked} srgb-linear ${getChannel(r)} ${getChannel(g)} ${getChannel(b)} / 1)`,
         { l: getLayerContrastSafeLightness(l) },
       ),
     ),
@@ -2315,14 +2338,13 @@ utility(
 // opens a layer just to give its children a color context stays see-through at
 // rest. Nearly every other `layer-*` and `state-*` utility sets that flag;
 // UNMODIFIED_LAYER_UTILITIES lists the ones that must not, this utility
-// included. Scaling the source alpha rather than replacing it keeps a
-// translucent layer translucent once it paints. A joined frame with an edge
-// also needs this surface paint beneath its border or ring.
+// included. A joined frame with an edge also needs this surface paint beneath
+// its border or ring.
 utility(
   "layer-transparent",
   set.backgroundColor(
     fn.oklch(vars.layer, {
-      a: fn.mul(alpha, fn.max(vars.layerModified, inputs.frameJoinFill)),
+      a: fn.max(vars.layerModified, inputs.frameJoinFill),
     }),
   ),
 );
@@ -2339,10 +2361,13 @@ function getLayerOffsetDeclarations(arbitraryPattern = "[*]") {
     amount: Value,
   ) => [
     set(inputs.layerIdleLOffset, delta),
+    // The next lightness goes in the alpha of the source of layerIdleOffset,
+    // which the resolved lightness reads.
     set(
-      inputs.layerIdleLOffsetL,
-      getLayerOffsetL(getLimitedLayerL(inputs.layerIdleLOffset), amount),
+      vars.layerIdleOffsetNext,
+      fn.oklch(layerIdleMixed, { a: getLimitedLayerL(delta) }),
     ),
+    set(inputs.layerIdleLOffsetL, getLayerOffsetL(alpha, amount)),
   ];
   return [
     ...getDeclarations(bareDelta, bareValue),
@@ -2485,23 +2510,22 @@ utility(
   getRawPercentDeclarations(inputs.layerIdlePushL),
   set(vars.layerIdlePushEnabled, 1),
   set(vars.layerIdlePushValue, getPushValue(inputs.layerIdlePushL)),
-  // The base and pushed lightness are written inline rather than in variables:
-  // the browser expands a variable at each reference anyway, and each variable
-  // that an element sets adds its own expansion to the style cost.
+  // The base lightness goes in the alpha of the source of layerIdleOffset, and
+  // the pushed lightness reads it from there.
+  set(
+    vars.layerIdlePushNext,
+    fn.oklch(layerIdleMixed, {
+      a: getLimitedLayerL(
+        fn.add(
+          inputs.layerIdleLOffset,
+          fn.mul(vars.layerIdlePushValue, vars.lightnessOffsetDirection),
+        ),
+      ),
+    }),
+  ),
   set(
     vars.layerIdlePushResolvedL,
-    fn.add(
-      getPushL(
-        getLimitedLayerL(
-          fn.add(
-            inputs.layerIdleLOffset,
-            fn.mul(vars.layerIdlePushValue, vars.lightnessOffsetDirection),
-          ),
-        ),
-        offsetDirectionToLight,
-      ),
-      layerIdleContrastBias,
-    ),
+    fn.add(getPushL(alpha, offsetDirectionToLight), layerIdleContrastBias),
   ),
 );
 
@@ -2632,7 +2656,8 @@ utility(
   "state-push-*",
   getRawPercentDeclarations(inputs.layerPushL),
   set(vars.layerPushValue, getPushValue(inputs.layerPushL)),
-  // Like ak-layer-push, the base lightness is written inline.
+  // The pushed lightness repeats the base lightness inline, where ak-layer-push
+  // reads it from the alpha of a nested color.
   set(
     vars.layerPushL,
     getPushL(
