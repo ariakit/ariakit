@@ -11,9 +11,8 @@
 import fs from "node:fs";
 import { basename, dirname, join } from "node:path";
 
-// Worker script name of the Next.js app on workers.dev
-const NEXTJS_WORKER_NAME = "ariakit-nextjs";
-// Production domain for Next.js app
+// Production domain for Next.js app. Workers Previews of the Next.js Worker use
+// its subdomains: <preview name>.nextjs.ariakit.com.
 const NEXTJS_PRODUCTION_DOMAIN = "nextjs.ariakit.com";
 // Default port for the Next.js dev server. The dev-app script overrides this
 // via the NEXTJS_PORT env variable when the default port is already in use.
@@ -29,15 +28,10 @@ const NEXTJS_DEFAULT_PORT = "3000";
  */
 const PREVIEW_PATTERN = /^\/\w+\/previews\/(.+?)\/?$/;
 
-// Matches the hosts of the ariakit-preview Worker on workers.dev:
-// "[<prefix>-]ariakit-preview.<account subdomain>.workers.dev". The prefix is a
-// preview alias or a version ID.
-const PREVIEW_WORKER_HOST_PATTERN =
-  /^(?:(.+)-)?ariakit-preview\.([^.]+)\.workers\.dev$/;
-
-// Cloudflare prefixes version preview URLs with the first 8 hex characters of
-// the version ID.
-const VERSION_ID_PREFIX_PATTERN = /^[0-9a-f]{8}$/;
+// Matches the Workers Preview hosts of the ariakit-preview Worker, such as
+// pr-123.preview.ariakit.com. The preview deploy workflow gives the Next.js
+// Worker's Preview the same name.
+const PREVIEW_HOST_PATTERN = /^([^.]+)\.preview\.ariakit\.com$/;
 
 // Next.js App Router convention files that should be auto-included in the
 // source plugin
@@ -53,6 +47,18 @@ const NEXTJS_CONVENTION_FILES = [
 
 type NextjsConventionFile = (typeof NEXTJS_CONVENTION_FILES)[number];
 
+/**
+ * Returns the origin of an absolute HTTP or HTTPS URL, or undefined for any
+ * other value.
+ */
+function getHttpOrigin(value?: string) {
+  if (!value) return;
+  const url = URL.parse(value);
+  if (!url) return;
+  if (url.protocol !== "https:" && url.protocol !== "http:") return;
+  return url.origin;
+}
+
 interface GetNextjsUrlFromRequestParams {
   requestUrl: string;
   path: string;
@@ -67,14 +73,11 @@ interface GetNextjsUrlFromRequestParams {
  *
  * URL mapping:
  * - localhost:* → http://localhost:{NEXTJS_PORT || 3000}
- * - {alias}-ariakit-preview.{subdomain}.workers.dev →
- *   {alias}-ariakit-nextjs.{subdomain}.workers.dev (the preview deploy uploads
- *   both Workers with the same alias)
- * - {version}-ariakit-preview.{subdomain}.workers.dev →
- *   ariakit-nextjs.{subdomain}.workers.dev (the Next.js Worker has no version
- *   with the same ID, so this uses its main host)
- * - ariakit-preview.{subdomain}.workers.dev →
- *   ariakit-nextjs.{subdomain}.workers.dev
+ * - any other host with a valid NEXTJS_URL → the origin of NEXTJS_URL (the
+ *   preview deploy workflow pairs each app Preview deployment with the Next.js
+ *   deployment of the same commit)
+ * - {name}.preview.ariakit.com → {name}.nextjs.ariakit.com
+ * - preview.ariakit.com → nextjs.ariakit.com
  * - next.ariakit.com → nextjs.ariakit.com
  * - ariakit.com and *.ariakit.com → nextjs.ariakit.com
  * - ariakit.org and *.ariakit.org → nextjs.ariakit.com (legacy, redirected
@@ -101,17 +104,14 @@ export function getNextjsUrlFromRequest({
       const port = env?.NEXTJS_PORT || NEXTJS_DEFAULT_PORT;
       return `http://localhost:${port}${pathWithSearch}`;
     }
-    // Preview Worker on workers.dev
-    const previewMatch = hostname.match(PREVIEW_WORKER_HOST_PATTERN);
-    if (previewMatch) {
-      const [, prefix, subdomain] = previewMatch;
-      const host = `${NEXTJS_WORKER_NAME}.${subdomain}.workers.dev`;
-      // A branch alias of 8 hex characters also maps to the main host, because
-      // it has the same form as a version ID.
-      if (!prefix || VERSION_ID_PREFIX_PATTERN.test(prefix)) {
-        return `${protocol}//${host}${pathWithSearch}`;
-      }
-      return `${protocol}//${prefix}-${host}${pathWithSearch}`;
+    const pairedOrigin = getHttpOrigin(env?.NEXTJS_URL);
+    if (pairedOrigin) {
+      return `${pairedOrigin}${pathWithSearch}`;
+    }
+    // Workers Preview of the app without a paired Next.js deployment
+    const previewName = hostname.match(PREVIEW_HOST_PATTERN)?.[1];
+    if (previewName) {
+      return `${protocol}//${previewName}.${NEXTJS_PRODUCTION_DOMAIN}${pathWithSearch}`;
     }
     // Production or custom domain on ariakit.com (or legacy ariakit.org)
     if (

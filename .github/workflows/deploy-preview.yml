@@ -9,9 +9,17 @@ jobs:
     runs-on: ubuntu-latest
     environment:
       name: Preview
-      url: ${{ steps.versions.outputs.version-url }}
+      url: ${{ steps.app-preview.outputs.deployment-url || steps.deploy.outputs.url }}
     concurrency:
       group: deploy-preview-${{ github.head_ref || github.ref_name }}
+    env:
+      # Pull requests deploy Workers Previews named after the pull request on
+      # both Workers: pr-<number>.preview.ariakit.com and
+      # pr-<number>.nextjs.ariakit.com. A short name keeps deployment hosts,
+      # such as <deployment-id>-pr-<number>.preview.ariakit.com, within one DNS
+      # label. ci.yml runs on push only for main, so other branches always
+      # have a pull request.
+      PREVIEW_NAME: ${{ github.event.pull_request.number && format('pr-{0}', github.event.pull_request.number) || '' }}
     permissions:
       actions: read
       contents: read
@@ -46,33 +54,6 @@ jobs:
             await github.rest.repos.createCommitStatus({ ...args, context: 'Preview (commit)' });
             await github.rest.repos.createCommitStatus({ ...args, context: 'Preview (branch)' });
 
-      - name: Generate preview alias
-        id: alias
-        if: (github.head_ref || github.ref_name) != 'main'
-        env:
-          HEAD_BRANCH: ${{ github.head_ref || github.ref_name }}
-        # Non-main branches get a deterministic Cloudflare preview alias so
-        # the branch status can point at a stable branch URL.
-        run: |
-          SAFE=$(printf "%s" "$HEAD_BRANCH" | tr '[:upper:]' '[:lower:]' | sed -E 's#[^a-z0-9-]+#-#g' | sed -E 's#^-+##; s#-+$##')
-          if [ -z "$SAFE" ]; then
-            SAFE="branch-$(printf "%s" "$HEAD_BRANCH" | shasum | cut -c1-12)"
-          fi
-          # Cloudflare joins the alias and worker script name into a single
-          # "<alias>-<script>" label that must total less than 63 characters.
-          # Our longest script is "ariakit-preview" (15 chars), so cap the alias
-          # length at 46: worst case "<46chars>-ariakit-preview" is 62 chars.
-          # When truncating, append a short hash of the full branch name so two
-          # long branches that share a prefix keep distinct aliases.
-          MAX=46
-          if [ "${#SAFE}" -gt "$MAX" ]; then
-            HASH=$(printf "%s" "$HEAD_BRANCH" | shasum | cut -c1-7)
-            # Leave room in the 46-char budget for the "-" separator and hash.
-            SAFE=$(printf "%s" "$SAFE" | cut -c1-"$((MAX - ${#HASH} - 1))" | sed -E 's#-+$##')
-            SAFE="$SAFE-$HASH"
-          fi
-          echo "slug=$SAFE" >> "$GITHUB_OUTPUT"
-
       - name: Set up environment
         uses: ./.github/workflows/setup
         with:
@@ -96,40 +77,48 @@ jobs:
           name: app-build
           path: app/.cloudflare/output/v1
 
-      - name: Upload Next.js app version
-        id: versions-nextjs
-        if: steps.download-nextjs-artifact.outcome == 'success'
-        uses: cloudflare/wrangler-action@953926a2e2182532811c01a25e53647d93bf07c0 # v4
+      - name: Deploy Next.js preview
+        id: nextjs-preview
+        if: env.PREVIEW_NAME && steps.download-nextjs-artifact.outcome == 'success'
         continue-on-error: true
-        with:
-          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          gitHubToken: ${{ secrets.GITHUB_TOKEN }}
-          workingDirectory: nextjs
-          command: >-
-            versions upload
-            ${{ steps.alias.outputs.slug && format('--preview-alias {0}', steps.alias.outputs.slug) }}
+        working-directory: nextjs
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          WRANGLER_OUTPUT_FILE_PATH: ${{ runner.temp }}/wrangler-nextjs-preview.ndjson
+        run: |
+          pnpm exec wrangler preview --name "$PREVIEW_NAME"
+          result=$(jq -c 'select(.type == "preview")' "$WRANGLER_OUTPUT_FILE_PATH" | tail -n 1)
+          echo "preview-url=$(jq -r '.preview_urls[0] // empty' <<< "$result")" >> "$GITHUB_OUTPUT"
+          echo "deployment-url=$(jq -r '.deployment_urls[0] // empty' <<< "$result")" >> "$GITHUB_OUTPUT"
 
-      # @astrojs/cloudflare 15 builds to .cloudflare/output/v1, the cf build
-      # output that `--prebuilt` deploys. cf writes its results, including the
-      # version and alias URLs, to the same output file as Wrangler.
-      - name: Upload app version
-        id: versions
-        if: steps.download-app-artifact.outcome == 'success'
+      # The app artifact of a pull request is Preview Build Output: app.yml
+      # builds it with CLOUDFLARE_PREVIEW_BUILD=true. `cf previews deploy`
+      # prints its result as JSON on standard output.
+      - name: Deploy app preview
+        id: app-preview
+        if: env.PREVIEW_NAME && steps.download-app-artifact.outcome == 'success'
         continue-on-error: true
         working-directory: app
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           CF_SEND_TELEMETRY: "false"
-          PREVIEW_ALIAS: ${{ steps.alias.outputs.slug }}
-          WRANGLER_OUTPUT_FILE_PATH: ${{ runner.temp }}/cf-app-versions.ndjson
+          NEXTJS_URL: ${{ steps.nextjs-preview.outputs.deployment-url }}
         run: |
-          pnpm exec cf workers versions create --prebuilt \
-            ${PREVIEW_ALIAS:+--preview-alias "$PREVIEW_ALIAS"}
-          result=$(jq -c 'select(.type == "version-upload")' "$WRANGLER_OUTPUT_FILE_PATH" | tail -n 1)
-          echo "version-url=$(jq -r '.preview_url // empty' <<< "$result")" >> "$GITHUB_OUTPUT"
-          echo "alias-url=$(jq -r '.preview_alias_url // empty' <<< "$result")" >> "$GITHUB_OUTPUT"
+          args=(--prebuilt --preview-name "$PREVIEW_NAME")
+          # Each Preview deployment keeps its own secrets, so pairing it with
+          # the Next.js deployment of the same commit makes both the commit URL
+          # and the branch URL redirect Next.js previews to this commit's build.
+          if [ -n "$NEXTJS_URL" ]; then
+            secrets_file="$RUNNER_TEMP/app-preview-secrets.json"
+            jq -n --arg url "$NEXTJS_URL" '{ NEXTJS_URL: $url }' > "$secrets_file"
+            args+=(--secrets-file "$secrets_file")
+          fi
+          result=$(pnpm exec cf previews deploy "${args[@]}")
+          printf '%s\n' "$result"
+          echo "preview-url=$(jq -r '.preview_urls[0] // empty' <<< "$result")" >> "$GITHUB_OUTPUT"
+          echo "deployment-url=$(jq -r '.deployment_urls[0] // empty' <<< "$result")" >> "$GITHUB_OUTPUT"
 
       - name: Deploy Next.js app version
         if: steps.download-nextjs-artifact.outcome == 'success' && (github.head_ref || github.ref_name) == 'main'
@@ -143,6 +132,8 @@ jobs:
           workingDirectory: nextjs
           command: deploy
 
+      # `main` deploys the staging Worker behind preview.ariakit.com. The
+      # Worker has no workers.dev or version URLs, so this host is its only URL.
       - name: Deploy app version
         if: steps.download-app-artifact.outcome == 'success' && (github.head_ref || github.ref_name) == 'main'
         id: deploy
@@ -152,29 +143,27 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           CF_SEND_TELEMETRY: "false"
-          WRANGLER_OUTPUT_FILE_PATH: ${{ runner.temp }}/cf-app-deploy.ndjson
         run: |
           pnpm exec cf deploy --prebuilt
-          url=$(jq -r 'select(.type == "deploy") | .targets[0] // empty' "$WRANGLER_OUTPUT_FILE_PATH" | tail -n 1)
-          echo "deploy-url=$url" >> "$GITHUB_OUTPUT"
+          echo "url=https://preview.ariakit.com" >> "$GITHUB_OUTPUT"
 
       - name: Set commit status (result)
         if: always()
-        # "Preview (commit)" points at the immutable version URL.
-        # "Preview (branch)" keeps the old success signal: PRs only go green
-        # when both version uploads succeeded, and main only goes green when
-        # both deploy steps succeeded.
+        # On pull requests, "Preview (commit)" points at the immutable app
+        # deployment URL, and "Preview (branch)" at the Preview URL, which
+        # serves the latest deployment. Both go green only when both Workers
+        # deployed. On main, both point at the staging host.
         uses: actions/github-script@v9
         env:
           SERVER_URL: ${{ github.server_url }}
           REPO: ${{ github.repository }}
           RUN_ID: ${{ github.run_id }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
-          VERSIONS_SUCCESS: ${{ steps.versions.outcome == 'success' && steps.versions-nextjs.outcome == 'success' }}
+          PREVIEWS_SUCCESS: ${{ steps.app-preview.outcome == 'success' && steps.nextjs-preview.outcome == 'success' }}
           DEPLOY_SUCCESS: ${{ steps.deploy.outcome == 'success' && steps.deploy-nextjs.outcome == 'success' }}
-          COMMIT_URL: ${{ steps.versions.outputs.version-url }}
-          ALIAS_URL: ${{ steps.versions.outputs.alias-url }}
-          DEPLOY_URL: ${{ steps.deploy.outputs.deploy-url }}
+          COMMIT_URL: ${{ steps.app-preview.outputs.deployment-url }}
+          BRANCH_URL: ${{ steps.app-preview.outputs.preview-url }}
+          DEPLOY_URL: ${{ steps.deploy.outputs.url }}
         with:
           script: |
             const {
@@ -182,26 +171,22 @@ jobs:
               REPO,
               RUN_ID,
               HEAD_SHA,
-              VERSIONS_SUCCESS,
+              PREVIEWS_SUCCESS,
               DEPLOY_SUCCESS,
               COMMIT_URL,
-              ALIAS_URL,
+              BRANCH_URL,
               DEPLOY_URL,
             } = process.env;
-            const versionsSuccess = VERSIONS_SUCCESS === 'true';
+            const previewsSuccess = PREVIEWS_SUCCESS === 'true';
             const deploySuccess = DEPLOY_SUCCESS === 'true';
             const runUrl = `${SERVER_URL}/${REPO}/actions/runs/${RUN_ID}`;
-            const commitTarget = versionsSuccess && COMMIT_URL
+            const deployTarget = deploySuccess && DEPLOY_URL ? DEPLOY_URL : '';
+            const commitTarget = previewsSuccess && COMMIT_URL
               ? COMMIT_URL
-              : '';
-            const branchTarget = versionsSuccess && ALIAS_URL
-              ? ALIAS_URL
-              : deploySuccess && DEPLOY_URL
-                ? DEPLOY_URL
-                : '';
-            const commitState = commitTarget
-              ? 'success'
-              : 'failure';
+              : deployTarget;
+            const branchTarget = previewsSuccess && BRANCH_URL
+              ? BRANCH_URL
+              : deployTarget;
             const args = {
               owner: context.repo.owner,
               repo: context.repo.repo,
@@ -209,7 +194,7 @@ jobs:
             };
             await github.rest.repos.createCommitStatus({
               ...args,
-              state: commitState,
+              state: commitTarget ? 'success' : 'failure',
               target_url: commitTarget || runUrl,
               context: 'Preview (commit)',
             });

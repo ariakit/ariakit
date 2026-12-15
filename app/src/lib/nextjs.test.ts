@@ -44,60 +44,85 @@ test.each([
     expected: "http://localhost:4324/react/previews/counter-nextjs/",
   },
   {
-    name: "maps preview alias hosts to the Next.js alias host",
-    requestUrl:
-      "https://pr-123-ariakit-preview.ariakit.workers.dev/react/previews/",
-    path: "/react/previews/counter-nextjs/",
-    expected:
-      "https://pr-123-ariakit-nextjs.ariakit.workers.dev/react/previews/counter-nextjs/",
-  },
-  {
-    name: "maps preview alias hosts that look like the Worker name",
-    requestUrl:
-      "https://fix-ariakit-preview-ariakit-preview.ariakit.workers.dev/react/previews/",
+    name: "uses the origin of NEXTJS_URL for app Preview deployments",
+    requestUrl: "https://0b265ff1-pr-123.preview.ariakit.com/react/previews/",
     path: "/counter-nextjs",
-    expected:
-      "https://fix-ariakit-preview-ariakit-nextjs.ariakit.workers.dev/counter-nextjs",
+    env: { NEXTJS_URL: "https://5e6f7a8b-pr-123.nextjs.ariakit.com/ignored" },
+    expected: "https://5e6f7a8b-pr-123.nextjs.ariakit.com/counter-nextjs",
   },
   {
-    name: "preserves the request protocol for preview alias hosts",
+    name: "preserves the query with NEXTJS_URL",
     requestUrl:
-      "http://pr-123-ariakit-preview.ariakit.workers.dev/react/previews/",
-    path: "/react/previews/counter-nextjs/",
-    expected:
-      "http://pr-123-ariakit-nextjs.ariakit.workers.dev/react/previews/counter-nextjs/",
-  },
-  {
-    name: "keeps the account subdomain of preview alias hosts",
-    requestUrl: "https://pr-123-ariakit-preview.other.workers.dev/react/",
+      "https://pr-123.preview.ariakit.com/react/previews/counter-nextjs/?lang=fr",
     path: "/counter-nextjs",
-    expected: "https://pr-123-ariakit-nextjs.other.workers.dev/counter-nextjs",
+    env: { NEXTJS_URL: "https://pr-123.nextjs.ariakit.com/?lang=en" },
+    expected: "https://pr-123.nextjs.ariakit.com/counter-nextjs?lang=fr",
   },
   {
-    name: "maps the bare preview Worker host to the Next.js Worker host",
-    requestUrl: "https://ariakit-preview.ariakit.workers.dev/react/previews/",
+    name: "uses NEXTJS_URL on hosts other than preview subdomains",
+    requestUrl: "https://pr-123-ariakit-preview.ariakit.workers.dev/react/",
+    path: "/counter-nextjs",
+    env: { NEXTJS_URL: "https://0b265ff1-ariakit-nextjs.ariakit.workers.dev" },
+    expected:
+      "https://0b265ff1-ariakit-nextjs.ariakit.workers.dev/counter-nextjs",
+  },
+  {
+    name: "ignores NEXTJS_URL for localhost requests",
+    requestUrl: "http://localhost/react/previews/counter-nextjs/",
+    path: "/counter-nextjs",
+    env: { NEXTJS_PORT: "4325", NEXTJS_URL: "https://pr-1.nextjs.ariakit.com" },
+    expected: "http://localhost:4325/counter-nextjs",
+  },
+  {
+    name: "ignores a NEXTJS_URL that is not a URL",
+    requestUrl: "https://pr-123.preview.ariakit.com/react/previews/",
+    path: "/counter-nextjs",
+    env: { NEXTJS_URL: "not-a-url" },
+    expected: "https://pr-123.nextjs.ariakit.com/counter-nextjs",
+  },
+  {
+    name: "ignores a NEXTJS_URL that is not an HTTP URL",
+    requestUrl: "https://pr-123.preview.ariakit.com/react/previews/",
+    path: "/counter-nextjs",
+    env: { NEXTJS_URL: "javascript:alert(1)" },
+    expected: "https://pr-123.nextjs.ariakit.com/counter-nextjs",
+  },
+  {
+    name: "ignores an empty NEXTJS_URL",
+    requestUrl: "https://preview.ariakit.com/react/previews/",
+    path: "/counter-nextjs",
+    env: { NEXTJS_URL: "" },
+    expected: "https://nextjs.ariakit.com/counter-nextjs",
+  },
+  {
+    name: "maps preview subdomains to the Next.js Preview of the same name",
+    requestUrl: "https://pr-123.preview.ariakit.com/react/previews/",
     path: "/react/previews/counter-nextjs/",
     expected:
-      "https://ariakit-nextjs.ariakit.workers.dev/react/previews/counter-nextjs/",
+      "https://pr-123.nextjs.ariakit.com/react/previews/counter-nextjs/",
   },
   {
-    name: "preserves the request protocol for the bare preview Worker host",
-    requestUrl: "http://ariakit-preview.ariakit.workers.dev/react/previews/",
-    path: "/react/previews/counter-nextjs/",
-    expected:
-      "http://ariakit-nextjs.ariakit.workers.dev/react/previews/counter-nextjs/",
-  },
-  {
-    name: "maps preview version hosts to the Next.js Worker host",
+    name: "preserves the request protocol and query for preview subdomains",
     requestUrl:
-      "https://720173f5-ariakit-preview.ariakit.workers.dev/react/previews/",
-    path: "/react/previews/counter-nextjs/",
-    expected:
-      "https://ariakit-nextjs.ariakit.workers.dev/react/previews/counter-nextjs/",
+      "http://pr-123.preview.ariakit.com/react/previews/counter-nextjs/?lang=fr",
+    path: "/counter-nextjs",
+    expected: "http://pr-123.nextjs.ariakit.com/counter-nextjs?lang=fr",
   },
   {
-    name: "maps unknown workers.dev hosts to the production Next.js domain",
-    requestUrl: "https://ariakit-preview.workers.dev/react/previews/",
+    name: "maps the staging host to the production Next.js domain",
+    requestUrl: "https://preview.ariakit.com/react/previews/",
+    path: "/react/previews/counter-nextjs/",
+    expected: "https://nextjs.ariakit.com/react/previews/counter-nextjs/",
+  },
+  {
+    name: "maps nested preview subdomains to the production Next.js domain",
+    requestUrl: "https://a.pr-123.preview.ariakit.com/react/previews/",
+    path: "/counter-nextjs",
+    expected: "https://nextjs.ariakit.com/counter-nextjs",
+  },
+  {
+    name: "maps workers.dev hosts to the production Next.js domain",
+    requestUrl: "https://pr-123-ariakit-preview.ariakit.workers.dev/react/",
     path: "/counter-nextjs",
     expected: "https://nextjs.ariakit.com/counter-nextjs",
   },
@@ -151,10 +176,10 @@ test.each([
   },
   {
     name: "normalizes paths without a leading slash",
-    requestUrl: "https://ariakit-preview.ariakit.workers.dev/react/previews/",
+    requestUrl: "https://pr-123.preview.ariakit.com/react/previews/",
     path: "react/previews/counter-nextjs/",
     expected:
-      "https://ariakit-nextjs.ariakit.workers.dev/react/previews/counter-nextjs/",
+      "https://pr-123.nextjs.ariakit.com/react/previews/counter-nextjs/",
   },
   {
     name: "preserves shared filter state for localhost requests",
@@ -183,22 +208,6 @@ test.each([
     requestUrl: "https://ariakit.com/react/previews/menu-nextjs/nested/?tab=2",
     path: "/menu-nextjs/nested",
     expected: "https://nextjs.ariakit.com/menu-nextjs/nested?tab=2",
-  },
-  {
-    name: "preserves the query for preview alias hosts",
-    requestUrl:
-      "https://pr-123-ariakit-preview.ariakit.workers.dev/react/previews/counter-nextjs/?lang=fr",
-    path: "/counter-nextjs",
-    expected:
-      "https://pr-123-ariakit-nextjs.ariakit.workers.dev/counter-nextjs?lang=fr",
-  },
-  {
-    name: "preserves the query for the bare preview Worker host",
-    requestUrl:
-      "https://ariakit-preview.ariakit.workers.dev/react/previews/counter-nextjs/?lang=fr",
-    path: "/counter-nextjs",
-    expected:
-      "https://ariakit-nextjs.ariakit.workers.dev/counter-nextjs?lang=fr",
   },
   {
     name: "preserves the query for unknown hosts",

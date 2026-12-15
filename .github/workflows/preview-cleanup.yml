@@ -1,0 +1,60 @@
+name: preview-cleanup
+
+on:
+  # pull_request runs no workflow for a pull request with a merge conflict, so
+  # closing one would skip the cleanup. pull_request_target runs in the context
+  # of the base branch, and this workflow checks out and runs only that code.
+  pull_request_target:
+    types: [closed]
+
+permissions:
+  contents: read
+
+jobs:
+  delete:
+    name: Delete previews
+    # Fork pull requests get no secrets, so they never deploy previews.
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    environment:
+      name: Preview
+      # Reads the environment's secrets without a deployment record.
+      deployment: false
+    concurrency:
+      # Waits for a running preview deploy of the same branch.
+      group: deploy-preview-${{ github.head_ref }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Set up environment
+        uses: ./.github/workflows/setup
+        with:
+          filters: app
+
+      - name: Delete previews
+        working-directory: app
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CF_SEND_TELEMETRY: "false"
+          # Must match the name in deploy-preview.yml.
+          PREVIEW_NAME: pr-${{ github.event.pull_request.number }}
+        # `cf previews delete` works for any Worker, including the Next.js
+        # Worker that Wrangler deploys. A pull request that never deployed has
+        # no Preview, and the API answers with code 10025.
+        run: |
+          status=0
+          for worker in ariakit-preview ariakit-nextjs; do
+            if output=$(pnpm exec cf previews delete "$PREVIEW_NAME" --worker "$worker" --force 2>&1); then
+              echo "Deleted Preview $PREVIEW_NAME of $worker"
+            elif grep -q "\[10025\]" <<< "$output"; then
+              echo "$worker has no Preview named $PREVIEW_NAME"
+            else
+              printf '%s\n' "$output" >&2
+              status=1
+            fi
+          done
+          exit "$status"
