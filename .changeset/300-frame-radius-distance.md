@@ -2,7 +2,7 @@
 "@ariakit/tailwind": patch
 ---
 
-Nested `ak-frame` radius that scales with the parent radius
+`ak-frame` radius at each distance from the parent edge
 
 A nested `ak-frame` took the concentric radius up to `0.5rem` from the parent edge, went in a line to its declared radius at `1rem`, and kept its declared radius from there. These fixed distances did not fit each parent radius. A button with a `12px` radius at `1rem` from the edge of a card with the same radius was as round as the card, a larger concentric radius dropped to the declared radius in one step just before `1rem`, and a pill appeared within a fraction of a pixel past `0.5rem`.
 
@@ -23,3 +23,5 @@ The distances now scale with the parent radius, because the two corners read as 
 ```
 
 Add `ak-frame-force` to a nested frame to use its declared radius at each distance.
+
+An `ak-frame` element without a parent frame has no parent edge, so `ak-frame-m-*` and `-ak-frame-m-*` no longer change its radius or the radius of the frames inside it.
