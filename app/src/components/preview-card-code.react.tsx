@@ -8,7 +8,11 @@
  * SPDX-License-Identifier: UNLICENSED
  */
 import { useStoreState, useTabContext } from "@ariakit/react";
-import { Button } from "@ariakit/ui/components/button.ariakit.react";
+import {
+  Button,
+  ButtonLabel,
+  ButtonSlot,
+} from "@ariakit/ui/components/button.ariakit.react";
 import {
   CodeBlock,
   CodeBlockPanel,
@@ -31,7 +35,21 @@ import {
   queryOptions,
   useQuery,
 } from "@tanstack/react-query";
-import { useId, useState } from "react";
+import { cx } from "clava";
+import { CheckIcon, LinkIcon, XIcon } from "lucide-react";
+import type { RefObject } from "react";
+import {
+  memo,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
+import {
+  closeCodeSidebar,
+  getCodeMotion,
+} from "#app/lib/preview-code-sidebar.react.ts";
 import type { PreviewCodeFile } from "#app/lib/preview-code.ts";
 import { FileIcon } from "#app/recipes/code-block/file-icon.react.tsx";
 
@@ -39,6 +57,17 @@ import { FileIcon } from "#app/recipes/code-block/file-icon.react.tsx";
 // opposite direction of their default lighten, which the offset replaces. In
 // dark mode, they're darker. In light mode, they would be lighter.
 const codeLayer = { $lightnessOffset: -0.5 } as const;
+
+// In the code sidebar, the code reaches the edges of the cell, so it's square,
+// with its scroll area. The class squares only what paints, so the frames in
+// the code, such as the expand button, keep the corners that follow the panel.
+// A covering frame takes its corners from the frame around it, so a variant
+// can't do it.
+const squareCode = "rounded-none! [&>pre]:rounded-none!";
+
+// Collapsed code in the code sidebar shows at least this many lines. Beside a
+// taller preview, it shows as many as fit. The expand button shows the rest.
+const MIN_SIDEBAR_LINES = 16;
 
 // The cards of a page share the files that they loaded, and a file loads once
 // for the whole visit, as the client router keeps this module.
@@ -90,15 +119,20 @@ interface CodePanelProps {
 
 interface FailedPanelProps extends CodePanelProps {
   onRetry: () => void;
+  /** Whether the panel is in the code sidebar, where it's square. */
+  sidebar?: boolean;
 }
 
-function FailedPanel({ tabId, file, onRetry }: FailedPanelProps) {
+function FailedPanel({ tabId, file, onRetry, sidebar }: FailedPanelProps) {
   return (
     <TabPanel
       tabId={tabId}
       // The surface of the code, which joins the selected tab.
-      render={<TabPanels {...codeLayer} $frameEnd />}
-      className="flex flex-wrap items-center gap-3 text-sm"
+      render={<TabPanels {...(sidebar ? {} : codeLayer)} $frameEnd />}
+      className={cx(
+        "flex flex-wrap items-center gap-3 text-sm",
+        sidebar && squareCode,
+      )}
     >
       {/* An alert, so screen readers announce the failure when it shows. */}
       <span role="alert">Couldn't load {file.name}.</span>
@@ -224,3 +258,361 @@ export function PreviewCardCode({ title, files }: PreviewCardCodeProps) {
     </QueryClientProvider>
   );
 }
+
+/** Returns the first lines of highlighted code. */
+function getFirstLines(html: string, count: number) {
+  let index = -1;
+  for (let line = 0; line < count; line++) {
+    index = html.indexOf("\n", index + 1);
+    if (index === -1) return html;
+  }
+  return html.slice(0, index);
+}
+
+// A row without its code yet takes the height of the code, so the row doesn't
+// change when the code comes. The panels of a page measure the same height.
+const panelHeights = new WeakMap<Element, number>();
+
+function setPanelHeight(grid: HTMLElement, height: number) {
+  const current = panelHeights.get(grid) ?? 0;
+  if (Math.abs(height - current) < 0.5) return;
+  panelHeights.set(grid, height);
+  grid.style.setProperty("--code-panel-height", `${height}px`);
+}
+
+/**
+ * Returns how many lines collapsed code shows: as many as fit beside the
+ * preview card of the row, and at least `MIN_SIDEBAR_LINES`. The panel then
+ * ends with the card, and the code block takes the part of a line that remains.
+ * The card stretches to its row, which the panel can make taller, but the panel
+ * never shows more lines than fit in the card, so the two settle.
+ */
+function useFitLines(ref: RefObject<HTMLElement | null>, expanded: boolean) {
+  const [lines, setLines] = useState(MIN_SIDEBAR_LINES);
+
+  useLayoutEffect(() => {
+    const panel = ref.current;
+    if (!panel) return;
+    // Expanded code shows all lines, and keeps the fit for the next collapse.
+    if (expanded) return;
+    const row = panel.closest("section");
+    const card = row?.querySelector("[data-preview-card]");
+    const grid = row?.parentElement;
+    if (!card || !grid) return;
+    let waiting = false;
+    const update = () => {
+      // The code stays hidden under the fold while the sidebar closes. The
+      // attribute comes from the DOM, so hidden code reads no layout, which
+      // would lay out the page first.
+      if (!panel.closest("[data-code-open]")) return;
+      // The code can render before the sidebar opens, and shows in its motion.
+      // The lines fit once the motion ends, so the code doesn't render again
+      // during it, which would drop its frames.
+      const motion = getCodeMotion();
+      if (motion) {
+        if (waiting) return;
+        waiting = true;
+        void motion.finally(() => {
+          waiting = false;
+          update();
+        });
+        return;
+      }
+      const code = panel.querySelector<HTMLElement>(
+        ".ui-code-block-code:not([hidden])",
+      );
+      const scroll = code?.querySelector<HTMLElement>(":scope > pre");
+      if (!code || !scroll) return;
+      // Code with fewer lines shows all of them.
+      if (!code.querySelector(".ui-code-block-expand")) return;
+      const lineHeight = Number.parseFloat(getComputedStyle(scroll).lineHeight);
+      if (!lineHeight) return;
+      // The panel without the code, and the space around the lines that show.
+      // The code can take more height than its lines, so the space comes from
+      // its scroll area, which covers the padding of the code, but not its
+      // edges.
+      const getHeight = (element: Element) =>
+        element.getBoundingClientRect().height;
+      const chrome = getHeight(panel) - getHeight(code);
+      const { borderTopWidth, borderBottomWidth } = getComputedStyle(code);
+      const edges =
+        Number.parseFloat(borderTopWidth) +
+        Number.parseFloat(borderBottomWidth);
+      const space = getHeight(scroll) + edges - lines * lineHeight;
+      setPanelHeight(grid, chrome + space + MIN_SIDEBAR_LINES * lineHeight);
+      const fit = Math.floor((getHeight(card) - chrome - space) / lineHeight);
+      setLines(Math.max(MIN_SIDEBAR_LINES, fit));
+    };
+    update();
+    // A frame reports the height of its page after it loads, and the card
+    // resizes with the page.
+    const observer = new ResizeObserver(update);
+    observer.observe(card);
+    observer.observe(panel);
+    return () => observer.disconnect();
+  }, [ref, expanded, lines]);
+
+  return lines;
+}
+
+interface SidebarTabPanelProps extends CodePanelProps {
+  selected: boolean;
+  maxLines: number;
+  expanded: boolean;
+}
+
+// A panel loads its file when its tab is selected, as in the dialog.
+function SidebarTabPanel({
+  tabId,
+  file,
+  selected,
+  maxLines,
+  expanded,
+}: SidebarTabPanelProps) {
+  const tab = useTabContext();
+  const query = useQuery({ ...codeFileQuery(file.url), enabled: selected });
+  if (!selected) return <CodeBlockPanel tabId={tabId} />;
+  if (query.isError) {
+    const retry = () => {
+      tab?.move(tabId);
+      void query.refetch();
+    };
+    return <FailedPanel tabId={tabId} file={file} onRetry={retry} sidebar />;
+  }
+  const code = query.data;
+  // Collapsed code renders only the lines that show, and one more that keeps
+  // the expand button. Each line takes several elements to style, and a page
+  // has many files. The gutter fits the number of the last line of the file, so
+  // the code doesn't move when it expands.
+  const shownLines = expanded ? file.lines : Math.min(file.lines, maxLines + 1);
+  // The same panel shows empty lines and then the code, so the focus stays in
+  // the code when the file arrives. Empty lines keep the height of the code. A
+  // skeleton would show more, but each of its lines has several elements to
+  // style, and its shimmer styles them again on each frame.
+  return (
+    <>
+      {!code && (
+        <span role="status" className="sr-only">
+          {`Loading ${file.name}`}
+        </span>
+      )}
+      <CodeBlockPanel
+        tabId={tabId}
+        aria-busy={!code || undefined}
+        html={
+          code && (expanded ? code.html : getFirstLines(code.html, shownLines))
+        }
+        copy={code ? code.text : { value: "", disabled: true }}
+        $lineNumbers={file.lines}
+        className={squareCode}
+      >
+        {!code && "\n".repeat(shownLines - 1)}
+      </CodeBlockPanel>
+    </>
+  );
+}
+
+interface SidebarCodeProps {
+  files: PreviewCodeFile[];
+  maxLines: number;
+  expanded: boolean;
+  setExpanded: (expanded: boolean) => void;
+}
+
+// The file that the code of each example shows, by the URL of its first file.
+// The code of a row goes when the code sidebar closes, and opens again on this
+// file.
+const selectedFileNames = new Map<string, string>();
+
+/**
+ * Starts to load the file that the code of an example opens on in the code
+ * sidebar, before its row renders the code. Resolves once the file has loaded
+ * or failed.
+ */
+export async function prefetchSidebarCode(files: PreviewCodeFile[]) {
+  const [firstFile] = files;
+  if (!firstFile) return;
+  const name = selectedFileNames.get(firstFile.url);
+  const file = files.find((file) => file.name === name) ?? firstFile;
+  await queryClient.prefetchQuery(codeFileQuery(file.url));
+}
+
+function SidebarCode({
+  files,
+  maxLines,
+  expanded,
+  setExpanded,
+}: SidebarCodeProps) {
+  const baseId = useId();
+  const getTabId = (file: PreviewCodeFile) => `${baseId}-${file.name}`;
+  const firstFile = files[0];
+  const [selectedId, setSelectedId] = useState(() => {
+    const name = firstFile && selectedFileNames.get(firstFile.url);
+    const selected = files.find((file) => file.name === name) ?? firstFile;
+    return selected && getTabId(selected);
+  });
+  const selectedFile = files.find((file) => getTabId(file) === selectedId);
+  const selectFile = (id: string | null | undefined) => {
+    setSelectedId(id ?? undefined);
+    const selected = files.find((file) => getTabId(file) === id);
+    if (!firstFile) return;
+    if (!selected) return;
+    selectedFileNames.set(firstFile.url, selected.name);
+  };
+  return (
+    <CodeBlock
+      selectedId={selectedId}
+      setSelectedId={selectFile}
+      expanded={expanded}
+      setExpanded={setExpanded}
+      maxLines={maxLines}
+      // The block renders only the first lines of collapsed code, so it would
+      // count those. The button names the lines of the whole file.
+      expand={selectedFile && `Show all ${selectedFile.lines} lines`}
+      // The bar under expanded code is the collapse button. Its own padding
+      // makes the space above and below the label.
+      collapse={{
+        $lighten: false,
+        $border: false,
+        $rounded: "none",
+        $forceRounded: true,
+        $p: 3,
+        className: "w-full",
+      }}
+      $cover
+      $indent={3}
+      // The block takes the height that the panel leaves, so the code reaches
+      // the end of a row with a taller preview.
+      className="min-h-0 flex-1 [&>.ui-code-block-collapse]:pt-0"
+    >
+      <CodeBlockTabList aria-label="Files">
+        {files.map((file, index) => (
+          <CodeBlockTab
+            key={file.name}
+            id={getTabId(file)}
+            icon={file.icon && <FileIcon icon={file.icon} />}
+            separator={!!index}
+            // A pointer over the tab is a sign of intent, so the file can start
+            // to load before the click. See the dialog.
+            onPointerEnter={() => {
+              if (getTabId(file) === selectedId) return;
+              prefetchPreviewCodeFile(file);
+            }}
+          >
+            {file.name}
+          </CodeBlockTab>
+        ))}
+      </CodeBlockTabList>
+      {files.map((file) => (
+        <SidebarTabPanel
+          key={file.name}
+          tabId={getTabId(file)}
+          file={file}
+          selected={getTabId(file) === selectedId}
+          maxLines={maxLines}
+          expanded={expanded}
+        />
+      ))}
+    </CodeBlock>
+  );
+}
+
+interface CopyLinkButtonProps {
+  sectionId: string;
+}
+
+function CopyLinkButton({ sectionId }: CopyLinkButtonProps) {
+  const [copied, setCopied] = useState(false);
+
+  useEffect(() => {
+    if (!copied) return;
+    const timeout = setTimeout(() => setCopied(false), 2000);
+    return () => clearTimeout(timeout);
+  }, [copied]);
+
+  const copy = async () => {
+    const url = new URL(`#${sectionId}`, window.location.href);
+    try {
+      await navigator.clipboard.writeText(url.href);
+      setCopied(true);
+    } catch {
+      // The browser can deny the clipboard, and the button stays as it is.
+    }
+  };
+
+  return (
+    <Button $border $size="sm" onClick={copy}>
+      <ButtonSlot>{copied ? <CheckIcon /> : <LinkIcon />}</ButtonSlot>
+      <ButtonLabel>{copied ? "Copied link" : "Copy link"}</ButtonLabel>
+    </Button>
+  );
+}
+
+export interface PreviewCardCodePanelProps {
+  /** The id of the row of the card, which the link to the example targets. */
+  sectionId: string;
+  /** The title of the preview. */
+  title: string;
+  files: PreviewCodeFile[];
+}
+
+/**
+ * The code of a gallery tile in its row of the code sidebar, with the source
+ * files of its preview in file tabs. The card renders it in the cell of its
+ * row. Each file loads from its partial page when its tab is selected.
+ */
+export const PreviewCardCodePanel = memo(function PreviewCardCodePanel({
+  sectionId,
+  title,
+  files,
+}: PreviewCardCodePanelProps) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [expanded, setExpanded] = useState(false);
+  const maxLines = useFitLines(ref, expanded);
+  return (
+    <QueryClientProvider client={queryClient}>
+      {/* The panel fills its cell, without the edge of the cell. Its width
+          doesn't depend on the cell, so code that renders before the sidebar
+          opens keeps its layout when it opens. The code block covers the
+          sides and the bottom of the padding. Like other panels, it has the
+          corners that the frames in it follow, such as the tabs and the
+          buttons of the code block. The panel paints nothing, so its own
+          corners don't show. The cell around it is square, so it keeps its
+          own corners. */}
+      <Frame
+        ref={ref}
+        $p={3}
+        $rounded="xl"
+        $forceRounded
+        $orientation="vertical"
+        className="flex w-[calc(var(--code-width)-1px)] flex-none flex-col gap-3 pt-0!"
+      >
+        {/* The row shares the height of the top bar of the card, so the two
+            read as one line across the row. */}
+        <div className="flex h-(--tile-bar-height) items-center gap-2">
+          <span className="min-w-0 flex-1 truncate font-medium">{title}</span>
+          {/* Where the sidebar covers the page, it covers the Get code button
+              of the card, and a phone has no Escape key. */}
+          <Button
+            aria-label="Close code"
+            onClick={() => closeCodeSidebar(ref.current?.closest("section"))}
+            className="@min-[80rem]/shell:hidden"
+          >
+            <ButtonSlot>
+              <XIcon />
+            </ButtonSlot>
+          </Button>
+        </div>
+        <div className="-mt-2 flex flex-wrap gap-2 text-sm">
+          <CopyLinkButton sectionId={sectionId} />
+        </div>
+        <SidebarCode
+          files={files}
+          maxLines={maxLines}
+          expanded={expanded}
+          setExpanded={setExpanded}
+        />
+      </Frame>
+    </QueryClientProvider>
+  );
+});

@@ -14,6 +14,8 @@ import {
   ButtonLabel,
   ButtonSlot,
 } from "@ariakit/ui/components/button.ariakit.react";
+import { Frame } from "@ariakit/ui/components/frame.ariakit.react";
+import { Kbd } from "@ariakit/ui/components/kbd.ariakit.react";
 import { Nav, NavLink } from "@ariakit/ui/components/nav.ariakit.react";
 import {
   Shell,
@@ -57,11 +59,13 @@ import { compareNavigationOrder, getGuideDetail } from "#app/lib/content.ts";
 import { getEntryExamples } from "#app/lib/gallery.ts";
 import { getGalleryTiles } from "#app/lib/gallery-tiles.ts";
 import { STYLE_GROUPS, STYLES_PATH, getStylePages } from "#app/lib/styles.ts";
+import { frameworks } from "#app/lib/framework.ts";
 import { serializeStructuredData } from "#app/lib/trail.ts";
 import {
   APP_DRAWER_ID,
   APP_NAVIGATION_ID,
   APP_TOC_DATA_ID,
+  APP_TOC_ID,
   APP_TOP_ID,
   getGalleryIds,
   getLinkPathname,
@@ -70,7 +74,7 @@ import {
 } from "#app/lib/app.ts";
 import { getCollection } from "astro:content";
 import { ClientRouter } from "astro:transitions";
-import { Menu, PanelLeft, SwatchBook, X } from "lucide-react";
+import { CodeIcon, Menu, PanelLeft, SwatchBook, X } from "lucide-react";
 
 type Section = "components" | "recipes" | "styles";
 // The sections whose pages come from a collection with frameworks.
@@ -131,6 +135,17 @@ Astro.locals.galleryTiles = galleryTiles;
 // beside it.
 const tileGallery = galleryTiles.size > 0;
 const GalleryBand = tileGallery ? ShellFull : ShellWide;
+// The "Get code" button of a tile opens the code sidebar beside the gallery.
+// See preview-code-sidebar.react.ts.
+const codeSidebar = tileGallery;
+const framework = Astro.locals.framework;
+const codeSummary = [
+  title,
+  `${examples.length} ${examples.length === 1 ? "example" : "examples"}`,
+  framework && frameworks[framework].label,
+]
+  .filter(Boolean)
+  .join(" · ");
 const exampleHeadings = examples.flatMap((example) => {
   const slug = exampleIds.get(example.previewId);
   if (!slug) return [];
@@ -602,6 +617,7 @@ const hasSidebar = sidebar && navigation.length > 0;
         {
           tocHeadings.length > 0 && (
             <ShellSidebar
+              id={APP_TOC_ID}
               $side="end"
               $from="body"
               $show="6xl"
@@ -644,8 +660,64 @@ const hasSidebar = sidebar && navigation.length > 0;
           $size={size}
           $p="var(--app-gutter)"
           $maxWidth={maxWidth}
-          className="[--app-gutter:0.875rem] @3xl/shell:[--app-gutter:1.75rem]"
+          data-code-sidebar={codeSidebar || undefined}
+          className={[
+            "[--app-gutter:0.875rem] @3xl/shell:[--app-gutter:1.75rem]",
+            // The code sidebar fits 80 columns of code with line numbers, and
+            // the padding of its panels. A narrow screen gives it all of main.
+            codeSidebar && "[--code-width:min(49.5rem,100vw)]",
+          ]
+            .filter(Boolean)
+            .join(" ")}
         >
+          {
+            codeSidebar && (
+              // The surface of the code sidebar, under the rows of the gallery,
+              // with the header of the sidebar beside the intro. It renders
+              // without hydration. The code sidebar script wires its close
+              // button. See code-sidebar.css.
+              <Frame
+                data-code-rail
+                $p="none"
+                $darken={0.25}
+                className="rounded-none!"
+              >
+                <div
+                  data-code-rail-content
+                  class="grid content-start gap-2 px-3 pt-2 text-sm"
+                >
+                  <div class="flex items-center gap-3">
+                    <Frame
+                      aria-hidden
+                      $p={1.5}
+                      $border
+                      $rounded="lg"
+                      className="flex-none [&>svg]:size-4"
+                    >
+                      <CodeIcon />
+                    </Frame>
+                    <div class="grid min-w-0 flex-1">
+                      <span class="truncate text-base font-medium">Code</span>
+                      <span class="truncate ak-ink-60">{codeSummary}</span>
+                    </div>
+                    <Kbd className="text-xs pointer-coarse:hidden">Esc</Kbd>
+                    <Button
+                      tabIndex={0}
+                      aria-label="Close code"
+                      data-code-sidebar-close
+                    >
+                      <ButtonSlot>
+                        <X />
+                      </ButtonSlot>
+                    </Button>
+                  </div>
+                  <p class="max-w-[60ch] text-pretty ak-ink-70">
+                    Each example shows its code beside it as you scroll.
+                  </p>
+                </div>
+              </Frame>
+            )
+          }
           {/* Page content renders as direct grid items, so preview cards can
               use main bands. */}
           {
@@ -668,6 +740,7 @@ const hasSidebar = sidebar && navigation.length > 0;
               examples.length > 0 ? (
                 <GalleryBand
                   data-tile-band={tileGallery || undefined}
+                  data-code-gallery={codeSidebar || undefined}
                   className="relative gap-y-[1.75rem]"
                 >
                   <h2 id={examplesId} class="sr-only -top-4">

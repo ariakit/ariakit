@@ -20,6 +20,7 @@ import {
 } from "../react-utils/landmark.react.ts";
 import type { NavBarRangeStore } from "../react-utils/use-nav-bar-range.react.ts";
 import {
+  isViewTransitionAnimation,
   isVisibilityTransition,
   NavBarRangeContext,
   useNavBarRange,
@@ -676,6 +677,7 @@ function useTocSpy({ rootRef, barRange, onCurrentChange }: UseTocSpyParams) {
       const { target } = event;
       if (target === root) return;
       if (isVisibilityTransition(event)) return;
+      if (isViewTransitionAnimation(event)) return;
       // Event targets can come from another realm, which this check allows.
       if (!isNode(target)) return;
       if (!target.contains(root)) return;

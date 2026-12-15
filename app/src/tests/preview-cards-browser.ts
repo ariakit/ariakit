@@ -90,20 +90,18 @@ test("combobox preview cards work in their iframes", async ({ page, q }) => {
     await expect(preview.option()).toHaveCount(0);
   }
 
+  // The code of a gallery tile shows in its row of the code sidebar.
   const card = query(q.region("Combobox Group"));
   const getCode = card.button("Get code");
   await getCode.click();
-  await expect(getCode).toHaveAttribute("aria-expanded", "true");
-  const dialog = q.dialog("Combobox Group");
+  await expect(getCode).toHaveAttribute("aria-pressed", "true");
+  const panel = card.tabpanel("index.tsx");
   // The panel is busy until its file shows. Before that, Firefox renders the
-  // dialog in a long task and the highlighted lines in another, which a slow
+  // code in a long task and the highlighted lines in another, which a slow
   // runner can stretch past the assertion timeout, so the wait uses the test
   // budget, like the frame waits in the helpers.
-  await query(dialog)
-    .tabpanel("index.tsx")
-    .and(page.locator(":not([aria-busy])"))
-    .waitFor();
-  await expect(dialog).toContainText("export default function Example");
+  await panel.and(page.locator(":not([aria-busy])")).waitFor();
+  await expect(panel).toContainText("export default function Example");
 });
 
 test("preview card frames do not scroll or take focus until activated", async ({
@@ -471,23 +469,22 @@ test("preview cards show the popup of their example open", async ({
     comboboxBox.y + comboboxBox.height,
   );
 
-  // Interactions on the docs page do not close the popup in the frame.
+  // Interactions on the docs page do not close the popup in the frame. The code
+  // sidebar opens beside the card, and its frame gets narrower.
   const getCode = query(q.region("Combobox Group")).button("Get code");
   await getCode.click();
-  await expect(getCode).toHaveAttribute("aria-expanded", "true");
+  await expect(getCode).toHaveAttribute("aria-pressed", "true");
   // The popup would close in the render that follows the click, which the
-  // expanded button above does not wait for. The popup stays visible while it
+  // pressed button above does not wait for. The popup stays visible while it
   // animates out, so the combobox state tells whether it closed.
   await flushFrames(page);
   expect(await combobox.getAttribute("aria-expanded")).toBe("true");
-  // The code opens in a modal dialog, which covers the frame until it closes.
-  // The dialog mounts when its module loads, after the button expands. It
-  // listens for Escape from an effect that runs before it moves focus to its
-  // dismiss button, so an Escape key press after that focus closes it.
-  const dialog = q.dialog("Combobox Group");
-  await expect(query(dialog).button("Dismiss popup")).toBeFocused();
+  // Escape on the docs page closes the sidebar, and the frame doesn't get it.
   await page.keyboard.press("Escape");
-  await expect(dialog).not.toBeVisible();
+  await expect(getCode).toHaveAttribute("aria-pressed", "false");
+  // The popup would close in the render that follows the layout change, as
+  // above.
+  await flushFrames(page);
   expect(await combobox.getAttribute("aria-expanded")).toBe("true");
 
   // A click in the frame below the example is outside the popup and closes it.
@@ -669,9 +666,10 @@ test("gallery tiles fill their row and scroll with it", async ({ page, q }) => {
   await page.setViewportSize({ width: 1440, height: 700 });
   await gotoAndSettle(page, "/react/recipes/skeleton/");
   // Each tile region stretches to its grid row, and the card inside it fills
-  // the tile.
+  // the tile. The card comes before the cell of the code of the tile.
   const getRow = (title: string) => q.region(title, { exact: true });
-  const getCard = (title: string) => getRow(title).locator(":scope > *");
+  const getCard = (title: string) =>
+    getRow(title).locator(":scope > :first-child");
   const getRect = (locator: Locator) =>
     locator.evaluate((element) => {
       const { top, bottom, width, height } = element.getBoundingClientRect();

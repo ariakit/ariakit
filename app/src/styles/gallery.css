@@ -80,6 +80,12 @@
 
   & > section {
     grid-column: span var(--tile-span, 1);
+    /* The tiles drop the band gutters, so the band needs no subgrid. Safari
+       places a tile in only the first column of a subgrid that spans the
+       columns. The rule outranks the subgrid of the band without !important,
+       so the code sidebar can lay out a row in its own columns. See
+       code-sidebar.css. */
+    grid-template-columns: minmax(0, 1fr);
     min-width: 0;
     background-color: var(--ak-layer);
     /* A link to a tile scrolls its top line onto the line under the header. */

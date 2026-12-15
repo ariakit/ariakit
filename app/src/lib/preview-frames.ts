@@ -173,6 +173,17 @@ export function setupPreviewFrames() {
     requestAnimationFrame(() => {
       requestAnimationFrame(() => {
         if (settleId !== state.settleId) return;
+        // A view transition shows pictures of the page while it runs, and a
+        // frame that took its size would lay out its page on the frames of the
+        // motion. The frame waits until the transition ends.
+        const transition = document.activeViewTransition;
+        if (transition) {
+          void transition.finished.finally(() => {
+            if (settleId !== state.settleId) return;
+            settle(state);
+          });
+          return;
+        }
         state.settling = false;
         if (canFollow(state) && state.frameWidth !== state.viewportWidth) {
           postToFrame(state.iframe, {

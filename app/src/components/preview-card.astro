@@ -166,6 +166,7 @@ const files = Object.entries(source.files).map(([name, file]) => ({
   }
   <Frame
     $p="var(--app-gutter)"
+    data-tile-card={tile ? "" : undefined}
     className="grid grid-cols-1 py-0! [.ui-prose>.ui-shell-wide>&]:px-0! [.preview-grid>.ui-shell-wide>&]:px-0!"
   >
     {
@@ -209,4 +210,16 @@ const files = Object.entries(source.files).map(([name, file]) => ({
     </PreviewCard>
     {inline && <script is:inline set:html={inlineWidthScript} />}
   </Frame>
+  {
+    /* The cell of the code of the tile, in the code sidebar of the page. The
+      card renders the code in it. See code-sidebar.css. */
+    tile && (
+      <Frame
+        data-code-cell
+        $p="none"
+        $darken={0.25}
+        className="rounded-none!"
+      />
+    )
+  }
 </ShellWide>

@@ -651,9 +651,10 @@ test("inline preview cards keep their examples in place when heights change", as
     }
   };
   // The region stretches to its row, and the card in it can grow to the row.
-  // The element is in the example, so it moves with the example.
+  // The element is in the example, so it moves with the example. The card comes
+  // before the cell of the code of the tile.
   const measure = async (article: Locator, element: Locator) => {
-    const card = await article.locator(":scope > *").boundingBox();
+    const card = await article.locator(":scope > :first-child").boundingBox();
     const box = await element.boundingBox();
     if (!card || !box) throw new Error("The card or the element has no box");
     return { card: card.height, height: box.height, offset: box.y - card.y };

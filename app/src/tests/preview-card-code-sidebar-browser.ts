@@ -1,0 +1,250 @@
+import { query } from "@ariakit/test/playwright";
+import type { Locator } from "@playwright/test";
+import { expect } from "@playwright/test";
+import { test } from "#app/test-utils/fixtures.ts";
+import { gotoAndSettle } from "#app/test-utils/preview.ts";
+
+// The sidebar lays out beside the content of main from 80rem.
+test.use({ viewport: { width: 1512, height: 900 } });
+
+// A card hydrates as it comes near the viewport, and a click before then does
+// nothing. Astro removes the ssr attribute of the island once it hydrates.
+async function waitForCardHydration(card: Locator) {
+  await card.scrollIntoViewIfNeeded();
+  await expect(card.locator("astro-island").first()).not.toHaveAttribute("ssr");
+}
+
+async function getTop(locator: Locator) {
+  const box = await locator.boundingBox();
+  if (!box) throw new Error("The element has no box");
+  return box.y;
+}
+
+// A tile can have a height in half pixels, and the page scrolls in whole
+// pixels, so a row that stays in place can move by less than a pixel.
+async function getDistance(locator: Locator, top: number) {
+  return Math.abs((await getTop(locator)) - top);
+}
+
+test("the code sidebar shows the code of each example beside it", async ({
+  page,
+  q,
+}) => {
+  await gotoAndSettle(page, "/react/recipes/navigation/");
+  const card = q.region("Progress Tracking");
+  await waitForCardHydration(card);
+  const top = await getTop(card);
+  const row = query(card);
+  const getCode = row.button("Get code");
+  await getCode.click();
+  await expect(getCode).toHaveAttribute("aria-pressed", "true");
+
+  // The site navigation and the table of contents hide while the code shows.
+  await expect(q.navigation("Site")).not.toBeVisible();
+  await expect(q.navigation("On this page")).not.toBeVisible();
+  await expect(q.button("Toggle navigation")).toHaveAttribute(
+    "aria-expanded",
+    "false",
+  );
+
+  // The card stays at its place on the screen, and its code is beside it in its
+  // row.
+  const tabs = row.tablist("Files");
+  await expect(row.tab("index.tsx")).toHaveAttribute("aria-selected", "true");
+  await expect.poll(() => getDistance(card, top)).toBeLessThanOrEqual(1);
+  const cardBox = await row.heading("Progress Tracking").boundingBox();
+  const tabsBox = await tabs.boundingBox();
+  const rowBox = await card.boundingBox();
+  expect(cardBox).not.toBeNull();
+  expect(tabsBox).not.toBeNull();
+  expect(rowBox).not.toBeNull();
+  if (!cardBox || !tabsBox || !rowBox) return;
+  expect(tabsBox.x).toBeGreaterThan(cardBox.x + cardBox.width);
+  expect(tabsBox.y).toBeGreaterThan(rowBox.y);
+  expect(tabsBox.y + tabsBox.height).toBeLessThan(rowBox.y + rowBox.height);
+
+  // The rows that come near the screen get their code too.
+  const lastCard = q.region("Compact Rows");
+  await lastCard.scrollIntoViewIfNeeded();
+  await expect(query(lastCard).tab("index.tsx")).toBeVisible();
+
+  // Escape closes the sidebar, and the card is back at its place on the screen.
+  await card.scrollIntoViewIfNeeded();
+  const openTop = await getTop(card);
+  await page.keyboard.press("Escape");
+  await expect(getCode).toHaveAttribute("aria-pressed", "false");
+  await expect(row.tab("index.tsx")).not.toBeVisible();
+  await expect(q.navigation("Site")).toBeVisible();
+  await expect(q.navigation("On this page")).toBeVisible();
+  await expect.poll(() => getDistance(card, openTop)).toBeLessThanOrEqual(1);
+});
+
+test("a card keeps its height and sticks beside its expanded code", async ({
+  page,
+  q,
+}) => {
+  await gotoAndSettle(page, "/react/recipes/code-block/");
+  const card = q.region("File Tabs");
+  await waitForCardHydration(card);
+  const row = query(card);
+  await row.button("Get code").click();
+  // The card is the window of the example, with its bar, in the row.
+  const previewCard = card.locator("[data-preview-card]");
+  const getHeight = async (locator: Locator) =>
+    (await locator.boundingBox())?.height ?? 0;
+  // The code renders after the sidebar opens, and fills the height of the card.
+  await row.button(/^Show all \d+ lines$/).click();
+  await expect(row.button("Show fewer lines")).toBeVisible();
+  const height = await getHeight(previewCard);
+  expect(await getHeight(card)).toBeGreaterThan(height + 200);
+
+  // The row scrolls up past the header, and the card stays below the header
+  // while the code scrolls past.
+  const header = page.locator(".ui-shell-header");
+  const headerBottom = await header.evaluate(
+    (element) => element.getBoundingClientRect().bottom,
+  );
+  await card.evaluate((element, headerBottom) => {
+    const { top } = element.getBoundingClientRect();
+    window.scrollBy({ top: top - headerBottom + 200, behavior: "instant" });
+  }, headerBottom);
+  await expect
+    .poll(async () => Math.abs((await getTop(previewCard)) - headerBottom))
+    .toBeLessThanOrEqual(1);
+  expect(await getTop(card)).toBeLessThan(headerBottom - 150);
+  expect(await getHeight(previewCard)).toBeCloseTo(height, 0);
+});
+
+test("the site navigation closes the code sidebar", async ({ page, q }) => {
+  await gotoAndSettle(page, "/react/recipes/navigation/");
+  const card = q.region("Progress Tracking");
+  await waitForCardHydration(card);
+  const getCode = query(card).button("Get code");
+  await getCode.click();
+  await expect(getCode).toHaveAttribute("aria-pressed", "true");
+  await q.button("Toggle navigation").click();
+  await expect(getCode).toHaveAttribute("aria-pressed", "false");
+  await expect(q.navigation("Site")).toBeVisible();
+  await expect(q.button("Toggle navigation")).toHaveAttribute(
+    "aria-expanded",
+    "true",
+  );
+});
+
+test("the code sidebar starts closed on the next page", async ({ page, q }) => {
+  await gotoAndSettle(page, "/react/recipes/navigation/");
+  const card = q.region("Progress Tracking");
+  await waitForCardHydration(card);
+  await query(card).button("Get code").click();
+  await expect(q.navigation("Site")).not.toBeVisible();
+  // The client router loads the next page, where the code is closed and the
+  // site navigation shows. The code opens there too.
+  await query(q.navigation("Footer")).link("Components").click();
+  await expect(page).toHaveURL(/\/react\/components\//);
+  await expect(q.navigation("Site")).toBeVisible();
+  const nextCard = q
+    .region()
+    .filter({ has: q.button("Get code") })
+    .first();
+  await waitForCardHydration(nextCard);
+  const getCode = query(nextCard).button("Get code");
+  await expect(getCode).toHaveAttribute("aria-pressed", "false");
+  await getCode.click();
+  await expect(getCode).toHaveAttribute("aria-pressed", "true");
+  await expect(q.navigation("Site")).not.toBeVisible();
+});
+
+test("Escape closes a popup of an example and keeps the code sidebar open", async ({
+  page,
+  q,
+}) => {
+  await gotoAndSettle(page, "/react/recipes/breadcrumb/");
+  const card = q.region("Whole-Step Select for Switching Neighbors");
+  await waitForCardHydration(card);
+  const row = query(card);
+  const getCode = row.button("Get code");
+  await getCode.click();
+  await expect(getCode).toHaveAttribute("aria-pressed", "true");
+  // The select of the example handles Escape, so the sidebar doesn't close.
+  await row.combobox("Switch section").click();
+  await expect(q.listbox()).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(q.listbox()).not.toBeVisible();
+  await expect(getCode).toHaveAttribute("aria-pressed", "true");
+  await expect(q.navigation("Site")).not.toBeVisible();
+});
+
+test("the code sidebar moves the focus in the code of a row to the button of that row", async ({
+  page,
+  q,
+}) => {
+  await gotoAndSettle(page, "/react/recipes/navigation/");
+  const card = q.region("Progress Tracking");
+  await waitForCardHydration(card);
+  await query(card).button("Get code").click();
+  // The focus is in the code of the next row, not the row that opened it.
+  const nextRow = query(q.region("Shortcut Hints"));
+  await nextRow.tab("index.tsx").click();
+  await expect(nextRow.tab("index.tsx")).toBeFocused();
+  await page.keyboard.press("Escape");
+  const getCode = nextRow.button("Get code");
+  await expect(getCode).toHaveAttribute("aria-pressed", "false");
+  await expect(getCode).toBeFocused();
+});
+
+test("the close button of the code sidebar closes it", async ({ page, q }) => {
+  await gotoAndSettle(page, "/react/recipes/navigation/");
+  const card = q.region("Progress Tracking");
+  await waitForCardHydration(card);
+  const getCode = query(card).button("Get code");
+  await getCode.click();
+  await expect(getCode).toHaveAttribute("aria-pressed", "true");
+  // The close button of each row only shows where the sidebar covers the page.
+  await q.button("Close code").click();
+  await expect(getCode).toHaveAttribute("aria-pressed", "false");
+  await expect(q.navigation("Site")).toBeVisible();
+});
+
+test("the close button of a row closes the code sidebar on a phone", async ({
+  page,
+  q,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await gotoAndSettle(page, "/react/recipes/navigation/");
+  const card = q.region("Progress Tracking");
+  await waitForCardHydration(card);
+  const row = query(card);
+  const getCode = row.button("Get code");
+  await getCode.click();
+  await expect(getCode).toHaveAttribute("aria-pressed", "true");
+  // The sidebar covers the card with its button, and a phone has no Escape key.
+  await row.button("Close code").click();
+  await expect(getCode).toHaveAttribute("aria-pressed", "false");
+  await expect(getCode).toBeFocused();
+});
+
+test("the code sidebar keeps the row in view in place when the code with the focus is off the screen", async ({
+  page,
+  q,
+}) => {
+  await gotoAndSettle(page, "/react/recipes/navigation/");
+  const card = q.region("Progress Tracking");
+  await waitForCardHydration(card);
+  await query(card).button("Get code").click();
+  // The focus stays in the code of the last row while the page scrolls to a row
+  // far from it and from the row that opened the sidebar.
+  const lastCard = q.region("Compact Rows");
+  const lastRow = query(lastCard);
+  // A row gets its code once it comes near the screen.
+  await lastCard.scrollIntoViewIfNeeded();
+  await lastRow.tab("index.tsx").click();
+  await expect(lastRow.tab("index.tsx")).toBeFocused();
+  const otherCard = q.region("Avatar Links");
+  await otherCard.evaluate((element) => element.scrollIntoView());
+  const top = await getTop(otherCard);
+  await page.keyboard.press("Escape");
+  const getCode = lastRow.button("Get code");
+  await expect(getCode).toHaveAttribute("aria-pressed", "false");
+  await expect(getCode).toBeFocused();
+  await expect.poll(() => getDistance(otherCard, top)).toBeLessThanOrEqual(1);
+});
