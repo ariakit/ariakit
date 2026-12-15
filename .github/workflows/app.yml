@@ -25,6 +25,11 @@ jobs:
           filters: app...
 
       - name: Build app
+        env:
+          # `cf previews deploy` accepts only Preview Build Output, and
+          # `cf deploy` refuses it. Pull requests deploy Workers Previews, and
+          # main deploys the staging Worker.
+          CLOUDFLARE_PREVIEW_BUILD: ${{ github.event_name == 'pull_request' && 'true' || 'false' }}
         run: pnpm -F app run build --mode preview
 
       - name: Upload app artifact

@@ -37,6 +37,7 @@ export default {
         path: `/${nextjsExampleId}`,
         env: {
           NEXTJS_PORT: env.NEXTJS_PORT ?? getDevNextjsPort(),
+          NEXTJS_URL: env.NEXTJS_URL,
         },
       });
       return Response.redirect(nextjsUrl, 307);

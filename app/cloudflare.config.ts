@@ -20,14 +20,22 @@ const sharedWorkerConfig = {
 
 // The mode is the Vite mode: `astro build --mode preview` selects the preview
 // Worker, and `astro dev` (development) and `astro build` (production) select
-// the production Worker.
-export default defineConfig(({ mode }) => {
-  if (mode === "preview") {
+// the production Worker. Pull request builds also set CLOUDFLARE_PREVIEW_BUILD,
+// which makes `isPreview` true, so `cf previews deploy` uploads them as Workers
+// Previews of the preview Worker.
+export default defineConfig(({ mode, isPreview }) => {
+  if (mode === "preview" || isPreview) {
     return {
       worker: {
         ...sharedWorkerConfig,
         name: "ariakit-preview",
-        previewUrls: true,
+        // The custom domain is managed in the dashboard, because listing it in
+        // `domains` would make `cf deploy` replace the domain list and local
+        // previews infer their origin from it. preview.ariakit.com also serves
+        // Workers Previews on pr-<number>.preview.ariakit.com, and Cloudflare
+        // Access protects every host of this Worker.
+        workersDev: false,
+        previewUrls: false,
         env: {
           SESSION: bindings.kv({ id: "77a040b4f42e4f2f984fb81b9d7866af" }),
           ASSETS: bindings.assets(),

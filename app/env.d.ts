@@ -46,6 +46,11 @@ declare interface ImportMetaEnv {
   readonly STRIPE_SECRET_KEY?: string;
   readonly STRIPE_WEBHOOK_SECRET?: string;
   readonly NEXTJS_PORT?: string;
+  /**
+   * The Next.js deployment that a Workers Preview of the app redirects Next.js
+   * previews to. The preview deploy workflow sets it as a Preview secret.
+   */
+  readonly NEXTJS_URL?: string;
 }
 
 declare interface ImportMeta {

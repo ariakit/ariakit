@@ -2,7 +2,12 @@
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "ariakit-nextjs",
   "main": ".open-next/worker.js",
-  "preview_urls": true,
+  // The custom domains are managed in the dashboard. Listing them in routes
+  // would make local dev serve request.url on nextjs.ariakit.com. The
+  // nextjs.ariakit.com domain also serves Workers Previews on
+  // pr-<number>.nextjs.ariakit.com.
+  "workers_dev": false,
+  "preview_urls": false,
   "compatibility_date": "2026-03-27",
   "compatibility_flags": ["nodejs_compat"],
   "placement": {
@@ -26,4 +31,13 @@
       "preview_bucket_name": "ariakit-nextjs-cache-preview",
     },
   ],
+  // Workers Previews do not inherit the bindings above.
+  "previews": {
+    "r2_buckets": [
+      {
+        "binding": "NEXT_INC_CACHE_R2_BUCKET",
+        "bucket_name": "ariakit-nextjs-cache-preview",
+      },
+    ],
+  },
 }
