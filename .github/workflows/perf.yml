@@ -144,22 +144,11 @@ jobs:
             if (!run) {
               core.notice(
                 `No successful push CI run found for baseline commit ${baselineSha}. ` +
-                  'Building base artifacts in this job.',
+                  'Building the base Next.js app in this job.',
               );
               return;
             }
             core.setOutput('run-id', String(run.id));
-
-      - name: Download base app artifact
-        id: base-artifact
-        if: steps.find-base-artifact.outputs.run-id != ''
-        continue-on-error: true
-        uses: actions/download-artifact@v8
-        with:
-          name: app-build
-          path: app/.cloudflare/output/v1
-          github-token: ${{ github.token }}
-          run-id: ${{ steps.find-base-artifact.outputs.run-id }}
 
       - name: Download base Next.js artifact
         id: base-nextjs-artifact
@@ -172,61 +161,24 @@ jobs:
           github-token: ${{ github.token }}
           run-id: ${{ steps.find-base-artifact.outputs.run-id }}
 
-      - name: Check base app source maps
-        id: base-source-maps
-        if: steps.base-artifact.outcome == 'success'
-        run: |
-          shopt -s nullglob
-          maps=(app/.cloudflare/output/v1/workers/default/assets/_astro/*.js.map)
-          if [ ${#maps[@]} -gt 0 ]; then
-            echo "missing=false" >> "$GITHUB_OUTPUT"
-          elif grep -q "PERF_SOURCE_MAP" app/astro.config.ts; then
-            # app.yml artifacts intentionally omit source maps so ordinary app
-            # artifacts stay smaller. Perf rebuilds only the base app artifact
-            # when source maps are needed for readable script profiles.
-            echo "::notice::Base app artifact has no client source maps. Building the base app artifact in this job."
-            echo "missing=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "::notice::Base app artifact has no client source maps, and this base commit cannot enable them yet."
-            echo "missing=false" >> "$GITHUB_OUTPUT"
-          fi
-
-      - name: Set baseline rebuild flags
-        id: baseline-rebuild
-        run: |
-          rebuild_app=false
-          rebuild_nextjs=false
-          if [ "${{ steps.base-artifact.outcome }}" != "success" ] || [ "${{ steps.base-source-maps.outputs.missing }}" = "true" ]; then
-            rebuild_app=true
-          fi
-          if [ "${{ steps.base-nextjs-artifact.outcome }}" != "success" ]; then
-            rebuild_nextjs=true
-          fi
-          echo "app=$rebuild_app" >> "$GITHUB_OUTPUT"
-          echo "nextjs=$rebuild_nextjs" >> "$GITHUB_OUTPUT"
-
-      - name: Clean base app artifact
-        if: steps.baseline-rebuild.outputs.app == 'true'
-        run: rm -rf app/.cloudflare/output
-
       - name: Clean base Next.js artifact
-        if: steps.baseline-rebuild.outputs.nextjs == 'true'
+        if: steps.base-nextjs-artifact.outcome != 'success'
         run: rm -rf nextjs/.open-next
 
       - name: Set up baseline environment
-        if: steps.baseline-rebuild.outputs.app == 'true' || steps.baseline-rebuild.outputs.nextjs == 'true'
         uses: ./.perf-workflow/.github/workflows/setup
         with:
           filters: app...
 
+      # Always build the base app here. The app-build artifact from ci.yml
+      # has no client source maps, and readable script profiles need them.
       - name: Build base app
-        if: steps.baseline-rebuild.outputs.app == 'true'
         env:
           PERF_SOURCE_MAP: true
         run: pnpm -F app run build --mode preview
 
       - name: Build base Next.js app
-        if: steps.baseline-rebuild.outputs.nextjs == 'true'
+        if: steps.base-nextjs-artifact.outcome != 'success'
         run: pnpm -F nextjs run build
 
       - name: Pack baseline artifacts
