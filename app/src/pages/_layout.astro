@@ -845,6 +845,9 @@ const hasSidebar = sidebar && navigation.length > 0;
             const selector = "[data-shell-transient][data-open]";
             for (const panel of queryAll(document, selector)) {
               setOpen(panel, false);
+              // The Escape closes only the panel over the page, not also the
+              // code sidebar under it.
+              event.preventDefault();
             }
           },
           { signal: page.signal },

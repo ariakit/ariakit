@@ -2,7 +2,7 @@ import { query } from "@ariakit/test/playwright";
 import type { Locator } from "@playwright/test";
 import { expect } from "@playwright/test";
 import { test } from "#app/test-utils/fixtures.ts";
-import { gotoAndSettle } from "#app/test-utils/preview.ts";
+import { flushFrames, gotoAndSettle } from "#app/test-utils/preview.ts";
 
 // The sidebar lays out beside the content of main from 80rem.
 test.use({ viewport: { width: 1512, height: 900 } });
@@ -259,6 +259,31 @@ test("a card stays beside the code that covers part of its Get code button", asy
   await expect(getCode).toBeHidden();
   await page.setViewportSize({ width: 900, height: 900 });
   await expect(getCode).toBeVisible();
+});
+
+test("Escape closes the drawer over the code sidebar and keeps the code open", async ({
+  page,
+  q,
+}) => {
+  // Below 48rem, a drawer replaces the site navigation.
+  await page.setViewportSize({ width: 700, height: 900 });
+  await gotoAndSettle(page, "/react/recipes/navigation/");
+  const card = q.region("Progress Tracking");
+  await waitForCardHydration(card);
+  const row = query(card);
+  const getCode = row.button("Get code");
+  await getCode.click();
+  await expect(getCode).toHaveAttribute("aria-pressed", "true");
+  await q.button("Open menu").click();
+  const drawer = q.navigation("Menu");
+  await expect(drawer).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(drawer).not.toBeVisible();
+  // The code sidebar would close in the update of its view transition, which
+  // runs after the next frame captures the page.
+  await flushFrames(page);
+  // The code covers the card, so the code shows with its own close button.
+  await expect(row.button("Close code")).toBeVisible();
 });
 
 test("the code sidebar keeps the row in view in place when the code with the focus is off the screen", async ({
