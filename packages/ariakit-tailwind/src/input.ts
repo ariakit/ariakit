@@ -243,6 +243,11 @@ function utility(...args: Parameters<typeof ak.utility>) {
     (name.startsWith("layer-") || name.startsWith("state-")) &&
     !UNMODIFIED_LAYER_UTILITIES.has(name);
   const layerModifier = modifiesLayer ? [set(vars.layerModified, 1)] : [];
+  // These utilities can give a layer another color than its parent layer, and
+  // ak-outset gives it another parent color, so ak-layer computes its colors
+  // instead of inheriting them. See layerComputeGate.
+  const layerCompute =
+    modifiesLayer || name === "outset" ? [set(vars.layerComputeFlag, "")] : [];
   // Only state utilities write the inputs of the state stage, which also
   // applies the state offset, so ak-layer skips that stage on elements without
   // this flag.
@@ -259,6 +264,7 @@ function utility(...args: Parameters<typeof ak.utility>) {
     name,
     ...children,
     ...layerModifier,
+    ...layerCompute,
     ...stateModifier,
     ...edgeModifier,
   );
@@ -330,6 +336,7 @@ function getNegatedDeclarations(utilityRule: ReturnType<typeof utility>) {
   return utilityRule.children
     .filter((child) => child.type === "declaration")
     .filter((child) => child.property !== vars.layerModified.ident)
+    .filter((child) => child.property !== vars.layerComputeFlag.ident)
     .filter((child) => child.property !== vars.stateModified.ident)
     .filter((child) => child.property !== vars.edgeDefaultFlag.ident)
     .map((child) => {
@@ -725,7 +732,19 @@ const layerMathVars = {
   edgeDefaultFlag: _ak.var("ef"),
   edgeDefault: _ak.var("edf"),
   // Never set, so a value that reads it is missing.
-  edgeDefaultUnset: _ak.var("efu"),
+  unset: _ak.var("u"),
+  // Empty where ak-layer computes its own color. Utilities that can change the
+  // color of a layer set the first flag, and ak-layer sets the second one where
+  // it has no parent layer or another contrast. They do not inherit. See
+  // layerComputeGate.
+  layerComputeFlag: _ak.prop("lcf"),
+  layerContextComputeFlag: _ak.prop("lccf"),
+  // The contrast of the parent layer, routed through layerContext.
+  layerContrastContext: _ak.var("lctc"),
+  layerParentContrast: _ak.prop("lpct"),
+  // Replaces the contrast that a layer passes to its children. See
+  // layerChromaBoundDeclarations.
+  layerChildContrast: _ak.prop("lchc"),
   layerFadeDirection: _ak.var("lfd", -1),
 };
 
@@ -1663,17 +1682,23 @@ function getLayerTextL(sourceColor: string | VarProperty) {
 
 /**
  * Shared declarations of ak-layer and ak-outline. Sets layerL so that container
- * queries and contrast math work.
+ * queries and contrast math work. `gate` wraps each value, which ak-layer uses
+ * to skip them on a bare nested layer.
  */
-function getBaseDeclarations(sourceColor: string | VarProperty) {
+function getBaseDeclarations(
+  sourceColor: string | VarProperty,
+  gate: (value: string) => string = (value) => value,
+) {
   return [
     set(
       vars.layerL,
-      fn.oklch(sourceColor, {
-        l: fn.round(l, QUANTIZED_LIGHTNESS_INTERVAL),
-        c: 0,
-        h: 0,
-      }),
+      gate(
+        fn.oklch(sourceColor, {
+          l: fn.round(l, QUANTIZED_LIGHTNESS_INTERVAL),
+          c: 0,
+          h: 0,
+        }),
+      ),
     ),
     // Only browsers without if() read layerTextL, in the container query
     // fallback of ak-text and in the parity copies that layers keep for
@@ -1681,10 +1706,65 @@ function getBaseDeclarations(sourceColor: string | VarProperty) {
     // color itself, because layers far outnumber text elements on most pages.
     at.supports.not(
       IF_SUPPORTS_CONDITION,
-      set(vars.layerTextL, getLayerTextL(sourceColor)),
+      set(vars.layerTextL, gate(getLayerTextL(sourceColor))),
     ),
   ];
 }
+
+// A bare nested layer has the color of its parent layer, and so do the colors
+// that only depend on that color, such as its scheme, band, and quantized
+// lightness. Where neither flag is set, the values that start with this gate
+// read a missing variable, so they are invalid at computed-value time. The
+// properties that inherit then take the value of the parent layer instead of
+// computing it again. The color stages take their initial value, because only
+// the layer and state utilities read them, and those set a flag.
+const layerComputeGate = fn.var(
+  vars.layerComputeFlag,
+  fn.var(vars.layerContextComputeFlag),
+);
+
+/**
+ * Starts an ak-layer value with the compute gate, so that a bare nested layer
+ * inherits the value instead of computing it.
+ */
+function gateLayerValue(value: Value) {
+  return fn.exp`${layerComputeGate} ${value}`;
+}
+
+// ak-layer computes its colors where it has no parent layer to inherit them
+// from, or where its contrast differs from the contrast that its parent layer
+// passes, which moves the forbidden range. That covers an element that sets
+// --contrast and ak-disabled, which scales the contrast, and a parent layer
+// with chroma bounds (see layerChromaBoundDeclarations). WebKit gives an if()
+// without a matching branch an empty value instead of a missing one, so the
+// else branch reads a missing variable. Browsers without if() always compute.
+const layerContextComputeDeclarations = [
+  set(
+    vars.layerContextComputeFlag,
+    fn.if(
+      [[`not ${fn.style(vars.layerParentContrast, vars.contrastT)}`, ""]],
+      vars.unset,
+    ),
+  ),
+  at.supports.not(IF_SUPPORTS_CONDITION, set(vars.layerContextComputeFlag, "")),
+];
+
+// The chroma bounds apply after the final stage moves the lightness out of the
+// forbidden range. A minimum chroma can widen the range of the final color, and
+// a maximum above the default keeps chroma that a bare layer clamps, so a layer
+// that computes the color again can change it. The utilities that set a bound
+// pass a contrast that never matches to the children of the layer instead, so a
+// bare child computes its colors.
+// https://github.com/ariakit/ariakit/pull/8847#discussion_r4923213742
+const layerChromaBoundDeclarations = set(vars.layerChildContrast, "none");
+
+// ak-layer-min-* and ak-layer-max-* set a chroma bound only with a chroma
+// token, so the flag reads the token too, and Tailwind drops it from their
+// lightness forms, which a bare child computes to the same color.
+const layerChromaTokenBoundDeclarations = set(
+  vars.layerChildContrast,
+  fn.exp`none ${fn.value(chroma)}`,
+);
 
 // Emit derived variables before the color stages that consume them.
 const layerMathDeclarations = [
@@ -1701,11 +1781,11 @@ const layerMathDeclarations = [
 // Build color stages in dependency order: idle base -> idle offset -> idle ->
 // base.
 const layerColorDeclarations = [
-  set(vars.layerIdleBase, layerIdleBase),
-  set(vars.layerIdleOffset, layerIdleOffset),
+  set(vars.layerIdleBase, gateLayerValue(layerIdleBase)),
+  set(vars.layerIdleOffset, gateLayerValue(layerIdleOffset)),
   // ak-layer-contrast sets the floor; other elements keep the idle color.
-  set(vars.layerIdle, fn.var(vars.layerIdleFloor, layerIdle)),
-  set(vars.layerBase, layerState),
+  set(vars.layerIdle, gateLayerValue(fn.var(vars.layerIdleFloor, layerIdle))),
+  set(vars.layerBase, gateLayerValue(layerState)),
 ];
 
 // Without a state utility, the state stage only moves the idle color out of the
@@ -1738,13 +1818,15 @@ const layerUnmodifiedDeclarations = at.supports(
   ),
   set(
     vars.layerBase,
-    fn.if(
-      [
-        [fn.style(vars.layerModified, 0), fn.var(vars.layerIdle)],
-        [fn.style(vars.stateModified, 1), layerState],
-      ],
-      // Raw calc, because fn.add() drops the 0.
-      fn.oklch(vars.layerIdle, { h: fn.calc`${h} + 0` }),
+    gateLayerValue(
+      fn.if(
+        [
+          [fn.style(vars.layerModified, 0), fn.var(vars.layerIdle)],
+          [fn.style(vars.stateModified, 1), layerState],
+        ],
+        // Raw calc, because fn.add() drops the 0.
+        fn.oklch(vars.layerIdle, { h: fn.calc`${h} + 0` }),
+      ),
     ),
   ),
 );
@@ -2346,7 +2428,10 @@ utility(
     set.borderColor(vars.edge),
     set.backgroundColor(vars.layer),
     at.apply`ring-[color:${vars.edge}]`,
-    set(vars.layer, layer),
+    // A bare nested layer inherits its colors instead of computing them. See
+    // layerComputeGate.
+    ...layerContextComputeDeclarations,
+    set(vars.layer, gateLayerValue(layer)),
     set(vars.text, vars.layerScheme),
     // The ink amount inherits, so a layer under dimmed text dims its own text
     // with the floor of its own color. The formula costs a relative color per
@@ -2360,9 +2445,9 @@ utility(
     // where the default edge applies.
     set(vars.edgeDefault, edgeDefault),
     set(vars.edge, fn.var(vars.edgeFloor, fn.var(vars.edgeDefault, edge))),
-    set(vars.layerBand, getLayerBand(vars.layer)),
-    set(vars.layerScheme, getLayerScheme(vars.layer)),
-    getBaseDeclarations(vars.layer),
+    set(vars.layerBand, gateLayerValue(getLayerBand(vars.layer))),
+    set(vars.layerScheme, gateLayerValue(getLayerScheme(vars.layer))),
+    getBaseDeclarations(vars.layer, gateLayerValue),
     layerMathDeclarations,
     layerColorDeclarations,
     layerUnmodifiedDeclarations,
@@ -2378,6 +2463,11 @@ utility(
       ),
       set(provide(vars.layerPresentContext), 1),
       set(provide(vars.layerParentContext), vars.layer),
+      set(
+        provide(vars.layerContrastContext),
+        fn.var(vars.layerChildContrast, vars.contrastT),
+      ),
+      set(vars.layerParentContrast, inherit(vars.layerContrastContext)),
       set(
         vars.layerParent,
         fn.var(vars.outsetLayerParent, inherit(vars.layerParentContext)),
@@ -2629,12 +2719,14 @@ utility(
   "layer-max-*",
   set(inputs.layerCMax, fn.value(chroma)),
   getRawPercentDeclarations(inputs.layerLMax),
+  layerChromaTokenBoundDeclarations,
 );
 
 utility(
   "layer-min-*",
   set(inputs.layerCMin, fn.value(chroma)),
   getRawPercentDeclarations(inputs.layerLMin),
+  layerChromaTokenBoundDeclarations,
 );
 
 utility("layer-max-l-*", getRawPercentDeclarations(inputs.layerLMax));
@@ -2645,18 +2737,21 @@ utility(
   "layer-max-c-*",
   set(inputs.layerCMax, fn.value(chroma)),
   getRawPercentDeclarations(inputs.layerCMax, CHROMA_TOKEN_OPTIONS),
+  layerChromaBoundDeclarations,
 );
 
 utility(
   "layer-min-c-*",
   set(inputs.layerCMin, fn.value(chroma)),
   getRawPercentDeclarations(inputs.layerCMin, CHROMA_TOKEN_OPTIONS),
+  layerChromaBoundDeclarations,
 );
 
 utility(
   "layer-max-c-auto",
   // Keep chroma near zero at lightness extremes and peak at threshold.
   set(inputs.layerCMax, fn.mul(AUTO_CHROMA_COEFFICIENT, l, fn.invert(l))),
+  layerChromaBoundDeclarations,
 );
 
 const layerSaturate = utility(
@@ -2768,10 +2863,7 @@ utility(
     ] as const
   ).flatMap(([input, value]) => [
     set(input, value),
-    set(
-      vars.edgeDefaultFlag,
-      fn.exp`${fn.var(vars.edgeDefaultUnset)} ${value}`,
-    ),
+    set(vars.edgeDefaultFlag, fn.exp`${fn.var(vars.unset)} ${value}`),
   ]),
   set(inputs.edgeA, getBarePercentTokenValue()),
 );

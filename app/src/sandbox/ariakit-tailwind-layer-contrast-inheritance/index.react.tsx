@@ -9,6 +9,16 @@ const CONTRAST_INPUT = "ak-layer-contrast-50";
 
 export default function Example() {
   return (
+    <>
+      <InheritedContrast />
+      <ContrastChange />
+      <ChromaBounds />
+    </>
+  );
+}
+
+function InheritedContrast() {
+  return (
     <section aria-label="Parent layer" className="ak-layer [--contrast:5] p-4">
       <section aria-label="Child layer" className="ak-layer p-4">
         <section aria-label="Grandchild layer" className="ak-layer p-4">
@@ -88,5 +98,71 @@ export default function Example() {
         Direct contrast default
       </section>
     </section>
+  );
+}
+
+// The parent lightness is outside the forbidden range without a contrast
+// preference and inside it at a contrast of 100, so a bare layer below a
+// contrast change gets another color than its parent layer.
+function ContrastChange() {
+  return (
+    <section
+      aria-label="Mid gray layer"
+      className="ak-layer ak-layer-[oklch(0.45_0_0)] p-4"
+    >
+      <section
+        aria-label="Bare layer at the same contrast"
+        className="ak-layer p-4"
+      >
+        Bare layer at the same contrast
+      </section>
+      <div className="[--contrast:100]">
+        <section
+          aria-label="Bare layer below a contrast change"
+          className="ak-layer p-4"
+        >
+          Bare layer below a contrast change
+        </section>
+      </div>
+      <section
+        aria-label="Bare layer with its own contrast"
+        className="ak-layer [--contrast:100] p-4"
+      >
+        Bare layer with its own contrast
+      </section>
+    </section>
+  );
+}
+
+// The chroma bounds of a layer apply after it leaves the forbidden range. The
+// minimum chroma gives this gray a chroma whose wider range contains its
+// lightness, and the maximum chroma keeps more chroma than the default bound of
+// a bare layer, so a bare layer below either one gets another color.
+function ChromaBounds() {
+  return (
+    <>
+      <section
+        aria-label="Layer with a minimum chroma"
+        className="ak-layer ak-layer-[oklch(0.5_0_0)] ak-layer-min-c-30 p-4"
+      >
+        <section
+          aria-label="Bare layer below a minimum chroma"
+          className="ak-layer p-4"
+        >
+          Bare layer below a minimum chroma
+        </section>
+      </section>
+      <section
+        aria-label="Layer with a maximum chroma"
+        className="ak-layer ak-layer-[oklch(0.6_0.39_30)] ak-layer-max-c-40 p-4"
+      >
+        <section
+          aria-label="Bare layer below a maximum chroma"
+          className="ak-layer p-4"
+        >
+          Bare layer below a maximum chroma
+        </section>
+      </section>
+    </>
   );
 }
