@@ -1,26 +1,49 @@
 name: issue-fixed
 
 on:
-  pull_request_target:
-    types: [closed]
+  # GitHub blocks pull_request_target in public repositories by default. A
+  # push to main has the secrets for pull requests from forks too, and main
+  # takes only squash merges, so each push brings one pull request.
+  push:
+    branches: [main]
 
 jobs:
   comment:
     name: Comment on fixed issues
-    if: github.event.pull_request.merged == true
     runs-on: ubuntu-latest
     permissions:
       contents: read
       pull-requests: read
       issues: read
     steps:
+      - name: Get merged pull request
+        id: pull-request
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+
+          number=$(gh api "repos/$REPO/commits/$SHA/pulls" \
+            --jq "[.[] | select(.merged_at != null and .merge_commit_sha == \"$SHA\")] | first | .number // empty")
+
+          if [ -z "$number" ]; then
+            echo "No pull request was merged as $SHA"
+            exit 0
+          fi
+
+          echo "Pull request #$number was merged as $SHA"
+          echo "number=$number" >> "$GITHUB_OUTPUT"
+
       - name: Get linked issues
+        if: steps.pull-request.outputs.number
         id: issues
         env:
           GH_TOKEN: ${{ github.token }}
           REPO_OWNER: ${{ github.repository_owner }}
           REPO_NAME: ${{ github.event.repository.name }}
-          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_NUMBER: ${{ steps.pull-request.outputs.number }}
         run: |
           set -euo pipefail
 
@@ -59,7 +82,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
-          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_NUMBER: ${{ steps.pull-request.outputs.number }}
         run: |
           set -euo pipefail
 
@@ -115,7 +138,7 @@ jobs:
         env:
           GH_TOKEN: ${{ steps.app-token.outputs.token }}
           REPO: ${{ github.repository }}
-          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_NUMBER: ${{ steps.pull-request.outputs.number }}
           ISSUE_NUMBERS: ${{ steps.issues.outputs.numbers }}
           NPM_COMMANDS: ${{ steps.packages.outputs.commands }}
         run: |
