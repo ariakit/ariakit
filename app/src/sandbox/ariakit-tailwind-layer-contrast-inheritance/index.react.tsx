@@ -9,6 +9,15 @@ const CONTRAST_INPUT = "ak-layer-contrast-50";
 
 export default function Example() {
   return (
+    <>
+      <InheritedContrast />
+      <ContrastChange />
+    </>
+  );
+}
+
+function InheritedContrast() {
+  return (
     <section aria-label="Parent layer" className="ak-layer [--contrast:5] p-4">
       <section aria-label="Child layer" className="ak-layer p-4">
         <section aria-label="Grandchild layer" className="ak-layer p-4">
@@ -86,6 +95,39 @@ export default function Example() {
         className="ak-layer ak-layer-contrast p-4"
       >
         Direct contrast default
+      </section>
+    </section>
+  );
+}
+
+// The parent lightness is outside the forbidden range without a contrast
+// preference and inside it at a contrast of 100, so a bare layer below a
+// contrast change gets another color than its parent layer.
+function ContrastChange() {
+  return (
+    <section
+      aria-label="Mid gray layer"
+      className="ak-layer ak-layer-[oklch(0.45_0_0)] p-4"
+    >
+      <section
+        aria-label="Bare layer at the same contrast"
+        className="ak-layer p-4"
+      >
+        Bare layer at the same contrast
+      </section>
+      <div className="[--contrast:100]">
+        <section
+          aria-label="Bare layer below a contrast change"
+          className="ak-layer p-4"
+        >
+          Bare layer below a contrast change
+        </section>
+      </div>
+      <section
+        aria-label="Bare layer with its own contrast"
+        className="ak-layer [--contrast:100] p-4"
+      >
+        Bare layer with its own contrast
       </section>
     </section>
   );
