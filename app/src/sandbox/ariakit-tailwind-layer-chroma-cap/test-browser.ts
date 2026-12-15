@@ -53,4 +53,23 @@ withFramework(import.meta.dirname, async ({ test }) => {
     const note = q.text("Note with a lower P3 maximum");
     await expect.poll(() => getBackgroundChroma(note)).toBeCloseTo(0.01, 3);
   });
+
+  // The layer raises these cards out of the forbidden range, to lightness
+  // 0.7586 and 0.7662, and the auto curve reads that lightness in every
+  // browser, with or without a state utility: 1.607 * 0.7586 * (1 - 0.7586) and
+  // 1.607 * 0.7662 * (1 - 0.7662).
+  // https://github.com/ariakit/ariakit/issues/8851
+  test("caps auto chroma at the raised lightness", async ({ q }) => {
+    const cards = [
+      ["P3 red card", 0.2943],
+      ["P3 red card with a state utility", 0.2943],
+      ["Mid red card", 0.2879],
+      ["Mid red card with a state utility", 0.2879],
+    ] as const;
+    for (const [name, chroma] of cards) {
+      await expect
+        .poll(() => getBackgroundChroma(q.text(name)))
+        .toBeCloseTo(chroma, 3);
+    }
+  });
 });

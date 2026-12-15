@@ -1799,6 +1799,10 @@ const layerColorDeclarations = [
 // modifiers, the most common, stop at the first one. State utilities also set
 // the layer-modified flag.
 //
+// ak-layer-max-c-auto reads the lightness of the color that the final stage
+// receives, so it moves that lightness out of the forbidden range itself (see
+// autoChromaL).
+//
 // The relative hue of the state stage also turns a missing hue (`none`) into a
 // number. A layer with only layer modifiers skips that stage, so a short
 // relative color gives it the same number.
@@ -2747,6 +2751,14 @@ utility(
   layerChromaBoundDeclarations,
 );
 
+// The lightness of the color that the final stage receives, out of the
+// forbidden range, which the auto chroma curve reads. A layer without a state
+// utility skips the state stage where if() works, so that lightness can still
+// be in the forbidden range (see layerUnmodifiedDeclarations). ak-state-push
+// moves the final lightness after this.
+// https://github.com/ariakit/ariakit/issues/8851
+const autoChromaL = getSafeLightness(l, vars.forbiddenLa, vars.forbiddenLb);
+
 utility(
   "layer-max-c-auto",
   // Keep chroma near zero at lightness extremes. The curve reaches the P3
@@ -2755,9 +2767,19 @@ utility(
   // makes a bare child compute its color, so a lower --chroma-p3-max that the
   // child sets applies.
   // https://github.com/ariakit/ariakit/pull/8850#discussion_r4924288437
+  //
+  // The curve `k * l * (1 - l)` is written as `k * (0.25 - pow(l - 0.5, 2))`,
+  // so that the safe lightness, which expands the forbidden bounds, appears
+  // once.
   set(
     inputs.layerCMax,
-    fn.min(fn.mul(AUTO_CHROMA_COEFFICIENT, l, fn.invert(l)), vars.chromaP3Max),
+    fn.min(
+      fn.mul(
+        AUTO_CHROMA_COEFFICIENT,
+        fn.sub(0.25, fn.exp`pow(${fn.sub(autoChromaL, 0.5)}, 2)`),
+      ),
+      vars.chromaP3Max,
+    ),
   ),
   layerChromaBoundDeclarations,
 );
