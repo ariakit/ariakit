@@ -258,6 +258,17 @@ withFramework(import.meta.dirname, async ({ test, query }) => {
       .toBe(true);
   });
 
+  // https://github.com/ariakit/ariakit/pull/8858#discussion_r4934563997
+  test("keeps the dots of the links of a custom list with a marker", async ({
+    q,
+  }) => {
+    const nav = q.navigation("Dots from a custom list");
+    const dot = query(nav).link("Overview").locator(".ui-nav-link-marker");
+    // The list element sets the marker in place of a NavList, so the navigation
+    // can't read it, and its links keep their dots.
+    await test.expect(dot).toBeVisible();
+  });
+
   test("keeps the dot of the new current link empty until the bar reaches it", async ({
     page,
     q,

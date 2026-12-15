@@ -18,6 +18,7 @@ import {
   NavLink,
   NavList,
 } from "@ariakit/ui/components/nav.ariakit.react";
+import { navList } from "@ariakit/ui/styles/nav";
 import type { MouseEvent } from "react";
 import { useState } from "react";
 import {
@@ -413,6 +414,28 @@ export default function NavGuideExamples() {
         `}
       >
         <LaterDotsNav aria-label="Dots that come later" />
+      </Example>
+
+      <Example
+        title="Dots from a custom list"
+        description="A list element that sets its own marker, in place of a NavList, keeps the dots of its links."
+        code={`
+          <Nav
+            $guide="smooth"
+            bar
+            list={<ul {...navList.jsx({ $marker: "bullet", $gutter: true })} />}
+          >
+            <NavLink aria-current="page">Overview</NavLink>
+          </Nav>
+        `}
+      >
+        <TreeNav
+          aria-label="Dots from a custom list"
+          $guide="smooth"
+          bar
+          list={<ul {...navList.jsx({ $marker: "bullet", $gutter: true })} />}
+          initialCurrent="Overview"
+        />
       </Example>
 
       <Example

@@ -154,8 +154,9 @@ interface NavPiecesContextValue {
    */
   pieces: boolean;
   /**
-   * Whether the navigation or a list around the links sets a marker. Without
-   * one, CSS hides the marker of a link, so the links skip it.
+   * Whether the navigation, a list around the links, or a custom list element
+   * of the navigation can set a marker. Without one, CSS hides the marker of a
+   * link, so the links skip it.
    */
   markers: boolean;
   /** Whether the navigation has a guide, which holds the bars of the links. */
@@ -345,8 +346,12 @@ export function Nav({
   const variants = nav.getVariants({ ...variantProps, $ordered: !!ordered });
   // The guide needs a vertical navigation.
   const guided = variants.$guide !== false && variants.$layout !== "horizontal";
-  const markers = variants.$marker !== "none";
-  const active = variants.$guide !== false || markers;
+  const active = variants.$guide !== false || variants.$marker !== "none";
+  // A list element of another component can set a marker that the navigation
+  // can't read, so its links keep their markers, and CSS decides whether they
+  // show.
+  const customList = React.isValidElement(list) && list.type !== NavList;
+  const markers = variants.$marker !== "none" || customList;
   const rootRef = React.useRef<HTMLElement>(null);
   const navRef = useMergeRefs(rootRef, ref);
   // The markers read the whole range, so their highlight follows the bar as it
