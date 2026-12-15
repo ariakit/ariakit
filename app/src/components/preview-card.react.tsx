@@ -56,6 +56,7 @@ import {
 } from "#app/components/preview-loader.react.tsx";
 import { subscribeAppTheme } from "#app/lib/app-theme.ts";
 import {
+  closeCodeSidebar,
   prepareCodeRows,
   pressCodeSidebar,
   registerCodeRow,
@@ -745,6 +746,16 @@ function usePreviewFrame(
           iframe.style.height = `${height}px`;
         }
         setPopupRoom(event.data.popupRoom);
+        return;
+      }
+      // An Escape that the example doesn't handle closes the code sidebar, as
+      // on the docs page. The row of the frame stays in place.
+      if (event.data.action === "escape") {
+        closeCodeSidebar(
+          iframe.closest<HTMLElement>(
+            "[data-code-gallery] .preview-grid > section",
+          ),
+        );
         return;
       }
       // The card effect below follows the activity of the page.

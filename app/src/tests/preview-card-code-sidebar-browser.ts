@@ -287,6 +287,32 @@ test("the code sidebar keeps the row in view in place when the code with the foc
   await expect.poll(() => getDistance(otherCard, top)).toBeLessThanOrEqual(1);
 });
 
+test("Escape in the frame of an example closes the code sidebar after its popup", async ({
+  page,
+  q,
+}) => {
+  await gotoAndSettle(page, "/react/recipes/combobox-group/");
+  const card = q.region("Combobox Group");
+  await waitForCardHydration(card);
+  const getCode = query(card).button("Get code");
+  await getCode.click();
+  await expect(getCode).toHaveAttribute("aria-pressed", "true");
+  const iframe = page.locator('iframe[title="Combobox Group"]');
+  const preview = query(iframe.contentFrame());
+  // The example handles the Escape that closes its popup.
+  await preview.combobox("Find records").click();
+  await expect(preview.listbox()).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(preview.listbox()).not.toBeVisible();
+  await expect(getCode).toHaveAttribute("aria-pressed", "true");
+  // An Escape that the example doesn't handle reaches the docs page.
+  const frameBox = await iframe.boundingBox();
+  if (!frameBox) throw new Error("The frame has no box");
+  await iframe.click({ position: { x: 8, y: frameBox.height - 8 } });
+  await page.keyboard.press("Escape");
+  await expect(getCode).toHaveAttribute("aria-pressed", "false");
+});
+
 test("the code sidebar fits in main beside the theme panel", async ({
   page,
   q,
