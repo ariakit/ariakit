@@ -2,4 +2,14 @@
 "@ariakit/tailwind": patch
 ---
 
-Reduced the rendering time of `ak-layer` and `ak-text` elements by 34% at page load and by 32% after class changes on the `@ariakit/tailwind` performance page. In browsers that support `if()`, layers without layer or state utilities, such as the frames of most controls, skip more of the work.
+Faster `ak-layer`, `ak-text`, and `ak-frame` styles
+
+The browser now does less work to compute the styles of `ak-layer`, `ak-text`, and `ak-frame` elements. On the `@ariakit/tailwind` performance page, the changes below reduce the rendering time by up to 34% at page load and by up to 32% after layer and text class changes. Each figure is for that change alone, so the figures don't add up to one total.
+
+- **Layers and text.** The rendering time of `ak-layer` and `ak-text` elements is 34% lower at page load and 32% lower after class changes. In browsers that support `if()`, layers without layer or state utilities, such as the frames of most controls, skip more of the work.
+
+- **Layer and state modifiers.** Layers with `ak-layer-<number>`, `ak-layer-offset-*`, `ak-layer-push-*`, `ak-layer-contrast`, `ak-state-<number>`, `ak-state-offset-*`, or `ak-state-push-*` repeat less of their color math. The rendering time after layer and text class changes is 26% lower.
+
+- **Layer edges.** Layers compute a shorter edge color unless an edge utility on the layer or an ancestor changes the edge color, lightness, chroma, or hue. In browsers that support `if()`, layers without a contrast preference also repeat less of their color math. The rendering time is 8% lower at page load and 9% lower after layer and text class changes.
+
+- **Frame radius.** `ak-frame` elements without a radius utility, and frames with `ak-frame-force` or `ak-frame-cover`, skip most of the radius computation, without changes to the resulting styles. The rendering time at page load is 6% lower.
