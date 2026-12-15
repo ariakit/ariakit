@@ -95,7 +95,15 @@ jobs:
           pnpm exec wrangler preview --name "$NEXTJS_PREVIEW_NAME"
           result=$(jq -c 'select(.type == "preview")' "$WRANGLER_OUTPUT_FILE_PATH" | tail -n 1)
           echo "preview-url=$(jq -r '.preview_urls[0] // empty' <<< "$result")" >> "$GITHUB_OUTPUT"
-          echo "deployment-url=$(jq -r '.deployment_urls[0] // empty' <<< "$result")" >> "$GITHUB_OUTPUT"
+          deployment_url=$(jq -r '.deployment_urls[0] // empty' <<< "$result")
+          # A Preview without an enabled host has no URL. Failing here reports
+          # the failure in the commit statuses, and the app deploy keeps its
+          # last pairing.
+          if [ -z "$deployment_url" ]; then
+            echo "The Next.js Preview returned no deployment URL." >&2
+            exit 1
+          fi
+          echo "deployment-url=$deployment_url" >> "$GITHUB_OUTPUT"
 
       # The app artifact of a pull request is Preview Build Output: app.yml
       # builds it with CLOUDFLARE_PREVIEW_BUILD=true. `cf previews deploy`
