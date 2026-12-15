@@ -58,6 +58,10 @@ const TocCurrentContext = React.createContext<string | null>(null);
 const TocItemContext = React.createContext(false);
 // The guide of the links that don't set their own.
 const TocGuideContext = React.createContext<TocLinkProps["guide"]>(undefined);
+// Whether the table of contents, a list around the links, or a custom list of
+// the table of contents can set a marker. Without one, CSS hides every marker,
+// so the links render none.
+const TocMarkersContext = React.createContext(false);
 
 interface TocSection {
   top: number;
@@ -818,31 +822,43 @@ export function Toc({
   const nestedLandmarks = useNestedLandmarks(landmarks, {
     navigation: isLandmark,
   });
+  const tocProps = { ...variantProps, $ordered: !!ordered };
+  // A list that the table of contents doesn't render, such as a list element of
+  // another component, or a root list in the children with `list={false}`, can
+  // set a marker that the table of contents can't read. So its links keep their
+  // markers, and CSS decides whether they show.
+  const customList =
+    list === false || (React.isValidElement(list) && list.type !== TocList);
+  const markers = customList || toc.getVariants(tocProps).$marker !== "none";
   return (
     <LandmarkContext.Provider value={nestedLandmarks}>
       <TocRegistryContext.Provider value={registry}>
         <TocCurrentContext.Provider value={currentId}>
           <TocGuideContext.Provider value={guide}>
-            <NavBarRangeContext.Provider value={barRange}>
-              <ak.Role.nav
-                // A render prop from the caller still decides the element.
-                render={isLandmark ? undefined : <div />}
-                aria-labelledby={
-                  isLandmark && rest["aria-label"] == null ? labelId : undefined
-                }
-                {...toc.jsx({ ...variantProps, $ordered: !!ordered })}
-                {...rest}
-                ref={ref}
-              >
-                {labelElement}
-                {list === false
-                  ? children
-                  : createRender(TocList, list, {
-                      children,
-                      render: ordered ? <ol /> : undefined,
-                    })}
-              </ak.Role.nav>
-            </NavBarRangeContext.Provider>
+            <TocMarkersContext.Provider value={markers}>
+              <NavBarRangeContext.Provider value={barRange}>
+                <ak.Role.nav
+                  // A render prop from the caller still decides the element.
+                  render={isLandmark ? undefined : <div />}
+                  aria-labelledby={
+                    isLandmark && rest["aria-label"] == null
+                      ? labelId
+                      : undefined
+                  }
+                  {...toc.jsx(tocProps)}
+                  {...rest}
+                  ref={ref}
+                >
+                  {labelElement}
+                  {list === false
+                    ? children
+                    : createRender(TocList, list, {
+                        children,
+                        render: ordered ? <ol /> : undefined,
+                      })}
+                </ak.Role.nav>
+              </NavBarRangeContext.Provider>
+            </TocMarkersContext.Provider>
           </TocGuideContext.Provider>
         </TocCurrentContext.Provider>
       </TocRegistryContext.Provider>
@@ -913,15 +929,20 @@ export interface TocListProps
 export function TocList({ ordered, ...props }: TocListProps) {
   const [variantProps, rest] = splitProps(props, tocList);
   const $marker = variantProps.$marker ?? (ordered ? "counter" : "none");
+  // A list with a marker turns the markers on for its own links. A nested list
+  // without one can still hide the markers of its links, which CSS decides.
+  const markers = React.useContext(TocMarkersContext) || $marker !== "none";
   return (
-    // Links in a new level render their own list items again.
-    <TocItemContext.Provider value={false}>
-      <ak.Role.ul
-        render={ordered ? <ol /> : undefined}
-        {...tocList.jsx({ ...variantProps, $marker })}
-        {...rest}
-      />
-    </TocItemContext.Provider>
+    <TocMarkersContext.Provider value={markers}>
+      {/* Links in a new level render their own list items again. */}
+      <TocItemContext.Provider value={false}>
+        <ak.Role.ul
+          render={ordered ? <ol /> : undefined}
+          {...tocList.jsx({ ...variantProps, $marker })}
+          {...rest}
+        />
+      </TocItemContext.Provider>
+    </TocMarkersContext.Provider>
   );
 }
 
@@ -996,6 +1017,7 @@ export function TocLink({ item, guide, ...props }: TocLinkProps) {
   const currentId = React.useContext(TocCurrentContext);
   const inItem = React.useContext(TocItemContext);
   const contextGuide = React.useContext(TocGuideContext);
+  const markers = React.useContext(TocMarkersContext);
   const guideProps = guide ?? contextGuide;
   const linkRef = React.useRef<HTMLAnchorElement>(null);
   const barRef = React.useRef<HTMLSpanElement>(null);
@@ -1004,7 +1026,9 @@ export function TocLink({ item, guide, ...props }: TocLinkProps) {
   const { href } = rest;
 
   // The bar range measures the pieces, and the spy finds the heading. Both take
-  // the same id, so the spy can name the links that the bar covers.
+  // the same id, so the spy can name the links that the bar covers. The bar
+  // range observes the marker of each link when the link registers, so a link
+  // registers again when its marker comes or goes.
   useSafeLayoutEffect(() => {
     if (!barRange) return;
     return barRange.register(id, {
@@ -1012,7 +1036,7 @@ export function TocLink({ item, guide, ...props }: TocLinkProps) {
       bar: barRef,
       marker: markerRef,
     });
-  }, [barRange, id]);
+  }, [barRange, id, markers]);
 
   useSafeLayoutEffect(() => {
     if (!registry) return;
@@ -1022,7 +1046,8 @@ export function TocLink({ item, guide, ...props }: TocLinkProps) {
   // The pieces come last, so slot styles that look at earlier siblings work as
   // in a nav link. A change of the current link renders every link again, and
   // the pieces don't depend on it, so they keep the same elements, which React
-  // skips.
+  // skips. A hidden marker still costs a style calculation each time the styles
+  // of the page change, so a link renders none where no list sets a marker.
   const pieces = React.useMemo(
     () => (
       <>
@@ -1035,10 +1060,12 @@ export function TocLink({ item, guide, ...props }: TocLinkProps) {
             $radius: getRenderProps<TocLinkGuideProps>(guideProps)?.$radius,
           })}
         />
-        <span aria-hidden ref={markerRef} {...tocLinkMarkerProps} />
+        {markers && (
+          <span aria-hidden ref={markerRef} {...tocLinkMarkerProps} />
+        )}
       </>
     ),
-    [guideProps],
+    [guideProps, markers],
   );
   const link = (
     <ak.Role.a

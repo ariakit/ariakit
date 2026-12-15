@@ -225,6 +225,61 @@ withFramework(import.meta.dirname, async ({ test, query }) => {
     await test.expect.poll(async () => (await getDot()).filled).toBe(true);
   });
 
+  test("stops the bar at a dot that comes after the first render", async ({
+    q,
+  }) => {
+    const nav = q.navigation("Dots that come later");
+    const link = query(nav).link("Configure");
+    // A link renders no marker until its list has one.
+    await test.expect(link.locator(".ui-nav-link-marker")).toHaveCount(0);
+    await q.button("Show dots").click();
+    await test.expect(link.locator(".ui-nav-link-marker")).toBeVisible();
+    // The navigation measures the new dot, so the bar of the current link stops
+    // at it instead of along the whole row.
+    await test.expect
+      .poll(async () => {
+        const bar = (await getBars(nav)).find(
+          (item) => item.name === "Configure",
+        );
+        const dot = await link.evaluate((element) => {
+          const marker = element.querySelector(".ui-nav-link-marker");
+          if (!marker) return null;
+          const origin =
+            element.closest("nav")?.getBoundingClientRect().top ?? Number.NaN;
+          const rect = marker.getBoundingClientRect();
+          return { top: rect.top - origin, bottom: rect.bottom - origin };
+        });
+        if (!bar) return false;
+        if (!dot) return false;
+        const start = Math.abs(bar.start - dot.top);
+        const end = Math.abs(bar.end - dot.bottom);
+        return start < 0.05 && end < 0.05;
+      })
+      .toBe(true);
+  });
+
+  // https://github.com/ariakit/ariakit/pull/8858#discussion_r4934563997
+  test("keeps the dots of the links of a custom list with a marker", async ({
+    q,
+  }) => {
+    const nav = q.navigation("Dots from a custom list");
+    const dot = query(nav).link("Overview").locator(".ui-nav-link-marker");
+    // The list element sets the marker in place of a NavList, so the navigation
+    // can't read it, and its links keep their dots.
+    await test.expect(dot).toBeVisible();
+  });
+
+  // https://github.com/ariakit/ariakit/pull/8858#discussion_r4934855408
+  test("keeps the dots of the links of a list with a marker in the children", async ({
+    q,
+  }) => {
+    const nav = q.navigation("Dots from a list in the children");
+    const dot = query(nav).link("Overview").locator(".ui-nav-link-marker");
+    // With list={false}, the list in the children sets the marker, so the
+    // navigation can't read it, and its links keep their dots.
+    await test.expect(dot).toBeVisible();
+  });
+
   test("keeps the dot of the new current link empty until the bar reaches it", async ({
     page,
     q,

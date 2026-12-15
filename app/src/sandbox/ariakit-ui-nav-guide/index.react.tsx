@@ -18,6 +18,7 @@ import {
   NavLink,
   NavList,
 } from "@ariakit/ui/components/nav.ariakit.react";
+import { navList } from "@ariakit/ui/styles/nav";
 import type { MouseEvent } from "react";
 import { useState } from "react";
 import {
@@ -105,6 +106,49 @@ function OffGuideBarNav(props: NavProps) {
       <NavLink {...getProps("Overview")} />
       <NavLink {...getProps("Guides")} />
       <NavLink {...getProps("Support")} bar={{ $side: "end" }} />
+    </Nav>
+  );
+}
+
+/**
+ * Links on a guide whose nested list gets dots from a button. A link renders a
+ * marker only in a list with a marker, so the dots come later, and the bar of
+ * the current link moves to stop at its dot.
+ */
+function LaterDotsNav(props: NavProps) {
+  const [dots, setDots] = useState(false);
+  return (
+    <div className="flex w-full flex-col gap-3">
+      <div className="flex flex-wrap gap-2">
+        <Button aria-pressed={dots} onClick={() => setDots((value) => !value)}>
+          Show dots
+        </Button>
+      </div>
+      <TreeNav
+        $guide="smooth"
+        bar
+        dots={dots ? "bullet" : undefined}
+        initialCurrent="Configure"
+        {...props}
+      />
+    </div>
+  );
+}
+
+/**
+ * Links on a guide in a list that the children render, with `list={false}`. The
+ * list sets its own marker, which the navigation can't read, so its links keep
+ * their dots.
+ */
+function ChildListNav(props: NavProps) {
+  const getProps = useCurrentLink("Overview");
+  return (
+    <Nav $guide="smooth" bar list={false} className="w-full" {...props}>
+      <ul {...navList.jsx({ $marker: "bullet", $gutter: true })}>
+        <NavLink {...getProps("Overview")} />
+        <NavLink {...getProps("Guides")} />
+        <NavLink {...getProps("FAQ")} />
+      </ul>
     </Nav>
   );
 }
@@ -371,6 +415,59 @@ export default function NavGuideExamples() {
           dots="circle"
           initialCurrent="Configure"
         />
+      </Example>
+
+      <Example
+        title="Dots that come later"
+        description="A link renders no marker until its list has one. When the dots come, the bar of the current link stops at its dot."
+        code={`
+          <Nav $guide="smooth" bar>
+            <NavItem>
+              <NavLink>Guides</NavLink>
+              <NavList $marker={dots ? "bullet" : undefined}>
+                <NavLink aria-current="page">Configure</NavLink>
+              </NavList>
+            </NavItem>
+          </Nav>
+        `}
+      >
+        <LaterDotsNav aria-label="Dots that come later" />
+      </Example>
+
+      <Example
+        title="Dots from a custom list"
+        description="A list element that sets its own marker, in place of a NavList, keeps the dots of its links."
+        code={`
+          <Nav
+            $guide="smooth"
+            bar
+            list={<ul {...navList.jsx({ $marker: "bullet", $gutter: true })} />}
+          >
+            <NavLink aria-current="page">Overview</NavLink>
+          </Nav>
+        `}
+      >
+        <TreeNav
+          aria-label="Dots from a custom list"
+          $guide="smooth"
+          bar
+          list={<ul {...navList.jsx({ $marker: "bullet", $gutter: true })} />}
+          initialCurrent="Overview"
+        />
+      </Example>
+
+      <Example
+        title="Dots from a list in the children"
+        description="With list={false}, a list in the children that sets its own marker keeps the dots of its links."
+        code={`
+          <Nav $guide="smooth" bar list={false}>
+            <ul {...navList.jsx({ $marker: "bullet", $gutter: true })}>
+              <NavLink aria-current="page">Overview</NavLink>
+            </ul>
+          </Nav>
+        `}
+      >
+        <ChildListNav aria-label="Dots from a list in the children" />
       </Example>
 
       <Example

@@ -151,4 +151,26 @@ withFramework(import.meta.dirname, async ({ test, query }) => {
     // The fill reads the position of the dot, which only a visible dot has.
     await test.expect(dot).toHaveAttribute("style", /--nav-bar-top:\s*[1-9]/);
   });
+
+  // https://github.com/ariakit/ariakit/pull/8858#discussion_r4934563997
+  test("keeps the dots of the rows of a custom list with a marker", async ({
+    q,
+  }) => {
+    const nav = q.navigation("Dots from a custom list");
+    const dot = query(nav).link("Overview").locator(".ui-toc-link-marker");
+    // The list element sets the marker in place of a TocList, so the table of
+    // contents can't read it, and its rows keep their dots.
+    await test.expect(dot).toBeVisible();
+  });
+
+  // https://github.com/ariakit/ariakit/pull/8858#discussion_r4934831246
+  test("keeps the dots of the rows of a list with a marker in the children", async ({
+    q,
+  }) => {
+    const nav = q.navigation("Dots from a list in the children");
+    const dot = query(nav).link("Overview").locator(".ui-toc-link-marker");
+    // With list={false}, the list in the children sets the marker, so the table
+    // of contents can't read it, and its rows keep their dots.
+    await test.expect(dot).toBeVisible();
+  });
 });

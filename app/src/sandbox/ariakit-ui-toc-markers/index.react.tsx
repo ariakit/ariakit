@@ -9,6 +9,7 @@ import {
   TocLink,
   TocList,
 } from "@ariakit/ui/components/toc.ariakit.react";
+import { tocList } from "@ariakit/ui/styles/toc";
 import { Fragment, useState } from "react";
 
 interface Entry {
@@ -207,6 +208,24 @@ export default function Example() {
           <Contents label="Right to left, dot steps" entries={dotSteps} />
         </div>
         <DotsShownLater />
+        {/* A list element that sets its own marker, in place of a TocList,
+            keeps the dots of its rows. */}
+        <Contents
+          label="Dots from a custom list"
+          entries={dotSteps}
+          list={<ul {...tocList.jsx({ $marker: "bullet" })} />}
+        />
+        {/* With list={false}, a root list in the children that sets its own
+            marker keeps the dots of its rows. */}
+        <Toc
+          label="Dots from a list in the children"
+          list={false}
+          className="w-48"
+        >
+          <ul {...tocList.jsx({ $marker: "bullet" })}>
+            <Entries entries={dotSteps} />
+          </ul>
+        </Toc>
       </div>
     </div>
   );
