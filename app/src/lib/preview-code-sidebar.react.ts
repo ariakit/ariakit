@@ -188,6 +188,12 @@ function queuePanels(ids: string[], first = false) {
   runQueue();
 }
 
+/** Takes rows out of the queue, such as the rows far from the screen. */
+function unqueuePanels(ids: ReadonlySet<string>) {
+  if (!ids.size) return;
+  queue = queue.filter((id) => !ids.has(id));
+}
+
 function setRevealing(value: boolean) {
   revealing = value;
   if (value) {
@@ -855,14 +861,27 @@ function listen(
   }
   // The rows get their code after the reveal, so it doesn't drop frames: the
   // rows in view first, and then the other rows as they come near the screen.
-  // Until then, a row shows the surface of the sidebar.
+  // Until then, a row shows the surface of the sidebar. The rows that come near
+  // go before the rest of the queue, the rows on the screen first, and a row
+  // that goes far waits until it comes back. A jump down the page then doesn't
+  // wait for the code of the rows that it passed.
   const nearObserver = new IntersectionObserver(
     (entries) => {
-      const ids = entries.flatMap((entry) => {
-        if (!entry.isIntersecting) return [];
-        return entry.target.id;
-      });
-      queuePanels(ids);
+      const onScreen: string[] = [];
+      const near: string[] = [];
+      const far = new Set<string>();
+      for (const entry of entries) {
+        const { id } = entry.target;
+        if (!entry.isIntersecting) {
+          far.add(id);
+          continue;
+        }
+        const { top, bottom } = entry.boundingClientRect;
+        const list = bottom > 0 && top < window.innerHeight ? onScreen : near;
+        list.push(id);
+      }
+      unqueuePanels(far);
+      queuePanels([...onScreen, ...near], true);
     },
     { rootMargin: "100% 0px" },
   );
