@@ -200,7 +200,7 @@
       --_ak-lcbm: max(var(--_ak-lm), (1 - var(--_ak-lprc-even, 0)));
       --_ak-lprc-odd: 1;
       --_ak-lpc-odd: var(--ak-layer);
-      --_ak-lctc-odd: var(--_ak-ct);
+      --_ak-lctc-odd: var(--_ak-lchc, var(--_ak-ct));
       --_ak-lpct: var(--_ak-lctc-even);
       --ak-layer-parent: var(--_ak-osp, var(--_ak-lpc-even));
       &:not(body):has(> [class*="ak-outset"]) {
@@ -218,7 +218,7 @@
       --_ak-lcbm: max(var(--_ak-lm), (1 - var(--_ak-lprc-odd, 0)));
       --_ak-lprc-even: 1;
       --_ak-lpc-even: var(--ak-layer);
-      --_ak-lctc-even: var(--_ak-ct);
+      --_ak-lctc-even: var(--_ak-lchc, var(--_ak-ct));
       --_ak-lpct: var(--_ak-lctc-odd);
       --ak-layer-parent: var(--_ak-osp, var(--_ak-lpc-odd));
       &:not(body):has(> [class*="ak-outset"]) {
@@ -447,6 +447,7 @@
   --_ak-layer-chroma-max: --value(--chroma-*);
   --_ak-layer-lightness-max: calc(--value(number, "0", "5", "10", "15", "20", "25", "30", "35", "40", "45", "50", "55", "60", "65", "70", "75", "80", "85", "90", "95", "100") / 100);
   --_ak-layer-lightness-max: --value([*]);
+  --_ak-lchc: none --value(--chroma-*);
   --_ak-lm: 1;
   --_ak-lcf: ;
 }
@@ -455,6 +456,7 @@
   --_ak-layer-chroma-min: --value(--chroma-*);
   --_ak-layer-lightness-min: calc(--value(number, "0", "5", "10", "15", "20", "25", "30", "35", "40", "45", "50", "55", "60", "65", "70", "75", "80", "85", "90", "95", "100") / 100);
   --_ak-layer-lightness-min: --value([*]);
+  --_ak-lchc: none --value(--chroma-*);
   --_ak-lm: 1;
   --_ak-lcf: ;
 }
@@ -477,6 +479,7 @@
   --_ak-layer-chroma-max: --value(--chroma-*);
   --_ak-layer-chroma-max: calc(--value(number, "0", "5", "10", "15", "20", "25", "30", "35", "40") / 100);
   --_ak-layer-chroma-max: --value([*]);
+  --_ak-lchc: none;
   --_ak-lm: 1;
   --_ak-lcf: ;
 }
@@ -485,12 +488,14 @@
   --_ak-layer-chroma-min: --value(--chroma-*);
   --_ak-layer-chroma-min: calc(--value(number, "0", "5", "10", "15", "20", "25", "30", "35", "40") / 100);
   --_ak-layer-chroma-min: --value([*]);
+  --_ak-lchc: none;
   --_ak-lm: 1;
   --_ak-lcf: ;
 }
 
 @utility ak-layer-max-c-auto {
   --_ak-layer-chroma-max: calc(1.607162354 * l * (1 - l));
+  --_ak-lchc: none;
   --_ak-lm: 1;
   --_ak-lcf: ;
 }
@@ -2450,6 +2455,11 @@
 }
 
 @property --_ak-lpct {
+  syntax: "*";
+  inherits: false;
+}
+
+@property --_ak-lchc {
   syntax: "*";
   inherits: false;
 }

@@ -25,4 +25,25 @@ withFramework(import.meta.dirname, async ({ test }) => {
     expect(belowChangeColor).not.toBe(parentColor);
     expect(ownContrastColor).toBe(belowChangeColor);
   });
+
+  // https://github.com/ariakit/ariakit/pull/8847#discussion_r4923213742
+  test("computes a bare layer below a layer with chroma bounds", async ({
+    q,
+  }) => {
+    const minChromaColor = await getBackgroundColor(
+      q.region("Layer with a minimum chroma"),
+    );
+    const belowMinChromaColor = await getBackgroundColor(
+      q.region("Bare layer below a minimum chroma"),
+    );
+    const maxChromaColor = await getBackgroundColor(
+      q.region("Layer with a maximum chroma"),
+    );
+    const belowMaxChromaColor = await getBackgroundColor(
+      q.region("Bare layer below a maximum chroma"),
+    );
+
+    expect(belowMinChromaColor).not.toBe(minChromaColor);
+    expect(belowMaxChromaColor).not.toBe(maxChromaColor);
+  });
 });

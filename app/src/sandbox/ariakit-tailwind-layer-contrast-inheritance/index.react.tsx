@@ -12,6 +12,7 @@ export default function Example() {
     <>
       <InheritedContrast />
       <ContrastChange />
+      <ChromaBounds />
     </>
   );
 }
@@ -130,5 +131,38 @@ function ContrastChange() {
         Bare layer with its own contrast
       </section>
     </section>
+  );
+}
+
+// The chroma bounds of a layer apply after it leaves the forbidden range. The
+// minimum chroma gives this gray a chroma whose wider range contains its
+// lightness, and the maximum chroma keeps more chroma than the default bound of
+// a bare layer, so a bare layer below either one gets another color.
+function ChromaBounds() {
+  return (
+    <>
+      <section
+        aria-label="Layer with a minimum chroma"
+        className="ak-layer ak-layer-[oklch(0.5_0_0)] ak-layer-min-c-30 p-4"
+      >
+        <section
+          aria-label="Bare layer below a minimum chroma"
+          className="ak-layer p-4"
+        >
+          Bare layer below a minimum chroma
+        </section>
+      </section>
+      <section
+        aria-label="Layer with a maximum chroma"
+        className="ak-layer ak-layer-[oklch(0.6_0.39_30)] ak-layer-max-c-40 p-4"
+      >
+        <section
+          aria-label="Bare layer below a maximum chroma"
+          className="ak-layer p-4"
+        >
+          Bare layer below a maximum chroma
+        </section>
+      </section>
+    </>
   );
 }

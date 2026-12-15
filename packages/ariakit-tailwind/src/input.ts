@@ -742,6 +742,9 @@ const layerMathVars = {
   // The contrast of the parent layer, routed through layerContext.
   layerContrastContext: _ak.var("lctc"),
   layerParentContrast: _ak.prop("lpct"),
+  // Replaces the contrast that a layer passes to its children. See
+  // layerChromaBoundDeclarations.
+  layerChildContrast: _ak.prop("lchc"),
   layerFadeDirection: _ak.var("lfd", -1),
 };
 
@@ -1729,11 +1732,12 @@ function gateLayerValue(value: Value) {
 }
 
 // ak-layer computes its colors where it has no parent layer to inherit them
-// from, or where its contrast differs from the contrast of its parent layer,
-// which moves the forbidden range. That covers an element that sets --contrast
-// and ak-disabled, which scales the contrast. WebKit gives an if() without a
-// matching branch an empty value instead of a missing one, so the else branch
-// reads a missing variable. Browsers without if() always compute.
+// from, or where its contrast differs from the contrast that its parent layer
+// passes, which moves the forbidden range. That covers an element that sets
+// --contrast and ak-disabled, which scales the contrast, and a parent layer
+// with chroma bounds (see layerChromaBoundDeclarations). WebKit gives an if()
+// without a matching branch an empty value instead of a missing one, so the
+// else branch reads a missing variable. Browsers without if() always compute.
 const layerContextComputeDeclarations = [
   set(
     vars.layerContextComputeFlag,
@@ -1744,6 +1748,23 @@ const layerContextComputeDeclarations = [
   ),
   at.supports.not(IF_SUPPORTS_CONDITION, set(vars.layerContextComputeFlag, "")),
 ];
+
+// The chroma bounds apply after the final stage moves the lightness out of the
+// forbidden range. A minimum chroma can widen the range of the final color, and
+// a maximum above the default keeps chroma that a bare layer clamps, so a layer
+// that computes the color again can change it. The utilities that set a bound
+// pass a contrast that never matches to the children of the layer instead, so a
+// bare child computes its colors.
+// https://github.com/ariakit/ariakit/pull/8847#discussion_r4923213742
+const layerChromaBoundDeclarations = set(vars.layerChildContrast, "none");
+
+// ak-layer-min-* and ak-layer-max-* set a chroma bound only with a chroma
+// token, so the flag reads the token too, and Tailwind drops it from their
+// lightness forms, which a bare child computes to the same color.
+const layerChromaTokenBoundDeclarations = set(
+  vars.layerChildContrast,
+  fn.exp`none ${fn.value(chroma)}`,
+);
 
 // Emit derived variables before the color stages that consume them.
 const layerMathDeclarations = [
@@ -2442,7 +2463,10 @@ utility(
       ),
       set(provide(vars.layerPresentContext), 1),
       set(provide(vars.layerParentContext), vars.layer),
-      set(provide(vars.layerContrastContext), vars.contrastT),
+      set(
+        provide(vars.layerContrastContext),
+        fn.var(vars.layerChildContrast, vars.contrastT),
+      ),
       set(vars.layerParentContrast, inherit(vars.layerContrastContext)),
       set(
         vars.layerParent,
@@ -2695,12 +2719,14 @@ utility(
   "layer-max-*",
   set(inputs.layerCMax, fn.value(chroma)),
   getRawPercentDeclarations(inputs.layerLMax),
+  layerChromaTokenBoundDeclarations,
 );
 
 utility(
   "layer-min-*",
   set(inputs.layerCMin, fn.value(chroma)),
   getRawPercentDeclarations(inputs.layerLMin),
+  layerChromaTokenBoundDeclarations,
 );
 
 utility("layer-max-l-*", getRawPercentDeclarations(inputs.layerLMax));
@@ -2711,18 +2737,21 @@ utility(
   "layer-max-c-*",
   set(inputs.layerCMax, fn.value(chroma)),
   getRawPercentDeclarations(inputs.layerCMax, CHROMA_TOKEN_OPTIONS),
+  layerChromaBoundDeclarations,
 );
 
 utility(
   "layer-min-c-*",
   set(inputs.layerCMin, fn.value(chroma)),
   getRawPercentDeclarations(inputs.layerCMin, CHROMA_TOKEN_OPTIONS),
+  layerChromaBoundDeclarations,
 );
 
 utility(
   "layer-max-c-auto",
   // Keep chroma near zero at lightness extremes and peak at threshold.
   set(inputs.layerCMax, fn.mul(AUTO_CHROMA_COEFFICIENT, l, fn.invert(l))),
+  layerChromaBoundDeclarations,
 );
 
 const layerSaturate = utility(
