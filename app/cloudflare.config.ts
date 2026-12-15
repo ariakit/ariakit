@@ -47,6 +47,9 @@ export default defineConfig(({ mode, isPreview }) => {
     worker: {
       ...sharedWorkerConfig,
       name: "ariakit",
+      // The custom domains are managed in the dashboard, so without this, each
+      // deploy turns ariakit.ariakit.workers.dev back on.
+      workersDev: false,
       previewUrls: false,
       env: {
         SESSION: bindings.kv({ id: "0f9b6f7e893f4404919acd893a220ac4" }),

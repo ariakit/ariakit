@@ -60,11 +60,10 @@ test.each([
   },
   {
     name: "uses NEXTJS_URL on hosts other than preview subdomains",
-    requestUrl: "https://pr-123-ariakit-preview.ariakit.workers.dev/react/",
+    requestUrl: "https://example.com/react/",
     path: "/counter-nextjs",
-    env: { NEXTJS_URL: "https://0b265ff1-ariakit-nextjs.ariakit.workers.dev" },
-    expected:
-      "https://0b265ff1-ariakit-nextjs.ariakit.workers.dev/counter-nextjs",
+    env: { NEXTJS_URL: "https://0b265ff1.nextjs.ariakit.com" },
+    expected: "https://0b265ff1.nextjs.ariakit.com/counter-nextjs",
   },
   {
     name: "ignores NEXTJS_URL for localhost requests",
@@ -117,12 +116,6 @@ test.each([
   {
     name: "maps nested preview subdomains to the production Next.js domain",
     requestUrl: "https://a.pr-123.preview.ariakit.com/react/previews/",
-    path: "/counter-nextjs",
-    expected: "https://nextjs.ariakit.com/counter-nextjs",
-  },
-  {
-    name: "maps workers.dev hosts to the production Next.js domain",
-    requestUrl: "https://pr-123-ariakit-preview.ariakit.workers.dev/react/",
     path: "/counter-nextjs",
     expected: "https://nextjs.ariakit.com/counter-nextjs",
   },
