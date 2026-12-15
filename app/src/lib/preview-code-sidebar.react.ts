@@ -1007,6 +1007,9 @@ export function openCodeSidebar(row: HTMLElement) {
   move({
     ...target,
     update: () => {
+      // A motion that starts while the client router has a view transition
+      // skips it, so the router can swap the page before this update runs.
+      if (!main.isConnected) return;
       // The sidebars of the shell hide at once, and the motion moves the
       // picture of the navigation. The sidebar slides over the picture of the
       // table of contents.
@@ -1074,6 +1077,8 @@ export function closeCodeSidebar(row?: HTMLElement | null) {
   move({
     ...target,
     update: () => {
+      // The client router can swap the page before this update runs.
+      if (!main.isConnected) return;
       main.removeAttribute("data-code-open");
       // The sidebars show at once, and the motion moves the picture of the
       // navigation. The sidebar slides away from the table of contents.
