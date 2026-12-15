@@ -8,7 +8,7 @@
   // pr-<number>.nextjs.ariakit.com.
   "workers_dev": false,
   "preview_urls": false,
-  "compatibility_date": "2026-03-27",
+  "compatibility_date": "2026-12-08",
   "compatibility_flags": ["nodejs_compat"],
   "placement": {
     "mode": "smart",
