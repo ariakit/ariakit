@@ -1,10 +1,24 @@
 import type { VariantProps } from "clava";
 import { cv, cx } from "clava";
-import type { GapValue } from "../utils/styles.ts";
-import { getSpacingValue, isAutoGap } from "../utils/styles.ts";
+import { includes } from "../utils/includes.ts";
+import type { ChromaValues, ColorValues, GapValue } from "../utils/styles.ts";
+import {
+  CHROMA_VALUES,
+  COLOR_VALUES,
+  getLightnessStyleClass,
+  getScaledStyleClass,
+  getSpacingValue,
+  isAutoGap,
+} from "../utils/styles.ts";
 import type { edge } from "./edge.ts";
 import { frame, getFrameGapClass } from "./frame.ts";
-import { hasLayerBackground, isLayerColor, layer } from "./layer.ts";
+import {
+  DEFAULT_CONTRAST_AMOUNT,
+  hasAutoChromaMax,
+  hasLayerBackground,
+  isLayerColor,
+  layer,
+} from "./layer.ts";
 import { segmentGroup } from "./segment.ts";
 import type { SlotFrameGapStep } from "./slot-frame.ts";
 import {
@@ -565,9 +579,122 @@ export const controlBarBase = cv({
     // A bar outside a layered control paints on the surface around the
     // control, so it takes its color context from that surface. A negative
     // offset puts the bar over the control, so it keeps the control's context.
-    "[.ak-layer>&:not(.ui-bar--over)]:ak-outset",
+    "group-ui-selected/control:[.ak-layer>&:not(.ui-bar--over)]:ak-outset",
   ],
+  // Every control renders its bar, and the browser computes the styles of a
+  // hidden bar too, so the color modifiers below apply only while the bar
+  // shows. A hidden bar stays a bare layer, which takes the colors of its
+  // parent layer instead of computing them. The modifiers set only custom
+  // properties, so the specificity of the state can't replace a standard
+  // property, such as the forced colors fill.
   variants: {
+    /**
+     * Sets the base background and color context. `true` inherits the parent
+     * color; a color sets it directly. `"transparent"` keeps the context
+     * without a background until a modifier changes it. `false` disables the
+     * layer.
+     */
+    $layer(value?: "transparent" | ColorValues | (string & {}) | boolean) {
+      if (!value) return;
+      if (value === true) return "ak-layer";
+      // The background color of a transparent layer stays outside the state, so
+      // the forced colors fill above still comes after it and replaces it.
+      if (value === "transparent") return "ak-layer ak-layer-transparent";
+      if (includes(COLOR_VALUES, value)) {
+        const colorMap = {
+          canvas: "ak-layer group-ui-selected/control:ak-layer-canvas",
+          brand: "ak-layer group-ui-selected/control:ak-layer-brand",
+          secondary: "ak-layer group-ui-selected/control:ak-layer-secondary",
+          success: "ak-layer group-ui-selected/control:ak-layer-success",
+          warning: "ak-layer group-ui-selected/control:ak-layer-warning",
+          danger: "ak-layer group-ui-selected/control:ak-layer-danger",
+        } satisfies Record<ColorValues, string>;
+        return colorMap[value];
+      }
+      return {
+        class:
+          "ak-layer group-ui-selected/control:ak-layer-color-(--layer-color)",
+        style: { "--layer-color": value },
+      };
+    },
+    /**
+     * Adjusts lightness by a minimum shift (0–20), increased at high contrast
+     * to separate the layer from its parent. Use `$lightnessOffset` for a
+     * maximum offset.
+     */
+    $lightnessPush(value?: string | number | boolean) {
+      return getLightnessStyleClass({
+        value,
+        property: "--layer-lightness-push",
+        class:
+          "group-ui-selected/control:ak-layer-push-(--layer-lightness-push)",
+      });
+    },
+    /**
+     * Sets the minimum lightness (0-100) of the background color after all
+     * other layer variants have been applied.
+     */
+    $lightnessMin(value?: string | number | null) {
+      return getScaledStyleClass({
+        value,
+        allowZero: true,
+        property: "--layer-lightness-min",
+        class: "group-ui-selected/control:ak-layer-min-(--layer-lightness-min)",
+      });
+    },
+    /**
+     * Sets the maximum lightness (0-100) of the background color after all
+     * other layer variants have been applied.
+     */
+    $lightnessMax(value?: string | number | null) {
+      return getScaledStyleClass({
+        value,
+        allowZero: true,
+        property: "--layer-lightness-max",
+        class: "group-ui-selected/control:ak-layer-max-(--layer-lightness-max)",
+      });
+    },
+    /**
+     * Caps background chroma (0–40) after other modifiers. `auto` follows
+     * lightness so a fully light layer becomes white instead of a saturated
+     * color. It's the default on colored layers and on layers that a modifier
+     * other than `$fade` changes. `null` removes the cap.
+     */
+    $chromaMax(value?: ChromaValues | "auto" | (string & {}) | number | null) {
+      const mapValues = [...CHROMA_VALUES, "auto"] as const;
+      if (includes(mapValues, value)) {
+        const valueMap = {
+          muted: "group-ui-selected/control:ak-layer-max-c-muted",
+          balanced: "group-ui-selected/control:ak-layer-max-c-balanced",
+          vivid: "group-ui-selected/control:ak-layer-max-c-vivid",
+          neon: "group-ui-selected/control:ak-layer-max-c-neon",
+          auto: "group-ui-selected/control:ak-layer-max-c-auto",
+        } satisfies Record<(typeof mapValues)[number], string>;
+        return valueMap[value];
+      }
+      return getScaledStyleClass({
+        value,
+        allowZero: true,
+        property: "--layer-chroma-max",
+        class: "group-ui-selected/control:ak-layer-max-c-(--layer-chroma-max)",
+      });
+    },
+    /**
+     * Increases the contrast between the current layer and its parent. `true`
+     * (30) keeps at least a 3:1 contrast ratio, and each further 30 multiplies
+     * the ratio by 3. Lower values give a separation without that guarantee.
+     */
+    $contrast(value?: string | number | boolean) {
+      return getScaledStyleClass({
+        value,
+        defaultValue: DEFAULT_CONTRAST_AMOUNT,
+        property: "--layer-contrast",
+        class: cx(
+          "group-ui-selected/control:ak-layer-contrast",
+          "group-ui-selected/control:ak-layer-contrast-(--layer-contrast)",
+        ),
+      });
+    },
     /**
      * Sets the bar thickness. Numbers are pixels; other values are CSS lengths.
      * High contrast adds 20%. Defaults to 2px, or 3px on a light layer.
@@ -598,6 +725,16 @@ export const controlBarBase = cv({
       if (variants.$layer == null) return true;
       if (variants.$layer === true) return true;
       return variants.$layer === "transparent";
+    },
+    // The automatic chroma cap of `layer` would apply in every state, so the
+    // bar sets it through `$chromaMax` above instead.
+    $chromaMax(defaultValue, variants) {
+      if (defaultValue !== undefined) return defaultValue;
+      // A later pass reads the "auto" that this default returned before.
+      if (!hasAutoChromaMax({ ...variants, $chromaMax: undefined })) {
+        return defaultValue;
+      }
+      return "auto";
     },
   },
 });
