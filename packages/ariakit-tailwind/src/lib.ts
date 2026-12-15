@@ -268,6 +268,12 @@ interface Context {
   (getContextChildren: GetContextChildren): AtRuleChild[];
   read: (getContextChildren: GetContextReadChildren) => AtRuleChild[];
   readNested: (getContextChildren: GetContextReadChildren) => AtRuleChild[];
+  /**
+   * A style query that matches inside an element that provides the context. The
+   * context id is unregistered, so its presence reads the same in every
+   * browser, unlike `style()` without a value on a registered property.
+   */
+  provided: string;
 }
 
 let contextCounter = 0;
@@ -355,6 +361,7 @@ export function createContext(reset?: boolean): Context {
             getContextReadChildrenForParity(getContextChildren, parity),
           true,
         ),
+      provided: fn.style(id),
     },
   );
 }

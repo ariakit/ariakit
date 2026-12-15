@@ -3888,6 +3888,25 @@ const outlineDirectional = fn.oklch(
 utility(
   "outline",
   set.outlineColor(vars.outline),
+  // Outside any layer, an outline provides the quantized lightness of the
+  // canvas to the outlines inside it. Inside a layer, the layer provides it.
+  // The query tests the layer context id, because Firefox and Safari match
+  // style() without a value on a registered property at its initial value.
+  at.container(
+    `not ${layerContext.provided}`,
+    set(
+      vars.layerL,
+      fn.oklch(vars.layer, {
+        l: fn.round(l, QUANTIZED_LIGHTNESS_INTERVAL),
+        c: 0,
+        h: 0,
+      }),
+    ),
+    at.supports.not(
+      IF_SUPPORTS_CONDITION,
+      set(vars.layerTextL, getLayerTextL(vars.layer)),
+    ),
+  ),
   at.container(fn.style(vars.layerL), set(vars.outline, outlineDirectional)),
   mapLayerLightnessSteps((parentL, isDark) => [
     set(
