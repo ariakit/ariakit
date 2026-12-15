@@ -219,6 +219,17 @@ const UNMODIFIED_LAYER_UTILITIES = new Set([
   "layer-contrast-*",
 ]);
 
+// `edge-` names that keep the default edge, which reads the edge alpha and
+// push. `edge-contrast` sets a floor that replaces the edge anyway. `edge-*`
+// resets the flag itself, only for the values that change more than the alpha.
+const DEFAULT_EDGE_UTILITIES = new Set([
+  "edge-*",
+  "edge-alpha-*",
+  "edge-push-*",
+  "edge-raw",
+  "edge-contrast",
+]);
+
 /**
  * Registers an `ak` utility and stores it for the exported input list.
  */
@@ -238,11 +249,18 @@ function utility(...args: Parameters<typeof ak.utility>) {
   const stateModifier = name.startsWith("state-")
     ? [set(vars.stateModified, 1)]
     : [];
+  // `initial` makes the flag missing on the element and its descendants, so
+  // their layers fall back to the full edge, which gives the same color there.
+  const edgeModifier =
+    name.startsWith("edge-") && !DEFAULT_EDGE_UTILITIES.has(name)
+      ? [set(vars.edgeDefaultFlag, "initial")]
+      : [];
   const registeredUtility = ak.utility(
     name,
     ...children,
     ...layerModifier,
     ...stateModifier,
+    ...edgeModifier,
   );
   utilities.add(registeredUtility);
   return registeredUtility;
@@ -313,6 +331,7 @@ function getNegatedDeclarations(utilityRule: ReturnType<typeof utility>) {
     .filter((child) => child.type === "declaration")
     .filter((child) => child.property !== vars.layerModified.ident)
     .filter((child) => child.property !== vars.stateModified.ident)
+    .filter((child) => child.property !== vars.edgeDefaultFlag.ident)
     .map((child) => {
       if (child.value == null) return;
       return set(child.property, fn.neg(child.value));
@@ -700,6 +719,13 @@ const layerMathVars = {
   layerPushL: _ak.prop("lpl", { initial: l }),
   edgeContrastValue: _ak.prop.zero("ecv", { inherits: true }),
   edgePushDirection: _ak.var("epd", -1),
+  // The root sets the flag, and edge utilities that change more than the edge
+  // alpha or push reset it, so the edge of other layers skips their channels.
+  // See edgeDefault.
+  edgeDefaultFlag: _ak.var("ef"),
+  edgeDefault: _ak.var("edf"),
+  // Never set, so a value that reads it is missing.
+  edgeDefaultUnset: _ak.var("efu"),
   layerFadeDirection: _ak.var("lfd", -1),
 };
 
@@ -1222,6 +1248,10 @@ const outsetLightHigh = createOutsetVariant({
 const root = rule(
   ":root",
   set.colorScheme("light dark"),
+  // The root sets the flag instead of ak-layer, so an edge utility resets it
+  // whatever the cascade order of the two utilities, such as in a cascade layer
+  // or with the important option.
+  set(vars.edgeDefaultFlag, 1),
   at.variant("contrast-more", set(vars.contrast, CONTRAST_HIGH)),
 );
 
@@ -1692,8 +1722,20 @@ const layerColorDeclarations = [
 // The relative hue of the state stage also turns a missing hue (`none`) into a
 // number. A layer with only layer modifiers skips that stage, so a short
 // relative color gives it the same number.
+//
+// The forbidden bounds share the block. Without a contrast preference, their
+// clamps and contrast terms change nothing, and each reference to the bounds
+// expands them, often several times in one stage.
 const layerUnmodifiedDeclarations = at.supports(
   IF_SUPPORTS_CONDITION,
+  set(
+    vars.forbiddenLa,
+    fn.if([[fn.style(vars.contrastT, 0), vars.forbiddenLaBase]], forbiddenLa),
+  ),
+  set(
+    vars.forbiddenLb,
+    fn.if([[fn.style(vars.contrastT, 0), vars.forbiddenLbBase]], forbiddenLb),
+  ),
   set(
     vars.layerBase,
     fn.if(
@@ -1744,6 +1786,17 @@ function getEdgeColor(baseColor: string) {
 }
 
 const edge = getEdgeColor(edgeBaseColor);
+
+// The edge without the channel utilities that reset its flag: their inputs are
+// at their initial values, so it gives the same color as the full edge. The
+// flag multiplies the alpha only to make the value missing where it is reset.
+const edgeDefault = fn.oklch(vars.layer, {
+  l: edgeDirectionalL,
+  c: fn.clamp(inputs.edgeCMin, c, inputs.edgeCMax),
+  a: fn.clamp01(
+    fn.mul(fn.add(inputs.edgeA, vars.edgeContrastValue), vars.edgeDefaultFlag),
+  ),
+});
 
 // The contrast floors compare a color with the parent layer. CSS can't read a
 // channel of one color as a number in another color in every engine, so a floor
@@ -2302,7 +2355,11 @@ utility(
     // and keep the scheme color computed above.
     at.container.not(fn.style(inputs.textA, 1), set(vars.text, inkText)),
     // ak-edge-contrast sets the floor; other elements fall back to the edge.
-    set(vars.edge, fn.var(vars.edgeFloor, edge)),
+    // Most layers have no edge channel utility, so the default edge skips their
+    // math, and the full edge is only a var() fallback, which costs nothing
+    // where the default edge applies.
+    set(vars.edgeDefault, edgeDefault),
+    set(vars.edge, fn.var(vars.edgeFloor, fn.var(vars.edgeDefault, edge))),
     set(vars.layerBand, getLayerBand(vars.layer)),
     set(vars.layerScheme, getLayerScheme(vars.layer)),
     getBaseDeclarations(vars.layer),
@@ -2699,9 +2756,23 @@ utility("state-desaturate-*", getNegatedDeclarations(stateSaturate));
 
 utility(
   "edge-*",
-  set(inputs.edgeC, fn.value(chroma)),
-  set(inputs.edgeH, fn.value(hue)),
-  set(inputs.edgeColor, fn.value(color, "[color]")),
+  // A number only sets the alpha, which the default edge reads, so only the
+  // other values reset its flag. Tailwind emits each reset only for a value
+  // that resolves, and the unset variable makes the flag missing there. Each
+  // input shares its value with its reset, so they always resolve together.
+  ...(
+    [
+      [inputs.edgeC, fn.value(chroma)],
+      [inputs.edgeH, fn.value(hue)],
+      [inputs.edgeColor, fn.value(color, "[color]")],
+    ] as const
+  ).flatMap(([input, value]) => [
+    set(input, value),
+    set(
+      vars.edgeDefaultFlag,
+      fn.exp`${fn.var(vars.edgeDefaultUnset)} ${value}`,
+    ),
+  ]),
   set(inputs.edgeA, getBarePercentTokenValue()),
 );
 

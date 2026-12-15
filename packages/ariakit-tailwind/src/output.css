@@ -65,6 +65,7 @@
 
 :root {
   color-scheme: light dark;
+  --_ak-ef: 1;
   @variant contrast-more {
     --contrast: 100;
   }
@@ -162,7 +163,8 @@
     @container not style(--_ak-text-alpha: 1) {
       --ak-text: oklch(from var(--ak-layer) var(--_ak-tfcl) 0 0 / max((((((var(--_ak-lil) * var(--_ak-tmal)) + (var(--_ak-dal) * (var(--_ak-tmad) + var(--_ak-tmab)))) + (c * 0.135)) * var(--_ak-text-contrast-scale)) + (var(--_ak-ct) * 0.6668)), var(--_ak-text-alpha)));
     }
-    --ak-edge: var(--_ak-edge-floor, oklch(from var(--_ak-edge-color, var(--ak-layer)) clamp(var(--_ak-edge-lightness-min), var(--_ak-edge-lightness, (max(clamp(0, (l + ((var(--_ak-edge-push-lightness) + var(--_ak-ecv)) * var(--_ak-epd, -1))), 1), (0.13 * clamp(0, (var(--_ak-edge-relative-lightness) * 1000000), 1))) + var(--_ak-edge-relative-lightness))), var(--_ak-edge-lightness-max)) clamp(var(--_ak-edge-chroma-min), var(--_ak-edge-chroma, (c + var(--_ak-edge-relative-chroma))), var(--_ak-edge-chroma-max, var(--chroma-p3-max, 0.368))) var(--_ak-edge-h, calc(h + var(--_ak-edge-relative-hue))) / clamp(0, (var(--_ak-edge-alpha) + var(--_ak-ecv)), 1)));
+    --_ak-edf: oklch(from var(--ak-layer) clamp(0, (l + ((var(--_ak-edge-push-lightness) + var(--_ak-ecv)) * var(--_ak-epd, -1))), 1) clamp(var(--_ak-edge-chroma-min), c, var(--_ak-edge-chroma-max, var(--chroma-p3-max, 0.368))) h / clamp(0, ((var(--_ak-edge-alpha) + var(--_ak-ecv)) * var(--_ak-ef)), 1));
+    --ak-edge: var(--_ak-edge-floor, var(--_ak-edf, oklch(from var(--_ak-edge-color, var(--ak-layer)) clamp(var(--_ak-edge-lightness-min), var(--_ak-edge-lightness, (max(clamp(0, (l + ((var(--_ak-edge-push-lightness) + var(--_ak-ecv)) * var(--_ak-epd, -1))), 1), (0.13 * clamp(0, (var(--_ak-edge-relative-lightness) * 1000000), 1))) + var(--_ak-edge-relative-lightness))), var(--_ak-edge-lightness-max)) clamp(var(--_ak-edge-chroma-min), var(--_ak-edge-chroma, (c + var(--_ak-edge-relative-chroma))), var(--_ak-edge-chroma-max, var(--chroma-p3-max, 0.368))) var(--_ak-edge-h, calc(h + var(--_ak-edge-relative-hue))) / clamp(0, (var(--_ak-edge-alpha) + var(--_ak-ecv)), 1))));
     --_ak-lbd: oklch(from var(--ak-layer) round(down, max(((l * 0.909091) + 0.000000417045), ((l * 1.42857) - 0.285713), ((l * 1.88679) - 0.617922)), 0.25) 0 0);
     --_ak-ls: oklch(from var(--ak-layer) var(--_ak-tfcl) 0 0);
     --_ak-ll: oklch(from var(--ak-layer) round(l, 0.125) 0 0);
@@ -179,6 +181,8 @@
     --_ak-li: var(--_ak-layer-idle-floor, oklch(from var(--_ak-layer-fade, var(--_ak-lio)) calc(l + (((var(--_ak-ct) * -1) * 0.3334 * var(--_ak-lod)) * var(--_ak-lcbm, 1) * (1 - var(--_ak-lipe)))) c h));
     --_ak-lb: oklch(from var(--_ak-lson, oklch(from oklch(from var(--_ak-li) calc(max(l, (0.13 * clamp(0, (var(--_ak-layer-relative-lightness) * 1000000), 1))) + var(--_ak-layer-relative-lightness)) calc(c + var(--_ak-layer-relative-chroma)) calc(h + var(--_ak-layer-relative-hue))) clamp(min(l, var(--_ak-fla)), ((l - ((var(--_ak-fla) + var(--_ak-flb)) / 2)) * 1000000000), max(l, var(--_ak-flb))) c h)) var(--_ak-layer-lightness-offset-resolved, l) c h / 1);
     @supports (color: if(else: red)) {
+      --_ak-fla: if(style(--_ak-ct: 0): var(--_ak-flab); else: max(0.2, (var(--_ak-flab) - (var(--_ak-ct) * 0.35))));
+      --_ak-flb: if(style(--_ak-ct: 0): var(--_ak-flbb); else: min(0.9, (var(--_ak-flbb) + (var(--_ak-ct) * 0.175))));
       --_ak-lb: if(style(--_ak-lm: 0): var(--_ak-li); style(--_ak-sm: 1): oklch(from var(--_ak-lson, oklch(from oklch(from var(--_ak-li) calc(max(l, (0.13 * clamp(0, (var(--_ak-layer-relative-lightness) * 1000000), 1))) + var(--_ak-layer-relative-lightness)) calc(c + var(--_ak-layer-relative-chroma)) calc(h + var(--_ak-layer-relative-hue))) clamp(min(l, var(--_ak-fla)), ((l - ((var(--_ak-fla) + var(--_ak-flb)) / 2)) * 1000000000), max(l, var(--_ak-flb))) c h)) var(--_ak-layer-lightness-offset-resolved, l) c h / 1); else: oklch(from var(--_ak-li) l c calc(h + 0)));
     }
     @variant ak-light {
@@ -550,13 +554,17 @@
 
 @utility ak-edge-* {
   --_ak-edge-chroma: --value(--chroma-*);
+  --_ak-ef: var(--_ak-efu) --value(--chroma-*);
   --_ak-edge-h: --value(--hue-*);
+  --_ak-ef: var(--_ak-efu) --value(--hue-*);
   --_ak-edge-color: --value(--color-*, [color]);
+  --_ak-ef: var(--_ak-efu) --value(--color-*, [color]);
   --_ak-edge-alpha: calc(--value(number, "0", "5", "10", "15", "20", "25", "30", "35", "40", "45", "50", "55", "60", "65", "70", "75", "80", "85", "90", "95", "100") / 100);
 }
 
 @utility ak-edge-color-* {
   --_ak-edge-color: --value(--color-*, [*]);
+  --_ak-ef: initial;
 }
 
 @utility ak-edge-alpha-* {
@@ -584,26 +592,31 @@
     --_ak-edge-push-lightness: calc(1 - (var(--_ak-lesc-odd, 0) * (var(--_ak-ecv) + 1)));
     --_ak-edge-alpha: calc(0.1 + (var(--_ak-lesc-odd, 0) * (alpha - var(--_ak-ecv) - 0.1)));
   }
+  --_ak-ef: initial;
 }
 
 @utility ak-edge-lighten-* {
   --_ak-edge-relative-lightness: calc(--value(number, "0", "5", "10", "15", "20", "25", "30", "35", "40", "45", "50", "55", "60", "65", "70", "75", "80", "85", "90", "95", "100") / 100);
   --_ak-edge-relative-lightness: --value([*]);
+  --_ak-ef: initial;
 }
 
 @utility ak-edge-darken-* {
   --_ak-edge-relative-lightness: calc((--value(number, "0", "5", "10", "15", "20", "25", "30", "35", "40", "45", "50", "55", "60", "65", "70", "75", "80", "85", "90", "95", "100") / 100) * -1);
   --_ak-edge-relative-lightness: calc(--value([*]) * -1);
+  --_ak-ef: initial;
 }
 
 @utility ak-edge-cool-* {
   --_ak-edge-h: calc(h + ((mod(((var(--hue-cool, 220) - h) + 540), 360) - 180) * clamp(0, (--value(number, "0", "5", "10", "15", "20", "25", "30", "35", "40", "45", "50", "55", "60", "65", "70", "75", "80", "85", "90", "95", "100") / 100), 1)));
   --_ak-edge-h: calc(h + ((mod(((var(--hue-cool, 220) - h) + 540), 360) - 180) * clamp(0, --value([*]), 1)));
+  --_ak-ef: initial;
 }
 
 @utility ak-edge-warm-* {
   --_ak-edge-h: calc(h + ((mod(((var(--hue-warm, 90) - h) + 540), 360) - 180) * clamp(0, (--value(number, "0", "5", "10", "15", "20", "25", "30", "35", "40", "45", "50", "55", "60", "65", "70", "75", "80", "85", "90", "95", "100") / 100), 1)));
   --_ak-edge-h: calc(h + ((mod(((var(--hue-warm, 90) - h) + 540), 360) - 180) * clamp(0, --value([*]), 1)));
+  --_ak-ef: initial;
 }
 
 @utility ak-edge-push-* {
@@ -614,65 +627,77 @@
 @utility ak-edge-saturate-* {
   --_ak-edge-relative-chroma: calc(--value(number, "0", "5", "10", "15", "20", "25", "30", "35", "40") / 100);
   --_ak-edge-relative-chroma: --value([*]);
+  --_ak-ef: initial;
 }
 
 @utility ak-edge-desaturate-* {
   --_ak-edge-relative-chroma: calc((--value(number, "0", "5", "10", "15", "20", "25", "30", "35", "40") / 100) * -1);
   --_ak-edge-relative-chroma: calc(--value([*]) * -1);
+  --_ak-ef: initial;
 }
 
 @utility ak-edge-h-rotate-* {
   --_ak-edge-relative-hue: --value(number, [*], "0", "15", "30", "45", "60", "75", "90", "105", "120", "135", "150", "165", "180", "195", "210", "225", "240", "255", "270", "285", "300", "315", "330", "345", "360");
+  --_ak-ef: initial;
 }
 
 @utility ak-edge-l-* {
   --_ak-edge-lightness: calc(--value(number, "0", "5", "10", "15", "20", "25", "30", "35", "40", "45", "50", "55", "60", "65", "70", "75", "80", "85", "90", "95", "100") / 100);
   --_ak-edge-lightness: --value([*]);
+  --_ak-ef: initial;
 }
 
 @utility ak-edge-c-* {
   --_ak-edge-chroma: --value(--chroma-*);
   --_ak-edge-chroma: calc(--value(number, "0", "5", "10", "15", "20", "25", "30", "35", "40") / 100);
   --_ak-edge-chroma: --value([*]);
+  --_ak-ef: initial;
 }
 
 @utility ak-edge-h-* {
   --_ak-edge-h: --value(--hue-*);
   --_ak-edge-h: --value(number, [*], "0", "15", "30", "45", "60", "75", "90", "105", "120", "135", "150", "165", "180", "195", "210", "225", "240", "255", "270", "285", "300", "315", "330", "345", "360");
+  --_ak-ef: initial;
 }
 
 @utility ak-edge-max-* {
   --_ak-edge-chroma-max: --value(--chroma-*);
   --_ak-edge-lightness-max: calc(--value(number, "0", "5", "10", "15", "20", "25", "30", "35", "40", "45", "50", "55", "60", "65", "70", "75", "80", "85", "90", "95", "100") / 100);
   --_ak-edge-lightness-max: --value([*]);
+  --_ak-ef: initial;
 }
 
 @utility ak-edge-min-* {
   --_ak-edge-chroma-min: --value(--chroma-*);
   --_ak-edge-lightness-min: calc(--value(number, "0", "5", "10", "15", "20", "25", "30", "35", "40", "45", "50", "55", "60", "65", "70", "75", "80", "85", "90", "95", "100") / 100);
   --_ak-edge-lightness-min: --value([*]);
+  --_ak-ef: initial;
 }
 
 @utility ak-edge-max-l-* {
   --_ak-edge-lightness-max: calc(--value(number, "0", "5", "10", "15", "20", "25", "30", "35", "40", "45", "50", "55", "60", "65", "70", "75", "80", "85", "90", "95", "100") / 100);
   --_ak-edge-lightness-max: --value([*]);
+  --_ak-ef: initial;
 }
 
 @utility ak-edge-min-l-* {
   --_ak-edge-lightness-min: calc(--value(number, "0", "5", "10", "15", "20", "25", "30", "35", "40", "45", "50", "55", "60", "65", "70", "75", "80", "85", "90", "95", "100") / 100);
   --_ak-edge-lightness-min: --value([*]);
+  --_ak-ef: initial;
 }
 
 @utility ak-edge-max-c-* {
   --_ak-edge-chroma-max: --value(--chroma-*);
   --_ak-edge-chroma-max: calc(--value(number, "0", "5", "10", "15", "20", "25", "30", "35", "40") / 100);
   --_ak-edge-chroma-max: --value([*]);
+  --_ak-ef: initial;
 }
 
 @utility ak-edge-min-c-* {
   --_ak-edge-chroma-min: --value(--chroma-*);
   --_ak-edge-chroma-min: calc(--value(number, "0", "5", "10", "15", "20", "25", "30", "35", "40") / 100);
   --_ak-edge-chroma-min: --value([*]);
+  --_ak-ef: initial;
 }
 
 @utility ak-edge-contrast {
