@@ -11,7 +11,7 @@ import { bindings, defineConfig } from "cf/config";
 import type { WorkerConfig } from "cf/config";
 
 const sharedWorkerConfig = {
-  compatibilityDate: "2026-03-27",
+  compatibilityDate: "2026-12-08",
   compatibilityFlags: ["nodejs_compat"],
   entrypoint: "./src/worker.ts",
   placement: { mode: "smart" },
