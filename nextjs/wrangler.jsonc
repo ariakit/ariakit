@@ -5,7 +5,7 @@
   // The custom domains are managed in the dashboard. Listing them in routes
   // would make local dev serve request.url on nextjs.ariakit.com. The
   // nextjs.ariakit.com domain also serves Workers Previews on
-  // pr-<number>.nextjs.ariakit.com.
+  // pr-<number>.nextjs.ariakit.com and, for staging, main.nextjs.ariakit.com.
   "workers_dev": false,
   "preview_urls": false,
   "compatibility_date": "2026-03-27",
