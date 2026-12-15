@@ -46,8 +46,8 @@ import {
   useRef,
   useState,
 } from "react";
-import { getCodeMotion } from "#app/lib/preview-code-sidebar.react.ts";
 import type { PreviewCodeFile } from "#app/lib/preview-code.ts";
+import { getViewTransitionEnd } from "#app/lib/view-transition.ts";
 import { FileIcon } from "#app/recipes/code-block/file-icon.react.tsx";
 
 // The tabs and the code move half a step from the frame around the block in the
@@ -305,7 +305,7 @@ function useFitLines(ref: RefObject<HTMLElement | null>, expanded: boolean) {
       // The code can render before the sidebar opens, and shows in its motion.
       // The lines fit once the motion ends, so the code doesn't render again
       // during it, which would drop its frames.
-      const motion = getCodeMotion();
+      const motion = getViewTransitionEnd();
       if (motion) {
         if (waiting) return;
         waiting = true;

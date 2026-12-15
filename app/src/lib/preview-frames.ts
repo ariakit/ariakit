@@ -16,6 +16,7 @@ import type {
   PreviewThemeMessage,
 } from "#app/lib/preview-embed.ts";
 import { PREVIEW_MESSAGE_TYPE } from "#app/lib/preview-embed.ts";
+import { getViewTransitionEnd } from "#app/lib/view-transition.ts";
 
 /** A message that a page sends to the preview page in one of its frames. */
 export type PreviewHostMessage =
@@ -176,9 +177,9 @@ export function setupPreviewFrames() {
         // A view transition shows pictures of the page while it runs, and a
         // frame that took its size would lay out its page on the frames of the
         // motion. The frame waits until the transition ends.
-        const transition = document.activeViewTransition;
-        if (transition) {
-          void transition.finished.finally(() => {
+        const transitionEnd = getViewTransitionEnd();
+        if (transitionEnd) {
+          void transitionEnd.finally(() => {
             if (settleId !== state.settleId) return;
             settle(state);
           });

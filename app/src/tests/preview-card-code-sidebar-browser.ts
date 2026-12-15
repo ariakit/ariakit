@@ -386,3 +386,57 @@ test("the code sidebar fits in main beside the theme panel", async ({
     mainBox.x + mainBox.width,
   );
 });
+
+test("preview frames keep their width during the motion in a browser without document.activeViewTransition", async ({
+  page,
+  q,
+}) => {
+  // Browsers such as Safari 18 run the motion without this property.
+  await page.addInitScript(() => {
+    Reflect.deleteProperty(Document.prototype, "activeViewTransition");
+  });
+  await gotoAndSettle(page, "/react/recipes/navigation/");
+  const card = q.region("Top Bar");
+  await waitForCardHydration(card);
+  const html = card.locator("iframe").contentFrame().locator("html");
+  const getFrameWidth = () => html.evaluate((element) => element.clientWidth);
+  const tileWidth = await getFrameWidth();
+  // The page in the frame lays out at the width of the frame. No state tells
+  // when the view transition of the motion runs, so the page samples the width
+  // on each frame that animates its pictures, until they end.
+  const widthsInMotion = page.evaluate(() => {
+    const iframe = document.querySelector<HTMLIFrameElement>(
+      'iframe[title="Top Bar"]',
+    );
+    // WebKit keeps the finished animations of the pictures in the list.
+    const isMoving = () =>
+      document.getAnimations().some((animation) => {
+        if (animation.playState !== "running") return false;
+        if (!(animation.effect instanceof KeyframeEffect)) return false;
+        const pseudo = animation.effect.pseudoElement ?? "";
+        return pseudo.startsWith("::view-transition");
+      });
+    return new Promise<number[]>((resolve) => {
+      const widths: number[] = [];
+      const start = performance.now();
+      const sample = () => {
+        if (isMoving()) {
+          widths.push(
+            iframe?.contentDocument?.documentElement.clientWidth ?? 0,
+          );
+        } else if (widths.length || performance.now() - start > 10_000) {
+          resolve(widths);
+          return;
+        }
+        requestAnimationFrame(sample);
+      };
+      requestAnimationFrame(sample);
+    });
+  });
+  await query(card).button("Get code").click();
+  const widths = await widthsInMotion;
+  expect(widths.length).toBeGreaterThan(0);
+  expect(new Set(widths)).toEqual(new Set([tileWidth]));
+  // The frame takes its new width once the motion ends.
+  await expect.poll(getFrameWidth).not.toBe(tileWidth);
+});

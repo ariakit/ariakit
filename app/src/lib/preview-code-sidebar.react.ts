@@ -10,6 +10,10 @@
 import { useSyncExternalStore } from "react";
 import { flushSync } from "react-dom";
 import { APP_NAVIGATION_ID, APP_TOC_ID } from "#app/lib/app.ts";
+import {
+  getViewTransitionEnd,
+  trackViewTransition,
+} from "#app/lib/view-transition.ts";
 
 // The code sidebar of a page with a gallery. The "Get code" button of a tile
 // opens it: the tiles become rows, and each row shows its code beside its
@@ -109,7 +113,7 @@ export function prepareCodeRows(row: HTMLElement) {
   if (session) return;
   // The layout moves under the pointer while the sidebar closes, and the code
   // would render during the motion, which would drop its frames.
-  if (getCodeMotion()) return;
+  if (getViewTransitionEnd()) return;
   const main = getMain(row);
   if (!main) return;
   const rows = getRows(main);
@@ -456,18 +460,6 @@ interface MoveParams extends MoveTarget {
 // over another one takes their names away.
 let moveNames = new Set<HTMLElement>();
 let moveId = 0;
-// The end of the motion that runs. Not every browser with view transitions has
-// document.activeViewTransition.
-let motion: Promise<unknown> | null = null;
-
-/**
- * Returns the end of the view transition that runs, such as the motion of the
- * code sidebar. The page doesn't move under the pictures of a transition, so
- * work that would lay out the page during it can wait for it.
- */
-export function getCodeMotion() {
-  return document.activeViewTransition?.finished ?? motion ?? undefined;
-}
 
 // The values of a motion that code-sidebar.css reads, such as its time. The
 // values go on the view transition, which only its pictures inherit. On the
@@ -824,10 +816,9 @@ function move({ update, onFinish, ...target }: MoveParams) {
   });
   // A skipped transition rejects this promise, and the update still runs.
   transition.ready.catch(() => {});
-  motion = transition.finished;
+  trackViewTransition(transition);
   void transition.finished.finally(() => {
     if (id === moveId) {
-      motion = null;
       unfitRail(rail);
       clearMotion();
     }
@@ -1004,7 +995,7 @@ function getCloseTarget(
  */
 export function pressCodeSidebar(row: HTMLElement, button: HTMLElement) {
   // The parts of a motion keep their names until it ends.
-  if (getCodeMotion()) return;
+  if (getViewTransitionEnd()) return;
   const target = session ? getCloseTarget(session, row) : getOpenTarget(row);
   if (!target) return;
   const plan = planMove(target);
@@ -1093,7 +1084,7 @@ export function openCodeSidebar(row: HTMLElement) {
         element: row,
         top,
         busy: () => revealing || queue.length > 0,
-        after: getCodeMotion(),
+        after: getViewTransitionEnd(),
       });
       // The rows on the screen that have their code, since a sign of intent,
       // show it in the new layout, so the sidebar slides in with it. The other
@@ -1167,7 +1158,7 @@ export function closeCodeSidebar(row?: HTMLElement | null) {
       keepInPlace({
         element: anchor,
         top,
-        after: getCodeMotion(),
+        after: getViewTransitionEnd(),
       });
     },
     onFinish: () => {
@@ -1198,7 +1189,6 @@ if (typeof document !== "undefined") {
     session = null;
     stopKeepInPlace();
     clearQueue();
-    motion = null;
     clearMotion();
     setState(initialState);
   });
