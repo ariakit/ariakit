@@ -215,6 +215,17 @@ export default function Example() {
           entries={dotSteps}
           list={<ul {...tocList.jsx({ $marker: "bullet" })} />}
         />
+        {/* With list={false}, a root list in the children that sets its own
+            marker keeps the dots of its rows. */}
+        <Toc
+          label="Dots from a list in the children"
+          list={false}
+          className="w-48"
+        >
+          <ul {...tocList.jsx({ $marker: "bullet" })}>
+            <Entries entries={dotSteps} />
+          </ul>
+        </Toc>
       </div>
     </div>
   );

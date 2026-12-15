@@ -136,6 +136,24 @@ function LaterDotsNav(props: NavProps) {
 }
 
 /**
+ * Links on a guide in a list that the children render, with `list={false}`. The
+ * list sets its own marker, which the navigation can't read, so its links keep
+ * their dots.
+ */
+function ChildListNav(props: NavProps) {
+  const getProps = useCurrentLink("Overview");
+  return (
+    <Nav $guide="smooth" bar list={false} className="w-full" {...props}>
+      <ul {...navList.jsx({ $marker: "bullet", $gutter: true })}>
+        <NavLink {...getProps("Overview")} />
+        <NavLink {...getProps("Guides")} />
+        <NavLink {...getProps("FAQ")} />
+      </ul>
+    </Nav>
+  );
+}
+
+/**
  * Links on a guide that change while the navigation stays, like the links of
  * another page. The bar glides from where it is to the current link of the new
  * links, and shows at once when the navigation had no links before. A link
@@ -436,6 +454,20 @@ export default function NavGuideExamples() {
           list={<ul {...navList.jsx({ $marker: "bullet", $gutter: true })} />}
           initialCurrent="Overview"
         />
+      </Example>
+
+      <Example
+        title="Dots from a list in the children"
+        description="With list={false}, a list in the children that sets its own marker keeps the dots of its links."
+        code={`
+          <Nav $guide="smooth" bar list={false}>
+            <ul {...navList.jsx({ $marker: "bullet", $gutter: true })}>
+              <NavLink aria-current="page">Overview</NavLink>
+            </ul>
+          </Nav>
+        `}
+      >
+        <ChildListNav aria-label="Dots from a list in the children" />
       </Example>
 
       <Example

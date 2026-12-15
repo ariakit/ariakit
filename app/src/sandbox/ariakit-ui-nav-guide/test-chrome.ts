@@ -269,6 +269,17 @@ withFramework(import.meta.dirname, async ({ test, query }) => {
     await test.expect(dot).toBeVisible();
   });
 
+  // https://github.com/ariakit/ariakit/pull/8858#discussion_r4934855408
+  test("keeps the dots of the links of a list with a marker in the children", async ({
+    q,
+  }) => {
+    const nav = q.navigation("Dots from a list in the children");
+    const dot = query(nav).link("Overview").locator(".ui-nav-link-marker");
+    // With list={false}, the list in the children sets the marker, so the
+    // navigation can't read it, and its links keep their dots.
+    await test.expect(dot).toBeVisible();
+  });
+
   test("keeps the dot of the new current link empty until the bar reaches it", async ({
     page,
     q,

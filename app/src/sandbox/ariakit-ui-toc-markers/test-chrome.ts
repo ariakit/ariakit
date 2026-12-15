@@ -162,4 +162,15 @@ withFramework(import.meta.dirname, async ({ test, query }) => {
     // contents can't read it, and its rows keep their dots.
     await test.expect(dot).toBeVisible();
   });
+
+  // https://github.com/ariakit/ariakit/pull/8858#discussion_r4934831246
+  test("keeps the dots of the rows of a list with a marker in the children", async ({
+    q,
+  }) => {
+    const nav = q.navigation("Dots from a list in the children");
+    const dot = query(nav).link("Overview").locator(".ui-toc-link-marker");
+    // With list={false}, the list in the children sets the marker, so the table
+    // of contents can't read it, and its rows keep their dots.
+    await test.expect(dot).toBeVisible();
+  });
 });

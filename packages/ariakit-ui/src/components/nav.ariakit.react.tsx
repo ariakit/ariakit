@@ -154,9 +154,9 @@ interface NavPiecesContextValue {
    */
   pieces: boolean;
   /**
-   * Whether the navigation, a list around the links, or a custom list element
-   * of the navigation can set a marker. Without one, CSS hides the marker of a
-   * link, so the links skip it.
+   * Whether the navigation, a list around the links, or a custom list of the
+   * navigation can set a marker. Without one, CSS hides the marker of a link,
+   * so the links skip it.
    */
   markers: boolean;
   /** Whether the navigation has a guide, which holds the bars of the links. */
@@ -347,10 +347,12 @@ export function Nav({
   // The guide needs a vertical navigation.
   const guided = variants.$guide !== false && variants.$layout !== "horizontal";
   const active = variants.$guide !== false || variants.$marker !== "none";
-  // A list element of another component can set a marker that the navigation
-  // can't read, so its links keep their markers, and CSS decides whether they
-  // show.
-  const customList = React.isValidElement(list) && list.type !== NavList;
+  // A list that the navigation doesn't render, such as a list element of
+  // another component, or a list in the children with `list={false}`, can set a
+  // marker that the navigation can't read. So its links keep their markers, and
+  // CSS decides whether they show.
+  const customList =
+    list === false || (React.isValidElement(list) && list.type !== NavList);
   const markers = variants.$marker !== "none" || customList;
   const rootRef = React.useRef<HTMLElement>(null);
   const navRef = useMergeRefs(rootRef, ref);

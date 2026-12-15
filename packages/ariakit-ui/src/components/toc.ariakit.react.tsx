@@ -58,9 +58,9 @@ const TocCurrentContext = React.createContext<string | null>(null);
 const TocItemContext = React.createContext(false);
 // The guide of the links that don't set their own.
 const TocGuideContext = React.createContext<TocLinkProps["guide"]>(undefined);
-// Whether the table of contents, a list around the links, or a custom list
-// element of the table of contents can set a marker. Without one, CSS hides
-// every marker, so the links render none.
+// Whether the table of contents, a list around the links, or a custom list of
+// the table of contents can set a marker. Without one, CSS hides every marker,
+// so the links render none.
 const TocMarkersContext = React.createContext(false);
 
 interface TocSection {
@@ -823,10 +823,12 @@ export function Toc({
     navigation: isLandmark,
   });
   const tocProps = { ...variantProps, $ordered: !!ordered };
-  // A list element of another component can set a marker that the table of
-  // contents can't read, so its links keep their markers, and CSS decides
-  // whether they show.
-  const customList = React.isValidElement(list) && list.type !== TocList;
+  // A list that the table of contents doesn't render, such as a list element of
+  // another component, or a root list in the children with `list={false}`, can
+  // set a marker that the table of contents can't read. So its links keep their
+  // markers, and CSS decides whether they show.
+  const customList =
+    list === false || (React.isValidElement(list) && list.type !== TocList);
   const markers = customList || toc.getVariants(tocProps).$marker !== "none";
   return (
     <LandmarkContext.Provider value={nestedLandmarks}>
