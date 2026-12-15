@@ -63,7 +63,14 @@ test("the code sidebar shows the code of each example beside it", async ({
   expect(tabsBox.y).toBeGreaterThan(rowBox.y);
   expect(tabsBox.y + tabsBox.height).toBeLessThan(rowBox.y + rowBox.height);
 
-  // The rows that come near the screen get their code too.
+  // The other rows on the screen get their code, one on each frame, and then
+  // the rows that come near the screen. The jump waits for the rows on the
+  // screen, so a slow runner doesn't render their code and the code at the end
+  // at once.
+  await expect(query(q.region("Top Bar")).tab("index.tsx")).toBeVisible();
+  await expect(
+    query(q.region("Shortcut Hints")).tab("index.tsx"),
+  ).toBeVisible();
   const lastCard = q.region("Compact Rows");
   await lastCard.scrollIntoViewIfNeeded();
   await expect(query(lastCard).tab("index.tsx")).toBeVisible();
@@ -145,8 +152,10 @@ test("the code sidebar starts closed on the next page", async ({ page, q }) => {
   await query(card).button("Get code").click();
   await expect(q.navigation("Site")).not.toBeVisible();
   // The client router loads the next page, where the code is closed and the
-  // site navigation shows. The code opens there too.
-  await query(q.navigation("Footer")).link("Components").click();
+  // site navigation shows. The code opens there too. The link of the header
+  // needs no scroll down the gallery, which would hydrate the cards at its end
+  // and render their code during the navigation.
+  await query(q.navigation("Main")).link("Components").click();
   await expect(page).toHaveURL(/\/react\/components\//);
   await expect(q.navigation("Site")).toBeVisible();
   const nextCard = q
