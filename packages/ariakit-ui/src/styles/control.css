@@ -559,7 +559,9 @@
   border-radius: calc(var(--radius) * 0.5);
   /* Slot margin rules reach the next sibling; keep the bar on its insets. */
   margin: 0 !important;
-  /* Show the bar only while its control is checked, selected, or current. */
+  /* Show the bar only while its control is checked, selected, or current. The
+     color modifiers of `controlBarBase` apply in the same state, so a change
+     here needs the same change there. */
   display: none;
   /* A fixed width keeps the bar the same at every text size. Normalize the
      0–100 contrast scale so high contrast adds only 20%. */

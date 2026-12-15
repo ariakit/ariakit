@@ -14,7 +14,9 @@ import { ink } from "./ink.ts";
 
 const DEFAULT_MIX_AMOUNT = 50;
 const DEFAULT_FADE_AMOUNT = 50;
-const DEFAULT_CONTRAST_AMOUNT = 30;
+
+/** The amount of `$contrast` when it is `true`. */
+export const DEFAULT_CONTRAST_AMOUNT = 30;
 
 /**
  * The lightness of an inverted layer: a push far past the lightness range,
@@ -67,6 +69,22 @@ export function getStructuralLayer(variants: VariantProps<typeof layer>) {
     return "transparent";
   }
   return false;
+}
+
+/**
+ * Checks whether resolved layer variants get the automatic chroma cap of
+ * `layer`, which loses chroma near white and black.
+ */
+export function hasAutoChromaMax(variants: VariantProps<typeof layer>) {
+  if (variants.$chromaMax !== undefined) return false;
+  if (!variants.$layer) return false;
+  // The cap marks the layer as modified, so it applies only where a color or
+  // another modifier already does. A bare layer keeps the parent color and
+  // contrast bias, and a transparent one stays unpainted. A fade moves the
+  // color only toward the parent, so it needs no cap. A style recipe that
+  // extends this one can also give `$fade` another meaning.
+  const $layer = variants.$layer === true ? "transparent" : variants.$layer;
+  return hasLayerBackground({ ...variants, $layer, $fade: undefined });
 }
 
 // Recipes check layer modifiers on every pass, and most values repeat.
@@ -391,15 +409,7 @@ export const layer = cv({
   // class once the variants settle, which costs less than a default that
   // changes between passes.
   refine({ variants, addClass }) {
-    if (variants.$chromaMax !== undefined) return;
-    if (!variants.$layer) return;
-    // The cap marks the layer as modified, so add it only where a color or
-    // another modifier already does. A bare layer keeps the parent color and
-    // contrast bias, and a transparent one stays unpainted. A fade moves the
-    // color only toward the parent, so it needs no cap. A style recipe that
-    // extends this one can also give `$fade` another meaning.
-    const $layer = variants.$layer === true ? "transparent" : variants.$layer;
-    if (!hasLayerBackground({ ...variants, $layer, $fade: undefined })) return;
+    if (!hasAutoChromaMax(variants)) return;
     addClass("ak-layer-max-c-auto");
   },
 });
