@@ -33,6 +33,11 @@ const PREVIEW_PATTERN = /^\/\w+\/previews\/(.+?)\/?$/;
 // Worker's Preview the same name.
 const PREVIEW_HOST_PATTERN = /^([^.]+)\.preview\.ariakit\.com$/;
 
+// The staging host. The preview deploy workflow deploys main to it and to the
+// Next.js Worker's Preview named main.
+const STAGING_HOST = "preview.ariakit.com";
+const STAGING_NEXTJS_PREVIEW_NAME = "main";
+
 // Next.js App Router convention files that should be auto-included in the
 // source plugin
 const NEXTJS_CONVENTION_FILES = [
@@ -77,7 +82,7 @@ interface GetNextjsUrlFromRequestParams {
  *   preview deploy workflow pairs each app Preview deployment with the Next.js
  *   deployment of the same commit)
  * - {name}.preview.ariakit.com → {name}.nextjs.ariakit.com
- * - preview.ariakit.com → nextjs.ariakit.com
+ * - preview.ariakit.com → main.nextjs.ariakit.com
  * - next.ariakit.com → nextjs.ariakit.com
  * - ariakit.com and *.ariakit.com → nextjs.ariakit.com
  * - ariakit.org and *.ariakit.org → nextjs.ariakit.com (legacy, redirected
@@ -108,8 +113,12 @@ export function getNextjsUrlFromRequest({
     if (pairedOrigin) {
       return `${pairedOrigin}${pathWithSearch}`;
     }
-    // Workers Preview of the app without a paired Next.js deployment
-    const previewName = hostname.match(PREVIEW_HOST_PATTERN)?.[1];
+    // Staging or a Workers Preview of the app without a paired Next.js
+    // deployment
+    const previewName =
+      hostname === STAGING_HOST
+        ? STAGING_NEXTJS_PREVIEW_NAME
+        : hostname.match(PREVIEW_HOST_PATTERN)?.[1];
     if (previewName) {
       return `${protocol}//${previewName}.${NEXTJS_PRODUCTION_DOMAIN}${pathWithSearch}`;
     }

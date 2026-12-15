@@ -92,7 +92,7 @@ test.each([
     requestUrl: "https://preview.ariakit.com/react/previews/",
     path: "/counter-nextjs",
     env: { NEXTJS_URL: "" },
-    expected: "https://nextjs.ariakit.com/counter-nextjs",
+    expected: "https://main.nextjs.ariakit.com/counter-nextjs",
   },
   {
     name: "maps preview subdomains to the Next.js Preview of the same name",
@@ -109,10 +109,17 @@ test.each([
     expected: "http://pr-123.nextjs.ariakit.com/counter-nextjs?lang=fr",
   },
   {
-    name: "maps the staging host to the production Next.js domain",
+    name: "maps the staging host to the main Next.js Preview",
     requestUrl: "https://preview.ariakit.com/react/previews/",
     path: "/react/previews/counter-nextjs/",
-    expected: "https://nextjs.ariakit.com/react/previews/counter-nextjs/",
+    expected: "https://main.nextjs.ariakit.com/react/previews/counter-nextjs/",
+  },
+  {
+    name: "uses NEXTJS_URL on the staging host",
+    requestUrl: "https://preview.ariakit.com/react/previews/counter-nextjs/",
+    path: "/counter-nextjs",
+    env: { NEXTJS_URL: "https://0b265ff1.nextjs.ariakit.com" },
+    expected: "https://0b265ff1.nextjs.ariakit.com/counter-nextjs",
   },
   {
     name: "maps nested preview subdomains to the production Next.js domain",

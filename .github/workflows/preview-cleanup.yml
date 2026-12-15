@@ -45,7 +45,8 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           CF_SEND_TELEMETRY: "false"
-          # Must match the name in deploy-preview.yml.
+          # Must match the name in deploy-preview.yml. The pr- prefix keeps the
+          # main Preview of the Next.js Worker, which staging pairs with.
           PREVIEW_NAME: pr-${{ github.event.pull_request.number }}
         # `cf previews delete` works for any Worker, including the Next.js
         # Worker that Wrangler deploys. A pull request that never deployed has
