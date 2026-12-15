@@ -1,10 +1,11 @@
 name: preview-cleanup
 
 on:
-  # pull_request runs no workflow for a pull request with a merge conflict, so
-  # closing one would skip the cleanup. pull_request_target runs in the context
-  # of the base branch, and this workflow checks out and runs only that code.
-  pull_request_target:
+  # GitHub blocks pull_request_target in public repositories by default. A
+  # pull request that has a merge conflict when it closes runs no pull_request
+  # workflow, so its Previews stay until someone deletes them with
+  # `cf previews delete`.
+  pull_request:
     types: [closed]
 
 permissions:
@@ -27,6 +28,10 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v7
         with:
+          # The default branch, which has the cleanup tooling, not the pull
+          # request tree, so that a closed pull request that cannot install
+          # still gets its Previews deleted.
+          ref: ${{ github.event.repository.default_branch }}
           persist-credentials: false
 
       - name: Set up environment
