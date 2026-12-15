@@ -45,4 +45,12 @@ withFramework(import.meta.dirname, async ({ test }) => {
     const card = q.text("Pale red card");
     await expect.poll(() => getBackgroundChroma(card)).toBeCloseTo(0.0763, 3);
   });
+
+  // A bare layer below an auto-capped layer computes its color, so its own
+  // --chroma-p3-max applies instead of the chroma of the card (0.05).
+  // https://github.com/ariakit/ariakit/pull/8850#discussion_r4924288437
+  test("applies the P3 maximum of a bare child layer", async ({ q }) => {
+    const note = q.text("Note with a lower P3 maximum");
+    await expect.poll(() => getBackgroundChroma(note)).toBeCloseTo(0.01, 3);
+  });
 });

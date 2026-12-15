@@ -1754,10 +1754,7 @@ const layerContextComputeDeclarations = [
 // a maximum above the default keeps chroma that a bare layer clamps, so a layer
 // that computes the color again can change it. The utilities that set a bound
 // pass a contrast that never matches to the children of the layer instead, so a
-// bare child computes its colors. ak-layer-max-c-auto doesn't: its cap never
-// rises above the default, and a lower chroma only narrows the forbidden range
-// that the final color is already out of, so a bare child that reads the same
-// --chroma-p3-max gets the same color, as below a layer without bounds.
+// bare child computes its colors.
 // https://github.com/ariakit/ariakit/pull/8847#discussion_r4923213742
 const layerChromaBoundDeclarations = set(vars.layerChildContrast, "none");
 
@@ -2754,12 +2751,15 @@ utility(
   "layer-max-c-auto",
   // Keep chroma near zero at lightness extremes. The curve reaches the P3
   // maximum at the dark threshold, but it peaks above it at mid lightness, so
-  // the default cap of a layer without bounds limits it there. A cap that never
-  // rises above the default doesn't need layerChromaBoundDeclarations.
+  // the default cap of a layer without bounds limits it there. The bound still
+  // makes a bare child compute its color, so a lower --chroma-p3-max that the
+  // child sets applies.
+  // https://github.com/ariakit/ariakit/pull/8850#discussion_r4924288437
   set(
     inputs.layerCMax,
     fn.min(fn.mul(AUTO_CHROMA_COEFFICIENT, l, fn.invert(l)), vars.chromaP3Max),
   ),
+  layerChromaBoundDeclarations,
 );
 
 const layerSaturate = utility(
