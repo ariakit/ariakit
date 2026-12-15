@@ -129,6 +129,47 @@ test("a card keeps its height and sticks beside its expanded code", async ({
   expect(await getHeight(previewCard)).toBeCloseTo(height, 0);
 });
 
+// A pointer over the button renders the code of the row in its hidden cell,
+// where it shows 16 lines. The code doesn't render again when the sidebar
+// opens, and still fits the card.
+test("code that renders before the sidebar opens fits a taller card", async ({
+  page,
+  q,
+}) => {
+  await gotoAndSettle(page, "/react/recipes/navigation/");
+  const card = q.region("Top Bar");
+  await waitForCardHydration(card);
+  const row = query(card);
+  const getCode = row.button("Get code");
+  await getCode.hover();
+  // The cell skips its code, which leaves the accessibility tree, so the text
+  // of the cell shows that the file arrived.
+  await expect(card.locator("[data-code-cell]")).toContainText("import");
+  await getCode.click();
+  await expect(getCode).toHaveAttribute("aria-pressed", "true");
+  // The lines fit once the motion ends. More than 16 show, and they end less
+  // than a line above the end of the card.
+  const lines = row.tabpanel("index.tsx").locator("pre");
+  const getLineHeight = () =>
+    lines.evaluate((element) =>
+      Number.parseFloat(getComputedStyle(element).lineHeight),
+    );
+  const getLineCount = async () => {
+    const box = await lines.boundingBox();
+    return Math.floor((box?.height ?? 0) / (await getLineHeight()));
+  };
+  await expect.poll(getLineCount).toBeGreaterThan(16);
+  const getBottom = async (locator: Locator) => {
+    const box = await locator.boundingBox();
+    if (!box) throw new Error("The element has no box");
+    return box.y + box.height;
+  };
+  const cardBottom = await getBottom(card.locator("[data-preview-card]"));
+  const gap = cardBottom - (await getBottom(lines));
+  expect(gap).toBeGreaterThanOrEqual(0);
+  expect(gap).toBeLessThan(await getLineHeight());
+});
+
 test("the site navigation closes the code sidebar", async ({ page, q }) => {
   await gotoAndSettle(page, "/react/recipes/navigation/");
   const card = q.region("Progress Tracking");
