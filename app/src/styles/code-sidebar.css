@@ -97,7 +97,8 @@
   inset-block: 0;
   inset-inline-end: 0;
   z-index: 1;
-  width: var(--code-col);
+  /* The rows cap the code at the width of main too. See below. */
+  width: min(var(--code-col), 100%);
   overflow: clip;
   visibility: hidden;
 }
@@ -174,8 +175,10 @@
     --code-panel-height: inherit;
     grid-column: 1 / -1;
     /* A subgrid would place the preview in only the first column in Safari.
-       See gallery.css. */
-    grid-template-columns: minmax(0, 1fr) var(--code-col);
+       See gallery.css. The code takes at most the width of main, which a
+       sidebar of the shell or a classic scroll bar can make narrower than the
+       screen. A row is as wide as main. */
+    grid-template-columns: minmax(0, 1fr) min(var(--code-col), 100%);
 
     /* A row is as tall as its preview and its code, without the ratio of a
        tile. A page that fills its tile keeps its window. */
@@ -199,6 +202,12 @@
     content-visibility: visible;
     border-inline-start: 1px solid var(--tile-edge);
     border-block-end: 1px solid var(--tile-edge);
+  }
+
+  /* The code doesn't depend on the width of its cell, but it fits in it. See
+     preview-card-code.react.tsx. */
+  & > section > [data-code-cell] > [data-code-panel] {
+    max-width: 100%;
   }
 
   & > section:first-of-type > :is([data-tile-card], [data-code-cell]) {

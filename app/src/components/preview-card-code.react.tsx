@@ -585,6 +585,7 @@ export const PreviewCardCodePanel = memo(function PreviewCardCodePanel({
           own corners. */}
       <Frame
         ref={ref}
+        data-code-panel
         $p={3}
         $rounded="xl"
         $forceRounded

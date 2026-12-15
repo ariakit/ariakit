@@ -255,3 +255,28 @@ test("the code sidebar keeps the row in view in place when the code with the foc
   await expect(getCode).toBeFocused();
   await expect.poll(() => getDistance(otherCard, top)).toBeLessThanOrEqual(1);
 });
+
+test("the code sidebar fits in main beside the theme panel", async ({
+  page,
+  q,
+}) => {
+  // The theme panel makes main narrower than the code sidebar.
+  await page.setViewportSize({ width: 1100, height: 900 });
+  await gotoAndSettle(page, "/react/recipes/navigation/");
+  await q.button("Theme", { exact: true }).click();
+  await expect(q.radiogroup("Mode")).toBeVisible();
+  const card = q.region("Progress Tracking");
+  await waitForCardHydration(card);
+  const row = query(card);
+  await row.button("Get code").click();
+  const copy = row.button("Copy index.tsx");
+  await expect(copy).toBeVisible();
+  const mainBox = await page.locator("main").boundingBox();
+  const copyBox = await copy.boundingBox();
+  expect(mainBox).not.toBeNull();
+  expect(copyBox).not.toBeNull();
+  if (!mainBox || !copyBox) return;
+  expect(copyBox.x + copyBox.width).toBeLessThanOrEqual(
+    mainBox.x + mainBox.width,
+  );
+});

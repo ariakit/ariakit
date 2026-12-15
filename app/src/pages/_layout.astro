@@ -664,7 +664,8 @@ const hasSidebar = sidebar && navigation.length > 0;
           className={[
             "[--app-gutter:0.875rem] @3xl/shell:[--app-gutter:1.75rem]",
             // The code sidebar fits 80 columns of code with line numbers, and
-            // the padding of its panels. A narrow screen gives it all of main.
+            // the padding of its panels. A narrow screen gives it all of main,
+            // which code-sidebar.css caps it at.
             codeSidebar && "[--code-width:min(49.5rem,100vw)]",
           ]
             .filter(Boolean)
