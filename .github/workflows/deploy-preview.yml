@@ -15,10 +15,10 @@ jobs:
     env:
       # Pull requests deploy Workers Previews named after the pull request on
       # both Workers: pr-<number>.preview.ariakit.com and
-      # pr-<number>.nextjs.ariakit.com. The pull request number keeps names of
-      # different branches apart, and preview-cleanup.yml derives the same name
-      # from the closed pull request. ci.yml runs on push only for main, so
-      # other branches always have a pull request.
+      # pr-<number>.nextjs.ariakit.com. A short name keeps deployment hosts,
+      # such as <deployment-id>-pr-<number>.preview.ariakit.com, within one DNS
+      # label. ci.yml runs on push only for main, so other branches always
+      # have a pull request.
       PREVIEW_NAME: ${{ github.event.pull_request.number && format('pr-{0}', github.event.pull_request.number) || '' }}
       # main deploys the Next.js Worker as the Preview main
       # (main.nextjs.ariakit.com), which the staging Worker pairs with.
