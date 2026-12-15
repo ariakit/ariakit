@@ -8,6 +8,8 @@ The browser now does less work to compute the styles of `ak-layer`, `ak-text`, a
 
 - **Layers and text.** The rendering time of `ak-layer` and `ak-text` elements is 34% lower at page load and 32% lower after class changes. In browsers that support `if()`, layers without layer or state utilities, such as the frames of most controls, skip more of the work.
 
+- **Nested layers.** In browsers that support `if()`, an `ak-layer` inside another layer, without layer or state utilities or `ak-outset`, reuses the color of its parent layer instead of computing it again, unless the contrast changes between them. In an app shell with a sidebar, the rendering time to open the sidebar is 12% lower.
+
 - **Layer and state modifiers.** Layers with `ak-layer-<number>`, `ak-layer-offset-*`, `ak-layer-push-*`, `ak-layer-contrast`, `ak-state-<number>`, `ak-state-offset-*`, or `ak-state-push-*` repeat less of their color math. The rendering time after layer and text class changes is 26% lower.
 
 - **Layer edges.** Layers compute a shorter edge color unless an edge utility on the layer or an ancestor changes the edge color, lightness, chroma, or hue. In browsers that support `if()`, layers without a contrast preference also repeat less of their color math. The rendering time is 8% lower at page load and 9% lower after layer and text class changes.
