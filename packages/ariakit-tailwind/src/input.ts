@@ -2655,8 +2655,13 @@ utility(
 
 utility(
   "layer-max-c-auto",
-  // Keep chroma near zero at lightness extremes and peak at threshold.
-  set(inputs.layerCMax, fn.mul(AUTO_CHROMA_COEFFICIENT, l, fn.invert(l))),
+  // Keep chroma near zero at lightness extremes. The curve reaches the P3
+  // maximum at the dark threshold, but it peaks above it at mid lightness, so
+  // the default cap of a layer without bounds limits it there.
+  set(
+    inputs.layerCMax,
+    fn.min(fn.mul(AUTO_CHROMA_COEFFICIENT, l, fn.invert(l)), vars.chromaP3Max),
+  ),
 );
 
 const layerSaturate = utility(

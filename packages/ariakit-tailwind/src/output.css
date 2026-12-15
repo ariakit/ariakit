@@ -462,7 +462,7 @@
 }
 
 @utility ak-layer-max-c-auto {
-  --_ak-layer-chroma-max: calc(1.607162354 * l * (1 - l));
+  --_ak-layer-chroma-max: min((1.607162354 * l * (1 - l)), var(--chroma-p3-max, 0.368));
   --_ak-lm: 1;
 }
 
