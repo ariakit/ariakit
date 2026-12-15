@@ -15,10 +15,10 @@ jobs:
     env:
       # Pull requests deploy Workers Previews named after the pull request on
       # both Workers: pr-<number>.preview.ariakit.com and
-      # pr-<number>.nextjs.ariakit.com. A short name keeps deployment hosts,
-      # such as <deployment-id>-pr-<number>.preview.ariakit.com, within one DNS
-      # label. ci.yml runs on push only for main, so other branches always
-      # have a pull request.
+      # pr-<number>.nextjs.ariakit.com. Unlike branch names, these names never
+      # collide, and preview-cleanup.yml derives them from its event alone.
+      # ci.yml runs on push only for main, so other branches always have a
+      # pull request.
       PREVIEW_NAME: ${{ github.event.pull_request.number && format('pr-{0}', github.event.pull_request.number) || '' }}
     permissions:
       actions: read
@@ -31,7 +31,27 @@ jobs:
         with:
           persist-credentials: false
 
+      # A pull request can close while its builds run. Its cleanup run then
+      # finishes before this job, and these Previews would outlive it. This job
+      # holds the concurrency group that preview-cleanup.yml shares, so a pull
+      # request that closes after this check gets its cleanup after the deploy.
+      # A closed pull request gets no Previews and no Preview statuses. A failed
+      # check does not block the deploy.
+      - name: Check pull request state
+        id: pull-request
+        if: env.PREVIEW_NAME
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          state=$(gh api "repos/$REPO/pulls/$NUMBER" --jq .state)
+          echo "Pull request #$NUMBER is $state"
+          echo "state=$state" >> "$GITHUB_OUTPUT"
+
       - name: Set commit status (pending)
+        if: steps.pull-request.outputs.state != 'closed'
         # Preview statuses are created eagerly so the commit shows a stable
         # target URL even when deployment finishes later in the job.
         uses: actions/github-script@v9
@@ -79,7 +99,7 @@ jobs:
 
       - name: Deploy Next.js preview
         id: nextjs-preview
-        if: env.PREVIEW_NAME && steps.download-nextjs-artifact.outcome == 'success'
+        if: env.PREVIEW_NAME && steps.pull-request.outputs.state != 'closed' && steps.download-nextjs-artifact.outcome == 'success'
         continue-on-error: true
         working-directory: nextjs
         env:
@@ -97,7 +117,7 @@ jobs:
       # prints its result as JSON on standard output.
       - name: Deploy app preview
         id: app-preview
-        if: env.PREVIEW_NAME && steps.download-app-artifact.outcome == 'success'
+        if: env.PREVIEW_NAME && steps.pull-request.outputs.state != 'closed' && steps.download-app-artifact.outcome == 'success'
         continue-on-error: true
         working-directory: app
         env:
@@ -148,7 +168,7 @@ jobs:
           echo "url=https://preview.ariakit.com" >> "$GITHUB_OUTPUT"
 
       - name: Set commit status (result)
-        if: always()
+        if: always() && steps.pull-request.outputs.state != 'closed'
         # On pull requests, "Preview (commit)" points at the immutable app
         # deployment URL, and "Preview (branch)" at the Preview URL, which
         # serves the latest deployment. Both go green only when both Workers
