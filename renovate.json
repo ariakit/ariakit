@@ -150,6 +150,7 @@
         "/^@testing-library//",
         "/^@types//",
         "/^@vitest//",
+        "/^lucide/",
         "/^oxlint/",
         "/^oxfmt/",
         "/^prettier/",
