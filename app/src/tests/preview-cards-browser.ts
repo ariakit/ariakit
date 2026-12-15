@@ -472,18 +472,22 @@ test("preview cards show the popup of their example open", async ({
   // Interactions on the docs page do not close the popup in the frame. The code
   // sidebar opens beside the card, and its frame gets narrower.
   const getCode = query(q.region("Combobox Group")).button("Get code");
+  const getFrameWidth = () => html.evaluate((element) => element.clientWidth);
+  const tileWidth = await getFrameWidth();
   await getCode.click();
   await expect(getCode).toHaveAttribute("aria-pressed", "true");
-  // The popup would close in the render that follows the click, which the
-  // pressed button above does not wait for. The popup stays visible while it
-  // animates out, so the combobox state tells whether it closed.
+  // The frame takes its new width once the motion of the sidebar ends.
+  await expect.poll(getFrameWidth).not.toBe(tileWidth);
+  // The popup would close in the render that follows the new width, which the
+  // width above does not wait for. The popup stays visible while it animates
+  // out, so the combobox state tells whether it closed.
   await flushFrames(page);
   expect(await combobox.getAttribute("aria-expanded")).toBe("true");
   // Escape on the docs page closes the sidebar, and the frame doesn't get it.
   await page.keyboard.press("Escape");
   await expect(getCode).toHaveAttribute("aria-pressed", "false");
-  // The popup would close in the render that follows the layout change, as
-  // above.
+  await expect.poll(getFrameWidth).toBe(tileWidth);
+  // The popup would close in the render that follows the width, as above.
   await flushFrames(page);
   expect(await combobox.getAttribute("aria-expanded")).toBe("true");
 
