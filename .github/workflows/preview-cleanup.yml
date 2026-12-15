@@ -28,6 +28,10 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v7
         with:
+          # The default branch, which has the cleanup tooling, not the pull
+          # request tree, so that a closed pull request that cannot install
+          # still gets its Previews deleted.
+          ref: ${{ github.event.repository.default_branch }}
           persist-credentials: false
 
       - name: Set up environment
