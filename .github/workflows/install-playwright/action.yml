@@ -78,6 +78,22 @@ runs:
         EOF
         cat "$sources"
 
+    # The runner image adds a packages.microsoft.com apt source, and some of
+    # its servers answer 403 at times. Then apt fails the whole update, but
+    # the Playwright system dependencies come only from the Ubuntu archive,
+    # and no other step installs from that source.
+    - name: Remove the Microsoft apt source
+      if: runner.os == 'Linux'
+      shell: bash
+      run: |
+        shopt -s nullglob
+        for file in /etc/apt/sources.list.d/*.list /etc/apt/sources.list.d/*.sources; do
+          if grep -q 'packages\.microsoft\.com' "$file"; then
+            echo "Removing $file"
+            sudo rm "$file"
+          fi
+        done
+
     - name: Install Playwright
       if: steps.cache-playwright.outputs.cache-hit != 'true'
       shell: bash
