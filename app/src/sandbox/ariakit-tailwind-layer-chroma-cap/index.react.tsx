@@ -7,7 +7,9 @@ const CARD = "ak-layer ak-layer-max-c-auto rounded-lg p-4";
 // ak-layer-max-c-auto rises above that maximum, and the pale card is near
 // white, where the curve stays far below it. The saturated card uses the
 // Ariakit UI brand color. The note in the tinted card is a bare layer that
-// lowers the P3 maximum for itself.
+// lowers the P3 maximum for itself. The P3 red and mid red cards start at a
+// lightness that the layer raises, and each has a copy with a state utility at
+// rest, which must not change its color.
 export default function Example() {
   return (
     <div className="ak-layer flex flex-col items-start gap-4 p-4">
@@ -32,6 +34,18 @@ export default function Example() {
         <div className={`${CARD} ak-layer-[oklch(0.5_0.39_30)]`}>
           Vivid red card in a theme with a lower P3 maximum
         </div>
+      </div>
+      <div className={`${CARD} ak-layer-[color(display-p3_1_0_0)]`}>
+        P3 red card
+      </div>
+      <div className={`${CARD} ak-layer-[color(display-p3_1_0_0)] ak-state-0`}>
+        P3 red card with a state utility
+      </div>
+      <div className={`${CARD} ak-layer-[oklch(0.64_0.37_30)]`}>
+        Mid red card
+      </div>
+      <div className={`${CARD} ak-layer-[oklch(0.64_0.37_30)] ak-state-0`}>
+        Mid red card with a state utility
       </div>
     </div>
   );
