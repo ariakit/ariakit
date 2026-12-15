@@ -238,6 +238,30 @@ test("the code of a row covers its card on a phone, with its own close button", 
   await expect(getCode).toBeFocused();
 });
 
+test("the focus in a row moves to the button in its place when the width changes", async ({
+  page,
+  q,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await gotoAndSettle(page, "/react/recipes/navigation/");
+  const card = q.region("Progress Tracking");
+  await waitForCardHydration(card);
+  const row = query(card);
+  const getCode = row.button("Get code");
+  await getCode.focus();
+  await page.keyboard.press("Enter");
+  const close = row.button("Close code");
+  await expect(close).toBeFocused();
+  // The sidebar reacts to the width once the motion ends.
+  await expect(getCode).toBeHidden();
+  // From 80rem, the code shows beside the card, and the close button of the row
+  // hides.
+  await page.setViewportSize({ width: 1512, height: 844 });
+  await expect(getCode).toBeFocused();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(close).toBeFocused();
+});
+
 test("a card stays beside the code that covers part of its Get code button", async ({
   page,
   q,

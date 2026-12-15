@@ -255,6 +255,25 @@ function isCardCovered(row: Element) {
   return toggleBox.left >= cellBox.left && toggleBox.right <= cellBox.right;
 }
 
+/**
+ * Moves the focus from an element of a row that a change of width hid to the
+ * control in its place: the close button of the code where the code covers the
+ * card, or the Get code button where the close button of the code hides.
+ */
+function keepRowFocus(focused: Element | null) {
+  if (!focused) return;
+  if (focused.checkVisibility()) return;
+  const part = focused.closest("[data-tile-card], [data-code-cell]");
+  const row = part?.parentElement;
+  if (!row) return;
+  const close = row.querySelector<HTMLElement>(
+    "[data-code-cell] [data-code-sidebar-close]",
+  );
+  const toggle = row.querySelector<HTMLElement>("[data-code-toggle]");
+  const target = [close, toggle].find((element) => element?.checkVisibility());
+  target?.focus({ preventScroll: true });
+}
+
 function getRowsInView(main: HTMLElement) {
   const headerBottom = getHeaderBottom();
   return getRows(main).filter((row) => isOnScreen(row, headerBottom));
@@ -906,9 +925,12 @@ function listen(
   // ends, and again after main changes its width. A card shows again to be
   // measured, before the next frame. See code-sidebar.css.
   const cover = () => {
+    const focused = document.activeElement;
     main.removeAttribute("data-code-cover");
-    if (!isCardCovered(opener)) return;
-    main.setAttribute("data-code-cover", "");
+    if (isCardCovered(opener)) {
+      main.setAttribute("data-code-cover", "");
+    }
+    keepRowFocus(focused);
   };
   // The code of a row changes the height of main, but not its width.
   let coverWidth = -1;
