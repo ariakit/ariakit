@@ -563,7 +563,7 @@ function getSafeLightness(
 function getLayerOffsetL(nextLightness: Value, amount: Value) {
   const entryBoundary = fn.add(
     forbiddenLb,
-    fn.mul(vars.darkL, fn.sub(forbiddenLa, forbiddenLb)),
+    fn.mul(offsetDirectionToLight, fn.sub(forbiddenLa, forbiddenLb)),
   );
   const inForbidden = getForbiddenRangeMask(
     nextLightness,
@@ -757,7 +757,6 @@ const constantMathVars = {
       1,
     ),
   }),
-  darkL: _ak.prop("dal", { initial: DARK_L }),
   // The contrast floor stages repeat these two terms many times. A stage reads
   // them by name inside a relative color from a pack, so each compiled floor
   // rule holds the formulas once here instead of once per use.
