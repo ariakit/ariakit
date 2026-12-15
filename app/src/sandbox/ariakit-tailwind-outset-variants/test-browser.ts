@@ -98,4 +98,21 @@ withFramework(import.meta.dirname, async ({ test, query }) => {
     // The regular variants that the bar adds for this case read the tab.
     await test.expect(bar).toHaveCSS("border-bottom-width", DARK);
   });
+
+  test("a bare layer with ak-outset takes the color of the outer layer", async ({
+    q,
+  }) => {
+    for (const label of [
+      "Outset bar under a dark tab",
+      "Outset bar under a light tab",
+    ]) {
+      const surface = q.region(label);
+      const surfaceColor = await surface.evaluate(
+        (element) => getComputedStyle(element).backgroundColor,
+      );
+      await test
+        .expect(query(surface).text("Bar"))
+        .toHaveCSS("background-color", surfaceColor);
+    }
+  });
 });
