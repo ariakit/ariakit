@@ -110,6 +110,31 @@ function OffGuideBarNav(props: NavProps) {
 }
 
 /**
+ * Links on a guide whose nested list gets dots from a button. A link renders a
+ * marker only in a list with a marker, so the dots come later, and the bar of
+ * the current link moves to stop at its dot.
+ */
+function LaterDotsNav(props: NavProps) {
+  const [dots, setDots] = useState(false);
+  return (
+    <div className="flex w-full flex-col gap-3">
+      <div className="flex flex-wrap gap-2">
+        <Button aria-pressed={dots} onClick={() => setDots((value) => !value)}>
+          Show dots
+        </Button>
+      </div>
+      <TreeNav
+        $guide="smooth"
+        bar
+        dots={dots ? "bullet" : undefined}
+        initialCurrent="Configure"
+        {...props}
+      />
+    </div>
+  );
+}
+
+/**
  * Links on a guide that change while the navigation stays, like the links of
  * another page. The bar glides from where it is to the current link of the new
  * links, and shows at once when the navigation had no links before. A link
@@ -371,6 +396,23 @@ export default function NavGuideExamples() {
           dots="circle"
           initialCurrent="Configure"
         />
+      </Example>
+
+      <Example
+        title="Dots that come later"
+        description="A link renders no marker until its list has one. When the dots come, the bar of the current link stops at its dot."
+        code={`
+          <Nav $guide="smooth" bar>
+            <NavItem>
+              <NavLink>Guides</NavLink>
+              <NavList $marker={dots ? "bullet" : undefined}>
+                <NavLink aria-current="page">Configure</NavLink>
+              </NavList>
+            </NavItem>
+          </Nav>
+        `}
+      >
+        <LaterDotsNav aria-label="Dots that come later" />
       </Example>
 
       <Example

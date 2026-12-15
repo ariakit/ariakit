@@ -148,8 +148,16 @@ function useNavGuideBar(params: UseNavBarRangeParams) {
 }
 
 interface NavPiecesContextValue {
-  /** Whether the links render their guide piece and their marker. */
+  /**
+   * Whether the links render their guide piece, and their marker where
+   * `markers` asks for it or the marker is an element of another component.
+   */
   pieces: boolean;
+  /**
+   * Whether the navigation or a list around the links sets a marker. Without
+   * one, CSS hides the marker of a link, so the links skip it.
+   */
+  markers: boolean;
   /** Whether the navigation has a guide, which holds the bars of the links. */
   guided: boolean;
   /** The guide of the links that don't set their own. */
@@ -162,7 +170,11 @@ interface NavPiecesContextValue {
 
 // What a navigation passes to its links. A list with a marker turns the pieces
 // on for its own links.
-const defaultPieces: NavPiecesContextValue = { pieces: false, guided: false };
+const defaultPieces: NavPiecesContextValue = {
+  pieces: false,
+  markers: false,
+  guided: false,
+};
 const NavPiecesContext =
   React.createContext<NavPiecesContextValue>(defaultPieces);
 
@@ -333,15 +345,16 @@ export function Nav({
   const variants = nav.getVariants({ ...variantProps, $ordered: !!ordered });
   // The guide needs a vertical navigation.
   const guided = variants.$guide !== false && variants.$layout !== "horizontal";
-  const active = variants.$guide !== false || variants.$marker !== "none";
+  const markers = variants.$marker !== "none";
+  const active = variants.$guide !== false || markers;
   const rootRef = React.useRef<HTMLElement>(null);
   const navRef = useMergeRefs(rootRef, ref);
   // The markers read the whole range, so their highlight follows the bar as it
   // glides.
   const guideBar = useNavGuideBar({ rootRef });
   const pieces = React.useMemo<NavPiecesContextValue>(
-    () => ({ pieces: active, guided, guide, marker, guideBar }),
-    [active, guided, guide, marker, guideBar],
+    () => ({ pieces: active, markers, guided, guide, marker, guideBar }),
+    [active, markers, guided, guide, marker, guideBar],
   );
   // A bar that is not on the guide travels from the last current link to the
   // new one.
@@ -448,12 +461,15 @@ export function NavList({ ordered, ...props }: NavListProps) {
   const context = React.useContext(NavPiecesContext);
   const nested = React.useContext(NavItemContext);
   const $marker = variantProps.$marker ?? (ordered ? "counter" : "none");
-  // A list with a marker turns the pieces on for its own links.
+  // A list with a marker turns the pieces and the markers on for its own links.
+  // A nested list without one can still hide the markers of its links, which
+  // CSS decides.
   const active = context.pieces || $marker !== "none";
+  const markers = context.markers || $marker !== "none";
   const { guided, guide, marker, guideBar } = context;
   const pieces = React.useMemo<NavPiecesContextValue>(
-    () => ({ pieces: active, guided, guide, marker, guideBar }),
-    [active, guided, guide, marker, guideBar],
+    () => ({ pieces: active, markers, guided, guide, marker, guideBar }),
+    [active, markers, guided, guide, marker, guideBar],
   );
   return (
     <NavPiecesContext.Provider value={pieces}>
@@ -699,7 +715,7 @@ export function NavLink({
 }: NavLinkProps) {
   const [variantProps, rest] = splitProps(props, navLink);
   const piecesContext = React.useContext(NavPiecesContext);
-  const { pieces, guided } = piecesContext;
+  const { pieces, markers, guided } = piecesContext;
   const inItem = React.useContext(NavItemContext);
   const guideValue = guide ?? piecesContext.guide;
   const radius = getRenderProps<NavLinkGuideProps>(guideValue)?.$radius;
@@ -734,6 +750,14 @@ export function NavLink({
     NavLinkBar,
     barValue === true ? {} : barValue,
   );
+  const markerValue = marker ?? piecesContext.marker;
+  // A hidden marker still costs a style calculation each time the styles of the
+  // page change, so a link skips its marker where no list sets a marker. An
+  // element of another component can replace the marker that CSS hides, so it
+  // still renders.
+  const replacesMarker =
+    React.isValidElement(markerValue) && markerValue.type !== NavLinkMarker;
+  const hasMarker = markers || replacesMarker;
   // The pieces come last, so slot styles that look at earlier siblings work as
   // in a link without pieces. A bar on the guide draws over the guide piece,
   // and the marker draws over both.
@@ -741,7 +765,7 @@ export function NavLink({
     <NavLinkPartsContext.Provider value={parts}>
       {createRender(NavLinkGuide, guideValue)}
       {barElement}
-      {createRender(NavLinkMarker, marker ?? piecesContext.marker)}
+      {hasMarker && createRender(NavLinkMarker, markerValue)}
     </NavLinkPartsContext.Provider>
   ) : (
     barElement && (
@@ -765,6 +789,8 @@ export function NavLink({
     }
   }, [isCurrent, disclosures]);
 
+  // The navigation observes the marker of each link when the link registers, so
+  // a link registers again when its marker comes or goes.
   useSafeLayoutEffect(() => {
     if (!guideBar) return;
     return guideBar.register(id, {
@@ -772,7 +798,7 @@ export function NavLink({
       bar: barRef,
       marker: markerRef,
     });
-  }, [guideBar, id]);
+  }, [guideBar, id, hasMarker]);
 
   // The bar on the guide covers the current link.
   useSafeLayoutEffect(() => {
