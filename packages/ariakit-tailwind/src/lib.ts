@@ -267,6 +267,7 @@ type GetContextReadChildren = (
 interface Context {
   (getContextChildren: GetContextChildren): AtRuleChild[];
   read: (getContextChildren: GetContextReadChildren) => AtRuleChild[];
+  readNested: (getContextChildren: GetContextReadChildren) => AtRuleChild[];
 }
 
 let contextCounter = 0;
@@ -292,11 +293,14 @@ export function createContext(reset?: boolean): Context {
 
   const withParityContainers = (
     getChildren: (parity?: ContextParity) => AtRuleChild[],
+    nestedOnly = false,
   ) => {
     if (reset) {
       return getChildren();
     }
-    const initialParity = `(${fn.style(id, "even")}) or (not ${fn.style(id)})`;
+    const initialParity = nestedOnly
+      ? fn.style(id, "even")
+      : `(${fn.style(id, "even")}) or (not ${fn.style(id)})`;
     return [
       at.container(initialParity, ...getChildren("even")),
       at.container(fn.style(id, "odd"), ...getChildren("odd")),
@@ -344,6 +348,12 @@ export function createContext(reset?: boolean): Context {
       read: (getContextChildren: GetContextReadChildren) =>
         withParityContainers((parity) =>
           getContextReadChildrenForParity(getContextChildren, parity),
+        ),
+      readNested: (getContextChildren: GetContextReadChildren) =>
+        withParityContainers(
+          (parity) =>
+            getContextReadChildrenForParity(getContextChildren, parity),
+          true,
         ),
     },
   );
@@ -682,6 +692,8 @@ export const fn = {
   min: (...args: Value[]) => cleanCalc(`min(${join(args)})`),
   max: (...args: Value[]) => cleanCalc(`max(${join(args)})`),
   mod: (a: Value, b: Value) => cleanCalc(fn.exp`mod(${a}, ${b})`),
+  // Native abs() needs Chrome 138, and the layer utilities that use this helper
+  // otherwise work in older versions.
   abs: (x: Value) => fn.max(x, fn.neg(x)),
   neg: (x: Value) => fn.mul(x, "-1"),
   sign: (x: Value) => fn.clamp(-1, fn.inflate(x), 1),
