@@ -97,6 +97,13 @@ test("a card keeps its height and sticks beside its expanded code", async ({
   await expect(row.button("Show fewer lines")).toBeVisible();
   const height = await getHeight(previewCard);
   expect(await getHeight(card)).toBeGreaterThan(height + 200);
+  // All the lines show, so the page scrolls past them, not the code block.
+  const getHiddenCode = () =>
+    row.tabpanel("index.tsx").evaluate((element) => {
+      const scroll = element.querySelector("pre") ?? element;
+      return scroll.scrollHeight - scroll.clientHeight;
+    });
+  await expect.poll(getHiddenCode).toBeLessThanOrEqual(1);
 
   // The row scrolls up past the header, and the card stays below the header
   // while the code scrolls past.

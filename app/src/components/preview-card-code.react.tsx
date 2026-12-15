@@ -481,6 +481,10 @@ function SidebarCode({
       }}
       $cover
       $indent={3}
+      // Expanded code shows all its lines, and the page scrolls past them
+      // beside the preview, which sticks. The default limit would scroll them
+      // in the block.
+      $maxHeight={false}
       // The block takes the height that the panel leaves, so the code reaches
       // the end of a row with a taller preview.
       className="min-h-0 flex-1 [&>.ui-code-block-collapse]:pt-0"
