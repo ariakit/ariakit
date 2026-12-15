@@ -190,6 +190,8 @@
   & > section > [data-tile-card] {
     grid-area: 1 / 1;
     border-block-end: 1px solid var(--tile-edge);
+    /* A card under its code keeps the height it had. See below. */
+    contain-intrinsic-size: auto none;
   }
 
   & > section > [data-code-cell] {
@@ -235,6 +237,16 @@
        preview-card.react.tsx. */
     height: auto;
     min-height: var(--code-panel-height);
+  }
+}
+
+/* Where the code of the rows covers their cards, as on a phone, the cards
+   leave the focus order and the accessibility tree. The browser skips their
+   content, so it isn't styled again, as a hidden visibility would. The script
+   sets the attribute once the motion ends. See preview-code-sidebar.react.ts. */
+[data-code-open][data-code-cover] [data-code-gallery] .preview-grid {
+  & > section > [data-tile-card] {
+    content-visibility: hidden;
   }
 }
 

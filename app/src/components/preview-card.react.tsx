@@ -137,7 +137,8 @@ export interface PreviewCardProps {
    */
   sectionId: string;
   /**
-   * The id of the heading that labels the section around the card.
+   * The id of the heading of the card. The title in it labels the section
+   * around the card. See `getPreviewCardTitleId`.
    */
   headingId: string;
   /**
@@ -199,6 +200,16 @@ export interface PreviewCardProps {
    * the page for a tile, or in a dialog.
    */
   files: PreviewCodeFile[];
+}
+
+/**
+ * Returns the id of the title in the heading of a card, which labels the
+ * section around the card. The heading also has the number of a tile, which
+ * stays out of the name, also while the code sidebar covers the card and the
+ * heading doesn't render. See code-sidebar.css.
+ */
+export function getPreviewCardTitleId(headingId: string) {
+  return `${headingId}-text`;
 }
 
 /**
@@ -386,9 +397,15 @@ export function PreviewCard({
               {/* A hidden title has no link, which would take focus without
                   showing it. */}
               {browser ? (
-                <span className={tile ? "sr-only" : undefined}>{title}</span>
+                <span
+                  id={getPreviewCardTitleId(headingId)}
+                  className={tile ? "sr-only" : undefined}
+                >
+                  {title}
+                </span>
               ) : (
                 <a
+                  id={getPreviewCardTitleId(headingId)}
                   href={`#${sectionId}`}
                   // A long title truncates, so a tooltip shows the full text.
                   title={title}

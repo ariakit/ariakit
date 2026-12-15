@@ -212,7 +212,7 @@ test("the close button of the code sidebar closes it", async ({ page, q }) => {
   await expect(q.navigation("Site")).toBeVisible();
 });
 
-test("the close button of a row closes the code sidebar on a phone", async ({
+test("the code of a row covers its card on a phone, with its own close button", async ({
   page,
   q,
 }) => {
@@ -222,12 +222,43 @@ test("the close button of a row closes the code sidebar on a phone", async ({
   await waitForCardHydration(card);
   const row = query(card);
   const getCode = row.button("Get code");
-  await getCode.click();
+  await getCode.focus();
+  await page.keyboard.press("Enter");
   await expect(getCode).toHaveAttribute("aria-pressed", "true");
-  // The sidebar covers the card with its button, and a phone has no Escape key.
-  await row.button("Close code").click();
+  // The sidebar covers the card with its button, so the focus moves to the
+  // close button of the code, and a phone has no Escape key.
+  const close = row.button("Close code");
+  await expect(close).toBeFocused();
+  // The covered cards leave the focus order once the motion ends.
+  await expect(getCode).toBeHidden();
+  await page.keyboard.press("Shift+Tab");
+  await expect(page.locator("[data-code-cell] :focus")).toHaveCount(1);
+  await close.click();
   await expect(getCode).toHaveAttribute("aria-pressed", "false");
   await expect(getCode).toBeFocused();
+});
+
+test("a card stays beside the code that covers part of its Get code button", async ({
+  page,
+  q,
+}) => {
+  // Main is a little wider than the code, which covers a part of the button.
+  await page.setViewportSize({ width: 900, height: 900 });
+  await gotoAndSettle(page, "/react/recipes/navigation/");
+  const card = q.region("Progress Tracking");
+  await waitForCardHydration(card);
+  const getCode = query(card).button("Get code");
+  await getCode.focus();
+  await page.keyboard.press("Enter");
+  await expect(getCode).toHaveAttribute("aria-pressed", "true");
+  // The focus would move in the same update that presses the button.
+  await expect(getCode).toBeFocused();
+  // On a phone, the code covers the card. The card shows again when main gets
+  // wider.
+  await page.setViewportSize({ width: 390, height: 900 });
+  await expect(getCode).toBeHidden();
+  await page.setViewportSize({ width: 900, height: 900 });
+  await expect(getCode).toBeVisible();
 });
 
 test("the code sidebar keeps the row in view in place when the code with the focus is off the screen", async ({

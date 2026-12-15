@@ -240,6 +240,21 @@ function getHeaderBottom() {
   return header?.getBoundingClientRect().bottom ?? 0;
 }
 
+/**
+ * Returns whether the code of a row covers all of the Get code button of its
+ * card, as where the sidebar covers the page. A card whose button shows in part
+ * stays, as a strip beside the code. The rows share their columns.
+ */
+function isCardCovered(row: Element) {
+  const toggle = row.querySelector("[data-code-toggle]");
+  const cell = row.querySelector("[data-code-cell]");
+  if (!toggle) return false;
+  if (!cell) return false;
+  const toggleBox = toggle.getBoundingClientRect();
+  const cellBox = cell.getBoundingClientRect();
+  return toggleBox.left >= cellBox.left && toggleBox.right <= cellBox.right;
+}
+
 function getRowsInView(main: HTMLElement) {
   const headerBottom = getHeaderBottom();
   return getRows(main).filter((row) => isOnScreen(row, headerBottom));
@@ -848,7 +863,9 @@ function listen(
     { signal },
   );
   for (const button of document.querySelectorAll("[data-code-sidebar-close]")) {
-    button.addEventListener("click", () => closeCodeSidebar(), { signal });
+    // The close button of a row keeps the row in place. The rail has another.
+    const row = button.closest("[data-code-cell]")?.parentElement;
+    button.addEventListener("click", () => closeCodeSidebar(row), { signal });
   }
   // The site navigation hides while the sidebar is open. Its toggle opens it
   // again, and the code closes for it.
@@ -885,6 +902,23 @@ function listen(
     },
     { rootMargin: "100% 0px" },
   );
+  // Where the code covers the cards, they leave the focus order once the motion
+  // ends, and again after main changes its width. A card shows again to be
+  // measured, before the next frame. See code-sidebar.css.
+  const cover = () => {
+    main.removeAttribute("data-code-cover");
+    if (!isCardCovered(opener)) return;
+    main.setAttribute("data-code-cover", "");
+  };
+  // The code of a row changes the height of main, but not its width.
+  let coverWidth = -1;
+  const resizeObserver = new ResizeObserver(([entry]) => {
+    const width = entry?.contentRect.width;
+    if (width == null) return;
+    if (width === coverWidth) return;
+    coverWidth = width;
+    cover();
+  });
   const reveal = () => {
     if (signal.aborted) return;
     queuePanels(getIdsInView(main, opener), true);
@@ -892,11 +926,13 @@ function listen(
     for (const row of getRows(main)) {
       nearObserver.observe(row);
     }
+    resizeObserver.observe(main);
   };
   const stop = () => {
     controller.abort();
     navigationObserver.disconnect();
     nearObserver.disconnect();
+    resizeObserver.disconnect();
     clearQueue();
   };
   return { stop, reveal };
@@ -1019,6 +1055,16 @@ export function openCodeSidebar(row: HTMLElement) {
       setSidebarOpen(toc, false);
       main.setAttribute("data-code-open", "");
       flushSync(() => setState({ open: true }));
+      // Where the code covers the card, the focus in the card moves to the
+      // close button of the code, which shows in the place of the Get code
+      // button. The close button moves it back. See preview-card.astro.
+      const card = row.querySelector("[data-tile-card]");
+      if (card?.contains(document.activeElement) && isCardCovered(row)) {
+        const close = row.querySelector<HTMLElement>(
+          "[data-code-cell] [data-code-sidebar-close]",
+        );
+        close?.focus({ preventScroll: true });
+      }
       // The first code measures the height that the rows without code take,
       // which can move the row, and the code of the rows above moves it too.
       keepInPlace({
@@ -1080,6 +1126,7 @@ export function closeCodeSidebar(row?: HTMLElement | null) {
       // The client router can swap the page before this update runs.
       if (!main.isConnected) return;
       main.removeAttribute("data-code-open");
+      main.removeAttribute("data-code-cover");
       // The sidebars show at once, and the motion moves the picture of the
       // navigation. The sidebar slides away from the table of contents.
       if (current.navigationOpen) {

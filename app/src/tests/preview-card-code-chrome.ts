@@ -301,7 +301,7 @@ test("preview card code renders hidden only near the button, without styles", as
   await waitForCardHydration(card);
   const row = query(card);
   const getCode = row.button("Get code");
-  const cellsWithCode = page.locator("[data-code-cell]:has(*)");
+  const cellsWithCode = page.locator("[data-code-cell]:has([data-code-panel])");
   const root = page.locator("html");
   await q.button("Theme", { exact: true }).click();
   const mode = query(q.radiogroup("Mode"));

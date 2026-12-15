@@ -46,10 +46,7 @@ import {
   useRef,
   useState,
 } from "react";
-import {
-  closeCodeSidebar,
-  getCodeMotion,
-} from "#app/lib/preview-code-sidebar.react.ts";
+import { getCodeMotion } from "#app/lib/preview-code-sidebar.react.ts";
 import type { PreviewCodeFile } from "#app/lib/preview-code.ts";
 import { FileIcon } from "#app/recipes/code-block/file-icon.react.tsx";
 
@@ -596,12 +593,12 @@ export const PreviewCardCodePanel = memo(function PreviewCardCodePanel({
             read as one line across the row. */}
         <div className="flex h-(--tile-bar-height) items-center gap-2">
           <span className="min-w-0 flex-1 truncate font-medium">{title}</span>
-          {/* Where the sidebar covers the page, it covers the Get code button
-              of the card, and a phone has no Escape key. */}
+          {/* The close button of the cell shows here where the sidebar covers
+              the page. The title keeps its room. See preview-card.astro. */}
           <Button
-            aria-label="Close code"
-            onClick={() => closeCodeSidebar(ref.current?.closest("section"))}
-            className="@min-[80rem]/shell:hidden"
+            aria-hidden
+            tabIndex={-1}
+            className="invisible @min-[80rem]/shell:hidden"
           >
             <ButtonSlot>
               <XIcon />
