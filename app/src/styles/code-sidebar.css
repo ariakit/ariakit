@@ -54,7 +54,32 @@
   initial-value: 552px;
 }
 
+/* Whether the page shell reaches 80rem, the 7xl container size, where the
+   content of main lays out beside the column. The page shell is inside the
+   shell of the theme panel, so it isn't a size container, and a query of the
+   shell would measure the outer shell, with the theme panel. Main counts the
+   container sizes that its shell reaches, without the open theme panel. The
+   rules below and the code-wide variant query main for the value. In WebKit,
+   a change of a value that a style query names styles all of main again, so
+   the value is 0 or 1, and it changes only at this size. */
+@property --code-wide {
+  syntax: "<integer>";
+  inherits: false;
+  initial-value: 0;
+}
+
+/* The content of main from that size on, such as the close button of a row,
+   which hides where the code shows beside the card. Main is a style container
+   named shell-main. */
+@custom-variant code-wide {
+  @container shell-main style(--code-wide: 1) {
+    @slot;
+  }
+}
+
 [data-code-sidebar] {
+  --code-wide: clamp(0, var(--shell-breakpoint) - 12, 1);
+
   & > :is([data-code-rail], .ui-shell-main-intro, .ui-shell-main-body),
   & [data-code-gallery] .preview-grid > section {
     --code-col: 0px;
@@ -76,7 +101,7 @@
    column. The body keeps the end of its grid for the column, so its text
    moves away from it, and the gallery still spans the column. Below this
    width, the sidebar covers the page. */
-@container shell (width >= 80rem) {
+@container shell-main style(--code-wide: 1) {
   [data-code-sidebar] {
     & > .ui-shell-main-intro {
       padding-inline-end: var(--code-col);
@@ -115,7 +140,7 @@
   }
 }
 
-@container shell (width < 80rem) {
+@container shell-main style(--code-wide: 0) {
   [data-code-sidebar][data-code-open] > [data-code-rail] {
     @apply shadow-xl;
   }

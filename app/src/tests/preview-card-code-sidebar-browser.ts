@@ -450,6 +450,43 @@ test("the code sidebar fits in main beside the theme panel", async ({
   );
 });
 
+test("the code sidebar covers the page beside the open theme panel", async ({
+  page,
+  q,
+}) => {
+  await gotoAndSettle(page, "/react/recipes/navigation/");
+  const theme = q.button("Theme");
+  await theme.click();
+  await expect(theme).toHaveAttribute("aria-expanded", "true");
+  const card = q.region("Progress Tracking");
+  await waitForCardHydration(card);
+  const row = query(card);
+  await row.button("Get code").click();
+  await expect(row.tab("index.tsx")).toBeVisible();
+  // The end of the intro text, less the start of the text of the code sidebar.
+  const intro = q.text(/^Sidebars, top bars, tab bars/);
+  const sidebarText = q.text(
+    "Each example shows its code beside it as you scroll.",
+  );
+  const getIntroOverlap = async () => {
+    const introBox = await intro.boundingBox();
+    const sidebarBox = await sidebarText.boundingBox();
+    if (!introBox || !sidebarBox) return Number.NaN;
+    return introBox.x + introBox.width - sidebarBox.x;
+  };
+  // The 20rem theme panel leaves the page 74.5rem of the 94.5rem screen, under
+  // the 80rem where the code shows beside the content, so the code covers the
+  // page: the intro runs under it, and the row has its own close button.
+  const close = row.button("Close code");
+  await expect(close).toBeVisible();
+  await expect.poll(getIntroOverlap).toBeGreaterThan(0);
+  // Without the panel, the page has room for the code beside the content.
+  await theme.click();
+  await expect(theme).toHaveAttribute("aria-expanded", "false");
+  await expect(close).toBeHidden();
+  await expect.poll(getIntroOverlap).toBeLessThanOrEqual(0);
+});
+
 test("preview frames keep their width during the motion in a browser without document.activeViewTransition", async ({
   page,
   q,
