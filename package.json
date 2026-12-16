@@ -76,7 +76,7 @@
     "pkg-pr-new": "0.0.95",
     "react": "19.3.1",
     "react-dom": "19.3.1",
-    "rimraf": "6.1.4",
+    "rimraf": "6.1.5",
     "rolldown-plugin-react-forward-ref": "0.2.1",
     "solid-js": "1.9.21",
     "tsup": "9.0.0",
