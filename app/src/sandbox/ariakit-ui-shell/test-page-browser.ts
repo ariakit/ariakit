@@ -232,6 +232,31 @@ withFramework(import.meta.dirname, async ({ test, query }) => {
     });
   }
 
+  test("shows each main header of the inner shell by its own size", async ({
+    q,
+    page,
+  }) => {
+    await q.checkbox("Main headers").check();
+    const wide = q.text("Wide main header");
+    const narrow = q.text("Narrow main header");
+    const medium = q.text("Medium main header");
+    // The inner shell is wider than 48rem.
+    await expect(wide).toBeVisible();
+    await expect(medium).toBeVisible();
+    await expect(narrow).toBeHidden();
+    // A 480px page is between the 28rem and 32rem sizes, so the 28rem header
+    // shows with the narrow one.
+    await page.setViewportSize({ width: 480, height: 900 });
+    await expect(narrow).toBeVisible();
+    await expect(medium).toBeVisible();
+    await expect(wide).toBeHidden();
+    // Below 28rem, only the narrow header shows.
+    await page.setViewportSize({ width: 400, height: 900 });
+    await expect(medium).toBeHidden();
+    await expect(narrow).toBeVisible();
+    await expect(wide).toBeHidden();
+  });
+
   test("keeps parts outside the area at the bar edges", async ({ q }) => {
     await q.checkbox("Edge parts").check();
     const [edgeStart, edgeEnd] = await getOuterEdges(

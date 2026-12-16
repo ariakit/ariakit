@@ -330,7 +330,9 @@
    change of a value that a style query names restyles every element in the
    element where it changes, in WebKit and in Chrome. So each bar has its own
    values, and each size has its own, and a crossing restyles only the bars
-   where a size that a page uses changes. */
+   where a size that a page uses changes. The main of a shell directly inside
+   a shell sets the sizes that the `$show` of its headers names, for the same
+   reason. */
 @property --shell-at-3xs {
   syntax: "<integer>";
   inherits: false;
@@ -413,14 +415,6 @@
    with a style query in a shell directly inside a shell. */
 @property --shell-sidebar-fit {
   syntax: "<integer>";
-  inherits: false;
-  initial-value: 1;
-}
-
-/* Whether the main header shows, on main, where the header reads it with a
-   style query in a shell directly inside a shell. */
-@property --shell-main-header-fit {
-  syntax: "<number>";
   inherits: false;
   initial-value: 1;
 }
@@ -3775,116 +3769,89 @@
   }
 
   /* A shell directly inside a shell isn't a size container, so its main
-     header reads here whether it shows. Main computes it from the count of its
-     shell and the `$show` of its header, so a static header publishes nothing
-     on the shell. The value changes only when the header shows or hides, so a
-     sidebar fold doesn't restyle all of main in WebKit. Like the fit of a
-     sidebar, it waits for the size of the outer shell. */
-  @container shell (width >= 0px) {
-    .ui-shell > .ui-shell > & {
-      &:has(> .ui-shell-main-header--show-3xs) {
-        --shell-main-header-fit: clamp(0, var(--shell-breakpoint), 1);
-      }
+     headers read here whether they show. Main counts only the container sizes
+     that the `$show` of a header names, from the count of its shell, so
+     headers with different sizes show and hide apart. A static header
+     publishes nothing on the shell. A size changes only when the headers that
+     name it show or hide, so a sidebar fold doesn't restyle all of main in
+     WebKit. */
+  .ui-shell > .ui-shell > & {
+    &:has(
+        > :is(.ui-shell-main-header--show-3xs, .ui-shell-main-header--show-max-3xs)
+      ) {
+      --shell-at-3xs: clamp(0, var(--shell-breakpoint), 1);
+    }
 
-      &:has(> .ui-shell-main-header--show-2xs) {
-        --shell-main-header-fit: clamp(0, var(--shell-breakpoint) - 1, 1);
-      }
+    &:has(
+        > :is(.ui-shell-main-header--show-2xs, .ui-shell-main-header--show-max-2xs)
+      ) {
+      --shell-at-2xs: clamp(0, var(--shell-breakpoint) - 1, 1);
+    }
 
-      &:has(> .ui-shell-main-header--show-xs) {
-        --shell-main-header-fit: clamp(0, var(--shell-breakpoint) - 2, 1);
-      }
+    &:has(
+        > :is(.ui-shell-main-header--show-xs, .ui-shell-main-header--show-max-xs)
+      ) {
+      --shell-at-xs: clamp(0, var(--shell-breakpoint) - 2, 1);
+    }
 
-      &:has(> .ui-shell-main-header--show-sm) {
-        --shell-main-header-fit: clamp(0, var(--shell-breakpoint) - 3, 1);
-      }
+    &:has(
+        > :is(.ui-shell-main-header--show-sm, .ui-shell-main-header--show-max-sm)
+      ) {
+      --shell-at-sm: clamp(0, var(--shell-breakpoint) - 3, 1);
+    }
 
-      &:has(> .ui-shell-main-header--show-md) {
-        --shell-main-header-fit: clamp(0, var(--shell-breakpoint) - 4, 1);
-      }
+    &:has(
+        > :is(.ui-shell-main-header--show-md, .ui-shell-main-header--show-max-md)
+      ) {
+      --shell-at-md: clamp(0, var(--shell-breakpoint) - 4, 1);
+    }
 
-      &:has(> .ui-shell-main-header--show-lg) {
-        --shell-main-header-fit: clamp(0, var(--shell-breakpoint) - 5, 1);
-      }
+    &:has(
+        > :is(.ui-shell-main-header--show-lg, .ui-shell-main-header--show-max-lg)
+      ) {
+      --shell-at-lg: clamp(0, var(--shell-breakpoint) - 5, 1);
+    }
 
-      &:has(> .ui-shell-main-header--show-xl) {
-        --shell-main-header-fit: clamp(0, var(--shell-breakpoint) - 6, 1);
-      }
+    &:has(
+        > :is(.ui-shell-main-header--show-xl, .ui-shell-main-header--show-max-xl)
+      ) {
+      --shell-at-xl: clamp(0, var(--shell-breakpoint) - 6, 1);
+    }
 
-      &:has(> .ui-shell-main-header--show-2xl) {
-        --shell-main-header-fit: clamp(0, var(--shell-breakpoint) - 7, 1);
-      }
+    &:has(
+        > :is(.ui-shell-main-header--show-2xl, .ui-shell-main-header--show-max-2xl)
+      ) {
+      --shell-at-2xl: clamp(0, var(--shell-breakpoint) - 7, 1);
+    }
 
-      &:has(> .ui-shell-main-header--show-3xl) {
-        --shell-main-header-fit: clamp(0, var(--shell-breakpoint) - 8, 1);
-      }
+    &:has(
+        > :is(.ui-shell-main-header--show-3xl, .ui-shell-main-header--show-max-3xl)
+      ) {
+      --shell-at-3xl: clamp(0, var(--shell-breakpoint) - 8, 1);
+    }
 
-      &:has(> .ui-shell-main-header--show-4xl) {
-        --shell-main-header-fit: clamp(0, var(--shell-breakpoint) - 9, 1);
-      }
+    &:has(
+        > :is(.ui-shell-main-header--show-4xl, .ui-shell-main-header--show-max-4xl)
+      ) {
+      --shell-at-4xl: clamp(0, var(--shell-breakpoint) - 9, 1);
+    }
 
-      &:has(> .ui-shell-main-header--show-5xl) {
-        --shell-main-header-fit: clamp(0, var(--shell-breakpoint) - 10, 1);
-      }
+    &:has(
+        > :is(.ui-shell-main-header--show-5xl, .ui-shell-main-header--show-max-5xl)
+      ) {
+      --shell-at-5xl: clamp(0, var(--shell-breakpoint) - 10, 1);
+    }
 
-      &:has(> .ui-shell-main-header--show-6xl) {
-        --shell-main-header-fit: clamp(0, var(--shell-breakpoint) - 11, 1);
-      }
+    &:has(
+        > :is(.ui-shell-main-header--show-6xl, .ui-shell-main-header--show-max-6xl)
+      ) {
+      --shell-at-6xl: clamp(0, var(--shell-breakpoint) - 11, 1);
+    }
 
-      &:has(> .ui-shell-main-header--show-7xl) {
-        --shell-main-header-fit: clamp(0, var(--shell-breakpoint) - 12, 1);
-      }
-
-      &:has(> .ui-shell-main-header--show-max-3xs) {
-        --shell-main-header-fit: clamp(0, 1 - var(--shell-breakpoint), 1);
-      }
-
-      &:has(> .ui-shell-main-header--show-max-2xs) {
-        --shell-main-header-fit: clamp(0, 2 - var(--shell-breakpoint), 1);
-      }
-
-      &:has(> .ui-shell-main-header--show-max-xs) {
-        --shell-main-header-fit: clamp(0, 3 - var(--shell-breakpoint), 1);
-      }
-
-      &:has(> .ui-shell-main-header--show-max-sm) {
-        --shell-main-header-fit: clamp(0, 4 - var(--shell-breakpoint), 1);
-      }
-
-      &:has(> .ui-shell-main-header--show-max-md) {
-        --shell-main-header-fit: clamp(0, 5 - var(--shell-breakpoint), 1);
-      }
-
-      &:has(> .ui-shell-main-header--show-max-lg) {
-        --shell-main-header-fit: clamp(0, 6 - var(--shell-breakpoint), 1);
-      }
-
-      &:has(> .ui-shell-main-header--show-max-xl) {
-        --shell-main-header-fit: clamp(0, 7 - var(--shell-breakpoint), 1);
-      }
-
-      &:has(> .ui-shell-main-header--show-max-2xl) {
-        --shell-main-header-fit: clamp(0, 8 - var(--shell-breakpoint), 1);
-      }
-
-      &:has(> .ui-shell-main-header--show-max-3xl) {
-        --shell-main-header-fit: clamp(0, 9 - var(--shell-breakpoint), 1);
-      }
-
-      &:has(> .ui-shell-main-header--show-max-4xl) {
-        --shell-main-header-fit: clamp(0, 10 - var(--shell-breakpoint), 1);
-      }
-
-      &:has(> .ui-shell-main-header--show-max-5xl) {
-        --shell-main-header-fit: clamp(0, 11 - var(--shell-breakpoint), 1);
-      }
-
-      &:has(> .ui-shell-main-header--show-max-6xl) {
-        --shell-main-header-fit: clamp(0, 12 - var(--shell-breakpoint), 1);
-      }
-
-      &:has(> .ui-shell-main-header--show-max-7xl) {
-        --shell-main-header-fit: clamp(0, 13 - var(--shell-breakpoint), 1);
-      }
+    &:has(
+        > :is(.ui-shell-main-header--show-7xl, .ui-shell-main-header--show-max-7xl)
+      ) {
+      --shell-at-7xl: clamp(0, var(--shell-breakpoint) - 12, 1);
     }
   }
 
@@ -4370,12 +4337,219 @@
     }
   }
 
-  /* In a shell directly inside a shell, which isn't a size container, the
-     header reads the fit that main computes from the count of its shell. */
+  /* In a shell directly inside a shell, which isn't a size container, each
+     header reads on main the container size that its own `$show` names. Like
+     the fit of a sidebar, it waits for the size of the outer shell, so the
+     header shows before the first layout, like the size queries of a
+     top-level shell. */
   &:where(.ui-shell > .ui-shell > .ui-shell-main > *) {
-    @container style(--shell-main-header-fit: 0) {
-      &.ui-shell-main-header {
-        display: none;
+    @container shell (width >= 0px) {
+      &:where(.ui-shell-main-header--show-3xs) {
+        @container style(--shell-at-3xs: 0) {
+          &.ui-shell-main-header {
+            display: none;
+          }
+        }
+      }
+
+      &:where(.ui-shell-main-header--show-2xs) {
+        @container style(--shell-at-2xs: 0) {
+          &.ui-shell-main-header {
+            display: none;
+          }
+        }
+      }
+
+      &:where(.ui-shell-main-header--show-xs) {
+        @container style(--shell-at-xs: 0) {
+          &.ui-shell-main-header {
+            display: none;
+          }
+        }
+      }
+
+      &:where(.ui-shell-main-header--show-sm) {
+        @container style(--shell-at-sm: 0) {
+          &.ui-shell-main-header {
+            display: none;
+          }
+        }
+      }
+
+      &:where(.ui-shell-main-header--show-md) {
+        @container style(--shell-at-md: 0) {
+          &.ui-shell-main-header {
+            display: none;
+          }
+        }
+      }
+
+      &:where(.ui-shell-main-header--show-lg) {
+        @container style(--shell-at-lg: 0) {
+          &.ui-shell-main-header {
+            display: none;
+          }
+        }
+      }
+
+      &:where(.ui-shell-main-header--show-xl) {
+        @container style(--shell-at-xl: 0) {
+          &.ui-shell-main-header {
+            display: none;
+          }
+        }
+      }
+
+      &:where(.ui-shell-main-header--show-2xl) {
+        @container style(--shell-at-2xl: 0) {
+          &.ui-shell-main-header {
+            display: none;
+          }
+        }
+      }
+
+      &:where(.ui-shell-main-header--show-3xl) {
+        @container style(--shell-at-3xl: 0) {
+          &.ui-shell-main-header {
+            display: none;
+          }
+        }
+      }
+
+      &:where(.ui-shell-main-header--show-4xl) {
+        @container style(--shell-at-4xl: 0) {
+          &.ui-shell-main-header {
+            display: none;
+          }
+        }
+      }
+
+      &:where(.ui-shell-main-header--show-5xl) {
+        @container style(--shell-at-5xl: 0) {
+          &.ui-shell-main-header {
+            display: none;
+          }
+        }
+      }
+
+      &:where(.ui-shell-main-header--show-6xl) {
+        @container style(--shell-at-6xl: 0) {
+          &.ui-shell-main-header {
+            display: none;
+          }
+        }
+      }
+
+      &:where(.ui-shell-main-header--show-7xl) {
+        @container style(--shell-at-7xl: 0) {
+          &.ui-shell-main-header {
+            display: none;
+          }
+        }
+      }
+
+      &:where(.ui-shell-main-header--show-max-3xs) {
+        @container style(--shell-at-3xs: 1) {
+          &.ui-shell-main-header {
+            display: none;
+          }
+        }
+      }
+
+      &:where(.ui-shell-main-header--show-max-2xs) {
+        @container style(--shell-at-2xs: 1) {
+          &.ui-shell-main-header {
+            display: none;
+          }
+        }
+      }
+
+      &:where(.ui-shell-main-header--show-max-xs) {
+        @container style(--shell-at-xs: 1) {
+          &.ui-shell-main-header {
+            display: none;
+          }
+        }
+      }
+
+      &:where(.ui-shell-main-header--show-max-sm) {
+        @container style(--shell-at-sm: 1) {
+          &.ui-shell-main-header {
+            display: none;
+          }
+        }
+      }
+
+      &:where(.ui-shell-main-header--show-max-md) {
+        @container style(--shell-at-md: 1) {
+          &.ui-shell-main-header {
+            display: none;
+          }
+        }
+      }
+
+      &:where(.ui-shell-main-header--show-max-lg) {
+        @container style(--shell-at-lg: 1) {
+          &.ui-shell-main-header {
+            display: none;
+          }
+        }
+      }
+
+      &:where(.ui-shell-main-header--show-max-xl) {
+        @container style(--shell-at-xl: 1) {
+          &.ui-shell-main-header {
+            display: none;
+          }
+        }
+      }
+
+      &:where(.ui-shell-main-header--show-max-2xl) {
+        @container style(--shell-at-2xl: 1) {
+          &.ui-shell-main-header {
+            display: none;
+          }
+        }
+      }
+
+      &:where(.ui-shell-main-header--show-max-3xl) {
+        @container style(--shell-at-3xl: 1) {
+          &.ui-shell-main-header {
+            display: none;
+          }
+        }
+      }
+
+      &:where(.ui-shell-main-header--show-max-4xl) {
+        @container style(--shell-at-4xl: 1) {
+          &.ui-shell-main-header {
+            display: none;
+          }
+        }
+      }
+
+      &:where(.ui-shell-main-header--show-max-5xl) {
+        @container style(--shell-at-5xl: 1) {
+          &.ui-shell-main-header {
+            display: none;
+          }
+        }
+      }
+
+      &:where(.ui-shell-main-header--show-max-6xl) {
+        @container style(--shell-at-6xl: 1) {
+          &.ui-shell-main-header {
+            display: none;
+          }
+        }
+      }
+
+      &:where(.ui-shell-main-header--show-max-7xl) {
+        @container style(--shell-at-7xl: 1) {
+          &.ui-shell-main-header {
+            display: none;
+          }
+        }
       }
     }
   }
