@@ -1,5 +1,5 @@
 import type { Locator } from "@playwright/test";
-import { withFramework } from "#app/test-utils/preview.ts";
+import { examples, withFramework } from "#app/test-utils/preview.ts";
 
 // Folder, flat, and bevel tabs, with label text from TabLabel children, from
 // Tab children, alone or mixed with an expression or a bigint, from the tabs
@@ -27,6 +27,13 @@ const weightClassLists = [
   { name: "Medium tabs", weight: 500 },
 ];
 
+// The title of the example box that holds a tab list. One box holds several
+// lists with a shared store, and every other list names its own box.
+function getBoxTitle(name: string) {
+  if (name === "Project updates") return "Tab panel shared store";
+  return name;
+}
+
 // The weight of the first text in each tab, which comes from its label.
 function getWeights(tabs: Locator) {
   return tabs.evaluateAll((nodes) =>
@@ -50,65 +57,78 @@ function getWidths(tabs: Locator) {
 
 withFramework(import.meta.dirname, async ({ query, test }) => {
   for (const name of textLists) {
-    test(`gives only the selected tab the heavier weight in ${name}`, async ({
-      q,
-    }) => {
-      const list = query(q.tablist(name));
-      const enabled = list.tab(undefined, { disabled: false });
-      for (const tab of await enabled.all()) {
-        await tab.click();
-        await test.expect(tab).toHaveAttribute("aria-selected", "true");
-        const [selected] = await getWeights(tab);
-        const others = await getWeights(
-          list.tab(undefined, { selected: false }),
-        );
-        test.expect(others.length).toBeGreaterThan(0);
-        for (const weight of others) {
-          test.expect(selected).toBeGreaterThan(weight);
+    test(
+      `gives only the selected tab the heavier weight in ${name}`,
+      examples(getBoxTitle(name)),
+      async ({ q }) => {
+        const list = query(q.tablist(name));
+        const enabled = list.tab(undefined, { disabled: false });
+        for (const tab of await enabled.all()) {
+          await tab.click();
+          await test.expect(tab).toHaveAttribute("aria-selected", "true");
+          const [selected] = await getWeights(tab);
+          const others = await getWeights(
+            list.tab(undefined, { selected: false }),
+          );
+          test.expect(others.length).toBeGreaterThan(0);
+          for (const weight of others) {
+            test.expect(selected).toBeGreaterThan(weight);
+          }
         }
-      }
-    });
+      },
+    );
   }
 
   for (const name of untextedLists) {
-    test(`keeps the normal weight on every tab in ${name}`, async ({ q }) => {
-      const list = query(q.tablist(name));
-      for (const tab of await list.tab().all()) {
-        await tab.click();
-        await test.expect(tab).toHaveAttribute("aria-selected", "true");
-        const weights = await getWeights(list.tab());
-        test.expect(new Set(weights)).toEqual(new Set([400]));
-      }
-    });
+    test(
+      `keeps the normal weight on every tab in ${name}`,
+      examples(getBoxTitle(name)),
+      async ({ q }) => {
+        const list = query(q.tablist(name));
+        for (const tab of await list.tab().all()) {
+          await tab.click();
+          await test.expect(tab).toHaveAttribute("aria-selected", "true");
+          const weights = await getWeights(list.tab());
+          test.expect(new Set(weights)).toEqual(new Set([400]));
+        }
+      },
+    );
   }
 
   for (const { name, weight } of weightClassLists) {
-    test(`keeps the weight class on every tab in ${name}`, async ({ q }) => {
-      const list = query(q.tablist(name));
-      for (const tab of await list.tab().all()) {
-        await tab.click();
-        await test.expect(tab).toHaveAttribute("aria-selected", "true");
-        const weights = await getWeights(list.tab());
-        test.expect(new Set(weights)).toEqual(new Set([weight]));
-      }
-    });
+    test(
+      `keeps the weight class on every tab in ${name}`,
+      examples(getBoxTitle(name)),
+      async ({ q }) => {
+        const list = query(q.tablist(name));
+        for (const tab of await list.tab().all()) {
+          await tab.click();
+          await test.expect(tab).toHaveAttribute("aria-selected", "true");
+          const weights = await getWeights(list.tab());
+          test.expect(new Set(weights)).toEqual(new Set([weight]));
+        }
+      },
+    );
   }
 
   const weightClassNames = weightClassLists.map(({ name }) => name);
   for (const name of [...textLists, ...untextedLists, ...weightClassNames]) {
-    test(`keeps the width of each tab when the selection moves in ${name}`, async ({
-      q,
-    }) => {
-      const list = query(q.tablist(name));
-      const tabs = list.tab();
-      const widths = await getWidths(tabs);
-      const enabled = list.tab(undefined, { disabled: false });
-      for (const tab of await enabled.all()) {
-        await tab.click();
-        await test.expect(tab).toHaveAttribute("aria-selected", "true");
-        // The press scales the tab down for a moment, so the widths are polled.
-        await test.expect.poll(() => getWidths(tabs)).toEqual(widths);
-      }
-    });
+    test(
+      `keeps the width of each tab when the selection moves in ${name}`,
+      examples(getBoxTitle(name)),
+      async ({ q }) => {
+        const list = query(q.tablist(name));
+        const tabs = list.tab();
+        const widths = await getWidths(tabs);
+        const enabled = list.tab(undefined, { disabled: false });
+        for (const tab of await enabled.all()) {
+          await tab.click();
+          await test.expect(tab).toHaveAttribute("aria-selected", "true");
+          // The press scales the tab down for a moment, so the widths are
+          // polled.
+          await test.expect.poll(() => getWidths(tabs)).toEqual(widths);
+        }
+      },
+    );
   }
 });

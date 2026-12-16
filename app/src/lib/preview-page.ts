@@ -32,8 +32,8 @@ export function getPreviewPagePaths(param: string, entries: PreviewEntry[]) {
           props: { framework, entry, isolated: false },
         },
       ];
-      // Capture tests load an Ariakit UI sandbox many times, and most of them
-      // need only a few of its cards. See forEachColorSchemeOf.
+      // Tests load an Ariakit UI sandbox many times, and most of them need only
+      // a few of its boxes. See forEachColorSchemeOf and examples.
       if (framework === "react" && entry.id.startsWith("ariakit-ui-")) {
         paths.push({
           params: getParams(`${preview}/isolated`),

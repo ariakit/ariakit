@@ -93,6 +93,41 @@ interface WithFrameworkOptions {
 
 const previewUrls = new WeakMap<Page, string>();
 
+// The annotation type of the example boxes that a test loads alone.
+const EXAMPLE_ANNOTATION = "example";
+
+/**
+ * Test details that make `withFramework` load the isolated page of an Ariakit
+ * UI sandbox, which renders only the example boxes with the given titles. The
+ * other boxes hold their grid cells empty, so the page loads much faster. Pass
+ * every box that the test reads, because a missing box is not on the page.
+ *
+ * Only the React previews of `ariakit-ui-*` sandboxes have an isolated page.
+ * Its boxes mount after hydration, with no server markup, so a test of server
+ * rendering or of a page without JavaScript must load the full page. Tests
+ * tagged `@visual` in `withDeferredVisualLoad` ignore these details and pass
+ * their titles to `forEachColorSchemeOf` instead.
+ * @example
+ * test("selects a tab", examples("Folder tabs"), async ({ q }) => {});
+ */
+export function examples(...titles: string[]) {
+  return {
+    annotation: titles.map((description) => ({
+      type: EXAMPLE_ANNOTATION,
+      description,
+    })),
+  };
+}
+
+/**
+ * The URL of the isolated page of a preview, which renders only the example
+ * boxes with the given titles.
+ */
+export function getIsolatedPreviewUrl(url: string, titles: string[]) {
+  const params = new URLSearchParams(titles.map((title) => ["example", title]));
+  return `${url}isolated/?${params}`;
+}
+
 /** The preview URL of a test that deferred its first load. */
 export function getPreviewUrl(page: Page) {
   const url = previewUrls.get(page);
@@ -129,19 +164,33 @@ export function withFramework(
   for (const framework of frameworkNames) {
     test.describe(framework, { tag: `@${framework}` }, () => {
       test.beforeEach(async ({ page, javaScriptEnabled }, testInfo) => {
-        const url = `/${framework}/previews/${id}/`;
+        const previewUrl = `/${framework}/previews/${id}/`;
         if (deferVisualLoad && testInfo.tags.includes("@visual")) {
-          previewUrls.set(page, url);
+          previewUrls.set(page, previewUrl);
           return;
         }
+        const titles = testInfo.annotations.flatMap((annotation) =>
+          annotation.type === EXAMPLE_ANNOTATION && annotation.description
+            ? [annotation.description]
+            : [],
+        );
+        const url = titles.length
+          ? getIsolatedPreviewUrl(previewUrl, titles)
+          : previewUrl;
         // Next.js previews contain no Astro island that marks hydration and
         // prefetch routes after load, and JavaScript-disabled previews never
         // hydrate, so network idle remains their settle signal.
         if (isNextjs || !javaScriptEnabled) {
           await gotoAndSettle(page, url);
-          return;
+        } else {
+          await gotoAndHydrate(page, url);
         }
-        await gotoAndHydrate(page, url);
+        // A title that matches no box leaves its grid cell empty, and a test
+        // that finds nothing in that box, such as a loop over its tabs, could
+        // pass with no checks.
+        for (const title of titles) {
+          await test.expect(query(page).article(title)).toHaveCount(1);
+        }
       });
       return callback({ id, framework, query, test });
     });
