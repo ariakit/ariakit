@@ -33,7 +33,9 @@ const messages = Array.from({ length: 80 }, (_, index) => (
  * window comes after main in the DOM. "Directly inside" renders the chat shell
  * as a direct child of the window shell, without a main around it. "Page shell"
  * puts the panel in the main of a page shell in the window main, so the chat
- * centers on the page shell and its "Page sidebar".
+ * centers on the page shell and its "Page sidebar". "Inner shell" puts the
+ * conversation in a plain shell directly inside the chat, which centers it on
+ * itself and not on the window.
  */
 export function CenterScenario({ controls }: { controls: ReactNode }) {
   const [outer, setOuter] = useState(true);
@@ -44,9 +46,22 @@ export function CenterScenario({ controls }: { controls: ReactNode }) {
   const [endOpen, setEndOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(true);
   const [chatHeader, setChatHeader] = useState(false);
+  const [innerShell, setInnerShell] = useState(false);
   const [slowFolds, setSlowFolds] = useState(false);
+  const conversation = (
+    <ShellMainBody>
+      <div role="group" aria-label="Conversation">
+        {messages}
+      </div>
+    </ShellMainBody>
+  );
   const chat = (
-    <Shell $center={outer ? "outer" : "shell"} $maxWidth="20rem">
+    // The inner shell gets a wider box, so its column has room to move off
+    // its center.
+    <Shell
+      $center={outer ? "outer" : "shell"}
+      $maxWidth={innerShell ? "60rem" : "20rem"}
+    >
       {chatHeader && (
         <ShellHeader $sticky={false} aria-label="Chat header">
           <ShellContent role="group" aria-label="Chat header area">
@@ -54,13 +69,15 @@ export function CenterScenario({ controls }: { controls: ReactNode }) {
           </ShellContent>
         </ShellHeader>
       )}
-      <ShellMain $size="auto">
-        <ShellMainBody>
-          <div role="group" aria-label="Conversation">
-            {messages}
-          </div>
-        </ShellMainBody>
-      </ShellMain>
+      {innerShell ? (
+        <Shell role="group" aria-label="Inner chat shell">
+          <ShellMain $size="auto" $maxWidth="20rem">
+            {conversation}
+          </ShellMain>
+        </Shell>
+      ) : (
+        <ShellMain $size="auto">{conversation}</ShellMain>
+      )}
       <ShellSidebar
         landmark="aside"
         aria-label="Settings"
@@ -129,6 +146,11 @@ export function CenterScenario({ controls }: { controls: ReactNode }) {
             label="Chat header"
             checked={chatHeader}
             onChange={setChatHeader}
+          />
+          <Checkbox
+            label="Inner shell"
+            checked={innerShell}
+            onChange={setInnerShell}
           />
           <Checkbox
             label="Slow window folds"

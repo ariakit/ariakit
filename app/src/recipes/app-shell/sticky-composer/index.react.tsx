@@ -179,7 +179,7 @@ export default function Example() {
           </ShellStart>
           <ShellEnd>
             <Button
-              className="@max-3xl/shell:hidden"
+              className="ui-shell-max-3xl:hidden"
               aria-label="Toggle members"
               aria-expanded={membersOpen}
               aria-controls={membersId}

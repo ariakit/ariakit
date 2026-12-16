@@ -146,6 +146,15 @@ withFramework(import.meta.dirname, async ({ test }) => {
       .toBeCloseTo(160, 0);
   });
 
+  test("centers the conversation of a plain shell inside the chat on that shell", async ({
+    q,
+  }) => {
+    await q.checkbox("Inner shell").check();
+    // The open start sidebar of the window moves the chat, but a plain shell
+    // inside it doesn't take that space, so its column stays on its center.
+    await expectCentered(q.group("Conversation"), q.group("Inner chat shell"));
+  });
+
   test("keeps the chat header area on the conversation column", async ({
     page,
     q,

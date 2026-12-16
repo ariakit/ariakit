@@ -435,33 +435,27 @@
   );
   --tile-count: var(--tile-count-current);
 
-  /* With the site navigation closed, main is the shell less the table of
-     contents from 72rem. */
-  @container shell (56.125rem <= width < 72rem) or (72.125rem <= width < 100.1875rem) {
-    --tile-count-closed: 2;
-  }
+  /* The shell is directly inside the outer shell, so it isn't a size
+     container, and the counts read its width when the folds of the outer
+     sidebars end. Each step is 1 from its size on: sign() turns the test into
+     a number.
 
-  @container shell (100.1875rem <= width < 128.25rem) {
-    --tile-count-closed: 3;
-  }
-
-  @container shell (width >= 128.25rem) {
-    --tile-count-closed: 4;
-  }
+     With the site navigation closed, main is the shell less the table of
+     contents from 72rem: 2 from 56.125rem to 72rem and from 72.125rem, 3 from
+     100.1875rem, and 4 from 128.25rem. */
+  --tile-count-closed: calc(
+    1 + clamp(0, sign(var(--shell-nest-width) - 56.125rem) + 1, 1) - clamp(0, sign(var(--shell-nest-width) - 72rem) + 1, 1) +
+      clamp(0, sign(var(--shell-nest-width) - 72.125rem) + 1, 1) + clamp(0, sign(var(--shell-nest-width) - 100.1875rem) + 1, 1) +
+      clamp(0, sign(var(--shell-nest-width) - 128.25rem) + 1, 1)
+  );
 
   /* With the site navigation open, main is 16rem narrower, from 48rem, where
-     the navigation shows. */
-  @container shell (88.125rem <= width < 116.1875rem) {
-    --tile-count-open: 2;
-  }
-
-  @container shell (116.1875rem <= width < 144.25rem) {
-    --tile-count-open: 3;
-  }
-
-  @container shell (width >= 144.25rem) {
-    --tile-count-open: 4;
-  }
+     the navigation shows: 2 from 88.125rem, 3 from 116.1875rem, and 4 from
+     144.25rem. */
+  --tile-count-open: calc(
+    1 + clamp(0, sign(var(--shell-nest-width) - 88.125rem) + 1, 1) + clamp(0, sign(var(--shell-nest-width) - 116.1875rem) + 1, 1) +
+      clamp(0, sign(var(--shell-nest-width) - 144.25rem) + 1, 1)
+  );
 }
 
 /* Only the tiles read whether the columns are wide. In the sidebar, a new
@@ -476,13 +470,22 @@
   );
   --tile-wide: var(--tile-wide-current);
 
-  @container shell (32.0625rem < width < 48rem) or (48rem <= width < 56.125rem) or (64.125rem < width < 72.125rem) or (80.125rem < width < 100.1875rem) or (112.1875rem < width < 128.25rem) or (width > 144.25rem) {
-    --tile-wide-closed: 1;
-  }
-
-  @container shell (32.0625rem < width < 48rem) or (48.0625rem < width < 88.125rem) or (96.125rem < width < 116.1875rem) or (128.1875rem < width < 144.25rem) or (width > 160.25rem) {
-    --tile-wide-open: 1;
-  }
+  /* Each range is 1 past its start, which the width must pass, and 0 from
+     its end on. */
+  --tile-wide-closed: calc(
+    clamp(0, sign(var(--shell-nest-width) - 32.0625rem), 1) - clamp(0, sign(var(--shell-nest-width) - 56.125rem) + 1, 1) +
+      clamp(0, sign(var(--shell-nest-width) - 64.125rem), 1) - clamp(0, sign(var(--shell-nest-width) - 72.125rem) + 1, 1) +
+      clamp(0, sign(var(--shell-nest-width) - 80.125rem), 1) - clamp(0, sign(var(--shell-nest-width) - 100.1875rem) + 1, 1) +
+      clamp(0, sign(var(--shell-nest-width) - 112.1875rem), 1) - clamp(0, sign(var(--shell-nest-width) - 128.25rem) + 1, 1) +
+      clamp(0, sign(var(--shell-nest-width) - 144.25rem), 1)
+  );
+  --tile-wide-open: calc(
+    clamp(0, sign(var(--shell-nest-width) - 32.0625rem), 1) - clamp(0, sign(var(--shell-nest-width) - 48rem) + 1, 1) +
+      clamp(0, sign(var(--shell-nest-width) - 48.0625rem), 1) - clamp(0, sign(var(--shell-nest-width) - 88.125rem) + 1, 1) +
+      clamp(0, sign(var(--shell-nest-width) - 96.125rem), 1) - clamp(0, sign(var(--shell-nest-width) - 116.1875rem) + 1, 1) +
+      clamp(0, sign(var(--shell-nest-width) - 128.1875rem), 1) - clamp(0, sign(var(--shell-nest-width) - 144.25rem) + 1, 1) +
+      clamp(0, sign(var(--shell-nest-width) - 160.25rem), 1)
+  );
 }
 
 /* The values stop at the content of each tile and at the parts of the body of

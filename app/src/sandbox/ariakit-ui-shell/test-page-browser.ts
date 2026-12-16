@@ -132,6 +132,19 @@ withFramework(import.meta.dirname, async ({ test, query }) => {
     await expectEdges(page.locator(".ui-shell-header").first(), 0, 1900);
   });
 
+  test("shows the inner sidebars by the inner shell's width beside an app sidebar", async ({
+    q,
+  }) => {
+    await q.checkbox("Narrow max width").check();
+    await q.checkbox("App sidebar").check();
+    // The fold of the app sidebar ends at its 12rem width.
+    await expect(getSidebar(q, "App sidebar")).toHaveCSS("width", "192px");
+    // The 56rem box less the app sidebar is narrower than the 48rem where the
+    // inner sidebars show, but the inner shell itself is wider.
+    await expect(q.navigation("Start sidebar")).toBeVisible();
+    await expect(getSidebar(q, "Start sidebar")).not.toHaveCSS("width", "0px");
+  });
+
   test("keeps the box when the inner shell sets its own width", async ({
     q,
   }) => {
@@ -173,6 +186,39 @@ withFramework(import.meta.dirname, async ({ test, query }) => {
     const header = await getBox(q.banner("Inner header"));
     const sidebar = await getBox(getSidebar(q, "Start sidebar"));
     expect(sidebar.y).toBeCloseTo(header.y + header.height, 0);
+  });
+
+  test("starts the inner header parts at the box beside an app sidebar", async ({
+    q,
+  }) => {
+    await q.checkbox("App sidebar").check();
+    await q.checkbox("Inner header").check();
+    // The fold of the app sidebar ends at its 12rem width.
+    await expect(getSidebar(q, "App sidebar")).toHaveCSS("width", "192px");
+    // The inner shell is narrower than the page by the app sidebar, so its box
+    // starts further from its edges than the box of the page does.
+    const [start, end] = await getOuterEdges(
+      q.group("Start items"),
+      q.group("End items"),
+    );
+    const [partStart, partEnd] = await getOuterEdges(
+      q.group("Inner start"),
+      q.group("Inner end"),
+    );
+    expect(partStart).toBeCloseTo(start, 0);
+    expect(partEnd).toBeCloseTo(end, 0);
+  });
+
+  test("shows the inner sidebars with a shell directly inside the inner shell", async ({
+    q,
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1200, height: 900 });
+    await q.checkbox("Third level").check();
+    // The third level doesn't make the inner shell measure itself less its own
+    // sidebars: the inner shell still measures the page, wider than 48rem.
+    await expect(q.navigation("Start sidebar")).toBeVisible();
+    await expect(getSidebar(q, "Start sidebar")).not.toHaveCSS("width", "0px");
   });
 
   test("keeps parts outside the area at the bar edges", async ({ q }) => {

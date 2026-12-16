@@ -80,6 +80,7 @@ function SidebarItems({ label, links }: SidebarItemsProps) {
 export function PageScenario({ controls }: { controls: ReactNode }) {
   const [maxWidth, setMaxWidth] = useState(true);
   const [numberWidth, setNumberWidth] = useState(false);
+  const [narrowWidth, setNarrowWidth] = useState(false);
   const [nested, setNested] = useState(true);
   const [appSidebar, setAppSidebar] = useState(false);
   const [startOpen, setStartOpen] = useState(true);
@@ -95,6 +96,10 @@ export function PageScenario({ controls }: { controls: ReactNode }) {
   const [noHeaderSpace, setNoHeaderSpace] = useState(false);
   const [barPadding, setBarPadding] = useState(false);
   const [longFooterEnd, setLongFooterEnd] = useState(false);
+  // 320 quarters of the shell's 14px text are 1120px. The narrow box with the
+  // app sidebar leaves less than 48rem of the box beside the sidebar, while the
+  // inner shell is wider than that.
+  const boxWidth = narrowWidth ? "56rem" : numberWidth ? 320 : "80rem";
   // A custom padding on the outer header and the inner shell's header.
   const headerPadding = barPadding ? "16px" : undefined;
   const options = (
@@ -105,6 +110,11 @@ export function PageScenario({ controls }: { controls: ReactNode }) {
         label="Number max width"
         checked={numberWidth}
         onChange={setNumberWidth}
+      />
+      <Checkbox
+        label="Narrow max width"
+        checked={narrowWidth}
+        onChange={setNarrowWidth}
       />
       <Checkbox label="Nested shell" checked={nested} onChange={setNested} />
       <Checkbox
@@ -246,8 +256,7 @@ export function PageScenario({ controls }: { controls: ReactNode }) {
     <ShellMain>{body}</ShellMain>
   );
   return (
-    // 320 quarters of the shell's 14px text are 1120px.
-    <Shell $maxWidth={maxWidth ? (numberWidth ? 320 : "80rem") : undefined}>
+    <Shell $maxWidth={maxWidth ? boxWidth : undefined}>
       <ShellHeader
         $stackCenter={stackCenter}
         $px={headerPadding}

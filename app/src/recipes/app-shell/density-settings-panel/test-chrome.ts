@@ -40,4 +40,36 @@ withFramework(import.meta.dirname, async ({ test, query }) => {
       .toHaveAttribute("aria-checked", "true");
     await test.expect(q.main()).toHaveCSS("font-size", "16px");
   });
+
+  test("keeps the customize button visible while the panel is open", async ({
+    page,
+    q,
+  }) => {
+    // The open panel makes the nested shell narrower than 48rem at this width,
+    // but the panel and its button follow the width of the outer shell.
+    await page.setViewportSize({ width: 900, height: 800 });
+    const customize = q.button("Customize");
+    await customize.click();
+    const panel = q.complementary("Customize");
+    await test.expect(panel).toBeVisible();
+    // The fold ends when the column reaches the width of the panel.
+    await test.expect(panel.locator("..")).toHaveCSS("width", "320px");
+    await test.expect(customize).toBeVisible();
+    await customize.click();
+    await test.expect(q.complementary("Customize")).not.toBeVisible();
+  });
+
+  test("shows the main header while the customize panel narrows the page", async ({
+    page,
+    q,
+  }) => {
+    // The main header shows below the 6xl width of the nested shell. At this
+    // width, only the open panel makes the nested shell narrower than that.
+    await page.setViewportSize({ width: 1300, height: 800 });
+    const breadcrumb = q.navigation("Breadcrumb");
+    await test.expect(breadcrumb).not.toBeVisible();
+    await q.button("Customize").click();
+    await test.expect(q.complementary("Customize")).toBeVisible();
+    await test.expect(breadcrumb).toBeVisible();
+  });
 });

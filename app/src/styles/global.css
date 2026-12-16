@@ -15,4 +15,14 @@
 @import "./base.css";
 @import "./gallery.css";
 
+/* Whether main is wide enough for the wide gutter: from the 3xl container size
+   of its shell. Main computes it from the count of sizes that the shell
+   reaches, and the gutter reads it, so the gutter changes only when this does,
+   not with each count. It doesn't inherit, so only main reads it. */
+@property --app-wide {
+  syntax: "<integer>";
+  inherits: false;
+  initial-value: 0;
+}
+
 @source not "../sandbox";
