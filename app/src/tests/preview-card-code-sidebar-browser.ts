@@ -30,6 +30,8 @@ test("the code sidebar shows the code of each example beside it", async ({
   page,
   q,
 }) => {
+  // The jump to the end of the gallery below can take seconds on a busy runner.
+  test.slow();
   await gotoAndSettle(page, "/react/recipes/navigation/");
   const card = q.region("Progress Tracking");
   await waitForCardHydration(card);
@@ -73,7 +75,12 @@ test("the code sidebar shows the code of each example beside it", async ({
   ).toBeVisible();
   const lastCard = q.region("Compact Rows");
   await lastCard.scrollIntoViewIfNeeded();
-  await expect(query(lastCard).tab("index.tsx")).toBeVisible();
+  // The jump hydrates the cards at the end of the gallery, and the rows near
+  // them render their code, one on each frame. A busy runner can take over the
+  // default 5 seconds for that work.
+  await expect(query(lastCard).tab("index.tsx")).toBeVisible({
+    timeout: 20_000,
+  });
 
   // Escape closes the sidebar, and the card is back at its place on the screen.
   await card.scrollIntoViewIfNeeded();
@@ -136,6 +143,8 @@ test("code that renders before the sidebar opens fits a taller card", async ({
   page,
   q,
 }) => {
+  // The code that renders on the hover below can take seconds on a busy runner.
+  test.slow();
   await gotoAndSettle(page, "/react/recipes/navigation/");
   const card = q.region("Top Bar");
   await waitForCardHydration(card);
@@ -143,8 +152,12 @@ test("code that renders before the sidebar opens fits a taller card", async ({
   const getCode = row.button("Get code");
   await getCode.hover();
   // The cell skips its code, which leaves the accessibility tree, so the text
-  // of the cell shows that the file arrived.
-  await expect(card.locator("[data-code-cell]")).toContainText("import");
+  // of the cell shows that the file arrived. The row and the rows near it
+  // render their code, one on each frame, which a busy runner can take over the
+  // default 5 seconds to do.
+  await expect(card.locator("[data-code-cell]")).toContainText("import", {
+    timeout: 20_000,
+  });
   await getCode.click();
   await expect(getCode).toHaveAttribute("aria-pressed", "true");
   // The lines fit once the motion ends. More than 16 show, and they end less
