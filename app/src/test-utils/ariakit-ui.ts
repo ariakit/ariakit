@@ -3,7 +3,11 @@ import type { Locator, Page } from "@playwright/test";
 import { expect, test } from "@playwright/test";
 import { isPreviewHydrated } from "#app/lib/preview-hydration.ts";
 import { slugify } from "#app/lib/string.ts";
-import { getPreviewUrl, withDeferredVisualLoad } from "./preview.ts";
+import {
+  getIsolatedPreviewUrl,
+  getPreviewUrl,
+  withDeferredVisualLoad,
+} from "./preview.ts";
 import type { ScreenshotOptions, ScreenshotRegion } from "./visual.ts";
 import { viewports, waitForFonts } from "./visual.ts";
 
@@ -69,10 +73,7 @@ export function forEachColorSchemeOf(
   examples: string[],
   capture: Capture,
 ) {
-  const params = new URLSearchParams(
-    examples.map((example) => ["example", example]),
-  );
-  const url = `${getPreviewUrl(page)}isolated/?${params}`;
+  const url = getIsolatedPreviewUrl(getPreviewUrl(page), examples);
   return loadInEachColorScheme(page, url, capture);
 }
 

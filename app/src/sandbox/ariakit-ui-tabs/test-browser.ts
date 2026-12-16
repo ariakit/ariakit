@@ -14,7 +14,7 @@ import {
   tabTo,
   withCaptures,
 } from "#app/test-utils/ariakit-ui.ts";
-import { flushFrames } from "#app/test-utils/preview.ts";
+import { examples, flushFrames } from "#app/test-utils/preview.ts";
 
 withCaptures(import.meta.dirname, async ({ query, test }) => {
   test("page @visual", async ({ page, visual }) => {
@@ -48,171 +48,176 @@ withCaptures(import.meta.dirname, async ({ query, test }) => {
     );
   });
 
-  test("keeps a sticky tab row in view while the area scrolls the panel", async ({
-    q,
-  }) => {
-    const box = query(q.article("Sticky tab row"));
-    const area = box.group("Sticky tab row scroll area");
-    await scrollAreaTo(area, 90);
-    await test
-      .expect(box.checkbox("Preview line 1"))
-      .not.toBeInViewport({ ratio: 1 });
-    await test.expect(box.tab("Preview")).toBeInViewport({ ratio: 1 });
-    await test.expect(box.tab("Code")).toBeInViewport({ ratio: 1 });
-    await test
-      .expect(box.button("Sticky tab row new tab"))
-      .toBeInViewport({ ratio: 1 });
-    // The frame of the panel is a pseudo-element of the row, so this reads its
-    // box from the computed style. The frame keeps the edge and the bottom
-    // corners of the panel at the end of the area, with the margin of the tabs
-    // below it as beside it.
-    const list = box.tablist("Sticky tab row");
-    await test.expect
-      .poll(async () => {
-        const frame = await getStickyFrame(list);
-        return frame.bottomSpace - frame.sideSpace;
-      })
-      .toBe(0);
-    const frame = await getStickyFrame(list);
-    test.expect(frame.sideSpace).toBeGreaterThan(0);
-    // The panel takes the radius of the frame of the tabs.
-    const panelCorner = await list.evaluate((node) => {
-      const root = node.closest(".ui-tabs");
-      if (!root) {
-        throw new Error("Missing tabs");
-      }
-      return Number.parseFloat(getComputedStyle(root).borderEndStartRadius);
-    });
-    test.expect(panelCorner).toBeGreaterThan(0);
-    test.expect(frame.bottomStartCorner).toBe(panelCorner);
-    test.expect(frame.bottomEndCorner).toBe(panelCorner);
-  });
-
-  test("lets the content in the frame of a sticky tab row take a press, but not the content under the margin", async ({
-    page,
-    q,
-  }) => {
-    const box = query(q.article("Sticky tab row"));
-    const area = box.group("Sticky tab row scroll area");
-    const list = box.tablist("Sticky tab row");
-    const row = list.locator("..");
-    const lastPart = box.button("Sticky tab row new tab");
-    const panel = box.tabpanel("Preview");
-    // At rest, the panel starts below the top of its edge, which the bottom of
-    // the row reaches over.
-    const restRow = await getBox(row);
-    const restPanel = await getBox(panel.locator(".."));
-    const overlap = restRow.y + restRow.height - restPanel.y;
-    test.expect(overlap).toBeGreaterThan(2);
-    await scrollAreaTo(area, 90);
-    await test
-      .expect(box.checkbox("Preview line 1"))
-      .not.toBeInViewport({ ratio: 1 });
-    const areaBox = await getBox(area);
-    const rowBox = await getBox(row);
-    const partBox = await getBox(lastPart);
-    const unselectedTab = await getBox(box.tab("Code"));
-    // Past the last part of the row, so no part takes the press.
-    const besideParts =
-      (partBox.x + partBox.width + rowBox.x + rowBox.width) / 2;
-    // The margin of the tabs is around the frame, above the strip color that
-    // fills the padding of the tabs above the row.
-    const { sideSpace } = await getStickyFrame(list);
-    // The content shows in the frame, so it takes a press there. The strip
-    // color covers it in the margin, which takes the press instead.
-    const presses = [
-      // The bottom of the row, which reaches below the top edge of the panel,
-      // under an unselected tab. The strip ends at that edge.
-      {
-        x: unselectedTab.x + unselectedTab.width / 2,
-        y: rowBox.y + rowBox.height - overlap / 2,
-        reaches: true,
-      },
-      // The middle of the frame of the panel. The frame is a part of the row,
-      // so it takes no pointer either.
-      {
-        x: areaBox.x + areaBox.width / 2,
-        y: areaBox.y + areaBox.height / 2,
-        reaches: true,
-      },
-      // The margin of the tabs above the row.
-      { x: besideParts, y: areaBox.y + sideSpace / 2, reaches: false },
-      // The margin of the tabs below the frame.
-      {
-        x: besideParts,
-        y: areaBox.y + areaBox.height - sideSpace / 2,
-        reaches: false,
-      },
-    ];
-    for (const { x, y, reaches } of presses) {
-      const name = await getLineAt(area, y);
-      const line = box.checkbox(name);
-      const checked = await line.isChecked();
-      await page.mouse.click(x, y);
-      // A press toggles a checkbox during the click, so a line that keeps its
-      // state after the click didn't take the press.
-      await test.expect(line).toBeChecked({ checked: reaches !== checked });
-    }
-  });
-
-  test("keeps the top corners of a sticky frame with those of the panel while the selected box travels", async ({
-    q,
-  }) => {
-    const title = "Sticky tab row with a glider";
-    const list = query(q.article(title)).tablist(title);
-    const second = query(list).tab("Week");
-    await second.click();
-    await test.expect.poll(() => getBoxOffset(second)).toBeLessThan(1);
-    // The travel is motion, and the frame is a pseudo-element of the row, so
-    // this reads both corners in each frame of the travel back to the first
-    // tab, until the corner stays the same for a few frames. The corner depends
-    // on the box only near the start of the strip, where the box slows down at
-    // the end of its one-second travel.
-    const corners = await query(list)
-      .tab("Day")
-      .evaluate(async (tab) => {
-        const row = tab.closest("[role=tablist]")?.parentElement;
-        const panels = row?.nextElementSibling;
-        if (!row || !panels) return [];
-        if (!(tab instanceof HTMLElement)) return [];
-        const read = () => ({
-          frame: Number.parseFloat(
-            getComputedStyle(row, "::after").borderStartStartRadius,
-          ),
-          panel: Number.parseFloat(
-            getComputedStyle(panels).borderStartStartRadius,
-          ),
-        });
-        // The first sample is the corner before the press.
-        const samples = [read()];
-        tab.click();
-        let still = 0;
-        while (still < 5 && samples.length < 300) {
-          await new Promise((resolve) => requestAnimationFrame(resolve));
-          const sample = read();
-          const changed = sample.frame !== samples[0]?.frame;
-          const same = sample.frame === samples.at(-1)?.frame;
-          still = changed && same ? still + 1 : 0;
-          samples.push(sample);
+  test(
+    "keeps a sticky tab row in view while the area scrolls the panel",
+    examples("Sticky tab row"),
+    async ({ q }) => {
+      const box = query(q.article("Sticky tab row"));
+      const area = box.group("Sticky tab row scroll area");
+      await scrollAreaTo(area, 90);
+      await test
+        .expect(box.checkbox("Preview line 1"))
+        .not.toBeInViewport({ ratio: 1 });
+      await test.expect(box.tab("Preview")).toBeInViewport({ ratio: 1 });
+      await test.expect(box.tab("Code")).toBeInViewport({ ratio: 1 });
+      await test
+        .expect(box.button("Sticky tab row new tab"))
+        .toBeInViewport({ ratio: 1 });
+      // The frame of the panel is a pseudo-element of the row, so this reads
+      // its box from the computed style. The frame keeps the edge and the
+      // bottom corners of the panel at the end of the area, with the margin of
+      // the tabs below it as beside it.
+      const list = box.tablist("Sticky tab row");
+      await test.expect
+        .poll(async () => {
+          const frame = await getStickyFrame(list);
+          return frame.bottomSpace - frame.sideSpace;
+        })
+        .toBe(0);
+      const frame = await getStickyFrame(list);
+      test.expect(frame.sideSpace).toBeGreaterThan(0);
+      // The panel takes the radius of the frame of the tabs.
+      const panelCorner = await list.evaluate((node) => {
+        const root = node.closest(".ui-tabs");
+        if (!root) {
+          throw new Error("Missing tabs");
         }
-        return samples;
+        return Number.parseFloat(getComputedStyle(root).borderEndStartRadius);
       });
-    test.expect(corners.length).toBeLessThan(300);
-    for (const { frame, panel } of corners) {
-      test.expect(Math.abs(frame - panel)).toBeLessThan(0.5);
-    }
-    const start = corners[0]?.frame ?? 0;
-    const end = corners.at(-1)?.frame ?? 0;
-    // The corner is round away from the first tab, and small beside it.
-    test.expect(start).toBeGreaterThan(end + 1);
-    // The corner changes with the box while it travels, not at once. A busy
-    // machine can show few frames of the travel, so one frame between is
-    // enough.
-    const between = corners.filter(
-      ({ frame }) => frame < start - 0.5 && frame > end + 0.5,
-    );
-    test.expect(between.length).toBeGreaterThanOrEqual(1);
-  });
+      test.expect(panelCorner).toBeGreaterThan(0);
+      test.expect(frame.bottomStartCorner).toBe(panelCorner);
+      test.expect(frame.bottomEndCorner).toBe(panelCorner);
+    },
+  );
+
+  test(
+    "lets the content in the frame of a sticky tab row take a press, but not the content under the margin",
+    examples("Sticky tab row"),
+    async ({ page, q }) => {
+      const box = query(q.article("Sticky tab row"));
+      const area = box.group("Sticky tab row scroll area");
+      const list = box.tablist("Sticky tab row");
+      const row = list.locator("..");
+      const lastPart = box.button("Sticky tab row new tab");
+      const panel = box.tabpanel("Preview");
+      // At rest, the panel starts below the top of its edge, which the bottom
+      // of the row reaches over.
+      const restRow = await getBox(row);
+      const restPanel = await getBox(panel.locator(".."));
+      const overlap = restRow.y + restRow.height - restPanel.y;
+      test.expect(overlap).toBeGreaterThan(2);
+      await scrollAreaTo(area, 90);
+      await test
+        .expect(box.checkbox("Preview line 1"))
+        .not.toBeInViewport({ ratio: 1 });
+      const areaBox = await getBox(area);
+      const rowBox = await getBox(row);
+      const partBox = await getBox(lastPart);
+      const unselectedTab = await getBox(box.tab("Code"));
+      // Past the last part of the row, so no part takes the press.
+      const besideParts =
+        (partBox.x + partBox.width + rowBox.x + rowBox.width) / 2;
+      // The margin of the tabs is around the frame, above the strip color that
+      // fills the padding of the tabs above the row.
+      const { sideSpace } = await getStickyFrame(list);
+      // The content shows in the frame, so it takes a press there. The strip
+      // color covers it in the margin, which takes the press instead.
+      const presses = [
+        // The bottom of the row, which reaches below the top edge of the panel,
+        // under an unselected tab. The strip ends at that edge.
+        {
+          x: unselectedTab.x + unselectedTab.width / 2,
+          y: rowBox.y + rowBox.height - overlap / 2,
+          reaches: true,
+        },
+        // The middle of the frame of the panel. The frame is a part of the row,
+        // so it takes no pointer either.
+        {
+          x: areaBox.x + areaBox.width / 2,
+          y: areaBox.y + areaBox.height / 2,
+          reaches: true,
+        },
+        // The margin of the tabs above the row.
+        { x: besideParts, y: areaBox.y + sideSpace / 2, reaches: false },
+        // The margin of the tabs below the frame.
+        {
+          x: besideParts,
+          y: areaBox.y + areaBox.height - sideSpace / 2,
+          reaches: false,
+        },
+      ];
+      for (const { x, y, reaches } of presses) {
+        const name = await getLineAt(area, y);
+        const line = box.checkbox(name);
+        const checked = await line.isChecked();
+        await page.mouse.click(x, y);
+        // A press toggles a checkbox during the click, so a line that keeps its
+        // state after the click didn't take the press.
+        await test.expect(line).toBeChecked({ checked: reaches !== checked });
+      }
+    },
+  );
+
+  test(
+    "keeps the top corners of a sticky frame with those of the panel while the selected box travels",
+    examples("Sticky tab row with a glider"),
+    async ({ q }) => {
+      const title = "Sticky tab row with a glider";
+      const list = query(q.article(title)).tablist(title);
+      const second = query(list).tab("Week");
+      await second.click();
+      await test.expect.poll(() => getBoxOffset(second)).toBeLessThan(1);
+      // The travel is motion, and the frame is a pseudo-element of the row, so
+      // this reads both corners in each frame of the travel back to the first
+      // tab, until the corner stays the same for a few frames. The corner
+      // depends on the box only near the start of the strip, where the box
+      // slows down at the end of its one-second travel.
+      const corners = await query(list)
+        .tab("Day")
+        .evaluate(async (tab) => {
+          const row = tab.closest("[role=tablist]")?.parentElement;
+          const panels = row?.nextElementSibling;
+          if (!row || !panels) return [];
+          if (!(tab instanceof HTMLElement)) return [];
+          const read = () => ({
+            frame: Number.parseFloat(
+              getComputedStyle(row, "::after").borderStartStartRadius,
+            ),
+            panel: Number.parseFloat(
+              getComputedStyle(panels).borderStartStartRadius,
+            ),
+          });
+          // The first sample is the corner before the press.
+          const samples = [read()];
+          tab.click();
+          let still = 0;
+          while (still < 5 && samples.length < 300) {
+            await new Promise((resolve) => requestAnimationFrame(resolve));
+            const sample = read();
+            const changed = sample.frame !== samples[0]?.frame;
+            const same = sample.frame === samples.at(-1)?.frame;
+            still = changed && same ? still + 1 : 0;
+            samples.push(sample);
+          }
+          return samples;
+        });
+      test.expect(corners.length).toBeLessThan(300);
+      for (const { frame, panel } of corners) {
+        test.expect(Math.abs(frame - panel)).toBeLessThan(0.5);
+      }
+      const start = corners[0]?.frame ?? 0;
+      const end = corners.at(-1)?.frame ?? 0;
+      // The corner is round away from the first tab, and small beside it.
+      test.expect(start).toBeGreaterThan(end + 1);
+      // The corner changes with the box while it travels, not at once. A busy
+      // machine can show few frames of the travel, so one frame between is
+      // enough.
+      const between = corners.filter(
+        ({ frame }) => frame < start - 0.5 && frame > end + 0.5,
+      );
+      test.expect(between.length).toBeGreaterThanOrEqual(1);
+    },
+  );
 
   // The panel squares and opens its top corners with scroll-driven animations
   // while the strip scrolls. Each step polls until the frame of the row has the
@@ -221,172 +226,185 @@ withCaptures(import.meta.dirname, async ({ query, test }) => {
     "Sticky strip with fades",
     "Sticky strip without fades",
   ]) {
-    test(`keeps the top corners of the frame of a ${name.toLowerCase()} with those of the panel while the strip scrolls`, async ({
-      page,
-      q,
-    }) => {
-      const list = query(
-        q.article("Sticky tab row with an overflowing strip"),
-      ).tablist(name);
-      const panelCorners = new Set<string>();
-      for (const distance of [0, 10, 40, 120]) {
-        await scrollStripFromStart(list, distance);
-        // The corners follow the scroll with scroll-driven animations, which
-        // the next frame updates. Until then, the frame and the panel still
-        // match with the corners of the last step.
-        await flushFrames(page, 1);
-        await test.expect
-          .poll(async () => {
-            const { frame, panel } = await getStickyCorners(list);
-            return frame.join() === panel.join();
-          })
-          .toBe(true);
-        panelCorners.add((await getStickyCorners(list)).panel.join());
-      }
-      for (const distance of [40, 10, 0]) {
-        await scrollStripFromEnd(list, distance);
-        // The scroll-driven animations update on the next frame, like above.
-        await flushFrames(page, 1);
-        await test.expect
-          .poll(async () => {
-            const { frame, panel } = await getStickyCorners(list);
-            return frame.join() === panel.join();
-          })
-          .toBe(true);
-        panelCorners.add((await getStickyCorners(list)).panel.join());
-      }
-      test.expect(panelCorners.size).toBeGreaterThan(1);
-    });
+    test(
+      `keeps the top corners of the frame of a ${name.toLowerCase()} with those of the panel while the strip scrolls`,
+      examples("Sticky tab row with an overflowing strip"),
+      async ({ page, q }) => {
+        const list = query(
+          q.article("Sticky tab row with an overflowing strip"),
+        ).tablist(name);
+        const panelCorners = new Set<string>();
+        for (const distance of [0, 10, 40, 120]) {
+          await scrollStripFromStart(list, distance);
+          // The corners follow the scroll with scroll-driven animations, which
+          // the next frame updates. Until then, the frame and the panel still
+          // match with the corners of the last step.
+          await flushFrames(page, 1);
+          await test.expect
+            .poll(async () => {
+              const { frame, panel } = await getStickyCorners(list);
+              return frame.join() === panel.join();
+            })
+            .toBe(true);
+          panelCorners.add((await getStickyCorners(list)).panel.join());
+        }
+        for (const distance of [40, 10, 0]) {
+          await scrollStripFromEnd(list, distance);
+          // The scroll-driven animations update on the next frame, like above.
+          await flushFrames(page, 1);
+          await test.expect
+            .poll(async () => {
+              const { frame, panel } = await getStickyCorners(list);
+              return frame.join() === panel.join();
+            })
+            .toBe(true);
+          panelCorners.add((await getStickyCorners(list)).panel.join());
+        }
+        test.expect(panelCorners.size).toBeGreaterThan(1);
+      },
+    );
   }
 
-  test("keeps the top start corner of a sticky frame with that of the panel while the name before the strip folds", async ({
-    q,
-  }) => {
-    const title = "Sticky tab row glider fold";
-    const box = query(q.article("Sticky tab row with a glider"));
-    const list = box.tablist(title);
-    await test.expect
-      .poll(() => getBoxOffset(query(list).tab("Quotes")))
-      .toBeLessThan(0.5);
-    const samples = await stepFold(
-      box.text("Acme"),
-      box.button(`${title} hide name`),
-    );
-    for (const { frame, panel } of samples) {
-      test.expect(Math.abs(frame - panel)).toBeLessThan(0.5);
-    }
-    // The corner shrinks as the first tab comes near the edge of the panel.
-    const first = samples[0]?.panel ?? 0;
-    const last = samples.at(-1)?.panel ?? 0;
-    test.expect(last).toBeLessThan(first - 1);
-  });
+  test(
+    "keeps the top start corner of a sticky frame with that of the panel while the name before the strip folds",
+    examples("Sticky tab row with a glider"),
+    async ({ q }) => {
+      const title = "Sticky tab row glider fold";
+      const box = query(q.article("Sticky tab row with a glider"));
+      const list = box.tablist(title);
+      await test.expect
+        .poll(() => getBoxOffset(query(list).tab("Quotes")))
+        .toBeLessThan(0.5);
+      const samples = await stepFold(
+        box.text("Acme"),
+        box.button(`${title} hide name`),
+      );
+      for (const { frame, panel } of samples) {
+        test.expect(Math.abs(frame - panel)).toBeLessThan(0.5);
+      }
+      // The corner shrinks as the first tab comes near the edge of the panel.
+      const first = samples[0]?.panel ?? 0;
+      const last = samples.at(-1)?.panel ?? 0;
+      test.expect(last).toBeLessThan(first - 1);
+    },
+  );
 
-  test("scrolls the strip of a sticky row with a sideways wheel between two tabs", async ({
-    page,
-    q,
-  }) => {
-    const name = "Sticky strip with fades";
-    const area = q.group(`${name} scroll area`);
-    const list = query(area).tablist(name);
-    await area.scrollIntoViewIfNeeded();
-    const [first, second] = await Promise.all([
-      getBox(query(list).tab("Getting started")),
-      getBox(query(list).tab("Usage")),
-    ]);
-    const gap = second.x - (first.x + first.width);
-    test.expect(gap).toBeGreaterThan(2);
-    await page.mouse.move(
-      first.x + first.width + gap / 2,
-      first.y + first.height / 2,
-    );
-    await page.mouse.wheel(120, 0);
-    await test.expect
-      .poll(() => list.evaluate((node) => node.scrollLeft))
-      .toBeGreaterThan(0);
-  });
-
-  test("scrolls the strip of a row without a panel with a sideways wheel below the tabs", async ({
-    page,
-    q,
-  }) => {
-    // A narrow window makes the box narrow, so the strip has tabs to scroll.
-    await page.setViewportSize({ width: 420, height: 800 });
-    const name = "Tab row without a panel";
-    const list = query(q.article("Tab row")).tablist(name);
-    await list.scrollIntoViewIfNeeded();
-    await test.expect
-      .poll(() => list.evaluate((node) => node.scrollWidth - node.clientWidth))
-      .toBeGreaterThan(0);
-    // Without a panel, the strip color below the tabs belongs to the strip.
-    const [tab, row] = await Promise.all([
-      getBox(query(list).tab("Billing")),
-      getBox(list.locator("..")),
-    ]);
-    const below = tab.y + tab.height;
-    test.expect(row.y + row.height - below).toBeGreaterThan(4);
-    await page.mouse.move(
-      tab.x + tab.width / 2,
-      (below + row.y + row.height) / 2,
-    );
-    await page.mouse.wheel(120, 0);
-    await test.expect
-      .poll(() => list.evaluate((node) => node.scrollLeft))
-      .toBeGreaterThan(0);
-  });
-
-  test("moves the parts of a tab row without tabs onto the root edge like those of a row with tabs", async ({
-    q,
-  }) => {
-    const box = query(q.article("Tab row frame"));
-    // A part of a row moves onto a root edge wider than the space above the
-    // row, so it starts above the top of the row by the same amount.
-    const getOffset = async (name: string) => {
-      const button = box.button(`${name} sidebar`);
-      const [buttonBox, rowBox] = await Promise.all([
-        getBox(button),
-        getBox(button.locator("..")),
+  test(
+    "scrolls the strip of a sticky row with a sideways wheel between two tabs",
+    examples("Sticky tab row with an overflowing strip"),
+    async ({ page, q }) => {
+      const name = "Sticky strip with fades";
+      const area = q.group(`${name} scroll area`);
+      const list = query(area).tablist(name);
+      await area.scrollIntoViewIfNeeded();
+      const [first, second] = await Promise.all([
+        getBox(query(list).tab("Getting started")),
+        getBox(query(list).tab("Usage")),
       ]);
-      return buttonBox.y - rowBox.y;
-    };
-    test
-      .expect(await getOffset("Logo"))
-      .toBeCloseTo(await getOffset("Notes"), 1);
-    test.expect(await getOffset("Notes")).toBeLessThan(0);
-  });
+      const gap = second.x - (first.x + first.width);
+      test.expect(gap).toBeGreaterThan(2);
+      await page.mouse.move(
+        first.x + first.width + gap / 2,
+        first.y + first.height / 2,
+      );
+      await page.mouse.wheel(120, 0);
+      await test.expect
+        .poll(() => list.evaluate((node) => node.scrollLeft))
+        .toBeGreaterThan(0);
+    },
+  );
 
-  test("lines up a tab row frame with the buttons and the tabs of the row", async ({
-    q,
-  }) => {
-    const box = query(q.article("Tab row frame"));
-    for (const name of ["Notes", "Compact notes"]) {
-      const frame = getRowFrame(box.text(name, { exact: true }));
-      const button = box.button(`${name} sidebar`);
-      const tab = query(box.tablist(name)).tab("Quotes");
-      const [frameBox, buttonBox, tabBox] = await Promise.all([
-        getBox(frame),
-        getBox(button),
-        getBox(tab),
+  test(
+    "scrolls the strip of a row without a panel with a sideways wheel below the tabs",
+    examples("Tab row"),
+    async ({ page, q }) => {
+      // A narrow window makes the box narrow, so the strip has tabs to scroll.
+      await page.setViewportSize({ width: 420, height: 800 });
+      const name = "Tab row without a panel";
+      const list = query(q.article("Tab row")).tablist(name);
+      await list.scrollIntoViewIfNeeded();
+      await test.expect
+        .poll(() =>
+          list.evaluate((node) => node.scrollWidth - node.clientWidth),
+        )
+        .toBeGreaterThan(0);
+      // Without a panel, the strip color below the tabs belongs to the strip.
+      const [tab, row] = await Promise.all([
+        getBox(query(list).tab("Billing")),
+        getBox(list.locator("..")),
       ]);
-      // The frame has the box of the button and the tabs.
-      test.expect(frameBox.y).toBeCloseTo(buttonBox.y, 0);
-      test.expect(frameBox.height).toBeCloseTo(buttonBox.height, 0);
-      test.expect(frameBox.height).toBeCloseTo(tabBox.height, 0);
-      // The icons have the same size and place in their boxes.
-      const frameIcon = await getBox(frame.locator("svg"));
-      const buttonIcon = await getBox(button.locator("svg"));
-      test.expect(frameIcon.width).toBeCloseTo(buttonIcon.width, 0);
-      test.expect(frameIcon.y).toBeCloseTo(buttonIcon.y, 0);
+      const below = tab.y + tab.height;
+      test.expect(row.y + row.height - below).toBeGreaterThan(4);
+      await page.mouse.move(
+        tab.x + tab.width / 2,
+        (below + row.y + row.height) / 2,
+      );
+      await page.mouse.wheel(120, 0);
+      await test.expect
+        .poll(() => list.evaluate((node) => node.scrollLeft))
+        .toBeGreaterThan(0);
+    },
+  );
+
+  test(
+    "moves the parts of a tab row without tabs onto the root edge like those of a row with tabs",
+    examples("Tab row frame"),
+    async ({ q }) => {
+      const box = query(q.article("Tab row frame"));
+      // A part of a row moves onto a root edge wider than the space above the
+      // row, so it starts above the top of the row by the same amount.
+      const getOffset = async (name: string) => {
+        const button = box.button(`${name} sidebar`);
+        const [buttonBox, rowBox] = await Promise.all([
+          getBox(button),
+          getBox(button.locator("..")),
+        ]);
+        return buttonBox.y - rowBox.y;
+      };
       test
-        .expect(frameIcon.x - frameBox.x)
-        .toBeCloseTo(buttonIcon.x - buttonBox.x, 0);
-      // The name is in line with the labels of the tabs.
-      const nameBox = await getBox(box.text(name, { exact: true }));
-      const labelBox = await getBox(query(tab).text("Quotes", { exact: true }));
-      test
-        .expect(nameBox.y + nameBox.height / 2)
-        .toBeCloseTo(labelBox.y + labelBox.height / 2, 0);
-    }
-  });
+        .expect(await getOffset("Logo"))
+        .toBeCloseTo(await getOffset("Notes"), 1);
+      test.expect(await getOffset("Notes")).toBeLessThan(0);
+    },
+  );
+
+  test(
+    "lines up a tab row frame with the buttons and the tabs of the row",
+    examples("Tab row frame"),
+    async ({ q }) => {
+      const box = query(q.article("Tab row frame"));
+      for (const name of ["Notes", "Compact notes"]) {
+        const frame = getRowFrame(box.text(name, { exact: true }));
+        const button = box.button(`${name} sidebar`);
+        const tab = query(box.tablist(name)).tab("Quotes");
+        const [frameBox, buttonBox, tabBox] = await Promise.all([
+          getBox(frame),
+          getBox(button),
+          getBox(tab),
+        ]);
+        // The frame has the box of the button and the tabs.
+        test.expect(frameBox.y).toBeCloseTo(buttonBox.y, 0);
+        test.expect(frameBox.height).toBeCloseTo(buttonBox.height, 0);
+        test.expect(frameBox.height).toBeCloseTo(tabBox.height, 0);
+        // The icons have the same size and place in their boxes.
+        const frameIcon = await getBox(frame.locator("svg"));
+        const buttonIcon = await getBox(button.locator("svg"));
+        test.expect(frameIcon.width).toBeCloseTo(buttonIcon.width, 0);
+        test.expect(frameIcon.y).toBeCloseTo(buttonIcon.y, 0);
+        test
+          .expect(frameIcon.x - frameBox.x)
+          .toBeCloseTo(buttonIcon.x - buttonBox.x, 0);
+        // The name is in line with the labels of the tabs.
+        const nameBox = await getBox(box.text(name, { exact: true }));
+        const labelBox = await getBox(
+          query(tab).text("Quotes", { exact: true }),
+        );
+        test
+          .expect(nameBox.y + nameBox.height / 2)
+          .toBeCloseTo(labelBox.y + labelBox.height / 2, 0);
+      }
+    },
+  );
 
   test("shows what is under the strip of a transparent root @visual", async ({
     page,
@@ -651,133 +669,147 @@ withCaptures(import.meta.dirname, async ({ query, test }) => {
   // corner that changes at that scroll, so the other corner reads the same
   // scroll position.
 
-  test("keeps the panel corners round beside a fading strip", async ({ q }) => {
-    const title = "Overflowing strip";
-    const list = query(q.article(title)).tablist(title);
-    // The selected first tab joins the panel, so the start corner is square at
-    // rest. Near the end, the end corner stays round under other tabs.
-    await test.expect
-      .poll(() => getPanelCorners(list))
-      .toEqual({ start: 0, end: 12 });
-    await scrollStripFromEnd(list, 10);
-    await test.expect
-      .poll(() => getPanelCorners(list))
-      .toEqual({ start: 12, end: 12 });
-  });
+  test(
+    "keeps the panel corners round beside a fading strip",
+    examples("Overflowing strip"),
+    async ({ q }) => {
+      const title = "Overflowing strip";
+      const list = query(q.article(title)).tablist(title);
+      // The selected first tab joins the panel, so the start corner is square
+      // at rest. Near the end, the end corner stays round under other tabs.
+      await test.expect
+        .poll(() => getPanelCorners(list))
+        .toEqual({ start: 0, end: 12 });
+      await scrollStripFromEnd(list, 10);
+      await test.expect
+        .poll(() => getPanelCorners(list))
+        .toEqual({ start: 12, end: 12 });
+    },
+  );
 
   // The fade at the end of a strip without buttons grows too slowly to hide a
   // selected last tab that leaves the end, so the panel squares the end corner
   // under the tab, as a strip without fades does, until the fade hides it.
-  test("squares the end corner under a selected last tab that leaves the end", async ({
-    q,
-  }) => {
-    const title = "Overflowing strip without buttons";
-    const list = query(q.article(title)).tablist(title);
-    const tab = query(list).tab("Changelog");
-    await scrollStripFromEnd(list, 0);
-    await tab.click();
-    await test.expect(tab).toHaveAttribute("aria-selected", "true");
-    // Each distance from the end changes the end corner from the one before.
-    const steps = [
-      { distance: 10, square: true },
-      { distance: 40, square: false },
-      { distance: 10, square: true },
-      { distance: 0, square: false },
-    ];
-    for (const { distance, square } of steps) {
-      await scrollStripFromEnd(list, distance);
-      const endCorner = test.expect.poll(
-        async () => (await getPanelCorners(list)).end,
-      );
-      // Almost square is less than half of the 12px corner.
-      if (square) {
-        await endCorner.toBeLessThan(6);
-      } else {
-        await endCorner.toBe(12);
+  test(
+    "squares the end corner under a selected last tab that leaves the end",
+    examples("Overflowing strip without buttons"),
+    async ({ q }) => {
+      const title = "Overflowing strip without buttons";
+      const list = query(q.article(title)).tablist(title);
+      const tab = query(list).tab("Changelog");
+      await scrollStripFromEnd(list, 0);
+      await tab.click();
+      await test.expect(tab).toHaveAttribute("aria-selected", "true");
+      // Each distance from the end changes the end corner from the one before.
+      const steps = [
+        { distance: 10, square: true },
+        { distance: 40, square: false },
+        { distance: 10, square: true },
+        { distance: 0, square: false },
+      ];
+      for (const { distance, square } of steps) {
+        await scrollStripFromEnd(list, distance);
+        const endCorner = test.expect.poll(
+          async () => (await getPanelCorners(list)).end,
+        );
+        // Almost square is less than half of the 12px corner.
+        if (square) {
+          await endCorner.toBeLessThan(6);
+        } else {
+          await endCorner.toBe(12);
+        }
+        test.expect((await getPanelCorners(list)).start).toBe(12);
       }
+    },
+  );
+
+  test(
+    "squares the panel corners beside a strip without fades",
+    examples("Overflowing strip without fades"),
+    async ({ q }) => {
+      const title = "Overflowing strip without fades";
+      const list = query(q.article(title)).tablist(title);
+      // At rest, the tabs past the end of the strip square the end corner.
+      await test.expect
+        .poll(() => getPanelCorners(list))
+        .toEqual({ start: 12, end: 0 });
+      await scrollStripFromStart(list, 120);
+      await test.expect
+        .poll(() => getPanelCorners(list))
+        .toEqual({ start: 0, end: 0 });
+    },
+  );
+
+  test(
+    "keeps the round panel corners beside the buttons of a row with a glider",
+    examples("Tab row with a glider"),
+    async ({ q }) => {
+      const box = query(q.article("Tab row with a glider"));
+      const first = box.tablist("Tab row glider");
+      const last = box.tablist("Tab row glider stretch");
+      // The panel follows the box once the box is on the selected tab.
+      await test.expect
+        .poll(() => getBoxOffset(query(first).tab("Quotes")))
+        .toBeLessThan(0.5);
+      await test.expect
+        .poll(() => getBoxOffset(query(last).tab("Support")))
+        .toBeLessThan(0.5);
+      // A button is before the first tab and after the stretched last tab, so
+      // the selected folder is not at the corner of the panel.
+      test.expect(await getPanelCorners(first)).toEqual({ start: 12, end: 12 });
+      test.expect(await getPanelCorners(last)).toEqual({ start: 12, end: 12 });
+    },
+  );
+
+  test(
+    "keeps the full folder curve of the box beside a button of a row with a glider",
+    examples("Tab row with a glider"),
+    async ({ q }) => {
+      const title = "Tab row glider adapt";
+      const list = query(q.article("Tab row with a glider")).tablist(title);
+      const quotes = query(list).tab("Quotes");
+      await test.expect.poll(() => getBoxOffset(quotes)).toBeLessThan(0.5);
+      // A button is before the first tab, so the box paints the full start
+      // curve of the selected tab under it, like the tab itself.
+      await test.expect.poll(() => getFolderCurves(quotes)).toEqual([12, 12]);
+      await query(list).tab("Billing").click();
+      await quotes.click();
+      await test.expect.poll(() => getBoxOffset(quotes)).toBeLessThan(0.5);
+      test.expect(await getFolderCurves(quotes)).toEqual([12, 12]);
+    },
+  );
+
+  test(
+    "moves the panel corner with the first tab while the name before the strip folds",
+    examples("Tab row with a glider"),
+    async ({ q }) => {
+      const title = "Tab row glider fold";
+      const box = query(q.article("Tab row with a glider"));
+      const list = box.tablist(title);
+      const tab = query(list).tab("Quotes");
+      await test.expect.poll(() => getBoxOffset(tab)).toBeLessThan(0.5);
       test.expect((await getPanelCorners(list)).start).toBe(12);
-    }
-  });
-
-  test("squares the panel corners beside a strip without fades", async ({
-    q,
-  }) => {
-    const title = "Overflowing strip without fades";
-    const list = query(q.article(title)).tablist(title);
-    // At rest, the tabs past the end of the strip square the end corner.
-    await test.expect
-      .poll(() => getPanelCorners(list))
-      .toEqual({ start: 12, end: 0 });
-    await scrollStripFromStart(list, 120);
-    await test.expect
-      .poll(() => getPanelCorners(list))
-      .toEqual({ start: 0, end: 0 });
-  });
-
-  test("keeps the round panel corners beside the buttons of a row with a glider", async ({
-    q,
-  }) => {
-    const box = query(q.article("Tab row with a glider"));
-    const first = box.tablist("Tab row glider");
-    const last = box.tablist("Tab row glider stretch");
-    // The panel follows the box once the box is on the selected tab.
-    await test.expect
-      .poll(() => getBoxOffset(query(first).tab("Quotes")))
-      .toBeLessThan(0.5);
-    await test.expect
-      .poll(() => getBoxOffset(query(last).tab("Support")))
-      .toBeLessThan(0.5);
-    // A button is before the first tab and after the stretched last tab, so the
-    // selected folder is not at the corner of the panel.
-    test.expect(await getPanelCorners(first)).toEqual({ start: 12, end: 12 });
-    test.expect(await getPanelCorners(last)).toEqual({ start: 12, end: 12 });
-  });
-
-  test("keeps the full folder curve of the box beside a button of a row with a glider", async ({
-    q,
-  }) => {
-    const title = "Tab row glider adapt";
-    const list = query(q.article("Tab row with a glider")).tablist(title);
-    const quotes = query(list).tab("Quotes");
-    await test.expect.poll(() => getBoxOffset(quotes)).toBeLessThan(0.5);
-    // A button is before the first tab, so the box paints the full start curve
-    // of the selected tab under it, like the tab itself.
-    await test.expect.poll(() => getFolderCurves(quotes)).toEqual([12, 12]);
-    await query(list).tab("Billing").click();
-    await quotes.click();
-    await test.expect.poll(() => getBoxOffset(quotes)).toBeLessThan(0.5);
-    test.expect(await getFolderCurves(quotes)).toEqual([12, 12]);
-  });
-
-  test("moves the panel corner with the first tab while the name before the strip folds", async ({
-    q,
-  }) => {
-    const title = "Tab row glider fold";
-    const box = query(q.article("Tab row with a glider"));
-    const list = box.tablist(title);
-    const tab = query(list).tab("Quotes");
-    await test.expect.poll(() => getBoxOffset(tab)).toBeLessThan(0.5);
-    test.expect((await getPanelCorners(list)).start).toBe(12);
-    const samples = await stepFold(
-      box.text("Acme"),
-      box.button(`${title} hide name`),
-    );
-    test.expect(samples[0]?.panel).toBe(12);
-    // The first tab reaches the edge of the panel, so the corner is square.
-    test.expect(samples.at(-1)?.panel).toBe(0);
-    await test.expect
-      .poll(() => getDistanceFromPanel(tab))
-      .toBeLessThanOrEqual(1);
-    // The corner shrinks as the tab comes near the edge, through the values
-    // between, and doesn't jump at the end of the fold.
-    for (const [index, sample] of samples.entries()) {
-      const previous = samples[index - 1];
-      if (!previous) continue;
-      test.expect(sample.panel).toBeLessThanOrEqual(previous.panel + 0.01);
-    }
-    const between = samples.filter(({ panel }) => panel > 0 && panel < 12);
-    test.expect(between.length).toBeGreaterThanOrEqual(1);
-  });
+      const samples = await stepFold(
+        box.text("Acme"),
+        box.button(`${title} hide name`),
+      );
+      test.expect(samples[0]?.panel).toBe(12);
+      // The first tab reaches the edge of the panel, so the corner is square.
+      test.expect(samples.at(-1)?.panel).toBe(0);
+      await test.expect
+        .poll(() => getDistanceFromPanel(tab))
+        .toBeLessThanOrEqual(1);
+      // The corner shrinks as the tab comes near the edge, through the values
+      // between, and doesn't jump at the end of the fold.
+      for (const [index, sample] of samples.entries()) {
+        const previous = samples[index - 1];
+        if (!previous) continue;
+        test.expect(sample.panel).toBeLessThanOrEqual(previous.panel + 0.01);
+      }
+      const between = samples.filter(({ panel }) => panel > 0 && panel < 12);
+      test.expect(between.length).toBeGreaterThanOrEqual(1);
+    },
+  );
 
   // The tab list of the fixed row keeps its outer size when its padding
   // changes, and the other one keeps its content size.
@@ -785,116 +817,126 @@ withCaptures(import.meta.dirname, async ({ query, test }) => {
     "Tab row glider sidebar",
     "Tab row glider sidebar fixed",
   ]) {
-    test(`rounds the panel corner when a button mounts before the strip of ${title}`, async ({
-      q,
-    }) => {
+    test(
+      `rounds the panel corner when a button mounts before the strip of ${title}`,
+      examples("Tab row with a glider"),
+      async ({ q }) => {
+        const box = query(q.article("Tab row with a glider"));
+        const list = box.tablist(title);
+        await test.expect
+          .poll(() => getBoxOffset(query(list).tab("Quotes")))
+          .toBeLessThan(0.5);
+        // The selected first tab is at the corner of the panel.
+        test.expect((await getPanelCorners(list)).start).toBe(0);
+        const quotes = query(list).tab("Quotes");
+        // The button changes the padding of the strip, so the tabs move in it,
+        // and the box goes with the selected tab at once. A box that traveled
+        // there would show between the old and the new place of the tab on the
+        // frames of its two-second travel.
+        const expectShiftAtOnce = (offsets: number[]) => {
+          const shift = Math.max(...offsets);
+          const between = offsets.filter(
+            (offset) => offset > 0.5 && offset < shift - 0.5,
+          );
+          test.expect(between).toEqual([]);
+        };
+        const mount = await recordOffsets(quotes);
+        await box.checkbox(`${title} open`).uncheck();
+        await test.expect(box.button(`${title} open sidebar`)).toBeVisible();
+        await test.expect
+          .poll(async () => (await getPanelCorners(list)).start)
+          .toBe(12);
+        await test.expect.poll(() => getBoxOffset(quotes)).toBeLessThan(0.5);
+        expectShiftAtOnce(await mount.evaluate((record) => record.stop()));
+        const unmount = await recordOffsets(quotes);
+        await box.button(`${title} open sidebar`).click();
+        await test.expect(box.button(`${title} open sidebar`)).toHaveCount(0);
+        await test.expect
+          .poll(async () => (await getPanelCorners(list)).start)
+          .toBe(0);
+        await test.expect.poll(() => getBoxOffset(quotes)).toBeLessThan(0.5);
+        expectShiftAtOnce(await unmount.evaluate((record) => record.stop()));
+      },
+    );
+  }
+
+  test(
+    "moves the panel corner with the fold of the name during a travel of the box",
+    examples("Tab row with a glider"),
+    async ({ q }) => {
+      const title = "Tab row glider fold";
       const box = query(q.article("Tab row with a glider"));
       const list = box.tablist(title);
+      await query(list).tab("Billing").click();
+      // The box of this row travels for three seconds.
+      await test.expect
+        .poll(() => getBoxOffset(query(list).tab("Billing")), {
+          timeout: 10_000,
+        })
+        .toBeLessThan(0.5);
+      const recording = await recordFold(box.text("Acme"));
+      await query(list).tab("Quotes").click();
+      await box.button(`${title} hide name`).click();
+      const samples = await recording.evaluate((record) => record.done);
+      // The name folds in two seconds, while the box still travels to Quotes
+      // for about one more second. The box is then a few pixels from the edge
+      // of the panel, so the corner is almost square. A corner that waits for
+      // the end of the travel would still be full.
+      test.expect(samples.at(-1)?.corner).toBeLessThan(11);
+    },
+  );
+
+  test(
+    "keeps the box traveling when a part of the row mounts with the selection",
+    examples("Tab row with a glider"),
+    async ({ q }) => {
+      const title = "Tab row glider export";
+      const box = query(q.article("Tab row with a glider"));
+      const list = box.tablist(title);
+      const tab = query(list).tab("Billing");
       await test.expect
         .poll(() => getBoxOffset(query(list).tab("Quotes")))
         .toBeLessThan(0.5);
-      // The selected first tab is at the corner of the panel.
-      test.expect((await getPanelCorners(list)).start).toBe(0);
-      const quotes = query(list).tab("Quotes");
-      // The button changes the padding of the strip, so the tabs move in it,
-      // and the box goes with the selected tab at once. A box that traveled
-      // there would show between the old and the new place of the tab on the
-      // frames of its two-second travel.
-      const expectShiftAtOnce = (offsets: number[]) => {
-        const shift = Math.max(...offsets);
-        const between = offsets.filter(
-          (offset) => offset > 0.5 && offset < shift - 0.5,
-        );
-        test.expect(between).toEqual([]);
-      };
-      const mount = await recordOffsets(quotes);
-      await box.checkbox(`${title} open`).uncheck();
-      await test.expect(box.button(`${title} open sidebar`)).toBeVisible();
+      const recording = await recordTravel(tab);
+      await tab.click();
+      await test.expect(box.button(`${title} export`)).toBeVisible();
+      const { frames } = await recording.evaluate((record) => record.done);
+      test.expect(frames[0]?.offset).toBeGreaterThan(50);
+      // The button mounts with the selection, so a box that jumped with it
+      // would be ahead of its two-second travel from the first frame on.
+      test.expect(getTravelLead(frames, 2000)).toBeLessThan(1);
+      test.expect(getFramesBetween(frames).length).toBeGreaterThanOrEqual(1);
+    },
+  );
+
+  test(
+    "keeps the box traveling while the count of the row loads",
+    examples("Tab row with a glider"),
+    async ({ q }) => {
+      const title = "Tab row glider status";
+      const box = query(q.article("Tab row with a glider"));
+      const list = box.tablist(title);
+      const tab = query(list).tab("Billing");
+      const count = box.status(`${title} count`);
       await test.expect
-        .poll(async () => (await getPanelCorners(list)).start)
-        .toBe(12);
-      await test.expect.poll(() => getBoxOffset(quotes)).toBeLessThan(0.5);
-      expectShiftAtOnce(await mount.evaluate((record) => record.stop()));
-      const unmount = await recordOffsets(quotes);
-      await box.button(`${title} open sidebar`).click();
-      await test.expect(box.button(`${title} open sidebar`)).toHaveCount(0);
-      await test.expect
-        .poll(async () => (await getPanelCorners(list)).start)
-        .toBe(0);
-      await test.expect.poll(() => getBoxOffset(quotes)).toBeLessThan(0.5);
-      expectShiftAtOnce(await unmount.evaluate((record) => record.stop()));
-    });
-  }
-
-  test("moves the panel corner with the fold of the name during a travel of the box", async ({
-    q,
-  }) => {
-    const title = "Tab row glider fold";
-    const box = query(q.article("Tab row with a glider"));
-    const list = box.tablist(title);
-    await query(list).tab("Billing").click();
-    // The box of this row travels for three seconds.
-    await test.expect
-      .poll(() => getBoxOffset(query(list).tab("Billing")), { timeout: 10_000 })
-      .toBeLessThan(0.5);
-    const recording = await recordFold(box.text("Acme"));
-    await query(list).tab("Quotes").click();
-    await box.button(`${title} hide name`).click();
-    const samples = await recording.evaluate((record) => record.done);
-    // The name folds in two seconds, while the box still travels to Quotes for
-    // about one more second. The box is then a few pixels from the edge of the
-    // panel, so the corner is almost square. A corner that waits for the end of
-    // the travel would still be full.
-    test.expect(samples.at(-1)?.corner).toBeLessThan(11);
-  });
-
-  test("keeps the box traveling when a part of the row mounts with the selection", async ({
-    q,
-  }) => {
-    const title = "Tab row glider export";
-    const box = query(q.article("Tab row with a glider"));
-    const list = box.tablist(title);
-    const tab = query(list).tab("Billing");
-    await test.expect
-      .poll(() => getBoxOffset(query(list).tab("Quotes")))
-      .toBeLessThan(0.5);
-    const recording = await recordTravel(tab);
-    await tab.click();
-    await test.expect(box.button(`${title} export`)).toBeVisible();
-    const { frames } = await recording.evaluate((record) => record.done);
-    test.expect(frames[0]?.offset).toBeGreaterThan(50);
-    // The button mounts with the selection, so a box that jumped with it would
-    // be ahead of its two-second travel from the first frame on.
-    test.expect(getTravelLead(frames, 2000)).toBeLessThan(1);
-    test.expect(getFramesBetween(frames).length).toBeGreaterThanOrEqual(1);
-  });
-
-  test("keeps the box traveling while the count of the row loads", async ({
-    q,
-  }) => {
-    const title = "Tab row glider status";
-    const box = query(q.article("Tab row with a glider"));
-    const list = box.tablist(title);
-    const tab = query(list).tab("Billing");
-    const count = box.status(`${title} count`);
-    await test.expect
-      .poll(() => getBoxOffset(query(list).tab("Quotes")))
-      .toBeLessThan(0.5);
-    const recording = await recordTravel(tab, count);
-    await tab.click();
-    await test.expect(count).toHaveText("128 items");
-    const { frames, counts } = await recording.evaluate(
-      (record) => record.done,
-    );
-    test.expect(frames[0]?.offset).toBeGreaterThan(50);
-    // The count loads a moment after the selection and changes its width.
-    test.expect(counts.slice(1)).toEqual(["Loading", "128 items"]);
-    // The travel takes four seconds, and the count loads after 300ms. A box
-    // that jumped or ran faster with a new width of the count would be ahead of
-    // its travel on the frames after the load.
-    test.expect(getTravelLead(frames, 4000)).toBeLessThan(1);
-    test.expect(getFramesBetween(frames).length).toBeGreaterThanOrEqual(1);
-  });
+        .poll(() => getBoxOffset(query(list).tab("Quotes")))
+        .toBeLessThan(0.5);
+      const recording = await recordTravel(tab, count);
+      await tab.click();
+      await test.expect(count).toHaveText("128 items");
+      const { frames, counts } = await recording.evaluate(
+        (record) => record.done,
+      );
+      test.expect(frames[0]?.offset).toBeGreaterThan(50);
+      // The count loads a moment after the selection and changes its width.
+      test.expect(counts.slice(1)).toEqual(["Loading", "128 items"]);
+      // The travel takes four seconds, and the count loads after 300ms. A box
+      // that jumped or ran faster with a new width of the count would be ahead
+      // of its travel on the frames after the load.
+      test.expect(getTravelLead(frames, 4000)).toBeLessThan(1);
+      test.expect(getFramesBetween(frames).length).toBeGreaterThanOrEqual(1);
+    },
+  );
 });
 
 // Records the distance of the selected glider box from a tab on each frame
