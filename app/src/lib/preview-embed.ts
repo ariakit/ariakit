@@ -137,12 +137,24 @@ export interface PreviewSizeMessage {
   popupRoom: boolean;
 }
 
+/**
+ * Reports an Escape that a preview page doesn't handle, so the docs page can
+ * close what it shows over the card, such as the code sidebar. Frames deployed
+ * before this message, such as a Next.js preview from an older deploy, do not
+ * send it.
+ */
+export interface PreviewEscapeMessage {
+  type: typeof PREVIEW_MESSAGE_TYPE;
+  action: "escape";
+}
+
 export type PreviewFrameMessage =
   | PreviewLocationMessage
   | PreviewScrollMessage
   | PreviewActivateMessage
   | PreviewActiveMessage
-  | PreviewSizeMessage;
+  | PreviewSizeMessage
+  | PreviewEscapeMessage;
 
 /**
  * Prepares a preview page that a preview card embeds. It runs before the page
@@ -222,6 +234,15 @@ export function setupPreviewEmbed() {
   // keys, which an inactive page would ignore.
   window.addEventListener("click", comeBack, true);
   window.addEventListener("keydown", comeBack, true);
+  // An Escape that the page doesn't handle goes to the docs page, which closes
+  // the code sidebar with it. An Ariakit popup stops the Escape that closes it
+  // on the document, so this listener on the window doesn't get that one.
+  window.addEventListener("keydown", (event) => {
+    if (!event.isTrusted) return;
+    if (event.key !== "Escape") return;
+    if (event.defaultPrevented) return;
+    window.parent.postMessage({ type, action: "escape" }, "*");
+  });
   // Once the page had focus, the person moved on from the card, so focus
   // decides again.
   window.addEventListener("blur", () => {
@@ -1312,6 +1333,7 @@ export function isPreviewFrameMessage(
     });
   }
   if (data.action === "activate") return true;
+  if (data.action === "escape") return true;
   if (data.action === "active") {
     return hasTypes(data, { active: "boolean" });
   }

@@ -67,6 +67,20 @@ export function isVisibilityTransition(event: Event) {
   return "propertyName" in event && event.propertyName === "visibility";
 }
 
+/**
+ * Whether an animation end event comes from a pseudo-element of a view
+ * transition. The browser fires these on the root element, around every
+ * navigation, but they move pictures of the page, not the page. A transition
+ * that moves many pictures ends many animations at once, so a navigation would
+ * measure its pieces again for each of them.
+ */
+export function isViewTransitionAnimation(event: Event) {
+  if (!("pseudoElement" in event)) return false;
+  const { pseudoElement } = event;
+  if (typeof pseudoElement !== "string") return false;
+  return pseudoElement.startsWith("::view-transition");
+}
+
 function isVisible(element: Element) {
   return element.getClientRects().length > 0;
 }
@@ -406,6 +420,7 @@ export function useNavBarRange({
       const { target } = event;
       if (target === root) return;
       if (isVisibilityTransition(event)) return;
+      if (isViewTransitionAnimation(event)) return;
       // Event targets can come from another realm, which this check allows.
       if (!isNode(target)) return;
       if (!target.contains(root)) return;

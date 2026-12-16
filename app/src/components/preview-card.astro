@@ -8,9 +8,16 @@
  *
  * SPDX-License-Identifier: UNLICENSED
  */
+import {
+  Button,
+  ButtonSlot,
+} from "@ariakit/ui/components/button.ariakit.react";
 import { Frame } from "@ariakit/ui/components/frame.ariakit.react";
 import { ShellWide } from "@ariakit/ui/components/shell.ariakit.react";
-import { PreviewCard } from "#app/components/preview-card.react.tsx";
+import {
+  getPreviewCardTitleId,
+  PreviewCard,
+} from "#app/components/preview-card.react.tsx";
 import {
   formatGalleryTileNumber,
   getGalleryTileStyle,
@@ -31,6 +38,7 @@ import type { Source } from "#app/lib/source.ts";
 import { getFileIcon } from "#app/recipes/code-block/file-icons.ts";
 import { invariant } from "@ariakit/utils";
 import { getEntry } from "astro:content";
+import { XIcon } from "lucide-react";
 import { createElement } from "react";
 
 interface Props {
@@ -152,7 +160,7 @@ const files = Object.entries(source.files).map(([name, file]) => ({
 <ShellWide
   render={createElement("section", {
     id,
-    "aria-labelledby": headingId,
+    "aria-labelledby": getPreviewCardTitleId(headingId),
     // The spans of the tile for each column count of the grid.
     style: getGalleryTileStyle(tile),
     // A page that fills its tile takes a window of its own size.
@@ -166,6 +174,7 @@ const files = Object.entries(source.files).map(([name, file]) => ({
   }
   <Frame
     $p="var(--app-gutter)"
+    data-tile-card={tile ? "" : undefined}
     className="grid grid-cols-1 py-0! [.ui-prose>.ui-shell-wide>&]:px-0! [.preview-grid>.ui-shell-wide>&]:px-0!"
   >
     {
@@ -209,4 +218,33 @@ const files = Object.entries(source.files).map(([name, file]) => ({
     </PreviewCard>
     {inline && <script is:inline set:html={inlineWidthScript} />}
   </Frame>
+  {
+    /* The cell of the code of the tile, in the code sidebar of the page. The
+      card renders the code in it. See code-sidebar.css. Where the sidebar
+      covers the page, it covers the Get code button of the card, and a phone
+      has no Escape key, so the cell has a close button, at the end of the top
+      line of the code. It renders without hydration, before the code. The
+      code sidebar script wires it. See preview-code-sidebar.react.ts. */
+    tile && (
+      <Frame
+        data-code-cell
+        $p="none"
+        $darken={0.25}
+        className="rounded-none!"
+      >
+        <div class="pointer-events-none absolute inset-x-0 top-0 flex h-(--tile-bar-height) items-center justify-end px-3 @min-[80rem]/shell:hidden">
+          <Button
+            tabIndex={0}
+            aria-label="Close code"
+            data-code-sidebar-close
+            className="pointer-events-auto"
+          >
+            <ButtonSlot>
+              <XIcon />
+            </ButtonSlot>
+          </Button>
+        </div>
+      </Frame>
+    )
+  }
 </ShellWide>

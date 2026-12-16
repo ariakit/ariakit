@@ -189,3 +189,5 @@ export function getGalleryIds(headings: AppHeading[], examples: AppExample[]) {
 export const APP_NAVIGATION_ID = "app-navigation";
 export const APP_DRAWER_ID = "app-drawer";
 export const THEME_PANEL_ID = "app-theme";
+// The code sidebar of a gallery hides the panel of the table of contents.
+export const APP_TOC_ID = "app-toc";

@@ -14,5 +14,6 @@
    sandbox pages. */
 @import "./base.css";
 @import "./gallery.css";
+@import "./code-sidebar.css";
 
 @source not "../sandbox";

@@ -148,7 +148,8 @@ for (const framework of ["react", "solid"]) {
       "href",
       `/${framework}/previews/components/separator/`,
     );
+    // The code of the tile shows in its row of the code sidebar.
     await card.button("Get code").click();
-    await expect(q.dialog("Separator")).toContainText(`@ariakit/${framework}`);
+    await expect(card.tabpanel()).toContainText(`@ariakit/${framework}`);
   });
 }

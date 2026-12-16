@@ -1,0 +1,471 @@
+/**
+ * Copyright 2025-present Ariakit FZ-LLC. All Rights Reserved.
+ *
+ * This software is proprietary. See the license.md file in the root of this
+ * package for licensing terms.
+ *
+ * SPDX-License-Identifier: UNLICENSED
+ */
+
+/* The code sidebar of a page with a gallery. The "Get code" button of a tile
+   opens it: the site navigation and the table of contents hide, the tiles
+   become rows, and each row shows its code beside its preview, so the code
+   scrolls with the page. Main has data-code-sidebar on a page with a gallery,
+   and data-code-open while the sidebar is open. See
+   preview-code-sidebar.react.ts.
+
+   The sidebar is a column at the end of main. Its surface is a rail from the
+   top of main to its bottom, under the rows, with the header of the sidebar
+   beside the intro. The cell of each row paints the surface again above the
+   rail, with the code of the row. The page takes each layout at once, and a
+   view transition moves pictures between them: the cards between their tiles
+   and their rows, the sidebar from the end of the screen, and the site
+   navigation from its start. See the motion at the end of this file. */
+
+/* -------------------------------------------------------------------------- */
+/* Column                                                                     */
+/* -------------------------------------------------------------------------- */
+
+/* The width of the column. A value that inherits would style all of main
+   again when the sidebar opens or closes, so the column doesn't inherit, and
+   each element that follows it sets its own value. */
+@property --code-col {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+/* The time of the shell, which the script reads for the motion of the
+   sidebar. As a registered time, it has a unit, and it's zero with reduced
+   motion. */
+@property --code-time {
+  syntax: "<time>";
+  inherits: false;
+  initial-value: 0s;
+}
+
+/* The height of the code of a row when it shows the fewest lines, which the
+   first code measures. A cell takes it before its code renders, and a card
+   keeps it beside expanded code. It's on the grid, and only the rows, their
+   cells, and their cards inherit it. */
+@property --code-panel-height {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 552px;
+}
+
+[data-code-sidebar] {
+  & > :is([data-code-rail], .ui-shell-main-intro, .ui-shell-main-body),
+  & [data-code-gallery] .preview-grid > section {
+    --code-col: 0px;
+  }
+
+  &[data-code-open] {
+    & > :is([data-code-rail], .ui-shell-main-intro, .ui-shell-main-body),
+    & [data-code-gallery] .preview-grid > section {
+      --code-col: var(--code-width);
+    }
+  }
+
+  & > [data-code-rail] {
+    --code-time: var(--shell-time);
+  }
+}
+
+/* Where the screen has room for both, the content of main lays out beside the
+   column. The body keeps the end of its grid for the column, so its text
+   moves away from it, and the gallery still spans the column. Below this
+   width, the sidebar covers the page. */
+@container shell (width >= 80rem) {
+  [data-code-sidebar] {
+    & > .ui-shell-main-intro {
+      padding-inline-end: var(--code-col);
+    }
+
+    & > .ui-shell-main-body {
+      --shell-content-end-space: var(--code-col);
+    }
+  }
+}
+
+/* -------------------------------------------------------------------------- */
+/* Rail                                                                       */
+/* -------------------------------------------------------------------------- */
+
+[data-code-sidebar] > [data-code-rail] {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-end: 0;
+  z-index: 1;
+  /* The rows cap the code at the width of main too. See below. */
+  width: min(var(--code-col), 100%);
+  overflow: clip;
+  visibility: hidden;
+}
+
+/* The rail and the cells of the code stack in main, under the header of the
+   shell. */
+[data-code-sidebar][data-code-open] {
+  position: relative;
+  isolation: isolate;
+
+  & > [data-code-rail] {
+    visibility: visible;
+    border-inline-start: 1px solid var(--ak-edge);
+  }
+}
+
+@container shell (width < 80rem) {
+  [data-code-sidebar][data-code-open] > [data-code-rail] {
+    @apply shadow-xl;
+  }
+}
+
+/* -------------------------------------------------------------------------- */
+/* Rows                                                                       */
+/* -------------------------------------------------------------------------- */
+
+/* A tile has a cell for its code, skipped and without height. The cell is
+   empty until the sidebar opens, and keeps its code while the sidebar slides
+   out. Its styles stay when it shows, and only its layout changes. The code
+   fills the height of the cell. The browser skips the content of a hidden
+   cell, so the code in it isn't styled again when the sidebar closes, as an
+   inherited visibility would. */
+[data-code-gallery] .preview-grid > section > [data-code-cell] {
+  display: flex;
+  min-width: 0;
+  height: 0;
+  overflow: clip;
+  content-visibility: hidden;
+}
+
+/* The code of the rows near a button that someone points at or focuses
+   renders before the sidebar opens. The browser styles and lays it out in its
+   cell, hidden, so the sidebar opens with it at once, and its visibility is
+   the only style that changes. A hidden cell keeps its code out of the focus
+   order and of the accessibility tree. See preview-code-sidebar.react.ts. */
+[data-code-gallery] .preview-grid > section > [data-code-cell][data-code-warm] {
+  content-visibility: visible;
+  visibility: hidden;
+}
+
+/* The card of a tile is sticky, so it sticks beside expanded code in a row.
+   Without an offset, it doesn't stick in a tile. A change of its position
+   would style the whole example again, which takes about 90ms in Chrome on a
+   page with many examples, so only the offset changes in a row. */
+[data-code-gallery] .preview-grid [data-preview-tile] {
+  position: sticky;
+}
+
+/* Each tile takes a row, with its preview in the first column and its code in
+   the column of the sidebar. A row is a grid as a tile too: a change of
+   display would build the layout of the whole example again. The rows draw
+   their own lines, and the cells paint above the rail, which is outside the
+   grid, so the grid isn't a stacking context. */
+[data-code-open] [data-code-gallery] .preview-grid {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0;
+  isolation: auto;
+
+  &::before {
+    content: none;
+  }
+
+  & > section {
+    --code-panel-height: inherit;
+    grid-column: 1 / -1;
+    /* A subgrid would place the preview in only the first column in Safari.
+       See gallery.css. The code takes at most the width of main, which a
+       sidebar of the shell or a classic scroll bar can make narrower than the
+       screen. A row is as wide as main. */
+    grid-template-columns: minmax(0, 1fr) min(var(--code-col), 100%);
+
+    /* A row is as tall as its preview and its code, without the ratio of a
+       tile. A page that fills its tile keeps its window. */
+    &:not([data-fullscreen]) {
+      --tile-ratio: auto;
+    }
+  }
+
+  & > section > [data-tile-card] {
+    grid-area: 1 / 1;
+    border-block-end: 1px solid var(--tile-edge);
+    /* A card under its code keeps the height it had. See below. */
+    contain-intrinsic-size: auto none;
+  }
+
+  & > section > [data-code-cell] {
+    --code-panel-height: inherit;
+    position: relative;
+    z-index: 2;
+    grid-area: 1 / 2;
+    height: auto;
+    min-height: var(--code-panel-height);
+    content-visibility: visible;
+    border-inline-start: 1px solid var(--tile-edge);
+    border-block-end: 1px solid var(--tile-edge);
+  }
+
+  /* The code doesn't depend on the width of its cell, but it fits in it. See
+     preview-card-code.react.tsx. */
+  & > section > [data-code-cell] > [data-code-panel] {
+    max-width: 100%;
+  }
+
+  & > section:first-of-type > :is([data-tile-card], [data-code-cell]) {
+    border-block-start: 1px solid var(--tile-edge);
+  }
+
+  /* A card is as tall as the code with its fewest lines, or as its own
+     content, and keeps this height beside expanded code, where it sticks below
+     the header while the code scrolls past. The height of the code reaches the
+     card through its island. Collapsed code shows the lines that fit beside
+     the card. See preview-card-code.react.tsx. Each selector here ends in an
+     attribute or a tag that few elements have. A universal selector at the
+     end would style all of main again when the sidebar opens or closes. */
+  & > section > [data-tile-card],
+  & > section > [data-tile-card] > astro-island,
+  & [data-preview-tile-root],
+  & [data-preview-tile] {
+    --code-panel-height: inherit;
+  }
+
+  & [data-preview-tile] {
+    top: calc(var(--shell-top, 0px) + var(--shell-head));
+    align-self: start;
+    /* A card fills its tile in the gallery, but not a row. See
+       preview-card.react.tsx. */
+    height: auto;
+    min-height: var(--code-panel-height);
+  }
+}
+
+/* Where the code of the rows covers their cards, as on a phone, the cards
+   leave the focus order and the accessibility tree. The browser skips their
+   content, so it isn't styled again, as a hidden visibility would. The script
+   sets the attribute once the motion ends. See preview-code-sidebar.react.ts. */
+[data-code-open][data-code-cover] [data-code-gallery] .preview-grid {
+  & > section > [data-tile-card] {
+    content-visibility: hidden;
+  }
+}
+
+/* -------------------------------------------------------------------------- */
+/* Shell sidebars                                                             */
+/* -------------------------------------------------------------------------- */
+
+/* The sidebars of the shell hide and show at once with the code sidebar, in
+   the new layout of the page, and the motion moves their pictures. A fold
+   would lay out the gallery again on each of its frames. */
+.ui-shell-sidebar[data-code-snap] {
+  transition: none;
+}
+
+/* -------------------------------------------------------------------------- */
+/* Motion                                                                     */
+/* -------------------------------------------------------------------------- */
+
+/* The sidebar opens and closes in a view transition. The page takes the new
+   layout at once, and pictures of the parts that move go from the old layout
+   to the new one, without fades. The script names the parts, and sets the
+   values that the rules below read, such as the time, on the view
+   transition. See move() in preview-code-sidebar.react.ts.
+
+   The client router names the root for the transitions between pages. The
+   motion takes the name away, so the rest of the page has no picture, and
+   shows its new layout under the pictures that move. */
+:root[data-code-motion] {
+  view-transition-name: none;
+}
+
+/* The pictures go under the header of the shell, which stays above them, with
+   its blur, as above the page. */
+:root[data-code-motion]::view-transition {
+  clip-path: inset(var(--code-motion-top, 0px) 0 0 0);
+}
+
+/* The motion takes the time and the ease of the shell. It starts a frame in,
+   so its first frame moves. */
+:root[data-code-motion]::view-transition-group(*),
+:root[data-code-motion]::view-transition-old(*),
+:root[data-code-motion]::view-transition-new(*) {
+  animation-duration: var(--code-motion-time);
+  animation-timing-function: var(--code-motion-ease);
+  animation-delay: var(--code-motion-delay);
+}
+
+/* The intro and the body of main take the new layout at once. Their fold
+   would move the places of the pictures on each frame of the motion, and lay
+   out the page on each frame. */
+:root[data-code-motion]
+  [data-code-sidebar]
+  > :is(.ui-shell-main-intro, .ui-shell-main-body) {
+  transition: none;
+}
+
+/* The lines of the gallery grid show once the cards land in their tiles. */
+:root[data-code-motion] .preview-grid::before {
+  content: none;
+}
+
+/* A part that changes its place shows only its new picture, in a box that
+   moves from the old place of the part to the new one. The parts keep the
+   size of their pictures, and their boxes clip them from where their content
+   sits: a title from the start, and an example from the center. The buttons
+   keep their size, so their box doesn't clip them, and the focus ring of a
+   button shows around it. */
+::view-transition-image-pair(.code-start),
+::view-transition-image-pair(.code-end),
+::view-transition-image-pair(.code-center) {
+  isolation: auto;
+}
+
+::view-transition-old(.code-start),
+::view-transition-old(.code-end),
+::view-transition-old(.code-center) {
+  display: none;
+}
+
+::view-transition-new(.code-start),
+::view-transition-new(.code-end),
+::view-transition-new(.code-center) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+::view-transition-group(.code-start),
+::view-transition-group(.code-center) {
+  overflow: clip;
+}
+
+/* The focus ring of a title shows outside its box. */
+::view-transition-group(.code-start) {
+  overflow-clip-margin: 4px;
+}
+
+::view-transition-new(.code-start),
+::view-transition-new(.code-end),
+::view-transition-new(.code-center) {
+  inline-size: auto;
+}
+
+::view-transition-new(.code-end) {
+  inset-inline: auto 0;
+}
+
+::view-transition-new(.code-center) {
+  inset-block-start: 50%;
+  inset-inline-start: 50%;
+  translate: -50% -50%;
+}
+
+/* The ring of an active card moves with the box of the card, above the
+   example, as on the page. The box draws the ring itself, so the ring stays
+   one pixel wide while the box changes its size, and shows none of the
+   pictures of the card, whose parts move on their own. */
+::view-transition-old(.code-ring),
+::view-transition-new(.code-ring) {
+  display: none;
+}
+
+::view-transition-group(.code-ring) {
+  z-index: 1;
+  box-shadow: inset 0 0 0 1px var(--color-brand);
+}
+
+/* The parts of the sidebar slide in from the end of the screen or out to it,
+   and the site navigation from the start of the screen, without a fade, above
+   the cards. The script slides them. */
+::view-transition-group(.code-slide) {
+  z-index: 2;
+}
+
+::view-transition-image-pair(.code-slide) {
+  isolation: auto;
+}
+
+::view-transition-old(.code-slide),
+::view-transition-new(.code-slide) {
+  animation-name: none;
+  animation-fill-mode: both;
+  mix-blend-mode: normal;
+}
+
+/* Each part slides by its own width, to the left or to the right of the
+   screen. */
+::view-transition-old(.code-slide-left),
+::view-transition-new(.code-slide-left) {
+  --code-away: -100%;
+}
+
+::view-transition-old(.code-slide-right),
+::view-transition-new(.code-slide-right) {
+  --code-away: 100%;
+}
+
+/* The new pictures come, and the old ones leave. The script picks one of two
+   names for the animations on each motion, which Safari needs. */
+:root[data-code-motion="a"]::view-transition-new(.code-slide) {
+  animation-name: code-slide-in-a;
+}
+
+:root[data-code-motion="a"]::view-transition-old(.code-slide) {
+  animation-name: code-slide-out-a;
+}
+
+:root[data-code-motion="b"]::view-transition-new(.code-slide) {
+  animation-name: code-slide-in-b;
+}
+
+:root[data-code-motion="b"]::view-transition-old(.code-slide) {
+  animation-name: code-slide-out-b;
+}
+
+@keyframes code-slide-in-a {
+  from {
+    transform: translateX(var(--code-away));
+  }
+}
+
+@keyframes code-slide-in-b {
+  from {
+    transform: translateX(var(--code-away));
+  }
+}
+
+@keyframes code-slide-out-a {
+  to {
+    transform: translateX(var(--code-away));
+  }
+}
+
+@keyframes code-slide-out-b {
+  to {
+    transform: translateX(var(--code-away));
+  }
+}
+
+/* The table of contents stays as it is while the sidebar slides over it. */
+::view-transition-group(.code-under) {
+  z-index: -1;
+}
+
+::view-transition-old(.code-under) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+/* The rail covers the part of main on the screen during the motion, so its
+   picture covers the column there and nothing more. Its content keeps its
+   place. The script sets the part. Each selector that the motion attribute on
+   the root starts ends in an attribute or a class that few elements have. A
+   selector that ends otherwise, such as in :first-child, would style the
+   whole page again when the motion starts and ends. */
+:root[data-code-motion] [data-code-sidebar] > [data-code-rail] {
+  inset-block: var(--code-rail-top, 0px) auto;
+  block-size: var(--code-rail-height, 100vh);
+}
+
+:root[data-code-motion] [data-code-rail-content] {
+  margin-block-start: calc(-1 * var(--code-rail-top, 0px));
+}

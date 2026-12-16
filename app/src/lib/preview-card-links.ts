@@ -33,10 +33,10 @@ function getLinkTarget(link: HTMLAnchorElement) {
 
 // Returns the preview card in the section that the title of the card labels.
 function getCard(section: HTMLElement) {
-  const headingId = section.getAttribute("aria-labelledby");
-  if (!headingId) return null;
-  const heading = document.getElementById(headingId);
-  const card = heading?.closest("[data-preview-card]");
+  const titleId = section.getAttribute("aria-labelledby");
+  if (!titleId) return null;
+  const title = document.getElementById(titleId);
+  const card = title?.closest("[data-preview-card]");
   if (!(card instanceof HTMLElement)) return null;
   if (!section.contains(card)) return null;
   return card;

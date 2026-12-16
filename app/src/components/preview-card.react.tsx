@@ -42,12 +42,28 @@ import type {
   ReactNode,
   RefObject,
 } from "react";
-import { useEffect, useId, useRef, useState } from "react";
+import {
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
+import { createPortal } from "react-dom";
 import {
   PreviewLoader,
   usePreviewLoading,
 } from "#app/components/preview-loader.react.tsx";
 import { subscribeAppTheme } from "#app/lib/app-theme.ts";
+import {
+  closeCodeSidebar,
+  prepareCodeRows,
+  pressCodeSidebar,
+  registerCodeRow,
+  setCodeSidebarReady,
+  toggleCodeSidebar,
+  useCodeSidebar,
+} from "#app/lib/preview-code-sidebar.react.ts";
 import type { PreviewCodeFile } from "#app/lib/preview-code.ts";
 import type {
   PreviewCommandMessage,
@@ -74,13 +90,47 @@ const MIN_VIEWPORT_WIDTH = 320;
 // Shift.
 const RESIZE_STEP = 16;
 
-// The code dialog brings TanStack Query and the code block, which a page with
-// cards needs only when someone wants the code, so its module loads then.
+// The code dialog and the code of the code sidebar bring TanStack Query and the
+// code block, which a page with cards needs only when someone wants the code,
+// so their module loads then.
 function loadPreviewCardCode() {
   return import("#app/components/preview-card-code.react.tsx");
 }
 
 type PreviewCardCodeModule = Awaited<ReturnType<typeof loadPreviewCardCode>>;
+
+// The cards of a page share the module once one of them loads it, so the rows
+// of the code sidebar render their code when any card loads it, such as after a
+// failed request.
+let loadedCodeModule: PreviewCardCodeModule | undefined;
+const codeModuleListeners = new Set<() => void>();
+
+async function loadCodeModule() {
+  if (loadedCodeModule) return loadedCodeModule;
+  const code = await loadPreviewCardCode();
+  loadedCodeModule = code;
+  for (const listener of codeModuleListeners) {
+    listener();
+  }
+  setCodeSidebarReady();
+  return code;
+}
+
+function subscribeCodeModule(listener: () => void) {
+  codeModuleListeners.add(listener);
+  return () => {
+    codeModuleListeners.delete(listener);
+  };
+}
+
+/** Returns the code module once a card of the page has loaded it. */
+function useCodeModule() {
+  return useSyncExternalStore(
+    subscribeCodeModule,
+    () => loadedCodeModule,
+    () => undefined,
+  );
+}
 
 export interface PreviewCardProps {
   /**
@@ -88,7 +138,8 @@ export interface PreviewCardProps {
    */
   sectionId: string;
   /**
-   * The id of the heading that labels the section around the card.
+   * The id of the heading of the card. The title in it labels the section
+   * around the card. See `getPreviewCardTitleId`.
    */
   headingId: string;
   /**
@@ -146,16 +197,28 @@ export interface PreviewCardProps {
    */
   children?: ReactNode;
   /**
-   * The source files that the "Get code" button shows in a dialog.
+   * The source files that the "Get code" button shows: in the code sidebar of
+   * the page for a tile, or in a dialog.
    */
   files: PreviewCodeFile[];
 }
 
 /**
+ * Returns the id of the title in the heading of a card, which labels the
+ * section around the card. The heading also has the number of a tile, which
+ * stays out of the name, also while the code sidebar covers the card and the
+ * heading doesn't render. See code-sidebar.css.
+ */
+export function getPreviewCardTitleId(headingId: string) {
+  return `${headingId}-text`;
+}
+
+/**
  * A card that renders a preview in a window-like chrome. The top bar shows the
  * title, or browser controls for previews that navigate between routes, and
- * buttons to open the code in a dialog, to reload the preview, and to open the
- * preview page in a new tab.
+ * buttons to open the code, to reload the preview, and to open the preview page
+ * in a new tab. A tile opens the code sidebar of the page, and renders its code
+ * in its row. Other cards open the code in a dialog.
  */
 export function PreviewCard({
   sectionId,
@@ -185,15 +248,25 @@ export function PreviewCard({
   const [codeModule, setCodeModule] = useState<PreviewCardCodeModule>();
   const loadCode = async () => {
     try {
-      const code = await loadPreviewCardCode();
+      const code = await loadCodeModule();
       setCodeModule(code);
       return code;
     } catch {
       // A failed request, such as offline, closes the dialog and keeps the
-      // card. The next open tries again.
+      // card. The next open tries again. The code sidebar stays open, with the
+      // rows without their code.
       setCodeOpen(false);
       return null;
     }
+  };
+  // A pointer over the button that opens the code, or focus on it, is a sign of
+  // intent, so the code and the first file can start to load before the click.
+  // Nothing renders until the code opens.
+  const prepareCode = async () => {
+    const code = await loadCode();
+    if (!code) return;
+    if (!files[0]) return;
+    code.prefetchPreviewCodeFile(files[0]);
   };
   // An inline example renders again from its initial state, and a frame loads
   // its current page again.
@@ -212,6 +285,9 @@ export function PreviewCard({
     // spacing context, so an inline example gets the same spacing as in its
     // own page, whatever the text size of the page around the card.
     <div
+      // The code sidebar passes a height to the card of a tile through the
+      // wrapper. See code-sidebar.css.
+      data-preview-tile-root={tile || undefined}
       className="ui-spacing-em grid grid-cols-1 text-base"
       style={
         minHeight
@@ -271,6 +347,9 @@ export function PreviewCard({
             // It can mark the bar before the card hydrates. See
             // preview-card-bars.ts.
             data-preview-bar={browser || undefined}
+            // The code sidebar moves the parts of a tile bar. See
+            // preview-code-sidebar.react.ts.
+            data-tile-bar={tile || undefined}
             suppressHydrationWarning={browser}
             $cover={!tile}
             // Slightly more than the card padding, to suit the rounder corners.
@@ -319,9 +398,15 @@ export function PreviewCard({
               {/* A hidden title has no link, which would take focus without
                   showing it. */}
               {browser ? (
-                <span className={tile ? "sr-only" : undefined}>{title}</span>
+                <span
+                  id={getPreviewCardTitleId(headingId)}
+                  className={tile ? "sr-only" : undefined}
+                >
+                  {title}
+                </span>
               ) : (
                 <a
+                  id={getPreviewCardTitleId(headingId)}
                   href={`#${sectionId}`}
                   // A long title truncates, so a tooltip shows the full text.
                   title={title}
@@ -350,33 +435,17 @@ export function PreviewCard({
               // The toolbar has the same space on its top, end, and bottom.
               className={tile ? "m-1.5 flex-none" : undefined}
             >
-              <DialogDisclosure
-                $ink={80}
-                // A pointer over the button is a sign of intent, so the dialog
-                // and the first file can start to load before the click.
-                onPointerEnter={async () => {
-                  const code = await loadCode();
-                  if (!code) return;
-                  if (!files[0]) return;
-                  code.prefetchPreviewCodeFile(files[0]);
-                }}
-              >
-                <ButtonSlot>
-                  <CodeIcon />
-                </ButtonSlot>
-                <ButtonLabel
-                  // The address needs the room in narrow browser chrome.
-                  // Without scripts, nothing marks a narrow bar, and the code
-                  // can't open, so the label hides.
-                  className={
-                    browser
-                      ? "group-data-narrow/bar:sr-only noscript:sr-only"
-                      : undefined
-                  }
-                >
-                  Get code
-                </ButtonLabel>
-              </DialogDisclosure>
+              {tile ? (
+                <PreviewCardSidebarButton
+                  sectionId={sectionId}
+                  browser={browser}
+                  onPrepare={prepareCode}
+                />
+              ) : (
+                <DialogDisclosure $ink={80} onPointerEnter={prepareCode}>
+                  <PreviewCardCodeButtonContent browser={browser} />
+                </DialogDisclosure>
+              )}
               {/* Browser chrome has its own reload button. */}
               {!browser && (
                 <Tooltip text="Reload preview">
@@ -440,11 +509,160 @@ export function PreviewCard({
             />
           )}
         </Frame>
-        {codeModule && (
-          <codeModule.PreviewCardCode title={title} files={files} />
+        {tile ? (
+          <PreviewCardCodeCell
+            sectionId={sectionId}
+            title={title}
+            files={files}
+          />
+        ) : (
+          codeModule && (
+            <codeModule.PreviewCardCode title={title} files={files} />
+          )
         )}
       </DialogProvider>
     </div>
+  );
+}
+
+interface PreviewCardCodeButtonContentProps {
+  /** Whether the button is in browser chrome. */
+  browser?: boolean;
+}
+
+function PreviewCardCodeButtonContent({
+  browser,
+}: PreviewCardCodeButtonContentProps) {
+  return (
+    <>
+      <ButtonSlot>
+        <CodeIcon />
+      </ButtonSlot>
+      <ButtonLabel
+        // The address needs the room in narrow browser chrome. Without scripts,
+        // nothing marks a narrow bar, and the code can't open, so the label
+        // hides.
+        className={
+          browser ? "group-data-narrow/bar:sr-only noscript:sr-only" : undefined
+        }
+      >
+        Get code
+      </ButtonLabel>
+    </>
+  );
+}
+
+interface PreviewCardSidebarButtonProps extends PreviewCardCodeButtonContentProps {
+  /** The id of the row of the card in the gallery. */
+  sectionId: string;
+  /** Called on a sign of intent to open the code, and when it opens. */
+  onPrepare: () => void;
+}
+
+/**
+ * The button of a tile that opens and closes the code sidebar of the page. It's
+ * pressed while the sidebar is open, on each tile, and its own state renders
+ * again only then.
+ */
+function PreviewCardSidebarButton({
+  sectionId,
+  browser,
+  onPrepare,
+}: PreviewCardSidebarButtonProps) {
+  const open = useCodeSidebar((state) => state.open);
+  // The code of the rows that show beside this one when the sidebar opens
+  // starts to load too, so the sidebar can open with it.
+  const prepare = () => {
+    onPrepare();
+    const row = document.getElementById(sectionId);
+    if (!row) return;
+    prepareCodeRows(row);
+  };
+  return (
+    <Button
+      $ink={80}
+      aria-pressed={open}
+      $selectedPush
+      // The code sidebar moves the focus here when it closes with the focus in
+      // the code of the row.
+      data-code-toggle
+      onPointerEnter={prepare}
+      onFocus={prepare}
+      onPointerDown={(event) => {
+        // A mouse button goes down long enough before the click for the page to
+        // prepare the motion.
+        if (event.pointerType !== "mouse") return;
+        if (event.button !== 0) return;
+        const row = document.getElementById(sectionId);
+        if (!row) return;
+        pressCodeSidebar(row, event.currentTarget);
+      }}
+      onClick={() => {
+        const row = document.getElementById(sectionId);
+        if (!row) return;
+        // A click without a sign of intent before it, such as after a failed
+        // request, loads the code too.
+        if (!open) {
+          onPrepare();
+        }
+        toggleCodeSidebar(row);
+      }}
+    >
+      <PreviewCardCodeButtonContent browser={browser} />
+    </Button>
+  );
+}
+
+/** Returns the cell of the code of a tile, which preview-card.astro renders. */
+function getCodeCell(sectionId: string) {
+  const row = document.getElementById(sectionId);
+  return row?.querySelector<HTMLElement>(":scope > [data-code-cell]") ?? null;
+}
+
+interface PreviewCardCodeCellProps {
+  sectionId: string;
+  title: string;
+  files: PreviewCodeFile[];
+}
+
+/**
+ * Renders the code of a tile in the cell of its row, once the code sidebar
+ * gives the row its code. The cell is outside the island, in the row of the
+ * gallery grid, so the code renders in a portal.
+ */
+function PreviewCardCodeCell({
+  sectionId,
+  title,
+  files,
+}: PreviewCardCodeCellProps) {
+  const hasPanel = useCodeSidebar((state) => state.panels.has(sectionId));
+  const codeModule = useCodeModule();
+  // The file of the row starts to load once the sidebar queues the row, so it
+  // can arrive before the row renders its code. A failed request shows in the
+  // code.
+  useEffect(() => {
+    const prepare = () => {
+      return loadCodeModule().then(
+        (code) => code.prefetchSidebarCode(files),
+        () => {},
+      );
+    };
+    return registerCodeRow(sectionId, prepare);
+  }, [sectionId, files]);
+  // The rows get their code once the module has loaded. A failed request leaves
+  // them without it until the next sign of intent loads it.
+  if (!hasPanel) return null;
+  if (!codeModule) return null;
+  // The server renders no code, so the page has the cell by then.
+  const cell = getCodeCell(sectionId);
+  if (!cell) return null;
+  return createPortal(
+    <codeModule.PreviewCardCodePanel
+      sectionId={sectionId}
+      title={title}
+      files={files}
+    />,
+    cell,
   );
 }
 
@@ -528,6 +746,16 @@ function usePreviewFrame(
           iframe.style.height = `${height}px`;
         }
         setPopupRoom(event.data.popupRoom);
+        return;
+      }
+      // An Escape that the example doesn't handle closes the code sidebar, as
+      // on the docs page. The row of the frame stays in place.
+      if (event.data.action === "escape") {
+        closeCodeSidebar(
+          iframe.closest<HTMLElement>(
+            "[data-code-gallery] .preview-grid > section",
+          ),
+        );
         return;
       }
       // The card effect below follows the activity of the page.
