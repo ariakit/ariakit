@@ -8,18 +8,19 @@ import { expect, test } from "vitest";
  * move commits the IME composition.
  */
 function recordFocusedOptions() {
-  const focusedOptions: string[] = [];
+  const options: string[] = [];
   const onFocusIn = (event: FocusEvent) => {
     const target = event.target as HTMLElement;
     if (target.getAttribute("role") !== "option") return;
-    focusedOptions.push(target.textContent ?? "");
+    options.push(target.textContent ?? "");
   };
   document.addEventListener("focusin", onFocusIn, true);
-  return Object.assign(focusedOptions, {
+  return {
+    options,
     [Symbol.dispose]: () => {
       document.removeEventListener("focusin", onFocusIn, true);
     },
-  });
+  };
 }
 
 // Reproduces https://github.com/ariakit/ariakit/issues/6663
@@ -60,7 +61,7 @@ test("keeps DOM focus in the combobox when the app highlights an item during IME
   // The app highlights the first item that matches the initial consonant.
   expect(q.option("사과")).toHaveFocus();
   expect(combobox).toHaveFocus();
-  expect(focusedOptions).toEqual([]);
+  expect(focusedOptions.options).toEqual([]);
 });
 
 // Reproduces https://github.com/ariakit/ariakit/issues/8741
@@ -84,7 +85,7 @@ test("keeps DOM focus in the combobox on composing keyboard events", async () =>
     isComposing: true,
   });
   await type("수", combobox, { isComposing: true });
-  expect(focusedOptions).toEqual([]);
+  expect(focusedOptions.options).toEqual([]);
 
   // Backspace on a composing syllable reaches the combobox as a composing keyup
   // event.
@@ -93,5 +94,5 @@ test("keeps DOM focus in the combobox on composing keyboard events", async () =>
   await dispatch.keyUp(combobox, { key: "Backspace", isComposing: true });
 
   expect(combobox).toHaveFocus();
-  expect(focusedOptions).toEqual([]);
+  expect(focusedOptions.options).toEqual([]);
 });
