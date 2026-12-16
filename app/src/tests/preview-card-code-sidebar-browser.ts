@@ -485,6 +485,11 @@ test("the code sidebar covers the page beside the open theme panel", async ({
   await expect(theme).toHaveAttribute("aria-expanded", "false");
   await expect(close).toBeHidden();
   await expect.poll(getIntroOverlap).toBeLessThanOrEqual(0);
+  // The panel takes the room again while the code is open.
+  await theme.click();
+  await expect(theme).toHaveAttribute("aria-expanded", "true");
+  await expect(close).toBeVisible();
+  await expect.poll(getIntroOverlap).toBeGreaterThan(0);
 });
 
 test("preview frames keep their width during the motion in a browser without document.activeViewTransition", async ({
