@@ -638,7 +638,13 @@ withCaptures(import.meta.dirname, async ({ test, query }) => {
     // WebKit runs a smooth scroll off the main thread, and a busy machine can
     // render so few frames that none lands between the middle of the way and
     // slide 2. The second press then comes after the scroll and doesn't cover
-    // the case, so the carousel goes back to slide 1 and tries again.
+    // the case, so the carousel goes back to slide 1 and tries again. The
+    // carousel holds the target of a press for 1200ms, its TARGET_TIMEOUT, as a
+    // fallback for a scroll that never gets there. A main thread that stalls
+    // longer than that during the scroll lets the target expire, and WebKit can
+    // then report a stale position short of slide 2. That press doesn't cover
+    // the case either, so it tries again too.
+    const targetTimeout = 1200;
     let attempts = 0;
     await test
       .expect(async () => {
@@ -660,9 +666,20 @@ withCaptures(import.meta.dirname, async ({ test, query }) => {
           if (!viewport) return;
           if (!(button instanceof HTMLElement)) return;
           delete viewport.dataset.testScrollAtPress;
+          delete viewport.dataset.testTimeAtPress;
+          let firstPressTime = 0;
+          button.addEventListener(
+            "click",
+            () => {
+              firstPressTime = performance.now();
+            },
+            { once: true },
+          );
           const press = () => {
             const scrollLeft = Math.abs(viewport.scrollLeft);
+            const time = performance.now() - firstPressTime;
             viewport.dataset.testScrollAtPress = `${scrollLeft}`;
+            viewport.dataset.testTimeAtPress = `${time}`;
             button.click();
           };
           // The carousel adds its scroll listener once on mount, before this
@@ -683,6 +700,10 @@ withCaptures(import.meta.dirname, async ({ test, query }) => {
           await viewport.getAttribute("data-test-scroll-at-press"),
         );
         test.expect(atPress).toBeLessThan(second - 2);
+        const timeAtPress = Number(
+          await viewport.getAttribute("data-test-time-at-press"),
+        );
+        test.expect(timeAtPress).toBeLessThan(targetTimeout);
       })
       .toPass();
     const third = await getItemOffset(box.group("3 of 7"));

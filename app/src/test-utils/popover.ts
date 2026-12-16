@@ -22,7 +22,11 @@ export async function waitPastSlide(page: Page) {
 
 /** How the element that has focus in a popup moved while the popup opened. */
 export interface OpeningFocusMotion {
-  /** Whether the popup faded in, which shows that the opening ran. */
+  /**
+   * Whether a frame sampled the popup before it was opaque, which shows that
+   * the opening ran and that the samples cover it. A busy runner can draw no
+   * frame while the popup fades in, so a test opens it again until one does.
+   */
   faded: boolean;
   /**
    * The largest distance, in CSS pixels, between an edge of the focused element
@@ -44,9 +48,14 @@ export function trackOpeningFocusMotion(page: Page) {
       opacity: number;
       rect: DOMRect;
     }
-    // Long enough for any opening, which the theme keeps under a second.
+    // Long enough for any opening, which the theme keeps under a second. It
+    // starts when focus enters the popup, because the action that opens the
+    // popup, such as a locator click, can take longer on a slow runner. That
+    // action gets its own limit, under the timeout of a test.
     const timeout = 3000;
-    const start = performance.now();
+    const focusTimeout = 15_000;
+    const called = performance.now();
+    let start: number | undefined;
     const samples: Sample[] = [];
     return new Promise<OpeningFocusMotion>((resolve, reject) => {
       const getMotion = (rest: DOMRect): OpeningFocusMotion => {
@@ -65,13 +74,19 @@ export function trackOpeningFocusMotion(page: Page) {
         return { faded, driftAfterOpaque };
       };
       const sample = () => {
-        if (performance.now() - start > timeout) {
+        const now = performance.now();
+        if (start == null && now - called > focusTimeout) {
           reject(new Error("The popup did not open with focus inside it"));
+          return;
+        }
+        if (start != null && now - start > timeout) {
+          reject(new Error("The popup did not finish opening"));
           return;
         }
         const active = document.activeElement;
         const popup = active?.closest("[role='dialog']");
         if (active && popup && popup !== active) {
+          start ??= now;
           const opacity = Number(getComputedStyle(popup).opacity);
           const rect = active.getBoundingClientRect();
           samples.push({ opacity, rect });

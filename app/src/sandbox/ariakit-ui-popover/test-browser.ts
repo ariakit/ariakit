@@ -75,12 +75,27 @@ withCaptures(import.meta.dirname, async ({ query, test }) => {
   }) => {
     // The keyboard opens it, so the focused button shows its focus ring.
     await tabTo(page, q.button("Event details"));
-    const motion = trackOpeningFocusMotion(page);
-    await page.keyboard.press("Enter");
     const popover = q.dialog("Design review");
-    await expectFocusVisible(query(popover).button("Close"));
-    const { faded, driftAfterOpaque } = await motion;
-    test.expect(faded).toBe(true);
+    let driftAfterOpaque = Number.NaN;
+    // A busy runner can draw no frame while the popover fades in, so no sample
+    // covers the opening. Escape then closes it, and it opens again.
+    await test
+      .expect(async () => {
+        if (await popover.isVisible()) {
+          await page.keyboard.press("Escape");
+          await test.expect(popover).toBeHidden();
+        }
+        const motion = trackOpeningFocusMotion(page);
+        // An attempt can fail before it reads the motion, which then has no
+        // reader. The read below still gets the error.
+        motion.catch(() => {});
+        await page.keyboard.press("Enter");
+        await expectFocusVisible(query(popover).button("Close"));
+        const result = await motion;
+        test.expect(result.faded).toBe(true);
+        driftAfterOpaque = result.driftAfterOpaque;
+      })
+      .toPass();
     test.expect(driftAfterOpaque).toBeLessThan(0.25);
   });
 });

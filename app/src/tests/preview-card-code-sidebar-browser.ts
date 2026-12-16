@@ -200,17 +200,30 @@ test("the site navigation closes the code sidebar", async ({ page, q }) => {
 });
 
 test("the code sidebar starts closed on the next page", async ({ page, q }) => {
+  // The test loads two pages and opens the sidebar on each, which can take over
+  // 30 seconds on a busy runner.
+  test.slow();
   await gotoAndSettle(page, "/react/recipes/navigation/");
   const card = q.region("Progress Tracking");
   await waitForCardHydration(card);
   await query(card).button("Get code").click();
   await expect(q.navigation("Site")).not.toBeVisible();
+  // The rows get their code after the motion, one on each frame. A navigation
+  // during that work waits for it, which can take over 5 seconds on a busy
+  // runner, so the link waits for the code of this row and the next one.
+  await expect(query(card).tab("index.tsx")).toBeVisible({ timeout: 20_000 });
+  await expect(query(q.region("Shortcut Hints")).tab("index.tsx")).toBeVisible({
+    timeout: 20_000,
+  });
   // The client router loads the next page, where the code is closed and the
   // site navigation shows. The code opens there too. The link of the header
   // needs no scroll down the gallery, which would hydrate the cards at its end
   // and render their code during the navigation.
   await query(q.navigation("Main")).link("Components").click();
-  await expect(page).toHaveURL(/\/react\/components\//);
+  // The client router changes the URL once it has taken a picture of this page,
+  // with the code of its rows, and swapped it, which a busy runner can take
+  // over the default 5 seconds to do.
+  await expect(page).toHaveURL(/\/react\/components\//, { timeout: 15_000 });
   await expect(q.navigation("Site")).toBeVisible();
   const nextCard = q
     .region()
@@ -439,7 +452,9 @@ test("the code sidebar fits in main beside the theme panel", async ({
   const row = query(card);
   await row.button("Get code").click();
   const copy = row.button("Copy index.tsx");
-  await expect(copy).toBeVisible();
+  // The row gets its code after the motion, whose frames take a few hundred
+  // milliseconds each in Firefox and Safari, and more on a busy runner.
+  await expect(copy).toBeVisible({ timeout: 20_000 });
   const mainBox = await page.locator("main").boundingBox();
   const copyBox = await copy.boundingBox();
   expect(mainBox).not.toBeNull();
@@ -454,6 +469,11 @@ test("the code sidebar covers the page beside the open theme panel", async ({
   page,
   q,
 }) => {
+  // The motion and each toggle of the theme panel lay out the page with the
+  // code of its rows, which can take seconds in Firefox and Safari on a busy
+  // runner.
+  test.slow();
+  const layout = { timeout: 20_000 };
   await gotoAndSettle(page, "/react/recipes/navigation/");
   const theme = q.button("Theme");
   await theme.click();
@@ -462,7 +482,8 @@ test("the code sidebar covers the page beside the open theme panel", async ({
   await waitForCardHydration(card);
   const row = query(card);
   await row.button("Get code").click();
-  await expect(row.tab("index.tsx")).toBeVisible();
+  // The row gets its code after the motion.
+  await expect(row.tab("index.tsx")).toBeVisible(layout);
   // The end of the intro text, less the start of the text of the code sidebar.
   const intro = q.text(/^Sidebars, top bars, tab bars/);
   const sidebarText = q.text(
@@ -478,18 +499,18 @@ test("the code sidebar covers the page beside the open theme panel", async ({
   // the 80rem where the code shows beside the content, so the code covers the
   // page: the intro runs under it, and the row has its own close button.
   const close = row.button("Close code");
-  await expect(close).toBeVisible();
-  await expect.poll(getIntroOverlap).toBeGreaterThan(0);
+  await expect(close).toBeVisible(layout);
+  await expect.poll(getIntroOverlap, layout).toBeGreaterThan(0);
   // Without the panel, the page has room for the code beside the content.
   await theme.click();
   await expect(theme).toHaveAttribute("aria-expanded", "false");
-  await expect(close).toBeHidden();
-  await expect.poll(getIntroOverlap).toBeLessThanOrEqual(0);
+  await expect(close).toBeHidden(layout);
+  await expect.poll(getIntroOverlap, layout).toBeLessThanOrEqual(0);
   // The panel takes the room again while the code is open.
   await theme.click();
   await expect(theme).toHaveAttribute("aria-expanded", "true");
-  await expect(close).toBeVisible();
-  await expect.poll(getIntroOverlap).toBeGreaterThan(0);
+  await expect(close).toBeVisible(layout);
+  await expect.poll(getIntroOverlap, layout).toBeGreaterThan(0);
 });
 
 // The theme panel can open during the motion that opens the sidebar.

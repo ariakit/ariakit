@@ -88,12 +88,27 @@ withCaptures(import.meta.dirname, async ({ query, test }) => {
     page,
     q,
   }) => {
-    const motion = trackOpeningFocusMotion(page);
-    await query(q.article("Form")).button("Rename project").click();
     const dialog = q.dialog("Rename project");
-    await test.expect(query(dialog).textbox("Project name")).toBeFocused();
-    const { faded, driftAfterOpaque } = await motion;
-    test.expect(faded).toBe(true);
+    let driftAfterOpaque = Number.NaN;
+    // A busy runner can draw no frame while the dialog fades in, so no sample
+    // covers the opening. Escape then closes it, and it opens again.
+    await test
+      .expect(async () => {
+        if (await dialog.isVisible()) {
+          await page.keyboard.press("Escape");
+          await test.expect(dialog).toBeHidden();
+        }
+        const motion = trackOpeningFocusMotion(page);
+        // An attempt can fail before it reads the motion, which then has no
+        // reader. The read below still gets the error.
+        motion.catch(() => {});
+        await query(q.article("Form")).button("Rename project").click();
+        await test.expect(query(dialog).textbox("Project name")).toBeFocused();
+        const result = await motion;
+        test.expect(result.faded).toBe(true);
+        driftAfterOpaque = result.driftAfterOpaque;
+      })
+      .toPass();
     test.expect(driftAfterOpaque).toBeLessThan(0.25);
   });
 

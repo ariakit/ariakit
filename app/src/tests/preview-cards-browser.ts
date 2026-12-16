@@ -626,6 +626,9 @@ test("preview cards resize their viewport from the end edge", async ({
     "Resize preview",
   );
   await expect(preview.navigation("Guides")).toBeVisible();
+  // The server renders the handle with an empty range, and the card measures
+  // its width once it hydrates, which can happen after the frame hydrates.
+  await expect(handle).not.toHaveAttribute("aria-valuemax", "0");
   const fullWidth = (await handle.getAttribute("aria-valuemax")) ?? "";
   await expect(handle).toHaveAttribute("aria-valuenow", fullWidth);
   // The viewport is as wide as the handle says. In a tile, the bar of the

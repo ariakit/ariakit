@@ -332,6 +332,11 @@ function useCarousel({
     // when they change after the carousel moved, so placing the first slide, or
     // a resize that snaps back to the same slides, stays quiet.
     let shownStatus = "";
+    // Whether the last update found the row at each end. A focused row button
+    // hands focus over only when the row reaches its end, so a button that
+    // takes focus there, such as with Tab, stays through later updates.
+    let wasAtStart = false;
+    let wasAtEnd = false;
 
     const moveFocusFromEnd = (side: CarouselSide) => {
       const button = getSideButton(viewport, side);
@@ -356,10 +361,14 @@ function useCarousel({
       setFits(max <= 1);
       setRtl(isRtl(viewport));
       // Row buttons hide at their end, so a focused one hands focus to the
-      // other button first.
+      // other button as the row gets there.
+      const reachedStart = nextAtStart && !wasAtStart;
+      const reachedEnd = nextAtEnd && !wasAtEnd;
+      wasAtStart = nextAtStart;
+      wasAtEnd = nextAtEnd;
       if (kind === "row") {
-        if (nextAtStart) moveFocusFromEnd("start");
-        if (nextAtEnd) moveFocusFromEnd("end");
+        if (reachedStart) moveFocusFromEnd("start");
+        if (reachedEnd) moveFocusFromEnd("end");
         return;
       }
       const slides = getSlideItems(renderedItems);
