@@ -925,12 +925,16 @@ function listen(
     },
     { rootMargin: "100% 0px" },
   );
+  // The theme panel can change the room of the page shell during the motion,
+  // before the observer below starts, so this one copies it from the start.
+  const wideObserver = new ResizeObserver(() => syncWide(main));
+  wideObserver.observe(main);
   // Where the code covers the cards, they leave the focus order once the motion
   // ends, and again after main changes its width. A card shows again to be
   // measured, before the next frame. See code-sidebar.css.
   const cover = () => {
     const focused = document.activeElement;
-    // The theme panel and the window change the room of the page shell.
+    // The measure below doesn't depend on the order of the two observers.
     syncWide(main);
     main.removeAttribute("data-code-cover");
     if (isCardCovered(opener)) {
@@ -960,6 +964,7 @@ function listen(
     controller.abort();
     navigationObserver.disconnect();
     nearObserver.disconnect();
+    wideObserver.disconnect();
     resizeObserver.disconnect();
     clearQueue();
   };

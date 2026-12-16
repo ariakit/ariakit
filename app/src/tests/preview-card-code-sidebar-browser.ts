@@ -492,6 +492,73 @@ test("the code sidebar covers the page beside the open theme panel", async ({
   await expect.poll(getIntroOverlap).toBeGreaterThan(0);
 });
 
+// The theme panel can open during the motion that opens the sidebar.
+// https://github.com/ariakit/ariakit/pull/8863#pullrequestreview-6364278160
+test("the code sidebar covers the page when the theme panel opens during the motion", async ({
+  page,
+  q,
+}) => {
+  await gotoAndSettle(page, "/react/recipes/navigation/");
+  const card = q.region("Progress Tracking");
+  await waitForCardHydration(card);
+  const row = query(card);
+  // The motion animates the pseudo-elements of a view transition. The page
+  // pauses them once they start, so the steps below run during the motion. No
+  // state tells when they start, so the page looks for them on each frame.
+  const holdMotion = page.evaluate(
+    () =>
+      new Promise<boolean>((resolve) => {
+        const start = performance.now();
+        const hold = () => {
+          const pictures = document.getAnimations().filter((animation) => {
+            if (!(animation.effect instanceof KeyframeEffect)) return false;
+            const pseudo = animation.effect.pseudoElement ?? "";
+            return pseudo.startsWith("::view-transition");
+          });
+          if (pictures.length) {
+            for (const animation of pictures) {
+              animation.pause();
+            }
+            resolve(true);
+            return;
+          }
+          if (performance.now() - start > 10_000) {
+            resolve(false);
+            return;
+          }
+          requestAnimationFrame(hold);
+        };
+        requestAnimationFrame(hold);
+      }),
+  );
+  await row.button("Get code").click();
+  expect(await holdMotion).toBe(true);
+  // The page is at least 80rem wide, so the code shows beside it and the row
+  // has no close button of its own.
+  await expect(row.button("Close code")).toBeHidden();
+  const theme = q.button("Theme");
+  await theme.click();
+  await expect(theme).toHaveAttribute("aria-expanded", "true");
+  // The panel leaves the page less than 80rem, so the row has its own close
+  // button before the motion ends.
+  await expect(row.button("Close code")).toBeVisible();
+  // The pictures are still paused, so the button showed during the motion, not
+  // after a skipped transition.
+  const resumed = await page.evaluate(() => {
+    const pictures = document.getAnimations().filter((animation) => {
+      if (animation.playState !== "paused") return false;
+      if (!(animation.effect instanceof KeyframeEffect)) return false;
+      const pseudo = animation.effect.pseudoElement ?? "";
+      return pseudo.startsWith("::view-transition");
+    });
+    for (const animation of pictures) {
+      animation.play();
+    }
+    return pictures.length;
+  });
+  expect(resumed).toBeGreaterThan(0);
+});
+
 test("preview frames keep their width during the motion in a browser without document.activeViewTransition", async ({
   page,
   q,
