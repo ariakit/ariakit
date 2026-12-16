@@ -36,39 +36,62 @@ withFramework(import.meta.dirname, async ({ test }) => {
     const find = await q.menuitem("Find").boundingBox();
     if (!find) throw new Error("The Find menu item has no box");
     // Hovering the Find button starts the 150ms show timeout of its submenu.
-    await page.mouse.move(find.x + 8, find.y + find.height / 2);
     // Escape closes the menu before that timeout ends, and the mouse moves
     // again on the button, since a key press stops the mouse from counting as
     // moving, and the show waits for a moving mouse. The move must come before
     // the menu becomes inert with its leave state, after the first paint of the
-    // close, so the key press and the move run in the same task.
-    const expandedAtClose = await q.menu("Edit").evaluate(async (menu) => {
+    // close, so the key press and the move run in the same task. They also run
+    // in the task of the hover, after the menu handles it, because a slow
+    // runner can take more than 150ms between two Playwright calls.
+    const close = await q.menu("Edit").evaluateHandle((menu) => {
+      const doc = menu.ownerDocument;
       const items = Array.from(menu.querySelectorAll("[role=menuitem]"));
       const item = items.find((element) => element.textContent === "Find");
-      if (!item) return null;
-      // The submenu must still be closed, so its show is still pending.
-      const expanded = item.getAttribute("aria-expanded");
-      // React commits the close in a microtask after the key press. The
-      // observer runs after that commit and its layout effects.
-      const closed = new Promise<void>((resolve) => {
-        const observer = new MutationObserver(() => {
-          observer.disconnect();
-          resolve();
+      const closeOnHover = async (item: Element) => {
+        // The submenu must still be closed, so its show is still pending.
+        const expanded = item.getAttribute("aria-expanded");
+        // React commits the close in a microtask after the key press. The
+        // observer runs after that commit and its layout effects.
+        const closed = new Promise<void>((resolve) => {
+          const observer = new MutationObserver(() => {
+            observer.disconnect();
+            resolve();
+          });
+          observer.observe(menu, { attributeFilter: ["data-open"] });
         });
-        observer.observe(menu, { attributeFilter: ["data-open"] });
+        const init = { bubbles: true, composed: true };
+        menu.dispatchEvent(
+          new KeyboardEvent("keydown", { ...init, key: "Escape" }),
+        );
+        await closed;
+        const { left, top, height } = item.getBoundingClientRect();
+        const point = { clientX: left + 16, clientY: top + height / 2 };
+        const move = { ...init, ...point, movementX: 8 };
+        item.dispatchEvent(new PointerEvent("pointermove", move));
+        item.dispatchEvent(new MouseEvent("mousemove", move));
+        return expanded;
+      };
+      // The promise is wrapped, so the handle doesn't wait for the hover.
+      const expandedAtClose = new Promise<string | null>((resolve) => {
+        if (!item) {
+          resolve(null);
+          return;
+        }
+        // The document gets the mouse move after the menu handles it.
+        const onMouseMove = (event: MouseEvent) => {
+          if (!(event.target instanceof Node)) return;
+          if (!item.contains(event.target)) return;
+          doc.removeEventListener("mousemove", onMouseMove);
+          resolve(closeOnHover(item));
+        };
+        doc.addEventListener("mousemove", onMouseMove);
       });
-      const init = { bubbles: true, composed: true };
-      menu.dispatchEvent(
-        new KeyboardEvent("keydown", { ...init, key: "Escape" }),
-      );
-      await closed;
-      const { left, top, height } = item.getBoundingClientRect();
-      const point = { clientX: left + 16, clientY: top + height / 2 };
-      const move = { ...init, ...point, movementX: 8 };
-      item.dispatchEvent(new PointerEvent("pointermove", move));
-      item.dispatchEvent(new MouseEvent("mousemove", move));
-      return expanded;
+      return { expandedAtClose };
     });
+    await page.mouse.move(find.x + 8, find.y + find.height / 2);
+    const expandedAtClose = await close.evaluate(
+      ({ expandedAtClose }) => expandedAtClose,
+    );
     test.expect(expandedAtClose).toBe("false");
     // No state tracks the pending show, so wait past the 150ms timeout before
     // checking that the submenu stays closed.

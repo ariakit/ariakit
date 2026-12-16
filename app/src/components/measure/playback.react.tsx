@@ -254,7 +254,14 @@ export function Playback({ target, include = includeAll }: PlaybackProps) {
       return;
     }
     cancelReplays();
-    setSpeed(animations, speedRef.current);
+    // updatePlaybackRate() applies to a running animation on its next frame,
+    // and a part such as a glider can start its transitions at once in Safari.
+    // A slow frame would then run them at full speed until then, so the speed
+    // applies at once, before they draw a frame.
+    for (const animation of animations) {
+      if (isFinished(animation)) continue;
+      animation.playbackRate = speedRef.current;
+    }
     animationsRef.current = animations;
     recordingsRef.current = transitions.map(({ recording }) => recording);
     setReady(true);

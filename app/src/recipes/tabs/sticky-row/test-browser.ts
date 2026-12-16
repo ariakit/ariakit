@@ -37,21 +37,26 @@ withFramework(import.meta.dirname, async ({ test, query }) => {
     test.expect((await getBox(toggle)).y).toBeCloseTo(toggleBox.y, 0);
   });
 
-  test("keeps the same space below the panel as beside it at the end of the page", async ({
-    page,
-    q,
-  }) => {
-    await page.setViewportSize({ width: 900, height: 500 });
-    const surface = getPanelSurface(q.tabpanel("Trip"));
-    await page.mouse.move(450, 250);
-    // The wheel moves the page to its end, past the last paragraph.
-    await page.mouse.wheel(0, 2000);
-    await test.expect
-      .poll(async () => {
-        const box = await getBox(surface);
-        return 500 - (box.y + box.height);
-      })
-      .toBeCloseTo(await getSpaceBeside(surface), 0);
+  test.describe(() => {
+    // The page loads at this size. In WebKit, a wheel right after
+    // setViewportSize can stop at the end of the page at the old height.
+    test.use({ viewport: { width: 900, height: 500 } });
+
+    test("keeps the same space below the panel as beside it at the end of the page", async ({
+      page,
+      q,
+    }) => {
+      const surface = getPanelSurface(q.tabpanel("Trip"));
+      await page.mouse.move(450, 250);
+      // The wheel moves the page to its end, past the last paragraph.
+      await page.mouse.wheel(0, 2000);
+      await test.expect
+        .poll(async () => {
+          const box = await getBox(surface);
+          return 500 - (box.y + box.height);
+        })
+        .toBeCloseTo(await getSpaceBeside(surface), 0);
+    });
   });
 
   test("fills the page with a short note", async ({ page, q }) => {

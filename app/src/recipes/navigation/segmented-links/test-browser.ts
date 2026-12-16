@@ -37,15 +37,16 @@ withFramework(import.meta.dirname, async ({ query, test }) => {
     // A pointer can't sweep every point in a test, so a hit test checks that
     // each whole-pixel point across the round ends of each pair of links hits
     // one of the two links. The end of a link can fall between two pixels,
-    // which the points above may miss.
-    const missed = await page.evaluate(() => {
-      const links = Array.from(
-        document.querySelectorAll('nav[aria-label="Feed"] a'),
-      );
+    // which the points above may miss. The role query leaves out the copies of
+    // the links that the Glider shows in its hidden layers while it travels.
+    // They take no pointer, so a point on one of them hits a real link.
+    const links = nav.link();
+    await test.expect(links).toHaveCount(3);
+    const missed = await links.evaluateAll((elements) => {
       const points: string[] = [];
-      for (let i = 1; i < links.length; i++) {
-        const before = links[i - 1];
-        const after = links[i];
+      for (let i = 1; i < elements.length; i++) {
+        const before = elements[i - 1];
+        const after = elements[i];
         if (!before || !after) continue;
         const first = before.getBoundingClientRect();
         const next = after.getBoundingClientRect();

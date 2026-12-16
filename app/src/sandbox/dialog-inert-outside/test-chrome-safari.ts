@@ -12,7 +12,10 @@ function isInert(element: Locator) {
 
 // Clicks the element and reads the page after each of the next two paints. The
 // order of the paint and the `inert` change isn't observable from the rendered
-// experience, so this probe reads the DOM in a task right after each paint.
+// experience, so this probe reads the DOM at the start of the frame after each
+// paint, before the frame callbacks of the page. A task that a frame schedules
+// can run after the next frame on a busy runner, so it isn't used to read the
+// page after a paint.
 function clickAndReadPaints(element: Locator, dialogName: string) {
   return element.evaluate(async (element, dialogName) => {
     const doc = element.ownerDocument;
@@ -28,17 +31,27 @@ function clickAndReadPaints(element: Locator, dialogName: string) {
       );
       return !!task?.closest("[inert]");
     };
-    const afterNextPaint = () =>
-      new Promise((resolve) => {
-        requestAnimationFrame(() => setTimeout(resolve));
-      });
     if (!(element instanceof HTMLElement)) return [];
-    element.click();
     const states: PaintedState[] = [];
-    for (let i = 0; i < 2; i++) {
-      await afterNextPaint();
-      states.push({ dialog: isDialogShown(), inert: isPageInert() });
-    }
+    await new Promise<void>((resolve) => {
+      // Each callback runs first in its frame, so it asks for the next frame
+      // before the frame callbacks of the page do.
+      const readFrames = (count: number) => {
+        requestAnimationFrame(() => {
+          if (count > 1) {
+            readFrames(count - 1);
+          }
+          states.push({ dialog: isDialogShown(), inert: isPageInert() });
+          if (count === 1) {
+            resolve();
+          }
+        });
+      };
+      // The first frame paints the click. This asks for it before the click, so
+      // it comes before the frame callbacks that the click schedules.
+      requestAnimationFrame(() => readFrames(2));
+      element.click();
+    });
     return states;
   }, dialogName);
 }

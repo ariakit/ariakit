@@ -38,6 +38,25 @@ function hasFollowerTravel(panel: Locator) {
   });
 }
 
+// Records whether the glider masks a control from now on. The mask lasts only
+// for the travel, and a slow runner can end it before Playwright reads the
+// control again after a click, so the page records it as it happens.
+function recordMask(control: Locator) {
+  return control.evaluateHandle((element) => {
+    const record = { masked: false };
+    const observer = new MutationObserver(() => {
+      if (!element.hasAttribute("data-glider-masked")) return;
+      record.masked = true;
+      observer.disconnect();
+    });
+    observer.observe(element, {
+      attributes: true,
+      attributeFilter: ["data-glider-masked"],
+    });
+    return record;
+  });
+}
+
 // The travel times of the "Very slow (3s)" and "Slow (800ms)" options.
 const VERY_SLOW_TRAVEL = 3000;
 const SLOW_TRAVEL = 800;
@@ -161,9 +180,12 @@ withFramework(import.meta.dirname, async ({ query, test }) => {
     await q.combobox(/^Travel time/).selectOption({ label: "Slow (800ms)" });
     const box = query(q.article("Glider"));
     const item = box.radio("Calendar");
-    await item.click();
     const control = getControl(item);
-    await test.expect(control).toHaveAttribute("data-glider-masked");
+    const mask = await recordMask(control);
+    await item.click();
+    await test.expect
+      .poll(() => mask.evaluate((record) => record.masked))
+      .toBe(true);
     await test.expect(control).not.toHaveAttribute("data-glider-masked");
     await test.expect.poll(() => getBoxOffset(item)).toBeLessThan(0.5);
     await test.expect(item).toBeChecked();
@@ -895,28 +917,36 @@ withFramework(import.meta.dirname, async ({ query, test }) => {
           node
             .querySelector(".ui-glider-window > .ui-glider-layer")
             ?.querySelectorAll<HTMLElement>(".ui-glider-copy");
-        calendar.click();
-        const copyStart = performance.now();
-        while (performance.now() - copyStart < 2000) {
-          if (getCopies()?.length) break;
-          await nextFrame();
-        }
-        if (!getCopies()?.length) return null;
-        const boardLeft = board.getBoundingClientRect().left;
         // A style outside the group makes Grid wider and Board narrower by the
         // same width, so the group keeps its size, and only a resize callback
-        // of the items reports the change.
-        const rules = [
-          { value: "Grid", width: grid.getBoundingClientRect().width + 20 },
-          { value: "Board", width: board.getBoundingClientRect().width - 20 },
-        ].map(({ value, width }) => {
-          const selector = `.ui-control:has(> input[value="${value}"])`;
-          return `${selector} { flex: none; width: ${width}px; overflow: hidden; }`;
+        // of the items reports the change. A new style sheet restyles the whole
+        // page, which can take longer than the travel on a slow runner. So the
+        // page restyles for the sheet before the travel, and the article turns
+        // it on with an attribute and the widths, which restyle only the
+        // article.
+        const rules = ["Grid", "Board"].map((value) => {
+          const selector = `[data-resized] .ui-control:has(> input[value="${value}"])`;
+          const width = `var(--${value.toLowerCase()}-width)`;
+          return `${selector} { flex: none; width: ${width}; overflow: hidden; }`;
         });
         const style = document.createElement("style");
         style.textContent = rules.join("\n");
         document.head.append(style);
+        node.getBoundingClientRect();
         try {
+          calendar.click();
+          const copyStart = performance.now();
+          while (performance.now() - copyStart < 2000) {
+            if (getCopies()?.length) break;
+            await nextFrame();
+          }
+          if (!getCopies()?.length) return null;
+          const boardLeft = board.getBoundingClientRect().left;
+          const gridWidth = grid.getBoundingClientRect().width + 20;
+          const boardWidth = board.getBoundingClientRect().width - 20;
+          node.style.setProperty("--grid-width", `${gridWidth}px`);
+          node.style.setProperty("--board-width", `${boardWidth}px`);
+          node.setAttribute("data-resized", "");
           if (Math.abs(board.getBoundingClientRect().left - boardLeft) < 1) {
             return null;
           }
@@ -949,6 +979,7 @@ withFramework(import.meta.dirname, async ({ query, test }) => {
           }
           return lastOffset;
         } finally {
+          node.removeAttribute("data-resized");
           style.remove();
         }
       });
