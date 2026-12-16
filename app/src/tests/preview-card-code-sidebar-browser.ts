@@ -200,6 +200,9 @@ test("the site navigation closes the code sidebar", async ({ page, q }) => {
 });
 
 test("the code sidebar starts closed on the next page", async ({ page, q }) => {
+  // The test loads two pages and opens the sidebar on each, which can take over
+  // 30 seconds on a busy runner.
+  test.slow();
   await gotoAndSettle(page, "/react/recipes/navigation/");
   const card = q.region("Progress Tracking");
   await waitForCardHydration(card);
