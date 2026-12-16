@@ -1,4 +1,5 @@
 import * as Ariakit from "@ariakit/react";
+import type { KeyboardEvent } from "react";
 import { useEffect, useState } from "react";
 
 const fruits = ["사과", "바나나", "체리", "레몬", "오렌지"];
@@ -50,6 +51,12 @@ function AutoSelectCombobox() {
   );
 }
 
+// TODO: Remove this workaround after
+// https://github.com/ariakit/ariakit/issues/8741 is fixed.
+function isComposing(event: KeyboardEvent) {
+  return event.nativeEvent.isComposing || event.keyCode === 229;
+}
+
 function HighlightedMatchCombobox() {
   const combobox = Ariakit.useComboboxStore();
   const value = Ariakit.useStoreState(combobox, "value");
@@ -69,7 +76,27 @@ function HighlightedMatchCombobox() {
   return (
     <Ariakit.ComboboxProvider store={combobox}>
       <Ariakit.ComboboxLabel>Highlighted fruit</Ariakit.ComboboxLabel>
-      <Ariakit.Combobox placeholder="과일을 검색하세요" />
+      <Ariakit.Combobox
+        placeholder="과일을 검색하세요"
+        // TODO: Remove these workarounds after
+        // https://github.com/ariakit/ariakit/issues/8741 is fixed. With no
+        // active item, Composite queues an item focus that waits for one, and
+        // the app may activate an item during an IME composition.
+        onFocus={(event) => {
+          if (combobox.getState().activeId != null) return;
+          event.preventDefault();
+        }}
+        // Keeps composing keystrokes away from the keyboard event proxy, which
+        // focuses the active item before it dispatches them again.
+        onKeyDownCapture={(event) => {
+          if (!isComposing(event)) return;
+          event.stopPropagation();
+        }}
+        onKeyUpCapture={(event) => {
+          if (!isComposing(event)) return;
+          event.stopPropagation();
+        }}
+      />
       <Ariakit.ComboboxPopover gutter={4} sameWidth>
         {highlightedFruits.map((fruit) => (
           <Ariakit.ComboboxItem key={fruit} value={fruit} />
