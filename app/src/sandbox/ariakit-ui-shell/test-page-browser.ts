@@ -209,17 +209,28 @@ withFramework(import.meta.dirname, async ({ test, query }) => {
     expect(partEnd).toBeCloseTo(end, 0);
   });
 
-  test("shows the inner sidebars with a shell directly inside the inner shell", async ({
-    q,
-    page,
-  }) => {
-    await page.setViewportSize({ width: 1200, height: 900 });
-    await q.checkbox("Third level").check();
-    // The third level doesn't make the inner shell measure itself less its own
-    // sidebars: the inner shell still measures the page, wider than 48rem.
-    await expect(q.navigation("Start sidebar")).toBeVisible();
-    await expect(getSidebar(q, "Start sidebar")).not.toHaveCSS("width", "0px");
-  });
+  for (const centered of [false, true]) {
+    test(`shows the inner sidebars with a ${centered ? "centered " : ""}shell directly inside the inner shell`, async ({
+      q,
+      page,
+    }) => {
+      await page.setViewportSize({ width: 1200, height: 900 });
+      await q.checkbox("Third level").check();
+      if (centered) {
+        // The inner shell passes its own sidebars to a `$center="outer"` shell
+        // directly inside it.
+        await q.checkbox("Centered third level").check();
+      }
+      // The third level doesn't make the inner shell measure itself less its
+      // own sidebars: the inner shell still measures the page, wider than
+      // 48rem.
+      await expect(q.navigation("Start sidebar")).toBeVisible();
+      await expect(getSidebar(q, "Start sidebar")).not.toHaveCSS(
+        "width",
+        "0px",
+      );
+    });
+  }
 
   test("keeps parts outside the area at the bar edges", async ({ q }) => {
     await q.checkbox("Edge parts").check();

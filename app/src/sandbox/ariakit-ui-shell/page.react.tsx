@@ -89,6 +89,7 @@ export function PageScenario({ controls }: { controls: ReactNode }) {
   const [innerHeader, setInnerHeader] = useState(false);
   const [innerMaxWidth, setInnerMaxWidth] = useState(false);
   const [thirdLevel, setThirdLevel] = useState(false);
+  const [centerThird, setCenterThird] = useState(false);
   const [longParts, setLongParts] = useState(false);
   const [stackCenter, setStackCenter] = useState(false);
   const [areaNav, setAreaNav] = useState(false);
@@ -149,6 +150,11 @@ export function PageScenario({ controls }: { controls: ReactNode }) {
         onChange={setThirdLevel}
       />
       <Checkbox
+        label="Centered third level"
+        checked={centerThird}
+        onChange={setCenterThird}
+      />
+      <Checkbox
         label="Long parts"
         checked={longParts}
         onChange={setLongParts}
@@ -200,7 +206,7 @@ export function PageScenario({ controls }: { controls: ReactNode }) {
   const main = thirdLevel ? (
     // A shell directly inside the inner shell, which takes its box from the
     // inner shell's width.
-    <Shell>
+    <Shell $center={centerThird ? "outer" : undefined}>
       <ShellSidebar landmark="nav" aria-label="Third sidebar" $show $width="xs">
         <ShellSidebarBody>
           <SidebarItems label="Third items" links={["Overview"]} />

@@ -296,9 +296,10 @@
   initial-value: 0px;
 }
 
-/* A shell with `$center="outer"` directly inside a shell counts the container
-   sizes that the outer shell reaches, like a part does. It reads the count on
-   the same element, so the count doesn't inherit. */
+/* A shell directly inside a shell counts the container sizes that the outer
+   shell reaches, like a part does, to measure itself and, with
+   `$center="outer"`, to center its content. It reads the count on the same
+   element, so the count doesn't inherit. */
 @property --shell-parent-breakpoint {
   syntax: "<integer>";
   inherits: false;
@@ -922,20 +923,32 @@
       --shell-parent-end-1-show-below: initial;
       --shell-parent-end-2-show-from: initial;
       --shell-parent-end-2-show-below: initial;
+      --shell-host-start-1-open: initial;
+      --shell-host-start-2-open: initial;
+      --shell-host-end-1-open: initial;
+      --shell-host-end-2-open: initial;
+      --shell-host-start-1-width: initial;
+      --shell-host-start-2-width: initial;
+      --shell-host-end-1-width: initial;
+      --shell-host-end-2-width: initial;
+      --shell-host-start-1-show-from: initial;
+      --shell-host-start-1-show-below: initial;
+      --shell-host-start-2-show-from: initial;
+      --shell-host-start-2-show-below: initial;
+      --shell-host-end-1-show-from: initial;
+      --shell-host-end-1-show-below: initial;
+      --shell-host-end-2-show-from: initial;
+      --shell-host-end-2-show-below: initial;
       --shell-nest-breakpoint: initial;
       --shell-nest-width: initial;
     }
   }
 
-  /* A shell directly inside this one gets the state like a part does, under
-     names that its own state doesn't replace. The stop rule above lets that
-     shell through. It computes the space of the open sidebars, to measure
-     itself and, with `$center="outer"`, to center its content. A shell
-     directly inside a shell reads these names to measure itself, so only a
-     shell that isn't directly inside a shell passes them to a plain shell. A
-     third level then measures the second level. */
-  &:has(> .ui-shell-center-outer),
-  &:not(.ui-shell > *):has(> .ui-shell) {
+  /* A shell with `$center="outer"` directly inside this one gets the state
+     like a part does, under names that its own state doesn't replace. The
+     stop rule above lets that shell through. It computes the space of the
+     open sidebars to center its content. */
+  &:has(> .ui-shell-center-outer) {
     --shell-parent-start-1-open: var(--shell-start-1-open);
     --shell-parent-start-2-open: var(--shell-start-2-open);
     --shell-parent-end-1-open: var(--shell-end-1-open);
@@ -952,6 +965,31 @@
     --shell-parent-end-1-show-below: var(--shell-end-1-show-below);
     --shell-parent-end-2-show-from: var(--shell-end-2-show-from);
     --shell-parent-end-2-show-below: var(--shell-end-2-show-below);
+  }
+
+  /* A shell directly inside this one measures itself from the same state,
+     under other names: a shell directly inside a shell replaces the names
+     above for its own `$center="outer"` shell, and would measure itself less
+     its own sidebars. For the same reason, only a shell that isn't directly
+     inside a shell passes these on, and a third level measures the second
+     level. */
+  &:not(.ui-shell > *):has(> .ui-shell) {
+    --shell-host-start-1-open: var(--shell-start-1-open);
+    --shell-host-start-2-open: var(--shell-start-2-open);
+    --shell-host-end-1-open: var(--shell-end-1-open);
+    --shell-host-end-2-open: var(--shell-end-2-open);
+    --shell-host-start-1-width: var(--shell-start-1-width);
+    --shell-host-start-2-width: var(--shell-start-2-width);
+    --shell-host-end-1-width: var(--shell-end-1-width);
+    --shell-host-end-2-width: var(--shell-end-2-width);
+    --shell-host-start-1-show-from: var(--shell-start-1-show-from);
+    --shell-host-start-1-show-below: var(--shell-start-1-show-below);
+    --shell-host-start-2-show-from: var(--shell-start-2-show-from);
+    --shell-host-start-2-show-below: var(--shell-start-2-show-below);
+    --shell-host-end-1-show-from: var(--shell-end-1-show-from);
+    --shell-host-end-1-show-below: var(--shell-end-1-show-below);
+    --shell-host-end-2-show-from: var(--shell-end-2-show-from);
+    --shell-host-end-2-show-below: var(--shell-end-2-show-below);
   }
 
   /* Every :has() here styles the shell itself. With a :has() before a
@@ -2173,18 +2211,18 @@
     --shell-nest-width: calc(
       100cqi -
         (
-          var(--shell-parent-start-1-width, 0px) * var(--shell-parent-start-1-open, 0) *
-          clamp(0, var(--shell-parent-breakpoint) - var(--shell-parent-start-1-show-from, 0) + 1, 1) *
-          clamp(0, var(--shell-parent-start-1-show-below, 14) - var(--shell-parent-breakpoint), 1) +
-          var(--shell-parent-start-2-width, 0px) * var(--shell-parent-start-2-open, 0) *
-          clamp(0, var(--shell-parent-breakpoint) - var(--shell-parent-start-2-show-from, 0) + 1, 1) *
-          clamp(0, var(--shell-parent-start-2-show-below, 14) - var(--shell-parent-breakpoint), 1) +
-          var(--shell-parent-end-1-width, 0px) * var(--shell-parent-end-1-open, 0) *
-          clamp(0, var(--shell-parent-breakpoint) - var(--shell-parent-end-1-show-from, 0) + 1, 1) *
-          clamp(0, var(--shell-parent-end-1-show-below, 14) - var(--shell-parent-breakpoint), 1) +
-          var(--shell-parent-end-2-width, 0px) * var(--shell-parent-end-2-open, 0) *
-          clamp(0, var(--shell-parent-breakpoint) - var(--shell-parent-end-2-show-from, 0) + 1, 1) *
-          clamp(0, var(--shell-parent-end-2-show-below, 14) - var(--shell-parent-breakpoint), 1)
+          var(--shell-host-start-1-width, 0px) * var(--shell-host-start-1-open, 0) *
+          clamp(0, var(--shell-parent-breakpoint) - var(--shell-host-start-1-show-from, 0) + 1, 1) *
+          clamp(0, var(--shell-host-start-1-show-below, 14) - var(--shell-parent-breakpoint), 1) +
+          var(--shell-host-start-2-width, 0px) * var(--shell-host-start-2-open, 0) *
+          clamp(0, var(--shell-parent-breakpoint) - var(--shell-host-start-2-show-from, 0) + 1, 1) *
+          clamp(0, var(--shell-host-start-2-show-below, 14) - var(--shell-parent-breakpoint), 1) +
+          var(--shell-host-end-1-width, 0px) * var(--shell-host-end-1-open, 0) *
+          clamp(0, var(--shell-parent-breakpoint) - var(--shell-host-end-1-show-from, 0) + 1, 1) *
+          clamp(0, var(--shell-host-end-1-show-below, 14) - var(--shell-parent-breakpoint), 1) +
+          var(--shell-host-end-2-width, 0px) * var(--shell-host-end-2-open, 0) *
+          clamp(0, var(--shell-parent-breakpoint) - var(--shell-host-end-2-show-from, 0) + 1, 1) *
+          clamp(0, var(--shell-host-end-2-show-below, 14) - var(--shell-parent-breakpoint), 1)
         )
     );
     /* sign() turns each size test into a number, like the count of the
