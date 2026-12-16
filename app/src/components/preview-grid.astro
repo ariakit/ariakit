@@ -20,10 +20,6 @@ import { ShellFull } from "@ariakit/ui/components/shell.ariakit.react";
     $p="none"
     className={[
       "preview-grid grid",
-      // The tiles drop the band gutters, so the band needs no subgrid. Safari
-      // places a tile in only the first column of a subgrid that spans the
-      // columns.
-      "*:grid-cols-1!",
       // A tall example scrolls inside its tile, which fits on screen below the
       // sticky headers. The small viewport height does not change while mobile
       // browser toolbars collapse.

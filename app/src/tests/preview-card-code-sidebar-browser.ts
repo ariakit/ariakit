@@ -1,0 +1,505 @@
+import { query } from "@ariakit/test/playwright";
+import type { Locator } from "@playwright/test";
+import { expect } from "@playwright/test";
+import { test } from "#app/test-utils/fixtures.ts";
+import { flushFrames, gotoAndSettle } from "#app/test-utils/preview.ts";
+
+// The sidebar lays out beside the content of main from 80rem.
+test.use({ viewport: { width: 1512, height: 900 } });
+
+// A card hydrates as it comes near the viewport, and a click before then does
+// nothing. Astro removes the ssr attribute of the island once it hydrates.
+async function waitForCardHydration(card: Locator) {
+  await card.scrollIntoViewIfNeeded();
+  await expect(card.locator("astro-island").first()).not.toHaveAttribute("ssr");
+}
+
+async function getTop(locator: Locator) {
+  const box = await locator.boundingBox();
+  if (!box) throw new Error("The element has no box");
+  return box.y;
+}
+
+// A tile can have a height in half pixels, and the page scrolls in whole
+// pixels, so a row that stays in place can move by less than a pixel.
+async function getDistance(locator: Locator, top: number) {
+  return Math.abs((await getTop(locator)) - top);
+}
+
+test("the code sidebar shows the code of each example beside it", async ({
+  page,
+  q,
+}) => {
+  // The jump to the end of the gallery below can take seconds on a busy runner.
+  test.slow();
+  await gotoAndSettle(page, "/react/recipes/navigation/");
+  const card = q.region("Progress Tracking");
+  await waitForCardHydration(card);
+  const top = await getTop(card);
+  const row = query(card);
+  const getCode = row.button("Get code");
+  await getCode.click();
+  await expect(getCode).toHaveAttribute("aria-pressed", "true");
+
+  // The site navigation and the table of contents hide while the code shows.
+  await expect(q.navigation("Site")).not.toBeVisible();
+  await expect(q.navigation("On this page")).not.toBeVisible();
+  await expect(q.button("Toggle navigation")).toHaveAttribute(
+    "aria-expanded",
+    "false",
+  );
+
+  // The card stays at its place on the screen, and its code is beside it in its
+  // row.
+  const tabs = row.tablist("Files");
+  await expect(row.tab("index.tsx")).toHaveAttribute("aria-selected", "true");
+  await expect.poll(() => getDistance(card, top)).toBeLessThanOrEqual(1);
+  const cardBox = await row.heading("Progress Tracking").boundingBox();
+  const tabsBox = await tabs.boundingBox();
+  const rowBox = await card.boundingBox();
+  expect(cardBox).not.toBeNull();
+  expect(tabsBox).not.toBeNull();
+  expect(rowBox).not.toBeNull();
+  if (!cardBox || !tabsBox || !rowBox) return;
+  expect(tabsBox.x).toBeGreaterThan(cardBox.x + cardBox.width);
+  expect(tabsBox.y).toBeGreaterThan(rowBox.y);
+  expect(tabsBox.y + tabsBox.height).toBeLessThan(rowBox.y + rowBox.height);
+
+  // The other rows on the screen get their code, one on each frame, and then
+  // the rows that come near the screen. The jump waits for the rows on the
+  // screen, so a slow runner doesn't render their code and the code at the end
+  // at once.
+  await expect(query(q.region("Top Bar")).tab("index.tsx")).toBeVisible();
+  await expect(
+    query(q.region("Shortcut Hints")).tab("index.tsx"),
+  ).toBeVisible();
+  const lastCard = q.region("Compact Rows");
+  await lastCard.scrollIntoViewIfNeeded();
+  // The jump hydrates the cards at the end of the gallery, and the rows near
+  // them render their code, one on each frame. A busy runner can take over the
+  // default 5 seconds for that work.
+  await expect(query(lastCard).tab("index.tsx")).toBeVisible({
+    timeout: 20_000,
+  });
+
+  // Escape closes the sidebar, and the card is back at its place on the screen.
+  await card.scrollIntoViewIfNeeded();
+  const openTop = await getTop(card);
+  await page.keyboard.press("Escape");
+  await expect(getCode).toHaveAttribute("aria-pressed", "false");
+  await expect(row.tab("index.tsx")).not.toBeVisible();
+  await expect(q.navigation("Site")).toBeVisible();
+  await expect(q.navigation("On this page")).toBeVisible();
+  await expect.poll(() => getDistance(card, openTop)).toBeLessThanOrEqual(1);
+});
+
+test("a card keeps its height and sticks beside its expanded code", async ({
+  page,
+  q,
+}) => {
+  await gotoAndSettle(page, "/react/recipes/code-block/");
+  const card = q.region("File Tabs");
+  await waitForCardHydration(card);
+  const row = query(card);
+  await row.button("Get code").click();
+  // The card is the window of the example, with its bar, in the row.
+  const previewCard = card.locator("[data-preview-card]");
+  const getHeight = async (locator: Locator) =>
+    (await locator.boundingBox())?.height ?? 0;
+  // The code renders after the sidebar opens, and fills the height of the card.
+  await row.button(/^Show all \d+ lines$/).click();
+  await expect(row.button("Show fewer lines")).toBeVisible();
+  const height = await getHeight(previewCard);
+  expect(await getHeight(card)).toBeGreaterThan(height + 200);
+  // All the lines show, so the page scrolls past them, not the code block.
+  const getHiddenCode = () =>
+    row.tabpanel("index.tsx").evaluate((element) => {
+      const scroll = element.querySelector("pre") ?? element;
+      return scroll.scrollHeight - scroll.clientHeight;
+    });
+  await expect.poll(getHiddenCode).toBeLessThanOrEqual(1);
+
+  // The row scrolls up past the header, and the card stays below the header
+  // while the code scrolls past.
+  const header = page.locator(".ui-shell-header");
+  const headerBottom = await header.evaluate(
+    (element) => element.getBoundingClientRect().bottom,
+  );
+  await card.evaluate((element, headerBottom) => {
+    const { top } = element.getBoundingClientRect();
+    window.scrollBy({ top: top - headerBottom + 200, behavior: "instant" });
+  }, headerBottom);
+  await expect
+    .poll(async () => Math.abs((await getTop(previewCard)) - headerBottom))
+    .toBeLessThanOrEqual(1);
+  expect(await getTop(card)).toBeLessThan(headerBottom - 150);
+  expect(await getHeight(previewCard)).toBeCloseTo(height, 0);
+});
+
+// A pointer over the button renders the code of the row in its hidden cell,
+// where it shows 16 lines. The code doesn't render again when the sidebar
+// opens, and still fits the card.
+test("code that renders before the sidebar opens fits a taller card", async ({
+  page,
+  q,
+}) => {
+  // The code that renders on the hover below can take seconds on a busy runner.
+  test.slow();
+  await gotoAndSettle(page, "/react/recipes/navigation/");
+  const card = q.region("Top Bar");
+  await waitForCardHydration(card);
+  const row = query(card);
+  const getCode = row.button("Get code");
+  await getCode.hover();
+  // The cell skips its code, which leaves the accessibility tree, so the text
+  // of the cell shows that the file arrived. The row and the rows near it
+  // render their code, one on each frame, which a busy runner can take over the
+  // default 5 seconds to do.
+  await expect(card.locator("[data-code-cell]")).toContainText("import", {
+    timeout: 20_000,
+  });
+  await getCode.click();
+  await expect(getCode).toHaveAttribute("aria-pressed", "true");
+  // The lines fit once the motion ends. More than 16 show, and they end less
+  // than a line above the end of the card.
+  const lines = row.tabpanel("index.tsx").locator("pre");
+  const getLineHeight = () =>
+    lines.evaluate((element) =>
+      Number.parseFloat(getComputedStyle(element).lineHeight),
+    );
+  const getLineCount = async () => {
+    const box = await lines.boundingBox();
+    return Math.floor((box?.height ?? 0) / (await getLineHeight()));
+  };
+  await expect.poll(getLineCount).toBeGreaterThan(16);
+  const getBottom = async (locator: Locator) => {
+    const box = await locator.boundingBox();
+    if (!box) throw new Error("The element has no box");
+    return box.y + box.height;
+  };
+  const cardBottom = await getBottom(card.locator("[data-preview-card]"));
+  const gap = cardBottom - (await getBottom(lines));
+  expect(gap).toBeGreaterThanOrEqual(0);
+  expect(gap).toBeLessThan(await getLineHeight());
+});
+
+test("the site navigation closes the code sidebar", async ({ page, q }) => {
+  await gotoAndSettle(page, "/react/recipes/navigation/");
+  const card = q.region("Progress Tracking");
+  await waitForCardHydration(card);
+  const getCode = query(card).button("Get code");
+  await getCode.click();
+  await expect(getCode).toHaveAttribute("aria-pressed", "true");
+  await q.button("Toggle navigation").click();
+  await expect(getCode).toHaveAttribute("aria-pressed", "false");
+  await expect(q.navigation("Site")).toBeVisible();
+  await expect(q.button("Toggle navigation")).toHaveAttribute(
+    "aria-expanded",
+    "true",
+  );
+});
+
+test("the code sidebar starts closed on the next page", async ({ page, q }) => {
+  await gotoAndSettle(page, "/react/recipes/navigation/");
+  const card = q.region("Progress Tracking");
+  await waitForCardHydration(card);
+  await query(card).button("Get code").click();
+  await expect(q.navigation("Site")).not.toBeVisible();
+  // The client router loads the next page, where the code is closed and the
+  // site navigation shows. The code opens there too. The link of the header
+  // needs no scroll down the gallery, which would hydrate the cards at its end
+  // and render their code during the navigation.
+  await query(q.navigation("Main")).link("Components").click();
+  await expect(page).toHaveURL(/\/react\/components\//);
+  await expect(q.navigation("Site")).toBeVisible();
+  const nextCard = q
+    .region()
+    .filter({ has: q.button("Get code") })
+    .first();
+  await waitForCardHydration(nextCard);
+  const getCode = query(nextCard).button("Get code");
+  await expect(getCode).toHaveAttribute("aria-pressed", "false");
+  await getCode.click();
+  await expect(getCode).toHaveAttribute("aria-pressed", "true");
+  await expect(q.navigation("Site")).not.toBeVisible();
+});
+
+test("Escape closes a popup of an example and keeps the code sidebar open", async ({
+  page,
+  q,
+}) => {
+  await gotoAndSettle(page, "/react/recipes/breadcrumb/");
+  const card = q.region("Whole-Step Select for Switching Neighbors");
+  await waitForCardHydration(card);
+  const row = query(card);
+  const getCode = row.button("Get code");
+  await getCode.click();
+  await expect(getCode).toHaveAttribute("aria-pressed", "true");
+  // The select of the example handles Escape, so the sidebar doesn't close.
+  await row.combobox("Switch section").click();
+  await expect(q.listbox()).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(q.listbox()).not.toBeVisible();
+  await expect(getCode).toHaveAttribute("aria-pressed", "true");
+  await expect(q.navigation("Site")).not.toBeVisible();
+});
+
+test("the code sidebar moves the focus in the code of a row to the button of that row", async ({
+  page,
+  q,
+}) => {
+  await gotoAndSettle(page, "/react/recipes/navigation/");
+  const card = q.region("Progress Tracking");
+  await waitForCardHydration(card);
+  await query(card).button("Get code").click();
+  // The focus is in the code of the next row, not the row that opened it.
+  const nextRow = query(q.region("Shortcut Hints"));
+  await nextRow.tab("index.tsx").click();
+  await expect(nextRow.tab("index.tsx")).toBeFocused();
+  await page.keyboard.press("Escape");
+  const getCode = nextRow.button("Get code");
+  await expect(getCode).toHaveAttribute("aria-pressed", "false");
+  await expect(getCode).toBeFocused();
+});
+
+test("the close button of the code sidebar closes it", async ({ page, q }) => {
+  await gotoAndSettle(page, "/react/recipes/navigation/");
+  const card = q.region("Progress Tracking");
+  await waitForCardHydration(card);
+  const getCode = query(card).button("Get code");
+  await getCode.click();
+  await expect(getCode).toHaveAttribute("aria-pressed", "true");
+  // The close button of each row only shows where the sidebar covers the page.
+  await q.button("Close code").click();
+  await expect(getCode).toHaveAttribute("aria-pressed", "false");
+  await expect(q.navigation("Site")).toBeVisible();
+});
+
+test("the code of a row covers its card on a phone, with its own close button", async ({
+  page,
+  q,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await gotoAndSettle(page, "/react/recipes/navigation/");
+  const card = q.region("Progress Tracking");
+  await waitForCardHydration(card);
+  const row = query(card);
+  const getCode = row.button("Get code");
+  await getCode.focus();
+  await page.keyboard.press("Enter");
+  await expect(getCode).toHaveAttribute("aria-pressed", "true");
+  // The sidebar covers the card with its button, so the focus moves to the
+  // close button of the code, and a phone has no Escape key.
+  const close = row.button("Close code");
+  await expect(close).toBeFocused();
+  // The covered cards leave the focus order once the motion ends.
+  await expect(getCode).toBeHidden();
+  await page.keyboard.press("Shift+Tab");
+  await expect(page.locator("[data-code-cell] :focus")).toHaveCount(1);
+  await close.click();
+  await expect(getCode).toHaveAttribute("aria-pressed", "false");
+  await expect(getCode).toBeFocused();
+});
+
+test("the focus in a row moves to the button in its place when the width changes", async ({
+  page,
+  q,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await gotoAndSettle(page, "/react/recipes/navigation/");
+  const card = q.region("Progress Tracking");
+  await waitForCardHydration(card);
+  const row = query(card);
+  const getCode = row.button("Get code");
+  await getCode.focus();
+  await page.keyboard.press("Enter");
+  const close = row.button("Close code");
+  await expect(close).toBeFocused();
+  // The sidebar reacts to the width once the motion ends.
+  await expect(getCode).toBeHidden();
+  // From 80rem, the code shows beside the card, and the close button of the row
+  // hides.
+  await page.setViewportSize({ width: 1512, height: 844 });
+  await expect(getCode).toBeFocused();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(close).toBeFocused();
+});
+
+test("a card stays beside the code that covers part of its Get code button", async ({
+  page,
+  q,
+}) => {
+  // Main is a little wider than the code, which covers a part of the button.
+  await page.setViewportSize({ width: 900, height: 900 });
+  await gotoAndSettle(page, "/react/recipes/navigation/");
+  const card = q.region("Progress Tracking");
+  await waitForCardHydration(card);
+  const getCode = query(card).button("Get code");
+  await getCode.focus();
+  await page.keyboard.press("Enter");
+  await expect(getCode).toHaveAttribute("aria-pressed", "true");
+  // The focus would move in the same update that presses the button.
+  await expect(getCode).toBeFocused();
+  // On a phone, the code covers the card. The card shows again when main gets
+  // wider.
+  await page.setViewportSize({ width: 390, height: 900 });
+  await expect(getCode).toBeHidden();
+  await page.setViewportSize({ width: 900, height: 900 });
+  await expect(getCode).toBeVisible();
+});
+
+test("Escape closes the drawer over the code sidebar and keeps the code open", async ({
+  page,
+  q,
+}) => {
+  // Below 48rem, a drawer replaces the site navigation.
+  await page.setViewportSize({ width: 700, height: 900 });
+  await gotoAndSettle(page, "/react/recipes/navigation/");
+  const card = q.region("Progress Tracking");
+  await waitForCardHydration(card);
+  const row = query(card);
+  const getCode = row.button("Get code");
+  await getCode.click();
+  await expect(getCode).toHaveAttribute("aria-pressed", "true");
+  await q.button("Open menu").click();
+  const drawer = q.navigation("Menu");
+  await expect(drawer).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(drawer).not.toBeVisible();
+  // The code sidebar would close in the update of its view transition, which
+  // runs after the next frame captures the page.
+  await flushFrames(page);
+  // The code covers the card, so the code shows with its own close button.
+  await expect(row.button("Close code")).toBeVisible();
+});
+
+test("the code sidebar keeps the row in view in place when the code with the focus is off the screen", async ({
+  page,
+  q,
+}) => {
+  await gotoAndSettle(page, "/react/recipes/navigation/");
+  const card = q.region("Progress Tracking");
+  await waitForCardHydration(card);
+  await query(card).button("Get code").click();
+  // The focus stays in the code of the last row while the page scrolls to a row
+  // far from it and from the row that opened the sidebar.
+  const lastCard = q.region("Compact Rows");
+  const lastRow = query(lastCard);
+  // A row gets its code once it comes near the screen.
+  await lastCard.scrollIntoViewIfNeeded();
+  await lastRow.tab("index.tsx").click();
+  await expect(lastRow.tab("index.tsx")).toBeFocused();
+  const otherCard = q.region("Avatar Links");
+  await otherCard.evaluate((element) => element.scrollIntoView());
+  const top = await getTop(otherCard);
+  await page.keyboard.press("Escape");
+  const getCode = lastRow.button("Get code");
+  await expect(getCode).toHaveAttribute("aria-pressed", "false");
+  await expect(getCode).toBeFocused();
+  await expect.poll(() => getDistance(otherCard, top)).toBeLessThanOrEqual(1);
+});
+
+test("Escape in the frame of an example closes the code sidebar after its popup", async ({
+  page,
+  q,
+}) => {
+  await gotoAndSettle(page, "/react/recipes/combobox-group/");
+  const card = q.region("Combobox Group");
+  await waitForCardHydration(card);
+  const getCode = query(card).button("Get code");
+  await getCode.click();
+  await expect(getCode).toHaveAttribute("aria-pressed", "true");
+  const iframe = page.locator('iframe[title="Combobox Group"]');
+  const preview = query(iframe.contentFrame());
+  // The example handles the Escape that closes its popup.
+  await preview.combobox("Find records").click();
+  await expect(preview.listbox()).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(preview.listbox()).not.toBeVisible();
+  await expect(getCode).toHaveAttribute("aria-pressed", "true");
+  // An Escape that the example doesn't handle reaches the docs page.
+  const frameBox = await iframe.boundingBox();
+  if (!frameBox) throw new Error("The frame has no box");
+  await iframe.click({ position: { x: 8, y: frameBox.height - 8 } });
+  await page.keyboard.press("Escape");
+  await expect(getCode).toHaveAttribute("aria-pressed", "false");
+});
+
+test("the code sidebar fits in main beside the theme panel", async ({
+  page,
+  q,
+}) => {
+  // The theme panel makes main narrower than the code sidebar.
+  await page.setViewportSize({ width: 1100, height: 900 });
+  await gotoAndSettle(page, "/react/recipes/navigation/");
+  await q.button("Theme", { exact: true }).click();
+  await expect(q.radiogroup("Mode")).toBeVisible();
+  const card = q.region("Progress Tracking");
+  await waitForCardHydration(card);
+  const row = query(card);
+  await row.button("Get code").click();
+  const copy = row.button("Copy index.tsx");
+  await expect(copy).toBeVisible();
+  const mainBox = await page.locator("main").boundingBox();
+  const copyBox = await copy.boundingBox();
+  expect(mainBox).not.toBeNull();
+  expect(copyBox).not.toBeNull();
+  if (!mainBox || !copyBox) return;
+  expect(copyBox.x + copyBox.width).toBeLessThanOrEqual(
+    mainBox.x + mainBox.width,
+  );
+});
+
+test("preview frames keep their width during the motion in a browser without document.activeViewTransition", async ({
+  page,
+  q,
+}) => {
+  // Browsers such as Safari 18 run the motion without this property.
+  await page.addInitScript(() => {
+    Reflect.deleteProperty(Document.prototype, "activeViewTransition");
+  });
+  await gotoAndSettle(page, "/react/recipes/navigation/");
+  const card = q.region("Top Bar");
+  await waitForCardHydration(card);
+  const html = card.locator("iframe").contentFrame().locator("html");
+  const getFrameWidth = () => html.evaluate((element) => element.clientWidth);
+  const tileWidth = await getFrameWidth();
+  // The page in the frame lays out at the width of the frame. No state tells
+  // when the view transition of the motion runs, so the page samples the width
+  // on each frame that animates its pictures, until they end.
+  const widthsInMotion = page.evaluate(() => {
+    const iframe = document.querySelector<HTMLIFrameElement>(
+      'iframe[title="Top Bar"]',
+    );
+    // WebKit keeps the finished animations of the pictures in the list.
+    const isMoving = () =>
+      document.getAnimations().some((animation) => {
+        if (animation.playState !== "running") return false;
+        if (!(animation.effect instanceof KeyframeEffect)) return false;
+        const pseudo = animation.effect.pseudoElement ?? "";
+        return pseudo.startsWith("::view-transition");
+      });
+    return new Promise<number[]>((resolve) => {
+      const widths: number[] = [];
+      const start = performance.now();
+      const sample = () => {
+        if (isMoving()) {
+          widths.push(
+            iframe?.contentDocument?.documentElement.clientWidth ?? 0,
+          );
+        } else if (widths.length || performance.now() - start > 10_000) {
+          resolve(widths);
+          return;
+        }
+        requestAnimationFrame(sample);
+      };
+      requestAnimationFrame(sample);
+    });
+  });
+  await query(card).button("Get code").click();
+  const widths = await widthsInMotion;
+  expect(widths.length).toBeGreaterThan(0);
+  expect(new Set(widths)).toEqual(new Set([tileWidth]));
+  // The frame takes its new width once the motion ends.
+  await expect.poll(getFrameWidth).not.toBe(tileWidth);
+});

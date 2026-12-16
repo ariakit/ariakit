@@ -14,6 +14,7 @@
    sandbox pages. */
 @import "./base.css";
 @import "./gallery.css";
+@import "./code-sidebar.css";
 
 /* Whether main is wide enough for the wide gutter: from the 3xl container size
    of its shell. Main computes it from the count of sizes that the shell
