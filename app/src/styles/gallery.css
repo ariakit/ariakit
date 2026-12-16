@@ -359,9 +359,9 @@
 /* -------------------------------------------------------------------------- */
 
 /* The column count of the gallery grid and of its tile map follows the width
-   of main, which container queries on the shell read: the shell, less the
-   table of contents (16rem) from 72rem, and less the open site navigation
-   (16rem) from 48rem. C columns need C tiles of 28rem and C lines of 1px. A
+   of main, which the counts below compute from the width of the shell: the
+   shell, less the table of contents (16rem) from 72rem, and less the open site
+   navigation (16rem) from 48rem. C columns need C tiles of 28rem and C lines of 1px. A
    size container on the gallery would be simpler, but the shell lays out its
    nested grids again for each frame of a sidebar fold around a size
    container, which stalls the layout in Chrome for seconds.

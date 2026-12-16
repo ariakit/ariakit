@@ -328,9 +328,10 @@
 
 /* Whether a bar reaches each container size, for the ui-shell-* variants. A
    change of a value that a style query names restyles every element in the
-   element where it changes, in WebKit and in Chrome. So each bar has its own
-   values, and each size has its own, and a crossing restyles only the bars
-   where a size that a page uses changes. The main of a shell directly inside
+   element where it changes in WebKit, and each element in it that uses a
+   style query in Chrome. So each bar has its own values, and each size has
+   its own, and a crossing restyles only the bars where a size that a page
+   uses changes. The main of a shell directly inside
    a shell sets the sizes that the `$show` of its headers names, for the same
    reason. */
 @property --shell-at-3xs {
@@ -2003,9 +2004,9 @@
     --shell-breakpoint: var(--shell-nest-breakpoint);
   }
 
-  /* Only the bars publish the sizes, for the variants in their content. A
-     value that a style query names restyles all of the part where it changes,
-     which for main would be most of the page. */
+  /* Only the bars publish the sizes, for the variants in their content. In
+     WebKit, a value that a style query names restyles all of the part where
+     it changes, which for main would be most of the page. */
   &:where(.ui-shell-bar) {
     --shell-at-3xs: clamp(0, var(--shell-breakpoint), 1);
     --shell-at-2xs: clamp(0, var(--shell-breakpoint) - 1, 1);
