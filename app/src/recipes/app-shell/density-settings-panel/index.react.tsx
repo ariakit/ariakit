@@ -78,7 +78,7 @@ export default function Example() {
         <ShellHeader $blur $p={2}>
           <ShellStart>
             <Button
-              className="@max-3xl/shell:hidden"
+              className="ui-shell-max-3xl:hidden"
               aria-label="Toggle navigation"
               aria-expanded={navigationOpen}
               aria-controls={navigationId}
@@ -106,7 +106,7 @@ export default function Example() {
               aria-label="Main"
               $p="none"
               bar
-              className="@max-4xl/shell:hidden"
+              className="ui-shell-max-4xl:hidden"
             >
               {topLinks.map((link, index) => (
                 <NavLink

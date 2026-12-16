@@ -54,7 +54,38 @@
   initial-value: 552px;
 }
 
+/* Whether the page shell reaches 80rem, the 7xl container size, where the
+   content of main lays out beside the column. The page shell is inside the
+   shell of the theme panel, so it isn't a size container, and a query of the
+   shell would measure the outer shell, with the theme panel. Main counts the
+   container sizes that its shell reaches, without the open theme panel.
+
+   No style query reads the value. When a value that a style query of main
+   names changes, Chrome styles again each element in main that uses a style
+   query, such as about 760 elements of the examples on the tabs page, and
+   WebKit styles all of main again. The theme panel moves the page shell
+   across 80rem in windows at least 1280px and less than 1600px wide. So the
+   script copies the value to the data-code-wide attribute of main before the
+   sidebar opens, and again when main changes its width while the sidebar is
+   open. The rules below select the attribute, which styles again only the
+   elements that they name. See preview-code-sidebar.react.ts. */
+@property --code-wide {
+  syntax: "<integer>";
+  inherits: false;
+  initial-value: 0;
+}
+
+/* The content of main from that size on, such as the close button of a row,
+   which hides where the code shows beside the card. */
+@custom-variant code-wide {
+  [data-code-wide] & {
+    @slot;
+  }
+}
+
 [data-code-sidebar] {
+  --code-wide: clamp(0, var(--shell-breakpoint) - 12, 1);
+
   & > :is([data-code-rail], .ui-shell-main-intro, .ui-shell-main-body),
   & [data-code-gallery] .preview-grid > section {
     --code-col: 0px;
@@ -76,15 +107,13 @@
    column. The body keeps the end of its grid for the column, so its text
    moves away from it, and the gallery still spans the column. Below this
    width, the sidebar covers the page. */
-@container shell (width >= 80rem) {
-  [data-code-sidebar] {
-    & > .ui-shell-main-intro {
-      padding-inline-end: var(--code-col);
-    }
+[data-code-sidebar][data-code-wide] {
+  & > .ui-shell-main-intro {
+    padding-inline-end: var(--code-col);
+  }
 
-    & > .ui-shell-main-body {
-      --shell-content-end-space: var(--code-col);
-    }
+  & > .ui-shell-main-body {
+    --shell-content-end-space: var(--code-col);
   }
 }
 
@@ -115,10 +144,8 @@
   }
 }
 
-@container shell (width < 80rem) {
-  [data-code-sidebar][data-code-open] > [data-code-rail] {
-    @apply shadow-xl;
-  }
+[data-code-sidebar][data-code-open]:not([data-code-wide]) > [data-code-rail] {
+  @apply shadow-xl;
 }
 
 /* -------------------------------------------------------------------------- */

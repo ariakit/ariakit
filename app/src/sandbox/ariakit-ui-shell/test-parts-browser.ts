@@ -25,8 +25,11 @@ async function narrowPartsShell(page: Page, q: Query) {
 
 /**
  * Closes a sidebar column and reports what paints at its center, in line with a
- * bar of the same shell, halfway through the fold. The width transition pauses
- * when it starts so CI load cannot skip the frames in which they overlap.
+ * bar of the same shell, halfway through the fold. The transitions of the
+ * column pause when the fold starts so CI load cannot skip the frames in which
+ * they overlap. Its visibility and the display of its panel change when their
+ * own transitions end, one fold later, so they pause with its width. Otherwise,
+ * a slow runner can hide the column before the hit test.
  */
 async function getFoldPaint(
   column: Locator,
@@ -34,41 +37,45 @@ async function getFoldPaint(
   close: () => Promise<unknown>,
 ) {
   await using folding = await column.evaluateHandle((node) => {
-    const started = new Promise<Animation>((resolve, reject) => {
+    const started = new Promise<{
+      width: Animation;
+      transitions: Animation[];
+    }>((resolve, reject) => {
       node.addEventListener("transitionrun", function onTransition(event) {
         if (event.target !== node) return;
         if (!("propertyName" in event)) return;
         if (event.propertyName !== "width") return;
         node.removeEventListener("transitionrun", onTransition);
-        const animation = node
+        const transitions = node
           .getAnimations()
-          .find(
-            (animation) =>
-              "transitionProperty" in animation &&
-              animation.transitionProperty === "width",
-          );
-        if (!animation) {
+          .filter((animation) => "transitionProperty" in animation);
+        const width = transitions.find(
+          (animation) =>
+            "transitionProperty" in animation &&
+            animation.transitionProperty === "width",
+        );
+        if (!width) {
           reject(new Error("Missing width transition"));
           return;
         }
-        animation.pause();
-        resolve(animation);
+        for (const transition of transitions) {
+          transition.pause();
+        }
+        resolve({ width, transitions });
       });
     });
     return { started };
   });
   await close();
-  await using animation = await folding.evaluateHandle(
-    ({ started }) => started,
-  );
+  await using fold = await folding.evaluateHandle(({ started }) => started);
   return await column.evaluate(
-    (node, { animation, barSelector }) => {
+    (node, { fold: { width, transitions }, barSelector }) => {
       const bar = node.parentElement?.querySelector(barSelector);
       if (!bar) throw new Error("Missing bar");
-      const duration = Number(animation.effect?.getTiming().duration);
+      const duration = Number(width.effect?.getTiming().duration);
       if (!duration) throw new Error("Missing fold duration");
       try {
-        animation.currentTime = duration / 2;
+        width.currentTime = duration / 2;
         // The column reaches the sticky bars only once the page scrolls.
         window.scrollTo({ top: 300, behavior: "instant" });
         const columnBox = node.getBoundingClientRect();
@@ -89,10 +96,12 @@ async function getFoldPaint(
           onTop: getOnTop(),
         };
       } finally {
-        animation.finish();
+        for (const transition of transitions) {
+          transition.finish();
+        }
       }
     },
-    { animation, barSelector },
+    { fold, barSelector },
   );
 }
 

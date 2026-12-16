@@ -18,6 +18,7 @@ import {
   ShellHeader,
   ShellMain,
   ShellMainBody,
+  ShellMainHeader,
   ShellSidebar,
   ShellSidebarBody,
   ShellStart,
@@ -80,6 +81,7 @@ function SidebarItems({ label, links }: SidebarItemsProps) {
 export function PageScenario({ controls }: { controls: ReactNode }) {
   const [maxWidth, setMaxWidth] = useState(true);
   const [numberWidth, setNumberWidth] = useState(false);
+  const [narrowWidth, setNarrowWidth] = useState(false);
   const [nested, setNested] = useState(true);
   const [appSidebar, setAppSidebar] = useState(false);
   const [startOpen, setStartOpen] = useState(true);
@@ -88,6 +90,8 @@ export function PageScenario({ controls }: { controls: ReactNode }) {
   const [innerHeader, setInnerHeader] = useState(false);
   const [innerMaxWidth, setInnerMaxWidth] = useState(false);
   const [thirdLevel, setThirdLevel] = useState(false);
+  const [centerThird, setCenterThird] = useState(false);
+  const [mainHeaders, setMainHeaders] = useState(false);
   const [longParts, setLongParts] = useState(false);
   const [stackCenter, setStackCenter] = useState(false);
   const [areaNav, setAreaNav] = useState(false);
@@ -95,6 +99,10 @@ export function PageScenario({ controls }: { controls: ReactNode }) {
   const [noHeaderSpace, setNoHeaderSpace] = useState(false);
   const [barPadding, setBarPadding] = useState(false);
   const [longFooterEnd, setLongFooterEnd] = useState(false);
+  // 320 quarters of the shell's 14px text are 1120px. The narrow box with the
+  // app sidebar leaves less than 48rem of the box beside the sidebar, while the
+  // inner shell is wider than that.
+  const boxWidth = narrowWidth ? "56rem" : numberWidth ? 320 : "80rem";
   // A custom padding on the outer header and the inner shell's header.
   const headerPadding = barPadding ? "16px" : undefined;
   const options = (
@@ -105,6 +113,11 @@ export function PageScenario({ controls }: { controls: ReactNode }) {
         label="Number max width"
         checked={numberWidth}
         onChange={setNumberWidth}
+      />
+      <Checkbox
+        label="Narrow max width"
+        checked={narrowWidth}
+        onChange={setNarrowWidth}
       />
       <Checkbox label="Nested shell" checked={nested} onChange={setNested} />
       <Checkbox
@@ -137,6 +150,16 @@ export function PageScenario({ controls }: { controls: ReactNode }) {
         label="Third level"
         checked={thirdLevel}
         onChange={setThirdLevel}
+      />
+      <Checkbox
+        label="Centered third level"
+        checked={centerThird}
+        onChange={setCenterThird}
+      />
+      <Checkbox
+        label="Main headers"
+        checked={mainHeaders}
+        onChange={setMainHeaders}
       />
       <Checkbox
         label="Long parts"
@@ -187,19 +210,40 @@ export function PageScenario({ controls }: { controls: ReactNode }) {
       </ShellFull>
     </ShellMainBody>
   );
+  // Static main headers that swap at 48rem, and one that shows from 28rem. Each
+  // one shows and hides by its own `$show`, also in a nested shell.
+  const headers = mainHeaders && (
+    <>
+      <ShellMainHeader $sticky={false} $show="3xl">
+        <div>Wide main header</div>
+      </ShellMainHeader>
+      <ShellMainHeader $sticky={false} $show="max-3xl">
+        <div>Narrow main header</div>
+      </ShellMainHeader>
+      <ShellMainHeader $sticky={false} $show="md">
+        <div>Medium main header</div>
+      </ShellMainHeader>
+    </>
+  );
   const main = thirdLevel ? (
     // A shell directly inside the inner shell, which takes its box from the
     // inner shell's width.
-    <Shell>
+    <Shell $center={centerThird ? "outer" : undefined}>
       <ShellSidebar landmark="nav" aria-label="Third sidebar" $show $width="xs">
         <ShellSidebarBody>
           <SidebarItems label="Third items" links={["Overview"]} />
         </ShellSidebarBody>
       </ShellSidebar>
-      <ShellMain>{body}</ShellMain>
+      <ShellMain>
+        {headers}
+        {body}
+      </ShellMain>
     </Shell>
   ) : (
-    <ShellMain>{body}</ShellMain>
+    <ShellMain>
+      {headers}
+      {body}
+    </ShellMain>
   );
   const page = nested ? (
     <Shell $maxWidth={innerMaxWidth ? "36rem" : undefined}>
@@ -243,11 +287,13 @@ export function PageScenario({ controls }: { controls: ReactNode }) {
       </ShellSidebar>
     </Shell>
   ) : (
-    <ShellMain>{body}</ShellMain>
+    <ShellMain>
+      {headers}
+      {body}
+    </ShellMain>
   );
   return (
-    // 320 quarters of the shell's 14px text are 1120px.
-    <Shell $maxWidth={maxWidth ? (numberWidth ? 320 : "80rem") : undefined}>
+    <Shell $maxWidth={maxWidth ? boxWidth : undefined}>
       <ShellHeader
         $stackCenter={stackCenter}
         $px={headerPadding}

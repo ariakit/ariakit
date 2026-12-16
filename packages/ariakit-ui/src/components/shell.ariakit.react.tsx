@@ -41,7 +41,12 @@ export interface ShellProps
  * sidebars and main of a directly nested shell in a centered box, while the
  * bars keep the full width and line up their content areas with the box. A
  * nested shell with `$center="outer"` keeps its content on the center of the
- * outer shell, also when it's in a panel inside the outer `ShellMain`.
+ * outer shell, also when it's in a panel inside the outer `ShellMain`. A
+ * directly nested shell isn't a size container, so an outer sidebar fold
+ * doesn't restyle it on each frame. Its parts take its size from the outer
+ * shell without the outer sidebars that show. Inside it, `@3xl/shell:` classes
+ * measure the outer shell, so use `ui-shell-3xl:` and `ui-shell-max-3xl:` in
+ * its header and footer.
  * @example
  * <Shell>
  *   <ShellHeader>
@@ -237,14 +242,18 @@ export interface ShellMainProps
  * `$p` sets a shared gutter. Use a CSS length for responsive padding, such as
  * `$p="var(--page-gutter)"` with
  * `className="[--page-gutter:1rem] @3xl/shell:[--page-gutter:2rem]"`. The query
- * uses the nearest shell width. A part's own `$p` overrides this value. `$py`
- * sets the space above the intro, or above the body without an intro, and below
- * the body. By default, a body without an intro uses its gutter on both edges.
- * With an intro, the intro uses its own `$py`, and by default the body ends
- * with the space above the intro. `$py="none"` removes the space. `$maxWidth`
- * sets the shared content width limit. Use a number or CSS length to align
- * columns across text sizes. Percentages depend on each part's width and can
- * misalign wider headers or intros. Parts can override `$maxWidth`.
+ * uses the nearest shell that is a size container. In a directly nested shell,
+ * read `--shell-breakpoint`, the count of container sizes that the shell
+ * reaches, such as
+ * `[--page-gutter:calc(1rem*(1+clamp(0,var(--shell-breakpoint)-8,1)))]`. A
+ * part's own `$p` overrides this value. `$py` sets the space above the intro,
+ * or above the body without an intro, and below the body. By default, a body
+ * without an intro uses its gutter on both edges. With an intro, the intro uses
+ * its own `$py`, and by default the body ends with the space above the intro.
+ * `$py="none"` removes the space. `$maxWidth` sets the shared content width
+ * limit. Use a number or CSS length to align columns across text sizes.
+ * Percentages depend on each part's width and can misalign wider headers or
+ * intros. Parts can override `$maxWidth`.
  *
  * `$size` sets the text size of main and a 42em column, so line length stays
  * the same at every size. `Prose` follows it, and bars and sidebars keep the
@@ -533,7 +542,8 @@ function getSidebarPanelRender(landmark: ShellSidebarProps["landmark"]) {
  * `false` hides it. A control button must report `open` with `aria-expanded`.
  * Match its visibility to the sidebar: `@max-3xl/shell:hidden` by default,
  * `@3xl/shell:hidden` for `$show="max-3xl"`, or always visible for
- * `$show={true}`.
+ * `$show={true}`. For a sidebar of a directly nested shell, use
+ * `ui-shell-max-3xl:hidden` and `ui-shell-3xl:hidden` in its header or footer.
  * @example
  * import { useState } from "react";
  *

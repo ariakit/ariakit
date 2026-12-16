@@ -116,6 +116,8 @@ export function prepareCodeRows(row: HTMLElement) {
   if (getViewTransitionEnd()) return;
   const main = getMain(row);
   if (!main) return;
+  // The hidden code lays out as it shows once the sidebar opens.
+  syncWide(main);
   const rows = getRows(main);
   const index = rows.indexOf(row);
   if (index < 0) return;
@@ -225,6 +227,17 @@ export function setCodeSidebarReady() {
 
 function getMain(element: Element) {
   return element.closest<HTMLElement>("[data-code-sidebar]");
+}
+
+/**
+ * Copies whether the page shell has room for the content of main beside the
+ * sidebar, which code-sidebar.css computes on main, to the attribute that its
+ * rules select. A style query of the value would style the examples again on
+ * each toggle of the theme panel that changes it. See code-sidebar.css.
+ */
+function syncWide(main: HTMLElement) {
+  const wide = getComputedStyle(main).getPropertyValue("--code-wide").trim();
+  main.toggleAttribute("data-code-wide", wide === "1");
 }
 
 /** Returns the rows of the gallery in main, which have a cell for code. */
@@ -912,11 +925,17 @@ function listen(
     },
     { rootMargin: "100% 0px" },
   );
+  // The theme panel can change the room of the page shell during the motion,
+  // before the observer below starts, so this one copies it from the start.
+  const wideObserver = new ResizeObserver(() => syncWide(main));
+  wideObserver.observe(main);
   // Where the code covers the cards, they leave the focus order once the motion
   // ends, and again after main changes its width. A card shows again to be
   // measured, before the next frame. See code-sidebar.css.
   const cover = () => {
     const focused = document.activeElement;
+    // The measure below doesn't depend on the order of the two observers.
+    syncWide(main);
     main.removeAttribute("data-code-cover");
     if (isCardCovered(opener)) {
       main.setAttribute("data-code-cover", "");
@@ -945,6 +964,7 @@ function listen(
     controller.abort();
     navigationObserver.disconnect();
     nearObserver.disconnect();
+    wideObserver.disconnect();
     resizeObserver.disconnect();
     clearQueue();
   };
@@ -1037,6 +1057,9 @@ export function openCodeSidebar(row: HTMLElement) {
   if (!target) return;
   const { main } = target;
   const top = row.getBoundingClientRect().top;
+  // The measure above styled the page, so this read doesn't. A read in the
+  // update of the motion would style the page there once more.
+  syncWide(main);
   const navigation = document.getElementById(APP_NAVIGATION_ID);
   const navigationOpen = !!target.navigation;
   const toc = document.getElementById(APP_TOC_ID);

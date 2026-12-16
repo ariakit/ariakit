@@ -598,7 +598,7 @@ export const PreviewCardCodePanel = memo(function PreviewCardCodePanel({
           <Button
             aria-hidden
             tabIndex={-1}
-            className="invisible @min-[80rem]/shell:hidden"
+            className="invisible code-wide:hidden"
           >
             <ButtonSlot>
               <XIcon />

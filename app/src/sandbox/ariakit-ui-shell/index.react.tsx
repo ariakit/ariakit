@@ -504,7 +504,7 @@ function DashboardScenario() {
           </ShellCenter>
           <ShellEnd>
             <Button
-              className="@max-3xl/shell:hidden"
+              className="ui-shell-max-3xl:hidden"
               aria-label="Toggle details"
               aria-expanded={detailsOpen}
               aria-controls={detailsId}

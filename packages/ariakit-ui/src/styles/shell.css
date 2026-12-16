@@ -296,13 +296,289 @@
   initial-value: 0px;
 }
 
-/* A shell with `$center="outer"` directly inside a shell counts the container
-   sizes that the outer shell reaches, like a part does. It reads the count on
-   the same element, so the count doesn't inherit. */
+/* A shell directly inside a shell counts the container sizes that the outer
+   shell reaches, like a part does, to measure itself and, with
+   `$center="outer"`, to center its content. It reads the count on the same
+   element, so the count doesn't inherit. */
 @property --shell-parent-breakpoint {
   syntax: "<integer>";
   inherits: false;
   initial-value: 0;
+}
+
+/* A shell directly inside a shell isn't a size container. While a sidebar of
+   the outer shell folds, its width changes on each frame, and WebKit restyles
+   every element in a size container whose size changes. It measures the outer
+   shell instead and leaves out the outer sidebars that are open, so its size
+   changes once for each toggle, not on each frame. */
+@property --shell-nest-width {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
+
+/* The count of container sizes that a shell directly inside a shell reaches.
+   Its parts read it, and they and its content grids can read its width. Both
+   stop below them, like the other shell state. */
+@property --shell-nest-breakpoint {
+  syntax: "<integer>";
+  inherits: true;
+  initial-value: 0;
+}
+
+/* Whether a bar reaches each container size, for the ui-shell-* variants. A
+   change of a value that a style query names restyles every element in the
+   element where it changes in WebKit, and each element in it that uses a
+   style query in Chrome. So each bar has its own values, and each size has
+   its own, and a crossing restyles only the bars where a size that a page
+   uses changes. The main of a shell directly inside
+   a shell sets the sizes that the `$show` of its headers names, for the same
+   reason. */
+@property --shell-at-3xs {
+  syntax: "<integer>";
+  inherits: false;
+  initial-value: 0;
+}
+
+@property --shell-at-2xs {
+  syntax: "<integer>";
+  inherits: false;
+  initial-value: 0;
+}
+
+@property --shell-at-xs {
+  syntax: "<integer>";
+  inherits: false;
+  initial-value: 0;
+}
+
+@property --shell-at-sm {
+  syntax: "<integer>";
+  inherits: false;
+  initial-value: 0;
+}
+
+@property --shell-at-md {
+  syntax: "<integer>";
+  inherits: false;
+  initial-value: 0;
+}
+
+@property --shell-at-lg {
+  syntax: "<integer>";
+  inherits: false;
+  initial-value: 0;
+}
+
+@property --shell-at-xl {
+  syntax: "<integer>";
+  inherits: false;
+  initial-value: 0;
+}
+
+@property --shell-at-2xl {
+  syntax: "<integer>";
+  inherits: false;
+  initial-value: 0;
+}
+
+@property --shell-at-3xl {
+  syntax: "<integer>";
+  inherits: false;
+  initial-value: 0;
+}
+
+@property --shell-at-4xl {
+  syntax: "<integer>";
+  inherits: false;
+  initial-value: 0;
+}
+
+@property --shell-at-5xl {
+  syntax: "<integer>";
+  inherits: false;
+  initial-value: 0;
+}
+
+@property --shell-at-6xl {
+  syntax: "<integer>";
+  inherits: false;
+  initial-value: 0;
+}
+
+@property --shell-at-7xl {
+  syntax: "<integer>";
+  inherits: false;
+  initial-value: 0;
+}
+
+/* The fit of the slot of a sidebar, on its column, where its panel reads it
+   with a style query in a shell directly inside a shell. */
+@property --shell-sidebar-fit {
+  syntax: "<integer>";
+  inherits: false;
+  initial-value: 1;
+}
+
+/* The size variants of a shell, for the content of its header and footer:
+   `ui-shell-3xl:` from the 3xl container size on, `ui-shell-max-3xl:` below
+   it. They read the nearest bar, which counts the sizes that its shell
+   reaches, so they also work in a shell directly inside a shell, which isn't a
+   size container. Other parts read --shell-breakpoint in math instead. */
+@custom-variant ui-shell-3xs {
+  @container shell-bar style(--shell-at-3xs: 1) {
+    @slot;
+  }
+}
+
+@custom-variant ui-shell-max-3xs {
+  @container shell-bar style(--shell-at-3xs: 0) {
+    @slot;
+  }
+}
+
+@custom-variant ui-shell-2xs {
+  @container shell-bar style(--shell-at-2xs: 1) {
+    @slot;
+  }
+}
+
+@custom-variant ui-shell-max-2xs {
+  @container shell-bar style(--shell-at-2xs: 0) {
+    @slot;
+  }
+}
+
+@custom-variant ui-shell-xs {
+  @container shell-bar style(--shell-at-xs: 1) {
+    @slot;
+  }
+}
+
+@custom-variant ui-shell-max-xs {
+  @container shell-bar style(--shell-at-xs: 0) {
+    @slot;
+  }
+}
+
+@custom-variant ui-shell-sm {
+  @container shell-bar style(--shell-at-sm: 1) {
+    @slot;
+  }
+}
+
+@custom-variant ui-shell-max-sm {
+  @container shell-bar style(--shell-at-sm: 0) {
+    @slot;
+  }
+}
+
+@custom-variant ui-shell-md {
+  @container shell-bar style(--shell-at-md: 1) {
+    @slot;
+  }
+}
+
+@custom-variant ui-shell-max-md {
+  @container shell-bar style(--shell-at-md: 0) {
+    @slot;
+  }
+}
+
+@custom-variant ui-shell-lg {
+  @container shell-bar style(--shell-at-lg: 1) {
+    @slot;
+  }
+}
+
+@custom-variant ui-shell-max-lg {
+  @container shell-bar style(--shell-at-lg: 0) {
+    @slot;
+  }
+}
+
+@custom-variant ui-shell-xl {
+  @container shell-bar style(--shell-at-xl: 1) {
+    @slot;
+  }
+}
+
+@custom-variant ui-shell-max-xl {
+  @container shell-bar style(--shell-at-xl: 0) {
+    @slot;
+  }
+}
+
+@custom-variant ui-shell-2xl {
+  @container shell-bar style(--shell-at-2xl: 1) {
+    @slot;
+  }
+}
+
+@custom-variant ui-shell-max-2xl {
+  @container shell-bar style(--shell-at-2xl: 0) {
+    @slot;
+  }
+}
+
+@custom-variant ui-shell-3xl {
+  @container shell-bar style(--shell-at-3xl: 1) {
+    @slot;
+  }
+}
+
+@custom-variant ui-shell-max-3xl {
+  @container shell-bar style(--shell-at-3xl: 0) {
+    @slot;
+  }
+}
+
+@custom-variant ui-shell-4xl {
+  @container shell-bar style(--shell-at-4xl: 1) {
+    @slot;
+  }
+}
+
+@custom-variant ui-shell-max-4xl {
+  @container shell-bar style(--shell-at-4xl: 0) {
+    @slot;
+  }
+}
+
+@custom-variant ui-shell-5xl {
+  @container shell-bar style(--shell-at-5xl: 1) {
+    @slot;
+  }
+}
+
+@custom-variant ui-shell-max-5xl {
+  @container shell-bar style(--shell-at-5xl: 0) {
+    @slot;
+  }
+}
+
+@custom-variant ui-shell-6xl {
+  @container shell-bar style(--shell-at-6xl: 1) {
+    @slot;
+  }
+}
+
+@custom-variant ui-shell-max-6xl {
+  @container shell-bar style(--shell-at-6xl: 0) {
+    @slot;
+  }
+}
+
+@custom-variant ui-shell-7xl {
+  @container shell-bar style(--shell-at-7xl: 1) {
+    @slot;
+  }
+}
+
+@custom-variant ui-shell-max-7xl {
+  @container shell-bar style(--shell-at-7xl: 0) {
+    @slot;
+  }
 }
 
 /* The same space in content grids and bars, which animate it like their own
@@ -616,16 +892,57 @@
       --shell-intro-free-2: initial;
       --shell-outer-start: initial;
       --shell-outer-end: initial;
+      /* Only the bars read it, and it changes when an outer sidebar opens or
+         closes. */
+      --shell-page-space-length: initial;
+    }
+
+    /* A shell directly inside this one still gets the values that its
+       measure reads. */
+    & > :where(:not(.ui-shell-slot-state, .ui-shell-center-outer, .ui-shell)),
+    & > :where(.ui-shell-slot-state) > :where(:not(.ui-shell-content-grid)),
+    & > :where(.ui-shell-slot-state) > :where(.ui-shell-content-grid) > * {
       --shell-parent-start-1-open: initial;
       --shell-parent-start-2-open: initial;
       --shell-parent-end-1-open: initial;
       --shell-parent-end-2-open: initial;
+      --shell-parent-start-1-width: initial;
+      --shell-parent-start-2-width: initial;
+      --shell-parent-end-1-width: initial;
+      --shell-parent-end-2-width: initial;
+      --shell-parent-start-1-show-from: initial;
+      --shell-parent-start-1-show-below: initial;
+      --shell-parent-start-2-show-from: initial;
+      --shell-parent-start-2-show-below: initial;
+      --shell-parent-end-1-show-from: initial;
+      --shell-parent-end-1-show-below: initial;
+      --shell-parent-end-2-show-from: initial;
+      --shell-parent-end-2-show-below: initial;
+      --shell-host-start-1-open: initial;
+      --shell-host-start-2-open: initial;
+      --shell-host-end-1-open: initial;
+      --shell-host-end-2-open: initial;
+      --shell-host-start-1-width: initial;
+      --shell-host-start-2-width: initial;
+      --shell-host-end-1-width: initial;
+      --shell-host-end-2-width: initial;
+      --shell-host-start-1-show-from: initial;
+      --shell-host-start-1-show-below: initial;
+      --shell-host-start-2-show-from: initial;
+      --shell-host-start-2-show-below: initial;
+      --shell-host-end-1-show-from: initial;
+      --shell-host-end-1-show-below: initial;
+      --shell-host-end-2-show-from: initial;
+      --shell-host-end-2-show-below: initial;
+      --shell-nest-breakpoint: initial;
+      --shell-nest-width: initial;
     }
   }
 
-  /* A shell directly inside this one with `$center="outer"` gets the state
+  /* A shell with `$center="outer"` directly inside this one gets the state
      like a part does, under names that its own state doesn't replace. The
-     stop rule above lets that shell through, and it computes the space. */
+     stop rule above lets that shell through. It computes the space of the
+     open sidebars to center its content. */
   &:has(> .ui-shell-center-outer) {
     --shell-parent-start-1-open: var(--shell-start-1-open);
     --shell-parent-start-2-open: var(--shell-start-2-open);
@@ -643,6 +960,31 @@
     --shell-parent-end-1-show-below: var(--shell-end-1-show-below);
     --shell-parent-end-2-show-from: var(--shell-end-2-show-from);
     --shell-parent-end-2-show-below: var(--shell-end-2-show-below);
+  }
+
+  /* A shell directly inside this one measures itself from the same state,
+     under other names: a shell directly inside a shell replaces the names
+     above for its own `$center="outer"` shell, and would measure itself less
+     its own sidebars. For the same reason, only a shell that isn't directly
+     inside a shell passes these on, and a third level measures the second
+     level. */
+  &:not(.ui-shell > *):has(> .ui-shell) {
+    --shell-host-start-1-open: var(--shell-start-1-open);
+    --shell-host-start-2-open: var(--shell-start-2-open);
+    --shell-host-end-1-open: var(--shell-end-1-open);
+    --shell-host-end-2-open: var(--shell-end-2-open);
+    --shell-host-start-1-width: var(--shell-start-1-width);
+    --shell-host-start-2-width: var(--shell-start-2-width);
+    --shell-host-end-1-width: var(--shell-end-1-width);
+    --shell-host-end-2-width: var(--shell-end-2-width);
+    --shell-host-start-1-show-from: var(--shell-start-1-show-from);
+    --shell-host-start-1-show-below: var(--shell-start-1-show-below);
+    --shell-host-start-2-show-from: var(--shell-start-2-show-from);
+    --shell-host-start-2-show-below: var(--shell-start-2-show-below);
+    --shell-host-end-1-show-from: var(--shell-end-1-show-from);
+    --shell-host-end-1-show-below: var(--shell-end-1-show-below);
+    --shell-host-end-2-show-from: var(--shell-end-2-show-from);
+    --shell-host-end-2-show-below: var(--shell-end-2-show-below);
   }
 
   /* Every :has() here styles the shell itself. With a :has() before a
@@ -1316,50 +1658,11 @@
   }
 
   /* Directly inside a shell, the outer shell passes its state on, and this
-     shell applies the `$show` of the outer sidebars like a part does: its
-     container queries measure the outer shell. Keep the sums in one value: a
-     value per sidebar wouldn't stop at the parts. */
+     shell applies the `$show` of the outer sidebars like a part does, with
+     the count of the outer shell that every shell directly inside a shell
+     takes. Keep the sums in one value: a value per sidebar wouldn't stop at
+     the parts. */
   .ui-shell > & {
-    --shell-parent-breakpoint: 0;
-    @variant @3xs/shell {
-      --shell-parent-breakpoint: 1;
-    }
-    @variant @2xs/shell {
-      --shell-parent-breakpoint: 2;
-    }
-    @variant @xs/shell {
-      --shell-parent-breakpoint: 3;
-    }
-    @variant @sm/shell {
-      --shell-parent-breakpoint: 4;
-    }
-    @variant @md/shell {
-      --shell-parent-breakpoint: 5;
-    }
-    @variant @lg/shell {
-      --shell-parent-breakpoint: 6;
-    }
-    @variant @xl/shell {
-      --shell-parent-breakpoint: 7;
-    }
-    @variant @2xl/shell {
-      --shell-parent-breakpoint: 8;
-    }
-    @variant @3xl/shell {
-      --shell-parent-breakpoint: 9;
-    }
-    @variant @4xl/shell {
-      --shell-parent-breakpoint: 10;
-    }
-    @variant @5xl/shell {
-      --shell-parent-breakpoint: 11;
-    }
-    @variant @6xl/shell {
-      --shell-parent-breakpoint: 12;
-    }
-    @variant @7xl/shell {
-      --shell-parent-breakpoint: 13;
-    }
     --shell-outer-start: calc(
       var(--shell-parent-start-1-width, 0px) * var(--shell-parent-start-1-open, 0) *
         clamp(
@@ -1474,27 +1777,30 @@
   --shell-gutter: round(calc(var(--shell-header-step) * 3), 1px);
   /* In a shell inside a shell with `$maxWidth`, the page space puts main and
      the parts inside the box. The edge is the smallest space for the content
-     past the page space, and the safe area counts from the screen edge. */
+     past the page space, and the safe area counts from the screen edge. A
+     percentage resolves against the shell in the padding but against the
+     content box in the tracks, and only the edge doesn't cancel it, so the
+     edge reads the page space as a length. */
   --shell-bar-start-space: calc(
     var(--shell-start-total) + var(--shell-page-space)
   );
   --shell-bar-end-space: calc(var(--shell-end-total) + var(--shell-page-space));
   --shell-bar-edge-start: max(
     var(--ak-frame-padding),
-    calc(env(safe-area-inset-left) - var(--shell-page-space))
+    calc(env(safe-area-inset-left) - var(--shell-page-space-length))
   );
   --shell-bar-edge-end: max(
     var(--ak-frame-padding),
-    calc(env(safe-area-inset-right) - var(--shell-page-space))
+    calc(env(safe-area-inset-right) - var(--shell-page-space-length))
   );
   @variant rtl {
     --shell-bar-edge-start: max(
       var(--ak-frame-padding),
-      calc(env(safe-area-inset-right) - var(--shell-page-space))
+      calc(env(safe-area-inset-right) - var(--shell-page-space-length))
     );
     --shell-bar-edge-end: max(
       var(--ak-frame-padding),
-      calc(env(safe-area-inset-left) - var(--shell-page-space))
+      calc(env(safe-area-inset-left) - var(--shell-page-space-length))
     );
   }
   --shell-bar-padding-start: calc(
@@ -1690,6 +1996,32 @@
   @variant @7xl/shell {
     --shell-breakpoint: 13;
   }
+
+  /* A shell directly inside a shell isn't a size container, so the queries
+     above measure the outer shell. Its parts take the count of their shell,
+     which leaves out the outer sidebars. */
+  .ui-shell > .ui-shell > & {
+    --shell-breakpoint: var(--shell-nest-breakpoint);
+  }
+
+  /* Only the bars publish the sizes, for the variants in their content. In
+     WebKit, a value that a style query names restyles all of the part where
+     it changes, which for main would be most of the page. */
+  &:where(.ui-shell-bar) {
+    --shell-at-3xs: clamp(0, var(--shell-breakpoint), 1);
+    --shell-at-2xs: clamp(0, var(--shell-breakpoint) - 1, 1);
+    --shell-at-xs: clamp(0, var(--shell-breakpoint) - 2, 1);
+    --shell-at-sm: clamp(0, var(--shell-breakpoint) - 3, 1);
+    --shell-at-md: clamp(0, var(--shell-breakpoint) - 4, 1);
+    --shell-at-lg: clamp(0, var(--shell-breakpoint) - 5, 1);
+    --shell-at-xl: clamp(0, var(--shell-breakpoint) - 6, 1);
+    --shell-at-2xl: clamp(0, var(--shell-breakpoint) - 7, 1);
+    --shell-at-3xl: clamp(0, var(--shell-breakpoint) - 8, 1);
+    --shell-at-4xl: clamp(0, var(--shell-breakpoint) - 9, 1);
+    --shell-at-5xl: clamp(0, var(--shell-breakpoint) - 10, 1);
+    --shell-at-6xl: clamp(0, var(--shell-breakpoint) - 11, 1);
+    --shell-at-7xl: clamp(0, var(--shell-breakpoint) - 12, 1);
+  }
 }
 
 @utility ui-shell {
@@ -1708,9 +2040,10 @@
      `$maxWidth`. They are zero otherwise. */
   grid-template-columns: [page-start] var(--shell-page-track) [shell-start start-1-start] auto [start-1-end start-2-start] auto [start-2-end main-start] minmax(0, 1fr) [main-end end-1-start] auto [end-1-end end-2-start] auto [end-2-end shell-end] var(--shell-page-track) [page-end];
   /* The tracks resolve against this shell's width. The page space stays
-     unresolved until a bar reads it, so its container units measure this
-     shell, not the shell around it. */
+     unresolved until a bar reads it, so its percentages resolve at each bar
+     against the width of this shell, which the bars span. */
   --shell-page-space: 0px;
+  --shell-page-space-length: 0px;
   grid-template-rows: [shell-start header-start] auto [header-end main-start main-header-start] auto [main-header-end intro-start] auto [intro-end body-start] minmax(0, 1fr) [body-end footer-start] auto [footer-end shell-end];
   --shell-start-1-width: 0px;
   --shell-start-2-width: 0px;
@@ -1799,7 +2132,8 @@
 
   .ui-shell .ui-shell--paged > & {
     --shell-page-track: max(0px, calc((100% - var(--shell-max-width-b)) / 2));
-    --shell-page-space: max(0px, calc((100cqi - var(--shell-max-width-b)) / 2));
+    --shell-page-space: max(0px, calc((100% - var(--shell-max-width-b)) / 2));
+    --shell-page-space-length: max(0px, calc((var(--shell-nest-width) - var(--shell-max-width-b)) / 2));
   }
 
   .ui-shell-main--sized-main & {
@@ -1809,7 +2143,8 @@
 
   .ui-shell--paged > &:not(.ui-shell .ui-shell *) {
     --shell-page-track: max(0px, calc((100% - var(--shell-max-width-a)) / 2));
-    --shell-page-space: max(0px, calc((100cqi - var(--shell-max-width-a)) / 2));
+    --shell-page-space: max(0px, calc((100% - var(--shell-max-width-a)) / 2));
+    --shell-page-space-length: max(0px, calc((var(--shell-nest-width) - var(--shell-max-width-a)) / 2));
   }
 
   .ui-shell > & {
@@ -1820,6 +2155,88 @@
     --shell-motion: inherit;
     --shell-ease: inherit;
     --shell-main-max-width: inherit;
+
+    /* This shell keeps its name for style queries but isn't a size container.
+       Its width follows the folds of the outer sidebars on each frame, and
+       WebKit restyles every element in a size container whose size changes.
+       It measures the outer shell, which a fold doesn't resize, and leaves
+       out the outer sidebars that are open and show: the width that it has
+       when the folds end. */
+    container-type: normal;
+    --shell-parent-breakpoint: 0;
+    @variant @3xs/shell {
+      --shell-parent-breakpoint: 1;
+    }
+    @variant @2xs/shell {
+      --shell-parent-breakpoint: 2;
+    }
+    @variant @xs/shell {
+      --shell-parent-breakpoint: 3;
+    }
+    @variant @sm/shell {
+      --shell-parent-breakpoint: 4;
+    }
+    @variant @md/shell {
+      --shell-parent-breakpoint: 5;
+    }
+    @variant @lg/shell {
+      --shell-parent-breakpoint: 6;
+    }
+    @variant @xl/shell {
+      --shell-parent-breakpoint: 7;
+    }
+    @variant @2xl/shell {
+      --shell-parent-breakpoint: 8;
+    }
+    @variant @3xl/shell {
+      --shell-parent-breakpoint: 9;
+    }
+    @variant @4xl/shell {
+      --shell-parent-breakpoint: 10;
+    }
+    @variant @5xl/shell {
+      --shell-parent-breakpoint: 11;
+    }
+    @variant @6xl/shell {
+      --shell-parent-breakpoint: 12;
+    }
+    @variant @7xl/shell {
+      --shell-parent-breakpoint: 13;
+    }
+    --shell-nest-width: calc(
+      100cqi -
+        (
+          var(--shell-host-start-1-width, 0px) * var(--shell-host-start-1-open, 0) *
+          clamp(0, var(--shell-parent-breakpoint) - var(--shell-host-start-1-show-from, 0) + 1, 1) *
+          clamp(0, var(--shell-host-start-1-show-below, 14) - var(--shell-parent-breakpoint), 1) +
+          var(--shell-host-start-2-width, 0px) * var(--shell-host-start-2-open, 0) *
+          clamp(0, var(--shell-parent-breakpoint) - var(--shell-host-start-2-show-from, 0) + 1, 1) *
+          clamp(0, var(--shell-host-start-2-show-below, 14) - var(--shell-parent-breakpoint), 1) +
+          var(--shell-host-end-1-width, 0px) * var(--shell-host-end-1-open, 0) *
+          clamp(0, var(--shell-parent-breakpoint) - var(--shell-host-end-1-show-from, 0) + 1, 1) *
+          clamp(0, var(--shell-host-end-1-show-below, 14) - var(--shell-parent-breakpoint), 1) +
+          var(--shell-host-end-2-width, 0px) * var(--shell-host-end-2-open, 0) *
+          clamp(0, var(--shell-parent-breakpoint) - var(--shell-host-end-2-show-from, 0) + 1, 1) *
+          clamp(0, var(--shell-host-end-2-show-below, 14) - var(--shell-parent-breakpoint), 1)
+        )
+    );
+    /* sign() turns each size test into a number, like the count of the
+       container queries of a part: 1 from the size on, 0 below it. */
+    --shell-nest-breakpoint: calc(
+      clamp(0, sign(var(--shell-nest-width) - var(--container-3xs)) + 1, 1) +
+      clamp(0, sign(var(--shell-nest-width) - var(--container-2xs)) + 1, 1) +
+      clamp(0, sign(var(--shell-nest-width) - var(--container-xs)) + 1, 1) +
+      clamp(0, sign(var(--shell-nest-width) - var(--container-sm)) + 1, 1) +
+      clamp(0, sign(var(--shell-nest-width) - var(--container-md)) + 1, 1) +
+      clamp(0, sign(var(--shell-nest-width) - var(--container-lg)) + 1, 1) +
+      clamp(0, sign(var(--shell-nest-width) - var(--container-xl)) + 1, 1) +
+      clamp(0, sign(var(--shell-nest-width) - var(--container-2xl)) + 1, 1) +
+      clamp(0, sign(var(--shell-nest-width) - var(--container-3xl)) + 1, 1) +
+      clamp(0, sign(var(--shell-nest-width) - var(--container-4xl)) + 1, 1) +
+      clamp(0, sign(var(--shell-nest-width) - var(--container-5xl)) + 1, 1) +
+      clamp(0, sign(var(--shell-nest-width) - var(--container-6xl)) + 1, 1) +
+      clamp(0, sign(var(--shell-nest-width) - var(--container-7xl)) + 1, 1)
+    );
   }
 
   &:where(.ui-shell--size-auto) {
@@ -1889,6 +2306,8 @@
 
 @utility ui-shell-header {
   @apply @container/shell-header;
+  /* Each bar is a style container for the ui-shell-* variants. */
+  container-name: shell-header shell-bar;
   grid-row: header;
   box-sizing: border-box;
   min-height: calc(var(--shell-header-height) + var(--shell-facing-border, 0px));
@@ -2277,6 +2696,7 @@
   /* The footer ends the sidebar columns, pushing sticky sidebar bodies up
      without a fixed footer height. */
   @apply @container/shell-footer;
+  container-name: shell-footer shell-bar;
   grid-row: footer;
   box-sizing: border-box;
   min-height: calc(var(--shell-footer-height) + var(--shell-facing-border, 0px));
@@ -2650,7 +3070,7 @@
     }
   }
 
-  &:where(.ui-shell-sidebar--show-3xs) {
+  &:where(.ui-shell-sidebar--show-3xs):where(:not(.ui-shell > .ui-shell > *)) {
     @variant @max-3xs/shell {
       &.ui-shell-sidebar {
         width: 0;
@@ -2665,7 +3085,7 @@
     }
   }
 
-  &:where(.ui-shell-sidebar--show-2xs) {
+  &:where(.ui-shell-sidebar--show-2xs):where(:not(.ui-shell > .ui-shell > *)) {
     @variant @max-2xs/shell {
       &.ui-shell-sidebar {
         width: 0;
@@ -2680,7 +3100,7 @@
     }
   }
 
-  &:where(.ui-shell-sidebar--show-xs) {
+  &:where(.ui-shell-sidebar--show-xs):where(:not(.ui-shell > .ui-shell > *)) {
     @variant @max-xs/shell {
       &.ui-shell-sidebar {
         width: 0;
@@ -2695,7 +3115,7 @@
     }
   }
 
-  &:where(.ui-shell-sidebar--show-sm) {
+  &:where(.ui-shell-sidebar--show-sm):where(:not(.ui-shell > .ui-shell > *)) {
     @variant @max-sm/shell {
       &.ui-shell-sidebar {
         width: 0;
@@ -2710,7 +3130,7 @@
     }
   }
 
-  &:where(.ui-shell-sidebar--show-md) {
+  &:where(.ui-shell-sidebar--show-md):where(:not(.ui-shell > .ui-shell > *)) {
     @variant @max-md/shell {
       &.ui-shell-sidebar {
         width: 0;
@@ -2725,7 +3145,7 @@
     }
   }
 
-  &:where(.ui-shell-sidebar--show-lg) {
+  &:where(.ui-shell-sidebar--show-lg):where(:not(.ui-shell > .ui-shell > *)) {
     @variant @max-lg/shell {
       &.ui-shell-sidebar {
         width: 0;
@@ -2740,7 +3160,7 @@
     }
   }
 
-  &:where(.ui-shell-sidebar--show-xl) {
+  &:where(.ui-shell-sidebar--show-xl):where(:not(.ui-shell > .ui-shell > *)) {
     @variant @max-xl/shell {
       &.ui-shell-sidebar {
         width: 0;
@@ -2755,7 +3175,7 @@
     }
   }
 
-  &:where(.ui-shell-sidebar--show-2xl) {
+  &:where(.ui-shell-sidebar--show-2xl):where(:not(.ui-shell > .ui-shell > *)) {
     @variant @max-2xl/shell {
       &.ui-shell-sidebar {
         width: 0;
@@ -2770,7 +3190,7 @@
     }
   }
 
-  &:where(.ui-shell-sidebar--show-3xl) {
+  &:where(.ui-shell-sidebar--show-3xl):where(:not(.ui-shell > .ui-shell > *)) {
     @variant @max-3xl/shell {
       &.ui-shell-sidebar {
         width: 0;
@@ -2785,7 +3205,7 @@
     }
   }
 
-  &:where(.ui-shell-sidebar--show-4xl) {
+  &:where(.ui-shell-sidebar--show-4xl):where(:not(.ui-shell > .ui-shell > *)) {
     @variant @max-4xl/shell {
       &.ui-shell-sidebar {
         width: 0;
@@ -2800,7 +3220,7 @@
     }
   }
 
-  &:where(.ui-shell-sidebar--show-5xl) {
+  &:where(.ui-shell-sidebar--show-5xl):where(:not(.ui-shell > .ui-shell > *)) {
     @variant @max-5xl/shell {
       &.ui-shell-sidebar {
         width: 0;
@@ -2815,7 +3235,7 @@
     }
   }
 
-  &:where(.ui-shell-sidebar--show-6xl) {
+  &:where(.ui-shell-sidebar--show-6xl):where(:not(.ui-shell > .ui-shell > *)) {
     @variant @max-6xl/shell {
       &.ui-shell-sidebar {
         width: 0;
@@ -2830,7 +3250,7 @@
     }
   }
 
-  &:where(.ui-shell-sidebar--show-7xl) {
+  &:where(.ui-shell-sidebar--show-7xl):where(:not(.ui-shell > .ui-shell > *)) {
     @variant @max-7xl/shell {
       &.ui-shell-sidebar {
         width: 0;
@@ -2845,7 +3265,7 @@
     }
   }
 
-  &:where(.ui-shell-sidebar--show-max-3xs) {
+  &:where(.ui-shell-sidebar--show-max-3xs):where(:not(.ui-shell > .ui-shell > *)) {
     @variant @3xs/shell {
       &.ui-shell-sidebar {
         width: 0;
@@ -2860,7 +3280,7 @@
     }
   }
 
-  &:where(.ui-shell-sidebar--show-max-2xs) {
+  &:where(.ui-shell-sidebar--show-max-2xs):where(:not(.ui-shell > .ui-shell > *)) {
     @variant @2xs/shell {
       &.ui-shell-sidebar {
         width: 0;
@@ -2875,7 +3295,7 @@
     }
   }
 
-  &:where(.ui-shell-sidebar--show-max-xs) {
+  &:where(.ui-shell-sidebar--show-max-xs):where(:not(.ui-shell > .ui-shell > *)) {
     @variant @xs/shell {
       &.ui-shell-sidebar {
         width: 0;
@@ -2890,7 +3310,7 @@
     }
   }
 
-  &:where(.ui-shell-sidebar--show-max-sm) {
+  &:where(.ui-shell-sidebar--show-max-sm):where(:not(.ui-shell > .ui-shell > *)) {
     @variant @sm/shell {
       &.ui-shell-sidebar {
         width: 0;
@@ -2905,7 +3325,7 @@
     }
   }
 
-  &:where(.ui-shell-sidebar--show-max-md) {
+  &:where(.ui-shell-sidebar--show-max-md):where(:not(.ui-shell > .ui-shell > *)) {
     @variant @md/shell {
       &.ui-shell-sidebar {
         width: 0;
@@ -2920,7 +3340,7 @@
     }
   }
 
-  &:where(.ui-shell-sidebar--show-max-lg) {
+  &:where(.ui-shell-sidebar--show-max-lg):where(:not(.ui-shell > .ui-shell > *)) {
     @variant @lg/shell {
       &.ui-shell-sidebar {
         width: 0;
@@ -2935,7 +3355,7 @@
     }
   }
 
-  &:where(.ui-shell-sidebar--show-max-xl) {
+  &:where(.ui-shell-sidebar--show-max-xl):where(:not(.ui-shell > .ui-shell > *)) {
     @variant @xl/shell {
       &.ui-shell-sidebar {
         width: 0;
@@ -2950,7 +3370,7 @@
     }
   }
 
-  &:where(.ui-shell-sidebar--show-max-2xl) {
+  &:where(.ui-shell-sidebar--show-max-2xl):where(:not(.ui-shell > .ui-shell > *)) {
     @variant @2xl/shell {
       &.ui-shell-sidebar {
         width: 0;
@@ -2965,7 +3385,7 @@
     }
   }
 
-  &:where(.ui-shell-sidebar--show-max-3xl) {
+  &:where(.ui-shell-sidebar--show-max-3xl):where(:not(.ui-shell > .ui-shell > *)) {
     @variant @3xl/shell {
       &.ui-shell-sidebar {
         width: 0;
@@ -2980,7 +3400,7 @@
     }
   }
 
-  &:where(.ui-shell-sidebar--show-max-4xl) {
+  &:where(.ui-shell-sidebar--show-max-4xl):where(:not(.ui-shell > .ui-shell > *)) {
     @variant @4xl/shell {
       &.ui-shell-sidebar {
         width: 0;
@@ -2995,7 +3415,7 @@
     }
   }
 
-  &:where(.ui-shell-sidebar--show-max-5xl) {
+  &:where(.ui-shell-sidebar--show-max-5xl):where(:not(.ui-shell > .ui-shell > *)) {
     @variant @5xl/shell {
       &.ui-shell-sidebar {
         width: 0;
@@ -3010,7 +3430,7 @@
     }
   }
 
-  &:where(.ui-shell-sidebar--show-max-6xl) {
+  &:where(.ui-shell-sidebar--show-max-6xl):where(:not(.ui-shell > .ui-shell > *)) {
     @variant @6xl/shell {
       &.ui-shell-sidebar {
         width: 0;
@@ -3025,7 +3445,7 @@
     }
   }
 
-  &:where(.ui-shell-sidebar--show-max-7xl) {
+  &:where(.ui-shell-sidebar--show-max-7xl):where(:not(.ui-shell > .ui-shell > *)) {
     @variant @7xl/shell {
       &.ui-shell-sidebar {
         width: 0;
@@ -3036,6 +3456,43 @@
 
       & > .ui-shell-sidebar-panel {
         display: var(--shell-panel-display);
+      }
+    }
+  }
+
+  /* In a shell directly inside a shell, `$show` folds the column by the fit of
+     its slot, which the column computes from the count of its shell. Its panel
+     reads the fit of the column, which changes only when the sidebar shows or
+     hides, so a crossing restyles only this sidebar. The panel hides at once,
+     not after the fold. These rules have the specificity of the column's own
+     width, so a closed state still folds the column.
+     Firefox styles a page once before the outer shell has a size, so the fit
+     waits for that size and shows the column until then, like the size
+     queries of a shell. Otherwise the column would fold in on load. */
+  @container shell (width >= 0px) {
+    &:where(.ui-shell > .ui-shell > .ui-shell-sidebar--side-start:not(.ui-shell-sidebar--side-start ~ *)) {
+      --shell-sidebar-fit: var(--shell-start-1-fit);
+    }
+
+    &:where(.ui-shell > .ui-shell > .ui-shell-sidebar--side-start ~ .ui-shell-sidebar--side-start) {
+      --shell-sidebar-fit: var(--shell-start-2-fit);
+    }
+
+    &:where(.ui-shell > .ui-shell > .ui-shell-sidebar--side-end:not(.ui-shell-sidebar--side-end ~ *)) {
+      --shell-sidebar-fit: var(--shell-end-1-fit);
+    }
+
+    &:where(.ui-shell > .ui-shell > .ui-shell-sidebar--side-end ~ .ui-shell-sidebar--side-end) {
+      --shell-sidebar-fit: var(--shell-end-2-fit);
+    }
+  }
+
+  &:where(.ui-shell > .ui-shell > *) {
+    width: calc(var(--shell-slot-width) * var(--shell-sidebar-fit));
+
+    & > .ui-shell-sidebar-panel {
+      @container style(--shell-sidebar-fit: 0) {
+        display: none;
       }
     }
   }
@@ -3312,6 +3769,93 @@
     --shell-main-end-2-open: calc(var(--shell-end-2-open) * var(--shell-end-2-fit));
   }
 
+  /* A shell directly inside a shell isn't a size container, so its main
+     headers read here whether they show. Main counts only the container sizes
+     that the `$show` of a header names, from the count of its shell, so
+     headers with different sizes show and hide apart. A static header
+     publishes nothing on the shell. A size changes only when the headers that
+     name it show or hide, so a sidebar fold doesn't restyle all of main in
+     WebKit. */
+  .ui-shell > .ui-shell > & {
+    &:has(
+        > :is(.ui-shell-main-header--show-3xs, .ui-shell-main-header--show-max-3xs)
+      ) {
+      --shell-at-3xs: clamp(0, var(--shell-breakpoint), 1);
+    }
+
+    &:has(
+        > :is(.ui-shell-main-header--show-2xs, .ui-shell-main-header--show-max-2xs)
+      ) {
+      --shell-at-2xs: clamp(0, var(--shell-breakpoint) - 1, 1);
+    }
+
+    &:has(
+        > :is(.ui-shell-main-header--show-xs, .ui-shell-main-header--show-max-xs)
+      ) {
+      --shell-at-xs: clamp(0, var(--shell-breakpoint) - 2, 1);
+    }
+
+    &:has(
+        > :is(.ui-shell-main-header--show-sm, .ui-shell-main-header--show-max-sm)
+      ) {
+      --shell-at-sm: clamp(0, var(--shell-breakpoint) - 3, 1);
+    }
+
+    &:has(
+        > :is(.ui-shell-main-header--show-md, .ui-shell-main-header--show-max-md)
+      ) {
+      --shell-at-md: clamp(0, var(--shell-breakpoint) - 4, 1);
+    }
+
+    &:has(
+        > :is(.ui-shell-main-header--show-lg, .ui-shell-main-header--show-max-lg)
+      ) {
+      --shell-at-lg: clamp(0, var(--shell-breakpoint) - 5, 1);
+    }
+
+    &:has(
+        > :is(.ui-shell-main-header--show-xl, .ui-shell-main-header--show-max-xl)
+      ) {
+      --shell-at-xl: clamp(0, var(--shell-breakpoint) - 6, 1);
+    }
+
+    &:has(
+        > :is(.ui-shell-main-header--show-2xl, .ui-shell-main-header--show-max-2xl)
+      ) {
+      --shell-at-2xl: clamp(0, var(--shell-breakpoint) - 7, 1);
+    }
+
+    &:has(
+        > :is(.ui-shell-main-header--show-3xl, .ui-shell-main-header--show-max-3xl)
+      ) {
+      --shell-at-3xl: clamp(0, var(--shell-breakpoint) - 8, 1);
+    }
+
+    &:has(
+        > :is(.ui-shell-main-header--show-4xl, .ui-shell-main-header--show-max-4xl)
+      ) {
+      --shell-at-4xl: clamp(0, var(--shell-breakpoint) - 9, 1);
+    }
+
+    &:has(
+        > :is(.ui-shell-main-header--show-5xl, .ui-shell-main-header--show-max-5xl)
+      ) {
+      --shell-at-5xl: clamp(0, var(--shell-breakpoint) - 10, 1);
+    }
+
+    &:has(
+        > :is(.ui-shell-main-header--show-6xl, .ui-shell-main-header--show-max-6xl)
+      ) {
+      --shell-at-6xl: clamp(0, var(--shell-breakpoint) - 11, 1);
+    }
+
+    &:has(
+        > :is(.ui-shell-main-header--show-7xl, .ui-shell-main-header--show-max-7xl)
+      ) {
+      --shell-at-7xl: clamp(0, var(--shell-breakpoint) - 12, 1);
+    }
+  }
+
   .ui-shell .ui-shell:not(.ui-shell .ui-shell .ui-shell) > & {
     --shell-below-b: calc(var(--shell-top) + var(--shell-head) + var(--shell-main-head));
   }
@@ -3581,6 +4125,433 @@
   &:where(.ui-shell-main-header--border-inherit) {
     .ui-shell:has(> .ui-shell-main > &.ui-shell-main-header--sticky) {
       --shell-main-header-border: var(--border-width,0px);
+    }
+  }
+
+  /* `$show` hides the header by the size of its shell. The doubled class
+     outranks the display of the content grid. */
+  &:where(.ui-shell-main-header--show-3xs):where(:not(.ui-shell > .ui-shell > .ui-shell-main > *)) {
+    @variant @max-3xs/shell {
+      &.ui-shell-main-header {
+        display: none;
+      }
+    }
+  }
+
+  &:where(.ui-shell-main-header--show-2xs):where(:not(.ui-shell > .ui-shell > .ui-shell-main > *)) {
+    @variant @max-2xs/shell {
+      &.ui-shell-main-header {
+        display: none;
+      }
+    }
+  }
+
+  &:where(.ui-shell-main-header--show-xs):where(:not(.ui-shell > .ui-shell > .ui-shell-main > *)) {
+    @variant @max-xs/shell {
+      &.ui-shell-main-header {
+        display: none;
+      }
+    }
+  }
+
+  &:where(.ui-shell-main-header--show-sm):where(:not(.ui-shell > .ui-shell > .ui-shell-main > *)) {
+    @variant @max-sm/shell {
+      &.ui-shell-main-header {
+        display: none;
+      }
+    }
+  }
+
+  &:where(.ui-shell-main-header--show-md):where(:not(.ui-shell > .ui-shell > .ui-shell-main > *)) {
+    @variant @max-md/shell {
+      &.ui-shell-main-header {
+        display: none;
+      }
+    }
+  }
+
+  &:where(.ui-shell-main-header--show-lg):where(:not(.ui-shell > .ui-shell > .ui-shell-main > *)) {
+    @variant @max-lg/shell {
+      &.ui-shell-main-header {
+        display: none;
+      }
+    }
+  }
+
+  &:where(.ui-shell-main-header--show-xl):where(:not(.ui-shell > .ui-shell > .ui-shell-main > *)) {
+    @variant @max-xl/shell {
+      &.ui-shell-main-header {
+        display: none;
+      }
+    }
+  }
+
+  &:where(.ui-shell-main-header--show-2xl):where(:not(.ui-shell > .ui-shell > .ui-shell-main > *)) {
+    @variant @max-2xl/shell {
+      &.ui-shell-main-header {
+        display: none;
+      }
+    }
+  }
+
+  &:where(.ui-shell-main-header--show-3xl):where(:not(.ui-shell > .ui-shell > .ui-shell-main > *)) {
+    @variant @max-3xl/shell {
+      &.ui-shell-main-header {
+        display: none;
+      }
+    }
+  }
+
+  &:where(.ui-shell-main-header--show-4xl):where(:not(.ui-shell > .ui-shell > .ui-shell-main > *)) {
+    @variant @max-4xl/shell {
+      &.ui-shell-main-header {
+        display: none;
+      }
+    }
+  }
+
+  &:where(.ui-shell-main-header--show-5xl):where(:not(.ui-shell > .ui-shell > .ui-shell-main > *)) {
+    @variant @max-5xl/shell {
+      &.ui-shell-main-header {
+        display: none;
+      }
+    }
+  }
+
+  &:where(.ui-shell-main-header--show-6xl):where(:not(.ui-shell > .ui-shell > .ui-shell-main > *)) {
+    @variant @max-6xl/shell {
+      &.ui-shell-main-header {
+        display: none;
+      }
+    }
+  }
+
+  &:where(.ui-shell-main-header--show-7xl):where(:not(.ui-shell > .ui-shell > .ui-shell-main > *)) {
+    @variant @max-7xl/shell {
+      &.ui-shell-main-header {
+        display: none;
+      }
+    }
+  }
+
+  &:where(.ui-shell-main-header--show-max-3xs):where(:not(.ui-shell > .ui-shell > .ui-shell-main > *)) {
+    @variant @3xs/shell {
+      &.ui-shell-main-header {
+        display: none;
+      }
+    }
+  }
+
+  &:where(.ui-shell-main-header--show-max-2xs):where(:not(.ui-shell > .ui-shell > .ui-shell-main > *)) {
+    @variant @2xs/shell {
+      &.ui-shell-main-header {
+        display: none;
+      }
+    }
+  }
+
+  &:where(.ui-shell-main-header--show-max-xs):where(:not(.ui-shell > .ui-shell > .ui-shell-main > *)) {
+    @variant @xs/shell {
+      &.ui-shell-main-header {
+        display: none;
+      }
+    }
+  }
+
+  &:where(.ui-shell-main-header--show-max-sm):where(:not(.ui-shell > .ui-shell > .ui-shell-main > *)) {
+    @variant @sm/shell {
+      &.ui-shell-main-header {
+        display: none;
+      }
+    }
+  }
+
+  &:where(.ui-shell-main-header--show-max-md):where(:not(.ui-shell > .ui-shell > .ui-shell-main > *)) {
+    @variant @md/shell {
+      &.ui-shell-main-header {
+        display: none;
+      }
+    }
+  }
+
+  &:where(.ui-shell-main-header--show-max-lg):where(:not(.ui-shell > .ui-shell > .ui-shell-main > *)) {
+    @variant @lg/shell {
+      &.ui-shell-main-header {
+        display: none;
+      }
+    }
+  }
+
+  &:where(.ui-shell-main-header--show-max-xl):where(:not(.ui-shell > .ui-shell > .ui-shell-main > *)) {
+    @variant @xl/shell {
+      &.ui-shell-main-header {
+        display: none;
+      }
+    }
+  }
+
+  &:where(.ui-shell-main-header--show-max-2xl):where(:not(.ui-shell > .ui-shell > .ui-shell-main > *)) {
+    @variant @2xl/shell {
+      &.ui-shell-main-header {
+        display: none;
+      }
+    }
+  }
+
+  &:where(.ui-shell-main-header--show-max-3xl):where(:not(.ui-shell > .ui-shell > .ui-shell-main > *)) {
+    @variant @3xl/shell {
+      &.ui-shell-main-header {
+        display: none;
+      }
+    }
+  }
+
+  &:where(.ui-shell-main-header--show-max-4xl):where(:not(.ui-shell > .ui-shell > .ui-shell-main > *)) {
+    @variant @4xl/shell {
+      &.ui-shell-main-header {
+        display: none;
+      }
+    }
+  }
+
+  &:where(.ui-shell-main-header--show-max-5xl):where(:not(.ui-shell > .ui-shell > .ui-shell-main > *)) {
+    @variant @5xl/shell {
+      &.ui-shell-main-header {
+        display: none;
+      }
+    }
+  }
+
+  &:where(.ui-shell-main-header--show-max-6xl):where(:not(.ui-shell > .ui-shell > .ui-shell-main > *)) {
+    @variant @6xl/shell {
+      &.ui-shell-main-header {
+        display: none;
+      }
+    }
+  }
+
+  &:where(.ui-shell-main-header--show-max-7xl):where(:not(.ui-shell > .ui-shell > .ui-shell-main > *)) {
+    @variant @7xl/shell {
+      &.ui-shell-main-header {
+        display: none;
+      }
+    }
+  }
+
+  /* In a shell directly inside a shell, which isn't a size container, each
+     header reads on main the container size that its own `$show` names. Like
+     the fit of a sidebar, it waits for the size of the outer shell, so the
+     header shows before the first layout, like the size queries of a
+     top-level shell. */
+  &:where(.ui-shell > .ui-shell > .ui-shell-main > *) {
+    @container shell (width >= 0px) {
+      &:where(.ui-shell-main-header--show-3xs) {
+        @container style(--shell-at-3xs: 0) {
+          &.ui-shell-main-header {
+            display: none;
+          }
+        }
+      }
+
+      &:where(.ui-shell-main-header--show-2xs) {
+        @container style(--shell-at-2xs: 0) {
+          &.ui-shell-main-header {
+            display: none;
+          }
+        }
+      }
+
+      &:where(.ui-shell-main-header--show-xs) {
+        @container style(--shell-at-xs: 0) {
+          &.ui-shell-main-header {
+            display: none;
+          }
+        }
+      }
+
+      &:where(.ui-shell-main-header--show-sm) {
+        @container style(--shell-at-sm: 0) {
+          &.ui-shell-main-header {
+            display: none;
+          }
+        }
+      }
+
+      &:where(.ui-shell-main-header--show-md) {
+        @container style(--shell-at-md: 0) {
+          &.ui-shell-main-header {
+            display: none;
+          }
+        }
+      }
+
+      &:where(.ui-shell-main-header--show-lg) {
+        @container style(--shell-at-lg: 0) {
+          &.ui-shell-main-header {
+            display: none;
+          }
+        }
+      }
+
+      &:where(.ui-shell-main-header--show-xl) {
+        @container style(--shell-at-xl: 0) {
+          &.ui-shell-main-header {
+            display: none;
+          }
+        }
+      }
+
+      &:where(.ui-shell-main-header--show-2xl) {
+        @container style(--shell-at-2xl: 0) {
+          &.ui-shell-main-header {
+            display: none;
+          }
+        }
+      }
+
+      &:where(.ui-shell-main-header--show-3xl) {
+        @container style(--shell-at-3xl: 0) {
+          &.ui-shell-main-header {
+            display: none;
+          }
+        }
+      }
+
+      &:where(.ui-shell-main-header--show-4xl) {
+        @container style(--shell-at-4xl: 0) {
+          &.ui-shell-main-header {
+            display: none;
+          }
+        }
+      }
+
+      &:where(.ui-shell-main-header--show-5xl) {
+        @container style(--shell-at-5xl: 0) {
+          &.ui-shell-main-header {
+            display: none;
+          }
+        }
+      }
+
+      &:where(.ui-shell-main-header--show-6xl) {
+        @container style(--shell-at-6xl: 0) {
+          &.ui-shell-main-header {
+            display: none;
+          }
+        }
+      }
+
+      &:where(.ui-shell-main-header--show-7xl) {
+        @container style(--shell-at-7xl: 0) {
+          &.ui-shell-main-header {
+            display: none;
+          }
+        }
+      }
+
+      &:where(.ui-shell-main-header--show-max-3xs) {
+        @container style(--shell-at-3xs: 1) {
+          &.ui-shell-main-header {
+            display: none;
+          }
+        }
+      }
+
+      &:where(.ui-shell-main-header--show-max-2xs) {
+        @container style(--shell-at-2xs: 1) {
+          &.ui-shell-main-header {
+            display: none;
+          }
+        }
+      }
+
+      &:where(.ui-shell-main-header--show-max-xs) {
+        @container style(--shell-at-xs: 1) {
+          &.ui-shell-main-header {
+            display: none;
+          }
+        }
+      }
+
+      &:where(.ui-shell-main-header--show-max-sm) {
+        @container style(--shell-at-sm: 1) {
+          &.ui-shell-main-header {
+            display: none;
+          }
+        }
+      }
+
+      &:where(.ui-shell-main-header--show-max-md) {
+        @container style(--shell-at-md: 1) {
+          &.ui-shell-main-header {
+            display: none;
+          }
+        }
+      }
+
+      &:where(.ui-shell-main-header--show-max-lg) {
+        @container style(--shell-at-lg: 1) {
+          &.ui-shell-main-header {
+            display: none;
+          }
+        }
+      }
+
+      &:where(.ui-shell-main-header--show-max-xl) {
+        @container style(--shell-at-xl: 1) {
+          &.ui-shell-main-header {
+            display: none;
+          }
+        }
+      }
+
+      &:where(.ui-shell-main-header--show-max-2xl) {
+        @container style(--shell-at-2xl: 1) {
+          &.ui-shell-main-header {
+            display: none;
+          }
+        }
+      }
+
+      &:where(.ui-shell-main-header--show-max-3xl) {
+        @container style(--shell-at-3xl: 1) {
+          &.ui-shell-main-header {
+            display: none;
+          }
+        }
+      }
+
+      &:where(.ui-shell-main-header--show-max-4xl) {
+        @container style(--shell-at-4xl: 1) {
+          &.ui-shell-main-header {
+            display: none;
+          }
+        }
+      }
+
+      &:where(.ui-shell-main-header--show-max-5xl) {
+        @container style(--shell-at-5xl: 1) {
+          &.ui-shell-main-header {
+            display: none;
+          }
+        }
+      }
+
+      &:where(.ui-shell-main-header--show-max-6xl) {
+        @container style(--shell-at-6xl: 1) {
+          &.ui-shell-main-header {
+            display: none;
+          }
+        }
+      }
+
+      &:where(.ui-shell-main-header--show-max-7xl) {
+        @container style(--shell-at-7xl: 1) {
+          &.ui-shell-main-header {
+            display: none;
+          }
+        }
+      }
     }
   }
 

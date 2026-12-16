@@ -287,6 +287,24 @@ test("preview card code opens without styling the examples again", async ({
   expect(count).toBeLessThan(1200);
 });
 
+// At 1440px, the theme panel moves the page shell below 80rem, where the code
+// sidebar covers the page. A style query of main for that size styled each
+// element of the examples that uses a style query again at the click: 854
+// elements in about 57ms before the first frame, against 94 without it.
+test("the theme panel opens without styling the examples again", async ({
+  page,
+  q,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await gotoAndSettle(page, "/react/recipes/tabs/");
+  const theme = q.button("Theme", { exact: true });
+  const count = await largestStyleRecalculation(page, async () => {
+    await theme.click();
+    await expect(theme).toHaveAttribute("aria-expanded", "true");
+  });
+  expect(count).toBeLessThan(400);
+});
+
 // The code of the rows near a button that someone points at renders before the
 // code sidebar opens, so the sidebar slides in with it. Their cells skip it, so
 // the browser doesn't style it while the sidebar is closed. Hidden code that

@@ -453,7 +453,7 @@ const hasSidebar = sidebar && navigation.length > 0;
         <ShellHeader
           $p={2}
           $blur
-          className="text-sm grid-cols-[1fr_auto_1fr]! [&>astro-island]:col-2 [&>astro-island]:self-stretch @max-2xl/shell:[&>astro-island]:hidden!"
+          className="text-sm grid-cols-[1fr_auto_1fr]! [&>astro-island]:col-2 [&>astro-island]:self-stretch ui-shell-max-2xl:[&>astro-island]:hidden!"
         >
           {/* The global styles give islands the display of their parent, so a
               hidden button would leave an empty flex item and its gap. */}
@@ -469,7 +469,7 @@ const hasSidebar = sidebar && navigation.length > 0;
               aria-controls={APP_DRAWER_ID}
               data-shell-toggle
               suppressHydrationWarning
-              className="@3xl/shell:hidden"
+              className="ui-shell-3xl:hidden"
             >
               <ButtonSlot><Menu /></ButtonSlot>
             </TooltipButton>
@@ -483,7 +483,7 @@ const hasSidebar = sidebar && navigation.length > 0;
                   aria-controls={APP_NAVIGATION_ID}
                   data-shell-toggle
                   suppressHydrationWarning
-                  className="@max-3xl/shell:hidden"
+                  className="ui-shell-max-3xl:hidden"
                 >
                   <ButtonSlot><PanelLeft /></ButtonSlot>
                 </TooltipButton>
@@ -491,7 +491,7 @@ const hasSidebar = sidebar && navigation.length > 0;
             }
             <a href="/" aria-label="Ariakit" class="flex items-center gap-2 px-1">
               <LogoIcon size="1.5em" />
-              <Logotype size="1.25em" className="@max-xl/shell:hidden" />
+              <Logotype size="1.25em" className="ui-shell-max-xl:hidden" />
             </a>
           </ShellStart>
           {/* The island stays across pages and takes the links of the next
@@ -519,7 +519,7 @@ const hasSidebar = sidebar && navigation.length > 0;
               className="max-md:hidden"
             >
               <ButtonSlot><SwatchBook /></ButtonSlot>
-              <ButtonLabel className="@max-lg/shell:hidden">Theme</ButtonLabel>
+              <ButtonLabel className="ui-shell-max-lg:hidden">Theme</ButtonLabel>
             </Button>
           </ShellEnd>
         </ShellHeader>
@@ -662,7 +662,7 @@ const hasSidebar = sidebar && navigation.length > 0;
           $maxWidth={maxWidth}
           data-code-sidebar={codeSidebar || undefined}
           className={[
-            "[--app-gutter:0.875rem] @3xl/shell:[--app-gutter:1.75rem]",
+            "[--app-wide:clamp(0,var(--shell-breakpoint)-8,1)] [--app-gutter:calc(0.875rem*(1+var(--app-wide)))]",
             // The code sidebar fits 80 columns of code with line numbers, and
             // the padding of its panels. A narrow screen gives it all of main,
             // which code-sidebar.css caps it at.
