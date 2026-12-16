@@ -131,6 +131,18 @@ withFramework(import.meta.dirname, async ({ test }) => {
 
     await test.expect(combobox).toHaveValue("사과");
     await test.expect(combobox).toBeFocused();
+
+    // The keydown of the keystroke that starts the next composition reports the
+    // Process key, but it isn't composing yet. Only the traced events show the
+    // focus visit that the option would get.
+    await traceImeEvents(page);
+    await pressProcessKey(cdp, "KeyT");
+    const movedToOption = await page.evaluate(() =>
+      (window.__comboboxImeEvents ?? []).some(
+        (event) => event.type === "focusin" && event.role === "option",
+      ),
+    );
+    test.expect(movedToOption).toBe(false);
   });
 
   // Reproduces https://github.com/ariakit/ariakit/issues/8741

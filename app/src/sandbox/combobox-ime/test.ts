@@ -87,6 +87,14 @@ test("keeps DOM focus in the combobox on composing keyboard events", async () =>
   await type("수", combobox, { isComposing: true });
   expect(focusedOptions.options).toEqual([]);
 
+  // Android virtual keyboards and the keystroke that starts a composition may
+  // report the IME placeholder keys without marking them as composing.
+  await type("ㅅ", combobox, { isComposing: true });
+  expect(q.option("사과")).toHaveFocus();
+  await dispatch.keyDown(combobox, { key: "Unidentified", keyCode: 229 });
+  await dispatch.keyDown(combobox, { key: "Process", keyCode: 229 });
+  expect(focusedOptions.options).toEqual([]);
+
   // Backspace on a composing syllable reaches the combobox as a composing keyup
   // event.
   await type("ㅅ", combobox, { isComposing: true });

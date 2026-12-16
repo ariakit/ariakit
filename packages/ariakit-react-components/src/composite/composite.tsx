@@ -91,6 +91,11 @@ function useKeyboardEventProxy(
     // text.
     // https://github.com/ariakit/ariakit/issues/8741
     if (event.nativeEvent.isComposing) return;
+    // An IME may not mark its keystrokes as composing, such as the one that
+    // starts a composition or those from Android virtual keyboards. They report
+    // these placeholder keys, which mean nothing to items.
+    if (event.key === "Process") return;
+    if (event.key === "Unidentified") return;
     if (!isSelfTarget(event)) return;
     if (isModifierKey(event)) return;
     if (isPrintableKey(event)) return;
