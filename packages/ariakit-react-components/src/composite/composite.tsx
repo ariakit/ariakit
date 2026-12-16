@@ -26,6 +26,7 @@ import {
 } from "@ariakit/utils";
 import type { BooleanOrCallback } from "@ariakit/utils";
 import type {
+  CompositionEvent,
   ElementType,
   FocusEvent,
   KeyboardEventHandler,
@@ -48,6 +49,7 @@ import {
   getEnabledItem,
   groupItemsByRows,
   isItem,
+  markImeComposition,
   ownsFocus,
   silentlyFocused,
   usePresentItem,
@@ -85,6 +87,15 @@ function useKeyboardEventProxy(
     onKeyboardEvent?.(event);
     if (event.defaultPrevented) return;
     if (event.isPropagationStopped()) return;
+    // Focusing the active item during an IME composition commits the composing
+    // text.
+    // https://github.com/ariakit/ariakit/issues/8741
+    if (event.nativeEvent.isComposing) return;
+    // An IME may not mark its keystrokes as composing, such as the one that
+    // starts a composition or those from Android virtual keyboards. They report
+    // these placeholder keys, which mean nothing to items.
+    if (event.key === "Process") return;
+    if (event.key === "Unidentified") return;
     if (!isSelfTarget(event)) return;
     if (isModifierKey(event)) return;
     if (isPrintableKey(event)) return;
@@ -387,6 +398,25 @@ export const useComposite = createHook<TagName, CompositeOptions>(
       previousElementRef,
     );
 
+    const onCompositionStartProp = props.onCompositionStart;
+
+    const onCompositionStart = useEvent((event: CompositionEvent<HTMLType>) => {
+      // Recorded before the handler runs, so a store update it makes can't move
+      // DOM focus away from the composition that is starting.
+      markImeComposition(event.currentTarget, true);
+      onCompositionStartProp?.(event);
+    });
+
+    const onCompositionEndProp = props.onCompositionEnd;
+
+    // Cleared after the handler runs, so a store update it makes can't move DOM
+    // focus right before a Korean IME starts the next composition in the same
+    // keystroke.
+    const onCompositionEnd = useEvent((event: CompositionEvent<HTMLType>) => {
+      onCompositionEndProp?.(event);
+      markImeComposition(event.currentTarget, false);
+    });
+
     const onFocusCaptureProp = props.onFocusCapture;
 
     const onFocusCapture = useEvent((event: FocusEvent<HTMLType>) => {
@@ -658,6 +688,8 @@ export const useComposite = createHook<TagName, CompositeOptions>(
       ref: useMergeRefs(ref, setCompositeElement, props.ref),
       onKeyDownCapture,
       onKeyUpCapture,
+      onCompositionStart,
+      onCompositionEnd,
       onFocusCapture,
       onFocus,
       onBlurCapture,

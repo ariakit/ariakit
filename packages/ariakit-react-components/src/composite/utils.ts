@@ -30,6 +30,20 @@ export function markItemMounted(element: Element) {
   unmountingItems.delete(element);
 }
 
+const composingElements = new WeakSet<Element>();
+
+/**
+ * Records whether an IME composition is in progress in a composite element or
+ * in one of its descendants.
+ */
+export function markImeComposition(element: Element, composing: boolean) {
+  if (composing) {
+    composingElements.add(element);
+  } else {
+    composingElements.delete(element);
+  }
+}
+
 /**
  * Runs a callback while preserving the composite element's own scroll position.
  *
@@ -142,6 +156,7 @@ function presentItem({
   let done = false;
   let wasMounted = false;
   let wasOpen = false;
+  let focusDropped = false;
   const compositeAtStart = store.getState().compositeElement;
   const activeAtStart = getTreeActiveElement(compositeAtStart);
   const owner = requireFocus ? focusOwner || activeAtStart : null;
@@ -275,10 +290,25 @@ function presentItem({
     } else if (!stillOwnsFocus(element)) {
       return settle();
     }
+    // Moving DOM focus during an IME composition commits the composing text.
+    // With virtual focus, DOM focus only visits the item to fire its focus
+    // events, so the visit is dropped rather than deferred to the end of the
+    // composition, when the user is still typing. The rest of the presentation
+    // still runs.
+    // https://github.com/ariakit/ariakit/issues/8741
+    const { compositeElement } = state;
+    const composing =
+      !!compositeElement && composingElements.has(compositeElement);
+    if (focus && !focused && state.virtualFocus && composing) {
+      focusDropped = true;
+    }
     // Only the focus half is withheld: a list that is already on screen still
     // scrolls to the item the user just made active.
     const focusWithheld =
-      focus && startedOnComposite && entersClosedPopup(state, element);
+      focus &&
+      !focusDropped &&
+      startedOnComposite &&
+      entersClosedPopup(state, element);
     // A request parked on positioning keeps presenting the item it resolved,
     // because the popup is open and the wait is short. This one waits for the
     // popup to open at all, so the user has time to pick another item, and the
@@ -287,7 +317,7 @@ function presentItem({
       const { activeId } = state;
       if (activeId != null && activeId !== resolvedId) return settle();
     }
-    if (focus && !focused && !focusWithheld) {
+    if (focus && !focused && !focusWithheld && !focusDropped) {
       focused = true;
       // Recorded before the focus call, so a handler that reaches back into the
       // store and starts a new request doesn't get this one's consumption.
