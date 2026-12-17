@@ -884,6 +884,16 @@ function usePreviewFrame(
       if (!isInCard(event.target)) return;
       onUnhandledEscape(event, doc, postDeactivate);
     };
+    // Another key there makes the frame active again, as a key in the frame
+    // does. An Escape leaves the frame as it is, so the frame doesn't become
+    // active only for the listener above to end it.
+    const onKeyDownCapture = (event: KeyboardEvent) => {
+      if (!event.isTrusted) return;
+      if (event.key === "Escape") return;
+      if (activatedRef.current) return;
+      if (!isInCard(event.target)) return;
+      activate();
+    };
     // A click in another preview frame moves focus to it without a pointer or
     // focus event in this document. Switching apps keeps focus in the card.
     let blurTimeout = 0;
@@ -903,6 +913,7 @@ function usePreviewFrame(
     doc.addEventListener("pointerdown", onPointerDown, true);
     doc.addEventListener("pointercancel", onPointerCancel, true);
     doc.addEventListener("focusin", onFocusIn, true);
+    doc.addEventListener("keydown", onKeyDownCapture, true);
     window.addEventListener("blur", onBlur);
     // An Ariakit popup stops the Escape that closes it on the document, so this
     // listener on the window doesn't get that one.
@@ -917,6 +928,7 @@ function usePreviewFrame(
       doc.removeEventListener("pointerdown", onPointerDown, true);
       doc.removeEventListener("pointercancel", onPointerCancel, true);
       doc.removeEventListener("focusin", onFocusIn, true);
+      doc.removeEventListener("keydown", onKeyDownCapture, true);
       window.removeEventListener("blur", onBlur);
       window.removeEventListener("keydown", onKeyDown);
       card.removeEventListener("click", onClick);

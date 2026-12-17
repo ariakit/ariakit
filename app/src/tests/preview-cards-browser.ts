@@ -498,6 +498,18 @@ test("Escape makes preview card frames inactive once their example closes its po
   await page.keyboard.press("Shift");
   await expect(root).toHaveAttribute("data-preview-active", "");
   await expect.poll(() => hasBrandEdge(viewport)).toBe(true);
+
+  // The same goes for the card outside the frame. A click on the title in the
+  // top bar moves focus to the card.
+  await query(region).heading("Combobox Group").click();
+  await expect(region.locator("[data-preview-card]")).toBeFocused();
+  await expect(root).toHaveAttribute("data-preview-active", "");
+  await page.keyboard.press("Escape");
+  await expect(root).not.toHaveAttribute("data-preview-active", "");
+  await expect.poll(() => getViewportEdge(viewport)).toBe(inactiveEdge);
+  await page.keyboard.press("Shift");
+  await expect(root).toHaveAttribute("data-preview-active", "");
+  await expect.poll(() => hasBrandEdge(viewport)).toBe(true);
 });
 
 test("Escape keeps preview card frames active while it closes a native dialog or popover", async ({
