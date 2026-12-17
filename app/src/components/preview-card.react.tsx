@@ -821,6 +821,12 @@ function usePreviewFrame(
         activate();
         return;
       }
+      // An Escape that the page doesn't handle makes it inactive, as a touch on
+      // the docs page does. Focus stays in the page.
+      if (event.data.action === "escape") {
+        postDeactivate();
+        return;
+      }
       if (event.data.action !== "active") return;
       frameActive = event.data.active;
       // Focus can move from the frame to another preview frame without an event
@@ -872,6 +878,22 @@ function usePreviewFrame(
     };
     // A click on an element that already has focus moves no focus.
     const onClick = () => activate();
+    // An Escape on the card outside the frame, such as on its top bar, makes
+    // the frame inactive too.
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (!isInCard(event.target)) return;
+      onUnhandledEscape(event, doc, postDeactivate);
+    };
+    // Another key there makes the frame active again, as a key in the frame
+    // does. An Escape leaves the frame as it is, so the frame doesn't become
+    // active only for the listener above to end it.
+    const onKeyDownCapture = (event: KeyboardEvent) => {
+      if (!event.isTrusted) return;
+      if (event.key === "Escape") return;
+      if (activatedRef.current) return;
+      if (!isInCard(event.target)) return;
+      activate();
+    };
     // A click in another preview frame moves focus to it without a pointer or
     // focus event in this document. Switching apps keeps focus in the card.
     let blurTimeout = 0;
@@ -891,7 +913,11 @@ function usePreviewFrame(
     doc.addEventListener("pointerdown", onPointerDown, true);
     doc.addEventListener("pointercancel", onPointerCancel, true);
     doc.addEventListener("focusin", onFocusIn, true);
+    doc.addEventListener("keydown", onKeyDownCapture, true);
     window.addEventListener("blur", onBlur);
+    // An Ariakit popup stops the Escape that closes it on the document, so this
+    // listener on the window doesn't get that one.
+    window.addEventListener("keydown", onKeyDown);
     // iOS Safari clicks on a tap only when an ancestor of the target below the
     // body listens to clicks, so the listener is on the card.
     card.addEventListener("click", onClick);
@@ -902,7 +928,9 @@ function usePreviewFrame(
       doc.removeEventListener("pointerdown", onPointerDown, true);
       doc.removeEventListener("pointercancel", onPointerCancel, true);
       doc.removeEventListener("focusin", onFocusIn, true);
+      doc.removeEventListener("keydown", onKeyDownCapture, true);
       window.removeEventListener("blur", onBlur);
+      window.removeEventListener("keydown", onKeyDown);
       card.removeEventListener("click", onClick);
     };
   }, [onActiveChange]);
@@ -1718,6 +1746,58 @@ function createWheelGesture() {
 }
 
 /**
+ * Returns the value of a search field, or an empty string for other targets.
+ */
+function getSearchValue(target: EventTarget | null) {
+  if (!(target instanceof HTMLInputElement)) return "";
+  if (target.type !== "search") return "";
+  return target.value;
+}
+
+/**
+ * Calls `callback` for a key press that is an Escape that nothing on the page
+ * handles, which makes a preview inactive. The browser closes a modal dialog or
+ * a popover, and clears a search field, with an Escape that the page doesn't
+ * prevent, after the keydown event. The script of a preview frame checks the
+ * same. See preview-embed.ts.
+ */
+function onUnhandledEscape(
+  event: KeyboardEvent,
+  doc: Document,
+  callback: () => void,
+) {
+  if (!event.isTrusted) return;
+  if (event.key !== "Escape") return;
+  if (event.defaultPrevented) return;
+  // The Escape cancels the composition of an input method. Safari can send the
+  // key after compositionend, with the keyCode of an input method.
+  if (event.isComposing) return;
+  if (event.keyCode === 229) return;
+  // A browser that doesn't parse a selector counts the Escape as unhandled.
+  const matchesAny = (selector: string) => {
+    try {
+      return !!doc.querySelector(selector);
+    } catch {
+      return false;
+    }
+  };
+  if (matchesAny(":modal")) return;
+  if (matchesAny(":popover-open:not([popover=manual i])")) return;
+  const { target } = event;
+  const value = getSearchValue(target);
+  if (!value) {
+    callback();
+    return;
+  }
+  // A read-only field keeps its value, and not every browser clears one, so the
+  // check waits until the browser is done.
+  setTimeout(() => {
+    if (getSearchValue(target) !== value) return;
+    callback();
+  });
+}
+
+/**
  * Returns whether focus is in a frame outside the card, such as another preview
  * frame. Going back to that frame moves no focus in this document, so a card
  * that a horizontal scroll activated without focus would stay active.
@@ -1804,12 +1884,13 @@ function useScrollportHeight(viewportRef: RefObject<HTMLElement | null>) {
 }
 
 /**
- * Lets an inline preview scroll only after a click, a tap, focus moves into its
- * card, or a horizontal scroll, as a preview frame does. Until then, vertical
- * wheel events and touches over its scroll containers scroll the page, so
- * scrolling the page over the card does not get stuck in it. Reports whether
- * the preview scrolls to `onActiveChange`. Returns a function that activates
- * the preview, such as when the person resizes it with the handle.
+ * Lets an inline preview scroll only after a click, a tap, a key, or a focus
+ * move in its card, or a horizontal scroll, as a preview frame does, and until
+ * an Escape that the example doesn't handle. Until then, vertical wheel events
+ * and touches over its scroll containers scroll the page, so scrolling the page
+ * over the card does not get stuck in it. Reports whether the preview scrolls
+ * to `onActiveChange`. Returns a function that activates the preview, such as
+ * when the person resizes it with the handle.
  */
 function useInactiveScroll(
   ref: RefObject<HTMLElement | null>,
@@ -1952,6 +2033,26 @@ function useInactiveScroll(
       activeRef.current = true;
       scheduleUpdate();
     };
+    // A key in the card makes the preview active again after an Escape or a
+    // touch on the page left focus in it, as in a preview frame. It runs before
+    // the Escape listener below.
+    const onKeyDownCapture = (event: KeyboardEvent) => {
+      if (!event.isTrusted) return;
+      if (!isInCard(event.target)) return;
+      activeRef.current = true;
+      scrollFocus = null;
+      scheduleUpdate();
+    };
+    // An Escape that the example doesn't handle makes the preview inactive, as
+    // in a preview frame. Focus stays where it is.
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (!isInCard(event.target)) return;
+      onUnhandledEscape(event, doc, () => {
+        activeRef.current = false;
+        scrollFocus = null;
+        scheduleUpdate();
+      });
+    };
     const isInScrollContainer = (target: EventTarget | null) => {
       // The listener is on the viewport, so the target is in its document.
       let element = target instanceof Element ? target : null;
@@ -2044,6 +2145,10 @@ function useInactiveScroll(
     doc.addEventListener("pointerdown", onPointerDown, true);
     doc.addEventListener("pointercancel", onPointerCancel, true);
     doc.addEventListener("focusin", updateActive, true);
+    doc.addEventListener("keydown", onKeyDownCapture, true);
+    // An Ariakit popup stops the Escape that closes it on the document, so this
+    // listener on the window doesn't get that one.
+    window.addEventListener("keydown", onKeyDown);
     // Focus that moves to a preview frame blurs the window.
     window.addEventListener("blur", scheduleUpdate);
     // A media query can make an element a scroll container.
@@ -2066,6 +2171,8 @@ function useInactiveScroll(
       doc.removeEventListener("pointerdown", onPointerDown, true);
       doc.removeEventListener("pointercancel", onPointerCancel, true);
       doc.removeEventListener("focusin", updateActive, true);
+      doc.removeEventListener("keydown", onKeyDownCapture, true);
+      window.removeEventListener("keydown", onKeyDown);
       window.removeEventListener("blur", scheduleUpdate);
       window.removeEventListener("resize", scheduleUpdate);
       card.removeEventListener("click", onClick, true);
