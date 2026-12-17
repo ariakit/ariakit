@@ -9,6 +9,7 @@
  */
 import { query } from "@ariakit/test/playwright";
 import { expect } from "@playwright/test";
+import type { Locator } from "@playwright/test";
 import { test } from "#app/test-utils/fixtures.ts";
 import { gotoAndSettle } from "#app/test-utils/preview.ts";
 
@@ -169,6 +170,39 @@ test("a wide table scrolls inside its own scroller with its column headers", asy
   const before = await getBackground();
   await header.hover();
   expect(await getBackground()).toEqual(before);
+});
+
+// A list row without a surface or a border has no corners, so the code blocks
+// in the setup steps don't match their radius to the invisible corners of the
+// row. Visual tests can miss a wrong radius, because the corners of a code
+// block differ little from the page around them.
+test("the code blocks in the setup steps have the corners of the setup prompt", async ({
+  page,
+  q,
+}) => {
+  await gotoAndSettle(page, "/tailwind/styles/getting-started/");
+  const getBlock = (locator: Locator) =>
+    locator.evaluate((element) => {
+      const block = element.closest(".ui-code-block");
+      if (!block) throw new Error("The code has no code block");
+      return {
+        inList: !!element.closest("li"),
+        radius: getComputedStyle(block).borderBottomLeftRadius,
+      };
+    });
+  const prompt = await getBlock(
+    q.text("Prompt for your agent", { exact: true }),
+  );
+  expect(prompt.inList).toBe(false);
+  expect(prompt.radius).not.toBe("0px");
+  const steps = await q.region(/ code$/).all();
+  expect(steps.length).toBeGreaterThan(0);
+  for (const step of steps) {
+    expect(await getBlock(step)).toEqual({
+      inList: true,
+      radius: prompt.radius,
+    });
+  }
 });
 
 test("the setup prompt copies its text", async ({ context, page, q }) => {
