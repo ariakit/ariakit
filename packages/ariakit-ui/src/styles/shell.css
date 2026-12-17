@@ -194,12 +194,96 @@
   initial-value: 0px;
 }
 
-/* The space of the open sidebars outside a shell, at each side. An app sets
-   it on a shell or a content grid in the main of another shell, so that its
-   content stays on the center of that shell, such as a note in a tab panel.
-   The parts and content grids of the shell add it to their own sidebars, and
-   animate it. Registered lengths resolve relative units where the app sets
-   them. */
+/* Each main publishes the width that each sidebar of its shell takes when it
+   opens, for a shell inside it with `$center="outer"`. The values follow
+   `$width`, not a toggle or `$show`, so neither a toggle nor a resize past a
+   breakpoint restyles main. */
+@property --shell-outer-start-1-width {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
+
+@property --shell-outer-start-2-width {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
+
+@property --shell-outer-end-1-width {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
+
+@property --shell-outer-end-2-width {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
+
+/* A main that holds a shell or a body with `$center="outer"` publishes whether
+   each sidebar of its shell is open and shows, for their style queries. Only
+   these names are in the queries: WebKit restyles every element inside an
+   element where the value of a name in any style query changes, so a query
+   on the open values that every shell sets would restyle the whole shell on
+   each toggle, also on pages without such a shell.
+   https://github.com/WebKit/WebKit/blob/3c5ae449825e18dafbb23316dcbea13e19e6cb2b/Source/WebCore/style/StyleTreeResolver.cpp#L316-L328 */
+@property --shell-main-start-1-open {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 0;
+}
+
+@property --shell-main-start-2-open {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 0;
+}
+
+@property --shell-main-end-1-open {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 0;
+}
+
+@property --shell-main-end-2-open {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 0;
+}
+
+/* A shell with `$center="outer"` reads whether each sidebar of the outer shell
+   is open and shows at the size of that shell. These flags don't inherit, so a
+   toggle or a resize past a breakpoint restyles the shell with
+   `$center="outer"`, not the content inside it. */
+@property --shell-outer-start-1-open {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 0;
+}
+
+@property --shell-outer-start-2-open {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 0;
+}
+
+@property --shell-outer-end-1-open {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 0;
+}
+
+@property --shell-outer-end-2-open {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 0;
+}
+
+/* The space of the open sidebars of the outer shell, which a shell with
+   `$center="outer"` passes to its parts. As lengths, they change only when the
+   space does, not when a value that they're computed from does. */
 @property --shell-outer-start {
   syntax: "<length>";
   inherits: true;
@@ -213,8 +297,9 @@
 }
 
 /* A shell directly inside a shell reads the largest container size that the
-   outer shell reaches, like a part does, to measure itself. It reads the size
-   on the same element, so the size doesn't inherit. */
+   outer shell reaches, like a part does, to measure itself and, with
+   `$center="outer"`, to center its content. It reads the size on the same
+   element, so the size doesn't inherit. */
 @property --shell-parent-breakpoint {
   syntax: "<integer>";
   inherits: false;
@@ -683,9 +768,10 @@
   --shell-end-2-from-body: 0;
   /* A part shows while the largest container size that the shell reaches is
      at least its show-from and below its show-below. Each size is its rem
-     width, such as 48 for 3xl, and 1000 is above every size. The shell reads
-     the show range of a main header only for its sticky offset, so only a
-     sticky main header sets it. */
+     width in the default theme, such as 48 for 3xl, and 1000 is above every
+     size. A theme that changes a container size doesn't change these numbers.
+     The shell reads the show range of a main header only for its sticky
+     offset, so only a sticky main header sets it. */
   --shell-main-header-show-from: 0;
   --shell-main-header-show-below: 1000;
   --shell-start-1-show-from: 0;
@@ -703,7 +789,7 @@
      the content. Explicit inheritance would skip the content too, but WebKit
      doesn't update values derived from it. */
   @variant ui-base {
-    & > :where(:not(.ui-shell-slot-state)),
+    & > :where(:not(.ui-shell-slot-state, .ui-shell-center-outer)),
     & > :where(.ui-shell-slot-state) > :where(:not(.ui-shell-content-grid)),
     & > :where(.ui-shell-slot-state) > :where(.ui-shell-content-grid) > * {
       --shell-start-1-open: initial;
@@ -743,9 +829,25 @@
 
     /* A shell directly inside this one still gets the values that its
        measure reads. */
-    & > :where(:not(.ui-shell-slot-state, .ui-shell)),
+    & > :where(:not(.ui-shell-slot-state, .ui-shell-center-outer, .ui-shell)),
     & > :where(.ui-shell-slot-state) > :where(:not(.ui-shell-content-grid)),
     & > :where(.ui-shell-slot-state) > :where(.ui-shell-content-grid) > * {
+      --shell-parent-start-1-open: initial;
+      --shell-parent-start-2-open: initial;
+      --shell-parent-end-1-open: initial;
+      --shell-parent-end-2-open: initial;
+      --shell-parent-start-1-width: initial;
+      --shell-parent-start-2-width: initial;
+      --shell-parent-end-1-width: initial;
+      --shell-parent-end-2-width: initial;
+      --shell-parent-start-1-show-from: initial;
+      --shell-parent-start-1-show-below: initial;
+      --shell-parent-start-2-show-from: initial;
+      --shell-parent-start-2-show-below: initial;
+      --shell-parent-end-1-show-from: initial;
+      --shell-parent-end-1-show-below: initial;
+      --shell-parent-end-2-show-from: initial;
+      --shell-parent-end-2-show-below: initial;
       --shell-host-start-1-open: initial;
       --shell-host-start-2-open: initial;
       --shell-host-end-1-open: initial;
@@ -767,11 +869,35 @@
     }
   }
 
+  /* A shell with `$center="outer"` directly inside this one gets the state
+     like a part does, under names that its own state doesn't replace. The
+     stop rule above lets that shell through. It computes the space of the
+     open sidebars to center its content. */
+  &:has(> .ui-shell-center-outer) {
+    --shell-parent-start-1-open: var(--shell-start-1-open);
+    --shell-parent-start-2-open: var(--shell-start-2-open);
+    --shell-parent-end-1-open: var(--shell-end-1-open);
+    --shell-parent-end-2-open: var(--shell-end-2-open);
+    --shell-parent-start-1-width: var(--shell-start-1-width);
+    --shell-parent-start-2-width: var(--shell-start-2-width);
+    --shell-parent-end-1-width: var(--shell-end-1-width);
+    --shell-parent-end-2-width: var(--shell-end-2-width);
+    --shell-parent-start-1-show-from: var(--shell-start-1-show-from);
+    --shell-parent-start-1-show-below: var(--shell-start-1-show-below);
+    --shell-parent-start-2-show-from: var(--shell-start-2-show-from);
+    --shell-parent-start-2-show-below: var(--shell-start-2-show-below);
+    --shell-parent-end-1-show-from: var(--shell-end-1-show-from);
+    --shell-parent-end-1-show-below: var(--shell-end-1-show-below);
+    --shell-parent-end-2-show-from: var(--shell-end-2-show-from);
+    --shell-parent-end-2-show-below: var(--shell-end-2-show-below);
+  }
+
   /* A shell directly inside this one measures itself from the same state,
-     under other names: its own state replaces the names above, and it would
-     measure itself less its own sidebars. For the same reason, only a shell
-     that isn't directly inside a shell passes these on, and a third level
-     measures the second level. */
+     under other names: a shell directly inside a shell replaces the names
+     above for its own `$center="outer"` shell, and would measure itself less
+     its own sidebars. For the same reason, only a shell that isn't directly
+     inside a shell passes these on, and a third level measures the second
+     level. */
   &:not(.ui-shell > *):has(> .ui-shell) {
     --shell-host-start-1-open: var(--shell-start-1-open);
     --shell-host-start-2-open: var(--shell-start-2-open);
@@ -1099,6 +1225,113 @@
   }
 }
 
+/* Centers the content of a shell on the outer shell: content grids and bars
+   add the space of its open sidebars to their own. Inside the main of the outer
+   shell, behind any wrappers, the shell asks the nearest main, a named
+   container, whether each sidebar is open and shows at the size of the outer
+   shell. A value that inherits through main would restyle all of main on each
+   toggle and on each resize past a breakpoint of `$show`. A style query
+   restyles the shell and, in Chrome, every element in that main that uses a
+   style query. In WebKit, it restyles all of that main. */
+@utility ui-shell-center-outer {
+  &:not(.ui-shell > *) {
+    @container shell-main style(--shell-main-start-1-open: 1) {
+      --shell-outer-start-1-open: 1;
+    }
+    @container shell-main style(--shell-main-start-2-open: 1) {
+      --shell-outer-start-2-open: 1;
+    }
+    @container shell-main style(--shell-main-end-1-open: 1) {
+      --shell-outer-end-1-open: 1;
+    }
+    @container shell-main style(--shell-main-end-2-open: 1) {
+      --shell-outer-end-2-open: 1;
+    }
+  }
+  --shell-outer-start: calc(
+    var(--shell-outer-start-1-width) * var(--shell-outer-start-1-open) +
+      var(--shell-outer-start-2-width) * var(--shell-outer-start-2-open)
+  );
+  --shell-outer-end: calc(
+    var(--shell-outer-end-1-width) * var(--shell-outer-end-1-open) +
+      var(--shell-outer-end-2-width) * var(--shell-outer-end-2-open)
+  );
+
+  /* In the main of the outer shell, the folds of this shell take the timing
+     of the outer shell, like a shell directly inside it does, so the content
+     moves with the outer sidebars. `$duration` on this shell still sets its
+     own. */
+  .ui-shell &:not(.ui-shell > *) {
+    --shell-duration: inherit;
+    --shell-motion: inherit;
+    --shell-ease: inherit;
+  }
+
+  /* Directly inside a shell, the outer shell passes its state on, and this
+     shell applies the `$show` of the outer sidebars like a part does, with
+     the size of the outer shell that every shell directly inside a shell
+     takes. Keep the sums in one value: a value per sidebar wouldn't stop at
+     the parts. */
+  .ui-shell > & {
+    --shell-outer-start: calc(
+      var(--shell-parent-start-1-width, 0px) * var(--shell-parent-start-1-open, 0) *
+        clamp(
+          0,
+          var(--shell-parent-breakpoint) -
+            var(--shell-parent-start-1-show-from, 0) + 1,
+          1
+        ) *
+        clamp(
+          0,
+          var(--shell-parent-start-1-show-below, 1000) -
+            var(--shell-parent-breakpoint),
+          1
+        ) +
+        var(--shell-parent-start-2-width, 0px) * var(--shell-parent-start-2-open, 0) *
+        clamp(
+          0,
+          var(--shell-parent-breakpoint) -
+            var(--shell-parent-start-2-show-from, 0) + 1,
+          1
+        ) *
+        clamp(
+          0,
+          var(--shell-parent-start-2-show-below, 1000) -
+            var(--shell-parent-breakpoint),
+          1
+        )
+    );
+    --shell-outer-end: calc(
+      var(--shell-parent-end-1-width, 0px) * var(--shell-parent-end-1-open, 0) *
+        clamp(
+          0,
+          var(--shell-parent-breakpoint) -
+            var(--shell-parent-end-1-show-from, 0) + 1,
+          1
+        ) *
+        clamp(
+          0,
+          var(--shell-parent-end-1-show-below, 1000) -
+            var(--shell-parent-breakpoint),
+          1
+        ) +
+        var(--shell-parent-end-2-width, 0px) * var(--shell-parent-end-2-open, 0) *
+        clamp(
+          0,
+          var(--shell-parent-breakpoint) -
+            var(--shell-parent-end-2-show-from, 0) + 1,
+          1
+        ) *
+        clamp(
+          0,
+          var(--shell-parent-end-2-show-below, 1000) -
+            var(--shell-parent-breakpoint),
+          1
+        )
+    );
+  }
+}
+
 /* The sidebar lengths of a bar: the same lengths that a content grid reads.
    Every bar resolves them so an area that renders later doesn't animate them
    from zero. They don't inherit, so a toggle doesn't restyle what the bar holds. */
@@ -1332,10 +1565,11 @@
   );
 
   /* A query cannot style its container, so each part reads the largest
-     container size that its shell reaches, as the rem width of that size. To
-     add a size for `$show` or the ui-shell-* variants, add its rule here in
-     size order. Also add it to the size of a shell directly inside a shell,
-     to --shell-at-*, and to the rules of its `$show` values. */
+     container size that its shell reaches, as the rem width of that size in
+     the default theme. A theme that changes a container size doesn't change
+     the number. To add a size for `$show` or the ui-shell-* variants, add its
+     rule here in size order. Also add it to the size of a shell directly
+     inside a shell, to --shell-at-*, and to the rules of its `$show` values. */
   --shell-breakpoint: 0;
   @variant @md/shell {
     --shell-breakpoint: 28;
@@ -1573,7 +1807,8 @@
         )
     );
     /* sign() turns each size test into a number, like the container queries
-       of a part: the rem width of the size from that size on, 0 below it. */
+       of a part: the rem width of the size in the default theme from that
+       size on, 0 below it. */
     --shell-nest-breakpoint: max(
       0,
       28 * clamp(0, sign(var(--shell-nest-width) - var(--container-md)) + 1, 1),
@@ -2745,6 +2980,42 @@
   --shell-main-py: initial;
   --shell-main-intro-pbs: initial;
   --scrollport-start: calc(var(--shell-top) + var(--shell-head) + var(--shell-main-head));
+  --shell-outer-start-1-width: var(--shell-start-1-width);
+  --shell-outer-start-2-width: var(--shell-start-2-width);
+  --shell-outer-end-1-width: var(--shell-end-1-width);
+  --shell-outer-end-2-width: var(--shell-end-2-width);
+
+  @variant ui-base {
+    /* A shell inside main with `$center="outer"` queries the nearest main for
+       the sidebars that are open and show, and reads their widths here. The
+       widths don't change when a sidebar opens, closes, shows, or hides, so
+       they don't restyle main.
+       Zero specificity lets a container name of the caller win. */
+    container-name: shell-main;
+  }
+
+  /* The values that those queries read. Only a main that holds such a shell
+     or body sets them, so that a toggle elsewhere doesn't restyle all of main
+     in WebKit. A shell directly inside a shell and a body directly inside
+     main don't query main. A shell or body in a nested main queries that
+     main, so an outermost main skips it. A nested main still sets them for a
+     shell or body in a main nested further: no selector finds the nearest
+     main at any depth. */
+  &:not(.ui-shell-main *):has(
+      :is(
+          .ui-shell-center-outer:not(.ui-shell > *),
+          .ui-shell-main-body--center-outer:not(.ui-shell-main > *)
+        ):not(.ui-shell-main .ui-shell-main *)
+    ),
+  &:is(.ui-shell-main *):has(
+      .ui-shell-center-outer:not(.ui-shell > *),
+      .ui-shell-main-body--center-outer:not(.ui-shell-main > *)
+    ) {
+    --shell-main-start-1-open: calc(var(--shell-start-1-open) * var(--shell-start-1-fit));
+    --shell-main-start-2-open: calc(var(--shell-start-2-open) * var(--shell-start-2-fit));
+    --shell-main-end-1-open: calc(var(--shell-end-1-open) * var(--shell-end-1-fit));
+    --shell-main-end-2-open: calc(var(--shell-end-2-open) * var(--shell-end-2-fit));
+  }
 
   /* A shell directly inside a shell isn't a size container, so its main
      headers read here whether they show. Main reads only the container sizes
@@ -3202,8 +3473,8 @@
   --shell-start-2-space: calc(var(--shell-start-2-width) * var(--shell-start-2-open) * var(--shell-start-2-fit));
   --shell-end-1-space: calc(var(--shell-end-1-width) * var(--shell-end-1-open) * var(--shell-end-1-fit));
   --shell-end-2-space: calc(var(--shell-end-2-width) * var(--shell-end-2-open) * var(--shell-end-2-fit));
-  /* The open sidebars outside this shell, which the app sets. They are zero
-     unless the app sets them. */
+  /* The open sidebars of the outer shell in a shell with `$center="outer"`.
+     Other shells have none. */
   --shell-outer-start-space: var(--shell-outer-start,0px);
   --shell-outer-end-space: var(--shell-outer-end,0px);
   --shell-start-total: calc(max(0px, var(--shell-start-1-space)) + max(0px, var(--shell-start-2-space)));
@@ -3237,17 +3508,6 @@
       /* Keep focused content above a sticky footer when it scrolls into
          view. */
       scroll-margin-block-end: var(--shell-foot);
-    }
-  }
-
-  @variant ui-base {
-    & > * {
-      /* The app can set the space of outer sidebars on a content grid behind a
-         wrapper in main. The content doesn't inherit it, so a new value
-         restyles the grid, not what it holds. Zero specificity lets the app
-         set it again on a shell in the grid. */
-      --shell-outer-start: initial;
-      --shell-outer-end: initial;
     }
   }
 
@@ -3360,6 +3620,22 @@
 
   .ui-shell-main-intro ~ & {
     --shell-main-pbs: round(calc(var(--shell-header-step) * 3), 1px);
+  }
+
+  &:where(.ui-shell-main-body--center-outer) {
+    &:not(.ui-shell-main > *) {
+      /* A body directly inside main already reads the sidebars of its shell,
+         so the query would count them twice there. */
+      @apply ui-shell-center-outer;
+    }
+
+    &:not(.ui-shell-main > *) > :not(.ui-shell-center-outer) {
+      /* The body reads the space itself. Below it, the space would restyle
+         the content on each toggle and move a shell inside it. A shell that
+         is centered on the outer shell asks main for the state itself. */
+      --shell-outer-start: initial;
+      --shell-outer-end: initial;
+    }
   }
 }
 

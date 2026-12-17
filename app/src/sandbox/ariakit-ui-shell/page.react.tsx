@@ -227,20 +227,8 @@ export function PageScenario({ controls }: { controls: ReactNode }) {
   );
   const main = thirdLevel ? (
     // A shell directly inside the inner shell, which takes its box from the
-    // inner shell's width. Centered, it sets the space of the open inner
-    // sidebars, which have the default 16rem width.
-    <Shell
-      className={
-        centerThird
-          ? [
-              startOpen && "[--shell-outer-start:16rem]",
-              endOpen && "[--shell-outer-end:16rem]",
-            ]
-              .filter(Boolean)
-              .join(" ")
-          : undefined
-      }
-    >
+    // inner shell's width.
+    <Shell $center={centerThird ? "outer" : undefined}>
       <ShellSidebar landmark="nav" aria-label="Third sidebar" $show $width="xs">
         <ShellSidebarBody>
           <SidebarItems label="Third items" links={["Overview"]} />

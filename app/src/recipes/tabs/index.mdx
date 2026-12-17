@@ -44,7 +44,7 @@ In that example, the button that opens the sidebar and the logo of the app are n
 
 While the sidebar is closed, an invisible copy of the button and the logo holds their room before the first tab. Its width comes from the name of the logo, so no script measures it. The copy is hidden from screen readers and can't take focus. The copy is a part of the row before the `TabList`, so the tabs scroll after it, and the scroll button and the fade of the strip start after it. A grid column folds the copy as the sidebar opens, and the first tab moves to the edge of the panel, where a selected first tab and the panel share a straight edge. A `Glider` counts the parts of the row in the place of the selected tab, so the corners of the panel follow the first tab while the copy folds.
 
-`$reveal` on `ShellSidebar` keeps the sidebar content in place too, so only the tabs and the panel move, and its `zoom` value fades the content in and grows it from 95%. Each panel holds a `ShellMainBody` that sets `--shell-outer-start` to the width of the open sidebar, which keeps the note on the center of the window while the sidebar opens.
+`$reveal` on `ShellSidebar` keeps the sidebar content in place too, so only the tabs and the panel move, and its `zoom` value fades the content in and grows it from 95%. Each panel holds a `ShellMainBody` with `$center="outer"`, which keeps the note on the center of the window while the sidebar opens.
 
 `TabSlot` puts an icon or a badge next to a label in a `TabLabel`. Set `separator` on a `Tab` to draw a pipe before it, or pass `TabSeparator` props, such as `$kind="chevron"`, to change the mark. Pass `separator={!!index}` when you map tabs, so each tab after the first gets one. A pipe hides beside the selected, hovered, or focused tab.
 

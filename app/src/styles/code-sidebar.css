@@ -59,7 +59,7 @@
    shell of the theme panel, so it isn't a size container, and a query of the
    shell would measure the outer shell, with the theme panel. Main reads the
    largest container size that its shell reaches, without the open theme
-   panel, as its rem width.
+   panel, as the rem width of that size in the default theme.
 
    No style query reads the value. When a value that a style query of main
    names changes, Chrome styles again each element in main that uses a style
