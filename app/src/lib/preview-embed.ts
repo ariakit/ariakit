@@ -249,6 +249,14 @@ export function setupPreviewEmbed() {
     if (matchesAny(":modal")) return true;
     return matchesAny(":popover-open:not([popover=manual i])");
   };
+  // The browser also clears a search field with such an Escape, after the
+  // keydown event. A read-only field keeps its value, and not every browser
+  // clears one, so the page checks the value once the browser is done.
+  const getSearchValue = (target: EventTarget | null) => {
+    if (!(target instanceof HTMLInputElement)) return "";
+    if (target.type !== "search") return "";
+    return target.value;
+  };
   // An Escape that the page doesn't handle goes to the docs page, which makes
   // the page inactive and closes the code sidebar. An Ariakit popup stops the
   // Escape that closes it on the document, so this listener on the window
@@ -262,7 +270,19 @@ export function setupPreviewEmbed() {
     if (event.isComposing) return;
     if (event.keyCode === 229) return;
     if (closesOnEscape()) return;
-    window.parent.postMessage({ type, action: "escape" }, "*");
+    const postEscape = () => {
+      window.parent.postMessage({ type, action: "escape" }, "*");
+    };
+    const { target } = event;
+    const value = getSearchValue(target);
+    if (!value) {
+      postEscape();
+      return;
+    }
+    setTimeout(() => {
+      if (getSearchValue(target) !== value) return;
+      postEscape();
+    });
   });
   // Once the page had focus, the person moved on from the card, so focus
   // decides again.

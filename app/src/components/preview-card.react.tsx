@@ -882,8 +882,7 @@ function usePreviewFrame(
     // the frame inactive too.
     const onKeyDown = (event: KeyboardEvent) => {
       if (!isInCard(event.target)) return;
-      if (!isUnhandledEscape(event, doc)) return;
-      postDeactivate();
+      onUnhandledEscape(event, doc, postDeactivate);
     };
     // A click in another preview frame moves focus to it without a pointer or
     // focus event in this document. Switching apps keeps focus in the card.
@@ -1735,19 +1734,33 @@ function createWheelGesture() {
 }
 
 /**
- * Returns whether a key press is an Escape that nothing on the page handles,
- * which makes a preview inactive. The browser closes a modal dialog or a
- * popover with an Escape that the page doesn't prevent, after the keydown
- * event. The script of a preview frame checks the same. See preview-embed.ts.
+ * Returns the value of a search field, or an empty string for other targets.
  */
-function isUnhandledEscape(event: KeyboardEvent, doc: Document) {
-  if (!event.isTrusted) return false;
-  if (event.key !== "Escape") return false;
-  if (event.defaultPrevented) return false;
+function getSearchValue(target: EventTarget | null) {
+  if (!(target instanceof HTMLInputElement)) return "";
+  if (target.type !== "search") return "";
+  return target.value;
+}
+
+/**
+ * Calls `callback` for a key press that is an Escape that nothing on the page
+ * handles, which makes a preview inactive. The browser closes a modal dialog or
+ * a popover, and clears a search field, with an Escape that the page doesn't
+ * prevent, after the keydown event. The script of a preview frame checks the
+ * same. See preview-embed.ts.
+ */
+function onUnhandledEscape(
+  event: KeyboardEvent,
+  doc: Document,
+  callback: () => void,
+) {
+  if (!event.isTrusted) return;
+  if (event.key !== "Escape") return;
+  if (event.defaultPrevented) return;
   // The Escape cancels the composition of an input method. Safari can send the
   // key after compositionend, with the keyCode of an input method.
-  if (event.isComposing) return false;
-  if (event.keyCode === 229) return false;
+  if (event.isComposing) return;
+  if (event.keyCode === 229) return;
   // A browser that doesn't parse a selector counts the Escape as unhandled.
   const matchesAny = (selector: string) => {
     try {
@@ -1756,8 +1769,20 @@ function isUnhandledEscape(event: KeyboardEvent, doc: Document) {
       return false;
     }
   };
-  if (matchesAny(":modal")) return false;
-  return !matchesAny(":popover-open:not([popover=manual i])");
+  if (matchesAny(":modal")) return;
+  if (matchesAny(":popover-open:not([popover=manual i])")) return;
+  const { target } = event;
+  const value = getSearchValue(target);
+  if (!value) {
+    callback();
+    return;
+  }
+  // A read-only field keeps its value, and not every browser clears one, so the
+  // check waits until the browser is done.
+  setTimeout(() => {
+    if (getSearchValue(target) !== value) return;
+    callback();
+  });
 }
 
 /**
@@ -2010,10 +2035,11 @@ function useInactiveScroll(
     // in a preview frame. Focus stays where it is.
     const onKeyDown = (event: KeyboardEvent) => {
       if (!isInCard(event.target)) return;
-      if (!isUnhandledEscape(event, doc)) return;
-      activeRef.current = false;
-      scrollFocus = null;
-      scheduleUpdate();
+      onUnhandledEscape(event, doc, () => {
+        activeRef.current = false;
+        scrollFocus = null;
+        scheduleUpdate();
+      });
     };
     const isInScrollContainer = (target: EventTarget | null) => {
       // The listener is on the viewport, so the target is in its document.
