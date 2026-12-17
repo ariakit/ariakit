@@ -346,7 +346,11 @@ const listRow = cv({
   },
 });
 
-/** A list row with space for a marker and optional block content. */
+/**
+ * A list row with space for a marker and optional block content. The row is
+ * rounded only when it has a surface or a border. Set `$rounded` on a row that
+ * shows its corners in another way.
+ */
 export const listItem = cv({
   extend: [listRow],
   class: [
@@ -425,6 +429,15 @@ export const listItem = cv({
   },
   defaultVariants: {
     $marker: true,
+    // A radius gives the row corners, and the frames inside it, such as a code
+    // block, match their corners to them. A row without a surface or a border
+    // doesn't show its corners, so it has no radius. The frames inside it then
+    // match the corners of a frame around the row, or keep their own radius.
+    // The row padding still spaces the content.
+    $rounded(defaultValue, variants) {
+      if (hasSlotSurface(variants)) return defaultValue;
+      return "unset";
+    },
   },
   refine({ variants, addClass }) {
     if (hasSlotSurface(variants)) {
