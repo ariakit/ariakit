@@ -8,6 +8,7 @@
  *
  * SPDX-License-Identifier: UNLICENSED
  */
+
 import "#app/styles/global.css";
 import {
   Button,
@@ -33,18 +34,21 @@ import {
   ShellSidebarFooter,
   ShellSidebarHeader,
 } from "@ariakit/ui/components/shell.ariakit.react";
-import InterFont from "#app/components/inter-font.astro";
-import Meta from "#app/components/meta.astro";
-import PanelScript from "#app/components/panel-script.astro";
+import { getCollection } from "astro:content";
+import { ClientRouter } from "astro:transitions";
+import { CodeIcon, Menu, PanelLeft, SwatchBook, X } from "lucide-react";
 import {
   AppNavigation,
   AppSectionNavigation,
 } from "#app/components/app-navigation.react.tsx";
-import { AppToc } from "#app/components/app-toc.react.tsx";
 import {
   AppThemeOptions,
   AppThemeReset,
 } from "#app/components/app-theme-options.react.tsx";
+import { AppToc } from "#app/components/app-toc.react.tsx";
+import InterFont from "#app/components/inter-font.astro";
+import Meta from "#app/components/meta.astro";
+import PanelScript from "#app/components/panel-script.astro";
 import ThemeScript from "#app/components/theme-script.astro";
 import { TooltipButton } from "#app/components/tooltip-button.react.tsx";
 import { LogoIcon, Logotype } from "#app/icons/logo.react.tsx";
@@ -54,13 +58,6 @@ import type {
   AppLink,
   AppNavigationGroup,
 } from "#app/lib/app.ts";
-import { getCachedCollection } from "#app/lib/collection-cache.ts";
-import { compareNavigationOrder, getGuideDetail } from "#app/lib/content.ts";
-import { getEntryExamples } from "#app/lib/gallery.ts";
-import { getGalleryTiles } from "#app/lib/gallery-tiles.ts";
-import { STYLE_GROUPS, STYLES_PATH, getStylePages } from "#app/lib/styles.ts";
-import { frameworks } from "#app/lib/framework.ts";
-import { serializeStructuredData } from "#app/lib/trail.ts";
 import {
   APP_DRAWER_ID,
   APP_NAVIGATION_ID,
@@ -72,9 +69,13 @@ import {
   isCurrentLink,
   THEME_PANEL_ID,
 } from "#app/lib/app.ts";
-import { getCollection } from "astro:content";
-import { ClientRouter } from "astro:transitions";
-import { CodeIcon, Menu, PanelLeft, SwatchBook, X } from "lucide-react";
+import { getCachedCollection } from "#app/lib/collection-cache.ts";
+import { compareNavigationOrder, getGuideDetail } from "#app/lib/content.ts";
+import { frameworks } from "#app/lib/framework.ts";
+import { getGalleryTiles } from "#app/lib/gallery-tiles.ts";
+import { getEntryExamples } from "#app/lib/gallery.ts";
+import { STYLE_GROUPS, STYLES_PATH, getStylePages } from "#app/lib/styles.ts";
+import { serializeStructuredData } from "#app/lib/trail.ts";
 
 type Section = "components" | "recipes" | "styles";
 // The sections whose pages come from a collection with frameworks.
@@ -296,7 +297,9 @@ const hasSidebar = sidebar && navigation.length > 0;
     current link. */}
 <html lang="en" transition:animate="none">
   <head>
-    <slot name="meta"><Meta {title} /></slot>
+    <slot name="meta">
+      <Meta {title} />
+    </slot>
     <InterFont />
     <ClientRouter />
     <ThemeScript />
@@ -434,7 +437,9 @@ const hasSidebar = sidebar && navigation.length > 0;
             aria-controls={THEME_PANEL_ID}
             data-shell-close
           >
-            <ButtonSlot><X /></ButtonSlot>
+            <ButtonSlot>
+              <X />
+            </ButtonSlot>
           </Button>
         </ShellSidebarHeader>
         <ShellSidebarBody>
@@ -471,25 +476,31 @@ const hasSidebar = sidebar && navigation.length > 0;
               suppressHydrationWarning
               className="ui-shell-3xl:hidden"
             >
-              <ButtonSlot><Menu /></ButtonSlot>
+              <ButtonSlot>
+                <Menu />
+              </ButtonSlot>
             </TooltipButton>
-            {
-              hasSidebar && (
-                <TooltipButton
-                  client:load
-                  tooltip="Toggle navigation"
-                  aria-label="Toggle navigation"
-                  aria-expanded="true"
-                  aria-controls={APP_NAVIGATION_ID}
-                  data-shell-toggle
-                  suppressHydrationWarning
-                  className="ui-shell-max-3xl:hidden"
-                >
-                  <ButtonSlot><PanelLeft /></ButtonSlot>
-                </TooltipButton>
-              )
-            }
-            <a href="/" aria-label="Ariakit" class="flex items-center gap-2 px-1">
+            {hasSidebar && (
+              <TooltipButton
+                client:load
+                tooltip="Toggle navigation"
+                aria-label="Toggle navigation"
+                aria-expanded="true"
+                aria-controls={APP_NAVIGATION_ID}
+                data-shell-toggle
+                suppressHydrationWarning
+                className="ui-shell-max-3xl:hidden"
+              >
+                <ButtonSlot>
+                  <PanelLeft />
+                </ButtonSlot>
+              </TooltipButton>
+            )}
+            <a
+              href="/"
+              aria-label="Ariakit"
+              class="flex items-center gap-2 px-1"
+            >
               <LogoIcon size="1.5em" />
               <Logotype size="1.25em" className="ui-shell-max-xl:hidden" />
             </a>
@@ -518,7 +529,9 @@ const hasSidebar = sidebar && navigation.length > 0;
               data-shell-toggle
               className="max-md:hidden"
             >
-              <ButtonSlot><SwatchBook /></ButtonSlot>
+              <ButtonSlot>
+                <SwatchBook />
+              </ButtonSlot>
               <ButtonLabel className="ui-shell-max-lg:hidden">Theme</ButtonLabel>
             </Button>
           </ShellEnd>
@@ -539,40 +552,38 @@ const hasSidebar = sidebar && navigation.length > 0;
             }
           })();
         </script>
-        {
-          hasSidebar && (
-            <ShellSidebar
-              id={APP_NAVIGATION_ID}
-              landmark="nav"
-              aria-label="Site"
-              className="text-sm"
-            >
-              <PanelScript />
-              {/* Collapsible navigation fills the body through its island
+        {hasSidebar && (
+          <ShellSidebar
+            id={APP_NAVIGATION_ID}
+            landmark="nav"
+            aria-label="Site"
+            className="text-sm"
+          >
+            <PanelScript />
+            {/* Collapsible navigation fills the body through its island
                   wrapper, which takes the display of its parent. The wrapper
                   must not grow past the body, so the open group scrolls its
                   links. Other navigation lets the body scroll its links. */}
-              <ShellSidebarBody
-                className={
-                  collapsibleNavigation
-                    ? "flex flex-col [&>astro-island]:min-h-0 [&>astro-island]:flex-1"
-                    : undefined
-                }
-              >
-                {/* The navigation stays across the pages of a section, which
+            <ShellSidebarBody
+              className={
+                collapsibleNavigation
+                  ? "flex flex-col [&>astro-island]:min-h-0 [&>astro-island]:flex-1"
+                  : undefined
+              }
+            >
+              {/* The navigation stays across the pages of a section, which
                     list the same links. */}
-                <AppNavigation
-                  client:load
-                  transition:persist={`site-navigation-${section}`}
-                  groups={navigation}
-                  collapsible={collapsibleNavigation}
-                  {pathname}
-                  fill={collapsibleNavigation}
-                />
-              </ShellSidebarBody>
-            </ShellSidebar>
-          )
-        }
+              <AppNavigation
+                client:load
+                transition:persist={`site-navigation-${section}`}
+                groups={navigation}
+                collapsible={collapsibleNavigation}
+                {pathname}
+                fill={collapsibleNavigation}
+              />
+            </ShellSidebarBody>
+          </ShellSidebar>
+        )}
         {/* Below 48rem, a drawer replaces the sidebar and the header links. */}
         <ShellSidebar
           id={APP_DRAWER_ID}
@@ -592,7 +603,9 @@ const hasSidebar = sidebar && navigation.length > 0;
               aria-controls={APP_DRAWER_ID}
               data-shell-close
             >
-              <ButtonSlot><X /></ButtonSlot>
+              <ButtonSlot>
+                <X />
+              </ButtonSlot>
             </TooltipButton>
           </ShellSidebarHeader>
           <ShellSidebarBody>
@@ -614,45 +627,43 @@ const hasSidebar = sidebar && navigation.length > 0;
             Before the main content, the sidebar is in place at the first
             paint, so the content doesn't narrow and shift when it arrives.
             The shell places it in the end column either way. */}
-        {
-          tocHeadings.length > 0 && (
-            <ShellSidebar
-              id={APP_TOC_ID}
-              $side="end"
-              $from="body"
-              $show="6xl"
-              $border={false}
-              $layer="transparent"
-              landmark="nav"
-              aria-label="On this page"
-              data-tile-gallery={tileGallery || undefined}
-              className="text-sm"
-            >
-              <ShellSidebarBody>
-                {/* The island marks the link of the section being read. The
+        {tocHeadings.length > 0 && (
+          <ShellSidebar
+            id={APP_TOC_ID}
+            $side="end"
+            $from="body"
+            $show="6xl"
+            $border={false}
+            $layer="transparent"
+            landmark="nav"
+            aria-label="On this page"
+            data-tile-gallery={tileGallery || undefined}
+            className="text-sm"
+          >
+            <ShellSidebarBody>
+              {/* The island marks the link of the section being read. The
                     server renders the links and the guide before it
                     hydrates. */}
-                {/* The island stays across pages, and reads the headings of
+              {/* The island stays across pages, and reads the headings of
                     the page that shows here, before its props come. */}
-                <script
-                  is:inline
-                  type="application/json"
-                  id={APP_TOC_DATA_ID}
-                  set:html={serializeStructuredData({
-                    title,
-                    headings: tocHeadings,
-                  })}
-                />
-                <AppToc
-                  client:load
-                  transition:persist="toc"
-                  {title}
-                  headings={tocHeadings}
-                />
-              </ShellSidebarBody>
-            </ShellSidebar>
-          )
-        }
+              <script
+                is:inline
+                type="application/json"
+                id={APP_TOC_DATA_ID}
+                set:html={serializeStructuredData({
+                  title,
+                  headings: tocHeadings,
+                })}
+              />
+              <AppToc
+                client:load
+                transition:persist="toc"
+                {title}
+                headings={tocHeadings}
+              />
+            </ShellSidebarBody>
+          </ShellSidebar>
+        )}
         {/* The gutter stays in rem when main sets its own text size. Firefox
             resolves a variable that reads --spacing() against the parent's
             text, so the gutter would differ between browsers. */}
@@ -671,65 +682,61 @@ const hasSidebar = sidebar && navigation.length > 0;
             .filter(Boolean)
             .join(" ")}
         >
-          {
-            codeSidebar && (
-              // The surface of the code sidebar, under the rows of the gallery,
-              // with the header of the sidebar beside the intro. It renders
-              // without hydration. The code sidebar script wires its close
-              // button. See code-sidebar.css.
-              <Frame
-                data-code-rail
-                $p="none"
-                $darken={0.25}
-                className="rounded-none!"
+          {codeSidebar && (
+            // The surface of the code sidebar, under the rows of the gallery,
+            // with the header of the sidebar beside the intro. It renders
+            // without hydration. The code sidebar script wires its close
+            // button. See code-sidebar.css.
+            <Frame
+              data-code-rail
+              $p="none"
+              $darken={0.25}
+              className="rounded-none!"
+            >
+              <div
+                data-code-rail-content
+                class="grid content-start gap-2 px-3 pt-2 text-sm"
               >
-                <div
-                  data-code-rail-content
-                  class="grid content-start gap-2 px-3 pt-2 text-sm"
-                >
-                  <div class="flex items-center gap-3">
-                    <Frame
-                      aria-hidden
-                      $p={1.5}
-                      $border
-                      $rounded="lg"
-                      className="flex-none [&>svg]:size-4"
-                    >
-                      <CodeIcon />
-                    </Frame>
-                    <div class="grid min-w-0 flex-1">
-                      <span class="truncate text-base font-medium">Code</span>
-                      <span class="truncate ak-ink-60">{codeSummary}</span>
-                    </div>
-                    <Kbd className="text-xs pointer-coarse:hidden">Esc</Kbd>
-                    <Button
-                      tabIndex={0}
-                      aria-label="Close code"
-                      data-code-sidebar-close
-                    >
-                      <ButtonSlot>
-                        <X />
-                      </ButtonSlot>
-                    </Button>
+                <div class="flex items-center gap-3">
+                  <Frame
+                    aria-hidden
+                    $p={1.5}
+                    $border
+                    $rounded="lg"
+                    className="flex-none [&>svg]:size-4"
+                  >
+                    <CodeIcon />
+                  </Frame>
+                  <div class="grid min-w-0 flex-1">
+                    <span class="truncate text-base font-medium">Code</span>
+                    <span class="truncate ak-ink-60">{codeSummary}</span>
                   </div>
-                  <p class="max-w-[60ch] text-pretty ak-ink-70">
-                    Each example shows its code beside it as you scroll.
-                  </p>
+                  <Kbd className="text-xs pointer-coarse:hidden">Esc</Kbd>
+                  <Button
+                    tabIndex={0}
+                    aria-label="Close code"
+                    data-code-sidebar-close
+                  >
+                    <ButtonSlot>
+                      <X />
+                    </ButtonSlot>
+                  </Button>
                 </div>
-              </Frame>
-            )
-          }
+                <p class="max-w-[60ch] text-pretty ak-ink-70">
+                  Each example shows its code beside it as you scroll.
+                </p>
+              </div>
+            </Frame>
+          )}
           {/* Page content renders as direct grid items, so preview cards can
               use main bands. */}
-          {
-            Astro.slots.has("intro") && (
-              // The intro clips its width, and here its height too, so the
-              // graph paper of a page intro ends at the bars around main.
-              <ShellMainIntro className="overflow-y-clip">
-                <slot name="intro" />
-              </ShellMainIntro>
-            )
-          }
+          {Astro.slots.has("intro") && (
+            // The intro clips its width, and here its height too, so the
+            // graph paper of a page intro ends at the bars around main.
+            <ShellMainIntro className="overflow-y-clip">
+              <slot name="intro" />
+            </ShellMainIntro>
+          )}
           <ShellMainBody className="gap-y-8 pb-16">
             {/* The examples heading is out of the flow, so it doesn't add a
                 gap. It sits a little above the gallery, where the table of
@@ -737,22 +744,20 @@ const hasSidebar = sidebar && navigation.length > 0;
                 first row of examples and doesn't tie with it. The body of
                 main counts the columns of a tile gallery in this band. See
                 gallery.css. */}
-            {
-              examples.length > 0 ? (
-                <GalleryBand
-                  data-tile-band={tileGallery || undefined}
-                  data-code-gallery={codeSidebar || undefined}
-                  className="relative gap-y-[1.75rem]"
-                >
-                  <h2 id={examplesId} class="sr-only -top-4">
-                    Examples
-                  </h2>
-                  <slot name="gallery" />
-                </GalleryBand>
-              ) : (
+            {examples.length > 0 ? (
+              <GalleryBand
+                data-tile-band={tileGallery || undefined}
+                data-code-gallery={codeSidebar || undefined}
+                className="relative gap-y-[1.75rem]"
+              >
+                <h2 id={examplesId} class="sr-only -top-4">
+                  Examples
+                </h2>
                 <slot name="gallery" />
-              )
-            }
+              </GalleryBand>
+            ) : (
+              <slot name="gallery" />
+            )}
             <slot />
           </ShellMainBody>
         </ShellMain>
@@ -768,11 +773,9 @@ const hasSidebar = sidebar && navigation.length > 0;
               $p="none"
               buttons={false}
             >
-              {
-                sections.map((link) => (
-                  <NavLink href={link.href}>{link.label}</NavLink>
-                ))
-              }
+              {sections.map((link) => (
+                <NavLink href={link.href}>{link.label}</NavLink>
+              ))}
             </Nav>
           </ShellEnd>
         </ShellFooter>

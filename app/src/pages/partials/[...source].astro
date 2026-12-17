@@ -8,16 +8,17 @@
  *
  * SPDX-License-Identifier: UNLICENSED
  */
+
 import { highlight } from "@ariakit/ui/utils/highlight.server";
 import type { GetStaticPaths } from "astro";
 import { getCollection } from "astro:content";
 import { getFrameworkByFilename } from "#app/lib/framework.ts";
-import { SANDBOX_PREVIEW_KIND } from "#app/lib/preview-config.ts";
 import {
   getPreviewCode,
   getPreviewCodeFileUrl,
   getPreviewCodeLanguage,
 } from "#app/lib/preview-code.ts";
+import { SANDBOX_PREVIEW_KIND } from "#app/lib/preview-config.ts";
 import type { Framework } from "#app/lib/schemas.ts";
 import type { Source, SourceFile } from "#app/lib/source.ts";
 

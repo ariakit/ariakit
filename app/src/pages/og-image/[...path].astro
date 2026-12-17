@@ -8,6 +8,7 @@
  *
  * SPDX-License-Identifier: UNLICENSED
  */
+
 import { LogoIcon, Logotype } from "#app/icons/logo.react.tsx";
 import { getFramework } from "#app/lib/framework.ts";
 import "#app/styles/global.css";
@@ -34,11 +35,23 @@ const { title, framework, type } = Astro.props;
   <body>
     <div
       data-og-image
-      style="width:600px;height:315px;padding:40px;display:flex;flex-direction:column;justify-content:center;gap:16px"
+      style="
+        width: 600px;
+        height: 315px;
+        padding: 40px;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        gap: 16px;
+      "
     >
       <LogoIcon size="2em" />
       <Logotype size="1.25em" />
-      {framework && <p>{getFramework(framework).label} {type}</p>}
+      {framework && (
+        <p>
+          {getFramework(framework).label} {type}
+        </p>
+      )}
       {title && <h1>{title}</h1>}
     </div>
   </body>

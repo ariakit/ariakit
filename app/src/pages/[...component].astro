@@ -8,21 +8,22 @@
  *
  * SPDX-License-Identifier: UNLICENSED
  */
-import Meta from "#app/components/meta.astro";
+
+import type { GetStaticPaths } from "astro";
+import { getCollection, render } from "astro:content";
 import ApiReference from "#app/components/api-reference.astro";
-import { getReferencePath } from "#app/lib/url.ts";
-import { getGalleryExamples } from "#app/lib/gallery.ts";
-import { descriptionToText } from "#app/lib/content.ts";
-import { getCollectionTrail } from "#app/lib/trail.ts";
-import type { AppTrail } from "#app/lib/trail.ts";
-import PageIntro from "#app/components/page-intro.astro";
 import {
   descriptionComponents,
   mdxComponents,
 } from "#app/components/mdx-components.react.tsx";
+import Meta from "#app/components/meta.astro";
+import PageIntro from "#app/components/page-intro.astro";
+import { descriptionToText } from "#app/lib/content.ts";
+import { getGalleryExamples } from "#app/lib/gallery.ts";
+import { getCollectionTrail } from "#app/lib/trail.ts";
+import type { AppTrail } from "#app/lib/trail.ts";
+import { getReferencePath } from "#app/lib/url.ts";
 import Layout from "#app/pages/_layout.astro";
-import type { GetStaticPaths } from "astro";
-import { getCollection, render } from "astro:content";
 
 export const getStaticPaths = (async () => {
   const entries = await getCollection("components");
@@ -116,46 +117,40 @@ if (!main && reference) {
     {trail}
   />
   <PageIntro slot="intro" {title} {trail} pattern>
-    {
-      Description && (
-        <Description {framework} components={descriptionComponents} />
-      )
-    }
+    {Description && (
+      <Description {framework} components={descriptionComponents} />
+    )}
   </PageIntro>
   {Gallery && <Gallery slot="gallery" {framework} />}
   <nav aria-label="API reference">
     <ul>
-      {
-        references.map((item) => (
-          <li>
-            <a
-              href={getReferencePath({ reference: item })}
-              aria-current={item.id === reference?.id ? "page" : undefined}
-            >
-              {item.data.name}
-            </a>
-          </li>
-        ))
-      }
+      {references.map((item) => (
+        <li>
+          <a
+            href={getReferencePath({ reference: item })}
+            aria-current={item.id === reference?.id ? "page" : undefined}
+          >
+            {item.data.name}
+          </a>
+        </li>
+      ))}
     </ul>
   </nav>
   {reference && <ApiReference {reference} />}
-  {
-    main && recipes.length > 0 && (
-      <section>
-        <h2 id="recipes">Recipes</h2>
-        <ul>
-          {recipes.map((recipe) => (
-            <li>
-              <a href={"/" + framework + "/recipes/" + recipe.id + "/"}>
-                {recipe.data.title}
-              </a>
-            </li>
-          ))}
-        </ul>
-      </section>
-    )
-  }
+  {main && recipes.length > 0 && (
+    <section>
+      <h2 id="recipes">Recipes</h2>
+      <ul>
+        {recipes.map((recipe) => (
+          <li>
+            <a href={"/" + framework + "/recipes/" + recipe.id + "/"}>
+              {recipe.data.title}
+            </a>
+          </li>
+        ))}
+      </ul>
+    </section>
+  )}
   {/* The content renders in the grid of the body: its text in Prose columns,
       and its code fences in popouts, wider than the text. */}
   <Content {framework} components={mdxComponents} />

@@ -16,7 +16,7 @@ pre-commit:
       stage_fixed: true
 
     - name: lint
-      glob: "**/*.{js,ts,tsx,md,mdx,json}"
+      glob: "**/*.{js,ts,tsx,astro,md,mdx,json}"
       group:
         piped: true
         jobs:

@@ -8,18 +8,19 @@
  *
  * SPDX-License-Identifier: UNLICENSED
  */
-import Meta from "#app/components/meta.astro";
-import { getGalleryExamples } from "#app/lib/gallery.ts";
-import { descriptionToText } from "#app/lib/content.ts";
-import { getCollectionTrail } from "#app/lib/trail.ts";
-import PageIntro from "#app/components/page-intro.astro";
+
+import type { GetStaticPaths } from "astro";
+import { getCollection, render } from "astro:content";
 import {
   descriptionComponents,
   mdxComponents,
 } from "#app/components/mdx-components.react.tsx";
+import Meta from "#app/components/meta.astro";
+import PageIntro from "#app/components/page-intro.astro";
+import { descriptionToText } from "#app/lib/content.ts";
+import { getGalleryExamples } from "#app/lib/gallery.ts";
+import { getCollectionTrail } from "#app/lib/trail.ts";
 import Layout from "#app/pages/_layout.astro";
-import type { GetStaticPaths } from "astro";
-import { getCollection, render } from "astro:content";
 
 export const getStaticPaths = (async () => {
   const entries = await getCollection("recipes");
@@ -60,11 +61,9 @@ const trail = getCollectionTrail("recipes", title);
     {trail}
   />
   <PageIntro slot="intro" {title} {trail} pattern>
-    {
-      Description && (
-        <Description {framework} components={descriptionComponents} />
-      )
-    }
+    {Description && (
+      <Description {framework} components={descriptionComponents} />
+    )}
   </PageIntro>
   {Gallery && <Gallery slot="gallery" {framework} />}
   {/* The content renders in the grid of the body: its text in Prose columns,

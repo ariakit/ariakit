@@ -27,9 +27,8 @@
     "source.fixAll.oxc": "explicit"
   },
   "[astro]": {
-    "editor.defaultFormatter": "astro-build.astro-vscode",
+    "editor.defaultFormatter": "oxc.oxc-vscode",
     "editor.codeActionsOnSave": {
-      "source.organizeImports": "explicit",
       "source.removeUnusedImports": "explicit"
     }
   },
