@@ -1183,12 +1183,9 @@ const inputs = {
   // Empty on frames with a radius utility so nested ramp math becomes IACVT on
   // frames without one.
   frameRadiusOn: _ak.prop("frame-radius-on"),
-  // The radius and the border that a frame provides to the frames inside it.
-  // Registered lengths resolve to plain lengths, so the values that pass
-  // through nested frames don't grow with each level.
-  frameProvidedRadius: _ak.prop.len("frame-provided-radius", {
-    initial: "0px",
-  }),
+  // The border that a frame provides to the frames inside it. A registered
+  // length resolves to a plain length, so the value that passes through nested
+  // frames doesn't grow with each level.
   frameProvidedBorder: _ak.prop.len("frame-provided-border", {
     initial: "0px",
   }),
@@ -4282,12 +4279,10 @@ function getFrameParentDistance(inherit: WithContextParams["inherit"]) {
 // radius utilities emit zero duplicated @container rules. Frames without a
 // radius utility leave frameRadiusOn unset, making both declarations IACVT so
 // they keep their registered 0px initial value without evaluating calc() or
-// tan(atan2()) in any browser.
+// tan(atan2()) in any browser. Without a frame with corners above, there is no
+// parent radius, so the ramp radius is IACVT too.
 const frameNestedRampDeclarations = frameContext.readNested(({ inherit }) => {
-  const parentRadius = inherit(
-    vars.frameParentRadiusContext,
-    frameDeclaredRadius,
-  );
+  const parentRadius = inherit(vars.frameParentRadiusContext);
   const parentDistance = getFrameParentDistance(inherit);
   // Half the frame height, estimated as padding + border + half a line.
   const halfHeightValue = fn.add(vars.framePadding, vars.frameBorder, "0.5lh");
@@ -4377,9 +4372,12 @@ utility(
     ),
     frameNestedRampDeclarations,
     frameContext(({ provide, inherit }) => {
+      const parentDistance = getFrameParentDistance(inherit);
+      // Without a frame with corners above, the fallback cancels the distance
+      // below, so the frame keeps its declared radius, as top-level frames do.
       const parentRadius = inherit(
         vars.frameParentRadiusContext,
-        frameDeclaredRadius,
+        fn.add(frameDeclaredRadius, parentDistance),
       );
       const parentBorderingBorder = inherit(
         vars.frameParentBorderingBorderContext,
@@ -4389,7 +4387,6 @@ utility(
         vars.frameParentBorderingRingContext,
         "0px",
       );
-      const parentDistance = getFrameParentDistance(inherit);
       const autoRadius = fn.max(
         fn.sub(parentRadius, parentDistance),
         inputs.frameRampRadius,
@@ -4398,15 +4395,9 @@ utility(
         set(vars.frameRadius, preferForcedRadius(autoRadius)),
         // Frames with corners provide their own radius and border. Frames
         // without corners pass their parent's radius and accumulated distance
-        // through; on top-level frames parentDistance is already 0px, so both
-        // branches keep the element's own radius and border.
-        set(
-          inputs.frameProvidedRadius,
-          fn.var(
-            inputs.frameOwnRadius,
-            inherit(vars.frameParentRadiusContext, vars.frameRadius),
-          ),
-        ),
+        // through. Without a frame with corners above, they provide no radius,
+        // and on top-level frames parentDistance is already 0px, so the border
+        // is the element's own.
         set(
           inputs.frameProvidedBorder,
           fn.var(
@@ -4414,7 +4405,12 @@ utility(
             fn.add(vars.frameBorder, parentDistance),
           ),
         ),
-        set(provide(vars.frameParentRadiusContext), inputs.frameProvidedRadius),
+        // frameOwnRadius reads the registered frameRadius, so the radius that
+        // passes through nested frames is a plain length.
+        set(
+          provide(vars.frameParentRadiusContext),
+          fn.var(inputs.frameOwnRadius, inherit(vars.frameParentRadiusContext)),
+        ),
         set(provide(vars.frameParentPaddingContext), vars.framePadding),
         set(provide(vars.frameParentBorderContext), inputs.frameProvidedBorder),
         // Plain widths, so that the values don't grow with each nested frame.

@@ -138,10 +138,10 @@ export interface PreviewSizeMessage {
 }
 
 /**
- * Reports an Escape that a preview page doesn't handle, so the docs page can
- * close what it shows over the card, such as the code sidebar. Frames deployed
- * before this message, such as a Next.js preview from an older deploy, do not
- * send it.
+ * Reports an Escape that a preview page doesn't handle, so the card makes the
+ * page inactive, and the docs page closes what it shows over the card, such as
+ * the code sidebar. Frames deployed before this message, such as a Next.js
+ * preview from an older deploy, do not send it.
  */
 export interface PreviewEscapeMessage {
   type: typeof PREVIEW_MESSAGE_TYPE;
@@ -164,10 +164,11 @@ export type PreviewFrameMessage =
  *   inactive page does not scroll and ignores programmatic focus, so scrolling
  *   the docs page over a preview or hovering a component that moves focus on
  *   hover does not trap the docs page. A touch on the docs page makes the page
- *   inactive again, even when focus stays in it. The card also lets the page
- *   scroll while the person interacts with the card, such as its top bar or its
- *   resize handle, until they interact with the docs page. The page reports to
- *   the card whether it is active.
+ *   inactive again, even when focus stays in it, and so does an Escape that the
+ *   page doesn't handle, through the card. The card also lets the page scroll
+ *   while the person interacts with the card, such as its top bar or its resize
+ *   handle, until they interact with the docs page. The page reports to the
+ *   card whether it is active.
  * - Interactions on the docs page do not close popups in the page. A page with
  *   `data-preview-open` on its root opens its popup once it hydrates, so the
  *   card presents the popup and not only its trigger. The value `hover` opens
@@ -234,14 +235,54 @@ export function setupPreviewEmbed() {
   // keys, which an inactive page would ignore.
   window.addEventListener("click", comeBack, true);
   window.addEventListener("keydown", comeBack, true);
-  // An Escape that the page doesn't handle goes to the docs page, which closes
-  // the code sidebar with it. An Ariakit popup stops the Escape that closes it
-  // on the document, so this listener on the window doesn't get that one.
+  // The browser closes a modal dialog or a popover with an Escape that the page
+  // doesn't prevent, after the keydown event. A browser that doesn't parse a
+  // selector counts the Escape as unhandled.
+  const matchesAny = (selector: string) => {
+    try {
+      return !!document.querySelector(selector);
+    } catch {
+      return false;
+    }
+  };
+  const closesOnEscape = () => {
+    if (matchesAny(":modal")) return true;
+    return matchesAny(":popover-open:not([popover=manual i])");
+  };
+  // The browser also clears a search field with such an Escape, after the
+  // keydown event. A read-only field keeps its value, and not every browser
+  // clears one, so the page checks the value once the browser is done.
+  const getSearchValue = (target: EventTarget | null) => {
+    if (!(target instanceof HTMLInputElement)) return "";
+    if (target.type !== "search") return "";
+    return target.value;
+  };
+  // An Escape that the page doesn't handle goes to the docs page, which makes
+  // the page inactive and closes the code sidebar. An Ariakit popup stops the
+  // Escape that closes it on the document, so this listener on the window
+  // doesn't get that one. Each Escape closes one layer.
   window.addEventListener("keydown", (event) => {
     if (!event.isTrusted) return;
     if (event.key !== "Escape") return;
     if (event.defaultPrevented) return;
-    window.parent.postMessage({ type, action: "escape" }, "*");
+    // The Escape cancels the composition of an input method. Safari can send
+    // the key after compositionend, with the keyCode of an input method.
+    if (event.isComposing) return;
+    if (event.keyCode === 229) return;
+    if (closesOnEscape()) return;
+    const postEscape = () => {
+      window.parent.postMessage({ type, action: "escape" }, "*");
+    };
+    const { target } = event;
+    const value = getSearchValue(target);
+    if (!value) {
+      postEscape();
+      return;
+    }
+    setTimeout(() => {
+      if (getSearchValue(target) !== value) return;
+      postEscape();
+    });
   });
   // Once the page had focus, the person moved on from the card, so focus
   // decides again.
