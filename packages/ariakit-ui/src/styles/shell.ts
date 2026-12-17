@@ -286,20 +286,15 @@ export const shellHeader = cv({
       6: "ui-shell-header--p-6",
     },
     /**
-     * Sets the facing edge width in whole pixels from 0 to 5. `true` means 1px;
-     * `false` means zero. `inherit` uses the inherited edge color and width.
-     * The edge adds to the height that `$p` sets. The shell reads that sum to
-     * place sticky parts, so the width is one of these values.
+     * Draws the facing edge. `true` draws 1px; `false` draws none. `inherit`
+     * uses the inherited edge color and width. The edge adds to the height that
+     * `$p` sets. The shell reads that sum to place sticky parts, so each width
+     * has its own rule. To add a width, add a value here, and copy the rule of
+     * the `true` value in shell.css with that width.
      */
     $border: {
       true: "ui-shell-header--border-true",
       false: "ui-shell-header--border-false",
-      0: "ui-shell-header--border-0",
-      1: "ui-shell-header--border-1",
-      2: "ui-shell-header--border-2",
-      3: "ui-shell-header--border-3",
-      4: "ui-shell-header--border-4",
-      5: "ui-shell-header--border-5",
       inherit: "ui-shell-header--border-inherit ak-edge-inherit",
     },
     /**
@@ -453,20 +448,15 @@ export const shellFooter = cv({
       6: "ui-shell-footer--p-6",
     },
     /**
-     * Sets the facing edge width in whole pixels from 0 to 5. `true` means 1px;
-     * `false` means zero. `inherit` uses the inherited edge color and width.
-     * The edge adds to the height that `$p` sets. The shell reads that sum to
-     * place parts above a sticky footer, so the width is one of these values.
+     * Draws the facing edge. `true` draws 1px; `false` draws none. `inherit`
+     * uses the inherited edge color and width. The edge adds to the height that
+     * `$p` sets. The shell reads that sum to place parts above a sticky footer,
+     * so each width has its own rule. To add a width, add a value here, and
+     * copy the rule of the `true` value in shell.css with that width.
      */
     $border: {
       true: "ui-shell-footer--border-true",
       false: "ui-shell-footer--border-false",
-      0: "ui-shell-footer--border-0",
-      1: "ui-shell-footer--border-1",
-      2: "ui-shell-footer--border-2",
-      3: "ui-shell-footer--border-3",
-      4: "ui-shell-footer--border-4",
-      5: "ui-shell-footer--border-5",
       inherit: "ui-shell-footer--border-inherit ak-edge-inherit",
     },
     /**
@@ -519,41 +509,27 @@ export const shellSidebar = cv({
       xl: "ui-shell-sidebar--width-xl",
     },
     /**
-     * Shows an open sidebar at or above a named shell-container width. Prefix
-     * the name with `max-` to show it only below that width. `true` allows
-     * every width; `false` hides it at every width. Defaults to `3xl` (48rem).
+     * Shows an open sidebar at or above a named shell-container width: `md`,
+     * `3xl`, `4xl`, `5xl`, or `6xl`. Prefix the name with `max-` to show it
+     * only below that width. `true` allows every width; `false` hides it at
+     * every width. Defaults to `3xl` (48rem). To add a size, add its value here
+     * and its rules in shell.css, where `--shell-breakpoint` lists the sizes.
      */
     $show: {
       // The extra class outranks the column width, so the column folds outside
       // its range whatever its panel state.
       true: "",
       false: "ui-shell-sidebar--show-false",
-      "3xs": "ui-shell-sidebar--show-3xs",
-      "2xs": "ui-shell-sidebar--show-2xs",
-      xs: "ui-shell-sidebar--show-xs",
-      sm: "ui-shell-sidebar--show-sm",
       md: "ui-shell-sidebar--show-md",
-      lg: "ui-shell-sidebar--show-lg",
-      xl: "ui-shell-sidebar--show-xl",
-      "2xl": "ui-shell-sidebar--show-2xl",
       "3xl": "ui-shell-sidebar--show-3xl",
       "4xl": "ui-shell-sidebar--show-4xl",
       "5xl": "ui-shell-sidebar--show-5xl",
       "6xl": "ui-shell-sidebar--show-6xl",
-      "7xl": "ui-shell-sidebar--show-7xl",
-      "max-3xs": "ui-shell-sidebar--show-max-3xs",
-      "max-2xs": "ui-shell-sidebar--show-max-2xs",
-      "max-xs": "ui-shell-sidebar--show-max-xs",
-      "max-sm": "ui-shell-sidebar--show-max-sm",
       "max-md": "ui-shell-sidebar--show-max-md",
-      "max-lg": "ui-shell-sidebar--show-max-lg",
-      "max-xl": "ui-shell-sidebar--show-max-xl",
-      "max-2xl": "ui-shell-sidebar--show-max-2xl",
       "max-3xl": "ui-shell-sidebar--show-max-3xl",
       "max-4xl": "ui-shell-sidebar--show-max-4xl",
       "max-5xl": "ui-shell-sidebar--show-max-5xl",
       "max-6xl": "ui-shell-sidebar--show-max-6xl",
-      "max-7xl": "ui-shell-sidebar--show-max-7xl",
     },
     /**
      * Keeps the panel in place while the column folds, so main uncovers the
@@ -847,20 +823,15 @@ export const shellMainHeader = cv({
       6: "ui-shell-main-header--p-6",
     },
     /**
-     * Sets the facing edge width in whole pixels from 0 to 5. `true` means 1px;
-     * `false` means zero. `inherit` uses the inherited edge color and width.
-     * The edge adds to the height that `$p` sets. The shell reads that sum to
-     * place sticky parts, so the width is one of these values.
+     * Draws the facing edge. `true` draws 1px; `false` draws none. `inherit`
+     * uses the inherited edge color and width. The edge adds to the height that
+     * `$p` sets. The shell reads that sum to place sticky parts, so each width
+     * has its own rule. To add a width, add a value here, and copy the rule of
+     * the `true` value in shell.css with that width.
      */
     $border: {
       true: "ui-shell-main-header--border-true",
       false: "ui-shell-main-header--border-false",
-      0: "ui-shell-main-header--border-0",
-      1: "ui-shell-main-header--border-1",
-      2: "ui-shell-main-header--border-2",
-      3: "ui-shell-main-header--border-3",
-      4: "ui-shell-main-header--border-4",
-      5: "ui-shell-main-header--border-5",
       inherit: "ui-shell-main-header--border-inherit ak-edge-inherit",
     },
     /**
@@ -883,40 +854,26 @@ export const shellMainHeader = cv({
      */
     $sticky: "ui-shell-main-header--sticky",
     /**
-     * Shows the header at or above a named shell-container width. Prefix the
-     * name with `max-` to show it only below that width. `true` keeps it at
-     * every width; `false` hides it at every width. A hidden header takes no
-     * space and has no sticky offset. Defaults to `true`.
+     * Shows the header at or above a named shell-container width: `md`, `3xl`,
+     * `4xl`, `5xl`, or `6xl`. Prefix the name with `max-` to show it only below
+     * that width. `true` keeps it at every width; `false` hides it at every
+     * width. A hidden header takes no space and has no sticky offset. Defaults
+     * to `true`. To add a size, add its value here and its rules in shell.css,
+     * like a size of `$show` on `ShellSidebar`.
      */
     $show: {
       true: "",
       false: "ui-shell-main-header--show-false hidden",
-      "3xs": "ui-shell-main-header--show-3xs",
-      "2xs": "ui-shell-main-header--show-2xs",
-      xs: "ui-shell-main-header--show-xs",
-      sm: "ui-shell-main-header--show-sm",
       md: "ui-shell-main-header--show-md",
-      lg: "ui-shell-main-header--show-lg",
-      xl: "ui-shell-main-header--show-xl",
-      "2xl": "ui-shell-main-header--show-2xl",
       "3xl": "ui-shell-main-header--show-3xl",
       "4xl": "ui-shell-main-header--show-4xl",
       "5xl": "ui-shell-main-header--show-5xl",
       "6xl": "ui-shell-main-header--show-6xl",
-      "7xl": "ui-shell-main-header--show-7xl",
-      "max-3xs": "ui-shell-main-header--show-max-3xs",
-      "max-2xs": "ui-shell-main-header--show-max-2xs",
-      "max-xs": "ui-shell-main-header--show-max-xs",
-      "max-sm": "ui-shell-main-header--show-max-sm",
       "max-md": "ui-shell-main-header--show-max-md",
-      "max-lg": "ui-shell-main-header--show-max-lg",
-      "max-xl": "ui-shell-main-header--show-max-xl",
-      "max-2xl": "ui-shell-main-header--show-max-2xl",
       "max-3xl": "ui-shell-main-header--show-max-3xl",
       "max-4xl": "ui-shell-main-header--show-max-4xl",
       "max-5xl": "ui-shell-main-header--show-max-5xl",
       "max-6xl": "ui-shell-main-header--show-max-6xl",
-      "max-7xl": "ui-shell-main-header--show-max-7xl",
     },
     /** Blurs the page behind the header through a translucent surface. */
     $blur: blur,

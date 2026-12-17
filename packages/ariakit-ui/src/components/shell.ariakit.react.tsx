@@ -243,17 +243,18 @@ export interface ShellMainProps
  * `$p="var(--page-gutter)"` with
  * `className="[--page-gutter:1rem] @3xl/shell:[--page-gutter:2rem]"`. The query
  * uses the nearest shell that is a size container. In a directly nested shell,
- * read `--shell-breakpoint`, the count of container sizes that the shell
- * reaches, such as
- * `[--page-gutter:calc(1rem*(1+clamp(0,var(--shell-breakpoint)-8,1)))]`. A
- * part's own `$p` overrides this value. `$py` sets the space above the intro,
- * or above the body without an intro, and below the body. By default, a body
- * without an intro uses its gutter on both edges. With an intro, the intro uses
- * its own `$py`, and by default the body ends with the space above the intro.
- * `$py="none"` removes the space. `$maxWidth` sets the shared content width
- * limit. Use a number or CSS length to align columns across text sizes.
- * Percentages depend on each part's width and can misalign wider headers or
- * intros. Parts can override `$maxWidth`.
+ * read `--shell-breakpoint`, the largest container size that the shell reaches,
+ * as the rem width of that size in the default theme, such as 48 for `3xl`. A
+ * theme that changes a container size doesn't change this number. For example,
+ * `[--page-gutter:calc(1rem*(1+clamp(0,var(--shell-breakpoint)-47,1)))]` is
+ * 2rem from the `3xl` size on. A part's own `$p` overrides this value. `$py`
+ * sets the space above the intro, or above the body without an intro, and below
+ * the body. By default, a body without an intro uses its gutter on both edges.
+ * With an intro, the intro uses its own `$py`, and by default the body ends
+ * with the space above the intro. `$py="none"` removes the space. `$maxWidth`
+ * sets the shared content width limit. Use a number or CSS length to align
+ * columns across text sizes. Percentages depend on each part's width and can
+ * misalign wider headers or intros. Parts can override `$maxWidth`.
  *
  * `$size` sets the text size of main and a 42em column, so line length stays
  * the same at every size. `Prose` follows it, and bars and sidebars keep the

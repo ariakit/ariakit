@@ -225,9 +225,10 @@ export function GeometryScenario({ controls }: ScenarioProps) {
   const startId = useId();
   const endId = useId();
   const gutter = flushGutter ? 0 : compactGutter ? 2 : undefined;
-  // A seam of no type draws no edge, like seams that are off.
+  // A seam of no type draws no edge, like seams that are off. Bars draw 1px
+  // edges, so the sidebars do too.
   const border =
-    !seams || seam === "none" ? false : inheritSeams ? "inherit" : 2;
+    !seams || seam === "none" ? false : inheritSeams ? "inherit" : true;
   const borderType = seam === "dashed" ? "dashed" : undefined;
   return (
     <Shell
