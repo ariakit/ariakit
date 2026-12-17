@@ -7,10 +7,10 @@
  *
  * SPDX-License-Identifier: UNLICENSED
  */
-import type { ButtonGroupProps } from "@ariakit/ui/components/button.ariakit.react";
+import type { ButtonGroupProps } from "@ariakit/ui/components/button-group.ariakit.react";
+import { ButtonGroup } from "@ariakit/ui/components/button-group.ariakit.react";
 import {
   Button,
-  ButtonGroup,
   ButtonLabel,
   ButtonSlot,
 } from "@ariakit/ui/components/button.ariakit.react";

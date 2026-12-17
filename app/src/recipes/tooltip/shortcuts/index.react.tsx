@@ -1,7 +1,7 @@
 import * as ak from "@ariakit/react";
+import { ButtonGroup } from "@ariakit/ui/components/button-group.ariakit.react";
 import {
   Button,
-  ButtonGroup,
   ButtonSlot,
 } from "@ariakit/ui/components/button.ariakit.react";
 import { Kbd } from "@ariakit/ui/components/kbd.ariakit.react";

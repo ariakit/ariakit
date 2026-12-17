@@ -8,9 +8,9 @@
  * SPDX-License-Identifier: UNLICENSED
  */
 import { Badge } from "@ariakit/ui/components/badge.ariakit.react";
+import { ButtonGroup } from "@ariakit/ui/components/button-group.ariakit.react";
 import {
   Button,
-  ButtonGroup,
   ButtonLabel,
   ButtonSeparator,
 } from "@ariakit/ui/components/button.ariakit.react";

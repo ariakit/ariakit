@@ -1,6 +1,6 @@
+import { ButtonGroup } from "@ariakit/ui/components/button-group.ariakit.react";
 import {
   Button,
-  ButtonGroup,
   ButtonSlot,
 } from "@ariakit/ui/components/button.ariakit.react";
 import { Tooltip } from "@ariakit/ui/components/tooltip.ariakit.react";

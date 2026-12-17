@@ -5,9 +5,9 @@ import {
   BreadcrumbCurrent,
   BreadcrumbLink,
 } from "@ariakit/ui/components/breadcrumb.ariakit.react";
+import { ButtonGroup } from "@ariakit/ui/components/button-group.ariakit.react";
 import {
   Button,
-  ButtonGroup,
   ButtonLabel,
   ButtonSlot,
 } from "@ariakit/ui/components/button.ariakit.react";

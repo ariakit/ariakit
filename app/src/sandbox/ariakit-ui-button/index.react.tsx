@@ -18,11 +18,11 @@ import {
   BadgeLabel,
   BadgeSlot,
 } from "@ariakit/ui/components/badge.ariakit.react";
+import { ButtonGroup } from "@ariakit/ui/components/button-group.ariakit.react";
 import {
   Button,
   ButtonContent,
   ButtonDescription,
-  ButtonGroup,
   ButtonLabel,
   ButtonSeparator,
   ButtonSlot,

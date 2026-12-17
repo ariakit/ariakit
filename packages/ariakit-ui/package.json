@@ -29,6 +29,7 @@
     "./components/badge.ariakit.react": "./src/components/badge.ariakit.react.tsx",
     "./components/blockquote.ariakit.react": "./src/components/blockquote.ariakit.react.tsx",
     "./components/breadcrumb.ariakit.react": "./src/components/breadcrumb.ariakit.react.tsx",
+    "./components/button-group.ariakit.react": "./src/components/button-group.ariakit.react.tsx",
     "./components/button.ariakit.react": "./src/components/button.ariakit.react.tsx",
     "./components/callout.ariakit.react": "./src/components/callout.ariakit.react.tsx",
     "./components/carousel.ariakit.react": "./src/components/carousel.ariakit.react.tsx",
