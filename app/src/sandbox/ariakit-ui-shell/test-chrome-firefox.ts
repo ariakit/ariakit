@@ -37,7 +37,7 @@ withDeferredVisualLoad(import.meta.dirname, async ({ test }) => {
         for (const edge of ["top", "right", "bottom", "left"]) {
           await expect(element).toHaveCSS(
             `border-${edge}-width`,
-            edge === side ? "2px" : "0px",
+            edge === side ? "1px" : "0px",
           );
         }
         await expect(element).toHaveCSS(`border-${side}-style`, "solid");

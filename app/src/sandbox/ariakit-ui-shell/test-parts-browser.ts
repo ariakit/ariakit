@@ -489,8 +489,8 @@ withFramework(import.meta.dirname, async ({ test }) => {
         .toBeCloseTo(65, 0);
       await q.checkbox("Narrow shell").uncheck();
       await expect(header).toBeVisible();
-      await expect(q.complementary("Part details")).toHaveCSS("top", "134px");
-      await expect(nestedHeader).toHaveCSS("top", "134px");
+      await expect(q.complementary("Part details")).toHaveCSS("top", "130px");
+      await expect(nestedHeader).toHaveCSS("top", "130px");
       await q.checkbox("Sticky main header").uncheck();
       await expect(q.complementary("Part details")).toHaveCSS("top", "65px");
       await q.combobox("Main header visibility").selectOption("always");
@@ -517,26 +517,26 @@ withFramework(import.meta.dirname, async ({ test }) => {
         for (const name of ["Part details", "More details"]) {
           await expect(q.complementary(name)).toHaveCSS(
             "top",
-            visible ? "134px" : "65px",
+            visible ? "130px" : "65px",
           );
           await expect(q.complementary(name)).toHaveCSS(
             "max-height",
-            visible ? "766px" : "835px",
+            visible ? "770px" : "835px",
           );
         }
-        await expect(nestedHeader).toHaveCSS("top", visible ? "134px" : "65px");
+        await expect(nestedHeader).toHaveCSS("top", visible ? "130px" : "65px");
         await expect(q.region("Main content")).toHaveCSS(
           "scroll-margin-block-start",
-          `${(visible ? 134 : 65) + getScrollGap(width)}px`,
+          `${(visible ? 130 : 65) + getScrollGap(width)}px`,
         );
       }
       await q.checkbox("Narrow shell").check();
       await expect(header).toBeVisible();
-      await expect(q.complementary("Part details")).toHaveCSS("top", "134px");
+      await expect(q.complementary("Part details")).toHaveCSS("top", "130px");
       await page.evaluate(() => window.scrollTo(0, 700));
       await expect
         .poll(async () => (await getBox(q.complementary("Part details"))).y)
-        .toBeCloseTo(134, 0);
+        .toBeCloseTo(130, 0);
       await q.checkbox("Narrow shell").uncheck();
       await expect(header).toBeHidden();
       await page.evaluate(() => window.scrollTo(0, 700));
@@ -583,9 +583,9 @@ withFramework(import.meta.dirname, async ({ test }) => {
           await expect(header).toBeVisible();
           await expect(q.complementary("Part details")).toHaveCSS(
             "top",
-            "134px",
+            "130px",
           );
-          await expect(nestedHeader).toHaveCSS("top", "134px");
+          await expect(nestedHeader).toHaveCSS("top", "130px");
         }
       }
     });
@@ -675,45 +675,44 @@ withFramework(import.meta.dirname, async ({ test }) => {
     const mainHeader = page.locator(".ui-shell-main-header");
     const sidebarHeader = page.locator(".ui-shell-sidebar-header");
     const nestedHeader = page.locator("#nested-parts-shell > .ui-shell-header");
-    // The 64px of the shell header without its border, plus the local border.
-    for (const header of [mainHeader, sidebarHeader]) {
-      await expect(header).toHaveCSS("height", "69px");
-      await expect(header).toHaveCSS("border-bottom-width", "5px");
-    }
+    // The 64px of the shell header without its border, plus the local border:
+    // 1px on the main header and 5px on the sidebar header.
+    await expect(mainHeader).toHaveCSS("height", "65px");
+    await expect(mainHeader).toHaveCSS("border-bottom-width", "1px");
+    await expect(sidebarHeader).toHaveCSS("height", "69px");
+    await expect(sidebarHeader).toHaveCSS("border-bottom-width", "5px");
     const headerBox = await getBox(mainHeader);
     const actionsBox = await getBox(
       page.locator('[aria-label="Main actions"]'),
     );
     expect(actionsBox.y + actionsBox.height / 2).toBeCloseTo(
-      headerBox.y + (headerBox.height - 5) / 2,
+      headerBox.y + (headerBox.height - 1) / 2,
       0,
     );
-    await expect(nestedHeader).toHaveCSS("top", "134px");
-    await expect(q.complementary("Part details")).toHaveCSS("top", "134px");
+    await expect(nestedHeader).toHaveCSS("top", "130px");
+    await expect(q.complementary("Part details")).toHaveCSS("top", "130px");
     await expect(q.navigation("Part navigation")).toHaveCSS("top", "65px");
-    await q.checkbox("Wide global border").check();
-    await expect(q.banner()).toHaveCSS("border-bottom-width", "3px");
-    // The wider border adds to the shell header only.
-    await expect(q.banner()).toHaveCSS("height", "67px");
-    for (const header of [mainHeader, sidebarHeader]) {
-      await expect(header).toHaveCSS("height", "69px");
-    }
+    await q.checkbox("No global border").check();
+    await expect(q.banner()).toHaveCSS("border-bottom-width", "0px");
+    // The border adds to the shell header only.
+    await expect(q.banner()).toHaveCSS("height", "64px");
+    await expect(mainHeader).toHaveCSS("height", "65px");
+    await expect(sidebarHeader).toHaveCSS("height", "69px");
     await q.checkbox("Compact local headers").check();
-    for (const header of [mainHeader, sidebarHeader]) {
-      await expect(header).toHaveCSS("height", "61px");
-    }
-    await expect(nestedHeader).toHaveCSS("top", "128px");
+    await expect(mainHeader).toHaveCSS("height", "57px");
+    await expect(sidebarHeader).toHaveCSS("height", "61px");
+    await expect(nestedHeader).toHaveCSS("top", "121px");
     await page.evaluate(() => window.scrollTo(0, 700));
     await expect
       .poll(async () => (await getBox(mainHeader)).y)
-      .toBeCloseTo(67, 0);
+      .toBeCloseTo(64, 0);
     await q.checkbox("Sticky main header").uncheck();
-    await expect(nestedHeader).toHaveCSS("top", "67px");
-    await expect(q.complementary("Part details")).toHaveCSS("top", "67px");
+    await expect(nestedHeader).toHaveCSS("top", "64px");
+    await expect(q.complementary("Part details")).toHaveCSS("top", "64px");
     await q.checkbox("Global header").uncheck();
-    await expect(mainHeader).toHaveCSS("height", "61px");
+    await expect(mainHeader).toHaveCSS("height", "57px");
     await q.checkbox("Compact local headers").uncheck();
-    await expect(mainHeader).toHaveCSS("height", "69px");
+    await expect(mainHeader).toHaveCSS("height", "65px");
     await expect(nestedHeader).toHaveCSS("top", "0px");
   });
 
@@ -733,25 +732,25 @@ withFramework(import.meta.dirname, async ({ test }) => {
     );
     await expect(middle.locator(":scope > .ui-shell-header")).toHaveCSS(
       "top",
-      "134px",
+      "130px",
     );
-    await expect(middleHeader).toHaveCSS("top", "199px");
+    await expect(middleHeader).toHaveCSS("top", "195px");
     await expect(middleHeader).toHaveCSS("height", "57px");
-    await expect(innerHeader).toHaveCSS("top", "256px");
-    await expect(innerMainHeader).toHaveCSS("top", "321px");
+    await expect(innerHeader).toHaveCSS("top", "252px");
+    await expect(innerMainHeader).toHaveCSS("top", "317px");
     await expect(innerMainHeader).toHaveCSS("height", "73px");
     await q.checkbox("Taller nested main header").check();
     await expect(middleHeader).toHaveCSS("height", "73px");
-    await expect(middleHeader).toHaveCSS("top", "199px");
-    await expect(innerHeader).toHaveCSS("top", "272px");
-    await expect(innerMainHeader).toHaveCSS("top", "337px");
+    await expect(middleHeader).toHaveCSS("top", "195px");
+    await expect(innerHeader).toHaveCSS("top", "268px");
+    await expect(innerMainHeader).toHaveCSS("top", "333px");
     await page.evaluate(() => window.scrollTo(0, 1400));
     await expect
       .poll(async () => (await getBox(innerHeader)).y)
-      .toBeCloseTo(272, 0);
+      .toBeCloseTo(268, 0);
     await expect
       .poll(async () => (await getBox(innerMainHeader)).y)
-      .toBeCloseTo(337, 0);
+      .toBeCloseTo(333, 0);
   });
 
   for (const unbounded of [false, true]) {
@@ -770,9 +769,8 @@ withFramework(import.meta.dirname, async ({ test }) => {
       );
       for (const size of ["text-sm", "text-lg"]) {
         await q.combobox("Local text size").selectOption(size);
-        for (const header of [mainHeader, sidebarHeader]) {
-          await expect(header).toHaveCSS("height", "69px");
-        }
+        await expect(mainHeader).toHaveCSS("height", "65px");
+        await expect(sidebarHeader).toHaveCSS("height", "69px");
         const contentBox = await getBox(content);
         if (!unbounded) {
           expect(contentBox.width).toBeCloseTo(480, 0);
@@ -783,12 +781,11 @@ withFramework(import.meta.dirname, async ({ test }) => {
           expect((await getBox(part)).x).toBeCloseTo(contentBox.x, 0);
           expect((await getBox(part)).width).toBeCloseTo(contentBox.width, 0);
         }
-        await expect(nestedHeader).toHaveCSS("top", "134px");
+        await expect(nestedHeader).toHaveCSS("top", "130px");
         await q.checkbox("Compact local headers").check();
-        for (const header of [mainHeader, sidebarHeader]) {
-          await expect(header).toHaveCSS("height", "61px");
-        }
-        await expect(nestedHeader).toHaveCSS("top", "126px");
+        await expect(mainHeader).toHaveCSS("height", "57px");
+        await expect(sidebarHeader).toHaveCSS("height", "61px");
+        await expect(nestedHeader).toHaveCSS("top", "122px");
         await page.evaluate(() => window.scrollTo(0, 900));
         const headerBox = await getBox(mainHeader);
         expect((await getBox(q.complementary("Part details"))).y).toBeCloseTo(
@@ -826,11 +823,11 @@ withFramework(import.meta.dirname, async ({ test }) => {
         );
         await expect(q.complementary("Part details")).toHaveCSS(
           "top",
-          from === "main" ? "65px" : "134px",
+          from === "main" ? "65px" : "130px",
         );
         await expect(q.complementary("More details")).toHaveCSS(
           "top",
-          from === "main" ? "65px" : "134px",
+          from === "main" ? "65px" : "130px",
         );
         for (const unbounded of [false, true]) {
           await q.checkbox("Unbounded content").setChecked(unbounded);
@@ -855,7 +852,7 @@ withFramework(import.meta.dirname, async ({ test }) => {
       expect(
         (await getBox(header)).width - (await getBox(body)).width,
       ).toBeCloseTo(160, 0);
-      await expect(q.complementary("More details")).toHaveCSS("top", "134px");
+      await expect(q.complementary("More details")).toHaveCSS("top", "130px");
       await q.checkbox("Open end sidebar").check();
       await page.setViewportSize({ width: 700, height: 900 });
       await expect(getSidebar(q, "Part details")).toHaveCSS("width", "0px");

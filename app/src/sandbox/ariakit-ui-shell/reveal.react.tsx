@@ -75,9 +75,9 @@ function SidebarLinks({ links }: SidebarLinksProps) {
 /**
  * Sidebars that main uncovers, like the sidebar beside a tab row, and a body
  * behind a wrapper in main, like the body of a tab panel. The end sidebar is
- * open on the first render and comes after main in the DOM. With
- * `$center="outer"`, the note stays on the center of the window while the
- * sidebars open and close.
+ * open on the first render and comes after main in the DOM. With "Center on the
+ * shell", the body sets the space of the open sidebars, so the note stays on
+ * the center of the window while they open and close.
  */
 export function RevealScenario({ controls }: { controls: ReactNode }) {
   const [reveal, setReveal] = useState<RevealId>("zoom");
@@ -151,7 +151,19 @@ export function RevealScenario({ controls }: { controls: ReactNode }) {
           aria-label="Panel"
           className="col-[main] row-[main-header-start/body-end] m-2"
         >
-          <ShellMainBody $center={outer ? "outer" : "shell"}>
+          {/* Both sidebars are 12rem wide ($width="sm") and always show. */}
+          <ShellMainBody
+            className={
+              outer
+                ? [
+                    startOpen && "[--shell-outer-start:12rem]",
+                    endOpen && "[--shell-outer-end:12rem]",
+                  ]
+                    .filter(Boolean)
+                    .join(" ")
+                : undefined
+            }
+          >
             <div role="group" aria-label="Note">
               {paragraphs}
             </div>

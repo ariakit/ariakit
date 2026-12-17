@@ -57,8 +57,9 @@
 /* Whether the page shell reaches 80rem, the 7xl container size, where the
    content of main lays out beside the column. The page shell is inside the
    shell of the theme panel, so it isn't a size container, and a query of the
-   shell would measure the outer shell, with the theme panel. Main counts the
-   container sizes that its shell reaches, without the open theme panel.
+   shell would measure the outer shell, with the theme panel. Main reads the
+   largest container size that its shell reaches, without the open theme
+   panel, as its rem width.
 
    No style query reads the value. When a value that a style query of main
    names changes, Chrome styles again each element in main that uses a style
@@ -84,7 +85,7 @@
 }
 
 [data-code-sidebar] {
-  --code-wide: clamp(0, var(--shell-breakpoint) - 12, 1);
+  --code-wide: clamp(0, var(--shell-breakpoint) - 79, 1);
 
   & > :is([data-code-rail], .ui-shell-main-intro, .ui-shell-main-body),
   & [data-code-gallery] .preview-grid > section {

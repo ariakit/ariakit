@@ -26,16 +26,46 @@ const messages = Array.from({ length: 80 }, (_, index) => (
   <p key={index}>Message {index + 1} in the conversation.</p>
 ));
 
+interface OuterSpaceParams {
+  pageShell: boolean;
+  pageSidebarOpen: boolean;
+  startOpen: boolean;
+  endOpen: boolean;
+}
+
+/**
+ * The classes that set the space of the open sidebars of the shell that the
+ * chat centers on, like an app that knows which sidebars it opened. The start
+ * sidebar of the window hides below 48rem, like its default `$show`, so its
+ * space starts at the same size.
+ */
+function getOuterSpace({
+  pageShell,
+  pageSidebarOpen,
+  startOpen,
+  endOpen,
+}: OuterSpaceParams) {
+  if (pageShell) {
+    return pageSidebarOpen ? "[--shell-outer-start:12rem]" : undefined;
+  }
+  const classes = [
+    startOpen && "@3xl/shell:[--shell-outer-start:20rem]",
+    endOpen && "[--shell-outer-end:10rem]",
+  ];
+  return classes.filter(Boolean).join(" ") || undefined;
+}
+
 /**
  * A chat with its own settings sidebar in a panel of the window shell. With
- * `$center="outer"`, the chat stays on the center of the window while the
- * sidebars of the window and of the chat open and close. The end sidebar of the
- * window comes after main in the DOM. "Directly inside" renders the chat shell
- * as a direct child of the window shell, without a main around it. "Page shell"
- * puts the panel in the main of a page shell in the window main, so the chat
- * centers on the page shell and its "Page sidebar". "Inner shell" puts the
- * conversation in a plain shell directly inside the chat, which centers it on
- * itself and not on the window.
+ * "Center on the outer shell", the chat sets the space of the open window
+ * sidebars, so it stays on the center of the window while the sidebars of the
+ * window and of the chat open and close. The end sidebar of the window comes
+ * after main in the DOM. "Directly inside" renders the chat shell as a direct
+ * child of the window shell, without a main around it. "Page shell" puts the
+ * panel in the main of a page shell in the window main, so the chat centers on
+ * the page shell and its "Page sidebar". "Inner shell" puts the conversation in
+ * a plain shell directly inside the chat, which centers it on itself and not on
+ * the window.
  */
 export function CenterScenario({ controls }: { controls: ReactNode }) {
   const [outer, setOuter] = useState(true);
@@ -55,12 +85,21 @@ export function CenterScenario({ controls }: { controls: ReactNode }) {
       </div>
     </ShellMainBody>
   );
+  const outerSpace = outer
+    ? getOuterSpace({
+        pageShell: pageShell && !direct,
+        pageSidebarOpen,
+        startOpen,
+        endOpen,
+      })
+    : undefined;
   const chat = (
     // The inner shell gets a wider box, so its column has room to move off
-    // its center.
+    // its center. The chat folds with the window, so it takes its timing.
     <Shell
-      $center={outer ? "outer" : "shell"}
       $maxWidth={innerShell ? "60rem" : "20rem"}
+      $duration={slowFolds ? 900 : undefined}
+      className={outerSpace}
     >
       {chatHeader && (
         <ShellHeader $sticky={false} aria-label="Chat header">
@@ -102,7 +141,6 @@ export function CenterScenario({ controls }: { controls: ReactNode }) {
     </div>
   );
   return (
-    // The chat sets no duration, so it takes the timing of the window.
     <Shell $duration={slowFolds ? 900 : undefined}>
       <ShellHeader>
         <ShellStart className="flex-wrap gap-x-4">

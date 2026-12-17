@@ -89,7 +89,7 @@ withFramework(import.meta.dirname, async ({ test }) => {
       page,
       q,
     }) => {
-      // The window folds in 900ms, and the chat sets no duration of its own.
+      // The window folds in 900ms, and the chat takes the same duration.
       await q.checkbox("Slow window folds").check();
       if (direct) {
         await q.checkbox("Directly inside").check();
@@ -110,8 +110,8 @@ withFramework(import.meta.dirname, async ({ test }) => {
     });
   }
 
-  // The chat queries the main of the page shell, which is nested in the window
-  // main.
+  // The chat sets the space of the page sidebar. The page shell is nested in
+  // the window main.
   test("keeps the chat in a page shell on the page shell center while the page sidebar opens and closes", async ({
     page,
     q,

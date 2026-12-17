@@ -42,7 +42,7 @@ withFramework(import.meta.dirname, async ({ test }) => {
           for (const edge of ["top", "right", "bottom", "left"]) {
             await expect(element).toHaveCSS(
               `border-${edge}-width`,
-              edge === side && type !== "none" ? "2px" : "0px",
+              edge === side && type !== "none" ? "1px" : "0px",
             );
           }
           if (type !== "none") {
@@ -113,8 +113,8 @@ withFramework(import.meta.dirname, async ({ test }) => {
     // The header is 64px tall without its seam, and the shell adds the width
     // that the header publishes for each seam setting.
     const cases = [
-      { type: "border", show: true, inherit: false, top: 66 },
-      { type: "dashed", show: true, inherit: false, top: 66 },
+      { type: "border", show: true, inherit: false, top: 65 },
+      { type: "dashed", show: true, inherit: false, top: 65 },
       { type: "none", show: true, inherit: false, top: 64 },
       { type: "border", show: false, inherit: false, top: 64 },
       { type: "border", show: true, inherit: true, top: 67 },
@@ -148,7 +148,7 @@ withFramework(import.meta.dirname, async ({ test }) => {
         for (const edge of ["top", "right", "bottom", "left"]) {
           await expect(body).toHaveCSS(
             `border-${edge}-width`,
-            edge === side ? "2px" : "0px",
+            edge === side ? "1px" : "0px",
           );
         }
       }

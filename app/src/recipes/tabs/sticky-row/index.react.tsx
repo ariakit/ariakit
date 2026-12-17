@@ -341,8 +341,15 @@ export default function Example() {
             {notes.map((note) => (
               <TabPanel key={note.id} tabId={note.id}>
                 {/* The note stays on the center of the window, not of the
-                    panel, so it doesn't move when the sidebar opens. */}
-                <ShellMainBody $center="outer">
+                    panel, so it doesn't move when the sidebar opens. The
+                    body is behind the tabs, so it can't see the sidebar, and
+                    it adds the 12rem of the open sidebar ($width="sm") to its
+                    own space. */}
+                <ShellMainBody
+                  className={
+                    sidebarOpen ? "[--shell-outer-start:12rem]" : undefined
+                  }
+                >
                   {/* The title of the note names its tab. The field is a tab
                       stop, so the tab panel doesn't take the focus itself. The
                       frame of the sticky row covers the edge of the panels,

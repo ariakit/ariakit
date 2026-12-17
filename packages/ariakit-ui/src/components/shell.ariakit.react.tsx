@@ -39,14 +39,15 @@ export interface ShellProps
  * themselves by kind and side, so DOM order is free for reading order. A nested
  * shell takes the main cell of the shell around it. `$maxWidth` holds the
  * sidebars and main of a directly nested shell in a centered box, while the
- * bars keep the full width and line up their content areas with the box. A
- * nested shell with `$center="outer"` keeps its content on the center of the
- * outer shell, also when it's in a panel inside the outer `ShellMain`. A
- * directly nested shell isn't a size container, so an outer sidebar fold
- * doesn't restyle it on each frame. Its parts take its size from the outer
- * shell without the outer sidebars that show. Inside it, `@3xl/shell:` classes
- * measure the outer shell, so use `ui-shell-3xl:` and `ui-shell-max-3xl:` in
- * its header and footer.
+ * bars keep the full width and line up their content areas with the box. To
+ * keep the content of a nested shell on the center of the outer shell, also
+ * when it's in a panel inside the outer `ShellMain`, set `--shell-outer-start`
+ * and `--shell-outer-end` on it to the width of the open outer sidebars, such
+ * as `[--shell-outer-start:12rem]`. A directly nested shell isn't a size
+ * container, so an outer sidebar fold doesn't restyle it on each frame. Its
+ * parts take its size from the outer shell without the outer sidebars that
+ * show. Inside it, `@3xl/shell:` classes measure the outer shell, so use
+ * `ui-shell-3xl:` and `ui-shell-max-3xl:` in its header and footer.
  * @example
  * <Shell>
  *   <ShellHeader>
@@ -243,17 +244,17 @@ export interface ShellMainProps
  * `$p="var(--page-gutter)"` with
  * `className="[--page-gutter:1rem] @3xl/shell:[--page-gutter:2rem]"`. The query
  * uses the nearest shell that is a size container. In a directly nested shell,
- * read `--shell-breakpoint`, the count of container sizes that the shell
- * reaches, such as
- * `[--page-gutter:calc(1rem*(1+clamp(0,var(--shell-breakpoint)-8,1)))]`. A
- * part's own `$p` overrides this value. `$py` sets the space above the intro,
- * or above the body without an intro, and below the body. By default, a body
- * without an intro uses its gutter on both edges. With an intro, the intro uses
- * its own `$py`, and by default the body ends with the space above the intro.
- * `$py="none"` removes the space. `$maxWidth` sets the shared content width
- * limit. Use a number or CSS length to align columns across text sizes.
- * Percentages depend on each part's width and can misalign wider headers or
- * intros. Parts can override `$maxWidth`.
+ * read `--shell-breakpoint`, the rem width of the largest container size that
+ * the shell reaches, such as 48 for 3xl. For example,
+ * `[--page-gutter:calc(1rem*(1+clamp(0,var(--shell-breakpoint)-47,1)))]` is
+ * 2rem from 48rem on. A part's own `$p` overrides this value. `$py` sets the
+ * space above the intro, or above the body without an intro, and below the
+ * body. By default, a body without an intro uses its gutter on both edges. With
+ * an intro, the intro uses its own `$py`, and by default the body ends with the
+ * space above the intro. `$py="none"` removes the space. `$maxWidth` sets the
+ * shared content width limit. Use a number or CSS length to align columns
+ * across text sizes. Percentages depend on each part's width and can misalign
+ * wider headers or intros. Parts can override `$maxWidth`.
  *
  * `$size` sets the text size of main and a 42em column, so line length stays
  * the same at every size. `Prose` follows it, and bars and sidebars keep the
@@ -347,9 +348,11 @@ export interface ShellMainBodyProps
  * example `html { scroll-padding-block-start: 114px }` for two default headers.
  * Content must fit the configured header heights.
  *
- * Behind a wrapper in `ShellMain`, such as in a tab panel, set
- * `$center="outer"` to keep the content column on the center of the shell while
- * its sidebars open and close.
+ * Behind a wrapper in `ShellMain`, such as in a tab panel, the body centers its
+ * column on the wrapper. To keep it on the center of the shell while its
+ * sidebars open and close, set `--shell-outer-start` and `--shell-outer-end` on
+ * the body to the width of the open sidebars at each side, such as
+ * `className={open ? "[--shell-outer-start:12rem]" : undefined}`.
  * @example
  * <Shell>
  *   <ShellMain>

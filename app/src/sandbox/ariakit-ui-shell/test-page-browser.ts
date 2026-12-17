@@ -217,8 +217,8 @@ withFramework(import.meta.dirname, async ({ test, query }) => {
       await page.setViewportSize({ width: 1200, height: 900 });
       await q.checkbox("Third level").check();
       if (centered) {
-        // The inner shell passes its own sidebars to a `$center="outer"` shell
-        // directly inside it.
+        // The third level sets the space of the inner sidebars, which doesn't
+        // change how the inner shell measures itself.
         await q.checkbox("Centered third level").check();
       }
       // The third level doesn't make the inner shell measure itself less its

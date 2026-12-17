@@ -128,7 +128,7 @@ function PartsShell({ controls, sizePane, setSizePane }: PartsShellProps) {
   const [showGlobalHeader, setShowGlobalHeader] = useState(true);
   const [sticky, setSticky] = useState(true);
   const [compact, setCompact] = useState(false);
-  const [wideBorder, setWideBorder] = useState(false);
+  const [noGlobalBorder, setNoGlobalBorder] = useState(false);
   const [unbounded, setUnbounded] = useState(false);
   const [localPadding, setLocalPadding] = useState(false);
   const [introMaxWidth, setIntroMaxWidth] = useState("");
@@ -139,7 +139,7 @@ function PartsShell({ controls, sizePane, setSizePane }: PartsShellProps) {
   return (
     <Shell $size="md" className={narrowShell ? "max-w-[60rem]" : undefined}>
       {showGlobalHeader && (
-        <ShellHeader $border={wideBorder ? 3 : 1}>
+        <ShellHeader $border={!noGlobalBorder}>
           <ShellStart>Shell parts</ShellStart>
           <ShellEnd>{controls}</ShellEnd>
         </ShellHeader>
@@ -186,7 +186,7 @@ function PartsShell({ controls, sizePane, setSizePane }: PartsShellProps) {
             $show={visibilityValues[visibility]}
             $p={space}
             $sticky={sticky}
-            $border={5}
+            $border
           >
             <div aria-label="Main actions">Page actions</div>
           </ShellMainHeader>
@@ -430,10 +430,12 @@ function PartsShell({ controls, sizePane, setSizePane }: PartsShellProps) {
             <label>
               <input
                 type="checkbox"
-                checked={wideBorder}
-                onChange={(event) => setWideBorder(event.currentTarget.checked)}
+                checked={noGlobalBorder}
+                onChange={(event) =>
+                  setNoGlobalBorder(event.currentTarget.checked)
+                }
               />{" "}
-              Wide global border
+              No global border
             </label>
             <label>
               <input
