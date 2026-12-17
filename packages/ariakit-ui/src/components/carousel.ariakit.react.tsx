@@ -21,12 +21,15 @@ import {
   carousel,
   carouselButton,
   carouselButtonArea,
+  carouselFrame,
   carouselSlide,
   carouselTab,
   carouselTabList,
   carouselViewport,
+  carouselViewportBase,
 } from "../styles/carousel.ts";
-import type { carouselViewportBase } from "../styles/carousel.ts";
+import { controlGroup } from "../styles/control.ts";
+import { frame } from "../styles/frame.ts";
 import type { ClearRange } from "../utils/carousel-clear.ts";
 import {
   getClearOffset,
@@ -999,6 +1002,95 @@ export function CarouselViewport<
       />
       {next}
     </>
+  );
+}
+
+export type CarouselFrameProps<
+  R extends RecipeLike<typeof controlGroup, R> = typeof controlGroup,
+> = ak.RoleProps &
+  VariantPropsWithRecipe<typeof controlGroup, R> & {
+    /**
+     * The style recipe of the frame, applied in place of `controlGroup`. It
+     * must supply every `controlGroup` variant.
+     */
+    recipe?: R;
+    /**
+     * Renders scroll buttons before and after the frame, outside it. They show
+     * with a fine pointer while the frame can scroll toward their side.
+     * Defaults to `true`.
+     */
+    buttons?: boolean;
+    /**
+     * The button before the frame, as `true`, an element, or `CarouselButton`
+     * props. `false` omits it. Defaults to a button named "Scroll backward".
+     */
+    previousButton?: CarouselButtonRender;
+    /**
+     * The button after the frame, as `true`, an element, or `CarouselButton`
+     * props. `false` omits it. Defaults to a button named "Scroll forward".
+     */
+    nextButton?: CarouselButtonRender;
+  };
+
+/**
+ * Renders a frame, such as a segmented group with padding, as the viewport of a
+ * carousel row. The frame scrolls sideways when it doesn't fit, fades its items
+ * at each end while more items lie that way, and shows buttons that scroll it
+ * with a fine pointer. The carousel root holds the frame and the buttons, and
+ * paints the surface of the frame, so the fades don't fade it. The root takes
+ * `className` and `style`, and the frame takes the other props, `dir` and
+ * `hidden` included, which the root takes too.
+ * @example
+ * <CarouselFrame
+ *   recipe={buttonGroup}
+ *   $kind="segmented"
+ *   aria-label="View"
+ *   render={<ak.Group />}
+ * >
+ *   <Button $kind="segmented">List</Button>
+ *   <Button $kind="segmented">Grid</Button>
+ * </CarouselFrame>
+ */
+export function CarouselFrame<
+  R extends RecipeLike<typeof controlGroup, R> = typeof controlGroup,
+>({
+  recipe,
+  buttons,
+  previousButton,
+  nextButton,
+  className,
+  style,
+  ...props
+}: CarouselFrameProps<R>) {
+  const styles = recipe ?? controlGroup;
+  const [variantProps, rest] = splitProps(props, styles);
+  // The style recipe resolves the frame, including the defaults of its kind.
+  const variants = styles.getVariants(variantProps);
+  // The root paints the surface of the frame. The gap is between the items, not
+  // the parts of the carousel.
+  const [{ $gap, ...surfaceProps }] = splitProps(variants, frame);
+  return (
+    <Carousel
+      recipe={carouselFrame}
+      {...surfaceProps}
+      $size={variants.$size}
+      $layout={variants.$layout}
+      buttons={buttons}
+      previousButton={previousButton}
+      nextButton={nextButton}
+      dir={props.dir}
+      // The root holds the buttons, so it hides with the frame.
+      hidden={props.hidden}
+      className={className}
+      style={style}
+    >
+      <CarouselViewport
+        recipe={carouselViewportBase}
+        $fade
+        {...styles.jsx(variantProps)}
+        {...rest}
+      />
+    </Carousel>
   );
 }
 

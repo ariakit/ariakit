@@ -1,6 +1,6 @@
 import * as ak from "@ariakit/react";
 import type { VariantProps } from "clava";
-import { cx, splitProps } from "clava";
+import { splitProps } from "clava";
 import * as React from "react";
 import {
   createOptionalRender,
@@ -14,8 +14,6 @@ import {
   useLabelDescription,
 } from "../react-utils/use-description.react.ts";
 import { buttonGroup } from "../styles/button.ts";
-import { carouselViewportBase } from "../styles/carousel.ts";
-import { frame } from "../styles/frame.ts";
 import {
   radio,
   radioCard,
@@ -38,7 +36,7 @@ import {
 import { isSegmentedKind } from "../styles/segment.ts";
 import type { ButtonSeparatorProps } from "./button.ariakit.react.tsx";
 import { ButtonSeparator } from "./button.ariakit.react.tsx";
-import { Carousel, CarouselViewport } from "./carousel.ariakit.react.tsx";
+import { CarouselFrame } from "./carousel.ariakit.react.tsx";
 import type { CarouselButtonRender } from "./carousel.ariakit.react.tsx";
 
 export interface RadioProviderProps extends ak.RadioProviderProps {}
@@ -173,51 +171,30 @@ export function RadioGroup({
   const segmented = variants.$kind === "segmented";
   const renderSegments = (
     element: React.ReactElement,
-    { className, style, ...segmentsProps }: SegmentsProps,
+    segmentsProps: SegmentsProps,
   ) => {
-    const resolved = buttonGroup.getVariants(segmentsProps);
-    if (resolved.$p === "none") {
+    if (buttonGroup.getVariants(segmentsProps).$p === "none") {
       return (
-        <ak.Role
-          {...buttonGroup.jsx({ ...segmentsProps, className, style })}
-          render={element}
-        >
+        <ak.Role {...buttonGroup.jsx(segmentsProps)} render={element}>
           {children}
         </ak.Role>
       );
     }
-    // Segments with padding scroll in a carousel row. Their fades would fade
-    // their surface too, so the carousel paints the surface with the frame of
-    // the segments, and the segments cover the carousel. The gap is between the
-    // segments, not the parts of the carousel.
-    const [{ $gap, ...surfaceProps }] = splitProps(resolved, frame);
+    // Segments with padding scroll in a carousel row, which takes the direction
+    // of the group and hides with it.
     return (
-      <Carousel
-        $kind="row"
-        {...surfaceProps}
-        $size={resolved.$size}
-        $bleed="var(--ak-frame-padding)"
+      <CarouselFrame
+        recipe={buttonGroup}
+        {...segmentsProps}
         buttons={buttons}
         previousButton={previousButton}
         nextButton={nextButton}
         dir={rest.dir}
-        // The carousel holds the buttons, so it hides with the group.
         hidden={rest.hidden}
-        className={cx(
-          resolved.$layout === "stretch" ? "w-full" : "ui-base:w-fit",
-          className,
-        )}
-        style={style}
+        render={element}
       >
-        <CarouselViewport
-          recipe={carouselViewportBase}
-          $fade
-          {...buttonGroup.jsx(segmentsProps)}
-          render={element}
-        >
-          {children}
-        </CarouselViewport>
-      </Carousel>
+        {children}
+      </CarouselFrame>
     );
   };
   const content = () => {

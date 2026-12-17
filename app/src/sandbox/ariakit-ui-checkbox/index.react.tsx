@@ -16,7 +16,7 @@ import {
   BadgeLabel,
   BadgeSlot,
 } from "@ariakit/ui/components/badge.ariakit.react";
-import { ButtonGroup } from "@ariakit/ui/components/button.ariakit.react";
+import { ButtonGroup } from "@ariakit/ui/components/button-group.ariakit.react";
 import {
   Checkbox,
   CheckboxCard,

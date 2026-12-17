@@ -10,10 +10,8 @@
 import * as Ariakit from "@ariakit/react";
 import { Avatar } from "@ariakit/ui/components/avatar.ariakit.react";
 import { Badge } from "@ariakit/ui/components/badge.ariakit.react";
-import {
-  Button,
-  ButtonGroup,
-} from "@ariakit/ui/components/button.ariakit.react";
+import { ButtonGroup } from "@ariakit/ui/components/button-group.ariakit.react";
+import { Button } from "@ariakit/ui/components/button.ariakit.react";
 import { DisclosureButtonLabel } from "@ariakit/ui/components/disclosure.ariakit.react";
 import type { DisclosureButtonLabelProps } from "@ariakit/ui/components/disclosure.ariakit.react";
 import { Frame } from "@ariakit/ui/components/frame.ariakit.react";

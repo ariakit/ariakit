@@ -1,3 +1,4 @@
+import type { VariantProps } from "clava";
 import { cv } from "clava";
 import type { GapValue } from "../utils/styles.ts";
 import {
@@ -7,6 +8,7 @@ import {
   isAutoGap,
 } from "../utils/styles.ts";
 import { button } from "./button.ts";
+import type { controlGroup } from "./control.ts";
 import { frame, frameBase } from "./frame.ts";
 import { isLayerColor } from "./layer.ts";
 import { text } from "./text.ts";
@@ -112,6 +114,35 @@ export const carousel = cv({
       if (defaultValue != null) return defaultValue;
       return variants.$kind === "row" ? 1 : 0;
     },
+  },
+});
+
+/**
+ * A carousel row root around a frame that scrolls as its viewport, such as a
+ * segmented group with padding. The viewport fades the items of the frame at
+ * each end, and would fade the surface of the frame with them. So the root
+ * takes the `frame` variants of the frame and paints that surface, and the
+ * frame covers the root. The viewport reaches past the root by the frame
+ * padding.
+ */
+export const carouselFrame = cv({
+  extend: [carousel],
+  variants: {
+    /**
+     * Takes the `$layout` of the frame. A `stretch` frame fills the width of
+     * its container, and the root around another frame takes the width of the
+     * frame. Defaults to `horizontal`.
+     */
+    $layout(value?: VariantProps<typeof controlGroup>["$layout"]) {
+      if (value === "stretch") return "w-full";
+      // Zero specificity lets a width class on the root win.
+      return "ui-base:w-fit";
+    },
+  },
+  defaultVariants: {
+    $kind: "row",
+    $bleed: "var(--ak-frame-padding)",
+    $layout: "horizontal",
   },
 });
 

@@ -8,10 +8,8 @@
  * SPDX-License-Identifier: UNLICENSED
  */
 import { Badge, BadgeLabel } from "@ariakit/ui/components/badge.ariakit.react";
-import {
-  Button,
-  ButtonGroup,
-} from "@ariakit/ui/components/button.ariakit.react";
+import { ButtonGroup } from "@ariakit/ui/components/button-group.ariakit.react";
+import { Button } from "@ariakit/ui/components/button.ariakit.react";
 import { CheckboxField } from "@ariakit/ui/components/checkbox.ariakit.react";
 import { Frame } from "@ariakit/ui/components/frame.ariakit.react";
 import { Glider } from "@ariakit/ui/components/glider.ariakit.react";

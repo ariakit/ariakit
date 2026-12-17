@@ -7,10 +7,8 @@
  *
  * SPDX-License-Identifier: UNLICENSED
  */
-import {
-  Button,
-  ButtonGroup,
-} from "@ariakit/ui/components/button.ariakit.react";
+import { ButtonGroup } from "@ariakit/ui/components/button-group.ariakit.react";
+import { Button } from "@ariakit/ui/components/button.ariakit.react";
 import { Frame } from "@ariakit/ui/components/frame.ariakit.react";
 import {
   Pattern,
