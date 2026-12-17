@@ -968,7 +968,7 @@ A round frame, such as a pill, can come back sooner than the table shows. Its ro
 
 Add `ak-frame-force` to use the declared radius at each distance.
 
-A nested frame without a declared radius or an edge, such as a wrapper that only adds padding, has no corners of its own for the frames inside it. Its own radius is only concentric, so it can be square, and the frames inside don't follow it. They compute their radius from the nearest frame above that has corners, and their distance adds the frame margin and padding of each frame in between, which `ak-frame-m-*` and `ak-frame-p-*` set. Tailwind's `m-*` and `p-*` don't count. A radius utility, `ak-frame-rounded-none`, `ak-frame-force`, `ak-frame-border`, `ak-frame-ring`, `ak-frame-bordering`, and `ak-frame-bordering-inherit` give a frame corners, and so does `ak-frame-cover`, whose corners follow the parent edge it covers. An edge from another utility, such as Tailwind's `ring` or `border`, doesn't. A panel whose corners show only through a fill or such an edge needs one of them so that the frames inside follow its corners. `ak-frame-rounded-none` keeps the concentric radius that the panel has without it.
+A frame without a declared radius or an edge, such as a wrapper that only adds padding, has no corners of its own for the frames inside it. Its own radius is only concentric, or `0` without a frame with corners above, so it can be square, and the frames inside don't follow it. They compute their radius from the nearest frame above that has corners, and their distance adds the frame margin and padding of each frame in between, which `ak-frame-m-*` and `ak-frame-p-*` set. Tailwind's `m-*` and `p-*` don't count. Without a frame with corners above, they keep their declared radius, as a frame without a parent frame does. A radius utility, `ak-frame-rounded-none`, `ak-frame-force`, `ak-frame-border`, `ak-frame-ring`, `ak-frame-bordering`, and `ak-frame-bordering-inherit` give a frame corners, and so does `ak-frame-cover`, whose corners follow the parent edge it covers. An edge from another utility, such as Tailwind's `ring` or `border`, doesn't. A panel whose corners show only through a fill or such an edge needs one of them so that the frames inside follow its corners. `ak-frame-rounded-none` keeps the radius that the panel has without it.
 
 ```html
 <div class="ak-frame ak-frame-xl/4">
@@ -977,6 +977,11 @@ A nested frame without a declared radius or an edge, such as a wrapper that only
     <!-- 1.25rem from the outer edge: 0.375rem, not the 0.125em minimum of a square parent -->
     <div class="ak-frame ak-frame-md/2"></div>
   </div>
+</div>
+<!-- No parent frame and no declared radius: square corners here -->
+<div class="ak-frame ak-frame-p-1">
+  <!-- No frame with corners above: the declared radius, 0.375rem -->
+  <div class="ak-frame ak-frame-md/2"></div>
 </div>
 ```
 
@@ -995,10 +1000,10 @@ A nested frame without a declared radius or an edge, such as a wrapper that only
 
 ### Setup
 
-| Utility          | Description                                                                                                                                                                                                                                                                                                             |
-| ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `ak-frame`       | Required base class. Sets up the frame context for radius and padding inheritance. An isolated frame declares zero radius until a radius modifier is applied, while a nested frame may derive a concentric radius. A nested frame without a declared radius or an edge passes its parent frame to the frames inside it. |
-| `ak-frame-force` | Uses the declared radius exactly, ignoring parent-frame context. With `ak-frame-inner`, it uses the declared radius plus the padding and the border.                                                                                                                                                                    |
+| Utility          | Description                                                                                                                                                                                                                                                                                                                      |
+| ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ak-frame`       | Required base class. Sets up the frame context for radius and padding inheritance. An isolated frame declares zero radius until a radius modifier is applied, while a nested frame may derive a concentric radius. A frame without a declared radius or an edge passes its parent frame, if it has one, to the frames inside it. |
+| `ak-frame-force` | Uses the declared radius exactly, ignoring parent-frame context. With `ak-frame-inner`, it uses the declared radius plus the padding and the border.                                                                                                                                                                             |
 
 ### Radius and padding
 

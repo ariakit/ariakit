@@ -105,9 +105,27 @@ withFramework(import.meta.dirname, async ({ test }) => {
   });
 
   test("ignores the margin of a top-level wrapper", async ({ q }) => {
-    // No parent edge, so the nested frame is at the wrapper edge: the 0.125em
-    // minimum of a square parent. With the margin, it would be 6px.
-    const region = q.region("Top-level wrapper with a margin");
+    // No parent edge, so the nested frame is at the edge of the square wrapper:
+    // the 0.125em minimum of a square parent. With the margin, it would be 6px.
+    const region = q.region("Top-level square wrapper with a margin");
     expect(await getRadius(region, ".ak-frame-md")).toBe("2px");
+  });
+
+  test("keeps the declared radius under top-level wrappers without corners", async ({
+    q,
+  }) => {
+    const nested = ".ak-frame-md";
+    // No frame with corners above, so the nested frame keeps its declared
+    // 0.375rem. If a wrapper were a square parent, it would get the 0.125em
+    // minimum, 2px.
+    expect(
+      await getRadius(q.region("Top-level wrapper with a margin"), nested),
+    ).toBe("6px");
+    expect(
+      await getRadius(q.region("Top-level wrapper with padding"), nested),
+    ).toBe("6px");
+    expect(
+      await getRadius(q.region("Wrapper in a top-level wrapper"), nested),
+    ).toBe("6px");
   });
 });

@@ -98,9 +98,31 @@ export default function Example() {
         </div>
       </section>
       {/* No frame around it, so its margin is not a distance from any edge. */}
+      <section
+        aria-label="Top-level square wrapper with a margin"
+        className="w-60"
+      >
+        <div className="ak-frame ak-frame-rounded-none ak-frame-m-4">
+          <div className="ak-layer ak-layer-darken-10 ak-frame ak-frame-md h-[3em] text-[16px]" />
+        </div>
+      </section>
+      {/* No frame with corners around the nested frame, so it keeps its
+          declared radius, as a frame without a parent frame does. */}
       <section aria-label="Top-level wrapper with a margin" className="w-60">
         <div className="ak-frame ak-frame-m-4">
           <div className="ak-layer ak-layer-darken-10 ak-frame ak-frame-md h-[3em] text-[16px]" />
+        </div>
+      </section>
+      <section aria-label="Top-level wrapper with padding" className="w-60">
+        <div className="ak-frame ak-frame-p-1">
+          <div className="ak-layer ak-layer-darken-10 ak-frame ak-frame-md h-[3em] text-[16px]" />
+        </div>
+      </section>
+      <section aria-label="Wrapper in a top-level wrapper" className="w-60">
+        <div className="ak-frame">
+          <div className="ak-frame ak-frame-p-1">
+            <div className="ak-layer ak-layer-darken-10 ak-frame ak-frame-md h-[3em] text-[16px]" />
+          </div>
         </div>
       </section>
     </div>

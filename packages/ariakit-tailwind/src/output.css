@@ -2004,18 +2004,17 @@
     }
     @container style(--_context-2: even) {
       --_ak-frame-half-height: var(--_ak-frame-forced-radius, var(--_ak-frame-radius-on) calc(var(--ak-frame-padding) + var(--ak-frame-border) + 0.5lh));
-      --_ak-frame-ramp-radius: var(--_ak-frame-forced-radius, var(--_ak-frame-radius-on) min(var(--_ak-frame-declared-radius, var(--_ak-frame-radius)), max(0.125em, (var(--_ak-fprc-even, var(--_ak-frame-declared-radius, var(--_ak-frame-radius))) / 2), ((min(var(--_ak-frame-declared-radius, var(--_ak-frame-radius)), var(--_ak-frame-half-height)) * clamp(1, ((tan(atan2(min(var(--_ak-frame-declared-radius, var(--_ak-frame-radius)), var(--_ak-frame-half-height)), var(--_ak-frame-half-height))) * 8) - 5), 3) * ((tan(atan2((var(--_ak-fppc-even, (var(--ak-frame-margin) * -1)) + var(--_ak-fpbc-even, 0px) + var(--ak-frame-margin)), max(var(--_ak-fprc-even, var(--_ak-frame-declared-radius, var(--_ak-frame-radius))), 0.25em))) * 2) - 1)) / 3))));
+      --_ak-frame-ramp-radius: var(--_ak-frame-forced-radius, var(--_ak-frame-radius-on) min(var(--_ak-frame-declared-radius, var(--_ak-frame-radius)), max(0.125em, (var(--_ak-fprc-even) / 2), ((min(var(--_ak-frame-declared-radius, var(--_ak-frame-radius)), var(--_ak-frame-half-height)) * clamp(1, ((tan(atan2(min(var(--_ak-frame-declared-radius, var(--_ak-frame-radius)), var(--_ak-frame-half-height)), var(--_ak-frame-half-height))) * 8) - 5), 3) * ((tan(atan2((var(--_ak-fppc-even, (var(--ak-frame-margin) * -1)) + var(--_ak-fpbc-even, 0px) + var(--ak-frame-margin)), max(var(--_ak-fprc-even), 0.25em))) * 2) - 1)) / 3))));
     }
     @container style(--_context-2: odd) {
       --_ak-frame-half-height: var(--_ak-frame-forced-radius, var(--_ak-frame-radius-on) calc(var(--ak-frame-padding) + var(--ak-frame-border) + 0.5lh));
-      --_ak-frame-ramp-radius: var(--_ak-frame-forced-radius, var(--_ak-frame-radius-on) min(var(--_ak-frame-declared-radius, var(--_ak-frame-radius)), max(0.125em, (var(--_ak-fprc-odd, var(--_ak-frame-declared-radius, var(--_ak-frame-radius))) / 2), ((min(var(--_ak-frame-declared-radius, var(--_ak-frame-radius)), var(--_ak-frame-half-height)) * clamp(1, ((tan(atan2(min(var(--_ak-frame-declared-radius, var(--_ak-frame-radius)), var(--_ak-frame-half-height)), var(--_ak-frame-half-height))) * 8) - 5), 3) * ((tan(atan2((var(--_ak-fppc-odd, (var(--ak-frame-margin) * -1)) + var(--_ak-fpbc-odd, 0px) + var(--ak-frame-margin)), max(var(--_ak-fprc-odd, var(--_ak-frame-declared-radius, var(--_ak-frame-radius))), 0.25em))) * 2) - 1)) / 3))));
+      --_ak-frame-ramp-radius: var(--_ak-frame-forced-radius, var(--_ak-frame-radius-on) min(var(--_ak-frame-declared-radius, var(--_ak-frame-radius)), max(0.125em, (var(--_ak-fprc-odd) / 2), ((min(var(--_ak-frame-declared-radius, var(--_ak-frame-radius)), var(--_ak-frame-half-height)) * clamp(1, ((tan(atan2(min(var(--_ak-frame-declared-radius, var(--_ak-frame-radius)), var(--_ak-frame-half-height)), var(--_ak-frame-half-height))) * 8) - 5), 3) * ((tan(atan2((var(--_ak-fppc-odd, (var(--ak-frame-margin) * -1)) + var(--_ak-fpbc-odd, 0px) + var(--ak-frame-margin)), max(var(--_ak-fprc-odd), 0.25em))) * 2) - 1)) / 3))));
     }
     @container (style(--_context-2: even)) or (not style(--_context-2)) {
       --_context-2: odd;
-      --ak-frame-radius: var(--_ak-frame-forced-radius, max((var(--_ak-fprc-even, var(--_ak-frame-declared-radius, var(--_ak-frame-radius))) - (var(--_ak-fppc-even, (var(--ak-frame-margin) * -1)) + var(--_ak-fpbc-even, 0px) + var(--ak-frame-margin))), var(--_ak-frame-ramp-radius)));
-      --_ak-frame-provided-radius: var(--_ak-frame-own-radius, var(--_ak-fprc-even, var(--ak-frame-radius)));
+      --ak-frame-radius: var(--_ak-frame-forced-radius, max((var(--_ak-fprc-even, (var(--_ak-frame-declared-radius, var(--_ak-frame-radius)) + (var(--_ak-fppc-even, (var(--ak-frame-margin) * -1)) + var(--_ak-fpbc-even, 0px) + var(--ak-frame-margin)))) - (var(--_ak-fppc-even, (var(--ak-frame-margin) * -1)) + var(--_ak-fpbc-even, 0px) + var(--ak-frame-margin))), var(--_ak-frame-ramp-radius)));
       --_ak-frame-provided-border: var(--_ak-frame-own-border, calc(var(--ak-frame-border) + (var(--_ak-fppc-even, (var(--ak-frame-margin) * -1)) + var(--_ak-fpbc-even, 0px) + var(--ak-frame-margin))));
-      --_ak-fprc-odd: var(--_ak-frame-provided-radius);
+      --_ak-fprc-odd: var(--_ak-frame-own-radius, var(--_ak-fprc-even));
       --_ak-fppc-odd: var(--ak-frame-padding);
       --_ak-fpbc-odd: var(--_ak-frame-provided-border);
       --_ak-fpbbc-odd: var(--_ak-frame-bordering-border, var(--_ak-fpbbc-even, 0px));
@@ -2028,10 +2027,9 @@
     }
     @container style(--_context-2: odd) {
       --_context-2: even;
-      --ak-frame-radius: var(--_ak-frame-forced-radius, max((var(--_ak-fprc-odd, var(--_ak-frame-declared-radius, var(--_ak-frame-radius))) - (var(--_ak-fppc-odd, (var(--ak-frame-margin) * -1)) + var(--_ak-fpbc-odd, 0px) + var(--ak-frame-margin))), var(--_ak-frame-ramp-radius)));
-      --_ak-frame-provided-radius: var(--_ak-frame-own-radius, var(--_ak-fprc-odd, var(--ak-frame-radius)));
+      --ak-frame-radius: var(--_ak-frame-forced-radius, max((var(--_ak-fprc-odd, (var(--_ak-frame-declared-radius, var(--_ak-frame-radius)) + (var(--_ak-fppc-odd, (var(--ak-frame-margin) * -1)) + var(--_ak-fpbc-odd, 0px) + var(--ak-frame-margin)))) - (var(--_ak-fppc-odd, (var(--ak-frame-margin) * -1)) + var(--_ak-fpbc-odd, 0px) + var(--ak-frame-margin))), var(--_ak-frame-ramp-radius)));
       --_ak-frame-provided-border: var(--_ak-frame-own-border, calc(var(--ak-frame-border) + (var(--_ak-fppc-odd, (var(--ak-frame-margin) * -1)) + var(--_ak-fpbc-odd, 0px) + var(--ak-frame-margin))));
-      --_ak-fprc-even: var(--_ak-frame-provided-radius);
+      --_ak-fprc-even: var(--_ak-frame-own-radius, var(--_ak-fprc-odd));
       --_ak-fppc-even: var(--ak-frame-padding);
       --_ak-fpbc-even: var(--_ak-frame-provided-border);
       --_ak-fpbbc-even: var(--_ak-frame-bordering-border, var(--_ak-fpbbc-odd, 0px));
@@ -3699,12 +3697,6 @@
 @property --_ak-frame-radius-on {
   syntax: "*";
   inherits: false;
-}
-
-@property --_ak-frame-provided-radius {
-  syntax: "<length>";
-  inherits: false;
-  initial-value: 0px;
 }
 
 @property --_ak-frame-provided-border {
