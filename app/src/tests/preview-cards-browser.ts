@@ -66,6 +66,35 @@ async function getRevealedComboboxState(page: Page) {
   return state;
 }
 
+// An example can use these elements, which the browser closes with an Escape
+// that the page doesn't prevent.
+async function addNativePopups(container: Locator) {
+  await container.evaluate((element) => {
+    const doc = element.ownerDocument;
+    const dialog = doc.createElement("dialog");
+    dialog.textContent = "Native dialog";
+    const popover = doc.createElement("div");
+    popover.popover = "auto";
+    popover.textContent = "Native popover";
+    element.append(dialog, popover);
+  });
+  const dialog = container.locator("dialog");
+  const popover = container.locator("[popover]");
+  const showDialog = () => {
+    return dialog.evaluate((element) => {
+      if (!(element instanceof HTMLDialogElement)) throw new Error("No dialog");
+      element.showModal();
+    });
+  };
+  const showPopover = () => {
+    return popover.evaluate((element) => {
+      if (!(element instanceof HTMLElement)) throw new Error("No popover");
+      element.showPopover();
+    });
+  };
+  return { dialog, popover, showDialog, showPopover };
+}
+
 test("combobox preview cards work in their iframes", async ({ page, q }) => {
   await gotoAndSettle(page, "/react/recipes/combobox-group/");
 
@@ -423,6 +452,97 @@ test("preview card frames scroll after a click on the card", async ({
   await otherFrame.click({ position: { x: 8, y: 8 } });
   await expect(root).not.toHaveAttribute("data-preview-active", "");
   await expect.poll(() => getViewportEdge(viewport)).toBe(inactiveEdge);
+});
+
+test("Escape makes preview card frames inactive once their example closes its popup", async ({
+  page,
+  q,
+}) => {
+  await gotoAndSettle(page, "/react/recipes/combobox-group/");
+  const region = q.region("Combobox Group", { exact: true });
+  const iframe = page.locator('iframe[title="Combobox Group"]');
+  const frame = await waitForFrameHydration(iframe);
+  const root = frame.locator("html");
+  const preview = query(frame);
+  const combobox = preview.combobox("Find records");
+  // The frame scrolls to the popup that it opens before the card shows it.
+  await expect(iframe.locator("xpath=..")).toHaveAttribute(
+    "aria-busy",
+    "false",
+  );
+  const viewport = await getPreviewViewport(region);
+  const inactiveEdge = await getViewportEdge(viewport);
+
+  await combobox.click();
+  await expect(preview.listbox()).toBeVisible();
+  await expect(root).toHaveAttribute("data-preview-active", "");
+  await expect.poll(() => hasBrandEdge(viewport)).toBe(true);
+
+  // The example handles the Escape that closes its popup, so the frame stays
+  // active.
+  await page.keyboard.press("Escape");
+  await expect(preview.listbox()).not.toBeVisible();
+  // An Escape that the example doesn't handle makes the frame inactive with a
+  // message to the card and one back, which take a task each.
+  await flushFrames(page);
+  await expect(root).toHaveAttribute("data-preview-active", "");
+  expect(await hasBrandEdge(viewport)).toBe(true);
+
+  // The next Escape makes the frame inactive. Focus stays in the frame.
+  await page.keyboard.press("Escape");
+  await expect(root).not.toHaveAttribute("data-preview-active", "");
+  await expect.poll(() => getViewportEdge(viewport)).toBe(inactiveEdge);
+  await expect(combobox).toBeFocused();
+
+  // Another key in the frame makes it active again.
+  await page.keyboard.press("Shift");
+  await expect(root).toHaveAttribute("data-preview-active", "");
+  await expect.poll(() => hasBrandEdge(viewport)).toBe(true);
+});
+
+test("Escape keeps preview card frames active while it closes a native dialog or popover", async ({
+  page,
+}) => {
+  await gotoAndSettle(page, "/react/recipes/combobox-group/");
+  const iframe = page.locator('iframe[title="Combobox Group"]');
+  const frame = await waitForFrameHydration(iframe);
+  const root = frame.locator("html");
+  const preview = query(frame);
+  await expect(iframe.locator("xpath=..")).toHaveAttribute(
+    "aria-busy",
+    "false",
+  );
+  // A click in the frame below the example activates the frame, and it is
+  // outside the popup that the example opened, which would take each Escape.
+  const frameBox = await iframe.boundingBox();
+  if (!frameBox) throw new Error("The frame has no box");
+  await iframe.click({ position: { x: 8, y: frameBox.height - 8 } });
+  await expect(preview.listbox()).not.toBeVisible();
+  await expect(root).toHaveAttribute("data-preview-active", "");
+  const { dialog, popover, showDialog, showPopover } = await addNativePopups(
+    frame.locator("body"),
+  );
+
+  await showDialog();
+  await expect(dialog).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(dialog).not.toBeVisible();
+  // An Escape that the page doesn't handle makes the frame inactive with a
+  // message to the card and one back, which take a task each.
+  await flushFrames(page);
+  await expect(root).toHaveAttribute("data-preview-active", "");
+
+  await showPopover();
+  await expect(popover).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(popover).not.toBeVisible();
+  // The same messages as above.
+  await flushFrames(page);
+  await expect(root).toHaveAttribute("data-preview-active", "");
+
+  // With nothing left to close, the next Escape makes the frame inactive.
+  await page.keyboard.press("Escape");
+  await expect(root).not.toHaveAttribute("data-preview-active", "");
 });
 
 test("preview cards show the popup of their example open", async ({
@@ -950,6 +1070,62 @@ test("inline previews scroll after a click on their card", async ({
   // points to the card.
   await titleLink.click();
   await expect(card).toBeFocused();
+  await expect.poll(() => hasBrandEdge(viewport)).toBe(true);
+});
+
+test("Escape makes inline previews inactive once their example closes its popups", async ({
+  page,
+  q,
+}) => {
+  await gotoAndSettle(page, "/react/recipes/breadcrumb/");
+  const article = q.region("Whole-Step Select for Switching Neighbors");
+  // The card hydrates as it comes near the viewport. Astro removes the ssr
+  // attribute of the island once it hydrates.
+  await article.scrollIntoViewIfNeeded();
+  await expect(article.locator("astro-island").first()).not.toHaveAttribute(
+    "ssr",
+  );
+  const viewport = await getPreviewViewport(article);
+  const select = query(article).combobox("Switch section");
+  const inactiveEdge = await getViewportEdge(viewport);
+
+  await select.click();
+  await expect(q.listbox()).toBeVisible();
+  await expect.poll(() => hasBrandEdge(viewport)).toBe(true);
+
+  // The example handles the Escape that closes its popup, so the preview stays
+  // active.
+  await page.keyboard.press("Escape");
+  await expect(q.listbox()).not.toBeVisible();
+  // The card updates its border on the next frame after an Escape that the
+  // example doesn't handle.
+  await flushFrames(page);
+  expect(await hasBrandEdge(viewport)).toBe(true);
+
+  const { dialog, popover, showDialog, showPopover } =
+    await addNativePopups(viewport);
+  await showDialog();
+  await expect(dialog).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(dialog).not.toBeVisible();
+  // The same frame as above.
+  await flushFrames(page);
+  expect(await hasBrandEdge(viewport)).toBe(true);
+  await showPopover();
+  await expect(popover).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(popover).not.toBeVisible();
+  // The same frame as above.
+  await flushFrames(page);
+  expect(await hasBrandEdge(viewport)).toBe(true);
+
+  // The next Escape makes the preview inactive. Focus stays in the example.
+  await page.keyboard.press("Escape");
+  await expect.poll(() => getViewportEdge(viewport)).toBe(inactiveEdge);
+  await expect(select).toBeFocused();
+
+  // Another key in the example makes it active again.
+  await page.keyboard.press("Shift");
   await expect.poll(() => hasBrandEdge(viewport)).toBe(true);
 });
 
