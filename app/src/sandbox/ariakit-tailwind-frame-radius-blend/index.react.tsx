@@ -91,7 +91,7 @@ const SWEEPS = [
   },
   {
     name: "Square panel, 12px button",
-    panel: "",
+    panel: "ak-frame-rounded-none",
     button: "ak-frame-rounded-[12px]",
   },
 ];
