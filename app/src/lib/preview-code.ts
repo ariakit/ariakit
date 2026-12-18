@@ -49,19 +49,24 @@ export interface GetPreviewCodeFileUrlParams {
   sourceName: string;
   /** The path of the file in the source, such as `index.tsx`. */
   fileName: string;
+  /** The `sharedId` of a file that many sources show, from the source. */
+  sharedId?: string;
 }
 
 /**
  * Returns the URL of the partial page with the highlighted lines of a source
  * file. A `files` segment separates the source name from the file path, so the
  * file `b/c.tsx` of the source `a` and the file `c.tsx` of the source `a/b` get
- * different URLs.
+ * different URLs. A file that many sources show, such as `button.tsx` of
+ * `@ariakit/ui`, has one page for all of them.
  */
 export function getPreviewCodeFileUrl({
   framework,
   sourceName,
   fileName,
+  sharedId,
 }: GetPreviewCodeFileUrlParams) {
+  if (sharedId) return `/partials/shared/${sharedId}/${fileName}/`;
   return `/partials/${framework}/previews/${sourceName}/files/${fileName}/`;
 }
 

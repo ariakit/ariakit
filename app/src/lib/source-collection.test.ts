@@ -7,11 +7,20 @@
  *
  * SPDX-License-Identifier: UNLICENSED
  */
-import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import {
+  mkdir,
+  mkdtemp,
+  readFile,
+  rm,
+  symlink,
+  writeFile,
+} from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { expect, test } from "vitest";
 import separator from "#app/docs/components/separator/index.react.tsx?source";
+import separatorSolid from "#app/docs/components/separator/index.solid.tsx?source";
+import codeBlock from "#app/recipes/code-block/index.react.tsx?source";
 import type { Source } from "./source.ts";
 import { sourcePlugin } from "./source.ts";
 
@@ -20,8 +29,9 @@ const COMPONENTS_DIR = join(APP_SRC_DIR, "docs/components/");
 
 async function loadSourceFile(file: string, aliasRoot = APP_SRC_DIR) {
   const plugin = sourcePlugin();
-  if (typeof plugin.load !== "function") {
-    throw new TypeError("Expected source plugin load hook");
+  const { load, resolveId } = plugin;
+  if (typeof load !== "function" || typeof resolveId !== "function") {
+    throw new TypeError("Expected source plugin hooks");
   }
   const context = {
     addWatchFile() {},
@@ -37,36 +47,224 @@ async function loadSourceFile(file: string, aliasRoot = APP_SRC_DIR) {
       return { id: join(aliasRoot, id.slice("#app/".length)) };
     },
   };
-  const code = await Reflect.apply(plugin.load, context, [`${file}?source`]);
-  if (typeof code !== "string") {
-    throw new TypeError("Expected source plugin output");
+  const loadModule = async (id: string) => {
+    const code = await Reflect.apply(load, context, [id]);
+    if (typeof code !== "string") {
+      throw new TypeError("Expected source plugin output");
+    }
+    return code;
+  };
+  // Returns the JSON text of the value that a module exports.
+  const getExportedJson = (code: string) =>
+    code
+      .replace(/^import .+\n/gm, "")
+      .trim()
+      .replace(/^export default /, "")
+      .replace(/;$/, "");
+  const code = await loadModule(`${file}?source`);
+  // Put the shared files that the module imports in place of their bindings,
+  // like Vite does when it runs the module.
+  const sharedFiles = new Map<string, string>();
+  for (const [, name, specifier] of code.matchAll(
+    /^import (\w+) from (".+");$/gm,
+  )) {
+    if (!name || !specifier) continue;
+    const id = await Reflect.apply(resolveId, context, [JSON.parse(specifier)]);
+    sharedFiles.set(name, getExportedJson(await loadModule(id)));
   }
-  const source: Source = JSON.parse(code.replace(/^export default /, ""));
+  const json = getExportedJson(code).replace(
+    /(?<=":)file\d+(?=[,}])/g,
+    (name) => sharedFiles.get(name) ?? name,
+  );
+  const source: Source = JSON.parse(json);
   return source;
+}
+
+// Returns the CSS files that the first comment of a CSS file of @ariakit/ui
+// says to import before it.
+function getCssImportsInComment(content: string) {
+  const comment = /^\/\*[\s\S]*?\*\//.exec(content)?.[0] ?? "";
+  return [...comment.matchAll(/@import "\.\/([\w-]+\.css)";/g)].map(
+    ([, name]) => name,
+  );
 }
 
 test("collects separator source and dependencies", async () => {
   const entry = join(COMPONENTS_DIR, "separator/index.react.tsx");
 
   expect(separator.name).toBe("components/separator");
+  // The shown files of @ariakit/ui bring the packages that they use.
   expect(Object.keys(separator.dependencies)).toEqual([
     "react",
     "react-dom",
     "@ariakit/react",
-    "@ariakit/ui",
+    "clava",
+    "tailwindcss",
+    "@ariakit/tailwind",
   ]);
   expect(Object.keys(separator.devDependencies)).toEqual([
     "@types/react",
     "@types/react-dom",
   ]);
-  expect(Object.keys(separator.files)).toEqual(["index.tsx"]);
+  // The original files of @ariakit/ui stay out, since every source would hold a
+  // copy of them.
   expect(Object.keys(separator.sources)).toEqual([entry]);
-  expect(separator.sources[entry]).toEqual({
-    id: entry,
-    content: await readFile(entry, "utf-8"),
-    dependencies: separator.dependencies,
-    devDependencies: separator.devDependencies,
-  });
+  expect(separator.sources[entry]?.content).toBe(
+    await readFile(entry, "utf-8"),
+  );
+  expect(Object.keys(separator.sources[entry]?.dependencies ?? {})).toEqual([
+    "react",
+    "react-dom",
+    "@ariakit/react",
+  ]);
+});
+
+test("shows the files of @ariakit/ui that an example uses as its own files", () => {
+  const names = Object.keys(separator.files);
+  // The example files come first, then the code of @ariakit/ui, then the CSS.
+  expect(names[0]).toBe("index.tsx");
+  expect(names).toEqual(
+    expect.arrayContaining([
+      "separator.tsx",
+      "frame.tsx",
+      "utils.ts",
+      "index.css",
+      "ui.css",
+      "separator.css",
+    ]),
+  );
+  const firstCss = names.findIndex((name) => name.endsWith(".css"));
+  expect(names.slice(firstCss).every((name) => name.endsWith(".css"))).toBe(
+    true,
+  );
+  for (const file of Object.values(separator.files)) {
+    expect(file.content).not.toContain('"@ariakit/ui');
+  }
+  const index = separator.files["index.tsx"]?.content;
+  expect(index).toContain('import { Frame } from "./frame.tsx";');
+  expect(index).toContain('import { separator } from "./separator.tsx";');
+  // The style recipe goes at the top of its style component file, which shows
+  // also when the example imports only the style recipe.
+  const shown = separator.files["separator.tsx"]?.content ?? "";
+  const recipe = shown.indexOf("export const separator = cv(");
+  expect(recipe).toBeGreaterThan(0);
+  expect(shown.indexOf("export function Separator(")).toBeGreaterThan(recipe);
+  expect(shown).not.toContain("./separator.tsx");
+});
+
+test("points the comments of the shown CSS files to the shown files", () => {
+  // The source CSS file names its style recipe file, separator.ts.
+  expect(separator.files["separator.css"]?.content).toMatch(
+    /^\/\* The CSS of the separator style recipe in separator\.tsx\. Import this file\n {3}after ui\.css/,
+  );
+  expect(separatorSolid.files["separator.css"]?.content).toMatch(
+    /^\/\* The CSS of the separator style recipe in separator\.ts\. Import this file/,
+  );
+  // Each comment line stays within 80 characters after the longer names.
+  for (const file of Object.values(separator.files)) {
+    const comment = /^\/\*[\s\S]*?\*\//.exec(file.content)?.[0] ?? "";
+    for (const line of comment.split("\n")) {
+      expect(line.length, line).toBeLessThanOrEqual(80);
+    }
+  }
+});
+
+test("shows the style recipe files of an example without style components apart", () => {
+  const names = Object.keys(separatorSolid.files);
+  expect(names).toEqual(
+    expect.arrayContaining(["index.tsx", "separator.ts", "frame.ts"]),
+  );
+  expect(names).not.toContain("separator.tsx");
+  expect(separatorSolid.files["index.tsx"]?.content).toContain(
+    'import { separator } from "./separator.ts";',
+  );
+});
+
+test("imports the shown CSS files from one entry in the order they need", () => {
+  const entry = codeBlock.files["index.css"]?.content ?? "";
+  const imports = [...entry.matchAll(/^@import "(.+)";$/gm)].map(
+    ([, path]) => path,
+  );
+  const cssNames = Object.keys(codeBlock.files).filter(
+    (name) => name.endsWith(".css") && name !== "index.css",
+  );
+  expect(imports).toEqual([
+    "tailwindcss",
+    ...cssNames.map((name) => `./${name}`),
+  ]);
+  // Each CSS file comes after the files that its first comment lists.
+  for (const [position, name] of cssNames.entries()) {
+    const content = codeBlock.files[name]?.content ?? "";
+    for (const before of getCssImportsInComment(content)) {
+      if (before === name) continue;
+      expect(cssNames.slice(0, position), `before ${name}`).toContain(before);
+    }
+  }
+});
+
+test("points the imports of nested route files to the shown files of @ariakit/ui", async () => {
+  const root = await mkdtemp(join(tmpdir(), "ariakit-source-collection-"));
+  const entry = join(root, "page.tsx");
+  const route = join(root, "@tabs/new/page.tsx");
+
+  try {
+    // The fixture resolves its packages, such as @ariakit/ui, like the app.
+    await symlink(
+      join(APP_SRC_DIR, "../node_modules"),
+      join(root, "node_modules"),
+    );
+    await mkdir(dirname(route), { recursive: true });
+    await writeFile(entry, "export default function Page() {}\n");
+    await writeFile(
+      route,
+      [
+        'import { Button } from "@ariakit/ui/components/button.ariakit.react";',
+        "export default function Page() { return <Button />; }",
+        "",
+      ].join("\n"),
+    );
+
+    const source = await loadSourceFile(entry, root);
+
+    expect(Object.keys(source.files)).toEqual(
+      expect.arrayContaining(["@tabs/new/page.tsx", "button.tsx"]),
+    );
+    expect(source.files["@tabs/new/page.tsx"]?.content).toContain(
+      'import { Button } from "../../button.tsx";',
+    );
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test("joins the imports that point to the same shown file", async () => {
+  const root = await mkdtemp(join(tmpdir(), "ariakit-source-collection-"));
+  const entry = join(root, "index.react.tsx");
+
+  try {
+    // The fixture resolves its packages, such as @ariakit/ui, like the app.
+    await symlink(
+      join(APP_SRC_DIR, "../node_modules"),
+      join(root, "node_modules"),
+    );
+    await writeFile(
+      entry,
+      [
+        'import { Button } from "@ariakit/ui/components/button.ariakit.react";',
+        'import { button } from "@ariakit/ui/styles/button";',
+        "export default function Example() { return <Button {...button.jsx()} />; }",
+        "",
+      ].join("\n"),
+    );
+
+    const source = await loadSourceFile(entry, root);
+
+    const content = source.files["index.tsx"]?.content ?? "";
+    expect(content.match(/from "\.\/button\.tsx";/g)).toHaveLength(1);
+    expect(content).toContain('import { Button, button } from "./button.tsx";');
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
 });
 
 test("cached flattened files use the current source base directory", async () => {
@@ -150,7 +348,7 @@ test("flattens shared alias imports without changing class order", async () => {
     expect(source.sources[entry]?.content).toBe(entryContent);
     expect(source.sources[shared]?.content).toBe(sharedContent);
     expect(Object.keys(source.files)).toEqual(["index.tsx", "data.ts"]);
-    // Rewriting the alias also formats the file with Prettier.
+    // Rewriting the alias also formats the file with oxfmt.
     expect(source.files["index.tsx"]?.content).toBe(
       'import { data } from "./data.ts";\n' +
         "export default function Example() {\n" +

@@ -72,6 +72,7 @@ export const getStaticPaths = (async () => {
           framework,
           sourceName: source.name,
           fileName: name,
+          sharedId: file.sharedId,
         });
         // The folder of this route is the partials path.
         const params = { source: url.replace(/^\/partials\//, "") };
@@ -79,7 +80,11 @@ export const getStaticPaths = (async () => {
       });
     }),
   );
-  return paths.flat();
+  // Many sources show the same shared file, which has one page.
+  const pathsBySource = new Map(
+    paths.flat().map((path) => [path.params.source, path]),
+  );
+  return [...pathsBySource.values()];
 }) satisfies GetStaticPaths;
 
 const { name, file } = Astro.props;

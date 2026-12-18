@@ -121,6 +121,7 @@ const files = Object.entries(source.files).map(([name, file]) => ({
     framework,
     sourceName: source.name,
     fileName: name,
+    sharedId: file.sharedId,
   }),
   lines: getPreviewCodeLines(file.content),
   // The page gets only the icons of its files.
