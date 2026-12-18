@@ -10,10 +10,12 @@ import {
 import type { Options, Props } from "@ariakit/react-utils";
 import {
   addGlobalEventListener,
+  getWindow,
   isButton,
   isElement,
   isFocusEventOutside,
   isSelfTarget,
+  isTextField,
   queueBeforeEvent,
   hasFocus,
   isFocusable,
@@ -27,6 +29,7 @@ import type {
   EventHandler,
   FocusEvent,
   KeyboardEvent as ReactKeyboardEvent,
+  PointerEvent as ReactPointerEvent,
   SyntheticEvent,
 } from "react";
 import { useContext, useEffect, useMemo, useRef, useState } from "react";
@@ -163,6 +166,45 @@ function getTabIndex({
   // If the element is enabled and is not natively tabbable, we have to fallback
   // tabIndex={0}.
   return tabIndexProp ?? 0;
+}
+
+/**
+ * Takes `element` out of the tab order for the sequential focus navigation that
+ * the Tab key `event` starts, so that the search can't return the element. The
+ * change waits until the event reaches the window, so other keydown handlers,
+ * such as focus scopes that read the tab order, still see the element in it and
+ * can handle the key. The tab index comes back when the focus leaves the
+ * element, or on the next frame. With a negative tab index on the start
+ * element, WebKit searches in DOM order, which differs from the tab order only
+ * when another element has a positive tab index.
+ */
+function removeFromSearchAfterHandlers(
+  element: HTMLElement,
+  event: KeyboardEvent,
+) {
+  const win = getWindow(element);
+  const onKeyDown = (windowEvent: KeyboardEvent) => {
+    if (windowEvent !== event) return;
+    if (event.defaultPrevented) return;
+    // The search starts from the focused element. If a handler moved the focus,
+    // this element must stay in the tab order.
+    if (!element.matches(":focus")) return;
+    const tabIndex = element.getAttribute("tabindex");
+    element.tabIndex = -1;
+    queueBeforeEvent(element, "focusout", () => {
+      // A render may have changed the tab index in the meantime.
+      if (element.getAttribute("tabindex") !== "-1") return;
+      if (tabIndex == null) {
+        element.removeAttribute("tabindex");
+        return;
+      }
+      element.setAttribute("tabindex", tabIndex);
+    });
+  };
+  win.addEventListener("keydown", onKeyDown, { once: true });
+  // A handler that stops the propagation keeps the event from the window. The
+  // search runs in the same task as the event, so a timeout comes after it.
+  win.setTimeout(() => win.removeEventListener("keydown", onKeyDown));
 }
 
 function useDisableEvent(
@@ -394,12 +436,59 @@ export const useFocusable = createHook<TagName, FocusableOptions>(
       }
     });
 
+    // In WebKit, a press on the text at the end of this element makes the next
+    // Shift+Tab search start after that text, even after the press focuses this
+    // element. The search can then find this element again and keep the focus
+    // here. Pointer events never target text nodes, so any press counts.
+    // https://bugs.webkit.org/show_bug.cgi?id=316027
+    const pressedWithinRef = useRef(false);
+
+    let onPointerDownCapture = props.onPointerDownCapture;
+    let onKeyDown = props.onKeyDown;
+
+    if (isSafariBrowser) {
+      const onPointerDownCaptureProp = props.onPointerDownCapture;
+
+      onPointerDownCapture = useEvent((event: ReactPointerEvent<HTMLType>) => {
+        onPointerDownCaptureProp?.(event);
+        const element = event.currentTarget;
+        const target = event.target;
+        // WebKit moves the starting point even when the press is prevented.
+        pressedWithinRef.current =
+          isElement(target) && element.contains(target);
+      });
+
+      const onKeyDownProp = props.onKeyDown;
+
+      onKeyDown = useEvent((event: ReactKeyboardEvent<HTMLType>) => {
+        onKeyDownProp?.(event);
+        if (event.defaultPrevented) return;
+        if (!focusable) return;
+        if (!pressedWithinRef.current) return;
+        if (event.key !== "Tab") return;
+        if (!event.shiftKey) return;
+        if (event.ctrlKey) return;
+        if (event.metaKey) return;
+        if (!isSelfTarget(event)) return;
+        const element = event.currentTarget;
+        if (element.tabIndex < 0) return;
+        // After a press in a text field, WebKit moves the focus on Shift+Tab.
+        if (isTextField(element)) return;
+        removeFromSearchAfterHandlers(element, event.nativeEvent);
+      });
+    }
+
     const onBlurProp = props.onBlur;
 
     // Note: Can't use onBlurCapture here otherwise it will not work with
     // CompositeItem's with the virtualFocus state set to true.
     const onBlur = useEvent((event: FocusEvent<HTMLType>) => {
       onBlurProp?.(event);
+      // Once the focus leaves this element, WebKit starts the next sequential
+      // focus navigation from the element that has the focus.
+      if (isSelfTarget(event)) {
+        pressedWithinRef.current = false;
+      }
       if (!focusable) return;
       if (!isFocusEventOutside(event)) return;
       // Since we set the data-focus-visible attribute on the element in the
@@ -505,7 +594,9 @@ export const useFocusable = createHook<TagName, FocusableOptions>(
       onClickCapture,
       onAuxClickCapture,
       onMouseDownCapture,
+      onPointerDownCapture,
       onKeyDownCapture,
+      onKeyDown,
       onFocusCapture,
       onBlur,
     };

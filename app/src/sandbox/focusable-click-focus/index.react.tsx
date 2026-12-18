@@ -1,5 +1,6 @@
 import * as Ariakit from "@ariakit/react";
-import type { ComponentProps } from "react";
+import { button } from "@ariakit/ui/styles/button";
+import type { ComponentProps, KeyboardEvent } from "react";
 import { forwardRef, useState } from "react";
 
 const CustomCheckbox = forwardRef<HTMLInputElement, ComponentProps<"input">>(
@@ -7,6 +8,31 @@ const CustomCheckbox = forwardRef<HTMLInputElement, ComponentProps<"input">>(
     return <input ref={ref} {...props} type="checkbox" />;
   },
 );
+
+// Moves the focus around at the ends of the group with Tab and Shift+Tab, as
+// the focus scopes of other libraries do. Like them, it reads the tab order
+// when the key is pressed.
+function FocusLoop(props: ComponentProps<"div">) {
+  const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (event.key !== "Tab") return;
+    const buttons = event.currentTarget.querySelectorAll("button");
+    const tabbables = Array.from(buttons).filter(
+      (element) => element.tabIndex >= 0,
+    );
+    const first = tabbables[0];
+    const last = tabbables.at(-1);
+    if (!first) return;
+    if (!last) return;
+    if (event.shiftKey && document.activeElement === first) {
+      event.preventDefault();
+      last.focus();
+    } else if (!event.shiftKey && document.activeElement === last) {
+      event.preventDefault();
+      first.focus();
+    }
+  };
+  return <div role="group" {...props} onKeyDown={onKeyDown} />;
+}
 
 export default function Example() {
   const [checked, setChecked] = useState(false);
@@ -37,6 +63,11 @@ export default function Example() {
         />{" "}
         Wrapped
       </label>
+      <FocusLoop aria-label="History" className="flex gap-2">
+        <Ariakit.Button {...button.jsx()}>Undo</Ariakit.Button>
+        <Ariakit.Button {...button.jsx()}>Redo</Ariakit.Button>
+        <Ariakit.Button {...button.jsx()}>Clear history</Ariakit.Button>
+      </FocusLoop>
     </div>
   );
 }

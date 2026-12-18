@@ -48,4 +48,19 @@ withFramework(import.meta.dirname, async ({ test }) => {
     await q.text("Wrapped").click();
     await test.expect(checkbox).toBeFocused();
   });
+
+  // The press lands on the text at the end of the button, which makes WebKit
+  // keep the focus there on Shift+Tab. The fix must still let the focus loop,
+  // which reads the tab order after the button's keydown handler, find the
+  // button as the first one in the group.
+  // https://bugs.webkit.org/show_bug.cgi?id=316027
+  test("moves the focus to the end of a focus loop with Shift+Tab after a click on its first button", async ({
+    page,
+    q,
+  }) => {
+    await q.button("Undo").click();
+    await test.expect(q.button("Undo")).toBeFocused();
+    await page.keyboard.press("Shift+Tab");
+    await test.expect(q.button("Clear history")).toBeFocused();
+  });
 });

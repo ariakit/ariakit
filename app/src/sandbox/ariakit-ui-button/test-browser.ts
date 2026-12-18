@@ -10,6 +10,7 @@ import {
   tabTo,
   withCaptures,
 } from "#app/test-utils/ariakit-ui.ts";
+import { examples } from "#app/test-utils/preview.ts";
 
 withCaptures(import.meta.dirname, async ({ query, test }) => {
   // Each engine rounds the half-leading of a line box its own way, so the badge
@@ -20,6 +21,25 @@ withCaptures(import.meta.dirname, async ({ query, test }) => {
     await test.expect(text).toBeVisible();
     test.expect(await getCapsOffset(text)).toBeCloseTo(0, 1);
   });
+
+  // The press lands on the text of the button, which is its last child. WebKit
+  // starts the next sequential focus navigation from that text.
+  // https://bugs.webkit.org/show_bug.cgi?id=316027
+  test(
+    "moves the focus to the button before it with Shift+Tab after a click on its text",
+    examples("Layer disabled"),
+    async ({ page, q }) => {
+      const box = q.article("Layer disabled");
+      const apply = query(box).button("Apply action");
+      await apply.click();
+      await test.expect(apply).toBeFocused();
+      await page.keyboard.press("Shift+Tab");
+      await test.expect(query(box).button("Cancel action")).toBeFocused();
+      // The clicked button stays in the tab order.
+      await page.keyboard.press("Tab");
+      await test.expect(apply).toBeFocused();
+    },
+  );
 
   // The page capture also keeps the static states of the button group fixture
   // under visual regression: joined borders, kept corners and the selected
