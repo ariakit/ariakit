@@ -298,8 +298,8 @@ function useFitLines(ref: RefObject<HTMLElement | null>, expanded: boolean) {
     if (!card || !grid) return;
     let waiting = false;
     const update = () => {
-      // The code stays hidden under the fold while the sidebar closes. The
-      // attribute comes from the DOM, so hidden code reads no layout, which
+      // Code that renders while the sidebar is closed stays hidden in its cell.
+      // The attribute comes from the DOM, so hidden code reads no layout, which
       // would lay out the page first.
       if (!panel.closest("[data-code-open]")) return;
       // The code can render before the sidebar opens, and shows in its motion.

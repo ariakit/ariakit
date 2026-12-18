@@ -154,11 +154,9 @@
 /* -------------------------------------------------------------------------- */
 
 /* A tile has a cell for its code, skipped and without height. The cell is
-   empty until the sidebar opens, and keeps its code while the sidebar slides
-   out. Its styles stay when it shows, and only its layout changes. The code
-   fills the height of the cell. The browser skips the content of a hidden
-   cell, so the code in it isn't styled again when the sidebar closes, as an
-   inherited visibility would. */
+   empty until the sidebar opens, and loses its code as the sidebar closes.
+   Its styles stay when it shows, and only its layout changes. The code fills
+   the height of the cell. */
 [data-code-gallery] .preview-grid > section > [data-code-cell] {
   display: flex;
   min-width: 0;
