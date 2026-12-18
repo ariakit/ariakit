@@ -1,0 +1,5 @@
+{
+  "title": "Scrolling Header with a Sticky Main Header",
+  "description": "A billing page whose ShellHeader sets $sticky to false, so the breadcrumbs and account actions scroll away and the sticky ShellMainHeader with a segmented Nav of billing page links takes the top of the page; a full-height account sidebar sits in an outer Shell. Use it when page links or filters should replace the top bar after a scroll, and set $sticky={!hasMainHeader} on ShellHeader in a layout that also serves pages without a main header. Use the Dark Sidebar example when the header must stay in view above the main header.",
+  "fullscreen": true
+}

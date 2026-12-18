@@ -850,7 +850,9 @@ export const shellMainHeader = cv({
       };
     },
     /**
-     * Keeps the main header below the shell's sticky headers. Defaults to true.
+     * Keeps the main header below the shell's sticky headers. With a non-sticky
+     * `ShellHeader`, the main header takes the top once the header scrolls
+     * away. Defaults to true.
      */
     $sticky: "ui-shell-main-header--sticky",
     /**
