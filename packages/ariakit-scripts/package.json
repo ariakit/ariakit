@@ -15,7 +15,7 @@
     "chokidar": "6.0.1",
     "commander": "15.1.0",
     "rolldown": "1.5.0",
-    "rolldown-plugin-dts": "0.31.0",
+    "rolldown-plugin-dts": "0.31.1",
     "ts-morph": "28.0.0",
     "typescript": "npm:@typescript/typescript6@6.0.2",
     "vite-plugin-solid": "2.11.17"
