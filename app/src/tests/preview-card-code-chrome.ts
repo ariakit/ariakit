@@ -384,8 +384,8 @@ test("preview card code renders hidden only near the button, without styles", as
   await expect(row.tabpanel("index.tsx")).toContainText(
     "export default function Example",
   );
-  // The code goes once the sidebar has slid out. A pointer that rests over a
-  // Get code button after the motion would render the code near it again.
+  // The code goes as the sidebar closes. A pointer that rests over a Get code
+  // button after the motion would render the code near it again.
   await page.mouse.move(0, 0);
   await page.keyboard.press("Escape");
   await expect(getCode).toHaveAttribute("aria-pressed", "false");

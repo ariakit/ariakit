@@ -29,8 +29,7 @@ interface CodeSidebarState {
    * rows near a button that someone points at or focuses get their code in
    * their hidden cells, which the browser skips, so the sidebar can open with
    * it. Once the sidebar is open, a row gets its code when it's in view or
-   * comes near the screen. The rows lose their code once the sidebar has
-   * closed.
+   * comes near the screen. The rows lose their code as the sidebar closes.
    */
   panels: ReadonlySet<string>;
 }
@@ -1170,7 +1169,11 @@ export function closeCodeSidebar(row?: HTMLElement | null) {
         setSidebarOpen(current.navigation, true);
       }
       setSidebarOpen(current.toc, true);
-      flushSync(() => setState({ open: false }));
+      // The code goes with the new layout, which hides the cells. The motion
+      // slides out the pictures that the browser took of the cells before this
+      // update. Safari would style and lay out the code again in the hidden
+      // cells, which takes most of a second once the rows have dozens of files.
+      flushSync(() => setState({ open: false, panels: new Set() }));
       if (focusInCode) {
         const toggle =
           focusRow.querySelector<HTMLElement>("[data-code-toggle]");
@@ -1187,10 +1190,6 @@ export function closeCodeSidebar(row?: HTMLElement | null) {
     onFinish: () => {
       setSnap(current.navigation, false);
       setSnap(current.toc, false);
-      // The code stays in the page during the motion, and goes once it ends,
-      // unless the sidebar opened again.
-      if (session) return;
-      setState({ panels: new Set() });
     },
   });
 }

@@ -298,8 +298,8 @@ function useFitLines(ref: RefObject<HTMLElement | null>, expanded: boolean) {
     if (!card || !grid) return;
     let waiting = false;
     const update = () => {
-      // The code stays hidden under the fold while the sidebar closes. The
-      // attribute comes from the DOM, so hidden code reads no layout, which
+      // Code that renders while the sidebar is closed stays hidden in its cell.
+      // The attribute comes from the DOM, so hidden code reads no layout, which
       // would lay out the page first.
       if (!panel.closest("[data-code-open]")) return;
       // The code can render before the sidebar opens, and shows in its motion.
@@ -353,22 +353,19 @@ function useFitLines(ref: RefObject<HTMLElement | null>, expanded: boolean) {
 }
 
 interface SidebarTabPanelProps extends CodePanelProps {
-  selected: boolean;
   maxLines: number;
   expanded: boolean;
 }
 
-// A panel loads its file when its tab is selected, as in the dialog.
+// The panel of the selected file, which loads the file.
 function SidebarTabPanel({
   tabId,
   file,
-  selected,
   maxLines,
   expanded,
 }: SidebarTabPanelProps) {
   const tab = useTabContext();
-  const query = useQuery({ ...codeFileQuery(file.url), enabled: selected });
-  if (!selected) return <CodeBlockPanel tabId={tabId} />;
+  const query = useQuery(codeFileQuery(file.url));
   if (query.isError) {
     const retry = () => {
       tab?.move(tabId);
@@ -504,16 +501,19 @@ function SidebarCode({
           </CodeBlockTab>
         ))}
       </CodeBlockTabList>
-      {files.map((file) => (
+      {/* Only the selected file has a panel. Each row of the sidebar can have
+          dozens of files, such as the @ariakit/ui files of its example, and
+          each panel renders code parts that the browser styles, also while
+          hidden. A row renders its code on one frame. */}
+      {selectedFile && (
         <SidebarTabPanel
-          key={file.name}
-          tabId={getTabId(file)}
-          file={file}
-          selected={getTabId(file) === selectedId}
+          key={selectedFile.name}
+          tabId={getTabId(selectedFile)}
+          file={selectedFile}
           maxLines={maxLines}
           expanded={expanded}
         />
-      ))}
+      )}
     </CodeBlock>
   );
 }

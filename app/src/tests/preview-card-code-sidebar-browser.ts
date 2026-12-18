@@ -300,9 +300,10 @@ test("the code of a row covers its card on a phone, with its own close button", 
   const getCode = row.button("Get code");
   await getCode.focus();
   await page.keyboard.press("Enter");
-  await expect(getCode).toHaveAttribute("aria-pressed", "true");
   // The sidebar covers the card with its button, so the focus moves to the
-  // close button of the code, and a phone has no Escape key.
+  // close button of the code, and a phone has no Escape key. The covered card
+  // leaves the accessibility tree once the motion ends, which a busy computer
+  // can reach before a check of the pressed state of its button.
   const close = row.button("Close code");
   await expect(close).toBeFocused();
   // The covered cards leave the focus order once the motion ends.
@@ -373,7 +374,9 @@ test("Escape closes the drawer over the code sidebar and keeps the code open", a
   const row = query(card);
   const getCode = row.button("Get code");
   await getCode.click();
-  await expect(getCode).toHaveAttribute("aria-pressed", "true");
+  // The code covers the card once the motion ends, and the card leaves the
+  // accessibility tree, so the close button of the code shows the open state.
+  await expect(row.button("Close code")).toBeVisible();
   await q.button("Open menu").click();
   const drawer = q.navigation("Menu");
   await expect(drawer).toBeVisible();
