@@ -183,15 +183,16 @@ export const choice = cv({
       switch: "ui-choice--mark-switch",
     },
     /**
-     * What the box shows while the choice is off. `box` shows the empty box.
-     * `hidden` hides the box and keeps its space, so the element around it
-     * keeps its size. The box grows when the choice turns on and shrinks when
-     * it turns off. `centered` works like `hidden`, and in a choice card it
-     * also moves the label or content next to the box into half of that space
-     * while the choice is off, so the text sits in the middle of the card. It
-     * slides back when the box grows. The box can be at the start or the end of
-     * the row. The text is exactly centered when a label or content is next to
-     * the box, and the box is square, with a `$rowSpan` of 1, no
+     * What the box shows while the choice is off. `box` shows the empty box,
+     * and a floating box draws the edge of its card, or its own edge outside a
+     * card. `hidden` hides the box and keeps its space, so the element around
+     * it keeps its size. The box grows when the choice turns on and shrinks
+     * when it turns off. `centered` works like `hidden`, and in a choice card
+     * it also moves the label or content next to the box into half of that
+     * space while the choice is off, so the text sits in the middle of the
+     * card. It slides back when the box grows. The box can be at the start or
+     * the end of the row. The text is exactly centered when a label or content
+     * is next to the box, and the box is square, with a `$rowSpan` of 1, no
      * `$roundEndInset`, and an `$mx` other than `closeGap` or `auto`. Other
      * settings, such as an `$aspect` ratio, move the text near the middle,
      * because the card can't read the width of the box. On a floating box or
@@ -256,6 +257,14 @@ export const choice = cv({
       if (variants.$off === "box") return;
       setVariants({ $off: "box" });
       return;
+    }
+    const showsBox = variants.$off == null || variants.$off === "box";
+    if (showsBox && variants.$floating) {
+      // A floating box takes the color around its parent as its border, so it
+      // cuts into the edge of the parent. The empty box would then have no
+      // edge, so while off it draws the edge of its card, or its own edge
+      // outside a card.
+      addClass("ui-choice-off:border-(--choice-card-edge,var(--ak-edge))");
     }
     if (variants.$off !== "centered") return;
     // A floating box is out of the row, so the text has no space to take.

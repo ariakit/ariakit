@@ -17,6 +17,19 @@ function getCheckScale(checkbox: Locator) {
   });
 }
 
+// The top border colors of the card of a checkbox and of its check.
+function getCardAndCheckEdges(checkbox: Locator) {
+  return checkbox.evaluate((input: HTMLInputElement) => {
+    const card = input.closest("label");
+    const check = card?.querySelector(".ui-choice-card-check");
+    if (!card || !check) return null;
+    return {
+      card: getComputedStyle(card).borderTopColor,
+      check: getComputedStyle(check).borderTopColor,
+    };
+  });
+}
+
 withFramework(import.meta.dirname, async ({ query, test }) => {
   test("shows the pointer on enabled inputs and rows only", async ({ q }) => {
     const bare = query(q.article("Default")).checkbox("Select row");
@@ -170,12 +183,21 @@ withFramework(import.meta.dirname, async ({ query, test }) => {
   });
 
   test("keeps the empty box of a floating check whose style recipe asks for it", async ({
+    page,
     q,
   }) => {
     const kept = q.article("Floating checks with empty boxes");
     const alerts = query(kept).checkbox("Alerts");
     await test.expect(alerts).not.toBeChecked();
     test.expect(await getCheckScale(alerts)).toBe("none");
+    // The empty box draws the edge of the card, not the color around the card,
+    // which would leave it with no visible edge.
+    for (const colorScheme of ["light", "dark"] as const) {
+      await page.emulateMedia({ colorScheme });
+      const colors = await getCardAndCheckEdges(alerts);
+      test.expect(colors, colorScheme).not.toBeNull();
+      test.expect(colors?.check, colorScheme).toBe(colors?.card);
+    }
     // Without $off from the style recipe, a floating check hides its box.
     const hidden = query(q.article("Floating check"));
     await test.expect(hidden.checkbox("Alerts")).not.toBeChecked();

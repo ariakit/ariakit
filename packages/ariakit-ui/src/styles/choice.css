@@ -325,6 +325,10 @@
 }
 
 @utility ui-choice-card {
+  /* Copy the edge of the card before the layer of a check recomputes it, so a
+     floating empty box can draw the same edge. */
+  --choice-card-edge: var(--ak-edge);
+
   @variant ui-disabled-within {
     @apply ak-edge-5;
     cursor: not-allowed;
