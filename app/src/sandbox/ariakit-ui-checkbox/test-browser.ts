@@ -36,6 +36,47 @@ function toggleAndGetTransitions(checkbox: Locator) {
   });
 }
 
+// How far the text of a card is from the middle of the card. The label moves
+// with translate, so the box of its text includes the slide.
+function getTextOffCenter(checkbox: Locator) {
+  return checkbox.evaluate((input: HTMLInputElement) => {
+    const card = input.closest("label");
+    const label = card?.querySelector(".ui-button-label");
+    if (!card || !label) return null;
+    const range = document.createRange();
+    range.selectNodeContents(label);
+    const text = range.getBoundingClientRect();
+    const box = card.getBoundingClientRect();
+    return (text.left - box.left - (box.right - text.right)) / 2;
+  });
+}
+
+// Toggles in the page and reads the boxes of the cards next to it on each frame
+// until the label stops sliding, so a change in any frame shows.
+function toggleAndGetCardBoxes(checkbox: Locator) {
+  return checkbox.evaluate(async (input: HTMLInputElement) => {
+    const card = input.closest("label");
+    const cards = [...(card?.parentElement?.children ?? [])];
+    const label = card?.querySelector(".ui-button-label");
+    const getBoxes = () => {
+      const boxes = cards.map((element) => {
+        const { x, y, width, height } = element.getBoundingClientRect();
+        return [x, y, width, height];
+      });
+      return JSON.stringify(boxes);
+    };
+    const boxes = new Set([getBoxes()]);
+    input.click();
+    let frames = 0;
+    do {
+      await new Promise(requestAnimationFrame);
+      boxes.add(getBoxes());
+      frames++;
+    } while (label?.getAnimations().length);
+    return { frames, boxes: boxes.size };
+  });
+}
+
 function getCheckEasing(checkbox: Locator) {
   return checkbox.evaluate((input: HTMLInputElement) => {
     const check = input
@@ -166,6 +207,98 @@ withCaptures(import.meta.dirname, async ({ query, test }) => {
     test.expect(on.translate?.duration).toBeGreaterThan(0);
   });
 
+  test("centers the label of an unchecked chip in the space of its check", async ({
+    q,
+  }) => {
+    const group = query(q.group("Centered tags"));
+    // A checked chip has its text after the check, so it is off center.
+    const design = group.checkbox("Design");
+    await test.expect(design).toBeChecked();
+    const offset = Number(await getTextOffCenter(design));
+    test.expect(offset).toBeGreaterThan(5);
+
+    // The checks of Marketing and Sales are at the end. A floating badge
+    // follows the check of Sales.
+    for (const name of ["Docs", "Engineering", "Marketing", /^Sales/]) {
+      const checkbox = group.checkbox(name);
+      await test.expect(checkbox).not.toBeChecked();
+      test.expect(await getTextOffCenter(checkbox)).toBeCloseTo(0, 1);
+    }
+
+    // The label slides back next to the check, and no chip moves or changes its
+    // size in any frame.
+    const docs = group.checkbox("Docs");
+    const on = await toggleAndGetCardBoxes(docs);
+    test.expect(on.frames).toBeGreaterThan(1);
+    test.expect(on.boxes).toBe(1);
+    test.expect(await getTextOffCenter(docs)).toBeCloseTo(offset, 1);
+    const off = await toggleAndGetCardBoxes(docs);
+    test.expect(off.frames).toBeGreaterThan(1);
+    test.expect(off.boxes).toBe(1);
+    test.expect(await getTextOffCenter(docs)).toBeCloseTo(0, 1);
+
+    // A check at the end moves the text to the other side.
+    for (const name of ["Marketing", /^Sales/]) {
+      const checkbox = group.checkbox(name);
+      test.expect((await toggleAndGetCardBoxes(checkbox)).boxes).toBe(1);
+      test.expect(await getTextOffCenter(checkbox)).toBeCloseTo(-offset, 1);
+    }
+  });
+
+  test("centers the label of an unchecked chip right to left", async ({
+    q,
+  }) => {
+    const group = query(q.group("Centered tags"));
+    const offset = Number(await getTextOffCenter(group.checkbox("Design")));
+    const rtl = query(q.group("وسوم"));
+    const checked = rtl.checkbox("تصميم");
+    await test.expect(checked).toBeChecked();
+    test.expect(await getTextOffCenter(checked)).toBeCloseTo(-offset, 1);
+    const unchecked = rtl.checkbox("مستندات");
+    await test.expect(unchecked).not.toBeChecked();
+    test.expect(await getTextOffCenter(unchecked)).toBeCloseTo(0, 1);
+    test.expect((await toggleAndGetCardBoxes(unchecked)).boxes).toBe(1);
+    test.expect(await getTextOffCenter(unchecked)).toBeCloseTo(-offset, 1);
+  });
+
+  test("moves the label of a centered chip at once when the user prefers reduced motion", async ({
+    page,
+    q,
+  }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    const group = query(q.group("Centered tags"));
+    const offset = Number(await getTextOffCenter(group.checkbox("Design")));
+    const docs = group.checkbox("Docs");
+    await test.expect(docs).not.toBeChecked();
+    test.expect(await getTextOffCenter(docs)).toBeCloseTo(0, 1);
+    test.expect(await toggleAndGetTransitions(docs)).toEqual({});
+    test.expect(await toggleAndGetCardBoxes(docs)).toEqual({
+      frames: 1,
+      boxes: 1,
+    });
+    test.expect(await getTextOffCenter(docs)).toBeCloseTo(0, 1);
+    await group.text("Docs", { exact: true }).click();
+    await test.expect(docs).toBeChecked();
+    test.expect(await getTextOffCenter(docs)).toBeCloseTo(offset, 1);
+  });
+
+  test("lines up the titles of checked and unchecked cards in a stack", async ({
+    q,
+  }) => {
+    const group = query(q.group("Notifications"));
+    const getTitleStart = (name: string) =>
+      group.text(name, { exact: true }).evaluate((node) => {
+        const range = document.createRange();
+        range.selectNodeContents(node);
+        return range.getBoundingClientRect().left;
+      });
+    await test.expect(group.checkbox(/^Email/)).toBeChecked();
+    await test.expect(group.checkbox(/^Push/)).not.toBeChecked();
+    const start = await getTitleStart("Email");
+    test.expect(await getTitleStart("Push")).toBeCloseTo(start, 1);
+    test.expect(await getTitleStart("SMS")).toBeCloseTo(start, 1);
+  });
+
   test("moves the thumb of a switch without motion when the user prefers reduced motion", async ({
     page,
     q,
@@ -270,6 +403,48 @@ withCaptures(import.meta.dirname, async ({ query, test }) => {
           box,
           colorScheme,
           item: "ariakit-ui-checkbox/focused-field-ring",
+        });
+      },
+    );
+  });
+
+  // The check of an unchecked chip is hidden, so the ring of the card alone
+  // shows the focus of its input.
+  test("draws the ring of a focused chip whose check is hidden @visual", async ({
+    page,
+    q,
+    visual,
+  }) => {
+    await forEachColorSchemeOf(
+      page,
+      ["Centered filter chips"],
+      async (colorScheme) => {
+        const box = q.article("Centered filter chips");
+        const docs = query(box).checkbox("Docs");
+        await test.expect(docs).not.toBeChecked();
+        await tabTo(page, docs);
+        await expectFocusVisible(docs);
+        const card = await docs.evaluate((input) => {
+          const label = input.closest("label");
+          const check = label?.querySelector(".ui-choice-card-check");
+          if (!label || !check) return null;
+          const { outlineStyle, outlineWidth } = getComputedStyle(label);
+          return {
+            outlineStyle,
+            outlineWidth,
+            scale: getComputedStyle(check).scale,
+          };
+        });
+        test.expect(card).toEqual({
+          outlineStyle: "solid",
+          outlineWidth: "2px",
+          scale: "0",
+        });
+        await captureInView({
+          visual,
+          box,
+          colorScheme,
+          item: "ariakit-ui-checkbox/centered-chip-focus",
         });
       },
     );

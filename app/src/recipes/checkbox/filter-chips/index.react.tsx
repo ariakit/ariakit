@@ -45,7 +45,7 @@ export default function Example() {
                 $rounded="full"
                 $size="sm"
               >
-                <CheckboxCardCheck />
+                <CheckboxCardCheck $off="centered" />
                 <CheckboxCardLabel>{team.label}</CheckboxCardLabel>
               </CheckboxCard>
             ))}

@@ -10,8 +10,8 @@
    control bar, a list guide, or a navigation marker, and a choice, file, or
    hidden input that isn't a slot, because it covers the frame or hides. A
    label that $show hides below a container size still counts. Another child
-   out of the flow needs the class. The variants below repeat this list, so
-   change them together. */
+   out of the flow needs the class. The variants below and a rule of
+   ui-choice-card in choice.css repeat this list, so change them together. */
 @custom-variant ui-slot-frame-first-item {
   &:nth-child(1 of :not(:where(input:is([type=checkbox], [type=radio], [type=file], [type=hidden]):not(.ui-slot-frame-slot)), [hidden], .ui-slot-frame-text--show-false, .ui-slot-frame-floating)) {
     @slot;

@@ -79,6 +79,12 @@ const features: Feature[] = [
   },
 ];
 
+const notifications = [
+  { value: "email", label: "Email", description: "A daily summary" },
+  { value: "push", label: "Push", description: "Mentions and replies" },
+  { value: "sms", label: "SMS", description: "Security alerts only" },
+];
+
 // A drawn portrait instead of a network image, so the screenshots do not depend
 // on a remote service.
 const avatarSource = `data:image/svg+xml,${encodeURIComponent(
@@ -1192,6 +1198,120 @@ export default function CheckboxExamples() {
             </CheckboxCard>
           ))}
         </div>
+      </Example>
+
+      <Example
+        title="Centered filter chips"
+        description="Each check shows only while its chip is checked and keeps its space, so a chip keeps its width. The label of an unchecked chip sits in the middle and slides back when the check grows. The last two chips have their checks at the end, one before a floating badge, and the second row is right to left."
+        code={`
+          <CheckboxCard value="design" defaultChecked $rounded="full" $size="sm">
+            <CheckboxCardCheck $off="centered" />
+            <CheckboxCardLabel>Design</CheckboxCardLabel>
+          </CheckboxCard>
+          <CheckboxCard value="marketing" $rounded="full" $size="sm">
+            <CheckboxCardLabel>Marketing</CheckboxCardLabel>
+            <CheckboxCardCheck $off="centered" />
+          </CheckboxCard>
+          <CheckboxCard value="sales" $rounded="full" $size="sm">
+            <CheckboxCardLabel>Sales</CheckboxCardLabel>
+            <CheckboxCardCheck $off="centered" />
+            <CheckboxCardSlot $kind="box" $floating>
+              <Badge $kind="solid">New</Badge>
+            </CheckboxCardSlot>
+          </CheckboxCard>
+        `}
+      >
+        <div className="grid gap-3">
+          <div
+            role="group"
+            aria-label="Centered tags"
+            className="flex flex-wrap gap-2"
+          >
+            {["Design", "Docs", "Engineering"].map((tag, index) => (
+              <CheckboxCard
+                key={tag}
+                value={tag.toLowerCase()}
+                defaultChecked={index === 0}
+                $rounded="full"
+                $size="sm"
+              >
+                <CheckboxCardCheck $off="centered" />
+                <CheckboxCardLabel>{tag}</CheckboxCardLabel>
+              </CheckboxCard>
+            ))}
+            <CheckboxCard value="marketing" $rounded="full" $size="sm">
+              <CheckboxCardLabel>Marketing</CheckboxCardLabel>
+              <CheckboxCardCheck $off="centered" />
+            </CheckboxCard>
+            <CheckboxCard value="sales" $rounded="full" $size="sm">
+              <CheckboxCardLabel>Sales</CheckboxCardLabel>
+              <CheckboxCardCheck $off="centered" />
+              {/* A floating badge after the check isn't an item of the row, so
+                  the check is still at the end. */}
+              <CheckboxCardSlot $kind="box" $floating>
+                <Badge $kind="solid">New</Badge>
+              </CheckboxCardSlot>
+            </CheckboxCard>
+          </div>
+          <div
+            dir="rtl"
+            lang="ar"
+            role="group"
+            aria-label="وسوم"
+            className="flex flex-wrap gap-2"
+          >
+            {["تصميم", "مستندات"].map((tag, index) => (
+              <CheckboxCard
+                key={tag}
+                value={tag}
+                defaultChecked={index === 0}
+                $rounded="full"
+                $size="sm"
+              >
+                <CheckboxCardCheck $off="centered" />
+                <CheckboxCardLabel>{tag}</CheckboxCardLabel>
+              </CheckboxCard>
+            ))}
+          </div>
+        </div>
+      </Example>
+
+      <Example
+        title="Hidden checks in a stack"
+        description="Full-width cards show their checks only while checked. Each check keeps its space, so the titles of checked and unchecked cards line up."
+        code={`
+          <CheckboxGroup label="Notifications">
+            <CheckboxList>
+              <CheckboxCard value="email" defaultChecked>
+                <CheckboxCardCheck $off="hidden" />
+                <CheckboxCardContent>
+                  <CheckboxCardLabel>Email</CheckboxCardLabel>
+                  <CheckboxCardDescription>A daily summary</CheckboxCardDescription>
+                </CheckboxCardContent>
+              </CheckboxCard>
+            </CheckboxList>
+          </CheckboxGroup>
+        `}
+      >
+        <CheckboxGroup label="Notifications" className="w-full">
+          <CheckboxList>
+            {notifications.map((notification, index) => (
+              <CheckboxCard
+                key={notification.value}
+                value={notification.value}
+                defaultChecked={index === 0}
+              >
+                <CheckboxCardCheck $off="hidden" />
+                <CheckboxCardContent>
+                  <CheckboxCardLabel>{notification.label}</CheckboxCardLabel>
+                  <CheckboxCardDescription>
+                    {notification.description}
+                  </CheckboxCardDescription>
+                </CheckboxCardContent>
+              </CheckboxCard>
+            ))}
+          </CheckboxList>
+        </CheckboxGroup>
       </Example>
 
       <Example

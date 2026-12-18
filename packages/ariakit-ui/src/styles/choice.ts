@@ -25,6 +25,7 @@ import { focusHighlight, focusWithin } from "./focus.ts";
 import { hover } from "./hover.ts";
 import { hasLayerBackground } from "./layer.ts";
 import { isSegmentedKind } from "./segment.ts";
+import type { SlotSize } from "./slot-frame.ts";
 import { getGapYClass } from "./slot-frame.ts";
 
 const disabledWithinDescendants = cx(
@@ -36,6 +37,47 @@ const disabledWithinDescendants = cx(
   // it replaces.
   "forced-colors:[@container_style(--choice-disabled:1)]:[&&_*]:text-[GrayText]",
 );
+
+// While the choice is off, a box that $off hides shrinks to nothing and keeps
+// its space. It grows and shrinks the same way in a row and on every corner.
+const offHiddenClasses = [
+  "ui-choice-off:scale-0",
+  // The whole box grows from its center. The scale property is separate from
+  // translate, so a floating box stays on the corner.
+  "motion-safe:ui-choice-on:transition-[scale]",
+  "motion-safe:ui-choice-on:duration-(--duration-overshoot)",
+  "motion-safe:ui-choice-on:ease-overshoot",
+  // While the box grows, the browser draws it on a layer of its own. If the
+  // layer went away when the box stopped, the box would move to the nearest
+  // pixel, so it keeps the layer while it shows.
+  "motion-safe:ui-choice-on:will-change-[scale]",
+  // The state changes the colors at once. Hold them until the box has shrunk.
+  "motion-safe:ui-choice-off:transition-[scale,background-color,color]",
+  "motion-safe:ui-choice-off:duration-150",
+  "motion-safe:ui-choice-off:ease-[var(--ease-in-out),step-end,step-end]",
+  // The mark starts once the box has mostly grown.
+  "motion-safe:ui-choice-on:after:delay-100",
+  // The box shrinks as a whole, so the mark stays until it's gone instead of
+  // hiding when the state changes. The mask keeps a mixed box's dash from
+  // turning into a check on the way out.
+  "motion-safe:ui-choice-off:after:transition-[clip-path,mask-image,scale]",
+  "motion-safe:ui-choice-off:after:transition-discrete",
+  "motion-safe:ui-choice-off:after:duration-0",
+  "motion-safe:ui-choice-off:after:delay-150",
+];
+
+// A choice card reads the size of a box that $off centers from these classes,
+// because the items that it moves can't read the box. See ui-choice-card in
+// choice.css.
+const offCenteredSizeClasses = {
+  xs: "ui-choice--off-centered-size-xs",
+  sm: "ui-choice--off-centered-size-sm",
+  md: "ui-choice--off-centered-size-md",
+  lg: "ui-choice--off-centered-size-lg",
+  xl: "ui-choice--off-centered-size-xl",
+  "2xl": "ui-choice--off-centered-size-2xl",
+  full: "ui-choice--off-centered-size-full",
+} satisfies Record<Exclude<SlotSize, "unset">, string>;
 
 // The box radius wins over the radius that a slot computes for floating slots.
 // The switch mark can't set it in the same object, so it replaces this value in
@@ -121,10 +163,9 @@ export const choice = cv({
       // text color.
       check: [
         "ui-choice--mark-check",
-        // Stays a class to come after the off-state transition classes of the
-        // floating check, which it replaces. Safari also applies those
-        // `ui-choice-off` classes to the `::after` of a checked choice, so the
-        // order decides.
+        // Stays a class to come after the off-state transition classes of
+        // `$off`, which it replaces. Safari also applies those `ui-choice-off`
+        // classes to the `::after` of a checked choice, so the order decides.
         "motion-safe:ui-choice-on:after:transition-[clip-path]",
         "motion-safe:ui-choice-on:after:duration-150",
         "motion-safe:ui-choice-on:after:ease-linear",
@@ -132,19 +173,40 @@ export const choice = cv({
       dot: [
         "ui-choice--mark-dot",
         // Only the on state sets these, so unchecking is immediate.
-        // Stays a class to come after the off-state transition classes of the
-        // floating check, which it replaces. Safari also applies those
-        // `ui-choice-off` classes to the `::after` of a checked choice, so the
-        // order decides.
+        // Stays a class to come after the off-state transition classes of
+        // `$off`, which it replaces. Safari also applies those `ui-choice-off`
+        // classes to the `::after` of a checked choice, so the order decides.
         "motion-safe:ui-choice-on:after:transition-[scale]",
         "motion-safe:ui-choice-on:after:duration-150",
         "motion-safe:ui-choice-on:after:ease-in-out",
       ],
       switch: "ui-choice--mark-switch",
     },
+    /**
+     * What the box shows while the choice is off. `box` shows the empty box.
+     * `hidden` hides the box and keeps its space, so the element around it
+     * keeps its size. The box grows when the choice turns on and shrinks when
+     * it turns off. `centered` works like `hidden`, and in a choice card it
+     * also moves the label or content next to the box into half of that space
+     * while the choice is off, so the text sits in the middle of the card. It
+     * slides back when the box grows. The box can be at the start or the end of
+     * the row. The text is exactly centered when a label or content is next to
+     * the box, and the box has a `$rowSpan` of 1, no `$roundEndInset`, and an
+     * `$mx` other than `closeGap` or `auto`. Other settings move the text close
+     * to the middle. On a floating box or outside a choice card, `centered`
+     * works like `hidden`. A floating card check defaults to `hidden`. A mixed
+     * choice counts as on. The switch mark ignores this variant.
+     * @default "box"
+     */
+    $off: {
+      box: "",
+      hidden: offHiddenClasses,
+      centered: offHiddenClasses,
+    },
   },
   defaultVariants: {
     $mark: "check",
+    $off: "box",
     $roundBox(defaultValue, variants) {
       if (variants.$mark !== "check") return defaultValue;
       return variants.$rounded === "full";
@@ -184,15 +246,37 @@ export const choice = cv({
       return defaultValue;
     },
   },
+  refine({ variants, setVariants, addClass }) {
+    if (variants.$mark === "switch") {
+      // The off position of a switch is a state, so the switch always shows.
+      if (variants.$off === "box") return;
+      setVariants({ $off: "box" });
+      return;
+    }
+    if (variants.$off !== "centered") return;
+    // A floating box is out of the row, so the text has no space to take.
+    if (variants.$floating) return;
+    // Without a size, the card can't work out the space of the box.
+    if (variants.$size == null) return;
+    if (variants.$size === "unset") return;
+    addClass([
+      "ui-choice--off-centered",
+      offCenteredSizeClasses[variants.$size],
+    ]);
+  },
 });
 
 /**
  * A native choice input with field-row hover, keyboard focus, and system
- * rendering in forced-colors mode.
+ * rendering in forced-colors mode. It always shows its box, because it is the
+ * control that takes focus.
  */
 export const choiceInput = cv({
   extend: [choice, focusHighlight],
   class: "ui-choice-input",
+  variants: {
+    $off: { hidden: null, centered: null },
+  },
   defaultVariants: {
     $focus: true,
     $hoverOffset: 3,
@@ -437,70 +521,27 @@ export const choiceCard = cv({
   },
 });
 
-// A floating check hides when its card is unchecked, and it grows and shrinks
-// the same way on every corner. The $floating keys below must follow the
-// corners of slotFrameSlot, or a check on a missing corner never hides.
-const floatingCheckClass = [
-  "ui-choice-off:scale-0",
-  // The whole check grows from its center. The scale property is separate
-  // from translate, so the check stays on the corner.
-  "motion-safe:ui-choice-on:transition-[scale]",
-  "motion-safe:ui-choice-on:duration-(--duration-overshoot)",
-  "motion-safe:ui-choice-on:ease-overshoot",
-  // While the check grows, the browser draws it on a layer of its own. If
-  // the layer went away when the check stopped, the check would move to
-  // the nearest pixel, so it keeps the layer while it shows.
-  "motion-safe:ui-choice-on:will-change-[scale]",
-  // The state changes the colors at once. Hold them until the check has
-  // shrunk.
-  "motion-safe:ui-choice-off:transition-[scale,background-color,color]",
-  "motion-safe:ui-choice-off:duration-150",
-  "motion-safe:ui-choice-off:ease-[var(--ease-in-out),step-end,step-end]",
-];
-
 /**
  * A card check indicator whose state follows the nested input. A child replaces
- * the drawn mark.
+ * the drawn mark. A floating check shows only while its card is checked,
+ * because its `$off` defaults to `hidden`.
  */
 export const choiceCardCheck = cv({
   extend: [choice],
   // Cards without this mark draw a second edge pixel when selected.
   class: "ui-choice-card-check",
-  variants: {
-    /**
-     * Places the check on a corner of the card and hides it when unchecked.
-     * `true` is the top-end corner. `start` and `end` follow the text
-     * direction.
-     */
-    $floating: {
-      true: floatingCheckClass,
-      "top-start": floatingCheckClass,
-      "top-end": floatingCheckClass,
-      "bottom-start": floatingCheckClass,
-      "bottom-end": floatingCheckClass,
-    },
-  },
   defaultVariants: {
     $size: "lg",
     // The card already supplies hover feedback.
     $hoverOffset: false,
     $rounded: "full",
-  },
-  refine({ variants, addClass }) {
-    if (!variants.$floating) return;
-    // The switch keeps its own motion.
-    if (variants.$mark === "switch") return;
-    addClass([
-      // The mark starts once the check has mostly grown.
-      "motion-safe:ui-choice-on:after:delay-100",
-      // The check shrinks as a whole, so the mark stays until it's gone instead
-      // of hiding when the state changes. The mask keeps a mixed check's dash
-      // from turning into a check on the way out.
-      "motion-safe:ui-choice-off:after:transition-[clip-path,mask-image,scale]",
-      "motion-safe:ui-choice-off:after:transition-discrete",
-      "motion-safe:ui-choice-off:after:duration-0",
-      "motion-safe:ui-choice-off:after:delay-150",
-    ]);
+    $off(defaultValue, variants) {
+      // Preserve any value supplied by an extender.
+      if (defaultValue !== "box") return defaultValue;
+      // A floating check stamps the checked state on a corner of the card.
+      if (variants.$floating) return "hidden";
+      return defaultValue;
+    },
   },
 });
 
