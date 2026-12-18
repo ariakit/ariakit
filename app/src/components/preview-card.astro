@@ -8,12 +8,17 @@
  *
  * SPDX-License-Identifier: UNLICENSED
  */
+
 import {
   Button,
   ButtonSlot,
 } from "@ariakit/ui/components/button.ariakit.react";
 import { Frame } from "@ariakit/ui/components/frame.ariakit.react";
 import { ShellWide } from "@ariakit/ui/components/shell.ariakit.react";
+import { invariant } from "@ariakit/utils";
+import { getEntry } from "astro:content";
+import { XIcon } from "lucide-react";
+import { createElement } from "react";
 import {
   getPreviewCardTitleId,
   PreviewCard,
@@ -36,10 +41,6 @@ import {
 import type { Framework } from "#app/lib/schemas.ts";
 import type { Source } from "#app/lib/source.ts";
 import { getFileIcon } from "#app/recipes/code-block/file-icons.ts";
-import { invariant } from "@ariakit/utils";
-import { getEntry } from "astro:content";
-import { XIcon } from "lucide-react";
-import { createElement } from "react";
 
 interface Props {
   source: Source | Partial<Record<Framework, Source>>;
@@ -127,11 +128,9 @@ const files = Object.entries(source.files).map(([name, file]) => ({
 }));
 ---
 
-{
-  /* Astro renders the script once, at the first card. Before the card markup,
+{/* Astro renders the script once, at the first card. Before the card markup,
     it stays out of the run of sibling cards that preview grid selectors
-    match. */
-}
+    match. */}
 <script>
   import { setupPreviewCardBars } from "#app/lib/preview-card-bars.ts";
   import { setupPreviewCardLinks } from "#app/lib/preview-card-links.ts";
@@ -168,23 +167,19 @@ const files = Object.entries(source.files).map(([name, file]) => ({
   })}
   {className}
 >
-  {
-    /* Preview cards inside MDX prose or a preview grid are not main bands, so
-      they drop the band gutter and align with the surrounding content. */
-  }
+  {/* Preview cards inside MDX prose or a preview grid are not main bands, so
+      they drop the band gutter and align with the surrounding content. */}
   <Frame
     $p="var(--app-gutter)"
     data-tile-card={tile ? "" : undefined}
     className="grid grid-cols-1 py-0! [.ui-prose>.ui-shell-wide>&]:px-0! [.preview-grid>.ui-shell-wide>&]:px-0!"
   >
-    {
-      /* The island gets only the names of the files, and its code dialog
+    {/* The island gets only the names of the files, and its code dialog
         loads their highlighted lines when they show. A card hydrates as it
         comes near the viewport, so an inline example, which hydrates after its
         card, starts as the person reaches it. Hydrating a little early lets a
         frame that loaded before its card hydrated show as the card scrolls
-        into view, not after a loader. */
-    }
+        into view, not after a loader. */}
     <PreviewCard
       client:visible={{ rootMargin: PREVIEW_FRAME_MARGIN }}
       sectionId={id}
@@ -226,12 +221,7 @@ const files = Object.entries(source.files).map(([name, file]) => ({
       line of the code. It renders without hydration, before the code. The
       code sidebar script wires it. See preview-code-sidebar.react.ts. */
     tile && (
-      <Frame
-        data-code-cell
-        $p="none"
-        $darken={0.25}
-        className="rounded-none!"
-      >
+      <Frame data-code-cell $p="none" $darken={0.25} className="rounded-none!">
         <div class="pointer-events-none absolute inset-x-0 top-0 flex h-(--tile-bar-height) items-center justify-end px-3 code-wide:hidden">
           <Button
             tabIndex={0}

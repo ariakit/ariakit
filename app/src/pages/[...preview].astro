@@ -8,14 +8,16 @@
  *
  * SPDX-License-Identifier: UNLICENSED
  */
+
 // The recipe, component page, and Styles page previews. Sandbox previews
 // render in [...sandbox].astro, which loads sandbox.css.
+
 import "#app/styles/global.css";
+import type { GetStaticPaths } from "astro";
+import { getCollection } from "astro:content";
 import PreviewPage from "#app/components/preview-page.astro";
 import { SANDBOX_PREVIEW_KIND } from "#app/lib/preview-config.ts";
 import { getPreviewPagePaths } from "#app/lib/preview-page.ts";
-import type { GetStaticPaths } from "astro";
-import { getCollection } from "astro:content";
 
 export const getStaticPaths = (async () => {
   const entries = await getCollection(

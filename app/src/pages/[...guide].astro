@@ -8,15 +8,16 @@
  *
  * SPDX-License-Identifier: UNLICENSED
  */
-import Meta from "#app/components/meta.astro";
-import { filterGuidesByGroup, getGuideDetail } from "#app/lib/content.ts";
-import { getCollectionTrail } from "#app/lib/trail.ts";
-import PageIntro from "#app/components/page-intro.astro";
-import { mdxComponents } from "#app/components/mdx-components.react.tsx";
+
 import { HeadingDescription } from "@ariakit/ui/components/heading.ariakit.react";
-import Layout from "#app/pages/_layout.astro";
 import type { GetStaticPaths } from "astro";
 import { getCollection, render } from "astro:content";
+import { mdxComponents } from "#app/components/mdx-components.react.tsx";
+import Meta from "#app/components/meta.astro";
+import PageIntro from "#app/components/page-intro.astro";
+import { filterGuidesByGroup, getGuideDetail } from "#app/lib/content.ts";
+import { getCollectionTrail } from "#app/lib/trail.ts";
+import Layout from "#app/pages/_layout.astro";
 
 export const getStaticPaths = (async () => {
   const entries = await getCollection("guides");
@@ -57,26 +58,22 @@ const trail = framework ? getCollectionTrail(type, title) : undefined;
     {/* The group, such as Components, has no page, so its name is text. */}
     <span>{groupLabel}</span>
     <ul>
-      {
-        guides.map((guide) => (
-          <li>
-            <a
-              href={guide.path}
-              aria-current={guide.path === path ? "page" : undefined}
-            >
-              {guide.data.title}
-            </a>
-          </li>
-        ))
-      }
+      {guides.map((guide) => (
+        <li>
+          <a
+            href={guide.path}
+            aria-current={guide.path === path ? "page" : undefined}
+          >
+            {guide.data.title}
+          </a>
+        </li>
+      ))}
     </ul>
   </nav>
   <PageIntro slot="intro" {title} {trail}>
-    {
-      entry.data.description && (
-        <HeadingDescription>{entry.data.description}</HeadingDescription>
-      )
-    }
+    {entry.data.description && (
+      <HeadingDescription>{entry.data.description}</HeadingDescription>
+    )}
   </PageIntro>
   {/* The content renders in the grid of the body: its text in Prose columns,
       and its code fences in popouts, wider than the text. */}
