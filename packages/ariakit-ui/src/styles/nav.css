@@ -595,6 +595,33 @@
   justify-content: flex-start;
   text-wrap: wrap;
 
+  .ui-nav.ui-vertical &:has(> .ui-nav-link-bar--offset-inset:not(.ui-nav-link-bar--side-end)) {
+    /* Match the space above and below the text, even beside a leading icon. */
+    --nav-bar-inset: max(--spacing(1), var(--py));
+
+    /* A full-height slot can pull all the way to the edge. Keep its start
+       at least as far in as the bar before the row slides. */
+    & > .ui-slot-frame-slot:first-child {
+      margin-inline-start: max(calc(var(--mx) + var(--round-end-room-start)), calc(var(--nav-bar-inset) - var(--px)));
+    }
+
+    /* Move the contents while the hit area and the bar stay in place. */
+    @variant ui-selected {
+      padding-inline-start: calc(var(--px-plain, var(--px)) + --spacing(2));
+    }
+
+    @variant motion-safe {
+      @variant not-forced-colors {
+        &:where(.ui-active--transition) {
+          /* Keep the press transition while the label moves with the bar. */
+          transition-property: var(--active-transition), padding-inline-start;
+          transition-duration: var(--active-duration), var(--glider-duration, 200ms);
+          transition-timing-function: var(--default-transition-timing-function), cubic-bezier(0.3, 0, 0, 1);
+        }
+      }
+    }
+  }
+
   .ui-nav-disclosure-content-body &:where(.ui-nav-link--rounded-auto) {
     /* A row in a section body declares the radius of the section rows. The
        ancestor class outranks the step class that `auto` also adds. */
@@ -652,6 +679,15 @@
 @utility ui-nav-link-bar {
   /* Measure from the row to the edge of the region that holds it. */
   --bar-gap: var(--nav-bar-gap,0px);
+
+  &:where(.ui-nav-link-bar--offset-inset) {
+    /* Cross the border and the bar itself to leave a gap inside the row. */
+    --bar-offset: calc(-1 * (var(--control-border, 0px) + var(--bar) + var(--nav-bar-inset, --spacing(1))));
+
+    &.ui-control-bar-base--length-auto {
+      --bar-inset: var(--nav-bar-inset, --spacing(1));
+    }
+  }
 
   .ui-nav.ui-nav--layout-horizontal & {
     inset-inline-start: var(--bar-inset);

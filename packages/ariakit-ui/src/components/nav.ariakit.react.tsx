@@ -223,7 +223,8 @@ export interface NavProps
    * Default bar for the current link, including links in groups and
    * disclosures. Set `true` for the default `NavLinkBar`, or supply an element
    * or props. A link's own `bar` prop overrides it. Omitted by default. With
-   * `$guide`, the bar draws on the guide.
+   * `$guide`, the default bar draws on the guide. Set
+   * `bar={{ $offset: "inset" }}` to draw it inside the current link.
    */
   bar?: NavLinkBarValue;
   /**
@@ -576,8 +577,7 @@ export function NavLinkMarker(props: NavLinkMarkerProps) {
 export interface NavLinkBarProps
   extends ak.RoleProps<"span">, VariantProps<typeof navLinkBar> {}
 
-// A bar at the start of the row with a named offset is on the guide of a
-// navigation that has one.
+// Only edge and halfway bars at the start of the row follow the guide.
 function isGuideBar(variants: VariantProps<typeof navLinkBar>) {
   if (variants.$side === "end") return false;
   if (variants.$offset == null) return true;
@@ -592,8 +592,8 @@ function isGuideBar(variants: VariantProps<typeof navLinkBar>) {
  * colors, and when a scroll area in the `Nav` hides the old or the new bar,
  * such as the open section of a filled `NavDisclosureGroup`. In a `Nav` with
  * `$guide`, the bar draws on the guide, follows its bends, and glides along the
- * guide instead. There, only `$width` applies. Set `$side="end"`, or a number
- * or a length as `$offset`, to keep the bar off the guide.
+ * guide instead. There, only `$width` applies. Set `$side="end"` or use
+ * `"inset"`, a number, or a length as `$offset` to keep the bar off the guide.
  * @example
  * <Nav aria-label="Main" bar={<NavLinkBar $offset="halfway" />}>
  *   <NavLink href="/" currentUrl="/">Home</NavLink>

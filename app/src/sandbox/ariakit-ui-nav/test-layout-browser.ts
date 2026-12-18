@@ -1,6 +1,6 @@
 import { expect } from "@playwright/test";
 import { expectHovered, moveToGap } from "#app/test-utils/ariakit-ui.ts";
-import { withFramework } from "#app/test-utils/preview.ts";
+import { examples, withFramework } from "#app/test-utils/preview.ts";
 import { getBox } from "../ariakit-ui-shell/test-helpers.ts";
 
 withFramework(import.meta.dirname, async ({ test, query }) => {
@@ -76,6 +76,30 @@ withFramework(import.meta.dirname, async ({ test, query }) => {
       }
     });
   }
+
+  test(
+    "slides the labels as the inset bar changes links",
+    examples("Inset bar"),
+    async ({ page, q }) => {
+      // Slow the travel so both labels are still moving when we read them.
+      await page.addStyleTag({ content: ":root { --glider-duration: 30s; }" });
+      const nav = query(q.navigation("Inset bar"));
+      const previous = nav.text("Installation");
+      const next = nav.text("Usage");
+      const start = (await getBox(next)).x;
+      const end = (await getBox(previous)).x;
+      expect(end).toBeGreaterThan(start);
+      await nav.link("Usage").click();
+      await expect
+        .poll(async () => (await getBox(next)).x)
+        .toBeGreaterThan(start);
+      expect((await getBox(next)).x).toBeLessThan(end);
+      await expect
+        .poll(async () => (await getBox(previous)).x)
+        .toBeLessThan(end);
+      expect((await getBox(previous)).x).toBeGreaterThan(start);
+    },
+  );
 
   test("gives the gap between two links to the next link", async ({
     page,

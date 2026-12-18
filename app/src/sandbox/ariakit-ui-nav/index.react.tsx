@@ -48,7 +48,9 @@ import {
   Blocks,
   FileCode,
   Hexagon,
+  History,
   Inbox,
+  LayoutDashboard,
   Lock,
   Palette,
   Rocket,
@@ -138,9 +140,15 @@ function DocLink({ label, description, describedBy, ...props }: DocLinkProps) {
   );
 }
 
-const pages = ["Overview", "Installation", "Usage", "Changelog"];
+const pages = [
+  { label: "Overview", icon: LayoutDashboard },
+  { label: "Installation", icon: Rocket },
+  { label: "Usage", icon: FileCode },
+  { label: "Changelog", icon: History },
+];
 
 interface DemoNavProps extends NavProps {
+  icons?: boolean;
   /** Balances the space at the round ends of the links. */
   linkBalanceRoundEnds?: NavLinkProps["$balanceRoundEnds"];
 }
@@ -149,22 +157,31 @@ interface DemoNavProps extends NavProps {
  * A flat nav whose current row moves on click, so its surface can be watched as
  * it moves. The initial current row is fixed.
  */
-function DemoNav({ linkBalanceRoundEnds, ...props }: DemoNavProps) {
+function DemoNav({ icons, linkBalanceRoundEnds, ...props }: DemoNavProps) {
   const [current, setCurrent] = useState("Installation");
   return (
     <Nav {...props}>
-      {pages.map((page) => (
+      {pages.map(({ label, icon: Icon }) => (
         <NavLink
-          key={page}
-          href={`#${page.toLowerCase()}`}
-          aria-current={current === page ? "page" : undefined}
+          key={label}
+          href={`#${label.toLowerCase()}`}
+          aria-current={current === label ? "page" : undefined}
           onClick={(event) => {
             event.preventDefault();
-            setCurrent(page);
+            setCurrent(label);
           }}
           $balanceRoundEnds={linkBalanceRoundEnds}
-          text={page}
-        />
+          text={label}
+        >
+          {icons ? (
+            <>
+              <NavSlot>
+                <Icon strokeWidth={1.5} />
+              </NavSlot>
+              <NavLinkLabel text={label} />
+            </>
+          ) : undefined}
+        </NavLink>
       ))}
     </Nav>
   );
@@ -2631,6 +2648,49 @@ export default function NavExamples() {
         `}
       >
         <ListDisclosureGuideBar />
+      </Example>
+
+      <Example
+        title="Inset bar"
+        description="The bar sits inside the current link. Click another link to see its label move over to make room for the bar."
+        code={`
+          <Nav bar={{ $offset: "inset" }}>
+            <NavLink text="Overview" />
+            <NavLink text="Installation" aria-current="page" />
+            <NavLink text="Usage" />
+            <NavLink text="Changelog" />
+          </Nav>
+        `}
+      >
+        <DemoNav
+          aria-label="Inset bar"
+          bar={{ $offset: "inset" }}
+          className="w-full"
+        />
+      </Example>
+
+      <Example
+        title="Inset bar with icons"
+        description="Click a link to see its icon and label move together to make room for the bar."
+        code={`
+          <Nav $slotSize={5} bar={{ $offset: "inset" }}>
+            <NavLink href="#installation" aria-current="page">
+              <NavSlot>
+                <Rocket strokeWidth={1.5} />
+              </NavSlot>
+              <NavLinkLabel text="Installation" />
+            </NavLink>
+            …
+          </Nav>
+        `}
+      >
+        <DemoNav
+          icons
+          aria-label="Inset bar with icons"
+          bar={{ $offset: "inset" }}
+          $slotSize={5}
+          className="w-full"
+        />
       </Example>
     </ExampleGrid>
   );

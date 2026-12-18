@@ -67,7 +67,7 @@ function getNavGap(variants: { $kind?: unknown; $p?: unknown }) {
  * the space between two rows is on the row after it, and the pointer outside
  * the round corners of a row is on that row, so the hover state stays on from
  * one row to the next, and a click there reaches that row. A small default
- * padding keeps bars at named offsets outside their rows. With `$cover`, it
+ * padding keeps `edge` and `halfway` bars outside their rows. With `$cover`, it
  * takes the parent's padding instead, such as in a shell sidebar.
  *
  * The links can have the markers and the guide of a list. `$marker` sets the
@@ -81,7 +81,7 @@ function getNavGap(variants: { $kind?: unknown; $p?: unknown }) {
  * gutter before the links, so the surface of a link doesn't cover them. They
  * need a vertical navigation, and they don't join the rows of a disclosure.
  *
- * With a guide, the bar of a link draws over the guide, and CSS shows it along
+ * With a guide, the default bar draws over the guide, and CSS shows it along
  * each current link. A style component can also measure the links and set one
  * range on all of them: `--nav-bar-start` and `--nav-bar-end` on each bar and
  * marker, in pixels from the top of this element. `Nav` covers the current link
@@ -259,8 +259,8 @@ export const nav = cv({
     $p(defaultValue, variants) {
       // A covering frame takes its padding from the parent.
       if (variants.$cover) return defaultValue;
-      // Wider than a bar at every width that the style recipes set, so named
-      // bar offsets keep the bar outside its row.
+      // Wider than the default bar, so edge and halfway bars stay outside their
+      // rows.
       return defaultValue ?? 1;
     },
     $gap(defaultValue, variants) {
@@ -650,7 +650,8 @@ export const navButtonContent = cv({
  * by default, and horizontal ones below the row. When the current link changes
  * without a page load, the `Nav` style component moves a copy of the bar from
  * the old link to the new one, which the navigation draws. In a navigation with
- * a guide, `navLinkGuideBar` draws the bar on the guide instead.
+ * a guide, `navLinkGuideBar` draws `edge` and `halfway` bars on the guide at
+ * the start of the row.
  */
 export const navLinkBar = cv({
   extend: [controlBarBase],
@@ -668,22 +669,27 @@ export const navLinkBar = cv({
     /**
      * Sets the gap from the row to the bar. `edge` puts the bar on the
      * navigation padding edge, and `halfway` centers it between the row and
-     * that edge. Numbers scale the spacing token, so `0` puts the bar against
-     * the row; other strings are CSS lengths. Defaults to `edge`.
+     * that edge. `inset` puts the bar inside the row, off the guide. Numbers
+     * scale the spacing token, so `0` puts the bar against the row. Other
+     * strings are CSS lengths. Defaults to `edge`.
      *
-     * A bar outside the row contrasts with the surface around it. A negative
-     * number or a length that starts with `-`, such as `-0.5` or `-3px`, puts
-     * the bar over the row and makes it contrast with the row instead. Other
-     * offsets keep the outside contrast even when they put the bar over the
-     * row, which can hide the bar in high contrast mode. This includes named
-     * offsets with navigation padding thinner than the bar, such as with
-     * `$p="none"`, and `calc()` or `var()` values that resolve to a negative
-     * length. Use a negative number or a length that starts with `-` there.
+     * With `inset` at the start of a vertical navigation link, the content
+     * slides toward the inline end to make room for the bar. With the default
+     * `$length="auto"`, the bar has the same inset on three sides.
+     *
+     * A bar outside the row contrasts with the surface around it. With `inset`,
+     * a negative number, or a length that starts with `-`, such as `-0.5` or
+     * `-3px`, the bar contrasts with the row itself. Other offsets keep the
+     * outside contrast even when they put the bar over the row, which can hide
+     * the bar in high contrast mode. This includes `edge` and `halfway` with
+     * navigation padding thinner than the bar, such as with `$p="none"`, and
+     * `calc()` or `var()` values that resolve to a negative length. Use a
+     * negative number or a length that starts with `-` there.
      *
      * The start bar of a nested row measures to the edge of its disclosure
      * content, and the end bar measures from the navigation padding, so it
      * follows a row that a padded body insets. In disclosure content with a
-     * guide line, named offsets at the start side put the bar on the guide.
+     * guide line, `edge` and `halfway` at the start put the bar on the guide.
      * This includes the guide of a list along its markers, in list disclosure
      * content. In a vertical navigation, `edge` bars cover its border and its
      * `$divider` line. A horizontal navigation scrolls, so it clips a bar
@@ -698,7 +704,10 @@ export const navLinkBar = cv({
      * navigation measure from their own height, so an `edge` bar under a row
      * shorter than the others stops short of the edge.
      */
-    $offset(value?: BarOffset) {
+    $offset(value?: BarOffset | "inset") {
+      if (value === "inset") {
+        return "ui-nav-link-bar--offset-inset ui-bar--over";
+      }
       if (!isNamedBarOffset(value)) return getBarOffset(value);
       return [getNamedBarOffsetClass(value), "ui-nav-link-bar--guide"];
     },

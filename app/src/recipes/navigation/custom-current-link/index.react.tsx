@@ -30,7 +30,7 @@ function WorkspaceNav() {
     // contrast, where the surface takes the page color.
     <Nav
       aria-label="Workspace"
-      bar={{ $side: "start", $layer: "brand" }}
+      bar={{ $offset: "inset", $layer: "brand" }}
       $p={2}
       className="w-60"
     >

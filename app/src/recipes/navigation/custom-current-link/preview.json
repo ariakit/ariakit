@@ -1,4 +1,4 @@
 {
   "title": "Custom Current Link",
-  "description": "A vertical Nav whose current link gets custom styling: a brand-tinted surface and brand text through $layer, $mix, and $text, $selectedPush turned off, and a start-side brand bar through the bar prop with $side and $layer, which also marks the link in high contrast mode. Use it when the current link must follow a brand color rather than the default neutral selected surface."
+  "description": "A vertical Nav uses $layer, $mix, and $text with $selectedPush turned off to give the current link a brand tint, icon, and label. The bar prop sets $offset to inset so the icon and label slide together to make room for the bar inside the link. Use it to mark the current page with a brand color and keep the bar visible in high contrast mode."
 }
