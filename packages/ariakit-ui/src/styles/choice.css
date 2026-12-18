@@ -362,9 +362,12 @@
      space with the margin rules of slot-frame.css: the size and the $mx step
      from the classes of the box, and the padding, the least room next to text,
      the gap, and the room of a round end from the card. This takes a label or
-     content next to the box, a $rowSpan of 1, no $roundEndInset, and an $mx
-     other than closeGap or auto. The items move with translate, so the slide
-     needs no layout on each frame. */
+     content next to the box, and a square box with a $rowSpan of 1, no
+     $roundEndInset, and an $mx other than closeGap or auto. An $aspect ratio
+     is an inline style of the box, which the card can't read, so the items
+     of a wider box stop short of the middle, and those of a narrower box go
+     past it. The items move with translate, so the slide needs no layout on
+     each frame. */
   &:has(> .ui-choice--off-centered) {
     --choice-off-centered: 1;
     /* The items move to the start for a box at the start. */

@@ -191,11 +191,13 @@ export const choice = cv({
      * while the choice is off, so the text sits in the middle of the card. It
      * slides back when the box grows. The box can be at the start or the end of
      * the row. The text is exactly centered when a label or content is next to
-     * the box, and the box has a `$rowSpan` of 1, no `$roundEndInset`, and an
-     * `$mx` other than `closeGap` or `auto`. Other settings move the text close
-     * to the middle. On a floating box or outside a choice card, `centered`
-     * works like `hidden`. A floating card check defaults to `hidden`. A mixed
-     * choice counts as on. The switch mark ignores this variant.
+     * the box, and the box is square, with a `$rowSpan` of 1, no
+     * `$roundEndInset`, and an `$mx` other than `closeGap` or `auto`. Other
+     * settings, such as an `$aspect` ratio, move the text near the middle,
+     * because the card can't read the width of the box. On a floating box or
+     * outside a choice card, `centered` works like `hidden`. A floating card
+     * check defaults to `hidden`. A mixed choice counts as on. The switch mark
+     * ignores this variant.
      * @default "box"
      */
     $off: {
