@@ -45,6 +45,45 @@ withFramework(import.meta.dirname, async ({ test }) => {
     test.expect(count).toBeLessThan(limit);
   });
 
+  // Chrome shares one invalidation set for every :has() that isn't in the last
+  // compound of its selector. A rule anywhere in the stylesheet with such a
+  // :has() before a compound without a class, tag, or attribute, such as
+  // `.a:has(.b) > *`, makes that set restyle the whole subtree of each anchor
+  // whose :has() state changes. The probe anchor has plain children that no
+  // rule reads, so only such a rule restyles them.
+  test("restyles only what a :has() rule reads when its anchor changes", async ({
+    page,
+    q,
+  }) => {
+    const children = 200;
+    await page.evaluate((count) => {
+      const anchor = document.createElement("div");
+      anchor.className = "has-probe-anchor";
+      for (let i = 0; i < count; i++) {
+        anchor.append(document.createElement("div"));
+      }
+      const input = document.createElement("input");
+      input.type = "checkbox";
+      input.setAttribute("aria-label", "Has probe");
+      const target = document.createElement("span");
+      target.className = "has-probe-target";
+      anchor.append(input, target);
+      document.body.append(anchor);
+    }, children);
+    await page.addStyleTag({
+      content:
+        ".has-probe-anchor:has(:checked) .has-probe-target { color: red; }",
+    });
+    // The probe stylesheet must finish its own invalidation before tracing.
+    await flushFrames(page);
+    const checkbox = q.checkbox("Has probe");
+    const count = await largestStyleRecalculation(page, async () => {
+      await checkbox.click();
+      await test.expect(checkbox).toBeChecked();
+    });
+    test.expect(count).toBeLessThan(children / 2);
+  });
+
   // The same rules restyle those subtrees on each frame of a tab change, as the
   // panels show and hide and the glider travels, when a :has() reads the
   // selected tab or the hidden panels. The count includes every frame of the

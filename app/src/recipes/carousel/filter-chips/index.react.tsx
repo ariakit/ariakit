@@ -58,7 +58,7 @@ export default function Example() {
                   $size="sm"
                   className="shrink-0"
                 >
-                  <CheckboxCardCheck />
+                  <CheckboxCardCheck $off="centered" />
                   <CheckboxCardLabel>{team.label}</CheckboxCardLabel>
                 </CheckboxCard>
               ))}

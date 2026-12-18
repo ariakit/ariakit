@@ -46,6 +46,7 @@ withCaptures(import.meta.dirname, async ({ test }) => {
       await expectMedia(page, "(forced-colors: active)");
       for (const [key, title] of [
         ["floating-check", "Floating check"],
+        ["centered-filter-chips", "Centered filter chips"],
         ["cards-without-a-mark", "Cards without a mark"],
       ] as const) {
         await captureInView({

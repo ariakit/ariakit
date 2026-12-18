@@ -103,6 +103,23 @@
   }
 }
 
+/* How far the items of a choice card move while the box that $off centers is
+   off. It resolves in the font of the card, where the box takes its size, and
+   the items inherit the length. */
+@property --choice-off-shift {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
+
+/* 1 on a choice card whose box $off centers. It doesn't inherit, so only the
+   items of that card read it with a style query. */
+@property --choice-off-centered {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 0;
+}
+
 /* The Lucide minus mask has a heavier stroke to stay clear at 11px. */
 :root {
   --choice-mark-dash: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12h14'/%3E%3C/svg%3E");
@@ -337,6 +354,137 @@
 
   &:where(.ui-choice-card--disabled) {
     --disabled-border: var(--ak-edge);
+  }
+
+  /* While off, a box that $off centers keeps its space, and the other items of
+     the card move into half of it, so the text sits in the middle and the card
+     keeps its size. The items can't read the box, so the card works out its
+     space with the margin rules of slot-frame.css: the size and the $mx step
+     from the classes of the box, and the padding, the least room next to text,
+     the gap, and the room of a round end from the card. This takes a label or
+     content next to the box, and a square box with a $rowSpan of 1, no
+     $roundEndInset, and an $mx other than closeGap or auto. An $aspect ratio
+     is an inline style of the box, which the card can't read, so the items
+     of a wider box stop short of the middle, and those of a narrower box go
+     past it. The items move with translate, so the slide needs no layout on
+     each frame. */
+  &:has(> .ui-choice--off-centered) {
+    --choice-off-centered: 1;
+    /* The items move to the start for a box at the start. */
+    --choice-off-side: -1;
+    --choice-off-dir: 1;
+    --choice-off-pull: 1;
+    --choice-off-step: 0px;
+    --choice-off-round: 0px;
+    /* The side margin of the box, as --mx in slot-frame.css. */
+    --choice-off-mx: calc((var(--py) - var(--px) + (1lh - var(--choice-off-size)) / 2) * var(--choice-off-pull));
+    /* The box, its margins, the least room next to text, the margin that its
+       $mx step gives the item next to it, and the gap. */
+    --choice-off-room: calc(
+      var(--choice-off-mx) * 2 + var(--choice-off-size) +
+        max(0px, var(--slot-mx-min) - var(--choice-off-step) - var(--choice-off-mx)) * var(--choice-off-pull) +
+        var(--choice-off-step) + var(--gap)
+    );
+    /* The text at the other end has the room of a round end, so the items
+       move by half of what the box takes beyond it. */
+    --choice-off-shift: calc(
+      (var(--choice-off-room) - var(--choice-off-round)) / 2 * var(--choice-off-side) * var(--choice-off-dir)
+    );
+
+    @variant rtl {
+      --choice-off-dir: -1;
+    }
+
+    &:where(.ui-slot-frame--flush) {
+      /* A card without padding doesn't pull its slots, and it keeps no least
+         room next to text. */
+      --choice-off-pull: 0;
+    }
+
+    &:where(.ui-slot-frame--balance-round-ends) {
+      --choice-off-round: var(--px-round);
+    }
+
+    &:where(.ui-choice-card--orientation-vertical) {
+      /* The content takes a row of its own. */
+      --choice-off-shift: 0px;
+    }
+
+    @variant ui-checked-within {
+      --choice-off-shift: 0px;
+    }
+
+    @variant ui-mixed-within {
+      --choice-off-shift: 0px;
+    }
+  }
+
+  /* The items read the flag of the card with a style query. A :has() before
+     their selector, which has no class, would make Chrome restyle whole
+     subtrees for the :has() rules of other parts on every page. */
+  @variant ui-base {
+    & > :where(:not(.ui-choice, input, .ui-slot-frame-floating)) {
+      @container style(--choice-off-centered: 1) {
+        translate: var(--choice-off-shift) 0;
+
+        @variant motion-safe {
+          @apply transition-[translate] duration-150 ease-in-out;
+        }
+      }
+    }
+  }
+
+  /* The items move to the end for a box that is the last item of the row. The
+     items are the ones of ui-slot-frame-last-item in slot-frame.css. */
+  &:has(> .ui-choice--off-centered:nth-last-child(1 of :not(:where(input:is([type=checkbox], [type=radio], [type=file], [type=hidden]):not(.ui-slot-frame-slot)), [hidden], .ui-slot-frame-text--show-false, .ui-slot-frame-floating))) {
+    --choice-off-side: 1;
+  }
+
+  /* The lengths of the named sizes of slot-frame.ts. */
+  &:has(> .ui-choice--off-centered-size-xs) {
+    --choice-off-size: 1ex;
+  }
+
+  &:has(> .ui-choice--off-centered-size-sm) {
+    --choice-off-size: 1cap;
+  }
+
+  &:has(> .ui-choice--off-centered-size-md) {
+    --choice-off-size: 1em;
+  }
+
+  &:has(> .ui-choice--off-centered-size-lg) {
+    --choice-off-size: 0.875lh;
+  }
+
+  &:has(> .ui-choice--off-centered-size-xl) {
+    --choice-off-size: 1lh;
+  }
+
+  &:has(> .ui-choice--off-centered-size-2xl) {
+    --choice-off-size: calc(1lh + var(--py));
+  }
+
+  &:has(> .ui-choice--off-centered-size-full) {
+    --choice-off-size: calc(1lh + var(--py) * 2);
+  }
+
+  /* What the $mx steps of slot-frame.ts add to the margin of the item next to
+     the box. */
+  &:has(> .ui-choice--off-centered.ui-slot-frame-slot--mx-xs, > .ui-choice--off-centered.ui-slot-frame-slot--mx-sm) {
+    --choice-off-step: calc(var(--gap-step) * -1);
+  }
+
+  &:has(> .ui-choice--off-centered.ui-slot-frame-slot--mx-xl) {
+    --choice-off-step: var(--gap-step);
+  }
+
+  &:has(> .ui-choice--off-centered.ui-slot-frame-slot--mx-2xl) {
+    --choice-off-step: var(--py);
+  }
+
+  &:has(> .ui-choice--off-centered.ui-slot-frame-slot--mx-full) {
+    --choice-off-step: 1cap;
   }
 
   /* The card shows the focus ring of its input, so in a joined group it takes
