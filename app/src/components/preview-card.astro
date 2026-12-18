@@ -40,6 +40,7 @@ import {
 } from "#app/lib/preview-inline-width-script.ts";
 import type { Framework } from "#app/lib/schemas.ts";
 import type { Source } from "#app/lib/source.ts";
+import type { FileIconData } from "#app/recipes/code-block/file-icons.ts";
 import { getFileIcon } from "#app/recipes/code-block/file-icons.ts";
 
 interface Props {
@@ -114,19 +115,32 @@ const fullscreen = preview?.data.fullscreen;
 // keeps its width, even when a narrow grid gives each tile its own row.
 const wide = className?.split(/\s+/).includes("col-span-full");
 const resizable = tile ? !!(wide || fullscreen) : undefined;
+// The page gets only the icons of its files. An example can show dozens of
+// files in a few languages, so the card gets each icon once, and each file
+// names its icon. Files of a language share the object of their icon.
+const fileIcons = new Map<string, FileIconData>();
+const iconNames = new Map<FileIconData, string>();
 // The code dialog of the card loads each file from its partial page.
-const files = Object.entries(source.files).map(([name, file]) => ({
-  name,
-  url: getPreviewCodeFileUrl({
-    framework,
-    sourceName: source.name,
-    fileName: name,
-    sharedId: file.sharedId,
-  }),
-  lines: getPreviewCodeLines(file.content),
-  // The page gets only the icons of its files.
-  icon: getFileIcon(name),
-}));
+const files = Object.entries(source.files).map(([name, file]) => {
+  const iconData = getFileIcon(name);
+  let icon = iconData && iconNames.get(iconData);
+  if (iconData && !icon) {
+    icon = `${iconNames.size}`;
+    iconNames.set(iconData, icon);
+    fileIcons.set(icon, iconData);
+  }
+  return {
+    name,
+    url: getPreviewCodeFileUrl({
+      framework,
+      sourceName: source.name,
+      fileName: name,
+      sharedId: file.sharedId,
+    }),
+    lines: getPreviewCodeLines(file.content),
+    icon,
+  };
+});
 ---
 
 {/* Astro renders the script once, at the first card. Before the card markup,
@@ -197,6 +211,7 @@ const files = Object.entries(source.files).map(([name, file]) => ({
       number={tile && formatGalleryTileNumber(tile)}
       {resizable}
       {files}
+      {fileIcons}
     >
       {
         /* An example with a size container gets a width in pixels before the

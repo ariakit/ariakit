@@ -45,6 +45,7 @@ import type {
 import {
   useEffect,
   useId,
+  useMemo,
   useRef,
   useState,
   useSyncExternalStore,
@@ -79,6 +80,7 @@ import {
   postToFrame,
 } from "#app/lib/preview-frames.ts";
 import { reloadPreview } from "#app/lib/preview-hydration.ts";
+import type { FileIconData } from "#app/recipes/code-block/file-icons.ts";
 
 // Chrome scrolls about 40 pixels for each line of a line-based wheel event.
 const WHEEL_LINE_HEIGHT = 40;
@@ -198,9 +200,19 @@ export interface PreviewCardProps {
   children?: ReactNode;
   /**
    * The source files that the "Get code" button shows: in the code sidebar of
-   * the page for a tile, or in a dialog.
+   * the page for a tile, or in a dialog. Each file names its icon in
+   * `fileIcons`.
    */
-  files: PreviewCodeFile[];
+  files: PreviewCardFile[];
+  /**
+   * The icons of the file tabs, by the names that the files give.
+   */
+  fileIcons?: Map<string, FileIconData>;
+}
+
+/** A file of `PreviewCardProps`, with the name of its icon. */
+export interface PreviewCardFile extends Omit<PreviewCodeFile, "icon"> {
+  icon?: string;
 }
 
 /**
@@ -235,8 +247,17 @@ export function PreviewCard({
   number,
   resizable = true,
   children,
-  files,
+  files: fileProps,
+  fileIcons,
 }: PreviewCardProps) {
+  const files = useMemo(
+    () =>
+      fileProps.map(({ icon, ...file }) => ({
+        ...file,
+        icon: icon ? fileIcons?.get(icon) : undefined,
+      })),
+    [fileProps, fileIcons],
+  );
   // Whether the preview scrolls with the wheel and touches instead of the page.
   const [active, setActive] = useState(false);
   // An app shell fills its frame, so a fullscreen frame keeps its height.
