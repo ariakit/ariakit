@@ -443,12 +443,12 @@ importers:
       motion:
         specifier: 15.0.2
         version: 15.0.2(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      oxfmt:
+        specifier: 0.83.0
+        version: 0.83.0(@astrojs/compiler-rs@0.6.0)
       playwright:
         specifier: 1.66.0
         version: 1.66.0
-      prettier:
-        specifier: 3.10.3
-        version: 3.10.3
       react:
         specifier: 19.3.1
         version: 19.3.1

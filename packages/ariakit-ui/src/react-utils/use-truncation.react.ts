@@ -127,7 +127,7 @@ function getOverflow(element: HTMLElement): Overflow {
   return { inline, block: overflowY > lineHeight / 2 };
 }
 
-function prefersReducedMotion(element: HTMLElement) {
+function getReducedMotionQuery(element: HTMLElement) {
   // Some environments, such as jsdom, don't implement it.
   const win: Partial<typeof globalThis> = getWindow(element);
   return win.matchMedia?.("(prefers-reduced-motion: reduce)");
@@ -180,7 +180,7 @@ export function useTruncation(
     // these APIs.
     const win: Partial<typeof globalThis> = getWindow(element);
     const doc: Partial<Document> = getDocument(element);
-    const reducedMotion = marquee ? prefersReducedMotion(element) : undefined;
+    const reducedMotion = marquee ? getReducedMotionQuery(element) : undefined;
 
     const update = () => {
       if (!element.getClientRects().length) {
@@ -252,7 +252,7 @@ export function useTruncation(
         distance: truncation.distance,
         speed,
       });
-    } else if (prefersReducedMotion(element)?.matches) {
+    } else if (getReducedMotionQuery(element)?.matches) {
       cancelMarquee(element, marquee);
     } else {
       stopMarquee(element, marquee);

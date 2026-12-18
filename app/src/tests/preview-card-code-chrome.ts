@@ -50,7 +50,7 @@ test("preview card code opens in the code sidebar with a tab for each file", asy
   // Another file loads from its partial page when its tab is selected.
   await row.tab("index.server.ts").click();
   await expect(row.tabpanel("index.server.ts")).toContainText(
-    'import { highlight } from "@ariakit/ui/utils/highlight.server";',
+    'import { highlight } from "./highlight.server.ts";',
   );
   await expect(row.button("Copy index.server.ts")).toBeVisible();
   // Collapsed code renders only the lines that show, and the rest renders when
@@ -75,6 +75,42 @@ test("preview card code opens in the code sidebar with a tab for each file", asy
   await expect(row.tab("index.server.ts")).toHaveAttribute(
     "aria-selected",
     "true",
+  );
+});
+
+test("preview card code shows the @ariakit/ui files that the example uses", async ({
+  page,
+  q,
+}) => {
+  await gotoAndSettle(page, "/react/recipes/code-block/");
+  const card = q.region("File Tabs");
+  await waitForCardHydration(card);
+  const row = query(card);
+  await row.button("Get code").click();
+  // The example imports the style component from a shown file, not from a
+  // private package.
+  await expect(row.tabpanel("index.tsx")).toContainText(
+    'from "./code-block.tsx";',
+  );
+  // The style recipes go at the top of the style component file.
+  await row.tab("code-block.tsx").click();
+  await expect(row.tabpanel("code-block.tsx")).toContainText(
+    'from "./button.tsx";',
+  );
+  await row.button(/^Show all \d+ lines$/).click();
+  await expect(row.tabpanel("code-block.tsx")).toContainText(
+    "export const codeBlock = cv(",
+  );
+  await expect(row.tabpanel("code-block.tsx")).toContainText(
+    "export function CodeBlock(",
+  );
+  // One CSS file imports Tailwind CSS and the CSS files of the style recipes.
+  await row.tab("index.css").click();
+  await expect(row.tabpanel("index.css")).toContainText(
+    '@import "tailwindcss";',
+  );
+  await expect(row.tabpanel("index.css")).toContainText(
+    '@import "./code-block.css";',
   );
 });
 

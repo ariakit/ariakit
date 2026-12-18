@@ -13,10 +13,12 @@ import fs from "node:fs";
 import { basename, dirname, relative, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { resolve as resolveImportMeta } from "import-meta-resolve";
-import * as prettier from "prettier";
+import { format } from "oxfmt";
+import type { FormatConfig } from "oxfmt";
 import { readPackageUpSync } from "read-package-up";
 import ts from "typescript";
 import type { HookHandler, Plugin } from "vite";
+import type { VitestPluginContext } from "vitest/node";
 import {
   getFramework,
   getFrameworkByFilename,
@@ -30,6 +32,21 @@ import {
 import { isInDirectory } from "./path.ts";
 import { getPreviewIdFromDir } from "./preview-discovery.ts";
 import type { ResolvedPreviewRoot } from "./preview-discovery.ts";
+import {
+  CSS_ENTRY_FILE_NAME,
+  INLINED_BASE_CSS_FILE,
+  findImportCycle,
+  getCssEntryContent,
+  getInlinedCompanionFiles,
+  getInlinedCssContent,
+  getInlinedCssFile,
+  getInlinedFileName,
+  isInlinedFile,
+  isInlinedStyleFile,
+  mergeDuplicateImports,
+  mergeInlinedFiles,
+} from "./source-inline.ts";
+import type { InlineOptions, InlinedPart } from "./source-inline.ts";
 
 // ============================================================================
 // Regex Patterns
@@ -99,6 +116,12 @@ export interface SourceFile {
    * file, keyed by package name with the resolved version as value.
    */
   devDependencies?: Record<string, string>;
+  /**
+   * The id of a shown file that many sources can show with the same content,
+   * such as a file of the inlined package. These sources load the file from one
+   * shared module, and the code panel from one shared page.
+   */
+  sharedId?: string;
 }
 
 export interface Source {
@@ -114,7 +137,10 @@ export interface Source {
    * dependency and the value is the version.
    */
   devDependencies: Record<string, string>;
-  /** Original unmodified files keyed by absolute id. */
+  /**
+   * Original unmodified files keyed by absolute id. The files of the inlined
+   * package aren't here, because each source would hold a copy of them.
+   */
   sources: Record<string, SourceFile>;
   /**
    * Files referenced by the source code where the key is the final relative
@@ -296,13 +322,34 @@ const host = ts.createCompilerHost({});
 interface CachedFileData {
   file: SourceFile;
   localDeps: string[];
+  /** The local files that the import specifiers of the file resolve to. */
+  imports: Record<string, string>;
 }
 
-const fileProcessCache = new Map<string, CachedFileData>();
+// The files that one `?source` module collects.
+interface SourceCollection {
+  source: Source;
+  graph: Map<string, CachedFileData>;
+}
+
+// The cache holds promises, so that `?source` modules that load at the same
+// time never read a file whose imports are still being collected.
+const fileProcessCache = new Map<string, Promise<CachedFileData>>();
 
 // Cache generated flattened file contents keyed by abs id + content hash. The
 // files record key depends on baseDir, so recompute it on each call.
 const flattenedFileCache = new Map<string, SourceFile>();
+
+// Cache the shown files that merge files of the inlined package, keyed by the
+// shown name + the ids and content hash of the merged files.
+const inlinedFileCache = new Map<string, SourceFile>();
+
+// Every source that uses a file of the inlined package would hold its own copy
+// of the file, which takes too much memory across all previews. The `?source`
+// modules import these files from shared virtual modules instead.
+const SHARED_FILE_PREFIX = "virtual:ariakit-source-file/";
+const RESOLVED_SHARED_FILE_PREFIX = `\0${SHARED_FILE_PREFIX}`;
+const sharedFiles = new Map<string, SourceFile>();
 
 type SourcePluginContext = ThisParameterType<
   HookHandler<NonNullable<Plugin["load"]>>
@@ -413,39 +460,45 @@ function normalizeNestedImportPath({
     !isLib && isInDirectory(target, baseDir)
       ? relative(baseDir, target)
       : basename(noFrameworkSuffix);
-  const shownImporterDir = dirname(normalizeFilename(importer, baseDir));
-  const path = relative(shownImporterDir, shownTarget);
+  return getShownImportPath(normalizeFilename(importer, baseDir), shownTarget);
+}
+
+/**
+ * Returns the import specifier that points from one shown file to another.
+ */
+function getShownImportPath(importerFilename: string, targetFilename: string) {
+  const path = relative(dirname(importerFilename), targetFilename);
   return path.startsWith(".") ? path : `./${path}`;
 }
 
-/**
- * Choose a Prettier parser based on filename
- */
-function getPrettierParserFromFilename(
-  filename: string,
-): "typescript" | "babel" | null {
-  if (/\.(ts|tsx)$/.test(filename)) return "typescript";
-  if (/\.(js|jsx)$/.test(filename)) return "babel";
-  return null;
+function isCodeFile(filename: string) {
+  return /\.[jt]sx?$/.test(filename);
 }
 
+// The options of the oxfmt.config.ts file at the root of the repository, which
+// formats the source files. No config file is resolved on purpose: a lookup
+// could pick one up from outside the checkout and make the source we publish
+// depend on the machine building it.
+const FORMAT_OPTIONS = {
+  printWidth: 80,
+  jsdoc: false,
+  sortImports: { newlinesBetween: false },
+} satisfies FormatConfig;
+
 /**
- * Format code with Prettier defaults
- *
- * No Prettier config is resolved on purpose. The repository has none, so a
- * lookup could only pick one up from outside the checkout and make the source
- * we publish depend on the machine building it. Defaults keep the output
- * identical everywhere, and class names stay in the order the example wrote
- * them.
+ * Format code like the source files, so that imports that now point to shown
+ * files are sorted after the package imports. Class names stay in the order the
+ * example wrote them.
  */
-async function formatWithPrettier(code: string, filenameForParser: string) {
-  const parser = getPrettierParserFromFilename(filenameForParser);
-  if (!parser) return code;
+async function formatCode(code: string, filename: string) {
+  if (!isCodeFile(filename)) return code;
   try {
-    return await prettier.format(code, { parser });
-  } catch {
+    const result = await format(filename, code, FORMAT_OPTIONS);
     // Fail silently: a formatting error should not take down the page build,
     // and unformatted source still renders correctly.
+    if (result.errors.length) return code;
+    return result.code;
+  } catch {
     return code;
   }
 }
@@ -462,6 +515,15 @@ function resolveExternalImportPath(id: string, importer: string) {
   return resolved;
 }
 
+function hasRuntimePackage(id: string, importer: string) {
+  try {
+    resolveExternalImportPath(id, importer);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 /**
  * Resolve an import to a full path
  */
@@ -475,6 +537,12 @@ async function resolveImport(
     resolvedModule?.isExternalLibraryImport ??
     (!id.startsWith(".") && !isLibPath(id));
   if (external) {
+    // A type-only import, such as `hast` in a file of the inlined package, can
+    // name a package that only an @types package provides.
+    const typesPackage = resolvedModule?.packageId?.name.startsWith("@types/");
+    if (typesPackage && !hasRuntimePackage(id, importer)) {
+      return { id, external: true, resolvedPath: null, resolvedModule };
+    }
     return {
       id,
       external: true,
@@ -499,8 +567,9 @@ function collectDependencyFromResolved(
   file: SourceFile,
   resolved: NonNullable<Awaited<ReturnType<typeof resolveImport>>>,
 ) {
-  const packageName = getPackageName(resolved.resolvedPath);
-  if (resolved.external && packageName) {
+  const packageName =
+    resolved.resolvedPath && getPackageName(resolved.resolvedPath);
+  if (resolved.resolvedPath && resolved.external && packageName) {
     file.dependencies ??= {};
     if (!file.dependencies[packageName]) {
       file.dependencies[packageName] = getPackageVersion(resolved.resolvedPath);
@@ -547,68 +616,404 @@ async function loadSourceFileCached(
   const cacheKey = cacheKeyForFile(id, content);
   const cached = fileProcessCache.get(cacheKey);
   if (cached) return cached;
+  const data = loadSourceFile(context, id, content);
+  fileProcessCache.set(cacheKey, data);
+  // A failed load can work later, such as after a missing file comes back.
+  data.catch(() => fileProcessCache.delete(cacheKey));
+  return data;
+}
+
+async function loadSourceFile(
+  context: SourcePluginContext,
+  id: string,
+  content: string,
+) {
   const fileRef: SourceFile = { id, content };
+  const data: CachedFileData = { file: fileRef, localDeps: [], imports: {} };
+  // The comments of the CSS files of the inlined package list @import lines,
+  // which aren't imports. The plugin orders these files on its own.
+  if (isInlinedFile(id) && id.endsWith(".css")) return data;
   await addFrameworkDependenciesToFile(context, id, fileRef);
-  const localDeps: string[] = [];
   const imports = getImportPaths(content);
   for (const importPath of imports) {
     const resolved = await resolveImport(context, importPath, id);
     if (!resolved) continue;
-    if (resolved.external) {
+    const { resolvedPath } = resolved;
+    // The code panel shows the files of the inlined package as local files.
+    const inlined = !!resolvedPath && isInlinedFile(resolvedPath);
+    if (resolved.external && !inlined) {
       collectDependencyFromResolved(fileRef, resolved);
       continue;
     }
-    localDeps.push(resolved.id);
+    const depId = inlined ? resolvedPath : resolved.id;
+    data.localDeps.push(depId);
+    data.imports[importPath] = depId;
   }
-  const data: CachedFileData = { file: fileRef, localDeps };
-  fileProcessCache.set(cacheKey, data);
   return data;
+}
+
+interface ProcessFileParams {
+  context: SourcePluginContext;
+  collection: SourceCollection;
+  id: string;
+  processedModules?: Set<string>;
 }
 
 /**
  * Process a single file and extract its dependencies
  */
-async function processFile(
-  context: SourcePluginContext,
-  source: Source,
-  id: string,
+async function processFile({
+  context,
+  collection,
+  id,
   processedModules = new Set<string>(),
-) {
+}: ProcessFileParams) {
   // Skip if already processed to avoid circular dependencies
   if (processedModules.has(id)) return;
   processedModules.add(id);
   context.addWatchFile(id);
   const data = await loadSourceFileCached(context, id);
-  source.sources[id] = data.file;
+  collection.source.sources[id] = data.file;
+  collection.graph.set(id, data);
   for (const depId of data.localDeps) {
     if (!processedModules.has(depId)) {
-      await processFile(context, source, depId, processedModules);
+      await processFile({ context, collection, id: depId, processedModules });
     }
   }
 }
 
 /**
- * Build a flattened files map and ensure no duplicate basenames are produced.
+ * Adds the companion files of the collected files of the inlined package, and
+ * the files that they import, until no new file comes in.
  */
-async function buildFlattenedFiles(
-  baseDir: string,
-  input: Record<string, SourceFile>,
+async function addInlinedCompanionFiles(
+  context: SourcePluginContext,
+  collection: SourceCollection,
+  options: InlineOptions,
 ) {
+  let added = true;
+  while (added) {
+    added = false;
+    for (const id of Object.keys(collection.source.sources)) {
+      if (!isInlinedFile(id)) continue;
+      for (const companion of getInlinedCompanionFiles(id, options)) {
+        if (collection.source.sources[companion]) continue;
+        await processFile({ context, collection, id: companion });
+        added = true;
+      }
+    }
+  }
+}
+
+/**
+ * Returns the CSS files of the collected style recipe files of the inlined
+ * package. A file comes after the files of the style recipes that its style
+ * recipe imports, because it can use their custom variants.
+ */
+function getInlinedCssFiles(collection: SourceCollection) {
+  const ids = Object.keys(collection.source.sources).filter(isInlinedFile);
+  if (!ids.some(isInlinedStyleFile)) return [];
+  const cssFiles = new Set([INLINED_BASE_CSS_FILE]);
+  const visited = new Set<string>();
+  const visit = (id: string) => {
+    if (visited.has(id)) return;
+    visited.add(id);
+    for (const depId of collection.graph.get(id)?.localDeps ?? []) {
+      if (!isInlinedFile(depId)) continue;
+      visit(depId);
+    }
+    const cssFile = id.endsWith(".css") ? id : getInlinedCssFile(id);
+    if (!cssFile) return;
+    cssFiles.add(cssFile);
+  };
+  for (const id of ids.sort()) {
+    visit(id);
+  }
+  return [...cssFiles];
+}
+
+interface BuildFilesParams {
+  context: SourcePluginContext;
+  collection: SourceCollection;
+  baseDir: string;
+  entry: string;
+  options: InlineOptions;
+}
+
+/**
+ * Build the files that the code panel shows: the example files, then the files
+ * of the inlined package, then the CSS files. Throws when two files get the
+ * same name.
+ */
+async function buildFiles({
+  context,
+  collection,
+  baseDir,
+  entry,
+  options,
+}: BuildFilesParams) {
   const files: Record<string, SourceFile> = {};
-  for (const file of Object.values(input)) {
-    const { key, file: generated } = await generateFlattenedFileCached(
-      baseDir,
-      file,
-    );
+  const addFile = (key: string, file: SourceFile) => {
     const previous = files[key];
     if (previous) {
       throw new Error(
         `Duplicate filename after flattening: ${key} (from ${previous.id} and ${file.id})`,
       );
     }
-    files[key] = generated;
+    files[key] = file;
+  };
+  const inlinedIds: string[] = [];
+  for (const file of Object.values(collection.source.sources)) {
+    if (isInlinedFile(file.id)) {
+      inlinedIds.push(file.id);
+      continue;
+    }
+    const { key, file: generated } = await generateFlattenedFileCached({
+      baseDir,
+      file,
+      imports: collection.graph.get(file.id)?.imports ?? {},
+      options,
+    });
+    addFile(key, generated);
+  }
+  const codeIds = inlinedIds.filter((id) => !id.endsWith(".css"));
+  const codeFiles = await buildInlinedCodeFiles(collection, codeIds, options);
+  for (const [key, file] of codeFiles) {
+    addFile(key, file);
+  }
+  const cssFiles = await buildInlinedCssFiles({
+    context,
+    collection,
+    entry,
+    options,
+  });
+  for (const [key, file] of cssFiles) {
+    addFile(key, file);
   }
   return files;
+}
+
+/**
+ * Build the shown code files of the inlined package, which can each merge
+ * several of its source files, in name order.
+ */
+async function buildInlinedCodeFiles(
+  collection: SourceCollection,
+  ids: string[],
+  options: InlineOptions,
+) {
+  const getFileName = (id: string) => getInlinedFileName(id, options);
+  const groups = new Map<string, InlinedPart[]>();
+  for (const id of ids) {
+    const data = collection.graph.get(id);
+    if (!data) continue;
+    const fileName = getFileName(id);
+    const parts = groups.get(fileName) ?? [];
+    parts.push({ id, content: data.file.content, imports: data.imports });
+    groups.set(fileName, parts);
+  }
+  assertNoInlinedImportCycle(groups, getFileName);
+  const fileNames = [...groups.keys()].sort();
+  return Promise.all(
+    fileNames.map(async (fileName) => {
+      const parts = groups.get(fileName) ?? [];
+      const file = await generateInlinedFileCached({
+        collection,
+        fileName,
+        parts,
+        getFileName,
+        options,
+      });
+      return [fileName, file] as const;
+    }),
+  );
+}
+
+// Merged files that import each other in a loop can throw while they load, so
+// the build fails until the shared code moves to another file. A loop of type
+// imports also fails, so that people can copy the shown files one at a time.
+function assertNoInlinedImportCycle(
+  groups: Map<string, InlinedPart[]>,
+  getFileName: (id: string) => string,
+) {
+  const edges = new Map<string, Set<string>>();
+  for (const [fileName, parts] of groups) {
+    const targets = new Set<string>();
+    for (const part of parts) {
+      for (const target of Object.values(part.imports)) {
+        if (!isInlinedFile(target)) continue;
+        const targetName = getFileName(target);
+        if (targetName === fileName) continue;
+        targets.add(targetName);
+      }
+    }
+    edges.set(fileName, targets);
+  }
+  const cycle = findImportCycle(edges);
+  if (!cycle) return;
+  throw new Error(
+    `The shown files import each other in a loop: ${cycle.join(" → ")}. A file in a loop that reads an import while it loads can throw, and people can't copy the files one at a time. Move the shared code to another file.`,
+  );
+}
+
+interface GenerateInlinedFileParams {
+  collection: SourceCollection;
+  fileName: string;
+  parts: InlinedPart[];
+  getFileName: (id: string) => string;
+  options: InlineOptions;
+}
+
+/**
+ * Generate a shown file that merges files of the inlined package. Uses a cache
+ * keyed by the shown name and the merged files.
+ */
+async function generateInlinedFileCached({
+  collection,
+  fileName,
+  parts,
+  getFileName,
+  options,
+}: GenerateInlinedFileParams) {
+  // The shown names of the imports are in the key, since a name changes when a
+  // style recipe file gets a style component file.
+  const partsKey = parts.map((part) => {
+    const shownImports = getShownInlinedImports(part.imports, options);
+    return `${part.id}\n${part.content}\n${shownImports}`;
+  });
+  const cacheKey = cacheKeyForFile(fileName, partsKey.sort().join("\0"));
+  const cached = inlinedFileCache.get(cacheKey);
+  if (cached) return cached;
+  const code = mergeInlinedFiles({ fileName, parts, getFileName });
+  const partFiles: Record<string, SourceFile> = {};
+  for (const part of parts) {
+    const data = collection.graph.get(part.id);
+    if (!data) continue;
+    partFiles[part.id] = data.file;
+  }
+  const { deps, devDeps } = computeTopLevelDependencies(partFiles);
+  const [mainPart] = parts.filter((part) => part.id.endsWith(".tsx"));
+  const generated = shareFile(fileName, {
+    id: (mainPart ?? parts[0])?.id ?? fileName,
+    content: await formatCode(code, fileName),
+    dependencies: deps,
+    devDependencies: devDeps,
+  });
+  inlinedFileCache.set(cacheKey, generated);
+  return generated;
+}
+
+/**
+ * Gives a shown file of the inlined package an id from its name and content, so
+ * that all the sources that show it share one module and one page.
+ */
+function shareFile(fileName: string, file: SourceFile) {
+  const sharedId = hashContent(`${fileName}\0${JSON.stringify(file)}`).slice(
+    0,
+    16,
+  );
+  const shared: SourceFile = { ...file, sharedId };
+  sharedFiles.set(sharedId, shared);
+  return shared;
+}
+
+/**
+ * Returns the code of a `?source` module. The shown files of the inlined
+ * package come from shared modules.
+ */
+function getSourceModuleCode(source: Source) {
+  const { files, ...rest } = source;
+  const imports: string[] = [];
+  const entries = Object.entries(files).map(([name, file]) => {
+    const key = JSON.stringify(name);
+    if (!file.sharedId) return `${key}:${JSON.stringify(file)}`;
+    const binding = `file${imports.length}`;
+    const specifier = JSON.stringify(`${SHARED_FILE_PREFIX}${file.sharedId}`);
+    imports.push(`import ${binding} from ${specifier};`);
+    return `${key}:${binding}`;
+  });
+  // The JSON of the other fields without its closing brace, then the files.
+  const body = `${JSON.stringify(rest).slice(0, -1)},"files":{${entries.join(",")}}}`;
+  return `${imports.join("\n")}\nexport default ${body};\n`;
+}
+
+/**
+ * Returns the shown names of the files of the inlined package that a file
+ * imports, as text for a cache key.
+ */
+function getShownInlinedImports(
+  imports: Record<string, string>,
+  options: InlineOptions,
+) {
+  return Object.entries(imports)
+    .filter(([, target]) => isInlinedFile(target))
+    .map(([path, target]) => `${path}=${getInlinedFileName(target, options)}`)
+    .join("\n");
+}
+
+interface BuildInlinedCssFilesParams {
+  context: SourcePluginContext;
+  collection: SourceCollection;
+  entry: string;
+  options: InlineOptions;
+}
+
+/**
+ * Build the shown CSS files: a generated entry file that imports the others in
+ * order, then the CSS files of the inlined package in that order.
+ */
+async function buildInlinedCssFiles({
+  context,
+  collection,
+  entry,
+  options,
+}: BuildInlinedCssFilesParams) {
+  const cssIds = getInlinedCssFiles(collection);
+  if (!cssIds.length) return [];
+  const files: Array<readonly [string, SourceFile]> = [];
+  const entryFile: SourceFile = {
+    id: CSS_ENTRY_FILE_NAME,
+    content: getCssEntryContent(
+      cssIds.map((id) => getInlinedFileName(id, options)),
+    ),
+  };
+  await addDependency({ context, file: entryFile, id: "tailwindcss", entry });
+  files.push([CSS_ENTRY_FILE_NAME, shareFile(CSS_ENTRY_FILE_NAME, entryFile)]);
+  for (const id of cssIds) {
+    await processFile({ context, collection, id });
+    const original = collection.source.sources[id];
+    if (!original) continue;
+    const file: SourceFile = {
+      id,
+      content: getInlinedCssContent(original.content, options),
+    };
+    if (id === INLINED_BASE_CSS_FILE) {
+      const tailwind = "@ariakit/tailwind";
+      await addDependency({ context, file, id: tailwind, entry: id });
+    }
+    const fileName = getInlinedFileName(id, options);
+    files.push([fileName, shareFile(fileName, file)]);
+  }
+  return files;
+}
+
+interface AddDependencyParams {
+  context: SourcePluginContext;
+  file: SourceFile;
+  id: string;
+  entry: string;
+}
+
+// Adds a package that a CSS file imports to the dependencies of the file.
+async function addDependency({
+  context,
+  file,
+  id,
+  entry,
+}: AddDependencyParams) {
+  const resolved = await resolveImport(context, id, entry);
+  if (!resolved) return;
+  collectDependencyFromResolved(file, resolved);
 }
 
 /**
@@ -628,20 +1033,40 @@ function computeTopLevelDependencies(files: Record<string, SourceFile>) {
   return { deps, devDeps };
 }
 
+interface GenerateFlattenedFileParams {
+  baseDir: string;
+  file: SourceFile;
+  /** The local files that the import specifiers of the file resolve to. */
+  imports: Record<string, string>;
+  options: InlineOptions;
+}
+
 /**
  * Generate a flattened file (final files record entry) from a source file. Uses
  * a cache keyed by absolute id.
  */
-async function generateFlattenedFileCached(baseDir: string, file: SourceFile) {
+async function generateFlattenedFileCached({
+  baseDir,
+  file,
+  imports,
+  options,
+}: GenerateFlattenedFileParams) {
   const filename = normalizeFilename(file.id, baseDir);
   // A nested file's imports depend on its place under the base directory.
   const nested = isInDirectory(file.id, baseDir) && dirname(filename) !== ".";
-  const cacheKey = nested
-    ? cacheKeyForFile(`${file.id}?base=${baseDir}`, file.content)
-    : cacheKeyForFile(file.id, file.content);
+  const cacheId = nested ? `${file.id}?base=${baseDir}` : file.id;
+  // The shown names of the imports of the inlined package are in the key, since
+  // a name changes when a style recipe file gets a style component file.
+  const shownImports = getShownInlinedImports(imports, options);
+  const cacheKey = cacheKeyForFile(cacheId, `${file.content}\0${shownImports}`);
   const cached = flattenedFileCache.get(cacheKey);
   if (cached) return { key: filename, file: cached };
   let content = replaceImportPaths(file.content, (path) => {
+    const target = imports[path];
+    if (target && isInlinedFile(target)) {
+      const shownTarget = getInlinedFileName(target, options);
+      return getShownImportPath(filename, shownTarget);
+    }
     if (!nested) return normalizeImportPath(path);
     return normalizeNestedImportPath({
       importPath: path,
@@ -649,8 +1074,9 @@ async function generateFlattenedFileCached(baseDir: string, file: SourceFile) {
       baseDir,
     });
   });
-  if (content !== file.content) {
-    content = await formatWithPrettier(content, basename(filename));
+  if (content !== file.content && isCodeFile(filename)) {
+    content = mergeDuplicateImports(filename, content);
+    content = await formatCode(content, basename(filename));
   }
   const generated: SourceFile = {
     id: file.id,
@@ -667,7 +1093,7 @@ async function generateFlattenedFileCached(baseDir: string, file: SourceFile) {
  * graph. The source name of an entry in one of the preview `roots` is its
  * preview id.
  */
-export function sourcePlugin(roots: ResolvedPreviewRoot[] = []): Plugin {
+export function sourcePlugin(roots: ResolvedPreviewRoot[] = []) {
   const queryString = "?source";
 
   const getSourceName = (dir: string) => {
@@ -676,10 +1102,35 @@ export function sourcePlugin(roots: ResolvedPreviewRoot[] = []): Plugin {
     return dir.replace(/^.+\/nextjs\/app\//, "");
   };
 
-  return {
+  const plugin: Plugin & {
+    configureVitest?: (context: VitestPluginContext) => void;
+  } = {
     name: "vite-plugin-source",
 
+    // Vitest keeps modules between runs, keyed by the id and the content of the
+    // file. A `?source` module depends on many files and imports shared modules
+    // that live only in the memory of the plugin, so it must load in each run.
+    configureVitest({ defineCacheKeyGenerator }) {
+      defineCacheKeyGenerator(({ id }) => {
+        if (id.endsWith(queryString)) return false;
+        if (id.includes(SHARED_FILE_PREFIX)) return false;
+        return;
+      });
+    },
+
+    resolveId(id) {
+      if (!id.startsWith(SHARED_FILE_PREFIX)) return;
+      return `\0${id}`;
+    },
+
     async load(id) {
+      if (id.startsWith(RESOLVED_SHARED_FILE_PREFIX)) {
+        const sharedId = id.slice(RESOLVED_SHARED_FILE_PREFIX.length);
+        const file = sharedFiles.get(sharedId);
+        // The `?source` module that imports the file adds it first.
+        if (!file) throw new Error(`Unknown shared source file: ${sharedId}`);
+        return `export default ${JSON.stringify(file)};`;
+      }
       if (!id.endsWith(queryString)) return;
       const realId = id.replace(queryString, "");
 
@@ -690,9 +1141,10 @@ export function sourcePlugin(roots: ResolvedPreviewRoot[] = []): Plugin {
         devDependencies: {},
         files: {},
       };
+      const collection: SourceCollection = { source, graph: new Map() };
 
       // Process the entry file first
-      await processFile(this, source, realId);
+      await processFile({ context: this, collection, id: realId });
 
       // If this is a Next.js convention file, auto-include siblings and nested
       // routes
@@ -703,28 +1155,42 @@ export function sourcePlugin(roots: ResolvedPreviewRoot[] = []): Plugin {
         // Find and process sibling convention files
         const siblingFiles = await findSiblingConventionFiles(realId);
         for (const siblingPath of siblingFiles) {
-          await processFile(this, source, siblingPath);
+          await processFile({ context: this, collection, id: siblingPath });
         }
 
         // Find and process nested route files
         const nestedFiles = await findNestedRouteFiles(entryDir);
         for (const nestedPath of nestedFiles) {
-          await processFile(this, source, nestedPath);
+          await processFile({ context: this, collection, id: nestedPath });
         }
       }
 
+      // Only React has style components. A Next.js page is a React entry.
+      const framework = getFrameworkByFilename(entryFilename) ?? "react";
+      const options: InlineOptions = { styleComponents: framework === "react" };
+      await addInlinedCompanionFiles(this, collection, options);
+
       // Build files by normalizing paths
-      const baseDir = dirname(realId);
-      const files = await buildFlattenedFiles(baseDir, source.sources);
+      const files = await buildFiles({
+        context: this,
+        collection,
+        baseDir: dirname(realId),
+        entry: realId,
+        options,
+      });
 
       // Compute top-level dependencies/devDependencies from files
       const { deps: topDeps, devDeps: topDevDeps } =
         computeTopLevelDependencies(files);
+      source.sources = Object.fromEntries(
+        Object.entries(source.sources).filter(([id]) => !isInlinedFile(id)),
+      );
       source.files = files;
       source.dependencies = topDeps;
       source.devDependencies = topDevDeps;
 
-      return `export default ${JSON.stringify(source, null, 2)}`;
+      return getSourceModuleCode(source);
     },
   };
+  return plugin;
 }
