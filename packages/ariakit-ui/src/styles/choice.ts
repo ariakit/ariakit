@@ -204,9 +204,10 @@ export const choice = cv({
       centered: offHiddenClasses,
     },
   },
+  // $off stays unset, which shows the box, so that an extender's "box" differs
+  // from no value in a computed default, such as the one of a card check.
   defaultVariants: {
     $mark: "check",
-    $off: "box",
     $roundBox(defaultValue, variants) {
       if (variants.$mark !== "check") return defaultValue;
       return variants.$rounded === "full";
@@ -249,6 +250,7 @@ export const choice = cv({
   refine({ variants, setVariants, addClass }) {
     if (variants.$mark === "switch") {
       // The off position of a switch is a state, so the switch always shows.
+      if (variants.$off == null) return;
       if (variants.$off === "box") return;
       setVariants({ $off: "box" });
       return;
@@ -536,11 +538,11 @@ export const choiceCardCheck = cv({
     $hoverOffset: false,
     $rounded: "full",
     $off(defaultValue, variants) {
-      // Preserve any value supplied by an extender.
-      if (defaultValue !== "box") return defaultValue;
+      // Preserve any value supplied by an extender, including "box".
+      if (defaultValue != null) return defaultValue;
       // A floating check stamps the checked state on a corner of the card.
-      if (variants.$floating) return "hidden";
-      return defaultValue;
+      if (!variants.$floating) return;
+      return "hidden";
     },
   },
 });

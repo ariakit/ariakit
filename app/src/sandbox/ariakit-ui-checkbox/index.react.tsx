@@ -36,6 +36,8 @@ import {
 import type { CheckboxCardCheckProps } from "@ariakit/ui/components/checkbox.ariakit.react";
 import { Frame } from "@ariakit/ui/components/frame.ariakit.react";
 import { Text } from "@ariakit/ui/components/text.ariakit.react";
+import { checkboxCardCheck } from "@ariakit/ui/styles/checkbox";
+import { cv } from "clava";
 import * as icons from "lucide-react";
 import { ChartBar, Sparkles, Trash2 } from "lucide-react";
 import type { AriaRole } from "react";
@@ -44,6 +46,13 @@ import {
   Example,
   ExampleGrid,
 } from "#app/components/ariakit-ui-example.react.tsx";
+
+// A card check of a design system that floats on every card and keeps the empty
+// box, so each unchecked card shows where to click, as in a photo picker.
+const cornerCheck = cv({
+  extend: [checkboxCardCheck],
+  defaultVariants: { $floating: true, $off: "box" },
+});
 
 interface Feature {
   value: string;
@@ -969,6 +978,54 @@ export default function CheckboxExamples() {
                 </CheckboxCardSlot>
                 <CheckboxCardLabel>{feature.label}</CheckboxCardLabel>
                 <CheckboxCardCheck $floating />
+              </CheckboxCard>
+            ))}
+          </CheckboxCardGrid>
+        </CheckboxGroup>
+      </Example>
+
+      <Example
+        title="Floating checks with empty boxes"
+        description="A style recipe that extends the card check sets $floating, and $off to box, by default, so an unchecked card also shows the empty box on its corner."
+        code={`
+          const cornerCheck = cv({
+            extend: [checkboxCardCheck],
+            defaultVariants: { $floating: true, $off: "box" },
+          });
+
+          <CheckboxGroup aria-label="Features">
+            <CheckboxCardGrid>
+              <CheckboxCard value="analytics" defaultChecked>
+                <CheckboxCardSlot>
+                  <ChartBar />
+                </CheckboxCardSlot>
+                <CheckboxCardLabel>Analytics</CheckboxCardLabel>
+                <span aria-hidden {...cornerCheck.jsx()} />
+              </CheckboxCard>
+              <CheckboxCard value="alerts">
+                <CheckboxCardSlot>
+                  <Bell />
+                </CheckboxCardSlot>
+                <CheckboxCardLabel>Alerts</CheckboxCardLabel>
+                <span aria-hidden {...cornerCheck.jsx()} />
+              </CheckboxCard>
+            </CheckboxCardGrid>
+          </CheckboxGroup>
+        `}
+      >
+        <CheckboxGroup aria-label="Features" className="w-full">
+          <CheckboxCardGrid>
+            {features.map((feature, index) => (
+              <CheckboxCard
+                key={feature.value}
+                value={feature.value}
+                defaultChecked={index === 0}
+              >
+                <CheckboxCardSlot>
+                  <feature.icon />
+                </CheckboxCardSlot>
+                <CheckboxCardLabel>{feature.label}</CheckboxCardLabel>
+                <span aria-hidden {...cornerCheck.jsx()} />
               </CheckboxCard>
             ))}
           </CheckboxCardGrid>

@@ -1,9 +1,21 @@
+import type { Locator } from "@playwright/test";
 import { hoverOver } from "#app/test-utils/ariakit-ui.ts";
 import {
   getBackgroundContrast,
   getEdgeContrast,
 } from "#app/test-utils/contrast.ts";
 import { withFramework } from "#app/test-utils/preview.ts";
+
+// The scale of the check of a card. An unchecked card whose check hides its box
+// scales the check to 0.
+function getCheckScale(checkbox: Locator) {
+  return checkbox.evaluate((input: HTMLInputElement) => {
+    const check = input
+      .closest("label")
+      ?.querySelector(".ui-choice-card-check");
+    return check ? getComputedStyle(check).scale : null;
+  });
+}
 
 withFramework(import.meta.dirname, async ({ query, test }) => {
   test("shows the pointer on enabled inputs and rows only", async ({ q }) => {
@@ -155,5 +167,18 @@ withFramework(import.meta.dirname, async ({ query, test }) => {
     // The hover offset applies without a transition, so the fill has moved.
     test.expect(await getBackgroundContrast(checkbox)).toBeLessThan(fill);
     test.expect(await getEdgeContrast(checkbox)).toBeGreaterThanOrEqual(3);
+  });
+
+  test("keeps the empty box of a floating check whose style recipe asks for it", async ({
+    q,
+  }) => {
+    const kept = q.article("Floating checks with empty boxes");
+    const alerts = query(kept).checkbox("Alerts");
+    await test.expect(alerts).not.toBeChecked();
+    test.expect(await getCheckScale(alerts)).toBe("none");
+    // Without $off from the style recipe, a floating check hides its box.
+    const hidden = query(q.article("Floating check"));
+    await test.expect(hidden.checkbox("Alerts")).not.toBeChecked();
+    test.expect(await getCheckScale(hidden.checkbox("Alerts"))).toBe("0");
   });
 });
