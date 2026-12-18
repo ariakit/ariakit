@@ -190,8 +190,8 @@ function hasPositiveTabIndexInTree(element: Element) {
  * the Tab key `event` starts, so that the search can't return the element. The
  * change waits until the event reaches the window, so other keydown handlers,
  * such as focus scopes that read the tab order, still see the element in it and
- * can handle the key. The tab index comes back when the focus leaves the
- * element, or on the next frame.
+ * can handle the key. The tab index comes back before the focusout handlers of
+ * the document and its elements run, or on the next frame.
  */
 function removeFromSearchAfterHandlers(
   element: HTMLElement,
@@ -206,7 +206,10 @@ function removeFromSearchAfterHandlers(
     if (!element.matches(":focus")) return;
     const tabIndex = element.getAttribute("tabindex");
     element.tabIndex = -1;
-    queueBeforeEvent(element, "focusout", () => {
+    let frame = 0;
+    const restore = () => {
+      win.removeEventListener("focusout", restore, true);
+      win.cancelAnimationFrame(frame);
       // A render may have changed the tab index in the meantime.
       if (element.getAttribute("tabindex") !== "-1") return;
       if (tabIndex == null) {
@@ -214,7 +217,13 @@ function removeFromSearchAfterHandlers(
         return;
       }
       element.setAttribute("tabindex", tabIndex);
-    });
+    };
+    // The search finds its result before the focus leaves this element, so a
+    // capture listener on the window can restore the tab index before the
+    // focusout handlers of the document and its elements run, and a change that
+    // they make stays. The frame covers a search that doesn't move the focus.
+    win.addEventListener("focusout", restore, true);
+    frame = win.requestAnimationFrame(restore);
   };
   win.addEventListener("keydown", onKeyDown, { once: true });
   // A handler that stops the propagation keeps the event from the window. The

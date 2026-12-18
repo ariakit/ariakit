@@ -1,6 +1,6 @@
 import * as Ariakit from "@ariakit/react";
 import { button } from "@ariakit/ui/styles/button";
-import type { ComponentProps, KeyboardEvent } from "react";
+import type { ComponentProps, FocusEvent, KeyboardEvent } from "react";
 import { forwardRef, useState } from "react";
 
 const CustomCheckbox = forwardRef<HTMLInputElement, ComponentProps<"input">>(
@@ -34,6 +34,38 @@ function FocusLoop(props: ComponentProps<"div">) {
   return <div role="group" {...props} onKeyDown={onKeyDown} />;
 }
 
+const textStyles = ["Bold", "Italic", "Underline"];
+
+// Keeps one tab stop in the group, on the focused button, and moves it back to
+// the first button when the focus leaves the group, as toolbars with a roving
+// tab index do.
+function TextStyleToolbar() {
+  const [active, setActive] = useState(textStyles[0]);
+  const onBlurCapture = (event: FocusEvent<HTMLDivElement>) => {
+    if (event.currentTarget.contains(event.relatedTarget)) return;
+    setActive(textStyles[0]);
+  };
+  return (
+    <div
+      role="group"
+      aria-label="Text style"
+      className="flex gap-2"
+      onBlurCapture={onBlurCapture}
+    >
+      {textStyles.map((textStyle) => (
+        <Ariakit.Button
+          key={textStyle}
+          {...button.jsx()}
+          tabIndex={active === textStyle ? 0 : -1}
+          onFocus={() => setActive(textStyle)}
+        >
+          {textStyle}
+        </Ariakit.Button>
+      ))}
+    </div>
+  );
+}
+
 export default function Example() {
   const [checked, setChecked] = useState(false);
   return (
@@ -63,6 +95,8 @@ export default function Example() {
         />{" "}
         Wrapped
       </label>
+      <TextStyleToolbar />
+      <Ariakit.Button {...button.jsx()}>Apply styles</Ariakit.Button>
       <FocusLoop aria-label="History" className="flex gap-2">
         <Ariakit.Button {...button.jsx()}>Undo</Ariakit.Button>
         <Ariakit.Button {...button.jsx()}>Redo</Ariakit.Button>

@@ -63,4 +63,23 @@ withFramework(import.meta.dirname, async ({ test }) => {
     await page.keyboard.press("Shift+Tab");
     await test.expect(q.button("Clear history")).toBeFocused();
   });
+
+  // The toolbar moves its tab stop back to Bold in a capture blur handler,
+  // which runs after the button's tab index is out of the tab order for the
+  // Shift+Tab search. The fix must restore the tab index before that handler,
+  // so that the toolbar's change stays and the toolbar keeps one tab stop.
+  // https://github.com/ariakit/ariakit/pull/8884#pullrequestreview-6403333713
+  test("keeps one tab stop in a roving toolbar after Shift+Tab from a clicked button", async ({
+    page,
+    q,
+  }) => {
+    await q.button("Underline").click();
+    await test.expect(q.button("Underline")).toBeFocused();
+    await page.keyboard.press("Shift+Tab");
+    await test.expect(q.checkbox("Wrapped")).toBeFocused();
+    await page.keyboard.press("Tab");
+    await test.expect(q.button("Bold")).toBeFocused();
+    await page.keyboard.press("Tab");
+    await test.expect(q.button("Apply styles")).toBeFocused();
+  });
 });
