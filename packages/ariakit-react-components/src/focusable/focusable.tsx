@@ -168,15 +168,30 @@ function getTabIndex({
   return tabIndexProp ?? 0;
 }
 
+function isParentNode(node: Node): node is Node & ParentNode {
+  return "querySelectorAll" in node;
+}
+
+/**
+ * Checks whether the tree of `element`, which is its document or shadow root,
+ * has an element with a positive tab index. These elements come first in the
+ * tab order.
+ */
+function hasPositiveTabIndexInTree(element: Element) {
+  const root = element.getRootNode();
+  if (!isParentNode(root)) return false;
+  const selector = "[tabindex]:not([tabindex='0']):not([tabindex^='-'])";
+  const elements = root.querySelectorAll<HTMLElement | SVGElement>(selector);
+  return Array.from(elements).some((candidate) => candidate.tabIndex > 0);
+}
+
 /**
  * Takes `element` out of the tab order for the sequential focus navigation that
  * the Tab key `event` starts, so that the search can't return the element. The
  * change waits until the event reaches the window, so other keydown handlers,
  * such as focus scopes that read the tab order, still see the element in it and
  * can handle the key. The tab index comes back when the focus leaves the
- * element, or on the next frame. With a negative tab index on the start
- * element, WebKit searches in DOM order, which differs from the tab order only
- * when another element has a positive tab index.
+ * element, or on the next frame.
  */
 function removeFromSearchAfterHandlers(
   element: HTMLElement,
@@ -474,6 +489,10 @@ export const useFocusable = createHook<TagName, FocusableOptions>(
         if (element.tabIndex < 0) return;
         // After a press in a text field, WebKit moves the focus on Shift+Tab.
         if (isTextField(element)) return;
+        // From an element out of the tab order, WebKit searches in DOM order.
+        // It differs from the tab order only when an element has a positive tab
+        // index, so the native search stays then.
+        if (hasPositiveTabIndexInTree(element)) return;
         removeFromSearchAfterHandlers(element, event.nativeEvent);
       });
     }
