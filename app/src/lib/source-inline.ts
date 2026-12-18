@@ -174,9 +174,13 @@ function wrapLongCommentParagraphs(comment: string) {
       if (lines.some((line) => /^\s*@/.test(line))) return paragraph;
       const first = index === 0;
       const last = index === paragraphs.length - 1;
-      const text = paragraph
-        .replace(first ? /^\/\*/ : /^/, "")
-        .replace(last ? /\*\/$/ : /$/, "");
+      let text = paragraph;
+      if (first) {
+        text = text.replace(/^\/\*/, "");
+      }
+      if (last) {
+        text = text.replace(/\*\/$/, "");
+      }
       const words = text.split(/\s+/).filter(Boolean);
       if (last) {
         words.push("*/");
