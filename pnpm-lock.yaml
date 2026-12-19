@@ -411,8 +411,8 @@ importers:
         specifier: 5.108.7
         version: 5.108.7(@types/react@19.3.4)(react@19.3.1)
       '@wordpress/components':
-        specifier: 45.2.0
-        version: 45.2.0(@date-fns/tz@1.5.0)(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+        specifier: 45.2.1
+        version: 45.2.1(@date-fns/tz@1.5.0)(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       astro:
         specifier: 7.5.2
         version: 7.5.2(@astrojs/markdown-remark@7.4.0(supports-color@10.2.2))(@types/node@24.19.5)(aws4fetch@1.0.20)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)(yaml@2.9.1)
@@ -5651,8 +5651,8 @@ packages:
     resolution: {integrity: sha512-4Ffl7q3XOUEwOmHUebAr1zyHcHrtIMO/8iQDqRdnPzyjEEf6WURAbNT13oPb3jsWJRzv9YaYFGeNPYsRYGEhNQ==}
     engines: {node: '>=22.13.0'}
 
-  '@wordpress/components@45.2.0':
-    resolution: {integrity: sha512-2y6oCf6Z2ZUljTHvtt5xdg5ZhEi/WBgxAtY5guRlyGmqyEZoZ5wf1yeVfooc25q42z+DtD3ysPqKc2x6MN2E0g==}
+  '@wordpress/components@45.2.1':
+    resolution: {integrity: sha512-q5k66pgk8OBICbHYMMHBOqPJ7lRja7YGryj1++eJZiSj13uC0MXBO+HKKeoWxoxdzkGKxuTAghPgZ/jXJuf4UQ==}
     engines: {node: '>=22.13.0'}
     peerDependencies:
       '@types/react': ^18 || ^19
@@ -14807,7 +14807,7 @@ snapshots:
 
   '@wordpress/base-styles@15.3.1': {}
 
-  '@wordpress/components@45.2.0(@date-fns/tz@1.5.0)(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
+  '@wordpress/components@45.2.1(@date-fns/tz@1.5.0)(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
     dependencies:
       '@ariakit/react': link:packages/ariakit-react
       '@date-fns/utc': 2.1.1
