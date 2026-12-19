@@ -85,6 +85,9 @@
      padding of a list. */
   --nav-group-gap: calc(var(--spacing-em) * 4);
   --nav-row-gap: calc(var(--spacing-em) * 3);
+  /* Keep the layout of the nearest navigation, even through a list that
+     sets its own layout. */
+  --nav-layout: var(--list-layout);
   /* Registered lengths resolve the row padding in the navigation font,
      keeping smaller group labels aligned with rows. */
   --nav-py: var(--list-item-padding);
@@ -595,28 +598,30 @@
   justify-content: flex-start;
   text-wrap: wrap;
 
-  .ui-nav.ui-vertical &:has(> .ui-nav-link-bar--offset-inset:not(.ui-nav-link-bar--side-end)) {
-    /* Match the space above and below the text, even beside a leading icon. */
-    --nav-bar-inset: max(--spacing(1), var(--py));
+  @container style(--nav-layout: vertical) {
+    &:has(> .ui-nav-link-bar--offset-inset:not(.ui-nav-link-bar--side-end)) {
+      /* Match the space above and below the text, even beside a leading icon. */
+      --nav-bar-inset: max(--spacing(1), var(--py));
 
-    /* A full-height slot can pull all the way to the edge. Keep its start
-       at least as far in as the bar before the row slides. */
-    & > .ui-slot-frame-slot:first-child {
-      margin-inline-start: max(calc(var(--mx) + var(--round-end-room-start)), calc(var(--nav-bar-inset) - var(--px)));
-    }
+      /* A full-height slot can pull all the way to the edge. Keep its start
+         at least as far in as the bar before the row slides. */
+      & > .ui-slot-frame-slot:first-child {
+        margin-inline-start: max(calc(var(--mx) + var(--round-end-room-start)), calc(var(--nav-bar-inset) - var(--px)));
+      }
 
-    /* Move the contents while the hit area and the bar stay in place. */
-    @variant ui-selected {
-      padding-inline-start: calc(var(--px-plain, var(--px)) + --spacing(2));
-    }
+      /* Move the contents while the hit area and the bar stay in place. */
+      @variant ui-selected {
+        padding-inline-start: calc(var(--px-plain, var(--px)) + --spacing(2));
+      }
 
-    @variant motion-safe {
-      @variant not-forced-colors {
-        &:where(.ui-active--transition) {
-          /* Keep the press transition while the label moves with the bar. */
-          transition-property: var(--active-transition), padding-inline-start;
-          transition-duration: var(--active-duration), var(--glider-duration, 200ms);
-          transition-timing-function: var(--default-transition-timing-function), cubic-bezier(0.3, 0, 0, 1);
+      @variant motion-safe {
+        @variant not-forced-colors {
+          &:where(.ui-active--transition) {
+            /* Keep the press transition while the label moves with the bar. */
+            transition-property: var(--active-transition), padding-inline-start;
+            transition-duration: var(--active-duration), var(--glider-duration, 200ms);
+            transition-timing-function: var(--default-transition-timing-function), cubic-bezier(0.3, 0, 0, 1);
+          }
         }
       }
     }
@@ -689,7 +694,7 @@
     }
   }
 
-  .ui-nav.ui-nav--layout-horizontal & {
+  @container style(--nav-layout: horizontal) {
     inset-inline-start: var(--bar-inset);
     inset-inline-end: var(--bar-inset);
     height: var(--bar);
@@ -710,7 +715,7 @@
     }
   }
 
-  .ui-nav.ui-vertical & {
+  @container style(--nav-layout: vertical) {
     inset-inline-start: calc(var(--nav-bar-guide, calc(-1 * (var(--bar-offset) + var(--bar)))) - var(--control-border, 0px));
     inset-inline-end: auto;
     width: var(--bar);

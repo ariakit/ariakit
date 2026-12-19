@@ -101,6 +101,30 @@ withFramework(import.meta.dirname, async ({ test, query }) => {
     },
   );
 
+  // https://github.com/ariakit/ariakit/pull/8896#discussion_r4984577670
+  test(
+    "slides only the column labels in nested navigation",
+    examples("Inset bars in nested navigation"),
+    async ({ page, q }) => {
+      await page.emulateMedia({ reducedMotion: "reduce" });
+      const row = query(q.navigation("Nested row"));
+      const first = row.link("Overview");
+      const next = row.link("Installation");
+      const width = (await getBox(first)).width;
+      const start = (await getBox(next)).x;
+      await first.click();
+      await expect(first).toHaveAttribute("aria-current", "page");
+      expect((await getBox(first)).width).toBeCloseTo(width, 0);
+      expect((await getBox(next)).x).toBeCloseTo(start, 0);
+
+      const column = query(q.navigation("Nested column"));
+      const label = column.text("Overview");
+      const before = (await getBox(label)).x;
+      await column.link("Overview").click();
+      expect((await getBox(label)).x).toBeGreaterThan(before);
+    },
+  );
+
   test("gives the gap between two links to the next link", async ({
     page,
     q,

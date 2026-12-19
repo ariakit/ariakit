@@ -2692,6 +2692,34 @@ export default function NavExamples() {
           className="w-full"
         />
       </Example>
+
+      <Example
+        title="Inset bars in nested navigation"
+        description="Select a link in each navigation. The links in the row keep their width. The labels in the column slide to make room for the bar."
+        code={`
+          <Nav list={false}>
+            <Nav $layout="horizontal" bar={{ $offset: "inset" }}>…</Nav>
+          </Nav>
+          <Nav list={false} $layout="horizontal">
+            <Nav bar={{ $offset: "inset" }}>…</Nav>
+          </Nav>
+        `}
+      >
+        <Nav list={false} className="w-full">
+          <DemoNav
+            aria-label="Nested row"
+            $layout="horizontal"
+            bar={{ $offset: "inset" }}
+          />
+        </Nav>
+        <Nav list={false} $layout="horizontal" className="w-full">
+          <DemoNav
+            aria-label="Nested column"
+            bar={{ $offset: "inset" }}
+            className="w-full"
+          />
+        </Nav>
+      </Example>
     </ExampleGrid>
   );
 }
