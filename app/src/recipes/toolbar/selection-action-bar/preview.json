@@ -1,0 +1,4 @@
+{
+  "title": "Action Bar for Selected Items",
+  "description": "A Toolbar in a FloatingFrame that sticks to the bottom of a file list while files are checked, with the count, labeled Archive and Delete items, and an icon item that clears the selection. Each action moves the focus back to the list, because the bar leaves when nothing is checked, and a role=\"status\" message says what changed. Use it for bulk actions on a list or a table."
+}

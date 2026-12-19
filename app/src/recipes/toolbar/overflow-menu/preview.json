@@ -1,0 +1,4 @@
+{
+  "title": "Toolbar with Overflow Menu",
+  "description": "A formatting Toolbar that stays on one row: it measures its items once, and a ResizeObserver moves the items that don't fit into a More menu, where a ToolbarToggle becomes a checkbox menu item, a ToolbarRadio becomes a radio menu item, and an action stays an action, with the same state. The editor frame resizes from its corner. Use it when a toolbar must keep one row; use $layout=\"wrap\", as in the baseline Toolbar, when it can grow taller."
+}

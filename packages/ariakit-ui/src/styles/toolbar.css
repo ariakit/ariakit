@@ -1,0 +1,42 @@
+/* The CSS of the toolbar style recipe in toolbar.ts. Import this file in the CSS
+   file that imports Tailwind CSS, after ui.css and the CSS files of the style
+   recipes that toolbar.ts imports:
+
+   @import "./ui.css";
+   @import "./active.css";
+   @import "./segment.css";
+   @import "./slot-frame.css";
+   @import "./control.css";
+   @import "./button.css";
+   @import "./toolbar.css"; */
+
+@utility ui-toolbar {
+  /* A group is a frame of its own, which would read its own gap. */
+  --toolbar-gap: var(--ak-frame-gap);
+  /* The space between the edge of an icon-only item and its icon: the padding
+     of the item, which defaults to two spacing steps, and half of the room that
+     the 1em icon leaves in its line. The units resolve on the separator, which
+     has the text size of the toolbar. */
+  --toolbar-icon-inset: calc(round(calc(var(--spacing-context) * 2), 1px) + (1lh - 1em) / 2);
+}
+
+@utility ui-toolbar-separator {
+  /* The gap of the toolbar is on each side of the line, as it is between two
+     items. With the icon inset as its margin, the line is as far from the icon
+     beside it as two icons in a group are from each other. The margin replaces
+     the negative margin of a control separator. */
+  .ui-toolbar > & {
+    margin-inline: var(--toolbar-icon-inset);
+  }
+
+  /* Control separators hide in vertical groups. A vertical toolbar draws a
+     short horizontal line, with the same space above and below it. */
+  .ui-toolbar.ui-vertical > & {
+    @apply border-e-0 border-bs-(length:--border-width);
+    display: flex;
+    width: var(--size);
+    height: auto;
+    margin-inline: 0;
+    margin-block: var(--toolbar-icon-inset);
+  }
+}
