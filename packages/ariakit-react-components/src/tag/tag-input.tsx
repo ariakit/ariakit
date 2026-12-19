@@ -150,13 +150,18 @@ export const useTagInput = createHook<TagName, TagInputOptions>(
           for (const tagValue of values) {
             store.addValue(tagValue);
           }
+          const inputValue = store.getState().value;
+          if (trailingValue === inputValue) return;
+          // If the tag and delimiter arrived in one input event, the previous
+          // value may already match the reset. Restore the text we cleared.
+          const undoValue =
+            trailingValue === prevValue ? inputValue : prevValue;
           // Group the reset with typing the next tag. A duplicate doesn't add
           // an undo entry that would otherwise separate the two tags.
           undoGroup.current = null;
           void UndoManager.execute(() => {
             store.setValue(trailingValue);
-            if (trailingValue === prevValue) return;
-            return () => store.setValue(prevValue);
+            return () => store.setValue(undoValue);
           }, getUndoGroup());
         }
       }

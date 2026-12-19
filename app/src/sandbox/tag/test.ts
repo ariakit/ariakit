@@ -1,4 +1,4 @@
-import { click, press, q, type } from "@ariakit/test";
+import { click, dispatch, press, q, type } from "@ariakit/test";
 import { getTextboxSelection } from "@ariakit/utils";
 import { expect, test } from "vitest";
 
@@ -186,6 +186,27 @@ test("undoes a typed duplicate without removing the previous tag", async () => {
   expect(q.textbox("Tags")).toHaveValue("");
   expect(options()).toEqual(expected);
 });
+
+// https://github.com/ariakit/ariakit/issues/8904
+test.each(["React", "Vue"])(
+  "undoes inserting %s and its delimiter in one input event",
+  async (tag) => {
+    const input = q.textbox("Tags");
+    const initial = ["JavaScript", "React"];
+    const expected = tag === "React" ? initial : [...initial, tag];
+    const value = `${tag} `;
+    await click(input);
+    await dispatch.input(input, { target: { value }, inputType: "insertText" });
+    expect(input).toHaveValue("");
+    expect(options()).toEqual(expected);
+    await undo();
+    expect(input).toHaveValue(value);
+    expect(options()).toEqual(initial);
+    await redo();
+    expect(input).toHaveValue("");
+    expect(options()).toEqual(expected);
+  },
+);
 
 test("undo/redo typing", async () => {
   await press.Tab();
