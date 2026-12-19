@@ -18,4 +18,4 @@ The browser now does less work to compute the styles of `ak-layer`, `ak-text`, a
 
 - **Frame radius.** `ak-frame` elements without a radius utility, and frames with `ak-frame-force` or `ak-frame-cover`, skip most of the radius computation, without changes to the resulting styles. The rendering time at page load is 6% lower.
 
-- **Lightness calculations.** Layers reuse the lightness limits for the current contrast setting. When a layer combines an offset with a push or a lightness bound, the browser resolves the combined color once. State offsets now store the next lightness without repeating the full color calculation.
+- **Layer lightness.** In three Chromium benchmark runs, toggling layer and text classes on the `@ariakit/tailwind` performance page took about 2% to 6% less time. None of the runs met the benchmark's threshold for a significant change.
