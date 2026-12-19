@@ -3,6 +3,10 @@ name: deploy
 on:
   workflow_dispatch:
 
+# Two runs at the same time could deploy older code after newer migrations.
+concurrency:
+  group: deploy
+
 jobs:
   deploy-production:
     name: Deploy to production
