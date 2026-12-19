@@ -6,9 +6,10 @@
 
 /* How far the marquee of TruncatedText has moved the text toward its start. It
    is registered, so the fade follows the text while the marquee animates it.
-   TruncatedText also sets --truncated-text-overflow, how far the text goes past
-   the end of the line at rest, which stays unregistered so the fade can tell
-   when it isn't set. */
+   The marquee animates it only with the fade, since it restyles the element on
+   each frame. TruncatedText also sets --truncated-text-overflow, how far the
+   text goes past the end of the line at rest, which stays unregistered so the
+   fade can tell when it isn't set. */
 @property --truncated-text-offset {
   syntax: "<length>";
   inherits: false;

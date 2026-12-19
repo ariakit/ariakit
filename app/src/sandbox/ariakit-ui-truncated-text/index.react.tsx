@@ -160,6 +160,20 @@ function RightToLeftMarquee() {
   );
 }
 
+// Without $fade, the text has an ellipsis at rest. The ellipsis goes away while
+// the text moves.
+function MarqueeWithoutFade() {
+  return (
+    <Tooltip text="Signed contracts waiting for approval">
+      <Button className="w-40 justify-start">
+        <TruncatedText marquee render={<ButtonLabel />}>
+          Signed contracts waiting for approval
+        </TruncatedText>
+      </Button>
+    </Tooltip>
+  );
+}
+
 export default function Example() {
   return (
     // The marquee column is shorter than the first one, so it doesn't move the
@@ -195,6 +209,7 @@ export default function Example() {
       <div className="flex flex-col items-start gap-8">
         <MarqueeWithoutTooltip />
         <RightToLeftMarquee />
+        <MarqueeWithoutFade />
       </div>
     </div>
   );

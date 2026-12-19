@@ -138,7 +138,8 @@ export interface UseTruncationOptions {
    * Measures the element also outside a `TruncationContext`, and returns how
    * far the text goes past the end of the line in `overflow`, such as for
    * styles that apply only while the text is cut off and follow the part that
-   * is cut off.
+   * is cut off. While `marquee` moves the text, those styles can read how far
+   * it has moved from `--truncated-text-offset` on the element.
    */
   measure?: boolean;
   /**
@@ -251,13 +252,14 @@ export function useTruncation(
         wrapper: marquee,
         distance: truncation.distance,
         speed,
+        trackOffset: measure,
       });
     } else if (getReducedMotionQuery(element)?.matches) {
       cancelMarquee(element, marquee);
     } else {
       stopMarquee(element, marquee);
     }
-  }, [element, marquee, moving, truncation.distance, speed]);
+  }, [element, marquee, moving, truncation.distance, speed, measure]);
 
   useSafeLayoutEffect(() => {
     if (!element) return;

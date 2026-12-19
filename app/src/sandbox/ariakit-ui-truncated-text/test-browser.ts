@@ -3,6 +3,7 @@ import { withFramework } from "#app/test-utils/preview.ts";
 import { hoverPastShowTimeout } from "#app/test-utils/tooltip.ts";
 
 const ARCHIVED_NAME = "Archived project files from last year";
+const CONTRACTS_NAME = "Signed contracts waiting for approval";
 // "Notes from the quarterly planning meeting of the team", in Arabic.
 const RTL_NAME = "ملاحظات اجتماع التخطيط الفصلي للفريق";
 
@@ -47,5 +48,33 @@ withFramework(import.meta.dirname, async ({ query, test }) => {
     await test.expect
       .poll(async () => (await getHiddenText(text)).start)
       .toBeCloseTo(0, 0);
+  });
+
+  test("replaces the ellipsis with the end of the text while a marquee without a fade shows it", async ({
+    page,
+    q,
+  }) => {
+    const button = q.button(CONTRACTS_NAME);
+    const text = query(button).text(CONTRACTS_NAME);
+    // The text moves in a span, and the label around it cuts it off.
+    const label = text.locator("xpath=..");
+    const atRest = await getHiddenText(text);
+    test.expect(atRest.end).toBeGreaterThan(0);
+    await test.expect(label).toHaveCSS("text-overflow", "ellipsis");
+    // Ariakit resets hover intent on scroll, so the anchor must be in view
+    // before the pointer moves over it.
+    await button.scrollIntoViewIfNeeded();
+    await button.hover();
+    await test.expect
+      .poll(async () => Math.abs((await getHiddenText(text)).end))
+      .toBeLessThan(1);
+    // An ellipsis would hide the text, which moves as one inline block.
+    await test.expect(label).toHaveCSS("text-overflow", "clip");
+    await test.expect(q.tooltip()).toHaveCount(0);
+    await page.mouse.move(0, 0);
+    await test.expect
+      .poll(async () => (await getHiddenText(text)).start)
+      .toBeCloseTo(0, 0);
+    await test.expect(label).toHaveCSS("text-overflow", "ellipsis");
   });
 });

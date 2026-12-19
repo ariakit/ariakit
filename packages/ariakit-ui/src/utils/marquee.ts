@@ -20,6 +20,8 @@ interface Move {
   to: number;
   /** The speed of a move to the end, in pixels per second. */
   speed?: number;
+  /** Whether `--truncated-text-offset` on the element follows the text. */
+  trackOffset: boolean;
 }
 
 // The moves of the marquee animations on the wrappers.
@@ -52,15 +54,22 @@ function startMove(element: HTMLElement, wrapper: HTMLElement, move: Move) {
     [{ transform: translate(move.from) }, { transform: translate(move.to) }],
     options,
   );
-  element.animate(
-    [
-      // An ellipsis would hide the whole inline block. The fade of the
-      // truncated text style recipe reads the offset to fade the start.
-      { textOverflow: "clip", "--truncated-text-offset": `${move.from}px` },
-      { textOverflow: "clip", "--truncated-text-offset": `${move.to}px` },
-    ],
-    options,
-  );
+  // An ellipsis would hide the whole inline block.
+  const clip = { textOverflow: "clip" };
+  if (move.trackOffset) {
+    element.animate(
+      [
+        { ...clip, "--truncated-text-offset": `${move.from}px` },
+        { ...clip, "--truncated-text-offset": `${move.to}px` },
+      ],
+      options,
+    );
+  } else {
+    // An animation that runs on the element restyles it on each frame, while
+    // the compositor moves the wrapper on its own. Without a duration, the
+    // animation ends at once and only holds the clip.
+    element.animate([clip, clip], { ...options, duration: 0 });
+  }
   moves.set(animation, move);
   return animation;
 }
@@ -108,42 +117,60 @@ export interface PlayMarqueeParams {
   distance: number;
   /** How fast the text moves, in pixels per second. */
   speed: number;
+  /**
+   * Whether `--truncated-text-offset` on the element follows the text while it
+   * moves, such as for a fade at the start of the line. It restyles the element
+   * on each frame, so set it only when a style reads the offset.
+   * @default false
+   */
+  trackOffset?: boolean;
 }
 
 /**
  * Moves the text in `wrapper` toward its start at `speed` pixels per second,
  * until it has moved by `distance` pixels. Then the text stays there. A marquee
- * that already moves the text to the same distance at the same speed keeps
- * going, and another one goes on from where the text is, or from `distance` if
- * the text has moved further.
+ * that already moves the text with the same parameters keeps going, and another
+ * one goes on from where the text is, or from `distance` if the text has moved
+ * further.
  */
 export function playMarquee({
   element,
   wrapper,
   distance,
   speed,
+  trackOffset = false,
 }: PlayMarqueeParams) {
   if (!canPlayMarquee(wrapper)) return;
   const current = getMarquee(wrapper);
   const move = current && moves.get(current);
-  if (move?.to === distance && move.speed === speed) return;
+  const sameMove =
+    move?.to === distance &&
+    move.speed === speed &&
+    move.trackOffset === trackOffset;
+  if (sameMove) return;
   // When the text goes past the line by less than before, such as on a wider
   // line or with new text, its end shows at once instead of after a move back.
   const from = Math.min(getMarqueeOffset(wrapper), distance);
   cancelMarquee(element, wrapper);
-  startMove(element, wrapper, { from, to: distance, speed });
+  startMove(element, wrapper, { from, to: distance, speed, trackOffset });
 }
 
 /** Takes the text in `wrapper` back to its start. */
 export function stopMarquee(element: HTMLElement, wrapper: HTMLElement) {
   const current = getMarquee(wrapper);
   if (!current) return;
+  const move = moves.get(current);
   // The text already goes back.
-  if (moves.get(current)?.to === 0) return;
+  if (move?.to === 0) return;
   const from = getMarqueeOffset(wrapper);
   cancelMarquee(element, wrapper);
+  if (!move) return;
   if (!from) return;
-  const animation = startMove(element, wrapper, { from, to: 0 });
+  const animation = startMove(element, wrapper, {
+    from,
+    to: 0,
+    trackOffset: move.trackOffset,
+  });
   // A marquee that starts again cancels this animation, so it doesn't finish.
   animation.addEventListener("finish", () => cancelMarquee(element, wrapper));
 }
