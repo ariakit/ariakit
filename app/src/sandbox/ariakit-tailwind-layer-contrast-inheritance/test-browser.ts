@@ -70,6 +70,7 @@ withFramework(import.meta.dirname, async ({ test }) => {
   test("keeps the state channel when an offset is unset", async ({ q }) => {
     const layer = q.text("Darker state with optional offset");
     const color = await getBackgroundColor(q.text("Darker state"));
+    expect(color).toBe("oklch(0.75 0 0)");
     expect(await getBackgroundColor(layer)).toBe(color);
     await layer.evaluate((element) =>
       element.style.setProperty("--offset", "0.1"),
