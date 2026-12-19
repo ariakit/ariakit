@@ -58,5 +58,18 @@ withFramework(import.meta.dirname, async ({ test, query }) => {
     const recipe = query(q.navigation("Recipe bar")).link("Recipe link");
     await expect(recipe).toHaveAccessibleName("Recipe link");
     await expect(recipe.locator(".ui-bar")).toBeVisible();
+    for (const [name, text] of [
+      ["Wrapped bar", "Brand link"],
+      ["Inset recipe bar", "Inset recipe link"],
+    ] as const) {
+      const link = query(q.navigation(name)).link(text);
+      const bar = link.locator(".ui-bar");
+      await expect(bar).toBeVisible();
+      const marker = await getBox(bar);
+      expect(marker.width).toBe(10);
+      expect((await getBox(link.getByText(text))).x).toBeGreaterThan(
+        marker.x + marker.width,
+      );
+    }
   });
 });

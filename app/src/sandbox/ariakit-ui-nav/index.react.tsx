@@ -149,6 +149,7 @@ const pages = [
 
 interface DemoNavProps extends NavProps {
   icons?: boolean;
+  linkPx?: NavLinkProps["$px"];
   /** Balances the space at the round ends of the links. */
   linkBalanceRoundEnds?: NavLinkProps["$balanceRoundEnds"];
 }
@@ -157,7 +158,12 @@ interface DemoNavProps extends NavProps {
  * A flat nav whose current row moves on click, so its surface can be watched as
  * it moves. The initial current row is fixed.
  */
-function DemoNav({ icons, linkBalanceRoundEnds, ...props }: DemoNavProps) {
+function DemoNav({
+  icons,
+  linkPx,
+  linkBalanceRoundEnds,
+  ...props
+}: DemoNavProps) {
   const [current, setCurrent] = useState("Installation");
   return (
     <Nav {...props}>
@@ -170,6 +176,7 @@ function DemoNav({ icons, linkBalanceRoundEnds, ...props }: DemoNavProps) {
             event.preventDefault();
             setCurrent(label);
           }}
+          $px={linkPx}
           $balanceRoundEnds={linkBalanceRoundEnds}
           text={label}
         >
@@ -2701,7 +2708,10 @@ export default function NavExamples() {
             <Nav $layout="horizontal" bar={{ $offset: "inset" }}>…</Nav>
           </Nav>
           <Nav list={false} $layout="horizontal">
-            <Nav bar={{ $offset: "inset" }}>…</Nav>
+            <Nav bar={{ $offset: "inset", $width: 10 }}>
+              <NavLink $px="0px" text="Installation" aria-current="page" />
+              …
+            </Nav>
           </Nav>
         `}
       >
@@ -2715,7 +2725,8 @@ export default function NavExamples() {
         <Nav list={false} $layout="horizontal" className="w-full">
           <DemoNav
             aria-label="Nested column"
-            bar={{ $offset: "inset" }}
+            linkPx="0px"
+            bar={{ $offset: "inset", $width: 10 }}
             className="w-full"
           />
         </Nav>

@@ -47,6 +47,12 @@ import { getSlotSizeClass, isSlotSize } from "./slot-frame.ts";
 import { textFrame } from "./text-frame.ts";
 import { text } from "./text.ts";
 
+function getNavBarWidthStyle(value?: number | (string & {})) {
+  if (value == null) return;
+  const width = typeof value === "number" ? `${value}px` : value;
+  return { style: { "--bar-width": width } };
+}
+
 /**
  * The space between the rows of a navigation. A navigation always sets it,
  * because its rows have their own surfaces, so it derives none from a base gap.
@@ -221,11 +227,7 @@ export const nav = cv({
      * pixels. The `$width` of a bar replaces it for that bar. Defaults to 2px,
      * or 3px on a light layer.
      */
-    $barWidth(value?: number | (string & {})) {
-      if (value == null) return;
-      const width = typeof value === "number" ? `${value}px` : value;
-      return { style: { "--bar-width": width } };
-    },
+    $barWidth: getNavBarWidthStyle,
     /**
      * Sets how a marker shows that the bar on the guide covers it. `fill` fills
      * the marker with the bar color. `ring` draws a ring in the bar color
@@ -528,6 +530,12 @@ export const navLink = cv({
     "gap-[calc(var(--nav-row-gap,--spacing(3))+var(--px)-var(--py))]",
   ],
   variants: {
+    /**
+     * Sets the width of the inset bar and reserves room for it. When using the
+     * style recipes directly, set the width here or on `nav` so both the link
+     * and `navLinkBar` can read it.
+     */
+    $barWidth: getNavBarWidthStyle,
     /**
      * Sets the radius from a named step, CSS length, or expression. The link
      * stays concentric with its parent frame unless `$forceRounded` is set, and
@@ -921,11 +929,7 @@ export const navLinkGuideBar = cv({
      * High contrast adds 20%, and the result rounds to whole pixels. Defaults
      * to the `$barWidth` of the navigation.
      */
-    $width(value?: number | (string & {})) {
-      if (value == null) return;
-      const width = typeof value === "number" ? `${value}px` : value;
-      return { style: { "--bar-width": width } };
-    },
+    $width: getNavBarWidthStyle,
     /**
      * Animates the range when it changes, for a range that a style component
      * measures and sets on every piece. Each piece animates the range itself,

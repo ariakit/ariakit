@@ -117,11 +117,16 @@ withFramework(import.meta.dirname, async ({ test, query }) => {
       expect((await getBox(first)).width).toBeCloseTo(width, 0);
       expect((await getBox(next)).x).toBeCloseTo(start, 0);
 
+      // The column links have no side padding until the bar needs room.
+      // https://github.com/ariakit/ariakit/pull/8896#discussion_r4984577677
       const column = query(q.navigation("Nested column"));
+      const link = column.link("Overview");
       const label = column.text("Overview");
-      const before = (await getBox(label)).x;
-      await column.link("Overview").click();
-      expect((await getBox(label)).x).toBeGreaterThan(before);
+      expect((await getBox(label)).x).toBeCloseTo((await getBox(link)).x, 0);
+      await link.click();
+      await expect(link).toHaveAttribute("aria-current", "page");
+      const bar = await getBox(link.locator(".ui-bar"));
+      expect((await getBox(label)).x).toBeGreaterThan(bar.x + bar.width);
     },
   );
 

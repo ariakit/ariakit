@@ -83,6 +83,8 @@ export const tocLink = cv({
     "ui-selected:forced-colors:ak-frame-border-[length:max(1px,var(--border-width,1px))]",
   ],
   variants: {
+    // The bar follows the guide, so the link needs no room for an inset bar.
+    $barWidth: null,
     /**
      * Shows the current link in a heavier weight. A heavier label can wrap
      * differently and move the rows after it.
