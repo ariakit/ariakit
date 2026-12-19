@@ -1,5 +1,5 @@
 import { expect, test, beforeEach } from "vitest";
-import { page } from "vitest/browser";
+import { commands, page } from "vitest/browser";
 import { setChecked } from "#app/test-utils/browser.ts";
 import { getBox } from "#app/test-utils/browser/ariakit-ui.ts";
 import {
@@ -17,6 +17,8 @@ beforeEach(async () => {
 
 for (const band of ["content", "popout", "feature"]) {
   test(`aligns ${band} areas with the body for each sidebar state`, async () => {
+    // The areas stay aligned during a fold, while the checkboxes still move.
+    await commands.emulateMedia({ reducedMotion: "reduce" });
     await page.getByRole("combobox", { name: "Band" }).selectOptions(band);
     const body = page.getByRole("group", { name: "Body band" });
     for (const [start, end] of [

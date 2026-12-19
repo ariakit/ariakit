@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import type { Locator } from "vitest/browser";
-import { setChecked } from "#app/test-utils/browser.ts";
+import { examples, setChecked } from "#app/test-utils/browser.ts";
 import { getBox, getCoveredWidth } from "#app/test-utils/browser/ariakit-ui.ts";
 
 // https://github.com/ariakit/ariakit/pull/7536#discussion_r4023270769
@@ -172,115 +172,120 @@ for (const [slotSize, size] of [
 }
 
 for (const dir of ["ltr", "rtl"] as const) {
-  test(`keeps section rows and an end bar on the nav's end edge in ${dir}`, async () => {
-    const nav = page.getByRole("navigation", {
-      name: `End bar across sections (${dir})`,
-    });
-    const bar = nav.getByCss(".ui-bar:visible");
-    const overview = nav.getByRole("link", { name: "Overview" });
-    const styling = nav.getByRole("button", { name: "Styling" });
-    const themes = nav.getByRole("link", { name: "Themes" });
-    const tokens = nav.getByRole("link", { name: "Tokens" });
-    const components = nav.getByRole("button", { name: "Components" });
-    const buttonLink = nav.getByRole("link", { name: "Button" });
-    const padded = nav.getByRole("button", { name: "Padded" });
-    const alpha = nav.getByRole("link", { name: "Alpha" });
-    // The start and end edges of a box in the nav's direction. The bar's start
-    // edge is the one that faces the row it follows.
-    const start = (locator: Locator) => {
-      const box = getBox(locator);
-      return dir === "rtl" ? box.x + box.width : box.x;
-    };
-    const end = (locator: Locator) => {
-      const box = getBox(locator);
-      return dir === "rtl" ? box.x : box.x + box.width;
-    };
-    nav.element().scrollIntoView({ block: "nearest", inline: "nearest" });
-    // A row in a section ends where its button and a top-level link end, with a
-    // guide and without one.
-    await expect.poll(() => end(styling) - end(overview)).toBeCloseTo(0, 0);
-    for (const row of [themes, buttonLink]) {
-      await expect.poll(() => end(row) - end(overview)).toBeCloseTo(0, 0);
-    }
-    // The bar starts on the end edge of the current row, so it keeps one line
-    // as the current row moves from the top level into the sections.
-    await overview.click();
-    await expect.poll(() => start(bar) - end(overview)).toBeCloseTo(0, 0);
-    const line = start(bar);
-    for (const row of [themes, buttonLink]) {
-      await row.click();
-      await expect.poll(() => start(bar)).toBeCloseTo(line, 0);
-      // Boxes ignore clipping, so check that the section doesn't hide the bar
-      // outside its rows.
-      await expect.element(bar).toBeInViewport({ ratio: 1 });
-    }
-    // A body the caller pads insets its rows' end edge, and the bar with it, by
-    // that padding: $p={3} is three spacing steps, 12px at the sandbox's 16px
-    // font. The start edge keeps the label indent, so it stays where the rows
-    // of the unpadded section without a guide start.
-    const inset = dir === "rtl" ? -12 : 12;
-    await alpha.click();
-    await expect.poll(() => end(padded) - end(alpha)).toBeCloseTo(inset, 0);
-    await expect.poll(() => line - start(bar)).toBeCloseTo(inset, 0);
-    await expect.poll(() => start(alpha) - start(buttonLink)).toBeCloseTo(0, 0);
-    // Rows keep their button's radius, in the padded body too, where the body
-    // padding is more than half the body radius.
-    // https://github.com/ariakit/ariakit/issues/8629
-    for (const [row, header] of [
-      [themes, styling],
-      [alpha, padded],
-    ] as const) {
-      const radius = getComputedStyle(header.element()).borderRadius;
+  const name = `End bar across sections (${dir})`;
+  test(
+    `keeps section rows and an end bar on the nav's end edge in ${dir}`,
+    examples(name),
+    async () => {
+      const nav = page.getByRole("navigation", { name });
+      const bar = nav.getByCss(".ui-bar:visible");
+      const overview = nav.getByRole("link", { name: "Overview" });
+      const styling = nav.getByRole("button", { name: "Styling" });
+      const themes = nav.getByRole("link", { name: "Themes" });
+      const tokens = nav.getByRole("link", { name: "Tokens" });
+      const components = nav.getByRole("button", { name: "Components" });
+      const buttonLink = nav.getByRole("link", { name: "Button" });
+      const padded = nav.getByRole("button", { name: "Padded" });
+      const alpha = nav.getByRole("link", { name: "Alpha" });
+      // The start and end edges of a box in the nav's direction. The bar's
+      // start edge is the one that faces the row it follows.
+      const start = (locator: Locator) => {
+        const box = getBox(locator);
+        return dir === "rtl" ? box.x + box.width : box.x;
+      };
+      const end = (locator: Locator) => {
+        const box = getBox(locator);
+        return dir === "rtl" ? box.x : box.x + box.width;
+      };
+      nav.element().scrollIntoView({ block: "nearest", inline: "nearest" });
+      // A row in a section ends where its button and a top-level link end, with
+      // a guide and without one.
+      await expect.poll(() => end(styling) - end(overview)).toBeCloseTo(0, 0);
+      for (const row of [themes, buttonLink]) {
+        await expect.poll(() => end(row) - end(overview)).toBeCloseTo(0, 0);
+      }
+      // The bar starts on the end edge of the current row, so it keeps one line
+      // as the current row moves from the top level into the sections.
+      await overview.click();
+      await expect.poll(() => start(bar) - end(overview)).toBeCloseTo(0, 0);
+      const line = start(bar);
+      for (const row of [themes, buttonLink]) {
+        await row.click();
+        await expect.poll(() => start(bar)).toBeCloseTo(line, 0);
+        // Boxes ignore clipping, so check that the section doesn't hide the bar
+        // outside its rows.
+        await expect.element(bar).toBeInViewport({ ratio: 1 });
+      }
+      // A body the caller pads insets its rows' end edge, and the bar with it,
+      // by that padding: $p={3} is three spacing steps, 12px at the sandbox's
+      // 16px font. The start edge keeps the label indent, so it stays where the
+      // rows of the unpadded section without a guide start.
+      const inset = dir === "rtl" ? -12 : 12;
+      await alpha.click();
+      await expect.poll(() => end(padded) - end(alpha)).toBeCloseTo(inset, 0);
+      await expect.poll(() => line - start(bar)).toBeCloseTo(inset, 0);
       await expect
-        .poll(() =>
-          getComputedStyle(row.element()).getPropertyValue("border-radius"),
-        )
-        .toBe(radius);
-    }
-    // One nav gap under a button, between its rows and after its last one. The
-    // padded body keeps that gap and pads its rows inside it.
-    const gap = Number.parseFloat(getComputedStyle(nav.element()).rowGap);
-    const below = (upper: Locator, lower: Locator) => {
-      const top = getBox(upper);
-      const bottom = getBox(lower);
-      return bottom.y - top.y - top.height;
-    };
-    expect(below(styling, themes)).toBeCloseTo(gap, 0);
-    expect(below(themes, tokens)).toBeCloseTo(gap, 0);
-    expect(below(tokens, components)).toBeCloseTo(gap, 0);
-    expect(below(padded, alpha)).toBeCloseTo(gap + 12, 0);
-    // The guide runs along the section's rows: it starts one nav gap under the
-    // button, where the first row starts, and ends with the last row, one nav
-    // gap before the next button. It is a pseudo-element of the content the
-    // button controls, so its edges come from its computed insets there.
-    const contentId = styling.element().getAttribute("aria-controls");
-    const content = nav.getByCss(`[id="${contentId}"]`);
-    const node = content.element();
-    const style = getComputedStyle(node, "::before");
-    const box = node.getBoundingClientRect();
-    const guide = {
-      top: box.top + Number.parseFloat(style.top),
-      bottom: box.bottom - Number.parseFloat(style.bottom),
-    };
-    const stylingBox = getBox(styling);
-    const tokensBox = getBox(tokens);
-    const componentsBox = getBox(components);
-    expect(guide.top - stylingBox.y - stylingBox.height).toBeCloseTo(gap, 0);
-    expect(guide.bottom - tokensBox.y - tokensBox.height).toBeCloseTo(0, 0);
-    expect(componentsBox.y - guide.bottom).toBeCloseTo(gap, 0);
-    // A section row ends on the edge where its content clips, so it draws its
-    // keyboard focus ring inside its box, where the clip cannot cut it. A
-    // top-level link keeps the ring outside its box.
-    components.element().focus();
-    await userEvent.tab();
-    await expect.element(buttonLink).toHaveFocus();
-    await expect.element(buttonLink).toHaveStyle("outline-width: 2px");
-    await expect.element(buttonLink).toHaveStyle("outline-offset: -2px");
-    await expect.element(overview).toHaveStyle("outline-offset: 1px");
-    // A padded body still leaves its rows on the content's start edge, so its
-    // rows keep the inset too.
-    await expect.element(alpha).toHaveStyle("outline-offset: -2px");
-  });
+        .poll(() => start(alpha) - start(buttonLink))
+        .toBeCloseTo(0, 0);
+      // Rows keep their button's radius, in the padded body too, where the body
+      // padding is more than half the body radius.
+      // https://github.com/ariakit/ariakit/issues/8629
+      for (const [row, header] of [
+        [themes, styling],
+        [alpha, padded],
+      ] as const) {
+        const radius = getComputedStyle(header.element()).borderRadius;
+        await expect
+          .poll(() =>
+            getComputedStyle(row.element()).getPropertyValue("border-radius"),
+          )
+          .toBe(radius);
+      }
+      // One nav gap under a button, between its rows and after its last one.
+      // The padded body keeps that gap and pads its rows inside it.
+      const gap = Number.parseFloat(getComputedStyle(nav.element()).rowGap);
+      const below = (upper: Locator, lower: Locator) => {
+        const top = getBox(upper);
+        const bottom = getBox(lower);
+        return bottom.y - top.y - top.height;
+      };
+      expect(below(styling, themes)).toBeCloseTo(gap, 0);
+      expect(below(themes, tokens)).toBeCloseTo(gap, 0);
+      expect(below(tokens, components)).toBeCloseTo(gap, 0);
+      expect(below(padded, alpha)).toBeCloseTo(gap + 12, 0);
+      // The guide runs along the section's rows: it starts one nav gap under
+      // the button, where the first row starts, and ends with the last row, one
+      // nav gap before the next button. It is a pseudo-element of the content
+      // the button controls, so its edges come from its computed insets there.
+      const contentId = styling.element().getAttribute("aria-controls");
+      const content = nav.getByCss(`[id="${contentId}"]`);
+      const node = content.element();
+      const style = getComputedStyle(node, "::before");
+      const box = node.getBoundingClientRect();
+      const guide = {
+        top: box.top + Number.parseFloat(style.top),
+        bottom: box.bottom - Number.parseFloat(style.bottom),
+      };
+      const stylingBox = getBox(styling);
+      const tokensBox = getBox(tokens);
+      const componentsBox = getBox(components);
+      expect(guide.top - stylingBox.y - stylingBox.height).toBeCloseTo(gap, 0);
+      expect(guide.bottom - tokensBox.y - tokensBox.height).toBeCloseTo(0, 0);
+      expect(componentsBox.y - guide.bottom).toBeCloseTo(gap, 0);
+      // A section row ends on the edge where its content clips, so it draws its
+      // keyboard focus ring inside its box, where the clip cannot cut it. A
+      // top-level link keeps the ring outside its box.
+      components.element().focus();
+      await userEvent.tab();
+      await expect.element(buttonLink).toHaveFocus();
+      await expect.element(buttonLink).toHaveStyle("outline-width: 2px");
+      await expect.element(buttonLink).toHaveStyle("outline-offset: -2px");
+      await expect.element(overview).toHaveStyle("outline-offset: 1px");
+      // A padded body still leaves its rows on the content's start edge, so its
+      // rows keep the inset too.
+      await expect.element(alpha).toHaveStyle("outline-offset: -2px");
+    },
+  );
 }
 
 for (const dir of ["ltr", "rtl"]) {

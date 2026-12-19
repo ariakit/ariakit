@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 import { page, userEvent, commands } from "vitest/browser";
 import type { Locator } from "vitest/browser";
-import { addStyle, setChecked } from "#app/test-utils/browser.ts";
+import { addStyle, examples, setChecked } from "#app/test-utils/browser.ts";
 import {
   getBox,
   expectMedia,
@@ -266,69 +266,73 @@ test("opens the current page's navigation group across an unrelated provider", a
 });
 
 // https://github.com/ariakit/ariakit/issues/7537
-test("follows only the current link when idle links carry an empty or false aria-current", async () => {
-  const nav = page.getByRole("navigation", {
-    name: "Empty, false, and unknown current values",
-  });
-  // Every link renders a bar, and only the current one shows it.
-  const bar = nav.getByCss(".ui-bar:visible");
-  const overview = nav.getByRole("link", { name: "Overview" });
-  const themes = nav.getByRole("link", { name: "Themes" });
-  const tokens = nav.getByRole("link", { name: "Tokens" });
-  const changelog = nav.getByRole("link", { name: "Changelog" });
-  const styling = nav.getByRole("button", { name: "Styling" });
-  const barEdges = () => {
-    const box = getBox(bar);
-    return {
-      middle: box.y + box.height / 2,
-      start: box.x,
-      center: box.x + box.width / 2,
+test(
+  "follows only the current link when idle links carry an empty or false aria-current",
+  examples("Empty, false, and unknown current values"),
+  async () => {
+    const nav = page.getByRole("navigation", {
+      name: "Empty, false, and unknown current values",
+    });
+    // Every link renders a bar, and only the current one shows it.
+    const bar = nav.getByCss(".ui-bar:visible");
+    const overview = nav.getByRole("link", { name: "Overview" });
+    const themes = nav.getByRole("link", { name: "Themes" });
+    const tokens = nav.getByRole("link", { name: "Tokens" });
+    const changelog = nav.getByRole("link", { name: "Changelog" });
+    const styling = nav.getByRole("button", { name: "Styling" });
+    const barEdges = () => {
+      const box = getBox(bar);
+      return {
+        middle: box.y + box.height / 2,
+        start: box.x,
+        center: box.x + box.width / 2,
+      };
     };
-  };
-  nav.element().scrollIntoView({ block: "nearest", inline: "nearest" });
-  // Idle links drop to the normal weight; the current link keeps the heavier
-  // weight of a button.
-  await expect.element(overview).toHaveAttribute("aria-current", "active");
-  await expect.element(themes).toHaveAttribute("aria-current", "");
-  await expect.element(tokens).toHaveAttribute("aria-current", "false");
-  await expect.element(changelog).toHaveAttribute("aria-current", "false");
-  await expect.element(overview).not.toHaveStyle("font-weight: 400");
-  for (const link of [themes, tokens, changelog]) {
-    await expect.element(link).toHaveStyle("font-weight: 400");
-  }
-  // No row of the section is current, and Changelog is not current either, so
-  // the bar marks Overview. The edge bar starts on the navigation edge, in the
-  // default padding before the row.
-  const overviewBox = getBox(overview);
-  const navBox = getBox(nav);
-  await expect
-    .poll(() => barEdges().middle)
-    .toBeCloseTo(overviewBox.y + overviewBox.height / 2, 0);
-  await expect.poll(() => barEdges().start).toBeCloseTo(navBox.x, 0);
-  expect(overviewBox.x - navBox.x).toBeGreaterThan(0);
-  // The token on Themes counts as current, so the bar moves onto the guide
-  // line, which runs down the center of the section's icon.
-  await themes.click();
-  await expect.element(themes).toHaveAttribute("aria-current", "active");
-  await expect.element(themes).not.toHaveStyle("font-weight: 400");
-  for (const link of [overview, tokens, changelog]) {
-    await expect.element(link).toHaveStyle("font-weight: 400");
-  }
-  const themesBox = getBox(themes);
-  const iconBox = getBox(styling.getByCss(".ui-slot-frame-slot").first());
-  await expect
-    .poll(() => barEdges().middle)
-    .toBeCloseTo(themesBox.y + themesBox.height / 2, 0);
-  await expect
-    .poll(() => barEdges().center)
-    .toBeCloseTo(iconBox.x + iconBox.width / 2, 0);
-  // The closed section hides the current row with its bar, and neither the
-  // empty value on Overview nor the false one on Changelog counts, so no bar
-  // shows.
-  await styling.click();
-  await expect.element(styling).toHaveAttribute("aria-expanded", "false");
-  await expect.element(bar).toHaveLength(0);
-});
+    nav.element().scrollIntoView({ block: "nearest", inline: "nearest" });
+    // Idle links drop to the normal weight; the current link keeps the heavier
+    // weight of a button.
+    await expect.element(overview).toHaveAttribute("aria-current", "active");
+    await expect.element(themes).toHaveAttribute("aria-current", "");
+    await expect.element(tokens).toHaveAttribute("aria-current", "false");
+    await expect.element(changelog).toHaveAttribute("aria-current", "false");
+    await expect.element(overview).not.toHaveStyle("font-weight: 400");
+    for (const link of [themes, tokens, changelog]) {
+      await expect.element(link).toHaveStyle("font-weight: 400");
+    }
+    // No row of the section is current, and Changelog is not current either, so
+    // the bar marks Overview. The edge bar starts on the navigation edge, in
+    // the default padding before the row.
+    const overviewBox = getBox(overview);
+    const navBox = getBox(nav);
+    await expect
+      .poll(() => barEdges().middle)
+      .toBeCloseTo(overviewBox.y + overviewBox.height / 2, 0);
+    await expect.poll(() => barEdges().start).toBeCloseTo(navBox.x, 0);
+    expect(overviewBox.x - navBox.x).toBeGreaterThan(0);
+    // The token on Themes counts as current, so the bar moves onto the guide
+    // line, which runs down the center of the section's icon.
+    await themes.click();
+    await expect.element(themes).toHaveAttribute("aria-current", "active");
+    await expect.element(themes).not.toHaveStyle("font-weight: 400");
+    for (const link of [overview, tokens, changelog]) {
+      await expect.element(link).toHaveStyle("font-weight: 400");
+    }
+    const themesBox = getBox(themes);
+    const iconBox = getBox(styling.getByCss(".ui-slot-frame-slot").first());
+    await expect
+      .poll(() => barEdges().middle)
+      .toBeCloseTo(themesBox.y + themesBox.height / 2, 0);
+    await expect
+      .poll(() => barEdges().center)
+      .toBeCloseTo(iconBox.x + iconBox.width / 2, 0);
+    // The closed section hides the current row with its bar, and neither the
+    // empty value on Overview nor the false one on Changelog counts, so no bar
+    // shows.
+    await styling.click();
+    await expect.element(styling).toHaveAttribute("aria-expanded", "false");
+    await expect.element(bar).toHaveLength(0);
+  },
+);
 
 test("moves the bar to the new current link when idle links carry an empty aria-current", async () => {
   // The travel time is a custom property. A long one keeps the bar on its way

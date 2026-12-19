@@ -90,7 +90,11 @@ test("search and select", async () => {
 
 test("search and select, then search again", async () => {
   await input.click();
+  await expect
+    .element(page.getByRole("combobox", { name: "Search languages" }))
+    .toHaveFocus();
   await userEvent.keyboard("ru");
+  await expectActiveDescendant(russian);
   await userEvent.keyboard("{Enter}");
   await expect
     .element(page.getByRole("combobox", { name: "Language" }))
@@ -107,11 +111,13 @@ test("search and select, then search again", async () => {
   await expect.element(russian).toHaveAttribute("aria-selected", "true");
   await userEvent.keyboard("{Backspace}{Backspace}{Backspace}");
   await expect.element(input).toHaveValue("");
+  // Filtering runs in a transition. Let the list reset before pressing
+  // Backspace again on the empty input.
+  const english = page.getByRole("option", { name: "English" });
+  await expectActiveDescendant(english);
   await userEvent.keyboard("{Backspace}");
-  await expectActiveDescendant(page.getByRole("option", { name: "English" }));
-  await expect
-    .element(page.getByRole("option", { name: "English" }))
-    .toHaveAttribute("data-active-item");
+  await expectActiveDescendant(english);
+  await expect.element(english).toHaveAttribute("data-active-item");
   await expect.element(russian).toHaveAttribute("aria-selected", "true");
 });
 

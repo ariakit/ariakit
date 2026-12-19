@@ -35,17 +35,14 @@ test("selected tab is restored only after the animation ends", async () => {
       timeout: 2000,
     })
     .not.toBeInTheDocument();
+  // The first press reopens the popover. Its tabs mount in a deferred render.
   await userEvent.keyboard("{ArrowDown}");
+  const components = page.getByRole("tab", { name: "Components 16" });
+  await expect.element(components).toHaveAttribute("aria-selected", "true");
   await userEvent.keyboard("{ArrowDown}");
-  await expectActiveDescendant(
-    page.getByRole("tab", { name: "Components 16" }),
-  );
-  await expect
-    .element(page.getByRole("tab", { name: "Components 16" }))
-    .toHaveAttribute("data-active-item");
-  await expect
-    .element(page.getByRole("tab", { name: "Components 16" }))
-    .toHaveAttribute("aria-selected", "true");
+  await expectActiveDescendant(components);
+  await expect.element(components).toHaveAttribute("data-active-item");
+  await expect.element(components).toHaveAttribute("aria-selected", "true");
   await expect
     .element(page.getByRole("tabpanel", { name: "Components 16" }))
     .toBeVisible();

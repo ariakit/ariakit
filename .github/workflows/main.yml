@@ -97,9 +97,8 @@ jobs:
           - name: React 18
             os: ubuntu-latest
             engine: chromium
-            # React 18 runs in a temporary workspace. Save its failure
-            # screenshots in the checkout with the other test artifacts.
-            test: pnpm test-react18 --attachmentsDir="$GITHUB_WORKSPACE/test-results/vitest"
+            # Vite can only save screenshots inside the React 18 workspace.
+            test: TMPDIR="$RUNNER_TEMP" pnpm test-react18
 
     steps:
       - name: Checkout repository
@@ -125,7 +124,10 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: vitest-${{ matrix.name }}
-          path: test-results/vitest
+          path: >-
+            ${{ matrix.name == 'React 18'
+                && format('{0}/ariakit-react18/*/workspace/test-results/vitest', runner.temp)
+                || 'test-results/vitest' }}
           retention-days: 7
 
   website:
