@@ -210,41 +210,45 @@ test(
   },
 );
 
-test("centers the label of an unchecked chip in the space of its check", async () => {
-  const group = page.getByRole("group", { name: "Centered tags" });
-  // A checked chip has its text after the check, so it is off center.
-  const design = group.getByRole("checkbox", { name: "Design" });
-  await expect.element(design).toBeChecked();
-  const offset = Number(getTextOffCenter(design));
-  expect(offset).toBeGreaterThan(5);
+test(
+  "centers the label of an unchecked chip in the space of its check",
+  examples("Centered filter chips"),
+  async () => {
+    const group = page.getByRole("group", { name: "Centered tags" });
+    // A checked chip has its text after the check, so it is off center.
+    const design = group.getByRole("checkbox", { name: "Design" });
+    await expect.element(design).toBeChecked();
+    const offset = Number(getTextOffCenter(design));
+    expect(offset).toBeGreaterThan(5);
 
-  // The checks of Marketing and Sales are at the end. A floating badge follows
-  // the check of Sales.
-  for (const name of ["Docs", "Engineering", "Marketing", /^Sales/]) {
-    const checkbox = group.getByRole("checkbox", { name });
-    await expect.element(checkbox).not.toBeChecked();
-    expect(getTextOffCenter(checkbox)).toBeCloseTo(0, 1);
-  }
+    // The checks of Marketing and Sales are at the end. A floating badge
+    // follows the check of Sales.
+    for (const name of ["Docs", "Engineering", "Marketing", /^Sales/]) {
+      const checkbox = group.getByRole("checkbox", { name });
+      await expect.element(checkbox).not.toBeChecked();
+      expect(getTextOffCenter(checkbox)).toBeCloseTo(0, 1);
+    }
 
-  // The label slides back next to the check, and no chip moves or changes its
-  // size in any frame.
-  const docs = group.getByRole("checkbox", { name: "Docs" });
-  const on = await toggleAndGetCardBoxes(docs);
-  expect(on.frames).toBeGreaterThan(1);
-  expect(on.boxes).toBe(1);
-  expect(getTextOffCenter(docs)).toBeCloseTo(offset, 1);
-  const off = await toggleAndGetCardBoxes(docs);
-  expect(off.frames).toBeGreaterThan(1);
-  expect(off.boxes).toBe(1);
-  expect(getTextOffCenter(docs)).toBeCloseTo(0, 1);
+    // The label slides back next to the check, and no chip moves or changes its
+    // size in any frame.
+    const docs = group.getByRole("checkbox", { name: "Docs" });
+    const on = await toggleAndGetCardBoxes(docs);
+    expect(on.frames).toBeGreaterThan(1);
+    expect(on.boxes).toBe(1);
+    expect(getTextOffCenter(docs)).toBeCloseTo(offset, 1);
+    const off = await toggleAndGetCardBoxes(docs);
+    expect(off.frames).toBeGreaterThan(1);
+    expect(off.boxes).toBe(1);
+    expect(getTextOffCenter(docs)).toBeCloseTo(0, 1);
 
-  // A check at the end moves the text to the other side.
-  for (const name of ["Marketing", /^Sales/]) {
-    const checkbox = group.getByRole("checkbox", { name });
-    expect((await toggleAndGetCardBoxes(checkbox)).boxes).toBe(1);
-    expect(getTextOffCenter(checkbox)).toBeCloseTo(-offset, 1);
-  }
-});
+    // A check at the end moves the text to the other side.
+    for (const name of ["Marketing", /^Sales/]) {
+      const checkbox = group.getByRole("checkbox", { name });
+      expect((await toggleAndGetCardBoxes(checkbox)).boxes).toBe(1);
+      expect(getTextOffCenter(checkbox)).toBeCloseTo(-offset, 1);
+    }
+  },
+);
 
 test("centers the label of an unchecked chip right to left", async () => {
   const group = page.getByRole("group", { name: "Centered tags" });
