@@ -49,7 +49,8 @@
   initial-value: 0s;
 }
 
-/* TruncatedText reads the names of these two keyframes when they end. */
+/* TruncatedText reads the names of these two keyframes when they end. Each name
+   ends with the data-marquee value that plays it. */
 @keyframes ui-truncated-text-move {
   from {
     translate: calc(var(--truncated-text-direction) * var(--truncated-text-from) * 1px);

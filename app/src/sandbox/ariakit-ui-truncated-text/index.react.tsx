@@ -23,6 +23,7 @@ import {
   useLayoutEffect,
   useState,
 } from "react";
+import { flushSync } from "react-dom";
 
 const SHORT_NAME = "Roadmap";
 const LONG_NAME = "Roadmap for the second half of the year";
@@ -264,6 +265,36 @@ function AnimatedMarquee() {
   );
 }
 
+// Once the text moves, it goes back and forth. The element around it opens and
+// closes the tooltip before the text itself gets the event.
+function RepeatedMarquee() {
+  const [open, setOpen] = useState(false);
+  return (
+    <div
+      onAnimationEndCapture={(event) => {
+        if (event.animationName === "ui-truncated-text-move") {
+          flushSync(() => setOpen(false));
+        }
+        if (event.animationName === "ui-truncated-text-return") {
+          flushSync(() => setOpen(true));
+        }
+      }}
+    >
+      <Tooltip
+        text="Regional pricing for the autumn catalog"
+        open={open}
+        setOpen={setOpen}
+      >
+        <Button className="w-40 justify-start">
+          <TruncatedText $fade marquee render={<ButtonLabel />}>
+            Regional pricing for the autumn catalog
+          </TruncatedText>
+        </Button>
+      </Tooltip>
+    </div>
+  );
+}
+
 // The button sits in a slot, as in a web component, and an element around the
 // slot in the shadow root sets the direction.
 function SlottedMarquee() {
@@ -340,6 +371,7 @@ export default function Example() {
         <AnimatedMarquee />
       </div>
       <div className="flex flex-col items-start gap-8">
+        <RepeatedMarquee />
         <SlottedMarquee />
       </div>
     </div>

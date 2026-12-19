@@ -175,11 +175,15 @@ export function settleMarquee(element: HTMLElement, wrapper: HTMLElement) {
   const onAnimationEnd = (event: AnimationEvent) => {
     // The text can have animations of its own.
     if (event.target !== wrapper) return;
-    if (event.animationName === "ui-truncated-text-return") {
+    const state = element.getAttribute("data-marquee");
+    // A listener on an element around the text gets the event first, and can
+    // start the other animation before this one. That one goes on.
+    if (event.animationName !== `ui-truncated-text-${state}`) return;
+    if (state === "return") {
       // At rest, an ellipsis can cut the text off again.
       cancelMarquee(element);
     }
-    if (event.animationName === "ui-truncated-text-move") {
+    if (state === "move") {
       // The browser starts the animations again when the element moves in the
       // document. They then start where the text is, at its end.
       const { style } = element;

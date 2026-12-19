@@ -1,5 +1,5 @@
 import type { Locator } from "@playwright/test";
-import { getHiddenText } from "#app/test-utils/marquee.ts";
+import { getHiddenText, recordHiddenText } from "#app/test-utils/marquee.ts";
 import { withFramework } from "#app/test-utils/preview.ts";
 import { hoverPastShowTimeout } from "#app/test-utils/tooltip.ts";
 
@@ -9,6 +9,7 @@ const SHIPPING_NAME = "Shipping labels for the spring orders";
 const AGENDA_NAME = "Agenda of the weekly design review";
 const FILE_PATH = "projects/website/src/components/navigation-menu.tsx";
 const MIGRATION_NAME = "Migration status: 128 of 512 records copied";
+const PRICING_NAME = "Regional pricing for the autumn catalog";
 const CHECKLIST_NAME = "Onboarding checklist for new suppliers";
 // "Notes from the quarterly planning meeting of the team", in Arabic.
 const RTL_NAME = "ملاحظات اجتماع التخطيط الفصلي للفريق";
@@ -395,6 +396,41 @@ withFramework(import.meta.dirname, async ({ query, test }) => {
     await test.expect
       .poll(async () => Math.abs((await getHiddenText(text)).end))
       .toBeLessThan(1);
+  });
+
+  test("goes back and forth when the tooltip closes and opens as each animation of the text ends", async ({
+    page,
+    q,
+  }) => {
+    const button = q.button(PRICING_NAME);
+    const text = query(button).text(PRICING_NAME);
+    const distance = (await getHiddenText(text)).end;
+    test.expect(distance).toBeGreaterThan(40);
+    // Ariakit resets hover intent on scroll, so the anchor must be in view
+    // before the pointer moves over it.
+    await button.scrollIntoViewIfNeeded();
+    await button.hover();
+    // The second half of the move takes about a second, which is the time
+    // between two polls by default.
+    await test.expect
+      .poll(async () => (await getHiddenText(text)).start, { intervals: [100] })
+      .toBeGreaterThan(distance / 2);
+    // The rest of the move, the 200 milliseconds that the text takes to go
+    // back, and a part of the next move, at 75 pixels per second.
+    const duration = (distance / 2 / 75) * 1000 + 200 + 800;
+    const frames = await recordHiddenText(page, [text], duration);
+    const starts = frames.map((frame) => frame.texts[0]?.start ?? 0);
+    const atEnd = starts.findIndex((start) => start > distance - 1);
+    test.expect(atEnd).toBeGreaterThanOrEqual(0);
+    const back = starts.slice(atEnd);
+    const atStart = back.findIndex((start) => start < 10);
+    test.expect(atStart).toBeGreaterThan(0);
+    // The text goes back from its end and doesn't jump to its start.
+    const between = back
+      .slice(0, atStart)
+      .filter((start) => start < distance - 10);
+    test.expect(between.length).toBeGreaterThan(0);
+    test.expect(back.at(-1)).toBeGreaterThan(20);
   });
 
   test("fades the text while it moves beside an animation and a transition of the label", async ({
