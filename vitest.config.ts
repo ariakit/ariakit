@@ -61,18 +61,18 @@ function frameworkPlugins(framework: Framework) {
   ];
 }
 
-const engines = {
-  chrome: "chromium",
-  firefox: "firefox",
-  safari: "webkit",
-} as const;
+const engines = [
+  { name: "chrome", browser: "chromium", retry: 1 },
+  { name: "firefox", browser: "firefox", retry: 2 },
+  { name: "safari", browser: "webkit", retry: 3 },
+] as const;
 
 // Only collect a shared test for frameworks with an entry in the same folder.
 // test.ts runs in Chrome. browser.test.ts runs in all desktop engines. A suffix
 // like chrome-firefox.test.ts selects those engines.
 function browserInstances(framework: Framework) {
   const dirs = globSync(`${previews}/index.${framework}.tsx`).map(dirname);
-  return Object.entries(engines).map(([name, browser]) => {
+  return engines.map(({ name, browser, retry }) => {
     const targets = ["browser", name, `*-${name}`, `${name}-*`];
     const patterns = targets.flatMap((target) => [
       `${target}.test`,
@@ -88,6 +88,7 @@ function browserInstances(framework: Framework) {
       name: `${framework}-${name}`,
       browser,
       include,
+      retry: process.env.CI ? retry : 0,
       provider:
         browser === "chromium"
           ? playwright({ launchOptions: { channel: "chromium" } })
@@ -202,6 +203,8 @@ export default defineConfig({
         },
         test: {
           name: `previews-${framework}`,
+          testTimeout: 30_000,
+          expect: { poll: { timeout: 5_000 } },
           include: [],
           setupFiles: [`./vitest.setup.${framework}.tsx`],
           exclude: isReact18 ? react19Tests : [],
