@@ -655,7 +655,10 @@ export function NavLinkBar(props: NavLinkBarProps) {
 }
 
 export interface NavLinkProps
-  extends ak.RoleProps<"a">, Omit<VariantProps<typeof navLink>, "$barWidth"> {
+  extends
+    ak.RoleProps<"a">,
+    // The inset bar's `$width` overrides the `$barWidth` inherited from `Nav`.
+    Omit<VariantProps<typeof navLink>, "$barWidth"> {
   /**
    * Current page URL, compared with `href` to set `aria-current="page"` and
    * open ancestor disclosures. Matches the origin and path, ignoring trailing

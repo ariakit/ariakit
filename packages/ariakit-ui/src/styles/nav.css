@@ -17,6 +17,18 @@
    The style component in nav.ariakit.react.tsx also needs carousel.css, which
    holds the CSS of a style recipe that it imports. Import that file too. */
 
+@custom-variant ui-nav-vertical {
+  @container style(--nav-layout: vertical) {
+    @slot;
+  }
+}
+
+@custom-variant ui-nav-horizontal {
+  @container style(--nav-layout: horizontal) {
+    @slot;
+  }
+}
+
 /* Resolve row padding at the nav root to align labels with different fonts. */
 @property --nav-py {
   syntax: "<length>";
@@ -597,7 +609,7 @@
   justify-content: flex-start;
   text-wrap: wrap;
 
-  @container style(--nav-layout: vertical) {
+  @variant ui-nav-vertical {
     &:has(> .ui-nav-link-bar--offset-inset:not(.ui-nav-link-bar--side-end)) {
       /* Match the space above and below the text, even beside a leading icon. */
       --nav-bar-inset: max(--spacing(1), var(--py));
@@ -698,7 +710,7 @@
     }
   }
 
-  @container style(--nav-layout: horizontal) {
+  @variant ui-nav-horizontal {
     inset-inline-start: var(--bar-inset);
     inset-inline-end: var(--bar-inset);
     height: var(--bar);
@@ -719,7 +731,7 @@
     }
   }
 
-  @container style(--nav-layout: vertical) {
+  @variant ui-nav-vertical {
     inset-inline-start: calc(var(--nav-bar-guide, calc(-1 * (var(--bar-offset) + var(--bar)))) - var(--control-border, 0px));
     inset-inline-end: auto;
     width: var(--bar);
