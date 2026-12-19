@@ -12,12 +12,8 @@ export default function Example() {
   const tags = ak.useStoreState(form, (state) => state.values.tags);
   const [pendingRemoval, setPendingRemoval] = useState<PendingRemoval>();
 
-  const confirmRemoval = ({ index, tag }: PendingRemoval) => {
-    // TODO: Remove this check when the issue is fixed.
-    // https://github.com/ariakit/ariakit/issues/8903
-    if (form.getValue<string[]>(form.names.tags)[index] === tag) {
-      form.removeValue(form.names.tags, index);
-    }
+  const confirmRemoval = ({ index }: PendingRemoval) => {
+    form.removeValue(form.names.tags, index);
     setPendingRemoval(undefined);
   };
 
