@@ -212,6 +212,26 @@ function MarqueeWithFadeToggle() {
   );
 }
 
+const FILE_PATH = "projects/website/src/components/navigation-menu.tsx";
+
+// The direction cuts off the start of the path, so the file name shows. It
+// comes from CSS, not from the dir attribute, as the path isn't right-to-left
+// text.
+function FilePathMarquee() {
+  return (
+    <Tooltip text={FILE_PATH}>
+      <Button className="w-40 justify-start">
+        <TruncatedText
+          marquee
+          render={<ButtonLabel className="[direction:rtl]" />}
+        >
+          {FILE_PATH}
+        </TruncatedText>
+      </Button>
+    </Tooltip>
+  );
+}
+
 export default function Example() {
   return (
     // The marquee column is shorter than the first one, so it doesn't move the
@@ -250,6 +270,7 @@ export default function Example() {
         <MarqueeWithoutFade />
         <MarqueeWithFadeAtRest />
         <MarqueeWithFadeToggle />
+        <FilePathMarquee />
       </div>
     </div>
   );

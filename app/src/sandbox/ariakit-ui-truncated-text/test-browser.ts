@@ -7,6 +7,7 @@ const ARCHIVED_NAME = "Archived project files from last year";
 const CONTRACTS_NAME = "Signed contracts waiting for approval";
 const SHIPPING_NAME = "Shipping labels for the spring orders";
 const AGENDA_NAME = "Agenda of the weekly design review";
+const FILE_PATH = "projects/website/src/components/navigation-menu.tsx";
 // "Notes from the quarterly planning meeting of the team", in Arabic.
 const RTL_NAME = "ملاحظات اجتماع التخطيط الفصلي للفريق";
 // A fade mask whose first opaque stop is at the start of the element.
@@ -174,5 +175,29 @@ withFramework(import.meta.dirname, async ({ query, test }) => {
     await test.expect
       .poll(async () => (await getHiddenText(text)).start)
       .toBeCloseTo(0, 0);
+  });
+
+  test("moves a path that a CSS direction cuts off at its start", async ({
+    page,
+    q,
+  }) => {
+    const button = q.button(FILE_PATH);
+    const text = query(button).text(FILE_PATH);
+    // The end of the line is on the left, where it hides the start of the path.
+    const atRest = await getHiddenText(text);
+    test.expect(atRest.end).toBeGreaterThan(0);
+    // Ariakit resets hover intent on scroll, so the anchor must be in view
+    // before the pointer moves over it.
+    await button.scrollIntoViewIfNeeded();
+    await button.hover();
+    await test.expect
+      .poll(async () => Math.abs((await getHiddenText(text)).end), {
+        timeout: 10_000,
+      })
+      .toBeLessThan(1);
+    await page.mouse.move(0, 0);
+    await test.expect
+      .poll(async () => (await getHiddenText(text)).start)
+      .toBeCloseTo(atRest.start, 0);
   });
 });

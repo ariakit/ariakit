@@ -43,6 +43,66 @@ function getFadeMask(text: Locator) {
   });
 }
 
+/** The fades of a line and the parts of its text that it hides, in pixels. */
+interface FadeFrame {
+  mask: string;
+  /** The full width of a fade. */
+  size: number;
+  start: number;
+  end: number;
+}
+
+/**
+ * Records the fades of the lines around the texts on each frame. Returns a
+ * function that stops the recording and resolves to its frames.
+ */
+async function recordFades(text: Locator) {
+  const recording = await text.evaluateHandle((element) => {
+    const recording = { frames: [] as FadeFrame[], running: true };
+    const record = () => {
+      const line = element.parentElement;
+      if (!line || !recording.running) return;
+      const style = getComputedStyle(line);
+      const lineRect = line.getBoundingClientRect();
+      const textRect = element.getBoundingClientRect();
+      recording.frames.push({
+        mask: style.maskImage,
+        size: Number.parseFloat(style.fontSize) * 2,
+        start: lineRect.left - textRect.left,
+        end: textRect.right - lineRect.right,
+      });
+      requestAnimationFrame(record);
+    };
+    requestAnimationFrame(record);
+    return recording;
+  });
+  return () =>
+    recording.evaluate((recording) => {
+      recording.running = false;
+      return recording.frames;
+    });
+}
+
+/**
+ * Whether each fade is as wide as the part of the text that its end of the line
+ * hides, up to its full width.
+ */
+function fadesHiddenParts({ mask, size, start, end }: FadeFrame) {
+  const stops = mask.match(
+    /rgb\(0, 0, 0\) ([-\d.e]+)px, rgb\(0, 0, 0\) (?:100%|calc\(100% ([-+]) ([-\d.e]+)px\))/,
+  );
+  if (!stops) return false;
+  const isWidth = (fade: number, hidden: number) => {
+    const width = Math.min(size, Math.max(0, hidden));
+    // The marquee moves the text by a distance in whole pixels.
+    return Math.abs(fade - width) < 1.5;
+  };
+  const [, startFade, endSign, endFade = 0] = stops;
+  // A browser can write a width close to 0 with the other sign.
+  const endWidth = Number(endFade) * (endSign === "+" ? -1 : 1);
+  return isWidth(Number(startFade), start) && isWidth(endWidth, end);
+}
+
 /** Whether the text at `index` shows its end on every frame from `time`. */
 function staysAtEnd(frames: HiddenTextFrame[], index: number, time: number) {
   return frames
@@ -97,6 +157,45 @@ withFramework(import.meta.dirname, async ({ query, test }) => {
     await q.heading("Up next").hover();
     await test.expect.poll(() => getMoved(title)).toBeCloseTo(0, 0);
     await test.expect.poll(() => getMoved(artist)).toBeCloseTo(0, 0);
+  });
+
+  test("fades only as much as the title and the artist hide on each frame, also when the pointer leaves and comes back", async ({
+    q,
+  }) => {
+    const queue = query(q.region("Up next"));
+    const title = queue.text(LONG_TITLE);
+    const button = q.button(new RegExp(`^${LONG_TITLE}`));
+    // Ariakit resets hover intent on scroll, so the anchor must be in view
+    // before the pointer moves over it.
+    await button.scrollIntoViewIfNeeded();
+    const stopTitle = await recordFades(title);
+    const stopArtist = await recordFades(queue.text(LONG_ARTIST));
+    const waitForEnd = () =>
+      test.expect
+        .poll(async () => Math.abs((await getHiddenText(title)).end), {
+          timeout: 10_000,
+        })
+        .toBeLessThan(1);
+    await button.hover();
+    await waitForEnd();
+    const atEnd = await getMoved(title);
+    await q.heading("Up next").hover();
+    await test.expect.poll(() => getMoved(title)).toBeLessThan(atEnd - 1);
+    await button.hover();
+    await waitForEnd();
+    const titleFrames = await stopTitle();
+    const artistFrames = await stopArtist();
+    // The title is long enough for both of its fades to have their full width.
+    test
+      .expect(
+        titleFrames.some(
+          ({ size, start, end }) => start > size * 2 && end > size * 2,
+        ),
+      )
+      .toBe(true);
+    const isWrong = (frame: FadeFrame) => !fadesHiddenParts(frame);
+    test.expect(titleFrames.filter(isWrong)).toEqual([]);
+    test.expect(artistFrames.filter(isWrong)).toEqual([]);
   });
 
   test("moves the title to its end, not past it, when the pointer comes back while it goes back", async ({

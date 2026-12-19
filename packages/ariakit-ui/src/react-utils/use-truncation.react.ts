@@ -5,6 +5,7 @@ import {
   canPlayMarquee,
   cancelMarquee,
   playMarquee,
+  settleMarquee,
   stopMarquee,
 } from "../utils/marquee.ts";
 
@@ -138,16 +139,16 @@ export interface UseTruncationOptions {
    * Measures the element also outside a `TruncationContext`, and returns how
    * far the text goes past the end of the line in `overflow`, such as for
    * styles that apply only while the text is cut off and follow the part that
-   * is cut off. While `marquee` moves the text, those styles can read how far
-   * it has moved from `--truncated-text-offset` on the element.
+   * is cut off.
    */
   measure?: boolean;
   /**
    * An inline element in the element that holds all its text. In a
    * `TruncationContext` that moves its text, such as the anchor of a tooltip
    * that would show, it moves the text toward its start so that its end shows.
-   * Text that hides a line, such as with a line clamp, doesn't move, and
-   * nothing moves with reduced motion.
+   * The CSS of the truncated text style recipe moves it. Text that hides a
+   * line, such as with a line clamp, doesn't move, and nothing moves with
+   * reduced motion.
    */
   marquee?: HTMLElement | null;
 }
@@ -185,13 +186,16 @@ export function useTruncation(
 
     const update = () => {
       if (!element.getClientRects().length) {
+        // The browser drops the animations, and would start them again when the
+        // element shows.
+        cancelMarquee(element);
         setTruncationState(REST);
         setTruncation?.(id, null);
         return;
       }
       const overflow = getOverflow(element);
       // The marquee shows the end of a line, so it can't show a hidden line.
-      // With reduced motion, or without Web Animations to move the text, a
+      // With reduced motion, or in a browser that can't move the text, a
       // tooltip around the text shows it instead.
       const moves =
         !!marquee &&
@@ -241,7 +245,10 @@ export function useTruncation(
   }, [element, marquee, setTruncation, id, measure]);
 
   const moving = !!context?.moving && truncation.distance > 0;
-  const speed = context?.speed ?? 0;
+  // The text goes back in the same way whatever they are, so a change of them
+  // doesn't start the return again.
+  const distance = moving ? truncation.distance : 0;
+  const speed = moving ? context.speed : 0;
 
   useSafeLayoutEffect(() => {
     if (!element) return;
@@ -250,21 +257,26 @@ export function useTruncation(
       playMarquee({
         element,
         wrapper: marquee,
-        distance: truncation.distance,
+        distance,
         speed,
-        trackOffset: measure,
       });
     } else if (getReducedMotionQuery(element)?.matches) {
-      cancelMarquee(element, marquee);
+      cancelMarquee(element);
     } else {
-      stopMarquee(element, marquee, measure);
+      stopMarquee(element, marquee);
     }
-  }, [element, marquee, moving, truncation.distance, speed, measure]);
+    // A fade that comes while the text moves starts its animations then, so the
+    // text starts again from where it is to keep them together.
+  }, [element, marquee, moving, distance, speed, measure]);
 
   useSafeLayoutEffect(() => {
     if (!element) return;
     if (!marquee) return;
-    return () => cancelMarquee(element, marquee);
+    const removeListener = settleMarquee(element, marquee);
+    return () => {
+      removeListener();
+      cancelMarquee(element);
+    };
   }, [element, marquee]);
 
   return truncation;

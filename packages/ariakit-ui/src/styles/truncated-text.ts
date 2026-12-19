@@ -6,6 +6,7 @@ import { cv } from "clava";
  * `truncate` or a `$truncate` variant.
  */
 export const truncatedText = cv({
+  class: "ui-truncated-text",
   variants: {
     /**
      * Fades the text out at the end of the line instead of an ellipsis, only
@@ -19,4 +20,12 @@ export const truncatedText = cv({
      */
     $fade: "ui-truncated-text--fade",
   },
+});
+
+/**
+ * The text that a `TruncatedText` marquee moves, inside the element that cuts
+ * it off.
+ */
+export const truncatedTextMarquee = cv({
+  class: "ui-truncated-text-marquee",
 });

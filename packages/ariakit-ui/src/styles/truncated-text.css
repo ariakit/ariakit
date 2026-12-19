@@ -4,37 +4,143 @@
    @import "./ui.css";
    @import "./truncated-text.css"; */
 
-/* How far the marquee of TruncatedText has moved the text toward its start. It
-   is registered, so the fade follows the text while the marquee animates it.
-   The marquee animates it only with the fade, since it restyles the element on
-   each frame. TruncatedText also sets --truncated-text-overflow, how far the
-   text goes past the end of the line at rest, which stays unregistered so the
-   fade can tell when it isn't set. */
-@property --truncated-text-offset {
-  syntax: "<length>";
+/* TruncatedText sets these properties on the element that cuts the text off:
+
+   --truncated-text-overflow: how far the text goes past the end of the line at
+   rest. It is set only with a fade.
+   --truncated-text-direction: 1 when the text moves to the right, as in
+   right-to-left text, and -1 when it moves to the left.
+   --truncated-text-from: how far the text is from its start when it starts to
+   move or to go back.
+   --truncated-text-distance: how far the text is from its start at its end.
+   --truncated-text-speed: how fast the text moves, in pixels per second.
+
+   The last three are plain numbers of pixels, because older browsers can't
+   divide lengths to get the time of a move.
+
+   It sets data-marquee to "move" while the text moves to its end and stays
+   there, and to "return" while the text goes back to its start. */
+
+/* How much of the first and of the last part of a move is done, from 0 to 1.
+   The fades change only in these parts. They are registered, so they can
+   animate, and they are plain numbers, because Firefox doesn't animate a custom
+   property between values that use variables. */
+@property --truncated-text-start-progress {
+  syntax: "<number>";
   inherits: false;
-  initial-value: 0px;
+  initial-value: 0;
 }
 
-@utility ui-truncated-text--fade {
-  /* About two letters wide, so it follows the text size. */
-  --truncated-text-fade-size: 2em;
-  /* Each end fades only as far as the text goes past it, so the end fade
-     shrinks to nothing as the text comes to fit, or as the marquee brings the
-     end in. At rest, nothing is hidden at the start. */
-  --truncated-text-fade-start: min(var(--truncated-text-fade-size), var(--truncated-text-offset));
-  --truncated-text-fade-end: min(var(--truncated-text-fade-size), calc(var(--truncated-text-overflow, var(--truncated-text-fade-size)) - var(--truncated-text-offset)));
+@property --truncated-text-end-progress {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 0;
+}
 
-  /* TruncatedText sets the attribute only while the element cuts the text off.
-     Otherwise, the fade would hide the end of text that fits. The attribute
-     adds specificity, so the clip replaces the ellipsis of truncate on the
-     same element. */
-  &[data-truncated] {
+@keyframes ui-truncated-text-start-progress {
+  to {
+    --truncated-text-start-progress: 1;
+  }
+}
+
+@keyframes ui-truncated-text-end-progress {
+  to {
+    --truncated-text-end-progress: 1;
+  }
+}
+
+/* TruncatedText reads the names of these two keyframes when they end. */
+@keyframes ui-truncated-text-move {
+  from {
+    translate: calc(var(--truncated-text-direction) * var(--truncated-text-from) * 1px);
+  }
+  to {
+    translate: calc(var(--truncated-text-direction) * var(--truncated-text-distance) * 1px);
+  }
+}
+
+@keyframes ui-truncated-text-return {
+  from {
+    translate: calc(var(--truncated-text-direction) * var(--truncated-text-from) * 1px);
+  }
+  to {
+    translate: 0px;
+  }
+}
+
+@utility ui-truncated-text {
+  &[data-marquee] {
+    /* The time that the text takes to move by a pixel. */
+    --truncated-text-pixel-time: calc(1s / var(--truncated-text-speed));
+    /* How many pixels the text has left to move. */
+    --truncated-text-left: calc(var(--truncated-text-distance) - var(--truncated-text-from));
+    /* An ellipsis would hide the whole inline block that moves. */
     text-overflow: clip;
-    mask-image: linear-gradient(var(--truncated-text-fade-direction, to right), transparent, #000 var(--truncated-text-fade-start), #000 calc(100% - var(--truncated-text-fade-end)), transparent);
+  }
 
-    &:dir(rtl) {
-      --truncated-text-fade-direction: to left;
+  &:where(.ui-truncated-text--fade) {
+    /* About two letters wide, so it follows the text size. */
+    --truncated-text-fade-size: 2em;
+    /* How much of the text each end of the line hides. */
+    --truncated-text-hidden-start: 0px;
+    --truncated-text-hidden-end: var(--truncated-text-overflow, var(--truncated-text-fade-size));
+    /* Each end fades only as far as the text goes past it, so the end fade
+       shrinks to nothing as the text comes to fit, or as the marquee brings the
+       end in. */
+    --truncated-text-fade-start: min(var(--truncated-text-fade-size), var(--truncated-text-hidden-start));
+    --truncated-text-fade-end: min(var(--truncated-text-fade-size), var(--truncated-text-hidden-end));
+
+    /* TruncatedText sets the attribute only while the element cuts the text off.
+       Otherwise, the fade would hide the end of text that fits. The attribute
+       adds specificity, so the clip replaces the ellipsis of truncate on the
+       same element. */
+    &[data-truncated] {
+      text-overflow: clip;
+      mask-image: linear-gradient(var(--truncated-text-fade-direction, to right), transparent, #000 var(--truncated-text-fade-start), #000 calc(100% - var(--truncated-text-fade-end)), transparent);
+
+      &:dir(rtl) {
+        --truncated-text-fade-direction: to left;
+      }
     }
+
+    /* A custom property restyles the element on each frame of its animation. So
+       the fades animate only while their width changes: the start fade until it
+       has its full width, and the end fade in the last part of the move. */
+    &[data-marquee="move"] {
+      /* How far the text moves while each fade changes. */
+      --truncated-text-start-part: max(0px, min(var(--truncated-text-fade-size), var(--truncated-text-distance) * 1px) - var(--truncated-text-from) * 1px);
+      --truncated-text-end-part: min(var(--truncated-text-fade-size), var(--truncated-text-left) * 1px);
+      /* The tangent of atan2() divides a length by a pixel. */
+      --truncated-text-start-time: calc(tan(atan2(var(--truncated-text-start-part), 1px)) * var(--truncated-text-pixel-time));
+      --truncated-text-end-time: calc(tan(atan2(var(--truncated-text-end-part), 1px)) * var(--truncated-text-pixel-time));
+      --truncated-text-hidden-start: calc(var(--truncated-text-from) * 1px + var(--truncated-text-start-part) * var(--truncated-text-start-progress));
+      --truncated-text-hidden-end: calc(var(--truncated-text-end-part) * (1 - var(--truncated-text-end-progress)));
+      animation:
+        ui-truncated-text-start-progress var(--truncated-text-start-time) linear forwards,
+        ui-truncated-text-end-progress var(--truncated-text-end-time) linear calc(var(--truncated-text-left) * var(--truncated-text-pixel-time) - var(--truncated-text-end-time)) forwards;
+    }
+
+    /* The same time and easing as the text, so the fades follow it. */
+    &[data-marquee="return"] {
+      --truncated-text-hidden-start: calc(var(--truncated-text-from) * (1 - var(--truncated-text-start-progress)) * 1px);
+      --truncated-text-hidden-end: calc(var(--truncated-text-overflow) - var(--truncated-text-hidden-start));
+      animation: ui-truncated-text-start-progress 200ms ease-out forwards;
+    }
+  }
+}
+
+/* At rest, the text stays inline, so an ellipsis can cut it off. */
+@utility ui-truncated-text-marquee {
+  /* A transform doesn't apply to an inline box. */
+  :where([data-marquee]) > & {
+    display: inline-block;
+  }
+
+  :where([data-marquee="move"]) > & {
+    animation: ui-truncated-text-move calc(var(--truncated-text-left) * var(--truncated-text-pixel-time)) linear forwards;
+  }
+
+  :where([data-marquee="return"]) > & {
+    animation: ui-truncated-text-return 200ms ease-out forwards;
   }
 }

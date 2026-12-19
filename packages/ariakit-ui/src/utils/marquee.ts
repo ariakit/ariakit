@@ -1,6 +1,5 @@
 import { getWindow } from "@ariakit/utils";
 
-const MARQUEE_ID = "ui-truncated-text-marquee";
 // The text moves this many pixels each second. Every text in one anchor moves
 // at one speed, so a text with less to show stops first.
 const SPEED = 75;
@@ -10,88 +9,25 @@ const MAX_TIME = 5000;
 // The shortest move with that faster speed, for a show delay close to MAX_TIME,
 // so the text doesn't jump to its end.
 const MIN_MOVE_TIME = 1000;
-// How long the text takes to go back to its start.
-const RETURN_TIME = 200;
 
-interface Move {
-  /** The offset at the start of the move, in pixels. */
-  from: number;
-  /** The offset at the end of the move, in pixels. */
-  to: number;
-  /** The speed of a move to the end, in pixels per second. */
-  speed?: number;
-  /** Whether `--truncated-text-offset` on the element follows the text. */
-  trackOffset: boolean;
-}
-
-// The moves of the marquee animations on the wrappers.
-const moves = new WeakMap<Animation, Move>();
-
-function getMarquee(element: Element) {
-  // Some environments, such as jsdom, don't implement Web Animations.
-  if (!element.getAnimations) return;
-  return element
-    .getAnimations()
-    .find((animation) => animation.id === MARQUEE_ID);
-}
-
-function startMove(element: HTMLElement, wrapper: HTMLElement, move: Move) {
-  const rtl = getWindow(element).getComputedStyle(element).direction === "rtl";
-  // The text moves toward its start, which is on the right in right-to-left
-  // text.
-  const translate = (offset: number) =>
-    `translateX(${rtl ? offset : -offset}px)`;
-  const timing: KeyframeAnimationOptions =
-    move.speed == null
-      ? { duration: RETURN_TIME, easing: "ease-out" }
-      : { duration: (Math.abs(move.to - move.from) / move.speed) * 1000 };
-  const options = { ...timing, id: MARQUEE_ID, fill: "forwards" as const };
-  // A transform doesn't apply to an inline box, so the wrapper is an inline
-  // block while it moves. At rest it stays inline, so an ellipsis can still cut
-  // its text off.
-  wrapper.style.display = "inline-block";
-  const animation = wrapper.animate(
-    [{ transform: translate(move.from) }, { transform: translate(move.to) }],
-    options,
-  );
-  // An ellipsis would hide the whole inline block.
-  const clip = { textOverflow: "clip" };
-  if (move.trackOffset) {
-    element.animate(
-      [
-        { ...clip, "--truncated-text-offset": `${move.from}px` },
-        { ...clip, "--truncated-text-offset": `${move.to}px` },
-      ],
-      options,
-    );
-  } else {
-    // An animation that runs on the element restyles it on each frame, while
-    // the compositor moves the wrapper on its own. Without a duration, the
-    // animation ends at once and only holds the clip.
-    element.animate([clip, clip], { ...options, duration: 0 });
-  }
-  moves.set(animation, move);
-  return animation;
-}
-
-// How far a marquee has moved the text in the wrapper toward its start, in
+// How far the marquee has moved the text in the wrapper toward its start, in
 // pixels.
 function getMarqueeOffset(wrapper: HTMLElement) {
-  const animation = getMarquee(wrapper);
-  if (!animation) return 0;
-  const move = moves.get(animation);
-  // The progress includes the easing of the animation.
-  const progress = animation.effect?.getComputedTiming().progress;
-  if (!move || progress == null) return 0;
-  return move.from + (move.to - move.from) * progress;
+  const { translate } = getWindow(wrapper).getComputedStyle(wrapper);
+  return Math.abs(Number.parseFloat(translate)) || 0;
 }
 
 /**
- * Whether a marquee can move the text in `wrapper` and take it back. Some
- * environments, such as jsdom, don't implement Web Animations.
+ * Whether the CSS of the truncated text style recipe can move text. It gets the
+ * time that a fade changes from its width with these functions.
  */
-export function canPlayMarquee(wrapper: HTMLElement) {
-  return !!wrapper.animate && !!wrapper.getAnimations;
+export function canPlayMarquee(element: Element) {
+  // Some environments, such as jsdom, don't implement it.
+  const win: Partial<typeof globalThis> = getWindow(element);
+  return !!win.CSS?.supports?.(
+    "animation-duration",
+    "calc(tan(atan2(1em, 1px)) * 1s)",
+  );
 }
 
 /**
@@ -117,71 +53,98 @@ export interface PlayMarqueeParams {
   distance: number;
   /** How fast the text moves, in pixels per second. */
   speed: number;
-  /**
-   * Whether `--truncated-text-offset` on the element follows the text while it
-   * moves, such as for a fade at the start of the line. It restyles the element
-   * on each frame, so set it only when a style reads the offset.
-   * @default false
-   */
-  trackOffset?: boolean;
 }
 
 /**
  * Moves the text in `wrapper` toward its start at `speed` pixels per second,
- * until it has moved by `distance` pixels. Then the text stays there. A marquee
- * that already moves the text with the same parameters keeps going, and another
- * one goes on from where the text is, or from `distance` if the text has moved
- * further.
+ * until it has moved by `distance` pixels. Then the text stays there. The text
+ * goes on from where it is, or from `distance` if it has moved further. The CSS
+ * of the truncated text style recipe owns the animations.
  */
 export function playMarquee({
   element,
   wrapper,
   distance,
   speed,
-  trackOffset = false,
 }: PlayMarqueeParams) {
-  if (!canPlayMarquee(wrapper)) return;
-  const current = getMarquee(wrapper);
-  const move = current && moves.get(current);
-  const sameMove =
-    move?.to === distance &&
-    move.speed === speed &&
-    move.trackOffset === trackOffset;
-  if (sameMove) return;
   // When the text goes past the line by less than before, such as on a wider
   // line or with new text, its end shows at once instead of after a move back.
   const from = Math.min(getMarqueeOffset(wrapper), distance);
-  cancelMarquee(element, wrapper);
-  startMove(element, wrapper, { from, to: distance, speed, trackOffset });
+  resetMarquee(element, wrapper);
+  element.style.setProperty("--truncated-text-distance", `${distance}`);
+  element.style.setProperty("--truncated-text-speed", `${speed}`);
+  startMarquee(element, "move", from);
+}
+
+/** Takes the text in `wrapper` back to its start from where it is. */
+export function stopMarquee(element: HTMLElement, wrapper: HTMLElement) {
+  const from = getMarqueeOffset(wrapper);
+  resetMarquee(element, wrapper);
+  if (!from) return;
+  startMarquee(element, "return", from);
+}
+
+/** Puts the text back at its start at once. */
+export function cancelMarquee(element: HTMLElement) {
+  // Only an attribute that changes adds a mutation, which measures the text
+  // again.
+  if (!element.hasAttribute("data-marquee")) return;
+  element.removeAttribute("data-marquee");
+  element.style.removeProperty("--truncated-text-direction");
+  element.style.removeProperty("--truncated-text-from");
+  element.style.removeProperty("--truncated-text-distance");
+  element.style.removeProperty("--truncated-text-speed");
+}
+
+function startMarquee(
+  element: HTMLElement,
+  state: "move" | "return",
+  from: number,
+) {
+  // The text moves toward its start, which is on the right in right-to-left
+  // text. CSS can't read the direction property, and :dir() matches only the
+  // direction that the HTML sets.
+  const { direction } = getWindow(element).getComputedStyle(element);
+  element.style.setProperty(
+    "--truncated-text-direction",
+    direction === "rtl" ? "1" : "-1",
+  );
+  element.style.setProperty("--truncated-text-from", `${from}`);
+  element.setAttribute("data-marquee", state);
+}
+
+// Puts the text back at its start, so that its animations start again with the
+// next state. CSS keeps an animation with the same name unless the browser
+// computes a style without it in between.
+function resetMarquee(element: HTMLElement, wrapper: HTMLElement) {
+  if (!element.hasAttribute("data-marquee")) return;
+  cancelMarquee(element);
+  for (const animated of [element, wrapper]) {
+    const style = getWindow(animated).getComputedStyle(animated);
+    style.getPropertyValue("animation-name");
+  }
 }
 
 /**
- * Takes the text in `wrapper` back to its start. `trackOffset` is the same as
- * in `playMarquee`.
+ * Settles the marquee when the text in `wrapper` gets to its end or back to its
+ * start. Returns a function that stops it.
  */
-export function stopMarquee(
-  element: HTMLElement,
-  wrapper: HTMLElement,
-  trackOffset = false,
-) {
-  const current = getMarquee(wrapper);
-  if (!current) return;
-  const move = moves.get(current);
-  // The text already goes back.
-  if (move?.to === 0 && move.trackOffset === trackOffset) return;
-  const from = getMarqueeOffset(wrapper);
-  cancelMarquee(element, wrapper);
-  if (!from) return;
-  const animation = startMove(element, wrapper, { from, to: 0, trackOffset });
-  // A marquee that starts again cancels this animation, so it doesn't finish.
-  animation.addEventListener("finish", () => cancelMarquee(element, wrapper));
-}
-
-/** Puts the text in `wrapper` back at its start at once. */
-export function cancelMarquee(element: HTMLElement, wrapper: HTMLElement) {
-  getMarquee(element)?.cancel();
-  getMarquee(wrapper)?.cancel();
-  // Only a style that changes adds a mutation, which measures the text again.
-  if (!wrapper.style.display) return;
-  wrapper.style.removeProperty("display");
+export function settleMarquee(element: HTMLElement, wrapper: HTMLElement) {
+  const onAnimationEnd = (event: AnimationEvent) => {
+    // The text can have animations of its own.
+    if (event.target !== wrapper) return;
+    if (event.animationName === "ui-truncated-text-return") {
+      // At rest, an ellipsis can cut the text off again.
+      cancelMarquee(element);
+    }
+    if (event.animationName === "ui-truncated-text-move") {
+      // The browser starts the animations again when the element moves in the
+      // document. They then start where the text is, at its end.
+      const { style } = element;
+      const distance = style.getPropertyValue("--truncated-text-distance");
+      style.setProperty("--truncated-text-from", distance);
+    }
+  };
+  wrapper.addEventListener("animationend", onAnimationEnd);
+  return () => wrapper.removeEventListener("animationend", onAnimationEnd);
 }
