@@ -48,16 +48,17 @@ test("suggestions reset after selecting a tag", async () => {
     .element(page.getByRole("combobox", { name: "Invitees" }))
     .toHaveFocus();
   await userEvent.keyboard("dan");
+  await expect
+    .element(page.getByRole("option", { name: /Daniel Green / }))
+    .toHaveAttribute("data-active-item");
   await userEvent.keyboard("{Enter}");
   await expect.poll(tags).toEqual(["Abigail Patterson", "Daniel Green"]);
   await userEvent.keyboard("{ArrowDown}");
+  const abigail = page.getByRole("option", { name: /Abigail Patterson / });
+  await expect.element(abigail).toBeVisible();
   await userEvent.keyboard("{ArrowDown}");
-  await expect
-    .element(page.getByRole("option", { name: /Abigail Patterson / }))
-    .toHaveAttribute("data-active-item");
-  await expect
-    .element(page.getByRole("option", { name: /Abigail Patterson / }))
-    .toHaveAttribute("aria-selected", "true");
+  await expect.element(abigail).toHaveAttribute("data-active-item");
+  await expect.element(abigail).toHaveAttribute("aria-selected", "true");
 });
 
 test("deselecting a tag should not highlight the input text if it is not the first combobox item", async () => {
