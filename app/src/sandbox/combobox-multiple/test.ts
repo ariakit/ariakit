@@ -54,6 +54,10 @@ test("check/uncheck item after filtering", async () => {
     .toHaveAttribute("aria-selected", "false");
   await expect.element(input).toHaveValue("");
   await userEvent.keyboard("ap");
+  // The input can update before the filtered options render.
+  await expect
+    .element(page.getByRole("option").last())
+    .toHaveAccessibleName("Pineapple");
   await userEvent.keyboard("{ArrowUp}");
   await userEvent.keyboard("{Enter}");
   await expect
