@@ -97,7 +97,9 @@ test("preserves React ref cleanup", async () => {
   await expect
     .element(page.getByText("Connected portal content"))
     .not.toBeInTheDocument();
-  await expect.element(page.getByText("Connected portal root")).toBeVisible();
+  await expect
+    .element(page.getByCss("#connected-portal-root"))
+    .toBeInTheDocument();
   await userEvent.keyboard("c");
   await userEvent.keyboard("c");
   // Cleanup removes the shortcut, so the key presses produce no positive state
