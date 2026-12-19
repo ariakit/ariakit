@@ -8,16 +8,17 @@ const CONTRACTS_NAME = "Signed contracts waiting for approval";
 const SHIPPING_NAME = "Shipping labels for the spring orders";
 const AGENDA_NAME = "Agenda of the weekly design review";
 const FILE_PATH = "projects/website/src/components/navigation-menu.tsx";
+const MIGRATION_NAME = "Migration status: 128 of 512 records copied";
 // "Notes from the quarterly planning meeting of the team", in Arabic.
 const RTL_NAME = "ملاحظات اجتماع التخطيط الفصلي للفريق";
 // A fade mask whose first opaque stop is at the start of the element.
 const START_WITHOUT_FADE = /rgb\(0, 0, 0\) 0px/;
 
 /**
- * Watches the label around the text, and returns a function that resolves to
- * the first frame where the label has a fade mask, and how far the text has
- * moved on it. The text takes only 200 milliseconds to go back, so the page
- * itself reads the frame.
+ * Watches the line around the text, and returns a function that resolves to the
+ * first frame where the line has a fade mask, and how far the text has moved on
+ * it. The text takes only 200 milliseconds to go back, so the page itself reads
+ * the frame.
  */
 async function watchFirstFade(text: Locator) {
   const recording = await text.evaluateHandle((element) => {
@@ -39,6 +40,33 @@ async function watchFirstFade(text: Locator) {
     return { promise };
   });
   return () => recording.evaluate(({ promise }) => promise);
+}
+
+/**
+ * How wide the fades at both sides of a line with this mask are, in pixels.
+ */
+function parseFades(mask: string) {
+  const stops = mask.match(
+    /^linear-gradient\((.+?), .*?rgb\(0, 0, 0\) ([-\d.e]+)px, rgb\(0, 0, 0\) (?:100%|calc\(100% - ([-\d.e]+)px\))/,
+  );
+  if (!stops) return null;
+  const [, angle, start, end = 0] = stops;
+  // The gradient runs from the start of the text to its end.
+  const startsRight = angle === "-90deg" || angle === "to left";
+  const left = Number(startsRight ? end : start);
+  const right = Number(startsRight ? start : end);
+  return { left, right };
+}
+
+/**
+ * How wide the fades at both sides of the line around the text are, in pixels.
+ */
+async function getFades(text: Locator) {
+  const mask = await text.evaluate((element) => {
+    const line = element.parentElement;
+    return line ? getComputedStyle(line).maskImage : "none";
+  });
+  return parseFades(mask);
 }
 
 withFramework(import.meta.dirname, async ({ query, test }) => {
@@ -90,8 +118,7 @@ withFramework(import.meta.dirname, async ({ query, test }) => {
   }) => {
     const button = q.button(CONTRACTS_NAME);
     const text = query(button).text(CONTRACTS_NAME);
-    // The text moves in a span, and the label around it cuts it off.
-    const label = text.locator("xpath=..");
+    const label = button.locator(".ui-button-label");
     const atRest = await getHiddenText(text);
     test.expect(atRest.end).toBeGreaterThan(0);
     await test.expect(label).toHaveCSS("text-overflow", "ellipsis");
@@ -118,8 +145,8 @@ withFramework(import.meta.dirname, async ({ query, test }) => {
   }) => {
     const button = q.button(SHIPPING_NAME);
     const text = query(button).text(SHIPPING_NAME);
-    // The text moves in a span, and the label around it fades it.
-    const label = text.locator("xpath=..");
+    // The text moves in a span, and the line around it fades it.
+    const line = text.locator("xpath=..");
     // Ariakit resets hover intent on scroll, so the anchor must be in view
     // before the pointer moves over it.
     await button.scrollIntoViewIfNeeded();
@@ -127,14 +154,14 @@ withFramework(import.meta.dirname, async ({ query, test }) => {
     await test.expect
       .poll(async () => Math.abs((await getHiddenText(text)).end))
       .toBeLessThan(1);
-    await test.expect(label).toHaveCSS("mask-image", "none");
+    await test.expect(line).toHaveCSS("mask-image", "none");
     const getFirstFade = await watchFirstFade(text);
     await page.mouse.move(0, 0);
     const frame = await getFirstFade();
     test.expect(frame.moved).toBeGreaterThan(0);
     test.expect(frame.mask).not.toMatch(START_WITHOUT_FADE);
     // At its start, the text hides nothing there, so only its end fades.
-    await test.expect(label).toHaveCSS("mask-image", START_WITHOUT_FADE);
+    await test.expect(line).toHaveCSS("mask-image", START_WITHOUT_FADE);
     test.expect((await getHiddenText(text)).start).toBeCloseTo(0, 0);
   });
 
@@ -186,6 +213,9 @@ withFramework(import.meta.dirname, async ({ query, test }) => {
     // The end of the line is on the left, where it hides the start of the path.
     const atRest = await getHiddenText(text);
     test.expect(atRest.end).toBeGreaterThan(0);
+    const fadesAtRest = await getFades(text);
+    test.expect(fadesAtRest?.left).toBeGreaterThan(0);
+    test.expect(fadesAtRest?.right).toBe(0);
     // Ariakit resets hover intent on scroll, so the anchor must be in view
     // before the pointer moves over it.
     await button.scrollIntoViewIfNeeded();
@@ -195,6 +225,9 @@ withFramework(import.meta.dirname, async ({ query, test }) => {
         timeout: 10_000,
       })
       .toBeLessThan(1);
+    const fadesAtEnd = await getFades(text);
+    test.expect(fadesAtEnd?.left).toBeCloseTo(0, 0);
+    test.expect(fadesAtEnd?.right).toBeGreaterThan(0);
     await page.mouse.move(0, 0);
     await test.expect
       .poll(async () => (await getHiddenText(text)).start)
@@ -239,5 +272,171 @@ withFramework(import.meta.dirname, async ({ query, test }) => {
     await test.expect
       .poll(async () => (await getHiddenText(text)).start)
       .toBeCloseTo(0, 0);
+  });
+
+  test("fades the side that hides text after the direction of the text changes", async ({
+    q,
+  }) => {
+    const pathButton = q.button(FILE_PATH);
+    const path = query(pathButton).text(FILE_PATH);
+    await test.expect.poll(() => getFades(path)).toMatchObject({ right: 0 });
+    // The direction comes from a class of the label.
+    await pathButton.locator(".ui-button-label").evaluate((label) => {
+      label.classList.remove("[direction:rtl]");
+    });
+    await test.expect.poll(() => getFades(path)).toMatchObject({ left: 0 });
+    const button = q.button(RTL_NAME);
+    const text = query(button).text(RTL_NAME);
+    await test.expect.poll(() => getFades(text)).toMatchObject({ right: 0 });
+    // The direction comes from an element around the button.
+    await button.locator("xpath=ancestor::*[@dir][1]").evaluate((element) => {
+      element.setAttribute("dir", "ltr");
+    });
+    await test.expect.poll(() => getFades(text)).toMatchObject({ left: 0 });
+  });
+
+  test("fades the text while it moves beside an animation and a transition of the label", async ({
+    q,
+  }) => {
+    const button = q.button(MIGRATION_NAME);
+    const text = query(button).text(MIGRATION_NAME);
+    const label = button.locator(".ui-button-label");
+    // The fades also animate the label, but not with CSS.
+    const getLabelAnimations = () =>
+      label.evaluate((element) =>
+        element
+          .getAnimations()
+          .filter((animation) => animation instanceof CSSAnimation)
+          .map((animation) => animation.animationName),
+      );
+    test.expect(await getLabelAnimations()).toEqual(["pulse"]);
+    // Ariakit resets hover intent on scroll, so the anchor must be in view
+    // before the pointer moves over it.
+    await button.scrollIntoViewIfNeeded();
+    // The fade is right at the end of the move anyway, so the page itself reads
+    // it on a frame where the text moves.
+    const recording = await text.evaluateHandle((element) => {
+      const promise = new Promise<{ mask: string; moved: number }>(
+        (resolve) => {
+          const record = () => {
+            const line = element.parentElement;
+            if (!line) return;
+            const lineLeft = line.getBoundingClientRect().left;
+            const moved = lineLeft - element.getBoundingClientRect().left;
+            if (moved < 10) {
+              requestAnimationFrame(record);
+              return;
+            }
+            resolve({ mask: getComputedStyle(line).maskImage, moved });
+          };
+          requestAnimationFrame(record);
+        },
+      );
+      // An object keeps evaluateHandle from waiting for the promise.
+      return { promise };
+    });
+    await button.hover();
+    const frame = await recording.evaluate(({ promise }) => promise);
+    test.expect(frame.mask).not.toMatch(START_WITHOUT_FADE);
+    test.expect(await getLabelAnimations()).toEqual(["pulse"]);
+  });
+
+  test("keeps the fades with the text when the label moves in the document", async ({
+    q,
+  }) => {
+    const button = q.button(RTL_NAME);
+    const text = query(button).text(RTL_NAME);
+    // Ariakit resets hover intent on scroll, so the anchor must be in view
+    // before the pointer moves over it.
+    await button.scrollIntoViewIfNeeded();
+    // The text stays at its end once it gets there, so the page itself moves
+    // the label while the text moves.
+    const recording = await text.evaluateHandle((element) => {
+      const nextFrame = () =>
+        new Promise((resolve) => requestAnimationFrame(resolve));
+      const getMoved = (label: Element) =>
+        element.getBoundingClientRect().right -
+        label.getBoundingClientRect().right;
+      const record = async () => {
+        const label = element.parentElement;
+        if (!label) throw new Error("The text has no label");
+        // The start fade then has its full width.
+        while (getMoved(label) < 40) {
+          await nextFrame();
+        }
+        // The browser starts the text again when its label is inserted again.
+        label.parentElement?.insertBefore(label, label.nextSibling);
+        // No state tracks the fades, so cross the frames that start them again.
+        for (let i = 0; i < 6; i++) {
+          await nextFrame();
+        }
+        const mask = getComputedStyle(label).maskImage;
+        const fade = mask.match(/rgb\(0, 0, 0\) ([-\d.e]+)px/)?.[1];
+        return { moved: getMoved(label), fade: Number(fade) };
+      };
+      // An object keeps evaluateHandle from waiting for the promise.
+      return { promise: record() };
+    });
+    await button.hover();
+    const frame = await recording.evaluate(({ promise }) => promise);
+    test.expect(frame.moved).toBeGreaterThan(0);
+    test.expect(frame.moved).toBeLessThan(25);
+    // The text and the fades can start again a frame or two apart.
+    test.expect(Math.abs(frame.fade - frame.moved)).toBeLessThan(4);
+  });
+
+  test("fades the end of the text again after the label leaves the document while the text moves", async ({
+    q,
+  }) => {
+    const button = q.button(FILE_PATH);
+    const text = query(button).text(FILE_PATH);
+    const fadesAtRest = await getFades(text);
+    if (!fadesAtRest) throw new Error("The text has no fades");
+    test.expect(fadesAtRest.left).toBeGreaterThan(0);
+    // Ariakit resets hover intent on scroll, so the anchor must be in view
+    // before the pointer moves over it.
+    await button.scrollIntoViewIfNeeded();
+    // The text stays at its end once it gets there, so the page itself takes
+    // the label out of the document while the text moves.
+    const recording = await text.evaluateHandle((element) => {
+      const nextFrame = () =>
+        new Promise((resolve) => requestAnimationFrame(resolve));
+      const record = async () => {
+        const label = element.parentElement;
+        const parent = label?.parentElement;
+        if (!label || !parent) throw new Error("The text has no label");
+        // The end of the line is on the left.
+        const getHiddenEnd = () =>
+          label.getBoundingClientRect().left -
+          element.getBoundingClientRect().left;
+        const atRest = getHiddenEnd();
+        while (atRest - getHiddenEnd() < 60) {
+          await nextFrame();
+        }
+        const next = label.nextSibling;
+        label.remove();
+        // The marquee stops once the label has no layout boxes.
+        while (label.hasAttribute("data-marquee")) {
+          await nextFrame();
+        }
+        parent.insertBefore(label, next);
+        // The text moves again from its start. The first move would be at its
+        // end by now, so its fades would hide nothing there.
+        while (getHiddenEnd() > 60) {
+          await nextFrame();
+        }
+        const mask = getComputedStyle(label).maskImage;
+        return { hiddenEnd: getHiddenEnd(), mask };
+      };
+      // An object keeps evaluateHandle from waiting for the promise.
+      return { promise: record() };
+    });
+    await button.hover();
+    const frame = await recording.evaluate(({ promise }) => promise);
+    test.expect(frame.hiddenEnd).toBeGreaterThan(0);
+    // The fade is never wider than the part of the text that it hides.
+    const fade = Math.min(fadesAtRest.left, frame.hiddenEnd);
+    const fades = parseFades(frame.mask);
+    test.expect(Math.abs((fades?.left ?? 0) - fade)).toBeLessThan(4);
   });
 });

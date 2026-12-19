@@ -134,6 +134,63 @@ function getReducedMotionQuery(element: HTMLElement) {
   return win.matchMedia?.("(prefers-reduced-motion: reduce)");
 }
 
+// Sets the direction that the fades and the marquee follow: 1 when the text
+// moves to the right, as in right-to-left text, and -1 when it moves to the
+// left. CSS can't read the direction property, and :dir() matches only the
+// direction that the HTML sets.
+function setTextDirection(element: HTMLElement) {
+  const { direction } = getWindow(element).getComputedStyle(element);
+  const value = direction === "rtl" ? "1" : "-1";
+  const property = "--truncated-text-direction";
+  // Only a style that changes adds a mutation, which measures the text again.
+  if (element.style.getPropertyValue(property) === value) return;
+  element.style.setProperty(property, value);
+}
+
+interface DirectionObserver {
+  observer: MutationObserver;
+  callbacks: Set<() => void>;
+}
+
+const directionObservers = new WeakMap<Document, DirectionObserver>();
+
+/**
+ * Calls `callback` when a `dir` attribute changes in the document of `element`,
+ * such as on an element around it. The callbacks of a document share one
+ * observer, because the browser checks each observer of a document for every
+ * attribute that changes in it. Returns a function that stops it.
+ */
+function observeDirection(element: HTMLElement, callback: () => void) {
+  // Some environments, such as jsdom and happy-dom, don't implement it.
+  const win: Partial<typeof globalThis> = getWindow(element);
+  if (!win.MutationObserver) return;
+  const doc = getDocument(element);
+  let entry = directionObservers.get(doc);
+  if (!entry) {
+    const callbacks = new Set<() => void>();
+    const observer = new win.MutationObserver(() => {
+      for (const callback of callbacks) {
+        callback();
+      }
+    });
+    observer.observe(doc, {
+      attributes: true,
+      attributeFilter: ["dir"],
+      subtree: true,
+    });
+    entry = { observer, callbacks };
+    directionObservers.set(doc, entry);
+  }
+  const { observer, callbacks } = entry;
+  callbacks.add(callback);
+  return () => {
+    callbacks.delete(callback);
+    if (callbacks.size) return;
+    observer.disconnect();
+    directionObservers.delete(doc);
+  };
+}
+
 export interface UseTruncationOptions {
   /**
    * Measures the element also outside a `TruncationContext`, and returns how
@@ -183,6 +240,8 @@ export function useTruncation(
     const win: Partial<typeof globalThis> = getWindow(element);
     const doc: Partial<Document> = getDocument(element);
     const reducedMotion = marquee ? getReducedMotionQuery(element) : undefined;
+    // Only a fade and a marquee follow the direction of the text.
+    const hasDirection = measure || !!marquee;
 
     const update = () => {
       if (!element.getClientRects().length) {
@@ -197,6 +256,9 @@ export function useTruncation(
       // on.
       if (reducedMotion?.matches) {
         cancelMarquee(element);
+      }
+      if (hasDirection) {
+        setTextDirection(element);
       }
       const overflow = getOverflow(element);
       // The marquee shows the end of a line, so it can't show a hidden line.
@@ -237,11 +299,16 @@ export function useTruncation(
       childList: true,
       subtree: true,
     });
+    const stopDirection = hasDirection && observeDirection(element, update);
     doc.fonts?.addEventListener("loadingdone", update);
     reducedMotion?.addEventListener("change", update);
     return () => {
       resizeObserver?.disconnect();
       mutationObserver?.disconnect();
+      if (stopDirection) {
+        stopDirection();
+      }
+      element.style.removeProperty("--truncated-text-direction");
       doc.fonts?.removeEventListener("loadingdone", update);
       reducedMotion?.removeEventListener("change", update);
       setTruncationState(REST);

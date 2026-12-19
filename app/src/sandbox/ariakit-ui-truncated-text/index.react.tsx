@@ -160,13 +160,17 @@ function RightToLeftMarquee() {
   );
 }
 
-// Without $fade, the text has an ellipsis at rest. The ellipsis goes away while
-// the text moves.
+// Without $fade, the text has an ellipsis at rest, here also from an inline
+// style. The ellipsis goes away while the text moves.
 function MarqueeWithoutFade() {
   return (
     <Tooltip text="Signed contracts waiting for approval">
       <Button className="w-40 justify-start">
-        <TruncatedText marquee render={<ButtonLabel />}>
+        <TruncatedText
+          marquee
+          style={{ textOverflow: "ellipsis" }}
+          render={<ButtonLabel />}
+        >
           Signed contracts waiting for approval
         </TruncatedText>
       </Button>
@@ -222,10 +226,32 @@ function FilePathMarquee() {
     <Tooltip text={FILE_PATH}>
       <Button className="w-40 justify-start">
         <TruncatedText
+          $fade
           marquee
           render={<ButtonLabel className="[direction:rtl]" />}
         >
           {FILE_PATH}
+        </TruncatedText>
+      </Button>
+    </Tooltip>
+  );
+}
+
+// The label has a transition and an animation of its own, and the animation
+// runs beside the fades. It is important, so it would replace a CSS animation
+// that the fades set on the label.
+function AnimatedMarquee() {
+  return (
+    <Tooltip text="Migration status: 128 of 512 records copied">
+      <Button className="w-40 justify-start">
+        <TruncatedText
+          $fade
+          marquee
+          render={
+            <ButtonLabel className="animate-pulse! transition-all duration-150" />
+          }
+        >
+          Migration status: 128 of 512 records copied
         </TruncatedText>
       </Button>
     </Tooltip>
@@ -271,6 +297,7 @@ export default function Example() {
         <MarqueeWithFadeAtRest />
         <MarqueeWithFadeToggle />
         <FilePathMarquee />
+        <AnimatedMarquee />
       </div>
     </div>
   );

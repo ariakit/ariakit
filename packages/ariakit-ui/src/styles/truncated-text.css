@@ -22,9 +22,9 @@
    there, and to "return" while the text goes back to its start. */
 
 /* How much of the first and of the last part of a move is done, from 0 to 1.
-   The fades change only in these parts. They are registered, so they can
-   animate, and they are plain numbers, because Firefox doesn't animate a custom
-   property between values that use variables. */
+   The fades change only in these parts. TruncatedText animates them with Web
+   Animations, which run beside an animation that the element already has. A CSS
+   animation on the element would replace it, or be replaced by it. */
 @property --truncated-text-start-progress {
   syntax: "<number>";
   inherits: false;
@@ -37,16 +37,18 @@
   initial-value: 0;
 }
 
-@keyframes ui-truncated-text-start-progress {
-  to {
-    --truncated-text-start-progress: 1;
-  }
+/* How long each part takes. They are registered, so TruncatedText can read them
+   in seconds. Without a fade, they are 0. */
+@property --truncated-text-start-time {
+  syntax: "<time>";
+  inherits: false;
+  initial-value: 0s;
 }
 
-@keyframes ui-truncated-text-end-progress {
-  to {
-    --truncated-text-end-progress: 1;
-  }
+@property --truncated-text-end-time {
+  syntax: "<time>";
+  inherits: false;
+  initial-value: 0s;
 }
 
 /* TruncatedText reads the names of these two keyframes when they end. */
@@ -74,8 +76,9 @@
     --truncated-text-pixel-time: calc(1s / var(--truncated-text-speed));
     /* How many pixels the text has left to move. */
     --truncated-text-left: calc(var(--truncated-text-distance) - var(--truncated-text-from));
-    /* An ellipsis would hide the whole inline block that moves. */
-    text-overflow: clip;
+    /* An ellipsis would hide the whole inline block that moves. The element can
+       also get its ellipsis from an inline style. */
+    text-overflow: clip !important;
   }
 
   &:where(.ui-truncated-text--fade) {
@@ -96,11 +99,8 @@
        same element. */
     &[data-truncated] {
       text-overflow: clip;
-      mask-image: linear-gradient(var(--truncated-text-fade-direction, to right), transparent, #000 var(--truncated-text-fade-start), #000 calc(100% - var(--truncated-text-fade-end)), transparent);
-
-      &:dir(rtl) {
-        --truncated-text-fade-direction: to left;
-      }
+      /* From the start of the text to its end. */
+      mask-image: linear-gradient(calc(var(--truncated-text-direction, -1) * -90deg), transparent, #000 var(--truncated-text-fade-start), #000 calc(100% - var(--truncated-text-fade-end)), transparent);
     }
 
     /* A custom property restyles the element on each frame of its animation. So
@@ -110,21 +110,14 @@
       /* How far the text moves while each fade changes. */
       --truncated-text-start-part: max(0px, min(var(--truncated-text-fade-size), var(--truncated-text-distance) * 1px) - var(--truncated-text-from) * 1px);
       --truncated-text-end-part: min(var(--truncated-text-fade-size), var(--truncated-text-left) * 1px);
-      /* The tangent of atan2() divides a length by a pixel. */
-      --truncated-text-start-time: calc(tan(atan2(var(--truncated-text-start-part), 1px)) * var(--truncated-text-pixel-time));
-      --truncated-text-end-time: calc(tan(atan2(var(--truncated-text-end-part), 1px)) * var(--truncated-text-pixel-time));
       --truncated-text-hidden-start: calc(var(--truncated-text-from) * 1px + var(--truncated-text-start-part) * var(--truncated-text-start-progress));
       --truncated-text-hidden-end: calc(var(--truncated-text-end-part) * (1 - var(--truncated-text-end-progress)));
-      animation:
-        ui-truncated-text-start-progress var(--truncated-text-start-time) linear forwards,
-        ui-truncated-text-end-progress var(--truncated-text-end-time) linear calc(var(--truncated-text-left) * var(--truncated-text-pixel-time) - var(--truncated-text-end-time)) forwards;
     }
 
     /* The same time and easing as the text, so the fades follow it. */
     &[data-marquee="return"] {
       --truncated-text-hidden-start: calc(var(--truncated-text-from) * (1 - var(--truncated-text-start-progress)) * 1px);
       --truncated-text-hidden-end: calc(var(--truncated-text-overflow) - var(--truncated-text-hidden-start));
-      animation: ui-truncated-text-start-progress 200ms ease-out forwards;
     }
   }
 }
@@ -134,6 +127,9 @@
   /* A transform doesn't apply to an inline box. */
   :where([data-marquee]) > & {
     display: inline-block;
+    /* A transition would apply to the times of the fades too. They are here, not
+       on the element, because the element can have a transition of its own. */
+    transition: none;
   }
 
   :where([data-marquee="move"]) > & {
@@ -142,5 +138,15 @@
 
   :where([data-marquee="return"]) > & {
     animation: ui-truncated-text-return 200ms ease-out forwards;
+  }
+
+  :where(.ui-truncated-text--fade[data-marquee="move"]) > & {
+    /* The tangent of atan2() divides a length by a pixel. */
+    --truncated-text-start-time: calc(tan(atan2(var(--truncated-text-start-part), 1px)) * var(--truncated-text-pixel-time));
+    --truncated-text-end-time: calc(tan(atan2(var(--truncated-text-end-part), 1px)) * var(--truncated-text-pixel-time));
+  }
+
+  :where(.ui-truncated-text--fade[data-marquee="return"]) > & {
+    --truncated-text-start-time: 200ms;
   }
 }

@@ -13,6 +13,13 @@ withFramework(import.meta.dirname, async ({ query, test }) => {
   }) => {
     const button = q.button(CONTRACTS_NAME);
     const text = query(button).text(CONTRACTS_NAME);
+    // Another label has an animation that never ends and restyles on frames
+    // that have nothing to do with this text.
+    await page.evaluate(() => {
+      for (const animation of document.getAnimations()) {
+        animation.cancel();
+      }
+    });
     // Ariakit resets hover intent on scroll, so the anchor must be in view
     // before the pointer moves over it.
     await button.scrollIntoViewIfNeeded();
@@ -20,15 +27,17 @@ withFramework(import.meta.dirname, async ({ query, test }) => {
     await test.expect
       .poll(async () => (await getHiddenText(text)).start)
       .toBeGreaterThan(0);
-    // Measuring the text restyles it, so the trace waits for the animations.
+    // Measuring the text restyles it, so the trace waits for its animations.
     const count = await totalStyleRecalculation(page, () =>
-      page.evaluate(async () => {
-        const animations = document.getAnimations();
+      text.evaluate(async (element) => {
+        const animations = element.getAnimations();
         await Promise.all(animations.map((animation) => animation.finished));
       }),
     );
     test.expect(Math.abs((await getHiddenText(text)).end)).toBeLessThan(1);
-    // The rest of the move takes more than a second, which is many more frames.
-    test.expect(count).toBeLessThan(10);
+    // The start and the end of the move restyle about 10 elements. A restyle on
+    // each frame updates many more, as the rest of the move takes over a
+    // second.
+    test.expect(count).toBeLessThan(20);
   });
 });

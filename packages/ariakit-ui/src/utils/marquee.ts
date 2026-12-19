@@ -17,6 +17,52 @@ function getMarqueeOffset(wrapper: HTMLElement) {
   return Math.abs(Number.parseFloat(translate)) || 0;
 }
 
+const FADE_ID = "ui-truncated-text-fade";
+
+// The CSS times of the marquee are in seconds.
+function getMilliseconds(time: string) {
+  return (Number.parseFloat(time) || 0) * 1000;
+}
+
+function getFades(element: HTMLElement) {
+  return element
+    .getAnimations()
+    .filter((animation) => animation.id === FADE_ID);
+}
+
+// Plays the fades of the element with the animation that the CSS gives to the
+// text. They are Web Animations, because a CSS animation on the element would
+// replace an animation that the element already has.
+function playFades(element: HTMLElement, wrapper: HTMLElement) {
+  // Chromium doesn't list the animations of an element that is out of the
+  // document, so cancelMarquee can leave the last fades on it. Their end would
+  // hide that the text has more to show.
+  for (const fade of getFades(element)) {
+    fade.cancel();
+  }
+  const style = getWindow(wrapper).getComputedStyle(wrapper);
+  const textTime = getMilliseconds(style.animationDuration);
+  const play = (part: "start" | "end") => {
+    const duration = getMilliseconds(
+      style.getPropertyValue(`--truncated-text-${part}-time`),
+    );
+    // Without a fade, nothing restyles the element on each frame.
+    if (!duration) return;
+    element.animate(
+      { [`--truncated-text-${part}-progress`]: [0, 1] },
+      {
+        id: FADE_ID,
+        duration,
+        delay: part === "end" ? textTime - duration : 0,
+        easing: style.animationTimingFunction,
+        fill: "forwards",
+      },
+    );
+  };
+  play("start");
+  play("end");
+}
+
 /**
  * Whether the CSS of the truncated text style recipe can move text. It gets the
  * time that a fade changes from its width with these functions.
@@ -24,6 +70,7 @@ function getMarqueeOffset(wrapper: HTMLElement) {
 export function canPlayMarquee(element: Element) {
   // Some environments, such as jsdom, don't implement it.
   const win: Partial<typeof globalThis> = getWindow(element);
+  if (!element.animate) return false;
   return !!win.CSS?.supports?.(
     "animation-duration",
     "calc(tan(atan2(1em, 1px)) * 1s)",
@@ -74,6 +121,7 @@ export function playMarquee({
   element.style.setProperty("--truncated-text-distance", `${distance}`);
   element.style.setProperty("--truncated-text-speed", `${speed}`);
   startMarquee(element, "move", from);
+  playFades(element, wrapper);
 }
 
 /** Takes the text in `wrapper` back to its start from where it is. */
@@ -82,6 +130,7 @@ export function stopMarquee(element: HTMLElement, wrapper: HTMLElement) {
   resetMarquee(element, wrapper);
   if (!from) return;
   startMarquee(element, "return", from);
+  playFades(element, wrapper);
 }
 
 /** Puts the text back at its start at once. */
@@ -89,8 +138,10 @@ export function cancelMarquee(element: HTMLElement) {
   // Only an attribute that changes adds a mutation, which measures the text
   // again.
   if (!element.hasAttribute("data-marquee")) return;
+  for (const fade of getFades(element)) {
+    fade.cancel();
+  }
   element.removeAttribute("data-marquee");
-  element.style.removeProperty("--truncated-text-direction");
   element.style.removeProperty("--truncated-text-from");
   element.style.removeProperty("--truncated-text-distance");
   element.style.removeProperty("--truncated-text-speed");
@@ -101,14 +152,6 @@ function startMarquee(
   state: "move" | "return",
   from: number,
 ) {
-  // The text moves toward its start, which is on the right in right-to-left
-  // text. CSS can't read the direction property, and :dir() matches only the
-  // direction that the HTML sets.
-  const { direction } = getWindow(element).getComputedStyle(element);
-  element.style.setProperty(
-    "--truncated-text-direction",
-    direction === "rtl" ? "1" : "-1",
-  );
   element.style.setProperty("--truncated-text-from", `${from}`);
   element.setAttribute("data-marquee", state);
 }
@@ -119,15 +162,14 @@ function startMarquee(
 function resetMarquee(element: HTMLElement, wrapper: HTMLElement) {
   if (!element.hasAttribute("data-marquee")) return;
   cancelMarquee(element);
-  for (const animated of [element, wrapper]) {
-    const style = getWindow(animated).getComputedStyle(animated);
-    style.getPropertyValue("animation-name");
-  }
+  const style = getWindow(wrapper).getComputedStyle(wrapper);
+  style.getPropertyValue("animation-name");
 }
 
 /**
  * Settles the marquee when the text in `wrapper` gets to its end or back to its
- * start. Returns a function that stops it.
+ * start, and keeps the fades with the text when the browser starts it again.
+ * Returns a function that stops it.
  */
 export function settleMarquee(element: HTMLElement, wrapper: HTMLElement) {
   const onAnimationEnd = (event: AnimationEvent) => {
@@ -145,6 +187,20 @@ export function settleMarquee(element: HTMLElement, wrapper: HTMLElement) {
       style.setProperty("--truncated-text-from", distance);
     }
   };
+  const onAnimationCancel = (event: AnimationEvent) => {
+    if (event.target !== wrapper) return;
+    // When the element moves in the document while the text moves, the browser
+    // starts the CSS animation of the text again, but not the fades.
+    const [textAnimation] = wrapper.getAnimations();
+    if (!textAnimation) return;
+    for (const fade of getFades(element)) {
+      fade.currentTime = textAnimation.currentTime ?? 0;
+    }
+  };
   wrapper.addEventListener("animationend", onAnimationEnd);
-  return () => wrapper.removeEventListener("animationend", onAnimationEnd);
+  wrapper.addEventListener("animationcancel", onAnimationCancel);
+  return () => {
+    wrapper.removeEventListener("animationend", onAnimationEnd);
+    wrapper.removeEventListener("animationcancel", onAnimationCancel);
+  };
 }
