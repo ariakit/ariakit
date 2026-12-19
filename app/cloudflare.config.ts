@@ -56,6 +56,10 @@ export default defineConfig(({ mode, isPreview }) => {
         PLUS: bindings.kv({ id: "805a2deebf034516b9fdaa776ebaf83e" }),
         EVENTS: bindings.kv({ id: "2693472753774223ab25c58880991173" }),
         ADMIN: bindings.kv({ id: "added36c1d7349b887e9d0caab35dd6c" }),
+        // Infisical holds the values. deploy.yml reads them for production, and
+        // `infisical run -- pnpm dev-app` passes them to a local server.
+        STRIPE_SECRET_KEY: bindings.secret(),
+        STRIPE_WEBHOOK_SECRET: bindings.secret(),
         ASSETS: bindings.assets(),
       },
     },

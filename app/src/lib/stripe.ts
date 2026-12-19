@@ -7,6 +7,7 @@
  *
  * SPDX-License-Identifier: UNLICENSED
  */
+import { env } from "cloudflare:workers";
 // oxlint-disable-next-line no-named-as-default
 import Stripe from "stripe";
 import { createLogger } from "./logger.ts";
@@ -39,7 +40,9 @@ function createHttpClient(enabled: boolean) {
   );
 }
 
-const key = import.meta.env.STRIPE_SECRET_KEY;
+// Astro replaces `import.meta.env` values at build time, when the secrets are
+// not available, so they come from the Worker at run time.
+const key = env.STRIPE_SECRET_KEY;
 const stripe = key
   ? new Stripe(key, {
       maxNetworkRetries: 2,

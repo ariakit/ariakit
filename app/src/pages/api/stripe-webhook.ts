@@ -8,6 +8,7 @@
  * SPDX-License-Identifier: UNLICENSED
  */
 import type { APIRoute } from "astro";
+import { env } from "cloudflare:workers";
 import type { Stripe } from "stripe";
 import {
   deletePrice,
@@ -52,7 +53,7 @@ export const POST: APIRoute = async (context) => {
     logger.error("No signature");
     return badRequest();
   }
-  const secret = import.meta.env.STRIPE_WEBHOOK_SECRET;
+  const secret = env.STRIPE_WEBHOOK_SECRET;
   if (!secret) {
     logger.error("Stripe webhook secret not configured");
     return internalServerError();
@@ -62,7 +63,9 @@ export const POST: APIRoute = async (context) => {
   let event: Stripe.Event;
 
   try {
-    event = stripe.webhooks.constructEvent(body, signature, secret);
+    // Stripe's Worker build checks signatures only asynchronously, so
+    // `constructEvent` always throws here.
+    event = await stripe.webhooks.constructEventAsync(body, signature, secret);
   } catch (err) {
     logger.error("Webhook error:", err);
     return badRequest();
