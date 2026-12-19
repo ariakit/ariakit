@@ -154,11 +154,17 @@ export const useTagInput = createHook<TagName, TagInputOptions>(
           // this case, the tag input logic should take precedence even if this
           // event handler is called first.
           event.preventDefault();
+          // A setValues callback can clear the input while adding a tag.
+          const inputValue = store.getState().value;
           for (const tagValue of values) {
             store.addValue(tagValue);
           }
-          const inputValue = store.getState().value;
-          if (trailingValue === inputValue) return;
+          if (
+            trailingValue === inputValue &&
+            trailingValue === store.getState().value
+          ) {
+            return;
+          }
           // Restore the draft from before the delimiter. If there was no draft
           // or it's still in the input, restore the full insertion.
           const undoValue =

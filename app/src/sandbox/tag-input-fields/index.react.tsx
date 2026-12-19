@@ -37,6 +37,37 @@ function TagField({ label, delimiter }: TagFieldProps) {
   );
 }
 
+function ControlledTags() {
+  const [values, setValues] = useState<string[]>([]);
+  const [updateDraft, setUpdateDraft] = useState(true);
+  const store = useTagStore({
+    values,
+    setValues(next) {
+      setValues(next);
+      if (next.length > values.length) {
+        store.setValue("");
+      }
+    },
+  });
+
+  return (
+    <>
+      <TagControl store={store}>
+        <TagInput aria-label="Controlled tags" setValueOnChange={updateDraft} />
+      </TagControl>
+      <output>Controlled tags: {values.join(", ") || "none"}</output>
+      <label>
+        <input
+          type="checkbox"
+          checked={updateDraft}
+          onChange={(event) => setUpdateDraft(event.target.checked)}
+        />
+        Update draft while typing
+      </label>
+    </>
+  );
+}
+
 export default function Example() {
   const first = useTagStore({ id: "draft" });
   const second = useTagStore({ id: "draft", defaultValues: ["one", "two"] });
@@ -56,6 +87,7 @@ export default function Example() {
       <output>
         First draft: <TagValue store={first} />
       </output>
+      <ControlledTags />
     </div>
   );
 }

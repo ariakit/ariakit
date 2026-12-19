@@ -53,4 +53,44 @@ withFramework(import.meta.dirname, async ({ test }) => {
     await test.expect(input).toHaveValue("def");
     await test.expect(q.text("First draft: abc")).toBeVisible();
   });
+
+  // https://github.com/ariakit/ariakit/issues/8904
+  test("restores the draft when setValues clears the input", async ({
+    page,
+    q,
+  }) => {
+    const input = q.textbox("Controlled tags");
+    await input.click();
+    await page.keyboard.type("abc ");
+    await test.expect(q.text("Controlled tags: abc")).toBeVisible();
+    await test.expect(input).toHaveValue("");
+    await page.keyboard.press("ControlOrMeta+z");
+    await test.expect(q.text("Controlled tags: none")).toBeVisible();
+    await test.expect(input).toHaveValue("abc");
+    await page.keyboard.press("ControlOrMeta+z");
+    await test.expect(input).toHaveValue("");
+    await page.keyboard.press("ControlOrMeta+Shift+z");
+    await test.expect(input).toHaveValue("abc ");
+    await page.keyboard.press("ControlOrMeta+Shift+z");
+    await test.expect(q.text("Controlled tags: abc")).toBeVisible();
+    await test.expect(input).toHaveValue("");
+  });
+
+  // https://github.com/ariakit/ariakit/issues/8904
+  test("keeps trailing text when setValues clears an unchanged draft", async ({
+    page,
+    q,
+  }) => {
+    const input = q.textbox("Controlled tags");
+    await input.click();
+    await page.keyboard.type("def");
+    await q.checkbox("Update draft while typing").uncheck();
+    await input.selectText();
+    await page.keyboard.insertText("abc def");
+    await test.expect(q.text("Controlled tags: abc")).toBeVisible();
+    await test.expect(input).toHaveValue("def");
+    await page.keyboard.press("ControlOrMeta+z");
+    await test.expect(q.text("Controlled tags: none")).toBeVisible();
+    await test.expect(input).toHaveValue("def");
+  });
 });
