@@ -355,8 +355,10 @@ function PinnedPopoverCase() {
       <div>
         <Ariakit.Button
           onClick={() => {
-            store.setDisclosureElement(firstRef.current);
+            // TODO: Restore the order when this issue is fixed.
+            // https://github.com/ariakit/ariakit/issues/8906
             store.setAnchorElement(firstRef.current);
+            store.setDisclosureElement(firstRef.current);
             store.show();
           }}
         >
@@ -406,8 +408,10 @@ function PinnedComboboxCase() {
       <div>
         <Ariakit.Button
           onClick={() => {
-            store.setCompositeElement(firstRef.current);
+            // TODO: Restore the order when this issue is fixed.
+            // https://github.com/ariakit/ariakit/issues/8906
             store.setAnchorElement(firstRef.current);
+            store.setCompositeElement(firstRef.current);
             store.show();
           }}
         >
