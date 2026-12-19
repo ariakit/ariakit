@@ -188,23 +188,41 @@ test("undoes a typed duplicate without removing the previous tag", async () => {
 });
 
 // https://github.com/ariakit/ariakit/issues/8904
-test.each(["React", "Vue"])(
-  "undoes inserting %s and its delimiter in one input event",
-  async (tag) => {
+test.each([
+  ["insertText", "", "React", ""],
+  ["insertText", "", "Vue", ""],
+  ["insertText", "", "Vue", "neo"],
+  ["plain", "", "Vue", ""],
+  ["plain", "Vue", "Vue", ""],
+  ["plain", "", "Vue", "neo"],
+] as const)(
+  'undoes %s input changing "%s" to "%s %s"',
+  async (event, draft, tag, tail) => {
     const input = q.textbox("Tags");
     const initial = ["JavaScript", "React"];
     const expected = tag === "React" ? initial : [...initial, tag];
-    const value = `${tag} `;
+    const value = `${tag} ${tail}`;
     await click(input);
-    await dispatch.input(input, { target: { value }, inputType: "insertText" });
-    expect(input).toHaveValue("");
+    if (draft) {
+      await type(draft);
+    }
+    if (event === "plain") {
+      await dispatch.change(input, { target: { value } });
+    } else {
+      await dispatch.input(input, { target: { value }, inputType: event });
+    }
     expect(options()).toEqual(expected);
+    expect(input).toHaveValue(tail);
     await undo();
-    expect(input).toHaveValue(value);
     expect(options()).toEqual(initial);
-    await redo();
+    expect(input).toHaveValue(draft || value);
+    await undo();
     expect(input).toHaveValue("");
+    await redo();
+    expect(input).toHaveValue(draft || value);
+    await redo();
     expect(options()).toEqual(expected);
+    expect(input).toHaveValue(tail);
   },
 );
 

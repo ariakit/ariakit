@@ -106,7 +106,14 @@ export const useTagInput = createHook<TagName, TagInputOptions>(
       const { value: prevValue } = store.getState();
       const inputType = getInputType(event);
       const getUndoGroup = () => {
-        if (inputType === undefined) return;
+        if (inputType === undefined) {
+          // A plain event can insert a whole tag into an empty input. Keep the
+          // insertion separate from committing the tag.
+          if (!prevValue) {
+            return `tag:${nextUndoGroup++}`;
+          }
+          return;
+        }
         if (undoGroup.current?.store.getState !== store.getState) {
           undoGroup.current = { store, id: nextUndoGroup++ };
         }
@@ -152,10 +159,10 @@ export const useTagInput = createHook<TagName, TagInputOptions>(
           }
           const inputValue = store.getState().value;
           if (trailingValue === inputValue) return;
-          // If the tag and delimiter arrived in one input event, the previous
-          // value may already match the reset. Restore the text we cleared.
+          // Restore the draft from before the delimiter. If there was no draft
+          // or it's still in the input, restore the full insertion.
           const undoValue =
-            trailingValue === prevValue ? inputValue : prevValue;
+            !prevValue || trailingValue === prevValue ? inputValue : prevValue;
           // Group the reset with typing the next tag. A duplicate doesn't add
           // an undo entry that would otherwise separate the two tags.
           undoGroup.current = null;
