@@ -1,5 +1,230 @@
 # @ariakit/tailwind
 
+## 0.3.0
+
+### Base styles of `ak-layer` and `ak-frame` in a nested layer
+
+**BREAKING** if you use the `important` option of Tailwind, if an element has `ak-layer`, `ak-frame`, `ak-frame-cover`, or `ak-frame-backdrop` with the `!` modifier and another utility with it, if CSS applies one of these utilities with `@apply` outside a cascade layer or in a layer with other rules for the same elements, such as the `base` layer, or if one of these utilities with a variant, such as `sm:ak-frame`, must override another utility on the same element.
+
+The base styles of `ak-layer`, `ak-frame`, `ak-frame-cover`, and `ak-frame-backdrop` are now in a nested `ak` cascade layer inside the Tailwind `utilities` layer. Another utility on the same element now overrides them, whatever order Tailwind gives the two rules. Before, the result depended on that order, so a class such as `sr-only` could lose its `margin` to `ak-frame`, and `m-*` couldn't replace the stretch margin of `ak-frame-cover`.
+
+```tsx
+// The margin of sr-only now applies.
+<h2 className="ak-frame sr-only">Settings</h2>
+```
+
+Modifier utilities such as `ak-layer-10` and `ak-frame-p-2` are not in the nested layer, and without important declarations they work as before.
+
+A base utility with a variant, such as `sm:ak-frame` or `hover:ak-layer`, is in the nested layer too. It no longer overrides another utility on the same element, as it did when Tailwind sorted the variant later. Limit the other utility to the opposite condition:
+
+Before:
+
+```tsx
+<div className="p-2 sm:ak-frame sm:ak-frame-p-6" />
+```
+
+After:
+
+```tsx
+<div className="max-sm:p-2 sm:ak-frame sm:ak-frame-p-6" />
+```
+
+In CSS outside a cascade layer, `@apply` puts these base styles in a top-level `ak` layer. Rules outside a layer now override them, such as a reset that sets `padding` on `button` elements. Move such rules into a layer, such as the `base` layer of Tailwind.
+
+Before:
+
+```css
+button {
+  padding: 0;
+}
+
+.segment {
+  @apply ak-layer ak-frame;
+}
+```
+
+After:
+
+```css
+@layer base {
+  button {
+    padding: 0;
+  }
+}
+
+.segment {
+  @apply ak-layer ak-frame;
+}
+```
+
+In a rule inside a cascade layer, `@apply` puts these base styles in an `ak` layer nested in that layer. Every rule directly in that layer then overrides them, whatever its specificity. In the `base` layer, this includes Preflight, which resets properties such as the `margin` and `padding` of every element and the text color of links and buttons. Apply the base utilities in a later layer, such as `components`, and keep element rules out of that layer:
+
+Before:
+
+```css
+@layer base {
+  .card {
+    @apply ak-layer ak-frame;
+  }
+}
+```
+
+After:
+
+```css
+@layer components {
+  .card {
+    @apply ak-layer ak-frame;
+  }
+}
+```
+
+A stylesheet that the browser can read before the main Tailwind stylesheet, such as a CSS module or a component style block that uses `@reference`, would declare that `ak` layer first. The layers of Tailwind, Preflight included, would then override it. Declare the layer order of Tailwind in such a stylesheet:
+
+Before:
+
+```css
+@reference "../app.css";
+
+.card {
+  @apply ak-layer ak-frame;
+}
+```
+
+After:
+
+```css
+@reference "../app.css";
+@layer theme, base, components, utilities;
+
+.card {
+  @apply ak-layer ak-frame;
+}
+```
+
+Cascade layers reverse the order of important declarations, so when both sides are important, the cases above turn around. With the `important` option of Tailwind, the base styles now override every other utility that sets the same property on the same element, the modifier utilities of this package included. For example, `ak-layer-transparent` and `ak-ink-*` no longer change the colors of an element with `ak-layer`, and `ak-frame-cover` no longer stretches an element with `ak-frame`. A base utility with the `!` modifier, such as `ak-frame!`, now overrides every other important utility that sets the same property, such as `p-4!`. With `!` in `@apply`, such as `@apply ak-frame!`, the base styles now override the important rules outside a layer, or directly in the same layer, that set the same property. The other paragraphs describe normal declarations.
+
+### Opaque layer colors
+
+**BREAKING** if you pass a layer color with an alpha below 1, such as `ak-layer-[#0005]`.
+
+The `ak-layer` utility now paints every layer color opaque. To paint a translucent surface, mix the layer color with `transparent` in a background utility on the same element.
+
+Before:
+
+```html
+<header class="ak-layer ak-layer-[#fffc] backdrop-blur-md"></header>
+```
+
+After:
+
+```html
+<header
+  class="ak-layer ak-layer-white bg-[color-mix(in_oklab,var(--ak-layer)_80%,transparent)] backdrop-blur-md"
+></header>
+```
+
+### Frame gap with `ak-frame-gap-*`
+
+`ak-frame-gap-*` sets the gap between the children of a flex or grid frame. It takes the same values as `ak-frame-p-*`. It publishes the gap as `--ak-frame-gap`, so other rules can read it. A frame without `ak-frame-gap-*` publishes `0px`, so a nested frame doesn't read the gap of a frame around it, and other elements read the gap of the nearest frame or element with `ak-frame-gap-*`.
+
+```html
+<div class="ak-frame ak-frame-xl/2 ak-frame-gap-2 flex">
+  <div class="flex gap-(--ak-frame-gap)"></div>
+</div>
+```
+
+The gap is a base style, like the frame padding, so another gap utility on the element, such as `gap-4`, replaces it. `ak-frame` doesn't set the gap, so frames without `ak-frame-gap-*` keep their gap.
+
+`ak-frame-join-auto` now joins the items of a group with `ak-frame-gap-*` when that gap is zero, whatever the padding. A group without `ak-frame-gap-*` still joins when its padding is zero.
+
+```html
+<div
+  class="ak-frame ak-frame-row ak-frame-xl/2 ak-frame-gap-0 ak-frame-join ak-frame-join-auto flex"
+></div>
+```
+
+### Inner frame radius with `ak-frame-inner`
+
+`ak-frame-inner` makes the declared radius of a frame the radius of the frames inside it, such as the links of a navigation or the options of a menu. The frame adds its padding and border to its declared radius, so the frames at its padding edge get exactly the declared radius, at any padding.
+
+```html
+<!-- lg + padding 1 + border, so the links keep lg -->
+<nav class="ak-frame ak-frame-lg/1 ak-frame-inner ak-frame-border">
+  <a class="ak-frame ak-frame-lg/1.5">Home</a>
+</nav>
+```
+
+A declared radius of zero adds nothing, so a square theme stays square. A ring takes no room, so the frame doesn't add it. With `ak-frame-force`, the frame takes the sum exactly. Without it, the frame stays concentric with its parent frame, like other frames.
+
+### Levels for `ak-frame-join-active`
+
+`ak-frame-join-active-*` sets an integer level on an item of a joined group, and `ak-frame-join-active` is level 1. An item owns the edges that it shares with a neighbor of a lower level. So a selected item can keep its edges while a neighbor is hovered, and keyboard focus can take a higher level so that a neighbor doesn't cover its outline. Between two neighbors of the same level, the later item still owns the edge.
+
+```tsx
+<button className="ak-layer ak-frame ak-frame-border-2 ak-frame-join-item hover:ak-frame-join-active aria-pressed:ak-frame-join-active-2">
+  Week
+</button>
+```
+
+### Faster `ak-layer`, `ak-text`, and `ak-frame` styles
+
+The browser now does less work to compute the styles of `ak-layer`, `ak-text`, and `ak-frame` elements. With all the changes since 0.2.11, computing the styles and layout of the `@ariakit/tailwind` performance page takes 50% less time at page load, and 54% to 57% less time after layer and text class changes. The figures in the list below are for the changes that they describe, so they don't add up to that total.
+
+- **Layers and text.** The rendering time of `ak-layer` and `ak-text` elements is 34% lower at page load and 32% lower after class changes. In browsers that support `if()`, layers without layer or state utilities, such as the frames of most controls, skip more of the work.
+
+- **Nested layers.** In browsers that support `if()`, an `ak-layer` inside another layer, without layer or state utilities or `ak-outset`, reuses the color of its parent layer instead of computing it again. Without edge utilities, it also reuses the edge color of its parent layer. It computes them again when the contrast or `--chroma-p3-max` changes between them, when the parent layer is dark and the layer around it is light or missing, when the parent layer is light and the layer around it is dark, or when the parent layer has an edge utility or a minimum or maximum chroma other than `ak-layer-max-c-auto`. In an app shell with a sidebar, the rendering time to open the sidebar is 12% lower.
+
+- **Layer and state modifiers.** Layers with `ak-layer-<number>`, `ak-layer-offset-*`, `ak-layer-push-*`, `ak-layer-contrast`, `ak-state-<number>`, `ak-state-offset-*`, or `ak-state-push-*` repeat less of their color math. The rendering time after layer and text class changes is 26% lower.
+
+- **Layer edges.** Layers compute a shorter edge color unless an edge utility on the layer changes the edge color, lightness, chroma, or hue. In browsers that support `if()`, layers without a contrast preference also repeat less of their color math. The rendering time is 8% lower at page load and 9% lower after layer and text class changes.
+
+- **Work for other utilities.** `ak-layer`, `ak-frame`, and `ak-outline` elements no longer compute values that only other utilities read. In browsers that support `if()`, `ak-layer-<number>`, `ak-layer-offset-*`, `ak-layer-max-c-auto`, `ak-layer-contrast`, and `ak-ink-*` also skip the parts of their color math that the element doesn't need. With this change and the reuse of edge colors in nested layers, the rendering time of a restyle on the navigation recipe page is 11% lower, and in an app shell with tabs, the rendering time to select the next tab is 12% lower. In exchange, Tailwind compiles more CSS for each variant of most layer, state, edge, and ink modifiers, such as `ak-layer-10` and `ak-ink-60`, which adds 3.6% to the brotli-compressed CSS of the Ariakit site.
+
+- **Frame radius.** `ak-frame` elements without a radius utility, and frames with `ak-frame-force` or `ak-frame-cover`, skip most of the radius computation, without changes to the resulting styles. The rendering time at page load is 6% lower.
+
+### Frame lengths from math and font-relative values
+
+`ak-frame-m-*`, `-ak-frame-m-*`, `ak-frame-border-*`, `ak-frame-ring-*`, `ak-frame-bordering-*`, and `ak-frame-divide-*` now use arbitrary math values, such as `calc()`, `min()`, and `max()`, as raw values, as `ak-frame-p-*` and the native Tailwind utilities do. Before, they scaled these values like numbers, so a value with a length, such as `ak-frame-m-[calc(1em+2px)]` or `ak-frame-border-[max(1px,0.1em)]`, resolved to `0px`.
+
+Plain arbitrary numbers keep their meaning: `ak-frame-m-[2]` still uses the spacing scale, and `ak-frame-border-[3]` is still `3px`. To scale a math value that returns a number, add the `number:` hint:
+
+```html
+<div class="ak-frame ak-frame-m-[number:calc(var(--level)*2)]"></div>
+```
+
+In Firefox, `ak-frame` lengths now also resolve an `em` or `lh` that reaches them only through two or more custom properties against the text of the frame. Before, Firefox could resolve that unit against the text of the parent. This affects `ak-frame-p-*`, `ak-frame-m-*`, `ak-frame-rounded-*`, `ak-frame-border-*`, `ak-frame-ring-*`, `ak-frame-bordering-*`, `ak-frame-divide-*`, and the radius and padding of `ak-frame-*`.
+
+### `ak-frame` radius at each distance from the parent edge
+
+A nested `ak-frame` took the concentric radius up to `0.5rem` from the parent edge, went in a line to its declared radius at `1rem`, and kept its declared radius from there. These fixed distances did not fit each parent radius. A button with a `12px` radius at `1rem` from the edge of a card with the same radius was as round as the card, a larger concentric radius dropped to the declared radius in one step just before `1rem`, and a pill appeared within a fraction of a pixel past `0.5rem`.
+
+The distances now scale with the parent radius, because the two corners read as a pair only while the distance is less than the parent radius:
+
+- **Concentric near the edge.** Up to half the parent radius from the edge, the radius is the parent radius less the distance.
+- **Half the parent radius, then the declared radius.** Farther away, the radius stays at half the parent radius, or at the declared radius if that is smaller, until a line from 0 at half the parent radius passes it. The line reaches the declared radius at twice the parent radius.
+- **Pills come back sooner.** A frame that draws a pill, such as one with `ak-frame-rounded-full`, is a pill again at the parent radius. Its roundness is estimated from its padding and border plus half a line, so a declared radius of half the height has the same shape as `ak-frame-rounded-full`.
+- **No drop to the declared radius.** A concentric radius that is larger than the declared radius now stays at any distance, so a frame in a pill stays a pill.
+- **Small parent radii.** A parent radius below `0.25em`, such as a square parent, counts as `0.25em` everywhere but in the concentric radius. So a frame in it is at least `0.125em`, or its declared radius if smaller, and takes its declared radius from `0.5em` from the edge.
+- **Wrappers without a radius.** A frame without a declared radius or an edge, such as a wrapper that only adds padding, no longer gives the frames inside it its own radius, which could be almost square, or square without a parent frame. They compute their radius from the nearest frame above that has corners, and their distance adds the frame margin and padding that `ak-frame-m-*` and `ak-frame-p-*` set on each wrapper in between. Without a frame with corners above, they keep their declared radius, as a frame without a parent frame does. A radius utility, `ak-frame-rounded-none`, `ak-frame-force`, `ak-frame-border`, `ak-frame-ring`, `ak-frame-bordering`, and `ak-frame-bordering-inherit` give a frame corners, and so does `ak-frame-cover`, whose corners follow the parent edge it covers. An edge from another utility, such as Tailwind's `ring` or `border`, doesn't. Add `ak-frame-rounded-none` to a panel whose corners show only through a fill or such an edge to keep its radius for the frames inside.
+
+```html
+<div class="ak-frame ak-frame-xl/4">
+  <!-- Before: 0.75rem. After: 0.4167rem. At ak-frame-xl/6: 0.75rem -->
+  <div class="ak-frame ak-frame-xl/2"></div>
+</div>
+```
+
+Add `ak-frame-force` to a nested frame to use its declared radius at each distance.
+
+An `ak-frame` element without a parent frame has no parent edge, so `ak-frame-m-*` and `-ak-frame-m-*` no longer change its radius or the radius of the frames inside it.
+
+### Other updates
+
+- Reduced the minified CSS that Tailwind 4.2 or later compiles for each variant of `ak-text` by 47% to 58% and `ak-edge-contrast` by 60% in the Ariakit site CSS, without changes to the resulting colors.
+- Fixed `ak-layer-max-c-auto` letting layers near mid lightness, such as `ak-layer-[oklch(0.5_0.39_30)]`, keep a chroma above `--chroma-p3-max`, the cap of layers without chroma bounds.
+- Fixed `ak-layer` elements with a hue of exactly 150 and a chroma above 0.29, such as with `ak-layer-h-150` and `ak-layer-c-30`, counting as light layers in Safari, with black text and the `ak-light` variants, where other browsers counted them as dark.
+
 ## 0.2.11
 
 ### New `ak-frame-divide` utility

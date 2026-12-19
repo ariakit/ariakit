@@ -1,5 +1,10 @@
 # @ariakit/components
 
+## 0.1.17
+
+- Fixed [`removeValue`](https://ariakit.com/reference/use-form-store#removevalue) adding a `null` item when the index is outside the array. Thanks to [@khawajaacode](https://github.com/khawajaacode).
+- Updated dependencies: `@ariakit/utils@0.2.4`, `@ariakit/store@0.1.13`
+
 ## 0.1.16
 
 ### Form store pending states with overlapping calls
