@@ -223,7 +223,11 @@ export interface NavProps
    * Default bar for the current link, including links in groups and
    * disclosures. Set `true` for the default `NavLinkBar`, or supply an element
    * or props. A link's own `bar` prop overrides it. Omitted by default. With
-   * `$guide`, the bar draws on the guide.
+   * `$guide`, the default bar draws on the guide. Set
+   * `bar={{ $offset: "inset" }}` to draw it inside the current link. If a
+   * custom component renders the inset bar, set `$barWidth` on `Nav` so the
+   * link and the bar share the width. The link can't read a `$width` set inside
+   * the component.
    */
   bar?: NavLinkBarValue;
   /**
@@ -576,8 +580,7 @@ export function NavLinkMarker(props: NavLinkMarkerProps) {
 export interface NavLinkBarProps
   extends ak.RoleProps<"span">, VariantProps<typeof navLinkBar> {}
 
-// A bar at the start of the row with a named offset is on the guide of a
-// navigation that has one.
+// Only edge and halfway bars at the start of the row follow the guide.
 function isGuideBar(variants: VariantProps<typeof navLinkBar>) {
   if (variants.$side === "end") return false;
   if (variants.$offset == null) return true;
@@ -592,8 +595,8 @@ function isGuideBar(variants: VariantProps<typeof navLinkBar>) {
  * colors, and when a scroll area in the `Nav` hides the old or the new bar,
  * such as the open section of a filled `NavDisclosureGroup`. In a `Nav` with
  * `$guide`, the bar draws on the guide, follows its bends, and glides along the
- * guide instead. There, only `$width` applies. Set `$side="end"`, or a number
- * or a length as `$offset`, to keep the bar off the guide.
+ * guide instead. There, only `$width` applies. Set `$side="end"` or use
+ * `"inset"`, a number, or a length as `$offset` to keep the bar off the guide.
  * @example
  * <Nav aria-label="Main" bar={<NavLinkBar $offset="halfway" />}>
  *   <NavLink href="/" currentUrl="/">Home</NavLink>
@@ -652,7 +655,10 @@ export function NavLinkBar(props: NavLinkBarProps) {
 }
 
 export interface NavLinkProps
-  extends ak.RoleProps<"a">, VariantProps<typeof navLink> {
+  extends
+    ak.RoleProps<"a">,
+    // The inset bar's `$width` overrides the `$barWidth` inherited from `Nav`.
+    Omit<VariantProps<typeof navLink>, "$barWidth"> {
   /**
    * Current page URL, compared with `href` to set `aria-current="page"` and
    * open ancestor disclosures. Matches the origin and path, ignoring trailing
@@ -757,6 +763,7 @@ export function NavLink({
     NavLinkBar,
     barValue === true ? {} : barValue,
   );
+  const barProps = barElement?.props;
   const markerValue = marker ?? piecesContext.marker;
   // A hidden marker still costs a style calculation each time the styles of the
   // page change, so a link skips its marker where no list sets a marker. An
@@ -819,6 +826,9 @@ export function NavLink({
       <ak.Role.a
         aria-current={isCurrent ? "page" : undefined}
         {...navLink.jsx({
+          // The link needs the width override to make room for its child.
+          $barWidth:
+            barProps?.$offset === "inset" ? barProps.$width : undefined,
           // The guide and marker pieces sit inside the link, so press scaling
           // would pull them out of line with the pieces of the other links.
           $active: pieces ? false : undefined,

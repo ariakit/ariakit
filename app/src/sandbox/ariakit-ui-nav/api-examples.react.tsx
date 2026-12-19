@@ -7,6 +7,7 @@
  *
  * SPDX-License-Identifier: UNLICENSED
  */
+import { Avatar } from "@ariakit/ui/components/avatar.ariakit.react";
 import { Button } from "@ariakit/ui/components/button.ariakit.react";
 import {
   Nav,
@@ -15,12 +16,17 @@ import {
   NavGroupLabel,
   NavLink,
   NavLinkBar,
+  NavLinkLabel,
   NavList,
   NavSlot,
 } from "@ariakit/ui/components/nav.ariakit.react";
 import { nav, navLink, navLinkBar } from "@ariakit/ui/styles/nav";
 import { Star } from "lucide-react";
 import { useRef, useState } from "react";
+
+function BrandBar() {
+  return <NavLinkBar $offset="inset" $layer="brand" />;
+}
 
 export function BarForms() {
   const [bars, setBars] = useState(true);
@@ -52,10 +58,36 @@ export function BarForms() {
           Element bar
         </NavLink>
       </Nav>
+      <Nav aria-label="Profile" bar={bars && { $offset: "inset" }}>
+        <NavLink href="#profile" aria-current="page">
+          <NavLinkLabel $show={false}>Alex Morgan</NavLinkLabel>
+          <NavSlot $kind="box" $size="full">
+            <Avatar>AM</Avatar>
+          </NavSlot>
+        </NavLink>
+      </Nav>
+      <Nav aria-label="Wrapped bar" $barWidth={10} bar={<BrandBar />}>
+        <NavLink
+          href="#brand"
+          aria-current="page"
+          text="Brand link"
+          $px="0px"
+        />
+      </Nav>
       <nav aria-label="Recipe bar" {...nav.jsx({ $p: 3 })}>
         <a href="#recipe" aria-current="page" {...navLink.jsx()}>
           Recipe link
           <span aria-hidden {...navLinkBar.jsx()} />
+        </a>
+      </nav>
+      <nav aria-label="Inset recipe bar" {...nav.jsx({ $p: 3 })}>
+        <a
+          href="#inset-recipe"
+          aria-current="page"
+          {...navLink.jsx({ $px: "0px", $barWidth: 10 })}
+        >
+          <span>Inset recipe link</span>
+          <span aria-hidden {...navLinkBar.jsx({ $offset: "inset" })} />
         </a>
       </nav>
     </section>

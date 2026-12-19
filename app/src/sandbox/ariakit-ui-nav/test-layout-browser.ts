@@ -1,6 +1,6 @@
 import { expect } from "@playwright/test";
 import { expectHovered, moveToGap } from "#app/test-utils/ariakit-ui.ts";
-import { withFramework } from "#app/test-utils/preview.ts";
+import { examples, withFramework } from "#app/test-utils/preview.ts";
 import { getBox } from "../ariakit-ui-shell/test-helpers.ts";
 
 withFramework(import.meta.dirname, async ({ test, query }) => {
@@ -76,6 +76,98 @@ withFramework(import.meta.dirname, async ({ test, query }) => {
       }
     });
   }
+
+  test(
+    "slides the labels as the inset bar changes links",
+    examples("Inset bar"),
+    async ({ page, q }) => {
+      // Slow the travel so both labels are still moving when we read them.
+      await page.addStyleTag({ content: ":root { --glider-duration: 30s; }" });
+      const nav = query(q.navigation("Inset bar"));
+      const previous = nav.text("Installation");
+      const next = nav.text("Usage");
+      const start = (await getBox(next)).x;
+      const end = (await getBox(previous)).x;
+      expect(end).toBeGreaterThan(start);
+      await nav.link("Usage").click();
+      await expect
+        .poll(async () => (await getBox(next)).x)
+        .toBeGreaterThan(start);
+      expect((await getBox(next)).x).toBeLessThan(end);
+      await expect
+        .poll(async () => (await getBox(previous)).x)
+        .toBeLessThan(end);
+      expect((await getBox(previous)).x).toBeGreaterThan(start);
+    },
+  );
+
+  // https://github.com/ariakit/ariakit/pull/8896#discussion_r4985222144
+  test(
+    "moves a full-height avatar clear of the inset bar after a hidden label",
+    examples("Bar forms"),
+    async ({ page, q }) => {
+      await page.emulateMedia({ reducedMotion: "reduce" });
+      const link = query(q.navigation("Profile")).link("Alex Morgan");
+      const avatar = link.locator(".ui-slot-frame-slot");
+      const bars = q.checkbox("Show bars");
+      await bars.uncheck();
+      const start = (await getBox(avatar)).x;
+      await bars.check();
+      const bar = await getBox(link.locator(".ui-bar"));
+      const end = (await getBox(avatar)).x;
+      expect(end).toBeGreaterThan(start);
+      expect(end).toBeGreaterThan(bar.x + bar.width);
+    },
+  );
+
+  // https://github.com/ariakit/ariakit/pull/8896#discussion_r4985222144
+  test(
+    "keeps the avatar clear of the bar when a responsive label disappears",
+    examples("Inset bar with a responsive label"),
+    async ({ page, q }) => {
+      await page.emulateMedia({ reducedMotion: "reduce" });
+      const link = query(q.navigation("Account")).link("Sam Lee");
+      const label = query(link).text("Sam Lee");
+      const avatar = link.locator(".ui-slot-frame-slot");
+      await page.setViewportSize({ width: 560, height: 800 });
+      const name = await getBox(label);
+      expect(name.width).toBeGreaterThan(1);
+      expect((await getBox(avatar)).x).toBeGreaterThan(name.x + name.width);
+      await page.setViewportSize({ width: 360, height: 800 });
+      expect((await getBox(label)).width).toBeLessThanOrEqual(1);
+      const bar = await getBox(link.locator(".ui-bar"));
+      expect((await getBox(avatar)).x).toBeGreaterThan(bar.x + bar.width);
+    },
+  );
+
+  // https://github.com/ariakit/ariakit/pull/8896#discussion_r4984577670
+  test(
+    "slides only the column labels in nested navigation",
+    examples("Inset bars in nested navigation"),
+    async ({ page, q }) => {
+      await page.emulateMedia({ reducedMotion: "reduce" });
+      const row = query(q.navigation("Nested row"));
+      const first = row.link("Overview");
+      const next = row.link("Installation");
+      const width = (await getBox(first)).width;
+      const start = (await getBox(next)).x;
+      await first.click();
+      await expect(first).toHaveAttribute("aria-current", "page");
+      expect((await getBox(first)).width).toBeCloseTo(width, 0);
+      expect((await getBox(next)).x).toBeCloseTo(start, 0);
+
+      // The column links have no side padding until the bar needs room.
+      // https://github.com/ariakit/ariakit/pull/8896#discussion_r4984577677
+      const column = query(q.navigation("Nested column"));
+      const link = column.link("Overview");
+      const label = column.text("Overview");
+      expect((await getBox(label)).x).toBeCloseTo((await getBox(link)).x, 0);
+      await link.click();
+      await expect(link).toHaveAttribute("aria-current", "page");
+      const bar = await getBox(link.locator(".ui-bar"));
+      expect((await getBox(label)).x).toBeGreaterThan(bar.x + bar.width);
+    },
+  );
 
   test("gives the gap between two links to the next link", async ({
     page,

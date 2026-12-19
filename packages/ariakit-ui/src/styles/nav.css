@@ -17,6 +17,18 @@
    The style component in nav.ariakit.react.tsx also needs carousel.css, which
    holds the CSS of a style recipe that it imports. Import that file too. */
 
+@custom-variant ui-nav-vertical {
+  @container style(--nav-layout: vertical) {
+    @slot;
+  }
+}
+
+@custom-variant ui-nav-horizontal {
+  @container style(--nav-layout: horizontal) {
+    @slot;
+  }
+}
+
 /* Resolve row padding at the nav root to align labels with different fonts. */
 @property --nav-py {
   syntax: "<length>";
@@ -85,6 +97,9 @@
      padding of a list. */
   --nav-group-gap: calc(var(--spacing-em) * 4);
   --nav-row-gap: calc(var(--spacing-em) * 3);
+  /* Keep the layout of the nearest navigation, even through a list that
+     sets its own layout. */
+  --nav-layout: var(--list-layout);
   /* Registered lengths resolve the row padding in the navigation font,
      keeping smaller group labels aligned with rows. */
   --nav-py: var(--list-item-padding);
@@ -400,11 +415,10 @@
   }
 }
 
-/* The thickness of a bar on the guide. Normalize the 0–100 contrast scale so
-   high contrast adds only 20%, like other bars. Borders snap to device pixels,
-   so a fractional width would draw the bar beside the guide instead of over it.
-   The navigation resolves it for the rings of the markers, and each bar
-   resolves it again with its own `$width`. */
+/* The navigation uses the bar thickness for marker rings. Guide bars and
+   links with inset bars resolve it again with the bar's own `$width`.
+   Normalize the 0–100 contrast scale so high contrast adds only 20%, like
+   other bars. Round to align with the border that draws the guide. */
 @utility ui-nav-bar-size {
   --nav-bar-size: round(calc(var(--bar-width,var(--bar-width-auto,2px)) * (1 + 0.2 * var(--contrast,0) / 100)), 1px);
 }
@@ -590,10 +604,76 @@
   }
 }
 
+/* A full-height slot can pull all the way to the edge. Keep its start
+   at least as far in as the bar before the row slides. */
+@utility ui-nav-inset-slot {
+  margin-inline-start: max(calc(var(--mx) + var(--round-end-room-start)), calc(var(--nav-bar-inset) - var(--px)));
+}
+
 @utility ui-nav-link {
   /* The guide and the marker of the link read this class. */
   justify-content: flex-start;
   text-wrap: wrap;
+
+  @variant ui-nav-vertical {
+    &:has(> .ui-nav-link-bar--offset-inset:not(.ui-nav-link-bar--side-end)) {
+      /* Match the space above and below the text, even beside a leading icon. */
+      --nav-bar-inset: max(--spacing(1), var(--py));
+
+      & > .ui-slot-frame-slot {
+        @variant ui-slot-frame-first-item {
+          @apply ui-nav-inset-slot;
+        }
+
+        /* A responsive label still counts as an item above. Use the same
+           container queries as the slot frame when the label disappears. */
+        @variant @max-lg {
+          @variant not-ui-slot-frame-after-item-below-lg {
+            @apply ui-nav-inset-slot;
+          }
+        }
+
+        @variant @max-md {
+          @variant not-ui-slot-frame-after-item-below-md {
+            @apply ui-nav-inset-slot;
+          }
+        }
+
+        @variant @max-sm {
+          @variant not-ui-slot-frame-after-item-below-sm {
+            @apply ui-nav-inset-slot;
+          }
+        }
+
+        @variant @max-xs {
+          @variant not-ui-slot-frame-after-item-below-xs {
+            @apply ui-nav-inset-slot;
+          }
+        }
+      }
+
+      /* Even a link with no side padding starts after the inset. Move by
+         at least the bar width and a gap, including for a pulled slot. */
+      @variant ui-selected {
+        @apply ui-nav-bar-size;
+        padding-inline-start: calc(
+          max(var(--px-plain, var(--px)), var(--nav-bar-inset)) +
+          max(--spacing(2), var(--nav-bar-size) + --spacing(1))
+        );
+      }
+
+      @variant motion-safe {
+        @variant not-forced-colors {
+          &:where(.ui-active--transition) {
+            /* Keep the press transition while the label moves with the bar. */
+            transition-property: var(--active-transition), padding-inline-start;
+            transition-duration: var(--active-duration), var(--glider-duration, 200ms);
+            transition-timing-function: var(--default-transition-timing-function), cubic-bezier(0.3, 0, 0, 1);
+          }
+        }
+      }
+    }
+  }
 
   .ui-nav-disclosure-content-body &:where(.ui-nav-link--rounded-auto) {
     /* A row in a section body declares the radius of the section rows. The
@@ -653,7 +733,16 @@
   /* Measure from the row to the edge of the region that holds it. */
   --bar-gap: var(--nav-bar-gap,0px);
 
-  .ui-nav.ui-nav--layout-horizontal & {
+  &:where(.ui-nav-link-bar--offset-inset) {
+    /* Cross the border and the bar itself to leave a gap inside the row. */
+    --bar-offset: calc(-1 * (var(--control-border, 0px) + var(--bar) + var(--nav-bar-inset, --spacing(1))));
+
+    &.ui-control-bar-base--length-auto {
+      --bar-inset: var(--nav-bar-inset, --spacing(1));
+    }
+  }
+
+  @variant ui-nav-horizontal {
     inset-inline-start: var(--bar-inset);
     inset-inline-end: var(--bar-inset);
     height: var(--bar);
@@ -674,7 +763,7 @@
     }
   }
 
-  .ui-nav.ui-vertical & {
+  @variant ui-nav-vertical {
     inset-inline-start: calc(var(--nav-bar-guide, calc(-1 * (var(--bar-offset) + var(--bar)))) - var(--control-border, 0px));
     inset-inline-end: auto;
     width: var(--bar);
