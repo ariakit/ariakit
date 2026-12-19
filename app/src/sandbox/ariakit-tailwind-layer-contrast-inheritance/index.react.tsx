@@ -12,6 +12,7 @@ export default function Example() {
     <>
       <InheritedContrast />
       <ContrastChange />
+      <LayerOffsets />
       <ChromaBounds />
     </>
   );
@@ -164,5 +165,26 @@ function ChromaBounds() {
         </section>
       </section>
     </>
+  );
+}
+
+function LayerOffsets() {
+  return (
+    <section
+      aria-label="Layer offsets"
+      className="ak-layer ak-layer-[oklch(0.95_0_0)] p-4"
+    >
+      <div className="ak-layer ak-layer-push-10 ak-layer-max-l-80 p-4">
+        Bounded push
+      </div>
+      <div className="ak-layer ak-layer-push-30 p-4">Larger push</div>
+      <div className="ak-layer ak-layer-push-10 ak-layer-max-80 ak-layer-offset-(--offset) [--offset:0] p-4">
+        Bounded push with offset
+      </div>
+      <div className="ak-layer ak-state-darken-20 p-4">Darker state</div>
+      <div className="ak-layer ak-state-darken-20 ak-state-(--offset) p-4">
+        Darker state with optional offset
+      </div>
+    </section>
   );
 }

@@ -139,15 +139,23 @@ jobs:
           CF_SEND_TELEMETRY: "false"
           NEXTJS_URL: ${{ steps.nextjs-preview.outputs.deployment-url }}
         run: |
-          args=(--prebuilt --preview-name "$PREVIEW_NAME")
+          secrets_file="$RUNNER_TEMP/app-preview-secrets.json"
           # Each Preview deployment keeps its own secrets, so pairing it with
           # the Next.js deployment of the same commit makes both the commit URL
           # and the branch URL redirect Next.js previews to this commit's build.
-          if [ -n "$NEXTJS_URL" ]; then
-            secrets_file="$RUNNER_TEMP/app-preview-secrets.json"
-            jq -n --arg url "$NEXTJS_URL" '{ NEXTJS_URL: $url }' > "$secrets_file"
-            args+=(--secrets-file "$secrets_file")
+          jq -n '$ENV | { NEXTJS_URL } | map_values(select(. != ""))' > "$secrets_file"
+          # Unlike `cf deploy`, `cf previews deploy` succeeds without a secret
+          # that cloudflare.config.ts declares, and the Preview then fails at
+          # run time.
+          missing=$(jq -r --slurpfile secrets "$secrets_file" '
+            [.env | to_entries[] | select(.value.type == "secret") | .key
+              | select(($secrets[0][.] // "") == "")] | join(", ")
+          ' .cloudflare/output/v1/workers/default/worker.config.json)
+          if [ -n "$missing" ]; then
+            echo "The Preview has no value for: $missing" >&2
+            exit 1
           fi
+          args=(--prebuilt --preview-name "$PREVIEW_NAME" --secrets-file "$secrets_file")
           result=$(pnpm exec cf previews deploy "${args[@]}")
           printf '%s\n' "$result"
           echo "preview-url=$(jq -r '.preview_urls[0] // empty' <<< "$result")" >> "$GITHUB_OUTPUT"

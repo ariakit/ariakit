@@ -43,8 +43,6 @@ declare namespace App {
 }
 
 declare interface ImportMetaEnv {
-  readonly STRIPE_SECRET_KEY?: string;
-  readonly STRIPE_WEBHOOK_SECRET?: string;
   readonly NEXTJS_PORT?: string;
   /**
    * The Next.js deployment that a Workers Preview of the app redirects Next.js

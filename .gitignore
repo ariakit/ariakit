@@ -31,6 +31,10 @@ yarn-error.log*
 # local env files
 .env
 .env.*
+# We use .env files, not these. Ignored only as a precaution, because
+# Cloudflare's tools also suggest them for local secrets.
+.dev.vars
+.dev.vars.*
 
 # vercel
 .vercel
