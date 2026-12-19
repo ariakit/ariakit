@@ -1,7 +1,5 @@
 {
   "extends": "../tsconfig.node.json",
-  // The other tests use DOM types, which conflict with the Worker types.
-  "files": ["src/lib/stripe-webhook.test.ts"],
   "include": [
     ".astro/types.d.ts",
     ".cloudflare/types/index.d.ts",
