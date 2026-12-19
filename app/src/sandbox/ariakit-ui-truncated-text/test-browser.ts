@@ -242,6 +242,7 @@ withFramework(import.meta.dirname, async ({ query, test }) => {
   }) => {
     const button = q.button(CONTRACTS_NAME);
     const text = query(button).text(CONTRACTS_NAME);
+    const label = button.locator(".ui-button-label");
     // Ariakit resets hover intent on scroll, so the anchor must be in view
     // before the pointer moves over it.
     await button.scrollIntoViewIfNeeded();
@@ -270,10 +271,16 @@ withFramework(import.meta.dirname, async ({ query, test }) => {
       .poll(async () => (await getHiddenText(text)).start)
       .toBeLessThan(atEnd - 1);
     test.expect((await getHiddenText(text)).start).toBeGreaterThan(1);
+    await test.expect(label).toHaveCSS("text-overflow", "clip");
     await page.emulateMedia({ reducedMotion: "reduce" });
     await test.expect
       .poll(async () => (await getHiddenText(text)).start)
       .toBeCloseTo(0, 0);
+    // The text is at rest, so an ellipsis cuts it off.
+    const textOverflow = await label.evaluate(
+      (element) => getComputedStyle(element).textOverflow,
+    );
+    test.expect(textOverflow).toBe("ellipsis");
   });
 
   test("fades the side that hides text after the direction of the text changes", async ({
@@ -475,7 +482,7 @@ withFramework(import.meta.dirname, async ({ query, test }) => {
     });
     await button.hover();
     const frame = await recording.evaluate(({ promise }) => promise);
-    test.expect(frame.mask).not.toMatch(START_WITHOUT_FADE);
+    test.expect(parseFades(frame.mask)?.left).toBeGreaterThan(0);
     test.expect(await getLabelAnimations()).toEqual(["pulse"]);
   });
 
