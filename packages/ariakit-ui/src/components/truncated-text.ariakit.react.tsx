@@ -5,7 +5,10 @@ import type { VariantProps } from "clava";
 import { splitProps } from "clava";
 import * as React from "react";
 import { useTruncation } from "../react-utils/use-truncation.react.ts";
-import { truncatedText } from "../styles/truncated-text.ts";
+import {
+  truncatedText,
+  truncatedTextMarquee,
+} from "../styles/truncated-text.ts";
 
 export interface TruncatedTextProps
   extends ak.RoleProps<"span">, VariantProps<typeof truncatedText> {
@@ -101,7 +104,9 @@ export function TruncatedText({
       ref={mergedRef}
     >
       {marquee && children != null ? (
-        <span ref={setWrapper}>{children}</span>
+        <span ref={setWrapper} {...truncatedTextMarquee.jsx()}>
+          {children}
+        </span>
       ) : (
         children
       )}

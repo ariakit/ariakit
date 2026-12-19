@@ -1,10 +1,12 @@
 import { useSafeLayoutEffect } from "@ariakit/react-utils";
 import { getDocument, getWindow } from "@ariakit/utils";
 import * as React from "react";
+import { isDocumentOrShadowRoot } from "../utils/is-document-or-shadow-root.ts";
 import {
   canPlayMarquee,
   cancelMarquee,
   playMarquee,
+  settleMarquee,
   stopMarquee,
 } from "../utils/marquee.ts";
 
@@ -133,6 +135,82 @@ function getReducedMotionQuery(element: HTMLElement) {
   return win.matchMedia?.("(prefers-reduced-motion: reduce)");
 }
 
+// The fades and the marquee follow this property: 1 when the text moves to the
+// right, as in right-to-left text, and -1 when it moves to the left. The CSS
+// sets it from :dir(), which matches only the direction that the HTML sets. CSS
+// can't read the direction property, so this corrects it where they differ.
+function setTextDirection(element: HTMLElement) {
+  const property = "--truncated-text-direction";
+  const style = getWindow(element).getComputedStyle(element);
+  const value = style.direction === "rtl" ? 1 : -1;
+  // A style that changes restyles the element and measures the text again.
+  if (Number(style.getPropertyValue(property)) === value) return;
+  // The CSS can be right again without the value from an earlier correction,
+  // which would hide the next direction that the HTML sets.
+  element.style.removeProperty(property);
+  if (Number(style.getPropertyValue(property)) === value) return;
+  element.style.setProperty(property, `${value}`);
+}
+
+// The element that this one inherits its styles from, also across a slot or the
+// edge of an open shadow root.
+function getStyleParent(element: Element): Element | null {
+  const { assignedSlot, parentElement, parentNode } = element;
+  if (assignedSlot) return assignedSlot;
+  if (parentElement) return parentElement;
+  if (!parentNode) return null;
+  if (!isDocumentOrShadowRoot(parentNode)) return null;
+  return "host" in parentNode ? parentNode.host : null;
+}
+
+interface DirectionObserver {
+  callbacks: Set<() => void>;
+  stop: () => void;
+}
+
+const directionObservers = new WeakMap<Element, DirectionObserver>();
+
+/**
+ * Calls `callback` when an attribute that can change the direction of the text
+ * changes on an element that is now around `element`. It doesn't see a CSS
+ * direction that changes in another way, such as with a media query, or on an
+ * element that comes around it later. The next measure reads the direction that
+ * the text has then. Each element around it has one observer, which all the
+ * text in it shares. Returns a function that stops it.
+ */
+function observeDirection(element: Element, callback: () => void): () => void {
+  const parent = getStyleParent(element);
+  // Some environments, such as jsdom and happy-dom, don't implement it.
+  const win: Partial<typeof globalThis> = getWindow(element);
+  if (!parent || !win.MutationObserver) return () => {};
+  let entry = directionObservers.get(parent);
+  if (!entry) {
+    const callbacks = new Set<() => void>();
+    const notify = () => {
+      for (const callback of callbacks) {
+        callback();
+      }
+    };
+    const observer = new win.MutationObserver(notify);
+    observer.observe(parent, { attributeFilter: ["dir", "class", "style"] });
+    const stopParent = observeDirection(parent, notify);
+    const stop = () => {
+      observer.disconnect();
+      stopParent();
+      directionObservers.delete(parent);
+    };
+    entry = { callbacks, stop };
+    directionObservers.set(parent, entry);
+  }
+  const { callbacks, stop } = entry;
+  callbacks.add(callback);
+  return () => {
+    callbacks.delete(callback);
+    if (callbacks.size) return;
+    stop();
+  };
+}
+
 export interface UseTruncationOptions {
   /**
    * Measures the element also outside a `TruncationContext`, and returns how
@@ -145,8 +223,9 @@ export interface UseTruncationOptions {
    * An inline element in the element that holds all its text. In a
    * `TruncationContext` that moves its text, such as the anchor of a tooltip
    * that would show, it moves the text toward its start so that its end shows.
-   * Text that hides a line, such as with a line clamp, doesn't move, and
-   * nothing moves with reduced motion.
+   * The CSS of the truncated text style recipe moves it. Text that hides a
+   * line, such as with a line clamp, doesn't move, and nothing moves with
+   * reduced motion.
    */
   marquee?: HTMLElement | null;
 }
@@ -181,16 +260,29 @@ export function useTruncation(
     const win: Partial<typeof globalThis> = getWindow(element);
     const doc: Partial<Document> = getDocument(element);
     const reducedMotion = marquee ? getReducedMotionQuery(element) : undefined;
+    // Only a fade and a marquee follow the direction of the text.
+    const hasDirection = measure || !!marquee;
 
     const update = () => {
       if (!element.getClientRects().length) {
+        // The browser drops the animations, and would start them again when the
+        // element shows.
+        cancelMarquee(element);
         setTruncationState(REST);
         setTruncation?.(id, null);
         return;
       }
+      // Text that moves or goes back stops at once when reduced motion turns
+      // on.
+      if (reducedMotion?.matches) {
+        cancelMarquee(element);
+      }
+      if (hasDirection) {
+        setTextDirection(element);
+      }
       const overflow = getOverflow(element);
       // The marquee shows the end of a line, so it can't show a hidden line.
-      // With reduced motion, or without Web Animations to move the text, a
+      // With reduced motion, or in a browser that can't move the text, a
       // tooltip around the text shows it instead.
       const moves =
         !!marquee &&
@@ -227,11 +319,16 @@ export function useTruncation(
       childList: true,
       subtree: true,
     });
+    const stopDirection = hasDirection
+      ? observeDirection(element, () => setTextDirection(element))
+      : undefined;
     doc.fonts?.addEventListener("loadingdone", update);
     reducedMotion?.addEventListener("change", update);
     return () => {
       resizeObserver?.disconnect();
       mutationObserver?.disconnect();
+      stopDirection?.();
+      element.style.removeProperty("--truncated-text-direction");
       doc.fonts?.removeEventListener("loadingdone", update);
       reducedMotion?.removeEventListener("change", update);
       setTruncationState(REST);
@@ -240,7 +337,10 @@ export function useTruncation(
   }, [element, marquee, setTruncation, id, measure]);
 
   const moving = !!context?.moving && truncation.distance > 0;
-  const speed = context?.speed ?? 0;
+  // The text goes back in the same way whatever they are, so a change of them
+  // doesn't start the return again.
+  const distance = moving ? truncation.distance : 0;
+  const speed = moving ? context.speed : 0;
 
   useSafeLayoutEffect(() => {
     if (!element) return;
@@ -249,20 +349,24 @@ export function useTruncation(
       playMarquee({
         element,
         wrapper: marquee,
-        distance: truncation.distance,
+        distance,
         speed,
       });
-    } else if (getReducedMotionQuery(element)?.matches) {
-      cancelMarquee(element, marquee);
     } else {
       stopMarquee(element, marquee);
     }
-  }, [element, marquee, moving, truncation.distance, speed]);
+    // A fade that comes while the text moves starts its animations then, so the
+    // text starts again from where it is to keep them together.
+  }, [element, marquee, moving, distance, speed, measure]);
 
   useSafeLayoutEffect(() => {
     if (!element) return;
     if (!marquee) return;
-    return () => cancelMarquee(element, marquee);
+    const removeListener = settleMarquee(element, marquee);
+    return () => {
+      removeListener();
+      cancelMarquee(element);
+    };
   }, [element, marquee]);
 
   return truncation;

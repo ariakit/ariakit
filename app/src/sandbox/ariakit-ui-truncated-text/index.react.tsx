@@ -16,7 +16,14 @@ import { Link } from "@ariakit/ui/components/link.ariakit.react";
 import { Tooltip } from "@ariakit/ui/components/tooltip.ariakit.react";
 import { TruncatedText } from "@ariakit/ui/components/truncated-text.ariakit.react";
 import { BellIcon, SettingsIcon } from "lucide-react";
-import { createContext, useContext, useState } from "react";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useLayoutEffect,
+  useState,
+} from "react";
+import { flushSync } from "react-dom";
 
 const SHORT_NAME = "Roadmap";
 const LONG_NAME = "Roadmap for the second half of the year";
@@ -160,9 +167,171 @@ function RightToLeftMarquee() {
   );
 }
 
+// Without $fade, the text has an ellipsis at rest, here also from an inline
+// style. The ellipsis goes away while the text moves.
+function MarqueeWithoutFade() {
+  return (
+    <Tooltip text="Signed contracts waiting for approval">
+      <Button className="w-40 justify-start">
+        <TruncatedText
+          marquee
+          style={{ textOverflow: "ellipsis" }}
+          render={<ButtonLabel />}
+        >
+          Signed contracts waiting for approval
+        </TruncatedText>
+      </Button>
+    </Tooltip>
+  );
+}
+
+// The text fades only at rest, so the fade comes back as the text starts to go
+// back to its start.
+function MarqueeWithFadeAtRest() {
+  const [open, setOpen] = useState(false);
+  return (
+    <Tooltip
+      text="Shipping labels for the spring orders"
+      open={open}
+      setOpen={setOpen}
+    >
+      <Button className="w-40 justify-start">
+        <TruncatedText $fade={!open} marquee render={<ButtonLabel />}>
+          Shipping labels for the spring orders
+        </TruncatedText>
+      </Button>
+    </Tooltip>
+  );
+}
+
+// The fade changes on its own, so it can change while the text moves.
+function MarqueeWithFadeToggle() {
+  const [fade, setFade] = useState(false);
+  return (
+    <div className="flex flex-col items-start gap-2">
+      <Tooltip text="Agenda of the weekly design review">
+        <Button className="w-40 justify-start">
+          <TruncatedText $fade={fade} marquee render={<ButtonLabel />}>
+            Agenda of the weekly design review
+          </TruncatedText>
+        </Button>
+      </Tooltip>
+      <Button $border onClick={() => setFade((current) => !current)}>
+        {fade ? "Remove the fade" : "Add the fade"}
+      </Button>
+    </div>
+  );
+}
+
+const FILE_PATH = "projects/website/src/components/navigation-menu.tsx";
+
+// The direction cuts off the start of the path, so the file name shows. It
+// comes from CSS, not from the dir attribute, as the path isn't right-to-left
+// text.
+function FilePathMarquee() {
+  return (
+    <Tooltip text={FILE_PATH}>
+      <Button className="w-40 justify-start">
+        <TruncatedText
+          $fade
+          marquee
+          render={<ButtonLabel className="[direction:rtl]" />}
+        >
+          {FILE_PATH}
+        </TruncatedText>
+      </Button>
+    </Tooltip>
+  );
+}
+
+// The label has a transition and an animation of its own, and the animation
+// runs beside the fades. It is important, so it would replace a CSS animation
+// that the fades set on the label.
+function AnimatedMarquee() {
+  return (
+    <Tooltip text="Migration status: 128 of 512 records copied">
+      <Button className="w-40 justify-start">
+        <TruncatedText
+          $fade
+          marquee
+          render={
+            <ButtonLabel className="animate-pulse! transition-all duration-150" />
+          }
+        >
+          Migration status: 128 of 512 records copied
+        </TruncatedText>
+      </Button>
+    </Tooltip>
+  );
+}
+
+// Once the text moves, it goes back and forth. The element around it opens and
+// closes the tooltip before the text itself gets the event.
+function RepeatedMarquee() {
+  const [open, setOpen] = useState(false);
+  return (
+    <div
+      onAnimationEndCapture={(event) => {
+        if (event.animationName === "ui-truncated-text-move") {
+          flushSync(() => setOpen(false));
+        }
+        if (event.animationName === "ui-truncated-text-return") {
+          flushSync(() => setOpen(true));
+        }
+      }}
+    >
+      <Tooltip
+        text="Regional pricing for the autumn catalog"
+        open={open}
+        setOpen={setOpen}
+      >
+        <Button className="w-40 justify-start">
+          <TruncatedText $fade marquee render={<ButtonLabel />}>
+            Regional pricing for the autumn catalog
+          </TruncatedText>
+        </Button>
+      </Tooltip>
+    </div>
+  );
+}
+
+// The button sits in a slot, as in a web component, and an element around the
+// slot in the shadow root sets the direction.
+function SlottedMarquee() {
+  const [panel, setPanel] = useState<Element | null>(null);
+  const [rtl, setRtl] = useState(false);
+  const hostRef = useCallback((host: HTMLDivElement | null) => {
+    if (!host) return;
+    const root = host.shadowRoot || host.attachShadow({ mode: "open" });
+    root.innerHTML ||= "<div><slot></slot></div>";
+    setPanel(root.firstElementChild);
+  }, []);
+  useLayoutEffect(() => {
+    panel?.setAttribute("dir", rtl ? "rtl" : "ltr");
+  }, [panel, rtl]);
+  return (
+    <div className="flex flex-col items-start gap-2">
+      <div ref={hostRef}>
+        <Tooltip text="Onboarding checklist for new suppliers">
+          <Button className="w-40 justify-start">
+            <TruncatedText $fade marquee render={<ButtonLabel />}>
+              Onboarding checklist for new suppliers
+            </TruncatedText>
+          </Button>
+        </Tooltip>
+      </div>
+      <Button $border onClick={() => setRtl((current) => !current)}>
+        {rtl
+          ? "Set the panel to left-to-right"
+          : "Set the panel to right-to-left"}
+      </Button>
+    </div>
+  );
+}
+
 export default function Example() {
   return (
-    // The marquee column is shorter than the first one, so it doesn't move the
+    // The marquee columns are shorter than the first one, so they don't move the
     // link at the top, which needs room above it for its tooltip.
     <div className="flex items-start gap-16">
       <div className="flex flex-col items-start gap-8">
@@ -195,6 +364,15 @@ export default function Example() {
       <div className="flex flex-col items-start gap-8">
         <MarqueeWithoutTooltip />
         <RightToLeftMarquee />
+        <MarqueeWithoutFade />
+        <MarqueeWithFadeAtRest />
+        <MarqueeWithFadeToggle />
+        <FilePathMarquee />
+        <AnimatedMarquee />
+      </div>
+      <div className="flex flex-col items-start gap-8">
+        <RepeatedMarquee />
+        <SlottedMarquee />
       </div>
     </div>
   );
