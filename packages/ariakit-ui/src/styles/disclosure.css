@@ -97,8 +97,8 @@
 
     &:not(:has(> [data-open])) {
       /* Chrome can restyle the whole subtree when :has() precedes a selector
-         with no class, attribute or tag. Read the group flag here and double
-         the class to preserve specificity. */
+         with no class, attribute or tag. Set the flag here. The query below
+         reads it and doubles the class to preserve specificity. */
       --disclosure-group-closed: 1;
     }
 
