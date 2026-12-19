@@ -200,4 +200,44 @@ withFramework(import.meta.dirname, async ({ query, test }) => {
       .poll(async () => (await getHiddenText(text)).start)
       .toBeCloseTo(atRest.start, 0);
   });
+
+  test("puts the text at its start at once when reduced motion turns on while it goes back", async ({
+    page,
+    q,
+  }) => {
+    const button = q.button(CONTRACTS_NAME);
+    const text = query(button).text(CONTRACTS_NAME);
+    // Ariakit resets hover intent on scroll, so the anchor must be in view
+    // before the pointer moves over it.
+    await button.scrollIntoViewIfNeeded();
+    await button.hover();
+    await test.expect
+      .poll(async () => Math.abs((await getHiddenText(text)).end))
+      .toBeLessThan(1);
+    const atEnd = (await getHiddenText(text)).start;
+    // The text goes back in 200 milliseconds, so the page pauses it on the way.
+    // Only a change that doesn't wait for the animation can then move it.
+    await text.evaluate((element) => {
+      const left = element.getBoundingClientRect().left;
+      const check = () => {
+        if (Math.abs(element.getBoundingClientRect().left - left) <= 1) {
+          requestAnimationFrame(check);
+          return;
+        }
+        for (const animation of element.getAnimations()) {
+          animation.pause();
+        }
+      };
+      requestAnimationFrame(check);
+    });
+    await page.mouse.move(0, 0);
+    await test.expect
+      .poll(async () => (await getHiddenText(text)).start)
+      .toBeLessThan(atEnd - 1);
+    test.expect((await getHiddenText(text)).start).toBeGreaterThan(1);
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await test.expect
+      .poll(async () => (await getHiddenText(text)).start)
+      .toBeCloseTo(0, 0);
+  });
 });

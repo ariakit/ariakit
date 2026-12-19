@@ -193,6 +193,11 @@ export function useTruncation(
         setTruncation?.(id, null);
         return;
       }
+      // Text that moves or goes back stops at once when reduced motion turns
+      // on.
+      if (reducedMotion?.matches) {
+        cancelMarquee(element);
+      }
       const overflow = getOverflow(element);
       // The marquee shows the end of a line, so it can't show a hidden line.
       // With reduced motion, or in a browser that can't move the text, a
@@ -260,8 +265,6 @@ export function useTruncation(
         distance,
         speed,
       });
-    } else if (getReducedMotionQuery(element)?.matches) {
-      cancelMarquee(element);
     } else {
       stopMarquee(element, marquee);
     }
