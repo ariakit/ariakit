@@ -34,6 +34,9 @@ jobs:
             echo "The tables changed without a migration. Run \`pnpm -F app run db-generate\` and commit the new files." >&2
             exit 1
           fi
+          # Drizzle compares the tables with its snapshot and not with the SQL
+          # files, so this finds a file that was not committed.
+          jq -r '.entries[] | "migrations/\(.tag).sql"' migrations/meta/_journal.json | xargs ls
           # Drizzle turns off foreign keys to replace a table, and D1 ignores
           # that. Replacing `user` would then delete every account and session,
           # also with `defer_foreign_keys`, which the D1 docs suggest.
