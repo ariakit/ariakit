@@ -1,15 +1,21 @@
-import { q } from "@ariakit/test";
 import { expect, test } from "vitest";
+import { page } from "vitest/browser";
 
 // See https://github.com/ariakit/ariakit/issues/6327
-test("uses aria-label instead of GroupLabel for the group name", () => {
-  const group = q.group("Audio playback settings");
-  expect(group).toHaveAttribute("aria-label", "Audio playback settings");
-  expect(group).not.toHaveAttribute("aria-labelledby");
+test("uses aria-label instead of GroupLabel for the group name", async () => {
+  const group = page.getByRole("group", { name: "Audio playback settings" });
+  await expect
+    .element(group)
+    .toHaveAttribute("aria-label", "Audio playback settings");
+  await expect.element(group).not.toHaveAttribute("aria-labelledby");
 });
 
-test("preserves explicit aria-labelledby when aria-label is passed", () => {
-  const group = q.group("Explicit playback settings");
-  expect(group).toHaveAttribute("aria-label", "Audio playback settings");
-  expect(group).toHaveAttribute("aria-labelledby", "explicit-group-label");
+test("preserves explicit aria-labelledby when aria-label is passed", async () => {
+  const group = page.getByRole("group", { name: "Explicit playback settings" });
+  await expect
+    .element(group)
+    .toHaveAttribute("aria-label", "Audio playback settings");
+  await expect
+    .element(group)
+    .toHaveAttribute("aria-labelledby", "explicit-group-label");
 });

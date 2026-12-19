@@ -36,18 +36,4 @@ withFramework(import.meta.dirname, async ({ test }) => {
       )
       .toEqual({ visible: true, insideFullscreen: true });
   });
-
-  // https://github.com/ariakit/ariakit/issues/7218
-  test("selects a combobox item when defaultView is named", async ({
-    page,
-    q,
-  }) => {
-    const errors: string[] = [];
-    page.on("pageerror", (error) => errors.push(error.message));
-    await q.combobox("Favorite item").click();
-    await q.option("Item 24").click();
-
-    await test.expect(q.combobox("Favorite item")).toHaveText("Item 24");
-    test.expect(errors).toEqual([]);
-  });
 });

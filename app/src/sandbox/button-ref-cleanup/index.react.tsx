@@ -157,8 +157,9 @@ export default function Example() {
           <div>Portal content</div>
         </Ariakit.Portal>
       )}
-      <div id="connected-portal-root" ref={setConnectedPortalElement}>
+      <div>
         Connected portal root
+        <div id="connected-portal-root" ref={setConnectedPortalElement} />
       </div>
       {connectedPortalMounted && connectedPortalElement && (
         <Ariakit.Portal

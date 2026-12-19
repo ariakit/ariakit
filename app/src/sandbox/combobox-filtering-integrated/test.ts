@@ -1,48 +1,60 @@
-import { click, hover, press, q, type } from "@ariakit/test";
 import { expect, test } from "vitest";
+import { page, userEvent } from "vitest/browser";
+import { expectActiveDescendant } from "#app/test-utils/browser.ts";
+
+const input = page.getByRole("combobox");
+const listbox = page.getByRole("listbox");
+const apple = page.getByRole("option", { name: "Apple" });
+const burger = page.getByRole("option", { name: "Burger" });
 
 test("show/hide popover with click", async () => {
-  await click(q.combobox());
-  expect(q.listbox()).toBeVisible();
-  expect(q.option("Apple")).not.toHaveFocus();
-  await click(document.body);
-  expect(q.listbox.maybe()).not.toBeInTheDocument();
-  expect(q.combobox()).not.toHaveFocus();
+  await input.click();
+  await expect.element(listbox).toBeVisible();
+  await expect.element(apple).not.toHaveFocus();
+  await expect.element(input).not.toHaveAttribute("aria-activedescendant");
+  await userEvent.pointer({ coords: { x: 8, y: 8 }, keys: "[MouseLeft]" });
+  await expect.element(listbox).not.toBeInTheDocument();
+  await expect.element(input).not.toHaveFocus();
 });
 
 test("show/hide popover with keyboard", async () => {
-  await press.Tab();
-  expect(q.listbox.maybe()).not.toBeInTheDocument();
-  await press.ArrowDown();
-  expect(q.listbox()).toBeVisible();
-  expect(q.option("Apple")).not.toHaveFocus();
-  await press.PageDown();
-  expect(q.option("Yogurt")).toHaveFocus();
-  await press.Escape();
-  expect(q.listbox.maybe()).not.toBeInTheDocument();
-  expect(q.combobox()).toHaveFocus();
+  await userEvent.tab();
+  await expect.element(listbox).not.toBeInTheDocument();
+  await userEvent.keyboard("{ArrowDown}");
+  await expect.element(listbox).toBeVisible();
+  await expect.element(apple).not.toHaveFocus();
+  await expect.element(input).not.toHaveAttribute("aria-activedescendant");
+  await userEvent.keyboard("{PageDown}");
+  await expectActiveDescendant(page.getByRole("option", { name: "Yogurt" }));
+  await userEvent.keyboard("{Escape}");
+  await expect.element(listbox).not.toBeInTheDocument();
+  await expect.element(input).toHaveFocus();
 });
 
 test("hover over items", async () => {
-  await click(q.combobox());
-  await hover(q.option("Banana"));
-  expect(q.option("Banana")).toHaveFocus();
-  await hover(q.option("Burger"));
-  expect(q.option("Burger")).toHaveFocus();
-  await hover(document.body);
-  expect(q.option("Burger")).toHaveFocus();
-  await press.ArrowUp();
-  expect(q.option("Broccoli")).toHaveFocus();
+  await input.click();
+  await page.getByRole("option", { name: "Banana" }).hover();
+  await expectActiveDescendant(page.getByRole("option", { name: "Banana" }));
+  await burger.hover();
+  await expectActiveDescendant(burger);
+  await userEvent.pointer({ coords: { x: 8, y: 8 } });
+  await expectActiveDescendant(burger);
+  await userEvent.keyboard("{ArrowUp}");
+  await expectActiveDescendant(page.getByRole("option", { name: "Broccoli" }));
 });
 
 test("filter items", async () => {
-  await press.Tab();
-  await type("gr");
-  expect(q.option.all()).toHaveLength(3);
-  expect(q.option("Burger")).toHaveFocus();
-  expect(q.option("Grapes")).toBeVisible();
-  expect(q.option("Yogurt")).toBeVisible();
-  await type("q");
-  expect(q.option.all()).toHaveLength(0);
-  expect(q.text("No results found")).toBeVisible();
+  await userEvent.tab();
+  await userEvent.keyboard("gr");
+  await expect.element(page.getByRole("option")).toHaveLength(3);
+  await expectActiveDescendant(burger);
+  await expect
+    .element(page.getByRole("option", { name: "Grapes" }))
+    .toBeVisible();
+  await expect
+    .element(page.getByRole("option", { name: "Yogurt" }))
+    .toBeVisible();
+  await userEvent.keyboard("q");
+  await expect.element(page.getByRole("option")).toHaveLength(0);
+  await expect.element(page.getByText("No results found")).toBeVisible();
 });

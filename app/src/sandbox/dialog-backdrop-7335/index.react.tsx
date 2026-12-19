@@ -2,8 +2,7 @@ import * as Ariakit from "@ariakit/react";
 import { useState } from "react";
 
 // The backdrop covers the viewport, so the dialogs need a stacking context of
-// their own to stay above it. Keep these styles inline because Vitest does not
-// process this sandbox's CSS imports in happy-dom.
+// their own to stay above it.
 const css = `
   .backdrop {
     background: rgb(0 0 0 / 0.4);

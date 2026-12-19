@@ -252,11 +252,15 @@ You'll notice that the transpiled CSS file has been also added to editor's files
 
 ## Testing the example
 
-One of the goals of having use cases written like that is so we can write automated tests for them. Instead of testing the Ariakit components directly, we're testing the examples that represent the way people use Ariakit components.
+Test a component in a sandbox, a recipe, a component page example, or a figure on a Styles page. [Vitest Browser Mode](https://vitest.dev/guide/browser/) runs the test in a real browser. Playwright supplies the browser and sends the input events. You do not need to start the app.
 
-> We use [`@ariakit/test`](packages/ariakit-test), which is a wrapper around [React Testing Library](https://testing-library.com/docs/react-testing-library/intro/) with some additional features to ensure that events like clicks and key presses work similarly to actual user events.
+Install the browsers after you install the dependencies.
 
-Let's mirror the behavior in a top-level app sandbox:
+```bash
+pnpm exec playwright install chromium firefox webkit
+```
+
+For this example, create a sandbox in the app.
 
 `app/src/sandbox/my-component/index.react.tsx`
 
@@ -268,22 +272,49 @@ export default function Example() {
 }
 ```
 
-Then create an integration test next to the app-owned fixture:
+Put the test in the same folder as the example. Vitest mounts a new instance before each test. If the folder has both `index.react.tsx` and `index.solid.tsx`, Vitest runs the same test for each framework.
 
 `app/src/sandbox/my-component/test.ts`
 
-```tsx
-import { q } from "@ariakit/test";
+```ts
+import { expect, test } from "vitest";
+import { page } from "vitest/browser";
 
-test("my component", () => {
-  expect(q.text("My component")).toBeInTheDocument();
+test("shows the label", async () => {
+  await expect.element(page.getByText("My component")).toBeVisible();
 });
 ```
 
-Now run the following command in your terminal to watch the test results:
+Use [locators](https://vitest.dev/api/browser/locators) for actions and assertions. For example, use `await page.getByRole("button", { name: "Open" }).click()` to click a button. Use `await userEvent.keyboard("{Escape}")` from `vitest/browser` to press Escape. An `expect.element` assertion retries while the component updates.
+
+The file name selects the browsers.
+
+| File                     | Browsers                      |
+| ------------------------ | ----------------------------- |
+| `test.ts`                | Chromium                      |
+| `chrome-firefox.test.ts` | Chromium and Firefox          |
+| `safari.test.ts`         | WebKit                        |
+| `browser.test.ts`        | Chromium, Firefox, and WebKit |
+
+Use `react.test.ts` or `solid.test.ts` for behavior specific to one framework. These files run in Chromium. To run a test again when a file changes, use watch mode.
 
 ```bash
 pnpm test watch my-component
+```
+
+Use `pnpm test` to run all Vitest projects. Use `pnpm test-unit` to run the Node and package tests without the preview projects. The local style comparison tests still need Chromium.
+
+To select one framework and browser, use `pnpm test --project=react-chrome my-component`. To check compatibility with React 18, use `pnpm test-react18 my-component`.
+
+The browser workers share a clipboard. For a test that copies or pastes, use `testClipboard` from `#app/test-utils/browser/clipboard.ts`. It gives the test exclusive access to the browser clipboard.
+
+```ts
+testClipboard("copies the command", async ({ clipboard }) => {
+  await page.getByRole("button", { name: "Copy command" }).click();
+  await expect
+    .poll(() => clipboard.readText())
+    .toBe("npm install @ariakit/react");
+});
 ```
 
 <div align="right">
@@ -520,25 +551,25 @@ Once your pull request is merged into the `main` branch, the `Publish` PR will b
 
 ## Writing end-to-end tests
 
-Most of the time, we'll write unit and integration tests as described on [Testing the example](#testing-the-example). Those tests simulate real user interactions, but they don't run in the browser. The example test suites use [happy-dom](https://github.com/capricorn86/happy-dom), which implements JavaScript DOM APIs in a Node.js environment. Where happy-dom diverges from real browsers, shims in `@ariakit/test` smooth over the gaps.
+Use [Vitest Browser Mode](#testing-the-example) for component behavior. Use [Playwright Test](https://playwright.dev) when the test needs a served page or a top-level browsing context. Examples include navigation, server rendering, hydration, Next.js routes, and fullscreen transitions. Mobile tests and visual captures also use Playwright Test.
 
-Combined with the [`@ariakit/test`](packages/ariakit-test) package, this is more than enough for most cases. However, sometimes we need a real browser to test specific interactions with our examples that aren't supported in these environments. For those cases, we use [Playwright](https://playwright.dev).
+For example, check that the server sends the label when JavaScript is disabled.
 
-Let's create an end-to-end test for our example:
-
-`app/src/sandbox/my-component/test-browser.ts`
+`app/src/sandbox/my-component/test-chrome-js-disabled.ts`
 
 ```ts
 import { withFramework } from "#app/test-utils/preview.ts";
 
 withFramework(import.meta.dirname, async ({ test }) => {
-  test("my component", async ({ q }) => {
+  test.use({ javaScriptEnabled: false });
+
+  test("renders the label on the server", async ({ q }) => {
     await test.expect(q.text("My component")).toBeVisible();
   });
 });
 ```
 
-Build the app, then run the Chrome project. Replace `my-component` with the name of your sandbox, or omit it to run all browser tests:
+Build the app, then run the Chrome project. Replace `my-component` with the name of your sandbox. Omit it to run all end-to-end tests for Chrome.
 
 ```bash
 pnpm run build-app

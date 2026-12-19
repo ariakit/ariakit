@@ -1,138 +1,226 @@
-import { click, hover, press, q, sleep, type } from "@ariakit/test";
 import { expect, test } from "vitest";
+import { page, userEvent } from "vitest/browser";
+import { flushFrames } from "#app/test-utils/browser.ts";
+import { center, movePointer } from "#app/test-utils/browser/pointer.ts";
 
 test("show/hide submenu on click", async () => {
-  expect(q.menu.maybe("Edit")).not.toBeInTheDocument();
-  await click(q.button("Edit"));
-  expect(q.menu("Edit")).toBeVisible();
-  expect(q.menu.maybe("Find")).not.toBeInTheDocument();
-  await click(q.menuitem("Find"));
-  expect(q.menu("Find")).toBeVisible();
-  expect(q.menuitem("Find")).toHaveFocus();
-  await click(q.menuitem("Find"));
-  expect(q.menu("Find")).toBeVisible();
-  expect(q.menuitem("Find")).toHaveFocus();
-  await click(q.menuitem("Find Next"));
-  expect(q.menu.maybe("Edit")).not.toBeInTheDocument();
-  expect(q.button("Edit")).toHaveFocus();
+  const editMenu = page.getByRole("menu", { name: "Edit" });
+  const button = page.getByRole("button", { name: "Edit" });
+  const findMenu = page.getByRole("menu", { name: "Find" });
+  const findItem = page.getByRole("menuitem", { name: "Find" });
+
+  await expect.element(editMenu).not.toBeInTheDocument();
+  await button.click();
+  await expect.element(editMenu).toBeVisible();
+  await expect.element(findMenu).not.toBeInTheDocument();
+  await findItem.click();
+  await expect.element(findMenu).toBeVisible();
+  await expect.element(findItem).toHaveFocus();
+  await findItem.click();
+  await expect.element(findMenu).toBeVisible();
+  await expect.element(findItem).toHaveFocus();
+  await page.getByRole("menuitem", { name: "Find Next" }).click();
+  await expect.element(editMenu).not.toBeInTheDocument();
+  await expect.element(button).toHaveFocus();
 });
 
 test("show/hide submenu on enter", async () => {
-  await press.Tab();
-  await press.Enter();
-  await type("f");
-  expect(q.menuitem("Find")).toHaveFocus();
-  expect(q.menu.maybe("Find")).not.toBeInTheDocument();
-  await press.Enter();
-  expect(q.menu("Find")).toBeVisible();
-  expect(q.menuitem("Search the Web...")).toHaveFocus();
-  await press.Enter();
-  expect(q.menu.maybe("Edit")).not.toBeInTheDocument();
-  expect(q.menu.maybe("Find")).not.toBeInTheDocument();
-  expect(q.button("Edit")).toHaveFocus();
+  const findMenu = page.getByRole("menu", { name: "Find" });
+
+  await userEvent.tab();
+  await userEvent.keyboard("{Enter}");
+  await userEvent.keyboard("f");
+  await expect
+    .element(page.getByRole("menuitem", { name: "Find" }))
+    .toHaveFocus();
+  await expect.element(findMenu).not.toBeInTheDocument();
+  await userEvent.keyboard("{Enter}");
+  await expect.element(findMenu).toBeVisible();
+  await expect
+    .element(page.getByRole("menuitem", { name: "Search the Web..." }))
+    .toHaveFocus();
+  await userEvent.keyboard("{Enter}");
+  await expect
+    .element(page.getByRole("menu", { name: "Edit" }))
+    .not.toBeInTheDocument();
+  await expect.element(findMenu).not.toBeInTheDocument();
+  await expect
+    .element(page.getByRole("button", { name: "Edit" }))
+    .toHaveFocus();
 });
 
 test("show/hide submenu on space", async () => {
-  await press.Tab();
-  await press.Space();
-  await sleep();
-  await type("s");
-  expect(q.menuitem("Speech")).toHaveFocus();
-  expect(q.menu.maybe("Speech")).not.toBeInTheDocument();
+  const speechMenu = page.getByRole("menu", { name: "Speech" });
+
+  await userEvent.tab();
+  await userEvent.keyboard(" ");
+  await flushFrames();
+  await userEvent.keyboard("s");
+  await expect
+    .element(page.getByRole("menuitem", { name: "Speech" }))
+    .toHaveFocus();
+  await expect.element(speechMenu).not.toBeInTheDocument();
   // Wait for typeahead delay
-  await sleep(600);
-  await press.Space();
-  expect(q.menu("Speech")).toBeVisible();
-  expect(q.menuitem("Start Speaking")).toHaveFocus();
-  await press.Space();
-  expect(q.menu.maybe("Edit")).not.toBeInTheDocument();
-  expect(q.menu.maybe("Speech")).not.toBeInTheDocument();
-  expect(q.button("Edit")).toHaveFocus();
+  await new Promise((resolve) => setTimeout(resolve, 600));
+  await userEvent.keyboard(" ");
+  await expect.element(speechMenu).toBeVisible();
+  await expect
+    .element(page.getByRole("menuitem", { name: "Start Speaking" }))
+    .toHaveFocus();
+  await userEvent.keyboard(" ");
+  await expect
+    .element(page.getByRole("menu", { name: "Edit" }))
+    .not.toBeInTheDocument();
+  await expect.element(speechMenu).not.toBeInTheDocument();
+  await expect
+    .element(page.getByRole("button", { name: "Edit" }))
+    .toHaveFocus();
 });
 
 test("show/hide submenu on arrow keys", async () => {
-  await press.Tab();
-  await press.Enter();
-  await type("f");
-  await press.ArrowLeft();
-  expect(q.menu.maybe("Find")).not.toBeInTheDocument();
-  await press.ArrowRight();
-  expect(q.menu("Find")).toBeVisible();
-  expect(q.menuitem("Search the Web...")).toHaveFocus();
-  await press.ArrowRight();
-  expect(q.menu("Find")).toBeVisible();
-  expect(q.menuitem("Search the Web...")).toHaveFocus();
-  await press.ArrowDown();
-  expect(q.menuitem("Find...")).toHaveFocus();
-  await press.ArrowDown();
-  expect(q.menuitem("Find Next")).toHaveFocus();
-  await press.ArrowDown();
-  expect(q.menuitem("Find Previous")).toHaveFocus();
-  await press.ArrowDown();
-  expect(q.menuitem("Find Previous")).toHaveFocus();
-  await press.ArrowLeft();
-  expect(q.menuitem("Find")).toHaveFocus();
-  expect(q.menu.maybe("Find")).not.toBeInTheDocument();
+  const menu = page.getByRole("menu", { name: "Find" });
+  const searchTheWebItem = page.getByRole("menuitem", {
+    name: "Search the Web...",
+  });
+  const findPreviousItem = page.getByRole("menuitem", {
+    name: "Find Previous",
+  });
+
+  await userEvent.tab();
+  await userEvent.keyboard("{Enter}");
+  await userEvent.keyboard("f");
+  await userEvent.keyboard("{ArrowLeft}");
+  await expect.element(menu).not.toBeInTheDocument();
+  await userEvent.keyboard("{ArrowRight}");
+  await expect.element(menu).toBeVisible();
+  await expect.element(searchTheWebItem).toHaveFocus();
+  await userEvent.keyboard("{ArrowRight}");
+  await expect.element(menu).toBeVisible();
+  await expect.element(searchTheWebItem).toHaveFocus();
+  await userEvent.keyboard("{ArrowDown}");
+  await expect
+    .element(page.getByRole("menuitem", { name: "Find..." }))
+    .toHaveFocus();
+  await userEvent.keyboard("{ArrowDown}");
+  await expect
+    .element(page.getByRole("menuitem", { name: "Find Next" }))
+    .toHaveFocus();
+  await userEvent.keyboard("{ArrowDown}");
+  await expect.element(findPreviousItem).toHaveFocus();
+  await userEvent.keyboard("{ArrowDown}");
+  await expect.element(findPreviousItem).toHaveFocus();
+  await userEvent.keyboard("{ArrowLeft}");
+  await expect
+    .element(page.getByRole("menuitem", { name: "Find" }))
+    .toHaveFocus();
+  await expect.element(menu).not.toBeInTheDocument();
 });
 
 test("show/hide submenu on mouse hover", async () => {
-  await click(q.button("Edit"));
-  await hover(q.menuitem("Find"));
-  expect(q.menuitem("Find")).toHaveFocus();
-  expect(q.menu.maybe("Find")).not.toBeInTheDocument();
-  await expect.poll(q.menu.lazy("Find")).toBeVisible();
-  expect(q.menuitem("Find")).toHaveFocus();
-  await hover(q.menuitem("Find Next"));
-  expect(q.menu("Find")).toBeVisible();
-  expect(q.menu("Find")).toHaveFocus();
-  expect(q.menuitem("Find Next")).toHaveAttribute("data-active-item");
-  await hover(q.menuitem("Speech"));
-  expect(q.menuitem("Speech")).toHaveFocus();
-  expect(q.menu.maybe("Find")).not.toBeInTheDocument();
-  expect(q.menu.maybe("Speech")).not.toBeInTheDocument();
-  await expect.poll(q.menu.lazy("Speech")).toBeVisible();
+  const findItem = page.getByRole("menuitem", { name: "Find" });
+  const findMenu = page.getByRole("menu", { name: "Find" });
+  const findNextItem = page.getByRole("menuitem", { name: "Find Next" });
+  const speechItem = page.getByRole("menuitem", { name: "Speech" });
+  const speechMenu = page.getByRole("menu", { name: "Speech" });
+
+  await page.getByRole("button", { name: "Edit" }).click();
+  await findItem.hover();
+  await expect.element(findItem).toHaveFocus();
+  await expect.element(findMenu).not.toBeInTheDocument();
+  await expect.element(findMenu).toBeVisible();
+  await expect.element(findItem).toHaveFocus();
+  await findNextItem.hover();
+  await expect.element(findMenu).toBeVisible();
+  await expect.element(findMenu).toHaveFocus();
+  await expect.element(findNextItem).toHaveAttribute("data-active-item");
+  await speechItem.hover();
+  await expect.element(speechItem).toHaveFocus();
+  await expect.element(findMenu).not.toBeInTheDocument();
+  await expect.element(speechMenu).not.toBeInTheDocument();
+  await expect.element(speechMenu).toBeVisible();
 });
 
 test("reopen a submenu on hover after ArrowLeft closes it", async () => {
-  await click(q.button("Edit"));
-  const find = q.menuitem("Find");
-  await hover(find);
-  await expect.poll(q.menu.lazy("Find")).toBeVisible();
-  await press.ArrowRight();
-  await press.ArrowLeft();
-  expect(q.menu.maybe("Find")).not.toBeInTheDocument();
+  const menu = page.getByRole("menu", { name: "Find" });
+
+  await page.getByRole("button", { name: "Edit" }).click();
+  const find = page.getByRole("menuitem", { name: "Find" });
+  await find.hover();
+  await expect.element(menu).toBeVisible();
+  await userEvent.keyboard("{ArrowRight}");
+  await userEvent.keyboard("{ArrowLeft}");
+  await expect.element(menu).not.toBeInTheDocument();
   // The mouse still rests on the submenu button, so a move on it opens the
   // submenu again after its 150ms timeout.
-  await hover(find);
-  await expect.poll(q.menu.lazy("Find")).toBeVisible();
+  await find.hover();
+  await expect.element(menu).toBeVisible();
 });
 
 test("hide submenu on escape", async () => {
-  await click(q.button("Edit"));
-  await click(q.menuitem("Find"));
-  await hover(q.menuitem("Find Next"));
-  await press.Escape();
-  expect(q.menu.maybe("Find")).not.toBeInTheDocument();
-  expect(q.menu.maybe("Edit")).not.toBeInTheDocument();
-  expect(q.button("Edit")).toHaveFocus();
+  const button = page.getByRole("button", { name: "Edit" });
+
+  await button.click();
+  await page.getByRole("menuitem", { name: "Find" }).click();
+  await page.getByRole("menuitem", { name: "Find Next" }).hover();
+  await userEvent.keyboard("{Escape}");
+  await expect
+    .element(page.getByRole("menu", { name: "Find" }))
+    .not.toBeInTheDocument();
+  await expect
+    .element(page.getByRole("menu", { name: "Edit" }))
+    .not.toBeInTheDocument();
+  await expect.element(button).toHaveFocus();
 });
 
 test("typeahead on submenu", async () => {
-  await click(q.button("Edit"));
-  await type("f");
-  await press.Enter();
-  expect(q.menuitem("Search the Web...")).toHaveFocus();
-  await type("f");
-  expect(q.menuitem("Find...")).toHaveFocus();
-  await type("fffff");
-  expect(q.menuitem("Find Previous")).toHaveFocus();
+  await page.getByRole("button", { name: "Edit" }).click();
+  await userEvent.keyboard("f");
+  await userEvent.keyboard("{Enter}");
+  await expect
+    .element(page.getByRole("menuitem", { name: "Search the Web..." }))
+    .toHaveFocus();
+  await userEvent.keyboard("f");
+  await expect
+    .element(page.getByRole("menuitem", { name: "Find..." }))
+    .toHaveFocus();
+  await userEvent.keyboard("fffff");
+  await expect
+    .element(page.getByRole("menuitem", { name: "Find Previous" }))
+    .toHaveFocus();
 });
 
 test("blur submenu button on mouse leave after hovering over disabled submenu item", async () => {
-  await click(q.button("Edit"));
-  await hover(q.menuitem("Speech"));
-  await hover(await q.menuitem.wait("Stop Speaking"));
-  await hover(document.body);
-  expect(q.menu.maybe("Speech")).not.toBeInTheDocument();
-  expect(q.menuitem("Speech")).not.toHaveAttribute("data-active-item");
+  const speechItem = page.getByRole("menuitem", { name: "Speech" });
+
+  await page.getByRole("button", { name: "Edit" }).click();
+  await speechItem.hover();
+  // Hover over the disabled item even though the menu receives the pointer.
+  await page
+    .getByRole("menuitem", { name: "Stop Speaking" })
+    .hover({ force: true });
+  await userEvent.pointer({ coords: { x: 8, y: 8 } });
+  await expect
+    .element(page.getByRole("menu", { name: "Speech" }))
+    .not.toBeInTheDocument();
+  await expect.element(speechItem).not.toHaveAttribute("data-active-item");
+});
+
+test("https://github.com/ariakit/ariakit/issues/4247", async () => {
+  await page.getByRole("button", { name: "Edit" }).click();
+  await expect.element(page.getByRole("menu", { name: "Edit" })).toBeVisible();
+  const find = page.getByRole("menuitem", { name: "Find" });
+  await find.hover();
+  await expect.element(page.getByRole("menu", { name: "Find" })).toBeVisible();
+  const box = page
+    .getByRole("menuitem", { name: "Speech" })
+    .element()
+    .getBoundingClientRect();
+  const { x, y } = box;
+  await movePointer(center(find), { x: x + 10, y: y + 10 }, 2);
+  await expect
+    .element(page.getByRole("menu", { name: "Speech" }))
+    .toBeVisible();
+  await expect
+    .element(page.getByRole("menu", { name: "Find" }))
+    .not.toBeInTheDocument();
 });

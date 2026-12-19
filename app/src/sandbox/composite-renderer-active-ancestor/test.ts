@@ -1,5 +1,5 @@
-import { q } from "@ariakit/test";
 import { expect, test } from "vitest";
+import { page } from "vitest/browser";
 
 const cases = [
   {
@@ -25,8 +25,8 @@ const cases = [
 ] as const;
 
 function getRenderedIndices(label: string) {
-  const region = q.region(label);
-  const items = q.within(region).button.all();
+  const region = page.getByRole("region", { name: label });
+  const items = region.getByRole("button").elements();
   return items.map((element) => element.getAttribute("data-index"));
 }
 

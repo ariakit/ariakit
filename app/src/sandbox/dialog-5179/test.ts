@@ -1,178 +1,260 @@
-import { click, focus, press, q } from "@ariakit/test";
 import { expect, test } from "vitest";
+import { page, userEvent } from "vitest/browser";
 
 // https://github.com/ariakit/ariakit/issues/5179
 test("lets a child handle Escape before the dialog", async () => {
-  await click(q.button("Open dialog"));
-  expect(q.dialog("Dialog")).toBeVisible();
-  expect(q.combobox("Search")).toHaveFocus();
-  expect(q.listbox("Suggestions")).toBeVisible();
+  const dialog = page.getByRole("dialog", { name: "Dialog" });
+  const listbox = page.getByRole("listbox", { name: "Suggestions" });
 
-  await press.Escape();
+  await page.getByRole("button", { name: "Open dialog" }).click();
+  await expect.element(dialog).toBeVisible();
+  await expect
+    .element(page.getByRole("combobox", { name: "Search" }))
+    .toHaveFocus();
+  await expect.element(listbox).toBeVisible();
 
-  expect(q.listbox.maybe("Suggestions")).not.toBeInTheDocument();
-  expect(q.dialog("Dialog")).toBeVisible();
+  await userEvent.keyboard("{Escape}");
 
-  await press.Escape();
+  await expect.element(listbox).not.toBeInTheDocument();
+  await expect.element(dialog).toBeVisible();
 
-  expect(q.dialog.maybe("Dialog")).not.toBeInTheDocument();
+  await userEvent.keyboard("{Escape}");
+
+  await expect.element(dialog).not.toBeInTheDocument();
 });
 
-test.each(["Ariakit Portal", "React portal"])(
-  "lets a %s child handle Escape before the dialog",
-  async (portal) => {
+for (const portal of ["Ariakit Portal", "React portal"]) {
+  test(`lets a ${portal} child handle Escape before the dialog`, async () => {
+    const listbox = page.getByRole("listbox", { name: "Suggestions" });
+
     const dialogName = `${portal} child dialog`;
-    await click(q.button(`Open ${dialogName.toLowerCase()}`));
-    const input = q.combobox("Search");
-    expect(q.dialog(dialogName)).toBeVisible();
-    expect(q.listbox("Suggestions")).toBeVisible();
+    await page
+      .getByRole("button", { name: `Open ${dialogName.toLowerCase()}` })
+      .click();
+    const input = page.getByRole("combobox", { name: "Search" });
+    await expect
+      .element(page.getByRole("dialog", { name: dialogName }))
+      .toBeVisible();
+    await expect.element(listbox).toBeVisible();
 
-    await focus(input);
-    expect(input).toHaveFocus();
-    expect(q.dialog(dialogName)).toBeVisible();
+    input.element().focus();
+    await expect.element(input).toHaveFocus();
+    await expect
+      .element(page.getByRole("dialog", { name: dialogName }))
+      .toBeVisible();
 
-    await press.Escape(input);
+    input.element().focus();
+    await userEvent.keyboard("{Escape}");
 
-    expect(q.listbox.maybe("Suggestions")).not.toBeInTheDocument();
-    expect(q.dialog(dialogName)).toBeVisible();
+    await expect.element(listbox).not.toBeInTheDocument();
+    await expect
+      .element(page.getByRole("dialog", { name: dialogName }))
+      .toBeVisible();
 
-    await press.Escape(input);
+    input.element().focus();
+    await userEvent.keyboard("{Escape}");
 
-    expect(q.dialog.maybe(dialogName)).not.toBeInTheDocument();
-  },
-);
+    await expect
+      .element(page.getByRole("dialog", { name: dialogName }))
+      .not.toBeInTheDocument();
+  });
+}
 
 test("lets an ancestor capture handler own Escape", async () => {
-  await click(q.button("Open outer capture dialog"));
-  const dialog = q.dialog("Outer capture dialog");
-  const input = q.within(dialog).combobox("Search");
-  const listbox = q.within(dialog).listbox("Suggestions");
+  await page.getByRole("button", { name: "Open outer capture dialog" }).click();
+  const dialog = page.getByRole("dialog", { name: "Outer capture dialog" });
+  const input = dialog.getByRole("combobox", { name: "Search" });
 
-  expect(dialog).toBeVisible();
-  expect(input).toHaveFocus();
-  expect(listbox).toBeVisible();
+  await expect.element(dialog).toBeVisible();
+  await expect.element(input).toHaveFocus();
+  await expect
+    .element(dialog.getByRole("listbox", { name: "Suggestions" }))
+    .toBeVisible();
 
-  await press.Escape(input);
+  input.element().focus();
+  await userEvent.keyboard("{Escape}");
 
-  expect(listbox).toBeVisible();
-  expect(dialog).toBeVisible();
+  await expect
+    .element(dialog.getByRole("listbox", { name: "Suggestions" }))
+    .toBeVisible();
+  await expect.element(dialog).toBeVisible();
 });
 
-test("closes on an unclaimed Escape outside the dialog", async () => {
-  const disclosure = q.button("Open outside dialog");
-  await click(disclosure);
-  expect(q.dialog("Outside dialog")).toBeVisible();
+test("lets an ancestor capture handler own Escape outside", async () => {
+  const disclosure = page.getByRole("button", {
+    name: "Open outer capture outside dialog",
+  });
+  const dialog = page.getByRole("dialog", {
+    name: "Outer capture outside dialog",
+  });
+  await disclosure.click();
+  await expect.element(dialog).toBeVisible();
 
-  await focus(disclosure);
-  await press.Escape(disclosure);
+  disclosure.element().focus();
+  await expect.element(disclosure).toHaveFocus();
 
-  expect(q.dialog.maybe("Outside dialog")).not.toBeInTheDocument();
-});
+  await userEvent.keyboard("{Escape}");
 
-test("lets an ancestor capture handler own Escape outside the dialog", async () => {
-  const disclosure = q.button("Open outer capture outside dialog");
-  await click(disclosure);
-  expect(q.dialog("Outer capture outside dialog")).toBeVisible();
-
-  await focus(disclosure);
-  expect(disclosure).toHaveFocus();
-  await press.Escape(disclosure);
-
-  expect(q.dialog("Outer capture outside dialog")).toBeVisible();
+  await expect.element(dialog).toBeVisible();
 });
 
 test("hides after its own bubble handler stops Escape", async () => {
-  await click(q.button("Open own bubble dialog"));
-  expect(q.dialog("Own bubble dialog")).toBeVisible();
+  const dialog = page.getByRole("dialog", { name: "Own bubble dialog" });
 
-  await press.Escape();
+  await page.getByRole("button", { name: "Open own bubble dialog" }).click();
+  await expect.element(dialog).toBeVisible();
 
-  expect(q.listbox.maybe("Suggestions")).not.toBeInTheDocument();
-  expect(q.dialog("Own bubble dialog")).toBeVisible();
+  await userEvent.keyboard("{Escape}");
 
-  await press.Escape();
+  await expect
+    .element(page.getByRole("listbox", { name: "Suggestions" }))
+    .not.toBeInTheDocument();
+  await expect.element(dialog).toBeVisible();
 
-  expect(q.dialog.maybe("Own bubble dialog")).not.toBeInTheDocument();
+  await userEvent.keyboard("{Escape}");
+
+  await expect.element(dialog).not.toBeInTheDocument();
 });
 
 test("hides after its own capture handler stops Escape", async () => {
-  await click(q.button("Open own capture dialog"));
-  expect(q.dialog("Own capture dialog")).toBeVisible();
+  const dialog = page.getByRole("dialog", { name: "Own capture dialog" });
 
-  await press.Escape(q.combobox("Search"));
+  await page.getByRole("button", { name: "Open own capture dialog" }).click();
+  const input = page.getByRole("combobox", { name: "Search" });
+  await expect.element(dialog).toBeVisible();
+  await expect.element(input).toHaveFocus();
 
-  expect(q.dialog.maybe("Own capture dialog")).not.toBeInTheDocument();
+  await userEvent.keyboard("{Escape}");
+
+  await expect.element(dialog).not.toBeInTheDocument();
 });
 
 test("stops Escape before a third-party dialog bubble handler", async () => {
-  await click(q.button("Open third-party dialog"));
-  await click(q.button("Open nested ariakit dialog"));
-  expect(q.dialog("Third-party dialog")).toBeVisible();
-  expect(q.dialog("Nested Ariakit dialog")).toBeVisible();
+  const thirdPartyDialog = page.getByRole("dialog", {
+    name: "Third-party dialog",
+  });
+  const nestedAriakitDialog = page.getByRole("dialog", {
+    name: "Nested Ariakit dialog",
+  });
 
-  await press.Escape(q.button("Inside nested ariakit dialog"));
+  await page.getByRole("button", { name: "Open third-party dialog" }).click();
+  await page
+    .getByRole("button", { name: "Open nested ariakit dialog" })
+    .click();
+  await expect.element(thirdPartyDialog).toBeVisible();
+  await expect.element(nestedAriakitDialog).toBeVisible();
 
-  expect(q.dialog.maybe("Nested Ariakit dialog")).not.toBeInTheDocument();
-  expect(q.dialog("Third-party dialog")).toBeVisible();
+  page
+    .getByRole("button", { name: "Inside nested ariakit dialog" })
+    .element()
+    .focus();
+  await userEvent.keyboard("{Escape}");
+
+  await expect.element(nestedAriakitDialog).not.toBeInTheDocument();
+  await expect.element(thirdPartyDialog).toBeVisible();
 });
 
 test("can stop Escape before a third-party dialog capture handler", async () => {
-  await click(q.button("Open capture third-party dialog"));
-  await click(q.button("Open shielded ariakit dialog"));
-  expect(q.dialog("Capture third-party dialog")).toBeVisible();
-  expect(q.dialog("Shielded Ariakit dialog")).toBeVisible();
+  const captureThirdPartyDialog = page.getByRole("dialog", {
+    name: "Capture third-party dialog",
+  });
+  const shieldedAriakitDialog = page.getByRole("dialog", {
+    name: "Shielded Ariakit dialog",
+  });
 
-  await press.Escape(q.button("Inside shielded ariakit dialog"));
+  await page
+    .getByRole("button", { name: "Open capture third-party dialog" })
+    .click();
+  await page
+    .getByRole("button", { name: "Open shielded ariakit dialog" })
+    .click();
+  await expect.element(captureThirdPartyDialog).toBeVisible();
+  await expect.element(shieldedAriakitDialog).toBeVisible();
 
-  expect(q.dialog.maybe("Shielded Ariakit dialog")).not.toBeInTheDocument();
-  expect(q.dialog("Capture third-party dialog")).toBeVisible();
+  page
+    .getByRole("button", { name: "Inside shielded ariakit dialog" })
+    .element()
+    .focus();
+  await userEvent.keyboard("{Escape}");
+
+  await expect.element(shieldedAriakitDialog).not.toBeInTheDocument();
+  await expect.element(captureThirdPartyDialog).toBeVisible();
 });
 
 test("calls a rejected hideOnEscape callback once", async () => {
-  await click(q.button("Open rejected callback dialog"));
-  const dialog = q.dialog("Rejected callback dialog");
-  const button = q.within(dialog).button("Callback calls: 0");
-  expect(dialog).toBeVisible();
+  await page
+    .getByRole("button", { name: "Open rejected callback dialog" })
+    .click();
+  const dialog = page.getByRole("dialog", { name: "Rejected callback dialog" });
+  await expect.element(dialog).toBeVisible();
 
-  await press.Escape(button);
+  dialog.getByRole("button", { name: "Callback calls: 0" }).element().focus();
+  await userEvent.keyboard("{Escape}");
 
-  expect(dialog).toBeVisible();
-  expect(q.within(dialog).button("Callback calls: 1")).toBeVisible();
+  await expect.element(dialog).toBeVisible();
+  await expect
+    .element(dialog.getByRole("button", { name: "Callback calls: 1" }))
+    .toBeVisible();
 });
 
 test("calls an accepted hideOnEscape callback once", async () => {
-  const disclosure = q.button("Open accepted callback dialog");
-  await click(disclosure);
-  const dialog = q.dialog("Accepted callback dialog");
-  const button = q.within(dialog).button("Callback calls: 0");
-  expect(dialog).toBeVisible();
+  const disclosure = page.getByRole("button", {
+    name: "Open accepted callback dialog",
+  });
+  await disclosure.click();
+  const dialog = page.getByRole("dialog", { name: "Accepted callback dialog" });
+  await expect.element(dialog).toBeVisible();
 
-  await press.Escape(button);
+  dialog.getByRole("button", { name: "Callback calls: 0" }).element().focus();
+  await userEvent.keyboard("{Escape}");
 
-  expect(dialog).not.toBeVisible();
-  await click(disclosure);
-  expect(q.within(dialog).button("Callback calls: 1")).toBeVisible();
+  await expect.element(dialog).not.toBeInTheDocument();
+  await disclosure.click();
+  await expect
+    .element(dialog.getByRole("button", { name: "Callback calls: 1" }))
+    .toBeVisible();
 });
 
 test("accepts default prevention from hideOnEscape", async () => {
-  await click(q.button("Open prevented callback dialog"));
-  const dialog = q.dialog("Prevented callback dialog");
-  const button = q.within(dialog).button("Callback calls: 0");
-  expect(dialog).toBeVisible();
+  await page
+    .getByRole("button", { name: "Open prevented callback dialog" })
+    .click();
+  const dialog = page.getByRole("dialog", {
+    name: "Prevented callback dialog",
+  });
+  await expect.element(dialog).toBeVisible();
 
-  await press.Escape(button);
+  dialog.getByRole("button", { name: "Callback calls: 0" }).element().focus();
+  await userEvent.keyboard("{Escape}");
 
-  expect(dialog).not.toBeVisible();
+  await expect.element(dialog).not.toBeInTheDocument();
 });
 
 test("hides when hideOnEscape stops Escape from a React portal", async () => {
-  await click(q.button("Open react portal callback dialog"));
-  const dialog = q.dialog("React portal callback dialog");
-  const button = q.button("Callback calls: 0");
-  expect(dialog).toBeVisible();
+  await page
+    .getByRole("button", { name: "Open react portal callback dialog" })
+    .click();
+  const dialog = page.getByRole("dialog", {
+    name: "React portal callback dialog",
+  });
+  const button = page.getByRole("button", { name: "Callback calls: 0" });
+  await expect.element(dialog).toBeVisible();
 
-  await focus(button);
-  await press.Escape(button);
+  button.element().focus();
+  await userEvent.keyboard("{Escape}");
 
-  expect(dialog).not.toBeVisible();
+  await expect.element(dialog).not.toBeInTheDocument();
+});
+
+test("closes on an unclaimed Escape outside the dialog", async () => {
+  const dialog = page.getByRole("dialog", { name: "Outside dialog" });
+
+  const disclosure = page.getByRole("button", { name: "Open outside dialog" });
+  await disclosure.click();
+  await expect.element(dialog).toBeVisible();
+
+  disclosure.element().focus();
+  await userEvent.keyboard("{Escape}");
+
+  await expect.element(dialog).not.toBeInTheDocument();
 });

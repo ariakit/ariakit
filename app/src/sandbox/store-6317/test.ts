@@ -1,12 +1,14 @@
-import { click, q } from "@ariakit/test";
 import { expect, test } from "vitest";
+import { page } from "vitest/browser";
 
 // Reproduces https://github.com/ariakit/ariakit/issues/6317
 test("notifies an all-keys listener subscribed during a keyed dispatch", async () => {
-  expect(q.text("No activity yet")).toBeVisible();
+  await expect.element(page.getByText("No activity yet")).toBeVisible();
 
-  await click(q.button("Like (0)"));
+  await page.getByRole("button", { name: "Like (0)" }).click();
 
-  expect(q.button("Like (1)")).toBeVisible();
-  expect(q.text("0 -> 1")).toBeVisible();
+  await expect
+    .element(page.getByRole("button", { name: "Like (1)" }))
+    .toBeVisible();
+  await expect.element(page.getByText("0 -> 1")).toBeVisible();
 });

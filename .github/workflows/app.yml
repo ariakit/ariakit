@@ -69,7 +69,7 @@ jobs:
           include-hidden-files: true
 
   test:
-    name: Test ${{ matrix.name }}${{ matrix.shard && format(' ({0})', join(matrix.shard, '/')) || '' }}
+    name: Test ${{ matrix.name }}
     needs: [build, build-nextjs]
     runs-on: ${{ matrix.os }}
     strategy:
@@ -81,43 +81,16 @@ jobs:
             engine: chromium
             project: chrome android
             test: xvfb-run pnpm -F app run test
-            shard: [1, 2]
-            shardWeights: "1:1"
-          - os: ubuntu-latest
-            name: Chrome
-            engine: chromium
-            project: chrome android
-            test: xvfb-run pnpm -F app run test
-            shard: [2, 2]
-            shardWeights: "1:1"
           - os: ubuntu-latest
             name: Firefox
             engine: firefox
             project: firefox
             test: xvfb-run pnpm -F app run test
-            shard: [1, 2]
-            shardWeights: "4:5"
-          - os: ubuntu-latest
-            name: Firefox
-            engine: firefox
-            project: firefox
-            test: xvfb-run pnpm -F app run test
-            shard: [2, 2]
-            shardWeights: "4:5"
           - os: macos-latest
             name: Safari
             engine: webkit
             project: safari ios
             test: pnpm -F app run test
-            shard: [1, 2]
-            shardWeights: "11:12"
-          - os: macos-latest
-            name: Safari
-            engine: webkit
-            project: safari ios
-            test: pnpm -F app run test
-            shard: [2, 2]
-            shardWeights: "11:12"
     steps:
       # Spotlight indexes the checkout and the `pnpm install` files on the macOS
       # runners and adds CPU load. See https://github.com/ariakit/ariakit/pull/7937
@@ -163,25 +136,13 @@ jobs:
 
       - name: Test
         id: test
-        env:
-          # Playwright splits shards by test count, so the shards finish at
-          # different times. PWTEST_SHARD_WEIGHTS (not in the Playwright docs,
-          # one integer per shard) changes the split, for example 3:5 gives
-          # shard 1 3/8 of the tests instead of 1/2. The weights come from the
-          # per-test durations of 3 main runs. As tests were added, Chrome 3:4
-          # and Safari 3:5 gave shard 2 63% and 62% of the test time, and
-          # shard 2 took about 6m and 9m longer than shard 1. Chrome 1:1 and
-          # Safari 11:12 simulate to 51% in shard 2. The Safari boundary is in
-          # the slow ariakit-ui-tabs tests, so a small change in the test count
-          # moves a lot of time. Firefox 4:5 is within 3% of its best split.
-          PWTEST_SHARD_WEIGHTS: ${{ matrix.shardWeights }}
-        run: ${{ matrix.test }} --project ${{ matrix.project }} --pass-with-no-tests --grep-invert @visual ${{ matrix.shard && format('--shard={0}', join(matrix.shard, '/')) || '' }}
+        run: ${{ matrix.test }} --project ${{ matrix.project }} --pass-with-no-tests --grep-invert @visual
 
       - name: Upload test results to GitHub
         if: failure() && steps.test.outcome == 'failure'
         uses: actions/upload-artifact@v7
         with:
-          name: app-${{ matrix.name }}${{ matrix.shard && format('-{0}', join(matrix.shard, '-')) || '' }}-test-results
+          name: app-${{ matrix.name }}-test-results
           path: app/test-results
           retention-days: 7
 

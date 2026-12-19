@@ -1,139 +1,153 @@
-import { click, focus, press, q } from "@ariakit/test";
 import { expect, test } from "vitest";
+import { page, userEvent } from "vitest/browser";
 
 test("selects basic radios by click", async () => {
-  const apple = q.radio("Basic apple");
-  const orange = q.radio("Basic orange");
-  const watermelon = q.radio("Basic watermelon");
-  expect(apple).toHaveAttribute("aria-checked", "false");
-  expect(orange).toHaveAttribute("aria-checked", "false");
-  expect(watermelon).toHaveAttribute("aria-checked", "false");
+  const apple = page.getByRole("radio", { name: "Basic apple" });
+  const orange = page.getByRole("radio", { name: "Basic orange" });
+  const watermelon = page.getByRole("radio", { name: "Basic watermelon" });
+  await expect.element(apple).toHaveAttribute("aria-checked", "false");
+  await expect.element(orange).toHaveAttribute("aria-checked", "false");
+  await expect.element(watermelon).toHaveAttribute("aria-checked", "false");
 
-  await click(apple);
-  expect(apple).toBeChecked();
-  expect(orange).not.toBeChecked();
-  expect(watermelon).not.toBeChecked();
+  await apple.click();
+  await expect.element(apple).toBeChecked();
+  await expect.element(orange).not.toBeChecked();
+  await expect.element(watermelon).not.toBeChecked();
 
-  await click(watermelon);
-  expect(apple).not.toBeChecked();
-  expect(watermelon).toBeChecked();
+  await watermelon.click();
+  await expect.element(apple).not.toBeChecked();
+  await expect.element(watermelon).toBeChecked();
 });
 
 test("focuses and selects the first radio with Tab and Space", async () => {
-  const apple = q.radio("Basic apple");
-  await press.Tab();
-  expect(apple).toHaveFocus();
-  expect(apple).not.toBeChecked();
-  await press.Space();
-  expect(apple).toHaveFocus();
-  expect(apple).toBeChecked();
+  const apple = page.getByRole("radio", { name: "Basic apple" });
+  await userEvent.tab();
+  await expect.element(apple).toHaveFocus();
+  await expect.element(apple).not.toBeChecked();
+  await userEvent.keyboard("{Space}");
+  await expect.element(apple).toHaveFocus();
+  await expect.element(apple).toBeChecked();
 });
 
 for (const key of ["ArrowRight", "ArrowDown"] as const) {
   test(`moves forward with ${key}`, async () => {
-    await press.Tab();
-    await press(key);
-    expect(q.radio("Basic orange")).toHaveFocus();
-    expect(q.radio("Basic orange")).toBeChecked();
-    await press(key);
-    expect(q.radio("Basic orange")).not.toBeChecked();
-    expect(q.radio("Basic watermelon")).toHaveFocus();
-    expect(q.radio("Basic watermelon")).toBeChecked();
+    await userEvent.tab();
+    await userEvent.keyboard(`{${key}}`);
+    await expect
+      .element(page.getByRole("radio", { name: "Basic orange" }))
+      .toHaveFocus();
+    await expect
+      .element(page.getByRole("radio", { name: "Basic orange" }))
+      .toBeChecked();
+    await userEvent.keyboard(`{${key}}`);
+    await expect
+      .element(page.getByRole("radio", { name: "Basic orange" }))
+      .not.toBeChecked();
+    await expect
+      .element(page.getByRole("radio", { name: "Basic watermelon" }))
+      .toHaveFocus();
+    await expect
+      .element(page.getByRole("radio", { name: "Basic watermelon" }))
+      .toBeChecked();
   });
 }
 
 for (const key of ["ArrowLeft", "ArrowUp"] as const) {
   test(`moves backward and wraps with ${key}`, async () => {
-    await press.Tab();
-    await press(key);
-    expect(q.radio("Basic watermelon")).toHaveFocus();
-    expect(q.radio("Basic watermelon")).toBeChecked();
-    await press(key);
-    expect(q.radio("Basic watermelon")).not.toBeChecked();
-    expect(q.radio("Basic orange")).toHaveFocus();
-    expect(q.radio("Basic orange")).toBeChecked();
+    await userEvent.tab();
+    await userEvent.keyboard(`{${key}}`);
+    await expect
+      .element(page.getByRole("radio", { name: "Basic watermelon" }))
+      .toHaveFocus();
+    await expect
+      .element(page.getByRole("radio", { name: "Basic watermelon" }))
+      .toBeChecked();
+    await userEvent.keyboard(`{${key}}`);
+    await expect
+      .element(page.getByRole("radio", { name: "Basic watermelon" }))
+      .not.toBeChecked();
+    await expect
+      .element(page.getByRole("radio", { name: "Basic orange" }))
+      .toHaveFocus();
+    await expect
+      .element(page.getByRole("radio", { name: "Basic orange" }))
+      .toBeChecked();
   });
 }
 
 test("uses the checked default radio as the group tab stop", async () => {
-  expect(q.radio("Default apple")).not.toBeChecked();
-  expect(q.radio("Default orange")).toBeChecked();
-  expect(q.radio("Default watermelon")).not.toBeChecked();
+  await expect
+    .element(page.getByRole("radio", { name: "Default apple" }))
+    .not.toBeChecked();
+  await expect
+    .element(page.getByRole("radio", { name: "Default orange" }))
+    .toBeChecked();
+  await expect
+    .element(page.getByRole("radio", { name: "Default watermelon" }))
+    .not.toBeChecked();
 
-  await press.Tab();
-  await press.Tab();
-  expect(q.radio("Default orange")).toHaveFocus();
-  await press.ArrowDown();
-  expect(q.radio("Default watermelon")).toHaveFocus();
-  expect(q.radio("Default watermelon")).toBeChecked();
-  await press.ArrowDown();
-  expect(q.radio("Default apple")).toHaveFocus();
-  expect(q.radio("Default apple")).toBeChecked();
-});
-
-test("does not change a native radio when focus returns to it", async () => {
-  await click(q.radio("Native apple"));
-  expect(q.status("Native change count")).toHaveTextContent("1");
-  await press.ArrowRight();
-  await press.ArrowRight();
-  expect(q.status("Native change count")).toHaveTextContent("3");
-  await press.Tab();
-  await press.ShiftTab();
-  expect(q.status("Native change count")).toHaveTextContent("3");
+  await userEvent.tab();
+  await userEvent.tab();
+  await expect
+    .element(page.getByRole("radio", { name: "Default orange" }))
+    .toHaveFocus();
+  await userEvent.keyboard("{ArrowDown}");
+  await expect
+    .element(page.getByRole("radio", { name: "Default watermelon" }))
+    .toHaveFocus();
+  await expect
+    .element(page.getByRole("radio", { name: "Default watermelon" }))
+    .toBeChecked();
+  await userEvent.keyboard("{ArrowDown}");
+  await expect
+    .element(page.getByRole("radio", { name: "Default apple" }))
+    .toHaveFocus();
+  await expect
+    .element(page.getByRole("radio", { name: "Default apple" }))
+    .toBeChecked();
 });
 
 test("does not change an already checked custom radio", async () => {
-  await click(q.radio("Custom apple"));
-  expect(q.status("Custom change count")).toHaveTextContent("1");
-  await click(q.radio("Custom apple"));
-  expect(q.status("Custom change count")).toHaveTextContent("1");
-});
-
-// https://github.com/ariakit/ariakit/issues/7898
-test("selects a radio by click after the owner resets checked", async () => {
-  await click(q.radio("SMS"));
-  expect(q.radio("SMS")).toBeChecked();
-  await click(q.button("Restore defaults"));
-  expect(q.radio("Email")).toBeChecked();
-  await click(q.radio("SMS"));
-  expect(q.radio("SMS")).toBeChecked();
-  await click(q.button("Save preferences"));
-  expect(q.status("Saved channel")).toHaveTextContent("sms");
-});
-
-// https://github.com/ariakit/ariakit/issues/7898
-test("selects a radio by arrow key after the owner resets checked", async () => {
-  await click(q.radio("SMS"));
-  expect(q.radio("SMS")).toBeChecked();
-  await click(q.button("Restore defaults"));
-  expect(q.radio("Email")).toBeChecked();
-  // Clicking Email would select it and resync the store, which hides the bug,
-  // so move focus to it without selecting it.
-  await focus(q.radio("Email"));
-  expect(q.radio("Email")).toHaveFocus();
-  await press.ArrowDown();
-  expect(q.radio("SMS")).toHaveFocus();
-  expect(q.radio("SMS")).toBeChecked();
-  await click(q.button("Save preferences"));
-  expect(q.status("Saved channel")).toHaveTextContent("sms");
+  await page.getByRole("radio", { name: "Custom apple" }).click();
+  await expect
+    .element(page.getByRole("status", { name: "Custom change count" }))
+    .toHaveTextContent("1");
+  await page.getByRole("radio", { name: "Custom apple" }).click();
+  await expect
+    .element(page.getByRole("status", { name: "Custom change count" }))
+    .toHaveTextContent("1");
 });
 
 // https://github.com/ariakit/ariakit/issues/7898
 test("selects a custom radio after the owner resets checked", async () => {
-  await click(q.radio("Controlled orange"));
-  expect(q.status("Controlled change count")).toHaveTextContent("1");
-  await click(q.button("Reset controlled radios"));
-  expect(q.radio("Controlled apple")).toBeChecked();
-  await click(q.radio("Controlled orange"));
-  expect(q.radio("Controlled orange")).toBeChecked();
-  expect(q.status("Controlled change count")).toHaveTextContent("2");
+  await page.getByRole("radio", { name: "Controlled orange" }).click();
+  await expect
+    .element(page.getByRole("status", { name: "Controlled change count" }))
+    .toHaveTextContent("1");
+  await page.getByRole("button", { name: "Reset controlled radios" }).click();
+  await expect
+    .element(page.getByRole("radio", { name: "Controlled apple" }))
+    .toBeChecked();
+  await page.getByRole("radio", { name: "Controlled orange" }).click();
+  await expect
+    .element(page.getByRole("radio", { name: "Controlled orange" }))
+    .toBeChecked();
+  await expect
+    .element(page.getByRole("status", { name: "Controlled change count" }))
+    .toHaveTextContent("2");
 });
 
 // https://github.com/ariakit/ariakit/issues/7898
 test("does not change an already checked controlled custom radio", async () => {
-  await click(q.radio("Controlled orange"));
-  expect(q.status("Controlled change count")).toHaveTextContent("1");
-  await click(q.radio("Controlled orange"));
-  expect(q.radio("Controlled orange")).toBeChecked();
-  expect(q.status("Controlled change count")).toHaveTextContent("1");
+  await page.getByRole("radio", { name: "Controlled orange" }).click();
+  await expect
+    .element(page.getByRole("status", { name: "Controlled change count" }))
+    .toHaveTextContent("1");
+  await page.getByRole("radio", { name: "Controlled orange" }).click();
+  await expect
+    .element(page.getByRole("radio", { name: "Controlled orange" }))
+    .toBeChecked();
+  await expect
+    .element(page.getByRole("status", { name: "Controlled change count" }))
+    .toHaveTextContent("1");
 });

@@ -73,11 +73,33 @@ jobs:
         uses: ./.github/workflows/setup
 
       - name: Test
-        run: pnpm test
+        run: pnpm test-unit
 
-  test-react18:
-    name: Test React 18
-    runs-on: ubuntu-latest
+  previews:
+    name: Test ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Chrome
+            os: ubuntu-latest
+            engine: chromium
+            test: pnpm test --project='*-chrome'
+          - name: Firefox
+            os: ubuntu-latest
+            engine: firefox
+            test: pnpm test --project='*-firefox'
+          - name: Safari
+            os: macos-latest
+            engine: webkit
+            test: pnpm test --project='*-safari'
+          - name: React 18
+            os: ubuntu-latest
+            engine: chromium
+            # React 18 runs in a temporary workspace. Save its failure
+            # screenshots in the checkout with the other test artifacts.
+            test: pnpm test-react18 --attachmentsDir="$GITHUB_WORKSPACE/test-results/vitest"
 
     steps:
       - name: Checkout repository
@@ -88,8 +110,23 @@ jobs:
       - name: Set up environment
         uses: ./.github/workflows/setup
 
+      - name: Install Playwright
+        uses: ./.github/workflows/install-playwright
+        with:
+          workspace: app
+          engines: ${{ matrix.engine }}
+
       - name: Test
-        run: pnpm test-react18
+        id: test
+        run: ${{ matrix.test }}
+
+      - name: Upload test results
+        if: failure() && steps.test.outcome == 'failure'
+        uses: actions/upload-artifact@v7
+        with:
+          name: vitest-${{ matrix.name }}
+          path: test-results/vitest
+          retention-days: 7
 
   website:
     name: Build website

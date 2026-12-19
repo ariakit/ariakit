@@ -1,11 +1,19 @@
-import { click, q } from "@ariakit/test";
 import { expect, test } from "vitest";
+import { page } from "vitest/browser";
 
 test("names each photo with its label, not its picture", async () => {
-  const group = q.within(q.group("Photos to share"));
-  expect(group.checkbox("Mountains")).toBeChecked();
-  expect(group.checkbox("Forest")).not.toBeChecked();
-  await click(group.text("Forest"));
-  expect(group.checkbox("Forest")).toBeChecked();
-  expect(group.checkbox("Mountains")).toBeChecked();
+  const group = page.getByRole("group", { name: "Photos to share" });
+  await expect
+    .element(group.getByRole("checkbox", { name: "Mountains" }))
+    .toBeChecked();
+  await expect
+    .element(group.getByRole("checkbox", { name: "Forest" }))
+    .not.toBeChecked();
+  await group.getByText("Forest").click();
+  await expect
+    .element(group.getByRole("checkbox", { name: "Forest" }))
+    .toBeChecked();
+  await expect
+    .element(group.getByRole("checkbox", { name: "Mountains" }))
+    .toBeChecked();
 });

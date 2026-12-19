@@ -1,83 +1,95 @@
-import { click, press, q, type } from "@ariakit/test";
 import { expect, test } from "vitest";
+import { page, userEvent } from "vitest/browser";
+import { expectActiveDescendant } from "#app/test-utils/browser.ts";
 
-test("default value", () => {
-  expect(q.combobox("Favorite food")).toHaveTextContent("2 food selected");
+const select = page.getByRole("combobox", { name: "Favorite food" });
+const listbox = page.getByRole("listbox");
+const cake = page.getByRole("option", { name: "Cake" });
+const chocolate = page.getByRole("option", { name: "Chocolate" });
+
+test("default value", async () => {
+  await expect.element(select).toMatchTextContent("2 food selected");
 });
 
 test("show/hide on click", async () => {
-  expect(q.listbox.maybe()).not.toBeInTheDocument();
-  await click(q.combobox("Favorite food"));
-  expect(q.listbox()).toBeVisible();
-  expect(q.combobox("Favorite food")).toHaveFocus();
-  expect(q.option("Cake")).toHaveFocus();
-  expect(q.option("Apple")).toHaveAttribute("aria-selected", "true");
-  expect(q.option("Cake")).toHaveAttribute("aria-selected", "true");
-  await click(q.combobox("Favorite food"));
-  expect(q.listbox.maybe()).not.toBeInTheDocument();
-  expect(q.combobox("Favorite food")).toHaveFocus();
-  expect(q.combobox("Favorite food")).toHaveTextContent("2 food selected");
+  await expect.element(listbox).not.toBeInTheDocument();
+  await select.click();
+  await expect.element(listbox).toBeVisible();
+  await expect.element(select).toHaveFocus();
+  await expectActiveDescendant(cake);
+  await expect
+    .element(page.getByRole("option", { name: "Apple" }))
+    .toHaveAttribute("aria-selected", "true");
+  await expect.element(cake).toHaveAttribute("aria-selected", "true");
+  await select.click();
+  await expect.element(listbox).not.toBeInTheDocument();
+  await expect.element(select).toHaveFocus();
+  await expect.element(select).toMatchTextContent("2 food selected");
 });
 
 test("show/hide on enter", async () => {
-  expect(q.listbox.maybe()).not.toBeInTheDocument();
-  await press.Tab();
-  await press.Enter();
-  expect(q.listbox()).toBeVisible();
-  expect(q.combobox("Favorite food")).toHaveFocus();
-  expect(q.option("Cake")).toHaveFocus();
-  expect(q.option("Apple")).toHaveAttribute("aria-selected", "true");
-  expect(q.option("Cake")).toHaveAttribute("aria-selected", "true");
-  await press.Escape();
-  expect(q.listbox.maybe()).not.toBeInTheDocument();
-  expect(q.combobox("Favorite food")).toHaveFocus();
+  await expect.element(listbox).not.toBeInTheDocument();
+  await userEvent.tab();
+  await userEvent.keyboard("{Enter}");
+  await expect.element(listbox).toBeVisible();
+  await expect.element(select).toHaveFocus();
+  await expectActiveDescendant(cake);
+  await expect
+    .element(page.getByRole("option", { name: "Apple" }))
+    .toHaveAttribute("aria-selected", "true");
+  await expect.element(cake).toHaveAttribute("aria-selected", "true");
+  await userEvent.keyboard("{Escape}");
+  await expect.element(listbox).not.toBeInTheDocument();
+  await expect.element(select).toHaveFocus();
 });
 
 test("show/hide on space", async () => {
-  expect(q.listbox.maybe()).not.toBeInTheDocument();
-  await press.Tab();
-  await press.Space();
-  expect(q.listbox()).toBeVisible();
-  expect(q.combobox("Favorite food")).toHaveFocus();
-  expect(q.option("Cake")).toHaveFocus();
-  expect(q.option("Apple")).toHaveAttribute("aria-selected", "true");
-  expect(q.option("Cake")).toHaveAttribute("aria-selected", "true");
-  await press.Escape();
-  expect(q.listbox.maybe()).not.toBeInTheDocument();
-  expect(q.combobox("Favorite food")).toHaveFocus();
+  await expect.element(listbox).not.toBeInTheDocument();
+  await userEvent.tab();
+  await userEvent.keyboard(" ");
+  await expect.element(listbox).toBeVisible();
+  await expect.element(select).toHaveFocus();
+  await expectActiveDescendant(cake);
+  await expect
+    .element(page.getByRole("option", { name: "Apple" }))
+    .toHaveAttribute("aria-selected", "true");
+  await expect.element(cake).toHaveAttribute("aria-selected", "true");
+  await userEvent.keyboard("{Escape}");
+  await expect.element(listbox).not.toBeInTheDocument();
+  await expect.element(select).toHaveFocus();
 });
 
 test("select with keyboard", async () => {
-  await press.Tab();
-  await press.ArrowDown();
-  expect(q.option("Cake")).toHaveFocus();
-  await type("cccc");
-  expect(q.option("Chocolate")).toHaveFocus();
-  await press.Enter();
-  expect(q.option("Chocolate")).toHaveAttribute("aria-selected", "true");
-  expect(q.combobox("Favorite food")).toHaveTextContent("3 food selected");
-  await press.ArrowDown();
-  await press.Escape();
-  expect(q.listbox.maybe()).not.toBeInTheDocument();
-  expect(q.combobox("Favorite food")).toHaveFocus();
-  expect(q.combobox("Favorite food")).toHaveTextContent("3 food selected");
-  await press.ArrowUp();
-  expect(q.option("Chocolate")).toHaveFocus();
-  await press.Space();
-  expect(q.combobox("Favorite food")).toHaveTextContent("2 food selected");
-  await type("br");
-  expect(q.option("Broccoli")).toHaveFocus();
+  await userEvent.tab();
+  await userEvent.keyboard("{ArrowDown}");
+  await expectActiveDescendant(cake);
+  await userEvent.keyboard("cccc");
+  await expectActiveDescendant(chocolate);
+  await userEvent.keyboard("{Enter}");
+  await expect.element(chocolate).toHaveAttribute("aria-selected", "true");
+  await expect.element(select).toMatchTextContent("3 food selected");
+  await userEvent.keyboard("{ArrowDown}");
+  await userEvent.keyboard("{Escape}");
+  await expect.element(listbox).not.toBeInTheDocument();
+  await expect.element(select).toHaveFocus();
+  await expect.element(select).toMatchTextContent("3 food selected");
+  await userEvent.keyboard("{ArrowUp}");
+  await expectActiveDescendant(chocolate);
+  await userEvent.keyboard(" ");
+  await expect.element(select).toMatchTextContent("2 food selected");
+  await userEvent.keyboard("br");
+  await expectActiveDescendant(page.getByRole("option", { name: "Broccoli" }));
 });
 
 test("select on click", async () => {
-  await click(q.combobox("Favorite food"));
-  await click(q.option("Chocolate"));
-  expect(q.option("Chocolate")).toHaveAttribute("aria-selected", "true");
-  expect(q.combobox("Favorite food")).toHaveTextContent("3 food selected");
-  await click(q.option("Chocolate"));
-  expect(q.option("Chocolate")).toHaveAttribute("aria-selected", "false");
-  expect(q.combobox("Favorite food")).toHaveTextContent("2 food selected");
-  await click(q.option("Cake"));
-  expect(q.option("Cake")).toHaveAttribute("aria-selected", "false");
-  expect(q.combobox("Favorite food")).toHaveTextContent("Apple");
+  await select.click();
+  await chocolate.click();
+  await expect.element(chocolate).toHaveAttribute("aria-selected", "true");
+  await expect.element(select).toMatchTextContent("3 food selected");
+  await chocolate.click();
+  await expect.element(chocolate).toHaveAttribute("aria-selected", "false");
+  await expect.element(select).toMatchTextContent("2 food selected");
+  await cake.click();
+  await expect.element(cake).toHaveAttribute("aria-selected", "false");
+  await expect.element(select).toMatchTextContent("Apple");
 });

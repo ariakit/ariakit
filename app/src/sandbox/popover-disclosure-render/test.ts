@@ -1,5 +1,5 @@
-import { click, q } from "@ariakit/test";
 import { expect, test } from "vitest";
+import { page } from "vitest/browser";
 
 // Each popover has an explicit anchor, so the disclosure element isn't used for
 // positioning. The preserveTabOrder feature, its remaining consumer, takes
@@ -20,39 +20,52 @@ test.each([
     name: "a portaled popover when preserveTabOrder is disabled",
   },
 ])("does not re-render $name", async ({ label }) => {
-  await click(q.button(`Toggle ${label} popover`));
-  expect(q.dialog()).toBeVisible();
+  await page.getByRole("button", { name: `Toggle ${label} popover` }).click();
+  await expect.element(page.getByRole("dialog")).toBeVisible();
 
-  const popoverRenders = q.status(`${label} popover renders`);
-  const disclosureElementRenders = q.status(
-    `${label} disclosure element renders`,
-  );
+  const popoverRenders = page.getByRole("status", {
+    name: `${label} popover renders`,
+  });
+  const disclosureElementRenders = page.getByRole("status", {
+    name: `${label} disclosure element renders`,
+  });
 
   // The first click also moves focus into the button, which updates one-time
   // focus state, so sample the render counts only after that settles.
-  await click(q.button(`Set ${label} disclosure element`));
+  await page
+    .getByRole("button", { name: `Set ${label} disclosure element` })
+    .click();
 
-  const previousPopoverRenders = popoverRenders.textContent;
-  const previousDisclosureElementRenders = disclosureElementRenders.textContent;
+  const previousPopoverRenders = popoverRenders.element().textContent;
+  const previousDisclosureElementRenders =
+    disclosureElementRenders.element().textContent;
 
-  await click(q.button(`Set ${label} disclosure element`));
+  await page
+    .getByRole("button", { name: `Set ${label} disclosure element` })
+    .click();
 
-  expect(disclosureElementRenders.textContent).not.toBe(
+  expect(disclosureElementRenders.element().textContent).not.toBe(
     previousDisclosureElementRenders,
   );
-  expect(popoverRenders.textContent).toBe(previousPopoverRenders);
+  expect(popoverRenders.element().textContent).toBe(previousPopoverRenders);
 });
 
 // https://github.com/ariakit/ariakit/issues/3729
 test("re-renders when the disclosure positioning fallback changes", async () => {
-  await click(q.button("Toggle Fallback popover"));
-  expect(q.dialog()).toBeVisible();
+  await page.getByRole("button", { name: "Toggle Fallback popover" }).click();
+  await expect.element(page.getByRole("dialog")).toBeVisible();
 
-  const popoverRenders = q.status("Fallback popover renders");
-  await click(q.button("Set Fallback disclosure element"));
-  const previousPopoverRenders = popoverRenders.textContent;
+  const popoverRenders = page.getByRole("status", {
+    name: "Fallback popover renders",
+  });
+  await page
+    .getByRole("button", { name: "Set Fallback disclosure element" })
+    .click();
+  const previousPopoverRenders = popoverRenders.element().textContent;
 
-  await click(q.button("Set Fallback disclosure element"));
+  await page
+    .getByRole("button", { name: "Set Fallback disclosure element" })
+    .click();
 
-  expect(popoverRenders.textContent).not.toBe(previousPopoverRenders);
+  expect(popoverRenders.element().textContent).not.toBe(previousPopoverRenders);
 });

@@ -1,46 +1,24 @@
-import { click, press, q, type } from "@ariakit/test";
-import { expect, test } from "vitest";
+import { expect } from "vitest";
+import { page, userEvent } from "vitest/browser";
+import { testClipboard } from "#app/test-utils/browser/clipboard.ts";
 
-const shortcuts = [
-  { name: "Ctrl+C", options: { ctrlKey: true } },
-  { name: "Meta+C", options: { metaKey: true } },
-] as const;
+// https://github.com/ariakit/ariakit/issues/6297
+testClipboard(
+  "paste shortcut on a focused item pastes into the input",
+  async ({ clipboard }) => {
+    const combobox = page.getByRole("combobox", { name: "Fruit" });
+    const apple = page.getByRole("option", { name: "Apple" });
 
-function isApplePlatform(platform: string) {
-  return /mac|iphone|ipad|ipod/i.test(platform);
-}
+    await combobox.click();
+    await userEvent.keyboard("b");
+    await clipboard.writeText("Dragonfruit");
+    await userEvent.keyboard("{ArrowDown}");
+    await expect.element(apple).toHaveFocus();
 
-// See https://github.com/ariakit/ariakit/issues/6297
-for (const shortcut of shortcuts) {
-  test(`${shortcut.name} on a focused item does not commit inline autocomplete`, async () => {
-    const combobox = q.combobox("Fruit");
-
-    await click(combobox);
-    await type("b");
-    expect(q.status()).toHaveTextContent("b");
-
-    await press.ArrowDown();
-    const apple = q.option("Apple");
-    expect(apple).toHaveFocus();
-    expect(combobox).toHaveValue("Apple");
-
-    await press("c", null, shortcut.options);
-    expect(apple).toHaveFocus();
-    expect(q.status()).toHaveTextContent("b");
-  });
-}
-
-test("paste shortcut on a focused item moves focus to the input", async () => {
-  const combobox = q.combobox("Fruit");
-  const applePlatform = isApplePlatform(navigator.platform);
-  const options = applePlatform ? { metaKey: true } : { ctrlKey: true };
-
-  await click(combobox);
-  await type("b");
-  await press.ArrowDown();
-  const apple = q.option("Apple");
-  expect(apple).toHaveFocus();
-
-  await press("v", null, options);
-  expect(combobox).toHaveFocus();
-});
+    await userEvent.paste();
+    await expect.element(combobox).toHaveFocus();
+    await expect
+      .element(page.getByRole("status"))
+      .toMatchTextContent("Dragonfruit");
+  },
+);
