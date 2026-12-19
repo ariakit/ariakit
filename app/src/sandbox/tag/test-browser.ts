@@ -44,19 +44,22 @@ withFramework(import.meta.dirname, async ({ test }) => {
     await expect(q.option("abc")).not.toBeVisible();
   });
 
-  test("paste tags with space", async ({ page, q }) => {
+  // https://github.com/ariakit/ariakit/issues/8904
+  test("pastes space-separated tags as one undoable edit", async ({
+    page,
+    q,
+  }) => {
     await copy(page, "abc def ghi");
     await page.keyboard.press("Tab");
     await paste(page);
     await expect(q.textbox("Tags")).toHaveValue("");
     await expect(q.textbox("Tags")).toBeFocused();
-    expect(await tags(page)).toEqual([
-      "JavaScript",
-      "React",
-      "abc",
-      "def",
-      "ghi",
-    ]);
+    const pasted = ["JavaScript", "React", "abc", "def", "ghi"];
+    await expect.poll(() => tags(page)).toEqual(pasted);
+    await page.keyboard.press("ControlOrMeta+z");
+    await expect.poll(() => tags(page)).toEqual(["JavaScript", "React"]);
+    await page.keyboard.press("ControlOrMeta+Shift+z");
+    await expect.poll(() => tags(page)).toEqual(pasted);
   });
 
   test("paste tags with comma and space", async ({ page, q }) => {

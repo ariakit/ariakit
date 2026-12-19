@@ -17,6 +17,7 @@ import {
   UndoManager,
 } from "@ariakit/utils";
 import type { BooleanOrCallback } from "@ariakit/utils";
+import { useRef } from "react";
 import type {
   ChangeEvent,
   ClipboardEvent,
@@ -94,12 +95,17 @@ export const useTagInput = createHook<TagName, TagInputOptions>(
     const onChangeProp = props.onChange;
     const setValueOnChangeProp = useBooleanEvent(setValueOnChange);
     const addValueOnChangeProp = useBooleanEvent(addValueOnChange);
+    const undoGroup = useRef(0);
 
     const onChange = useEvent((event: ChangeEvent<HTMLType>) => {
       onChangeProp?.(event);
       if (event.defaultPrevented) return;
       const { value: prevValue } = store.getState();
       const inputType = getInputType(event);
+      const getUndoGroup = () => {
+        if (inputType === undefined) return;
+        return `${inputType}:${undoGroup.current}`;
+      };
       const currentTarget = event.currentTarget;
       const { start, end } = getTextboxSelection(currentTarget);
       const { value } = currentTarget;
@@ -113,7 +119,7 @@ export const useTagInput = createHook<TagName, TagInputOptions>(
           });
           if (value === prevValue) return;
           return () => store.setValue(prevValue);
-        }, inputType);
+        }, getUndoGroup());
       }
       const nativeEvent = event.nativeEvent;
       if (isInputEvent(nativeEvent) && nativeEvent.isComposing) return;
@@ -138,11 +144,14 @@ export const useTagInput = createHook<TagName, TagInputOptions>(
           for (const tagValue of values) {
             store.addValue(tagValue);
           }
+          // Group the reset with typing the next tag. A duplicate doesn't add
+          // an undo entry that would otherwise separate the two tags.
+          undoGroup.current += 1;
           void UndoManager.execute(() => {
             store.setValue(trailingValue);
             if (trailingValue === prevValue) return;
             return () => store.setValue(prevValue);
-          }, inputType);
+          }, getUndoGroup());
         }
       }
     });

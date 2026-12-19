@@ -172,6 +172,21 @@ test("undo/redo removing tags", async () => {
   expect(q.textbox("Tags")).toHaveFocus();
 });
 
+// https://github.com/ariakit/ariakit/issues/8904
+test("undoes a typed duplicate without removing the previous tag", async () => {
+  await press.Tab();
+  await type("abc React ");
+  const expected = ["JavaScript", "React", "abc"];
+  expect(options()).toEqual(expected);
+  expect(q.textbox("Tags")).toHaveValue("");
+  await undo();
+  expect(q.textbox("Tags")).toHaveValue("React");
+  expect(options()).toEqual(expected);
+  await redo();
+  expect(q.textbox("Tags")).toHaveValue("");
+  expect(options()).toEqual(expected);
+});
+
 test("undo/redo typing", async () => {
   await press.Tab();
   await type("abc def ghi ");
