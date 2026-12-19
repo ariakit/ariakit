@@ -31,6 +31,8 @@ yarn-error.log*
 # local env files
 .env
 .env.*
+.dev.vars
+.dev.vars.*
 
 # vercel
 .vercel

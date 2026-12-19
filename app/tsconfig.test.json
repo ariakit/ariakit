@@ -6,5 +6,6 @@
     "**/*.test-helper.ts",
     "env.d.ts"
   ],
-  "exclude": ["dist"]
+  // This test imports Worker code, so tsconfig.workerd.json checks it.
+  "exclude": ["dist", "src/lib/stripe-webhook.test.ts"]
 }
