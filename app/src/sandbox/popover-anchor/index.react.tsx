@@ -355,10 +355,8 @@ function PinnedPopoverCase() {
       <div>
         <Ariakit.Button
           onClick={() => {
-            // TODO: Restore the order when this issue is fixed.
-            // https://github.com/ariakit/ariakit/issues/8906
-            store.setAnchorElement(firstRef.current);
             store.setDisclosureElement(firstRef.current);
+            store.setAnchorElement(firstRef.current);
             store.show();
           }}
         >
@@ -408,10 +406,8 @@ function PinnedComboboxCase() {
       <div>
         <Ariakit.Button
           onClick={() => {
-            // TODO: Restore the order when this issue is fixed.
-            // https://github.com/ariakit/ariakit/issues/8906
-            store.setAnchorElement(firstRef.current);
             store.setCompositeElement(firstRef.current);
+            store.setAnchorElement(firstRef.current);
             store.show();
           }}
         >
@@ -439,6 +435,45 @@ function PinnedComboboxCase() {
         <Ariakit.ComboboxItem value="Apple" />
       </Ariakit.ComboboxPopover>
       <output aria-label="Pinned combobox current anchor">
+        {anchorElement?.dataset.anchor || "none"}
+      </output>
+    </CaseLayout>
+  );
+}
+
+function ReplacedSelectCase() {
+  const [selectKey, setSelectKey] = useState(0);
+  const store = Ariakit.useComboboxStore({
+    defaultSelectedValue: "Apple",
+    placement: "right",
+  });
+  const anchorElement = Ariakit.useStoreState(store, "anchorElement");
+
+  return (
+    <CaseLayout>
+      <Ariakit.ComboboxProvider store={store}>
+        <Ariakit.ComboboxAnchor data-anchor="explicit">
+          Replaced select anchor
+        </Ariakit.ComboboxAnchor>
+        <Ariakit.ComboboxSelect
+          key={selectKey}
+          aria-label="Replaced select"
+          data-anchor="select"
+        />
+        <Ariakit.ComboboxPopover
+          aria-label="Replaced select items"
+          flip={false}
+          slide={false}
+          gutter={16}
+        >
+          <Ariakit.ComboboxItem value="Apple" />
+          <Ariakit.ComboboxItem value="Orange" />
+        </Ariakit.ComboboxPopover>
+      </Ariakit.ComboboxProvider>
+      <Ariakit.Button onClick={() => setSelectKey((key) => key + 1)}>
+        Replace select
+      </Ariakit.Button>
+      <output aria-label="Replaced select current anchor">
         {anchorElement?.dataset.anchor || "none"}
       </output>
     </CaseLayout>
@@ -484,6 +519,7 @@ export default function Example() {
       <ChangingDisclosureRefCase />
       <PinnedPopoverCase />
       <PinnedComboboxCase />
+      <ReplacedSelectCase />
     </>
   );
 }

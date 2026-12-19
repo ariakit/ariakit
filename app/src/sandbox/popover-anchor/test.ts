@@ -154,3 +154,15 @@ test("keeps the combobox popover pinned to the previous input", async () => {
   await click(q.button("Unpin combobox"));
   expect(anchor).toHaveTextContent("second");
 });
+
+// https://github.com/ariakit/ariakit/issues/8906
+test("preserves ComboboxAnchor when ComboboxSelect is replaced", async () => {
+  const anchor = q.status("Replaced select current anchor");
+  expect(anchor).toHaveTextContent("explicit");
+
+  await click(q.button("Replace select"));
+  await click(q.combobox("Replaced select"));
+
+  expect(q.listbox("Replaced select items")).toBeVisible();
+  expect(anchor).toHaveTextContent("explicit");
+});

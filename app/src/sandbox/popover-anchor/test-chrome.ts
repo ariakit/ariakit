@@ -232,4 +232,20 @@ withFramework(import.meta.dirname, async ({ test }) => {
     await test.expect(anchor).toHaveText("second");
     await expectAligned(test.expect, q.textbox("Second search"), popover);
   });
+
+  // https://github.com/ariakit/ariakit/issues/8906
+  test("preserves ComboboxAnchor when ComboboxSelect is replaced", async ({
+    q,
+  }) => {
+    const popover = q.listbox("Replaced select items");
+
+    await q.button("Replace select").click();
+    await q.combobox("Replaced select").click();
+
+    await test.expect(popover).toBeVisible();
+    await test
+      .expect(q.status("Replaced select current anchor"))
+      .toHaveText("explicit");
+    await expectAligned(test.expect, q.text("Replaced select anchor"), popover);
+  });
 });

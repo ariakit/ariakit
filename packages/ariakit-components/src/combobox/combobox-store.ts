@@ -101,6 +101,8 @@ export function createComboboxStore({
       syncState?.placement,
       "bottom-start" as const,
     ),
+    // The disclosure is only the last of the fallback anchors assigned below.
+    unstable_disclosureAnchor: false,
   });
 
   const inputValue = defaultValue(
@@ -197,6 +199,7 @@ export function createComboboxStore({
     initialState.selectElement ||
     initialState.compositeElement ||
     initialState.disclosureElement;
+  const anchorPin = popover.unstable_anchorPin;
   let syncedAnchorElement =
     initialState.anchorElement === initialFallback
       ? initialState.anchorElement
@@ -292,13 +295,12 @@ export function createComboboxStore({
         "selectElement",
       ],
       (state) => {
-        if (
-          state.anchorElement &&
-          state.anchorElement !== syncedAnchorElement
-        ) {
+        const isFallback = state.anchorElement === syncedAnchorElement;
+        if (anchorPin.isActive() || (state.anchorElement && !isFallback)) {
           syncedAnchorElement = null;
           return;
         }
+        anchorPin.set(null);
         const fallback =
           state.selectElement ||
           state.compositeElement ||
