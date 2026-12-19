@@ -5,6 +5,9 @@ import { flushFrames } from "#app/test-utils/browser.ts";
 async function hoverOutside() {
   await userEvent.pointer({ coords: { x: 10, y: 10 } });
   await userEvent.pointer({ coords: { x: 20, y: 20 } });
+  // Nothing shows a pending hide. Wait past the 20ms timeout and let React
+  // render the result before checking that the tooltip stays open.
+  await new Promise((resolve) => setTimeout(resolve, 60));
 }
 
 test("shows on hover, hides outside, and immediately reopens", async () => {
