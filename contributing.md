@@ -1,5 +1,7 @@
 # Contributing
 
+Thanks for helping improve Ariakit! If you're an external contributor, feel free to work on a branch in your fork and [share your changes in the issue](#sharing-your-changes). Only collaborators can open pull requests here.
+
 > Join the [Ariakit Discord server](https://discord.gg/WyHvnXsvMs) to connect with other contributors!
 
 ## Basic tutorial
@@ -20,7 +22,7 @@ This guide is intended to help you get started with contributing to the project.
 12. [Updating the examples to import from `@ariakit/react`](#updating-the-examples-to-import-from-ariakitreact)
 13. [Writing the component documentation](#writing-the-component-documentation)
 14. [Writing documentation for other examples](#writing-documentation-for-other-examples)
-15. [Submitting a pull request](#submitting-a-pull-request)
+15. [Sharing your changes](#sharing-your-changes)
 
 ## Advanced tutorial
 
@@ -39,15 +41,13 @@ This guide covers more advanced topics. Pick the topics based on your needs.
 
 ## Cloning the repository
 
-Pull requests are expected to come from branches on `ariakit/ariakit`, so clone the repository directly:
+[Fork Ariakit](https://github.com/ariakit/ariakit/fork) and clone your fork. Replace `YOUR-USERNAME` with your GitHub username.
 
 ```bash
-git clone https://github.com/ariakit/ariakit.git
+git clone https://github.com/YOUR-USERNAME/ariakit.git
 ```
 
-If you don't have write access yet, reach out to a maintainer before preparing a pull request. The GitHub workflows currently assume same-repository branches.
-
-Alternatively, you can [open the project in Gitpod](https://gitpod.io/#https://github.com/ariakit/ariakit) and skip to [Creating a component](#creating-a-component).
+If you're a collaborator, you can clone `ariakit/ariakit` directly.
 
 <div align="right">
   <a href="#basic-tutorial">&uarr; back to top</a></b>
@@ -95,7 +95,7 @@ After installing the project's dependencies, run the following command to start 
 pnpm run dev
 ```
 
-> If you're on Windows, we recommend using [WSL](https://learn.microsoft.com/en-us/windows/wsl/install) or [Gitpod](https://gitpod.io/#https://github.com/ariakit/ariakit).
+> If you're on Windows, we recommend using [WSL](https://learn.microsoft.com/en-us/windows/wsl/install).
 
 Now open http://localhost:3000 in your browser to see the project's site.
 
@@ -462,14 +462,24 @@ Now open http://localhost:3000/examples/my-component-custom-prop to see the exam
   <a href="#basic-tutorial">&uarr; back to top</a></b>
 </div>
 
-## Submitting a pull request
+## Sharing your changes
 
-When you're ready to submit a pull request, you can follow these naming conventions:
+If you're an external contributor, push your branch to your fork and post a link to the branch or commit in the [relevant issue](https://github.com/ariakit/ariakit/issues). You don't need to ask for write access or open a pull request.
+
+If we accept your contribution, a maintainer will open a pull request and credit you in the description. We'll also credit you in the commit history with a [`Co-authored-by` trailer](https://docs.github.com/en/pull-requests/how-tos/commit-changes/creating-a-commit-with-multiple-authors) and in the [changeset](#versioning) if the change includes one.
+
+Once the commit lands on `main`, it can [count toward your GitHub contributions](https://docs.github.com/en/account-and-profile/reference/profile-contributions-reference#contribution-criteria-for-commits) if the email in the trailer is linked to your account. Your GitHub `noreply` address works too.
+
+### Submitting a pull request
+
+If you're a collaborator, push your branch to `ariakit/ariakit` and open a pull request from that branch. If you cloned your fork, add `ariakit/ariakit` as a remote first.
+
+We use the following naming conventions.
 
 - Pull request titles use the [Imperative Mood](https://en.wikipedia.org/wiki/Imperative_mood) (e.g., `Add something`, `Fix something`).
 - [Changesets](#versioning) use past tense verbs (e.g., `Added something`, `Fixed something`).
 
-Open the pull request from a branch on `ariakit/ariakit`. GitHub will automatically lint, build, and test your changes. If you see an ❌, it's most likely a bug in your code. Please, inspect the logs through the GitHub UI to find the cause. You can run the same lint step locally before you push, as described on [Linting and formatting](#linting-and-formatting).
+GitHub will run the checks for your changes. If a check fails, inspect the logs on GitHub to find the cause. You can [run the lint and formatting checks locally](#linting-and-formatting) before you push.
 
 <div align="right">
   <a href="#basic-tutorial">&uarr; back to top</a></b>
@@ -512,7 +522,7 @@ While the packages are still in `v0`, mark minor and patch changes as `patch` an
 Added `MyComponent` component.
 ```
 
-Once your pull request is merged into the `main` branch, the `Publish` PR will be automatically created/updated with the new changes. Once we merge this PR, the affected packages will be automatically published to npm and the [changelog](packages/ariakit-react/CHANGELOG.md) will be updated.
+Once the change lands on `main`, the `Publish` PR will be automatically created/updated with the new changes. Once we merge this PR, the affected packages will be automatically published to npm and the [changelog](packages/ariakit-react/CHANGELOG.md) will be updated.
 
 <div align="right">
     <a href="#advanced-tutorial">&uarr; back to top</a></b>
