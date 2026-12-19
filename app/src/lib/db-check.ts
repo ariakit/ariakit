@@ -7,47 +7,25 @@
  *
  * SPDX-License-Identifier: UNLICENSED
  */
-import { execFileSync } from "node:child_process";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { constants, DatabaseSync } from "node:sqlite";
-
-interface MigrationJournal {
-  entries: { idx: number; tag: string }[];
-}
-
-function checkFiles(directory: string, suffix: string, expected: string[]) {
-  const files = readdirSync(directory).filter((file) => file.endsWith(suffix));
-  if (files.sort().join() === expected.sort().join()) return;
-  throw new Error(
-    `The journal expects these files in ${directory}: ${expected.join(", ")}. Found: ${files.join(", ")}.`,
-  );
-}
+import {
+  generateSQLiteDrizzleJson,
+  generateSQLiteMigration,
+} from "drizzle-kit/api";
+import * as authSchema from "./auth-schema.ts";
 
 /**
- * Checks that the migrations are complete, and that they run on an empty
- * database without dropping a table. D1 cannot turn off foreign keys, so
- * dropping `user` also deletes every account and session, with no error.
+ * Runs the migrations in the order of `cf d1 migrations apply`, which reads the
+ * number of each file and ignores Drizzle's journal.
  */
-export function checkMigrations(directory: string) {
-  const meta = join(directory, "meta");
-  const journal: MigrationJournal = JSON.parse(
-    readFileSync(join(meta, "_journal.json"), "utf8"),
+function runMigrations(db: DatabaseSync, directory: string) {
+  const files = readdirSync(directory).filter((file) => file.endsWith(".sql"));
+  files.sort(
+    (a, b) =>
+      Number.parseInt(a, 10) - Number.parseInt(b, 10) || (a < b ? -1 : 1),
   );
-  const tags = journal.entries.map((entry) => entry.tag);
-  const snapshots = journal.entries.map(
-    (entry) => `${String(entry.idx).padStart(4, "0")}_snapshot.json`,
-  );
-  // `cf` applies each SQL file that it finds, and Drizzle compares the tables
-  // with the last snapshot that it finds, also when the journal names neither.
-  checkFiles(
-    directory,
-    ".sql",
-    tags.map((tag) => `${tag}.sql`),
-  );
-  checkFiles(meta, "_snapshot.json", snapshots);
-
-  using db = new DatabaseSync(":memory:");
   const droppedTables: string[] = [];
   db.setAuthorizer((action, table) => {
     if (action === constants.SQLITE_DROP_TABLE && table) {
@@ -55,28 +33,84 @@ export function checkMigrations(directory: string) {
     }
     return constants.SQLITE_OK;
   });
-  for (const tag of tags) {
-    db.exec(readFileSync(join(directory, `${tag}.sql`), "utf8"));
+  for (const file of files) {
+    db.exec(readFileSync(join(directory, file), "utf8"));
     if (!droppedTables.length) continue;
     throw new Error(
-      `${tag}.sql drops the table ${droppedTables.join(", ")}, and D1 would also delete the rows that point to it. To change a column, add a new one, copy the values, drop the old one, and rename the new one.`,
+      `${file} drops the table ${droppedTables.join(", ")}, and D1 would also delete the rows that point to it. To change a column, add a new one, copy the values, drop the old one, and rename the new one.`,
     );
   }
 }
 
-function checkSchema() {
-  // The command also exits with 0 when it writes the missing migration, and
-  // when it fails on a renamed column, so this reads its answer.
-  const output = execFileSync("drizzle-kit", ["generate"], {
-    encoding: "utf8",
-  });
-  if (output.includes("No schema changes")) return;
+/** Describes each column, default, foreign key, and index in a line. */
+function describeTables(db: DatabaseSync) {
+  // Indexes are compared without quotes, because SQLite changes them when a
+  // migration renames a column.
+  const rows = db
+    .prepare(`
+      SELECT concat_ws(' ', 'column', t.name || '.' || c.name, c.type,
+        CASE WHEN c.pk THEN 'PRIMARY KEY ' || c.pk END,
+        CASE WHEN c."notnull" THEN 'NOT NULL' END) AS line
+      FROM sqlite_schema t, pragma_table_xinfo(t.name) c
+      WHERE t.type = 'table'
+      UNION ALL
+      SELECT concat_ws(' ', 'default', t.name || '.' || c.name, c.dflt_value)
+      FROM sqlite_schema t, pragma_table_xinfo(t.name) c
+      WHERE t.type = 'table' AND c.dflt_value IS NOT NULL
+      UNION ALL
+      SELECT concat_ws(' ', 'foreign key', t.name || '.' || f."from",
+        'REFERENCES', f."table" || '.' || f."to",
+        'ON UPDATE', f.on_update, 'ON DELETE', f.on_delete)
+      FROM sqlite_schema t, pragma_foreign_key_list(t.name) f
+      WHERE t.type = 'table'
+      UNION ALL
+      SELECT replace(replace(sql, '"', ''), char(96), '')
+      FROM sqlite_schema
+      WHERE type = 'index' AND sql IS NOT NULL
+    `)
+    .all();
+  return new Set(rows.map((row) => String(row.line)));
+}
+
+/**
+ * Checks that the migrations turn an empty database into the tables of the
+ * Drizzle schema, and that they never drop a table. D1 cannot turn off foreign
+ * keys, so dropping `user` also deletes every account and session, with no
+ * error.
+ */
+export async function checkMigrations(
+  directory: string,
+  schema: Record<string, unknown>,
+) {
+  using migrated = new DatabaseSync(":memory:");
+  runMigrations(migrated, directory);
+
+  using expected = new DatabaseSync(":memory:");
+  const statements = await generateSQLiteMigration(
+    await generateSQLiteDrizzleJson({}),
+    await generateSQLiteDrizzleJson(schema),
+  );
+  expected.exec(statements.join("\n"));
+
+  const migratedLines = describeTables(migrated);
+  const expectedLines = describeTables(expected);
+  const missing = [...expectedLines.difference(migratedLines)];
+  // A migration can only add a required column to a table with rows when it has
+  // a default, so the database can have a default that the schema does not
+  // have.
+  const unexpected = [...migratedLines.difference(expectedLines)].filter(
+    (line) => !line.startsWith("default "),
+  );
+  if (!missing.length && !unexpected.length) return;
   throw new Error(
-    `The tables changed without a migration. Run \`pnpm -F app run db-generate\` and commit the new files.\n${output}`,
+    [
+      "The migrations do not create the tables of the schema. Run `pnpm -F app run db-generate`, or correct the migration if it is not deployed yet.",
+      ...missing.map((line) => `- missing: ${line}`),
+      ...unexpected.map((line) => `- not in the schema: ${line}`),
+    ].join("\n"),
   );
 }
 
 if (import.meta.main) {
-  checkMigrations("migrations");
-  checkSchema();
+  await checkMigrations("migrations", authSchema);
 }

@@ -7,77 +7,103 @@
  *
  * SPDX-License-Identifier: UNLICENSED
  */
-import {
-  mkdirSync,
-  mkdtempDisposableSync,
-  rmSync,
-  writeFileSync,
-} from "node:fs";
+import { mkdtempDisposableSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { index, sqliteTable, text } from "drizzle-orm/sqlite-core";
 import { expect, test } from "vitest";
 import { checkMigrations } from "./db-check.ts";
 
-const createUser = "CREATE TABLE `user` (`id` text PRIMARY KEY, `name` text);";
-
-/** Writes two migrations with the files that Drizzle writes for them. */
-function createMigrations(sql: string) {
-  const directory = mkdtempDisposableSync(join(tmpdir(), "db-check-"));
-  const write = (file: string, content: string) =>
-    writeFileSync(join(directory.path, file), content);
-  mkdirSync(join(directory.path, "meta"));
-  write("0000_first.sql", createUser);
-  write("0001_next.sql", sql);
-  write("meta/0000_snapshot.json", "{}");
-  write("meta/0001_snapshot.json", "{}");
-  const entries = [
-    { idx: 0, tag: "0000_first" },
-    { idx: 1, tag: "0001_next" },
-  ];
-  write("meta/_journal.json", JSON.stringify({ entries }));
-  return directory;
-}
-
-const addColumn = "ALTER TABLE `user` ADD `nickname` text;";
-
-// What Drizzle writes to make a column optional, without its pragmas.
-const replaceUser = `
-  CREATE TABLE \`__new_user\` (\`id\` text PRIMARY KEY, \`name\` text);
-  INSERT INTO \`__new_user\` SELECT \`id\`, \`name\` FROM \`user\`;
-  DROP TABLE \`user\`;
-  ALTER TABLE \`__new_user\` RENAME TO \`user\`;
-`;
-
-test("accept a new column", () => {
-  using directory = createMigrations(addColumn);
-  expect(() => checkMigrations(directory.path)).not.toThrow();
+const user = sqliteTable("user", {
+  id: text("id").primaryKey(),
+  role: text("role").default("user"),
+  nickname: text("nickname").notNull(),
 });
 
-test("refuse a migration that replaces a table", () => {
-  using directory = createMigrations(replaceUser);
-  expect(() => checkMigrations(directory.path)).toThrow(
+const account = sqliteTable(
+  "account",
+  {
+    id: text("id").primaryKey(),
+    userId: text("user_id").references(() => user.id, { onDelete: "cascade" }),
+  },
+  (table) => [index("account_user").on(table.userId)],
+);
+
+const createUser =
+  "CREATE TABLE `user` (`id` text PRIMARY KEY NOT NULL, `role` text DEFAULT 'user');";
+const createAccount =
+  "CREATE TABLE `account` (`id` text PRIMARY KEY NOT NULL, `user_id` text REFERENCES `user`(`id`) ON DELETE cascade);";
+const createIndex = "CREATE INDEX `account_user` ON `account` (`user_id`);";
+// The schema has no default, but a table with rows needs one to add the column.
+const addNickname =
+  "ALTER TABLE `user` ADD `nickname` text DEFAULT '' NOT NULL;";
+
+async function check(migrations: Record<string, string>) {
+  using directory = mkdtempDisposableSync(join(tmpdir(), "db-check-"));
+  for (const [file, sql] of Object.entries(migrations)) {
+    writeFileSync(join(directory.path, file), sql);
+  }
+  await checkMigrations(directory.path, { user, account });
+}
+
+test("accept migrations that create the tables, in the order of their numbers", async () => {
+  await check({
+    "9_first.sql": createUser + createAccount + createIndex,
+    "10_next.sql": addNickname,
+  });
+});
+
+test("refuse a migration that drops a table", async () => {
+  // What Drizzle writes to change a column, without its pragmas.
+  const replaceUser = `
+    CREATE TABLE \`__new_user\` (\`id\` text PRIMARY KEY NOT NULL, \`nickname\` text NOT NULL);
+    INSERT INTO \`__new_user\` SELECT \`id\`, '' FROM \`user\`;
+    DROP TABLE \`user\`;
+    ALTER TABLE \`__new_user\` RENAME TO \`user\`;
+  `;
+  const migrations = {
+    "0000_first.sql": createUser + createAccount + createIndex,
+    "0001_next.sql": replaceUser,
+  };
+  await expect(check(migrations)).rejects.toThrow(
     "0001_next.sql drops the table user",
   );
 });
 
-test.each(["0001_next.sql", "meta/0001_snapshot.json"])(
-  "refuse a migration without %s",
-  (file) => {
-    using directory = createMigrations(addColumn);
-    rmSync(join(directory.path, file));
-    expect(() => checkMigrations(directory.path)).toThrow(
-      "The journal expects",
-    );
+test.each([
+  {
+    name: "a missing column",
+    sql: createUser + createAccount + createIndex,
+    error: "missing: column user.nickname TEXT NOT NULL",
   },
-);
-
-test.each(["0002_extra.sql", "meta/0002_snapshot.json"])(
-  "refuse %s when the journal does not name it",
-  (file) => {
-    using directory = createMigrations(addColumn);
-    writeFileSync(join(directory.path, file), "");
-    expect(() => checkMigrations(directory.path)).toThrow(
-      "The journal expects",
-    );
+  {
+    name: "a column that the schema does not have",
+    sql: `${createUser}${createAccount}${createIndex}${addNickname}ALTER TABLE \`user\` ADD \`nick_name\` text;`,
+    error: "not in the schema: column user.nick_name TEXT",
   },
-);
+  {
+    name: "a missing default",
+    sql:
+      createUser.replace(" DEFAULT 'user'", "") +
+      createAccount +
+      createIndex +
+      addNickname,
+    error: "missing: default user.role 'user'",
+  },
+  {
+    name: "a missing index",
+    sql: createUser + createAccount + addNickname,
+    error: "missing: CREATE INDEX account_user ON account (user_id)",
+  },
+  {
+    name: "a foreign key that does not cascade",
+    sql:
+      createUser +
+      createAccount.replace(" ON DELETE cascade", "") +
+      createIndex +
+      addNickname,
+    error: "missing: foreign key account.user_id REFERENCES user.id",
+  },
+])("refuse migrations with $name", async ({ sql, error }) => {
+  await expect(check({ "0000_first.sql": sql })).rejects.toThrow(error);
+});
