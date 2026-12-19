@@ -49,8 +49,6 @@ git clone https://github.com/YOUR-USERNAME/ariakit.git
 
 If you're a collaborator, you can clone `ariakit/ariakit` directly.
 
-Alternatively, you can [open the project in Gitpod](https://gitpod.io/#https://github.com/ariakit/ariakit) and skip to [Creating a component](#creating-a-component).
-
 <div align="right">
   <a href="#basic-tutorial">&uarr; back to top</a></b>
 </div>
@@ -97,7 +95,7 @@ After installing the project's dependencies, run the following command to start 
 pnpm run dev
 ```
 
-> If you're on Windows, we recommend using [WSL](https://learn.microsoft.com/en-us/windows/wsl/install) or [Gitpod](https://gitpod.io/#https://github.com/ariakit/ariakit).
+> If you're on Windows, we recommend using [WSL](https://learn.microsoft.com/en-us/windows/wsl/install).
 
 Now open http://localhost:3000 in your browser to see the project's site.
 
