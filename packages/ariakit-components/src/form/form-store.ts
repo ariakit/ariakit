@@ -377,6 +377,8 @@ export function createFormStore(props: FormStoreProps = {}): FormStore {
     removeValue: (name, index) =>
       form.setState("values", (values) => {
         const array = get(values, name, [] as unknown[]);
+        if (!isArrayIndex(index)) return values;
+        if (index >= array.length) return values;
         return set(values, name, [
           ...array.slice(0, index),
           null,
@@ -595,6 +597,8 @@ export interface FormStoreFunctions<
    * [`FormRemove`](https://ariakit.com/reference/form-remove) focus handling.
    * Filter out `null` values before submitting if your payload should omit
    * removed items.
+   *
+   * An index outside the array is ignored.
    * @example
    * store.removeValue("tags", 0);
    * store.removeValue("tags", 1);

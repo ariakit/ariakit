@@ -121,6 +121,36 @@ test("pushes values and preserves array holes when removing values", () => {
   expect(store.getValue("tags")).toEqual([null, "two"]);
 });
 
+test("replaces the last item with null when removing it", () => {
+  const store = createFormStore({ defaultValues: { tags: ["one", "two"] } });
+
+  store.removeValue("tags", 1);
+
+  expect(store.getValue("tags")).toEqual(["one", null]);
+});
+
+// https://github.com/ariakit/ariakit/issues/8903
+test.each([2, 5, -1, 0.5, Number.NaN])(
+  "ignores index %s outside the array when removing values",
+  (index) => {
+    const store = createFormStore({ defaultValues: { tags: ["one", "two"] } });
+    const { values } = store.getState();
+
+    store.removeValue("tags", index);
+
+    expect(store.getValue("tags")).toEqual(["one", "two"]);
+    expect(store.getState().values).toBe(values);
+  },
+);
+
+test("does not create an array when removing a value from a missing field", () => {
+  const store = createFormStore({});
+
+  store.removeValue("tags", 0);
+
+  expect(store.getState().values).toEqual({});
+});
+
 test("names coerce to their dot-joined path and ignore other symbols", () => {
   const store = createFormStore({ defaultValues: { user: { name: "" } } });
   const { names } = store;
