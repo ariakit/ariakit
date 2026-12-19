@@ -107,16 +107,15 @@ function createNavGuideBar(barRange: NavBarRangeStore): NavGuideBar {
       barRange.clearRange();
       return;
     }
-    // A link whose bar is off the guide, such as a bar at the end side, has no
-    // piece for the range to cover. Its own bar shows at once.
+    // Bars away from the guide have no measurable piece. Show them immediately.
     if (!entries.get(id)?.bar.current) {
       barRange.clearRange();
       return;
     }
     barRange.setRange({ first: id, last: id });
   };
-  // In one update, the old link leaves before the new one comes. The range
-  // waits for both, so it goes from one link to the other.
+  // Wait for both links to register the change so the range travels directly
+  // from the old link to the new one.
   const scheduleSync = () => {
     if (scheduled) return;
     scheduled = true;
@@ -205,9 +204,8 @@ const NavItemContext = React.createContext(false);
 export interface NavProps
   extends
     ak.RoleProps<"nav">,
-    // `ordered` sets `$ordered`. The guide of a navigation bends into every
-    // nested list, its rows hold one line of content, `$gap` always sets the
-    // space between them, and each marker stays on the first line of its link.
+    // Map ordered to $ordered. The guide bends at every level, with $gap
+    // between single-line rows and markers on each link's first line.
     Omit<
       VariantProps<typeof nav>,
       "$ordered" | "$branch" | "$itemGap" | "$baseGap" | "$markerSpan"
@@ -351,10 +349,8 @@ export function Nav({
   // The guide needs a vertical navigation.
   const guided = variants.$guide !== false && variants.$layout !== "horizontal";
   const active = variants.$guide !== false || variants.$marker !== "none";
-  // A list that the navigation doesn't render, such as a list element of
-  // another component, or a list in the children with `list={false}`, can set a
-  // marker that the navigation can't read. So its links keep their markers, and
-  // CSS decides whether they show.
+  // Custom lists can set markers outside this context, even with list={false}.
+  // Render the markers and let CSS decide visibility.
   const customList =
     list === false || (React.isValidElement(list) && list.type !== NavList);
   const markers = variants.$marker !== "none" || customList;
@@ -385,11 +381,9 @@ export function Nav({
         </ak.Role.nav>
       );
     }
-    // A horizontal navigation scrolls in a carousel row. Its fades would fade
-    // its surface too, so the carousel paints the surface with the frame of the
-    // navigation, and the navigation covers the carousel. The buttons sit
-    // outside the landmark. The gap is between the links, not the parts of the
-    // carousel.
+    // Paint the frame on the carousel so the fades affect only the links. Keep
+    // the buttons outside the navigation landmark and apply the gap between
+    // links.
     const [{ $gap, ...surfaceProps }] = splitProps(variants, frame);
     const { className, style, ...navProps } = variantProps;
     return (
@@ -472,9 +466,8 @@ export function NavList({ ordered, ...props }: NavListProps) {
   const context = React.useContext(NavPiecesContext);
   const nested = React.useContext(NavItemContext);
   const $marker = variantProps.$marker ?? (ordered ? "counter" : "none");
-  // A list with a marker turns the pieces and the markers on for its own links.
-  // A nested list without one can still hide the markers of its links, which
-  // CSS decides.
+  // A marker enables pieces for this list's links. CSS can still hide markers
+  // in nested lists.
   const active = context.pieces || $marker !== "none";
   const markers = context.markers || $marker !== "none";
   const { guided, guide, marker, guideBar } = context;
@@ -741,10 +734,9 @@ export function NavLink({
   const guideBar = pieces && guided ? piecesContext.guideBar : undefined;
   const glide = !!guideBar;
   const isCurrent = isCurrentPage(currentUrl, rest.href);
-  // An `aria-current` from the caller replaces the computed one. The link is
-  // current as the ui-selected variant reads the attribute: any value except an
-  // empty one and "false". The prop type doesn't list the empty value, but
-  // spread props can pass it, so the value is unknown here.
+  // Caller aria-current wins. Match ui-selected by treating empty strings and
+  // "false" as inactive. Spread props can supply an empty string despite the
+  // declared type.
   const ariaCurrent: unknown = Object.hasOwn(rest, "aria-current")
     ? rest["aria-current"]
     : isCurrent;
@@ -765,16 +757,13 @@ export function NavLink({
   );
   const barProps = barElement?.props;
   const markerValue = marker ?? piecesContext.marker;
-  // A hidden marker still costs a style calculation each time the styles of the
-  // page change, so a link skips its marker where no list sets a marker. An
-  // element of another component can replace the marker that CSS hides, so it
-  // still renders.
+  // Skip unused markers to avoid restyling hidden elements. Still render custom
+  // replacements that the CSS may not hide.
   const replacesMarker =
     React.isValidElement(markerValue) && markerValue.type !== NavLinkMarker;
   const hasMarker = markers || replacesMarker;
-  // The pieces come last, so slot styles that look at earlier siblings work as
-  // in a link without pieces. A bar on the guide draws over the guide piece,
-  // and the marker draws over both.
+  // Append pieces so earlier-sibling slot selectors still work. Paint the bar
+  // over the guide and the marker over both.
   const extras = pieces ? (
     <NavLinkPartsContext.Provider value={parts}>
       {createRender(NavLinkGuide, guideValue)}
@@ -803,8 +792,8 @@ export function NavLink({
     }
   }, [isCurrent, disclosures]);
 
-  // The navigation observes the marker of each link when the link registers, so
-  // a link registers again when its marker comes or goes.
+  // Registration starts observing the marker, so register again when it appears
+  // or disappears.
   useSafeLayoutEffect(() => {
     if (!guideBar) return;
     return guideBar.register(id, {

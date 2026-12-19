@@ -20,7 +20,6 @@ import { tint } from "./tint.ts";
  * such as `warning`, to tint the box with it.
  */
 export const callout = cv({
-  // The tint supplies the mix and the text colors of each kind.
   extend: [slotFrame, tint],
   class: "ui-callout",
   variants: {

@@ -1,6 +1,5 @@
-/* The CSS of the list style recipe in list.ts. Import this file in the CSS file
-   that imports Tailwind CSS, after ui.css and the CSS files of the style
-   recipes that list.ts imports:
+/* For the style recipe in list.ts, import these files in order after Tailwind
+   CSS.
 
    @import "./ui.css";
    @import "./check-mark.css";
@@ -13,8 +12,7 @@
    @import "./disclosure.css";
    @import "./list.css";
 
-   The style component in list.ariakit.react.tsx also needs progress.css, which
-   holds the CSS of a style recipe that it imports. Import that file too. */
+   The component in list.ariakit.react.tsx also needs progress.css. */
 
 @custom-variant ui-list-counter {
   @container style(--list-marker: counter) {
@@ -46,8 +44,7 @@
   }
 }
 
-/* A circle is a bullet without fill, so the rules of a bullet apply to it too,
-   and this flag adds the differences. */
+/* Circles share bullet geometry but have no fill. */
 @custom-variant ui-list-circle {
   @container style(--list-circle: 1) {
     @slot;
@@ -89,62 +86,57 @@
   }
 }
 
-/* The last-row flag reaches guides at any depth and resets in nested lists. */
+/* First and last row flags reach guides at any depth but reset in nested
+   lists. */
 @custom-variant ui-list-last-row {
   @container style(--list-last-row: 1) {
     @slot;
   }
 }
 
-/* The first-row flag reaches guides at any depth and resets in nested lists. */
 @custom-variant ui-list-first-row {
   @container style(--list-first-row: 1) {
     @slot;
   }
 }
 
-/* The branch flag reaches the rows of a branch list and resets in lists nested
-   in it. */
+/* Reset branch state in nested lists. */
 @custom-variant ui-list-branch {
   @container style(--list-branch: 1) {
     @slot;
   }
 }
 
-/* The flag of the row that holds a nested list reaches the rows of that list
-   and resets in lists nested in it. */
+/* Pass the parent row's last-row flag down one list level only. */
 @custom-variant ui-list-parent-last-row {
   @container style(--list-parent-last-row: 1) {
     @slot;
   }
 }
 
-/* Compute the list guide flag, so `auto` can match a style query. */
 @property --list-guide {
   syntax: "<number>";
   inherits: true;
   initial-value: 0;
 }
 
-/* Resolve the content indent of a list disclosure at its root, so a content
-   font size cannot move the content away from the label. */
+/* Resolve disclosure indentation at the root so changing the content font size
+   keeps it aligned with the label. */
 @property --list-disclosure-indent {
   syntax: "<length>";
   inherits: true;
   initial-value: 0px;
 }
 
-/* Resolve the text inset of a list row in the font of the row, so a nested
-   list with another font size finds the text of the row. */
+/* Resolve the inset, marker geometry and overhang in the row's font. Nested
+   lists with other font sizes need those lengths to find the parent text and
+   marker and match the row's padding. */
 @property --list-text-inset {
   syntax: "<length>";
   inherits: true;
   initial-value: 0px;
 }
 
-/* Resolve the marker box of a list row and how far its marker is from the
-   center of the box in the font of the row, so a nested list with another
-   font size finds that marker. */
 @property --list-row-marker-box {
   syntax: "<length>";
   inherits: true;
@@ -157,17 +149,14 @@
   initial-value: 0px;
 }
 
-/* Resolve the overhang of a list row in the font of the row, so a nested list
-   with another font size moves by the padding of the row. */
 @property --list-row-overhang {
   syntax: "<length>";
   inherits: true;
   initial-value: 0px;
 }
 
-/* Resolve the two lengths whose values a guide piece expands most, once on the
-   piece. Unresolved, they expand again in each value that reads them, and a
-   glide of the bar of a navigation restyles its pieces in each frame. */
+/* Resolve these lengths once per guide piece to avoid repeatedly expanding
+   their formulas when a moving navigation bar restyles pieces every frame. */
 @property --guide-span {
   syntax: "<length>";
   inherits: true;
@@ -181,82 +170,57 @@
 }
 
 @utility ui-list {
-  /* The gaps and the insets of the list follow its text size. */
   @apply ui-spacing-em;
   gap: var(--list-gap);
-  /* The base gap is the rhythm of the text around the list. The space
-     between two rows derives from it, by how much content the rows hold. */
+  /* Derive row gaps from the surrounding text rhythm and row content. */
   --list-gap-base: var(--list-gap-base-root,calc(var(--spacing-em) * 4));
-  /* The rows read these lengths. The em step keeps each length in em, so a
-     row with smaller text resolves it against its own text size. The step of
-     the list is a resolved length, which would give every row the same
-     padding. */
+  /* Keep the spacing step in em so smaller rows resolve their own padding. The
+     list's resolved step would give all rows the same padding. */
   --list-item-padding: round(calc(var(--spacing-em) * 1), 1px);
-  /* Rows have padding that doesn't show without a surface, so the derived
-     gap takes it out. `$gap` sets the space between two rows directly. */
+  /* Account for invisible row padding unless $gap sets row spacing directly. */
   --list-gap: var(--list-gap-root,calc(var(--list-gap-base) * 0.5 - var(--list-item-padding)));
-  /* The blocks of a row are as far apart as they are from the edges of its
-     frame, so they read as one group. $itemGap replaces this gap. */
+  /* Match block spacing to frame padding to group each row's content unless
+     $itemGap overrides it. */
   --list-item-gap: var(--list-item-gap-root,var(--list-item-padding));
   /* Reset inherited flags so nested lists start with their own state. */
   --list-blocks: 0;
   --list-last-row: 0;
   --list-first-row: 0;
-  /* A nested list reads the marker box of the row that holds it, so its
-     branch connectors can reach the marker of that row. */
+  /* Pass the host marker box to nested branch connectors. */
   --list-parent-marker-box: var(--list-row-marker-box);
-  /* It also reads whether that row is the last row of its list. A branch has
-     no row to curve back to after the last row. */
+  /* A branch after the last row has no row to curve back to. */
   --list-parent-last-row: var(--list-row-last,0);
-  /* Rows without a surface start at the list edge. When a row has a surface,
-     is a disclosure, or is rendered as a link or a button, which have hover
-     surfaces, all rows keep their frames, so the markers of rows with the
-     same padding line up. Such a row can sit in its own list item. */
+  /* Keep every row's frame if any row has a surface, including disclosures,
+     links and buttons with hover surfaces inside list items. This keeps markers
+     aligned for rows with matching padding. */
   --list-flush: 1;
-  /* How far a row without a surface moves out of the list, which is its
-     padding. A row in prose stays in place. */
+  /* Pull unframed rows out by their padding, except in prose. */
   --list-row-outset: calc(var(--list-item-padding) * var(--list-flush));
-  /* The marker box is as far from the text as it is from the edges of the
-     frame, so a marker in a card or a hover surface sits in even space, and
-     the marker is as near to the text as the blocks of the row are to each
-     other. Rows without frames keep at least about the white between two
-     lines of text at a line height of 1.5, which runs along the line and
-     follows the font size. The gap starts at the end of the marker, so the
-     space that it leaves in its box counts. */
+  /* Space the marker box like the other blocks in a frame. For flush rows, keep
+     at least 0.75em, roughly the whitespace between lines at 1.5 line height.
+     Measure from the marker itself, counting unused space inside its box. */
   --list-marker-gap: max(calc(var(--list-item-padding) + var(--list-marker-space)), calc(0.75em * var(--list-flush)));
-  /* The space that a marker leaves between its end and the end of its box.
-     Without a guide, each marker ends where a counter chip ends. On a guide,
-     a bullet or a dash is on the center of the box. */
+  /* Align ends with counter chips unless a guide centers bullets and dashes. */
   --list-chip-space: calc((var(--list-marker-box,1lh) - var(--list-marker-box,1.75em) + 0.4em) / 2);
   --list-glyph-space: calc((var(--list-marker-box,1lh) - var(--list-glyph-width,0px)) / 2);
   --list-marker-space: calc(var(--list-chip-space) + (var(--list-glyph-space) - var(--list-chip-space)) * var(--list-glyph) * var(--list-guide));
-  /* How far the center of a marker is from the center of its box. Without a
-     guide, a bullet or a dash ends where a chip ends, so it is not on the
-     center. A list with a check or a progress row measures it from that
-     marker, and each row measures its own marker for a list nested in it. */
+  /* Measure the offset from the box center, using the check or progress marker
+     when present. Each row computes its own offset for nested lists. */
   --list-check-space: initial;
   --list-marker-shift: calc((var(--list-check-space,var(--list-glyph-space)) - var(--list-chip-space)) * var(--list-glyph) * (1 - var(--list-guide)));
-  /* A nested list reads the shift of the marker of the row that holds it. */
   --list-parent-marker-shift: var(--list-row-marker-shift);
-  /* The distance from the marker column of the row that holds a nested list
-     to the marker column of the list, when the list starts at the text of
-     that row: half of each marker box, the text inset of that row, and the
-     padding of the rows of this list, less how far they move out. The
-     markers of each list can be away from the center of their boxes. */
+  /* Align the nested list with the parent row's text. The distance between
+     marker columns includes both half boxes, the text inset and net row
+     padding, adjusted for each marker's offset from center. */
   --list-indent-auto: calc(var(--list-parent-marker-box,1lh) / 2 + var(--list-marker-box,1lh) / 2 + var(--list-text-inset,0px) + var(--list-item-padding) - var(--list-row-outset) - var(--list-parent-marker-shift) + var(--list-marker-shift));
-  /* The guide stops this far from each marker, so the surface around the
-     list shows between them, whatever it paints. */
+  /* Leave the underlying surface visible between guide and marker. */
   --list-guide-gap: calc(var(--spacing-em) * 1);
-  /* A nested list reads how far the guide stops from the marker of the row
-     that holds it, and from the marker of the row after that one, so its
-     branch connectors stop there too. */
+  /* Branch connectors use the cuts at the parent and next markers. */
   --list-parent-marker-cut: var(--list-row-marker-cut);
   --list-parent-next-marker-cut: var(--list-row-next-marker-cut);
-  /* The size of a bullet, which equals seven pixels at a 16px font size.
-     $bulletSize replaces it. */
+  /* Default to 7px at 16px unless $bulletSize overrides it. */
   --list-bullet-size: 0.4375em;
-  /* The edge of a circle, as wide as the line of a guide, so the guide that
-     runs to it continues as its outline. */
+  /* Match guide width so the line continues into the circle outline. */
   --list-circle-width: 1px;
 
   :where(:is(.ui-prose)) & {
@@ -302,9 +266,8 @@
   }
 
   & > li {
-    /* Markers read the native counter, so the `start` attribute applies. They
-       increment it themselves because a grid row does not count. This rule
-       stops the implied increment of other rows, which would count twice. */
+    /* Use the native counter to honor `start`. Grid rows don't increment it, so
+       let markers increment it and suppress double counting on other rows. */
     counter-increment: list-item 0;
   }
 
@@ -317,23 +280,17 @@
   }
 
   .ui-list-row & {
-    /* An explicit indent moves a nested list by its difference from that
-       distance. The list grows at its start, so its rows end where they did. */
+    /* Offset only the difference from the automatic indent to keep row ends
+       aligned. */
     margin-inline-start: calc(var(--list-indent, var(--list-indent-auto)) - var(--list-indent-auto));
-    /* A list in a row of another list keeps the gap of its parent, and its
-       indent shows the level. Below the text of its row, or below the marker
-       box when it extends past the lines that it spans, it keeps the space
-       that its own rows have between them. CSS can't count the lines of the
-       text, so a list in a row with less text than the marker spans starts
-       beside the box. A row with blocks already adds part of the space as a
-       gap. A list that another list holds outside its rows, such as the list
-       of a navigation, is not nested. */
+    /* Lists inside rows keep the parent gap. Allow a row gap below text plus
+       any marker overhang, subtracting existing block spacing. CSS can't count
+       text lines, so if the marker spans more lines than the text, the nested
+       list starts beside it. Lists outside rows skip this adjustment. */
     margin-top: calc(var(--list-gap) + var(--list-item-padding) + var(--list-row-overhang) - var(--list-item-gap) * var(--list-row-blocks, 0));
 
     @variant last {
-      /* At the end of its row, the bottom padding of its last row would add to
-         the bottom padding of the parent row. Only the padding of the parent
-         row stays below the last row. */
+      /* Avoid doubling bottom padding at the end of the parent row. */
       margin-bottom: calc(-1 * var(--list-item-padding) - var(--list-row-overhang));
     }
   }
@@ -403,7 +360,7 @@
   /* Freeze line height as a length so larger child text stays aligned with
      the marker. */
   @apply leading-[1lh];
-  /* A list nested in the row reads this class. */
+  /* Nested lists use .ui-list-row to detect their parent. */
   position: relative;
   /* Copy the non-inheriting frame border and ring into channels the guide
      can inherit. */
@@ -411,48 +368,35 @@
   --list-row-ring: var(--ak-frame-ring);
   /* A row with a surface sets this flag, so its guide starts below it. */
   --list-row-solid: 0;
-  /* Pass the marker box of this row to a list nested in it. */
   --list-row-marker-box: var(--list-marker-box,1lh);
-  /* Pass the lines that the marker spans to the guide pieces of this row,
-     also to the stem and the tail of a branch list in its content, which
-     resets the span. */
+  /* Pass the span to guides and branch ends before nested content resets it. */
   --list-row-marker-span: var(--list-marker-span,1);
-  /* Tell a nested list how far the marker of this row is from the center of
-     its box. A check row sets its own space. */
+  /* Account for checks when passing the row's offset to nested lists. */
   --list-row-marker-shift: calc((var(--list-row-glyph-space,var(--list-glyph-space,0px)) - var(--list-chip-space,0px)) * var(--list-glyph,0) * (1 - var(--list-guide,0)));
-  /* Tell a nested list whether this row is the last row of its list. */
   --list-row-last: var(--list-last-row,0);
-  /* How far a marker reaches from its center along the guide. A check, an
-     empty slot, or progress fills the marker box, less its inset. A counter
-     or an icon is a chip, and a check in such a list has its size. */
+  /* Measure reach from the center. Checks, empty slots and progress markers
+     fill the box minus its inset. A check in a list of chips matches the chip
+     size. */
   --list-row-check-reach: calc(var(--list-marker-box,1lh) / 2 - 0.2em);
   /* A bullet or a dash is smaller than the box. A vertical guide crosses a
      dash, and a horizontal guide runs along it. */
   --list-row-plain-reach: var(--list-row-check-reach);
-  /* The marker of this row is a check when the row is a list item with the
-     check class, or a disclosure whose button has it. */
+  /* The check class can be on the item or its disclosure button. */
   --list-row-marker-reach: var(--list-row-check-reach);
-  /* A circle has no fill to keep apart from the guide, so the guide runs into
-     the middle of its edge, and the two read as one line. A circle and a
-     guide can snap to device pixels in different ways, and the overlap keeps
-     them joined. A check in such a list keeps the gap. */
+  /* Extend the guide halfway into a hollow circle's edge so independent pixel
+     snapping can't separate them. Checks still need a gap. */
   --list-row-plain-gap: calc(var(--list-guide-gap,0px) * (1 - var(--list-circle,0)) - var(--list-circle-width,0px) / 2 * var(--list-circle,0));
   --list-row-marker-gap: var(--list-guide-gap,0px);
-  /* The guide stops one gap before the marker and starts again one gap after
-     it. The pieces of the row, the stem of a branch list in the row, and
-     that list read this distance. A row without a marker has none. */
+  /* Row and branch guides leave a gap on each side of the marker. Without a
+     marker there's no cut. */
   --list-row-marker-cut: calc((var(--list-row-marker-reach) + var(--list-row-marker-gap)) * var(--list-row-marker-on,1));
-  /* The same distance for the marker of the next row, where the guide piece of
-     this row stops and a branch list in this row returns to the guide. The next
-     row can have a check when this row has none. That row is a list item, or a
-     link or a disclosure in a list item. A row in its own list item, such as a
-     link or a disclosure, reads the list item after that one. */
+  /* Stop this guide and return its branches at the next marker, which may have
+     a different check state. Look across list item boundaries for links and
+     disclosures inside their own items. */
   --list-row-next-marker-cut: calc(var(--list-row-plain-reach) + var(--list-row-plain-gap));
-  /* The text starts one marker gap after the marker, so it starts after the
-     marker box by that gap, less the space that the marker leaves in the
-     box. A nested list reads this length to find the text of its row. */
+  /* Subtract unused marker space so nested lists can locate the text from the
+     box edge. */
   --list-text-inset: calc(var(--list-marker-gap,0px) - var(--list-marker-space,0px));
-  /* Tell a nested list whether this row lays out its content as blocks. */
   --list-row-blocks: 0;
   /* How far a marker box taller than the lines that it spans extends past
      them, above and below. */
@@ -517,32 +461,27 @@
   --list-marker-offset: var(--ak-frame-padding);
 
   @variant ui-base {
-    /* A row is at least as tall as the lines that its marker spans, so the
-       marker fits in a row with less text. Without $markerSpan, the value is
-       invalid, and the row takes the height of its content. */
+    /* Reserve the marker's full span even for shorter text. Without $markerSpan
+       the declaration is invalid, leaving content to size the row. */
     min-block-size: calc(var(--list-marker-span) * 1lh + (var(--py) + var(--list-marker-overhang) + var(--ak-frame-border)) * 2);
   }
 
   @variant ui-list-horizontal {
     @variant ui-base {
-      /* A horizontal row puts the marker box above its content. */
       min-block-size: auto;
     }
   }
 
   @variant ui-list-item-blocks {
-    /* A stretched row, such as a short column next to a taller one in a
-       horizontal list, keeps its blocks together and leaves the extra height
-       below them. */
+    /* Keep blocks together at the top when taller siblings stretch the row. */
     display: grid;
     align-content: flex-start;
     gap: var(--list-item-gap);
   }
 
-  /* A :has() before a selector with no class, attribute, or tag makes Chrome
-     restyle the whole subtree of each :has() anchor whose state changes, on
-     any page with the rule. So the blocks of a row read the blocks flag of the
-     row, which its content inherits, with a style query. */
+  /* Query the inherited row flag. Following :has() with a selector lacking a
+     class, attribute or tag would make Chrome restyle whole subtrees on
+     unrelated :has() changes. */
   @container style(--list-row-blocks: 1) {
     :where(:is(.ui-prose)) & {
       @variant ui-base {
@@ -557,9 +496,8 @@
 
       & > .ui-list-item-content > .ui-separator + * {
         @variant ui-prose-box {
-          /* Like in a Prose, a box after a separator takes its leading again.
-             The selector outranks the rule of the separator, which removes the
-             top margin of the next block. */
+          /* Restore leading after a separator with enough specificity to beat
+             its margin reset, as in prose. */
           margin-top: calc((1lh - 1cap) / 2);
         }
       }
@@ -575,8 +513,8 @@
   }
 
   &:where(.ui-list-item--check) {
-    /* A check fills the marker box, less its inset, so its center is nearer
-       to the center of the box than the center of a bullet. */
+    /* Account for the check filling more of the box than a bullet when locating
+       its center. */
     --list-row-glyph-space: 0.2em;
   }
 
@@ -593,12 +531,10 @@
 }
 
 @utility ui-list-item-content {
-  /* Markers must come first: Firefox and Safari otherwise read nested
-     counters. This wrapper restores :first-child for content. Use a span; a
-     div would force block mode. */
+  /* Put markers first so Firefox and Safari don't read nested counters. Wrap
+     content in a span to restore :first-child without triggering block mode. */
   display: contents;
-  /* A marker in the content, such as a status icon, must not count or sit
-     like the row marker. A nested list sets this state again. */
+  /* Exclude status icons from row markers. Nested lists reset this state. */
   --list-marker: initial;
   --list-counter: initial;
   --list-glyph: initial;
@@ -614,29 +550,22 @@
   pointer-events: none;
   display: grid;
   place-items: center;
-  /* The guide stops before the marker, or in the edge of a circle, and never
-     runs behind it, so the marker needs no paint around it to hide the
-     guide. */
+  /* The guide stops before the marker or inside a circle's edge, so no masking
+     background is needed. */
   z-index: 3;
   /* Bullets and dashes override these marker dimensions by stylesheet order. */
   --list-marker-inset: 0.2em;
   --list-marker-size: calc(var(--list-marker-box,1lh) - var(--list-marker-inset) * 2);
-  /* A chip follows the font size, not the line height, so a counter has the
-     same size in a tall line. Checks in a list of chips take that size too. */
+  /* Size chips and their checks by font size to ignore taller lines. */
   --list-chip-size: calc(var(--list-marker-box,calc(1.35em + var(--list-marker-inset) * 2)) - var(--list-marker-inset) * 2);
-  /* What fills the marker, such as an avatar, takes the marker size, within
-     the border of the marker, such as the edge of a checked marker, and the
-     room around an arc of progress. */
+  /* Fit content within the marker border and any progress arc. */
   --list-marker-content-size: calc(var(--list-marker-size) - var(--ak-frame-border,0px) * 2 - var(--list-progress-room,0px));
-  /* Center the marker box on the lines that it spans, from the first line, at
-     the start of the row. Outside a row, such as in row content, it is
-     centered in the one-line host. */
+  /* Center the box on the span starting at the first line. Outside rows, center
+     it on its one-line host. */
   --list-marker-center-x: calc(var(--list-marker-offset,0px) + var(--list-marker-box,1lh) / 2);
   --list-marker-center-y: calc(var(--list-marker-offset,0px) + var(--list-marker-overhang,0px) + var(--list-marker-span,1) * 0.5lh);
-  /* Without a guide, a bullet, a dash, or a check ends where a counter chip
-     ends, so all kinds of markers end at one line and have the same distance
-     to the text. On a guide and in a horizontal list, they stay on the
-     center. A marker outside a list row also stays on the center. */
+  /* Align bullets, dashes and checks with chip ends for consistent text gaps.
+     Center them on guides, in horizontal lists and outside rows. */
   --list-marker-reach: calc(var(--list-chip-size) / 2);
   --list-marker-hang: calc(var(--list-glyph,0) * (1 - var(--list-guide,0)));
   width: var(--list-marker-size);
@@ -648,10 +577,8 @@
   --progress-thickness: var(--list-progress-thickness);
 
   @variant ui-list-counter {
-    /* A thin outline in the color of the layer behind the marker separates a
-       number from a row surface that it overlaps, such as the current link of
-       a navigation, where the marker sits on the surface around the rows. A
-       ring paints outside the marker, so the outline starts after it. */
+    /* Separate numbers from overlapping row surfaces with the surrounding
+       layer's color. Start the outline beyond any outer ring. */
     @apply outline-1;
     outline-offset: var(--ak-frame-ring);
     --list-marker-size: var(--list-chip-size);
@@ -673,9 +600,7 @@
     --list-progress-thickness: 0.15em;
 
     &:has(> .ui-progress-circular-fill) {
-      /* An arc of progress keeps room around what fills the marker, as wide
-         as the arc and a gap of the same width on each side, like the room
-         around an icon. */
+      /* Leave one stroke width on either side of the progress arc. */
       --list-progress-room: calc(var(--list-progress-thickness) * 4);
     }
   }
@@ -690,8 +615,6 @@
     grid-template: minmax(0, 1fr) / minmax(0, 1fr);
 
     &:has(> .ui-progress-circular-fill) {
-      /* An arc of progress keeps room around what fills the box, like in a
-         chip. */
       --list-progress-room: calc(var(--list-progress-thickness) * 4);
     }
   }
@@ -704,15 +627,14 @@
   }
 
   & > .ui-progress-circular-fill {
-    /* The arc paints over content that still reaches it, such as the corners
-       of a square avatar, which comes after it and is positioned. */
+    /* Keep the arc above positioned content that follows it, such as a square
+       avatar's corners. */
     z-index: 1;
   }
 
   & > [data-indeterminate] {
-    /* A spinning arc shows no value, so a thinner stroke reads as loading. The
-       base value has its own name, because a property that refers to itself is
-       invalid. */
+    /* A thinner stroke signals indeterminate progress. Name the base width
+       separately to avoid a circular reference. */
     --progress-thickness: calc(var(--list-progress-thickness) * 2 / 3);
   }
 
@@ -726,11 +648,8 @@
   @variant ui-list-box {
     @variant ui-base {
       & > :where(:not(.ui-progress-circular-fill, .ui-list-item-marker-check)) {
-        /* What fills a box, such as an image, takes the whole box, less the
-           room around an arc of progress. A class on it, such as a size or a
-           radius, still applies. An avatar takes the same size from its own
-           style recipe. The arc and the check of the marker keep their own
-           size. */
+        /* Fill the box inside the progress arc while allowing size and radius
+           utilities to win. Avatars size themselves, as do arcs and checks. */
         @apply size-(--list-marker-content-size);
         object-fit: cover;
       }
@@ -744,21 +663,18 @@
 
   &:where(.ui-list-item-marker--checked-none) {
     @variant ui-list-bullet {
-      /* A bullet paints only its edge color, which is translucent, so it
-         takes the tone of the surface behind it, like the guide. No guide
-         runs behind a marker. In forced colors, it keeps the canvas color
-         under the system color of the edge. */
+      /* Translucent bullets pick up the surface like guides, which stop before
+         the marker. In forced colors keep the canvas behind the system edge
+         color. */
       @apply bg-linear-to-b from-(--ak-edge) to-(--ak-edge);
       width: var(--list-bullet-size);
       height: var(--list-bullet-size);
     }
 
     @variant ui-list-circle {
-      /* A circle paints only its edge. An outline inside the box draws it,
-         because a border would shrink the padding box by the width that it
-         paints, which is less than its width at fractional device scales.
-         Outlines snap to device pixels like borders, so the edge stays as wide
-         as the line of the guide. */
+      /* An inset outline matches the guide's pixel snapping without shrinking
+         the padding box by a rounded border width at fractional device
+         scales. */
       outline: var(--list-circle-width) solid var(--ak-edge);
       outline-offset: calc(var(--list-circle-width) * -1);
       background-image: none;
@@ -809,19 +725,16 @@
   position: absolute;
   pointer-events: none;
   --guide-bent: min(1, var(--guide-in) + var(--guide-outward));
-  /* The two curves of a bend take the same share of it, so they have the
-     same size. */
+  /* Split the bend evenly between curves. */
   --guide-bend-lower: 0.5;
-  /* At whole scales, a whole number of pixels gives both curves one exact edge.
-     Fractions could round to an overlap, which darkens a pixel of a translucent
-     guide. The span leaves room for the border of the other curve. */
+  /* Round the shared edge to whole pixels to avoid dark overlaps at integer
+     scales. Allow for the opposite curve's border. */
   --guide-bend-lower-width: min(var(--guide-span), round(calc((var(--guide-span) + var(--guide-width)) * var(--guide-bend-lower)), 1px));
-  /* The radius of the curves grows with the span, so a wide bend does not
-     look square, and a narrow bend keeps a radius that is easy to see. */
+  /* Scale with the span so wide bends stay rounded and narrow curves stay
+     visible. */
   --guide-radius: max(--spacing(1.5), var(--guide-span) / 3);
-  /* A curve is a quarter of a circle, so its radius is at most the width and
-     the height of its half of the bend. A straight part joins two curves that
-     don't fill the bend. */
+  /* Fit each quarter circle inside its half of the bend. Join any remaining
+     space with a straight line. */
   --guide-curve-radius: min(var(--guide-radius), var(--guide-bend-lower-width), var(--guide-span) + var(--guide-width) - var(--guide-bend-lower-width), (var(--guide-bend-height) + var(--guide-width)) * var(--guide-bend-lower));
   /* Mirror diagonal bends in right to left text. Logical insets mirror the
      rest. */
@@ -831,18 +744,14 @@
     @apply border-s-[calc(var(--guide-width)*(var(--guide-curve)*var(--guide-in)+(1-var(--guide-curve))*var(--guide-bent)))];
     @apply border-e-[calc(var(--guide-width)*var(--guide-curve)*var(--guide-outward))];
     @apply border-be-[calc(var(--guide-width)*var(--guide-curve)*var(--guide-bent))];
-    /* The first half of a smooth bend is a quarter curve from the previous
-       line. A diagonal bend is one slanted line instead. A straight piece
-       leaves it empty. */
+    /* Draw the first quarter turn or the whole diagonal here. Straight pieces
+       skip this half. */
     position: absolute;
-    /* Browsers snap a box and its border to device pixels separately, so at
-       fractional scales a border can be thinner than the line. A border at the
-       far side of a box keeps the column or row of the line only if the box
-       adds the border after the content, which ends where the line starts. The
-       height and the minimum width do that, and an inset as wide as the line
-       keeps the automatic width below that minimum. Without a far border, the
-       insets end a curve where the next starts. A slanted line keeps a box as
-       wide as its border, which is where it rotates. */
+    /* Browsers snap boxes and borders separately at fractional scales. End the
+       content at the line so a thinner far border still lands on it. Use
+       content-box height and min-width with a line-width inset to keep auto
+       width below the minimum. Without a far border, meet the next curve
+       directly. A diagonal rotates in a box as wide as its border. */
     inset-inline-start: calc(var(--guide-outward) * (var(--guide-curve) * var(--guide-bend-lower-width) + (1 - var(--guide-curve)) * var(--guide-span)));
     box-sizing: content-box;
     border-color: var(--guide-color, var(--ak-edge));
@@ -852,10 +761,8 @@
     height: calc(var(--guide-curve) * ((var(--guide-bend-height) + var(--guide-width)) * (1 - var(--guide-bend-lower)) - var(--guide-width)) + (1 - var(--guide-curve)) * var(--guide-bent) * hypot(var(--guide-span), var(--guide-bend-height)));
     border-end-end-radius: calc(var(--guide-curve-radius) * var(--guide-curve) * var(--guide-outward));
     border-end-start-radius: calc(var(--guide-curve-radius) * var(--guide-curve) * var(--guide-in));
-    /* Only a diagonal bend rotates. A rotation of zero degrees still makes
-       Firefox paint the curve one device pixel away from the line it leaves.
-       This rule is for a piece that takes the shape from an element around
-       it, and the `$bend` variant has the rule for its own shape. */
+    /* Rotate only diagonals. Even a zero rotation can shift Firefox curves by
+       one device pixel. Keep inherited shapes and $bend overrides in sync. */
     transform-origin: top;
   }
 
@@ -935,42 +842,33 @@
   --list-guide-x: calc(var(--ak-frame-padding) + var(--list-marker-box,1lh) / 2 - var(--guide-width) / 2);
 
   &:where(.ui-list-item-guide--piece-line) {
-    /* Keep the line below disclosure content and the surfaces of later
-       rows, which come after it. It stays above the bends of a branch list,
-       which start and end on this line, so the line keeps its color where a
-       bend runs along it. */
+    /* Layer the line below disclosure content and later row surfaces but above
+       branch bends so it keeps its color where they overlap. */
     z-index: 2;
     --guide-in: 0;
     --guide-outward: 0;
     --guide-span: 0px;
     --guide-bend-height: 0px;
-    /* The guide of a row with a surface starts below the row, so the
-       surface hides the part that runs to its marker. It also starts below
-       the border or the ring of the row, which grow outward, because a
-       translucent line over a translucent border shows as a darker dot. */
+    /* Start below a row's surface, border and ring. Overlapping translucent
+       edges would leave a dark dot. */
     --list-guide-skip: calc((100% - var(--list-guide-start) + var(--list-row-border,0px) + var(--list-row-ring,0px)) * var(--list-row-solid,0));
-    /* The piece of a row runs from its marker to the next marker, so the
-       guide props of a row style the part of the line that leaves it. Row
-       borders overlap the gap, so they add no length. Clamp negative gaps
-       to zero, as grid layout does. */
+    /* Each row styles the line leaving its marker. Borders overlap the gap
+       without adding length. Clamp negative gaps to zero like grid. */
     --list-guide-reach: max(0px, var(--list-gap));
-    /* A row without a marker starts its piece where the piece of the row
-       before it stops, one cut before the center of this row. */
+    /* Without a marker, start one cut before row center to meet the previous
+       piece. */
     --list-guide-lead: calc((var(--list-row-plain-reach) + var(--list-row-plain-gap,0px)) * (1 - var(--list-row-marker-on,1)) * (1 - var(--list-first-row,0)) * (1 - var(--list-row-solid,0)));
     width: var(--guide-width);
     height: calc(100% + var(--list-guide-reach) - var(--list-guide-skip) + var(--list-guide-lead));
-    /* The clip removes the line around the marker of the row and around
-       the next marker, so the surface behind the list shows there,
-       whatever it paints. The piece of a row with a surface starts below
-       the row, so it keeps its start. The sides extend past the piece, so
-       the clip never thins a line that snaps to a device pixel beside it. */
+    /* Clip around both markers to reveal the surface, skipping the first cut
+       when the line already starts below a row surface. Extend the sides by 1px
+       so pixel snapping can't thin the line. */
     clip-path: inset(calc(var(--list-row-marker-cut, 0px) * (1 - var(--list-row-solid, 0))) -1px var(--list-row-next-marker-cut, 0px) -1px);
 
     @variant ui-list-horizontal {
       height: var(--guide-width);
       width: calc(100% + var(--list-guide-reach) + var(--list-guide-lead));
-      /* The clip takes physical sides, so right to left text swaps the cut
-         of this marker and the cut of the next one. */
+      /* Swap physical clip edges for RTL. */
       clip-path: inset(-1px calc((var(--list-row-next-marker-cut, 0px) * (1 + var(--guide-dir)) + var(--list-row-marker-cut, 0px) * (1 - var(--guide-dir))) / 2) -1px calc((var(--list-row-marker-cut, 0px) * (1 + var(--guide-dir)) + var(--list-row-next-marker-cut, 0px) * (1 - var(--guide-dir))) / 2));
 
       @variant after {
@@ -1018,9 +916,9 @@
 }
 
 @utility ui-list-disclosure {
-  /* With a guide, indent content to the row text. The unpadded root still
-     supplies the frame channels. A registered length keeps the indent of the
-     row when the content sets a font size. */
+  /* Align disclosure content to row text along a guide. Keep frame values on
+     the unpadded root and register the indent so a new font size cannot shift
+     it. */
   --list-disclosure-indent: calc(var(--py) + (var(--list-text-inset) + var(--list-marker-box,1lh)) * var(--list-guide));
 
   & > .ui-disclosure-content {
@@ -1033,18 +931,16 @@
     /* The button pads its label with the overhang, so a nested list in the
        content adds none. */
     --list-row-overhang: 0px;
-    /* Raise the content over the guide, as the guide of a disclosure content
-       runs under its rows. The child selector outranks the content's own
-       stacking. The guide of the row comes after the content and never bends,
-       so it stays below the content. */
+    /* A disclosure guide runs below its rows. Raise the content above the
+       straight row guide that follows it, overriding the content's own
+       stacking. */
     z-index: 2;
   }
 
   @variant ui-list-guide {
     & > .ui-disclosure-content {
-      /* Expose the marker column as the content guide while the list draws its
-         guide there, so start bars of nav rows in the content sit on it. The
-         child selector outranks the content's own reset. */
+      /* Align nested navigation start bars with the marker column while a guide
+         is visible. The child selector beats the content's reset. */
       --disclosure-guide-center: calc(var(--disclosure-padding) + var(--list-marker-box,1lh) / 2);
       --disclosure-guide: var(--disclosure-guide-center);
     }
@@ -1079,8 +975,8 @@
   --list-marker-offset: var(--ak-frame-padding);
 
   @variant ui-base {
-    /* Like a list item, the button is at least as tall as the lines that its
-       marker spans. Without $markerSpan, the value is invalid. */
+    /* Reserve the marker's full span as on list items. Without $markerSpan this
+       value is invalid. */
     min-block-size: calc(var(--list-marker-span) * 1lh + (var(--py) + var(--list-marker-overhang) + var(--ak-frame-border)) * 2);
   }
 

@@ -73,8 +73,8 @@ export default function Example() {
   const pagesId = useId();
   const contextId = useId();
 
-  // The checklist holds rows of text, so it doesn't take the space that a Prose
-  // gives a box above and below it.
+  // Treat checklist rows as text to avoid the extra space Prose adds around
+  // boxes.
   const renderChecklist = (items: typeof tasks) => (
     <div className="my-0 grid gap-2">
       {items.map((item) => (

@@ -13,8 +13,7 @@ import { useId, useState } from "react";
 export default function Example() {
   const id = useId();
   const [gift, setGift] = useState(false);
-  // The field unmounts while the box is clear, so its text lives here and comes
-  // back when the box is checked again.
+  // Keep the text here so it survives unmounting the field.
   const [message, setMessage] = useState("");
   return (
     <div className="grid w-[24rem] max-w-full gap-4">

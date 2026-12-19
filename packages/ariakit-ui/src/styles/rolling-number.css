@@ -4,9 +4,8 @@
    @import "./ui.css";
    @import "./rolling-number.css"; */
 
-/* Registered, so sibling-index() resolves on each part of the run, and the
-   digit strip inherits the result as a number. A browser without
-   sibling-index() drops the declaration, and the index stays 0. */
+/* Register the index so each part resolves sibling-index() before the strip
+   inherits it. Unsupported browsers keep zero. */
 @property --rolling-number-index {
   syntax: "<integer>";
   inherits: true;
@@ -47,9 +46,8 @@
 }
 
 @utility ui-rolling-number-visual {
-  /* The layer holds only generated content, but the windows in its parts are
-     grid items, so block boxes, and Chromium and Safari would add line breaks
-     to copied text around them. */
+  /* Keep the generated grid items out of copied text. Their block boxes can add
+     line breaks in Chromium and Safari. */
   @apply select-none;
 
   /* Without round(), the strip would run out of lines. The text layer shows
@@ -127,13 +125,11 @@
       var(--rolling-number-glyphs) var(--rolling-number-glyphs);
     display: block;
     white-space: pre;
-    /* The roll moves the strip to the position, which has no limit. A
-       transition of translate runs on the compositor, so the roll keeps going
-       while the main thread is busy. */
+    /* Animate unbounded travel with translate on the compositor so rolls
+       continue while the main thread is busy. */
     translate: 0 calc(var(--rolling-number-position) * -1lh);
-    /* This transform has no transition. It moves the strip back by whole
-       copies at once, so the window always shows a line of the middle copy at
-       rest, and the glyph in the window does not change. */
+    /* Reset by whole copies without transitioning. The visible glyph stays the
+       same and rests in the middle copy. */
     transform: translateY(
       calc(
         (round(down, var(--rolling-number-position), var(--rolling-number-base)) -

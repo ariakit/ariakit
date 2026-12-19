@@ -59,7 +59,6 @@ export const radioCard = cv({
 export const radioCardCheck = cv({
   extend: [choiceCardCheck],
   variants: {
-    // A click can't turn a radio off, so it can't look like a switch.
     $mark: { switch: null },
   },
   defaultVariants: {

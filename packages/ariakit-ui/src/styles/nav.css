@@ -1,6 +1,5 @@
-/* The CSS of the nav style recipe in nav.ts. Import this file in the CSS file
-   that imports Tailwind CSS, after ui.css and the CSS files of the style
-   recipes that nav.ts imports:
+/* For the style recipe in nav.ts, import these files in order after Tailwind
+   CSS.
 
    @import "./ui.css";
    @import "./active.css";
@@ -14,8 +13,7 @@
    @import "./list.css";
    @import "./nav.css";
 
-   The style component in nav.ariakit.react.tsx also needs carousel.css, which
-   holds the CSS of a style recipe that it imports. Import that file too. */
+   The component in nav.ariakit.react.tsx also needs carousel.css. */
 
 @custom-variant ui-nav-vertical {
   @container style(--nav-layout: vertical) {
@@ -42,17 +40,15 @@
   initial-value: 0px;
 }
 
-/* Resolve how far the gap around a marker passes the first line, once on the
-   nav root, so the guide pieces of a navigation read one length. */
+/* Resolve marker overhang once at the root for all guide pieces. */
 @property --nav-marker-overreach {
   syntax: "<length>";
   inherits: true;
   initial-value: 0px;
 }
 
-/* Registration lets a navigation animate the range of the bar on its guide on
-   each piece that reads it. A range that doesn't inherit makes each frame of
-   the glide cheaper to restyle in Chrome. */
+/* Register the bar range for animation on each guide piece. Disabling
+   inheritance reduces Chrome's restyle cost on each frame. */
 @property --nav-bar-start {
   syntax: "<length>";
   inherits: false;
@@ -73,8 +69,7 @@
   initial-value: 0px;
 }
 
-/* Resolve the size of a navigation marker on the marker, so the clip of its
-   fill, which needs lengths, reads one length for a number and for a dot. */
+/* Resolve both number and dot sizes to a length for the fill clip. */
 @property --nav-marker-size {
   syntax: "<length>";
   inherits: true;
@@ -93,55 +88,40 @@
   /* Keep rows at the start when the navigation region stretches. */
   align-content: flex-start;
   min-width: 0;
-  /* The rows read these lengths, so they use the em step, like the item
-     padding of a list. */
+  /* Keep these lengths in em so each row resolves its own spacing. */
   --nav-group-gap: calc(var(--spacing-em) * 4);
   --nav-row-gap: calc(var(--spacing-em) * 3);
   /* Keep the layout of the nearest navigation, even through a list that
      sets its own layout. */
   --nav-layout: var(--list-layout);
-  /* Registered lengths resolve the row padding in the navigation font,
-     keeping smaller group labels aligned with rows. */
   --nav-py: var(--list-item-padding);
   --nav-px: calc(var(--nav-py) + (1lh - 1cap) * 0.5);
   position: relative;
   isolation: isolate;
   /* Bars in top-level rows reach the navigation padding edge. */
   --nav-bar-gap: var(--ak-frame-padding);
-  /* Each row after another row takes the gap before it, as
-     ui-control-hit-gap-block describes. Only the gap between rows counts, so
-     the rest of the space before a group stays empty. Touching rows leave no
-     gap to cover. */
+  /* Extend hit areas into the preceding row gap, excluding any extra space
+     before a group. Touching rows need no extension. */
   --nav-row-hit-gap: max(0px, var(--list-gap));
-  /* The gap that an element after the first child of its parent takes, as the
-     rows in it do. It is the gap of the navigation that holds the element,
-     which for a nested navigation is the gap of its parent. */
+  /* Later siblings and their rows take the enclosing navigation's gap. */
   --nav-hit-gap: var(--nav-row-hit-gap);
-  /* The first row has no row before it, so it takes no gap, and its hit
-     area can't reach out of the navigation. The rows get this value through
-     the first child of each element. Each other child takes the gap again,
-     for the rows in it. */
+  /* Pass zero down the first-child chain so the first row's hit area stays
+     inside the navigation. Later siblings restore the gap. */
   --control-hit-gap: 0px;
   --nav-guide-width: 1px;
-  /* The indent of a nested list, which is also the width of a bend of the
-     guide. A list in a link row keeps the automatic indent of a list. */
+  /* Guide bends match the nested list indent. Lists inside link rows keep their
+     automatic indent. */
   --nav-indent: var(--list-indent,calc(var(--spacing-em) * 3));
-  /* The guide and the bar stop this far from a marker, so the surface around
-     the navigation shows between them, whatever it paints. A ring around a
-     marker draws in this gap with the width of the bar, so a wider bar widens
-     the gap to keep the ring off the number. */
+  /* Leave the surface visible between guide and marker. Reserve at least the
+     bar width so a ring can't overlap the number. */
   --nav-marker-gap: max(calc(var(--spacing-em) * 1), var(--nav-bar-size));
-  /* How far a number reaches from the guide: half a counter chip of a list,
-     and the gap. These stay unregistered, so they resolve in the font of
-     each element that reads them. */
+  /* Leave number size and reach unregistered so each uses the reader's font. */
   --nav-number-size: calc(var(--list-marker-box,1.75em) - 0.4em);
   --nav-number-reach: calc(var(--nav-number-size) / 2 + var(--nav-marker-gap));
-  /* How far the gap around a marker passes the first line of its link, above
-     and below it. A dot of the default size stays inside the line. A number is
-     taller than half a line, and a navigation has numbers when it is ordered or
-     when one of its lists is. The guide pieces read this length. It is
-     registered, so it resolves here once, in the font of the navigation, and
-     each glide frame doesn't evaluate it again on each piece. */
+  /* Measure how far the marker gap extends beyond the first line. Default dots
+     fit inside it. Ordered navigation or an ordered list inside it needs room
+     for numbers. Register this length to avoid recalculating it per piece on
+     every glide frame. */
   --nav-marker-overreach: max(0px, var(--list-bullet-size) / 2 + var(--nav-marker-gap) - 0.5lh);
   /* Colors resolve against this element, so pieces inside a current link
      keep the colors of the surface around the rows. */
@@ -149,19 +129,17 @@
   --nav-surface-color: var(--ak-layer);
   /* A bar on the guide takes the text color at full strength. */
   --nav-bar-color: oklch(from var(--ak-text) l c h/1);
-  /* The place and the size are the registered values of a glider, which don't
-     inherit. The navigation copies them to values that inherit, so the
-     pseudo-element gets them. Safari doesn't update a pseudo-element that takes
-     the registered values with `inherit`. */
+  /* Copy the glider's non-inheriting position and size to inherited properties.
+     Safari misses pseudo-element updates when they use `inherit` directly on
+     the registered properties. */
   --nav-bar-traveler-x: var(--glider-x);
   --nav-bar-traveler-y: var(--glider-y);
   --nav-bar-traveler-width: var(--glider-width);
   --nav-bar-traveler-height: var(--glider-height);
 
-  /* Only the pseudo-element reads the values of the bar that travels. The
-     children of the navigation take fixed ones, so a frame of the travel that
-     changes them restyles the navigation and its direct children, not every
-     row. A nested navigation outranks this rule with its own values. */
+  /* Only the pseudo-element needs live bar values. Reset them on children to
+     limit restyles to the navigation and its direct children. Nested
+     navigations override the reset. */
   :where(&) > * {
     --nav-bar-traveler-x: initial;
     --nav-bar-traveler-y: initial;
@@ -171,16 +149,15 @@
     --nav-bar-traveler-radius: initial;
   }
 
-  /* The navigation has its own :where(), so Chrome rejects the rule with its
-     fast ancestor filter on each element outside a navigation. */
+  /* A separate :where() lets Chrome's ancestor filter skip elements outside
+     navigation. */
   :where(&) :where(:not(:first-child)) {
     --control-hit-gap: var(--nav-hit-gap);
   }
 
   & .ui-nav {
-    /* A nested navigation is in a row of its parent. So it takes the gap of its
-       parent, as any element there does, and its first row gets that gap. The
-       rows after its first row take its own gap. */
+    /* The first nested row uses its parent's gap. Later rows use the nested
+       navigation's own gap. */
     --nav-hit-gap: inherit;
     --control-hit-gap: inherit;
 
@@ -193,10 +170,9 @@
     }
   }
 
-  /* Each row has a hit area, so the pointer outside its round corners and in
-     the space that a press leaves is on the row. The rules of each layout
-     below give a row the gap before it. One rule gives every row its hit
-     area, with .ui-control as its subject, as ui-hit-area describes. */
+  /* Apply ui-hit-area once with .ui-control as the shared subject to cover
+     corners and space exposed by presses. Layout rules add each preceding
+     gap. */
   .ui-control:is(
     &:where(.ui-nav--layout-vertical) :is(.ui-nav-link, .ui-nav-button, .ui-disclosure-button),
     &:where(.ui-nav--layout-horizontal) :is(.ui-nav-rows, .ui-disclosure-content) :is(.ui-nav-link, .ui-nav-button, .ui-disclosure-button),
@@ -207,31 +183,21 @@
   }
 
   & .ui-nav-button, & .ui-disclosure-button {
-    /* These buttons clip a long label outside a navigation. In one, they
-       don't clip, like the links, so the hit area of each row can reach out
-       of it. A section button clips its label in its content box. The ancestor
-       class outranks the clip of the button classes. */
+    /* Override button clipping so hit areas extend past each row. Section
+       buttons still clip long labels inside their content box. */
     overflow: visible;
   }
 
   @variant after {
-    /* The bar that travels from the bar of the last current link to the bar of
-       the new one, for bars that each link draws by itself. It is a
-       pseudo-element, so the navigation gets no child that its rows or a
-       covering frame could count. The `Nav` style component writes the place,
-       the size, the color, and the corners of the bar to the navigation, and
-       sets `data-bar-traveling` while the bar travels. Only then does the
-       pseudo-element have a box. Each `after:` utility below also sets the
-       content of the pseudo-element, which `after:content-none` takes back at
-       rest.
-
-       The place is a translation, which the browser animates off the main
-       thread. The travel then stays smooth while the page works, such as when
-       the current link changes with a new page. */
+    /* For bars drawn individually by links, animate one bar between current
+       links without adding a child that rows or covering frames could count.
+       Nav supplies geometry and color and sets data-bar-traveling during
+       travel. At rest, clear the content added by after: utilities to remove
+       the box. Animate translation off the main thread to stay smooth across
+       page changes. */
     @apply content-none translate-x-(--nav-bar-traveler-x);
     @apply translate-y-(--nav-bar-traveler-y);
-    /* The travel takes the time and the easing of a glider, so the bar arrives
-       with the selected box of a glider in the same navigation. */
+    /* Match glider timing so the bar and selected box arrive together. */
     @apply duration-(--glider-duration,200ms) ease-[cubic-bezier(0.3,0,0,1)];
     position: absolute;
     /* Match list disclosure content (z-index: 2) so tree order keeps the
@@ -261,9 +227,9 @@
   }
 
   @variant ak-dark {
-    /* Bars on the guide and rings around markers are wider on a light layer,
-       like other bars. This reads the layer around the navigation, so it
-       ignores a surface that `$layer` paints on the navigation itself. */
+    /* Match other bars by thickening guide bars and marker rings on light
+       layers. Read the surrounding layer even when $layer paints this
+       navigation. */
     --bar-width-auto: 2px;
   }
 
@@ -291,8 +257,8 @@
       overflow-x: visible;
     }
 
-    /* The content of a section clips its height, so the last row in it can't
-       reach below it. The row after the section takes that gap instead. */
+    /* Section content clips the last row's hit area, so the following row
+       covers the gap. */
     & .ui-control:is(.ui-nav-link, .ui-nav-button, .ui-disclosure-button) {
       @apply ui-control-hit-gap-block;
     }
@@ -310,9 +276,8 @@
     overflow-x: auto;
     overscroll-behavior-x: none;
 
-    /* This rule has .ui-control as its subject, as ui-hit-area describes. The
-       next rule keeps the other declarations, with the specificity of each of
-       its selectors. */
+    /* Share the .ui-control subject for ui-hit-area. Keep selector-specific
+       precedence for the remaining declarations below. */
     .ui-control:is(& > *, & > .ui-nav-list > li > *) {
       @apply ui-control-hit-gap-inline;
     }
@@ -333,9 +298,8 @@
     }
 
     .ui-carousel > & {
-      /* The scroll box clips at its padding box, so the region reaches over
-         the border of its carousel root above and below, with the same
-         padding. Then edge bars can cover that border. */
+      /* Scrollers clip at the padding box. Extend over both carousel borders
+         with matching padding so edge bars can cover them. */
       --nav-edge-start: var(--carousel-border,0px);
       --nav-edge-end: var(--carousel-border,0px);
       margin-top: calc(var(--ak-frame-margin) - var(--nav-edge-start)) !important;
@@ -345,10 +309,8 @@
     }
   }
 
-  /* A column draws the line on its own side. The line lies outside the
-     padding, like a border, so `edge` bars on that side reach over it. Square
-     corners keep the line straight, and the other corners keep the radius
-     that the links stay concentric with. */
+  /* Draw the column line outside the padding so `edge` bars cover it. Square
+     only that side to keep the opposite corners concentric with links. */
   &:where(.ui-nav--layout-vertical:is(.ui-nav--divider-start, .ui-nav--divider-end)) {
     --nav-divider-width: 1px;
   }
@@ -367,12 +329,10 @@
     border-end-end-radius: 0;
   }
 
-  /* A row scrolls and fades its links, so the root of its carousel draws the
-     line, under the scroll buttons too. The row inherits the width of the line
-     from the root and reaches over it, as it reaches over a border of the
-     root, so `edge` bars cover it. The row clips at its corners, so its
-     corners on that side turn square too, or they would cut the ends of the
-     first and the last bars. */
+  /* Draw the line on the carousel root so it stays beneath scroll buttons as
+     links scroll and fade. Extend the row over the inherited line width so
+     `edge` bars cover it. Square the clipping corners on that side to preserve
+     both end bars. */
   &:where(.ui-nav--layout-horizontal.ui-nav--divider-start) {
     .ui-carousel > & {
       --nav-edge-start: var(--nav-divider-width);
@@ -415,10 +375,9 @@
   }
 }
 
-/* The navigation uses the bar thickness for marker rings. Guide bars and
-   links with inset bars resolve it again with the bar's own `$width`.
-   Normalize the 0–100 contrast scale so high contrast adds only 20%, like
-   other bars. Round to align with the border that draws the guide. */
+/* Marker rings share the bar thickness. Guide and inset bars recalculate it
+   with their own $width. Map 0–100 contrast to at most 20% extra width, then
+   round to match the guide border. */
 @utility ui-nav-bar-size {
   --nav-bar-size: round(calc(var(--bar-width,var(--bar-width-auto,2px)) * (1 + 0.2 * var(--contrast,0) / 100)), 1px);
 }
@@ -431,9 +390,8 @@
 }
 
 @utility ui-nav-list {
-  /* Depth flags for the guide pieces. A row bends in from its parent only in
-     the second and third levels, and bends out by at most the levels it can
-     return to. */
+  /* Bend inward only at levels two and three. Limit outward bends to the
+     available parent levels. */
   --nav-depth: 0;
   --nav-guide-in-cap: 0;
   --nav-guide-out-cap: 2;
@@ -443,8 +401,8 @@
   --nav-guide-tail: 1;
 
   & > li {
-    /* A number marker counts its row itself, like the marker of a list, so
-       this rule stops the implied increment of the list item. */
+    /* Markers increment the counter themselves, so suppress the native
+       increment. */
     counter-increment: list-item 0;
   }
 
@@ -511,8 +469,6 @@
   flex-shrink: 0;
 
   &:has(> .ui-nav-list--marker-counter) {
-    /* The label lines up with the links of a list with numbers, as in an
-       ordered navigation. */
     --nav-guide-offset: calc(var(--spacing-em) * 2);
     --nav-gutter: calc(var(--nav-guide-offset) + var(--nav-number-reach));
   }
@@ -592,9 +548,8 @@
 
 @utility ui-nav-group-label {
   text-align: start;
-  /* Line up with the text of the rows after the guide gutter. The gutter is
-     a registered length, so it resolves in the font of the navigation, not
-     the smaller font of the label. */
+  /* Use the gutter resolved in the navigation's font to align smaller labels
+     with row text. */
   margin-inline-start: var(--nav-gutter, 0px);
 }
 
@@ -676,8 +631,8 @@
   }
 
   .ui-nav-disclosure-content-body &:where(.ui-nav-link--rounded-auto) {
-    /* A row in a section body declares the radius of the section rows. The
-       ancestor class outranks the step class that `auto` also adds. */
+    /* The ancestor class beats the step added by `auto` so links use the
+       section row radius. */
     @apply ak-frame-(--nav-row-radius);
   }
 }
@@ -697,12 +652,9 @@
 
   :where(:is(.ui-nav.ui-nav--layout-horizontal > .ui-control, .ui-nav.ui-nav--layout-horizontal > .ui-nav-list > li > .ui-control)) & {
     &[data-text] {
-      /* buttonLabel reserves the width of the heavier text from data-text, so
-         the row keeps its size when the link becomes current. A horizontal row
-         caps the label at the reserved width and centers the text in it, so
-         both sides of the text share the extra space. Taking the free space of
-         a wider row, or the width of a longer description, would move the text
-         away from the start. */
+      /* buttonLabel reserves the heavier data-text width to prevent resizing on
+         selection. Center within that width alone. A wider row or description
+         would otherwise pull the label away from the start. */
       max-width: fit-content;
       text-align: center;
     }
@@ -718,8 +670,7 @@
   text-align: start;
 
   .ui-nav-disclosure-content-body &:where(.ui-nav-button--rounded-auto) {
-    /* A row in a section body declares the radius of the section rows. The
-       ancestor class outranks the step class that `auto` also adds. */
+    /* As for links, override the `auto` step with the section row radius. */
     @apply ak-frame-(--nav-row-radius);
   }
 }
@@ -746,13 +697,12 @@
     inset-inline-start: var(--bar-inset);
     inset-inline-end: var(--bar-inset);
     height: var(--bar);
-    /* Rows can sit centered in a taller region, such as a shell bar that sets
-       --nav-block-size. A row taller than that region grows it, so the row and
-       the nav padding set the minimum. Percentages resolve against the row's
-       height. */
+    /* Center rows in taller regions such as shell bars. A tall row plus
+       navigation padding sets the minimum region height. Percentages use the
+       row height. */
     --bar-gap: calc(max(var(--nav-block-size,0px), 100% + var(--control-border,0px) * 2 + var(--nav-bar-gap,0px) * 2) / 2 - 50% - var(--control-border,0px));
-    /* The region reaches over an edge around it, so an `edge` bar covers that
-       edge. Other offsets keep measuring to the inner side of the edge. */
+    /* Measure `edge` bars to the outside of the region border and other offsets
+       to the inside. */
     --bar-edge: var(--nav-edge-end,0px);
     top: calc(100% + var(--control-border, 0px) + var(--bar-offset));
 
@@ -820,11 +770,9 @@
   }
 
   & > :not(.ui-disclosure-button, .ui-disclosure-content) {
-    /* A section without a button holds its rows itself, with no content box,
-       so they stack with no gap between them, and they have no gap to take.
-       Its first row still takes the gap before the section. A :has() check for
-       the content box would make Chrome restyle more, as the group closed flag
-       in disclosure.css describes. */
+    /* Without a button, rows stack directly with no gap. The first still covers
+       the gap before the section. Avoid :has() on the content box to limit
+       Chrome restyles. */
     --nav-hit-gap: 0px;
   }
 
@@ -845,25 +793,21 @@
   }
 
   .ui-nav-disclosure-content-body &:where(.ui-nav-disclosure--rounded-auto) {
-    /* A nested section is a row of the body around it, so it declares the
-       radius of the section rows. The ancestor class outranks the step class
-       that `auto` also adds. */
+    /* Nested sections count as rows. Override the step added by `auto` with the
+       enclosing row radius. */
     @apply ak-frame-(--nav-row-radius);
   }
 }
 
 @utility ui-nav-disclosure-content-body {
-  /* Compensate for body padding and border so the concentric radius of
-     nested rows matches the radius of the section rows. Unlike ak-frame-inner,
-     this also adds them to a row radius at or below zero, where a split inset
-     is larger than the section radius, so the body keeps the section corners. */
+  /* Restore body padding and border even for nonpositive row radii. When a
+     split inset exceeds the section radius, ak-frame-inner would lose the
+     section corners. */
   --nav-body-radius: calc(var(--nav-body-row-radius,var(--disclosure-radius)) + var(--ak-frame-padding) + var(--ak-frame-border));
-  /* The concentric radius reaches the row radius only while the body padding
-     is at most that radius, so rows with an automatic radius declare it. A
-     split inset can be larger than the radius, so it stops at zero. */
+  /* Set automatic row radii explicitly when body padding would prevent
+     concentric sizing. Clamp at zero for larger split insets. */
   --nav-row-radius: max(0px, var(--nav-body-row-radius,var(--disclosure-radius)));
-  /* The guide and the markers of the navigation join its top-level links,
-     not the rows of a disclosure. */
+  /* Only top-level links share the navigation guide and markers. */
   --nav-gutter: 0px;
   --list-guide: 0;
 
@@ -897,24 +841,20 @@
 
 @utility ui-nav-link-piece {
   z-index: 1;
-  /* Levels to bend in from the parent or out to an earlier level. The first
-     row of the outermost list starts the guide. The guide doesn't join the
-     rows of a disclosure, so the row after one starts the guide again. */
+  /* Bend in from the parent or out to an earlier level. Start a new guide at
+     the first outer row and after each disclosure, whose rows the guide
+     skips. */
   --nav-guide-first: 0;
   --nav-guide-in-raw: 0;
   --nav-guide-out-raw: 0;
-  /* The guide draws the bend and the line with the `--guide-*` values. A row
-     can bend out by two levels, which the span counts. */
+  /* Include both indents in the span when bending out two levels. */
   --guide-in: calc(min(var(--nav-guide-in-raw), var(--nav-guide-in-cap,0)) * var(--nav-guide-bends,1));
   --nav-guide-out: calc(min(var(--nav-guide-out-raw), var(--nav-guide-out-cap,0)) * var(--nav-guide-bends,1));
   --guide-outward: min(1, var(--nav-guide-out));
   --guide-span: calc((var(--guide-in) + var(--nav-guide-out)) * var(--nav-indent));
-  /* A bend runs from the end of the previous line, through the gap between
-     the rows, to the start of this one. All rows take the row padding that
-     the navigation resolves, so the pieces join when a link sets its own
-     padding. The gap around a marker must stay inside the piece of its own
-     link, so the joint moves toward the row edge by how far that gap passes
-     the first line. All pieces of a navigation move it by the same length. */
+  /* Bend across the gap using shared navigation padding so pieces meet even
+     when links override their padding. Move every joint toward the row edge by
+     the same marker overhang to keep each marker gap within its own piece. */
   --nav-guide-joint: max(0px, var(--nav-py) - var(--nav-marker-overreach));
   --guide-bend-height: calc(var(--list-gap,0px) + var(--nav-guide-joint) * 2);
   /* The rail keeps the guide of the outermost list at every level. */
@@ -933,21 +873,16 @@
   }
 
   @variant ui-list-counter {
-    /* A piece stops one gap before the marker of its link and starts again
-       one gap after it, so nothing paints around a marker to hide the piece.
-       A link without a marker keeps the whole piece. Only a piece with a
-       marker declares the hole, because a glide of the bar restyles every
-       piece in each frame. */
+    /* Cut a gap around each marker to reveal the surface. Skip masks on
+       unmarked pieces because every glide frame restyles all pieces. */
     --nav-marker-cut: var(--nav-number-reach);
-    /* The center of the marker in the piece. It is on the line along the row,
-       which is at the end column after a bend in and at the start column
-       otherwise, and on the first line of the link. Mask positions are
-       physical, so right to left text swaps the columns. */
+    /* Center on the link's first line in the end column after an inward bend,
+       otherwise the start column. Swap columns for RTL because mask coordinates
+       are physical. */
     --nav-hole-x: calc((var(--guide-in) * var(--guide-dir) + (1 - var(--guide-dir)) / 2) * var(--guide-span) + var(--guide-width) / 2);
     --nav-hole-y: calc(var(--py,0px) + 0.5lh - var(--nav-guide-joint) + (1 - var(--nav-guide-first)) * var(--guide-bend-height));
-    /* A mask cuts the hole, because a bend can end inside it. The mask is 2em
-       larger than the piece on each side, so it keeps a line that draws
-       outside the box, such as a slanted bend. */
+    /* Mask the gap even when a bend ends inside it. Extend by 2em on each side
+       to keep diagonal bends outside the box visible. */
     --nav-hole: radial-gradient(circle at calc(var(--nav-hole-x) + 2em) calc(var(--nav-hole-y) + 2em),#0000 var(--nav-marker-cut),#000 0);
     mask-image: var(--nav-hole);
   }
@@ -960,10 +895,9 @@
     mask-image: var(--nav-hole);
 
     @variant ui-list-circle {
-      /* A circle has no fill to keep apart from the guide, so the guide and
-         the bar run into the middle of its edge. The piece snaps to device
-         pixels and the hole in its mask doesn't, so the overlap keeps them
-         joined. The corners of a wide bar reach farther. */
+      /* Overlap the circle halfway into its stroke because the guide snaps to
+         device pixels but the mask doesn't. Allow for the corners of a wide
+         bar. */
       --nav-marker-cut: hypot(var(--list-bullet-size) / 2 - var(--list-circle-width) / 2, var(--guide-width) / 2);
     }
   }
@@ -980,12 +914,10 @@
     --nav-guide-first: var(--nav-guide-lead,0);
   }
 
-  /* The row after an item with a nested list bends out from it. These rules
-     read classes, not a :has() check on the earlier row: Chrome restyles each
-     such :has() anchor, with the rows inside it, when a link in it changes,
-     such as when the current link of a table of contents moves. An item whose
-     nested list ends with another item states it, and the next row bends out
-     by two levels. */
+  /* Bend out after nested lists, by two levels when the last item also nests a
+     list. Use classes because :has() on the preceding row makes Chrome restyle
+     that row and its descendants whenever a link changes, such as during table
+     of contents updates. */
   .ui-nav-item + li > * > & {
     --nav-guide-out-raw: 1;
   }
@@ -997,10 +929,8 @@
 
 @utility ui-nav-link-guide {
   --guide-width: var(--nav-guide-width,1px);
-  /* Fade out after the last row. The fade is a second mask layer over the
-     hole around the marker, in the box of the piece. The piece shows only
-     where both layers do. A piece without a marker has no hole, so its
-     second layer shows everything. */
+  /* Intersect the last row's fade with the marker mask. Without a marker the
+     second layer passes the whole fade through. */
   --nav-guide-end: 0;
 
   li:last-child:not(:has(> .ui-nav-list)) > * > & {
@@ -1019,14 +949,12 @@
   /* Where the line along the row starts in the piece, after the bend from
      the previous row. */
   --nav-bar-row: calc((1 - var(--nav-guide-first)) * var(--guide-bend-height));
-  /* A bar stops at the marker of its link. The gap around a dot is shorter
-     than its row, so a bar that ran to the row edge would show past the gap.
-     The marker centers on the first line after the padding of its link,
-     which can differ from the joint of the guide. */
+  /* Stop the bar at the marker to avoid showing beyond a short dot gap. Locate
+     it from the first line and the link's own padding, which can differ from
+     the guide joint. */
   --nav-bar-marker-shift: calc(var(--py,0px) - var(--nav-guide-joint));
-  /* Negative side insets keep the slanted lines of diagonal bends whole. A
-     piece that the range doesn't cut keeps its edges outside the clip, which
-     otherwise leaves seams between pieces at fractional pixel positions. */
+  /* Extend the clip past diagonals and uncut edges to avoid seams at fractional
+     positions. */
   clip-path: inset(max(-1px, var(--nav-bar-start) - var(--nav-bar-top, 0px)) -0.5em max(-1px, var(--nav-bar-top, 0px) + 100% - var(--nav-bar-end)) -0.5em);
 
   @variant group-ui-selected/control {
@@ -1057,12 +985,9 @@
 }
 
 @utility ui-nav-link-marker {
-  /* The size of the marker as a length, which the clip of the fill needs. */
   --nav-marker-size: var(--list-marker-size);
-  /* The marker has no transition, so its colors follow the theme at once.
-     With `$glide`, the highlight animates the range on its own
-     pseudo-element, which is much cheaper to restyle in each frame of a glide
-     than the marker. It reads the timing from here. */
+  /* Let marker colors follow theme changes immediately. With $glide, animate
+     only the highlight pseudo-element using this timing to reduce restyles. */
   transition-property: none;
 
   @variant not-ui-list-counter {
@@ -1093,9 +1018,8 @@
   }
 
   .ui-nav-link > & {
-    /* Center it on the guide and on the first line of the row. Like the guide
-       pieces, a marker in a nested list stays on the rail. The link selector
-       outranks the position of a marker in a list row. */
+    /* Center markers on the guide and first line, keeping nested markers on the
+       rail. The link selector beats list row positioning. */
     --list-marker-center-x: calc(-1 * var(--nav-guide-offset,0px) - (1 - var(--nav-guide-bends,1)) * var(--nav-depth,0) * var(--nav-indent));
     --list-marker-center-y: calc(var(--py,0px) + 0.5lh);
 
@@ -1112,9 +1036,8 @@
         @apply font-semibold leading-(--nav-marker-size);
         --nav-bar-start: inherit;
         --nav-bar-end: inherit;
-        /* The fill shows only where the bar covers the marker. On a number, it
-           repeats the number in the surface color, so the number flips along
-           with the surface. */
+        /* Repeat the number in the surface color so its contrast flips exactly
+           where the bar covers it. */
         position: absolute;
         inset: 0;
         display: grid;
@@ -1123,11 +1046,9 @@
         background-color: var(--nav-bar-color);
         color: var(--nav-surface-color);
         font-size-adjust: 0.45;
-        /* The clip of the fill follows the range, so the fill grows from the
-           side where the bar arrives and shrinks to the side where the bar
-           leaves. It stops at the edges of the marker, which needs lengths
-           instead of percentages. An empty clip passes the edge, so a
-           fractional size leaves no line. */
+        /* Clip in lengths at the marker edges so the fill follows the bar in
+           either direction. Extend empty clips past the edge to prevent a
+           hairline at fractional sizes. */
         clip-path: inset(min(var(--nav-marker-size) + 1px, max(-1px, var(--nav-bar-start) - var(--nav-bar-top, 0px))) -1px min(var(--nav-marker-size) + 1px, max(-1px, var(--nav-bar-top, 0px) + var(--nav-marker-size) - var(--nav-bar-end))) -1px);
       }
 
@@ -1147,16 +1068,12 @@
            marker. */
         --nav-bar-start: inherit;
         --nav-bar-end: inherit;
-        /* How far the ring reaches past the marker. A circle has no gap around
-           it, so its ring covers its edge and grows out of it by the rest of
-           the bar width, and the hollow of the circle stays open at every bar
-           width. */
+        /* For hollow circles, cover the edge and extend the rest of the bar
+           width outward so even thick rings leave the center open. */
         --nav-ring-gap: calc(var(--nav-marker-gap) * (1 - var(--list-circle,0)) + (var(--nav-bar-size) - var(--list-circle-width,0px)) * var(--list-circle,0));
-        /* The ring is clipped to the range widened by the gap, so a marker is
-           either lit or not while the bar is still. An empty range, with no
-           link to cover, doesn't widen. The range around a circle widens by its
-           edge too, so the clip keeps the anti-aliased outer edge of its ring
-           at fractional device scales. */
+        /* Widen only nonempty ranges by the gap so resting rings show fully or
+           disappear. Include the circle edge to preserve antialiasing at
+           fractional device scales. */
         --nav-ring-reach: min(var(--nav-ring-gap) + var(--list-circle-width,0px) * var(--list-circle,0), max(0px, (var(--nav-bar-end) - var(--nav-bar-start)) * 1000));
         position: absolute;
         inset: calc(var(--nav-ring-gap) * -1);

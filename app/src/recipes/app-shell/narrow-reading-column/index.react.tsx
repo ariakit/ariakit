@@ -113,9 +113,8 @@ export default function Example() {
               <p>{articleParagraphs[4]}</p>
             </Prose>
             <ShellPopout>
-              {/* A pull quote repeats words from the article, so it is an
-                  aside, not a quote from another source. Inside the article, it
-                  is not a landmark. */}
+              {/* Repeated article text belongs in an aside. Inside the article
+                  it creates no extra landmark. */}
               <Blockquote
                 render={<aside />}
                 $edge="brand"
@@ -176,7 +175,7 @@ export default function Example() {
           <p className="ak-ink-70">© 2026 Field Notes</p>
         </ShellStart>
         <ShellEnd $shrink>
-          {/* Demo form: the submit handler only keeps the page in place. */}
+          {/* This demo prevents submission without sending data. */}
           <form
             className="flex w-full max-w-sm gap-2"
             onSubmit={(event) => event.preventDefault()}

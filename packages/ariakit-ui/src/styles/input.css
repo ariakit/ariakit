@@ -1,6 +1,5 @@
-/* The CSS of the input style recipe in input.ts. Import this file in the CSS
-   file that imports Tailwind CSS, after ui.css and the CSS files of the style
-   recipes that input.ts imports:
+/* For the style recipe in input.ts, import these files in order after
+   Tailwind CSS.
 
    @import "./ui.css";
    @import "./segment.css";
@@ -42,13 +41,10 @@
        render. Enabled entries or a disabled action button keep the field
        enabled. The plugin's zero-lighten utility cancels the inline default. */
     @apply ak-disabled;
-    /* Skip the descendant ink in forced colors: an icon gets the system color
-       only while its color inherits. A :has() before a universal selector makes
-       Chrome restyle the whole subtree of each :has() anchor whose state
-       changes, on any page with the rule. So the field sets a flag that its
-       descendants read with a style query. The repeated class outranks the
-       hover ink of an enabled action button, as the :has() check of
-       ui-field-disabled did. */
+    /* Let icons inherit system ink in forced colors. Read a flag instead of
+       placing :has() before a universal selector, which makes Chrome restyle
+       the entire subtree. Repeat the class to beat enabled action buttons'
+       hover ink. */
     @apply ak-ink-0 ak-edge-10 ak-layer-lighten-0;
     /* Drop the chroma cap too, or a field on a tinted layer stays
        nearly white instead of matching the surface around it. */
@@ -59,9 +55,8 @@
 
   & & {
     @variant ui-base {
-      /* Nested fields fill the free space beside the slots and can shrink below
-         the native width that a flex item keeps by default. Zero specificity
-         lets callers give one a fixed width with flex-none. */
+      /* Let nested fields shrink below their native width to fit beside slots.
+         Zero specificity allows fixed widths with flex-none. */
       flex: 1;
     }
   }
@@ -94,15 +89,10 @@
   }
 
   @supports (font: -apple-system-body) {
-    /* WebKit on Apple platforms draws password dots with a glyph of the system
-       font while the system font is the primary font. When a web font loads
-       after the first layout, a password that the field already has can keep
-       that glyph, and the web font draws a missing-glyph box for each dot until
-       the value changes. The system font keeps the dots of native password
-       fields. The placeholder keeps the font of the field. Zero specificity
-       lets a font class on the input win, but a font that the input inherits,
-       such as from a group, doesn't reach the dots.
-       https://github.com/ariakit/ariakit/issues/8745 */
+    /* On Apple platforms, WebKit can keep system password glyphs after a web
+       font loads, showing missing-glyph boxes until the value changes. Keep
+       system fonts for the dots and the field font for placeholders. A direct
+       font utility can still override the dots, but inherited fonts can't. */
     @variant ui-base {
       & :where(input[type=password]:not(:placeholder-shown)),
       &:where(input[type=password]:not(:placeholder-shown)) {

@@ -49,10 +49,8 @@ export function fadesDisabledSurface(variants: VariantProps<typeof layer>) {
  */
 export const controlDisabledClass = cx(
   "ui-control-disabled",
-  // Forced colors replace the ink with the normal text color. Use the system
-  // disabled color, also on descendants that set their own color.
-  // Stays a class to come after the classes of a caller, so that the forced
-  // colors rule still applies.
+  // Keep GrayText in separate classes so forced colors override caller styles
+  // even on descendants with their own colors.
   "ui-disabled:forced-colors:text-[GrayText]!",
   "ui-disabled:forced-colors:**:text-[GrayText]!",
   "ui-disabled:forced-colors:border-[GrayText]!",
@@ -63,10 +61,8 @@ export const control = cv({
   extend: [slotFrame],
   class: [
     "ui-control ak-frame-join-item group/control",
-    // Only the items of a stretched group take its side padding, not the badges
-    // and controls inside their slots.
-    // Stays a class to keep its order with the classes of the elements that it
-    // styles.
+    // Keep this reset in order with child classes so stretch padding stops at
+    // group items and doesn't reach nested badges or controls.
     "*:[--stretch-px-scale:initial]",
   ],
   variants: {
@@ -81,9 +77,8 @@ export const control = cv({
     $p: 2,
   },
   refine({ variants, setVariants }) {
-    // The fade applies after the lightness push, so it also dims an inverted
-    // surface, whose push always reaches a lightness bound. Extenders fade the
-    // same surfaces for their DOM disabled state.
+    // Fade after the lightness push to dim even inverted surfaces at the
+    // lightness limit. Extenders mirror this for DOM disabled states.
     if (!variants.$disabled) return;
     if (!fadesDisabledSurface(variants)) return;
     setVariants({ $fade: 80 });
@@ -96,8 +91,7 @@ export const control = cv({
  * inverted surface fades, a neutral fill stays, and images fade.
  */
 export function getDisabledContentClass(variants: VariantProps<typeof edge>) {
-  // An input group is disabled through its entry controls, so its rules leave
-  // out the content of an enabled action button in the group.
+  // In a disabled input group, leave enabled action buttons alone.
   const classes = [
     // Fade image pixels only; fading the whole element would reduce text
     // contrast. DOM disabled state can change without rerendering the recipe.
@@ -108,9 +102,8 @@ export function getDisabledContentClass(variants: VariantProps<typeof edge>) {
   // Without a fill, the content takes the text color of the control.
   if (!hasLayerBackground(variants)) return classes;
   classes.push(
-    // A fill sets its own text color, which the control's direct-child text
-    // rules may not reach. A disabled input group sets the ink on its
-    // descendants itself, except in forced colors.
+    // A fill can set text color beyond the control's direct children. Input
+    // groups already dim descendants outside forced colors.
     "group-ui-disabled/control:ak-ink-0",
     "group-ui-disabled-within/choice:ak-ink-0",
   );
@@ -200,9 +193,8 @@ export const controlDescription = cv({
     },
   },
   defaultVariants: {
-    // Smaller text than the label. A number keeps the size relative to the
-    // label and gives the line height of smaller text, also where a parent sets
-    // its line height as a length, such as a list row.
+    // Scale with the label but keep the smaller line height even when a parent
+    // sets an absolute line height.
     $size: 0.875,
     $ink: 70,
   },
@@ -217,9 +209,8 @@ export const controlDescription = cv({
 export const controlField = cv({
   class: [
     "group/field ui-control-field",
-    // Fields inside this one start their own columns.
-    // Stays a class to keep its order with the classes of the elements that it
-    // styles.
+    // Keep this reset in order with child classes so nested fields start their
+    // own columns.
     "*:[--field-columns:initial]",
   ],
   variants: {
@@ -235,9 +226,8 @@ export const controlField = cv({
       vertical: "flex flex-col",
       horizontal: [
         "ui-control-field--orientation-horizontal",
-        // In a narrow field grid, the label and the content take full rows.
-        // Stays a class to keep its order with the classes of the elements that
-        // it styles.
+        // This class sorts with the children's grid utilities so labels and
+        // content span full rows in narrow grids.
         "@max-[20rem]/field-grid:*:col-span-full",
       ],
     },
@@ -289,15 +279,9 @@ export const controlFieldLabel = cv({
   extend: [text],
   class: [
     "ui-control-field-label",
-    // ui-field-disabled reads the field's entry controls, including updates
-    // after render.
-    // Stays a class, so that another class here that sets the color still comes
-    // after it and replaces it.
+    // The field reads entry controls even after render. Keep both classes so
+    // forced colors can override the disabled ink with GrayText.
     "group-ui-field-disabled/field:ak-ink-0",
-    // Forced colors replace the ink with the normal text color. Use the system
-    // disabled color instead.
-    // Stays a class to come after another class here that sets the color, which
-    // it replaces.
     "group-ui-field-disabled/field:forced-colors:text-[GrayText]",
   ],
   variants: {
@@ -369,26 +353,20 @@ export const controlFieldError = cv({
   refine({ variants, addClass }) {
     const padded = variants.$p !== "none";
     const autoGap = isAutoGap(variants.$gap);
-    // An empty panel would still paint its box, for example while an alert
-    // waits for its text. sr-only keeps the alert in the accessibility tree,
-    // where display: none would remove it.
+    // Hide the empty panel with sr-only so an alert waiting for text stays in
+    // the accessibility tree.
     if (hasSlotSurface(variants)) {
       addClass("empty:sr-only");
     }
-    // The custom property is read with a fallback and never set here, so a
-    // value on the error or an ancestor always wins. The fallback size matches
-    // the one in the icon part. The icon has no margin on the text side, so the
-    // side padding beyond md widens the gap once, like the room after a slot in
-    // other rows.
+    // Let the error or an ancestor override the fallback icon size. With no
+    // margin on the text side, padding beyond md widens the gap only once.
     if (autoGap && padded) {
       addClass(
         "[--gap:var(--field-error-icon-gap,calc(max(0.375em,calc(var(--py)+(1lh-var(--field-error-icon-size,1.125em))/2-var(--gap-step)))+var(--px-extra)))] gap-(--gap)",
       );
     }
-    // Without padding, slotFrame starts the icon at the edge, like a list
-    // bullet, so it lines up with the field label and hints. A panel moves the
-    // icon into its side padding, like the slots of a control. The error text
-    // is 0.875em, so scale the gap back to the size of the field text.
+    // Unpadded icons align with labels and hints. Scale the gap back from
+    // 0.875em error text to field text size.
     if (autoGap && !padded) {
       addClass(
         "[--gap:var(--field-error-icon-gap,calc(var(--flush-gap)/0.875))] gap-(--gap)",
@@ -405,19 +383,14 @@ export const controlFieldErrorIcon = cv({
   extend: [slotFrameSlot],
   class: [
     "ui-control-field-error-icon",
-    // The custom property is read with a fallback and never set here, so a
-    // value on the error or an ancestor always wins. Stays a class to come
-    // after the --size of `slotSizeClasses`, which it replaces.
+    // Override `slotSizeClasses` with a separate class so the error or an
+    // ancestor can supply the icon size.
     "[--size:var(--field-error-icon-size,1.125em)]",
-    // A panel pulls the icon into its side padding only at the start, so the
-    // error's gap is the whole space after the icon. Tailwind emits me-* after
-    // mx-*, so this margin wins.
-    // Stays a class to come after the margin of `slotFrameSlot`, which it
-    // replaces.
+    // Tailwind sorts me-* after the slot's mx-* class. Only the start overlaps
+    // the panel padding, leaving the full gap after the icon.
     "me-0",
-    // Chromium paints an inline SVG in the system text color already. The
-    // system color keeps currentColor right where SVG colors aren't forced.
-    // Stays a class to come after the color of `ink`, which it replaces.
+    // Let this class override `ink` for currentColor in browsers that don't
+    // force inline SVG colors. Chromium already forces them.
     "forced-colors:text-[CanvasText]",
   ],
   variants: {
@@ -449,9 +422,7 @@ export const controlSeparator = cv({
   extend: [layer],
   class: [
     "ui-control-separator",
-    // Resolve the separator edge against a layer without painting a background.
-    // Stays a class to come after the background-color of `layer`, which it
-    // replaces.
+    // This class clears the `layer` background without losing its edge color.
     "bg-transparent",
   ],
   variants: {
@@ -562,31 +533,22 @@ export const controlBarBase = cv({
   extend: [layer],
   class: [
     "ui-bar ui-control-bar-base",
-    // The bar floats over the edge of its control, so the rules that find the
-    // first and last item of the row skip it by this class.
+    // First and last item selectors skip the floating bar.
     "ui-slot-frame-floating",
-    // A dark bar on a light layer looks thinner than a light bar on a dark
-    // one, so it is wider by default. The bar paints on the surface around
-    // its control, or on the control itself when it is over the control.
+    // Dark bars on light surfaces look thinner, so give them an extra pixel.
     "ak-outset-light:[--bar-width-auto:3px] ak-outset-dark:[--bar-width-auto:2px]",
-    // Forced colors would repaint the fill with the canvas color.
-    // Stays a class to come after the classes of a caller, so that the forced
-    // colors rule still applies.
+    // As a class, this overrides caller styles so forced colors don't replace
+    // the fill with Canvas.
     "forced-colors:forced-color-adjust-none",
-    // Stays a class to come after the background-color of `layer`, which it
-    // replaces.
+    // This class overrides the `layer` background with CanvasText.
     "forced-colors:bg-[CanvasText]",
-    // A bar outside a layered control paints on the surface around the
-    // control, so it takes its color context from that surface. A negative
-    // offset puts the bar over the control, so it keeps the control's context.
+    // Use the surrounding color context unless a negative offset puts the bar
+    // over the control. The plugin detects the outset class by name.
     "group-ui-selected/control:[.ak-layer>&:not(.ui-bar--over)]:ak-outset",
   ],
-  // Every control renders its bar, and the browser computes the styles of a
-  // hidden bar too, so the color modifiers below apply only while the bar
-  // shows. A hidden bar stays a bare layer, which takes the colors of its
-  // parent layer instead of computing them. The modifiers set only custom
-  // properties, so the specificity of the state can't replace a standard
-  // property, such as the forced colors fill.
+  // Browsers style hidden bars too. Let them inherit colors and apply modifiers
+  // only when visible. Limit state rules to custom properties so their
+  // specificity can't override the forced-colors fill.
   variants: {
     /**
      * Sets the base background and color context. `true` inherits the parent
@@ -597,8 +559,8 @@ export const controlBarBase = cv({
     $layer(value?: "transparent" | ColorValues | (string & {}) | boolean) {
       if (!value) return;
       if (value === true) return "ak-layer";
-      // The background color of a transparent layer stays outside the state, so
-      // the forced colors fill above still comes after it and replaces it.
+      // Keep transparency outside the state selector so the forced-colors fill
+      // wins.
       if (value === "transparent") return "ak-layer ak-layer-transparent";
       if (includes(COLOR_VALUES, value)) {
         const colorMap = {
@@ -797,14 +759,10 @@ export const controlGroup = cv({
   extend: [frame, segmentGroup, text],
   class: [
     "ui-control-group",
-    // Forced colors remove the selected surface, which may be the only mark of
-    // the checked control, so it keeps an edge. A control with an edge keeps
-    // its own width. A selected fill paints the system highlight instead, and
-    // gives a disabled control its own edge, so it gets no edge here, which
-    // would make it larger than the other controls. The `:where()` keeps the
-    // specificity of the rule for the other controls.
-    // Stays a class to come after the classes of a caller, so that the forced
-    // colors rule still applies.
+    // Forced colors can erase selection. This class overrides caller styles to
+    // preserve a visible edge without shrinking wider borders. Use :where() to
+    // exclude selected fills without raising specificity. They already use
+    // Highlight or a disabled edge, so another border would enlarge them.
     "[&>.ui-control:not(:where(.ui-selected-fill))]:ui-selected:forced-colors:ak-frame-border-[length:max(1px,var(--border-width,1px))]",
   ],
   variants: {
@@ -838,10 +796,8 @@ export const controlGroup = cv({
      * a click there reaches it.
      */
     $gap(value?: ControlGroupGapStep | GapValue) {
-      // Hit areas read the gap that the group publishes. A group with its frame
-      // turned off doesn't reset it, so it would read the gap of a frame around
-      // it. The zero has no specificity, so a gap class on the group still
-      // publishes its own gap.
+      // Frameless groups would inherit an outer gap for hit areas. Reset at
+      // zero specificity so the group's gap classes still win.
       if (value === "unset") return "ui-base:[--ak-frame-gap:0px]";
       if (isControlGroupGapStep(value)) return controlGroupGapSteps[value];
       return getFrameGapClass(value);

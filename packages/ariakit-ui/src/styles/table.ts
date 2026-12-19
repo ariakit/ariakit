@@ -151,9 +151,8 @@ const tableBorderVariants = {
   },
 };
 
-// The border variants of each outer side of the container, from the side
-// variant to the axis variant, which `$border` follows. A narrower variant
-// replaces a broader one, like the style that the variants set.
+// Match border precedence in the generated styles. Each side overrides its
+// axis, which overrides $border.
 const outerBorderSides = [
   ["$borderInlineStart", "$borderInline"],
   ["$borderInlineEnd", "$borderInline"],
@@ -236,8 +235,8 @@ export const tableContainer = cv({
   extend: [frame],
   class: [
     "ui-table-container",
-    // Stays a class, so that the border-style of `frameBase` still comes after
-    // it and replaces it.
+    // Use separate width classes so the border style from `frameBase` sorts
+    // after them.
     "border-s-[calc(var(--table-border-s,0)*1px)]",
     "border-e-[calc(var(--table-border-e,0)*1px)]",
     "border-bs-[calc(var(--table-border-bs,0)*1px)]",
@@ -254,8 +253,7 @@ export const tableContainer = cv({
       // A covering container takes its corners from the frame that it covers.
       if (variants.$cover) return "xl";
       if (hasVisibleEdges(variants)) return "xl";
-      // Without visible edges, the table is as square as the space around it,
-      // and so are its rows and the focus rings at its edges.
+      // With no visible edges, keep the table, rows and focus rings square.
       return "none";
     },
     $forceRounded(defaultValue, variants) {
@@ -310,9 +308,8 @@ export const tableHead = cv({
   extend: [tableRowGroup],
   class: "whitespace-nowrap text-sm",
   defaultVariants: {
-    // Without visible container edges, a tinted head would float as a band, so
-    // it takes the surface around it. It still paints that surface, which a
-    // sticky head needs to cover the rows. The zero fallback covers a table
+    // Tint only inside visible edges to avoid a floating band. Sticky heads
+    // still paint the surrounding surface to cover rows. Default to no tint
     // without a container.
     $lightnessOffset: "calc(var(--table-edges, 0) * 0.5)",
   },
@@ -486,8 +483,8 @@ export const tableCell = cv({
         return defaultValue ?? true;
       }
       if (defaultValue !== true) return defaultValue;
-      // The border and the grid lines of a cell with edge variants derive their
-      // color from a layer on the cell.
+      // Cells with their own edge colors need a local layer to resolve borders
+      // and grid lines.
       if (hasOwnEdge(variants)) return "transparent";
       // Keep the row surface visible until a cell modifier paints its own
       // layer. Until then, the cell takes the grid edge of its row.
@@ -576,10 +573,8 @@ export const tableSortButton = cv({
   extend: [button],
   class: [
     "ui-table-sort-button",
-    // Stays a class to come after the color of `ink`, which it replaces.
+    // These classes override text color from `ink` and alpha from `hover`.
     "text-inherit",
-    // Stays a class to come after the --_ak-text-alpha of `hover`, which it
-    // replaces.
     "ui-hover:ak-ink-100",
   ],
   variants: {
@@ -614,11 +609,10 @@ export const tableSortIndicator = cv({
   extend: [buttonSlot],
   class: [
     "ui-table-sort-indicator",
-    // Stays a class to come after the classes of a caller, so that the reduced
-    // motion rule still applies.
+    // Use a class so reduced motion overrides caller transitions on the
+    // indicator.
     "motion-reduce:transition-none",
-    // Stays a class to come after the --_ak-text-alpha of `ink`, which it
-    // replaces.
+    // This class overrides the alpha from `ink` for unsorted columns.
     "in-aria-[sort=none]:ak-ink-(--table-sort-ink)",
   ],
   defaultVariants: {

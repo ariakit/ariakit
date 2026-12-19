@@ -1,6 +1,5 @@
-/* The CSS of the popover style recipe in popover.ts. Import this file in the
-   CSS file that imports Tailwind CSS, after ui.css and the CSS files of the
-   style recipes that popover.ts imports:
+/* For the style recipe in popover.ts, import these files in order after
+   Tailwind CSS.
 
    @import "./ui.css";
    @import "./active.css";
@@ -10,11 +9,9 @@
    @import "./button.css";
    @import "./popover.css";
 
-   The hovercard.ts style recipe has no CSS file, so this comment also covers
-   it and the style component in hovercard.ariakit.react.tsx. The style
-   components in popover.ariakit.react.tsx and hovercard.ariakit.react.tsx also
-   need carousel.css, which holds the CSS of a style recipe that they import.
-   Import that file too. */
+   The hovercard.ts style recipe shares this stylesheet. The components in
+   popover.ariakit.react.tsx and hovercard.ariakit.react.tsx also need
+   carousel.css. */
 
 /* Keep ui-open and ui-closed complementary for native and Ariakit overlays.
    Set data-open on markup that must render open. */
@@ -40,10 +37,8 @@
 }
 
 @utility ui-popover {
-  /* Use transition utilities so `transition-none` can disable motion. Open
-     and closed states supply their own durations.
-     Translate is in the list so an extender can slide the popup in, such as
-     a dialog at a side of the viewport. */
+  /* Use utilities so transition-none still works. Each state sets its duration.
+     Include translate for sliding extensions such as side sheets. */
   @apply transition-[overlay,display,scale,translate,opacity];
   /* Keep the browser easing curve when closing. */
   @apply ease-[ease];
@@ -56,22 +51,18 @@
   --scrollport-end: 0px;
 
   @variant ui-base {
-    /* An extender can set --popover-hidden-scale to change the scale of the
-       hidden popup. Each popup sets the default with zero specificity, so a
-       popup inside another one, such as a side sheet, doesn't inherit the
-       value of that one. */
+    /* Reset the scale on each popup so nested ones don't inherit it. Zero
+       specificity lets extenders set --popover-hidden-scale. */
     --popover-hidden-scale: 95%;
-    /* Content that fits in its scroll area, such as a code block, fits in the
-       room that Ariakit leaves for the popover, inside its padding and edge.
-       The sticky bars of the page don't cover it. Zero specificity, so a
-       dialog can publish its own height. */
+    /* Publish the available inner height for content like code blocks,
+       excluding padding, edges and sticky page bars. Zero specificity lets
+       dialogs supply their own height. */
     --scrollport-height: calc(var(--popover-available-height,100dvh) - 2 * (var(--ak-frame-padding,0px) + var(--ak-frame-border,0px)));
   }
 
   @variant ui-open {
-    /* The popup opens at full speed and slows into place without passing its
-       size. An overshoot would scale the popup past its size and back after it
-       looks open, which moves the field or the button that has focus. */
+    /* Slow to a stop without overshoot so the focused field or button doesn't
+       move after the popup appears open. */
     @apply duration-150 ease-out;
 
     @variant starting {
@@ -80,10 +71,9 @@
     }
 
     @variant motion-safe {
-      /* While the popup opens, the browser draws it on a layer of its own. If
-         the layer went away when the transition ended, a popup at a fraction
-         of a pixel, such as a centered dialog, would move to the nearest pixel
-         on a 1x display, so it keeps the layer while it shows. */
+      /* Keep the compositing layer while open. Dropping it after the transition
+         can snap a subpixel popup position to the nearest pixel on a 1x
+         display. */
       will-change: scale;
     }
   }
@@ -112,10 +102,8 @@
 @utility ui-popover-positioner--slide {
   @variant motion-safe {
     &:has(> [data-enter]) {
-      /* The :has() selector checks only the positioner, so browsers don't
-         check it on every element that they restyle. The motion-safe:
-         condition turns the slide off with reduced motion, because :has()
-         outranks a motion-reduce: class. */
+      /* Limit :has() to the positioner to reduce restyles. Gate the slide on
+         motion-safe because :has() outranks a motion-reduce class. */
       @apply transition-transform duration-150 ease-out;
     }
   }

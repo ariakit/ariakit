@@ -1,6 +1,5 @@
-/* The CSS of the disclosure style recipe in disclosure.ts. Import this file in
-   the CSS file that imports Tailwind CSS, after ui.css and the CSS files of the
-   style recipes that disclosure.ts imports:
+/* For the style recipe in disclosure.ts, import these files in order after
+   Tailwind CSS.
 
    @import "./ui.css";
    @import "./active.css";
@@ -23,10 +22,8 @@
   }
 }
 
-/* A flag that a disclosure group sets from its own :has() check, for its
-   children to read with a style query. See the tabs flags in tabs.css. Without
-   inheritance, a change of the flag restyles only the children that read it,
-   not the rest of the subtree. */
+/* A non-inherited flag exposes the group's :has() state to child style queries.
+   Only consumers need restyling when it changes. */
 @property --disclosure-group-closed {
   syntax: "<integer>";
   inherits: false;
@@ -99,11 +96,9 @@
     }
 
     &:not(:has(> [data-open])) {
-      /* A :has() before a selector with no class, attribute, or tag makes
-         Chrome restyle the whole subtree of each :has() anchor whose state
-         changes, on any page with the rule. So the group sets a flag that the
-         last member reads with a style query. The doubled class keeps the
-         specificity of the :has() check. */
+      /* Chrome can restyle the whole subtree when :has() precedes a selector
+         with no class, attribute or tag. Read the group flag here and double
+         the class to preserve specificity. */
       --disclosure-group-closed: 1;
     }
 
@@ -134,9 +129,8 @@
 }
 
 @utility ui-disclosure {
-  /* The padding and the gaps of the parts follow the text size of the root.
-     The parts read lengths that resolve on the root, so a button with smaller
-     text keeps the icon size and the `$indent` of the body. */
+  /* Resolve lengths on the root so a smaller button font doesn't change icon
+     size or body indentation. */
   @apply ui-spacing-em;
   /* Copy non-inherited --tw-duration into a shared channel. Reduced motion
      disables descendant animations through the same channel. */
@@ -206,8 +200,8 @@
 
   @variant ui-disclosure-group {
     border-radius: inherit;
-    /* The sections of a group meet, so a section button has no gap before it
-       to take, as ui-control-hit-gap-block describes. */
+    /* Adjacent sections share an edge, so there's no gap above a section button
+       to extend its hit area into. */
     --control-hit-gap: 0px;
   }
 

@@ -49,9 +49,8 @@ function Page() {
           </SlotFrame>
         </ShellStart>
         <ShellCenter>
-          {/* The header stretches the navigation to its height, so the bar sits
-              on the header's bottom edge. The links scroll when they need more
-              room than the header has. */}
+          {/* Stretch the navigation to place the bar on the header's bottom
+              edge. Let links scroll when space runs out. */}
           <Nav aria-label="Main" $layout="horizontal" $p="none" bar>
             {pages.map((page) => (
               <RouterNavLink key={page} to={getPath(page)} text={page} />

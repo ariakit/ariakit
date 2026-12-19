@@ -25,12 +25,10 @@ import {
   codeBlockMarkedText,
 } from "../styles/code-block.ts";
 
-// This module runs only on the server or at build time. A module that the
-// browser loads must not import it, or Shiki goes to the browser too. Type
-// imports are fine, because they leave no code.
+// Import this module only on the server or at build time to keep Shiki out of
+// browser bundles. Type-only imports are safe anywhere.
 
-// The JavaScript regex engine needs no WebAssembly, so it also works in
-// bundlers and runtimes that can't load the Oniguruma WASM file.
+// The JavaScript engine also works where Oniguruma's WASM file can't load.
 const highlighter = createHighlighterCoreSync({
   themes: [githubLight, githubDark],
   langs: [
@@ -108,7 +106,7 @@ function getText(node: ElementContent): string {
   return node.children.map(getText).join("");
 }
 
-// Returns the ranges of the marked text in the code, sorted and merged.
+// Merge touching and overlapping matches before splitting them into lines.
 function findWordRanges(code: string, words: HighlightWord[]) {
   const ranges: TextRange[] = [];
   for (const word of words) {
@@ -137,8 +135,8 @@ function findWordRanges(code: string, words: HighlightWord[]) {
   return merged;
 }
 
-// Splits ranges at line feeds, as each line is its own element. Returns the
-// ranges of each line, with offsets from the start of that line.
+// Each line renders in a separate element and needs offsets relative to its
+// start.
 function splitRangesByLine(code: string, ranges: TextRange[]) {
   const rangesByLine = new Map<number, TextRange[]>();
   let lineStart = 0;
@@ -156,7 +154,6 @@ function splitRangesByLine(code: string, ranges: TextRange[]) {
         lineRanges.push({ start: start - lineStart, end: end - lineStart });
         rangesByLine.set(lineIndex, lineRanges);
       }
-      // A range that ends on this line doesn't reach the next one.
       if (range.end <= lineEnd + 1) {
         rangeIndex = i + 1;
       }
@@ -166,16 +163,13 @@ function splitRangesByLine(code: string, ranges: TextRange[]) {
   return rangesByLine;
 }
 
-// Adds the class and the inline style of a style recipe to an element, as a
-// style component does.
 function addStyleProps(node: Element, { class: className, style }: HTMLProps) {
   addClassToHast(node, className);
   if (!style) return;
   node.properties.style = style;
 }
 
-// Creates a mark around the children. Pass the token that the mark goes in, so
-// it takes the colors of that token. Plain text has tokens with no colors.
+// Pass the enclosing token for its colors. Plain text tokens have none.
 function createMark(children: ElementContent[], token?: Element): Element {
   const mark: Element = {
     type: "element",
@@ -188,10 +182,8 @@ function createMark(children: ElementContent[], token?: Element): Element {
   return mark;
 }
 
-// Marks the tokens in each range of a line. The tokens split at the edges of
-// the ranges, so each range covers whole tokens. A range with one token goes
-// inside that token, so the mark can take the color of the token, and the token
-// keeps its own text color. A range with more tokens wraps them.
+// Range boundaries split tokens. Nest a single-token mark to inherit its colors
+// without changing the text, and wrap multi-token ranges.
 function markTokens(line: Element, ranges: TextRange[]) {
   const bounds: TextRange[] = [];
   let column = 0;

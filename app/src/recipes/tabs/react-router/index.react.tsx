@@ -35,10 +35,9 @@ function MailTabs() {
           Route: <code>{location.pathname}</code>
         </p>
       </div>
-      {/* The URL owns the selection, so each tab id is its route. Only the
-          links navigate: a setSelectedId that also navigates would add a second
-          history entry for each click. Without selection on move, the arrow
-          keys add no entries, and Enter follows the focused link. */}
+      {/* Use route IDs and let links alone navigate. Also navigating in
+          setSelectedId would duplicate history entries. Arrow keys move focus
+          and Enter follows the link. */}
       <Tabs
         selectedId={location.pathname}
         selectOnMove={false}
@@ -69,8 +68,8 @@ function MailTabs() {
 
 export default function Example() {
   return (
-    // The route stays in the example with a memory router. An app can use
-    // BrowserRouter or HashRouter here without other changes.
+    // A memory router keeps navigation local. BrowserRouter and HashRouter work
+    // here too.
     <MemoryRouter initialEntries={["/inbox"]}>
       <Routes>
         <Route element={<MailTabs />}>

@@ -8,8 +8,7 @@ import { frame } from "./frame.ts";
  */
 export const textFrame = cv({
   extend: [frame],
-  // The padding of the frame and the spacing of the content inside it follow
-  // the text size of the frame, so smaller text gets a smaller frame.
+  // Scale frame padding and content spacing with the frame's text.
   class: "ui-spacing-em",
   variants: {
     /**

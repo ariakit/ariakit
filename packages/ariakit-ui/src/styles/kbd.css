@@ -26,14 +26,11 @@
     @apply to-[oklch(from_var(--ak-layer)_calc(l+0.08-0.03*var(--kbd-light-face))_c_h)];
     /* Close the borderless sides with a hairline shadow. */
     @apply shadow-[0_0_0_max(1px,0.034em)_var(--ak-edge)];
-    /* Size the cap by the x-height of the font that renders, so it does not
-       jump when a web font swaps in for a fallback. The em-based geometry
-       follows, which shrinks Inter caps to about 0.79em. */
+    /* Size by x-height to avoid jumps on font swaps. The em-based geometry
+       scales with it, to about 0.79em for Inter capitals. */
     font-size-adjust: 0.49;
-    /* Lift the cap so its face and label center on the surrounding
-       capitals, and the lip hangs below like a shadow. Centering the whole
-       box with the lip reads low in large text.
-       https://github.com/ariakit/ariakit/pull/7495#discussion_r3998720431 */
+    /* Center the face and label on surrounding capitals. Counting the lip would
+       make the key sit too low, especially in large text. */
     vertical-align: 0.08em;
     /* Query the key's own layer for its top edge, including inverted keys,
        without adding height. */
@@ -75,11 +72,9 @@
     }
 
     .ui-slot-frame-slot > & {
-      /* In a slot, fill its height, so the slot size sets the cap size. The
-         text grows with the slot up to the surrounding size, and the sides
-         keep the space above and below the capitals on the face, above the
-         lip. The corners stay concentric with the control through the radius
-         the slot frame resolves. */
+      /* Fill the slot and match its corner radius. Cap text at the
+         surrounding size and match side padding to the space around capitals
+         above the lip. */
       align-self: stretch;
       align-content: center;
       font-size: min(1em, max(0.875em, var(--slot-height) - max(2px, 0.15em)));
@@ -89,10 +84,8 @@
   }
 
   &:where(.ui-kbd--kind-flat) {
-    /* Trim the line box to the capitals, so they center in the chip.
-       Rounded font metrics otherwise lift them by up to a pixel. Padding
-       restores the height where trimming is supported.
-       https://github.com/ariakit/ariakit/issues/7592 */
+    /* Rounding can lift capitals by a pixel. Trim to center them and restore
+       height with padding where trimming works. */
     display: inline-block;
     text-box: cap alphabetic;
     /* Center the capitals on the surrounding ones, which are 1.3 times
@@ -100,16 +93,14 @@
     vertical-align: calc(1cap * 0.15);
 
     @variant ui-base {
-      /* With 0.15em padding around the capitals, the chip is 1.3 times its
-         text size. This size makes it as tall as the surrounding em box, so
-         it fills a slot like an icon and never pushes lines apart. */
+      /* Padding of 0.15em on each side makes the chip 1.3 times its text size.
+         Scale it back to one surrounding em to avoid increasing line height. */
       font-size: calc(1em / 1.3);
     }
 
     &:not(.ui-slot-frame-slot > *) {
-      /* Outside a slot, a key sits inside text, not along the edges of its
-         parent frame, so its corners do not follow the parent's. In a slot,
-         the frame keeps them concentric with the control. */
+      /* Only keys in slots follow the control's corners. Inline keys sit away
+         from the frame edges. */
       @apply ak-frame-force;
     }
 
@@ -120,9 +111,8 @@
     }
 
     .ui-slot-frame-slot > & {
-      /* In a slot, fill its height like an icon, so the slot size sets the
-         chip size. The text grows with the slot up to the keycap size, and
-         the sides keep the space above and below the capitals. */
+      /* Fill the slot like an icon. Limit the text to keycap size and match
+         side padding to the space around capitals. */
       align-self: stretch;
       align-content: center;
       font-size: min(0.875em, var(--slot-height) / 1.3);

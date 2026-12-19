@@ -4,25 +4,15 @@
    @import "./ui.css";
    @import "./truncated-text.css"; */
 
-/* TruncatedText sets these properties on the element that cuts the text off:
+/* TruncatedText sets --truncated-text-overflow for fades only. The marquee uses
+   --truncated-text-from for its starting offset, --truncated-text-distance for
+   the far end and --truncated-text-speed for pixels per second. Use plain
+   numbers because older browsers can't divide lengths to get a duration.
+   data-marquee stays "move" through the pause at the end and switches to
+   "return" on the way back. */
 
-   --truncated-text-overflow: how far the text goes past the end of the line at
-   rest. It is set only with a fade.
-   --truncated-text-from: how far the text is from its start when it starts to
-   move or to go back.
-   --truncated-text-distance: how far the text is from its start at its end.
-   --truncated-text-speed: how fast the text moves, in pixels per second.
-
-   The last three are plain numbers of pixels, because older browsers can't
-   divide lengths to get the time of a move.
-
-   It sets data-marquee to "move" while the text moves to its end and stays
-   there, and to "return" while the text goes back to its start. */
-
-/* How much of the first and of the last part of a move is done, from 0 to 1.
-   The fades change only in these parts. TruncatedText animates them with Web
-   Animations, which run beside an animation that the element already has. A CSS
-   animation on the element would replace it, or be replaced by it. */
+/* Track progress from 0 to 1 only while each fade changes. Web Animations can
+   run alongside an existing CSS animation without replacing it. */
 @property --truncated-text-start-progress {
   syntax: "<number>";
   inherits: false;
@@ -70,9 +60,8 @@
 }
 
 @utility ui-truncated-text {
-  /* 1 when the text moves to the right, as in right-to-left text, and -1 when it
-     moves to the left. :dir() doesn't match a direction that comes from CSS, so
-     TruncatedText sets the property on the element when that differs. */
+  /* Use 1 for rightward motion and -1 for leftward. TruncatedText overrides
+     this when CSS changes direction because :dir() ignores CSS. */
   --truncated-text-direction: -1;
 
   &:dir(rtl) {
@@ -95,25 +84,20 @@
     /* How much of the text each end of the line hides. */
     --truncated-text-hidden-start: 0px;
     --truncated-text-hidden-end: var(--truncated-text-overflow, var(--truncated-text-fade-size));
-    /* Each end fades only as far as the text goes past it, so the end fade
-       shrinks to nothing as the text comes to fit, or as the marquee brings the
-       end in. */
+    /* Limit each fade to the remaining overflow so it disappears as the end
+       comes into view. */
     --truncated-text-fade-start: min(var(--truncated-text-fade-size), var(--truncated-text-hidden-start));
     --truncated-text-fade-end: min(var(--truncated-text-fade-size), var(--truncated-text-hidden-end));
 
-    /* TruncatedText sets the attribute only while the element cuts the text off.
-       Otherwise, the fade would hide the end of text that fits. The attribute
-       adds specificity, so the clip replaces the ellipsis of truncate on the
-       same element. */
+    /* Apply the fade only when text overflows. The attribute adds enough
+       specificity for clip to override truncate's ellipsis. */
     &[data-truncated] {
       text-overflow: clip;
-      /* From the start of the text to its end. */
       mask-image: linear-gradient(calc(var(--truncated-text-direction) * -90deg), transparent, #000 var(--truncated-text-fade-start), #000 calc(100% - var(--truncated-text-fade-end)), transparent);
     }
 
-    /* A custom property restyles the element on each frame of its animation. So
-       the fades animate only while their width changes: the start fade until it
-       has its full width, and the end fade in the last part of the move. */
+    /* Animated custom properties trigger a restyle per frame. Animate only
+       while the start fade grows or the end fade shrinks. */
     &[data-marquee="move"] {
       /* How far the text moves while each fade changes. */
       --truncated-text-start-part: max(0px, min(var(--truncated-text-fade-size), var(--truncated-text-distance) * 1px) - var(--truncated-text-from) * 1px);

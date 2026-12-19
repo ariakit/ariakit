@@ -19,7 +19,6 @@ const tabs = [
 export default function Example() {
   const headingId = useId();
   return (
-    // Drag the corner to make the panel narrower or wider.
     <Frame
       render={<section aria-labelledby={headingId} />}
       $lighten
@@ -39,9 +38,8 @@ export default function Example() {
                 <ButtonSlot aria-hidden>
                   <GlobeIcon />
                 </ButtonSlot>
-                {/* The label fades its end instead of an ellipsis, but only
-                    while it cuts the title off. The fade is on the label, not
-                    the button, so it doesn't fade the focus ring. */}
+                {/* Fade only the truncated label so the button's focus ring
+                    stays visible. */}
                 <TruncatedText $fade render={<ButtonLabel />}>
                   {title}
                 </TruncatedText>

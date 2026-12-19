@@ -8,9 +8,8 @@ import {
 import { Text } from "@ariakit/ui/components/text.ariakit.react";
 import { useId } from "react";
 
-// The region names stay at the start edge and the yearly totals at the end edge
-// while the months scroll between them. The scroller has a height cap, so the
-// head and the totals row stick too, inside the scroller.
+// Cap the scroller's height so the head and totals row stick while the region
+// names and yearly totals stay at opposite edges.
 export default function Example() {
   const headingId = useId();
   const totals = months.map((_, index) =>

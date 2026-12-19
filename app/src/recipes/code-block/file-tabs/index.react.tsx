@@ -22,9 +22,8 @@ export default function Example({ files }: ReturnType<typeof load>) {
           </CodeBlockTab>
         ))}
       </CodeBlockTabList>
-      {/* The code in each panel is the scroll area of its file. It takes the
-          tab stop and the name of its tab, and the copy button names the tab
-          too. */}
+      {/* Give the scroll area its tab's name and tab stop. Include the file
+          name in the copy button's label too. */}
       {files.map((file) => (
         <CodeBlockPanel
           key={file.name}

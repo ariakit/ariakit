@@ -66,8 +66,7 @@ export function CopyButton({
   children,
   ...props
 }: CopyButtonProps) {
-  // Each copy sets a new object, which restarts the timer below, so a copy
-  // during the feedback of an earlier one gets the full duration too.
+  // A fresh object restarts the full feedback timer even on consecutive copies.
   const [feedback, setFeedback] = React.useState<{ failed: boolean }>();
   const hasLabel = hasContent(children);
   const feedbackLabel = feedback?.failed ? failedLabel : copiedLabel;
@@ -105,9 +104,8 @@ export function CopyButton({
           <Icon />
         </ButtonSlot>
         {hasLabel && (
-          // Both texts share one grid cell, so a copy doesn't resize the button.
-          // The invisible text also leaves the accessible name, so the feedback
-          // names the button while it shows.
+          // Overlap both labels so feedback doesn't resize the button. Only the
+          // visible label contributes to its accessible name.
           <ButtonLabel
             $truncate={false}
             className="grid text-center *:[grid-area:1/1]"

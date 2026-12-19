@@ -1,13 +1,13 @@
 import { getWindow } from "@ariakit/utils";
 
-// The text moves this many pixels each second. Every text in one anchor moves
-// at one speed, so a text with less to show stops first.
+// All text in an anchor moves at one speed in pixels per second, so shorter
+// runs finish first.
 const SPEED = 75;
-// The longest time from when the pointer or the focus arrives to the end of the
-// move, in milliseconds. A longer move goes faster to end in time.
+// Speed up longer runs to fit the delay and movement within this many
+// milliseconds when possible.
 const MAX_TIME = 5000;
-// The shortest move with that faster speed, for a show delay close to MAX_TIME,
-// so the text doesn't jump to its end.
+// Reserve at least this many milliseconds for movement so a long delay doesn't
+// cause a jump.
 const MIN_MOVE_TIME = 1000;
 
 // How far the marquee has moved the text in the wrapper toward its start, in
@@ -30,13 +30,11 @@ function getFades(element: HTMLElement) {
     .filter((animation) => animation.id === FADE_ID);
 }
 
-// Plays the fades of the element with the animation that the CSS gives to the
-// text. They are Web Animations, because a CSS animation on the element would
-// replace an animation that the element already has.
+// Use Web Animations to sync fades with the text without replacing existing CSS
+// animations on the element.
 function playFades(element: HTMLElement, wrapper: HTMLElement) {
-  // Chromium doesn't list the animations of an element that is out of the
-  // document, so cancelMarquee can leave the last fades on it. Their end would
-  // hide that the text has more to show.
+  // Chromium omits detached elements' animations, so cancelMarquee may have
+  // missed fades that would now hide the overflow cue.
   for (const fade of getFades(element)) {
     fade.cancel();
   }
@@ -68,7 +66,7 @@ function playFades(element: HTMLElement, wrapper: HTMLElement) {
  * time that a fade changes from its width with these functions.
  */
 export function canPlayMarquee(element: Element) {
-  // Some environments, such as jsdom, don't implement it.
+  // Some DOM environments lack animation or CSS feature detection.
   const win: Partial<typeof globalThis> = getWindow(element);
   if (!element.animate) return false;
   return !!win.CSS?.supports?.(
@@ -114,8 +112,8 @@ export function playMarquee({
   distance,
   speed,
 }: PlayMarqueeParams) {
-  // When the text goes past the line by less than before, such as on a wider
-  // line or with new text, its end shows at once instead of after a move back.
+  // Clamp to the new end if the text or container changed. Moving back would
+  // delay showing it.
   const from = Math.min(getMarqueeOffset(wrapper), distance);
   resetMarquee(element, wrapper);
   element.style.setProperty("--truncated-text-distance", `${distance}`);
@@ -135,8 +133,7 @@ export function stopMarquee(element: HTMLElement, wrapper: HTMLElement) {
 
 /** Puts the text back at its start at once. */
 export function cancelMarquee(element: HTMLElement) {
-  // Only an attribute that changes adds a mutation, which measures the text
-  // again.
+  // Skip redundant mutations that would remeasure the text.
   if (!element.hasAttribute("data-marquee")) return;
   for (const fade of getFades(element)) {
     fade.cancel();
@@ -156,9 +153,8 @@ function startMarquee(
   element.setAttribute("data-marquee", state);
 }
 
-// Puts the text back at its start, so that its animations start again with the
-// next state. CSS keeps an animation with the same name unless the browser
-// computes a style without it in between.
+// Force a style calculation without the animation so CSS restarts it even if
+// the name stays the same.
 function resetMarquee(element: HTMLElement, wrapper: HTMLElement) {
   if (!element.hasAttribute("data-marquee")) return;
   cancelMarquee(element);
@@ -176,16 +172,15 @@ export function settleMarquee(element: HTMLElement, wrapper: HTMLElement) {
     // The text can have animations of its own.
     if (event.target !== wrapper) return;
     const state = element.getAttribute("data-marquee");
-    // A listener on an element around the text gets the event first, and can
-    // start the other animation before this one. That one goes on.
+    // An ancestor listener may already have started the opposite animation.
     if (event.animationName !== `ui-truncated-text-${state}`) return;
     if (state === "return") {
       // At rest, an ellipsis can cut the text off again.
       cancelMarquee(element);
     }
     if (state === "move") {
-      // The browser starts the animations again when the element moves in the
-      // document. They then start where the text is, at its end.
+      // Keep the text at the end if moving the element in the DOM restarts its
+      // animation.
       const { style } = element;
       const distance = style.getPropertyValue("--truncated-text-distance");
       style.setProperty("--truncated-text-from", distance);
@@ -193,8 +188,8 @@ export function settleMarquee(element: HTMLElement, wrapper: HTMLElement) {
   };
   const onAnimationCancel = (event: AnimationEvent) => {
     if (event.target !== wrapper) return;
-    // When the element moves in the document while the text moves, the browser
-    // starts the CSS animation of the text again, but not the fades.
+    // Moving the element in the DOM restarts the text's CSS animation but
+    // leaves the fades running.
     const [textAnimation] = wrapper.getAnimations();
     if (!textAnimation) return;
     for (const fade of getFades(element)) {

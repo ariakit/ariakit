@@ -26,25 +26,23 @@ export const selectedHoverClass =
  * an edge marks its state.
  */
 const selectedFillClass = cx(
-  // A control group reads this class to skip the forced colors edge that it
-  // gives a selected control, because the highlight already marks it.
+  // The group skips its forced-colors selection edge when this highlight
+  // already marks selection.
   "ui-selected-fill",
   "ui-selected:ui-disabled:ak-layer-fade-80",
-  // Stays a class to come after the classes of a caller, so that the forced
-  // colors rules still apply. Without it, the browser draws a canvas plate
-  // behind the text, which hides the text on the highlight. It also keeps the
-  // colors of the element, so the rules below set each one.
+  // This class overrides caller styles so forced-colors backplates don't
+  // obscure highlighted text. Disabling automatic adjustment requires setting
+  // each color below.
   "ui-selected:not-ui-disabled:forced-colors:forced-color-adjust-none",
   "ui-selected:not-ui-disabled:forced-colors:bg-[Highlight]",
   // A bevel gradient would cover the highlight.
   "ui-selected:not-ui-disabled:forced-colors:bg-none",
   // The hover ink would replace the text color.
   "ui-selected:not-ui-disabled:forced-colors:text-[HighlightText]!",
-  // Parts that set their own color or fill, such as a description or a badge,
-  // would keep them under the highlight colors. A bar keeps its system fill.
+  // Override descendants' own colors and fills, except the bar's system fill.
   "ui-selected:not-ui-disabled:forced-colors:**:text-[HighlightText]",
   "ui-selected:not-ui-disabled:forced-colors:**:not-[.ui-bar]:bg-transparent",
-  // The focus ring of the other controls in forced colors.
+  // Match the focus outline of other controls in forced colors.
   "ui-selected:not-ui-disabled:forced-colors:outline-[Highlight]",
   "ui-selected:ui-disabled:forced-colors:ak-frame-border-[length:max(1px,var(--border-width,1px))]",
 );

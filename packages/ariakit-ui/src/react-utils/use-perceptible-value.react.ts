@@ -46,8 +46,8 @@ export function usePerceptibleValue<T>(
   const nextThresholdRef = useRef<number | null>(null);
 
   useEffect(() => {
-    // A first value that is the real value, not a stand-in initialValue, also
-    // stays for the minimum duration.
+    // The first value also gets the minimum duration when it already matches
+    // the value to show.
     const unchanged = Object.is(value, perceptibleValue);
     if (nextThresholdRef.current == null) {
       nextThresholdRef.current = unchanged ? Date.now() + minDuration : 0;
@@ -55,8 +55,7 @@ export function usePerceptibleValue<T>(
     // An unchanged value must not start a timer or a new minimum window.
     if (unchanged) return;
     const remaining = Math.max(0, nextThresholdRef.current - Date.now());
-    // The delay and the minimum duration of the current value run at the same
-    // time, so the new value waits only for the later of the two.
+    // Delay and minimum duration overlap, so wait only for the later deadline.
     const timer = setTimeout(
       () => {
         nextThresholdRef.current = Date.now() + minDuration;

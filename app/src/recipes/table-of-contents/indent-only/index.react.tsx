@@ -80,8 +80,6 @@ function Rows({ items }: { items: Section[] }) {
       );
     }
     return (
-      // A nested list that ends with nested rows makes the next row bend out
-      // from two levels.
       <TocItem key={item.slug} $deepEnd={!!item.children.at(-1)?.children}>
         <TocLink href={href}>{item.title}</TocLink>
         <TocList>

@@ -22,9 +22,8 @@ export default function Example() {
   return (
     <DialogProvider>
       <DialogDisclosure $kind="bevel">Delete workspace</DialogDisclosure>
-      {/* Focus starts on the choice that changes nothing. The callout is part
-          of the description, so screen readers read the consequences when
-          the dialog opens. */}
+      {/* Focus the safe choice first. Include the callout in the description so
+          screen readers announce the consequences on open. */}
       <Dialog
         role="alertdialog"
         aria-describedby={`${descriptionId} ${calloutId}`}

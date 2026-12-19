@@ -18,8 +18,8 @@ function CollapsingButton({ label, icon: Icon }: CollapsingButtonProps) {
   const [labelElement, setLabelElement] = useState<HTMLElement | null>(null);
   const [labelHidden, setLabelHidden] = useState(false);
 
-  // The container query hides the label with display: none, which changes its
-  // size to zero, so the observer runs when the label hides or shows.
+  // Hiding the label with display: none changes its size to zero, triggering
+  // the observer on both hide and show.
   useEffect(() => {
     if (!labelElement) return;
     const observer = new ResizeObserver(() => {
@@ -47,7 +47,6 @@ function CollapsingButton({ label, icon: Icon }: CollapsingButtonProps) {
 
 export default function Example() {
   return (
-    // Drag the corner to make the bar narrower.
     <Frame
       $lighten
       $border

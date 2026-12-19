@@ -71,8 +71,8 @@ interface GetMarkerEdgePropsParams extends Pick<
   guide?: ListItemProps["guide"];
 }
 
-// A plain marker takes the edge color of the guide of its row, so one color
-// draws the lane. A check, an empty slot, and progress keep their colors.
+// Plain markers inherit the row's guide color. Checks, empty slots and progress
+// indicators keep their own colors.
 function getMarkerEdgeProps({
   guide,
   checked,
@@ -389,7 +389,6 @@ export interface ListItemGuideProps
     // anchor that joins two of them.
     Omit<VariantProps<typeof listItemGuide>, "$piece" | "$anchor"> {}
 
-// The props of the pieces that `ListItem` creates.
 interface ListItemGuidePieceProps
   extends
     ListItemGuideProps,

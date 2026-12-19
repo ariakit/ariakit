@@ -21,9 +21,8 @@ const fontSizeClasses = {
 
 export type FontSizeName = keyof typeof fontSizeClasses;
 
-// Named steps set the same custom property as numbers and strings, so all
-// values share one line-height class. Tailwind emits a theme variable only when
-// a class references it, so named steps can't use inline styles.
+// Share one line-height class. Tailwind only emits theme variables referenced
+// in classes, so named steps can't use inline styles.
 const fontLeadingClasses = {
   auto: "",
   none: "[--font-leading:1]",
@@ -36,10 +35,8 @@ const fontLeadingClasses = {
 
 export type FontLeadingName = keyof typeof fontLeadingClasses;
 
-// Zero specificity lets any line-height class on the element win, whatever its
-// name or place in Tailwind's order, while it still replaces an inherited line
-// height. It also sets --tw-leading, which the line height of the text-*
-// classes and of a numeric $size reads first.
+// Zero specificity beats inherited leading but yields to any line-height class.
+// Both text-* and numeric sizes read --tw-leading first.
 const FONT_LEADING_CLASS = "ui-base:leading-(--font-leading)";
 
 // Zero specificity lets any weight class on the element win, whatever its
@@ -90,16 +87,12 @@ export function getFontSizeClass(
   if (!Number.isFinite(value)) return;
   if (value <= 0) return;
   return {
-    // In line-height, lh is the parent's line height and em is this font size,
-    // so 1em/scale is the parent font size. Smaller text takes off two pixels
-    // of line height for each pixel of font size, like the Tailwind scale, so
-    // 0.75 and 0.875 of 16px text with a 24px line get 16px and 20px lines. The
-    // result stays between 1 and the parent's ratio. Larger text keeps that
-    // ratio when the parent line is at most twice its font size, which covers
-    // the Tailwind leading scale. tan(atan2(a,b)) divides lengths where Firefox
-    // calc() cannot, and descendants inherit the ratio as a number. The line
-    // height keeps this class with the text-* classes in Tailwind's order, so
-    // caller classes from text-xs to text-xl and leading-* classes win.
+    // Here 1lh is the parent's line height and 1em / scale is its font size.
+    // Follow Tailwind by subtracting 2px of line height per 1px of font
+    // reduction, clamping the ratio between 1 and the parent's. Larger text
+    // keeps the parent ratio up to 2. Use tan(atan2(a,b)) for a unitless ratio
+    // where Firefox calc() can't divide lengths. Pair size and leading so
+    // caller text-xs through text-xl and leading-* classes win.
     class:
       "text-[calc(var(--font-scale)*1em)]/(--tw-leading,clamp(1,tan(atan2(calc(1lh-2*(1em/var(--font-scale)-1em)),1em)),tan(atan2(1lh,calc(1em/var(--font-scale))))))",
     style: { "--font-scale": `${value}` },
@@ -413,9 +406,8 @@ export const text = cv({
      * keeps its white space.
      */
     $nowrap(value?: boolean) {
-      // Without a value, the element keeps the wrap mode of its parent. The
-      // text-wrap shorthand of the text-nowrap class would also reset the wrap
-      // style.
+      // Leave the mode inherited when unset. Avoid text-nowrap because its
+      // text-wrap shorthand also resets the wrap style.
       if (value == null) return;
       return value ? "[text-wrap-mode:nowrap]" : "[text-wrap-mode:wrap]";
     },
@@ -454,10 +446,8 @@ export const text = cv({
     $weight: "auto",
     $text(defaultValue, variants) {
       if (defaultValue != null) return defaultValue;
-      // A color modifier needs the adaptive color to take effect. The font
-      // variants and `$ink` do not. Explicit values and static extender
-      // defaults still win. A computed extender default receives `true` as its
-      // `defaultValue`.
+      // Only color modifiers require adaptive color. Explicit values and static
+      // defaults win, while computed defaults on extenders receive true.
       if (textModifiers.class(variants)) return true;
       return defaultValue;
     },

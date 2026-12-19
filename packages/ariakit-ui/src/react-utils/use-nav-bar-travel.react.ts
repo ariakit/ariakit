@@ -35,8 +35,8 @@ function isSamePlace(a: NavBarPlace, b: NavBarPlace) {
   return a.height === b.height;
 }
 
-// The place of a bar from the start of the scrollable content of the root,
-// which stays the same while the root scrolls. A bar without a box has none.
+// Measure from the root's scrollable content origin so scrolling doesn't move
+// the target. A bar without a box has no measurable position.
 function getPlace(root: HTMLElement, bar: HTMLElement): NavBarPlace | null {
   if (!bar.getClientRects().length) return null;
   // Rects include the CSS zoom of the root, unlike the lengths that place the
@@ -52,8 +52,8 @@ function getPlace(root: HTMLElement, bar: HTMLElement): NavBarPlace | null {
   };
 }
 
-// Only an overflow that scrolls makes a scroll area. A disclosure panel clips
-// its content while it opens, and the travel follows a bar in that panel.
+// Follow bars through an opening disclosure's temporary clipping. Only
+// scrollable overflow counts here.
 function isScrollOverflow(value: string) {
   return value === "auto" || value === "scroll";
 }
@@ -67,10 +67,8 @@ function isScrollArea(view: Window, element: HTMLElement) {
   return element.scrollWidth > element.clientWidth;
 }
 
-// Whether a scroll area between the bar and the root hides part of the bar,
-// such as the open section of a filled disclosure group. The bar that travels
-// is on the root, outside that area, so it would show over the rows around the
-// area. The root clips the bar that travels by itself.
+// The root clips its traveling bar, but nested scroll areas can't. Stop travel
+// if one clips the target to avoid painting over neighboring rows.
 function isClipped(root: HTMLElement, bar: HTMLElement) {
   const view = getWindow(root);
   const rect = bar.getBoundingClientRect();
@@ -89,9 +87,8 @@ function isClipped(root: HTMLElement, bar: HTMLElement) {
   return false;
 }
 
-// The place that a bar has while its link is current, or null when a scroll
-// area hides it. CSS hides the bar of a link that is not current, so the bar
-// shows for the measurement. The browser doesn't paint between the two steps.
+// Reveal the inactive bar only for measurement, restoring it before paint. Skip
+// clipped targets.
 function getHiddenPlace(root: HTMLElement, bar: HTMLElement) {
   const { display } = bar.style;
   bar.style.display = "block";
@@ -100,8 +97,7 @@ function getHiddenPlace(root: HTMLElement, bar: HTMLElement) {
   return place;
 }
 
-// The values that the navigation gives to the bar that travels, which is its
-// `::after` pseudo-element.
+// The traveling bar is the navigation's ::after pseudo-element.
 const travelerProperties = [
   "--glider-x",
   "--glider-y",
@@ -111,8 +107,7 @@ const travelerProperties = [
   "--nav-bar-traveler-radius",
 ];
 
-// Whether the bar that travels is still on its way. The transitions of a
-// pseudo-element are in the list of its element only with the subtree.
+// Include the subtree to see the root pseudo-element's transitions.
 function isTraveling(root: HTMLElement) {
   return root.getAnimations({ subtree: true }).some((animation) => {
     const { effect } = animation;
@@ -136,17 +131,15 @@ export interface UseNavBarTravelParams {
 
 function createNavBarTravel({ rootRef }: UseNavBarTravelParams) {
   const currents = new Set<NavBarRef>();
-  // The bar that the last update found, which the travel starts from.
   let previous: HTMLElement | null = null;
-  // The bar that the travel goes to, which stays hidden until it ends.
+  // Keep the destination hidden until the transition ends.
   let target: HTMLElement | null = null;
   let place: NavBarPlace | null = null;
   let cancelFrame: (() => void) | null = null;
   let removeEndListener: (() => void) | null = null;
   let scheduled = false;
 
-  // An equal place writes nothing, so a frame of the travel changes the styles
-  // of the navigation only when the bar moved.
+  // Skip unchanged positions to avoid restyling the navigation every frame.
   const moveTo = (root: HTMLElement, next: NavBarPlace) => {
     if (place && isSamePlace(place, next)) return;
     place = next;
@@ -156,7 +149,6 @@ function createNavBarTravel({ rootRef }: UseNavBarTravelParams) {
     root.style.setProperty("--glider-height", `${next.height}px`);
   };
 
-  // The bar that travels goes away, and the bar that it went to shows again.
   const finish = () => {
     cancelFrame?.();
     cancelFrame = null;
@@ -173,15 +165,14 @@ function createNavBarTravel({ rootRef }: UseNavBarTravelParams) {
     }
   };
 
-  // The layout can move the bar of the new current link during the travel, such
-  // as when a disclosure opens around the link, so the travel turns to the
-  // place of that bar again. Returns whether the travel still goes on.
+  // Retarget each frame if layout moves the destination, as when a disclosure
+  // opens. Return whether travel continues.
   const turn = () => {
     const root = rootRef.current;
     if (!root) return false;
     if (!target) return false;
-    // A scroll during the travel can hide the bar that it goes to. The travel
-    // then ends, and that bar shows at once in its scroll area.
+    // Scrolling can clip the destination mid-transition. Stop and show the
+    // actual bar inside its scroll area.
     if (isClipped(root, target)) return false;
     const next = getPlace(root, target);
     if (!next) return false;
@@ -191,7 +182,6 @@ function createNavBarTravel({ rootRef }: UseNavBarTravelParams) {
     return isTraveling(root);
   };
 
-  // The travel turns in each frame, and ends when the bar arrives.
   const follow = (view: Window) => {
     const id = view.requestAnimationFrame(() => {
       cancelFrame = null;
@@ -204,8 +194,8 @@ function createNavBarTravel({ rootRef }: UseNavBarTravelParams) {
     cancelFrame = () => view.cancelAnimationFrame(id);
   };
 
-  // The travel ends in the frame where its transitions end, before the browser
-  // paints it. A frame later, Safari would paint the bar at its start again.
+  // Finish before the final frame paints. A frame later Safari would flash the
+  // bar at its starting position.
   const listenToEnd = (root: HTMLElement) => {
     if (removeEndListener) return;
     const onTransitionEnd = (event: TransitionEvent) => {
@@ -220,7 +210,6 @@ function createNavBarTravel({ rootRef }: UseNavBarTravelParams) {
     };
   };
 
-  // What a travel to a bar needs. Without one of these, the bar shows at once.
   const getTravel = (bar?: HTMLElement | null) => {
     const root = rootRef.current;
     if (!bar) return null;
@@ -236,15 +225,13 @@ function createNavBarTravel({ rootRef }: UseNavBarTravelParams) {
   const update = () => {
     scheduled = false;
     const [current] = currents;
-    // One travel can't go to the bars of several current links.
     const bar = currents.size === 1 ? current?.current : null;
     const from = previous;
     previous = bar ?? null;
     if (bar && bar === target) return;
-    // Without a travel to turn, a travel starts from the bar of the last
-    // current link. The first bar of a navigation has no bar to come from, and
-    // shows at once, like the bar of a link that comes back. These checks come
-    // before any measurement, so a navigation that mounts measures nothing.
+    // Check for a distinct, connected starting bar before measuring. Initial
+    // and returning links appear immediately unless redirecting an active
+    // transition.
     if (bar && !target) {
       if (!from?.isConnected) return;
       if (from === bar) return;
@@ -255,11 +242,10 @@ function createNavBarTravel({ rootRef }: UseNavBarTravelParams) {
       return;
     }
     const { root, view, to } = travel;
-    // The bar that travels takes the look of the bar that it goes to.
     const { backgroundColor, borderRadius } = view.getComputedStyle(bar);
     if (target) {
-      // The travel turns to the new bar from where it is. CSS hides the bar
-      // that it went to, because the link of that bar is not current now.
+      // Redirect from the current position. CSS now hides the previous target
+      // because its link is no longer current.
       target.style.removeProperty("visibility");
       cancelFrame?.();
     } else {
@@ -285,15 +271,14 @@ function createNavBarTravel({ rootRef }: UseNavBarTravelParams) {
       follow(view);
       return;
     }
-    // The current link can change in a slow frame, such as the first frame of a
-    // new page, which would take the start of the travel. So the browser paints
-    // the bar at its start first, and the next frame moves it.
+    // Paint the starting position before moving so a slow first frame doesn't
+    // consume the start of the transition.
     const id = view.requestAnimationFrame(() => follow(view));
     cancelFrame = () => view.cancelAnimationFrame(id);
   };
 
-  // In one update, the bar of the old link leaves before the bar of the new one
-  // comes. The travel waits for both, so it goes from one bar to the other.
+  // Wait for both the old link to unregister and the new one to register in the
+  // same update.
   const scheduleUpdate = () => {
     if (scheduled) return;
     scheduled = true;

@@ -31,10 +31,8 @@ import {
 import { useRef, useState } from "react";
 import { isPassiveRowClick, preventRowClickSelection } from "../row-click.ts";
 
-// A grid lets the arrow keys move between the checkboxes and the cells, and
-// rows report aria-selected. The bar above the table swaps its title for the
-// actions while rows are selected, at the same height, so the table doesn't
-// move. Shift-click selects a range.
+// Use a grid for arrow navigation and aria-selected on rows. Shift-click
+// selects a range.
 export default function Example() {
   const composite = ak.useCompositeStore();
   const [selected, setSelected] = useState<string[]>(["q3-report.pdf"]);
@@ -57,9 +55,9 @@ export default function Example() {
 
   return (
     <div className="grid w-4xl max-w-full gap-3">
-      {/* The buttons sit 1 step from the edges of the bar, and the frame
-          rounds them to follow its corners. Both states have a button, so the
-          bar keeps its height. */}
+      {/* Keep a button in both states so swapping the title for actions
+          doesn't change the bar's height. The one-step inset follows the
+          frame corners. */}
       <Frame
         $layer={someSelected ? "brand" : false}
         $mix={someSelected ? 15 : undefined}
@@ -190,7 +188,6 @@ export default function Example() {
                     // Shift+click selects a range of rows, not the text between
                     // the clicks.
                     onMouseDown={preventRowClickSelection}
-                    // A click on the row toggles it, like its checkbox.
                     onClick={(event) => {
                       if (!isPassiveRowClick(event)) return;
                       toggle(index, !isSelected, event.shiftKey);

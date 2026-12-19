@@ -105,8 +105,8 @@ export function prependOptionalSeparator<P extends SeparatorBaseProps>(
     separator === true
       ? React.createElement(Separator)
       : createOptionalRender(Separator, separator);
-  // A separator only draws a mark, so assistive technologies skip it, unless
-  // the element sets aria-hidden itself. This also covers a plain element.
+  // Hide decorative separators from assistive technology unless the element
+  // specifies aria-hidden.
   const hiddenElement =
     separatorElement &&
     React.cloneElement(separatorElement, {

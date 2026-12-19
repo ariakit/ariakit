@@ -1,6 +1,5 @@
-/* The CSS of the table style recipe in table.ts. Import this file in the CSS
-   file that imports Tailwind CSS, after ui.css and the CSS files of the style
-   recipes that table.ts imports:
+/* For the style recipe in table.ts, import these files in order after
+   Tailwind CSS.
 
    @import "./ui.css";
    @import "./active.css";
@@ -23,8 +22,7 @@
   initial-value: 0px;
 }
 
-/* The side padding at the start and at the end of the rows. They resolve in the
-   table's font like the cell padding. */
+/* Resolve outer gutters in the same font as cell padding. */
 @property --table-gutter-s {
   syntax: "<length>";
   inherits: true;
@@ -44,8 +42,7 @@
   initial-value: 16px;
 }
 
-/* A header slot also uses the table's line height, which sets its size and its
-   margins. */
+/* The table's line height also determines header slot size and margins. */
 @property --table-lh {
   syntax: "<length>";
   inherits: true;
@@ -59,16 +56,12 @@
   border-collapse: separate;
   --table-row-line: max(var(--table-border-bs,0), var(--table-border-be,0));
   --table-cell-line: max(var(--table-border-s,0), var(--table-border-e,0));
-  /* Registered padding lengths keep smaller headers aligned with body cells.
-     Only cells receive padding; `!` clears the table frame padding. */
+  /* Clear frame padding with `!` so only cells receive padding. */
   --table-py: var(--py);
   --table-px: var(--px);
-  /* The style attribute of `$gutter` replaces this reset and sets both edges.
-     The reset keeps a nested table from reading the `$gutter` of the table
-     around it. Without `$gutter`, an edge takes the gutter of a covering
-     container at that edge. When that gutter is 0, such as outside a covering
-     container or when nothing is left of the padding of the frame, sign()
-     gives 0, and the edge takes the side padding of the cells. */
+  /* Reset inherited gutters for nested tables. An inline $gutter overrides both
+     edges. Otherwise each edge uses its cover gutter, with sign() falling back
+     to cell padding when that gutter is zero or absent. */
   --table-gutter: initial;
   --table-gutter-s: var(--table-gutter, calc(var(--table-cover-gutter-s, 0px) + var(--table-px) * (1 - sign(var(--table-cover-gutter-s, 0px)))));
   --table-gutter-e: var(--table-gutter, calc(var(--table-cover-gutter-e, 0px) + var(--table-px) * (1 - sign(var(--table-cover-gutter-e, 0px)))));
@@ -91,16 +84,12 @@
   overflow: clip;
   /* Allow shrinking in flex and grid layouts so the scroller takes overflow. */
   min-width: 0;
-  /* Reset inherited edge colors for nested tables. */
+  /* Reset edge colors, tint and cover gutters for nested tables. */
   --table-edge-color: initial;
   --table-edge-alpha: initial;
   --table-edge-push: initial;
-  /* 1 when the container draws an outer border or paints a surface, so its
-     edges are visible and the head takes its tint. The reset keeps a nested
-     table from reading the flag of the table around it. */
+  /* A border or painted surface makes the edges visible and tints the head. */
   --table-edges: 0;
-  /* The gutters of a covering container. The reset keeps a nested table from
-     reading the gutters of the table around it. */
   --table-cover-gutter-s: 0px;
   --table-cover-gutter-e: 0px;
 
@@ -109,21 +98,16 @@
   }
 
   &:where(.ak-frame-cover) {
-    /* Cover sets the margin of the container to the padding of the frame,
-       negated, plus any `$m`. The margin doesn't inherit, so the container
-       reads it here and takes out the outer border that it draws at each
-       edge. The rest is the gutter at that edge, so the text lines up with the
-       content of the frame. Like the padding that cover gives a frame, it
-       stays at an edge where the container doesn't reach out, such as between
-       the frames of a horizontal frame. max() keeps `$m` or a border from
-       making it less than zero. */
+    /* Read the non-inherited cover margin here. Negate it to recover the frame
+       padding adjusted by $m, then subtract each outer border to align text
+       with the frame. Retain the gutter even between horizontal frames where
+       cover doesn't extend. Clamp at zero for large margins or borders. */
     --table-cover-gutter-s: max(0px, calc(var(--ak-frame-margin) * -1 - var(--table-border-s, 0) * 1px));
     --table-cover-gutter-e: max(0px, calc(var(--ak-frame-margin) * -1 - var(--table-border-e, 0) * 1px));
   }
 }
 
 @utility ui-table-caption {
-  /* The caption text starts where the text of the first column starts. */
   padding-inline: var(--table-gutter-s) var(--table-gutter-e);
   padding-block: var(--table-py);
   text-align: start;
@@ -160,9 +144,8 @@
   --table-rowgroup-last: 0;
 
   &:is(thead) {
-    /* Without visible container edges, the head has no tint, so a line under
-       it takes its place. A block-end border width that the caller sets, such
-       as 0 from `$border={false}`, replaces that line. */
+    /* Replace missing header tint with a line unless the caller sets a
+       block-end border width, including 0 via `$border={false}`. */
     --table-row-line: max(var(--table-border-bs,0), var(--table-border-be, 1 - var(--table-edges,0)));
   }
 
@@ -170,9 +153,8 @@
     --table-rowgroup-last: 1;
   }
 
-  /* A visible caption takes the top edge of the container, so the first group
-     after it has no top corners. A caption with the `sr-only` class leaves
-     that edge to the group. */
+  /* Only a visible caption takes the top corners. An sr-only caption leaves
+     them to the first group. */
   :not(:has(> caption:not(.sr-only))) > &:is(thead):first-of-type {
     --table-rowgroup-first: 1;
   }
@@ -188,8 +170,8 @@
   &:where(.ui-table-row-group--sticky-top) {
     z-index: 3;
     position: sticky;
-    /* Below the sticky headers of the page, such as in a `Shell`, when the
-       page scrolls the table. The table scroller resets this inset. */
+    /* Clear sticky page headers when the page scrolls the table. A table
+       scroller resets the inset. */
     top: var(--scrollport-start, 0px);
   }
 
@@ -225,8 +207,7 @@
   --table-row-radius-bs: calc((var(--ak-frame-radius,0px) - var(--table-border-bs,0) * 1px) * var(--table-row-first,0));
   --table-row-radius-be: calc((var(--ak-frame-radius,0px) - var(--table-border-be,0) * 1px) * var(--table-row-last,0));
 
-  /* A hidden row, such as the closed details of an expandable row, isn't an
-     edge, so the visible row next to it takes the edge line and corners. */
+  /* Ignore hidden rows when assigning corners and edge lines. */
   &:nth-child(1 of :not([hidden])) {
     --table-row-first: var(--table-rowgroup-first,0);
   }
@@ -258,10 +239,9 @@
      edge. The first shadow paints on top; zero offset keeps idle shadows
      under cells. */
   @apply shadow-[0_calc(var(--table-row-shadow,0)*-1px)_0_var(--table-cell-edge),0_calc(var(--table-row-shadow,0)*-1px)_0_var(--ak-layer)];
-  /* The side padding at each side, which frames, sort buttons, and slots in the
-     cell read. The first and last cells of a row take the gutter of the table
-     at the edge. One shorthand keeps the padding in the place of a single
-     declaration, so padding classes on the cell still replace it. */
+  /* Expose each side's padding to frames, sort buttons and slots. Outer cells
+     use the table gutter at the edge. Keep one shorthand so caller padding
+     utilities still win. */
   --table-ps: var(--table-px);
   --table-pe: var(--table-px);
   padding-inline: var(--table-ps) var(--table-pe);
@@ -306,23 +286,18 @@
   }
 
   & > .ui-slot-frame-slot {
-    /* A slot in the cell, such as a checkbox or a box slot with a badge, is as
-       wide as what fills it, so the text alignment of the cell places it, at
-       the end in a numeric cell. It sits at the top of the line, not on the
-       baseline. Its block margins make it one line tall, so the row keeps its
-       height. The compound selector wins over the display of the slot. */
+    /* Override the slot display to fit its contents and follow cell alignment,
+       including end alignment for numbers. Top alignment and block margins keep
+       it within one line so the row doesn't grow. */
     display: inline-flex;
     vertical-align: top;
   }
 
   &:first-child > .ui-slot-frame-slot:first-child,
   &:first-child > .ak-frame-cover > .ui-slot-frame-slot:first-child {
-    /* A slot moves into the side padding by its side margin, which is
-       negative. A smaller gutter at the table edge stops it there, so a slot
-       in a table without a gutter starts at the edge, like a list bullet. At
-       the edge, the margin is --mx, because the rooms that --mx-inline adds
-       are next to text, and --mx-inline holds both sides, which max() can't
-       take. */
+    /* Limit the negative slot margin to the gutter so slots stop at the table
+       edge. Use --mx because --mx-inline includes text adjustments and holds
+       two values that max() can't take. */
     margin-inline-start: max(var(--mx, 0px), var(--table-ps) * -1);
   }
 
@@ -332,39 +307,29 @@
   }
 
   & > .ui-table-cell-text {
-    /* Text directly in the cell is a block, so `$truncate` cuts it off at the
-       side padding of the cell. In a frame or in content, the text is a flex
-       item, which is a block already. */
+    /* Make $truncate stop at cell padding. Text inside a frame or content is
+       already a block through flex layout. */
     display: block;
   }
 
   & > .ak-frame-cover {
-    /* A frame that covers the cell, such as a `TableCellFrame`, pads its
-       content itself. Cover moves it out by the frame padding of the table,
-       which is the block padding of the cell. At the sides, it moves out by
-       the side padding of the column text and pads by the same length, like
-       the sort button. So its text starts where the text of the cell would
-       start, also when a caller changes the side padding of the cell. The
-       compound selector wins over the side padding of the text frame, also in
-       a head with smaller text. In an edge cell, the side at the edge takes
-       the gutter of the table. */
+    /* Cover already offsets the cell's block padding. Match the column's side
+       padding with equal negative margins and padding, including edge gutters,
+       so text stays aligned even with custom cell padding. The compound
+       selector beats text frame padding even in smaller headers. */
     margin-inline: calc(var(--table-ps) * -1) calc(var(--table-pe) * -1);
     padding-inline: var(--table-ps) var(--table-pe);
     --px: var(--table-px);
-    /* The frame takes the corners of the cell, which are square except at the
-       corners of the table, not the corners that cover gives it from the
-       table. */
+    /* Use cell corners so cover rounds only the outer table corners. */
     border-radius: inherit;
   }
 
   &:where(.ui-table-cell--header-column) {
     & > .ui-slot-frame-slot,
     & > .ak-frame-cover > .ui-slot-frame-slot {
-      /* A slot, such as a checkbox or a badge, keeps the font and the line of
-         the body beside the smaller label. Then it has the size and the side
-         margin of the slots in the column below it, and the head row grows to
-         the height of a body row. Slots inside a control keep that control's
-         own explicit size. */
+      /* Use body metrics beside smaller header labels to match slot sizes,
+         margins and row height below. Slots inside controls keep their explicit
+         sizes. */
       font-size: var(--table-size);
       line-height: var(--table-lh);
     }
@@ -407,8 +372,8 @@
   }
 
   & > .ui-table-sort-button {
-    /* The button pads like the cell, also at a table edge with a gutter. The
-       compound selector wins over the side padding of the button frame. */
+    /* Match cell padding including outer gutters. The compound selector beats
+       button frame padding. */
     padding-inline: var(--table-ps) var(--table-pe);
   }
 
@@ -418,10 +383,8 @@
   }
 
   &:where(.ui-table-cell--truncate) {
-    /* A column is at least as wide as the text on one line in its cells. A
-       zero maximum width leaves the text out of the column width, so the
-       column takes the width that the table gives it, and the text cuts off at
-       the side padding. */
+    /* Tables normally size columns to fit unwrapped text. A zero maximum
+       excludes that text from sizing so it truncates at the cell padding. */
     max-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;

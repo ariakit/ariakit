@@ -111,20 +111,15 @@ export const comboboxItem = cv({
   extend: [option],
   class: [
     "ui-combobox-item",
-    // Use system selection colors without browser canvas backplates. Every
-    // descendant needs HighlightText after automatic color adjustment is
-    // disabled. The important flag keeps the selection text color of the option
-    // over its hover ink, because the pointer also gives focus to the option.
-    // Stays a class to come after the classes of a caller, so that the forced
-    // colors rule still applies.
+    // Keep these as classes so forced colors override caller styles. Disabling
+    // backplates requires HighlightText on all descendants. The pointer also
+    // focuses hovered options, so !important must beat hover ink.
     "ui-focus:forced-colors:forced-color-adjust-none",
     "ui-focus:forced-colors:bg-[Highlight]",
     "ui-focus:forced-colors:text-[HighlightText]!",
     "ui-focus:forced-colors:**:text-[HighlightText]",
-    // A disabled option can still have focus. The extra state selector lets the
-    // selection text color override the system disabled color.
-    // Stays a class to come after the classes of a caller, so that the forced
-    // colors rule still applies.
+    // Disabled options can still receive focus. The extra selector beats the
+    // disabled color and separate classes preserve priority over caller styles.
     "ui-focus:ui-disabled:forced-colors:text-[HighlightText]!",
     "ui-focus:ui-disabled:forced-colors:**:text-[HighlightText]!",
   ],
@@ -186,7 +181,6 @@ export const comboboxSelect = cv({
     $lighten(defaultValue, variants) {
       if (!isSelectField(variants)) return defaultValue;
       if (variants.$disabled) return defaultValue;
-      // Match the raised input surface.
       return defaultValue ?? true;
     },
     $chromaMax(defaultValue, variants) {

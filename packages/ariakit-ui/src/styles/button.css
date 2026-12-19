@@ -1,6 +1,5 @@
-/* The CSS of the button style recipe in button.ts. Import this file in the CSS
-   file that imports Tailwind CSS, after ui.css and the CSS files of the style
-   recipes that button.ts imports:
+/* For the style recipe in button.ts, import these files in order after
+   Tailwind CSS.
 
    @import "./ui.css";
    @import "./active.css";
@@ -9,10 +8,8 @@
    @import "./control.css";
    @import "./button.css";
 
-   The button.ts style recipe file also holds buttonGroup, whose style
-   component is in button-group.ariakit.react.tsx. That component also needs
-   carousel.css, which holds the CSS of a style recipe that it imports. Import
-   that file too. */
+   ButtonGroup in button-group.ariakit.react.tsx also needs carousel.css. Its
+   style recipe is in button.ts. */
 
 @utility ui-button {
   &:not(:is(button)) {
@@ -20,8 +17,8 @@
   }
 
   @variant ui-base {
-    /* Zero specificity lets a plain cursor utility replace the pointer,
-       whatever the order that Tailwind gives the two rules. */
+    /* Zero specificity lets cursor utilities win regardless of Tailwind's rule
+       order. */
     cursor: pointer;
   }
 }

@@ -1,6 +1,5 @@
-/* The CSS of the avatar style recipe in avatar.ts. Import this file in the CSS
-   file that imports Tailwind CSS, after ui.css and the CSS files of the style
-   recipes that avatar.ts imports:
+/* For the style recipe in avatar.ts, import these files in order after
+   Tailwind CSS.
 
    @import "./ui.css";
    @import "./segment.css";
@@ -17,24 +16,22 @@
   @apply leading-[1lh];
   position: relative;
   display: inline-grid;
-  /* The cell of the initials is the avatar, so they stay centered in an
-     avatar shorter than their line, such as in a navigation slot or in a chip
-     with progress. */
+  /* Use the full avatar as the grid cell to center initials even when their
+     line is taller. */
   grid-template: minmax(0, 1fr) / minmax(0, 1fr);
   flex: none;
   place-items: center;
   white-space: nowrap;
-  /* In running text, an avatar of one line fills the line box from its top,
-     so it does not make the line taller. Flex and grid items ignore this. */
+  /* Top alignment keeps a one-line avatar from increasing the line height. Flex
+     and grid items ignore it. */
   vertical-align: top;
   /* The same default as the group, which sets --avatar-size for its avatars. */
   --avatar-box: var(--avatar-size,2lh);
   font-size-adjust: cap-height calc(0.3 * tan(atan2(var(--avatar-box), 1em)));
 
   :where(:is(.ui-avatar-group)) & {
-    /* In a group, a ring in the color of the surface around the avatar reads
-       as a gap between it and the avatar that it covers. It is a box shadow,
-       not a ring utility, so a border drawn as a ring stays inside it. */
+    /* The background-colored shadow separates overlapping avatars while leaving
+       room for a border ring inside it. */
     @apply shadow-[0_0_0_max(2px,calc(var(--avatar-box)/16))_var(--ak-layer-parent)];
 
     @variant ui-focus-visible {
@@ -49,24 +46,21 @@
   }
 
   .ui-slot-frame-slot > & {
-    /* In a slot, the slot height sets the size, also with $size. --slot-height
-       is a registered length, so it keeps the font of the slot. */
+    /* The registered slot height overrides $size and resolves in the slot's
+       font. */
     --avatar-box: var(--slot-height);
   }
 
   .ui-list-item-marker > & {
-    /* In a list marker, the marker sets the size, also with $size, so the
-       avatar stays centered on the guide and on the lines of its row. The
-       marker keeps room around it for an arc of progress. */
+    /* The marker overrides $size to center the avatar on its guide and text
+       lines while leaving room for a progress arc. */
     --avatar-box: var(--list-marker-content-size);
   }
 
   &:where(.ui-avatar--fade-mix) {
-    /* An avatar with a mix whose surface fades in a disabled control. The
-       fade would leave almost nothing of a mix, such as a tint, so the mix
-       goes back to the full color first, in the disabled states of
-       getDisabledContentClass in control.ts. Every color avatar then fades to
-       the same surface as a full color one. */
+    /* Fading a tint twice can make it disappear. Restore full color before
+       the disabled fade. Match the states in getDisabledContentClass in
+       control.ts. */
     @variant group-ui-disabled/control {
       @apply ak-layer-mix-amount-100;
     }
@@ -92,8 +86,6 @@
 }
 
 @utility ui-avatar-fallback {
-  /* Fill the avatar and center the initials or the icon, as the avatar does
-     with plain children. */
   display: grid;
   grid-template: minmax(0, 1fr) / minmax(0, 1fr);
   place-self: stretch;

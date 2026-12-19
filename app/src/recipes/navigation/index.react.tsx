@@ -22,9 +22,8 @@ export default function Example() {
       <Nav aria-label="Main" className="w-56">
         {links.map((link) => (
           <RouterNavLink key={link.label} to={link.path}>
-            {/* A floating badge sits on the top end corner of the icon. It
-                comes before the label, so the hidden description gives the
-                count to assistive technologies instead. */}
+            {/* The floating badge precedes the label, so use a hidden
+                description to announce the count after the label. */}
             <NavSlot className="relative">
               <link.icon />
               {link.count && (

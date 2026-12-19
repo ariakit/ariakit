@@ -24,9 +24,8 @@ export interface InstallBlockProps {
 export function InstallBlock({ commands }: InstallBlockProps) {
   // Tab ids are element ids, so each block needs its own.
   const prefix = useId();
-  // Every hook with the same key shares the value, on this page and in other
-  // tabs. Without storage, such as in some private windows, the choice lasts
-  // until the page reloads.
+  // A shared storage key syncs the choice across blocks and tabs. If storage is
+  // unavailable, the choice lasts until reload.
   const [packageManager, setPackageManager] = useLocalStorageState(
     "package-manager",
     { defaultValue: "npm" },
@@ -54,9 +53,8 @@ export function InstallBlock({ commands }: InstallBlockProps) {
           </CodeBlockTab>
         ))}
       </CodeBlockTabList>
-      {/* The tabs are views of one command, so one panel follows the selected
-          tab. The page has more than one install block, so the label of the
-          copy button names the command. */}
+      {/* One panel shows the selected form of the command. Name the command in
+          the copy button to distinguish multiple blocks. */}
       <CodeBlockPanel
         single
         html={selected?.html}

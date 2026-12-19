@@ -4,8 +4,8 @@ import { createJavaScriptRegexEngine } from "shiki/engine/javascript";
 
 let highlighter: Promise<HighlighterCore> | undefined;
 
-// The JavaScript regex engine, one grammar, and two themes keep the download
-// small. Load more grammars only for the languages that people can type.
+// Ship only the grammars people can use. The JavaScript regex engine and two
+// themes keep the download small.
 function getHighlighter() {
   highlighter ??= createHighlighterCore({
     themes: [

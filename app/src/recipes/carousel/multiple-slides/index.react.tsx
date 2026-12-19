@@ -26,8 +26,8 @@ const slideWidth =
 export default function Example() {
   return (
     <div className="@container/templates w-[52rem] max-w-full">
-      {/* The bleed keeps room for the card borders, which a light surface
-          draws as rings outside the cards. */}
+      {/* Leave room for the rings that draw card borders outside light
+          surfaces. */}
       <Carousel aria-label="Templates" $bleed={1}>
         {/* With fades, each page shows whole cards between the buttons, and
             the cards beside it fade at the ends. */}

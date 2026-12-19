@@ -26,8 +26,6 @@ const sizes = [
   { value: "xl", label: "XL", soldOut: true },
 ];
 
-// The shapes of the jacket drawing. The sleeves and the body take the picked
-// color, and dark and white layers draw the shade, the seams, and the zipper.
 const leftSleeve =
   "M64 34C46 40 38 52 34 72L16 166C15 173 19 178 26 179L42 181C48 182 52 178 53 172L66 96Z";
 const rightSleeve =
@@ -87,9 +85,7 @@ export default function Example() {
   const currentColor = colors.find((item) => item.value === color);
   const currentSize = sizes.find((item) => item.value === size);
   return (
-    // The layout follows the width of the example, not the page, so it changes
-    // when the preview is resized. Two columns start where each column fits
-    // the four sizes in one row.
+    // Switch to two columns when each can fit all four sizes on one line.
     <div className="@container/product w-[40rem] max-w-full">
       <div className="grid gap-6 @xl/product:grid-cols-2">
         {/* A drawing of the jacket in the picked color. */}
@@ -107,7 +103,6 @@ export default function Example() {
             <p className="ak-ink-70">$180</p>
           </div>
           <RadioGroup
-            // The label shows the picked color as text.
             label={
               <>
                 Color:{" "}
@@ -156,10 +151,9 @@ export default function Example() {
                   $p={2}
                 >
                   {item.soldOut ? (
-                    // The line through the size shows that it is not
-                    // available. Screen readers get the same text as the
-                    // tooltip from the description. The anchor stays out of
-                    // the Tab order, so the group keeps one Tab stop.
+                    // Describe unavailable sizes with the tooltip text for
+                    // screen readers. Keep the anchor out of the tab order so
+                    // the group has one tab stop.
                     <Tooltip text="Sold out. Back on 20 November.">
                       <RadioCardContent
                         tabIndex={-1}

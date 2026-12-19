@@ -1,6 +1,5 @@
-/* The CSS of the code-block style recipe in code-block.ts. Import this file in
-   the CSS file that imports Tailwind CSS, after ui.css and the CSS files of the
-   style recipes that code-block.ts imports:
+/* For the style recipe in code-block.ts, import these files in order after
+   Tailwind CSS.
 
    @import "./ui.css";
    @import "./skeleton.css";
@@ -14,30 +13,22 @@
    @import "./tabs.css";
    @import "./code-block.css";
 
-   The style component in code-block.ariakit.react.tsx also needs popover.css
-   and tooltip.css, which hold the CSS of style recipes that it imports. Import
-   those files too. */
+   The component in code-block.ariakit.react.tsx also needs popover.css and
+   tooltip.css. */
 
 @utility ui-code-block {
-  /* One column, where the copy button and the expand button share the row of
-     the code. The code goes below a header, and the collapse row below the
-     code. The code takes the height that the other rows leave, so it scrolls
-     inside when the block reaches its maximum height. File tabs that scroll
-     are in a carousel, which takes the row of the header. */
+  /* Reserve rows for the header or scrolling file tabs and the collapse button.
+     Code scrolls in the remaining height under Copy and Expand. */
   display: grid;
   grid-template-columns: repeat(1, minmax(0, 1fr));
   grid-template-rows: minmax(0, 1fr) auto;
-  /* The space around the copy button: the padding of the block, or a
-     little space when the block has none, so the button never touches the
-     edge. A whole pixel keeps the button on the pixel grid at text sizes
-     where the em step isn't one. */
+  /* Keep a minimum inset even without block padding. Round the em-based gap to
+     a whole pixel to align the button. */
   --code-block-copy-gap: round(max(var(--tabs-padding), var(--spacing)), 1px);
-  /* The block fits in the scroll area around it, between its sticky bars, which
-     a shell, a dialog, or a popover publishes. Without a height, it fits on the
-     screen, or in a size container. Outside one, cqb is the small viewport, so
-     the dynamic viewport follows mobile browser bars instead. The space at each
-     end is larger than the scroll margin, so a block that scrolls into view
-     fits. */
+  /* Fit between sticky bars using the height published by the shell, dialog or
+     popover. Fall back to the size container or dynamic viewport because cqb
+     alone ignores mobile browser bars outside containers. Leave more room than
+     the scroll margin at both ends. */
   --code-block-scrollport: var(--scrollport-height,100dvh);
   scroll-margin-block-start: calc(var(--scrollport-start, 0px) + --spacing(3));
   scroll-margin-block-end: calc(var(--scrollport-end, 0px) + --spacing(3));
@@ -80,12 +71,10 @@
 }
 
 @utility ui-code-block-copy {
-  /* Code that scrolls under the frame fades into it, instead of ending at a
-     sharp edge. The fade goes before the frame and lets clicks through. The
-     left corners are square, so the fade meets a straight edge. */
+  /* Fade scrolling code into the frame's straight left edge without
+     intercepting clicks. */
   @apply rounded-l-none;
   display: flex;
-  /* Over the code, in the corner inside the edge of the panel. */
   z-index: 2;
   align-self: flex-start;
   justify-self: right;
@@ -95,10 +84,8 @@
   top: calc(var(--code-block-padding) * -1);
   right: 0;
   margin-inline: 0;
-  /* The button has the gap around it as the padding of the frame, and the
-     rest of the padding of the code as its own padding. With the text of the
-     code, the button is centered on the first line, and the icon lines up
-     with its text. */
+  /* Split the code padding between frame and button to align the icon with the
+     first line at the code's font size. */
   --code-block-copy-p: calc(round(--spacing(2), 1px) - var(--code-block-copy-gap));
   /* No space below the button, so the frame covers less of the second line. */
   padding-bottom: 0;
@@ -124,15 +111,12 @@
   display: flex;
   align-items: flex-end;
   justify-content: center;
-  /* Over the scroll area, below the copy button. */
   z-index: 1;
 
   @variant hover {
     & > :where(.ui-control) {
-      /* The child is the expand button. Naming it keeps Chrome from restyling
-         the whole subtree of each element that the pointer enters or leaves,
-         which a hover rule for any child does. :where() keeps the specificity
-         of `*`. */
+      /* Name the expand button so hover changes don't restyle the whole subtree
+         in Chrome. :where() keeps the specificity of a universal selector. */
       @apply ak-state-(--hover-offset);
     }
   }
@@ -161,11 +145,9 @@
   grid-template-rows: minmax(0, 1fr);
   /* The buttons over the code cover the padding, like the scroll area. */
   --code-block-padding: var(--ak-frame-padding);
-  /* The scroll area takes the focus, and the panel shows its ring on the edge
-     like tab panels do, outside the content that would cover it, such as the
-     gutter of line numbers, marked lines, and the copy button. Like tab panels
-     with focus, the panel goes up to the layer of the strip, so the ring
-     crosses the selected tab. */
+  /* Draw the scroll area's focus ring on the panel so the gutter, marks and
+     copy button can't obscure it. Raise the panel to the strip layer to cross
+     the selected tab. */
   &:has(> .ui-code-block-scroll:focus-visible) {
     z-index: 2;
 
@@ -179,9 +161,8 @@
   .ui-code-block:dir(rtl) > & {
     @variant not-first {
       border-top-left-radius: calc(var(--tabs-corner-e) + (var(--tabs-notch, 0px) - var(--tabs-corner-e)) * var(--tabs-open-e, 0));
-      /* The code is always left to right, but the strip above it follows the
-         page. On a right-to-left page, the start of the strip is on the right,
-         so the top corners that join it swap sides. */
+      /* Only the strip follows the page direction. Swap the joining corners in
+         RTL while keeping code left to right. */
       border-top-right-radius: calc(var(--tabs-corner-s) + (var(--tabs-notch, 0px) - var(--tabs-corner-s)) * var(--tabs-open-s, 0));
     }
   }
@@ -214,10 +195,8 @@
 @utility ui-code-block-scroll {
   /* The panel shows the focus ring. */
   @apply outline-none;
-  /* One cell, where the copy button goes over the code. The cell is as wide
-     as the code, so the button sticks to the corner when the code scrolls
-     sideways too. It has no stacking context of its own, so the copy button
-     stays above the expand button next to it. */
+  /* Share a code-width cell so Copy sticks during horizontal scrolling. Avoid a
+     stacking context that would trap it below Expand. */
   display: grid;
   min-height: 0;
   min-width: 0;
@@ -225,12 +204,10 @@
      the code each time the button takes the focus. */
   scroll-padding: 0;
   tab-size: 2;
-  /* The frame padding, which the scroll area takes from the panel that it
-     covers, stays at the top and the bottom. The side padding moves to each
-     line, so line backgrounds reach both edges, and the gutter of line
-     numbers can replace it. It's the side padding of textFrame: the frame
-     padding and half the leading around the caps. Glyphs of a monospace font
-     start a bit inside their cell, so a sixth of a character comes off. */
+  /* Keep vertical padding on the scroll area. Give each line its own side
+     padding so backgrounds reach both edges and gutters can replace it. Match
+     textFrame (frame padding plus half the leading around capitals) minus a
+     sixth of a character for monospace side bearings. */
   padding-inline: 0;
   --code-block-px: calc(var(--ak-frame-padding,0px) + (1lh - 1cap) * 0.5 - 1ch / 6);
 
@@ -251,12 +228,9 @@
   }
 
   & .line span[style]:not(.ui-code-block-marked-text) {
-    /* Adapt each theme color to the layer of its line, so tokens keep enough
-       contrast on any background. The layer decides which theme applies, not
-       the page color scheme, so a dark block on a light page gets dark colors.
-       Tokens have their colors in a style attribute. Marked text from
-       codeBlockMarkedText has a style attribute too, but it keeps the text
-       color of its tokens. */
+    /* Choose the theme and adjust contrast against each line's layer, even in a
+       dark block on a light page. Both tokens and marks have inline styles, but
+       marks must preserve token colors. */
     @apply ak-text;
   }
 
@@ -282,11 +256,9 @@
     min-width: 100%;
   }
 
-  /* Line numbers come from a CSS counter in a gutter at the start of each line,
-     so they are never selected or copied. The empty alternative text after the
-     slash keeps screen readers from reading them. The gutter hangs before the
-     line, so wrapped lines start after it. It takes the width of the largest
-     number, plus a gap. */
+  /* Use counters so numbers stay out of selections and copies. Empty
+     alternative text hides them from screen readers. Reserve the widest number
+     plus a gap outside the text so wrapped lines align. */
   &:where(.ui-code-block-scroll--line-numbers) {
     --code-block-gutter: calc(var(--code-block-digits,2) * 1ch + 2ch);
     --code-block-start: calc(var(--code-block-px) + var(--code-block-gutter));
@@ -309,10 +281,8 @@
         width: var(--code-block-start);
         padding-inline-end: 2ch;
         text-align: end;
-        /* The gutter stays in view while the code scrolls sideways. It covers
-           the code that scrolls under it, and it repeats the bar of a marked
-           line, which is set here because only this variant gives the line a
-           gutter. */
+        /* The sticky gutter covers horizontally scrolling code. Repeat the
+           marked line's bar here because only this variant creates a gutter. */
         position: sticky;
         inset-inline-start: 0;
         z-index: 1;
@@ -368,10 +338,9 @@
   --code-block-bar: calc(3px + var(--contrast,0) * 0.01px);
 
   @variant after {
-    /* Dotted edges in the brand color mark the top and the bottom of each run
-       of marked lines. They are adaptive, so they show only when contrast
-       increases. A see-through layer resolves their color without painting
-       over the code, and they go over the gutter of sticky line numbers too. */
+    /* At increased contrast, outline each run of marked lines above the sticky
+       gutter too. A transparent layer resolves the adaptive brand color without
+       covering the code. */
     @apply ak-layer-transparent ak-edge-brand ak-edge-0 border-dotted;
     pointer-events: none;
     position: absolute;

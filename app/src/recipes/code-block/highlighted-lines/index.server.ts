@@ -17,9 +17,8 @@ export function Disclosure({ title, children }) {
 export function load() {
   return {
     code: highlight(source, "tsx", {
-      // Line 4 is marked. A string marks each occurrence of its text, such as
-      // both section tags. The tuple marks only the second and the fourth
-      // "open". The arrow function is one mark that spans several tokens.
+      // A string marks every match. A tuple selects occurrences, here the
+      // second and fourth "open". A single mark can span multiple tokens.
       lines: [4],
       words: ["section", ["open", 1, 3], "() => setOpen(!open)"],
     }),

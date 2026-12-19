@@ -92,9 +92,8 @@ interface ActivityListProps {
 
 function ActivityList({ activities, className }: ActivityListProps) {
   return (
-    // A box marker paints no chip, so each avatar fills the marker box. The box
-    // spans the first two lines of each row, such as the name and the time. A
-    // nested list doesn't inherit these props, so the replies set them too.
+    // Use a two-line box marker so avatars fill the slot without a chip. Repeat
+    // the props for replies because nested lists don't inherit them.
     <List
       $marker="box"
       $markerSpan={2}

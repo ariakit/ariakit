@@ -80,9 +80,8 @@ export default function Example() {
   const [step, setStep] = useState(0);
   const [answers, setAnswers] = useState<Record<string, Answer>>({});
   const [done, setDone] = useState(false);
-  // Back and Next replace the question under the focused button, so focus moves
-  // into the new question. A button press caused it, so it is not a change on
-  // input.
+  // Focus the question when a button brings it into view. Selecting an answer
+  // mustn't advance the form.
   const [moveFocus, setMoveFocus] = useState(false);
   const question = questions[step];
   if (!question) return null;
@@ -171,9 +170,9 @@ export default function Example() {
                 >
                   <RadioCardCheck />
                   <RadioCardContent>
-                    {/* The badge shares a row with the label, so the
-                        description takes the full width of the card. In a
-                        narrow chat, the badge wraps below the label. */}
+                    {/* The badge shares the label row to leave the full width
+                        for the description. It wraps below the label in narrow
+                        layouts. */}
                     <RadioCardLabelRow>
                       <RadioCardLabel>{option.label}</RadioCardLabel>
                       {option.recommended && (

@@ -59,9 +59,7 @@ const TocCurrentContext = React.createContext<string | null>(null);
 const TocItemContext = React.createContext(false);
 // The guide of the links that don't set their own.
 const TocGuideContext = React.createContext<TocLinkProps["guide"]>(undefined);
-// Whether the table of contents, a list around the links, or a custom list of
-// the table of contents can set a marker. Without one, CSS hides every marker,
-// so the links render none.
+// Skip markers only when no list, including a custom list, can show them.
 const TocMarkersContext = React.createContext(false);
 
 interface TocSection {
@@ -71,7 +69,6 @@ interface TocSection {
   base: number;
   // The base line, slid down near the end of the page.
   line: number;
-  // Whether the URL hash points to the heading.
   hashed: boolean;
 }
 
@@ -81,7 +78,6 @@ interface TocSpyState {
   last: number;
 }
 
-// Returns the element that a link's hash points to, if any.
 function getTarget(doc: Document, href?: string) {
   if (!href) return null;
   const index = href.indexOf("#");
@@ -146,9 +142,8 @@ function getScrollContainer(element: Element) {
   return null;
 }
 
-// Resolves a computed scroll padding, which keeps percentages as written, so
-// they resolve against the height of the scroll container here. A length is in
-// the CSS pixels of its element, which the zoom converts.
+// Computed scroll padding preserves percentages. Resolve them against the
+// container height and scale CSS lengths by the element's zoom.
 function getScrollPadding(value: string, height: number, zoom = 1) {
   if (value.endsWith("%")) {
     return (Number.parseFloat(value) / 100) * height;
@@ -197,8 +192,8 @@ function getSections({
     seen.add(target);
     if (!isTargetVisible(target)) return null;
     const top = (target.getBoundingClientRect().top - viewTop) / zoom;
-    // The scroll margin is in the CSS pixels of the heading, which can zoom
-    // more than the scroll container, such as in a zoomed page.
+    // Use the heading's own zoom for scroll margin. It can differ from the
+    // container's.
     const targetZoom = (target.currentCSSZoom || 1) / zoom;
     const { scrollMarginTop } = win.getComputedStyle(target);
     const margin = Number.parseFloat(scrollMarginTop) || 0;
@@ -219,8 +214,6 @@ function getSections({
   return { sections, contentEnd, height };
 }
 
-// The sections of the links, measured relative to the top of the scroll
-// container.
 interface TocSectionsResult {
   sections: (TocSection | null)[];
   contentEnd: number;
@@ -233,10 +226,9 @@ function getSpyState({ sections, contentEnd, height }: TocSectionsResult) {
   for (let i = 0; i < sections.length; i++) {
     const section = sections[i];
     if (!section) continue;
-    // The current item is the last heading above its activation line, with one
-    // pixel of tolerance for subpixel scroll positions. Headings side by side,
-    // such as titles of cards in a grid row, pass the line together. The first
-    // one stays current, unless a link scrolled to another one.
+    // Use the last heading past its activation line, allowing 1px for
+    // fractional scrolling. For a shared row, prefer the hash target, then the
+    // first heading.
     if (!passed && section.top <= section.line + 1) {
       const current = sections[state.current];
       const sameRow = current && Math.abs(section.top - current.top) <= 1;
@@ -246,9 +238,8 @@ function getSpyState({ sections, contentEnd, height }: TocSectionsResult) {
     } else {
       passed = true;
     }
-    // A section runs to the next heading in the list, skipping the headings
-    // beside it in the same row. Any part of it between the base line and the
-    // bottom makes it visible.
+    // A section ends at the next distinct row. Any overlap between the base
+    // line and the bottom counts as visible.
     let bottom = contentEnd;
     for (let j = i + 1; j < sections.length; j++) {
       const next = sections[j];
@@ -290,8 +281,7 @@ function getOwnScrollBox(element: HTMLElement, headings: Element | null) {
   return null;
 }
 
-// Returns the index of the nearest section before or after the one at the
-// index, skipping the sections beside it in the same row, or -1.
+// Find the next distinct row in either direction, or -1 at the boundary.
 function getAdjacentSection(
   sections: (TocSection | null)[],
   index: number,
@@ -308,9 +298,7 @@ function getAdjacentSection(
   return -1;
 }
 
-// Returns the index of the last section in the direction of the step that sits
-// in the same row as the one at the index, such as the first heading of a row
-// of cards going back.
+// Find the last heading in this row along the direction of travel.
 function getRowEdge(
   sections: (TocSection | null)[],
   index: number,
@@ -328,9 +316,8 @@ function getRowEdge(
   return edge;
 }
 
-// Returns the index of the section that is current in the row of the one at the
-// index, as `getSpyState` picks it: the heading that the URL hash points to, or
-// else the first heading of the row.
+// Match getSpyState by preferring the hash target, then the row's first
+// heading.
 function getRowCurrent(sections: (TocSection | null)[], index: number) {
   const first = getRowEdge(sections, index, -1);
   const last = getRowEdge(sections, index, 1);
@@ -361,11 +348,9 @@ interface KeepInViewParams {
   bottom: number;
 }
 
-// Scrolls only the box of a long list so the rows from the top to the bottom
-// stay in view. When they don't fit, the current link wins. Scrolling the link
-// into view could also scroll the page and cancel its smooth scrolling. The
-// scroll padding of the box, such as room for a sticky label, widens the space
-// kept around the rows.
+// Scroll only the list box. scrollIntoView could interrupt smooth page
+// scrolling. Respect scroll padding for sticky labels and prioritize the
+// current link if the rows don't fit.
 function keepInView({ box, link, top, bottom }: KeepInViewParams) {
   if (!isVisible(link)) return;
   const win = getWindow(box);
@@ -400,10 +385,8 @@ function keepInView({ box, link, top, bottom }: KeepInViewParams) {
   delta = Math.max(delta, linkBottom - height + marginBottom);
   delta = Math.min(delta, linkTop - marginTop);
   if (!delta) return;
-  // The box follows the headings on every frame, which already moves it
-  // smoothly. A smooth scroll would run ahead of the main thread while the page
-  // scrolls fast, and restarting it from the older scroll position of the main
-  // thread would jump the rows back.
+  // Follow the page frame by frame. Smooth scrolling can outrun the main thread
+  // and jump back when restarted from its stale position.
   box.scrollTo({ top: box.scrollTop + delta, behavior: "instant" });
 }
 
@@ -425,9 +408,8 @@ interface UseTocSpyParams {
   onCurrentChange?: (href: string | null) => void;
 }
 
-// Keeps the current link in React state and gives the links of the sections on
-// screen to the bar range, which keeps them in inline styles, so scrolling
-// re-renders only when the current link changes.
+// Keep only the current link in React state. Update the visible range with
+// inline styles so scrolling within a section doesn't rerender links.
 function useTocSpy({ rootRef, barRange, onCurrentChange }: UseTocSpyParams) {
   const [currentId, setCurrentId] = React.useState<string | null>(null);
   // Links that register again restart the effect, which must not report the
@@ -465,8 +447,6 @@ function useTocSpy({ rootRef, barRange, onCurrentChange }: UseTocSpyParams) {
     let headings: Element | null = null;
     let frame = 0;
 
-    // Finds the scroll container of the first heading again and tells whether
-    // it changed.
     const updateContainer = () => {
       const previous = container;
       headings = null;
@@ -494,9 +474,8 @@ function useTocSpy({ rootRef, barRange, onCurrentChange }: UseTocSpyParams) {
       return entries[index]?.link.current?.getBoundingClientRect();
     };
 
-    // Keeps the rows of the sections on screen in view in a list that scrolls
-    // by itself. Before the first section, the list shows its start, as at the
-    // first link, which also brings the label above it into view.
+    // Scroll the list independently. Before the first section, show the top of
+    // the list including its label.
     const keepRangeInView = (spy: TocSpyState, result: TocSectionsResult) => {
       // Without headings, no box is known to leave the page alone.
       if (!headings) return;
@@ -511,10 +490,8 @@ function useTocSpy({ rootRef, barRange, onCurrentChange }: UseTocSpyParams) {
       const linkRect = link.getBoundingClientRect();
       const label = index === 0 ? root.firstElementChild : null;
       const labelTop = label?.getBoundingClientRect().top ?? linkRect.top;
-      // The rows start at the previous row, or the label, and slide to the
-      // current row until the next section becomes current. So the rows move
-      // with the page instead of a row at a time, and they still start at the
-      // previous row when the current one changes.
+      // Slide the start from the previous row or label to the current row over
+      // the section, so crossing a heading doesn't jump a whole row.
       let top = Math.min(labelTop, linkRect.top);
       const current = sections[spy.current];
       if (current) {
@@ -524,9 +501,8 @@ function useTocSpy({ rootRef, barRange, onCurrentChange }: UseTocSpyParams) {
         const previous = getRowCurrent(sections, previousIndex);
         const next = sections[getAdjacentSection(sections, spy.current, 1)];
         const from = getRowRect(previous)?.top ?? top;
-        // The rows reach the current row when the next heading passes its own
-        // activation line, with the 1px tolerance of `getSpyState`. A different
-        // scroll margin can move that line away from the line of this heading.
+        // Match getSpyState's 1px tolerance at the next heading's own
+        // activation line, which can differ due to scroll margins.
         const travel = current.line + 1 - current.top;
         const remaining = next
           ? next.top - next.line - 1
@@ -605,9 +581,8 @@ function useTocSpy({ rootRef, barRange, onCurrentChange }: UseTocSpyParams) {
       scheduleUpdate();
     };
 
-    // Content that loads or wraps moves the headings without a scroll. It can
-    // also make an element around them overflow, which turns that element into
-    // their scroll container.
+    // Loading or wrapping can move headings without scrolling or make a
+    // different ancestor overflow and become the scroll container.
     const contentObserver = new win.ResizeObserver(() => {
       if (updateContainer()) {
         refresh();
@@ -639,11 +614,9 @@ function useTocSpy({ rootRef, barRange, onCurrentChange }: UseTocSpyParams) {
       }
     };
 
-    // A hidden table of contents or hidden headings, such as in a closed
-    // dialog, have no scroll container until they show, which resizes them. The
-    // state applies again, so a table of contents that shows also brings its
-    // rows into view. The bar range measures its pieces again by itself, before
-    // this runs.
+    // Hidden headings or lists have no scroll container until they appear.
+    // Reapply state on resize to bring the rows into view. The bar range
+    // remeasures itself first.
     const refresh = () => {
       updateContainer();
       state = null;
@@ -669,10 +642,8 @@ function useTocSpy({ rootRef, barRange, onCurrentChange }: UseTocSpyParams) {
       observer.observe(list);
     }
 
-    // A popover or dialog can scale the table of contents and its headings
-    // while it opens, and a transform doesn't resize them, so the sections are
-    // measured again when an animation around the root ends. The bar range
-    // measures its pieces again in the same way.
+    // Opening dialogs and popovers can transform headings without resizing
+    // them. Remeasure after ancestor animations, as the bar range does.
     const onAnimationEnd = (event: Event) => {
       const { target } = event;
       if (target === root) return;
@@ -713,10 +684,9 @@ function useTocSpy({ rootRef, barRange, onCurrentChange }: UseTocSpyParams) {
 export interface TocProps
   extends
     ak.RoleProps<"nav">,
-    // `ordered` sets `$ordered`. The guide of a table of contents bends into
-    // every nested list, its rows hold one line of content, `$gap` always sets
-    // the space between them, and each marker stays on the first line of its
-    // link. The sections on screen set the range of the bar.
+    // Map ordered to $ordered. Bend the guide at each level, space single-line
+    // rows by $gap and align markers to the first line. Visible sections set
+    // the bar range.
     Omit<
       VariantProps<typeof toc>,
       "$ordered" | "$branch" | "$itemGap" | "$baseGap" | "$markerSpan"
@@ -825,10 +795,8 @@ export function Toc({
     navigation: isLandmark,
   });
   const tocProps = { ...variantProps, $ordered: !!ordered };
-  // A list that the table of contents doesn't render, such as a list element of
-  // another component, or a root list in the children with `list={false}`, can
-  // set a marker that the table of contents can't read. So its links keep their
-  // markers, and CSS decides whether they show.
+  // Custom lists can set markers outside this context, even with list={false}.
+  // Render the markers and let CSS decide visibility.
   const customList =
     list === false || (React.isValidElement(list) && list.type !== TocList);
   const markers = customList || toc.getVariants(tocProps).$marker !== "none";
@@ -1027,10 +995,8 @@ export function TocLink({ item, guide, ...props }: TocLinkProps) {
   const ref = useMergeRefs(linkRef, rest.ref);
   const { href } = rest;
 
-  // The bar range measures the pieces, and the spy finds the heading. Both take
-  // the same id, so the spy can name the links that the bar covers. The bar
-  // range observes the marker of each link when the link registers, so a link
-  // registers again when its marker comes or goes.
+  // Share an id so the spy can map headings to bar pieces. Registration starts
+  // observing the marker, so register again when it appears or disappears.
   useSafeLayoutEffect(() => {
     if (!barRange) return;
     return barRange.register(id, {
@@ -1045,11 +1011,9 @@ export function TocLink({ item, guide, ...props }: TocLinkProps) {
     return registry.register(id, { href, link: linkRef });
   }, [registry, id, href]);
 
-  // The pieces come last, so slot styles that look at earlier siblings work as
-  // in a nav link. A change of the current link renders every link again, and
-  // the pieces don't depend on it, so they keep the same elements, which React
-  // skips. A hidden marker still costs a style calculation each time the styles
-  // of the page change, so a link renders none where no list sets a marker.
+  // Append pieces to preserve slot sibling selectors. Reuse them across
+  // current-link changes so React can skip them. Omit unused markers to avoid
+  // restyling hidden elements.
   const pieces = React.useMemo(
     () => (
       <>

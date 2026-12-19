@@ -1,6 +1,5 @@
-/* The CSS of the carousel style recipe in carousel.ts. Import this file in the
-   CSS file that imports Tailwind CSS, after ui.css and the CSS files of the
-   style recipes that carousel.ts imports:
+/* For the style recipe in carousel.ts, import these files in order after
+   Tailwind CSS.
 
    @import "./ui.css";
    @import "./active.css";
@@ -215,10 +214,8 @@
     animation-range:
       0 4px,
       2px calc(2px + var(--carousel-button-size));
-    /* A viewport with nothing to scroll has an inactive scroll timeline, where
-       browsers can keep the last progress of the animations, so a button
-       could stay over the content. The button then takes its resting
-       visibility. */
+    /* Reset visibility when the timeline becomes inactive. Otherwise a button
+       can stay over content that no longer scrolls. */
     [data-carousel-fits] > * > & {
       animation-name: none;
     }
@@ -228,13 +225,10 @@
     visibility: visible;
     animation-name: none;
   }
-  /* A hovered button at its end takes its resting visibility after a pause,
-     as long as the default double-click interval on Windows. Each press
-     restarts the pause, and a focused button stays. Buttons that show on
-     every device rest visible, so they stay. A change in visibility alone
-     doesn't update the cursor and the hover state until the pointer moves, so
-     the minimum width changes at the same time. That changes the layout but
-     not the size of the button. */
+  /* After each press, wait the default Windows double-click interval before
+     hiding a hovered end button. Focused and always-visible buttons stay. Vary
+     min-width without resizing to refresh hover and cursor even under a
+     stationary pointer. */
   &:hover:is(:disabled, [aria-disabled="true"]):not(:active, :focus) {
     visibility: var(--carousel-button-visibility, visible);
     min-width: 1px;
@@ -291,19 +285,14 @@
   /* The space that a visible button takes at each end. It stays zero until
      $buttons sets it. */
   --carousel-button-space: 0px;
-  /* The border width of the root, which a frame that covers the root can
-     reach over. A ring lies outside the root, where a frame that reached it
-     would add to the scrollable overflow of a scrolling ancestor. */
+  /* Extend covers only across the border. Reaching an outside ring could add
+     scrollable overflow to an ancestor. */
   --carousel-border: var(--ak-frame-border);
 
   &:has(> .ui-carousel-frame) {
-    /* A row of controls, such as a segmented group, fits its buttons to the
-       line and the block padding of its controls, so the buttons keep the same
-       space from the edge of the row on every side. A border on the controls,
-       which segments draw on a dark surface, adds 1px above and below. The size
-       follows the text of the row, so controls with a text size of their own
-       need the row to take it too. Whole and even pixels keep the icons on the
-       pixel grid. */
+    /* Match the row's font size to its controls. Use their line height and
+       padding for equal insets, including 1px per border on dark surfaces.
+       Round to even pixels to keep icons on the pixel grid. */
     --carousel-button-padding: round(var(--spacing), 1px);
     --carousel-button-size: round(calc(1lh + 1em - 2 * var(--carousel-button-padding)), 2px);
   }
@@ -313,9 +302,8 @@
        extender, such as a tab strip, stack its parts with the elements around
        it instead. */
     isolation: isolate;
-    /* The space between each button and the end of the row, and the same
-       space on the other side of the button, where it also takes the pointer.
-       Zero specificity lets an extender, such as a tab strip, set its own. */
+    /* Leave equal space on both sides and include it in the hit area. Zero
+       specificity lets a tab strip override it. */
     --carousel-button-padding: round(--spacing(2), 1px);
   }
 
@@ -353,9 +341,8 @@
   }
 }
 
-/* A viewport without a fade. The buttons cover the content, and the content
-   keeps its place under them. With snapping, a button space would also move
-   the snap points, so the viewport drops it. */
+/* Without fades, let buttons overlap content. Reserving space would shift snap
+   points. */
 @utility ui-carousel-no-fade {
   --carousel-fade-size: 0px;
   --carousel-button-space: 0px;
@@ -404,10 +391,9 @@
      its bleed. */
   padding-block: 0;
   margin-block: calc(var(--carousel-overhang, 0px) * -1);
-  /* The hit area of the button reaches far above and below it, and the area
-     cuts it at its own edges. A size container could size it instead, but
-     container queries in nested grids can stop Chromium for seconds on each
-     layout. */
+  /* Extend the hit area vertically and clip it to the wrapper. Sizing it
+     with container queries in nested grids can stall Chromium layouts for
+     seconds. */
   overflow-y: clip;
   /* The area paints nothing, and its radius only keeps the button concentric.
      Firefox would clip the hit area to its rounded corners. */
@@ -477,9 +463,8 @@
   justify-content: center;
 
   @variant before {
-    /* The dot has the size of the selected dot, and the other dots scale down
-       to 8px. A transform grows the dot smoothly from its center, and the
-       selected dot shows at its own size. */
+    /* Size dots for the selected state and scale the others down to 8px so they
+       grow smoothly from the center. */
     @apply size-3 transition-[scale,opacity];
     scale: calc(2 / 3);
     border-radius: calc(var(--radius) * infinity);

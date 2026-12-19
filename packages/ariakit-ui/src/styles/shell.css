@@ -4,27 +4,23 @@
    @import "./ui.css";
    @import "./shell.css"; */
 
-/* A flag that a shell main header sets from its own :has() check, for its
-   children to read with a style query. See the tabs flags in tabs.css. Without
-   inheritance, a change of the flag restyles only the children that read it,
-   not the rest of the subtree. */
+/* Query the header's :has() result from children. Disabling inheritance limits
+   restyles to children that read it. */
 @property --shell-main-header-bars {
   syntax: "<integer>";
   inherits: false;
   initial-value: 0;
 }
 
-/* A flag that a Prose sets when it lays out its bands on the columns of a
-   content grid, for its children to read with a style query, like the flag of
-   a main header. */
+/* Prose children query this flag when bands use shell columns. */
 @property --shell-prose-bands {
   syntax: "<integer>";
   inherits: false;
   initial-value: 0;
 }
 
-/* How far a sidebar with $reveal="zoom" is open, from 0 to 1. Its column
-   animates the value, and its panel takes its opacity and its scale from it. */
+/* For $reveal="zoom", the column animates from 0 to 1 to drive panel opacity
+   and scale. */
 @property --shell-reveal {
   syntax: "<number>";
   inherits: true;
@@ -72,11 +68,9 @@
   initial-value: 4px;
 }
 
-/* The height of a default control and the default space of a bar round to
-   whole pixels. Bar heights add them up, so they resolve here too: Chrome can
-   round a half pixel differently under browser zoom when no registered
-   property resolves it first, and a bar would drift from its own padding. The
-   bar heights don't include the facing edge of the bar. */
+/* Register control height and bar spacing before adding them. Under zoom Chrome
+   can otherwise round half pixels differently and misalign bars with their
+   padding. Bar heights exclude the facing edge. */
 @property --shell-control-height {
   syntax: "<length>";
   inherits: true;
@@ -125,8 +119,8 @@
   initial-value: 0px;
 }
 
-/* The body's end reads the animated sidebar lengths, so it doesn't inherit:
-   each step of a fold restyles the body, not the content inside it. */
+/* Keep animated end padding local to the body so folds don't restyle its
+   contents. */
 @property --shell-main-pbe {
   syntax: "<length-percentage>";
   inherits: false;
@@ -139,9 +133,8 @@
   initial-value: 672px;
 }
 
-/* A shell's `$maxWidth` resolves at that shell, so its main, its bars, and the
-   shell inside it read one length. Alternating channels carry it to the shell
-   inside without a same-element custom-property cycle. */
+/* Resolve $maxWidth once for main, bars and nested shells. Alternate properties
+   across levels to avoid a cycle on the same element. */
 @property --shell-max-width {
   syntax: "<length>";
   inherits: true;
@@ -194,10 +187,9 @@
   initial-value: 0px;
 }
 
-/* Each main publishes the width that each sidebar of its shell takes when it
-   opens, for a shell inside it with `$center="outer"`. The values follow
-   `$width`, not a toggle or `$show`, so neither a toggle nor a resize past a
-   breakpoint restyles main. */
+/* For $center="outer", pass each sidebar's open width through main. Use $width
+   independently of visibility so toggles and $show crossings don't restyle
+   main. */
 @property --shell-outer-start-1-width {
   syntax: "<length>";
   inherits: true;
@@ -222,12 +214,10 @@
   initial-value: 0px;
 }
 
-/* A main that holds a shell or a body with `$center="outer"` publishes whether
-   each sidebar of its shell is open and shows, for their style queries. Only
-   these names are in the queries: WebKit restyles every element inside an
-   element where the value of a name in any style query changes, so a query
-   on the open values that every shell sets would restyle the whole shell on
-   each toggle, also on pages without such a shell.
+/* Use these flags only on a main containing a shell or body with
+   $center="outer". WebKit restyles all descendants when a queried property
+   changes. Querying the common open flags would restyle every toggled shell,
+   even without outer centering.
    https://github.com/WebKit/WebKit/blob/3c5ae449825e18dafbb23316dcbea13e19e6cb2b/Source/WebCore/style/StyleTreeResolver.cpp#L316-L328 */
 @property --shell-main-start-1-open {
   syntax: "<number>";
@@ -253,10 +243,9 @@
   initial-value: 0;
 }
 
-/* A shell with `$center="outer"` reads whether each sidebar of the outer shell
-   is open and shows at the size of that shell. These flags don't inherit, so a
-   toggle or a resize past a breakpoint restyles the shell with
-   `$center="outer"`, not the content inside it. */
+/* For $center="outer", track which outer sidebars are open and visible. Keep
+   these flags local so toggles and breakpoint changes don't restyle
+   descendants. */
 @property --shell-outer-start-1-open {
   syntax: "<number>";
   inherits: false;
@@ -281,9 +270,8 @@
   initial-value: 0;
 }
 
-/* The space of the open sidebars of the outer shell, which a shell with
-   `$center="outer"` passes to its parts. As lengths, they change only when the
-   space does, not when a value that they're computed from does. */
+/* Pass outer sidebar space to parts as computed lengths so only a change in
+   occupied space propagates. */
 @property --shell-outer-start {
   syntax: "<length>";
   inherits: true;
@@ -296,44 +284,35 @@
   initial-value: 0px;
 }
 
-/* A shell directly inside a shell reads the largest container size that the
-   outer shell reaches, like a part does, to measure itself and, with
-   `$center="outer"`, to center its content. It reads the size on the same
-   element, so the size doesn't inherit. */
+/* A direct child shell uses the outer breakpoint locally for sizing and
+   $center="outer". */
 @property --shell-parent-breakpoint {
   syntax: "<integer>";
   inherits: false;
   initial-value: 0;
 }
 
-/* A shell directly inside a shell isn't a size container. While a sidebar of
-   the outer shell folds, its width changes on each frame, and WebKit restyles
-   every element in a size container whose size changes. It measures the outer
-   shell instead and leaves out the outer sidebars that are open, so its size
-   changes once for each toggle, not on each frame. */
+/* A direct child shell subtracts open, visible sidebars from the outer width
+   once per toggle. Making it a size container would cause WebKit to restyle
+   every descendant on each frame of the fold. */
 @property --shell-nest-width {
   syntax: "<length>";
   inherits: true;
   initial-value: 0px;
 }
 
-/* The largest container size that a shell directly inside a shell reaches.
-   Its parts read it, and they and its content grids can read its width. Both
-   stop below them, like the other shell state. */
+/* Directly nested shells share their breakpoint with parts and their width with
+   parts and content grids. Stop both below those consumers. */
 @property --shell-nest-breakpoint {
   syntax: "<integer>";
   inherits: true;
   initial-value: 0;
 }
 
-/* Whether a bar reaches each container size, for the ui-shell-* variants. A
-   change of a value that a style query names restyles every element in the
-   element where it changes in WebKit, and each element in it that uses a
-   style query in Chrome. So each bar has its own values, and each size has
-   its own, and a crossing restyles only the bars where a size that a page
-   uses changes. The main of a shell directly inside
-   a shell sets the sizes that the `$show` of its headers names, for the same
-   reason. */
+/* Keep separate ui-shell-* flags per bar and breakpoint. Changes to queried
+   properties restyle all descendants in WebKit and all style query users inside
+   the bar in Chrome. For the same reason a directly nested shell's main
+   publishes only breakpoints used by its headers' $show. */
 @property --shell-at-md {
   syntax: "<integer>";
   inherits: false;
@@ -388,19 +367,17 @@
   initial-value: 0;
 }
 
-/* The fit of the slot of a sidebar, on its column, where its panel reads it
-   with a style query in a shell directly inside a shell. */
+/* Panels in directly nested shells query whether their sidebar fits. */
 @property --shell-sidebar-fit {
   syntax: "<integer>";
   inherits: false;
   initial-value: 1;
 }
 
-/* The size variants of a shell, for the content of its header and footer:
-   `ui-shell-3xl:` from the 3xl container size on, `ui-shell-max-3xl:` below
-   it. They read the nearest bar, which reads the largest size that its shell
-   reaches, so they also work in a shell directly inside a shell, which isn't a
-   size container. Other parts read --shell-breakpoint in math instead. */
+/* Header and footer variants query the nearest bar for the shell's size, even
+   in directly nested shells without a size container. For example,
+   `ui-shell-3xl:` applies from 3xl up and `ui-shell-max-3xl:` below it. Other
+   parts use --shell-breakpoint in calculations. */
 @custom-variant ui-shell-md {
   @container shell-bar style(--shell-at-md: 1) {
     @slot;
@@ -523,9 +500,8 @@
   initial-value: 0px;
 }
 
-/* Content grids read these values from the animated lengths on the same
-   element. Disable inheritance so an animation frame does not restyle the
-   content inside them. */
+/* Resolve lengths on each grid without inheritance to avoid restyling
+   descendants on every animation frame. */
 @property --shell-start-total {
   syntax: "<length>";
   inherits: false;
@@ -766,12 +742,10 @@
   --shell-end-1-from-body: 0;
   --shell-end-2-from-main: 0;
   --shell-end-2-from-body: 0;
-  /* A part shows while the largest container size that the shell reaches is
-     at least its show-from and below its show-below. Each size is its rem
-     width in the default theme, such as 48 for 3xl, and 1000 is above every
-     size. A theme that changes a container size doesn't change these numbers.
-     The shell reads the show range of a main header only for its sticky
-     offset, so only a sticky main header sets it. */
+  /* Show parts from show-from inclusive to show-below exclusive. Breakpoints
+     use default-theme rem widths as fixed identifiers even in custom themes,
+     e.g. 48 for 3xl. 1000 exceeds all sizes. Only sticky main headers publish a
+     range because the shell needs it for offsets. */
   --shell-main-header-show-from: 0;
   --shell-main-header-show-below: 1000;
   --shell-start-1-show-from: 0;
@@ -783,11 +757,9 @@
   --shell-end-2-show-from: 0;
   --shell-end-2-show-below: 1000;
 
-  /* Each sidebar toggle changes the open values, and each sidebar that the
-     HTML parser adds while the page streams in changes the others. Stop them
-     below the parts and content grids that read them, so neither restyles
-     the content. Explicit inheritance would skip the content too, but WebKit
-     doesn't update values derived from it. */
+  /* Stop sidebar state below parts and content grids to avoid restyling
+     descendants on toggles or as streamed HTML adds sidebars. WebKit misses
+     updates to values derived from explicit inheritance. */
   @variant ui-base {
     & > :where(:not(.ui-shell-slot-state, .ui-shell-center-outer)),
     & > :where(.ui-shell-slot-state) > :where(:not(.ui-shell-content-grid)),
@@ -869,10 +841,9 @@
     }
   }
 
-  /* A shell with `$center="outer"` directly inside this one gets the state
-     like a part does, under names that its own state doesn't replace. The
-     stop rule above lets that shell through. It computes the space of the
-     open sidebars to center its content. */
+  /* Pass sidebar state to direct child shells with $center="outer" under
+     separate names so their own state can't replace it. The reset above skips
+     these shells. */
   &:has(> .ui-shell-center-outer) {
     --shell-parent-start-1-open: var(--shell-start-1-open);
     --shell-parent-start-2-open: var(--shell-start-2-open);
@@ -892,12 +863,9 @@
     --shell-parent-end-2-show-below: var(--shell-end-2-show-below);
   }
 
-  /* A shell directly inside this one measures itself from the same state,
-     under other names: a shell directly inside a shell replaces the names
-     above for its own `$center="outer"` shell, and would measure itself less
-     its own sidebars. For the same reason, only a shell that isn't directly
-     inside a shell passes these on, and a third level measures the second
-     level. */
+  /* Reserve separate sizing properties for directly nested shells. Reusing the
+     centering names would subtract the child's own sidebars. Only the outer
+     shell sets these, so a third level measures the second. */
   &:not(.ui-shell > *):has(> .ui-shell) {
     --shell-host-start-1-open: var(--shell-start-1-open);
     --shell-host-start-2-open: var(--shell-start-2-open);
@@ -917,12 +885,10 @@
     --shell-host-end-2-show-below: var(--shell-end-2-show-below);
   }
 
-  /* Every :has() here styles the shell itself. With a :has() before a
-     combinator, Chromium would restyle the whole shell each time a
-     data-open attribute inside it changes. The panel decides whether a
-     sidebar is open. While HTML streams in, the parser can pause before the
-     panel, so the column's own data-open stands in until then.
-     https://github.com/ariakit/ariakit/issues/8147 */
+  /* Keep :has() on the shell itself. Following it with a combinator makes
+     Chromium restyle the whole shell on any data-open change. Use the column's
+     data-open only until the panel arrives in streamed HTML, then follow the
+     panel. */
   &:has(> .ui-shell-sidebar--side-start:not(.ui-shell-sidebar--side-start ~ *)[data-open]) {
     --shell-start-1-open: 1;
   }
@@ -1225,14 +1191,10 @@
   }
 }
 
-/* Centers the content of a shell on the outer shell: content grids and bars
-   add the space of its open sidebars to their own. Inside the main of the outer
-   shell, behind any wrappers, the shell asks the nearest main, a named
-   container, whether each sidebar is open and shows at the size of the outer
-   shell. A value that inherits through main would restyle all of main on each
-   toggle and on each resize past a breakpoint of `$show`. A style query
-   restyles the shell and, in Chrome, every element in that main that uses a
-   style query. In WebKit, it restyles all of that main. */
+/* Center bars and grids by including open, visible outer sidebars. Through
+   wrappers, query the nearest named main. Inheritance would restyle all of main
+   on toggles and $show crossings. Queries limit Chrome restyles to style query
+   users there, though WebKit still restyles all of main. */
 @utility ui-shell-center-outer {
   &:not(.ui-shell > *) {
     @container shell-main style(--shell-main-start-1-open: 1) {
@@ -1257,21 +1219,17 @@
       var(--shell-outer-end-2-width) * var(--shell-outer-end-2-open)
   );
 
-  /* In the main of the outer shell, the folds of this shell take the timing
-     of the outer shell, like a shell directly inside it does, so the content
-     moves with the outer sidebars. `$duration` on this shell still sets its
-     own. */
+  /* Match outer fold timing so content moves with the sidebars unless this
+     shell overrides $duration. */
   .ui-shell &:not(.ui-shell > *) {
     --shell-duration: inherit;
     --shell-motion: inherit;
     --shell-ease: inherit;
   }
 
-  /* Directly inside a shell, the outer shell passes its state on, and this
-     shell applies the `$show` of the outer sidebars like a part does, with
-     the size of the outer shell that every shell directly inside a shell
-     takes. Keep the sums in one value: a value per sidebar wouldn't stop at
-     the parts. */
+  /* Direct child shells evaluate the outer sidebar $show ranges at the outer
+     shell's breakpoint. Sum each side here because individual sidebar values
+     would propagate past the parts. */
   .ui-shell > & {
     --shell-outer-start: calc(
       var(--shell-parent-start-1-width, 0px) * var(--shell-parent-start-1-open, 0) *
@@ -1332,9 +1290,8 @@
   }
 }
 
-/* The sidebar lengths of a bar: the same lengths that a content grid reads.
-   Every bar resolves them so an area that renders later doesn't animate them
-   from zero. They don't inherit, so a toggle doesn't restyle what the bar holds. */
+/* Resolve sidebar space on every bar so late-rendered areas don't animate from
+   zero. Keep it local so toggles don't restyle descendants. */
 @utility ui-shell-bar-spaces {
   --shell-start-1-space: calc(
     var(--shell-start-1-width) * var(--shell-start-1-open) *
@@ -1354,8 +1311,8 @@
   --shell-outer-end-space: var(--shell-outer-end, 0px);
 }
 
-/* What a bar with a content area adds: it animates its sidebar lengths, like a
-   content grid, and sets its own gutter, because main's gutter doesn't reach it. */
+/* Match content grid animations and supply a local gutter beyond main's
+   reach. */
 @utility ui-shell-bar-fold {
   transition-property:
     --shell-start-1-space, --shell-start-2-space, --shell-end-1-space,
@@ -1385,12 +1342,10 @@
   --shell-popout: 1rem;
   --shell-feature: 3.5rem;
   --shell-gutter: round(calc(var(--shell-header-step) * 3), 1px);
-  /* In a shell inside a shell with `$maxWidth`, the page space puts main and
-     the parts inside the box. The edge is the smallest space for the content
-     past the page space, and the safe area counts from the screen edge. A
-     percentage resolves against the shell in the padding but against the
-     content box in the tracks, and only the edge doesn't cancel it, so the
-     edge reads the page space as a length. */
+  /* Align bar content with the nested $maxWidth box while measuring safe area
+     from the screen edge. Percentages use the shell for padding but the content
+     box for tracks. They cancel except at the edge, so use a resolved length
+     there. */
   --shell-bar-start-space: calc(
     var(--shell-start-total) + var(--shell-page-space)
   );
@@ -1421,12 +1376,10 @@
   );
 }
 
-/* Three tracks that aim the middle one at a column of main, for a part with
-   content areas. A part can't read main's named lines from outside its grid, so
-   this repeats how `centered` in shell.ts shares free space. Keep them in sync.
-   A side track grows to its target and past it only for a wider side part, so
-   only the edge next to that part moves. These values must stay registered and
-   not inherit, or each frame of a fold restyles what the part holds. */
+/* Bars can't read main's named lines. Keep free-space calculations in sync with
+   ui-shell-content-grid so the middle track aligns with main. Only an oversized
+   side part pushes its adjacent edge inward. Use registered, non-inheriting
+   lengths to avoid restyling descendants on every fold frame. */
 @utility ui-shell-bar-tracks {
   --shell-bar-width: calc(
     100% + var(--shell-bar-padding-start) + var(--shell-bar-padding-end) -
@@ -1564,12 +1517,10 @@
       (1 - var(--shell-end-2-from-body))
   );
 
-  /* A query cannot style its container, so each part reads the largest
-     container size that its shell reaches, as the rem width of that size in
-     the default theme. A theme that changes a container size doesn't change
-     the number. To add a size for `$show` or the ui-shell-* variants, add its
-     rule here in size order. Also add it to the size of a shell directly
-     inside a shell, to --shell-at-*, and to the rules of its `$show` values. */
+  /* Container queries can't style the shell itself. Each part reads the largest
+     matching breakpoint by its default-theme rem identifier, even in custom
+     themes. Add new sizes in order here and in nested shell sizing,
+     --shell-at-* flags and $show rules. */
   --shell-breakpoint: 0;
   @variant @md/shell {
     --shell-breakpoint: 28;
@@ -1599,16 +1550,14 @@
     --shell-breakpoint: 80;
   }
 
-  /* A shell directly inside a shell isn't a size container, so the queries
-     above measure the outer shell. Its parts take the size of their shell,
-     which leaves out the outer sidebars. */
+  /* Direct child shells aren't size containers. Override the outer breakpoint
+     with one that excludes the outer sidebars. */
   .ui-shell > .ui-shell > & {
     --shell-breakpoint: var(--shell-nest-breakpoint);
   }
 
-  /* Only the bars publish the sizes, for the variants in their content. In
-     WebKit, a value that a style query names restyles all of the part where
-     it changes, which for main would be most of the page. */
+  /* Publish variant sizes only on bars. A change on main would make WebKit
+     restyle most of the page. */
   &:where(.ui-shell-bar) {
     --shell-at-md: clamp(0, var(--shell-breakpoint) - 27, 1);
     --shell-at-lg: clamp(0, var(--shell-breakpoint) - 31, 1);
@@ -1627,8 +1576,7 @@
      WebKit. The main intro and body own the horizontal clip instead.
      https://bugs.webkit.org/show_bug.cgi?id=320439 */
   @apply ui-shell-state @container/shell;
-  /* The spacing of every part follows the text size of the shell, so parts
-     with different text sizes keep the same gutters. */
+  /* Resolve spacing in the shell's font to keep gutters aligned. */
   @apply ui-spacing-em;
   isolation: isolate;
   display: grid;
@@ -1637,9 +1585,8 @@
   /* The page tracks hold the box of a shell directly inside a shell with
      `$maxWidth`. They are zero otherwise. */
   grid-template-columns: [page-start] var(--shell-page-track) [shell-start start-1-start] auto [start-1-end start-2-start] auto [start-2-end main-start] minmax(0, 1fr) [main-end end-1-start] auto [end-1-end end-2-start] auto [end-2-end shell-end] var(--shell-page-track) [page-end];
-  /* The tracks resolve against this shell's width. The page space stays
-     unresolved until a bar reads it, so its percentages resolve at each bar
-     against the width of this shell, which the bars span. */
+  /* Resolve page tracks here but defer page spacing percentages until each
+     full-width bar reads them. */
   --shell-page-space: 0px;
   --shell-page-space-length: 0px;
   grid-template-rows: [shell-start header-start] auto [header-end main-start main-header-start] auto [main-header-end intro-start] auto [intro-end body-start] minmax(0, 1fr) [body-end footer-start] auto [footer-end shell-end];
@@ -1650,8 +1597,7 @@
   /* Without a main size, Prose is 1rem, so this is 42em of its text. */
   --shell-header-height: 0px;
   --shell-main-max-width: 42rem;
-  /* The bar heights don't include the facing edge of the bar. Each bar
-     publishes its edge width, and the offsets of sticky parts add it. */
+  /* Sticky offsets add the facing edge separately to each bar height. */
   --shell-header-border: 0px;
   --shell-footer-border: 0px;
   --shell-main-header-border: 0px;
@@ -1659,30 +1605,25 @@
   --shell-motion: 1;
   --shell-time: calc(var(--shell-duration) * var(--shell-motion));
   --shell-ease: cubic-bezier(0.2,0,0,1);
-  /* A default control is one line of the shell's text with two spacing steps
-     of padding above and below it, which round like frame padding. A bar is
-     that tall plus its space above and below, which is three steps by
-     default, plus its facing edge. */
+  /* Count one line plus two rounded padding steps per side for a control. Bars
+     add three steps per side by default, plus the facing edge. */
   --shell-control-height: calc(var(--shell-header-step) * 4 * var(--shell-leading) + 2 * round(var(--shell-header-step) * 2, 1px));
   --shell-bar-space: round(calc(var(--shell-header-step) * 3), 1px);
-  /* Each bar publishes its space as a number of steps, and the shell turns
-     it into a height here. The main header and the sidebar headers take the
-     space of the shell header unless they set their own. */
+  /* Convert bar spacing steps to heights here. Main and sidebar headers default
+     to the shell header's spacing. */
   --shell-header-space: 3;
   --shell-main-header-space: var(--shell-header-space);
   --shell-main-header-height: calc(var(--shell-control-height) + 2 * round(var(--shell-header-step) * var(--shell-main-header-space), 1px));
   --shell-main-head: 0px;
   --shell-head: 0px;
-  /* The page scrolls under the sticky bars, so content that fits in the
-     scroll area, such as a code block, stays below and above them. Main adds
-     its own sticky header. */
+  /* Keep content such as code blocks between sticky bars. Main also accounts
+     for its sticky header. */
   --scrollport-start: calc(var(--shell-top) + var(--shell-head));
   --scrollport-end: var(--shell-foot);
 
   &:has(> .ui-shell-footer--sticky) {
-    /* Only a sticky footer publishes its height, space, and edge on the shell.
-       The footer comes last, and a new inherited value on the shell restyles
-       every element that the browser already parsed inside it. */
+    /* Publish only sticky footer dimensions. The footer arrives last, so new
+       inherited values would restyle everything already parsed. */
     --shell-footer-height: calc(var(--shell-control-height) + 2 * round(var(--shell-header-step) * var(--shell-footer-space), 1px));
     --shell-foot: calc(var(--shell-footer-height) + var(--shell-footer-border));
   }
@@ -1696,22 +1637,19 @@
   }
 
   &:not(.ui-shell *) {
-    /* Each level copies its width to an alternating channel, so a shell reads
-       the width of the shell around it even when it sets its own. These
-       mutually exclusive selectors support three shell levels. */
+    /* Alternate width and sticky offset properties so each shell can read its
+       parent's values without cycles. These mutually exclusive rules cover
+       three levels. Add a rule with the opposite properties for each extra
+       level. */
     --shell-max-width-a: var(--shell-max-width);
-    /* Alternating registered lengths avoid same-element custom-property
-       cycles. These mutually exclusive selectors support three shell levels;
-       each further level needs another rule with the opposite channel. */
     --shell-top: 0px;
     --shell-below-a: calc(var(--shell-top) + var(--shell-head));
   }
 
   .ak-frame &:not(.ui-shell *) {
-    /* A page shell paints square corners, also with a `$rounded` radius that it
-       passes to the frames inside it, and fills the viewport or a size
-       container. Inside another frame, such as a dialog, a shell paints its
-       concentric radius and fills only a frame with a definite height. */
+    /* A page shell fills its viewport or size container and passes $rounded to
+       nested frames while staying square itself. Inside a frame, use concentric
+       corners and fill only a definite height. */
     border-radius: var(--ak-frame-radius) !important;
     min-height: min(100cqb, 100%);
   }
@@ -1754,12 +1692,9 @@
     --shell-ease: inherit;
     --shell-main-max-width: inherit;
 
-    /* This shell keeps its name for style queries but isn't a size container.
-       Its width follows the folds of the outer sidebars on each frame, and
-       WebKit restyles every element in a size container whose size changes.
-       It measures the outer shell, which a fold doesn't resize, and leaves
-       out the outer sidebars that are open and show: the width that it has
-       when the folds end. */
+    /* Keep the name for style queries. Measure the stable outer container minus
+       open, visible sidebars to get the final width without triggering WebKit
+       restyles on every fold frame. */
     container-type: normal;
     --shell-parent-breakpoint: 0;
     @variant @md/shell {
@@ -1806,9 +1741,8 @@
           clamp(0, var(--shell-host-end-2-show-below, 1000) - var(--shell-parent-breakpoint), 1)
         )
     );
-    /* sign() turns each size test into a number, like the container queries
-       of a part: the rem width of the size in the default theme from that
-       size on, 0 below it. */
+    /* Match container query identifiers. Each test produces the default rem
+       width at or above its threshold and zero below. */
     --shell-nest-breakpoint: max(
       0,
       28 * clamp(0, sign(var(--shell-nest-width) - var(--container-md)) + 1, 1),
@@ -1900,9 +1834,8 @@
   --shell-bar-inset: round(var(--shell-header-step) * var(--shell-header-space), 1px);
 
   & > * > .ui-carousel > .ui-nav.ui-nav--layout-horizontal {
-    /* Edge bars in a centered navigation row reach the bottom of the header
-       and cover its facing edge. The navigation measures the header without
-       the border of its carousel root, and reaches over both edges. */
+    /* Exclude carousel borders from the header height, then extend navigation
+       bars over the carousel and header edges. */
     --nav-block-size: calc(var(--shell-header-height) - 2 * var(--carousel-border,0px));
     --nav-edge-end: calc(var(--carousel-border,0px) + var(--shell-facing-border,0px));
   }
@@ -2003,9 +1936,8 @@
       }
 
       & > .ui-shell-main-band > .ui-shell-center.ui-shell-bar-part {
-        /* In a content area, the extra class outranks the row of its parts. The
-           area spans both rows of the header, so parts outside it stay on the
-           first row with its start and end parts. */
+        /* Override the parts' row with the extra class. Only the center moves
+           to row two so outside parts stay aligned with start and end. */
         grid-column: 1 / -1;
         grid-row-start: 2;
       }
@@ -2024,9 +1956,8 @@
   display: grid;
   grid-template-columns: 1fr auto 1fr;
   align-items: center;
-  /* In a shell inside a shell with `$maxWidth`, the bar spans the inner shell
-     and its parts start at its box. The safe area stays the smallest space
-     from the screen edge. */
+  /* Span the inner shell but inset parts to its $maxWidth box, respecting the
+     safe area at the screen edge. */
   padding-right: max(calc(var(--ak-frame-padding) + var(--shell-page-space)), env(safe-area-inset-right));
   padding-left: max(calc(var(--ak-frame-padding) + var(--shell-page-space)), env(safe-area-inset-left));
 
@@ -2053,10 +1984,9 @@
   }
 
   & > * > .ui-carousel > .ui-nav.ui-nav--layout-horizontal {
-    /* The navigation covers the root, so its block margins reach past the root
-       unless they go too. It reaches over the edges that `--nav-edge-start` and
-       `--nav-edge-end` set, with the same padding, so its scroll box doesn't
-       clip the edge bars that cover them. */
+    /* Clear block margins to keep the covering navigation inside its root.
+       Extend over both --nav-edge-* widths with matching padding so the
+       scroller doesn't clip edge bars. */
     align-items: center;
     margin-top: calc(-1 * var(--nav-edge-start, 0px)) !important;
     margin-bottom: calc(-1 * var(--nav-edge-end, 0px)) !important;
@@ -2108,20 +2038,16 @@
   }
 
   & > .ui-shell-start:has(> .ui-carousel > .ui-nav.ui-nav--layout-horizontal) {
-    /* A horizontal navigation region fills the bar's height, so edge bars in
-       its centered rows meet the bar's edge. It scrolls in a carousel root,
-       which takes its place in the bar. */
+    /* Stretch the carousel hosting horizontal navigation so centered rows can
+       extend their bars to the edges. */
     align-self: stretch;
   }
 
   .ui-shell--paged > &:has(~ .ui-shell) {
-    /* Next to a shell inside a shell with `$maxWidth`, a content area starts
-       the bar's padding inside that shell's box, like parts at the bar's edges
-       and in that shell's own bars. With the default space of the bar, that is
-       on the rows of its sidebars. It skips compensation, so an outer sidebar
-       doesn't move it off the box. The bar looks for that shell among its
-       siblings: a `:has()` on the outer shell would restyle the whole page on
-       each sidebar toggle in Chrome. */
+    /* Pad from the adjacent shell's $maxWidth box to align with its sidebar
+       rows at default spacing. Skip outer sidebar compensation to maintain
+       alignment. Look for siblings here because :has() on the outer shell makes
+       Chrome restyle the page on each toggle. */
     --shell-main-max-width: calc(var(--shell-max-width) - 2 * var(--ak-frame-padding));
     --shell-comp-start: 0px;
     --shell-comp-end: 0px;
@@ -2241,10 +2167,8 @@
   --shell-bar-inset: round(var(--shell-header-step) * var(--shell-footer-space), 1px);
 
   & > * > .ui-carousel > .ui-nav.ui-nav--layout-horizontal {
-    /* Let edge bars in a centered navigation row reach the inner edge.
-       The bottom safe area pads the footer, so it doesn't hold the row. The
-       navigation measures the footer without the border of its carousel root,
-       which it reaches over. */
+    /* Exclude the bottom safe area and carousel borders from available footer
+       height so navigation bars reach the inner edge. */
     --nav-block-size: calc(var(--shell-footer-height) - env(safe-area-inset-bottom) - 2 * var(--carousel-border,0px));
   }
 
@@ -2338,22 +2262,16 @@
 
 @utility ui-shell-sidebar {
   --shell-sidebar-head: 0px;
-  /* A closed panel takes its display from --shell-panel-display, which a
-     closed column changes to none after a delay of one fold, so the panel
-     stays in place while the column folds. Only a closed state sets the
-     delay, so an opening panel shows at once. The panel doesn't transition
-     its own display: Chrome makes an element inert while it transitions to
-     display: none, and the inert state inherits, so Chrome would restyle each
-     element in the panel when a sidebar closes.
+  /* Let the column delay display removal until the fold ends. Show the panel
+     immediately on opening. Transitioning display on the panel itself would
+     make Chrome mark it inert during closing and restyle every descendant
+     through inherited inertness.
      https://github.com/w3c/csswg-drafts/issues/8389 */
-  /* A close during an open reverses the width transition, which then ends
-     before the delay. Each closed state also hides the column, and its
-     visibility transitions with its width, so the panel leaves the tab order
-     when the fold ends. The visibility starts 0.01ms into an open, so an
-     opening panel is visible at once: it can take focus, and Chrome doesn't
-     restyle its content again in the next frame. min() gives it 0s when a
-     closed state sets the delay.
-     https://github.com/ariakit/ariakit/pull/8800#discussion_r4901941250 */
+  /* Reversing an opening shortens the fold. Transition visibility with width so
+     the panel leaves the tab order as the fold ends, even before the display
+     delay expires. A -0.01ms delay makes the opening panel immediately
+     focusable and avoids another Chrome restyle next frame. min() restores zero
+     visibility delay on close. */
   --shell-panel-display: flex;
   transition-property: width, visibility, --shell-panel-display;
   transition-duration: var(--shell-time), var(--shell-time), 0s;
@@ -2372,16 +2290,14 @@
   &.ui-shell-sidebar--side-end {
     /* Keep the panel's offset while its own column closes or collapses. */
     --shell-sidebar-head: calc(var(--shell-main-head) * (1 - var(--shell-end-1-from-main)));
-    /* The main header spans a closing column at once, so a column that starts
-       at main folds above it. An open column stays below the header's
-       popovers. */
+    /* A main-aligned column folds above the header because the header expands
+       immediately. Keep open columns below header popovers. */
     z-index: calc(2 + 2 * var(--shell-end-1-from-main) * var(--shell-header-free-1));
   }
 
   &:has(> .ui-shell-sidebar-panel:not([data-open])) {
-    /* Fold beside a closed panel. While HTML streams in, the parser can pause
-       before the panel, so the column's own data-open stands in until then.
-       https://github.com/ariakit/ariakit/issues/8147 */
+    /* Follow the panel's state once streamed HTML includes it. Until then use
+       the column's data-open below. */
     width: 0;
     visibility: hidden;
     --shell-panel-display: none;
@@ -2391,13 +2307,13 @@
   &:not([data-open]):not(:has(> .ui-shell-sidebar-panel)) {
     width: 0;
     visibility: hidden;
-    /* A closed panel that arrives later doesn't change the value, so it
-       doesn't show for the delay. */
+    /* Set display before the closed panel arrives so it can't flash during the
+       delay. */
     --shell-panel-display: none;
   }
 
-  /* The panel rules of the closed states outrank a display class of a caller,
-     so a closed panel leaves the tab order and the accessibility tree. */
+  /* Override caller display classes so closed panels leave both the tab order
+     and accessibility tree. */
   & > .ui-shell-sidebar-panel:not([data-open]) {
     display: var(--shell-panel-display);
   }
@@ -2708,15 +2624,11 @@
     }
   }
 
-  /* In a shell directly inside a shell, `$show` folds the column by the fit of
-     its slot, which the column computes from the size of its shell. Its panel
-     reads the fit of the column, which changes only when the sidebar shows or
-     hides, so a crossing restyles only this sidebar. The panel hides at once,
-     not after the fold. These rules have the specificity of the column's own
-     width, so a closed state still folds the column.
-     Firefox styles a page once before the outer shell has a size, so the fit
-     waits for that size and shows the column until then, like the size
-     queries of a shell. Otherwise the column would fold in on load. */
+  /* Direct child shells use $show and shell size to determine slot fit. The
+     panel queries that flag and hides immediately on loss of fit. Only this
+     sidebar needs restyling. Match width specificity so closing can still
+     collapse the column. Firefox styles before the outer shell has a size. Show
+     the column until measurement to avoid an opening animation on load. */
   @container shell (width >= 0px) {
     &:where(.ui-shell > .ui-shell > .ui-shell-sidebar--side-start:not(.ui-shell-sidebar--side-start ~ *)) {
       --shell-sidebar-fit: var(--shell-start-1-fit);
@@ -2745,9 +2657,8 @@
     }
   }
 
-  /* The panel of a sidebar with `$reveal` stays in place while the column
-     folds. The column also names its side, so these rules outrank the alignment
-     that the panel sets for itself. */
+  /* Keep the revealed panel stationary during folding. The side class overrides
+     panel alignment. */
   &:where(.ui-shell-sidebar--reveal-place) {
     &.ui-shell-sidebar--side-end > .ui-shell-sidebar-panel {
       align-self: flex-end;
@@ -2758,8 +2669,6 @@
     }
   }
 
-  /* The panel of a sidebar with the `zoom` value of `$reveal` also fades in and
-     grows. */
   &:where(.ui-shell-sidebar--reveal-zoom) {
     &.ui-shell-sidebar {
       transition-property: width, visibility, --shell-reveal,
@@ -2784,17 +2693,14 @@
     }
 
     &.ui-shell-sidebar--side-start {
-      /* How far the column is open, from 0 to 1. The column is always in the
-         page, so it can animate the value, also on the way in, and a sidebar
-         that is open on the first render doesn't animate. The panel is not in
-         the page while the sidebar is closed. */
+      /* Animate on the persistent column because a closed panel has no box.
+         This allows entry animation without animating a sidebar already open at
+         first render. */
       --shell-reveal: calc(var(--shell-start-1-open) * var(--shell-start-1-fit));
     }
 
     &.ui-shell-sidebar--side-start:dir(ltr) > .ui-shell-sidebar-panel {
-      /* The panel grows from its top corner at the outer side of the shell, so
-         what is next to that corner stays in place. The column follows the
-         direction of the shell. */
+      /* Anchor zoom to the top outer corner using the shell's direction. */
       transform-origin: 0 0;
     }
 
@@ -2808,8 +2714,8 @@
     }
 
     & > .ui-shell-sidebar-panel > * {
-      /* The parts of the panel reset the value, so a frame of the fold doesn't
-         restyle what they hold. */
+      /* Stop the animated value here to spare descendants from per-frame
+         restyles. */
       --shell-reveal: initial;
     }
 
@@ -2826,9 +2732,9 @@
     & > .ui-shell-sidebar-panel {
       position: sticky;
       inset-block-start: calc(var(--shell-top) + var(--shell-head) + var(--shell-sidebar-head));
-      /* Without a size container, cqb falls back to the small viewport, which
-         stops short of the bottom once mobile browser bars collapse. The
-         dynamic viewport follows the bars; a size container keeps cqb. */
+      /* Use cqb only in a size container. Its small viewport fallback falls
+         short when mobile browser bars collapse, so follow the dynamic viewport
+         elsewhere. */
       max-height: calc(100dvh - var(--shell-top) - var(--shell-head) - var(--shell-sidebar-head) - var(--shell-foot));
     }
 
@@ -2841,9 +2747,8 @@
 }
 
 @utility ui-shell-sidebar-panel {
-  /* The panel keeps its width while the column folds, so its queries hold
-     their results. WebKit restyles everything inside query containers that
-     change size, and lays out the page again, on each step of the fold. */
+  /* Keep panel width fixed during folding. A resizing query container makes
+     WebKit restyle all descendants and redo layout every frame. */
   @apply @container/shell-sidebar;
   box-sizing: border-box;
   width: var(--shell-slot-width);
@@ -2853,8 +2758,7 @@
   /* A body reaches over the facing edge only while this padding plus the
      body's margin is zero. */
   --shell-panel-padding: var(--ak-frame-padding);
-  /* A closing column sets its delay, which inherits. The value stops here, so
-     the change doesn't restyle what the panel holds. */
+  /* Stop the inherited closing delay here to avoid restyling panel content. */
   --shell-panel-delay: initial;
 
   .ui-shell-sidebar--side-end > & {
@@ -2912,13 +2816,11 @@
   flex: auto;
   overflow-y: auto;
   border-radius: 0 !important;
-  /* The scroll box clips at its padding box, so a body that holds a covering
-     column reaches over the facing edge of its panel, with the same padding.
-     Then edge bars of the column can cover that edge. A scrollbar that
-     always shows also covers it. The edge is physical, and the body can have
-     its own dir. A body that its margin or the padding of the panel moves
-     off the edge doesn't reach, whichever way it moves. A nested shell resets
-     the sides that its own sidebar doesn't set. */
+  /* Scrollers clip at the padding box. Extend flush bodies over the facing edge
+     with matching padding so covering navigation bars can reach it. Persistent
+     scrollbars also cover it. Use physical edges because body direction can
+     differ. Skip either positive or negative offsets from panel padding and
+     body margin. Reset both sides for nested shells. */
   --shell-seam-left: 0px;
   --shell-seam-right: 0px;
 
@@ -2972,11 +2874,9 @@
   grid-template-columns: subgrid;
   grid-template-rows: subgrid;
   min-width: 0;
-  /* Without `$py`, the body spends its own gutter on its edges next to the
-     bars, and the intro its own `$py`. After an intro with the default `$py`,
-     the body ends with the space above the intro, so the page ends with the
-     space it starts with. A nested main doesn't take the space set on an
-     outer one or on an intro around it. */
+  /* Without $py, the body uses its gutter and the intro its own spacing. Match
+     the body end to the default intro start. Reset both so nested mains use
+     their own values. */
   --shell-main-py: initial;
   --shell-main-intro-pbs: initial;
   --scrollport-start: calc(var(--shell-top) + var(--shell-head) + var(--shell-main-head));
@@ -2986,21 +2886,17 @@
   --shell-outer-end-2-width: var(--shell-end-2-width);
 
   @variant ui-base {
-    /* A shell inside main with `$center="outer"` queries the nearest main for
-       the sidebars that are open and show, and reads their widths here. The
-       widths don't change when a sidebar opens, closes, shows, or hides, so
-       they don't restyle main.
-       Zero specificity lets a container name of the caller win. */
+    /* Let $center="outer" query the nearest main for visible, open sidebars.
+       Their widths stay constant on toggles. Zero specificity allows caller
+       container names. */
     container-name: shell-main;
   }
 
-  /* The values that those queries read. Only a main that holds such a shell
-     or body sets them, so that a toggle elsewhere doesn't restyle all of main
-     in WebKit. A shell directly inside a shell and a body directly inside
-     main don't query main. A shell or body in a nested main queries that
-     main, so an outermost main skips it. A nested main still sets them for a
-     shell or body in a main nested further: no selector finds the nearest
-     main at any depth. */
+  /* Publish flags only where needed to avoid WebKit restyling all of main on
+     unrelated toggles. A shell directly inside another shell and a body
+     directly inside main skip these queries. The outermost main can exclude
+     nested mains. Deeper levels must include queries further inside because
+     selectors can't find the nearest main at arbitrary depth. */
   &:not(.ui-shell-main *):has(
       :is(
           .ui-shell-center-outer:not(.ui-shell > *),
@@ -3017,13 +2913,10 @@
     --shell-main-end-2-open: calc(var(--shell-end-2-open) * var(--shell-end-2-fit));
   }
 
-  /* A shell directly inside a shell isn't a size container, so its main
-     headers read here whether they show. Main reads only the container sizes
-     that the `$show` of a header names, from the size of its shell, so
-     headers with different sizes show and hide apart. A static header
-     publishes nothing on the shell. A size changes only when the headers that
-     name it show or hide, so a sidebar fold doesn't restyle all of main in
-     WebKit. */
+  /* A directly nested shell lacks a size container. Publish only the
+     breakpoints its headers use for $show so they can change independently and
+     WebKit won't restyle main throughout a fold. Static headers publish nothing
+     on the shell. */
   .ui-shell > .ui-shell > & {
 
     &:has(
@@ -3073,10 +2966,8 @@
     --shell-below-a: calc(var(--shell-top) + var(--shell-head) + var(--shell-main-head));
   }
 
-  /* Bars read the column from the shell, in rem, because they keep the
-     shell's text. Each value of the sm, md, and lg rules is 42em at the text
-     of that size. The doubled class wins over the rule that resets this value
-     on a nested shell. */
+  /* Each size targets 42em of main text. Use rem because bars keep the shell's
+     font. Doubling the class beats the nested shell reset. */
   &:where(.ui-shell-main--size-sm) {
     .ui-shell.ui-shell:has(> &) {
       --shell-main-max-width: 36.75rem;
@@ -3108,9 +2999,7 @@
 }
 
 @utility ui-shell-main-header {
-  /* The spacing inside the bar follows its own text size, like the shell
-     header. Without this, the bar takes the step of a sized main, which has
-     larger text. */
+  /* Restore the bar's spacing step inside a main with larger text. */
   @apply ui-spacing-em;
   grid-column-start: 1;
   grid-column-end: calc(2 + var(--shell-header-free-1) + var(--shell-header-free-1) * var(--shell-header-free-2));
@@ -3122,14 +3011,10 @@
   z-index: 3;
   --shell-main-header-height: calc(var(--shell-control-height) + 2 * round(var(--shell-header-step) * var(--shell-main-header-space), 1px));
   --shell-content-end-space: calc(max(0px, var(--shell-end-1-space)) * var(--shell-header-free-1) + max(0px, var(--shell-end-2-space)) * var(--shell-header-free-1) * var(--shell-header-free-2));
-  /* Like other bars, a header with less or more space than the default three
-     steps shrinks or grows its side insets by the difference. This is only
-     the smallest space at the edge. The column keeps the main gutter, so it
-     matches the body until the edge reaches it, with no query. Both spaces
-     round to a whole pixel like the space in the bar heights, so a header
-     over a default main gutter stays on the edge of the bars. At the default
-     space the difference is zero, so a raw main gutter still matches the
-     body. */
+  /* Adjust the minimum side inset by the difference from the default three
+     steps, rounding both like bar heights. Keep the column on the body gutter
+     until that inset reaches it. The default adds zero so custom gutter lengths
+     still align. */
   --shell-track-gutter: max(0px, calc(var(--shell-gutter) + round(var(--shell-header-step) * var(--shell-main-header-space), 1px) - var(--shell-bar-space)));
 
   &:has(> .ui-shell-bar-part) {
@@ -3144,11 +3029,9 @@
     padding-inline: var(--shell-track-gutter);
     align-items: center;
     align-content: stretch;
-    /* A :has() before a selector with no class, attribute, or tag makes Chrome
-       restyle the whole subtree of each :has() anchor whose state changes, on
-       any page with the rule. So the header sets a flag that its children read
-       with a style query. The doubled class keeps the specificity of the :has()
-       check. */
+    /* Query this flag from children. Following :has() with a selector lacking a
+       class, attribute or tag makes Chrome restyle whole subtrees for unrelated
+       :has() changes. Doubling the class preserves specificity. */
     --shell-main-header-bars: 1;
   }
 
@@ -3168,9 +3051,8 @@
   }
 
   &:has(> .ui-shell-bar-part) > * > .ui-carousel > .ui-nav.ui-nav--layout-horizontal {
-    /* The navigation reaches over the edges that `--nav-edge-start` and
-       `--nav-edge-end` set, so edge bars cover the facing edge, like in a
-       bar. */
+    /* Extend navigation bars over the facing edge using both --nav-edge-*
+       widths. */
     align-items: center;
     margin-top: calc(-1 * var(--nav-edge-start, 0px)) !important;
     margin-bottom: calc(-1 * var(--nav-edge-end, 0px)) !important;
@@ -3197,8 +3079,6 @@
     }
 
     && > :has(> .ui-carousel > .ui-nav.ui-nav--layout-horizontal) {
-      /* A horizontal navigation region fills the header's height, like in a
-         bar. */
       align-self: stretch;
     }
   }
@@ -3363,11 +3243,9 @@
     }
   }
 
-  /* In a shell directly inside a shell, which isn't a size container, each
-     header reads on main the container size that its own `$show` names. Like
-     the fit of a sidebar, it waits for the size of the outer shell, so the
-     header shows before the first layout, like the size queries of a
-     top-level shell. */
+  /* In direct child shells each header queries main for its $show breakpoint.
+     As in top-level shells, keep headers visible until the outer shell has a
+     size. */
   &:where(.ui-shell > .ui-shell > .ui-shell-main > *) {
     @container shell (width >= 0px) {
 
@@ -3462,13 +3340,10 @@
 @utility ui-shell-content-grid {
   @apply transition-[--shell-start-1-space,--shell-start-2-space,--shell-end-1-space,--shell-end-2-space,--shell-outer-start-space,--shell-outer-end-space];
   @apply duration-(--shell-time) ease-(--shell-ease);
-  /* Sidebars use registered lengths so content centering follows their
-     animation. Clamp each length to zero before summing: easing can overshoot
-     after the column reaches zero width. Each content grid animates its own
-     lengths, and the values derived from them do not inherit, so each animation
-     frame restyles the grids but not the content inside them. A `transition`
-     utility on a main header, intro, or body replaces this transition, so keep
-     the slot spaces and the outer spaces in its transition properties. */
+  /* Animate registered sidebar lengths on each grid to keep content centered
+     without restyling descendants. Clamp each before summing because easing can
+     overshoot zero. A `transition` utility on a main header, intro or body
+     replaces this list, so include both slot and outer spaces. */
   --shell-start-1-space: calc(var(--shell-start-1-width) * var(--shell-start-1-open) * var(--shell-start-1-fit));
   --shell-start-2-space: calc(var(--shell-start-2-width) * var(--shell-start-2-open) * var(--shell-start-2-fit));
   --shell-end-1-space: calc(var(--shell-end-1-width) * var(--shell-end-1-open) * var(--shell-end-1-fit));
@@ -3479,11 +3354,10 @@
   --shell-outer-end-space: var(--shell-outer-end,0px);
   --shell-start-total: calc(max(0px, var(--shell-start-1-space)) + max(0px, var(--shell-start-2-space)));
   --shell-end-total: calc(max(0px, var(--shell-end-1-space)) + max(0px, var(--shell-end-2-space)));
-  /* Limit sidebar compensation to free space, but keep the minimum gutter. The
-     offsets sit outside the wide lines, so the wide span stays centered on the
-     content. `auto` tracks grow by equal amounts, preserving that center; `1fr`
-     loses it. Only a main header sets a track gutter: its tracks keep their bar
-     inset as a minimum, while the offsets use the same gutter as the body. */
+  /* Compensate only within free space beyond the gutter. Keep offsets outside
+     the wide span and use auto tracks for equal growth. With 1fr the center
+     would shift. Header tracks keep the bar inset as a minimum while offsets
+     match the body gutter. */
   --shell-free: calc(100% - var(--shell-content-end-space) - var(--shell-main-max-width) - var(--shell-gutter) - 2 * var(--shell-popout) - 2 * var(--shell-feature));
   --shell-offset-start: clamp(0px, calc(var(--shell-free) - var(--shell-gutter)), var(--shell-comp-start));
   --shell-offset-end: calc(var(--shell-content-end-space) + clamp(0px, calc(var(--shell-free) - var(--shell-gutter)), var(--shell-comp-end)));
@@ -3535,22 +3409,17 @@
   }
 
   &:not(:has(> .ui-shell-bar-part)) > .ui-prose:has(> .ui-shell-main-band) {
-    /* A Prose that holds bands, such as a code block in a popout, lays out on
-       the columns of the shell, so each band in it takes its own columns. The
-       bands stay blocks of the Prose, which spaces them like its other blocks.
-       Its rows don't stretch, like the blocks of a flex column. A main header
-       with side parts uses the tracks of a bar, which have no named columns,
-       so a Prose there stays a column. */
+    /* Let bands share shell columns while keeping Prose block spacing and
+       unstretched rows. Headers with side parts lack named columns, so Prose
+       there keeps its column layout. */
     display: grid;
     grid-template-columns: subgrid;
     grid-column: full;
     align-content: flex-start;
     /* A column gap on a subgrid would inset its children from the lines. */
     column-gap: 0;
-    /* A :has() before a selector with no class, attribute, or tag makes Chrome
-       restyle the whole subtree of each :has() anchor whose state changes, on
-       any page with the rule. So the Prose sets a flag that its children read
-       with a style query. */
+    /* Query the Prose flag from children to avoid Chrome restyling whole
+       subtrees for :has() followed by a universal selector. */
     --shell-prose-bands: 1;
   }
 
@@ -3574,20 +3443,15 @@
   grid-row: intro;
   overflow-x: clip;
   --shell-content-end-space: calc(max(0px, var(--shell-end-1-space)) * var(--shell-intro-free-1) + max(0px, var(--shell-end-2-space)) * var(--shell-intro-free-1) * var(--shell-intro-free-2));
-  /* By default, the intro starts `$py` from main, or a space that follows the
-     width of the intro, below the header. Below the intro, that same space
-     stays, whatever main sets. A percentage resolves against the grid area,
-     which sidebars beside the intro reduce and adjacent end sidebars that
-     start at the body don't. Whole pixels keep a fluid value from leaving the
-     page at a fractional height.
-     Don't use a container unit here: in Chrome, one such unit under a stretched
-     grid container restyles each element with a container query on every
-     relayout of that container, such as each frame of a sidebar fold. */
+  /* Use main's $py or fluid spacing above the intro and fluid spacing below. A
+     percentage follows the grid area, excluding sidebars beside the intro but
+     including adjacent end sidebars that start at the body. Round to avoid
+     fractional page heights. Container units here make Chrome restyle query
+     users on each stretched grid layout, including every fold frame. */
   --shell-main-intro-space: round(clamp(calc(var(--shell-header-step) * 5), 5%, calc(var(--shell-header-step) * 14)), 1px);
-  /* The body below starts three bar steps lower, which keeps it level with
-     sidebars that start at the body. So the intro ends that much earlier, and
-     the space between them is the space above the intro. A smaller space
-     keeps the three steps. */
+  /* Reserve three steps for the body's start so it aligns with its sidebars.
+     Subtract them from the intro's end to preserve the gap, with three steps as
+     the minimum. */
   --shell-main-intro-end: var(--shell-main-intro-space);
   padding-block: var(--shell-main-py, var(--shell-main-intro-space)) var(--shell-main-intro-end);
   /* Fragment targets can't read a percentage, so they clear the largest space.
@@ -3612,9 +3476,8 @@
   padding-block: var(--shell-main-pbs) var(--shell-main-pbe);
 
   .ui-shell-main-intro:not(.ui-shell-main-intro--py) ~ & {
-    /* After an intro with the default `$py`, the body ends with the space above
-       the intro. The intro also spans the adjacent end sidebars that start at
-       the body, so their width counts toward its 5%. */
+    /* Mirror the default intro start at the body's end. Include adjacent end
+       sidebars that start at the body in the intro's 5% width calculation. */
     --shell-main-pbe: var(--shell-main-py,round(clamp(calc(var(--shell-header-step) * 5), calc(5% + 0.05 * (max(0px, var(--shell-end-1-space)) * var(--shell-intro-free-1) + max(0px, var(--shell-end-2-space)) * var(--shell-intro-free-1) * var(--shell-intro-free-2))), calc(var(--shell-header-step) * 14)), 1px));
   }
 
@@ -3630,9 +3493,8 @@
     }
 
     &:not(.ui-shell-main > *) > :not(.ui-shell-center-outer) {
-      /* The body reads the space itself. Below it, the space would restyle
-         the content on each toggle and move a shell inside it. A shell that
-         is centered on the outer shell asks main for the state itself. */
+      /* Stop outer spacing here to avoid restyling content or shifting nested
+         shells on each toggle. Centered shells query main directly. */
       --shell-outer-start: initial;
       --shell-outer-end: initial;
     }
@@ -3653,9 +3515,8 @@
   }
 
   .ui-shell-bar > &.ui-shell-main-band:has(> .ui-shell-bar-part) {
-    /* In a bar, the band holds start, center, and end parts in the tracks of a
-       bar, so they line up with the area. The extra class outranks the single
-       track above. */
+    /* Match bar tracks for start, center and end parts. The extra class
+       overrides the single track above. */
     grid-template-columns: 1fr auto 1fr;
     align-items: center;
     gap: --spacing(2);
@@ -3672,8 +3533,7 @@
   }
 
   .ui-shell-content-grid > .ui-prose > & {
-    /* A band in a Prose that lays out on the columns of the shell is contained
-       like a band in the shell, so wide content can't widen the columns. */
+    /* Contain Prose bands so wide content can't widen shell columns. */
     @apply contain-inline-size;
   }
 

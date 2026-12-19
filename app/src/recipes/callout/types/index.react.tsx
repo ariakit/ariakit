@@ -2,9 +2,8 @@ import { Callout } from "@ariakit/ui/components/callout.ariakit.react";
 
 export default function Example() {
   return (
-    // The columns share the width equally, and a narrow container stacks the
-    // callouts. The container has a width of its own, so the card can't
-    // collapse it.
+    // Give the query container its own width so it can't collapse when the
+    // columns stack.
     <div className="@container/types w-3xl max-w-full">
       <div className="grid gap-3 @[34rem]/types:grid-cols-2">
         <Callout type="note">
