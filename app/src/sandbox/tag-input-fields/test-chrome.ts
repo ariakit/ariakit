@@ -2,7 +2,7 @@ import { withFramework } from "#app/test-utils/preview.ts";
 
 withFramework(import.meta.dirname, async ({ test }) => {
   // https://github.com/ariakit/ariakit/issues/8904
-  test("keeps typing in separate tag fields independent after a duplicate paste", async ({
+  test("keeps typing separate after a duplicate paste even when store IDs match", async ({
     page,
     context,
     q,
@@ -27,5 +27,30 @@ withFramework(import.meta.dirname, async ({ test }) => {
     await page.keyboard.press("ControlOrMeta+Shift+z");
     await test.expect(second).toHaveValue("def");
     await test.expect(first).toHaveValue("abc");
+  });
+
+  // https://github.com/ariakit/ariakit/issues/8904
+  test("keeps typing separate when a tag input switches stores", async ({
+    page,
+    context,
+    q,
+  }) => {
+    await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+    await page.evaluate(() => navigator.clipboard.writeText("one two"));
+    const input = q.textbox("Draft tags");
+    await input.click();
+    await page.keyboard.type("abc");
+    await q.button("Switch draft").click();
+    await test.expect(input).toHaveValue("");
+    await input.click();
+    await page.keyboard.press("ControlOrMeta+v");
+    await page.keyboard.type("def");
+    await test.expect(input).toHaveValue("def");
+    await page.keyboard.press("ControlOrMeta+z");
+    await test.expect(input).toHaveValue("");
+    await test.expect(q.text("First draft: abc")).toBeVisible();
+    await page.keyboard.press("ControlOrMeta+Shift+z");
+    await test.expect(input).toHaveValue("def");
+    await test.expect(q.text("First draft: abc")).toBeVisible();
   });
 });

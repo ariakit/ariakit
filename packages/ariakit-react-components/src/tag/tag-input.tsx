@@ -39,6 +39,9 @@ type EventWithValues<T extends SyntheticEvent> = T & {
   values: string[];
 };
 
+// Tag inputs share UndoManager, and separate stores can have the same ID.
+let nextUndoGroup = 0;
+
 /**
  * Returns props to create a `TagInput` component.
  * @see https://ariakit.com/components/tag
@@ -95,16 +98,19 @@ export const useTagInput = createHook<TagName, TagInputOptions>(
     const onChangeProp = props.onChange;
     const setValueOnChangeProp = useBooleanEvent(setValueOnChange);
     const addValueOnChangeProp = useBooleanEvent(addValueOnChange);
-    const undoGroup = useRef(0);
+    const undoGroup = useRef<{ store: TagStore; id: number } | null>(null);
 
     const onChange = useEvent((event: ChangeEvent<HTMLType>) => {
       onChangeProp?.(event);
       if (event.defaultPrevented) return;
-      const { id, value: prevValue } = store.getState();
+      const { value: prevValue } = store.getState();
       const inputType = getInputType(event);
       const getUndoGroup = () => {
         if (inputType === undefined) return;
-        return `${id}:${inputType}:${undoGroup.current}`;
+        if (undoGroup.current?.store.getState !== store.getState) {
+          undoGroup.current = { store, id: nextUndoGroup++ };
+        }
+        return `tag:${undoGroup.current.id}:${inputType}`;
       };
       const currentTarget = event.currentTarget;
       const { start, end } = getTextboxSelection(currentTarget);
@@ -146,7 +152,7 @@ export const useTagInput = createHook<TagName, TagInputOptions>(
           }
           // Group the reset with typing the next tag. A duplicate doesn't add
           // an undo entry that would otherwise separate the two tags.
-          undoGroup.current += 1;
+          undoGroup.current = null;
           void UndoManager.execute(() => {
             store.setValue(trailingValue);
             if (trailingValue === prevValue) return;
