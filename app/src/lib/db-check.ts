@@ -17,11 +17,15 @@ import {
 import * as authSchema from "./auth-schema.ts";
 
 /**
- * Runs the migrations in the order of `cf d1 migrations apply`, which reads the
- * number of each file and ignores Drizzle's journal.
+ * Runs the migrations that `cf d1 migrations apply` finds, in its order. It
+ * reads the number of each file, skips hidden files and links, and ignores
+ * Drizzle's journal.
  */
 function runMigrations(db: DatabaseSync, directory: string) {
-  const files = readdirSync(directory).filter((file) => file.endsWith(".sql"));
+  const files = readdirSync(directory, { withFileTypes: true })
+    .filter((entry) => entry.isFile())
+    .map((entry) => entry.name)
+    .filter((name) => name.endsWith(".sql") && !name.startsWith("."));
   files.sort(
     (a, b) =>
       Number.parseInt(a, 10) - Number.parseInt(b, 10) || (a < b ? -1 : 1),

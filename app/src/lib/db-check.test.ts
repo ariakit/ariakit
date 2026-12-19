@@ -70,6 +70,13 @@ test("refuse a migration that drops a table", async () => {
   );
 });
 
+test("refuse migrations in a file that `cf` skips", async () => {
+  const sql = createUser + createAccount + createIndex + addNickname;
+  await expect(check({ ".0000_first.sql": sql })).rejects.toThrow(
+    "missing: column user.id",
+  );
+});
+
 test.each([
   {
     name: "a missing column",
