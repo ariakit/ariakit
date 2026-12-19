@@ -96,6 +96,15 @@ test.each([
     error: "missing: CREATE INDEX account_user ON account (user_id)",
   },
   {
+    name: "a unique constraint that the schema does not have",
+    sql:
+      createUser +
+      createAccount.replace("`user_id` text", "`user_id` text UNIQUE") +
+      createIndex +
+      addNickname,
+    error: "not in the schema: sqlite_autoindex_account_2",
+  },
+  {
     name: "a foreign key that does not cascade",
     sql:
       createUser +

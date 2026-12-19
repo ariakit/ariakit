@@ -45,7 +45,8 @@ function runMigrations(db: DatabaseSync, directory: string) {
 /** Describes each column, default, foreign key, and index in a line. */
 function describeTables(db: DatabaseSync) {
   // Indexes are compared without quotes, because SQLite changes them when a
-  // migration renames a column.
+  // migration renames a column. The index of an inline constraint, such as
+  // UNIQUE, has only a name.
   const rows = db
     .prepare(`
       SELECT concat_ws(' ', 'column', t.name || '.' || c.name, c.type,
@@ -64,9 +65,9 @@ function describeTables(db: DatabaseSync) {
       FROM sqlite_schema t, pragma_foreign_key_list(t.name) f
       WHERE t.type = 'table'
       UNION ALL
-      SELECT replace(replace(sql, '"', ''), char(96), '')
+      SELECT coalesce(replace(replace(sql, '"', ''), char(96), ''), name)
       FROM sqlite_schema
-      WHERE type = 'index' AND sql IS NOT NULL
+      WHERE type = 'index'
     `)
     .all();
   return new Set(rows.map((row) => String(row.line)));
