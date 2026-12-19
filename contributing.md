@@ -466,7 +466,7 @@ Now open http://localhost:3000/examples/my-component-custom-prop to see the exam
 
 ## Sharing your changes
 
-Push your branch to your fork and post a link to the branch or commit in the [relevant issue](https://github.com/ariakit/ariakit/issues). You don't need to ask for write access or open a pull request.
+If you're an external contributor, push your branch to your fork and post a link to the branch or commit in the [relevant issue](https://github.com/ariakit/ariakit/issues). You don't need to ask for write access or open a pull request.
 
 If we accept your contribution, a maintainer will open a pull request and credit you in the description. We'll also credit you in the commit history with a [`Co-authored-by` trailer](https://docs.github.com/en/pull-requests/how-tos/commit-changes/creating-a-commit-with-multiple-authors) and in the [changeset](#versioning) if the change includes one.
 
@@ -474,7 +474,9 @@ Once the commit lands on `main`, it can [count toward your GitHub contributions]
 
 ### Submitting a pull request
 
-If you're a collaborator, open your pull request from a branch on `ariakit/ariakit`. We use the following naming conventions.
+If you're a collaborator, push your branch to `ariakit/ariakit` and open a pull request from that branch. If you cloned your fork, add `ariakit/ariakit` as a remote first.
+
+We use the following naming conventions.
 
 - Pull request titles use the [Imperative Mood](https://en.wikipedia.org/wiki/Imperative_mood) (e.g., `Add something`, `Fix something`).
 - [Changesets](#versioning) use past tense verbs (e.g., `Added something`, `Fixed something`).
