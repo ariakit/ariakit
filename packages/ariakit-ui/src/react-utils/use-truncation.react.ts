@@ -257,7 +257,7 @@ export function useTruncation(
     } else if (getReducedMotionQuery(element)?.matches) {
       cancelMarquee(element, marquee);
     } else {
-      stopMarquee(element, marquee);
+      stopMarquee(element, marquee, measure);
     }
   }, [element, marquee, moving, truncation.distance, speed, measure]);
 

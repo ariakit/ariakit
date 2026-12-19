@@ -155,22 +155,24 @@ export function playMarquee({
   startMove(element, wrapper, { from, to: distance, speed, trackOffset });
 }
 
-/** Takes the text in `wrapper` back to its start. */
-export function stopMarquee(element: HTMLElement, wrapper: HTMLElement) {
+/**
+ * Takes the text in `wrapper` back to its start. `trackOffset` is the same as
+ * in `playMarquee`.
+ */
+export function stopMarquee(
+  element: HTMLElement,
+  wrapper: HTMLElement,
+  trackOffset = false,
+) {
   const current = getMarquee(wrapper);
   if (!current) return;
   const move = moves.get(current);
   // The text already goes back.
-  if (move?.to === 0) return;
+  if (move?.to === 0 && move.trackOffset === trackOffset) return;
   const from = getMarqueeOffset(wrapper);
   cancelMarquee(element, wrapper);
-  if (!move) return;
   if (!from) return;
-  const animation = startMove(element, wrapper, {
-    from,
-    to: 0,
-    trackOffset: move.trackOffset,
-  });
+  const animation = startMove(element, wrapper, { from, to: 0, trackOffset });
   // A marquee that starts again cancels this animation, so it doesn't finish.
   animation.addEventListener("finish", () => cancelMarquee(element, wrapper));
 }

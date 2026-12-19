@@ -174,6 +174,44 @@ function MarqueeWithoutFade() {
   );
 }
 
+// The text fades only at rest, so the fade comes back as the text starts to go
+// back to its start.
+function MarqueeWithFadeAtRest() {
+  const [open, setOpen] = useState(false);
+  return (
+    <Tooltip
+      text="Shipping labels for the spring orders"
+      open={open}
+      setOpen={setOpen}
+    >
+      <Button className="w-40 justify-start">
+        <TruncatedText $fade={!open} marquee render={<ButtonLabel />}>
+          Shipping labels for the spring orders
+        </TruncatedText>
+      </Button>
+    </Tooltip>
+  );
+}
+
+// The fade changes on its own, so it can change while the text moves.
+function MarqueeWithFadeToggle() {
+  const [fade, setFade] = useState(false);
+  return (
+    <div className="flex flex-col items-start gap-2">
+      <Tooltip text="Agenda of the weekly design review">
+        <Button className="w-40 justify-start">
+          <TruncatedText $fade={fade} marquee render={<ButtonLabel />}>
+            Agenda of the weekly design review
+          </TruncatedText>
+        </Button>
+      </Tooltip>
+      <Button $border onClick={() => setFade((current) => !current)}>
+        {fade ? "Remove the fade" : "Add the fade"}
+      </Button>
+    </div>
+  );
+}
+
 export default function Example() {
   return (
     // The marquee column is shorter than the first one, so it doesn't move the
@@ -210,6 +248,8 @@ export default function Example() {
         <MarqueeWithoutTooltip />
         <RightToLeftMarquee />
         <MarqueeWithoutFade />
+        <MarqueeWithFadeAtRest />
+        <MarqueeWithFadeToggle />
       </div>
     </div>
   );

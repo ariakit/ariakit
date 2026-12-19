@@ -1,11 +1,44 @@
+import type { Locator } from "@playwright/test";
 import { getHiddenText } from "#app/test-utils/marquee.ts";
 import { withFramework } from "#app/test-utils/preview.ts";
 import { hoverPastShowTimeout } from "#app/test-utils/tooltip.ts";
 
 const ARCHIVED_NAME = "Archived project files from last year";
 const CONTRACTS_NAME = "Signed contracts waiting for approval";
+const SHIPPING_NAME = "Shipping labels for the spring orders";
+const AGENDA_NAME = "Agenda of the weekly design review";
 // "Notes from the quarterly planning meeting of the team", in Arabic.
 const RTL_NAME = "ملاحظات اجتماع التخطيط الفصلي للفريق";
+// A fade mask whose first opaque stop is at the start of the element.
+const START_WITHOUT_FADE = /rgb\(0, 0, 0\) 0px/;
+
+/**
+ * Watches the label around the text, and returns a function that resolves to
+ * the first frame where the label has a fade mask, and how far the text has
+ * moved on it. The text takes only 200 milliseconds to go back, so the page
+ * itself reads the frame.
+ */
+async function watchFirstFade(text: Locator) {
+  const recording = await text.evaluateHandle((element) => {
+    const promise = new Promise<{ mask: string; moved: number }>((resolve) => {
+      const record = () => {
+        const line = element.parentElement;
+        const mask = line ? getComputedStyle(line).maskImage : "none";
+        if (!line || mask === "none") {
+          requestAnimationFrame(record);
+          return;
+        }
+        const lineLeft = line.getBoundingClientRect().left;
+        const moved = lineLeft - element.getBoundingClientRect().left;
+        resolve({ mask, moved });
+      };
+      requestAnimationFrame(record);
+    });
+    // An object keeps evaluateHandle from waiting for the promise.
+    return { promise };
+  });
+  return () => recording.evaluate(({ promise }) => promise);
+}
 
 withFramework(import.meta.dirname, async ({ query, test }) => {
   test("keeps the text of a marquee still without a tooltip", async ({
@@ -76,5 +109,70 @@ withFramework(import.meta.dirname, async ({ query, test }) => {
       .poll(async () => (await getHiddenText(text)).start)
       .toBeCloseTo(0, 0);
     await test.expect(label).toHaveCSS("text-overflow", "ellipsis");
+  });
+
+  test("fades the start of the text while it goes back when the fade comes back with it", async ({
+    page,
+    q,
+  }) => {
+    const button = q.button(SHIPPING_NAME);
+    const text = query(button).text(SHIPPING_NAME);
+    // The text moves in a span, and the label around it fades it.
+    const label = text.locator("xpath=..");
+    // Ariakit resets hover intent on scroll, so the anchor must be in view
+    // before the pointer moves over it.
+    await button.scrollIntoViewIfNeeded();
+    await button.hover();
+    await test.expect
+      .poll(async () => Math.abs((await getHiddenText(text)).end))
+      .toBeLessThan(1);
+    await test.expect(label).toHaveCSS("mask-image", "none");
+    const getFirstFade = await watchFirstFade(text);
+    await page.mouse.move(0, 0);
+    const frame = await getFirstFade();
+    test.expect(frame.moved).toBeGreaterThan(0);
+    test.expect(frame.mask).not.toMatch(START_WITHOUT_FADE);
+    // At its start, the text hides nothing there, so only its end fades.
+    await test.expect(label).toHaveCSS("mask-image", START_WITHOUT_FADE);
+    test.expect((await getHiddenText(text)).start).toBeCloseTo(0, 0);
+  });
+
+  test("fades the start of the text when the fade comes while the text goes back", async ({
+    page,
+    q,
+  }) => {
+    const button = q.button(AGENDA_NAME);
+    const text = query(button).text(AGENDA_NAME);
+    // Ariakit resets hover intent on scroll, so the anchor must be in view
+    // before the pointer moves over it.
+    await button.scrollIntoViewIfNeeded();
+    await button.hover();
+    await test.expect
+      .poll(async () => Math.abs((await getHiddenText(text)).end))
+      .toBeLessThan(1);
+    const getFirstFade = await watchFirstFade(text);
+    // A click from here could arrive after the 200 milliseconds that the text
+    // takes to go back, so the page clicks on the first frame where it does.
+    const addFade = await q.button("Add the fade").elementHandle();
+    await text.evaluate((element, addFade) => {
+      const atEnd = element.getBoundingClientRect().left;
+      const check = () => {
+        const goesBack =
+          Math.abs(element.getBoundingClientRect().left - atEnd) > 1;
+        if (goesBack && addFade instanceof HTMLElement) {
+          addFade.click();
+          return;
+        }
+        requestAnimationFrame(check);
+      };
+      requestAnimationFrame(check);
+    }, addFade);
+    await page.mouse.move(0, 0);
+    const frame = await getFirstFade();
+    test.expect(frame.moved).toBeGreaterThan(0);
+    test.expect(frame.mask).not.toMatch(START_WITHOUT_FADE);
+    await test.expect
+      .poll(async () => (await getHiddenText(text)).start)
+      .toBeCloseTo(0, 0);
   });
 });
