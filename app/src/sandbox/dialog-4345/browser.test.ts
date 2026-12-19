@@ -47,6 +47,8 @@ test("locks the page scroll and preserves the html inline overflow-y", async () 
   await expect.poll(getHtmlStyle).toContain("overflow-y: scroll");
   expect(getHtmlStyle()).not.toContain("hidden");
   expect(getHtmlStyle()).not.toContain("scrollbar-gutter");
+  // WebKit's scrolling thread also needs a paint to see the restored overflow.
+  await flushFrames();
   // Focusing the sticky disclosure button on hide scrolls the page to the
   // button's flow position at the top, which is browser focus behavior outside
   // the lock's contract, so assert that the page scrolls again relative to

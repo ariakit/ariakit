@@ -455,28 +455,19 @@ function formatColorContrastViolations(violations: axe.Result[]) {
 }
 
 async function waitForPreviewReady() {
-  await expect
-    .poll(async () => {
-      const getSectionLabels = () => {
-        const sections = Array.from(
-          document.querySelectorAll("section[aria-labelledby]"),
-        );
-        const labels = sections.map((section) => getSectionLabel(section));
-        if (labels.some((label) => label == null)) {
-          return null;
-        }
-        return labels.join("\n");
-      };
-      const sectionLabels = getSectionLabels();
-      if (sectionLabels == null || sectionLabels.length === 0) {
-        return false;
-      }
-      // A late render can add sections after the first labels appear. Check
-      // that the labels stay unchanged across a paint.
-      await flushFrames();
-      return sectionLabels === getSectionLabels();
-    })
-    .toBeTruthy();
+  const getSectionLabels = () =>
+    Array.from(
+      document.querySelectorAll("section[aria-labelledby]"),
+      getSectionLabel,
+    );
+
+  // The preview mounts synchronously. Check that the labels stay unchanged
+  // across a paint after the color scheme or contrast changes.
+  const labels = getSectionLabels();
+  expect(labels.length).toBeGreaterThan(0);
+  expect(labels).not.toContain(null);
+  await flushFrames();
+  expect(getSectionLabels()).toEqual(labels);
 }
 
 for (const scheme of ["light", "dark"] as const) {

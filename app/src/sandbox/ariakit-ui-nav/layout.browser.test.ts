@@ -8,57 +8,63 @@ import {
 } from "#app/test-utils/browser/ariakit-ui.ts";
 
 for (const rtl of [false, true]) {
-  test(`keeps links and the bar in one scrolling row${rtl ? " in RTL" : ""}`, async () => {
-    if (rtl) {
-      await setChecked(
-        page.getByRole("checkbox", { name: "Right to left" }),
-        true,
-      );
-    }
-    const nav = page.getByRole("navigation", { name: "Project pages" });
-    const links = nav.getByRole("link");
-    const element = nav.element();
-    expect(element.scrollWidth).toBeGreaterThan(element.clientWidth);
-    await expect.element(nav.getByCss("ul")).toHaveStyle("display: contents");
-    for (const item of nav.getByCss("li").all()) {
-      await expect.element(item).toHaveStyle("display: contents");
-    }
-    links.first().element().focus();
-    for (const link of links.all().slice(1)) {
-      await userEvent.tab();
-      await expect.element(link).toHaveFocus();
-      const box = getBox(link);
-      const bounds = getBox(nav);
-      expect(box.x).toBeGreaterThanOrEqual(bounds.x - 1);
-      expect(box.x + box.width).toBeLessThanOrEqual(
-        bounds.x + bounds.width + 1,
-      );
-    }
-    await userEvent.keyboard("{Enter}");
-    await expect.element(links.last()).toHaveAttribute("aria-current", "step");
-    const bar = nav.getByCss(".ui-bar:visible");
-    const getCenterOffset = () => {
-      const marker = getBox(bar);
-      const item = getBox(links.last());
-      // The bar is shorter than the link by its corner radius.
-      return marker.x + marker.width / 2 - item.x - item.width / 2;
-    };
-    // The link's bar stays hidden until the sliding bar reaches it.
-    await expect.poll(getCenterOffset, { timeout: 5000 }).toBeCloseTo(0, 0);
-    await page
-      .getByRole("combobox", { name: "Bar distance" })
-      .selectOptions("edge");
-    const getBottomOffset = () => getBox(bar).bottom - getBox(nav).bottom;
-    await expect.poll(getBottomOffset).toBeCloseTo(0, 0);
-    element.scrollLeft += rtl ? 36 : -36;
-    window.scrollBy(0, 20);
-    await expect.poll(getCenterOffset).toBeCloseTo(0, 0);
-    await expect.poll(getBottomOffset).toBeCloseTo(0, 0);
-    const top = getBox(links.first()).y;
-    for (const link of links.all()) {
-      expect(getBox(link).y).toBeCloseTo(top, 0);
-    }
-  });
+  test(
+    `keeps links and the bar in one scrolling row${rtl ? " in RTL" : ""}`,
+    examples("Horizontal navigation"),
+    async () => {
+      if (rtl) {
+        await setChecked(
+          page.getByRole("checkbox", { name: "Right to left" }),
+          true,
+        );
+      }
+      const nav = page.getByRole("navigation", { name: "Project pages" });
+      const links = nav.getByRole("link");
+      const element = nav.element();
+      expect(element.scrollWidth).toBeGreaterThan(element.clientWidth);
+      await expect.element(nav.getByCss("ul")).toHaveStyle("display: contents");
+      for (const item of nav.getByCss("li").all()) {
+        await expect.element(item).toHaveStyle("display: contents");
+      }
+      links.first().element().focus();
+      for (const link of links.all().slice(1)) {
+        await userEvent.tab();
+        await expect.element(link).toHaveFocus();
+        const box = getBox(link);
+        const bounds = getBox(nav);
+        expect(box.x).toBeGreaterThanOrEqual(bounds.x - 1);
+        expect(box.x + box.width).toBeLessThanOrEqual(
+          bounds.x + bounds.width + 1,
+        );
+      }
+      await userEvent.keyboard("{Enter}");
+      await expect
+        .element(links.last())
+        .toHaveAttribute("aria-current", "step");
+      const bar = nav.getByCss(".ui-bar:visible");
+      const getCenterOffset = () => {
+        const marker = getBox(bar);
+        const item = getBox(links.last());
+        // The bar is shorter than the link by its corner radius.
+        return marker.x + marker.width / 2 - item.x - item.width / 2;
+      };
+      // The link's bar stays hidden until the sliding bar reaches it.
+      await expect.poll(getCenterOffset, { timeout: 5000 }).toBeCloseTo(0, 0);
+      await page
+        .getByRole("combobox", { name: "Bar distance" })
+        .selectOptions("edge");
+      const getBottomOffset = () => getBox(bar).bottom - getBox(nav).bottom;
+      await expect.poll(getBottomOffset).toBeCloseTo(0, 0);
+      element.scrollLeft += rtl ? 36 : -36;
+      window.scrollBy(0, 20);
+      await expect.poll(getCenterOffset).toBeCloseTo(0, 0);
+      await expect.poll(getBottomOffset).toBeCloseTo(0, 0);
+      const top = getBox(links.first()).y;
+      for (const link of links.all()) {
+        expect(getBox(link).y).toBeCloseTo(top, 0);
+      }
+    },
+  );
 }
 
 test(

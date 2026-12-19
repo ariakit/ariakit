@@ -11,8 +11,11 @@ export function hideShelves() {
 
 export function showShelves(name: "Shelves" | "Measured") {
   if (!isReact18) return;
+  // At 300px, measuring the visible columns alone can exceed the update limit.
+  // Use the row scroller's 200px height as the column scroller's width.
   addStyle(`
     .measured-grid-scroller { display: none; }
     .shelves-scroller:has([aria-label^="${name}"]) { display: block; }
+    .columns-scroller { width: 200px; }
   `);
 }
