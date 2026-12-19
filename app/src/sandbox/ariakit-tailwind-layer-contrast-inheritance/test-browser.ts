@@ -46,4 +46,36 @@ withFramework(import.meta.dirname, async ({ test }) => {
     expect(belowMinChromaColor).not.toBe(minChromaColor);
     expect(belowMaxChromaColor).not.toBe(maxChromaColor);
   });
+
+  test("keeps the push and bounds when an offset returns to zero", async ({
+    q,
+  }) => {
+    const layer = q.text("Bounded push with offset");
+    const color = await getBackgroundColor(q.text("Bounded push"));
+    expect(await getBackgroundColor(layer)).toBe(color);
+    await layer.evaluate((element) =>
+      element.style.setProperty("--offset", "0.2"),
+    );
+    // A push of 10 plus an offset of 20 reaches the same lightness as a push of 30.
+    // Both are below the upper bound.
+    const pushed = await getBackgroundColor(q.text("Larger push"));
+    expect(pushed).not.toBe(color);
+    expect(await getBackgroundColor(layer)).toBe(pushed);
+    await layer.evaluate((element) =>
+      element.style.setProperty("--offset", "0"),
+    );
+    expect(await getBackgroundColor(layer)).toBe(color);
+  });
+
+  test("keeps the state channel when an offset is unset", async ({ q }) => {
+    const layer = q.text("Darker state with optional offset");
+    const color = await getBackgroundColor(q.text("Darker state"));
+    expect(await getBackgroundColor(layer)).toBe(color);
+    await layer.evaluate((element) =>
+      element.style.setProperty("--offset", "0.1"),
+    );
+    expect(await getBackgroundColor(layer)).not.toBe(color);
+    await layer.evaluate((element) => element.style.removeProperty("--offset"));
+    expect(await getBackgroundColor(layer)).toBe(color);
+  });
 });

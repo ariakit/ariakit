@@ -4,7 +4,7 @@
 
 Faster `ak-layer`, `ak-text`, and `ak-frame` styles
 
-The browser now does less work to compute the styles of `ak-layer`, `ak-text`, and `ak-frame` elements. With all the changes since 0.2.11, computing the styles and layout of the `@ariakit/tailwind` performance page takes 50% less time at page load, and 54% to 57% less time after layer and text class changes. The figures in the list below are for the changes that they describe, so they don't add up to that total.
+The browser now does less work to compute the styles of `ak-layer`, `ak-text`, and `ak-frame` elements. In earlier measurements, computing the styles and layout of the `@ariakit/tailwind` performance page took 50% less time at page load and 54% to 57% less time after layer and text class changes than in 0.2.11. The figures in the list below are for the changes that they describe, so they don't add up to that total.
 
 - **Layers and text.** The rendering time of `ak-layer` and `ak-text` elements is 34% lower at page load and 32% lower after class changes. In browsers that support `if()`, layers without layer or state utilities, such as the frames of most controls, skip more of the work.
 
@@ -17,3 +17,5 @@ The browser now does less work to compute the styles of `ak-layer`, `ak-text`, a
 - **Work for other utilities.** `ak-layer`, `ak-frame`, and `ak-outline` elements no longer compute values that only other utilities read. In browsers that support `if()`, `ak-layer-<number>`, `ak-layer-offset-*`, `ak-layer-max-c-auto`, `ak-layer-contrast`, and `ak-ink-*` also skip the parts of their color math that the element doesn't need. With this change and the reuse of edge colors in nested layers, the rendering time of a restyle on the navigation recipe page is 11% lower, and in an app shell with tabs, the rendering time to select the next tab is 12% lower. In exchange, Tailwind compiles more CSS for each variant of most layer, state, edge, and ink modifiers, such as `ak-layer-10` and `ak-ink-60`, which adds 3.6% to the brotli-compressed CSS of the Ariakit site.
 
 - **Frame radius.** `ak-frame` elements without a radius utility, and frames with `ak-frame-force` or `ak-frame-cover`, skip most of the radius computation, without changes to the resulting styles. The rendering time at page load is 6% lower.
+
+- **Lightness calculations.** Layers reuse the lightness limits for the current contrast setting. When a layer combines an offset with a push or a lightness bound, the browser resolves the combined color once. State offsets now store the next lightness without repeating the full color calculation.
