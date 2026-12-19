@@ -34,6 +34,8 @@ test("show/hide on enter", async () => {
   await expect.element(menu).not.toBeInTheDocument();
   await expect.element(fileItem).toHaveFocus();
   await userEvent.keyboard("{Enter}");
+  // React 18 can focus New Tab again while the menu opens.
+  await expect.element(menu).toHaveAttribute("data-enter");
   await userEvent.tab({ shift: true });
   await expect.element(menu).toBeVisible();
   await expect.element(fileItem).toHaveFocus();
@@ -56,6 +58,7 @@ test("show/hide on space", async () => {
   await expect.element(menu).not.toBeInTheDocument();
   await expect.element(fileItem).toHaveFocus();
   await userEvent.keyboard(" ");
+  await expect.element(menu).toHaveAttribute("data-enter");
   await userEvent.tab({ shift: true });
   await expect.element(menu).toBeVisible();
   await expect.element(fileItem).toHaveFocus();
@@ -127,11 +130,13 @@ test("show/hide on key down", async () => {
 });
 
 test("typeahead from menu button continues after focus moves to menu", async () => {
+  const menu = page.getByRole("menu", { name: "File" });
   await userEvent.tab();
   await userEvent.keyboard("{Enter}");
+  await expect.element(menu).toHaveAttribute("data-enter");
   await userEvent.tab({ shift: true });
 
-  await expect.element(page.getByRole("menu", { name: "File" })).toBeVisible();
+  await expect.element(menu).toBeVisible();
   await expect
     .element(page.getByRole("menuitem", { name: "File" }))
     .toHaveFocus();
