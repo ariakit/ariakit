@@ -7,8 +7,11 @@ jobs:
   deploy:
     name: Deploy
     runs-on: ubuntu-latest
+    # Pull requests run code that nobody has reviewed yet, so only main gets the
+    # token with D1 access, which the migrations need. GitHub limits Staging to
+    # main. The Preview token can still deploy Workers that bind a database.
     environment:
-      name: Preview
+      name: ${{ github.ref == 'refs/heads/main' && 'Staging' || 'Preview' }}
       url: ${{ steps.app-preview.outputs.deployment-url || steps.deploy.outputs.url }}
     concurrency:
       group: deploy-preview-${{ github.head_ref || github.ref_name }}
