@@ -150,9 +150,12 @@ test("reopen a submenu on hover after ArrowLeft closes it", async () => {
   await userEvent.keyboard("{ArrowRight}");
   await userEvent.keyboard("{ArrowLeft}");
   await expect.element(menu).not.toBeInTheDocument();
-  // The mouse still rests on the submenu button, so a move on it opens the
-  // submenu again after its 150ms timeout.
+  // A mousemove at the same position must not reopen the submenu. Nothing shows
+  // a pending open, so wait past the 150ms show timeout.
   await find.hover();
+  await new Promise((resolve) => setTimeout(resolve, 200));
+  await expect.element(menu).not.toBeInTheDocument();
+  await find.hover({ position: { x: 4, y: 4 } });
   await expect.element(menu).toBeVisible();
 });
 

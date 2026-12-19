@@ -2,9 +2,7 @@ import { expect, test } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { countAnimations } from "#app/test-utils/browser/ariakit-ui.ts";
 
-async function hoverOutside() {
-  await userEvent.pointer({ coords: { x: 10, y: 10 } });
-}
+const outside = { coords: { x: 10, y: 10 } };
 
 // https://github.com/ariakit/ariakit/issues/7043
 test("shows after hovering and hides after hovering outside", async () => {
@@ -13,18 +11,15 @@ test("shows after hovering and hides after hovering outside", async () => {
 
   // Dispatch directly so the assertions run before the timeout can expire when
   // the full suite delays the interaction helper.
+  const move = { bubbles: true, cancelable: true, movementX: 1 };
   page
     .getByRole("link", { name: "@ariakit.com" })
     .element()
-    .dispatchEvent(
-      new MouseEvent("mousemove", { bubbles: true, cancelable: true }),
-    );
+    .dispatchEvent(new MouseEvent("mousemove", move));
   await expect.element(hovercard).not.toBeInTheDocument();
   await expect.element(hovercard).toBeVisible();
 
-  document.body.dispatchEvent(
-    new MouseEvent("mousemove", { bubbles: true, cancelable: true }),
-  );
+  document.body.dispatchEvent(new MouseEvent("mousemove", move));
   await expect.element(hovercard).toBeVisible();
   await expect.element(hovercard).not.toBeInTheDocument();
 });
@@ -35,7 +30,7 @@ test("stays open while focused", async () => {
   await expect.element(hovercard).toBeVisible();
   await page.getByRole("button", { name: "Follow" }).click();
 
-  await hoverOutside();
+  await userEvent.pointer(outside);
   await new Promise((resolve) => setTimeout(resolve, 300));
   await expect.element(hovercard).toBeVisible();
 });
@@ -46,17 +41,15 @@ test("stays open when the pointer quickly returns", async () => {
   await anchor.hover();
   await expect.element(hovercard).toBeVisible();
 
-  await hoverOutside();
-  await new Promise((resolve) => setTimeout(resolve, 100));
-  await anchor.hover();
-  await new Promise((resolve) => setTimeout(resolve, 300));
-  await expect.element(hovercard).toBeVisible();
-
-  await hoverOutside();
-  await new Promise((resolve) => setTimeout(resolve, 100));
-  await page.getByRole("button", { name: "Follow" }).hover();
-  await new Promise((resolve) => setTimeout(resolve, 300));
-  await expect.element(hovercard).toBeVisible();
+  const follow = page.getByRole("button", { name: "Follow" });
+  for (const target of [anchor, follow]) {
+    // Send both moves in one command so a slow round trip cannot use up the
+    // 200ms hide timeout before the pointer returns.
+    await userEvent.pointer([outside, { target }]);
+    // Nothing shows a pending hide, so wait past the timeout.
+    await new Promise((resolve) => setTimeout(resolve, HIDE_TIMEOUT + 100));
+    await expect.element(hovercard).toBeVisible();
+  }
 });
 
 test("Escape closes an unfocused hovercard without moving focus", async () => {
@@ -97,11 +90,7 @@ test("hideOnClick shows the hovercard again after the mouse leaves the anchor wi
     .dispatchEvent(
       new MouseEvent("mouseleave", { bubbles: true, cancelable: true }),
     );
-  anchor
-    .element()
-    .dispatchEvent(
-      new MouseEvent("mousemove", { bubbles: true, cancelable: true }),
-    );
+  await anchor.hover({ position: { x: 4, y: 4 } });
   await expect.element(dialog).toBeVisible();
 });
 

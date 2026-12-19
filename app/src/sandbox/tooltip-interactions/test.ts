@@ -138,7 +138,11 @@ test("shows when the mouse moves over the anchor without entering it", async () 
     .getByRole("link", { name: "Tooltip anchor" })
     .element()
     .dispatchEvent(
-      new MouseEvent("mousemove", { bubbles: true, cancelable: true }),
+      new MouseEvent("mousemove", {
+        bubbles: true,
+        cancelable: true,
+        movementX: 1,
+      }),
     );
   await expect
     .element(page.getByRole("tooltip", { name: "Tooltip content" }))

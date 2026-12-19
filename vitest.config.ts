@@ -194,6 +194,9 @@ export default defineConfig({
         extends: true as const,
         plugins: [...frameworkPlugins(framework), tailwindcss()],
         publicDir: "app/public",
+        // In test mode, Ariakit treats every mousemove as pointer movement.
+        // https://github.com/ariakit/ariakit/pull/8923#discussion_r4990363225
+        define: { "process.env.NODE_ENV": JSON.stringify("development") },
         optimizeDeps: {
           // Scan the lazy previews up front. A late dependency discovery
           // reloads the browser while its tests are running.
