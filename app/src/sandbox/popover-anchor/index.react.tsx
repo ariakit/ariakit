@@ -1,6 +1,6 @@
 import * as Ariakit from "@ariakit/react";
 import type { ReactNode } from "react";
-import { useState } from "react";
+import { useRef, useState } from "react";
 
 function CaseLayout({ children }: { children: ReactNode }) {
   return (
@@ -344,6 +344,103 @@ function NonCompositeComboboxCases() {
   );
 }
 
+function PinnedPopoverCase() {
+  const firstRef = useRef<HTMLButtonElement>(null);
+  const secondRef = useRef<HTMLButtonElement>(null);
+  const store = Ariakit.usePopoverStore({ placement: "right" });
+  const anchorElement = Ariakit.useStoreState(store, "anchorElement");
+
+  return (
+    <CaseLayout>
+      <div>
+        <Ariakit.Button
+          onClick={() => {
+            store.setDisclosureElement(firstRef.current);
+            store.setAnchorElement(firstRef.current);
+            store.show();
+          }}
+        >
+          Pin popover to first trigger
+        </Ariakit.Button>
+        <Ariakit.Button
+          onClick={() => store.setDisclosureElement(secondRef.current)}
+        >
+          Switch popover to second trigger
+        </Ariakit.Button>
+        <Ariakit.Button onClick={() => store.setAnchorElement(null)}>
+          Unpin popover
+        </Ariakit.Button>
+      </div>
+      <Ariakit.Button ref={firstRef} data-anchor="first">
+        First popover trigger
+      </Ariakit.Button>
+      <Ariakit.Button ref={secondRef} data-anchor="second">
+        Second popover trigger
+      </Ariakit.Button>
+      <Ariakit.Popover
+        store={store}
+        aria-label="Pinned popover details"
+        autoFocusOnShow={false}
+        hideOnInteractOutside={false}
+        flip={false}
+        slide={false}
+        gutter={16}
+      >
+        Popover content
+      </Ariakit.Popover>
+      <output aria-label="Pinned popover current anchor">
+        {anchorElement?.dataset.anchor || "none"}
+      </output>
+    </CaseLayout>
+  );
+}
+
+function PinnedComboboxCase() {
+  const firstRef = useRef<HTMLInputElement>(null);
+  const secondRef = useRef<HTMLInputElement>(null);
+  const store = Ariakit.useComboboxStore({ placement: "right" });
+  const anchorElement = Ariakit.useStoreState(store, "anchorElement");
+
+  return (
+    <CaseLayout>
+      <div>
+        <Ariakit.Button
+          onClick={() => {
+            store.setCompositeElement(firstRef.current);
+            store.setAnchorElement(firstRef.current);
+            store.show();
+          }}
+        >
+          Pin combobox to first input
+        </Ariakit.Button>
+        <Ariakit.Button
+          onClick={() => store.setCompositeElement(secondRef.current)}
+        >
+          Switch combobox to second input
+        </Ariakit.Button>
+        <Ariakit.Button onClick={() => store.setAnchorElement(null)}>
+          Unpin combobox
+        </Ariakit.Button>
+      </div>
+      <input ref={firstRef} aria-label="First search" data-anchor="first" />
+      <input ref={secondRef} aria-label="Second search" data-anchor="second" />
+      <Ariakit.ComboboxPopover
+        store={store}
+        aria-label="Pinned combobox items"
+        hideOnInteractOutside={false}
+        flip={false}
+        slide={false}
+        gutter={16}
+      >
+        <Ariakit.ComboboxItem value="Apple" />
+      </Ariakit.ComboboxPopover>
+      <output aria-label="Pinned combobox current anchor">
+        {anchorElement?.dataset.anchor || "none"}
+      </output>
+    </CaseLayout>
+  );
+}
+
 function PopoverContextPlacement() {
   const store = Ariakit.usePopoverContext();
   return (
@@ -381,6 +478,8 @@ export default function Example() {
       <HovercardCase />
       <ScopedComboboxDisclosureCase />
       <ChangingDisclosureRefCase />
+      <PinnedPopoverCase />
+      <PinnedComboboxCase />
     </>
   );
 }
