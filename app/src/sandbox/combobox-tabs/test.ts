@@ -128,9 +128,13 @@ test("filter items and change tabs", async () => {
   const result = page.getByRole("option", { name: "Component stores" });
   await expect.element(result).toBeVisible();
   await expect.element(result).not.toHaveFocus();
-  await expect
-    .element(input)
-    .not.toHaveAttribute("aria-activedescendant", result.element().id);
+
+  // TODO: Guide 2 should keep virtual focus. Home should move to the first tab
+  // and leave the caret at position 2.
+  // https://github.com/ariakit/ariakit/issues/8929
+  await expect.element(input).not.toHaveAttribute("aria-activedescendant");
+  await userEvent.keyboard("{Home}");
+  await expect.element(input).toHaveProperty("selectionStart", 0);
 });
 
 test("keeps virtual focus on the tab after a synchronous key event", async () => {
