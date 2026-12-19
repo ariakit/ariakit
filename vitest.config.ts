@@ -259,6 +259,13 @@ export default defineConfig({
               unlockClipboard({ sessionId }) {
                 clipboardOwners.get(sessionId)?.();
               },
+              // The test iframe can lack focus or recent user input.
+              // https://github.com/ariakit/ariakit/pull/8923#discussion_r4990363022
+              writeClipboard: ({ page }, text: string) =>
+                page.evaluate(
+                  (value) => navigator.clipboard.writeText(value),
+                  text,
+                ),
             },
           } satisfies BrowserConfigOptions,
         },

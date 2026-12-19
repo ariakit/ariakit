@@ -5,6 +5,7 @@ declare module "vitest/browser" {
   interface BrowserCommands {
     lockClipboard(): Promise<void>;
     unlockClipboard(): Promise<void>;
+    writeClipboard(text: string): Promise<void>;
   }
 }
 
@@ -15,7 +16,10 @@ export const testClipboard = test.extend(
   async ({ onTestFinished }) => {
     onTestFinished(() => commands.unlockClipboard());
     await commands.lockClipboard();
-    return navigator.clipboard;
+    return {
+      readText: () => navigator.clipboard.readText(),
+      writeText: (text: string) => commands.writeClipboard(text),
+    };
   },
 );
 
