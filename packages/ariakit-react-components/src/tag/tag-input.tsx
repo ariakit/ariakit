@@ -100,11 +100,11 @@ export const useTagInput = createHook<TagName, TagInputOptions>(
     const onChange = useEvent((event: ChangeEvent<HTMLType>) => {
       onChangeProp?.(event);
       if (event.defaultPrevented) return;
-      const { value: prevValue } = store.getState();
+      const { id, value: prevValue } = store.getState();
       const inputType = getInputType(event);
       const getUndoGroup = () => {
         if (inputType === undefined) return;
-        return `${inputType}:${undoGroup.current}`;
+        return `${id}:${inputType}:${undoGroup.current}`;
       };
       const currentTarget = event.currentTarget;
       const { start, end } = getTextboxSelection(currentTarget);

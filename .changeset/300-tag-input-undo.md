@@ -2,4 +2,4 @@
 "@ariakit/react-components": patch
 ---
 
-Fixed pasting only existing tags into `TagInput` splitting a single typing action into two undo steps.
+Fixed `TagInput` grouping edits from separate fields together or splitting a typing group after a paste that added no tags.
