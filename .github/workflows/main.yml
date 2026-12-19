@@ -26,24 +26,7 @@ jobs:
         run: pnpm run lint
 
       - name: Check database migrations
-        working-directory: app
-        run: |
-          # The command also exits with 0 when it writes the missing file, and
-          # when it fails on a renamed column, so this reads its answer.
-          if ! pnpm exec drizzle-kit generate | tee /dev/stderr | grep -q "No schema changes"; then
-            echo "The tables changed without a migration. Run \`pnpm -F app run db-generate\` and commit the new files." >&2
-            exit 1
-          fi
-          # Drizzle compares the tables with its snapshot and not with the SQL
-          # files, so this finds a file that was not committed.
-          jq -r '.entries[] | "migrations/\(.tag).sql"' migrations/meta/_journal.json | xargs ls
-          # Drizzle turns off foreign keys to replace a table, and D1 ignores
-          # that. Replacing `user` would then delete every account and session,
-          # also with `defer_foreign_keys`, which the D1 docs suggest.
-          if grep -il "foreign_keys" migrations/*.sql; then
-            echo "These migrations replace a table, and D1 would delete the rows of other tables that point to it. Write the change by hand, for example with a new column." >&2
-            exit 1
-          fi
+        run: pnpm -F app run db-check
 
   typescript:
     name: Type check

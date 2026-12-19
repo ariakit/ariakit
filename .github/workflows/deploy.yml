@@ -29,9 +29,13 @@ jobs:
       - name: Build app
         run: pnpm run build-app
 
-      # These two steps run before the migrations and both deploys, so a failure
-      # here changes nothing in production. The action masks the values in the
-      # logs and sets them as environment variables.
+      # These three steps run before the migrations and both deploys, so a
+      # failure here changes nothing in production.
+      - name: Check database migrations
+        run: pnpm -F app run db-check
+
+      # The action masks the values in the logs and sets them as environment
+      # variables.
       - name: Read app secrets from Infisical
         uses: Infisical/secrets-action@d2e351f16c6ca20d17c85e6c992e04bdeb64e87d # v1.0.18
         with:

@@ -13,6 +13,7 @@
     "dev-stripe": "pnpm run '/^(dev|listen-.*)$/'",
     "worker-types": "cf workers types",
     "db-generate": "drizzle-kit generate",
+    "db-check": "node src/lib/db-check.ts",
     "sync": "cross-env APP_VITE_CACHE_DIR=node_modules/.vite-sync astro sync",
     "check": "cross-env APP_VITE_CACHE_DIR=node_modules/.vite-check astro check --tsconfig tsconfig.astro.json",
     "build": "astro build",

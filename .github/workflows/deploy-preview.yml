@@ -176,8 +176,12 @@ jobs:
           echo "deployment-url=$(jq -r '.deployment_urls[0] // empty' <<< "$result")" >> "$GITHUB_OUTPUT"
 
       # Only `main` changes the tables of staging, so a pull request that
-      # changes them cannot use them on its preview. This does not read
+      # changes them cannot use them on its preview. These two steps do not read
       # `head_ref`, because the branch of a fork can also be named main.
+      - name: Check database migrations
+        if: steps.download-app-artifact.outcome == 'success' && github.ref == 'refs/heads/main'
+        run: pnpm -F app run db-check
+
       - name: Apply database migrations
         if: steps.download-app-artifact.outcome == 'success' && github.ref == 'refs/heads/main'
         working-directory: app
