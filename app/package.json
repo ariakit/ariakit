@@ -65,7 +65,7 @@
     "@shikijs/themes": "4.6.1",
     "@tailwindcss/vite": "4.3.5",
     "@tanstack/react-query": "5.108.7",
-    "@wordpress/components": "45.2.0",
+    "@wordpress/components": "45.2.1",
     "astro": "7.5.2",
     "clava": "0.7.5",
     "hast-util-to-text": "4.0.5",
