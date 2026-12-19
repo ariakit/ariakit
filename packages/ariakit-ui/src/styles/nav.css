@@ -604,6 +604,12 @@
   }
 }
 
+/* A full-height slot can pull all the way to the edge. Keep its start
+   at least as far in as the bar before the row slides. */
+@utility ui-nav-inset-slot {
+  margin-inline-start: max(calc(var(--mx) + var(--round-end-room-start)), calc(var(--nav-bar-inset) - var(--px)));
+}
+
 @utility ui-nav-link {
   /* The guide and the marker of the link read this class. */
   justify-content: flex-start;
@@ -614,10 +620,36 @@
       /* Match the space above and below the text, even beside a leading icon. */
       --nav-bar-inset: max(--spacing(1), var(--py));
 
-      /* A full-height slot can pull all the way to the edge. Keep its start
-         at least as far in as the bar before the row slides. */
-      & > .ui-slot-frame-slot:first-child {
-        margin-inline-start: max(calc(var(--mx) + var(--round-end-room-start)), calc(var(--nav-bar-inset) - var(--px)));
+      & > .ui-slot-frame-slot {
+        @variant ui-slot-frame-first-item {
+          @apply ui-nav-inset-slot;
+        }
+
+        /* A responsive label still counts as an item above. Use the same
+           container queries as the slot frame when the label disappears. */
+        @variant @max-lg {
+          @variant not-ui-slot-frame-after-item-below-lg {
+            @apply ui-nav-inset-slot;
+          }
+        }
+
+        @variant @max-md {
+          @variant not-ui-slot-frame-after-item-below-md {
+            @apply ui-nav-inset-slot;
+          }
+        }
+
+        @variant @max-sm {
+          @variant not-ui-slot-frame-after-item-below-sm {
+            @apply ui-nav-inset-slot;
+          }
+        }
+
+        @variant @max-xs {
+          @variant not-ui-slot-frame-after-item-below-xs {
+            @apply ui-nav-inset-slot;
+          }
+        }
       }
 
       /* Even a link with no side padding starts after the inset. Move by

@@ -101,6 +101,45 @@ withFramework(import.meta.dirname, async ({ test, query }) => {
     },
   );
 
+  // https://github.com/ariakit/ariakit/pull/8896#discussion_r4985222144
+  test(
+    "moves a full-height avatar clear of the inset bar after a hidden label",
+    examples("Bar forms"),
+    async ({ page, q }) => {
+      await page.emulateMedia({ reducedMotion: "reduce" });
+      const link = query(q.navigation("Profile")).link("Alex Morgan");
+      const avatar = link.locator(".ui-slot-frame-slot");
+      const bars = q.checkbox("Show bars");
+      await bars.uncheck();
+      const start = (await getBox(avatar)).x;
+      await bars.check();
+      const bar = await getBox(link.locator(".ui-bar"));
+      const end = (await getBox(avatar)).x;
+      expect(end).toBeGreaterThan(start);
+      expect(end).toBeGreaterThan(bar.x + bar.width);
+    },
+  );
+
+  // https://github.com/ariakit/ariakit/pull/8896#discussion_r4985222144
+  test(
+    "keeps the avatar clear of the bar when a responsive label disappears",
+    examples("Inset bar with a responsive label"),
+    async ({ page, q }) => {
+      await page.emulateMedia({ reducedMotion: "reduce" });
+      const link = query(q.navigation("Account")).link("Sam Lee");
+      const label = query(link).text("Sam Lee");
+      const avatar = link.locator(".ui-slot-frame-slot");
+      await page.setViewportSize({ width: 560, height: 800 });
+      const name = await getBox(label);
+      expect(name.width).toBeGreaterThan(1);
+      expect((await getBox(avatar)).x).toBeGreaterThan(name.x + name.width);
+      await page.setViewportSize({ width: 360, height: 800 });
+      expect((await getBox(label)).width).toBeLessThanOrEqual(1);
+      const bar = await getBox(link.locator(".ui-bar"));
+      expect((await getBox(avatar)).x).toBeGreaterThan(bar.x + bar.width);
+    },
+  );
+
   // https://github.com/ariakit/ariakit/pull/8896#discussion_r4984577670
   test(
     "slides only the column labels in nested navigation",

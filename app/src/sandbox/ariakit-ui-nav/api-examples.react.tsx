@@ -7,6 +7,7 @@
  *
  * SPDX-License-Identifier: UNLICENSED
  */
+import { Avatar } from "@ariakit/ui/components/avatar.ariakit.react";
 import { Button } from "@ariakit/ui/components/button.ariakit.react";
 import {
   Nav,
@@ -15,6 +16,7 @@ import {
   NavGroupLabel,
   NavLink,
   NavLinkBar,
+  NavLinkLabel,
   NavList,
   NavSlot,
 } from "@ariakit/ui/components/nav.ariakit.react";
@@ -54,6 +56,14 @@ export function BarForms() {
           bar={<NavLinkBar $side="end" />}
         >
           Element bar
+        </NavLink>
+      </Nav>
+      <Nav aria-label="Profile" bar={bars && { $offset: "inset" }}>
+        <NavLink href="#profile" aria-current="page">
+          <NavLinkLabel $show={false}>Alex Morgan</NavLinkLabel>
+          <NavSlot $kind="box" $size="full">
+            <Avatar>AM</Avatar>
+          </NavSlot>
         </NavLink>
       </Nav>
       <Nav aria-label="Wrapped bar" $barWidth={10} bar={<BrandBar />}>

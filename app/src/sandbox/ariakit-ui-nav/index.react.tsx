@@ -2731,6 +2731,34 @@ export default function NavExamples() {
           />
         </Nav>
       </Example>
+
+      <Example
+        title="Inset bar with a responsive label"
+        description="Narrow the navigation to hide the name. The avatar keeps its distance from the bar."
+        code={`
+          <Nav className="@container w-full" bar={{ $offset: "inset" }}>
+            <NavLink href="#account" aria-current="page">
+              <NavLinkLabel $show="sm">Sam Lee</NavLinkLabel>
+              <NavSlot $kind="box" $size="full">
+                <Avatar>SL</Avatar>
+              </NavSlot>
+            </NavLink>
+          </Nav>
+        `}
+      >
+        <Nav
+          aria-label="Account"
+          className="@container w-full"
+          bar={{ $offset: "inset" }}
+        >
+          <NavLink href="#account" aria-current="page">
+            <NavLinkLabel $show="sm">Sam Lee</NavLinkLabel>
+            <NavSlot $kind="box" $size="full">
+              <Avatar>SL</Avatar>
+            </NavSlot>
+          </NavLink>
+        </Nav>
+      </Example>
     </ExampleGrid>
   );
 }
