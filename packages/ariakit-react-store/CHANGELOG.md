@@ -1,5 +1,9 @@
 # @ariakit/react-store
 
+## 0.1.15
+
+- Updated dependencies: `@ariakit/utils@0.2.4`, `@ariakit/react-utils@0.2.10`, `@ariakit/store@0.1.13`
+
 ## 0.1.14
 
 - Fixed `useStoreStateObject` keeping fields that the current selection object no longer includes and omitting newly selected fields whose value is `undefined`.

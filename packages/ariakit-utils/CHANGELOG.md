@@ -1,5 +1,9 @@
 # @ariakit/utils
 
+## 0.2.4
+
+- Added `supportsInert` to `@ariakit/utils`, along with `orchestrate`, `setAttribute`, `setProperty`, `assignStyle`, and `setCSSProperty`, which change an element and return a function that undoes the change.
+
 ## 0.2.3
 
 - Fixed `restoreFocusIn` not restoring elements inside same-origin iframes that `disableFocusIn` made not tabbable.
