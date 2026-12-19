@@ -1,4 +1,7 @@
 import * as Ariakit from "@ariakit/react";
+import { button } from "@ariakit/ui/styles/button";
+import { input } from "@ariakit/ui/styles/input";
+import { popover } from "@ariakit/ui/styles/popover";
 import type { ReactNode } from "react";
 import { useState } from "react";
 
@@ -366,9 +369,97 @@ function ScopedComboboxDisclosureCase() {
   );
 }
 
+interface PinnedAnchorCaseProps {
+  store: Ariakit.PopoverStore | Ariakit.ComboboxStore;
+}
+
+function PinnedAnchorCase({ store }: PinnedAnchorCaseProps) {
+  const isCombobox = "setCompositeElement" in store;
+  const label = isCombobox ? "Combobox" : "Popover";
+  const setTrigger = isCombobox
+    ? store.setCompositeElement
+    : store.setDisclosureElement;
+  const trigger = Ariakit.useStoreState(store, (state) =>
+    "compositeElement" in state
+      ? state.compositeElement
+      : state.disclosureElement,
+  );
+  const anchor = Ariakit.useStoreState(store, "anchorElement");
+  const popup = {
+    ...popover.jsx({ className: "p-3" }),
+    autoFocusOnShow: false,
+    hideOnInteractOutside: false,
+    flip: false,
+    slide: false,
+    gutter: 16,
+  };
+
+  return (
+    <div className="grid justify-items-start gap-3 p-4">
+      {["first", "second"].map((position) => {
+        const pin = position === "first";
+        const name = `${pin ? "Pin" : "Switch"} ${label}`;
+        const props = {
+          "data-position": position,
+          onClick: (event: React.MouseEvent<HTMLElement>) => {
+            const element = event.currentTarget;
+            setTrigger(element);
+            if (pin) {
+              store.setAnchorElement(element);
+            }
+            store.show();
+          },
+        };
+        return isCombobox ? (
+          <input
+            key={position}
+            {...input.jsx()}
+            {...props}
+            aria-label={name}
+            placeholder={name}
+          />
+        ) : (
+          <button key={position} {...button.jsx()} {...props}>
+            {name}
+          </button>
+        );
+      })}
+      {isCombobox ? (
+        <Ariakit.ComboboxPopover
+          {...popup}
+          store={store}
+          aria-label="Pinned results"
+        >
+          <Ariakit.ComboboxItem value="Apple" />
+        </Ariakit.ComboboxPopover>
+      ) : (
+        <Ariakit.Popover {...popup} store={store} aria-label="Pinned details">
+          Details
+        </Ariakit.Popover>
+      )}
+      <button {...button.jsx()} onClick={() => setTrigger(null)}>
+        Detach {label}
+      </button>
+      <button {...button.jsx()} onClick={() => store.setAnchorElement(null)}>
+        Unpin {label}
+      </button>
+      <output aria-label={`${label} position`}>
+        Trigger {trigger?.dataset.position || "none"}, anchor{" "}
+        {anchor?.dataset.position || "none"}
+      </output>
+    </div>
+  );
+}
+
 export default function Example() {
+  const pinnedPopover = Ariakit.usePopoverStore({ placement: "right" });
+  const pinnedCombobox = Ariakit.useComboboxStore({ placement: "right" });
   return (
     <>
+      <div className="grid w-[420px] shrink-0 content-start gap-8">
+        <PinnedAnchorCase store={pinnedPopover} />
+        <PinnedAnchorCase store={pinnedCombobox} />
+      </div>
       <PopoverCase label="Disclosure first" />
       <PopoverCase label="Anchor first" anchorFirst />
       <MenuCase />

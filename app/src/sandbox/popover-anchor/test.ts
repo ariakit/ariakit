@@ -1,6 +1,28 @@
 import { click, press, q } from "@ariakit/test";
 import { expect, test } from "vitest";
 
+// https://github.com/ariakit/ariakit/issues/8906
+test.each(["Popover", "Combobox"])(
+  "keeps the %s pinned to its original trigger until cleared",
+  async (label) => {
+    const control = label === "Popover" ? q.button : q.textbox;
+    const status = q.status(`${label} position`);
+    await click(control(`Pin ${label}`));
+    expect(status).toHaveTextContent("Trigger first, anchor first");
+
+    await click(control(`Switch ${label}`));
+    expect(status).toHaveTextContent("Trigger second, anchor first");
+
+    await click(q.button(`Detach ${label}`));
+    expect(status).toHaveTextContent("Trigger none, anchor first");
+
+    await click(control(`Switch ${label}`));
+    expect(status).toHaveTextContent("Trigger second, anchor first");
+    await click(q.button(`Unpin ${label}`));
+    expect(status).toHaveTextContent("Trigger second, anchor second");
+  },
+);
+
 // https://github.com/ariakit/ariakit/issues/3729
 test.each(["Disclosure first", "Anchor first"])(
   "keeps the explicit anchor when the %s disclosure is clicked",

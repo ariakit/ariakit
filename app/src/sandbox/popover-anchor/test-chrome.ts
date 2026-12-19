@@ -20,6 +20,40 @@ async function expectAligned(expect: Expect, anchor: Locator, popup: Locator) {
 }
 
 withFramework(import.meta.dirname, async ({ test }) => {
+  for (const label of ["Popover", "Combobox"]) {
+    // https://github.com/ariakit/ariakit/issues/8906
+    test(`keeps the ${label} pinned to its original trigger until cleared`, async ({
+      q,
+    }) => {
+      const control = label === "Popover" ? q.button : q.textbox;
+      const first = control(`Pin ${label}`);
+      const second = control(`Switch ${label}`);
+      const popup =
+        label === "Popover"
+          ? q.dialog("Pinned details")
+          : q.listbox("Pinned results");
+      const status = q.status(`${label} position`);
+
+      await first.click();
+      await test.expect(status).toHaveText("Trigger first, anchor first");
+      await expectAligned(test.expect, first, popup);
+
+      await second.click();
+      await test.expect(status).toHaveText("Trigger second, anchor first");
+      await expectAligned(test.expect, first, popup);
+
+      await q.button(`Detach ${label}`).click();
+      await test.expect(status).toHaveText("Trigger none, anchor first");
+      await expectAligned(test.expect, first, popup);
+
+      await second.click();
+      await test.expect(status).toHaveText("Trigger second, anchor first");
+      await q.button(`Unpin ${label}`).click();
+      await test.expect(status).toHaveText("Trigger second, anchor second");
+      await expectAligned(test.expect, second, popup);
+    });
+  }
+
   for (const label of ["Disclosure first", "Anchor first"]) {
     // https://github.com/ariakit/ariakit/issues/3729
     test(`positions the popover next to PopoverAnchor when rendered ${label.toLowerCase()}`, async ({
