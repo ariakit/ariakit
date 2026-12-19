@@ -28,6 +28,7 @@ export default function Example() {
     <ak.Form
       store={form}
       resetOnSubmit={false}
+      validateOnBlur={false}
       validateOnChange={false}
       onSubmit={() => requestAnimationFrame(() => email.current?.blur())}
       className="grid gap-2"
