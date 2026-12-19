@@ -145,6 +145,71 @@ test("preserves an explicit anchor matching a previous fallback", () => {
   stop();
 });
 
+// https://github.com/ariakit/ariakit/issues/8906
+test("keeps a pinned input when reinitialized without it", () => {
+  const store = createComboboxStore();
+  const input = document.createElement("input");
+  const nextInput = document.createElement("input");
+  const stop = init(store);
+
+  store.setCompositeElement(input);
+  store.setAnchorElement(input);
+  stop();
+
+  store.setCompositeElement(null);
+  const nextStop = init(store);
+  expect(store.getState().anchorElement).toBe(input);
+
+  store.setAnchorElement(null);
+  expect(store.getState().anchorElement).toBeNull();
+  store.setCompositeElement(nextInput);
+  expect(store.getState().anchorElement).toBe(nextInput);
+  nextStop();
+});
+
+// https://github.com/ariakit/ariakit/issues/8906
+test("pins the current combobox disclosure without an input", () => {
+  const store = createComboboxStore();
+  const stop = init(store);
+  const disclosure = document.createElement("button");
+  const nextDisclosure = document.createElement("button");
+
+  store.setDisclosureElement(disclosure);
+  store.setAnchorElement(disclosure);
+  store.setDisclosureElement(nextDisclosure);
+  expect(store.getState().anchorElement).toBe(disclosure);
+
+  store.setAnchorElement(null);
+  expect(store.getState().anchorElement).toBe(nextDisclosure);
+  stop();
+});
+
+// https://github.com/ariakit/ariakit/issues/8906
+test("keeps an anchor pinned through a connected combobox store", () => {
+  const source = createComboboxStore();
+  const store = createComboboxStore({ store: source });
+  const stop = init(store);
+  const first = document.createElement("input");
+  const second = document.createElement("input");
+
+  source.setDisclosureElement(document.createElement("button"));
+  source.setCompositeElement(first);
+  source.setAnchorElement(first);
+  source.setCompositeElement(second);
+  expect(store.getState().anchorElement).toBe(first);
+  expect(source.getState().anchorElement).toBe(first);
+
+  store.setAnchorElement(null);
+  expect(store.getState().anchorElement).toBe(second);
+  expect(source.getState().anchorElement).toBe(second);
+
+  store.setAnchorElement((current) => current);
+  source.setState("anchorElement", null);
+  source.setCompositeElement(first);
+  expect(store.getState().anchorElement).toBe(first);
+  stop();
+});
+
 test("updates the combobox fallback when reinitialized", () => {
   const store = createComboboxStore();
   const firstCombobox = document.createElement("input");

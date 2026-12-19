@@ -7,7 +7,7 @@ import {
   throwOnConflictingProps,
 } from "@ariakit/store";
 import type { Store, StoreOptions, StoreProps } from "@ariakit/store";
-import { defaultValue } from "@ariakit/utils";
+import { applyState, defaultValue } from "@ariakit/utils";
 import type { SetState } from "@ariakit/utils";
 import type {
   DialogStoreFunctions,
@@ -15,6 +15,7 @@ import type {
   DialogStoreState,
 } from "../dialog/dialog-store.ts";
 import { createDialogStore } from "../dialog/dialog-store.ts";
+import { getAnchorState } from "./__anchor.ts";
 
 type BasePlacement = "top" | "bottom" | "left" | "right";
 
@@ -66,17 +67,22 @@ export function createPopoverStore({
     unstable_placing: false,
   };
   const popover = createStore(initialState, dialog, store);
+  const { anchor } = getAnchorState(props.store);
   let syncedAnchorElement =
     initialState.anchorElement === initialState.disclosureElement
       ? initialState.anchorElement
       : null;
 
-  setup(popover, () =>
+  const removeAnchorSetup = setup(popover, () =>
     sync(popover, ["anchorElement", "disclosureElement"], (state) => {
-      if (state.anchorElement && state.anchorElement !== syncedAnchorElement) {
+      if (
+        state.anchorElement &&
+        (anchor.pinned || state.anchorElement !== syncedAnchorElement)
+      ) {
         syncedAnchorElement = null;
         return;
       }
+      anchor.pinned = false;
       syncedAnchorElement = state.disclosureElement;
       popover.setState("anchorElement", syncedAnchorElement);
     }),
@@ -93,7 +99,14 @@ export function createPopoverStore({
   return {
     ...dialog,
     ...popover,
-    setAnchorElement: (element) => popover.setState("anchorElement", element),
+    // @ts-expect-error Internal
+    __unstableAnchor: { anchor, removeAnchorSetup },
+    setAnchorElement: (value) => {
+      // Pinning the current fallback doesn't trigger the sync listener.
+      const element = applyState(value, popover.getState().anchorElement);
+      anchor.pinned = !!element;
+      popover.setState("anchorElement", element);
+    },
     setPopoverElement: (element) => popover.setState("popoverElement", element),
     setArrowElement: (element) => popover.setState("arrowElement", element),
     render: () => popover.setState("rendered", Symbol("rendered")),

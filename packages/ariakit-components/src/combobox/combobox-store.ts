@@ -17,6 +17,7 @@ import type {
   CompositeStoreState,
 } from "../composite/composite-store.ts";
 import { createCompositeStore } from "../composite/composite-store.ts";
+import { getAnchorState } from "../popover/__anchor.ts";
 import type {
   PopoverStoreFunctions,
   PopoverStoreOptions,
@@ -157,6 +158,9 @@ export function createComboboxStore({
   };
 
   const combobox = createStore(initialState, composite, popover, store);
+  // Only Combobox can choose between the select, input, and disclosure.
+  const { anchor, removeAnchorSetup } = getAnchorState(popover);
+  removeAnchorSetup();
   setup(combobox, () =>
     chain(
       sync(combobox, ["inputValue"], (state) => {
@@ -294,7 +298,7 @@ export function createComboboxStore({
       (state) => {
         if (
           state.anchorElement &&
-          state.anchorElement !== syncedAnchorElement
+          (anchor.pinned || state.anchorElement !== syncedAnchorElement)
         ) {
           syncedAnchorElement = null;
           return;
@@ -303,6 +307,7 @@ export function createComboboxStore({
           state.selectElement ||
           state.compositeElement ||
           state.disclosureElement;
+        anchor.pinned = false;
         syncedAnchorElement = fallback;
         combobox.setState("anchorElement", syncedAnchorElement);
       },

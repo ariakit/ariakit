@@ -403,10 +403,10 @@ function PinnedAnchorCase({ store }: PinnedAnchorCaseProps) {
           "data-position": position,
           onClick: (event: React.MouseEvent<HTMLElement>) => {
             const element = event.currentTarget;
+            setTrigger(element);
             if (pin) {
               store.setAnchorElement(element);
             }
-            setTrigger(element);
             store.show();
           },
         };
