@@ -16,7 +16,13 @@ import { Link } from "@ariakit/ui/components/link.ariakit.react";
 import { Tooltip } from "@ariakit/ui/components/tooltip.ariakit.react";
 import { TruncatedText } from "@ariakit/ui/components/truncated-text.ariakit.react";
 import { BellIcon, SettingsIcon } from "lucide-react";
-import { createContext, useContext, useState } from "react";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useLayoutEffect,
+  useState,
+} from "react";
 
 const SHORT_NAME = "Roadmap";
 const LONG_NAME = "Roadmap for the second half of the year";
@@ -258,9 +264,43 @@ function AnimatedMarquee() {
   );
 }
 
+// The button sits in a slot, as in a web component, and an element around the
+// slot in the shadow root sets the direction.
+function SlottedMarquee() {
+  const [panel, setPanel] = useState<Element | null>(null);
+  const [rtl, setRtl] = useState(false);
+  const hostRef = useCallback((host: HTMLDivElement | null) => {
+    if (!host) return;
+    const root = host.shadowRoot || host.attachShadow({ mode: "open" });
+    root.innerHTML ||= "<div><slot></slot></div>";
+    setPanel(root.firstElementChild);
+  }, []);
+  useLayoutEffect(() => {
+    panel?.setAttribute("dir", rtl ? "rtl" : "ltr");
+  }, [panel, rtl]);
+  return (
+    <div className="flex flex-col items-start gap-2">
+      <div ref={hostRef}>
+        <Tooltip text="Onboarding checklist for new suppliers">
+          <Button className="w-40 justify-start">
+            <TruncatedText $fade marquee render={<ButtonLabel />}>
+              Onboarding checklist for new suppliers
+            </TruncatedText>
+          </Button>
+        </Tooltip>
+      </div>
+      <Button $border onClick={() => setRtl((current) => !current)}>
+        {rtl
+          ? "Set the panel to left-to-right"
+          : "Set the panel to right-to-left"}
+      </Button>
+    </div>
+  );
+}
+
 export default function Example() {
   return (
-    // The marquee column is shorter than the first one, so it doesn't move the
+    // The marquee columns are shorter than the first one, so they don't move the
     // link at the top, which needs room above it for its tooltip.
     <div className="flex items-start gap-16">
       <div className="flex flex-col items-start gap-8">
@@ -298,6 +338,9 @@ export default function Example() {
         <MarqueeWithFadeToggle />
         <FilePathMarquee />
         <AnimatedMarquee />
+      </div>
+      <div className="flex flex-col items-start gap-8">
+        <SlottedMarquee />
       </div>
     </div>
   );

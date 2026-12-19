@@ -1,6 +1,7 @@
 import { useSafeLayoutEffect } from "@ariakit/react-utils";
 import { getDocument, getWindow } from "@ariakit/utils";
 import * as React from "react";
+import { isDocumentOrShadowRoot } from "../utils/is-document-or-shadow-root.ts";
 import {
   canPlayMarquee,
   cancelMarquee,
@@ -134,60 +135,79 @@ function getReducedMotionQuery(element: HTMLElement) {
   return win.matchMedia?.("(prefers-reduced-motion: reduce)");
 }
 
-// Sets the direction that the fades and the marquee follow: 1 when the text
-// moves to the right, as in right-to-left text, and -1 when it moves to the
-// left. CSS can't read the direction property, and :dir() matches only the
-// direction that the HTML sets.
+// The fades and the marquee follow this property: 1 when the text moves to the
+// right, as in right-to-left text, and -1 when it moves to the left. The CSS
+// sets it from :dir(), which matches only the direction that the HTML sets. CSS
+// can't read the direction property, so this corrects it where they differ.
 function setTextDirection(element: HTMLElement) {
-  const { direction } = getWindow(element).getComputedStyle(element);
-  const value = direction === "rtl" ? "1" : "-1";
   const property = "--truncated-text-direction";
-  // Only a style that changes adds a mutation, which measures the text again.
-  if (element.style.getPropertyValue(property) === value) return;
-  element.style.setProperty(property, value);
+  const style = getWindow(element).getComputedStyle(element);
+  const value = style.direction === "rtl" ? 1 : -1;
+  // A style that changes restyles the element and measures the text again.
+  if (Number(style.getPropertyValue(property)) === value) return;
+  // The CSS can be right again without the value from an earlier correction,
+  // which would hide the next direction that the HTML sets.
+  element.style.removeProperty(property);
+  if (Number(style.getPropertyValue(property)) === value) return;
+  element.style.setProperty(property, `${value}`);
+}
+
+// The element that this one inherits its styles from, also across a slot or the
+// edge of an open shadow root.
+function getStyleParent(element: Element): Element | null {
+  const { assignedSlot, parentElement, parentNode } = element;
+  if (assignedSlot) return assignedSlot;
+  if (parentElement) return parentElement;
+  if (!parentNode) return null;
+  if (!isDocumentOrShadowRoot(parentNode)) return null;
+  return "host" in parentNode ? parentNode.host : null;
 }
 
 interface DirectionObserver {
-  observer: MutationObserver;
   callbacks: Set<() => void>;
+  stop: () => void;
 }
 
-const directionObservers = new WeakMap<Document, DirectionObserver>();
+const directionObservers = new WeakMap<Element, DirectionObserver>();
 
 /**
- * Calls `callback` when a `dir` attribute changes in the document of `element`,
- * such as on an element around it. The callbacks of a document share one
- * observer, because the browser checks each observer of a document for every
- * attribute that changes in it. Returns a function that stops it.
+ * Calls `callback` when an attribute that can change the direction of the text
+ * changes on an element that is now around `element`. It doesn't see a CSS
+ * direction that changes in another way, such as with a media query, or on an
+ * element that comes around it later. The next measure reads the direction that
+ * the text has then. Each element around it has one observer, which all the
+ * text in it shares. Returns a function that stops it.
  */
-function observeDirection(element: HTMLElement, callback: () => void) {
+function observeDirection(element: Element, callback: () => void): () => void {
+  const parent = getStyleParent(element);
   // Some environments, such as jsdom and happy-dom, don't implement it.
   const win: Partial<typeof globalThis> = getWindow(element);
-  if (!win.MutationObserver) return;
-  const doc = getDocument(element);
-  let entry = directionObservers.get(doc);
+  if (!parent || !win.MutationObserver) return () => {};
+  let entry = directionObservers.get(parent);
   if (!entry) {
     const callbacks = new Set<() => void>();
-    const observer = new win.MutationObserver(() => {
+    const notify = () => {
       for (const callback of callbacks) {
         callback();
       }
-    });
-    observer.observe(doc, {
-      attributes: true,
-      attributeFilter: ["dir"],
-      subtree: true,
-    });
-    entry = { observer, callbacks };
-    directionObservers.set(doc, entry);
+    };
+    const observer = new win.MutationObserver(notify);
+    observer.observe(parent, { attributeFilter: ["dir", "class", "style"] });
+    const stopParent = observeDirection(parent, notify);
+    const stop = () => {
+      observer.disconnect();
+      stopParent();
+      directionObservers.delete(parent);
+    };
+    entry = { callbacks, stop };
+    directionObservers.set(parent, entry);
   }
-  const { observer, callbacks } = entry;
+  const { callbacks, stop } = entry;
   callbacks.add(callback);
   return () => {
     callbacks.delete(callback);
     if (callbacks.size) return;
-    observer.disconnect();
-    directionObservers.delete(doc);
+    stop();
   };
 }
 
@@ -299,15 +319,15 @@ export function useTruncation(
       childList: true,
       subtree: true,
     });
-    const stopDirection = hasDirection && observeDirection(element, update);
+    const stopDirection = hasDirection
+      ? observeDirection(element, () => setTextDirection(element))
+      : undefined;
     doc.fonts?.addEventListener("loadingdone", update);
     reducedMotion?.addEventListener("change", update);
     return () => {
       resizeObserver?.disconnect();
       mutationObserver?.disconnect();
-      if (stopDirection) {
-        stopDirection();
-      }
+      stopDirection?.();
       element.style.removeProperty("--truncated-text-direction");
       doc.fonts?.removeEventListener("loadingdone", update);
       reducedMotion?.removeEventListener("change", update);

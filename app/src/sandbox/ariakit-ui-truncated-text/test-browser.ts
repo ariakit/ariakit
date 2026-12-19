@@ -9,6 +9,7 @@ const SHIPPING_NAME = "Shipping labels for the spring orders";
 const AGENDA_NAME = "Agenda of the weekly design review";
 const FILE_PATH = "projects/website/src/components/navigation-menu.tsx";
 const MIGRATION_NAME = "Migration status: 128 of 512 records copied";
+const CHECKLIST_NAME = "Onboarding checklist for new suppliers";
 // "Notes from the quarterly planning meeting of the team", in Arabic.
 const RTL_NAME = "ملاحظات اجتماع التخطيط الفصلي للفريق";
 // A fade mask whose first opaque stop is at the start of the element.
@@ -293,6 +294,107 @@ withFramework(import.meta.dirname, async ({ query, test }) => {
       element.setAttribute("dir", "ltr");
     });
     await test.expect.poll(() => getFades(text)).toMatchObject({ left: 0 });
+  });
+
+  test("fades the side that hides text after the direction changes around a label that keeps its size", async ({
+    q,
+  }) => {
+    const button = q.button(MIGRATION_NAME);
+    const text = query(button).text(MIGRATION_NAME);
+    await test.expect.poll(() => getFades(text)).toMatchObject({ left: 0 });
+    // The direction comes from a class of an element around the label.
+    await button.evaluate((element) => {
+      element.classList.add("[direction:rtl]");
+    });
+    await test.expect.poll(() => getFades(text)).toMatchObject({ right: 0 });
+    test.expect((await getFades(text))?.left).toBeGreaterThan(0);
+    await button.evaluate((element) => {
+      element.classList.remove("[direction:rtl]");
+    });
+    await test.expect.poll(() => getFades(text)).toMatchObject({ left: 0 });
+    test.expect((await getFades(text))?.right).toBeGreaterThan(0);
+  });
+
+  test("fades the side that hides text after the label moves into right-to-left content", async ({
+    q,
+  }) => {
+    const button = q.button(MIGRATION_NAME);
+    const text = query(button).text(MIGRATION_NAME);
+    // A CSS direction that comes and goes leaves nothing on the label that
+    // could hide the direction of the new content.
+    await button.evaluate((element) => {
+      element.classList.add("[direction:rtl]");
+    });
+    await test.expect.poll(() => getFades(text)).toMatchObject({ right: 0 });
+    await button.evaluate((element) => {
+      element.classList.remove("[direction:rtl]");
+    });
+    await test.expect.poll(() => getFades(text)).toMatchObject({ left: 0 });
+    const content = await q
+      .button(RTL_NAME)
+      .locator("xpath=ancestor::*[@dir][1]")
+      .elementHandle();
+    await button.evaluate((element, content) => {
+      content?.appendChild(element);
+    }, content);
+    await test.expect.poll(() => getFades(text)).toMatchObject({ right: 0 });
+  });
+
+  test("fades the side that hides text after the direction changes in a shadow root around the label", async ({
+    q,
+  }) => {
+    const text = query(q.button(CHECKLIST_NAME)).text(CHECKLIST_NAME);
+    await test.expect.poll(() => getFades(text)).toMatchObject({ left: 0 });
+    await q.button("Set the panel to right-to-left").click();
+    await test.expect.poll(() => getFades(text)).toMatchObject({ right: 0 });
+    await q.button("Set the panel to left-to-right").click();
+    await test.expect.poll(() => getFades(text)).toMatchObject({ left: 0 });
+  });
+
+  test("keeps the text in its line when the direction changes around the label while the text moves", async ({
+    q,
+  }) => {
+    const button = q.button(MIGRATION_NAME);
+    const text = query(button).text(MIGRATION_NAME);
+    // Ariakit resets hover intent on scroll, so the anchor must be in view
+    // before the pointer moves over it.
+    await button.scrollIntoViewIfNeeded();
+    // The end of the move puts the text in its place in any case, so the page
+    // itself changes the direction while the text moves.
+    const recording = await text.evaluateHandle((element) => {
+      const nextFrame = () =>
+        new Promise((resolve) => requestAnimationFrame(resolve));
+      const record = async () => {
+        const label = element.parentElement;
+        const button = label?.closest("button");
+        if (!label || !button) throw new Error("The text has no button");
+        const getHiddenLeft = () =>
+          label.getBoundingClientRect().left -
+          element.getBoundingClientRect().left;
+        const getHiddenRight = () =>
+          element.getBoundingClientRect().right -
+          label.getBoundingClientRect().right;
+        while (getHiddenLeft() < 30) {
+          await nextFrame();
+        }
+        button.classList.add("[direction:rtl]");
+        // No state tracks the frames that show the new direction.
+        for (let i = 0; i < 3; i++) {
+          await nextFrame();
+        }
+        return { left: getHiddenLeft(), right: getHiddenRight() };
+      };
+      // An object keeps evaluateHandle from waiting for the promise.
+      return { promise: record() };
+    });
+    await button.hover();
+    const hidden = await recording.evaluate(({ promise }) => promise);
+    // The text goes on from where it was, now from the right.
+    test.expect(hidden.right).toBeGreaterThan(29);
+    test.expect(hidden.left).toBeGreaterThan(0);
+    await test.expect
+      .poll(async () => Math.abs((await getHiddenText(text)).end))
+      .toBeLessThan(1);
   });
 
   test("fades the text while it moves beside an animation and a transition of the label", async ({

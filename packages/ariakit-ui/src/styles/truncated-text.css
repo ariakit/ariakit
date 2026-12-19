@@ -8,8 +8,6 @@
 
    --truncated-text-overflow: how far the text goes past the end of the line at
    rest. It is set only with a fade.
-   --truncated-text-direction: 1 when the text moves to the right, as in
-   right-to-left text, and -1 when it moves to the left.
    --truncated-text-from: how far the text is from its start when it starts to
    move or to go back.
    --truncated-text-distance: how far the text is from its start at its end.
@@ -71,6 +69,15 @@
 }
 
 @utility ui-truncated-text {
+  /* 1 when the text moves to the right, as in right-to-left text, and -1 when it
+     moves to the left. :dir() doesn't match a direction that comes from CSS, so
+     TruncatedText sets the property on the element when that differs. */
+  --truncated-text-direction: -1;
+
+  &:dir(rtl) {
+    --truncated-text-direction: 1;
+  }
+
   &[data-marquee] {
     /* The time that the text takes to move by a pixel. */
     --truncated-text-pixel-time: calc(1s / var(--truncated-text-speed));
@@ -100,7 +107,7 @@
     &[data-truncated] {
       text-overflow: clip;
       /* From the start of the text to its end. */
-      mask-image: linear-gradient(calc(var(--truncated-text-direction, -1) * -90deg), transparent, #000 var(--truncated-text-fade-start), #000 calc(100% - var(--truncated-text-fade-end)), transparent);
+      mask-image: linear-gradient(calc(var(--truncated-text-direction) * -90deg), transparent, #000 var(--truncated-text-fade-start), #000 calc(100% - var(--truncated-text-fade-end)), transparent);
     }
 
     /* A custom property restyles the element on each frame of its animation. So
