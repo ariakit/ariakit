@@ -230,6 +230,7 @@ function getNameHandler(cache: FormStoreValues, prevKeys: string[] = []) {
 interface PendingCalls {
   validations: number;
   submissions: number;
+  errorResets?: number;
 }
 
 function getStoreCallbacks(
@@ -337,6 +338,13 @@ export function createFormStore(props: FormStoreProps = {}): FormStore {
     pending.validations += 1;
     try {
       form.setState("validating", true);
+      // A new validation can clear errors while an earlier one is still
+      // awaiting a callback or the next frame. Preserve that rejection.
+      // https://github.com/ariakit/ariakit/issues/8900
+      if (pending.validations > 1 && hasMessages(form.getState().errors)) {
+        pending.errorResets = (pending.errorResets ?? 0) + 1;
+      }
+      const errorResets = pending.errorResets;
       form.setState("errors", {});
       const validateCallbacks = callbacks.getState().validate;
       // Run all the validation callbacks sequentially so they run in a
@@ -346,6 +354,7 @@ export function createFormStore(props: FormStoreProps = {}): FormStore {
       }
       // Wait for the next frame to allow the errors to be set on the state.
       await nextFrame();
+      if (errorResets !== pending.errorResets) return false;
       return !hasMessages(form.getState().errors);
     } finally {
       pending.validations -= 1;

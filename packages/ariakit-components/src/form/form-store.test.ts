@@ -230,6 +230,89 @@ test("ignores prototype error keys when validating messages", () => {
   expect(store.getError("constructor.message")).toBeUndefined();
 });
 
+// https://github.com/ariakit/ariakit/issues/8900
+test.each(["submit", "blur"])(
+  "keeps a rejected submission when the %s check finishes first",
+  async (first) => {
+    const store = createFormStore({ defaultValues: { email: "invalid" } });
+    const pending = Promise.withResolvers<void>();
+    const sent: string[] = [];
+    let checks = 0;
+    store.onValidate(async () => {
+      const check = ++checks === 1 ? "submit" : "blur";
+      // Only the submit check reports an error so blur can't mask its loss.
+      if (check === "submit") {
+        store.setError("email", "Missing @");
+      }
+      if (check !== first) {
+        await pending.promise;
+      }
+    });
+    store.onSubmit(({ values }) => {
+      sent.push(values.email);
+    });
+
+    const submission = store.submit();
+    expect(store.getError("email")).toBe("Missing @");
+    const blur = store.validate();
+    await (first === "submit" ? submission : blur);
+    pending.resolve();
+
+    const result = await submission;
+    expect(await blur).toBe(true);
+    expect(sent).toEqual([]);
+    expect(result).toBe(false);
+    expect(store.getState()).toMatchObject({
+      submitFailed: 1,
+      submitSucceed: 0,
+    });
+  },
+);
+
+test("a composed form can submit a correction after overlapping checks", async () => {
+  const store = createFormStore({ defaultValues: { email: "invalid" } });
+  const form = createFormStore({ store });
+  const cleanup = init(form);
+  const sent: string[] = [];
+  form.onValidate(({ values }) => {
+    if (!values.email.includes("@")) {
+      form.setError("email", "Missing @");
+    }
+  });
+  form.onSubmit(({ values }) => {
+    sent.push(values.email);
+  });
+
+  const submission = form.submit();
+  await form.validate();
+  expect(await submission).toBe(false);
+  form.setValue("email", "ada@example.com");
+  expect(await form.submit()).toBe(true);
+  expect(sent).toEqual(["ada@example.com"]);
+  cleanup();
+});
+
+test("submits a valid value while another validation is pending", async () => {
+  const store = createFormStore({
+    defaultValues: { email: "ada@example.com" },
+  });
+  const pending = Promise.withResolvers<void>();
+  const sent: string[] = [];
+  store.onSubmit(({ values }) => {
+    sent.push(values.email);
+  });
+
+  store.setError("email", "Previous error");
+  const submission = store.submit();
+  store.onValidate(() => pending.promise);
+  const blur = store.validate();
+  expect(await submission).toBe(true);
+  expect(sent).toEqual(["ada@example.com"]);
+  expect(store.getState()).toMatchObject({ submitFailed: 0, submitSucceed: 1 });
+  pending.resolve();
+  expect(await blur).toBe(true);
+});
+
 const pendingOperations = [
   {
     flag: "validating",
