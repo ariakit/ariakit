@@ -8,8 +8,8 @@
  * SPDX-License-Identifier: UNLICENSED
  */
 // Better Auth's command-line tool wrote this file (`auth generate` 1.7.31, with
-// passwords, email codes, GitHub, and Google). Do not edit it by hand, because
-// the next run replaces it.
+// passwords, email codes, GitHub, Google, and limits in the database). Do not
+// edit it by hand, because the next run replaces it.
 import { relations, sql } from "drizzle-orm";
 import { sqliteTable, text, integer, index } from "drizzle-orm/sqlite-core";
 
@@ -98,6 +98,13 @@ export const verification = sqliteTable(
   },
   (table) => [index("verification_identifier_idx").on(table.identifier)],
 );
+
+export const rateLimit = sqliteTable("rate_limit", {
+  id: text("id").primaryKey(),
+  key: text("key").notNull().unique(),
+  count: integer("count").notNull(),
+  lastRequest: integer("last_request").notNull(),
+});
 
 export const userRelations = relations(user, ({ many }) => ({
   sessions: many(session),

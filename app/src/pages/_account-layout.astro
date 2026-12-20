@@ -1,0 +1,35 @@
+---
+/**
+ * @license
+ * Copyright 2025-present Ariakit FZ-LLC. All Rights Reserved.
+ *
+ * This software is proprietary. See the license.md file in the root of this
+ * package for licensing terms.
+ *
+ * SPDX-License-Identifier: UNLICENSED
+ */
+
+import { HeadingDescription } from "@ariakit/ui/components/heading.ariakit.react";
+import PageIntro from "#app/components/page-intro.astro";
+import Layout from "./_layout.astro";
+
+interface Props {
+  title: string;
+  description: string;
+}
+
+const { title, description } = Astro.props;
+---
+
+{/* These pages are static files, the same for everyone. Their forms render
+    only in the browser, so nobody can type in a form, or send it, before its
+    script runs. */}
+<Layout {title}>
+  <PageIntro slot="intro" {title}>
+    <HeadingDescription>{description}</HeadingDescription>
+  </PageIntro>
+  <div class="max-w-sm">
+    <noscript>This page needs JavaScript.</noscript>
+    <slot />
+  </div>
+</Layout>

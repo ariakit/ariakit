@@ -15,8 +15,6 @@ jobs:
     environment: Production
     permissions:
       contents: read
-      # Infisical trusts the identity token of this job.
-      id-token: write
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
@@ -33,26 +31,22 @@ jobs:
       - name: Build app
         run: pnpm run build-app
 
-      # These three steps run before the migrations and both deploys, so a
+      # These two steps run before the migrations and both deploys, so a
       # failure here changes nothing in production.
       - name: Check database migrations
         run: pnpm -F app run db-check
 
-      # The action masks the values in the logs and sets them as environment
-      # variables.
-      - name: Read app secrets from Infisical
-        uses: Infisical/secrets-action@d2e351f16c6ca20d17c85e6c992e04bdeb64e87d # v1.0.18
-        with:
-          method: oidc
-          domain: https://eu.infisical.com
-          identity-id: ${{ vars.INFISICAL_IDENTITY_ID }}
-          project-id: ${{ vars.INFISICAL_PROJECT_ID }}
-          env-slug: prod
-
       # `cf deploy` would keep the old value of a missing secret, and accept an
       # empty one. The file is JSON because cf expands `$` in other formats.
+      # The GitHub names start with APP_, because GitHub replaces a missing
+      # environment secret with the repository secret of the same name, such as
+      # the STRIPE_SECRET_KEY of the legacy site.
       - name: Collect the secrets that the app declares
         working-directory: app
+        env:
+          BETTER_AUTH_SECRET: ${{ secrets.APP_BETTER_AUTH_SECRET }}
+          STRIPE_SECRET_KEY: ${{ secrets.APP_STRIPE_SECRET_KEY }}
+          STRIPE_WEBHOOK_SECRET: ${{ secrets.APP_STRIPE_WEBHOOK_SECRET }}
         run: |
           secrets_file="$RUNNER_TEMP/app-secrets.json"
           jq '.env | with_entries(
@@ -60,7 +54,7 @@ jobs:
           )' .cloudflare/output/v1/workers/default/worker.config.json > "$secrets_file"
           missing=$(jq -r '[to_entries[] | select(.value == "").key] | join(", ")' "$secrets_file")
           if [ -n "$missing" ]; then
-            echo "Infisical has no value for: $missing" >&2
+            echo "deploy.yml or the Production environment has no value for: $missing" >&2
             exit 1
           fi
 

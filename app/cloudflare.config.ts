@@ -41,6 +41,10 @@ export default defineConfig(({ mode, isPreview }) => {
           // Staging and all pull request previews share this database, so it
           // holds test data only. deploy-preview.yml refuses any other one.
           DB: bindings.d1({ id: "68c6e93b-a6ea-4331-ab1d-d7fbaa5b6c84" }),
+          EMAIL: bindings.sendEmail({
+            allowedSenderAddresses: ["login@ariakit.com"],
+          }),
+          BETTER_AUTH_SECRET: bindings.secret(),
           ASSETS: bindings.assets(),
         },
       },
@@ -60,10 +64,15 @@ export default defineConfig(({ mode, isPreview }) => {
         PLUS: bindings.kv({ id: "805a2deebf034516b9fdaa776ebaf83e" }),
         EVENTS: bindings.kv({ id: "2693472753774223ab25c58880991173" }),
         ADMIN: bindings.kv({ id: "added36c1d7349b887e9d0caab35dd6c" }),
-        // Infisical holds the values. deploy.yml reads them for production, and
-        // `infisical run -- pnpm dev-app` passes them to a local server.
+        // GitHub holds the values of each environment, and the deploy workflows
+        // list each secret by name. A local server reads the same names from
+        // its environment.
         STRIPE_SECRET_KEY: bindings.secret(),
         STRIPE_WEBHOOK_SECRET: bindings.secret(),
+        EMAIL: bindings.sendEmail({
+          allowedSenderAddresses: ["login@ariakit.com"],
+        }),
+        BETTER_AUTH_SECRET: bindings.secret(),
         ASSETS: bindings.assets(),
       },
     },
