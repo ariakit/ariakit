@@ -102,3 +102,15 @@ test("a cached reservation can reject a restored address", async () => {
   await click(q.button("Finish account check"));
   await expect.poll(q.text.lazy("Confirmation failed")).toBeVisible();
 });
+
+// https://github.com/ariakit/ariakit/pull/8914#discussion_r4990748970
+test("changing the address during an account check requires a retry", async () => {
+  await click(q.text("Confirm a saved address"));
+  await click(q.checkbox("Check reserved addresses"));
+  await click(q.textbox("Confirmation address"));
+  await press.Enter();
+  await expect.poll(q.button.lazy("Finish account check")).toBeVisible();
+  await type("z");
+  await click(q.button("Finish account check"));
+  await expect.poll(q.text.lazy("Confirmation failed")).toBeVisible();
+});

@@ -124,4 +124,45 @@ withFramework(import.meta.dirname, async ({ test }) => {
     await test.expect(q.text("Confirmation failed")).toBeVisible();
     await test.expect(q.text("Address confirmed")).toHaveCount(0);
   });
+
+  // https://github.com/ariakit/ariakit/pull/8914#discussion_r4990748970
+  test("changing the address during an account check requires a retry", async ({
+    q,
+  }) => {
+    await q.text("Confirm a saved address").click();
+    await q.checkbox("Check reserved addresses").check();
+    const confirmation = q.textbox("Confirmation address");
+    await confirmation.press("Enter");
+    await test.expect(q.button("Finish account check")).toBeVisible();
+    await confirmation.fill("ada@example.co");
+    await q.button("Finish account check").click();
+    await test.expect(q.text("Confirmation failed")).toBeVisible();
+    await test.expect(q.text("Address confirmed")).toHaveCount(0);
+  });
+
+  // https://github.com/ariakit/ariakit/pull/8914#pullrequestreview-6427438231
+  test("a retry doesn't display the previous failure while submitting", async ({
+    page,
+    q,
+  }) => {
+    await q.text("Confirm a saved address").click();
+    const reservations = q.checkbox("Check reserved addresses");
+    await reservations.check();
+    const confirm = q.button("Confirm");
+    const finish = q.button("Finish account check");
+    await confirm.click();
+    await finish.click();
+    await test.expect(q.text("Confirmation failed")).toBeVisible();
+    await reservations.uncheck();
+    await confirm.click();
+    await test.expect(finish).toBeVisible();
+    await page.clock.install();
+    await page.clock.pauseAt(Date.now() + 1000);
+    await finish.click();
+    await test.expect(finish).toHaveCount(0);
+    await test.expect(q.text("Confirmation failed")).toHaveCount(0);
+    await page.clock.runFor(100);
+    await page.clock.resume();
+    await test.expect(q.text("Address confirmed")).toBeVisible();
+  });
 });

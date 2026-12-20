@@ -171,6 +171,7 @@ function ConfirmEmail() {
   const check = useRef(false);
   const { address, confirm } = ak.useStoreState(form, "values");
   const failed = ak.useStoreState(form, "submitFailed");
+  const submitting = ak.useStoreState(form, "submitting");
 
   ak.useFormValidate(form, async ({ values }) => {
     // Let the user edit the confirmation while the server checks the account.
@@ -179,8 +180,16 @@ function ConfirmEmail() {
       await new Promise<void>((resolve) => setFinish(() => resolve));
       setFinish(undefined);
       setWarning("");
-      if (form.getValue("address") !== values.address) return;
-      if (form.getValue("confirm") !== values.confirm) return;
+      const current = form.getState().values;
+      if (
+        current.address !== values.address ||
+        current.confirm !== values.confirm
+      ) {
+        flushSync(() =>
+          setErrors({ confirm: "Address changed. Confirm again." }),
+        );
+        return;
+      }
       if (checkReservations) {
         // The account check confirms the cached result. A separate check for
         // matching addresses then clears the visible error.
@@ -259,7 +268,7 @@ function ConfirmEmail() {
         </button>
       )}
       {sent && <p>Address confirmed</p>}
-      {!!failed && !sent && !finish && <p>Confirmation failed</p>}
+      {!!failed && !sent && !submitting && <p>Confirmation failed</p>}
     </ak.Form>
   );
 }
