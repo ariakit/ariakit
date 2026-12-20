@@ -107,7 +107,6 @@
   "devDependencies": {
     "@ariakit/scripts": "workspace:*",
     "@ariakit/test": "workspace:*",
-    "@axe-core/playwright": "4.14.1",
     "@playwright/test": "1.66.0",
     "@types/hast": "3.0.5",
     "@types/lodash-es": "4.17.12",
@@ -117,6 +116,8 @@
     "@types/react-dom": "19.3.0",
     "@types/textarea-caret": "3.0.4",
     "@visonaut/playwright": "0.6.3",
+    "@vitest/browser-playwright": "5.1.2",
+    "axe-core": "4.14.1",
     "cf": "1.1.0",
     "cross-env": "10.1.0",
     "drizzle-kit": "0.31.11",

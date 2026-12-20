@@ -1,78 +1,74 @@
-import { click, press, q, type } from "@ariakit/test";
 import { expect, test } from "vitest";
+import { page, userEvent } from "vitest/browser";
 
 test("update menu button label on menu item check", async () => {
-  expect(q.button("Unwatch")).toBeInTheDocument();
-  await click(q.button("Unwatch"));
-  await click(q.menuitemcheckbox("Issues"));
-  expect(q.button("Watch")).toBeInTheDocument();
+  const unwatchButton = page.getByRole("button", { name: "Unwatch" });
+
+  await expect.element(unwatchButton).toBeInTheDocument();
+  await unwatchButton.click();
+  await page.getByRole("menuitemcheckbox", { name: "Issues" }).click();
+  await expect
+    .element(page.getByRole("button", { name: "Watch" }))
+    .toBeInTheDocument();
 });
 
 test("check/uncheck menu item on click", async () => {
-  await click(q.button("Unwatch"));
-  expect(q.menuitemcheckbox("Issues")).toHaveAttribute("aria-checked", "true");
-  await click(q.menuitemcheckbox("Issues"));
-  expect(q.menuitemcheckbox("Issues")).toHaveAttribute("aria-checked", "false");
-  expect(q.menuitemcheckbox("Releases")).toHaveAttribute(
-    "aria-checked",
-    "false",
-  );
-  await click(q.menuitemcheckbox("Releases"));
-  expect(q.menuitemcheckbox("Releases")).toHaveAttribute(
-    "aria-checked",
-    "true",
-  );
-  await click(q.menuitemcheckbox("Releases"));
-  expect(q.menuitemcheckbox("Releases")).toHaveAttribute(
-    "aria-checked",
-    "false",
-  );
+  const issuesCheckbox = page.getByRole("menuitemcheckbox", { name: "Issues" });
+  const releasesCheckbox = page.getByRole("menuitemcheckbox", {
+    name: "Releases",
+  });
+
+  await page.getByRole("button", { name: "Unwatch" }).click();
+  await expect.element(issuesCheckbox).toHaveAttribute("aria-checked", "true");
+  await issuesCheckbox.click();
+  await expect.element(issuesCheckbox).toHaveAttribute("aria-checked", "false");
+  await expect
+    .element(releasesCheckbox)
+    .toHaveAttribute("aria-checked", "false");
+  await releasesCheckbox.click();
+  await expect
+    .element(releasesCheckbox)
+    .toHaveAttribute("aria-checked", "true");
+  await releasesCheckbox.click();
+  await expect
+    .element(releasesCheckbox)
+    .toHaveAttribute("aria-checked", "false");
 });
 
 test("check/uncheck menu item on enter", async () => {
-  await press.Tab();
-  await press.Enter();
-  await press.ArrowDown();
-  await press.ArrowDown();
-  await press.ArrowDown();
-  expect(q.menuitemcheckbox("Discussions")).toHaveAttribute(
-    "aria-checked",
-    "false",
-  );
-  await press.Enter();
-  expect(q.menuitemcheckbox("Discussions")).toHaveAttribute(
-    "aria-checked",
-    "true",
-  );
-  await press.Enter();
-  expect(q.menuitemcheckbox("Discussions")).toHaveAttribute(
-    "aria-checked",
-    "false",
-  );
+  const checkbox = page.getByRole("menuitemcheckbox", { name: "Discussions" });
+
+  await userEvent.tab();
+  await userEvent.keyboard("{Enter}");
+  await userEvent.keyboard("{ArrowDown}");
+  await userEvent.keyboard("{ArrowDown}");
+  await userEvent.keyboard("{ArrowDown}");
+  await expect.element(checkbox).toHaveAttribute("aria-checked", "false");
+  await userEvent.keyboard("{Enter}");
+  await expect.element(checkbox).toHaveAttribute("aria-checked", "true");
+  await userEvent.keyboard("{Enter}");
+  await expect.element(checkbox).toHaveAttribute("aria-checked", "false");
 });
 
 test("check/uncheck menu item on space", async () => {
-  await press.Tab();
-  await press.Space();
-  await press.End();
-  expect(q.menuitemcheckbox("Security alerts")).toHaveAttribute(
-    "aria-checked",
-    "false",
-  );
-  await press.Space();
-  expect(q.menuitemcheckbox("Security alerts")).toHaveAttribute(
-    "aria-checked",
-    "true",
-  );
-  await press.Space();
-  expect(q.menuitemcheckbox("Security alerts")).toHaveAttribute(
-    "aria-checked",
-    "false",
-  );
+  const checkbox = page.getByRole("menuitemcheckbox", {
+    name: "Security alerts",
+  });
+
+  await userEvent.tab();
+  await userEvent.keyboard(" ");
+  await userEvent.keyboard("{End}");
+  await expect.element(checkbox).toHaveAttribute("aria-checked", "false");
+  await userEvent.keyboard(" ");
+  await expect.element(checkbox).toHaveAttribute("aria-checked", "true");
+  await userEvent.keyboard(" ");
+  await expect.element(checkbox).toHaveAttribute("aria-checked", "false");
 });
 
 test("typeahead", async () => {
-  await click(q.button("Unwatch"));
-  await type("d");
-  expect(q.menuitemcheckbox("Discussions")).toHaveFocus();
+  await page.getByRole("button", { name: "Unwatch" }).click();
+  await userEvent.keyboard("d");
+  await expect
+    .element(page.getByRole("menuitemcheckbox", { name: "Discussions" }))
+    .toHaveFocus();
 });

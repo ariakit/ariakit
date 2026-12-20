@@ -1,29 +1,30 @@
-import { click, hover, press, q } from "@ariakit/test";
 import { expect, test } from "vitest";
+import { page, userEvent } from "vitest/browser";
+import { expectActiveDescendant } from "#app/test-utils/browser.ts";
+
+const select = page.getByRole("combobox", { name: "Favorite food" });
+const banana = page.getByRole("option", { name: "Banana" });
 
 test("hover on item", async () => {
-  await click(q.combobox("Favorite food"));
-  await hover(q.option("Banana"));
-  expect(q.option("Banana")).toHaveFocus();
-  await hover(q.text("Dairy"));
-  expect(q.option("Banana")).not.toHaveFocus();
-  expect(q.combobox("Favorite food")).toHaveFocus();
-  expect(q.combobox("Favorite food")).not.toHaveAttribute(
-    "aria-activedescendant",
-  );
-  await hover(q.option("Banana"));
-  expect(q.option("Banana")).toHaveFocus();
+  await select.click();
+  await banana.hover();
+  await expectActiveDescendant(banana);
+  await page.getByText("Dairy").hover();
+  await expect.element(banana).not.toHaveFocus();
+
+  await expect.element(select).toHaveFocus();
+  await expect.element(select).not.toHaveAttribute("aria-activedescendant");
+  await banana.hover();
+  await expectActiveDescendant(banana);
 });
 
 // Without the closed-popup gate, the stale active item would be restored and
 // the arrow key would move nothing.
 test("arrow keys still move after hovering out of the items", async () => {
-  await click(q.combobox("Favorite food"));
-  await hover(q.option("Banana"));
-  await hover(q.text("Dairy"));
-  expect(q.combobox("Favorite food")).not.toHaveAttribute(
-    "aria-activedescendant",
-  );
-  await press.ArrowDown();
-  expect(q.option("Apple")).toHaveFocus();
+  await select.click();
+  await banana.hover();
+  await page.getByText("Dairy").hover();
+  await expect.element(select).not.toHaveAttribute("aria-activedescendant");
+  await userEvent.keyboard("{ArrowDown}");
+  await expectActiveDescendant(page.getByRole("option", { name: "Apple" }));
 });

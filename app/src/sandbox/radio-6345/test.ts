@@ -1,22 +1,22 @@
-import { click, press, q } from "@ariakit/test";
 import { expect, test } from "vitest";
+import { page, userEvent } from "vitest/browser";
 
 // Reproduces https://github.com/ariakit/ariakit/issues/6345
 test("onChange commits the value on arrow-key selection", async () => {
-  const apple = q.radio("apple");
-  const orange = q.radio("orange");
+  const apple = page.getByRole("radio", { name: "apple" });
+  const orange = page.getByRole("radio", { name: "orange" });
 
-  await click(apple);
-  expect(apple).toBeChecked();
-  expect(q.text("Selected fruit: apple")).toBeInTheDocument();
+  await apple.click();
+  await expect.element(apple).toBeChecked();
+  await expect.element(page.getByText("Selected fruit: apple")).toBeVisible();
 
-  await press.ArrowDown();
-  expect(orange).toHaveFocus();
-  expect(orange).toBeChecked();
-  expect(q.text("Selected fruit: orange")).toBeInTheDocument();
+  await userEvent.keyboard("{ArrowDown}");
+  await expect.element(orange).toHaveFocus();
+  await expect.element(orange).toBeChecked();
+  await expect.element(page.getByText("Selected fruit: orange")).toBeVisible();
 
-  await press.ArrowUp();
-  expect(apple).toHaveFocus();
-  expect(apple).toBeChecked();
-  expect(q.text("Selected fruit: apple")).toBeInTheDocument();
+  await userEvent.keyboard("{ArrowUp}");
+  await expect.element(apple).toHaveFocus();
+  await expect.element(apple).toBeChecked();
+  await expect.element(page.getByText("Selected fruit: apple")).toBeVisible();
 });

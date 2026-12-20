@@ -1,12 +1,20 @@
-import { click, press, q } from "@ariakit/test";
 import { expect, test } from "vitest";
+import { page, userEvent } from "vitest/browser";
 
 test("changes the stats with the selected time range", async () => {
-  expect(q.tabpanel("Week")).toHaveTextContent("8,912");
-  await click(q.tab("Month"));
-  expect(q.tabpanel("Month")).toHaveTextContent("36,450");
-  expect(q.tabpanel.maybe("Week")).not.toBeInTheDocument();
-  await press.Home();
-  expect(q.tab("Day")).toHaveFocus();
-  expect(q.tabpanel("Day")).toHaveTextContent("1,204");
+  await expect
+    .element(page.getByRole("tabpanel", { name: "Week" }))
+    .toMatchTextContent("8,912");
+  await page.getByRole("tab", { name: "Month" }).click();
+  await expect
+    .element(page.getByRole("tabpanel", { name: "Month" }))
+    .toMatchTextContent("36,450");
+  await expect
+    .element(page.getByRole("tabpanel", { name: "Week" }))
+    .toHaveLength(0);
+  await userEvent.keyboard("{Home}");
+  await expect.element(page.getByRole("tab", { name: "Day" })).toHaveFocus();
+  await expect
+    .element(page.getByRole("tabpanel", { name: "Day" }))
+    .toMatchTextContent("1,204");
 });

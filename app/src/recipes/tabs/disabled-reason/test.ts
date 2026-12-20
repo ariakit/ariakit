@@ -1,14 +1,17 @@
-import { click, press, q } from "@ariakit/test";
 import { expect, test } from "vitest";
+import { page, userEvent } from "vitest/browser";
 
-test("describes the disabled tab and doesn't select it", async () => {
-  await click(q.tab("Members"));
-  await press.ArrowLeft();
-  const tab = q.tab("Audit log");
-  expect(tab).toHaveFocus();
-  expect(tab).toHaveAttribute("aria-selected", "false");
-  expect(tab).toHaveAccessibleDescription(
-    "Audit log is part of the Business plan.",
-  );
-  expect(q.tabpanel("Members")).toBeVisible();
+test("shows the reason when the keyboard reaches the tab", async () => {
+  await page.getByRole("tab", { name: "Members" }).click();
+  await userEvent.keyboard("{ArrowLeft}");
+  const tab = page.getByRole("tab", { name: "Audit log" });
+  await expect.element(tab).toHaveFocus();
+  await expect.element(tab).toHaveAttribute("aria-selected", "false");
+  await expect.element(page.getByRole("tooltip")).toBeVisible();
+  await expect
+    .element(tab)
+    .toHaveAccessibleDescription("Audit log is part of the Business plan.");
+  await expect
+    .element(page.getByRole("tabpanel", { name: "Members" }))
+    .toBeVisible();
 });

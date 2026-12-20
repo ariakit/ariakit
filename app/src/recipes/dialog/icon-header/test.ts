@@ -1,16 +1,17 @@
-import { click, press, q, type } from "@ariakit/test";
 import { expect, test } from "vitest";
+import { page, userEvent } from "vitest/browser";
 
 test("closes the dialog when the form is sent", async () => {
-  const disclosure = q.button("Invite people");
-  await click(disclosure);
-  const dialog = q.dialog("Invite to Acme");
-  expect(dialog).toHaveAccessibleDescription(
-    /People you invite can see every project/,
-  );
-  expect(q.within(dialog).textbox("Email address")).toHaveFocus();
-  await type("kenji@example.com");
-  await press.Enter();
-  expect(dialog).not.toBeVisible();
-  expect(disclosure).toHaveFocus();
+  const disclosure = page.getByRole("button", { name: "Invite people" });
+  await disclosure.click();
+  const dialog = page.getByRole("dialog", { name: "Invite to Acme" });
+  await expect
+    .element(dialog)
+    .toHaveAccessibleDescription(/People you invite can see every project/);
+  const field = dialog.getByRole("textbox", { name: "Email address" });
+  await expect.element(field).toHaveFocus();
+  await field.fill("kenji@example.com");
+  await userEvent.keyboard("{Enter}");
+  await expect.element(dialog).not.toBeInTheDocument();
+  await expect.element(disclosure).toHaveFocus();
 });

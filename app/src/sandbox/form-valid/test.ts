@@ -1,37 +1,51 @@
-import { click, press, q, type } from "@ariakit/test";
 import { expect, test } from "vitest";
+import { page, userEvent } from "vitest/browser";
 
 test("submit button is disabled by default", async () => {
-  expect(q.button("Add")).toHaveAttribute("aria-disabled", "true");
+  await expect
+    .element(page.getByRole("button", { name: "Add" }))
+    .toHaveAttribute("aria-disabled", "true");
 });
 
 test("submit button is disabled when the form resets", async () => {
-  await press.Tab();
-  await type("a");
-  await press.Tab();
-  await type("a@a");
-  expect(q.button("Add")).not.toHaveAttribute("aria-disabled");
-  await click(q.button("Reset"));
-  expect(q.button("Add")).toHaveAttribute("aria-disabled");
+  await userEvent.tab();
+  await userEvent.keyboard("a");
+  await userEvent.tab();
+  await userEvent.keyboard("a@a");
+  await expect
+    .element(page.getByRole("button", { name: "Add" }))
+    .not.toHaveAttribute("aria-disabled");
+  await page.getByRole("button", { name: "Reset" }).click();
+  await expect
+    .element(page.getByRole("button", { name: "Add" }))
+    .toHaveAttribute("aria-disabled");
 });
 
 test("submit button is disabled when the form is submitted", async () => {
-  await press.Tab();
-  await type("a");
-  await press.Tab();
-  await type("a@a");
-  expect(q.button("Add")).not.toHaveAttribute("aria-disabled");
-  await click(q.button("Add"));
-  expect(q.button("Add")).toHaveAttribute("aria-disabled");
+  await userEvent.tab();
+  await userEvent.keyboard("a");
+  await userEvent.tab();
+  await userEvent.keyboard("a@a");
+  await expect
+    .element(page.getByRole("button", { name: "Add" }))
+    .not.toHaveAttribute("aria-disabled");
+  await page.getByRole("button", { name: "Add" }).click();
+  await expect
+    .element(page.getByRole("button", { name: "Add" }))
+    .toHaveAttribute("aria-disabled");
 });
 
 test("submit button is disabled when the form becomes invalid", async () => {
-  await press.Tab();
-  await type("a");
-  await press.Tab();
-  await type("a@a");
-  expect(q.button("Add")).not.toHaveAttribute("aria-disabled");
-  await press.ShiftTab();
-  await press.Backspace();
-  expect(q.button("Add")).toHaveAttribute("aria-disabled");
+  await userEvent.tab();
+  await userEvent.keyboard("a");
+  await userEvent.tab();
+  await userEvent.keyboard("a@a");
+  await expect
+    .element(page.getByRole("button", { name: "Add" }))
+    .not.toHaveAttribute("aria-disabled");
+  await userEvent.tab({ shift: true });
+  await userEvent.keyboard("{Backspace}");
+  await expect
+    .element(page.getByRole("button", { name: "Add" }))
+    .toHaveAttribute("aria-disabled");
 });

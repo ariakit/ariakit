@@ -1,37 +1,55 @@
-import { click, q } from "@ariakit/test";
 import { expect, test } from "vitest";
+import { page } from "vitest/browser";
 
-// See https://github.com/ariakit/ariakit/issues/4894 In happy-dom, this
-// documents the stable forced-open state. The mixed test below fails without
-// the re-entrant loop guard, and test-chrome.ts covers the pure forced-open
-// flow in a real browser.
-test("keeps multiple forced tooltips visible", async () => {
-  await click(q.button("Show forced tooltips"));
-  expect(q.tooltip("FORCED ONE")).toBeVisible();
-  expect(q.tooltip("FORCED TWO")).toBeVisible();
-  expect(q.tooltip("FORCED THREE")).toBeVisible();
-  expect(q.text(/Forced close requests: [1-9]\d*/)).toBeVisible();
+// See https://github.com/ariakit/ariakit/issues/4894
+test("does not loop when multiple tooltips are forced open", async () => {
+  await page.getByRole("button", { name: "Show forced tooltips" }).click();
+  await expect
+    .element(page.getByRole("tooltip", { name: "FORCED ONE" }))
+    .toBeVisible();
+  await expect
+    .element(page.getByRole("tooltip", { name: "FORCED TWO" }))
+    .toBeVisible();
+  await expect
+    .element(page.getByRole("tooltip", { name: "FORCED THREE" }))
+    .toBeVisible();
+  await expect
+    .element(page.getByText(/Forced close requests: [1-9]\d*/))
+    .toBeVisible();
 });
 
 test("hides controlled tooltips that accept setOpen updates", async () => {
-  await click(q.button("Open managed one"));
-  expect(q.tooltip("MANAGED ONE")).toBeVisible();
-  expect(q.tooltip.maybe("MANAGED TWO")).not.toBeInTheDocument();
+  const managedOneTooltip = page.getByRole("tooltip", { name: "MANAGED ONE" });
+  const managedTwoTooltip = page.getByRole("tooltip", { name: "MANAGED TWO" });
 
-  await click(q.button("Open managed two"));
-  expect(q.tooltip.maybe("MANAGED ONE")).not.toBeInTheDocument();
-  expect(q.tooltip("MANAGED TWO")).toBeVisible();
+  await page.getByRole("button", { name: "Open managed one" }).click();
+  await expect.element(managedOneTooltip).toBeVisible();
+  await expect.element(managedTwoTooltip).not.toBeInTheDocument();
+
+  await page.getByRole("button", { name: "Open managed two" }).click();
+  await expect.element(managedOneTooltip).not.toBeInTheDocument();
+  await expect.element(managedTwoTooltip).toBeVisible();
 });
 
 test("keeps managed tooltips active after forced tooltips reopen", async () => {
-  await click(q.button("Show forced tooltips"));
-  await click(q.button("Open managed one"));
-  expect(q.tooltip("MANAGED ONE")).toBeVisible();
+  const managedOneTooltip = page.getByRole("tooltip", { name: "MANAGED ONE" });
 
-  await click(q.button("Open managed two"));
-  expect(q.tooltip.maybe("MANAGED ONE")).not.toBeInTheDocument();
-  expect(q.tooltip("MANAGED TWO")).toBeVisible();
-  expect(q.tooltip("FORCED ONE")).toBeVisible();
-  expect(q.tooltip("FORCED TWO")).toBeVisible();
-  expect(q.tooltip("FORCED THREE")).toBeVisible();
+  await page.getByRole("button", { name: "Show forced tooltips" }).click();
+  await page.getByRole("button", { name: "Open managed one" }).click();
+  await expect.element(managedOneTooltip).toBeVisible();
+
+  await page.getByRole("button", { name: "Open managed two" }).click();
+  await expect.element(managedOneTooltip).not.toBeInTheDocument();
+  await expect
+    .element(page.getByRole("tooltip", { name: "MANAGED TWO" }))
+    .toBeVisible();
+  await expect
+    .element(page.getByRole("tooltip", { name: "FORCED ONE" }))
+    .toBeVisible();
+  await expect
+    .element(page.getByRole("tooltip", { name: "FORCED TWO" }))
+    .toBeVisible();
+  await expect
+    .element(page.getByRole("tooltip", { name: "FORCED THREE" }))
+    .toBeVisible();
 });

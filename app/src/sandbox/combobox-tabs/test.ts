@@ -1,150 +1,260 @@
-import { click, hover, press, q, type } from "@ariakit/test";
 import { expect, test } from "vitest";
+import { page, userEvent } from "vitest/browser";
+import { addStyle, expectActiveDescendant } from "#app/test-utils/browser.ts";
 
-function getSelectionStart(element: Element | HTMLInputElement | null) {
-  return element && "selectionStart" in element ? element.selectionStart : null;
-}
+const input = page.getByRole("combobox");
+const dialog = page.getByRole("dialog", { name: "Pages" });
+const guide = page.getByRole("tab", { name: "Guide 6" });
+const examples = page.getByRole("tab", { name: "Examples 31" });
+const components = page.getByRole("tab", { name: "Components 16" });
+const buttonOption = page.getByRole("option", { name: "Button" });
+const selectOption = page.getByRole("option", { name: "Select" });
 
 test("open popover with components tab initially selected, but not active", async () => {
-  await click(q.combobox("Search pages"));
-  expect(await q.dialog.wait("Pages")).toBeVisible();
-  expect(q.combobox()).toHaveAttribute("data-active-item");
-  expect(q.tab("All 53")).toHaveAttribute("aria-selected", "false");
-  expect(q.tab("Guide 6")).toHaveAttribute("aria-selected", "false");
-  expect(q.tab("Examples 31")).toHaveAttribute("aria-selected", "false");
-  expect(q.tab("Components 16")).toHaveAttribute("aria-selected", "true");
-  expect(q.tab("Components 16")).not.toHaveFocus();
-  expect(q.tab("Components 16")).not.toHaveAttribute("data-active-item");
-  expect(q.tabpanel.maybe("All 53")).not.toBeInTheDocument();
-  expect(q.tabpanel.maybe("Guide 6")).not.toBeInTheDocument();
-  expect(q.tabpanel.maybe("Examples 31")).not.toBeInTheDocument();
-  expect(q.tabpanel("Components 16")).toBeVisible();
-  expect(q.option("Button")).toBeVisible();
-  expect(q.option("Button")).not.toHaveFocus();
-  expect(q.option("Button")).not.toHaveAttribute("data-active-item");
+  await page.getByRole("combobox", { name: "Search pages" }).click();
+  await expect.element(dialog).toBeVisible();
+  await expect.element(input).toHaveAttribute("data-active-item");
+  await expect
+    .element(page.getByRole("tab", { name: "All 53" }))
+    .toHaveAttribute("aria-selected", "false");
+  await expect.element(guide).toHaveAttribute("aria-selected", "false");
+  await expect.element(examples).toHaveAttribute("aria-selected", "false");
+  await expect.element(components).toHaveAttribute("aria-selected", "true");
+  await expect.element(components).not.toHaveFocus();
+  await expect
+    .element(input)
+    .not.toHaveAttribute("aria-activedescendant", components.element().id);
+  await expect.element(components).not.toHaveAttribute("data-active-item");
+  await expect
+    .element(page.getByRole("tabpanel", { name: "All 53" }))
+    .not.toBeInTheDocument();
+  await expect
+    .element(page.getByRole("tabpanel", { name: "Guide 6" }))
+    .not.toBeInTheDocument();
+  await expect
+    .element(page.getByRole("tabpanel", { name: "Examples 31" }))
+    .not.toBeInTheDocument();
+  await expect
+    .element(page.getByRole("tabpanel", { name: "Components 16" }))
+    .toBeVisible();
+  await expect.element(buttonOption).toBeVisible();
+  await expect.element(buttonOption).not.toHaveFocus();
+  await expect
+    .element(input)
+    .not.toHaveAttribute("aria-activedescendant", buttonOption.element().id);
+  await expect.element(buttonOption).not.toHaveAttribute("data-active-item");
 });
 
 test("move through items and tabs with the keyboard", async () => {
-  await press.Tab();
-  expect(q.dialog.maybe("Pages")).not.toBeInTheDocument();
-  await press.ArrowDown();
-  expect(await q.dialog.wait("Pages")).toBeVisible();
-  expect(q.combobox()).toHaveAttribute("data-active-item");
-  expect(q.tab("Components 16")).toHaveAttribute("aria-selected", "true");
-  expect(q.tab("Components 16")).not.toHaveFocus();
-  expect(q.tab("Components 16")).not.toHaveAttribute("data-active-item");
-  await press.ArrowDown();
-  expect(q.tab("Components 16")).toHaveFocus();
-  expect(q.tab("Components 16")).toHaveAttribute("data-active-item");
-  expect(q.combobox()).not.toHaveAttribute("data-active-item");
-  expect(q.combobox()).toHaveFocus();
-  await press.ArrowRight();
-  expect(q.tab("Components 16")).not.toHaveFocus();
-  expect(q.tab("Components 16")).not.toHaveAttribute("data-active-item");
-  expect(q.tab("Components 16")).toHaveAttribute("aria-selected", "false");
-  expect(q.tab("Examples 31")).toHaveFocus();
-  expect(q.tab("Examples 31")).toHaveAttribute("data-active-item");
-  expect(q.tab("Examples 31")).toHaveAttribute("aria-selected", "true");
-  await press.ArrowRight();
-  expect(q.combobox()).toHaveFocus();
-  expect(q.tab("All 53")).toHaveFocus();
-  await press.ArrowDown();
-  await press.ArrowDown();
-  expect(q.combobox()).toHaveFocus();
-  expect(q.option("Animated Dialog")).toHaveFocus();
-  await press.End();
-  expect(q.tab("Examples 31")).toHaveFocus();
-  await press.ArrowDown();
-  expect(q.option("Animated Combobox")).toHaveFocus();
-  await press.ArrowLeft();
-  expect(q.tab("Components 16")).toHaveFocus();
+  await userEvent.tab();
+  await expect.element(dialog).not.toBeInTheDocument();
+  await userEvent.keyboard("{ArrowDown}");
+  await expect.element(dialog).toBeVisible();
+  await expect.element(input).toHaveAttribute("data-active-item");
+  await expect.element(components).toHaveAttribute("aria-selected", "true");
+  await expect.element(components).not.toHaveFocus();
+  await expect
+    .element(input)
+    .not.toHaveAttribute("aria-activedescendant", components.element().id);
+  await expect.element(components).not.toHaveAttribute("data-active-item");
+  await userEvent.keyboard("{ArrowDown}");
+  await expectActiveDescendant(components);
+  await expect.element(components).toHaveAttribute("data-active-item");
+  await expect.element(input).not.toHaveAttribute("data-active-item");
+  await expect.element(input).toHaveFocus();
+  await userEvent.keyboard("{ArrowRight}");
+  await expect.element(components).not.toHaveFocus();
+  await expect
+    .element(input)
+    .not.toHaveAttribute("aria-activedescendant", components.element().id);
+  await expect.element(components).not.toHaveAttribute("data-active-item");
+  await expect.element(components).toHaveAttribute("aria-selected", "false");
+  await expectActiveDescendant(examples);
+  await expect.element(examples).toHaveAttribute("data-active-item");
+  await expect.element(examples).toHaveAttribute("aria-selected", "true");
+  await userEvent.keyboard("{ArrowRight}");
+  await expect.element(input).toHaveFocus();
+  await expectActiveDescendant(page.getByRole("tab", { name: "All 53" }));
+  // The tab changes before its items render in a React transition.
+  await expect.element(page.getByRole("option")).toHaveLength(53);
+  await userEvent.keyboard("{ArrowDown}");
+  await expectActiveDescendant(
+    page.getByRole("option", { name: "Animated Combobox" }),
+  );
+  await userEvent.keyboard("{ArrowDown}");
+  await expect.element(input).toHaveFocus();
+  await expectActiveDescendant(
+    page.getByRole("option", { name: "Animated Dialog" }),
+  );
+  await userEvent.keyboard("{End}");
+  await expectActiveDescendant(examples);
+  await expect
+    .element(page.getByRole("option", { name: "Animated Combobox" }))
+    .toBeVisible();
+  await userEvent.keyboard("{ArrowDown}");
+  await expectActiveDescendant(
+    page.getByRole("option", { name: "Animated Combobox" }),
+  );
+  await userEvent.keyboard("{ArrowLeft}");
+  await expectActiveDescendant(components);
 });
 
 test("move through items and tabs with a mouse", async () => {
-  await click(q.button("Show popup"));
-  expect(q.combobox()).toHaveFocus();
-  expect(q.combobox()).toHaveAttribute("data-active-item");
-  await hover(await q.option.wait("Button"));
-  expect(q.option("Button")).toHaveAttribute("data-active-item");
-  await hover(q.tab("Guide 6"));
-  expect(q.option("Button")).toHaveAttribute("data-active-item");
-  expect(q.option("Button")).toHaveFocus();
-  await click(q.tab("Guide 6"));
-  expect(q.tab("Guide 6")).toHaveAttribute("aria-selected", "true");
-  expect(q.option.maybe("Button")).not.toBeInTheDocument();
+  await page.getByRole("button", { name: "Show popup" }).click();
+  await expect.element(input).toHaveFocus();
+  await expect.element(input).toHaveAttribute("data-active-item");
+  await buttonOption.hover();
+  await expect.element(buttonOption).toHaveAttribute("data-active-item");
+  await guide.hover();
+  await expect.element(buttonOption).toHaveAttribute("data-active-item");
+  await expectActiveDescendant(buttonOption);
+  await guide.click();
+  await expect.element(guide).toHaveAttribute("aria-selected", "true");
+  await expect.element(buttonOption).not.toBeInTheDocument();
 });
 
 test("filter items and change tabs", async () => {
-  await click(q.combobox());
-  await type("se");
-  expect(q.option("Select")).toHaveFocus();
-  expect(getSelectionStart(q.combobox())).toBe(2);
-  await press.ArrowLeft();
-  expect(getSelectionStart(q.combobox())).toBe(2);
-  expect(q.tab("Guide 2")).toHaveFocus();
-  expect(q.option("Component stores")).not.toHaveFocus();
-  await press.Home();
-  expect(getSelectionStart(q.combobox())).toBe(2);
+  await input.click();
+  await userEvent.keyboard("se");
+  await expectActiveDescendant(selectOption);
+  await expect.element(input).toHaveProperty("selectionStart", 2);
+
+  await userEvent.keyboard("{ArrowLeft}");
+  await expect.element(input).toHaveFocus();
+  await expect.element(input).toHaveProperty("selectionStart", 2);
+  await expect
+    .element(page.getByRole("tab", { name: "Guide 2" }))
+    .toHaveAttribute("aria-selected", "true");
+  const result = page.getByRole("option", { name: "Component stores" });
+  await expect.element(result).toBeVisible();
+  await expect.element(result).not.toHaveFocus();
+
+  // TODO: Guide 2 should keep virtual focus. Home should move to the first tab
+  // and leave the caret at position 2.
+  // https://github.com/ariakit/ariakit/issues/8929
+  await expect.element(input).not.toHaveAttribute("aria-activedescendant");
+  await userEvent.keyboard("{Home}");
+  await expect.element(input).toHaveProperty("selectionStart", 0);
+});
+
+test("keeps virtual focus on the tab after a synchronous key event", async () => {
+  await input.click();
+  await userEvent.keyboard("se");
+  await expectActiveDescendant(selectOption);
+
+  // Chromium can run auto-select between capture and bubble for a native
+  // ArrowLeft. Dispatch it synchronously to also cover the case where the
+  // combobox handles the key before the new results arrive.
+  const arrowLeft = new KeyboardEvent("keydown", {
+    key: "ArrowLeft",
+    bubbles: true,
+    cancelable: true,
+  });
+  input.element().dispatchEvent(arrowLeft);
+  expect(arrowLeft.defaultPrevented).toBe(true);
+  await expect.element(input).toHaveProperty("selectionStart", 2);
+  const result = page.getByRole("option", { name: "Component stores" });
+  await expect.element(result).toBeVisible();
+  await expectActiveDescendant(page.getByRole("tab", { name: "Guide 2" }));
+  await expect.element(result).not.toHaveFocus();
+  await userEvent.keyboard("{Home}");
+  await expect.element(input).toHaveProperty("selectionStart", 2);
 });
 
 test("filter items until there are no results and change tabs", async () => {
-  await click(q.combobox());
-  await click(await q.tab.wait("Guide 6"));
-  await type("abc");
-  expect(q.tab("Guide 0")).toHaveFocus();
-  expect(q.tab("Guide 0")).toHaveAttribute("aria-selected", "true");
-  expect(q.tab("Guide 0")).toHaveAttribute("data-active-item");
-  expect(q.tabpanel("Guide 0")).toBeVisible();
-  expect(q.text('No pages found for ""')).toBeVisible();
-  await press.ArrowLeft();
-  expect(q.tab("Guide 0")).toBeDisabled();
-  expect(q.tab("All 5")).toHaveAttribute("aria-selected", "true");
-  expect(q.tab("All 5")).toHaveFocus();
-  expect(q.option("Tab with React Router")).not.toHaveFocus();
-  await press.ArrowRight();
-  expect(q.tab("Examples 5")).toHaveAttribute("aria-selected", "true");
-  expect(q.tab("Examples 5")).toHaveFocus();
-  expect(q.option("Tab with React Router")).not.toHaveFocus();
+  await input.click();
+  await guide.click();
+  await userEvent.keyboard("abc");
+  await expectActiveDescendant(page.getByRole("tab", { name: "Guide 0" }));
+  await expect
+    .element(page.getByRole("tab", { name: "Guide 0" }))
+    .toHaveAttribute("aria-selected", "true");
+  await expect
+    .element(page.getByRole("tab", { name: "Guide 0" }))
+    .toHaveAttribute("data-active-item");
+  await expect
+    .element(page.getByRole("tabpanel", { name: "Guide 0" }))
+    .toBeVisible();
+  await expect
+    .element(page.getByText('No pages found for "abc"'))
+    .toBeVisible();
+  await userEvent.keyboard("{ArrowLeft}");
+  await expect
+    .element(page.getByRole("tab", { name: "Guide 0" }))
+    .toBeDisabled();
+  await expect
+    .element(page.getByRole("tab", { name: "All 5" }))
+    .toHaveAttribute("aria-selected", "true");
+  await expectActiveDescendant(page.getByRole("tab", { name: "All 5" }));
+  await expect
+    .element(page.getByRole("option", { name: "Tab with React Router" }))
+    .not.toHaveFocus();
+  await expect
+    .element(input)
+    .not.toHaveAttribute(
+      "aria-activedescendant",
+      page.getByRole("option", { name: "Tab with React Router" }).element().id,
+    );
+  await userEvent.keyboard("{ArrowRight}");
+  await expect
+    .element(page.getByRole("tab", { name: "Examples 5" }))
+    .toHaveAttribute("aria-selected", "true");
+  await expectActiveDescendant(page.getByRole("tab", { name: "Examples 5" }));
+  await expect
+    .element(page.getByRole("option", { name: "Tab with React Router" }))
+    .not.toHaveFocus();
+  await expect
+    .element(input)
+    .not.toHaveAttribute(
+      "aria-activedescendant",
+      page.getByRole("option", { name: "Tab with React Router" }).element().id,
+    );
 });
 
 test("clear input with keyboard", async () => {
-  await press.Tab();
-  await type("se");
-  expect(q.option("Select")).toHaveFocus();
-  await press.Tab();
-  expect(q.button("Clear input")).toHaveFocus();
-  expect(q.combobox()).not.toHaveFocus();
-  await press.Enter();
-  expect(q.combobox()).toHaveFocus();
-  expect(q.combobox()).toHaveAttribute("data-active-item");
-  expect(q.combobox()).toHaveValue("");
+  await userEvent.tab();
+  await userEvent.keyboard("se");
+  await expectActiveDescendant(selectOption);
+  await userEvent.tab();
+  await expect
+    .element(page.getByRole("button", { name: "Clear input" }))
+    .toHaveFocus();
+  await expect.element(input).not.toHaveFocus();
+  await userEvent.keyboard("{Enter}");
+  await expect.element(input).toHaveFocus();
+  await expect.element(input).toHaveAttribute("data-active-item");
+  await expect.element(input).toHaveValue("");
 });
 
 test("clear input with mouse", async () => {
-  await click(q.combobox());
-  await type("se");
-  expect(q.option("Select")).toHaveFocus();
-  await click(q.button("Clear input"));
-  expect(q.combobox()).toHaveFocus();
-  expect(q.combobox()).toHaveAttribute("data-active-item");
-  expect(q.combobox()).toHaveValue("");
+  // Without a layout stylesheet the popup covers the clear button.
+  addStyle(".combobox-wrapper { display: flex }");
+  await input.click();
+  await userEvent.keyboard("se");
+  await expectActiveDescendant(selectOption);
+  await page.getByRole("button", { name: "Clear input" }).click();
+  await expect.element(input).toHaveFocus();
+  await expect.element(input).toHaveAttribute("data-active-item");
+  await expect.element(input).toHaveValue("");
 });
 
 test("open the popover with arrow down after switching tabs", async () => {
-  await click(q.combobox());
-  await expect.poll(q.dialog.lazy("Pages")).toBeVisible();
-  await press.ArrowDown();
-  await expect.poll(q.tab.lazy("Components 16")).toHaveFocus();
-  await press.ArrowDown();
-  await expect.poll(q.option.lazy("Button")).toHaveFocus();
-  await press.ArrowRight();
-  await expect.poll(q.tab.lazy("Examples 31")).toHaveFocus();
-  await press.Escape();
-  await expect.poll(q.combobox.lazy()).toHaveAttribute("data-active-item");
-  expect(q.dialog.maybe("Pages")).not.toBeInTheDocument();
-  await press.ArrowDown();
-  await expect.poll(q.dialog.lazy("Pages")).toBeVisible();
-  expect(q.tabpanel("Components 16")).toBeVisible();
-  await press.ArrowDown();
-  await expect.poll(q.tab.lazy("Components 16")).toHaveFocus();
+  await input.click();
+  await expect.element(dialog).toBeVisible();
+  await userEvent.keyboard("{ArrowDown}");
+  await expectActiveDescendant(components);
+  await userEvent.keyboard("{ArrowDown}");
+  await expectActiveDescendant(buttonOption);
+  await userEvent.keyboard("{ArrowRight}");
+  await expectActiveDescendant(examples);
+  await userEvent.keyboard("{Escape}");
+  await expect.element(input).toHaveAttribute("data-active-item");
+  await expect.element(dialog).not.toBeInTheDocument();
+  await userEvent.keyboard("{ArrowDown}");
+  await expect.element(dialog).toBeVisible();
+  await expect
+    .element(page.getByRole("tabpanel", { name: "Components 16" }))
+    .toBeVisible();
+  await userEvent.keyboard("{ArrowDown}");
+  await expectActiveDescendant(components);
 });

@@ -1,11 +1,19 @@
-import { click, press, q } from "@ariakit/test";
 import { expect, test } from "vitest";
+import { page, userEvent } from "vitest/browser";
 
 test("shows the panel of the selected flat tab", async () => {
-  expect(q.tabpanel("Profile")).toHaveTextContent("Your name");
-  await click(q.tab("Security"));
-  expect(q.tabpanel("Security")).toHaveTextContent("Two-step");
-  await press.ArrowRight();
-  expect(q.tab("Billing")).toHaveFocus();
-  expect(q.tabpanel("Billing")).toHaveTextContent("plan renews");
+  await expect
+    .element(page.getByRole("tabpanel", { name: "Profile" }))
+    .toMatchTextContent("Your name");
+  await page.getByRole("tab", { name: "Security" }).click();
+  await expect
+    .element(page.getByRole("tabpanel", { name: "Security" }))
+    .toMatchTextContent("Two-step");
+  await userEvent.keyboard("{ArrowRight}");
+  await expect
+    .element(page.getByRole("tab", { name: "Billing" }))
+    .toHaveFocus();
+  await expect
+    .element(page.getByRole("tabpanel", { name: "Billing" }))
+    .toMatchTextContent("plan renews");
 });

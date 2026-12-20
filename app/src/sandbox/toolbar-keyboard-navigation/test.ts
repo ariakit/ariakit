@@ -1,75 +1,83 @@
-import { click, focus, press, q } from "@ariakit/test";
 import { expect, test } from "vitest";
+import { page, userEvent } from "vitest/browser";
+import { expectActiveDescendant } from "#app/test-utils/browser.ts";
 
 // examples/toolbar/test.ts
 test("moves through toolbar items with keyboard commands", async () => {
-  const toolbar = q.toolbar("Basic formatting");
-  const toolbarQuery = q.within(toolbar);
-  const undo = toolbarQuery.button("Undo");
-  const bold = toolbarQuery.button("Bold");
-  const underline = toolbarQuery.button("Underline");
+  const toolbar = page.getByRole("toolbar", { name: "Basic formatting" });
+  const undo = toolbar.getByRole("button", { name: "Undo" });
+  const bold = toolbar.getByRole("button", { name: "Bold" });
+  const underline = toolbar.getByRole("button", { name: "Underline" });
 
-  await focus(undo);
-  await press.ArrowRight();
-  expect(bold).toHaveFocus();
-  await press.End();
-  expect(underline).toHaveFocus();
-  await press.Home();
-  expect(undo).toHaveFocus();
-  await press.ArrowDown();
-  expect(undo).toHaveFocus();
+  undo.element().focus();
+  await userEvent.keyboard("{ArrowRight}");
+  await expect.element(bold).toHaveFocus();
+  await userEvent.keyboard("{End}");
+  await expect.element(underline).toHaveFocus();
+  await userEvent.keyboard("{Home}");
+  await expect.element(undo).toHaveFocus();
+  await userEvent.keyboard("{ArrowDown}");
+  await expect.element(undo).toHaveFocus();
 });
 
 // https://github.com/ariakit/ariakit/issues/3232
 // examples/toolbar-active-id-disabled/test.ts
 test("enters a toolbar whose active item is disabled", async () => {
-  const toolbar = q.toolbar("Disabled active item");
-  const italic = q.within(toolbar).button("Italic");
+  const toolbar = page.getByRole("toolbar", { name: "Disabled active item" });
+  const italic = toolbar.getByRole("button", { name: "Italic" });
 
-  await focus(q.button("Before disabled active item"));
-  await press.Tab();
-  expect(italic).toHaveFocus();
-  await press.Tab();
-  expect(q.button("After disabled active item")).toHaveFocus();
-  await press.ShiftTab();
-  expect(italic).toHaveFocus();
+  page
+    .getByRole("button", { name: "Before disabled active item" })
+    .element()
+    .focus();
+  await userEvent.tab();
+  await expect.element(italic).toHaveFocus();
+  await userEvent.tab();
+  await expect
+    .element(page.getByRole("button", { name: "After disabled active item" }))
+    .toHaveFocus();
+  await userEvent.tab({ shift: true });
+  await expect.element(italic).toHaveFocus();
 });
 
 // https://github.com/ariakit/ariakit/issues/4129
 // examples/toolbar-active-id-stale/test.ts
 test("recovers when the active toolbar item is removed", async () => {
-  const toolbar = q.toolbar("Stale active item");
-  const toolbarQuery = q.within(toolbar);
-  const bold = toolbarQuery.button("Bold");
-  const italic = toolbarQuery.button("Italic");
-  const underline = toolbarQuery.button("Underline");
+  const toolbar = page.getByRole("toolbar", { name: "Stale active item" });
+  const bold = toolbar.getByRole("button", { name: "Bold" });
+  const italic = toolbar.getByRole("button", { name: "Italic" });
+  const underline = toolbar.getByRole("button", { name: "Underline" });
 
-  await focus(bold);
-  await press.ArrowRight();
-  expect(italic).toHaveFocus();
-  await click(q.button("Toggle italic"));
-  await press.ShiftTab();
-  expect(underline).toHaveFocus();
-  await press.ArrowLeft();
-  expect(bold).toHaveFocus();
+  bold.element().focus();
+  await userEvent.keyboard("{ArrowRight}");
+  await expect.element(italic).toHaveFocus();
+  await page.getByRole("button", { name: "Toggle italic" }).click();
+  await userEvent.tab({ shift: true });
+  await expect.element(underline).toHaveFocus();
+  await userEvent.keyboard("{ArrowLeft}");
+  await expect.element(bold).toHaveFocus();
 });
 
 // examples/toolbar-select/test.ts
 test("composes a ComboboxSelect with toolbar navigation", async () => {
-  const toolbar = q.toolbar("Selectable text formatting");
-  const toolbarQuery = q.within(toolbar);
-  const bold = toolbarQuery.button("Bold");
-  const underline = toolbarQuery.button("Underline");
-  const select = toolbarQuery.combobox("Text alignment");
+  const toolbar = page.getByRole("toolbar", {
+    name: "Selectable text formatting",
+  });
+  const bold = toolbar.getByRole("button", { name: "Bold" });
+  const underline = toolbar.getByRole("button", { name: "Underline" });
+  const select = toolbar.getByRole("combobox", { name: "Text alignment" });
 
-  await focus(bold);
-  await press.End();
-  expect(select).toHaveFocus();
-  await press.ArrowDown();
-  expect(q.option("Align Left")).toHaveFocus();
-  await press.ArrowDown();
-  await press.Enter();
-  expect(select).toHaveTextContent("Align Center");
-  await press.ArrowLeft();
-  expect(underline).toHaveFocus();
+  bold.element().focus();
+  await userEvent.keyboard("{End}");
+  await expect.element(select).toHaveFocus();
+  await userEvent.keyboard("{ArrowDown}");
+  await expect.element(select).toHaveFocus();
+  await expectActiveDescendant(
+    page.getByRole("option", { name: "Align Left" }),
+  );
+  await userEvent.keyboard("{ArrowDown}");
+  await userEvent.keyboard("{Enter}");
+  await expect.element(select).toHaveTextContent("Align Center");
+  await userEvent.keyboard("{ArrowLeft}");
+  await expect.element(underline).toHaveFocus();
 });

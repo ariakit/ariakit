@@ -1,5 +1,5 @@
-import { click, press, q, sleep } from "@ariakit/test";
 import { expect, test } from "vitest";
+import { page, userEvent } from "vitest/browser";
 
 test.each([
   "Transition",
@@ -14,70 +14,107 @@ test.each([
   "AnimationLeave",
   "AnimationUnmountLeave",
 ])("%s", async (name) => {
-  await click(q.button(name));
-  // Wait for opacity to be greater than 0, otherwise toBeVisible() will fail.
-  await sleep(16);
-  const dialog = q.dialog(name);
-  expect(dialog).toBeVisible();
-  expect(q.button("Close")).toHaveFocus();
-  await press.Enter();
-  expect(q.button(name)).toHaveFocus();
-  await sleep(50);
+  await page.getByRole("button", { name }).click();
+  const dialog = page.getByRole("dialog", { name });
+  await expect.element(dialog).toBeVisible();
+  await expect
+    .element(page.getByRole("button", { name: "Close" }))
+    .toHaveFocus();
+  const element = dialog.element();
+  await userEvent.keyboard("{Enter}");
+  await expect.element(page.getByRole("button", { name })).toHaveFocus();
 
   if (
     !name.endsWith("NoLeave") &&
     (!name.startsWith("Animation") || name.endsWith("Leave"))
   ) {
-    // While it closes, the dialog disables its own tree with `inert`, so it's
-    // matched only by the `hidden` query variant. It's still visually leaving,
-    // which the following assertions verify.
-    expect(q.dialog.hidden(name)).toBeInTheDocument();
-    expect(q.dialog.hidden(name)).not.toHaveAttribute("hidden");
-    expect(q.dialog.hidden(name)).not.toHaveStyle("display: none");
+    // The dialog becomes inert before its exit finishes. Follow the same
+    // element through the exit, even after it leaves the accessibility tree.
+    await expect.element(element).toHaveAttribute("data-leave");
+    await expect.element(element).toBeVisible();
+    await expect.element(element).not.toHaveAttribute("hidden");
   }
 
-  await expect.poll(q.dialog.maybe.lazy(name)).not.toBeInTheDocument();
-});
-
-// A transition shorthand in the style prop sets its own transition-behavior.
-// React logs an error, which fails this test, when the dialog adds or removes
-// that longhand next to the shorthand.
-test("TransitionStyle opens again", async () => {
-  await click(q.button("TransitionStyle"));
-  expect(q.dialog("TransitionStyle")).toBeVisible();
-  await press.Enter();
-  await expect
-    .poll(q.dialog.maybe.lazy("TransitionStyle"))
-    .not.toBeInTheDocument();
-  await click(q.button("TransitionStyle"));
-  expect(q.dialog("TransitionStyle")).toBeVisible();
-  expect(q.button("Close")).toHaveFocus();
+  if (name.includes("Unmount")) {
+    await expect.element(element).not.toBeInTheDocument();
+  } else {
+    await expect.element(element).toHaveAttribute("hidden");
+  }
+  await expect.element(dialog).not.toBeInTheDocument();
 });
 
 // React compares style keys, so a transition key set to undefined conflicts
 // with the transition-behavior longhand too, and React logs an error, which
 // fails this test.
 test("TransitionStyleUnset opens again", async () => {
-  await click(q.button("TransitionStyleUnset"));
-  expect(q.dialog("TransitionStyleUnset")).toBeInTheDocument();
-  await press.Enter();
+  const transitionStyleUnsetButton = page.getByRole("button", {
+    name: "TransitionStyleUnset",
+  });
+  const dialog = page.getByRole("dialog", { name: "TransitionStyleUnset" });
+
+  await transitionStyleUnsetButton.click();
+  await expect.element(dialog).toBeInTheDocument();
+  await userEvent.keyboard("{Enter}");
+  await expect.element(dialog).not.toBeInTheDocument();
+  await transitionStyleUnsetButton.click();
   await expect
-    .poll(q.dialog.maybe.lazy("TransitionStyleUnset"))
-    .not.toBeInTheDocument();
-  await click(q.button("TransitionStyleUnset"));
-  expect(q.button("Close")).toHaveFocus();
+    .element(page.getByRole("button", { name: "Close" }))
+    .toHaveFocus();
 });
 
-// React logs an error, which fails this test, when the dialog changes the
-// transition shorthand but not the longhands that the style prop sets next to
-// it.
-test("TransitionStyleMixed opens again", async () => {
-  await click(q.button("TransitionStyleMixed"));
-  expect(q.dialog("TransitionStyleMixed")).toBeVisible();
-  await press.Enter();
+// A transition shorthand in the style prop sets its own transition-behavior, so
+// the dialog must not add or remove that longhand when it hides.
+test("keeps the transition in the style prop of a dialog that opens again", async () => {
+  const transitionStyleButton = page.getByRole("button", {
+    name: "TransitionStyle",
+  });
+  const closeButton = page.getByRole("button", { name: "Close" });
+
+  const dialog = page.getByRole("dialog", {
+    name: "TransitionStyle",
+    includeHidden: true,
+  });
+  await transitionStyleButton.click();
   await expect
-    .poll(q.dialog.maybe.lazy("TransitionStyleMixed"))
-    .not.toBeInTheDocument();
-  await click(q.button("TransitionStyleMixed"));
-  expect(q.button("Close")).toHaveFocus();
+    .element(dialog)
+    .toHaveStyle("transition-behavior: normal, allow-discrete");
+  await expect.element(dialog).toBeVisible();
+  await expect.element(closeButton).toHaveFocus();
+  await userEvent.keyboard("{Enter}");
+  await expect.element(dialog).toHaveAttribute("hidden");
+  await transitionStyleButton.click();
+  await expect.element(dialog).toHaveAttribute("data-open");
+  await expect.element(dialog).toBeVisible();
+  await expect.element(closeButton).toHaveFocus();
+  await expect
+    .element(dialog)
+    .toHaveStyle("transition-behavior: normal, allow-discrete");
+});
+
+// A changed transition shorthand would reset the longhand next to it, and React
+// would not set the longhand again, so the dialog must leave this mix unchanged
+// while hidden. The zero open duration makes Ariakit treat the dialog as not
+// animated after the first open, so the hidden render before the first open is
+// the one that covers the mix.
+test("keeps a transition longhand of the style prop each time the dialog opens", async () => {
+  const transitionStyleMixedButton = page.getByRole("button", {
+    name: "TransitionStyleMixed",
+  });
+  const closeButton = page.getByRole("button", { name: "Close" });
+
+  const dialog = page.getByRole("dialog", {
+    name: "TransitionStyleMixed",
+    includeHidden: true,
+  });
+  await transitionStyleMixedButton.click();
+  await expect.element(dialog).toHaveStyle("transition-duration: 0s");
+  await expect.element(dialog).toBeVisible();
+  await expect.element(closeButton).toHaveFocus();
+  await userEvent.keyboard("{Enter}");
+  await expect.element(dialog).toHaveAttribute("hidden");
+  await transitionStyleMixedButton.click();
+  await expect.element(dialog).toHaveAttribute("data-open");
+  await expect.element(dialog).toBeVisible();
+  await expect.element(closeButton).toHaveFocus();
+  await expect.element(dialog).toHaveStyle("transition-duration: 0s");
 });

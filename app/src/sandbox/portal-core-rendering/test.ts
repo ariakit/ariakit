@@ -1,16 +1,24 @@
-import { click, q } from "@ariakit/test";
 import { expect, test } from "vitest";
+import { page } from "vitest/browser";
 
 test("renders detached content and removes it when unmounted", async () => {
-  expect(q.text("Detached portal content")).toBeInTheDocument();
+  await expect
+    .element(page.getByText("Detached portal content"))
+    .toBeInTheDocument();
 
-  await click(q.button("Toggle portal"));
-  expect(q.text.maybe("Detached portal content")).not.toBeInTheDocument();
+  await page.getByRole("button", { name: "Toggle portal" }).click();
+  await expect
+    .element(page.getByText("Detached portal content"))
+    .not.toBeInTheDocument();
 
-  await click(q.button("Toggle portal"));
-  expect(q.text("Detached portal content")).toBeInTheDocument();
+  await page.getByRole("button", { name: "Toggle portal" }).click();
+  await expect
+    .element(page.getByText("Detached portal content"))
+    .toBeInTheDocument();
 });
 
 test("renders a lazy component through a portal", async () => {
-  expect(await q.button.wait("Lazy portal button")).toBeInTheDocument();
+  await expect
+    .element(page.getByRole("button", { name: "Lazy portal button" }))
+    .toBeInTheDocument();
 });

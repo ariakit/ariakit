@@ -1,144 +1,215 @@
-import { click, hover, press, q, sleep, type } from "@ariakit/test";
 import { expect, test } from "vitest";
+import { page, userEvent } from "vitest/browser";
 
 test("show/hide on click", async () => {
-  expect(q.menu.maybe("File")).not.toBeInTheDocument();
-  await click(q.menuitem("File"));
-  expect(q.menu("File")).toBeVisible();
-  expect(q.menu("File")).toHaveFocus();
-  expect(q.menuitem("New Tab")).not.toHaveFocus();
-  await click(q.menuitem("New Tab"));
-  expect(q.menu.maybe("File")).not.toBeInTheDocument();
-  expect(q.menuitem("File")).toHaveFocus();
-  await click(q.menuitem("File"));
-  await click(q.menuitem("File"));
-  expect(q.menu.maybe("File")).not.toBeInTheDocument();
-  expect(q.menuitem("File")).toHaveFocus();
+  const menu = page.getByRole("menu", { name: "File" });
+  const fileItem = page.getByRole("menuitem", { name: "File" });
+  const newTabItem = page.getByRole("menuitem", { name: "New Tab" });
+
+  await expect.element(menu).not.toBeInTheDocument();
+  await fileItem.click();
+  await expect.element(menu).toBeVisible();
+  await expect.element(menu).toHaveFocus();
+  await expect.element(newTabItem).not.toHaveFocus();
+  await newTabItem.click();
+  await expect.element(menu).not.toBeInTheDocument();
+  await expect.element(fileItem).toHaveFocus();
+  await fileItem.click();
+  await fileItem.click();
+  await expect.element(menu).not.toBeInTheDocument();
+  await expect.element(fileItem).toHaveFocus();
 });
 
 test("show/hide on enter", async () => {
-  await press.Tab();
-  await press.Enter();
-  expect(q.menu("File")).toBeVisible();
-  expect(q.menuitem("New Tab")).toHaveFocus();
-  await press.Enter();
-  expect(q.menu.maybe("File")).not.toBeInTheDocument();
-  expect(q.menuitem("File")).toHaveFocus();
-  await press.Enter();
-  await press.ShiftTab();
-  expect(q.menu("File")).toBeVisible();
-  expect(q.menuitem("File")).toHaveFocus();
-  await press.Enter();
-  expect(q.menu.maybe("File")).not.toBeInTheDocument();
-  expect(q.menuitem("File")).toHaveFocus();
+  const menu = page.getByRole("menu", { name: "File" });
+  const fileItem = page.getByRole("menuitem", { name: "File" });
+
+  await userEvent.tab();
+  await userEvent.keyboard("{Enter}");
+  await expect.element(menu).toBeVisible();
+  await expect
+    .element(page.getByRole("menuitem", { name: "New Tab" }))
+    .toHaveFocus();
+  await userEvent.keyboard("{Enter}");
+  await expect.element(menu).not.toBeInTheDocument();
+  await expect.element(fileItem).toHaveFocus();
+  await userEvent.keyboard("{Enter}");
+  // React 18 can focus New Tab again while the menu opens.
+  await expect.element(menu).toHaveAttribute("data-enter");
+  await userEvent.tab({ shift: true });
+  await expect.element(menu).toBeVisible();
+  await expect.element(fileItem).toHaveFocus();
+  await userEvent.keyboard("{Enter}");
+  await expect.element(menu).not.toBeInTheDocument();
+  await expect.element(fileItem).toHaveFocus();
 });
 
 test("show/hide on space", async () => {
-  await press.Tab();
-  await press.Space();
-  expect(q.menu("File")).toBeVisible();
-  await expect.poll(q.menuitem.lazy("New Tab")).toHaveFocus();
-  await press.Space();
-  expect(q.menu.maybe("File")).not.toBeInTheDocument();
-  expect(q.menuitem("File")).toHaveFocus();
-  await press.Space();
-  await press.ShiftTab();
-  expect(q.menu("File")).toBeVisible();
-  expect(q.menuitem("File")).toHaveFocus();
-  await press.Space();
-  expect(q.menu.maybe("File")).not.toBeInTheDocument();
-  expect(q.menuitem("File")).toHaveFocus();
+  const menu = page.getByRole("menu", { name: "File" });
+  const fileItem = page.getByRole("menuitem", { name: "File" });
+
+  await userEvent.tab();
+  await userEvent.keyboard(" ");
+  await expect.element(menu).toBeVisible();
+  await expect
+    .element(page.getByRole("menuitem", { name: "New Tab" }))
+    .toHaveFocus();
+  await userEvent.keyboard(" ");
+  await expect.element(menu).not.toBeInTheDocument();
+  await expect.element(fileItem).toHaveFocus();
+  await userEvent.keyboard(" ");
+  await expect.element(menu).toHaveAttribute("data-enter");
+  await userEvent.tab({ shift: true });
+  await expect.element(menu).toBeVisible();
+  await expect.element(fileItem).toHaveFocus();
+  await userEvent.keyboard(" ");
+  await expect.element(menu).not.toBeInTheDocument();
+  await expect.element(fileItem).toHaveFocus();
 });
 
 test("show/hide on key down", async () => {
-  await press.Tab();
-  await press.ArrowDown();
-  expect(q.menu("File")).toBeVisible();
-  expect(q.menuitem("New Tab")).toHaveFocus();
-  await press.ArrowRight();
-  expect(q.menu.maybe("File")).not.toBeInTheDocument();
-  expect(q.menu("Edit")).toBeInTheDocument();
-  expect(q.menu("Edit")).toBeVisible();
-  expect(q.menuitem("Edit")).toHaveFocus();
-  await press.ArrowUp();
-  expect(q.menuitem("Emoji & Symbols")).toHaveFocus();
-  await press.ArrowLeft();
-  await press.ArrowRight();
-  await press.ArrowUp();
-  expect(q.menuitem("Emoji & Symbols")).toHaveFocus();
-  await type("f");
-  expect(q.menuitem("Find")).toHaveFocus();
-  expect(q.menu.maybe("Find")).not.toBeInTheDocument();
-  await press.ArrowRight();
-  expect(q.menu("Find")).toBeInTheDocument();
-  expect(q.menu("Find")).toBeVisible();
-  expect(q.menuitem("Search the Web")).toHaveFocus();
-  await press.ArrowLeft();
-  expect(q.menuitem("Find")).toHaveFocus();
-  expect(q.menu.maybe("Find")).not.toBeInTheDocument();
-  await press.ArrowRight();
-  await press.ArrowRight();
-  expect(q.menuitem("View")).toHaveFocus();
-  expect(q.menu("View")).toBeInTheDocument();
-  expect(q.menu("View")).toBeVisible();
-  await press.ArrowDown();
-  expect(q.menuitem("Force Reload This Page")).toHaveFocus();
-  await press.ArrowRight();
-  expect(q.menuitem("File")).toHaveFocus();
-  expect(q.menu("File")).toBeVisible();
+  const fileMenu = page.getByRole("menu", { name: "File" });
+  const findItem = page.getByRole("menuitem", { name: "Find" });
+  const findMenu = page.getByRole("menu", { name: "Find" });
+
+  await userEvent.tab();
+  await userEvent.keyboard("{ArrowDown}");
+  await expect.element(fileMenu).toBeVisible();
+  await expect
+    .element(page.getByRole("menuitem", { name: "New Tab" }))
+    .toHaveFocus();
+  await userEvent.keyboard("{ArrowRight}");
+  await expect.element(fileMenu).not.toBeInTheDocument();
+  await expect
+    .element(page.getByRole("menu", { name: "Edit" }))
+    .toBeInTheDocument();
+  await expect.element(page.getByRole("menu", { name: "Edit" })).toBeVisible();
+  await expect
+    .element(page.getByRole("menuitem", { name: "Edit" }))
+    .toHaveFocus();
+  await userEvent.keyboard("{ArrowUp}");
+  await expect
+    .element(page.getByRole("menuitem", { name: "Emoji & Symbols" }))
+    .toHaveFocus();
+  await userEvent.keyboard("{ArrowLeft}");
+  await userEvent.keyboard("{ArrowRight}");
+  await userEvent.keyboard("{ArrowUp}");
+  await expect
+    .element(page.getByRole("menuitem", { name: "Emoji & Symbols" }))
+    .toHaveFocus();
+  await userEvent.keyboard("f");
+  await expect.element(findItem).toHaveFocus();
+  await expect.element(findMenu).not.toBeInTheDocument();
+  await userEvent.keyboard("{ArrowRight}");
+  await expect.element(findMenu).toBeInTheDocument();
+  await expect.element(findMenu).toBeVisible();
+  await expect
+    .element(page.getByRole("menuitem", { name: "Search the Web" }))
+    .toHaveFocus();
+  await userEvent.keyboard("{ArrowLeft}");
+  await expect.element(findItem).toHaveFocus();
+  await expect.element(findMenu).not.toBeInTheDocument();
+  await userEvent.keyboard("{ArrowRight}");
+  await userEvent.keyboard("{ArrowRight}");
+  await expect
+    .element(page.getByRole("menuitem", { name: "View" }))
+    .toHaveFocus();
+  await expect
+    .element(page.getByRole("menu", { name: "View" }))
+    .toBeInTheDocument();
+  await expect.element(page.getByRole("menu", { name: "View" })).toBeVisible();
+  await userEvent.keyboard("{ArrowDown}");
+  await expect
+    .element(page.getByRole("menuitem", { name: "Force Reload This Page" }))
+    .toHaveFocus();
+  await userEvent.keyboard("{ArrowRight}");
+  await expect
+    .element(page.getByRole("menuitem", { name: "File" }))
+    .toHaveFocus();
+  await expect.element(fileMenu).toBeVisible();
 });
 
 test("typeahead from menu button continues after focus moves to menu", async () => {
-  await press.Tab();
-  await press.Enter();
-  await press.ShiftTab();
+  const menu = page.getByRole("menu", { name: "File" });
+  await userEvent.tab();
+  await userEvent.keyboard("{Enter}");
+  await expect.element(menu).toHaveAttribute("data-enter");
+  await userEvent.tab({ shift: true });
 
-  expect(q.menu("File")).toBeVisible();
-  expect(q.menuitem("File")).toHaveFocus();
+  await expect.element(menu).toBeVisible();
+  await expect
+    .element(page.getByRole("menuitem", { name: "File" }))
+    .toHaveFocus();
 
-  await type("s");
-  expect(q.menuitem("Save Page As")).toHaveFocus();
+  await userEvent.keyboard("s");
+  await expect
+    .element(page.getByRole("menuitem", { name: "Save Page As" }))
+    .toHaveFocus();
 
-  await type("h");
-  expect(q.menuitem("Share")).toHaveFocus();
+  await userEvent.keyboard("h");
+  await expect
+    .element(page.getByRole("menuitem", { name: "Share" }))
+    .toHaveFocus();
 });
 
 test("show/hide on hover", async () => {
-  await hover(q.menuitem("File"));
-  expect(q.menu.maybe("File")).not.toBeInTheDocument();
-  await click(q.menuitem("File"));
-  expect(q.menu("File")).toBeVisible();
-  await hover(q.menuitem("New Window"));
-  expect(q.menu("File")).toHaveFocus();
-  await hover(q.menuitem("View"));
-  expect(q.menuitem("View")).toHaveFocus();
-  expect(q.menu.maybe("File")).not.toBeInTheDocument();
-  expect(q.menu("View")).toBeVisible();
-  await hover(q.menuitem("Developer"));
-  await hover(await q.menuitem.wait("View Source"));
-  await hover(q.menuitem("File"));
-  expect(q.menu("File")).toBeVisible();
-  expect(q.menu.maybe("View")).not.toBeInTheDocument();
+  const fileItem = page.getByRole("menuitem", { name: "File" });
+  const fileMenu = page.getByRole("menu", { name: "File" });
+  const viewItem = page.getByRole("menuitem", { name: "View" });
+
+  await fileItem.hover();
+  await expect.element(fileMenu).not.toBeInTheDocument();
+  await fileItem.click();
+  await expect.element(fileMenu).toBeVisible();
+  await page.getByRole("menuitem", { name: "New Window" }).hover();
+  await expect.element(fileMenu).toHaveFocus();
+  await viewItem.hover();
+  await expect.element(viewItem).toHaveFocus();
+  await expect.element(fileMenu).not.toBeInTheDocument();
+  await expect.element(page.getByRole("menu", { name: "View" })).toBeVisible();
+  await page.getByRole("menuitem", { name: "Developer" }).hover();
+  await page.getByRole("menuitem", { name: "View Source" }).hover();
+  await fileItem.hover();
+  await expect.element(fileMenu).toBeVisible();
+  await expect
+    .element(page.getByRole("menu", { name: "View" }))
+    .not.toBeInTheDocument();
 });
 
 test("hide on escape", async () => {
-  await press.Tab();
-  await press.Enter();
-  await type("sh");
-  expect(q.menuitem("Share")).toHaveFocus();
-  await sleep(600);
-  await press.Space();
-  await expect.poll(q.menuitem.lazy("Email Link")).toHaveFocus();
-  await press.Escape();
-  expect(q.menuitem("File")).toHaveFocus();
-  expect(q.menu.maybe("Share")).not.toBeInTheDocument();
-  expect(q.menu.maybe("File")).not.toBeInTheDocument();
-  await press.ArrowRight();
-  expect(q.menuitem("Edit")).toHaveFocus();
-  expect(q.menu.maybe("Edit")).not.toBeInTheDocument();
-  await press.Escape();
-  await hover(q.menuitem("View"));
-  expect(q.menu.maybe("View")).not.toBeInTheDocument();
+  await userEvent.tab();
+  await userEvent.keyboard("{Enter}");
+  await userEvent.keyboard("sh");
+  await expect
+    .element(page.getByRole("menuitem", { name: "Share" }))
+    .toHaveFocus();
+  await new Promise((resolve) => setTimeout(resolve, 600));
+  await userEvent.keyboard(" ");
+  await expect
+    .element(page.getByRole("menuitem", { name: "Email Link" }))
+    .toHaveFocus();
+  await userEvent.keyboard("{Escape}");
+  await expect
+    .element(page.getByRole("menuitem", { name: "File" }))
+    .toHaveFocus();
+  await expect
+    .element(page.getByRole("menu", { name: "Share" }))
+    .not.toBeInTheDocument();
+  await expect
+    .element(page.getByRole("menu", { name: "File" }))
+    .not.toBeInTheDocument();
+  await userEvent.keyboard("{ArrowRight}");
+  await expect
+    .element(page.getByRole("menuitem", { name: "Edit" }))
+    .toHaveFocus();
+  await expect
+    .element(page.getByRole("menu", { name: "Edit" }))
+    .not.toBeInTheDocument();
+  await userEvent.keyboard("{Escape}");
+  await page.getByRole("menuitem", { name: "View" }).hover();
+  await expect
+    .element(page.getByRole("menu", { name: "View" }))
+    .not.toBeInTheDocument();
 });
 
 for (const name of ["Search", "Rename", "Nested search", "Search blocks"]) {
@@ -146,64 +217,84 @@ for (const name of ["Search", "Rename", "Nested search", "Search blocks"]) {
     // https://github.com/ariakit/ariakit/issues/7409
     test(`${key} moves the caret in ${name}`, async () => {
       const menuName = name === "Search blocks" ? "Insert" : "Tools";
-      await click(q.menuitem(menuName));
+      await page.getByRole("menuitem", { name: menuName }).click();
       const popup =
-        name === "Search blocks" ? q.dialog(menuName) : q.menu(menuName);
-      const input = q.labeled<HTMLInputElement>(name);
-      await click(input);
+        name === "Search blocks"
+          ? page.getByRole("dialog", { name: menuName })
+          : page.getByRole("menu", { name: menuName });
+      const input = page.getByLabelText(name).element() as HTMLInputElement;
+      await userEvent.click(input);
       input.setSelectionRange(1, 1);
-      expect(input).toHaveFocus();
-      expect(popup).toBeVisible();
-      await press[key]();
-      expect(input).toHaveFocus();
-      expect(popup).toBeVisible();
+      await expect.element(input).toHaveFocus();
+      await expect.element(popup).toBeVisible();
+      await userEvent.keyboard(`{${key}}`);
+      await expect.element(input).toHaveFocus();
+      await expect.element(popup).toBeVisible();
       const position = key === "ArrowRight" ? 2 : 0;
       expect(input.selectionStart).toBe(position);
       expect(input.selectionEnd).toBe(position);
-      await press.Escape();
-      expect(popup).not.toBeVisible();
-      expect(q.menuitem(menuName)).toHaveFocus();
+      await userEvent.keyboard("{Escape}");
+      await expect.element(popup).not.toBeInTheDocument();
+      await expect
+        .element(page.getByRole("menuitem", { name: menuName }))
+        .toHaveFocus();
     });
   }
 }
 
 // https://github.com/ariakit/ariakit/issues/7409
 test("ArrowLeft edits a field in a submenu without closing it", async () => {
-  await click(q.menuitem("Tools"));
-  await click(q.menuitem("More options"));
-  const input = q.textbox("Filter") as HTMLInputElement;
-  await click(input);
+  const menu = page.getByRole("menu", { name: "More options" });
+
+  await page.getByRole("menuitem", { name: "Tools" }).click();
+  await page.getByRole("menuitem", { name: "More options" }).click();
+  const input = page
+    .getByRole("textbox", { name: "Filter" })
+    .element() as HTMLInputElement;
+  await userEvent.click(input);
   input.setSelectionRange(1, 1);
-  expect(input).toHaveFocus();
-  expect(q.menu("More options")).toBeVisible();
-  await press.ArrowLeft();
-  expect(input).toHaveFocus();
+  await expect.element(input).toHaveFocus();
+  await expect.element(menu).toBeVisible();
+  await userEvent.keyboard("{ArrowLeft}");
+  await expect.element(input).toHaveFocus();
   expect(input.selectionStart).toBe(0);
-  expect(q.menu("More options")).toBeVisible();
+  await expect.element(menu).toBeVisible();
 });
 
 for (const key of ["ArrowRight", "ArrowLeft"] as const) {
   for (const target of ["menu", "item", "input edge"]) {
     // https://github.com/ariakit/ariakit/issues/7409
     test(`${key} traverses the menubar from ${target}`, async () => {
-      await click(q.menuitem("Tools"));
+      const menu = page.getByRole("menu", { name: "Tools" });
+
+      await page.getByRole("menuitem", { name: "Tools" }).click();
       if (target === "item") {
-        await press.ArrowDown();
-        expect(q.menuitem("New document")).toHaveFocus();
+        await userEvent.keyboard("{ArrowDown}");
+        await expect
+          .element(page.getByRole("menuitem", { name: "New document" }))
+          .toHaveFocus();
       } else if (target === "input edge") {
-        const input = q.menuitem("Rename") as HTMLInputElement;
-        await click(input);
+        const input = page
+          .getByRole("menuitem", { name: "Rename" })
+          .element() as HTMLInputElement;
+        await userEvent.click(input);
         const position = key === "ArrowRight" ? 3 : 0;
         input.setSelectionRange(position, position);
-        expect(input).toHaveFocus();
+        await expect.element(input).toHaveFocus();
       } else {
-        expect(q.menu("Tools")).toHaveFocus();
+        await expect.element(menu).toHaveFocus();
       }
-      await press[key]();
+      await userEvent.keyboard(`{${key}}`);
       const next = key === "ArrowRight" ? "Format" : "Insert";
-      expect(q.menuitem(next)).toHaveFocus();
-      expect(q.menu.maybe("Tools")).not.toBeInTheDocument();
-      expect(next === "Format" ? q.menu(next) : q.dialog(next)).toBeVisible();
+      await expect
+        .element(page.getByRole("menuitem", { name: next }))
+        .toHaveFocus();
+      await expect.element(menu).not.toBeInTheDocument();
+      await expect
+        .element(
+          page.getByRole(next === "Format" ? "menu" : "dialog", { name: next }),
+        )
+        .toBeVisible();
     });
   }
 }
@@ -211,30 +302,39 @@ for (const key of ["ArrowRight", "ArrowLeft"] as const) {
 for (const key of ["ArrowDown", "ArrowUp"] as const) {
   // https://github.com/ariakit/ariakit/issues/7409
   test(`${key} keeps focus on Rename in a vertical menubar`, async () => {
-    await click(q.checkbox("Vertical menubar"));
-    await click(q.menuitem("Tools"));
-    const input = q.menuitem("Rename") as HTMLInputElement;
-    await click(input);
+    const menu = page.getByRole("menu", { name: "Tools" });
+
+    await page.getByRole("checkbox", { name: "Vertical menubar" }).click();
+    await page.getByRole("menuitem", { name: "Tools" }).click();
+    const input = page
+      .getByRole("menuitem", { name: "Rename" })
+      .element() as HTMLInputElement;
+    await userEvent.click(input);
     input.setSelectionRange(1, 1);
-    expect(input).toHaveFocus();
-    expect(q.menu("Tools")).toBeVisible();
-    await press[key]();
-    expect(input).toHaveFocus();
-    expect(q.menu("Tools")).toBeVisible();
+    await expect.element(input).toHaveFocus();
+    await expect.element(menu).toBeVisible();
+    await userEvent.keyboard(`{${key}}`);
+    await expect.element(input).toHaveFocus();
+    await expect.element(menu).toBeVisible();
   });
 
   for (const name of ["Help", "Action"]) {
     // https://github.com/ariakit/ariakit/issues/7409
     test(`${key} keeps focus on ${name} in a vertical menubar`, async () => {
-      await click(q.checkbox("Vertical menubar"));
-      await click(q.menuitem("Tools"));
-      const control = name === "Help" ? q.link(name) : q.button(name);
-      await click(control);
-      expect(control).toHaveFocus();
-      expect(q.menu("Tools")).toBeVisible();
-      await press[key]();
-      expect(control).toHaveFocus();
-      expect(q.menu("Tools")).toBeVisible();
+      const menu = page.getByRole("menu", { name: "Tools" });
+
+      await page.getByRole("checkbox", { name: "Vertical menubar" }).click();
+      await page.getByRole("menuitem", { name: "Tools" }).click();
+      const control =
+        name === "Help"
+          ? page.getByRole("link", { name })
+          : page.getByRole("button", { name });
+      await userEvent.click(control);
+      await expect.element(control).toHaveFocus();
+      await expect.element(menu).toBeVisible();
+      await userEvent.keyboard(`{${key}}`);
+      await expect.element(control).toHaveFocus();
+      await expect.element(menu).toBeVisible();
     });
   }
 }
@@ -243,21 +343,31 @@ for (const target of ["menu container", "horizontal menu item"]) {
   for (const key of ["ArrowDown", "ArrowUp"] as const) {
     // https://github.com/ariakit/ariakit/issues/7415
     test(`${key} follows vertical RTL menubar order from the ${target}`, async () => {
+      const documentMenu = page.getByRole("menu", { name: "Document" });
+
       if (target === "horizontal menu item") {
-        await click(q.checkbox("Horizontal menus"));
+        await page.getByRole("checkbox", { name: "Horizontal menus" }).click();
       }
-      await click(q.menuitem("Document"));
-      expect(q.menu("Document")).toHaveFocus();
+      await page.getByRole("menuitem", { name: "Document" }).click();
+      await expect.element(documentMenu).toHaveFocus();
       if (target === "horizontal menu item") {
-        await press.ArrowRight();
-        expect(q.menuitem("Document settings")).toHaveFocus();
+        await userEvent.keyboard("{ArrowRight}");
+        await expect
+          .element(page.getByRole("menuitem", { name: "Document settings" }))
+          .toHaveFocus();
       }
-      await press[key]();
+      await userEvent.keyboard(`{${key}}`);
       const next = key === "ArrowDown" ? "History" : "Zoom";
-      expect(q.menuitem(next)).toHaveFocus();
-      expect(q.menu(next)).toBeVisible();
-      expect(q.menuitem(next)).toHaveAttribute("aria-expanded", "true");
-      expect(q.menu.maybe("Document")).not.toBeInTheDocument();
+      await expect
+        .element(page.getByRole("menuitem", { name: next }))
+        .toHaveFocus();
+      await expect
+        .element(page.getByRole("menu", { name: next }))
+        .toBeVisible();
+      await expect
+        .element(page.getByRole("menuitem", { name: next }))
+        .toHaveAttribute("aria-expanded", "true");
+      await expect.element(documentMenu).not.toBeInTheDocument();
     });
   }
 }

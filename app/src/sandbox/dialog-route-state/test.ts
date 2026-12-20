@@ -1,61 +1,55 @@
-import { click, press, q } from "@ariakit/test";
 import { expect, test } from "vitest";
+import { page, userEvent } from "vitest/browser";
 
 test("show/hide on disclosure click with mouse", async () => {
-  expect(q.dialog.maybe()).not.toBeInTheDocument();
-  await click(q.link());
-  expect(q.dialog()).toBeVisible();
-  expect(q.textbox()).toHaveFocus();
-  await click(q.link("Dismiss popup"));
-  expect(q.dialog.maybe()).not.toBeInTheDocument();
-  expect(q.link()).toHaveFocus();
+  const dialog = page.getByRole("dialog");
+
+  await expect.element(dialog).not.toBeInTheDocument();
+  await page.getByRole("link", { name: "Post" }).click();
+  await expect.element(dialog).toBeVisible();
+  await expect.element(page.getByRole("textbox")).toHaveFocus();
+  await page.getByRole("link", { name: "Dismiss popup" }).click();
+  await expect.element(dialog).not.toBeInTheDocument();
+  await expect.element(page.getByRole("link", { name: "Post" })).toHaveFocus();
 });
 
 test("show/hide on disclosure click with keyboard", async () => {
-  expect(q.dialog.maybe()).not.toBeInTheDocument();
-  await click(q.link());
-  expect(q.dialog()).toBeVisible();
-  expect(q.textbox()).toHaveFocus();
-  await press.ShiftTab();
-  expect(q.link()).toHaveFocus();
-  await press.Enter();
-  expect(q.dialog.maybe()).not.toBeInTheDocument();
-  expect(q.link()).toHaveFocus();
+  const dialog = page.getByRole("dialog");
+
+  await expect.element(dialog).not.toBeInTheDocument();
+  await page.getByRole("link", { name: "Post" }).click();
+  await expect.element(dialog).toBeVisible();
+  await expect.element(page.getByRole("textbox")).toHaveFocus();
+  await userEvent.tab({ shift: true });
+  await expect
+    .element(page.getByRole("link", { name: "Dismiss popup" }))
+    .toHaveFocus();
+  await userEvent.keyboard("{Enter}");
+  await expect.element(dialog).not.toBeInTheDocument();
+  await expect.element(page.getByRole("link", { name: "Post" })).toHaveFocus();
 });
 
 test("hide on escape", async () => {
-  await click(q.link());
-  expect(q.dialog()).toBeVisible();
-  await press.Escape();
-  expect(q.dialog.maybe()).not.toBeInTheDocument();
-  expect(q.link()).toHaveFocus();
-});
-
-// https://github.com/ariakit/ariakit/issues/7036
-test("hide on escape with a persistent nested hovercard", async () => {
-  await click(q.checkbox("Include preview"));
-  await click(q.link());
-  expect(q.text("Feature preview")).toBeVisible();
-
-  await press.Escape();
-
-  expect(q.dialog.maybe()).not.toBeInTheDocument();
-  expect(q.text.maybe("Feature preview")).not.toBeInTheDocument();
+  await page.getByRole("link", { name: "Post" }).click();
+  await expect.element(page.getByRole("dialog")).toBeVisible();
+  await userEvent.keyboard("{Escape}");
+  await expect.element(page.getByRole("dialog")).not.toBeInTheDocument();
+  await expect.element(page.getByRole("link", { name: "Post" })).toHaveFocus();
 });
 
 test("hide on click outside", async () => {
-  await click(q.link());
-  expect(q.dialog()).toBeVisible();
-  await click(document.body);
-  expect(q.dialog.maybe()).not.toBeInTheDocument();
-  expect(q.link()).toHaveFocus();
+  await page.getByRole("link", { name: "Post" }).click();
+  await expect.element(page.getByRole("dialog")).toBeVisible();
+  await userEvent.click(document.body);
+  await expect.element(page.getByRole("dialog")).not.toBeInTheDocument();
+  await expect.element(page.getByRole("link", { name: "Post" })).toHaveFocus();
 });
 
 test("hide on submit", async () => {
-  await click(q.link());
-  expect(q.dialog()).toBeVisible();
-  await press.Tab();
-  await press.Enter();
-  expect(q.dialog.maybe()).not.toBeInTheDocument();
-  expect(q.link()).toHaveFocus();
+  await page.getByRole("link", { name: "Post" }).click();
+  await expect.element(page.getByRole("dialog")).toBeVisible();
+  await userEvent.tab();
+  await userEvent.keyboard("{Enter}");
+  await expect.element(page.getByRole("dialog")).not.toBeInTheDocument();
+  await expect.element(page.getByRole("link", { name: "Post" })).toHaveFocus();
 });

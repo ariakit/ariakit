@@ -1,10 +1,9 @@
-import { click, hover, press, q, sleep, type } from "@ariakit/test";
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
+import { page, userEvent } from "vitest/browser";
 
-const hoverOutside = async () => {
-  await hover(document.body);
-  await hover(document.body, { clientX: 10, clientY: 10 });
-};
+async function hoverOutside() {
+  await userEvent.pointer({ coords: { x: 10, y: 10 } });
+}
 
 const labels = [
   "default",
@@ -22,113 +21,152 @@ afterEach(async () => {
 
 describe.each(labels)("%s", (label) => {
   test("show/hide tooltip on hover", async () => {
-    await hover(q.button(label));
-    expect(await q.tooltip.wait(label)).toBeVisible();
+    const tooltip = page.getByRole("tooltip", { name: label });
+
+    await page.getByRole("button", { name: label }).hover();
+    await expect.element(tooltip).toBeVisible();
     await hoverOutside();
-    expect(q.tooltip.maybe(label)).not.toBeInTheDocument();
+    await expect.element(tooltip).not.toBeInTheDocument();
   });
 
   test("hide tooltip by clicking on menu button", async () => {
-    await hover(q.button(label));
-    expect(await q.tooltip.wait(label)).toBeVisible();
-    await click(q.button(label));
-    expect(q.menu(label)).toBeVisible();
-    expect(q.menu(label)).toHaveFocus();
-    expect(q.tooltip.maybe(label)).not.toBeInTheDocument();
+    const button = page.getByRole("button", { name: label });
+    const tooltip = page.getByRole("tooltip", { name: label });
+
+    await button.hover();
+    await expect.element(tooltip).toBeVisible();
+    await button.click();
+    await expect.element(page.getByRole("menu", { name: label })).toBeVisible();
+    await expect.element(page.getByRole("menu", { name: label })).toHaveFocus();
+    await expect.element(tooltip).not.toBeInTheDocument();
   });
 
   test("do not show tooltip on hover after clicking on menu button", async () => {
-    await hover(q.button(label));
-    expect(await q.tooltip.wait(label)).toBeVisible();
-    await click(q.button(label));
-    expect(q.menu(label)).toBeVisible();
-    expect(q.tooltip.maybe(label)).not.toBeInTheDocument();
-    await hover(q.button.hidden(label));
-    await hover(q.button.hidden(label));
-    expect(q.tooltip.maybe(label)).not.toBeInTheDocument();
+    const tooltip = page.getByRole("tooltip", { name: label });
+
+    await page.getByRole("button", { name: label }).hover();
+    await expect.element(tooltip).toBeVisible();
+    await page.getByRole("button", { name: label }).click();
+    await expect.element(page.getByRole("menu", { name: label })).toBeVisible();
+    await expect.element(tooltip).not.toBeInTheDocument();
+    // A modal backdrop covers the disclosure. Move over its real position and
+    // let the browser determine which element receives the pointer.
+    const button = page.getByRole("button", {
+      name: label,
+      includeHidden: true,
+    });
+    await button.hover({ force: true, position: { x: 4, y: 4 } });
+    await button.hover({ force: true, position: { x: 8, y: 8 } });
+    await expect.element(tooltip).not.toBeInTheDocument();
   });
 
   test("but show tooltip on hover after clicking on menu button and then hovering outside unless it's modal", async () => {
-    await hover(q.button(label));
-    expect(await q.tooltip.wait(label)).toBeVisible();
-    await click(q.button(label));
-    expect(q.menu(label)).toBeVisible();
-    expect(q.tooltip.maybe(label)).not.toBeInTheDocument();
+    const tooltip = page.getByRole("tooltip", { name: label });
+
+    await page.getByRole("button", { name: label }).hover();
+    await expect.element(tooltip).toBeVisible();
+    await page.getByRole("button", { name: label }).click();
+    await expect.element(page.getByRole("menu", { name: label })).toBeVisible();
+    await expect.element(tooltip).not.toBeInTheDocument();
     await hoverOutside();
-    await hover(q.button.hidden(label));
-    await hover(q.button.hidden(label));
+    // A modal backdrop covers the disclosure. Move over its real position and
+    // let the browser determine which element receives the pointer.
+    const button = page.getByRole("button", {
+      name: label,
+      includeHidden: true,
+    });
+    await button.hover({ force: true, position: { x: 4, y: 4 } });
+    await button.hover({ force: true, position: { x: 8, y: 8 } });
     if (label.includes("modal")) {
-      expect(q.tooltip.maybe(label)).not.toBeInTheDocument();
+      await expect.element(tooltip).not.toBeInTheDocument();
     } else {
-      expect(await q.tooltip.wait(label)).toBeVisible();
+      await expect.element(tooltip).toBeVisible();
     }
   });
 
   test("show tooltip again after closing menu with esc", async () => {
-    await click(q.button(label));
-    expect(q.menu(label)).toBeVisible();
-    await press.Escape();
-    expect(q.menu.maybe(label)).not.toBeInTheDocument();
-    expect(await q.tooltip.wait(label)).toBeVisible();
+    await page.getByRole("button", { name: label }).click();
+    await expect.element(page.getByRole("menu", { name: label })).toBeVisible();
+    await userEvent.keyboard("{Escape}");
+    await expect
+      .element(page.getByRole("menu", { name: label }))
+      .not.toBeInTheDocument();
+    await expect
+      .element(page.getByRole("tooltip", { name: label }))
+      .toBeVisible();
   });
 });
 
 describe.each(nonModalLabels)("%s", (label) => {
   test("tooltip closes when re-opening the menu", async () => {
-    await hover(q.button(label));
-    expect(await q.tooltip.wait(label)).toBeVisible();
-    await click(q.button(label));
-    expect(q.menu(label)).toBeVisible();
-    expect(q.tooltip.maybe(label)).not.toBeInTheDocument();
+    const button = page.getByRole("button", { name: label });
+    const tooltip = page.getByRole("tooltip", { name: label });
+
+    await button.hover();
+    await expect.element(tooltip).toBeVisible();
+    await button.click();
+    await expect.element(page.getByRole("menu", { name: label })).toBeVisible();
+    await expect.element(tooltip).not.toBeInTheDocument();
     await hoverOutside();
-    await hover(q.button(label));
-    expect(await q.tooltip.wait(label)).toBeVisible();
-    await click(q.button(label));
-    await click(q.button(label));
-    expect(q.menu(label)).toBeVisible();
-    expect(q.tooltip.maybe(label)).not.toBeInTheDocument();
+    await button.hover();
+    await expect.element(tooltip).toBeVisible();
+    await button.click();
+    await button.click();
+    await expect.element(page.getByRole("menu", { name: label })).toBeVisible();
+    await expect.element(tooltip).not.toBeInTheDocument();
   });
 
   describe("with timeout", () => {
     beforeEach(async () => {
-      await click(q.textbox("Timeout"));
-      await type("200");
-      expect(q.textbox("Timeout")).toHaveValue("200");
+      await page.getByRole("textbox", { name: "Timeout" }).click();
+      await userEvent.keyboard("200");
+      await expect
+        .element(page.getByRole("textbox", { name: "Timeout" }))
+        .toHaveValue("200");
     });
 
     test("do not show tooltip with timeout after clicking on menu button before the tooltip is shown", async () => {
-      await hover(q.button(label));
-      expect(q.tooltip.maybe(label)).not.toBeInTheDocument();
-      await click(q.button(label));
-      expect(q.menu(label)).toBeVisible();
-      expect(q.tooltip.maybe(label)).not.toBeInTheDocument();
-      await hover(q.button(label), { movementX: 10, movementY: 10 });
-      await sleep(200);
-      expect(q.tooltip.maybe(label)).not.toBeInTheDocument();
+      const button = page.getByRole("button", { name: label });
+      const tooltip = page.getByRole("tooltip", { name: label });
+
+      await button.hover();
+      await expect.element(tooltip).not.toBeInTheDocument();
+      await button.click();
+      await expect
+        .element(page.getByRole("menu", { name: label }))
+        .toBeVisible();
+      await expect.element(tooltip).not.toBeInTheDocument();
+      await button.hover();
+      await new Promise((resolve) => setTimeout(resolve, 200));
+      await expect.element(tooltip).not.toBeInTheDocument();
       // Can show tooltip after the mouse re-enters the anchor.
       await hoverOutside();
-      await hover(q.button(label));
-      expect(q.tooltip.maybe(label)).not.toBeInTheDocument();
-      expect(await q.tooltip.wait(label)).toBeVisible();
+      await button.hover();
+      await expect.element(tooltip).not.toBeInTheDocument();
+      await expect.element(tooltip).toBeVisible();
     });
   });
 });
 
 test("compose VisuallyHidden, TooltipAnchor, and MenuButton", async () => {
-  const button = q.button("Accessibility Shortcuts");
-  if (!button) throw new Error("Expected the menu button");
-  expect(button.querySelector("span")).toHaveTextContent(
+  const tooltip = page.getByRole("tooltip", {
+    name: "Accessibility Shortcuts",
+  });
+  const menu = page.getByRole("menu", { name: "Accessibility Shortcuts" });
+
+  const button = page.getByRole("button", { name: "Accessibility Shortcuts" });
+  expect(button.element().querySelector("span")).toMatchTextContent(
     "Accessibility Shortcuts",
   );
 
-  await hover(button);
-  expect(await q.tooltip.wait("Accessibility Shortcuts")).toBeVisible();
+  await button.hover();
+  await expect.element(tooltip).toBeVisible();
   await hoverOutside();
-  expect(q.tooltip.maybe("Accessibility Shortcuts")).not.toBeInTheDocument();
+  await expect.element(tooltip).not.toBeInTheDocument();
 
-  await hover(button);
-  await click(button);
-  expect(q.menu("Accessibility Shortcuts")).toBeVisible();
-  expect(q.menu("Accessibility Shortcuts")).toHaveFocus();
-  expect(q.tooltip.maybe("Accessibility Shortcuts")).not.toBeInTheDocument();
+  await button.hover();
+  await button.click();
+  await expect.element(menu).toBeVisible();
+  await expect.element(menu).toHaveFocus();
+  await expect.element(tooltip).not.toBeInTheDocument();
 });

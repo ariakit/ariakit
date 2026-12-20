@@ -1,14 +1,16 @@
-import { click, press, q } from "@ariakit/test";
 import { expect, test } from "vitest";
+import { page, userEvent } from "vitest/browser";
 
 // https://github.com/ariakit/ariakit/issues/6324
 test("keeps focus on the select while arrow keys move the active item", async () => {
-  const select = q.combobox("Fruit");
-  await click(select);
-  expect(select).toHaveFocus();
+  const select = page.getByRole("combobox", { name: "Fruit" });
+  await select.click();
+  await expect.element(select).toHaveFocus();
 
-  await press.ArrowDown();
+  await userEvent.keyboard("{ArrowDown}");
 
-  expect(q.option("Banana")).toHaveAttribute("data-active-item");
-  expect(select).toHaveFocus();
+  await expect
+    .element(page.getByRole("option", { name: "Banana" }))
+    .toHaveAttribute("data-active-item");
+  await expect.element(select).toHaveFocus();
 });

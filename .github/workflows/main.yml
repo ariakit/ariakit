@@ -4,6 +4,9 @@ on:
   push:
     branches: [main]
   workflow_call:
+    inputs:
+      skip-previews:
+        type: boolean
 
 permissions:
   contents: read
@@ -63,7 +66,7 @@ jobs:
         run: pnpm run build
 
   test:
-    name: Test
+    name: Test Unit
     runs-on: ubuntu-latest
 
     steps:
@@ -76,11 +79,38 @@ jobs:
         uses: ./.github/workflows/setup
 
       - name: Test
-        run: pnpm test
+        run: pnpm test-unit
 
-  test-react18:
-    name: Test React 18
-    runs-on: ubuntu-latest
+      # The browser matrix normally runs the React 18 unit tests too.
+      - name: Test React 18
+        if: inputs.skip-previews
+        run: pnpm react18 -- pnpm test --project react
+
+  previews:
+    name: Test ${{ matrix.name }}
+    if: ${{ !inputs.skip-previews }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Chrome
+            os: ubuntu-latest
+            engine: chromium
+            test: pnpm test --project='*-chrome'
+          - name: Firefox
+            os: ubuntu-latest
+            engine: firefox
+            test: pnpm test --project='*-firefox'
+          - name: Safari
+            os: macos-latest
+            engine: webkit
+            test: pnpm test --project='*-safari'
+          - name: React 18
+            os: ubuntu-latest
+            engine: chromium
+            # Vite can only save screenshots inside the React 18 workspace.
+            test: TMPDIR="$RUNNER_TEMP" pnpm test-react18
 
     steps:
       - name: Checkout repository
@@ -91,8 +121,26 @@ jobs:
       - name: Set up environment
         uses: ./.github/workflows/setup
 
+      - name: Install Playwright
+        uses: ./.github/workflows/install-playwright
+        with:
+          workspace: app
+          engines: ${{ matrix.engine }}
+
       - name: Test
-        run: pnpm test-react18
+        id: test
+        run: ${{ matrix.test }}
+
+      - name: Upload test results
+        if: failure() && steps.test.outcome == 'failure'
+        uses: actions/upload-artifact@v7
+        with:
+          name: vitest-${{ matrix.name }}
+          path: >-
+            ${{ matrix.name == 'React 18'
+                && format('{0}/ariakit-react18/*/workspace/test-results/vitest', runner.temp)
+                || 'test-results/vitest' }}
+          retention-days: 7
 
   website:
     name: Build website

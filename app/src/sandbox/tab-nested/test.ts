@@ -1,20 +1,36 @@
-import { click, press, q } from "@ariakit/test";
 import { expect, test } from "vitest";
+import { page, userEvent } from "vitest/browser";
 
 test("switch tabs", async () => {
-  expect(q.tab("Documentation")).toHaveAttribute("aria-selected", "true");
-  expect(q.tab("npm")).toHaveAttribute("aria-selected", "true");
-  expect(q.tabpanel("npm")).toBeVisible();
+  await expect
+    .element(page.getByRole("tab", { name: "Documentation" }))
+    .toHaveAttribute("aria-selected", "true");
+  await expect
+    .element(page.getByRole("tab", { name: "npm" }))
+    .toHaveAttribute("aria-selected", "true");
+  await expect
+    .element(page.getByRole("tabpanel", { name: "npm" }))
+    .toBeVisible();
 
-  await click(q.tab("yarn"));
-  expect(q.tab("yarn")).toHaveAttribute("aria-selected", "true");
-  expect(q.tabpanel("yarn")).toBeVisible();
+  await page.getByRole("tab", { name: "yarn" }).click();
+  await expect
+    .element(page.getByRole("tab", { name: "yarn" }))
+    .toHaveAttribute("aria-selected", "true");
+  await expect
+    .element(page.getByRole("tabpanel", { name: "yarn" }))
+    .toBeVisible();
 
-  await press.ArrowRight();
-  expect(q.tab("pnpm")).toHaveAttribute("aria-selected", "true");
-  expect(q.tabpanel("pnpm")).toBeVisible();
+  await userEvent.keyboard("{ArrowRight}");
+  await expect
+    .element(page.getByRole("tab", { name: "pnpm" }))
+    .toHaveAttribute("aria-selected", "true");
+  await expect
+    .element(page.getByRole("tabpanel", { name: "pnpm" }))
+    .toBeVisible();
 
-  await click(q.tab("Reference"));
-  await press.ArrowLeft();
-  expect(q.tabpanel("pnpm")).toBeVisible();
+  await page.getByRole("tab", { name: "Reference" }).click();
+  await userEvent.keyboard("{ArrowLeft}");
+  await expect
+    .element(page.getByRole("tabpanel", { name: "pnpm" }))
+    .toBeVisible();
 });

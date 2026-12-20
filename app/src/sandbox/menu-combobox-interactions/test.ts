@@ -1,5 +1,9 @@
-import { click, focus, hover, press, q, type } from "@ariakit/test";
 import { describe, expect, test } from "vitest";
+import { page, userEvent } from "vitest/browser";
+import {
+  expectActiveDescendant,
+  flushFrames,
+} from "#app/test-utils/browser.ts";
 
 const cases = [
   ["Provider Add block", "Search provider blocks"],
@@ -8,141 +12,196 @@ const cases = [
 
 describe.each(cases)("%s", (buttonLabel, searchLabel) => {
   test("show/hide on click", async () => {
-    const button = q.button(buttonLabel);
-    expect(q.dialog.maybe(buttonLabel)).not.toBeInTheDocument();
-    await click(button);
-    expect(q.dialog(buttonLabel)).toBeVisible();
-    expect(q.dialog(buttonLabel)).not.toHaveFocus();
-    expect(q.combobox(searchLabel)).toHaveFocus();
-    expect(q.option("Paragraph")).not.toHaveFocus();
-    await click(button);
-    expect(q.dialog.maybe(buttonLabel)).not.toBeInTheDocument();
-    expect(button).toHaveFocus();
+    const dialog = page.getByRole("dialog", { name: buttonLabel });
+
+    const button = page.getByRole("button", { name: buttonLabel });
+    await expect.element(dialog).not.toBeInTheDocument();
+    await button.click();
+    await expect.element(dialog).toBeVisible();
+    await expect.element(dialog).not.toHaveFocus();
+    await expect
+      .element(page.getByRole("combobox", { name: searchLabel }))
+      .toHaveFocus();
+    expect(
+      document.activeElement?.getAttribute("aria-activedescendant"),
+    ).not.toBe(page.getByRole("option", { name: "Paragraph" }).element().id);
+    await button.click();
+    await expect.element(dialog).not.toBeInTheDocument();
+    await expect.element(button).toHaveFocus();
   });
 
   test("show/hide on enter", async () => {
-    const button = q.button(buttonLabel);
-    await focus(button);
-    expect(q.dialog.maybe(buttonLabel)).not.toBeInTheDocument();
-    await press.Enter();
-    expect(q.dialog(buttonLabel)).toBeVisible();
-    expect(q.dialog(buttonLabel)).not.toHaveFocus();
-    expect(q.combobox(searchLabel)).toHaveFocus();
-    expect(q.option("Paragraph")).toHaveFocus();
-    await press.ShiftTab();
-    expect(button).toHaveFocus();
-    await press.Enter();
-    expect(q.dialog.maybe(buttonLabel)).not.toBeInTheDocument();
-    expect(button).toHaveFocus();
+    const dialog = page.getByRole("dialog", { name: buttonLabel });
+
+    const button = page.getByRole("button", { name: buttonLabel });
+    button.element().focus();
+    await expect.element(dialog).not.toBeInTheDocument();
+    await userEvent.keyboard("{Enter}");
+    await expect.element(dialog).toBeVisible();
+    await expect.element(dialog).not.toHaveFocus();
+    await expect
+      .element(page.getByRole("combobox", { name: searchLabel }))
+      .toHaveFocus();
+    await expectActiveDescendant(
+      page.getByRole("option", { name: "Paragraph" }),
+    );
+    await userEvent.tab({ shift: true });
+    await expect.element(button).toHaveFocus();
+    await userEvent.keyboard("{Enter}");
+    await expect.element(dialog).not.toBeInTheDocument();
+    await expect.element(button).toHaveFocus();
   });
 
   test("show/hide on space", async () => {
-    const button = q.button(buttonLabel);
-    await focus(button);
-    await press.Space();
-    expect(q.dialog(buttonLabel)).toBeVisible();
-    expect(q.dialog(buttonLabel)).not.toHaveFocus();
-    expect(q.combobox(searchLabel)).toHaveFocus();
-    expect(q.option("Paragraph")).toHaveFocus();
-    await press.ShiftTab();
-    expect(button).toHaveFocus();
-    await press.Space();
-    expect(q.dialog.maybe(buttonLabel)).not.toBeInTheDocument();
-    expect(button).toHaveFocus();
+    const dialog = page.getByRole("dialog", { name: buttonLabel });
+
+    const button = page.getByRole("button", { name: buttonLabel });
+    button.element().focus();
+    await userEvent.keyboard(" ");
+    await expect.element(dialog).toBeVisible();
+    await expect.element(dialog).not.toHaveFocus();
+    await expect
+      .element(page.getByRole("combobox", { name: searchLabel }))
+      .toHaveFocus();
+    await expectActiveDescendant(
+      page.getByRole("option", { name: "Paragraph" }),
+    );
+    await userEvent.tab({ shift: true });
+    await expect.element(button).toHaveFocus();
+    await userEvent.keyboard(" ");
+    await expect.element(dialog).not.toBeInTheDocument();
+    await expect.element(button).toHaveFocus();
   });
 
   test("show on arrow down", async () => {
-    const button = q.button(buttonLabel);
-    await focus(button);
-    await press.ArrowDown();
-    expect(q.dialog(buttonLabel)).toBeVisible();
-    expect(q.dialog(buttonLabel)).not.toHaveFocus();
-    expect(q.combobox(searchLabel)).toHaveFocus();
-    expect(q.option("Paragraph")).toHaveFocus();
+    const dialog = page.getByRole("dialog", { name: buttonLabel });
+
+    const button = page.getByRole("button", { name: buttonLabel });
+    button.element().focus();
+    await userEvent.keyboard("{ArrowDown}");
+    await expect.element(dialog).toBeVisible();
+    await expect.element(dialog).not.toHaveFocus();
+    await expect
+      .element(page.getByRole("combobox", { name: searchLabel }))
+      .toHaveFocus();
+    await expectActiveDescendant(
+      page.getByRole("option", { name: "Paragraph" }),
+    );
   });
 
   test("show on arrow up", async () => {
-    const button = q.button(buttonLabel);
-    await focus(button);
-    await press.ArrowUp();
-    expect(q.dialog(buttonLabel)).toBeVisible();
-    expect(q.dialog(buttonLabel)).not.toHaveFocus();
-    expect(q.combobox(searchLabel)).toHaveFocus();
-    expect(q.option("Tag Cloud")).toHaveFocus();
+    const dialog = page.getByRole("dialog", { name: buttonLabel });
+
+    const button = page.getByRole("button", { name: buttonLabel });
+    button.element().focus();
+    await userEvent.keyboard("{ArrowUp}");
+    await expect.element(dialog).toBeVisible();
+    await expect.element(dialog).not.toHaveFocus();
+    await expect
+      .element(page.getByRole("combobox", { name: searchLabel }))
+      .toHaveFocus();
+    await expectActiveDescendant(
+      page.getByRole("option", { name: "Tag Cloud" }),
+    );
   });
 
   test("type on combobox", async () => {
-    const button = q.button(buttonLabel);
-    await click(button);
-    await type("c");
-    expect(q.option("Classic")).toHaveFocus();
-    await type("o");
-    expect(q.option.maybe("Classic")).not.toBeInTheDocument();
-    expect(q.option("Code")).toHaveFocus();
-    await type("ver");
-    expect(q.combobox(searchLabel)).toHaveValue("cover");
-    expect(q.option.maybe("Code")).not.toBeInTheDocument();
-    expect(q.option("Cover")).toHaveFocus();
-    await press.Escape();
-    expect(button).toHaveFocus();
-    await click(button);
-    expect(q.combobox(searchLabel)).toHaveValue("");
+    const classicOption = page.getByRole("option", { name: "Classic" });
+    const codeOption = page.getByRole("option", { name: "Code" });
+    const combobox = page.getByRole("combobox", { name: searchLabel });
+
+    const button = page.getByRole("button", { name: buttonLabel });
+    await button.click();
+    await userEvent.keyboard("c");
+    await expectActiveDescendant(classicOption);
+    await userEvent.keyboard("o");
+    await expect.element(classicOption).not.toBeInTheDocument();
+    await expectActiveDescendant(codeOption);
+    await userEvent.keyboard("ver");
+    await expect.element(combobox).toHaveValue("cover");
+    await expect.element(codeOption).not.toBeInTheDocument();
+    await expectActiveDescendant(page.getByRole("option", { name: "Cover" }));
+    await userEvent.keyboard("{Escape}");
+    await expect.element(button).toHaveFocus();
+    await button.click();
+    await expect.element(combobox).toHaveValue("");
   });
 
   test("backspace on combobox", async () => {
-    const button = q.button(buttonLabel);
-    await focus(button);
-    await press.Enter();
-    expect(q.option("Paragraph")).toHaveFocus();
-    await type("g");
-    expect(q.option("Gallery")).toHaveFocus();
-    await type("r");
-    expect(q.option("Group")).toHaveFocus();
-    await type("\b");
-    expect(q.combobox(searchLabel)).toHaveValue("g");
-    expect(q.option("Gallery")).toHaveFocus();
-    await type("\b");
-    expect(q.combobox(searchLabel)).toHaveValue("");
-    expect(q.option("Paragraph")).toHaveFocus();
+    const paragraphOption = page.getByRole("option", { name: "Paragraph" });
+    const galleryOption = page.getByRole("option", { name: "Gallery" });
+    const combobox = page.getByRole("combobox", { name: searchLabel });
+
+    const button = page.getByRole("button", { name: buttonLabel });
+    button.element().focus();
+    await userEvent.keyboard("{Enter}");
+    await expectActiveDescendant(paragraphOption);
+    await userEvent.keyboard("g");
+    await expectActiveDescendant(galleryOption);
+    await userEvent.keyboard("r");
+    await expectActiveDescendant(page.getByRole("option", { name: "Group" }));
+    await userEvent.keyboard("{Backspace}");
+    await expect.element(combobox).toHaveValue("g");
+    await expectActiveDescendant(galleryOption);
+    await userEvent.keyboard("{Backspace}");
+    await expect.element(combobox).toHaveValue("");
+    await expectActiveDescendant(paragraphOption);
   });
 
   test("move through items with keyboard", async () => {
-    const button = q.button(buttonLabel);
-    await focus(button);
-    await press.ArrowDown();
-    expect(q.option("Paragraph")).toHaveFocus();
-    await press.ArrowDown();
-    expect(q.option("Heading")).toHaveFocus();
-    await press.ArrowDown();
-    expect(q.option("List")).toHaveFocus();
-    await type("se");
-    expect(q.option("Separator")).toHaveFocus();
-    await press.ArrowDown();
-    expect(q.option("Search")).toHaveFocus();
-    await press.ArrowDown();
-    expect(q.option("Verse")).toHaveFocus();
-    await press.Escape();
-    await press.ArrowDown();
-    expect(q.option("Paragraph")).toHaveFocus();
+    const paragraphOption = page.getByRole("option", { name: "Paragraph" });
+
+    const button = page.getByRole("button", { name: buttonLabel });
+    button.element().focus();
+    await userEvent.keyboard("{ArrowDown}");
+    await expectActiveDescendant(paragraphOption);
+    await userEvent.keyboard("{ArrowDown}");
+    await expectActiveDescendant(page.getByRole("option", { name: "Heading" }));
+    await userEvent.keyboard("{ArrowDown}");
+    await expectActiveDescendant(page.getByRole("option", { name: "List" }));
+    await userEvent.keyboard("se");
+    await expectActiveDescendant(
+      page.getByRole("option", { name: "Separator" }),
+    );
+    await userEvent.keyboard("{ArrowDown}");
+    await expectActiveDescendant(page.getByRole("option", { name: "Search" }));
+    await userEvent.keyboard("{ArrowDown}");
+    await expectActiveDescendant(page.getByRole("option", { name: "Verse" }));
+    await userEvent.keyboard("{Escape}");
+    await expect.element(button).toHaveFocus();
+    await expect
+      .element(page.getByRole("dialog", { name: buttonLabel }))
+      .not.toBeInTheDocument();
+    await flushFrames();
+    await userEvent.keyboard("{ArrowDown}");
+    await expectActiveDescendant(paragraphOption);
   });
 
   test("move through items with mouse and keyboard", async () => {
-    const button = q.button(buttonLabel);
-    await click(button);
-    await press.ArrowDown();
-    expect(q.option("Paragraph")).toHaveFocus();
-    expect(q.option("Paragraph")).toHaveAttribute("data-focus-visible");
-    await hover(q.option("List"));
-    expect(q.combobox(searchLabel)).toHaveFocus();
-    expect(q.option("List")).toHaveFocus();
-    expect(q.option("List")).not.toHaveAttribute("data-focus-visible");
-    await hover(q.option("Classic"));
-    expect(q.combobox(searchLabel)).toHaveFocus();
-    expect(q.option("Classic")).toHaveFocus();
-    expect(q.option("Classic")).not.toHaveAttribute("data-focus-visible");
-    await press.ArrowUp();
-    expect(q.combobox(searchLabel)).toHaveFocus();
-    expect(q.option("Quote")).toHaveFocus();
-    expect(q.option("Quote")).toHaveAttribute("data-focus-visible");
+    const paragraphOption = page.getByRole("option", { name: "Paragraph" });
+    const listOption = page.getByRole("option", { name: "List" });
+    const combobox = page.getByRole("combobox", { name: searchLabel });
+    const classicOption = page.getByRole("option", { name: "Classic" });
+    const quoteOption = page.getByRole("option", { name: "Quote" });
+
+    const button = page.getByRole("button", { name: buttonLabel });
+    await button.click();
+    await userEvent.keyboard("{ArrowDown}");
+    await expectActiveDescendant(paragraphOption);
+    await expect.element(paragraphOption).toHaveAttribute("data-focus-visible");
+    await listOption.hover();
+    await expect.element(combobox).toHaveFocus();
+    await expectActiveDescendant(listOption);
+    await expect.element(listOption).not.toHaveAttribute("data-focus-visible");
+    await classicOption.hover();
+    await expect.element(combobox).toHaveFocus();
+    await expectActiveDescendant(classicOption);
+    await expect
+      .element(classicOption)
+      .not.toHaveAttribute("data-focus-visible");
+    await userEvent.keyboard("{ArrowUp}");
+    await expect.element(combobox).toHaveFocus();
+    await expectActiveDescendant(quoteOption);
+    await expect.element(quoteOption).toHaveAttribute("data-focus-visible");
   });
 });

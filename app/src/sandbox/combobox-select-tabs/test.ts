@@ -1,5 +1,6 @@
-import { click, focus, press, q, type } from "@ariakit/test";
 import { describe, expect, test } from "vitest";
+import { page, userEvent } from "vitest/browser";
+import { expectActiveDescendant } from "#app/test-utils/browser.ts";
 
 const cases = [
   ["Select with Tab", false, false],
@@ -10,38 +11,47 @@ const cases = [
 
 describe.each(cases)("%s", (label, searchable, manual) => {
   test("opens on the selected value and commits another option", async () => {
-    const select = q.combobox(label);
-    expect(select).toHaveTextContent("main");
-    await click(select);
-    expect(q.option("main")).toHaveFocus();
-    expect(q.option("main")).toHaveAttribute("aria-selected", "true");
+    const select = page.getByRole("combobox", { name: label });
+    await expect.element(select).toMatchTextContent("main");
+    await select.click();
+    await expectActiveDescendant(page.getByRole("option", { name: "main" }));
+    await expect
+      .element(page.getByRole("option", { name: "main" }))
+      .toHaveAttribute("aria-selected", "true");
 
-    await click(q.option("leg"));
-    expect(q.dialog.maybe()).not.toBeInTheDocument();
-    expect(select).toHaveTextContent("leg");
+    await page.getByRole("option", { name: "leg" }).click();
+    await expect.element(page.getByRole("dialog")).not.toBeInTheDocument();
+    await expect.element(select).toMatchTextContent("leg");
 
-    await focus(select);
-    await press.ArrowDown();
-    expect(q.option("leg")).toHaveFocus();
+    select.element().focus();
+    await userEvent.keyboard("{ArrowDown}");
+    await expectActiveDescendant(page.getByRole("option", { name: "leg" }));
   });
 
   test("switches tabs with automatic or manual selection", async () => {
-    await click(q.combobox(label));
-    expect(q.tab("Branches")).toHaveAttribute("aria-selected", "true");
-    await press.ArrowRight();
-    expect(q.tab("Tags")).toHaveFocus();
-    expect(q.tab("Tags")).toHaveAttribute(
-      "aria-selected",
-      manual ? "false" : "true",
-    );
+    await page.getByRole("combobox", { name: label }).click();
+    await expect
+      .element(page.getByRole("tab", { name: "Branches" }))
+      .toHaveAttribute("aria-selected", "true");
+    await userEvent.keyboard("{ArrowRight}");
+    await expectActiveDescendant(page.getByRole("tab", { name: "Tags" }));
+    await expect
+      .element(page.getByRole("tab", { name: "Tags" }))
+      .toHaveAttribute("aria-selected", manual ? "false" : "true");
     if (manual) {
-      expect(q.tabpanel.maybe("Tags")).not.toBeInTheDocument();
-      await press.Enter();
+      await expect
+        .element(page.getByRole("tabpanel", { name: "Tags" }))
+        .not.toBeInTheDocument();
+      await userEvent.keyboard("{Enter}");
     }
-    expect(q.tab("Tags")).toHaveAttribute("aria-selected", "true");
-    expect(q.tabpanel("Tags")).toBeInTheDocument();
-    await press.ArrowDown();
-    expect(q.option("v18.2.0")).toHaveFocus();
+    await expect
+      .element(page.getByRole("tab", { name: "Tags" }))
+      .toHaveAttribute("aria-selected", "true");
+    await expect
+      .element(page.getByRole("tabpanel", { name: "Tags" }))
+      .toBeInTheDocument();
+    await userEvent.keyboard("{ArrowDown}");
+    await expectActiveDescendant(page.getByRole("option", { name: "v18.2.0" }));
   });
 
   test("does not trap focus in the tabbed popover", async () => {
@@ -49,33 +59,45 @@ describe.each(cases)("%s", (label, searchable, manual) => {
     target.tabIndex = 0;
     document.body.append(target);
 
-    await click(q.combobox(label));
-    await press.ArrowRight();
-    expect(q.tab("Tags")).toHaveFocus();
-    await press.Tab();
-    expect(q.dialog.maybe()).not.toBeInTheDocument();
+    await page.getByRole("combobox", { name: label }).click();
+    await userEvent.keyboard("{ArrowRight}");
+    await expectActiveDescendant(page.getByRole("tab", { name: "Tags" }));
+    await userEvent.tab();
+    await expect.element(page.getByRole("dialog")).not.toBeInTheDocument();
 
     target.remove();
   });
 
   if (searchable) {
     test("filters and creates a custom branch", async () => {
-      const select = q.combobox(label);
-      await click(select);
-      await type("cus");
-      expect(q.option("fabric-focus-blur")).toHaveFocus();
-      expect(q.option("Create branch cus from main")).toBeInTheDocument();
+      const select = page.getByRole("combobox", { name: label });
+      await select.click();
+      await userEvent.keyboard("cus");
+      await expectActiveDescendant(
+        page.getByRole("option", { name: "fabric-focus-blur" }),
+      );
+      await expect
+        .element(
+          page.getByRole("option", { name: "Create branch cus from main" }),
+        )
+        .toBeInTheDocument();
 
-      await type("tom");
-      const custom = q.option("Create branch custom from main");
-      expect(custom).toHaveFocus();
-      await press.Enter();
-      expect(q.dialog.maybe()).not.toBeInTheDocument();
-      expect(select).toHaveTextContent("custom");
+      await userEvent.keyboard("tom");
+      const custom = page.getByRole("option", {
+        name: "Create branch custom from main",
+      });
+      await expectActiveDescendant(custom);
+      await userEvent.keyboard("{Enter}");
+      await expect.element(page.getByRole("dialog")).not.toBeInTheDocument();
+      await expect.element(select).toMatchTextContent("custom");
 
-      await press.Space();
-      expect(q.option("custom")).toHaveFocus();
-      expect(q.option("custom")).toHaveAttribute("aria-selected", "true");
+      await userEvent.keyboard(" ");
+      await expectActiveDescendant(
+        page.getByRole("option", { name: "custom" }),
+      );
+      await expect
+        .element(page.getByRole("option", { name: "custom" }))
+        .toHaveAttribute("aria-selected", "true");
     });
   }
 });

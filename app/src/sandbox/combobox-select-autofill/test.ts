@@ -1,16 +1,20 @@
-import { dispatch, focus, q } from "@ariakit/test";
 import { expect, test } from "vitest";
+import { page } from "vitest/browser";
 
-const getNativeSelect = () => q.labeled("Role", { selector: "select" });
+const nativeSelect = page.getByCss('select[name="role"]');
 
 test("select has data-autofill attribute", async () => {
-  expect(q.combobox()).not.toHaveAttribute("data-autofill");
-  await dispatch.change(getNativeSelect(), { target: { value: "Tutor" } });
-  expect(q.combobox()).toHaveAttribute("data-autofill");
+  await expect
+    .element(page.getByRole("combobox"))
+    .not.toHaveAttribute("data-autofill");
+  await nativeSelect.selectOptions("Tutor");
+  await expect
+    .element(page.getByRole("combobox"))
+    .toHaveAttribute("data-autofill");
 });
 
 test("focusing on native select moves focus to custom select", async () => {
-  expect(q.combobox()).not.toHaveFocus();
-  await focus(getNativeSelect());
-  await expect.poll(q.combobox.lazy()).toHaveFocus();
+  await expect.element(page.getByRole("combobox")).not.toHaveFocus();
+  nativeSelect.element().focus();
+  await expect.element(page.getByRole("combobox")).toHaveFocus();
 });
