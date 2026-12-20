@@ -37,6 +37,7 @@ withFramework(import.meta.dirname, async ({ test }) => {
     });
   }
 
+  // https://github.com/ariakit/ariakit/issues/3729
   test("falls back to PopoverDisclosure when PopoverAnchor unmounts", async ({
     q,
   }) => {
@@ -51,6 +52,7 @@ withFramework(import.meta.dirname, async ({ test }) => {
     await expectAligned(test.expect, disclosure, popover);
   });
 
+  // https://github.com/ariakit/ariakit/issues/3729
   test("preserves HovercardAnchor after keyboard activation", async ({ q }) => {
     const anchor = q.text("Hovercard anchor");
     const hovercard = q.dialog("Hovercard details");
@@ -74,6 +76,7 @@ withFramework(import.meta.dirname, async ({ test }) => {
     await expectAligned(test.expect, anchor, hovercard);
   });
 
+  // https://github.com/ariakit/ariakit/issues/3729
   test("keeps MenuButton as the disclosure for MenuAnchor", async ({ q }) => {
     const button = q.button("Open Menu");
     await button.click();
@@ -88,6 +91,7 @@ withFramework(import.meta.dirname, async ({ test }) => {
     await test.expect(button).toBeFocused();
   });
 
+  // https://github.com/ariakit/ariakit/issues/3729
   test("keeps a hover menu open over MenuButton", async ({ page, q }) => {
     const button = q.button("Open Hover Menu");
     const menu = q.menu("Hover Menu items");
@@ -107,6 +111,7 @@ withFramework(import.meta.dirname, async ({ test }) => {
     await test.expect(menu).toBeVisible();
   });
 
+  // https://github.com/ariakit/ariakit/issues/3729
   test("positions SelectPopover next to SelectAnchor", async ({ q }) => {
     await q.combobox("Open Select").click();
 
@@ -117,6 +122,7 @@ withFramework(import.meta.dirname, async ({ test }) => {
   });
 
   for (const type of ["Explicit", "Input", "Disclosure"]) {
+    // https://github.com/ariakit/ariakit/issues/3729
     test(`uses the ${type.toLowerCase()} Combobox anchor`, async ({ q }) => {
       const disclosure = q.button(`Open ${type} Combobox`);
       await disclosure.click();
@@ -165,6 +171,7 @@ withFramework(import.meta.dirname, async ({ test }) => {
     ["Non-composite input", "input"],
     ["Non-composite explicit", "explicit"],
   ] as const) {
+    // https://github.com/ariakit/ariakit/issues/3729
     test(`uses the ${label.toLowerCase()} Combobox anchor`, async ({ q }) => {
       await q.button("Mount non-composite Comboboxes").click();
 
@@ -181,4 +188,100 @@ withFramework(import.meta.dirname, async ({ test }) => {
       await expectAligned(test.expect, anchor, popover);
     });
   }
+
+  // https://github.com/ariakit/ariakit/issues/8906
+  test("keeps the popover pinned to the previous disclosure", async ({ q }) => {
+    const popover = q.dialog("Pinned popover details");
+    const anchor = q.status("Pinned popover current anchor");
+    const firstTrigger = q.button("First popover trigger");
+
+    await q.button("Pin popover to first trigger").click();
+    await test.expect(popover).toBeVisible();
+    await expectAligned(test.expect, firstTrigger, popover);
+
+    await q.button("Switch popover to second trigger").click();
+    await test.expect(anchor).toHaveText("first");
+    await expectAligned(test.expect, firstTrigger, popover);
+
+    await q.button("Unpin popover").click();
+    await test.expect(anchor).toHaveText("second");
+    await expectAligned(
+      test.expect,
+      q.button("Second popover trigger"),
+      popover,
+    );
+  });
+
+  // https://github.com/ariakit/ariakit/issues/8906
+  test("keeps the combobox popover pinned to the previous input", async ({
+    q,
+  }) => {
+    const popover = q.listbox("Pinned combobox items");
+    const anchor = q.status("Pinned combobox current anchor");
+    const firstInput = q.textbox("First search");
+
+    await q.button("Pin combobox to first input").click();
+    await test.expect(popover).toBeVisible();
+    await expectAligned(test.expect, firstInput, popover);
+
+    await q.button("Switch combobox to second input").click();
+    await test.expect(anchor).toHaveText("first");
+    await expectAligned(test.expect, firstInput, popover);
+
+    await q.button("Unpin combobox").click();
+    await test.expect(anchor).toHaveText("second");
+    await expectAligned(test.expect, q.textbox("Second search"), popover);
+  });
+
+  // https://github.com/ariakit/ariakit/issues/8906
+  test("keeps the popover pinned when its disclosure is detached", async ({
+    q,
+  }) => {
+    const popover = q.dialog("Pinned popover details");
+
+    await q.button("Pin popover to first trigger").click();
+    await test.expect(popover).toBeVisible();
+    await q.button("Detach popover trigger").click();
+
+    await test
+      .expect(q.status("Pinned popover current anchor"))
+      .toHaveText("first");
+    await expectAligned(
+      test.expect,
+      q.button("First popover trigger"),
+      popover,
+    );
+  });
+
+  // https://github.com/ariakit/ariakit/issues/8906
+  test("keeps the combobox popover pinned when its input is detached", async ({
+    q,
+  }) => {
+    const popover = q.listbox("Pinned combobox items");
+
+    await q.button("Pin combobox to first input").click();
+    await test.expect(popover).toBeVisible();
+    await q.button("Detach combobox input").click();
+
+    await test
+      .expect(q.status("Pinned combobox current anchor"))
+      .toHaveText("first");
+    await expectAligned(test.expect, q.textbox("First search"), popover);
+  });
+
+  // https://github.com/ariakit/ariakit/issues/8906
+  test("preserves ComboboxAnchor when ComboboxSelect is replaced", async ({
+    q,
+  }) => {
+    const popover = q.listbox("Replaced select items");
+
+    await q.button("Replace select").click();
+    await q.combobox("Replaced select").click();
+
+    await test.expect(popover).toBeVisible();
+    await test
+      .expect(q.status("Replaced select current anchor"))
+      .toHaveText("explicit");
+    await expectAligned(test.expect, q.text("Replaced select anchor"), popover);
+  });
 });
