@@ -579,11 +579,11 @@ withFramework(import.meta.dirname, async ({ test }) => {
 });
 ```
 
-Build the app, then run the Chrome project. Replace `my-component` with the name of your sandbox. Omit it to run all end-to-end tests for Chrome.
+Build the app, then run `pnpm test-e2e` for all Playwright projects or select a browser. This example runs the Chrome project. Replace `my-component` with the name of your sandbox. Omit it to run all end-to-end tests for Chrome.
 
 ```bash
 pnpm run build-app
-pnpm -F app run test-chrome my-component
+pnpm test-e2e-chrome my-component
 ```
 
 Use `pnpm run preview-app` to preview the build.
@@ -595,13 +595,13 @@ The `dev` and `preview` tasks have no prerequisites in `pnpm-workspace.yaml`, so
 You can also run the tests in headed mode:
 
 ```bash
-pnpm -F app run test-chrome-headed my-component
+pnpm test-e2e-chrome-headed my-component
 ```
 
 Or in debug mode:
 
 ```bash
-pnpm -F app run test --project=chrome --debug my-component
+pnpm test-e2e --project=chrome --debug my-component
 ```
 
 <div align="right">
