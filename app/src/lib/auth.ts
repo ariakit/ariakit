@@ -11,6 +11,7 @@ import type { BetterAuthPlugin } from "better-auth";
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { APIError, createAuthMiddleware } from "better-auth/api";
+import { verifyPassword } from "better-auth/crypto";
 import { emailOTP } from "better-auth/plugins/email-otp";
 import { haveIBeenPwned } from "better-auth/plugins/haveibeenpwned";
 import { DrizzleQueryError } from "drizzle-orm";
@@ -97,6 +98,8 @@ export function createAuth({
   sendEmail,
   waitUntil,
 }: CreateAuthParams) {
+  // The hash of the password that this request checked.
+  let checkedHash = "";
   return betterAuth({
     baseURL,
     secret,
@@ -140,14 +143,12 @@ export function createAuth({
       // The new password ends all sessions (0002_end_sessions.sql), and this
       // ends a session that the sign-in creates after that.
       after: createAuthMiddleware(async (context) => {
-        const { internalAdapter, newSession, password } = context.context;
+        const { internalAdapter, newSession } = context.context;
         if (context.path !== "/sign-in/email") return;
         if (!newSession) return;
         const { session, user } = newSession;
         const account = await internalAdapter.findCredentialAccount(user.id);
-        const hash = account?.password;
-        const data = { hash: hash ?? "", password: context.body.password };
-        if (hash && (await password.verify(data))) return;
+        if (account?.password === checkedHash) return;
         await internalAdapter.deleteSession(session.token);
         throw new APIError("UNAUTHORIZED", invalidSignIn);
       }),
@@ -161,6 +162,15 @@ export function createAuth({
       minPasswordLength: 12,
       requireEmailVerification: true,
       revokeSessionsOnPasswordReset: true,
+      password: {
+        async verify(data) {
+          const valid = await verifyPassword(data);
+          if (valid) {
+            checkedHash = data.hash;
+          }
+          return valid;
+        },
+      },
     },
     user: {
       deleteUser: { enabled: true },
