@@ -35,7 +35,9 @@ const SCENARIOS: Scenario[] = [
   {
     label: "Layer with a push",
     base: "ak-layer-push-10",
-    variable: "ak-layer-offset-(--offset)",
+    // Tailwind matches the shorthand through another value pattern than the
+    // longhand of the other scenarios.
+    variable: "ak-layer-(number:--offset)",
     literal: "ak-layer-offset-10",
   },
   {
