@@ -4,7 +4,8 @@ import { createPortal } from "react-dom";
 
 // The site styles make the body of every preview an ak-layer. A same-origin
 // iframe that gets only the ariakit-tailwind sandbox stylesheet shows a page
-// without any ak-layer, where outlines push away from the canvas.
+// without any ak-layer, where outlines push away from the canvas, and ak-outset
+// on a child of an outermost layer reads the canvas.
 const SANDBOX_STYLESHEET = "ariakit-tailwind-sandbox";
 
 // The selected card and the button inside it both draw an outline ring.
@@ -18,6 +19,31 @@ function SelectedPlan() {
       <button type="button" className="ak-outline px-2 py-1 outline-2">
         Change plan
       </button>
+    </section>
+  );
+}
+
+const CONTRAST_BAR = "ak-layer ak-layer-contrast block text-xs";
+
+// A thicker bottom border shows that the bar matched a light surface, and the
+// inline start padding shows the lightest band.
+const OUTSET_VARIANTS =
+  "ak-outset-light:border-b-[3px] ak-outset-dark:border-b-[2px] ak-outset-light-high:ps-4";
+
+// The bar below the tab sits on the canvas, like the bar of the canvas layer.
+function OutermostTab() {
+  return (
+    <section aria-label="Outermost tab" className="flex gap-8 p-4">
+      <div className="ak-layer ak-layer-[canvas]">
+        <span className={CONTRAST_BAR}>Canvas bar</span>
+        <span className="ak-text ak-text-red-600">Canvas note</span>
+      </div>
+      <div className="ak-layer ak-layer-l-20">
+        <span className={`${CONTRAST_BAR} ak-outset ${OUTSET_VARIANTS}`}>
+          Outset bar
+        </span>
+        <span className="ak-text ak-text-red-600 ak-outset">Outset note</span>
+      </div>
     </section>
   );
 }
@@ -46,7 +72,14 @@ export default function Example() {
   return (
     <div className="p-4">
       <iframe ref={ref} title="Page without layers" className="h-48 w-full" />
-      {body && createPortal(<SelectedPlan />, body)}
+      {body &&
+        createPortal(
+          <>
+            <SelectedPlan />
+            <OutermostTab />
+          </>,
+          body,
+        )}
     </div>
   );
 }

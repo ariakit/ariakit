@@ -158,8 +158,7 @@ export const carouselFrameClass = cx(
   "scroll-px-(--carousel-inset)",
   // The frame reads the layer around the root, so it takes the same color as
   // the root, and items that read the surface around the frame, such as the
-  // thumb of a segmented group, take the color around both. The plugin finds
-  // an outset element by its class, so this stays a class.
+  // thumb of a segmented group, take the color around both.
   "[.ui-carousel>&]:ak-outset",
 );
 

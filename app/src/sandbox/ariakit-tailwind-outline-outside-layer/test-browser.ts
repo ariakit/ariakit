@@ -1,4 +1,18 @@
+import type { Locator } from "@playwright/test";
 import { withFramework } from "#app/test-utils/preview.ts";
+
+/**
+ * Reads a computed color with its channels rounded, because two paths to the
+ * same color can differ in the last digits.
+ */
+function readColor(locator: Locator, property: "background-color" | "color") {
+  return locator.evaluate((element, property) => {
+    const color = getComputedStyle(element).getPropertyValue(property);
+    return color.replace(/\d+\.\d+(e-\d+)?/g, (channel) =>
+      String(Math.round(Number(channel) * 1000) / 1000),
+    );
+  }, property);
+}
 
 withFramework(import.meta.dirname, async ({ test, query }) => {
   // Outside any ak-layer, an outline inside another outline reads the quantized
@@ -16,5 +30,25 @@ withFramework(import.meta.dirname, async ({ test, query }) => {
     await test
       .expect(plan.button("Change plan"))
       .toHaveCSS("outline-color", /^oklch\(0\.5 /);
+  });
+
+  // https://github.com/ariakit/ariakit/issues/8926
+  test("ak-outset on a child of an outermost layer reads the canvas", async ({
+    page,
+  }) => {
+    const frame = page.frameLocator("iframe[title='Page without layers']");
+    const tab = query(query(frame.locator("body")).region("Outermost tab"));
+    for (const [name, property] of [
+      ["bar", "background-color"],
+      ["note", "color"],
+    ] as const) {
+      const color = await readColor(tab.text(`Canvas ${name}`), property);
+      await test.expect
+        .poll(() => readColor(tab.text(`Outset ${name}`), property))
+        .toBe(color);
+    }
+    const bar = tab.text("Outset bar");
+    await test.expect(bar).toHaveCSS("border-bottom-width", "3px");
+    await test.expect(bar).toHaveCSS("padding-inline-start", "16px");
   });
 });

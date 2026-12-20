@@ -1,0 +1,11 @@
+@reference "../../styles/ariakit-tailwind-sandbox.css";
+
+/* Outside a cascade layer, @apply puts the base styles in a top-level ak layer,
+   which comes after the utilities layer. */
+.outset-variants-bar {
+  @apply ak-layer ak-layer-contrast;
+}
+
+.outset-variants-outset {
+  @apply ak-outset;
+}

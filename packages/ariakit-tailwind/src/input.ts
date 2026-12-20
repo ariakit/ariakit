@@ -2,6 +2,7 @@ import type { AtRule, Value, VarProperty, WithContextParams } from "./lib.ts";
 import {
   at,
   base,
+  baseOverride,
   createContext,
   createNamespace,
   createVar,
@@ -53,10 +54,6 @@ const BAND_LEVEL_DARK_HIGH = 0;
 const BAND_LEVEL_DARK_LOW = BAND_LEVEL_DARK_HIGH + BAND_LEVEL_STEP;
 const BAND_LEVEL_LIGHT_LOW = BAND_LEVEL_DARK_HIGH + 3 * BAND_LEVEL_STEP;
 const BAND_LEVEL_LIGHT_HIGH = BAND_LEVEL_DARK_HIGH + 4 * BAND_LEVEL_STEP;
-
-// The value of the outer layer's scheme and band while ak-outset hasn't written
-// them. No scheme or band has this color, since they are opaque.
-const OUTSET_LAYER_UNSET = "transparent";
 
 const LCH_LIGHTNESS_MAX = 100;
 const LCH_DARK_THRESHOLD_L = 56.27;
@@ -916,12 +913,34 @@ const layerColorVars = {
   layerLContext: _ak.var("llc"),
   layerLContextEven: _ak.prop.canvas("llc-even", { inherits: true }),
   layerLContextOdd: _ak.prop.canvas("llc-odd", { inherits: true }),
-  // A layer with a direct ak-outset child also provides its own parent color,
-  // so that child can read the color two levels up from its own computed style.
-  layerParentParentContext: _ak.var("lppc"),
+  // Parity copies of the scheme and band, which the ak-outset-* variants query
+  // in the same way. They copy the computed colors, so they cost each layer
+  // less than another relative color.
+  layerSchemeContext: _ak.var("lsct"),
+  layerSchemeContextEven: _ak.prop.color("lsct-even", {
+    inherits: true,
+    initial: "transparent",
+  }),
+  layerSchemeContextOdd: _ak.prop.color("lsct-odd", {
+    inherits: true,
+    initial: "transparent",
+  }),
+  layerBandContext: _ak.var("lbct"),
+  layerBandContextEven: _ak.prop.color("lbct-even", {
+    inherits: true,
+    initial: "transparent",
+  }),
+  layerBandContextOdd: _ak.prop.color("lbct-odd", {
+    inherits: true,
+    initial: "transparent",
+  }),
+  // Set by every layer and not inherited, so that a container query can tell a
+  // layer from the elements inside it.
+  layerFlag: _ak.prop("lf"),
+  // The color around the outermost layers. See outermostLayerContext.
+  outermostLayerParent: _ak.var("olp", "canvas"),
   // Written only by ak-outset and read before the values of the parent layer.
   // They do not inherit, so descendants keep measuring from their own parent.
-  outsetLayerParent: _ak.prop("osp"),
   outsetDirection: _ak.prop("osd"),
   outsetParentL: _ak.prop("ospl"),
   outsetTextDirection: _ak.prop("ostd"),
@@ -931,13 +950,8 @@ const layerColorVars = {
   // The color of the layer that holds the parent layer, from which ak-text
   // computes its text step where if() works. Written only by ak-outset.
   outsetTextLayer: _ak.prop("ostly"),
-  // The scheme and band of the outer layer. A layer with a child that has
-  // ak-outset in its class writes them, and the ak-outset-* variants on its
-  // children read them. The ak-outset-* classes match too, so a layer always
-  // writes them for these variants. They do not inherit, so deeper elements
-  // don't read them.
-  outsetLayerScheme: _ak.prop.color("osls", { initial: OUTSET_LAYER_UNSET }),
-  outsetLayerBand: _ak.prop.color("oslbd", { initial: OUTSET_LAYER_UNSET }),
+  // The same color, only where ak-outset is on a layer.
+  outsetLayerParent: _ak.prop("osp"),
   // This must not match the light/dark style queries until an ancestor layer
   // provides an actual scheme color.
   layerScheme: _ak.prop.color("ls", { inherits: true, initial: "transparent" }),
@@ -1313,19 +1327,25 @@ const lightHigh = createVariant(
   ),
 );
 
+const layerContext = createContext();
+const edgeContext = createContext();
+
+// A container query that matches the direct children of a layer.
+const isLayer = fn.style(vars.layerFlag, 1);
+
 interface CreateOutsetVariantParams {
   name: string;
   property: VarProperty;
-  outsetProperty: VarProperty;
+  contextProperty: VarProperty;
   value: Value;
 }
 
 /**
  * Creates the counterpart of a light, dark, or band variant for an element with
- * ak-outset. It matches the outer layer's value, which a layer writes when one
- * of its children has ak-outset in its class. Where the parent isn't a layer,
- * nothing writes one, so it matches the nearest layer's value like the regular
- * variant.
+ * ak-outset. Where the parent is a layer, it matches the value of the outer
+ * layer, which the parent keeps on the parity that it does not provide. Where
+ * the parent isn't a layer, it matches the nearest layer's value like the
+ * regular variant.
  *
  * The regular variants don't follow ak-outset themselves. A container query
  * can't see the element it styles, so each of their rules would need a second
@@ -1334,60 +1354,60 @@ interface CreateOutsetVariantParams {
 function createOutsetVariant({
   name,
   property,
-  outsetProperty,
+  contextProperty,
   value,
 }: CreateOutsetVariantParams) {
-  const outsetQuery = fn.style(outsetProperty, value);
-  // A style query without a value is always true for a registered property in
-  // Safari and Firefox, so this compares with the initial value instead.
-  const unsetQuery = fn.style(outsetProperty, OUTSET_LAYER_UNSET);
-  const parentQuery = `${unsetQuery} and ${fn.style(property, value)}`;
+  const outerQuery = layerContext.styleOpposite(contextProperty, value);
+  const parentQuery = fn.style(property, value);
   return createVariant(
     name,
     // The outer parentheses let Tailwind negate the whole query for not-*.
-    at.container(`(${outsetQuery} or (${parentQuery}))`, set("@slot")),
+    at.container(
+      `((${isLayer} and (${outerQuery})) or ((not ${isLayer}) and ${parentQuery}))`,
+      set("@slot"),
+    ),
   );
 }
 
 const outsetDark = createOutsetVariant({
   name: "ak-outset-dark",
   property: vars.layerScheme,
-  outsetProperty: vars.outsetLayerScheme,
+  contextProperty: vars.layerSchemeContext,
   value: "oklch(1 0 0)",
 });
 
 const outsetLight = createOutsetVariant({
   name: "ak-outset-light",
   property: vars.layerScheme,
-  outsetProperty: vars.outsetLayerScheme,
+  contextProperty: vars.layerSchemeContext,
   value: "oklch(0 0 0)",
 });
 
 const outsetDarkHigh = createOutsetVariant({
   name: "ak-outset-dark-high",
   property: vars.layerBand,
-  outsetProperty: vars.outsetLayerBand,
+  contextProperty: vars.layerBandContext,
   value: fn.oklch({ l: BAND_LEVEL_DARK_HIGH }),
 });
 
 const outsetDarkLow = createOutsetVariant({
   name: "ak-outset-dark-low",
   property: vars.layerBand,
-  outsetProperty: vars.outsetLayerBand,
+  contextProperty: vars.layerBandContext,
   value: fn.oklch({ l: BAND_LEVEL_DARK_LOW }),
 });
 
 const outsetLightLow = createOutsetVariant({
   name: "ak-outset-light-low",
   property: vars.layerBand,
-  outsetProperty: vars.outsetLayerBand,
+  contextProperty: vars.layerBandContext,
   value: fn.oklch({ l: BAND_LEVEL_LIGHT_LOW }),
 });
 
 const outsetLightHigh = createOutsetVariant({
   name: "ak-outset-light-high",
   property: vars.layerBand,
-  outsetProperty: vars.outsetLayerBand,
+  contextProperty: vars.layerBandContext,
   value: fn.oklch({ l: BAND_LEVEL_LIGHT_HIGH }),
 });
 
@@ -1855,6 +1875,12 @@ function gateLayerValue(value: Value) {
 // or --chroma-p3-max, crosses a light/dark scheme flip, or sits inside an
 // element with an edge utility or chroma bound.
 const layerContrastSignature = fn.exp`${vars.contrastT} ${vars.chromaP3Max} ${vars.edgePushDirection}`;
+
+// The signature that a layer passes to its children.
+const layerChildContrastSignature = fn.var(
+  vars.layerChildContrast,
+  layerContrastSignature,
+);
 
 // Modifiers always compute, so only bare layers compare the parent signature. A
 // bare layer computes where it has no parent layer to inherit colors from, or
@@ -2617,11 +2643,6 @@ const inkTextDimmedIf = fn.if(
   inkText,
 );
 
-const layerContext = createContext();
-const edgeContext = createContext();
-
-const isBareOutsetParent = `${fn.style(vars.layerModified, 0)} and ${fn.style(vars.layerOffsetCustom, 0)} and ${fn.style(vars.layerParentContrast, layerContrastSignature)}`;
-
 // The base utilities, `ak-layer`, `ak-frame`, `ak-frame-backdrop`, and the
 // standard declarations of `ak-frame-cover`, set the final properties of an
 // element, such as its padding and colors. Tailwind sorts a utility by its
@@ -2638,6 +2659,7 @@ utility(
     set.color(vars.text),
     set.borderColor(vars.edge),
     set.backgroundColor(vars.layer),
+    set(vars.layerFlag, 1),
     at.apply`ring-[color:${vars.edge}]`,
     // Set contrastT explicitly so references inside this body resolve to the
     // cached value instead of re-evaluating var(--contrast) / contrast-scale.
@@ -2703,60 +2725,15 @@ utility(
     ),
     layerContext(({ provide, inherit }) => [
       set(provide(vars.layerParentContext), vars.layer),
-      set(
-        provide(vars.layerContrastContext),
-        fn.var(vars.layerChildContrast, layerContrastSignature),
-      ),
+      set(provide(vars.layerContrastContext), layerChildContrastSignature),
       set(vars.layerParentContrast, inherit(vars.layerContrastContext)),
-      set(
-        vars.layerParent,
-        fn.var(vars.outsetLayerParent, inherit(vars.layerParentContext)),
-      ),
+      set(vars.layerParent, inherit(vars.layerParentContext)),
       set(provide(vars.layerLContext), vars.layerL),
+      set(provide(vars.layerSchemeContext), vars.layerScheme),
+      set(provide(vars.layerBandContext), vars.layerBand),
       at.supports.not(
         IF_SUPPORTS_CONDITION,
         set(provide(vars.layerTextLContext), vars.layerTextL),
-      ),
-      // The body has no layer around it, and portals add and remove its
-      // children often, which would invalidate its :has() state on every popup.
-      rule(
-        '&:not(body):has(> [class*="ak-outset"])',
-        set(provide(vars.layerParentParentContext), vars.layerParent),
-        // The scheme and band of the outer layer, which the ak-outset-*
-        // variants on the children read. Bare parents inherit their parent's
-        // color, so their own band and scheme already match the outer layer.
-        set(
-          vars.outsetLayerBand,
-          fn.if(
-            [[isBareOutsetParent, vars.layerBand]],
-            getLayerBand(vars.layerParent),
-          ),
-        ),
-        set(
-          vars.outsetLayerScheme,
-          fn.if(
-            [
-              [isBareOutsetParent, vars.layerScheme],
-              [
-                `${fn.style(vars.outsetLayerBand, fn.oklch({ l: BAND_LEVEL_LIGHT_HIGH }))} or ${fn.style(vars.outsetLayerBand, fn.oklch({ l: BAND_LEVEL_LIGHT_LOW }))}`,
-                "oklch(0 0 0)",
-              ],
-              [
-                fn.style(
-                  vars.outsetLayerBand,
-                  fn.oklch({ l: BAND_LEVEL_DARK_HIGH }),
-                ),
-                "oklch(1 0 0)",
-              ],
-            ],
-            getLayerScheme(vars.layerParent),
-          ),
-        ),
-        at.supports.not(
-          IF_SUPPORTS_CONDITION,
-          set(vars.outsetLayerScheme, getLayerScheme(vars.layerParent)),
-          set(vars.outsetLayerBand, getLayerBand(vars.layerParent)),
-        ),
       ),
     ]),
   ),
@@ -3713,48 +3690,89 @@ utility(
 // Reads the layer that holds the parent layer wherever ak-layer, ak-text,
 // ak-outline, and ak-layer-contrast would read the parent layer. It suits an
 // element painted on that outer surface, such as a bar drawn outside its
-// control. The parent keeps the outer layer's values on the parity it does not
-// provide, and it provides its own parent color for the base color.
+// control. The parent keeps the outer layer's values on the parity that it does
+// not provide.
+//
+// The element takes the place of its parent in the layer context, so it keeps
+// those values for its own children, and a layer doesn't overwrite them with
+// its own color before it reads them. Without ak-layer, the colors that it
+// provides are the ones that it inherits from its parent, so nothing changes
+// for the elements inside it.
+//
+// It sets some of the properties that ak-layer sets, and ak-layer can come from
+// any cascade layer through @apply. replaceParent() explains how these win.
 utility(
   "outset",
-  layerContext.read(({ inherit, opposite }) => [
-    set(vars.outsetLayerParent, inherit(vars.layerParentParentContext)),
-    ...mapLightnessSteps(
-      (parentLightness) =>
-        fn.style(
-          opposite(vars.layerLContext),
-          fn.oklch({ l: parentLightness }),
-        ),
-      (parentL, isDark) => [
-        set(vars.outsetDirection, isDark ? 1 : -1),
-        set(vars.outsetParentL, parentL),
-      ],
-    ),
-    // Where if() works, ak-text computes the text step from the outer layer's
-    // color, which the parent keeps on the parity it does not provide. A layer
-    // provides that parity itself, so ak-text on an element with both ak-layer
-    // and ak-outset would read the element's own color, but ak-text doesn't
-    // belong on a layer element.
-    at.supports(
-      IF_SUPPORTS_CONDITION,
-      set(vars.outsetTextLayer, opposite(vars.layerParentContext)),
-    ),
-    at.supports.not(
-      IF_SUPPORTS_CONDITION,
-      ...textLightnessSteps.map((step) =>
-        at.container(
-          fn.style(
-            opposite(vars.layerTextLContext),
-            fn.lch({ l: step.parentLightness }),
+  baseOverride(
+    at.container(
+      isLayer,
+      ...layerContext.replaceParent(({ provide, keep, opposite }) => {
+        const outerLayer = fn.var(
+          opposite(vars.layerParentContext),
+          vars.outermostLayerParent,
+        );
+        return [
+          keep(vars.layerParentContext),
+          keep(vars.layerLContext),
+          keep(vars.layerSchemeContext),
+          keep(vars.layerBandContext),
+          provide(vars.layerParentContext, vars.layer),
+          provide(vars.layerLContext, vars.layerL),
+          provide(vars.layerSchemeContext, vars.layerScheme),
+          provide(vars.layerBandContext, vars.layerBand),
+          // Where if() works, ak-text computes its text step from this color.
+          set(vars.outsetTextLayer, outerLayer),
+          // Only a layer has the compute flag, so the gated color is missing on
+          // other elements, and they keep the parent color that they inherit.
+          // ak-layer can't fall back from this color to its own value, because
+          // that value now reads the color of the element, and CSS Custom
+          // Properties Level 1 counts an unused fallback as part of a cycle.
+          set(vars.outsetLayerParent, gateLayerValue(vars.outsetTextLayer)),
+          set(
+            vars.layerParent,
+            fn.important(fn.var(vars.outsetLayerParent, "inherit")),
           ),
-          set(vars.outsetTextDirection, step.contrastDirection),
-          set(vars.outsetTextParentL, step.parentL),
-          set(vars.outsetTextAccessibleL, step.accessibleL),
-          set(vars.outsetTextChromaCap, step.chromaCap),
-        ),
-      ),
+          // Without the flag, the signature is missing too, so a bare layer
+          // inside the element computes its colors.
+          provide(
+            vars.layerContrastContext,
+            gateLayerValue(layerChildContrastSignature),
+          ),
+          // The parent's signature is now behind the element's own value, and
+          // the element computes its colors anyway.
+          set(vars.layerParentContrast, fn.important("none")),
+          ...mapLightnessSteps(
+            (parentLightness) =>
+              fn.style(
+                opposite(vars.layerLContext),
+                fn.oklch({ l: parentLightness }),
+              ),
+            (parentL, isDark) => [
+              set(vars.outsetDirection, isDark ? 1 : -1),
+              set(vars.outsetParentL, parentL),
+            ],
+          ),
+          at.supports.not(
+            IF_SUPPORTS_CONDITION,
+            keep(vars.layerTextLContext),
+            provide(vars.layerTextLContext, vars.layerTextL),
+            ...textLightnessSteps.map((step) =>
+              at.container(
+                fn.style(
+                  opposite(vars.layerTextLContext),
+                  fn.lch({ l: step.parentLightness }),
+                ),
+                set(vars.outsetTextDirection, step.contrastDirection),
+                set(vars.outsetTextParentL, step.parentL),
+                set(vars.outsetTextAccessibleL, step.accessibleL),
+                set(vars.outsetTextChromaCap, step.chromaCap),
+              ),
+            ),
+          ),
+        ];
+      }),
     ),
-  ]),
+  ),
 );
 
 utility(
@@ -4881,9 +4899,40 @@ utility(
   getLayerEdgeContextDeclarations(),
 );
 
+// The color around the outermost layers is the canvas, so ak-outset and its
+// variants read it there like the color of a layer. An outermost layer provides
+// its context on one parity, so it keeps these values on the other one. A body
+// with ak-layer paints the canvas with its own color, and no layer surrounds
+// it, so its children read that color instead.
+const outermostLayerContext = rule(
+  "body",
+  set(vars.outermostLayerParent, vars.layer),
+  set(
+    layerContext.outermost(vars.layerLContext),
+    fn.oklch(vars.layer, {
+      l: fn.round(l, QUANTIZED_LIGHTNESS_INTERVAL),
+      c: 0,
+      h: 0,
+    }),
+  ),
+  set(
+    layerContext.outermost(vars.layerSchemeContext),
+    getLayerScheme(vars.layer),
+  ),
+  set(layerContext.outermost(vars.layerBandContext), getLayerBand(vars.layer)),
+  at.supports.not(
+    IF_SUPPORTS_CONDITION,
+    set(
+      layerContext.outermost(vars.layerTextLContext),
+      getLayerTextL(vars.layer),
+    ),
+  ),
+);
+
 export const input = [
   theme,
   root,
+  outermostLayerContext,
   disabled,
   dark,
   light,

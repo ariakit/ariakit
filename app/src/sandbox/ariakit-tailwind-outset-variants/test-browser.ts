@@ -1,3 +1,4 @@
+import type { Locator } from "@playwright/test";
 import { withFramework } from "#app/test-utils/preview.ts";
 
 const LIGHT = "3px";
@@ -8,6 +9,28 @@ const DARK_LOW = "8px";
 const DARK_HIGH = "4px";
 const NOT_DARK = "underline";
 const DARK_LINE = "none";
+
+/**
+ * Reads a computed color with its channels rounded, because two paths to the
+ * same color can differ in the last digits.
+ */
+function readColor(
+  locator: Locator,
+  property: "background-color" | "border-top-color" | "color",
+  pseudo?: "::before" | "::after",
+) {
+  return locator.evaluate(
+    (element, { property, pseudo }) => {
+      const style = getComputedStyle(element, pseudo);
+      return style
+        .getPropertyValue(property)
+        .replace(/\d+\.\d+(e-\d+)?/g, (channel) =>
+          String(Math.round(Number(channel) * 1000) / 1000),
+        );
+    },
+    { property, pseudo },
+  );
+}
 
 // The ak-outset-* variants set the bottom border, the padding, and the
 // underline. The regular variants set the top border.
@@ -114,5 +137,115 @@ withFramework(import.meta.dirname, async ({ test, query }) => {
         .expect(query(surface).text("Bar"))
         .toHaveCSS("background-color", surfaceColor);
     }
+  });
+
+  // https://github.com/ariakit/ariakit/issues/8926
+  test("ak-outset in an ak-outset layer reads the surface around both", async ({
+    q,
+  }) => {
+    const frame = query(q.region("Outset bar in an outset frame"));
+    for (const [name, property] of [
+      ["bar", "background-color"],
+      ["note", "color"],
+    ] as const) {
+      const color = await readColor(frame.text(`Surface ${name}`), property);
+      await test.expect
+        .poll(() => readColor(frame.text(`Outset ${name}`), property))
+        .toBe(color);
+    }
+  });
+
+  // https://github.com/ariakit/ariakit/issues/8926
+  test("ak-outset reads the nearest layer where the parent isn't a layer", async ({
+    q,
+  }) => {
+    const wrapper = query(q.region("Outset elements in a wrapper"));
+    const color = await readColor(wrapper.text("Tab bar"), "background-color");
+    await test.expect
+      .poll(() => readColor(wrapper.text("Wrapped bar"), "background-color"))
+      .toBe(color);
+  });
+
+  // ak-outset sets some of the properties that ak-layer sets, so it must win
+  // wherever each one comes from.
+  // https://github.com/ariakit/ariakit/issues/8926
+  for (const label of [
+    "Applied layer bar",
+    "Applied outset bar",
+    "Important layer bar",
+    "Responsive layer bar",
+  ]) {
+    test(`ak-outset reads the outer layer in the cascade: ${label}`, async ({
+      q,
+    }) => {
+      const bars = query(q.region("Outset bars in the cascade"));
+      const color = await readColor(
+        bars.text("Surface bar"),
+        "background-color",
+      );
+      await test.expect
+        .poll(() => readColor(bars.text(label), "background-color"))
+        .toBe(color);
+    });
+  }
+
+  // https://github.com/ariakit/ariakit/issues/8926
+  test("ak-outset reads the outer layer on pseudo-elements", async ({ q }) => {
+    const region = query(q.region("Outset pseudo-elements"));
+    const tab = region.text("Pseudo tab");
+    const noteColor = await readColor(region.text("Surface note"), "color");
+    await test.expect
+      .poll(() => readColor(tab, "color", "::before"))
+      .toBe(noteColor);
+    const barColor = await readColor(
+      region.text("Surface bar"),
+      "background-color",
+    );
+    await test.expect
+      .poll(() => readColor(tab, "background-color", "::after"))
+      .toBe(barColor);
+  });
+
+  // An ak-outset element without ak-layer doesn't start a layer, so the parent
+  // color that it inherits must reach the elements inside it.
+  // https://github.com/ariakit/ariakit/issues/8926
+  test("ak-outset text keeps the parent layer color for its descendants", async ({
+    q,
+  }) => {
+    const surface = q.region("Outset elements in a wrapper");
+    const color = await readColor(surface, "background-color");
+    await test.expect
+      .poll(() => readColor(query(surface).text("Badge"), "border-top-color"))
+      .toBe(color);
+  });
+
+  // A body layer paints the canvas, so there is no other surface around it.
+  // https://github.com/ariakit/ariakit/issues/8926
+  test("ak-outset on a child of a body layer reads the body", async ({
+    page,
+    q,
+  }) => {
+    await page.evaluate(() => {
+      document.body.classList.add("ak-layer", "ak-layer-l-20");
+      for (const [text, className] of [
+        ["Body bar", "ak-layer ak-layer-contrast"],
+        [
+          "Outset body bar",
+          "ak-layer ak-layer-contrast ak-outset ak-outset-dark:border-b-[2px] ak-outset-dark-high:ps-1",
+        ],
+      ] as const) {
+        const bar = document.createElement("div");
+        bar.className = className;
+        bar.textContent = text;
+        document.body.append(bar);
+      }
+    });
+    const color = await readColor(q.text("Body bar"), "background-color");
+    await test.expect
+      .poll(() => readColor(q.text("Outset body bar"), "background-color"))
+      .toBe(color);
+    const outsetBar = q.text("Outset body bar");
+    await test.expect(outsetBar).toHaveCSS("border-bottom-width", DARK);
+    await test.expect(outsetBar).toHaveCSS("padding-inline-start", DARK_HIGH);
   });
 });
