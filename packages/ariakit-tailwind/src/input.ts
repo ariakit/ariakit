@@ -1078,6 +1078,11 @@ const inputs = {
   layerIdleRelativeC: _ak.prop("layer-idle-relative-chroma", { initial: 0 }),
   layerIdleRelativeH: _ak.prop("layer-idle-relative-hue", { initial: 0 }),
   layerIdleLOffset: _ak.prop("layer-idle-lightness-offset", { initial: 0 }),
+  // The arbitrary value of an offset utility, which is missing when its custom
+  // property is unset, and the same value with 0 in place of a missing one. See
+  // getLayerOffsetDeclarations.
+  layerIdleLOffsetRaw: _ak.prop("lior"),
+  layerIdleLOffsetOrZero: _ak.prop("lioz"),
   // Registered <number> mirror of the offset amount for if() fast paths. Uses
   // -999 as sentinel initial value so arbitrary relative-channel expressions
   // like `ak-layer-[calc(l+0.1)]` (invalid as <number> outside oklch()) never
@@ -2780,34 +2785,29 @@ utility(
 function getLayerOffsetDeclarations(arbitraryPattern = "[*]") {
   const bareValue = getBarePercentTokenValue();
   const arbitraryValue = fn.value(arbitraryPattern);
-  const bareDelta = fn.mul(bareValue, vars.lightnessOffsetDirection);
-  const arbitraryDelta = fn.mul(arbitraryValue, vars.lightnessOffsetDirection);
-  // The delta and the amount hold the utility token, so each declaration only
-  // applies to matching tokens.
-  const getDeclarations = (
-    delta: string | number | VarProperty,
-    amount: string,
-  ) => {
+  // Each declaration holds the utility token, in the amount or in a fallback
+  // that never applies, so it only applies to matching tokens.
+  const getDeclarations = (token: string, amount = token) => {
+    const delta = fn.mul(amount, vars.lightnessOffsetDirection);
     const offsetNextGeneral = fn.oklch(layerIdleMixed, {
       a: getLimitedLayerL(delta),
     });
     const offsetLGeneral = getLayerOffsetL(alpha, amount);
     const fastLightColor = fn.oklch(vars.layerParent, {
-      l: fn.sub(l, fn.var(inputs.layerIdleLOffsetAmount, amount)),
+      l: fn.sub(l, fn.var(inputs.layerIdleLOffsetAmount, token)),
       a: 1,
     });
     const fastDarkColor = fn.oklch(vars.layerParent, {
       l: fn.add(
         fn.max(l, LAYER_L_FLOOR),
-        fn.var(inputs.layerIdleLOffsetAmount, amount),
+        fn.var(inputs.layerIdleLOffsetAmount, token),
       ),
       a: 1,
     });
-    // Zero-offset matches both an explicit numeric 0 (`lioa: 0`) and an unset
-    // custom-property offset (IACVT `layerIdleLOffset`, so `not style(...)`),
-    // while leaving arbitrary relative-channel expressions like
+    // Zero-offset matches both an explicit numeric 0 and an unset custom
+    // property, while leaving arbitrary relative-channel expressions like
     // `ak-layer-[calc(l+0.1)]` on the general path.
-    const isZeroOffset = `${fn.style(inputs.layerIdleLOffsetAmount, 0)} or (not ${fn.style(inputs.layerIdleLOffset)})`;
+    const isZeroOffset = fn.style(inputs.layerIdleLOffsetAmount, 0);
     // Mode encoding into one registered <number> so downstream if() checks
     // evaluate 1-3 style() queries instead of repeating every condition:
     //   -1 = fast light (already safe), 1 = fast dark (already safe),
@@ -2830,7 +2830,7 @@ function getLayerOffsetDeclarations(arbitraryPattern = "[*]") {
       fn.binary(fn.sub(1, vars.layerOffsetCustom, fn.mul(vars.contrastT, 1e6))),
       fn.binary(
         fn.min(
-          fn.sub(fn.var(inputs.layerIdleLOffsetAmount, amount), 0.001),
+          fn.sub(fn.var(inputs.layerIdleLOffsetAmount, token), 0.001),
           fn.sub(vars.layerParentSafeMax, inputs.layerIdleLOffsetAmount),
         ),
       ),
@@ -2869,31 +2869,31 @@ function getLayerOffsetDeclarations(arbitraryPattern = "[*]") {
       set(
         vars.layerIdleOffset,
         fn.if(
-          [[modeSkipStage, fn.exp`${fn.var(vars.unset)} ${amount}`]],
-          fn.var(vars.layerIdleOffsetValue, amount),
+          [[modeSkipStage, fn.exp`${fn.var(vars.unset)} ${token}`]],
+          fn.var(vars.layerIdleOffsetValue, token),
         ),
       ),
       set(
         vars.layerOffsetFinalL,
-        fn.if([[modeAlreadySafe, l]], fn.exp`${fn.var(vars.unset)} ${amount}`),
+        fn.if([[modeAlreadySafe, l]], fn.exp`${fn.var(vars.unset)} ${token}`),
       ),
       // Publish parent direction and safe max offset only on offset utilities
       // (token-gated via registered numeric constants so color tokens omit
       // these rules and non-offset layers pay zero @container matching).
       at.container(
         `${fn.style(vars.layerScheme, "oklch(0 0 0)")} and ${fn.style(vars.layerBand, fn.oklch({ l: BAND_LEVEL_LIGHT_HIGH }))}`,
-        set(vars.layerParentDirection, fn.var(vars.constNumberNegOne, amount)),
-        set(vars.layerParentSafeMax, fn.var(vars.constSafeLightHigh, amount)),
+        set(vars.layerParentDirection, fn.var(vars.constNumberNegOne, token)),
+        set(vars.layerParentSafeMax, fn.var(vars.constSafeLightHigh, token)),
       ),
       at.container(
         `${fn.style(vars.layerScheme, "oklch(0 0 0)")} and ${fn.style(vars.layerL, fn.oklch({ l: 1 }))}`,
-        set(vars.layerParentDirection, fn.var(vars.constNumberNegOne, amount)),
-        set(vars.layerParentSafeMax, fn.var(vars.constSafeLightMax, amount)),
+        set(vars.layerParentDirection, fn.var(vars.constNumberNegOne, token)),
+        set(vars.layerParentSafeMax, fn.var(vars.constSafeLightMax, token)),
       ),
       at.container(
         `${fn.style(vars.layerScheme, "oklch(1 0 0)")} and ${fn.style(vars.layerBand, fn.oklch({ l: BAND_LEVEL_DARK_HIGH }))}`,
-        set(vars.layerParentDirection, fn.var(vars.constNumberOne, amount)),
-        set(vars.layerParentSafeMax, fn.var(vars.constSafeDarkHigh, amount)),
+        set(vars.layerParentDirection, fn.var(vars.constNumberOne, token)),
+        set(vars.layerParentSafeMax, fn.var(vars.constSafeDarkHigh, token)),
       ),
       at.supports.not(
         IF_SUPPORTS_CONDITION,
@@ -2906,21 +2906,36 @@ function getLayerOffsetDeclarations(arbitraryPattern = "[*]") {
           fn.oklch(fn.var(vars.layerIdlePushNext, vars.layerIdleOffsetNext), {
             l: fn.var(
               vars.layerIdlePushResolvedL,
-              fn.var(inputs.layerIdleLOffsetL, amount),
+              fn.var(inputs.layerIdleLOffsetL, token),
             ),
             a: 1,
           }),
         ),
-        set(vars.layerIdleOffset, fn.var(vars.layerIdleOffsetValue, amount)),
+        set(vars.layerIdleOffset, fn.var(vars.layerIdleOffsetValue, token)),
         // --_ak-lofl has `*` syntax, so it must be reset to IACVT where if() is
         // unsupported so the final stage falls back to getSafeLightness().
-        set(vars.layerOffsetFinalL, fn.exp`${fn.var(vars.unset)} ${amount}`),
+        set(vars.layerOffsetFinalL, fn.exp`${fn.var(vars.unset)} ${token}`),
       ),
     ];
   };
   return [
-    ...getDeclarations(bareDelta, bareValue),
-    ...getDeclarations(arbitraryDelta, arbitraryValue),
+    ...getDeclarations(bareValue),
+    // An unset custom property must count as a zero offset. Without the zero, it
+    // makes the color stages invalid, and they take their registered initial
+    // value, which paints the layer with the canvas color.
+    // https://github.com/ariakit/ariakit/issues/8925
+    set(inputs.layerIdleLOffsetRaw, arbitraryValue),
+    set(
+      inputs.layerIdleLOffsetOrZero,
+      fn.var(
+        inputs.layerIdleLOffsetRaw,
+        fn.var(vars.constNumberZero, arbitraryValue),
+      ),
+    ),
+    ...getDeclarations(
+      arbitraryValue,
+      fn.var(inputs.layerIdleLOffsetOrZero, arbitraryValue),
+    ),
   ];
 }
 
@@ -3255,29 +3270,23 @@ utility(
 function getStateOffsetDeclarations() {
   const bareValue = getBarePercentTokenValue();
   const arbitraryValue = fn.value("[*]");
-  // The delta and the amount hold the utility token, so each declaration only
-  // applies to matching tokens.
-  const getDeclarations = (
-    delta: string | number | VarProperty,
-    amount: string,
-  ) => [
-    set(inputs.layerLOffsetDelta, delta),
+  // The amount holds the utility token, so each declaration only applies to
+  // matching tokens.
+  const getDeclarations = (amount: string) => [
+    set(
+      inputs.layerLOffsetDelta,
+      fn.mul(amount, vars.lightnessOffsetDirection),
+    ),
     set(inputs.layerLOffsetL, getLayerOffsetL(alpha, amount)),
   ];
   return [
-    ...getDeclarations(
-      fn.mul(bareValue, vars.lightnessOffsetDirection),
-      bareValue,
-    ),
-    ...getDeclarations(
-      fn.mul(arbitraryValue, vars.lightnessOffsetDirection),
-      arbitraryValue,
-    ),
+    ...getDeclarations(bareValue),
+    ...getDeclarations(arbitraryValue),
     set(vars.layerStateOffsetNextL, getLayerL(inputs.layerLOffsetDelta)),
-    set(
-      vars.layerBaseValue,
-      fn.oklch(layerStateOffsetNext, { l: inputs.layerLOffsetL, a: 1 }),
-    ),
+    // An unset custom property makes both inputs above missing, and layerState
+    // then keeps the color without the offset.
+    // https://github.com/ariakit/ariakit/issues/8925
+    set(vars.layerBaseValue, layerState),
     set(vars.layerBase, vars.layerBaseValue),
   ];
 }
