@@ -10,6 +10,14 @@ withFramework(import.meta.dirname, async ({ test }) => {
     await test
       .expect(q.status())
       .toHaveText("Sent: nothing · Failed: 1 · Succeeded: 0");
+    // The delayed blur error must not steal focus on a later field change.
+    await q.button("Add nickname").click();
+    await test.expect(q.textbox("Nickname")).toBeVisible();
+    await test.expect(q.button("Remove nickname")).toBeFocused();
+    // Resetting the failure count on retry still focuses the invalid field.
+    await q.button("Retry original email").click();
+    await test.expect(email).toBeFocused();
+    await test.expect(email).toHaveAttribute("aria-invalid", "true");
   });
 
   // https://github.com/ariakit/ariakit/issues/8900

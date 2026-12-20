@@ -9,6 +9,14 @@ test("blurring on Enter never sends a rejected email", async () => {
   await expect
     .poll(q.status.lazy())
     .toHaveTextContent("Sent: nothing · Failed: 1 · Succeeded: 0");
+  // The delayed blur error must not steal focus on a later field change.
+  await click(q.button("Add nickname"));
+  expect(q.textbox("Nickname")).toBeInTheDocument();
+  expect(q.button("Remove nickname")).toHaveFocus();
+  // Resetting the failure count on retry still focuses the invalid field.
+  await click(q.button("Retry original email"));
+  await expect.poll(q.textbox.lazy("Email")).toHaveFocus();
+  expect(q.textbox("Email")).toHaveAttribute("aria-invalid", "true");
 });
 
 // https://github.com/ariakit/ariakit/issues/8900

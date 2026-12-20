@@ -1,3 +1,4 @@
+import { hasMessages } from "@ariakit/components/form/form-store";
 import { useStoreState } from "@ariakit/react-store";
 import {
   useEvent,
@@ -88,30 +89,29 @@ export const useForm = createHook<TagName, FormOptions>(function useForm({
     store?.reset();
   }, [resetOnSubmit, submitSucceed, store]);
 
-  const [shouldFocusOnSubmit, setShouldFocusOnSubmit] = useState(false);
+  const [failuresAtSubmit, setFailuresAtSubmit] = useState<number>();
 
-  // Clear the flag once a submission succeeds so auto-focus stays tied to the
-  // submission outcome. The flag is armed on every submit but only cleared when
-  // the focus effect finds an invalid field; on success it finds none, so it
-  // would otherwise leak and steal focus on a later `items` change.
   useEffect(() => {
     if (!submitSucceed) return;
-    setShouldFocusOnSubmit(false);
+    setFailuresAtSubmit(undefined);
   }, [submitSucceed]);
 
   useEffect(() => {
-    if (!shouldFocusOnSubmit) return;
+    if (failuresAtSubmit === undefined) return;
+    if (failuresAtSubmit === submitFailed) return;
     if (!submitFailed) return;
     const field = getFirstInvalidField(items);
     const element = field?.element;
+    // Wait for a field to mount only if there's still an error to focus. A blur
+    // check may have cleared the rejected submission's errors.
+    if (!element && store && hasMessages(store.getState().errors)) return;
+    setFailuresAtSubmit(undefined);
     if (!element) return;
-    setShouldFocusOnSubmit(false);
     element.focus();
     if (isTextField(element)) {
       element.select();
     }
-    // oxlint-disable-next-line exhaustive-deps
-  }, [autoFocusOnSubmit, submitFailed, items]);
+  }, [failuresAtSubmit, submitFailed, items, store]);
 
   const onSubmitProp = props.onSubmit;
   // React 19 types submit handlers with SubmitEvent instead of FormEvent.
@@ -121,9 +121,11 @@ export const useForm = createHook<TagName, FormOptions>(function useForm({
     onSubmitProp?.(event);
     if (event.defaultPrevented) return;
     event.preventDefault();
+    // The submit handler may have reset the previous failure count.
+    if (autoFocusOnSubmit) {
+      setFailuresAtSubmit(store?.getState().submitFailed);
+    }
     void store?.submit();
-    if (!autoFocusOnSubmit) return;
-    setShouldFocusOnSubmit(true);
   });
 
   const onBlurProp = props.onBlur;

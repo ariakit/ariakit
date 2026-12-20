@@ -19,7 +19,7 @@ function Signup({ mode }: { mode: Mode }) {
   const immediate = mode === "immediate";
   const [errors, setErrors] = useState<{ email?: string | null }>(noErrors);
   const form = ak.useFormStore({
-    defaultValues: { email: "invalid" },
+    defaultValues: { email: "invalid", nickname: "" },
     ...(mode === "default" ? {} : { errors, setErrors }),
   });
   const email = useRef<HTMLInputElement>(null);
@@ -27,6 +27,8 @@ function Signup({ mode }: { mode: Mode }) {
   const failed = ak.useStoreState(form, "submitFailed");
   const succeeded = ak.useStoreState(form, "submitSucceed");
   const [sent, setSent] = useState("nothing");
+  const [nickname, setNickname] = useState(false);
+  const retry = useRef(false);
 
   ak.useFormValidate(form, async ({ values }) => {
     const submitting = checkAvailability.current;
@@ -60,6 +62,12 @@ function Signup({ mode }: { mode: Mode }) {
       validateOnChange={false}
       onSubmit={(event) => {
         if (mode === "default") {
+          if (retry.current) {
+            retry.current = false;
+            form.reset();
+            setSent("nothing");
+            return;
+          }
           requestAnimationFrame(() => email.current?.blur());
           return;
         }
@@ -110,6 +118,32 @@ function Signup({ mode }: { mode: Mode }) {
       <output>
         Sent: {sent} · Failed: {failed} · Succeeded: {succeeded}
       </output>
+      {mode === "default" && (
+        <button
+          {...button.jsx({ $kind: "bevel" })}
+          type="button"
+          onClick={() => setNickname(!nickname)}
+        >
+          {nickname ? "Remove nickname" : "Add nickname"}
+        </button>
+      )}
+      {nickname && (
+        <>
+          <ak.FormLabel name={form.names.nickname}>Nickname</ak.FormLabel>
+          <ak.FormInput {...input.jsx()} name={form.names.nickname} />
+        </>
+      )}
+      {mode === "default" && (
+        <button
+          {...button.jsx({ $kind: "bevel" })}
+          type="submit"
+          onClick={() => {
+            retry.current = true;
+          }}
+        >
+          Retry original email
+        </button>
+      )}
     </ak.Form>
   );
 }
