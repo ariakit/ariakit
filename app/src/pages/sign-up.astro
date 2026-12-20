@@ -1,0 +1,25 @@
+---
+/**
+ * @license
+ * Copyright 2025-present Ariakit FZ-LLC. All Rights Reserved.
+ *
+ * This software is proprietary. See the license.md file in the root of this
+ * package for licensing terms.
+ *
+ * SPDX-License-Identifier: UNLICENSED
+ */
+
+import { SignUpForm } from "#app/components/sign-up-form.react.tsx";
+import AccountLayout from "./_account-layout.astro";
+---
+
+<AccountLayout
+  title="Create an account"
+  description="We email you a code to confirm your address."
+>
+  <SignUpForm client:only="react">
+    <div slot="fallback" inert aria-hidden="true">
+      <SignUpForm />
+    </div>
+  </SignUpForm>
+</AccountLayout>

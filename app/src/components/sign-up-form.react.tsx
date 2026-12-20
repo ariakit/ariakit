@@ -1,0 +1,74 @@
+/**
+ * @license
+ * Copyright 2025-present Ariakit FZ-LLC. All Rights Reserved.
+ *
+ * This software is proprietary. See the license.md file in the root of this
+ * package for licensing terms.
+ *
+ * SPDX-License-Identifier: UNLICENSED
+ */
+import * as ak from "@ariakit/react";
+import { Link } from "@ariakit/ui/components/link.ariakit.react";
+import { useState } from "react";
+import {
+  AuthEmailField,
+  AuthField,
+  AuthForm,
+  AuthSubmit,
+  ConfirmEmailForm,
+} from "#app/components/auth-form.react.tsx";
+import type { Credentials } from "#app/lib/auth-client.react.ts";
+import {
+  authClient,
+  getAuthErrorText,
+  isPasswordError,
+  sendCode,
+} from "#app/lib/auth-client.react.ts";
+
+export function SignUpForm() {
+  const form = ak.useFormStore({ defaultValues: { email: "", password: "" } });
+  const [unconfirmed, setUnconfirmed] = useState<Credentials | null>(null);
+
+  ak.useFormSubmit(form, async ({ values }) => {
+    const { email, password } = form.names;
+    // The library needs a name, but nothing here uses one.
+    const { error } = await authClient.signUp.email({ ...values, name: "" });
+    if (error) {
+      const field = isPasswordError(error) ? password : email;
+      form.setError(field, getAuthErrorText(error));
+      return;
+    }
+    const sent = await sendCode(values.email);
+    if (sent.error) {
+      form.setError(email, getAuthErrorText(sent.error));
+      return;
+    }
+    setUnconfirmed(values);
+  });
+
+  if (unconfirmed) {
+    return (
+      <ConfirmEmailForm {...unconfirmed} onBack={() => setUnconfirmed(null)} />
+    );
+  }
+
+  return (
+    <div className="grid gap-6">
+      <AuthForm store={form}>
+        <AuthEmailField name={form.names.email} />
+        <AuthField
+          name={form.names.password}
+          label="Password"
+          type="password"
+          autoComplete="new-password"
+          minLength={12}
+          description="At least 12 characters."
+        />
+        <AuthSubmit>Create account</AuthSubmit>
+      </AuthForm>
+      <p className="text-sm">
+        Already have an account? <Link href="/sign-in/">Sign in</Link>
+      </p>
+    </div>
+  );
+}

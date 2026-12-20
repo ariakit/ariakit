@@ -12,7 +12,11 @@ import type { FrameLocator, Locator } from "@playwright/test";
 import { expect } from "@playwright/test";
 import { PREVIEW_FRAME_MARGIN } from "#app/lib/preview-frames.ts";
 import { test } from "#app/test-utils/fixtures.ts";
-import { flushFrames, gotoAndSettle } from "#app/test-utils/preview.ts";
+import {
+  flushFrames,
+  gotoAndSettle,
+  waitForIslands,
+} from "#app/test-utils/preview.ts";
 
 const recipePath = "/react/recipes/app-shell/";
 
@@ -278,6 +282,7 @@ test("site navigation links take the lg radius of an option", async ({
   }
   // The Round theme radius doubles the step.
   await q.button("Theme", { exact: true }).click();
+  await waitForIslands(q.complementary("Theme"));
   await query(q.radiogroup("Radius")).radio("Round").click();
   await query(q.complementary("Theme")).button("Close theme").click();
   for (const link of links) {
@@ -437,6 +442,7 @@ test("theme panel applies a mode to the site and its previews", async ({
     .first()
     .locator("html");
   await q.button("Theme", { exact: true }).click();
+  await waitForIslands(q.complementary("Theme"));
   const theme = query(q.complementary("Theme"));
   const mode = query(q.radiogroup("Mode"));
   await expect(mode.radio("System")).toHaveAttribute("aria-checked", "true");
@@ -456,6 +462,7 @@ test("theme panel applies a mode to the site and its previews", async ({
   await expect(root).toHaveAttribute("data-theme", "light");
   await expect(preview).toHaveAttribute("data-theme", "light");
   await q.button("Theme", { exact: true }).click();
+  await waitForIslands(q.complementary("Theme"));
   await theme.button("Reset").click();
   await expect(mode.radio("System")).toHaveAttribute("aria-checked", "true");
   await expect(root).not.toHaveAttribute("data-theme");
@@ -498,6 +505,7 @@ test("theme panel tints the canvas of the site and its previews", async ({
   const getCanvas = () =>
     page.evaluate(() => getComputedStyle(document.body).backgroundColor);
   await q.button("Theme", { exact: true }).click();
+  await waitForIslands(q.complementary("Theme"));
   const canvas = query(q.radiogroup("Canvas"));
   const mode = query(q.radiogroup("Mode"));
   await mode.radio("Light").click();
@@ -525,6 +533,7 @@ test("theme panel follows choices from another tab", async ({
   allowTwoPageLoads();
   await gotoAndSettle(page, recipePath);
   await q.button("Theme", { exact: true }).click();
+  await waitForIslands(q.complementary("Theme"));
   const mode = query(q.radiogroup("Mode"));
   await expect(mode.radio("System")).toHaveAttribute("aria-checked", "true");
   const otherPage = await context.newPage();
@@ -532,6 +541,7 @@ test("theme panel follows choices from another tab", async ({
   const other = query(otherPage);
   // The other tab restores the open panel from storage.
   await expect(other.complementary("Theme")).toBeVisible();
+  await waitForIslands(other.complementary("Theme"));
   await query(other.radiogroup("Mode")).radio("Dark").click();
   await expect(mode.radio("Dark")).toHaveAttribute("aria-checked", "true");
   await query(other.complementary("Theme")).button("Reset").click();
@@ -582,6 +592,7 @@ test("theme panel applies a mode when storage is blocked", async ({
   });
   await gotoAndSettle(page, recipePath);
   await q.button("Theme", { exact: true }).click();
+  await waitForIslands(q.complementary("Theme"));
   const mode = query(q.radiogroup("Mode"));
   await mode.radio("Dark").click();
   await expect(mode.radio("Dark")).toHaveAttribute("aria-checked", "true");
@@ -607,6 +618,7 @@ test("theme panel applies a mode after storage recovers", async ({
   });
   await gotoAndSettle(page, recipePath);
   await q.button("Theme", { exact: true }).click();
+  await waitForIslands(q.complementary("Theme"));
   const mode = query(q.radiogroup("Mode"));
   await mode.radio("Dark").click();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
@@ -634,6 +646,7 @@ test("theme panel keeps the accent and its color together after a failed write",
   });
   await gotoAndSettle(page, recipePath);
   await q.button("Theme", { exact: true }).click();
+  await waitForIslands(q.complementary("Theme"));
   const accent = query(q.radiogroup("Accent"));
   await accent.radio("Violet").click();
   await expect(accent.radio("Violet")).toHaveAttribute("aria-checked", "true");
@@ -666,6 +679,7 @@ test("theme panel follows another tab after a failed write", async ({
   });
   await gotoAndSettle(page, recipePath);
   await q.button("Theme", { exact: true }).click();
+  await waitForIslands(q.complementary("Theme"));
   const mode = query(q.radiogroup("Mode"));
   await mode.radio("Dark").click();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
@@ -673,6 +687,7 @@ test("theme panel follows another tab after a failed write", async ({
   await gotoAndSettle(otherPage, recipePath);
   const other = query(otherPage);
   await expect(other.complementary("Theme")).toBeVisible();
+  await waitForIslands(other.complementary("Theme"));
   await query(other.radiogroup("Mode")).radio("Light").click();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
   await expect(mode.radio("Light")).toHaveAttribute("aria-checked", "true");
@@ -749,6 +764,7 @@ test("phone menu holds the theme options", async ({ page, q }) => {
   // The full-height theme panel would leave no room for the page on phones.
   await expect(q.button("Theme", { exact: true })).not.toBeVisible();
   await q.button("Open menu").click();
+  await waitForIslands(q.navigation("Menu"));
   const mode = query(q.navigation("Menu")).radiogroup("Mode");
   await query(mode).radio("Dark").click();
   await expect(query(mode).radio("Dark")).toHaveAttribute(
@@ -1038,6 +1054,7 @@ test("app shells in gallery tiles follow the theme radius", async ({
   const radius = await getButtonRadius();
 
   await q.button("Theme", { exact: true }).click();
+  await waitForIslands(q.complementary("Theme"));
   const theme = query(q.complementary("Theme"));
   await query(q.radiogroup("Radius")).radio("Round").click();
   // The open panel narrows the page, which hides the button in the frame.

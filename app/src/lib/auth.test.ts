@@ -1,0 +1,377 @@
+/**
+ * @license
+ * Copyright 2025-present Ariakit FZ-LLC. All Rights Reserved.
+ *
+ * This software is proprietary. See the license.md file in the root of this
+ * package for licensing terms.
+ *
+ * SPDX-License-Identifier: UNLICENSED
+ */
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
+import { drizzle } from "drizzle-orm/sqlite-proxy";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import type { EmailMessage } from "./auth.ts";
+import { createAuth, handleAuthRequest } from "./auth.ts";
+
+const origin = "https://next.ariakit.com";
+const migrations = join(import.meta.dirname, "../../migrations");
+const email = "ada@example.com";
+const password = "a long password for ada";
+const leakedPassword = "a password from a leak";
+// The SHA-1 hash of that password, without the first five characters.
+const leakedHashEnd = "A892A57A50C925481EB469649A95C8AC03C";
+
+beforeEach(() => {
+  // The service of leaked passwords gets the start of a hash, and answers with
+  // the rest of each hash that it knows.
+  vi.stubGlobal("fetch", async () => {
+    return new Response(`${leakedHashEnd}:42`);
+  });
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
+
+// An action that runs once, next to the first query that starts with the text.
+interface Overlap {
+  time: "before" | "after";
+  query: string;
+  action: () => Promise<unknown>;
+}
+
+function createClient() {
+  const client = new DatabaseSync(":memory:");
+  for (const file of readdirSync(migrations).sort()) {
+    if (!file.endsWith(".sql")) continue;
+    client.exec(readFileSync(join(migrations, file), "utf8"));
+  }
+  let overlap: Overlap | null = null;
+  const runOverlap = async (time: Overlap["time"], sql: string) => {
+    if (overlap?.time !== time) return;
+    if (!sql.startsWith(overlap.query)) return;
+    const { action } = overlap;
+    overlap = null;
+    await action();
+  };
+  const database = drizzle(async (sql, params, method) => {
+    await runOverlap("before", sql);
+    const statement = client.prepare(sql);
+    statement.setReturnArrays(true);
+    const rows = statement.all(...params);
+    await runOverlap("after", sql);
+    return {
+      rows: method === "get" ? (rows[0] as unknown as unknown[]) : rows,
+    };
+  });
+
+  const emails: EmailMessage[] = [];
+  const pending: Promise<unknown>[] = [];
+  let visitors = 0;
+
+  const request = async (
+    path: string,
+    body?: Record<string, string>,
+    headers?: Record<string, string>,
+  ) => {
+    // Each request gets its own instance, as on the site.
+    const auth = createAuth({
+      baseURL: origin,
+      secret: "a secret that only this test uses",
+      database,
+      sendEmail: async (message) => void emails.push(message),
+      waitUntil: (promise) => void pending.push(promise),
+    });
+    const response = await handleAuthRequest(
+      auth,
+      new Request(`${origin}/api/auth${path}`, {
+        method: body ? "POST" : "GET",
+        body: body && JSON.stringify(body),
+        headers: {
+          origin,
+          "content-type": "application/json",
+          // A new visitor each time, so only the test of the limits meets them.
+          "cf-connecting-ip": `192.0.2.${++visitors}`,
+          ...headers,
+        },
+      }),
+    );
+    await Promise.all(pending.splice(0));
+    return response;
+  };
+
+  const runBefore = (query: string, action: Overlap["action"]) => {
+    overlap = { time: "before", query, action };
+  };
+
+  const runAfter = (query: string, action: Overlap["action"]) => {
+    overlap = { time: "after", query, action };
+  };
+
+  const getCode = () => emails.at(-1)?.text.match(/^\d{6}$/m)?.[0] ?? "";
+
+  const signUp = (password: string, address = email) =>
+    request("/sign-up/email", { name: "Ada", email: address, password });
+
+  const askForCode = (address = email) =>
+    request("/email-otp/request-password-reset", { email: address });
+
+  const savePassword = (password: string, otp = getCode(), address = email) =>
+    request("/email-otp/reset-password", { email: address, otp, password });
+
+  const signIn = (password: string, address = email) =>
+    request("/sign-in/email", { email: address, password });
+
+  const getCookie = (response: Response) =>
+    response.headers
+      .getSetCookie()
+      .map((value) => value.split(";")[0])
+      .join("; ");
+
+  const getUser = async (response: Response) => {
+    const cookie = getCookie(response);
+    const session = await request("/get-session", undefined, { cookie });
+    return (await session.json())?.user;
+  };
+
+  return {
+    emails,
+    execute: (sql: string) => client.exec(sql),
+    request,
+    runBefore,
+    runAfter,
+    getCode,
+    signUp,
+    askForCode,
+    savePassword,
+    signIn,
+    getCookie,
+    getUser,
+  };
+}
+
+test("confirm the address before the first sign-in", async () => {
+  const client = createClient();
+  expect((await client.signUp(password)).status).toBe(200);
+  expect((await client.signIn(password)).status).toBe(401);
+
+  await client.askForCode();
+  const otp = client.getCode();
+  expect(client.emails).toEqual([
+    {
+      to: email,
+      // Cloudflare keeps the subject, so it has no code.
+      subject: "Your Ariakit code",
+      text: expect.stringContaining(otp),
+      html: expect.stringContaining(otp),
+    },
+  ]);
+  expect((await client.savePassword(password)).status).toBe(200);
+  expect(await client.getUser(await client.signIn(password))).toMatchObject({
+    email,
+    emailVerified: true,
+  });
+  // The code works once.
+  expect((await client.savePassword(password, otp)).status).toBe(400);
+});
+
+test("the person with the code decides the password", async () => {
+  const client = createClient();
+  const strangerPassword = "a password that a stranger knows";
+  await client.signUp(strangerPassword);
+  await client.signUp(password);
+  await client.askForCode();
+
+  // These send or accept codes that keep the password of the stranger.
+  const otp = client.getCode();
+  for (const path of [
+    "/email-otp/send-verification-otp",
+    "/email-otp/verify-email",
+    "/sign-in/email-otp",
+  ]) {
+    expect((await client.request(path, { email, otp })).status).toBe(404);
+  }
+  expect((await client.savePassword(password)).status).toBe(200);
+  expect((await client.signIn(strangerPassword)).status).toBe(401);
+  expect((await client.signIn(password)).status).toBe(200);
+});
+
+test("no answer tells whether an address has an account", async () => {
+  const client = createClient();
+  const stranger = "stranger@example.com";
+  const first = await client.signUp(password);
+  const second = await client.signUp(password);
+  expect(second.status).toBe(first.status);
+  expect(Object.keys(await second.json())).toEqual(
+    Object.keys(await first.json()),
+  );
+
+  const getAnswer = async (response: Response) => ({
+    status: response.status,
+    headers: [...response.headers],
+    text: await response.text(),
+  });
+  const known = await getAnswer(await client.askForCode());
+  expect(await getAnswer(await client.askForCode(stranger))).toEqual(known);
+  expect(client.emails.map(({ to }) => to)).toEqual([email]);
+
+  // The library stops counting after three tries.
+  const wrong = client.getCode() === "000000" ? "111111" : "000000";
+  for (let i = 0; i < 4; i++) {
+    const answer = await client.savePassword(password, wrong);
+    const strangerAnswer = await client.savePassword(password, wrong, stranger);
+    expect(await getAnswer(answer)).toEqual(await getAnswer(strangerAnswer));
+  }
+
+  // A visitor signs up with both addresses, and then tries the same password.
+  const visitorPassword = "a password that the visitor chose";
+  await client.signUp(visitorPassword);
+  await client.signUp(visitorPassword, stranger);
+  const answer = await client.signIn(visitorPassword);
+  const strangerAnswer = await client.signIn(visitorPassword, stranger);
+  expect(await getAnswer(answer)).toEqual(await getAnswer(strangerAnswer));
+});
+
+test("reset the password with the code of either email", async () => {
+  const client = createClient();
+  await client.signUp(password);
+  await client.askForCode();
+  await client.savePassword(password);
+  const oldSession = await client.signIn(password);
+  expect(await client.getUser(oldSession)).toMatchObject({ email });
+
+  await client.askForCode();
+  const otp = client.getCode();
+  await client.askForCode();
+  expect(client.getCode()).toBe(otp);
+
+  expect((await client.savePassword(leakedPassword)).status).toBe(400);
+  expect(await client.getUser(oldSession)).toMatchObject({ email });
+  // The refused password did not use up the code.
+  const newPassword = "another long password for ada";
+  expect((await client.savePassword(newPassword)).status).toBe(200);
+
+  expect(await client.getUser(oldSession)).toBeUndefined();
+  expect((await client.signIn(password)).status).toBe(401);
+  expect((await client.signIn(newPassword)).status).toBe(200);
+});
+
+test("a reset ends only the sign-ins with the old password", async () => {
+  const client = createClient();
+  const newPassword = "another long password for ada";
+  await client.signUp(password);
+  await client.askForCode();
+  await client.savePassword(password);
+
+  // The whole reset happens after the sign-in checked the old password.
+  await client.askForCode();
+  client.runBefore('insert into "session"', () =>
+    client.savePassword(newPassword),
+  );
+  const late = await client.signIn(password);
+  expect(late.status).toBe(401);
+  expect(await client.getUser(late)).toBeUndefined();
+
+  // The whole sign-in happens before the reset saves the new password.
+  await client.askForCode();
+  let early = new Response();
+  client.runBefore('update "account"', async () => {
+    early = await client.signIn(newPassword);
+  });
+  expect((await client.savePassword(password)).status).toBe(200);
+  expect(early.status).toBe(200);
+  expect(early.headers.getSetCookie()).not.toEqual([]);
+  expect(await client.getUser(early)).toBeUndefined();
+
+  // Another device signs in after the reset saved the new password.
+  await client.askForCode();
+  let other = new Response();
+  client.runAfter('update "account"', async () => {
+    other = await client.signIn(newPassword);
+  });
+  expect((await client.savePassword(newPassword)).status).toBe(200);
+  expect(await client.getUser(other)).toMatchObject({ email });
+});
+
+test("the old password stays when the sessions cannot end", async () => {
+  const client = createClient();
+  const newPassword = "another long password for ada";
+  await client.signUp(password);
+  await client.askForCode();
+  await client.savePassword(password);
+
+  await client.askForCode();
+  client.runBefore('update "account"', async () => {
+    await client.signIn(password);
+    client.execute(`
+      CREATE TRIGGER fail BEFORE DELETE ON session
+      BEGIN SELECT RAISE(ABORT, 'no deletion'); END;
+    `);
+  });
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  expect((await client.savePassword(newPassword)).status).toBe(500);
+  client.execute("DROP TRIGGER fail");
+  expect((await client.signIn(newPassword)).status).toBe(401);
+  expect((await client.signIn(password)).status).toBe(200);
+
+  // The failed reset can use up its code, but a new one works.
+  await client.askForCode();
+  expect((await client.savePassword(newPassword)).status).toBe(200);
+  expect((await client.signIn(newPassword)).status).toBe(200);
+});
+
+test("change or delete an account only with a code or the password", async () => {
+  const client = createClient();
+  await client.signUp(password);
+  await client.askForCode();
+  await client.savePassword(password);
+  const session = await client.signIn(password);
+  const send = (path: string, body: Record<string, string>) =>
+    client.request(path, body, { cookie: client.getCookie(session) });
+
+  // This route would keep the sessions on other devices.
+  const newPassword = "another long password for ada";
+  const change = { currentPassword: password, newPassword };
+  expect((await send("/change-password", change)).status).toBe(404);
+
+  expect((await send("/delete-user", {})).status).toBe(400);
+  const wrong = { password: "not the password" };
+  expect((await send("/delete-user", wrong)).status).toBe(400);
+  expect(await client.getUser(session)).toMatchObject({ email });
+  expect((await send("/delete-user", { password })).status).toBe(200);
+  expect(await client.getUser(session)).toBeUndefined();
+});
+
+test("log each failure without personal data", async () => {
+  const client = createClient();
+  const log = vi.spyOn(console, "error").mockImplementation(() => {});
+  // The second query breaks the rule that each address has one account.
+  await Promise.all([client.signUp(password), client.signUp(password)]);
+  // The service of leaked passwords is down.
+  vi.stubGlobal("fetch", async () => new Response(null, { status: 503 }));
+  expect((await client.signUp(password)).status).toBe(500);
+  expect(log.mock.calls).toEqual([
+    ["Failed to create user UNIQUE constraint failed: user.email"],
+    [expect.stringMatching(/^The sign-in failed: .*Failed to check password/)],
+  ]);
+});
+
+test("limit the tries of a visitor who fakes another address", async () => {
+  const { request } = createClient();
+  const tryToSignIn = async (visitor: string, forwardedFor: string) => {
+    const headers = {
+      "cf-connecting-ip": visitor,
+      "x-forwarded-for": forwardedFor,
+    };
+    const body = { email, password };
+    return (await request("/sign-in/email", body, headers)).status;
+  };
+  for (let i = 1; i <= 3; i++) {
+    expect(await tryToSignIn("192.0.2.1", `198.51.100.${i}`)).toBe(401);
+  }
+  expect(await tryToSignIn("192.0.2.1", "198.51.100.4")).toBe(429);
+  expect(await tryToSignIn("192.0.2.2", "198.51.100.1")).toBe(401);
+});
