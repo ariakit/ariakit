@@ -39,6 +39,10 @@ declare global {
 const SCRIPT_URL =
   "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
 
+// A firewall can hold the request without an answer. The form must not wait
+// until the browser gives up.
+const SCRIPT_TIMEOUT = 10 * 1000;
+
 // Cloudflare refuses a token after 5 minutes.
 const TOKEN_LIFETIME = 4 * 60 * 1000;
 
@@ -64,14 +68,19 @@ function loadTurnstile() {
   script ??= new Promise((resolve, reject) => {
     const element = document.createElement("script");
     const fail = () => {
-      // The next try loads it again.
+      // Only once, or a late event would discard the next try.
+      clearTimeout(timeout);
+      element.onload = null;
+      element.onerror = null;
       script = null;
       element.remove();
       reject(new Error("The bot check did not load"));
     };
+    const timeout = setTimeout(fail, SCRIPT_TIMEOUT);
     element.src = SCRIPT_URL;
     element.onerror = fail;
     element.onload = () => {
+      clearTimeout(timeout);
       if (!window.turnstile) return fail();
       resolve(window.turnstile);
     };

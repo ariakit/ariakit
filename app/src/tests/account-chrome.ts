@@ -134,3 +134,26 @@ test("a password reset repairs an account that nobody confirmed", async ({
   await expect(q.button("Sign out")).toBeVisible();
   await expect(q.text(email)).toBeVisible();
 });
+
+test("a bot check without an answer does not block the form", async ({
+  page,
+  q,
+}) => {
+  await page.clock.install();
+  // A firewall holds the script of the check.
+  await page.route("https://challenges.cloudflare.com/**", () => {});
+  await page.goto("/sign-in/");
+  await q.textbox("Email").fill("ada@example.com");
+  await q.textbox("Password").fill(password);
+  await q.button("Sign in").click();
+  await expect(q.button("Sign in")).toBeDisabled();
+  // The first try can end just before the form needs it. Then the form waits
+  // for a second one.
+  await expect(async () => {
+    await page.clock.fastForward(10_000);
+    await expect(
+      q.text(/^We could not check that you are not a bot/),
+    ).toBeVisible({ timeout: 500 });
+  }).toPass({ timeout: 5000 });
+  await expect(q.button("Sign in")).toBeEnabled();
+});
