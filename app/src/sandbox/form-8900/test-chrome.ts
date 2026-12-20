@@ -11,4 +11,92 @@ withFramework(import.meta.dirname, async ({ test }) => {
       .expect(q.status())
       .toHaveText("Sent: nothing · Failed: 1 · Succeeded: 0");
   });
+
+  // https://github.com/ariakit/ariakit/issues/8900
+  test("a delayed blur preserves the controlled submit error", async ({
+    q,
+  }) => {
+    await q.button("Control errors and blur immediately").click();
+    await q.button("Control errors and delay blur").click();
+    await q.textbox("Email").press("Enter");
+    await test.expect(q.text("Missing @")).toBeVisible();
+    await test
+      .expect(q.status())
+      .toHaveText("Sent: nothing · Failed: 1 · Succeeded: 0");
+  });
+
+  // https://github.com/ariakit/ariakit/pull/8914#discussion_r4989699802
+  test("a delayed blur check ignores a corrected email", async ({
+    page,
+    q,
+  }) => {
+    const email = q.textbox("Email");
+    await email.click();
+    // Keep the first blur check pending until the corrected form submits.
+    await page.clock.install();
+    await page.clock.pauseAt(Date.now() + 1000);
+    await email.press("Tab");
+    await email.fill("ada@example.com");
+    await email.press("Enter");
+    // Advance past both blur checks and the submission frame.
+    await page.clock.runFor(100);
+    await page.clock.resume();
+    await test.expect(q.text("Missing @")).toHaveCount(0);
+    await test
+      .expect(q.status())
+      .toHaveText("Sent: ada@example.com · Failed: 0 · Succeeded: 1");
+  });
+
+  // https://github.com/ariakit/ariakit/pull/8914#discussion_r4989699806
+  test("an immediate blur accepts a corrected email with controlled errors", async ({
+    q,
+  }) => {
+    await q.button("Control errors and blur immediately").click();
+    const email = q.textbox("Email");
+    await email.press("Enter");
+    await test
+      .expect(q.status())
+      .toHaveText("Sent: nothing · Failed: 1 · Succeeded: 0");
+    await email.fill("ada@example.com");
+    await email.press("Enter");
+    await test
+      .expect(q.status())
+      .toHaveText("Sent: ada@example.com · Failed: 1 · Succeeded: 1");
+  });
+
+  // https://github.com/ariakit/ariakit/pull/8914#discussion_r4989699805
+  test("a cached blur result cannot erase a rejection on either attempt", async ({
+    q,
+  }) => {
+    await q.button("Control errors and blur immediately").click();
+    const email = q.textbox("Email");
+    await email.fill("ada@taken.example");
+    for (const attempt of [1, 2]) {
+      await email.press("Enter");
+      await test
+        .expect(q.status())
+        .toHaveText(`Sent: nothing · Failed: ${attempt} · Succeeded: 0`);
+    }
+  });
+
+  // https://github.com/ariakit/ariakit/pull/8914#discussion_r4989699806
+  for (const label of ["New address", "Confirmation address"]) {
+    test(`restoring ${label} allows submission with controlled errors`, async ({
+      q,
+    }) => {
+      await q.text("Confirm a saved address").click();
+      const address = q.textbox(label);
+      await address.press("Enter");
+      await test.expect(q.button("Finish account check")).toBeVisible();
+      await address.fill("ada@example.co");
+      await test.expect(q.text("Addresses must match")).toBeVisible();
+      // React can reapply the first error after the next edit.
+      await address.fill("ada@example.c");
+      await test.expect(q.text("Addresses must match")).toBeVisible();
+      await address.fill("ada@example.com");
+      await test.expect(q.text("Addresses must match")).toHaveCount(0);
+      await q.button("Finish account check").click();
+      await test.expect(q.text("Address confirmed")).toBeVisible();
+    });
+  }
 });

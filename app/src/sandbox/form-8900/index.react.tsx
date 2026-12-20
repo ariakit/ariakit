@@ -2,20 +2,49 @@ import * as ak from "@ariakit/react";
 import { button } from "@ariakit/ui/styles/button";
 import { input } from "@ariakit/ui/styles/input";
 import { useRef, useState } from "react";
+import { flushSync } from "react-dom";
 
-export default function Example() {
-  const form = ak.useFormStore({ defaultValues: { email: "invalid" } });
+const noErrors = {};
+const taken = { email: "Email already registered" };
+
+const modes = {
+  default: { label: "Control errors and blur immediately", next: "immediate" },
+  immediate: { label: "Control errors and delay blur", next: "delayed" },
+  delayed: { label: "Use uncontrolled errors", next: "default" },
+} as const;
+
+type Mode = keyof typeof modes;
+
+function Signup({ mode }: { mode: Mode }) {
+  const immediate = mode === "immediate";
+  const [errors, setErrors] = useState<{ email?: string | null }>(noErrors);
+  const form = ak.useFormStore({
+    defaultValues: { email: "invalid" },
+    ...(mode === "default" ? {} : { errors, setErrors }),
+  });
   const email = useRef<HTMLInputElement>(null);
+  const checkAvailability = useRef(false);
   const failed = ak.useStoreState(form, "submitFailed");
   const succeeded = ak.useStoreState(form, "submitSucceed");
   const [sent, setSent] = useState("nothing");
 
   ak.useFormValidate(form, async ({ values }) => {
+    const submitting = checkAvailability.current;
+    checkAvailability.current = false;
+    // Submit checks availability. Blur only checks the format. Commit each
+    // cached result separately so both responses reach the controlled form.
+    if (immediate && values.email.endsWith("@taken.example")) {
+      await new Promise(requestAnimationFrame);
+      if (form.getValue(form.names.email) !== values.email) return;
+      flushSync(() => setErrors(submitting ? taken : noErrors));
+      return;
+    }
     // Let the blur check finish after both the validation and submission
     // frames.
-    if (!email.current?.matches(":focus")) {
+    if (!immediate && !email.current?.matches(":focus")) {
       await new Promise(requestAnimationFrame);
       await new Promise(requestAnimationFrame);
+      if (form.getValue(form.names.email) !== values.email) return;
     }
     if (!values.email.includes("@")) {
       form.setError(form.names.email, "Missing @");
@@ -29,16 +58,153 @@ export default function Example() {
       store={form}
       resetOnSubmit={false}
       validateOnChange={false}
-      onSubmit={() => requestAnimationFrame(() => email.current?.blur())}
+      onSubmit={(event) => {
+        if (mode === "default") {
+          requestAnimationFrame(() => email.current?.blur());
+          return;
+        }
+        event.preventDefault();
+        requestAnimationFrame(() => {
+          checkAvailability.current = true;
+          void form.submit();
+          if (immediate) {
+            email.current?.blur();
+          } else {
+            requestAnimationFrame(() => email.current?.blur());
+          }
+        });
+      }}
       className="grid gap-2"
     >
-      <ak.FormLabel name={form.names.email}>Email</ak.FormLabel>
-      <ak.FormInput {...input.jsx()} ref={email} name={form.names.email} />
-      <ak.FormError name={form.names.email} />
-      <ak.FormSubmit {...button.jsx({ $kind: "bevel" })}>Save</ak.FormSubmit>
+      {mode === "delayed" ? (
+        // A native field validates on blur without an extra error subscription.
+        <>
+          <label className="grid gap-2">
+            Email
+            <input
+              {...input.jsx()}
+              ref={email}
+              defaultValue={form.getValue(form.names.email)}
+              onChange={(event) => form.setValue("email", event.target.value)}
+              onBlur={() => void form.validate()}
+              aria-invalid={!!errors.email}
+            />
+          </label>
+          {errors.email && <p role="alert">{errors.email}</p>}
+        </>
+      ) : (
+        <>
+          <ak.FormLabel name={form.names.email}>Email</ak.FormLabel>
+          <ak.FormInput {...input.jsx()} ref={email} name={form.names.email} />
+          <ak.FormError name={form.names.email} />
+        </>
+      )}
+      {mode !== "default" ? (
+        // A native submit button doesn't subscribe to the submitting state.
+        <button {...button.jsx({ $kind: "bevel" })} type="submit">
+          Save
+        </button>
+      ) : (
+        <ak.FormSubmit {...button.jsx({ $kind: "bevel" })}>Save</ak.FormSubmit>
+      )}
       <output>
         Sent: {sent} · Failed: {failed} · Succeeded: {succeeded}
       </output>
     </ak.Form>
+  );
+}
+
+function ConfirmEmail() {
+  const [errors, setErrors] = useState<{ confirm?: string }>({});
+  const form = ak.useFormStore({
+    defaultValues: { address: "ada@example.com", confirm: "ada@example.com" },
+    errors,
+    setErrors,
+  });
+  const [sent, setSent] = useState(false);
+  const [finish, setFinish] = useState<() => void>();
+  const check = useRef(false);
+  const { address, confirm } = ak.useStoreState(form, "values");
+
+  ak.useFormValidate(form, async ({ values }) => {
+    // Let the user edit the confirmation while the server checks the account.
+    if (check.current) {
+      check.current = false;
+      await new Promise<void>((resolve) => setFinish(() => resolve));
+      setFinish(undefined);
+      if (form.getValue("address") !== values.address) return;
+      if (form.getValue("confirm") !== values.confirm) return;
+    }
+    if (values.address !== values.confirm) {
+      form.setError("confirm", "Addresses must match");
+    }
+  });
+  ak.useFormSubmit(form, () => setSent(true));
+
+  return (
+    <ak.Form
+      store={form}
+      resetOnSubmit={false}
+      onSubmit={() => {
+        check.current = true;
+        setSent(false);
+      }}
+      className="mt-2 grid gap-2"
+    >
+      <label className="grid gap-2">
+        New address
+        <input
+          {...input.jsx()}
+          value={address}
+          onChange={(event) => form.setValue("address", event.target.value)}
+        />
+      </label>
+      <label className="grid gap-2">
+        Confirmation address
+        <input
+          {...input.jsx()}
+          value={confirm}
+          aria-invalid={!!errors.confirm}
+          onChange={(event) => form.setValue("confirm", event.target.value)}
+        />
+      </label>
+      {errors.confirm && <p role="alert">{errors.confirm}</p>}
+      <ak.FormSubmit
+        {...button.jsx({ $kind: "bevel" })}
+        disabled={!address || !confirm || !!finish}
+      >
+        Confirm
+      </ak.FormSubmit>
+      {finish && (
+        <button
+          type="button"
+          {...button.jsx({ $kind: "bevel" })}
+          onClick={() => finish()}
+        >
+          Finish account check
+        </button>
+      )}
+      {sent && <p>Address confirmed</p>}
+    </ak.Form>
+  );
+}
+
+export default function Example() {
+  const [mode, setMode] = useState<Mode>("default");
+  return (
+    <div className="grid gap-4">
+      <Signup key={mode} mode={mode} />
+      <button
+        {...button.jsx({ $kind: "bevel" })}
+        type="button"
+        onClick={() => setMode(modes[mode].next)}
+      >
+        {modes[mode].label}
+      </button>
+      <details>
+        <summary>Confirm a saved address</summary>
+        <ConfirmEmail />
+      </details>
+    </div>
   );
 }
