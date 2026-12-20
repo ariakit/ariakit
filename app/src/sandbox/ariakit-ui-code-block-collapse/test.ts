@@ -1,94 +1,271 @@
-import { click, q } from "@ariakit/test";
 import { expect, test } from "vitest";
+import { page, userEvent, commands } from "vitest/browser";
+import type { Locator } from "vitest/browser";
+import { flushFrames } from "#app/test-utils/browser.ts";
+
+// The expanded block scrolls into view smoothly, and nothing on the page tracks
+// the end of the scroll, so boxes are read once the page stops moving between
+// frames.
+async function waitForScrollEnd() {
+  let start = scrollY;
+  await expect
+    .poll(async () => {
+      await flushFrames();
+      const end = scrollY;
+      const stopped = end === start;
+      start = end;
+      return stopped;
+    })
+    .toBe(true);
+}
+
+function getBox(locator: Locator) {
+  const box = locator.element().getBoundingClientRect();
+  expect(box.width).toBeGreaterThan(0);
+  expect(box.height).toBeGreaterThan(0);
+  return box;
+}
+
+test("fits the expanded block between the sticky header and footer", async () => {
+  // The block with file tabs starts near the sticky footer, so the expanded
+  // block must scroll into view and stop short of both sticky bars.
+  await page.getByRole("button", { name: "Mostrar as 36 linhas" }).click();
+  const collapse = page.getByRole("button", { name: "Mostrar menos linhas" });
+  await expect.element(collapse).toBeInViewport({ ratio: 1 });
+  await waitForScrollEnd();
+  const header = getBox(page.getByRole("banner"));
+  const footer = getBox(page.getByRole("contentinfo"));
+  const tabs = getBox(page.getByRole("tablist", { name: "Arquivos" }));
+  const button = getBox(collapse);
+  expect(tabs.y).toBeGreaterThanOrEqual(header.y + header.height);
+  expect(button.y + button.height).toBeLessThanOrEqual(footer.y);
+});
+
+test("fits the expanded block in a dialog", async () => {
+  await page.getByRole("button", { name: "Open use-users.ts" }).click();
+  const dialog = page.getByRole("dialog", { name: "use-users.ts" });
+  await dialog.getByRole("button", { name: "Show all 36 lines" }).click();
+  const collapse = dialog.getByRole("button", { name: "Show fewer lines" });
+  await expect.element(collapse).toBeInViewport({ ratio: 1 });
+  await waitForScrollEnd();
+  // The dialog doesn't scroll, so expanded code taller than the dialog would
+  // push the button out of it.
+  const dialogBox = getBox(dialog);
+  const button = getBox(collapse);
+  expect(button.y + button.height).toBeLessThanOrEqual(
+    dialogBox.y + dialogBox.height,
+  );
+});
+
+test("fits the expanded block in a popover", async () => {
+  await page.getByRole("button", { name: "Preview use-users.ts" }).click();
+  const popover = page.getByRole("dialog", { name: "Preview of use-users.ts" });
+  // The popover scales in. A click on a moving button retries, and a retry can
+  // scroll the button to the top of the screen, which leaves the popover less
+  // room. The code block inside keeps its scroll-driven animations, so only the
+  // transitions of the popover itself end.
+  await expect.poll(() => popover.element().getAnimations().length).toBe(0);
+  await popover.getByRole("button", { name: "Show all 36 lines" }).click();
+  await expect
+    .element(popover.getByRole("button", { name: "Show fewer lines" }))
+    .toBeInViewport({ ratio: 1 });
+  await waitForScrollEnd();
+  // The popover grows with its content, so it must stay in the room that it has
+  // on the screen.
+  await expect.element(popover).toBeInViewport({ ratio: 1 });
+});
 
 test("keeps the expanded state across file tabs", async () => {
-  await click(q.button("Mostrar as 36 linhas"));
-  // The block with the title names its code use-users.ts too.
-  expect(
-    q.within(q.tabpanel("use-users.ts")).region("use-users.ts"),
-  ).toHaveFocus();
+  await page.getByRole("button", { name: "Mostrar as 36 linhas" }).click();
+  // The block with a title of the same name has a region too.
+  await expect
+    .element(
+      page
+        .getByRole("tabpanel", { name: "use-users.ts" })
+        .getByRole("region", { name: "use-users.ts" }),
+    )
+    .toHaveFocus();
   // The style sheet is shorter than the lines that the block shows.
-  await click(q.tab("users.css"));
-  expect(q.button.maybe(/Mostrar/)).not.toBeInTheDocument();
-  await click(q.tab("use-users.ts"));
-  expect(q.button("Mostrar menos linhas")).toHaveAttribute(
-    "aria-expanded",
-    "true",
-  );
+  await page.getByRole("tab", { name: "users.css" }).click();
+  await expect
+    .element(page.getByRole("tabpanel", { name: "users.css" }))
+    .toBeVisible();
+  await expect
+    .element(page.getByRole("button", { name: /Mostrar/ }))
+    .toHaveLength(0);
+  await page.getByRole("tab", { name: "use-users.ts" }).click();
+  const collapse = page.getByRole("button", { name: "Mostrar menos linhas" });
+  await expect.element(collapse).toBeVisible();
+  await expect.element(collapse).toHaveAttribute("aria-expanded", "true");
 });
 
 test("follows the state from outside without moving the focus", async () => {
-  const toggle = q.button("Show all lines of use-users.ts");
-  await click(toggle);
-  expect(q.button("Show fewer lines")).toBeInTheDocument();
-  expect(toggle).toHaveFocus();
-  await click(q.button("Show fewer lines"));
-  expect(toggle).toHaveAttribute("aria-pressed", "false");
-  expect(q.button("Show all 36 lines")).toHaveFocus();
-});
-
-test("names the copy button after the selected file in another language", async () => {
-  expect(q.button("Copiar use-users.ts")).toBeInTheDocument();
-  await click(q.tab("users.css"));
-  expect(q.button.maybe("Copiar use-users.ts")).not.toBeInTheDocument();
-  expect(q.button("Copiar users.css")).toBeInTheDocument();
+  const toggle = page.getByRole("button", {
+    name: "Show all lines of use-users.ts",
+  });
+  await toggle.click();
+  await expect
+    .element(page.getByRole("button", { name: "Show fewer lines" }))
+    .toBeVisible();
+  await expect.element(toggle).toHaveFocus();
+  await page.getByRole("button", { name: "Show fewer lines" }).click();
+  await expect.element(toggle).toHaveAttribute("aria-pressed", "false");
+  await expect
+    .element(page.getByRole("button", { name: "Show all 36 lines" }))
+    .toHaveFocus();
 });
 
 test("doesn't move the focus after a toggle that the page ignores", async () => {
-  await click(q.button("Lock the state of use-users.ts"));
-  await click(q.button("Show all 36 lines"));
-  expect(q.button("Show all 36 lines")).toBeInTheDocument();
-  const toggle = q.button("Show all lines of use-users.ts");
-  await click(toggle);
-  expect(q.button("Show fewer lines")).toBeInTheDocument();
-  expect(toggle).toHaveFocus();
+  await page
+    .getByRole("button", { name: "Lock the state of use-users.ts" })
+    .click();
+  await page.getByRole("button", { name: "Show all 36 lines" }).click();
+  await expect
+    .element(page.getByRole("button", { name: "Show all 36 lines" }))
+    .toBeVisible();
+  const toggle = page.getByRole("button", {
+    name: "Show all lines of use-users.ts",
+  });
+  await toggle.click();
+  await expect
+    .element(page.getByRole("button", { name: "Show fewer lines" }))
+    .toBeVisible();
+  await expect.element(toggle).toHaveFocus();
 });
 
 test("moves the focus to wrapped code that the button expands", async () => {
-  await click(q.button("Show all wrapped lines"));
-  const collapse = q.button("Show fewer wrapped lines");
-  const code = document.getElementById(
-    collapse.getAttribute("aria-controls") ?? "",
-  );
-  expect(code).toHaveFocus();
-  expect(code).not.toHaveAttribute("tabindex", "0");
+  await page.getByRole("button", { name: "Show all wrapped lines" }).click();
+  const collapse = page.getByRole("button", {
+    name: "Show fewer wrapped lines",
+  });
+  const id = collapse.element().getAttribute("aria-controls");
+  const code = page.getByCss(`[id="${id}"]`);
+  await expect.element(code).toHaveFocus();
+  // Wrapped code takes the focus, but it's not a tab stop.
+  await expect.element(code).not.toHaveAttribute("tabindex", "0");
 });
 
 test("moves the focus after a state that the page applies in a transition", async () => {
-  await click(q.button("Show all lines after a transition"));
+  await page
+    .getByRole("button", { name: "Show all lines after a transition" })
+    .click();
   await expect
-    .poll(q.region.lazy("Hook that expands in a transition"))
+    .element(
+      page.getByRole("region", { name: "Hook that expands in a transition" }),
+    )
     .toHaveFocus();
-  await click(q.button("Show fewer lines after a transition"));
+  await page
+    .getByRole("button", { name: "Show fewer lines after a transition" })
+    .click();
   await expect
-    .poll(q.button.lazy("Show all lines after a transition"))
+    .element(
+      page.getByRole("button", { name: "Show all lines after a transition" }),
+    )
     .toHaveFocus();
 });
 
 test("moves the focus to the code from a click on it in a dialog", async () => {
-  await click(q.button("Open use-users.ts"));
-  const dialog = q.dialog("use-users.ts");
-  // The button sits in the area that covers the collapsed code, and a click on
-  // the area focuses the dialog around it first.
-  const area = q.within(dialog).button("Show all 36 lines").parentElement;
-  if (!area) throw new Error("Missing expand area");
-  await click(area);
-  expect(q.within(dialog).region("Hook in a dialog")).toHaveFocus();
+  await page.getByRole("button", { name: "Open use-users.ts" }).click();
+  const dialog = page.getByRole("dialog", { name: "use-users.ts" });
+  const code = dialog.getByRole("region", { name: "Hook in a dialog" });
+  // A click on the top of the collapsed code, far from the button, focuses the
+  // dialog around it first.
+  const box = getBox(code);
+  await userEvent.pointer({
+    coords: { x: box.x + 80, y: box.y + 40 },
+    keys: "[MouseLeft]",
+  });
+  await expect
+    .element(dialog.getByRole("button", { name: "Show fewer lines" }))
+    .toBeVisible();
+  await expect.element(code).toHaveFocus();
 });
 
 test("doesn't move the focus from the body after a toggle that the page ignores", async () => {
-  await click(q.button("Lock the state of use-users.ts"));
-  await click(q.button("Show all 36 lines"));
-  await click(q.text(/^The hook loads the users of a team/));
-  expect(q.button("Show all 36 lines")).not.toHaveFocus();
+  await page
+    .getByRole("button", { name: "Lock the state of use-users.ts" })
+    .click();
+  await page.getByRole("button", { name: "Show all 36 lines" }).click();
+  await page.getByText(/^The hook loads the users of a team/).click();
+  await expect
+    .element(page.getByRole("button", { name: "Show all 36 lines" }))
+    .not.toHaveFocus();
   // A state from outside that doesn't take the focus, such as a keyboard
   // shortcut on the page.
-  q.button("Show all lines of use-users.ts").click();
-  await expect.poll(q.button.lazy("Show fewer lines")).toBeInTheDocument();
-  expect(document.body).toHaveFocus();
+  const toggle = page
+    .getByRole("button", { name: "Show all lines of use-users.ts" })
+    .element();
+  if (!(toggle instanceof HTMLButtonElement)) {
+    throw new Error("Missing toggle button");
+  }
+  toggle.click();
+  await expect
+    .element(page.getByRole("button", { name: "Show fewer lines" }))
+    .toBeVisible();
+  await expect.element(document.body).toHaveFocus();
 });
 
-test("labels the scroll buttons of the file tabs in another language", () => {
-  expect(q.button("Arquivos anteriores")).toBeInTheDocument();
-  expect(q.button("Próximos arquivos")).toBeInTheDocument();
+test("doesn't move the focus after a toggle that the page ignores and a scroll", async () => {
+  await page
+    .getByRole("button", { name: "Lock the state of use-users.ts" })
+    .click();
+  const expand = page.getByRole("button", { name: "Show all 36 lines" });
+  await expand.click();
+  await expect.element(expand).toHaveFocus();
+  const top = scrollY;
+  await commands.wheel(0, 600);
+  // The page sees the new scroll position only after the wheel event.
+  await expect.poll(() => scrollY).toBeGreaterThan(top);
+  // A state from outside that doesn't take the focus, such as a timer.
+  const toggle = page
+    .getByRole("button", { name: "Show all lines of use-users.ts" })
+    .element();
+  if (!(toggle instanceof HTMLButtonElement)) {
+    throw new Error("Missing toggle button");
+  }
+  toggle.click();
+  await expect
+    .element(page.getByRole("button", { name: "Show fewer lines" }))
+    .toBeVisible();
+  // Neither the code of this block nor the code of the file tabs, which has the
+  // same name, takes the focus.
+  await expect
+    .element(
+      page
+        .getByRole("region", { name: "use-users.ts" })
+        .and(page.getByCss(":focus")),
+    )
+    .toHaveLength(0);
+});
+
+test("names the copy button after the selected file in another language", async () => {
+  await expect
+    .element(page.getByRole("button", { name: "Copiar use-users.ts" }))
+    .toBeInTheDocument();
+  await page.getByRole("tab", { name: "users.css" }).click();
+  await expect
+    .element(page.getByRole("button", { name: "Copiar use-users.ts" }))
+    .not.toBeInTheDocument();
+  await expect
+    .element(page.getByRole("button", { name: "Copiar users.css" }))
+    .toBeInTheDocument();
+});
+
+test("labels the scroll buttons of the file tabs in another language", async () => {
+  await expect
+    .element(
+      page.getByRole("button", {
+        name: "Arquivos anteriores",
+        includeHidden: true,
+      }),
+    )
+    .toBeInTheDocument();
+  await expect
+    .element(
+      page.getByRole("button", {
+        name: "Próximos arquivos",
+        includeHidden: true,
+      }),
+    )
+    .toBeInTheDocument();
 });

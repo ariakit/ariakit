@@ -1,5 +1,25 @@
-import { click, focus, hover, press, q, sleep } from "@ariakit/test";
 import { expect, test } from "vitest";
+import { page, userEvent } from "vitest/browser";
+import { flushFrames } from "#app/test-utils/browser.ts";
+
+// https://github.com/ariakit/ariakit/issues/7093
+// Withholding focus must not also withhold the rest of the presentation: a list
+// that is already on screen still belongs at the active item.
+test("typeahead scrolls a collapsed list to the active item", async () => {
+  const select = page.getByRole("combobox", { name: "Code" });
+  const list = page.getByRole("listbox", { name: "Code options" });
+  const scrollTop = () => list.element().scrollTop;
+
+  select.element().focus();
+  expect(scrollTop()).toBe(0);
+  await userEvent.keyboard("z");
+
+  const zulu = page.getByRole("option", { name: "Zulu" });
+  await expect.element(zulu).toHaveAttribute("data-active-item");
+  await expect.poll(scrollTop).toBeGreaterThan(0);
+  await expect.element(zulu).toBeInViewport();
+  await expect.element(select).toHaveFocus();
+});
 
 const labels = ["Fruit", "Fruit without virtual focus"];
 const hoverLabels = ["Hover fruit", "Callback hover fruit"];
@@ -7,36 +27,40 @@ const hoverLabels = ["Hover fruit", "Callback hover fruit"];
 for (const label of labels) {
   // https://github.com/ariakit/ariakit/issues/7093
   test(`${label}: a collapsed select never focuses its list`, async () => {
-    const select = q.combobox(label);
-    const list = q.listbox(`${label} options`);
-    const focusedOptions = q.status(`${label} focused options`);
+    const select = page.getByRole("combobox", { name: label });
+    const list = page.getByRole("listbox", { name: `${label} options` });
+    const focusedOptions = page.getByRole("status", {
+      name: `${label} focused options`,
+    });
 
-    await focus(select);
+    select.element().focus();
 
-    expect(select).toHaveAttribute("aria-expanded", "false");
-    // The composite can present its active item from a queued microtask or from
-    // a passive effect, and `focus` only flushes microtasks. Cross a macrotask
-    // so a presentation has a chance to run before asserting that nothing
-    // focused an item.
-    await sleep();
-    expect(select).toHaveFocus();
-    expect(focusedOptions).toHaveTextContent(/^none$/);
+    await expect.element(select).toHaveAttribute("aria-expanded", "false");
+    // Cross the queued presentation and the following passive effects before
+    // checking that no option received focus.
+    await flushFrames();
+    await expect.element(select).toHaveFocus();
+    await expect.element(focusedOptions).toHaveTextContent("none");
 
-    await press("g", select);
+    await userEvent.keyboard("g");
 
-    expect(select).toHaveTextContent("Grape");
-    expect(q.within(list).option("Grape")).toHaveAttribute("data-active-item");
-    expect(select).toHaveFocus();
-    expect(select).toHaveAttribute("aria-expanded", "false");
-    expect(focusedOptions).toHaveTextContent(/^none$/);
+    await expect.element(select).toMatchTextContent("Grape");
+    await expect
+      .element(list.getByRole("option", { name: "Grape" }))
+      .toHaveAttribute("data-active-item");
+    await expect.element(select).toHaveFocus();
+    await expect.element(select).toHaveAttribute("aria-expanded", "false");
+    await expect.element(focusedOptions).toHaveTextContent("none");
 
     // Opening the list is what turns its items into focus targets, so this also
     // shows that the recorder fires when an item really is focused.
-    await press("ArrowDown", select);
+    await userEvent.keyboard("{ArrowDown}");
 
-    expect(select).toHaveAttribute("aria-expanded", "true");
-    expect(q.within(list).option("Grape")).toHaveAttribute("data-active-item");
-    expect(focusedOptions).toHaveTextContent(/^Grape$/);
+    await expect.element(select).toHaveAttribute("aria-expanded", "true");
+    await expect
+      .element(list.getByRole("option", { name: "Grape" }))
+      .toHaveAttribute("data-active-item");
+    await expect.element(focusedOptions).toHaveTextContent("Grape");
   });
 }
 
@@ -46,12 +70,14 @@ for (const label of labels) {
 // one that has to survive until the list opens, so a pointer open with no move
 // before it still presents the item.
 test("opening the collapsed select with a pointer presents its item", async () => {
-  const select = q.combobox("Fruit");
+  const select = page.getByRole("combobox", { name: "Fruit" });
 
-  await click(select);
+  await select.click();
 
-  expect(select).toHaveAttribute("aria-expanded", "true");
-  expect(q.status("Fruit focused options")).toHaveTextContent(/^Apple$/);
+  await expect.element(select).toHaveAttribute("aria-expanded", "true");
+  await expect
+    .element(page.getByRole("status", { name: "Fruit focused options" }))
+    .toHaveTextContent("Apple");
 });
 
 // https://github.com/ariakit/ariakit/issues/7093
@@ -59,15 +85,17 @@ test("opening the collapsed select with a pointer presents its item", async () =
 // open. Picking another option before that happens has to retire it, or opening
 // the list would present the option that was active on focus.
 test("picking an option before opening retires the pending presentation", async () => {
-  const select = q.combobox("Code");
-  await focus(select);
-  await click(q.option("Alpha 25"));
-  expect(select).toHaveTextContent("Alpha 25");
+  const select = page.getByRole("combobox", { name: "Code" });
+  select.element().focus();
+  await page.getByRole("option", { name: "Alpha 25" }).click();
+  await expect.element(select).toMatchTextContent("Alpha 25");
 
-  await click(select);
+  await select.click();
 
-  expect(select).toHaveAttribute("aria-expanded", "true");
-  expect(q.option("Alpha 25")).toHaveAttribute("data-active-item");
+  await expect.element(select).toHaveAttribute("aria-expanded", "true");
+  await expect
+    .element(page.getByRole("option", { name: "Alpha 25" }))
+    .toHaveAttribute("data-active-item");
 });
 
 // https://github.com/ariakit/ariakit/pull/7098#discussion_r3742291859
@@ -75,17 +103,23 @@ test("picking an option before opening retires the pending presentation", async 
 // keeps presenting immediately, so the focus it moves is attributable to that
 // call instead of landing on whoever is focused when the list next opens.
 test("a move from outside the widget still presents immediately", async () => {
-  const openList = q.button("Open stage list");
+  const openList = page.getByRole("button", { name: "Open stage list" });
 
-  await click(q.button("Apply stage preset"));
+  await page.getByRole("button", { name: "Apply stage preset" }).click();
 
-  expect(q.option("Final")).toHaveFocus();
-  expect(q.combobox("Stage")).toHaveAttribute("aria-expanded", "false");
+  await expect
+    .element(page.getByRole("option", { name: "Final" }))
+    .toHaveFocus();
+  await expect
+    .element(page.getByRole("combobox", { name: "Stage" }))
+    .toHaveAttribute("aria-expanded", "false");
 
-  await click(openList);
+  await openList.click();
 
-  expect(q.combobox("Stage")).toHaveAttribute("aria-expanded", "true");
-  expect(openList).toHaveFocus();
+  await expect
+    .element(page.getByRole("combobox", { name: "Stage" }))
+    .toHaveAttribute("aria-expanded", "true");
+  await expect.element(openList).toHaveFocus();
 });
 
 // https://github.com/ariakit/ariakit/pull/7098#discussion_r3742291859
@@ -93,53 +127,55 @@ test("a move from outside the widget still presents immediately", async () => {
 // list, not focus leaving the control, so the focus ring has to keep up with
 // the active item even though the list is collapsed.
 test("arrow keys keep moving focus between options in a collapsed list", async () => {
-  const list = q.listbox("Stage options");
-  const draft = q.within(list).option("Draft");
-  await click(draft);
-  expect(draft).toHaveFocus();
-  expect(q.combobox("Stage")).toHaveAttribute("aria-expanded", "false");
+  const list = page.getByRole("listbox", { name: "Stage options" });
+  const draft = list.getByRole("option", { name: "Draft" });
+  await draft.click();
+  await expect.element(draft).toHaveFocus();
+  await expect
+    .element(page.getByRole("combobox", { name: "Stage" }))
+    .toHaveAttribute("aria-expanded", "false");
 
-  await press.ArrowDown();
+  await userEvent.keyboard("{ArrowDown}");
 
-  const review = q.within(list).option("Review");
-  expect(review).toHaveAttribute("data-active-item");
-  expect(review).toHaveFocus();
+  const review = list.getByRole("option", { name: "Review" });
+  await expect.element(review).toHaveAttribute("data-active-item");
+  await expect.element(review).toHaveFocus();
 });
 
 for (const label of hoverLabels) {
   // https://github.com/ariakit/ariakit/issues/7118
   test(`${label}: hovering an option in a collapsed list changes nothing`, async () => {
-    const select = q.combobox(label);
-    const list = q.listbox(`${label} options`);
-    const grape = q.within(list).option("Grape");
-    const other = q.button(`${label} other control`);
+    const select = page.getByRole("combobox", { name: label });
+    const list = page.getByRole("listbox", { name: `${label} options` });
+    const grape = list.getByRole("option", { name: "Grape" });
+    const other = page.getByRole("button", { name: `${label} other control` });
 
-    await click(other);
-    expect(other).toHaveFocus();
+    await other.click();
+    await expect.element(other).toHaveFocus();
 
     // `hover` settles the DOM before resolving, so the assertions below run
     // after any activation the mousemove handler committed.
-    await hover(grape);
+    await grape.hover();
 
-    expect(select).toHaveAttribute("aria-expanded", "false");
-    expect(grape).not.toHaveAttribute("data-active-item");
-    expect(other).toHaveFocus();
+    await expect.element(select).toHaveAttribute("aria-expanded", "false");
+    await expect.element(grape).not.toHaveAttribute("data-active-item");
+    await expect.element(other).toHaveFocus();
   });
 
   // https://github.com/ariakit/ariakit/issues/7118
   // The gate is about the closed list, not about the authored value, so the
   // same item still takes hover once the select opens.
   test(`${label}: hovering an option activates it once the list opens`, async () => {
-    const select = q.combobox(label);
-    const list = q.listbox(`${label} options`);
-    const grape = q.within(list).option("Grape");
+    const select = page.getByRole("combobox", { name: label });
+    const list = page.getByRole("listbox", { name: `${label} options` });
+    const grape = list.getByRole("option", { name: "Grape" });
 
-    await click(select);
-    expect(select).toHaveAttribute("aria-expanded", "true");
+    await select.click();
+    await expect.element(select).toHaveAttribute("aria-expanded", "true");
 
-    await hover(grape);
+    await grape.hover();
 
-    expect(grape).toHaveAttribute("data-active-item");
+    await expect.element(grape).toHaveAttribute("data-active-item");
   });
 }
 
@@ -148,29 +184,27 @@ for (const label of hoverLabels) {
 // moving the pointer off that option must not clear the active item or move
 // focus while the list is collapsed.
 test("hover end on a collapsed list keeps the active item", async () => {
-  const select = q.combobox("Hover fruit");
-  const list = q.listbox("Hover fruit options");
-  const grape = q.within(list).option("Grape");
-  const other = q.button("Hover fruit other control");
+  const select = page.getByRole("combobox", { name: "Hover fruit" });
+  const list = page.getByRole("listbox", { name: "Hover fruit options" });
+  const grape = list.getByRole("option", { name: "Grape" });
+  const other = page.getByRole("button", { name: "Hover fruit other control" });
 
-  await click(select);
-  expect(select).toHaveAttribute("aria-expanded", "true");
-  await hover(grape);
-  expect(grape).toHaveAttribute("data-active-item");
+  await select.click();
+  await expect.element(select).toHaveAttribute("aria-expanded", "true");
+  await grape.hover();
+  await expect.element(grape).toHaveAttribute("data-active-item");
 
-  await click(grape);
-  expect(select).toHaveAttribute("aria-expanded", "false");
-  expect(grape).toHaveAttribute("data-active-item");
+  await grape.click();
+  await expect.element(select).toHaveAttribute("aria-expanded", "false");
+  await expect.element(grape).toHaveAttribute("data-active-item");
   // Clicking an option in an always-visible list leaves DOM focus on it even as
   // the list collapses, so the hover end below starts from the option.
-  expect(grape).toHaveFocus();
+  await expect.element(grape).toHaveFocus();
 
-  // `hover` settles the DOM before resolving, so the assertions below run after
-  // any clearing the mouseleave handler committed.
-  await hover(other);
+  await other.hover();
 
-  expect(grape).toHaveAttribute("data-active-item");
-  expect(grape).toHaveFocus();
+  await expect.element(grape).toHaveAttribute("data-active-item");
+  await expect.element(grape).toHaveFocus();
 });
 
 // https://github.com/ariakit/ariakit/issues/7118
@@ -178,37 +212,37 @@ test("hover end on a collapsed list keeps the active item", async () => {
 // moves the composite from inside the predicate, so merely invoking it while
 // collapsed would activate the item and steal focus.
 test("a side-effectful callback does nothing on a collapsed list", async () => {
-  const select = q.combobox("Move hover fruit");
-  const list = q.listbox("Move hover fruit options");
-  const grape = q.within(list).option("Grape");
-  const other = q.button("Move hover fruit other control");
+  const select = page.getByRole("combobox", { name: "Move hover fruit" });
+  const list = page.getByRole("listbox", { name: "Move hover fruit options" });
+  const grape = list.getByRole("option", { name: "Grape" });
+  const other = page.getByRole("button", {
+    name: "Move hover fruit other control",
+  });
 
-  await click(other);
-  expect(other).toHaveFocus();
+  await other.click();
+  await expect.element(other).toHaveFocus();
 
-  // `hover` settles the DOM before resolving, so the assertions below run after
-  // any activation the mousemove handler committed.
-  await hover(grape);
+  await grape.hover();
 
-  expect(select).toHaveAttribute("aria-expanded", "false");
-  expect(grape).not.toHaveAttribute("data-active-item");
-  expect(other).toHaveFocus();
+  await expect.element(select).toHaveAttribute("aria-expanded", "false");
+  await expect.element(grape).not.toHaveAttribute("data-active-item");
+  await expect.element(other).toHaveFocus();
 });
 
 // https://github.com/ariakit/ariakit/issues/7118
 // The gate is about the closed list: the same side-effectful callback keeps
 // working once the select opens.
 test("a side-effectful callback activates the option once the list opens", async () => {
-  const select = q.combobox("Move hover fruit");
-  const list = q.listbox("Move hover fruit options");
-  const grape = q.within(list).option("Grape");
+  const select = page.getByRole("combobox", { name: "Move hover fruit" });
+  const list = page.getByRole("listbox", { name: "Move hover fruit options" });
+  const grape = list.getByRole("option", { name: "Grape" });
 
-  await click(select);
-  expect(select).toHaveAttribute("aria-expanded", "true");
+  await select.click();
+  await expect.element(select).toHaveAttribute("aria-expanded", "true");
 
-  await hover(grape);
+  await grape.hover();
 
-  expect(grape).toHaveAttribute("data-active-item");
+  await expect.element(grape).toHaveAttribute("data-active-item");
 });
 
 // https://github.com/ariakit/ariakit/issues/7118
@@ -217,70 +251,70 @@ test("a side-effectful callback activates the option once the list opens", async
 // pre-check result would activate the item and steal focus right as the list
 // collapses.
 test("a callback that closes the list on hover activates nothing", async () => {
-  const select = q.combobox("Hide hover fruit");
-  const list = q.listbox("Hide hover fruit options");
-  const banana = q.within(list).option("Banana");
-  const other = q.button("Open hide hover fruit list");
+  const select = page.getByRole("combobox", { name: "Hide hover fruit" });
+  const list = page.getByRole("listbox", { name: "Hide hover fruit options" });
+  const banana = list.getByRole("option", { name: "Banana" });
+  const other = page.getByRole("button", {
+    name: "Open hide hover fruit list",
+  });
 
-  await click(other);
-  expect(other).toHaveFocus();
-  expect(select).toHaveAttribute("aria-expanded", "true");
+  await other.click();
+  await expect.element(other).toHaveFocus();
+  await expect.element(select).toHaveAttribute("aria-expanded", "true");
 
-  // `hover` settles the DOM before resolving, so the assertions below run after
-  // any activation the mousemove handler committed.
-  await hover(banana);
+  await banana.hover();
 
-  expect(select).toHaveAttribute("aria-expanded", "false");
-  expect(banana).not.toHaveAttribute("data-active-item");
-  expect(other).toHaveFocus();
+  await expect.element(select).toHaveAttribute("aria-expanded", "false");
+  await expect.element(banana).not.toHaveAttribute("data-active-item");
+  await expect.element(other).toHaveFocus();
 });
 
 // https://github.com/ariakit/ariakit/issues/7118
 // The default predicate is part of the same contract: with no authored
 // focusOnHover, hovering an option in a collapsed list changes nothing.
 test("default hover on a collapsed list changes nothing", async () => {
-  const select = q.combobox("Fruit");
-  const list = q.listbox("Fruit options");
-  const grape = q.within(list).option("Grape");
+  const select = page.getByRole("combobox", { name: "Fruit" });
+  const list = page.getByRole("listbox", { name: "Fruit options" });
+  const grape = list.getByRole("option", { name: "Grape" });
 
-  // `hover` settles the DOM before resolving, so the assertions below run after
-  // any activation the mousemove handler committed.
-  await hover(grape);
+  await grape.hover();
 
-  expect(select).toHaveAttribute("aria-expanded", "false");
-  expect(grape).not.toHaveAttribute("data-active-item");
-  expect(q.status("Fruit focused options")).toHaveTextContent(/^none$/);
+  await expect.element(select).toHaveAttribute("aria-expanded", "false");
+  await expect.element(grape).not.toHaveAttribute("data-active-item");
+  await expect
+    .element(page.getByRole("status", { name: "Fruit focused options" }))
+    .toHaveTextContent("none");
 });
 
 // https://github.com/ariakit/ariakit/issues/7118
 // Without ComboboxSelect the default stays false even while the list is open,
 // so hover only activates an item when the consumer opts in.
 test("default hover in an open plain combobox activates nothing", async () => {
-  const combobox = q.combobox("Filter");
-  const list = q.listbox("Filter options");
-  const grape = q.within(list).option("Grape");
+  const combobox = page.getByRole("combobox", { name: "Filter" });
+  const list = page.getByRole("listbox", { name: "Filter options" });
+  const grape = list.getByRole("option", { name: "Grape" });
 
-  await click(combobox);
-  expect(combobox).toHaveAttribute("aria-expanded", "true");
+  await combobox.click();
+  await expect.element(combobox).toHaveAttribute("aria-expanded", "true");
 
-  // `hover` settles the DOM before resolving, so the assertions below run after
-  // any activation the mousemove handler committed.
-  await hover(grape);
+  await grape.hover();
 
-  expect(grape).not.toHaveAttribute("data-active-item");
-  expect(combobox).toHaveFocus();
+  await expect.element(grape).not.toHaveAttribute("data-active-item");
+  await expect.element(combobox).toHaveFocus();
 });
 
 // https://github.com/ariakit/ariakit/issues/7093
 test("a collapsed combobox input never focuses its list", async () => {
-  const combobox = q.combobox("Filter");
+  const combobox = page.getByRole("combobox", { name: "Filter" });
 
-  await focus(combobox);
+  combobox.element().focus();
   // The presentation is queued in a microtask, so cross a macrotask before
   // asserting that nothing focused an item.
-  await sleep();
+  await flushFrames();
 
-  expect(combobox).toHaveFocus();
-  expect(combobox).toHaveAttribute("aria-expanded", "false");
-  expect(q.status("Filter focused options")).toHaveTextContent(/^none$/);
+  await expect.element(combobox).toHaveFocus();
+  await expect.element(combobox).toHaveAttribute("aria-expanded", "false");
+  await expect
+    .element(page.getByRole("status", { name: "Filter focused options" }))
+    .toHaveTextContent("none");
 });

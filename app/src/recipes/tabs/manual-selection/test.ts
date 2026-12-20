@@ -1,22 +1,27 @@
-import { click, press, q } from "@ariakit/test";
 import { expect, test } from "vitest";
-
-// The simulated request takes 900 milliseconds.
-const timeout = 3000;
+import { page, userEvent } from "vitest/browser";
 
 test("moves focus without loading until a tab is selected", async () => {
-  await click(q.tab("Sales"));
-  await press.ArrowRight();
-  expect(q.tab("Traffic")).toHaveFocus();
-  expect(q.tab("Sales")).toHaveAttribute("aria-selected", "true");
-  expect(q.tabpanel("Sales")).toHaveAttribute("aria-busy", "false");
-
-  await press.Enter();
-  expect(q.tabpanel("Traffic")).toHaveAttribute("aria-busy", "true");
+  await page.getByRole("tab", { name: "Sales" }).click();
+  await userEvent.keyboard("{ArrowRight}");
   await expect
-    .poll(() => q.tabpanel("Traffic").getAttribute("aria-busy"), { timeout })
-    .toBe("false");
-  expect(q.tabpanel("Traffic")).toHaveTextContent(
-    "Traffic from search doubled since March.",
-  );
+    .element(page.getByRole("tab", { name: "Traffic" }))
+    .toHaveFocus();
+  await expect
+    .element(page.getByRole("tab", { name: "Sales" }))
+    .toHaveAttribute("aria-selected", "true");
+  await expect
+    .element(page.getByRole("tabpanel", { name: "Sales" }))
+    .toHaveAttribute("aria-busy", "false");
+
+  await userEvent.keyboard("{Enter}");
+  await expect
+    .element(page.getByRole("tabpanel", { name: "Traffic" }))
+    .toHaveAttribute("aria-busy", "true");
+  await expect
+    .element(page.getByRole("tabpanel", { name: "Traffic" }))
+    .toHaveAttribute("aria-busy", "false");
+  await expect
+    .element(page.getByRole("tabpanel", { name: "Traffic" }))
+    .toHaveTextContent("Traffic from search doubled since March.");
 });

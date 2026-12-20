@@ -1,93 +1,98 @@
-import { click, press, q, type } from "@ariakit/test";
 import { expect, test } from "vitest";
+import { page, userEvent } from "vitest/browser";
+import { addStyle, expectActiveDescendant } from "#app/test-utils/browser.ts";
 
-function getSelectionStart(element: Element | HTMLInputElement | null) {
-  return element && "selectionStart" in element ? element.selectionStart : null;
-}
+const input = page.getByRole("combobox", { name: "Direction" });
+const topLeft = page.getByRole("gridcell", { name: "Top Left" });
+const topCenter = page.getByRole("gridcell", { name: "Top Center" });
+const topRight = page.getByRole("gridcell", { name: "Top Right" });
 
 test("move cursor without moving through items", async () => {
-  await click(q.combobox("Direction"));
-  await type("abc");
-  expect(getSelectionStart(q.combobox("Direction"))).toBe(3);
-  await press.ArrowLeft();
-  expect(getSelectionStart(q.combobox("Direction"))).toBe(2);
-  expect(q.gridcell.all(undefined, { selected: true })).toHaveLength(0);
-  await press.Home();
-  expect(getSelectionStart(q.combobox("Direction"))).toBe(0);
-  expect(q.gridcell.all(undefined, { selected: true })).toHaveLength(0);
+  await input.click();
+  await userEvent.keyboard("abc");
+  await expect.element(input).toHaveProperty("selectionStart", 3);
+  await userEvent.keyboard("{ArrowLeft}");
+  await expect.element(input).toHaveProperty("selectionStart", 2);
+  await expect
+    .element(page.getByRole("gridcell", { selected: true }))
+    .toHaveLength(0);
+  await userEvent.keyboard("{Home}");
+  await expect.element(input).toHaveProperty("selectionStart", 0);
+  await expect
+    .element(page.getByRole("gridcell", { selected: true }))
+    .toHaveLength(0);
 });
 
 test("move through items without moving the cursor", async () => {
-  await click(q.combobox("Direction"));
-  await type("abc");
-  expect(getSelectionStart(q.combobox("Direction"))).toBe(3);
-  await press.ArrowDown();
-  expect(q.gridcell("Top Left")).toHaveFocus();
-  await press.End();
-  expect(q.gridcell("Top Right")).toHaveFocus();
-  await press.ArrowLeft();
-  expect(q.gridcell("Top Center")).toHaveFocus();
-  expect(getSelectionStart(q.combobox("Direction"))).toBe(3);
-  await press.Home();
-  expect(q.gridcell("Top Left")).toHaveFocus();
-  expect(getSelectionStart(q.combobox("Direction"))).toBe(3);
+  await input.click();
+  await userEvent.keyboard("abc");
+  await expect.element(input).toHaveProperty("selectionStart", 3);
+  await userEvent.keyboard("{ArrowDown}");
+  await expectActiveDescendant(topLeft);
+  await userEvent.keyboard("{End}");
+  await expectActiveDescendant(topRight);
+  await userEvent.keyboard("{ArrowLeft}");
+  await expectActiveDescendant(topCenter);
+  await expect.element(input).toHaveProperty("selectionStart", 3);
+  await userEvent.keyboard("{Home}");
+  await expectActiveDescendant(topLeft);
+  await expect.element(input).toHaveProperty("selectionStart", 3);
 });
 
 test("move through items moving the cursor", async () => {
-  await click(q.combobox("Direction"));
-  await type("abc");
-  expect(getSelectionStart(q.combobox("Direction"))).toBe(3);
-  await press.ArrowDown();
-  expect(q.gridcell("Top Left")).toHaveFocus();
-  await press.End();
-  expect(q.gridcell("Top Right")).toHaveFocus();
-  await press.Home();
-  await press.Home();
-  expect(q.gridcell("Top Left")).toHaveFocus();
-  expect(getSelectionStart(q.combobox("Direction"))).toBe(0);
-  await press.End();
-  expect(q.gridcell("Top Right")).toHaveFocus();
-  expect(getSelectionStart(q.combobox("Direction"))).toBe(0);
-  await press.End();
-  expect(q.gridcell("Top Right")).toHaveFocus();
-  expect(getSelectionStart(q.combobox("Direction"))).toBe(3);
-  await press.ArrowLeft();
-  expect(q.gridcell("Top Center")).toHaveFocus();
-  expect(getSelectionStart(q.combobox("Direction"))).toBe(3);
-  await press.ArrowLeft();
-  expect(q.gridcell("Top Left")).toHaveFocus();
-  expect(getSelectionStart(q.combobox("Direction"))).toBe(3);
-  await press.ArrowLeft();
-  expect(q.gridcell("Top Left")).toHaveFocus();
-  expect(getSelectionStart(q.combobox("Direction"))).toBe(2);
+  // On macOS, End scrolls the page before it can move the input caret.
+  addStyle("html { overflow: hidden }");
+  await input.click();
+  await userEvent.keyboard("abc");
+  await expect.element(input).toHaveProperty("selectionStart", 3);
+  await userEvent.keyboard("{ArrowDown}");
+  await expectActiveDescendant(topLeft);
+  await userEvent.keyboard("{End}");
+  await expectActiveDescendant(topRight);
+  await userEvent.keyboard("{Home}");
+  await userEvent.keyboard("{Home}");
+  await expectActiveDescendant(topLeft);
+  await expect.element(input).toHaveProperty("selectionStart", 0);
+  await userEvent.keyboard("{End}");
+  await expectActiveDescendant(topRight);
+  await expect.element(input).toHaveProperty("selectionStart", 0);
+  await userEvent.keyboard("{End}");
+  await expectActiveDescendant(topRight);
+  await expect.element(input).toHaveProperty("selectionStart", 3);
+  await userEvent.keyboard("{ArrowLeft}");
+  await expectActiveDescendant(topCenter);
+  await expect.element(input).toHaveProperty("selectionStart", 3);
+  await userEvent.keyboard("{ArrowLeft}");
+  await expectActiveDescendant(topLeft);
+  await expect.element(input).toHaveProperty("selectionStart", 3);
+  await userEvent.keyboard("{ArrowLeft}");
+  await expectActiveDescendant(topLeft);
+  await expect.element(input).toHaveProperty("selectionStart", 2);
 });
 
 // Reproduces https://github.com/ariakit/ariakit/issues/7305
 test("uses the nested grid role for groups and rows", async () => {
-  await click(q.combobox("Grouped direction"));
-  const grid = q.grid("Grouped directions");
-  const gridQuery = q.within(grid);
-  expect(gridQuery.rowgroup()).toBeInTheDocument();
-  expect(gridQuery.row()).toBeInTheDocument();
-  expect(gridQuery.gridcell.all()).toHaveLength(2);
+  await page.getByRole("combobox", { name: "Grouped direction" }).click();
+  const grid = page.getByRole("grid", { name: "Grouped directions" });
+  await expect.element(grid.getByRole("rowgroup")).toBeInTheDocument();
+  await expect.element(grid.getByRole("row")).toBeInTheDocument();
+  await expect.element(grid.getByRole("gridcell")).toHaveLength(2);
 });
 
 // Reproduces https://github.com/ariakit/ariakit/issues/7305
 test("preserves grid roles with explicit-store hooks", async () => {
-  await click(q.combobox("Hook direction"));
-  const grid = q.grid("Hook directions");
-  const gridQuery = q.within(grid);
-  expect(gridQuery.rowgroup()).toBeInTheDocument();
-  expect(gridQuery.row()).toBeInTheDocument();
-  expect(gridQuery.gridcell.all()).toHaveLength(2);
+  await page.getByRole("combobox", { name: "Hook direction" }).click();
+  const grid = page.getByRole("grid", { name: "Hook directions" });
+  await expect.element(grid.getByRole("rowgroup")).toBeInTheDocument();
+  await expect.element(grid.getByRole("row")).toBeInTheDocument();
+  await expect.element(grid.getByRole("gridcell")).toHaveLength(2);
 });
 
 // Reproduces https://github.com/ariakit/ariakit/issues/7305
 test("preserves grid roles for explicit-store hooks under another popup", async () => {
-  await click(q.combobox("Nested hook direction"));
-  const grid = q.grid("Nested hook directions");
-  const gridQuery = q.within(grid);
-  expect(gridQuery.rowgroup()).toBeInTheDocument();
-  expect(gridQuery.row()).toBeInTheDocument();
-  expect(gridQuery.gridcell.all()).toHaveLength(2);
+  await page.getByRole("combobox", { name: "Nested hook direction" }).click();
+  const grid = page.getByRole("grid", { name: "Nested hook directions" });
+  await expect.element(grid.getByRole("rowgroup")).toBeInTheDocument();
+  await expect.element(grid.getByRole("row")).toBeInTheDocument();
+  await expect.element(grid.getByRole("gridcell")).toHaveLength(2);
 });

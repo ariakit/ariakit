@@ -1,28 +1,44 @@
-import { click, press, q } from "@ariakit/test";
 import { expect, test } from "vitest";
+import { page, userEvent } from "vitest/browser";
 
 test("tells why a card is disabled and skips it with the arrow keys", async () => {
-  const group = q.within(q.radiogroup("Shipping method"));
-  const sameDay = group.radio("Same day $25");
-  expect(sameDay).toBeDisabled();
-  expect(sameDay).toHaveAccessibleDescription("Not available for 94107");
-  await click(group.text("Standard"));
-  expect(group.radio("Standard Free")).toHaveFocus();
-  await press.ArrowDown();
-  expect(group.radio("Express $12")).toBeChecked();
-  await press.ArrowDown();
-  expect(group.radio("Standard Free")).toBeChecked();
-  expect(group.radio("Standard Free")).toHaveFocus();
+  const group = page.getByRole("radiogroup", { name: "Shipping method" });
+  const sameDay = group.getByRole("radio", { name: "Same day $25" });
+  await expect.element(sameDay).toBeDisabled();
+  await expect
+    .element(sameDay)
+    .toHaveAccessibleDescription("Not available for 94107");
+  await group.getByText("Standard").click();
+  await expect
+    .element(group.getByRole("radio", { name: "Standard Free" }))
+    .toHaveFocus();
+  await userEvent.keyboard("{ArrowDown}");
+  await expect
+    .element(group.getByRole("radio", { name: "Express $12" }))
+    .toBeChecked();
+  await userEvent.keyboard("{ArrowDown}");
+  await expect
+    .element(group.getByRole("radio", { name: "Standard Free" }))
+    .toBeChecked();
+  await expect
+    .element(group.getByRole("radio", { name: "Standard Free" }))
+    .toHaveFocus();
 });
 
 test("keeps the Arabic version in its own group", async () => {
-  const english = q.within(q.radiogroup("Shipping method"));
-  const arabic = q.within(q.radiogroup("طريقة الشحن"));
-  expect(arabic.radio("عادي مجاني")).toBeChecked();
-  expect(arabic.radio("في اليوم نفسه 25 $")).toHaveAccessibleDescription(
-    "غير متاح للرمز البريدي 94107",
-  );
-  await click(arabic.text("سريع"));
-  expect(arabic.radio("سريع 12 $")).toBeChecked();
-  expect(english.radio("Standard Free")).toBeChecked();
+  const english = page.getByRole("radiogroup", { name: "Shipping method" });
+  const arabic = page.getByRole("radiogroup", { name: "طريقة الشحن" });
+  await expect
+    .element(arabic.getByRole("radio", { name: "عادي مجاني" }))
+    .toBeChecked();
+  await expect
+    .element(arabic.getByRole("radio", { name: "في اليوم نفسه 25 $" }))
+    .toHaveAccessibleDescription("غير متاح للرمز البريدي 94107");
+  await arabic.getByText("سريع").click();
+  await expect
+    .element(arabic.getByRole("radio", { name: "سريع 12 $" }))
+    .toBeChecked();
+  await expect
+    .element(english.getByRole("radio", { name: "Standard Free" }))
+    .toBeChecked();
 });

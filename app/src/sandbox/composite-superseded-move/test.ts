@@ -1,27 +1,29 @@
-import { click, q } from "@ariakit/test";
 import { expect, test } from "vitest";
+import { page } from "vitest/browser";
 
 /**
  * Asks for a tool that has not loaded yet. The move counts as a request like
  * any other, but nothing can carry it out until the item registers.
  */
 async function askForZoom() {
-  await click(q.button("Focus zoom tool"));
-  expect(q.option.maybe("Zoom")).not.toBeInTheDocument();
+  await page.getByRole("button", { name: "Focus zoom tool" }).click();
+  await expect
+    .element(page.getByRole("option", { name: "Zoom" }))
+    .not.toBeInTheDocument();
 }
 
 function handOffControl() {
-  return q.checkbox("Hand off composite behavior");
+  return page.getByRole("checkbox", { name: "Hand off composite behavior" });
 }
 
 async function handOff() {
-  await click(handOffControl());
-  expect(handOffControl()).toBeChecked();
+  await handOffControl().click();
+  await expect.element(handOffControl()).toBeChecked();
 }
 
 async function takeBack() {
-  await click(handOffControl());
-  expect(handOffControl()).not.toBeChecked();
+  await handOffControl().click();
+  await expect.element(handOffControl()).not.toBeChecked();
 }
 
 // Pins the harness: with no move behind it, the `composite` prop switching off
@@ -31,7 +33,7 @@ test("keeps focus when untouched composite behavior comes back", async () => {
 
   await takeBack();
 
-  expect(handOffControl()).toHaveFocus();
+  await expect.element(handOffControl()).toHaveFocus();
 });
 
 // Pins the other half: with nothing taking the request over, it stays pending
@@ -39,9 +41,11 @@ test("keeps focus when untouched composite behavior comes back", async () => {
 test("focuses a tool that loads after being asked for", async () => {
   await askForZoom();
 
-  await click(q.button("Load zoom tool"));
+  await page.getByRole("button", { name: "Load zoom tool" }).click();
 
-  expect(q.option("Zoom")).toHaveFocus();
+  await expect
+    .element(page.getByRole("option", { name: "Zoom" }))
+    .toHaveFocus();
 });
 
 // Pins the handoff on its own, so the test below cannot pass merely because
@@ -52,9 +56,11 @@ test("focuses a tool that loads after composite behavior comes back", async () =
   await handOff();
   await takeBack();
 
-  await click(q.button("Load zoom tool"));
+  await page.getByRole("button", { name: "Load zoom tool" }).click();
 
-  expect(q.option("Zoom")).toHaveFocus();
+  await expect
+    .element(page.getByRole("option", { name: "Zoom" }))
+    .toHaveFocus();
 });
 
 // The palette taking focus replaces the pending request with its own, which
@@ -63,11 +69,16 @@ test("focuses a tool that loads after composite behavior comes back", async () =
 // https://github.com/ariakit/ariakit/issues/7360
 test("keeps focus when composite behavior comes back after the palette took the request over", async () => {
   await askForZoom();
-  await click(q.listbox("Tools"));
-  expect(q.listbox("Tools")).toHaveFocus();
+  // The center of the palette is the Pen option. Click its padded edge.
+  await page
+    .getByRole("listbox", { name: "Tools" })
+    .click({ position: { x: 8, y: 8 } });
+  await expect
+    .element(page.getByRole("listbox", { name: "Tools" }))
+    .toHaveFocus();
 
   await handOff();
   await takeBack();
 
-  expect(handOffControl()).toHaveFocus();
+  await expect.element(handOffControl()).toHaveFocus();
 });

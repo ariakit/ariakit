@@ -145,6 +145,170 @@ test("preserves an explicit anchor matching a previous fallback", () => {
   stop();
 });
 
+// https://github.com/ariakit/ariakit/issues/8906
+test.each([
+  ["composite", "setCompositeElement"],
+  ["select", "setSelectElement"],
+  ["disclosure", "setDisclosureElement"],
+] as const)(
+  "preserves an explicit anchor matching the current %s fallback",
+  (_, setElement) => {
+    const store = createComboboxStore();
+    const stop = init(store);
+    const element = document.createElement("button");
+    const nextElement = document.createElement("button");
+
+    store[setElement](element);
+    store.setAnchorElement(element);
+    store[setElement](nextElement);
+    expect(store.getState().anchorElement).toBe(element);
+
+    store[setElement](null);
+    expect(store.getState().anchorElement).toBe(element);
+
+    store[setElement](nextElement);
+    store.setAnchorElement(null);
+    expect(store.getState().anchorElement).toBe(nextElement);
+
+    store[setElement](element);
+    expect(store.getState().anchorElement).toBe(element);
+    stop();
+  },
+);
+
+// https://github.com/ariakit/ariakit/issues/8906
+test("preserves an explicit anchor when reinitialized", () => {
+  const store = createComboboxStore();
+  const combobox = document.createElement("input");
+  const nextCombobox = document.createElement("input");
+  const stop = init(store);
+
+  store.setCompositeElement(combobox);
+  store.setAnchorElement(combobox);
+  stop();
+  store.setCompositeElement(nextCombobox);
+
+  const nextStop = init(store);
+  expect(store.getState().anchorElement).toBe(combobox);
+
+  store.setAnchorElement(null);
+  expect(store.getState().anchorElement).toBe(nextCombobox);
+  nextStop();
+});
+
+// https://github.com/ariakit/ariakit/issues/8906
+test.each([
+  ["child", "parent"],
+  ["parent", "child"],
+] as const)(
+  "preserves an explicit anchor set on a linked %s store",
+  (owner, other) => {
+    const parent = createComboboxStore();
+    const child = createComboboxStore({ store: parent });
+    const stores = { parent, child };
+    const stop = init(child);
+    const combobox = document.createElement("input");
+    const nextCombobox = document.createElement("input");
+
+    stores[other].setCompositeElement(combobox);
+    stores[owner].setAnchorElement(combobox);
+    stores[other].setCompositeElement(nextCombobox);
+    expect(parent.getState().anchorElement).toBe(combobox);
+    expect(child.getState().anchorElement).toBe(combobox);
+
+    stores[other].setAnchorElement(null);
+    expect(parent.getState().anchorElement).toBe(nextCombobox);
+    expect(child.getState().anchorElement).toBe(nextCombobox);
+    stop();
+  },
+);
+
+// Refs set elements before the effects that initialize linked stores.
+// https://github.com/ariakit/ariakit/issues/8906
+test.each(["child", "parent"] as const)(
+  "preserves an explicit anchor set on the %s before linked stores initialize",
+  (owner) => {
+    const parent = createComboboxStore();
+    const child = createComboboxStore({ store: parent });
+    const stores = { parent, child };
+    const anchor = document.createElement("div");
+    const combobox = document.createElement("input");
+    const nextCombobox = document.createElement("input");
+
+    child.setCompositeElement(combobox);
+    stores[owner].setAnchorElement(anchor);
+    const stopChild = init(child);
+    const stopParent = init(parent);
+    expect(parent.getState().anchorElement).toBe(anchor);
+    expect(child.getState().anchorElement).toBe(anchor);
+
+    child.setCompositeElement(nextCombobox);
+    expect(parent.getState().anchorElement).toBe(anchor);
+    expect(child.getState().anchorElement).toBe(anchor);
+
+    stores[owner].setAnchorElement(null);
+    expect(parent.getState().anchorElement).toBe(nextCombobox);
+    expect(child.getState().anchorElement).toBe(nextCombobox);
+    stopParent();
+    stopChild();
+  },
+);
+
+// A linked store doesn't receive the parent changes until it initializes.
+// https://github.com/ariakit/ariakit/issues/8906
+test("sets and clears an explicit anchor on an outdated linked store", () => {
+  const parent = createComboboxStore();
+  const stop = init(parent);
+  const combobox = document.createElement("input");
+  const nextCombobox = document.createElement("input");
+
+  parent.setCompositeElement(combobox);
+  const child = createComboboxStore({ store: parent });
+  parent.setCompositeElement(nextCombobox);
+  child.setAnchorElement(combobox);
+  expect(parent.getState().anchorElement).toBe(combobox);
+
+  child.setAnchorElement(null);
+  expect(parent.getState().anchorElement).toBe(nextCombobox);
+
+  parent.setCompositeElement(combobox);
+  const stopChild = init(child);
+  expect(parent.getState().anchorElement).toBe(combobox);
+  expect(child.getState().anchorElement).toBe(combobox);
+  stopChild();
+  stop();
+});
+
+// https://github.com/ariakit/ariakit/issues/8906
+test.each(["setAnchorElement", "setState"] as const)(
+  "follows the composite fallback after %s clears an explicit anchor",
+  (method) => {
+    const parent = createComboboxStore();
+    const store = createComboboxStore({ store: parent });
+    const stop = init(store);
+    const disclosure = document.createElement("button");
+    const combobox = document.createElement("input");
+    const nextCombobox = document.createElement("input");
+    const anchor = document.createElement("div");
+
+    store.setDisclosureElement(disclosure);
+    store.setCompositeElement(combobox);
+    store.setAnchorElement(anchor);
+    if (method === "setState") {
+      store.setState("anchorElement", null);
+    } else {
+      store.setAnchorElement(null);
+    }
+    expect(parent.getState().anchorElement).toBe(combobox);
+    expect(store.getState().anchorElement).toBe(combobox);
+
+    store.setCompositeElement(nextCombobox);
+    expect(parent.getState().anchorElement).toBe(nextCombobox);
+    expect(store.getState().anchorElement).toBe(nextCombobox);
+    stop();
+  },
+);
+
 test("updates the combobox fallback when reinitialized", () => {
   const store = createComboboxStore();
   const firstCombobox = document.createElement("input");

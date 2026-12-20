@@ -1,7 +1,9 @@
-import { click, press, q, type } from "@ariakit/test";
 import { beforeEach, expect, test, vi } from "vitest";
+import { page, userEvent } from "vitest/browser";
 
-const spyOnLog = () => vi.spyOn(console, "log").mockImplementation(() => {});
+function spyOnLog() {
+  return vi.spyOn(console, "log").mockImplementation(() => {});
+}
 
 let log = spyOnLog();
 
@@ -11,11 +13,20 @@ beforeEach(() => {
 });
 
 function getVisualState() {
-  const checkboxes = q.menuitemcheckbox.all.hidden();
-  const radios = q.menuitemradio.all.hidden();
+  const checkboxes = page
+    .getByRole("menuitemcheckbox", { includeHidden: true })
+    .elements();
+  const radios = page
+    .getByRole("menuitemradio", { includeHidden: true })
+    .elements();
   return [...checkboxes, ...radios].reduce<Record<string, string | string[]>>(
-    (acc, element: HTMLElement | HTMLInputElement) => {
-      if (!("name" in element)) return acc;
+    (acc, element) => {
+      // Non-native checkboxes and radios expose these properties on their
+      // elements, just like their native equivalents.
+      if (!("name" in element) || typeof element.name !== "string") return acc;
+      if (!("value" in element) || typeof element.value !== "string")
+        return acc;
+      if (!("checked" in element)) return acc;
       if (element.getAttribute("role") === "menuitemradio") {
         acc[element.name] = element.checked
           ? element.value
@@ -55,25 +66,49 @@ test("default values", async () => {
 });
 
 test("interact with checkboxControlled items", async () => {
-  await click(q.button("Menu"));
-  await click(q.menuitemcheckbox("Apple (checkboxControlled)"));
-  await click(q.menuitemcheckbox("Banana (checkboxControlled)"));
-  await click(q.menuitemcheckbox.hidden("Grape (checkboxControlled)"));
-  await click(q.menuitemcheckbox("Orange (checkboxControlled)"));
+  await page.getByRole("button", { name: "Menu" }).click();
+  await page
+    .getByRole("menuitemcheckbox", { name: "Apple (checkboxControlled)" })
+    .click();
+  await page
+    .getByRole("menuitemcheckbox", { name: "Banana (checkboxControlled)" })
+    .click();
+  await page
+    .getByRole("menuitemcheckbox", {
+      name: "Grape (checkboxControlled)",
+      includeHidden: true,
+    })
+    .click({ force: true });
+  await page
+    .getByRole("menuitemcheckbox", { name: "Orange (checkboxControlled)" })
+    .click();
   expect(getVisualState().checkboxControlled).toEqual(["Orange"]);
   expect(log.mock.lastCall?.at(0).checkboxControlled).toEqual(["Orange"]);
   log.mockClear();
-  await click(q.menuitemcheckbox("Orange (checkboxControlled)"));
+  await page
+    .getByRole("menuitemcheckbox", { name: "Orange (checkboxControlled)" })
+    .click();
   expect(getVisualState().checkboxControlled).toEqual([]);
   expect(log.mock.lastCall?.at(0).checkboxControlled).toEqual([]);
 });
 
 test("interact with checkboxUncontrolled items", async () => {
-  await click(q.button("Menu"));
-  await click(q.menuitemcheckbox("Apple (checkboxUncontrolled)"));
-  await click(q.menuitemcheckbox("Banana (checkboxUncontrolled)"));
-  await click(q.menuitemcheckbox.hidden("Grape (checkboxUncontrolled)"));
-  await click(q.menuitemcheckbox("Orange (checkboxUncontrolled)"));
+  await page.getByRole("button", { name: "Menu" }).click();
+  await page
+    .getByRole("menuitemcheckbox", { name: "Apple (checkboxUncontrolled)" })
+    .click();
+  await page
+    .getByRole("menuitemcheckbox", { name: "Banana (checkboxUncontrolled)" })
+    .click();
+  await page
+    .getByRole("menuitemcheckbox", {
+      name: "Grape (checkboxUncontrolled)",
+      includeHidden: true,
+    })
+    .click({ force: true });
+  await page
+    .getByRole("menuitemcheckbox", { name: "Orange (checkboxUncontrolled)" })
+    .click();
   expect(getVisualState().checkboxUncontrolled).toEqual([
     "Apple",
     "Grape",
@@ -85,124 +120,226 @@ test("interact with checkboxUncontrolled items", async () => {
     "Orange",
   ]);
   log.mockClear();
-  await click(q.menuitemcheckbox("Orange (checkboxUncontrolled)"));
-  await click(q.menuitemcheckbox("Apple (checkboxUncontrolled)"));
+  await page
+    .getByRole("menuitemcheckbox", { name: "Orange (checkboxUncontrolled)" })
+    .click();
+  await page
+    .getByRole("menuitemcheckbox", { name: "Apple (checkboxUncontrolled)" })
+    .click();
   expect(getVisualState().checkboxUncontrolled).toEqual(["Grape"]);
   expect(log.mock.lastCall?.at(0).checkboxUncontrolled).toEqual(["Grape"]);
 });
 
 test("interact with checkboxParent items", async () => {
-  await click(q.button("Menu"));
-  await click(q.menuitemcheckbox("Apple (checkboxParent)"));
-  await click(q.menuitemcheckbox("Banana (checkboxParent)"));
-  await click(q.menuitemcheckbox.hidden("Grape (checkboxParent)"));
-  await click(q.menuitemcheckbox("Orange (checkboxParent)"));
+  await page.getByRole("button", { name: "Menu" }).click();
+  await page
+    .getByRole("menuitemcheckbox", { name: "Apple (checkboxParent)" })
+    .click();
+  await page
+    .getByRole("menuitemcheckbox", { name: "Banana (checkboxParent)" })
+    .click();
+  await page
+    .getByRole("menuitemcheckbox", {
+      name: "Grape (checkboxParent)",
+      includeHidden: true,
+    })
+    .click({ force: true });
+  await page
+    .getByRole("menuitemcheckbox", { name: "Orange (checkboxParent)" })
+    .click();
   expect(getVisualState().checkboxParent).toEqual(["Banana"]);
   expect(log.mock.lastCall?.at(0).checkboxParent).toEqual(["Banana"]);
   log.mockClear();
-  await click(q.menuitemcheckbox("Banana (checkboxParent)"));
+  await page
+    .getByRole("menuitemcheckbox", { name: "Banana (checkboxParent)" })
+    .click();
   expect(getVisualState().checkboxParent).toEqual([]);
   expect(log.mock.lastCall?.at(0).checkboxParent).toEqual([]);
 });
 
 test("interact with radioControlled items", async () => {
-  await click(q.button("Menu"));
+  await page.getByRole("button", { name: "Menu" }).click();
   log.mockClear();
-  await click(q.menuitemradio("Apple (radioControlled)"));
+  await page
+    .getByRole("menuitemradio", { name: "Apple (radioControlled)" })
+    .click();
   expect(getVisualState().radioControlled).toBe("Banana");
   expect(log.mock.calls).toHaveLength(0);
   log.mockClear();
-  await click(q.menuitemradio("Banana (radioControlled)"));
+  await page
+    .getByRole("menuitemradio", { name: "Banana (radioControlled)" })
+    .click();
   expect(getVisualState().radioControlled).toBe("Banana");
   expect(log.mock.calls).toHaveLength(0);
   log.mockClear();
-  await click(q.menuitemradio.hidden("Grape (radioControlled)"));
+  await page
+    .getByRole("menuitemradio", {
+      name: "Grape (radioControlled)",
+      includeHidden: true,
+    })
+    .click({ force: true });
   expect(getVisualState().radioControlled).toBe("Banana");
   expect(log.mock.calls).toHaveLength(0);
   log.mockClear();
-  await click(q.menuitemradio("Orange (radioControlled)"));
+  await page
+    .getByRole("menuitemradio", { name: "Orange (radioControlled)" })
+    .click();
   expect(getVisualState().radioControlled).toBe("Orange");
   expect(log.mock.lastCall?.at(0).radioControlled).toBe("Orange");
   log.mockClear();
-  await click(q.menuitemradio("Banana (radioControlled)"));
+  await page
+    .getByRole("menuitemradio", { name: "Banana (radioControlled)" })
+    .click();
   expect(getVisualState().radioControlled).toBe("Banana");
   expect(log.mock.lastCall?.at(0).radioControlled).toBe("Banana");
 });
 
 test("interact with radioUncontrolled items", async () => {
-  await click(q.button("Menu"));
+  await page.getByRole("button", { name: "Menu" }).click();
   log.mockClear();
-  await click(q.menuitemradio("Apple (radioUncontrolled)"));
+  await page
+    .getByRole("menuitemradio", { name: "Apple (radioUncontrolled)" })
+    .click();
   expect(getVisualState().radioUncontrolled).toBe("Apple");
   expect(log.mock.lastCall?.at(0).radioUncontrolled).toBe("Apple");
   log.mockClear();
-  await click(q.menuitemradio("Banana (radioUncontrolled)"));
+  await page
+    .getByRole("menuitemradio", { name: "Banana (radioUncontrolled)" })
+    .click();
   expect(getVisualState().radioUncontrolled).toBe("Banana");
   expect(log.mock.lastCall?.at(0).radioUncontrolled).toBe("Banana");
   log.mockClear();
-  await click(q.menuitemradio.hidden("Grape (radioUncontrolled)"));
+  await page
+    .getByRole("menuitemradio", {
+      name: "Grape (radioUncontrolled)",
+      includeHidden: true,
+    })
+    .click({ force: true });
   expect(getVisualState().radioUncontrolled).toBe("Banana");
   expect(log.mock.calls).toHaveLength(0);
   log.mockClear();
-  await click(q.menuitemradio("Orange (radioUncontrolled)"));
+  await page
+    .getByRole("menuitemradio", { name: "Orange (radioUncontrolled)" })
+    .click();
   expect(getVisualState().radioUncontrolled).toBe("Orange");
   expect(log.mock.lastCall?.at(0).radioUncontrolled).toBe("Orange");
 });
 
 test("interact with radioParent items", async () => {
-  await click(q.button("Menu"));
+  await page.getByRole("button", { name: "Menu" }).click();
   log.mockClear();
-  await click(q.menuitemradio("Apple (radioParent)"));
+  await page
+    .getByRole("menuitemradio", { name: "Apple (radioParent)" })
+    .click();
   expect(getVisualState().radioParent).toBe("Orange");
   expect(log.mock.calls).toHaveLength(0);
   log.mockClear();
-  await click(q.menuitemradio("Orange (radioParent)"));
+  await page
+    .getByRole("menuitemradio", { name: "Orange (radioParent)" })
+    .click();
   expect(getVisualState().radioParent).toBe("Orange");
   expect(log.mock.calls).toHaveLength(0);
   log.mockClear();
-  await click(q.menuitemradio.hidden("Grape (radioParent)"));
+  await page
+    .getByRole("menuitemradio", {
+      name: "Grape (radioParent)",
+      includeHidden: true,
+    })
+    .click({ force: true });
   expect(getVisualState().radioParent).toBe("Orange");
   expect(log.mock.calls).toHaveLength(0);
   log.mockClear();
-  await click(q.menuitemradio("Banana (radioParent)"));
+  await page
+    .getByRole("menuitemradio", { name: "Banana (radioParent)" })
+    .click();
   expect(getVisualState().radioParent).toBe("Banana");
   expect(log.mock.lastCall?.at(0).radioParent).toBe("Banana");
 });
 
 test("navigate with keyboard ignoring disabled items", async () => {
-  await press.Tab();
-  await press.Enter();
-  expect(q.menuitemcheckbox("Apple (checkboxControlled)")).toHaveFocus();
-  await press.ArrowDown();
-  expect(q.menuitemcheckbox("Banana (checkboxControlled)")).toHaveFocus();
-  await press.ArrowDown();
-  expect(q.menuitemcheckbox("Orange (checkboxControlled)")).toHaveFocus();
-  await press.ArrowDown();
-  expect(q.menuitemcheckbox("Apple (checkboxUncontrolled)")).toHaveFocus();
-  await press.ArrowDown();
-  expect(q.menuitemcheckbox("Banana (checkboxUncontrolled)")).toHaveFocus();
-  await press.ArrowDown();
-  expect(q.menuitemcheckbox("Orange (checkboxUncontrolled)")).toHaveFocus();
-  await type("bbbb");
-  expect(q.menuitemradio("Banana (radioControlled)")).toHaveFocus();
-  await press.ArrowDown();
-  expect(q.menuitemradio("Orange (radioControlled)")).toHaveFocus();
+  await userEvent.tab();
+  await userEvent.keyboard("{Enter}");
+  await expect
+    .element(
+      page.getByRole("menuitemcheckbox", {
+        name: "Apple (checkboxControlled)",
+      }),
+    )
+    .toHaveFocus();
+  await userEvent.keyboard("{ArrowDown}");
+  await expect
+    .element(
+      page.getByRole("menuitemcheckbox", {
+        name: "Banana (checkboxControlled)",
+      }),
+    )
+    .toHaveFocus();
+  await userEvent.keyboard("{ArrowDown}");
+  await expect
+    .element(
+      page.getByRole("menuitemcheckbox", {
+        name: "Orange (checkboxControlled)",
+      }),
+    )
+    .toHaveFocus();
+  await userEvent.keyboard("{ArrowDown}");
+  await expect
+    .element(
+      page.getByRole("menuitemcheckbox", {
+        name: "Apple (checkboxUncontrolled)",
+      }),
+    )
+    .toHaveFocus();
+  await userEvent.keyboard("{ArrowDown}");
+  await expect
+    .element(
+      page.getByRole("menuitemcheckbox", {
+        name: "Banana (checkboxUncontrolled)",
+      }),
+    )
+    .toHaveFocus();
+  await userEvent.keyboard("{ArrowDown}");
+  await expect
+    .element(
+      page.getByRole("menuitemcheckbox", {
+        name: "Orange (checkboxUncontrolled)",
+      }),
+    )
+    .toHaveFocus();
+  await userEvent.keyboard("bbbb");
+  await expect
+    .element(
+      page.getByRole("menuitemradio", { name: "Banana (radioControlled)" }),
+    )
+    .toHaveFocus();
+  await userEvent.keyboard("{ArrowDown}");
+  await expect
+    .element(
+      page.getByRole("menuitemradio", { name: "Orange (radioControlled)" }),
+    )
+    .toHaveFocus();
 });
 
 test("reset radioControlled externally", async () => {
-  await click(q.button("Menu"));
-  const orange = q.menuitemradio("Orange (radioControlled)");
-  expect(orange).toHaveAttribute("aria-checked", "false");
-  expect(orange.querySelector("svg")).toBeNull();
-  await click(orange);
-  expect(orange).toHaveAttribute("aria-checked", "true");
-  expect(orange.querySelector("svg")).not.toBeNull();
-  await click(q.button("Reset radioControlled"));
+  const menuButton = page.getByRole("button", { name: "Menu" });
+
+  await menuButton.click();
+  const orange = page.getByRole("menuitemradio", {
+    name: "Orange (radioControlled)",
+  });
+  await expect.element(orange).toHaveAttribute("aria-checked", "false");
+  expect(orange.element().querySelector("svg")).toBeNull();
+  await orange.click();
+  await expect.element(orange).toHaveAttribute("aria-checked", "true");
+  expect(orange.element().querySelector("svg")).not.toBeNull();
+  await page.getByRole("button", { name: "Reset radioControlled" }).click();
   expect(
     document.querySelector("[data-radio-controlled-value]")?.textContent,
   ).toBe("");
-  await click(q.button("Menu"));
-  const resetOrange = q.menuitemradio("Orange (radioControlled)");
-  expect(resetOrange).toHaveAttribute("aria-checked", "false");
-  expect(resetOrange.querySelector("svg")).toBeNull();
+  await menuButton.click();
+  const resetOrange = page.getByRole("menuitemradio", {
+    name: "Orange (radioControlled)",
+  });
+  await expect.element(resetOrange).toHaveAttribute("aria-checked", "false");
+  expect(resetOrange.element().querySelector("svg")).toBeNull();
 });

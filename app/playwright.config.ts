@@ -32,15 +32,12 @@ function requiredEnv(name: string) {
   return value;
 }
 
-// Each Visual Capture job in app.yml captures one project, or one Playwright
-// shard of it, so the Visonaut shard key names the job and not the project.
-const visualShard =
+// Each Visual Capture job in app.yml submits one project as a Visonaut shard.
+const visualProject =
   CI && process.env.VISUAL_TEST === "true"
-    ? requiredEnv("VISUAL_SHARD")
+    ? requiredEnv("VISUAL_PROJECT")
     : undefined;
-const visualProjects = visualShard ? [requiredEnv("VISUAL_PROJECT")] : [];
-const visualPlaywrightShard = process.env.VISUAL_PLAYWRIGHT_SHARD;
-const captureDirectory = visualShard
+const captureDirectory = visualProject
   ? path.join(requiredEnv("RUNNER_TEMP"), "visonaut")
   : undefined;
 const captureEnvironment = captureDirectory
@@ -75,7 +72,7 @@ export default defineConfig({
   workers: HEADED || PERF ? 1 : CI ? "100%" : "80%",
   forbidOnly: CI,
   reportSlowTests: null,
-  reporter: visualShard
+  reporter: visualProject
     ? [
         ["github"],
         // Without a TTY, list prints one line with the duration per test result.
@@ -92,23 +89,20 @@ export default defineConfig({
               testedSha: requiredEnv("GITHUB_SHA"),
             },
             shard: {
-              key: visualShard,
+              key: visualProject,
               jobId: "1",
               sourceAttempt: Number(requiredEnv("GITHUB_RUN_ATTEMPT")),
             },
             discovery: {
               repositoryRoot: path.resolve(process.cwd(), ".."),
-              expectedProjects: visualProjects,
+              expectedProjects: [visualProject],
               expectedInvocation: [
                 "--project",
-                ...visualProjects,
+                visualProject,
                 "--grep",
                 "@visual",
                 "--output",
                 "test-results/test-visual",
-                ...(visualPlaywrightShard
-                  ? [`--shard=${visualPlaywrightShard}`]
-                  : []),
               ],
             },
           },
@@ -226,7 +220,5 @@ export default defineConfig({
           testMatch: testMatchersFor("android", "mobile"),
           use: devices["Pixel 5"],
         },
-      ].filter(
-        (project) => !visualShard || visualProjects.includes(project.name),
-      ),
+      ].filter((project) => !visualProject || project.name === visualProject),
 });

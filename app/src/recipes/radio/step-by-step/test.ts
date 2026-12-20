@@ -1,39 +1,57 @@
-import { click, q } from "@ariakit/test";
 import { expect, test } from "vitest";
+import { page } from "vitest/browser";
 
 test("moves focus into the next question and back to the answer", async () => {
-  expect(q.button("Next")).toBeDisabled();
-  await click(q.text("React"));
-  expect(q.radio("React Recommended")).toBeChecked();
-  await click(q.button("Next"));
-  const server = q.radio("On the server Recommended");
-  expect(server).toHaveFocus();
-  expect(server).not.toBeChecked();
-  await click(q.button("Back"));
-  expect(q.radio("React Recommended")).toHaveFocus();
-  expect(q.radio("React Recommended")).toBeChecked();
+  await expect
+    .element(page.getByRole("button", { name: "Next" }))
+    .toBeDisabled();
+  await page.getByText("React").click();
+  await expect
+    .element(page.getByRole("radio", { name: "React Recommended" }))
+    .toBeChecked();
+  await page.getByRole("button", { name: "Next" }).click();
+  const server = page.getByRole("radio", { name: "On the server Recommended" });
+  await expect.element(server).toHaveFocus();
+  await expect.element(server).not.toBeChecked();
+  await page.getByRole("button", { name: "Back" }).click();
+  await expect
+    .element(page.getByRole("radio", { name: "React Recommended" }))
+    .toHaveFocus();
+  await expect
+    .element(page.getByRole("radio", { name: "React Recommended" }))
+    .toBeChecked();
 });
 
 test("clears the answer to the current question", async () => {
-  await click(q.text("Solid"));
-  expect(q.radio("Solid")).toBeChecked();
-  const clear = q.button("Clear");
-  await click(clear);
-  expect(q.radio("Solid")).not.toBeChecked();
-  expect(q.button("Next")).toBeDisabled();
-  expect(clear).toHaveAttribute("aria-disabled", "true");
-  expect(clear).toHaveFocus();
+  await page.getByText("Solid").click();
+  await expect
+    .element(page.getByRole("radio", { name: "Solid" }))
+    .toBeChecked();
+  const clear = page.getByRole("button", { name: "Clear" });
+  await clear.click();
+  await expect
+    .element(page.getByRole("radio", { name: "Solid" }))
+    .not.toBeChecked();
+  await expect
+    .element(page.getByRole("button", { name: "Next" }))
+    .toBeDisabled();
+  await expect.element(clear).toHaveAttribute("aria-disabled", "true");
+  await expect.element(clear).toHaveFocus();
 });
 
 test("sends the answers as a reply and changes them", async () => {
-  await click(q.text("React"));
-  await click(q.button("Next"));
-  await click(q.text("At build time"));
-  await click(q.button("Send answers"));
-  expect(q.text("React, At build time")).toBeVisible();
-  const change = q.button("Change answers");
-  expect(change).toHaveFocus();
-  await click(change);
-  expect(q.radio("React Recommended")).toHaveFocus();
-  expect(q.radio("React Recommended")).toBeChecked();
+  await page.getByText("React").click();
+  await page.getByRole("button", { name: "Next" }).click();
+  await page.getByText("At build time").click();
+  await page.getByRole("button", { name: "Send answers" }).click();
+  await expect.element(page.getByText("React, At build time")).toBeVisible();
+  const change = page.getByRole("button", { name: "Change answers" });
+  await expect.element(change).toHaveFocus();
+  await change.click();
+  await expect
+    .element(page.getByRole("radio", { name: "React Recommended" }))
+    .toHaveFocus();
+  await expect
+    .element(page.getByRole("radio", { name: "React Recommended" }))
+    .toBeChecked();
 });

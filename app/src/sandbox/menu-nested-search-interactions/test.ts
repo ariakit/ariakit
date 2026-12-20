@@ -1,122 +1,192 @@
-import { click, hover, press, q, type } from "@ariakit/test";
 import { expect, test } from "vitest";
+import { page, userEvent } from "vitest/browser";
+import { expectActiveDescendant } from "#app/test-utils/browser.ts";
 
 test("open/hide menu", async () => {
-  await click(q.button("Actions"));
-  expect(q.dialog("Actions")).toBeVisible();
-  expect(q.combobox("Search actions...")).toHaveFocus();
-  await click(q.button("Actions"));
-  expect(q.dialog.maybe("Actions")).not.toBeInTheDocument();
-  expect(q.button("Actions")).toHaveFocus();
+  const button = page.getByRole("button", { name: "Actions" });
+  const dialog = page.getByRole("dialog", { name: "Actions" });
+
+  await button.click();
+  await expect.element(dialog).toBeVisible();
+  await expect
+    .element(page.getByRole("combobox", { name: "Search actions..." }))
+    .toHaveFocus();
+  await button.click();
+  await expect.element(dialog).not.toBeInTheDocument();
+  await expect.element(button).toHaveFocus();
 });
 
 test("open/hide menu with keyboard", async () => {
-  await press.Tab();
-  await press.Enter();
-  expect(q.dialog("Actions")).toBeVisible();
-  expect(q.combobox("Search actions...")).toHaveFocus();
-  expect(q.option("Ask AI")).toHaveFocus();
-  await press.Escape();
-  expect(q.dialog.maybe("Actions")).not.toBeInTheDocument();
-  expect(q.button("Actions")).toHaveFocus();
+  const dialog = page.getByRole("dialog", { name: "Actions" });
+
+  await userEvent.tab();
+  await userEvent.keyboard("{Enter}");
+  await expect.element(dialog).toBeVisible();
+  await expect
+    .element(page.getByRole("combobox", { name: "Search actions..." }))
+    .toHaveFocus();
+  await expectActiveDescendant(page.getByRole("option", { name: "Ask AI" }));
+  await userEvent.keyboard("{Escape}");
+  await expect.element(dialog).not.toBeInTheDocument();
+  await expect
+    .element(page.getByRole("button", { name: "Actions" }))
+    .toHaveFocus();
 });
 
 test("filter actions", async () => {
-  await click(q.button("Actions"));
-  await type("de");
-  expect(q.option("Default checked")).toHaveFocus();
-  expect(q.option("Default checked")).toHaveAttribute(
-    "data-active-item",
-    "true",
+  const defaultCheckedOption = page.getByRole("option", {
+    name: "Default checked",
+  });
+  const deleteOption = page.getByRole("option", { name: "Delete" });
+
+  await page.getByRole("button", { name: "Actions" }).click();
+  await userEvent.keyboard("de");
+  await expectActiveDescendant(defaultCheckedOption);
+  await expect
+    .element(defaultCheckedOption)
+    .toHaveAttribute("data-active-item", "true");
+  await userEvent.keyboard("{ArrowDown}");
+  await expectActiveDescendant(
+    page.getByRole("option", { name: "Default background checked" }),
   );
-  await press.ArrowDown();
-  expect(q.option("Default background checked")).toHaveFocus();
-  await press.ArrowDown();
-  expect(q.option("Delete")).toHaveFocus();
-  expect(q.option("Delete")).toHaveAttribute("data-active-item", "true");
-  await press.ArrowDown();
-  expect(q.option("Code not checked")).toHaveFocus();
+  await userEvent.keyboard("{ArrowDown}");
+  await expectActiveDescendant(deleteOption);
+  await expect
+    .element(deleteOption)
+    .toHaveAttribute("data-active-item", "true");
+  await userEvent.keyboard("{ArrowDown}");
+  await expectActiveDescendant(
+    page.getByRole("option", { name: "Code not checked" }),
+  );
 });
 
 test("reset filter on hide", async () => {
-  await click(q.button("Actions"));
-  await type("a");
-  expect(q.combobox("Search actions...")).toHaveValue("a");
-  await click(document.body);
-  expect(q.dialog.maybe("Actions")).not.toBeInTheDocument();
-  expect(q.button("Actions")).not.toHaveFocus();
-  await click(q.button("Actions"));
-  expect(q.combobox("Search actions...")).toHaveValue("");
+  const button = page.getByRole("button", { name: "Actions" });
+  const combobox = page.getByRole("combobox", { name: "Search actions..." });
+
+  await button.click();
+  await userEvent.keyboard("a");
+  await expect.element(combobox).toHaveValue("a");
+  await userEvent.pointer({ coords: { x: 8, y: 8 }, keys: "[MouseLeft]" });
+  await expect
+    .element(page.getByRole("dialog", { name: "Actions" }))
+    .not.toBeInTheDocument();
+  await expect.element(button).not.toHaveFocus();
+  await button.click();
+  await expect.element(combobox).toHaveValue("");
 });
 
 test("open/hide with search submenu", async () => {
-  await click(q.button("Actions"));
-  const option = q.option("Turn into page in");
-  await hover(option);
-  expect(option).toHaveFocus();
-  expect(option).toHaveAttribute("aria-expanded", "false");
-  expect(q.dialog.maybe("Turn into page in")).not.toBeInTheDocument();
-  expect(await q.dialog.wait("Turn into page in")).toBeVisible();
+  const button = page.getByRole("button", { name: "Actions" });
+  const turnIntoPageInDialog = page.getByRole("dialog", {
+    name: "Turn into page in",
+  });
+  const searchActionsCombobox = page.getByRole("combobox", {
+    name: "Search actions...",
+  });
+  const privatePagesOption = page.getByRole("option", {
+    name: "Private pages",
+  });
+
+  await button.click();
+  const option = page.getByRole("option", { name: "Turn into page in" });
+  await option.hover();
+  await expectActiveDescendant(option);
+  await expect.element(option).toHaveAttribute("aria-expanded", "false");
+  await expect.element(turnIntoPageInDialog).not.toBeInTheDocument();
+  await expect.element(turnIntoPageInDialog).toBeVisible();
   // Testing blurOnHoverEnd={false}
-  await hover(document.body);
-  expect(option).toHaveFocus();
-  expect(option).toHaveAttribute("aria-expanded", "true");
-  expect(q.combobox("Search actions...")).toHaveFocus();
-  expect(q.dialog("Turn into page in")).toBeVisible();
-  await press.ArrowRight();
-  expect(q.combobox("Search pages to add in...")).toHaveFocus();
-  expect(q.option("Private pages")).toHaveFocus();
-  await press.ArrowLeft();
-  expect(q.dialog.maybe("Turn into page in")).not.toBeInTheDocument();
-  expect(option).toHaveFocus();
-  expect(option).toHaveAttribute("aria-expanded", "false");
-  expect(q.combobox("Search actions...")).toHaveFocus();
-  await press.ArrowRight();
-  expect(q.combobox("Search pages to add in...")).toHaveFocus();
-  expect(q.option("Private pages")).toHaveFocus();
-  await press.ArrowUp();
-  await hover(q.option("Yearly Goals"));
-  await press.ArrowDown();
-  await hover(q.option("Private pages"));
-  await press.Escape();
-  expect(q.button("Actions")).toHaveFocus();
-  expect(q.dialog.maybe("Actions")).not.toBeInTheDocument();
-  expect(q.dialog.maybe("Turn into page in")).not.toBeInTheDocument();
+  await userEvent.pointer({ coords: { x: 8, y: 8 } });
+  await expectActiveDescendant(option);
+  await expect.element(option).toHaveAttribute("aria-expanded", "true");
+  await expect.element(searchActionsCombobox).toHaveFocus();
+  await expect.element(turnIntoPageInDialog).toBeVisible();
+  await userEvent.keyboard("{ArrowRight}");
+  await expect
+    .element(page.getByRole("combobox", { name: "Search pages to add in..." }))
+    .toHaveFocus();
+  await expectActiveDescendant(privatePagesOption);
+  await userEvent.keyboard("{ArrowLeft}");
+  await expect.element(turnIntoPageInDialog).not.toBeInTheDocument();
+  await expectActiveDescendant(option);
+  await expect.element(option).toHaveAttribute("aria-expanded", "false");
+  await expect.element(searchActionsCombobox).toHaveFocus();
+  await userEvent.keyboard("{ArrowRight}");
+  await expect
+    .element(page.getByRole("combobox", { name: "Search pages to add in..." }))
+    .toHaveFocus();
+  await expectActiveDescendant(privatePagesOption);
+  await userEvent.keyboard("{ArrowUp}");
+  await page.getByRole("option", { name: "Yearly Goals" }).hover();
+  await userEvent.keyboard("{ArrowDown}");
+  await privatePagesOption.hover();
+  await userEvent.keyboard("{Escape}");
+  await expect.element(button).toHaveFocus();
+  await expect
+    .element(page.getByRole("dialog", { name: "Actions" }))
+    .not.toBeInTheDocument();
+  await expect.element(turnIntoPageInDialog).not.toBeInTheDocument();
 });
 
 test("tab in/out search menu", async () => {
-  await click(q.button("Actions"));
-  await click(q.option("Turn into page in"));
-  await press.Tab();
-  expect(q.combobox("Search pages to add in...")).toHaveFocus();
-  expect(q.option("Private pages")).not.toHaveFocus();
-  await press.ShiftTab();
-  expect(q.option("Turn into page in")).toHaveFocus();
-  expect(q.combobox("Search actions...")).toHaveFocus();
-  expect(q.dialog("Turn into page in")).toBeVisible();
-  await press.Tab();
-  expect(q.combobox("Search pages to add in...")).toHaveFocus();
-  expect(q.option("Private pages")).not.toHaveFocus();
+  const turnIntoPageInOption = page.getByRole("option", {
+    name: "Turn into page in",
+  });
+  const privatePagesOption = page.getByRole("option", {
+    name: "Private pages",
+  });
+
+  await page.getByRole("button", { name: "Actions" }).click();
+  await turnIntoPageInOption.click();
+  await userEvent.tab();
+  await expect
+    .element(page.getByRole("combobox", { name: "Search pages to add in..." }))
+    .toHaveFocus();
+  expect(
+    document.activeElement?.getAttribute("aria-activedescendant"),
+  ).not.toBe(privatePagesOption.element().id);
+  await userEvent.tab({ shift: true });
+  await expectActiveDescendant(turnIntoPageInOption);
+  await expect
+    .element(page.getByRole("combobox", { name: "Search actions..." }))
+    .toHaveFocus();
+  await expect
+    .element(page.getByRole("dialog", { name: "Turn into page in" }))
+    .toBeVisible();
+  await userEvent.tab();
+  await expect
+    .element(page.getByRole("combobox", { name: "Search pages to add in..." }))
+    .toHaveFocus();
+  expect(
+    document.activeElement?.getAttribute("aria-activedescendant"),
+  ).not.toBe(privatePagesOption.element().id);
 });
 
 test("set block type", async () => {
-  await press.Tab();
-  await press.Enter();
-  await press.ArrowDown();
-  await press.ArrowDown();
-  await press.ArrowDown();
-  await press.Enter();
-  expect(q.menuitemradio("Text")).toHaveFocus();
-  expect(q.menuitemradio("Text")).toHaveAttribute("aria-checked", "true");
-  await type("cc");
-  await press.Enter();
-  expect(q.dialog.maybe("Actions")).not.toBeInTheDocument();
-  expect(q.text("Callout")).toBeInTheDocument();
-  await press.Enter();
-  await type("Turn into");
-  expect(q.option("Text not checked")).toHaveFocus();
-  expect(q.option("Callout checked")).toBeInTheDocument();
-  await press.Enter();
-  expect(q.dialog.maybe("Actions")).not.toBeInTheDocument();
-  expect(q.text("Text")).toBeInTheDocument();
+  const radio = page.getByRole("menuitemradio", { name: "Text" });
+  const dialog = page.getByRole("dialog", { name: "Actions" });
+
+  await userEvent.tab();
+  await userEvent.keyboard("{Enter}");
+  await userEvent.keyboard("{ArrowDown}");
+  await userEvent.keyboard("{ArrowDown}");
+  await userEvent.keyboard("{ArrowDown}");
+  await userEvent.keyboard("{Enter}");
+  await expect.element(radio).toHaveFocus();
+  await expect.element(radio).toHaveAttribute("aria-checked", "true");
+  await userEvent.keyboard("cc");
+  await userEvent.keyboard("{Enter}");
+  await expect.element(dialog).not.toBeInTheDocument();
+  await expect.element(page.getByText("Callout")).toBeInTheDocument();
+  await userEvent.keyboard("{Enter}");
+  await userEvent.keyboard("Turn into");
+  await expectActiveDescendant(
+    page.getByRole("option", { name: "Text not checked" }),
+  );
+  await expect
+    .element(page.getByRole("option", { name: "Callout checked" }))
+    .toBeInTheDocument();
+  await userEvent.keyboard("{Enter}");
+  await expect.element(dialog).not.toBeInTheDocument();
+  await expect.element(page.getByText("Text")).toBeInTheDocument();
 });

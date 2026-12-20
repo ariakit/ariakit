@@ -1,5 +1,5 @@
-import { q } from "@ariakit/test";
 import { expect, test } from "vitest";
+import { page } from "vitest/browser";
 
 // The title of each type is its type word, which comes before the body.
 const notes = [
@@ -11,5 +11,10 @@ const notes = [
 ];
 
 test("starts each note with the word of its type", () => {
-  expect(q.note.all().map((note) => note.textContent)).toEqual(notes);
+  expect(
+    page
+      .getByRole("note")
+      .elements()
+      .map((note) => note.textContent),
+  ).toEqual(notes);
 });

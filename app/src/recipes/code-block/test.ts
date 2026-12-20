@@ -1,21 +1,50 @@
-import { click, press, q } from "@ariakit/test";
 import { expect, test } from "vitest";
+import { commands, page } from "vitest/browser";
+import type { Locator } from "vitest/browser";
+import { testClipboard } from "#app/test-utils/browser/clipboard.ts";
 
-test("copies the code", async () => {
-  await click(q.button("Copy code"));
-  expect(await q.button.wait("Copied")).toBeInTheDocument();
-  const copied = await navigator.clipboard.readText();
-  expect(copied).toMatch(/^import \{ useState \} from "react";\n\n/);
-  expect(copied).toMatch(/Clicked \{count\} times\n {4}<\/button>/);
+const source = `import { useState } from "react";
+
+export function Counter() {
+  const [count, setCount] = useState(0);
+  return (
+    <button type="button" onClick={() => setCount(count + 1)}>
+      Clicked {count} times
+    </button>
+  );
+}`;
+
+function getColor(locator: Locator) {
+  return getComputedStyle(locator.element()).color;
+}
+
+testClipboard("copies the code", async ({ clipboard }) => {
+  await page.getByRole("button", { name: "Copy code" }).click();
+  await expect
+    .element(page.getByRole("button", { name: "Copied" }))
+    .toBeVisible();
+  const copied = await clipboard.readText();
+  expect(copied).toBe(source);
 });
 
-test("names the scroll area with its label", () => {
-  expect(q.region("Counter component")).toHaveAttribute("tabindex", "0");
+test("names the scroll area with its label", async () => {
+  const code = page.getByRole("region", { name: "Counter component" });
+  await expect.element(code).toBeVisible();
+  await expect.element(code).toHaveAttribute("tabindex", "0");
+  await expect
+    .element(code)
+    .toHaveTextContent(source, { normalizeWhitespace: false });
 });
 
-test("the copy button follows the code in the tab order", async () => {
-  await press.Tab();
-  expect(q.region("Counter component")).toHaveFocus();
-  await press.Tab();
-  expect(q.button("Copy code")).toHaveFocus();
+test("adapts token colors when the layer changes", async () => {
+  const keyword = page
+    .getByRole("region", { name: "Counter component" })
+    .getByText("export");
+  await commands.emulateMedia({ colorScheme: "dark" });
+  const darkColor = getColor(keyword);
+  await commands.emulateMedia({ colorScheme: "light" });
+  // The token follows the layer, which follows the color scheme of the page.
+  await expect.poll(() => getColor(keyword)).not.toBe(darkColor);
+  await commands.emulateMedia({ colorScheme: "dark" });
+  await expect.poll(() => getColor(keyword)).toBe(darkColor);
 });

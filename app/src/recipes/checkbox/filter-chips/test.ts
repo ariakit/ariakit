@@ -1,17 +1,26 @@
-import { click, q } from "@ariakit/test";
 import { expect, test } from "vitest";
+import { page } from "vitest/browser";
 
 function getRoles() {
-  return q.listitem.all().map((item) => item.textContent);
+  return page
+    .getByRole("listitem")
+    .elements()
+    .map((item) => item.textContent);
 }
 
 test("shows the roles of the checked teams", async () => {
-  const group = q.within(q.group("Filter by team"));
-  expect(group.checkbox("Engineering")).toBeChecked();
-  expect(q.status()).toHaveTextContent("2 open roles");
+  const group = page.getByRole("group", { name: "Filter by team" });
+  await expect
+    .element(group.getByRole("checkbox", { name: "Engineering" }))
+    .toBeChecked();
+  await expect
+    .element(page.getByRole("status"))
+    .toMatchTextContent("2 open roles");
   expect(getRoles()).toEqual(["Frontend engineer", "Backend engineer"]);
-  await click(group.text("Design"));
-  expect(q.status()).toHaveTextContent("3 open roles");
+  await group.getByText("Design").click();
+  await expect
+    .element(page.getByRole("status"))
+    .toMatchTextContent("3 open roles");
   expect(getRoles()).toEqual([
     "Product designer",
     "Frontend engineer",
@@ -20,12 +29,16 @@ test("shows the roles of the checked teams", async () => {
 });
 
 test("shows all roles without a filter", async () => {
-  const group = q.within(q.group("Filter by team"));
-  await click(group.text("Support"));
-  await click(group.text("Engineering"));
+  const group = page.getByRole("group", { name: "Filter by team" });
+  await group.getByText("Support").click();
+  await group.getByText("Engineering").click();
   // The count of one takes the singular.
-  expect(q.status()).toHaveTextContent(/^1 open role$/);
-  await click(group.text("Support"));
-  expect(q.status()).toHaveTextContent("6 open roles");
+  await expect
+    .element(page.getByRole("status"))
+    .toMatchTextContent(/^1 open role$/);
+  await group.getByText("Support").click();
+  await expect
+    .element(page.getByRole("status"))
+    .toMatchTextContent("6 open roles");
   expect(getRoles()).toHaveLength(6);
 });

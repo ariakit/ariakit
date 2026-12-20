@@ -1,16 +1,28 @@
-import { click, q } from "@ariakit/test";
 import { expect, test } from "vitest";
+import { page } from "vitest/browser";
 
 test("shows and hides the password with the same button", async () => {
-  expect(q.labeled("Password")).toHaveAttribute("type", "password");
-  expect(q.button("Show password")).toHaveAttribute("aria-pressed", "false");
-  await click(q.button("Show password"));
-  expect(q.button("Show password")).toHaveAttribute("aria-pressed", "true");
-  expect(q.labeled("Password")).toHaveAttribute("type", "text");
-  expect(q.labeled("Password")).toHaveValue("correct horse battery");
-  expect(q.labeled("Password")).toHaveAccessibleDescription(
-    "Use at least 12 characters.",
-  );
-  await click(q.button("Show password"));
-  expect(q.labeled("Password")).toHaveAttribute("type", "password");
+  await expect
+    .element(page.getByLabelText("Password"))
+    .toHaveAttribute("type", "password");
+  await expect
+    .element(page.getByRole("button", { name: "Show password" }))
+    .toHaveAttribute("aria-pressed", "false");
+  await page.getByRole("button", { name: "Show password" }).click();
+  await expect
+    .element(page.getByRole("button", { name: "Show password" }))
+    .toHaveAttribute("aria-pressed", "true");
+  await expect
+    .element(page.getByLabelText("Password"))
+    .toHaveAttribute("type", "text");
+  await expect
+    .element(page.getByLabelText("Password"))
+    .toHaveValue("correct horse battery");
+  await expect
+    .element(page.getByLabelText("Password"))
+    .toHaveAccessibleDescription("Use at least 12 characters.");
+  await page.getByRole("button", { name: "Show password" }).click();
+  await expect
+    .element(page.getByLabelText("Password"))
+    .toHaveAttribute("type", "password");
 });

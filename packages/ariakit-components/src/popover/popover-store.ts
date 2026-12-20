@@ -3,12 +3,13 @@ import {
   mergeStore,
   omit,
   setup,
+  subscribe,
   sync,
   throwOnConflictingProps,
 } from "@ariakit/store";
 import type { Store, StoreOptions, StoreProps } from "@ariakit/store";
-import { defaultValue } from "@ariakit/utils";
-import type { SetState } from "@ariakit/utils";
+import { applyState, defaultValue } from "@ariakit/utils";
+import type { SetState, SetStateAction } from "@ariakit/utils";
 import type {
   DialogStoreFunctions,
   DialogStoreOptions,
@@ -23,11 +24,41 @@ type Placement =
   | `${BasePlacement}-start`
   | `${BasePlacement}-end`;
 
+function getParentAnchorPin(
+  store?: Store & Partial<Pick<PopoverStoreFunctions, "unstable_anchorPin">>,
+) {
+  return store?.unstable_anchorPin;
+}
+
+function createAnchorPin(
+  store: Store<PopoverStoreState>,
+): PopoverStoreFunctions["unstable_anchorPin"] {
+  let pinnedElement: HTMLElement | null = null;
+  // Subscribe outside of setup, so that a change on a store that isn't
+  // initialized also drops the pin.
+  subscribe(store, ["anchorElement"], (state) => {
+    if (state.anchorElement === pinnedElement) return;
+    pinnedElement = null;
+  });
+  return {
+    set: (value) => {
+      // The state doesn't change when the element is already the fallback, so
+      // the listeners can't tell that it's now explicit.
+      // https://github.com/ariakit/ariakit/issues/8906
+      pinnedElement = applyState(value, store.getState().anchorElement);
+      store.setState("anchorElement", pinnedElement);
+      return store.getState().anchorElement;
+    },
+    isActive: () => !!pinnedElement,
+  };
+}
+
 /**
  * Creates a popover store.
  */
 export function createPopoverStore({
   popover: otherPopover,
+  unstable_disclosureAnchor: disclosureAnchor = true,
   ...props
 }: PopoverStoreProps = {}): PopoverStore {
   const store = mergeStore(
@@ -66,21 +97,29 @@ export function createPopoverStore({
     unstable_placing: false,
   };
   const popover = createStore(initialState, dialog, store);
+
+  // Stores connected through the store option share the anchor element, so they
+  // also share the pin. The state of a linked store can be outdated until it
+  // initializes, so the pin reads and writes the anchor of the topmost store.
+  const anchorPin = getParentAnchorPin(props.store) ?? createAnchorPin(popover);
+
   let syncedAnchorElement =
     initialState.anchorElement === initialState.disclosureElement
       ? initialState.anchorElement
       : null;
 
-  setup(popover, () =>
-    sync(popover, ["anchorElement", "disclosureElement"], (state) => {
-      if (state.anchorElement && state.anchorElement !== syncedAnchorElement) {
+  setup(popover, () => {
+    if (!disclosureAnchor) return;
+    return sync(popover, ["anchorElement", "disclosureElement"], (state) => {
+      const isFallback = state.anchorElement === syncedAnchorElement;
+      if (anchorPin.isActive() || (state.anchorElement && !isFallback)) {
         syncedAnchorElement = null;
         return;
       }
       syncedAnchorElement = state.disclosureElement;
       popover.setState("anchorElement", syncedAnchorElement);
-    }),
-  );
+    });
+  });
 
   // The popovers share the open state, so a hide request on the other popover
   // also runs the handlers of this one, such as those of the Dialog that
@@ -93,7 +132,9 @@ export function createPopoverStore({
   return {
     ...dialog,
     ...popover,
-    setAnchorElement: (element) => popover.setState("anchorElement", element),
+    unstable_anchorPin: anchorPin,
+    setAnchorElement: (value) =>
+      popover.setState("anchorElement", anchorPin.set(value)),
     setPopoverElement: (element) => popover.setState("popoverElement", element),
     setArrowElement: (element) => popover.setState("arrowElement", element),
     render: () => popover.setState("rendered", Symbol("rendered")),
@@ -180,6 +221,24 @@ export interface PopoverStoreFunctions extends DialogStoreFunctions {
    */
   setAnchorElement: SetState<PopoverStoreState["anchorElement"]>;
   /**
+   * Tracks the element assigned through `setAnchorElement`, which can be the
+   * same as a fallback such as the disclosure element. Stores connected through
+   * the `store` option share the same object.
+   * @deprecated
+   * @private
+   */
+  unstable_anchorPin: {
+    /**
+     * Pins the element as the anchor of the topmost store. Returns the anchor
+     * of that store, which is the fallback when the pinned element is `null`.
+     */
+    set: (value: SetStateAction<HTMLElement | null>) => HTMLElement | null;
+    /**
+     * Whether the anchor of the topmost store is the pinned element.
+     */
+    isActive: () => boolean;
+  };
+  /**
    * Sets the popover element.
    */
   setPopoverElement: SetState<PopoverStoreState["popoverElement"]>;
@@ -210,7 +269,17 @@ export interface PopoverStoreOptions
 }
 
 export interface PopoverStoreProps
-  extends PopoverStoreOptions, StoreProps<PopoverStoreState> {}
+  extends PopoverStoreOptions, StoreProps<PopoverStoreState> {
+  /**
+   * Whether the disclosure element is the fallback for the anchor element.
+   * Stores that assign their own fallback, such as the combobox store, set this
+   * to `false` so the two fallbacks don't compete.
+   * @default true
+   * @deprecated
+   * @private
+   */
+  unstable_disclosureAnchor?: boolean;
+}
 
 export interface PopoverStore
   extends PopoverStoreFunctions, Store<PopoverStoreState> {}

@@ -1,18 +1,20 @@
-import { click, q } from "@ariakit/test";
 import { expect, test } from "vitest";
+import { page } from "vitest/browser";
 
 // https://github.com/ariakit/ariakit/issues/7315
 test("does not keep the previous disclosure label", async () => {
-  await click(q.button("Initial disclosure"));
+  await page.getByRole("button", { name: "Initial disclosure" }).click();
 
-  const menu = q.menu();
-  expect(menu).toBeVisible();
-  expect(menu).toHaveAttribute("aria-labelledby", "initial-disclosure");
+  const menu = page.getByRole("menu");
+  await expect.element(menu).toBeVisible();
+  await expect
+    .element(menu)
+    .toHaveAttribute("aria-labelledby", "initial-disclosure");
 
-  await click(q.button("Replacement disclosure"));
+  await page.getByRole("button", { name: "Replacement disclosure" }).click();
 
-  expect(q.status("Current disclosure")).toHaveTextContent(
-    "Replacement disclosure",
-  );
-  expect(menu).not.toHaveAttribute("aria-labelledby");
+  await expect
+    .element(page.getByRole("status", { name: "Current disclosure" }))
+    .toMatchTextContent("Replacement disclosure");
+  await expect.element(menu).not.toHaveAttribute("aria-labelledby");
 });
