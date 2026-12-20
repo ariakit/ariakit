@@ -107,9 +107,14 @@ export function useFormStoreProps<T extends FormStoreHookStore>(
 
   // React can reapply the current prop or pass back the store's own update.
   // Neither is a new validation result. A change back to an earlier prop is.
-  const pendingErrors = useRef<FormStoreState["errors"] | undefined>(undefined);
+  const pendingErrors = useRef<
+    Pick<FormStoreState, "values" | "errors"> | undefined
+  >(undefined);
   const setErrors = (errors: FormStoreState["errors"]) => {
-    pendingErrors.current = errors;
+    pendingErrors.current = {
+      errors,
+      values: collectionStore.getState().values,
+    };
     props.setErrors?.(errors);
   };
   const errorStore = useMemo(() => {
@@ -127,7 +132,13 @@ export function useFormStoreProps<T extends FormStoreHookStore>(
       previous = value;
       const pending = pendingErrors.current;
       pendingErrors.current = undefined;
-      if (value === pending) {
+      // The parent can ignore an update and reuse that same errors object later
+      // to reject different values.
+      if (
+        pending &&
+        value === pending.errors &&
+        pending.values === collectionStore.getState().values
+      ) {
         return __unstableSyncErrors(key, value);
       }
       if (value === collectionStore.getState()[key]) return;

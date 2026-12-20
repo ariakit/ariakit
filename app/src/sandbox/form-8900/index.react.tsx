@@ -148,17 +148,29 @@ function Signup({ mode }: { mode: Mode }) {
   );
 }
 
+const reserved = { confirm: "Address reserved" };
+
 function ConfirmEmail() {
-  const [errors, setErrors] = useState<{ confirm?: string }>({});
+  const [checkReservations, setCheckReservations] = useState(false);
+  const [warning, setWarning] = useState("");
+  const [errors, setErrors] = useState<{ confirm?: string | null }>({});
   const form = ak.useFormStore({
     defaultValues: { address: "ada@example.com", confirm: "ada@example.com" },
     errors,
-    setErrors,
+    setErrors: (next) => {
+      // Show a preview as a warning until the account check confirms it.
+      if (next === reserved) {
+        setWarning(reserved.confirm);
+        return;
+      }
+      setErrors(next);
+    },
   });
   const [sent, setSent] = useState(false);
   const [finish, setFinish] = useState<() => void>();
   const check = useRef(false);
   const { address, confirm } = ak.useStoreState(form, "values");
+  const failed = ak.useStoreState(form, "submitFailed");
 
   ak.useFormValidate(form, async ({ values }) => {
     // Let the user edit the confirmation while the server checks the account.
@@ -166,8 +178,16 @@ function ConfirmEmail() {
       check.current = false;
       await new Promise<void>((resolve) => setFinish(() => resolve));
       setFinish(undefined);
+      setWarning("");
       if (form.getValue("address") !== values.address) return;
       if (form.getValue("confirm") !== values.confirm) return;
+      if (checkReservations) {
+        // The account check confirms the cached result. A separate check for
+        // matching addresses then clears the visible error.
+        flushSync(() => setErrors(reserved));
+        void form.validate();
+        return;
+      }
     }
     if (values.address !== values.confirm) {
       form.setError("confirm", "Addresses must match");
@@ -179,6 +199,7 @@ function ConfirmEmail() {
     <ak.Form
       store={form}
       resetOnSubmit={false}
+      validateOnChange={!checkReservations}
       onSubmit={() => {
         check.current = true;
         setSent(false);
@@ -203,6 +224,25 @@ function ConfirmEmail() {
         />
       </label>
       {errors.confirm && <p role="alert">{errors.confirm}</p>}
+      <label>
+        <input
+          type="checkbox"
+          checked={checkReservations}
+          disabled={!!finish}
+          onChange={(event) => setCheckReservations(event.target.checked)}
+        />{" "}
+        Check reserved addresses
+      </label>
+      {checkReservations && finish && (
+        <button
+          type="button"
+          {...button.jsx({ $kind: "bevel" })}
+          onClick={() => form.setErrors(reserved)}
+        >
+          Preview reservation
+        </button>
+      )}
+      {warning && <p>{warning}</p>}
       <ak.FormSubmit
         {...button.jsx({ $kind: "bevel" })}
         disabled={!address || !confirm || !!finish}
@@ -219,6 +259,7 @@ function ConfirmEmail() {
         </button>
       )}
       {sent && <p>Address confirmed</p>}
+      {!!failed && !sent && !finish && <p>Confirmation failed</p>}
     </ak.Form>
   );
 }

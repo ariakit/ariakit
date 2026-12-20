@@ -85,3 +85,20 @@ test.each(["New address", "Confirmation address"])(
     await expect.poll(q.text.lazy("Address confirmed")).toBeVisible();
   },
 );
+
+// https://github.com/ariakit/ariakit/pull/8914#pullrequestreview-6427184446
+test("a cached reservation can reject a restored address", async () => {
+  await click(q.text("Confirm a saved address"));
+  await click(q.checkbox("Check reserved addresses"));
+  const confirmation = q.textbox("Confirmation address");
+  await click(confirmation);
+  await press.Enter();
+  await expect.poll(q.button.lazy("Finish account check")).toBeVisible();
+  await type("z");
+  await click(q.button("Preview reservation"));
+  await expect.poll(q.text.lazy("Address reserved")).toBeVisible();
+  await click(confirmation);
+  await press.Backspace();
+  await click(q.button("Finish account check"));
+  await expect.poll(q.text.lazy("Confirmation failed")).toBeVisible();
+});

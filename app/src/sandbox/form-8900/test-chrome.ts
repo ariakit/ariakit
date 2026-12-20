@@ -108,4 +108,20 @@ withFramework(import.meta.dirname, async ({ test }) => {
       await test.expect(q.text("Address confirmed")).toBeVisible();
     });
   }
+
+  // https://github.com/ariakit/ariakit/pull/8914#pullrequestreview-6427184446
+  test("a cached reservation can reject a restored address", async ({ q }) => {
+    await q.text("Confirm a saved address").click();
+    await q.checkbox("Check reserved addresses").check();
+    const confirmation = q.textbox("Confirmation address");
+    await confirmation.press("Enter");
+    await test.expect(q.button("Finish account check")).toBeVisible();
+    await confirmation.fill("ada@example.co");
+    await q.button("Preview reservation").click();
+    await test.expect(q.text("Address reserved")).toBeVisible();
+    await confirmation.fill("ada@example.com");
+    await q.button("Finish account check").click();
+    await test.expect(q.text("Confirmation failed")).toBeVisible();
+    await test.expect(q.text("Address confirmed")).toHaveCount(0);
+  });
 });
