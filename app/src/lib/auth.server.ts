@@ -21,6 +21,14 @@ export function getAuth(request: Request) {
     baseURL: new URL(request.url).origin,
     secret: env.BETTER_AUTH_SECRET,
     turnstileSecretKey: env.TURNSTILE_SECRET_KEY,
+    github: {
+      clientId: env.GITHUB_CLIENT_ID,
+      clientSecret: env.GITHUB_CLIENT_SECRET,
+    },
+    google: {
+      clientId: env.GOOGLE_CLIENT_ID,
+      clientSecret: env.GOOGLE_CLIENT_SECRET,
+    },
     database: drizzle(env.DB),
     sendEmail,
     waitUntil,

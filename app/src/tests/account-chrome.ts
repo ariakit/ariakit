@@ -113,7 +113,26 @@ test("create an account, sign out, sign in, and delete it", async ({
   await q.textbox("Password").fill(password);
   await q.button("Sign in").click();
 
+  // An account without a password, and a slow answer about it.
+  const accountsPath = "**/api/auth/list-accounts*";
+  const answer = Promise.withResolvers<void>();
+  await page.route(accountsPath, async (route) => {
+    await answer.promise;
+    await route.fulfill({ json: [] });
+  });
   await q.button("Delete account…").click();
+  await expect(q.text("Loading…")).toBeVisible();
+  await expect(q.dialog().locator(":focus")).toBeVisible();
+  answer.resolve();
+  await expect(q.button("Delete account")).toBeVisible();
+  await expect(q.dialog().locator(":focus")).toBeVisible();
+  await q.button("Cancel").click();
+  // The form stays until the dialog is gone.
+  await expect(q.dialog()).toBeHidden();
+  await page.unroute(accountsPath);
+
+  await q.button("Delete account…").click();
+  await expect(q.textbox("Password")).toBeFocused();
   await q.textbox("Password").fill(password);
   await q.button("Delete account").click();
   await expect(q.text("Your account is deleted.")).toBeVisible();
@@ -248,4 +267,25 @@ test("the bot check asks for a click while a request needs it", async ({
   // The code needs no check.
   await q.button("Continue").click();
   await expect(q.button("Sign out")).toBeVisible();
+});
+
+test("a cancel at GitHub leads back to the sign-in page", async ({
+  page,
+  q,
+}) => {
+  await createVisitor(page);
+  // The answer of GitHub when the person cancels there.
+  await page.route("https://github.com/login/oauth/authorize?*", (route) => {
+    const { searchParams } = new URL(route.request().url());
+    const answer = new URLSearchParams({
+      error: "access_denied",
+      state: searchParams.get("state") ?? "",
+    });
+    const location = `${searchParams.get("redirect_uri")}?${answer}`;
+    return route.fulfill({ status: 302, headers: { location } });
+  });
+  await page.goto("/sign-up/");
+  await q.button("Continue with GitHub").click();
+  await expect(q.heading("Sign in")).toBeVisible();
+  await expect(q.text("You did not finish the sign-in.")).toBeVisible();
 });

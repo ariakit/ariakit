@@ -26,7 +26,7 @@ import { Eye, EyeOff } from "lucide-react";
 import type { ReactNode } from "react";
 import { useEffect, useState } from "react";
 import { BotCheck } from "#app/components/bot-check.react.tsx";
-import type { Credentials } from "#app/lib/auth-client.react.ts";
+import type { AuthError, Credentials } from "#app/lib/auth-client.react.ts";
 import {
   getAuthErrorText,
   openAccount,
@@ -146,6 +146,51 @@ export function AuthSubmit(props: AuthSubmitProps) {
       className="w-full justify-center"
       {...props}
     />
+  );
+}
+
+export interface AuthActionProps {
+  className?: string;
+  children: ReactNode;
+  action: () => Promise<{ error: AuthError | null }>;
+  /** The text for an action that cannot work twice. */
+  serverErrorText?: string;
+  onSuccess?: () => void;
+}
+
+/** A button that sends one request, and shows its error. */
+export function AuthAction({
+  action,
+  serverErrorText,
+  onSuccess,
+  ...props
+}: AuthActionProps) {
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState("");
+  return (
+    <div className="grid gap-2">
+      <Button
+        $kind="bevel"
+        disabled={pending}
+        accessibleWhenDisabled
+        onClick={async () => {
+          setPending(true);
+          setError("");
+          const result = await action();
+          // Also after a success, because Back can show this page again.
+          setPending(false);
+          if (result.error) {
+            setError(getAuthErrorText(result.error, serverErrorText));
+          } else {
+            onSuccess?.();
+          }
+        }}
+        {...props}
+      />
+      <p role="alert" className="text-sm empty:hidden">
+        {error}
+      </p>
+    </div>
   );
 }
 

@@ -25,17 +25,45 @@ const leakedPassword = "a password from a leak";
 const leakedHashEnd = "A892A57A50C925481EB469649A95C8AC03C";
 const botToken = "a token of a person";
 
-// Answers for the two services that the server asks.
+// Answers for the services that the server asks. At GitHub, the code of a
+// sign-in is the address of the person.
 function stubServices({ leaks = new Response(`${leakedHashEnd}:42`) } = {}) {
-  vi.stubGlobal("fetch", async (url: string | URL, init: { body: string }) => {
-    if (String(url).endsWith("/turnstile/v0/siteverify")) {
-      const { response } = JSON.parse(init.body);
+  vi.stubGlobal("fetch", async (url: string | URL, init: FetchInit) => {
+    const { href } = new URL(url);
+    if (href.endsWith("/turnstile/v0/siteverify")) {
+      const { response } = JSON.parse(String(init.body));
       return Response.json({ success: response === botToken });
+    }
+    if (href === "https://github.com/login/oauth/access_token") {
+      const code = new URLSearchParams(String(init.body)).get("code");
+      return Response.json({ access_token: code, refresh_token: "refresh" });
+    }
+    const [, address = ""] =
+      new Headers(init?.headers).get("authorization")?.split(" ") ?? [];
+    if (href === "https://api.github.com/user") {
+      if (address === "offline") throw new Error("No connection to GitHub");
+      return Response.json({
+        id: address.length,
+        login: "ada",
+        name: "Ada Lovelace",
+        avatar_url: "https://avatars.githubusercontent.com/u/1",
+        email: null,
+      });
+    }
+    if (href === "https://api.github.com/user/emails") {
+      const verified = !address.startsWith("unconfirmed:");
+      const email = address.replace("unconfirmed:", "");
+      return Response.json([{ email, verified, primary: true }]);
     }
     // The service of leaked passwords gets the start of a hash, and answers
     // with the rest of each hash that it knows.
     return leaks.clone();
   });
+}
+
+interface FetchInit {
+  body?: string | URLSearchParams;
+  headers?: HeadersInit;
 }
 
 beforeEach(() => stubServices());
@@ -83,7 +111,7 @@ function createClient() {
 
   const request = async (
     path: string,
-    body?: Record<string, string>,
+    body?: Record<string, unknown>,
     headers?: Record<string, string>,
   ) => {
     // Each request gets its own instance, as on the site.
@@ -91,6 +119,8 @@ function createClient() {
       baseURL: origin,
       secret: "a secret that only this test uses",
       turnstileSecretKey: "a secret key that only this test uses",
+      github: { clientId: "github", clientSecret: "not a secret" },
+      google: { clientId: "google", clientSecret: "not a secret" },
       database,
       sendEmail: async (message) => void emails.push(message),
       waitUntil: (promise) => void pending.push(promise),
@@ -142,6 +172,23 @@ function createClient() {
       .map((value) => value.split(";")[0])
       .join("; ");
 
+  // Goes to GitHub and comes back. The code stands for the answer of GitHub.
+  const signInWithGitHub = async (
+    code = email,
+    errorCallbackURL = "/sign-in/",
+  ) => {
+    const start = await request("/sign-in/social", {
+      provider: "github",
+      callbackURL: "/plus/",
+      errorCallbackURL,
+    });
+    const { url } = await start.json();
+    const state = new URL(url).searchParams.get("state") ?? "";
+    const query = new URLSearchParams({ code, state });
+    const cookie = getCookie(start);
+    return request(`/callback/github?${query}`, undefined, { cookie });
+  };
+
   const getUser = async (response: Response) => {
     const cookie = getCookie(response);
     const session = await request("/get-session", undefined, { cookie });
@@ -151,6 +198,7 @@ function createClient() {
   return {
     emails,
     execute: (sql: string) => client.exec(sql),
+    query: (sql: string) => client.prepare(sql).all(),
     request,
     runBefore,
     runAfter,
@@ -159,6 +207,7 @@ function createClient() {
     askForCode,
     savePassword,
     signIn,
+    signInWithGitHub,
     getCookie,
     getUser,
   };
@@ -362,16 +411,128 @@ test("change or delete an account only with a code or the password", async () =>
   const send = (path: string, body: Record<string, string>) =>
     client.request(path, body, { cookie: client.getCookie(session) });
 
-  // This route would keep the sessions on other devices.
-  const newPassword = "another long password for ada";
-  const change = { currentPassword: password, newPassword };
-  expect((await send("/change-password", change)).status).toBe(404);
+  // The first route would keep the sessions on other devices. The second one
+  // would remove the password from an account that GitHub also opens.
+  for (const path of ["/change-password", "/unlink-account"]) {
+    expect((await send(path, {})).status).toBe(404);
+  }
 
+  expect((await send("/delete-user", {})).status).toBe(400);
+  // The server cannot check whether there is a password.
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  client.runBefore('select "id", "expires_at"', () =>
+    Promise.reject(new Error("No connection to the database")),
+  );
   expect((await send("/delete-user", {})).status).toBe(400);
   const wrong = { password: "not the password" };
   expect((await send("/delete-user", wrong)).status).toBe(400);
   expect(await client.getUser(session)).toMatchObject({ email });
   expect((await send("/delete-user", { password })).status).toBe(200);
+  expect(await client.getUser(session)).toBeUndefined();
+});
+
+test("GitHub opens the account with the same confirmed address", async () => {
+  const client = createClient();
+  const first = await client.signInWithGitHub();
+  expect(first.headers.get("location")).toBe("/plus/");
+  const user = await client.getUser(first);
+  // The app does not keep the name and the picture.
+  const data = { email, emailVerified: true, name: "", image: null };
+  expect(user).toMatchObject(data);
+
+  // The person adds a password later.
+  await client.askForCode();
+  expect((await client.savePassword(password)).status).toBe(200);
+  expect(await client.getUser(first)).toBeUndefined();
+  expect(await client.getUser(await client.signIn(password))).toEqual(user);
+  expect(await client.getUser(await client.signInWithGitHub())).toEqual(user);
+  // Nor the tokens of GitHub.
+  expect(
+    client.query(
+      "SELECT * FROM account WHERE coalesce(access_token, refresh_token) NOT NULL",
+    ),
+  ).toEqual([]);
+});
+
+test("two first sign-ins with GitHub link the account once", async () => {
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  const client = createClient();
+  await client.signUp(password);
+  await client.askForCode();
+  await client.savePassword(password);
+
+  const others: Response[] = [];
+  client.runBefore('insert into "account"', async () => {
+    others.push(await client.signInWithGitHub());
+  });
+  const refused = await client.signInWithGitHub();
+  const location = refused.headers.get("location");
+  expect(location).toBe("/sign-in/?error=unable_to_link_account");
+  // With two links, the library refuses each later sign-in.
+  others.push(await client.signInWithGitHub());
+  expect(others).toHaveLength(2);
+  for (const other of others) {
+    expect(await client.getUser(other)).toMatchObject({ email });
+  }
+});
+
+test("GitHub opens nothing with an address that nobody confirmed", async () => {
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  const client = createClient();
+  // A stranger adds the address of Ada at GitHub, and tries before she has an
+  // account and after it. The answer must be the same, whatever the stranger
+  // adds to the address of the page.
+  const tryAsStranger = async () => {
+    const response = await client.signInWithGitHub(
+      `unconfirmed:${email}`,
+      "/sign-in/?a=1&error_description=b#c",
+    );
+    const location = response.headers.get("location");
+    expect(location).toBe("/sign-in/?a=1&error=account_not_linked#c");
+    expect(await client.getUser(response)).toBeUndefined();
+  };
+  await tryAsStranger();
+  expect(client.query("SELECT * FROM user")).toEqual([]);
+
+  // A stranger signs up here with the address of Ada, who then uses GitHub.
+  await client.signUp(password);
+  const refused = await client.signInWithGitHub();
+  const location = refused.headers.get("location");
+  expect(location).toBe("/sign-in/?error=account_not_linked");
+  expect(await client.getUser(refused)).toBeUndefined();
+
+  await client.askForCode();
+  await client.savePassword("another long password for ada");
+  await tryAsStranger();
+  const user = await client.getUser(await client.signInWithGitHub());
+  expect(user).toMatchObject({ email });
+
+  // This way to sign in gives different answers, and no page uses it.
+  const body = { provider: "google", idToken: { token: "a token of Google" } };
+  expect((await client.request("/sign-in/social", body)).status).toBe(404);
+});
+
+test("ask GitHub and Google only for the email address", async () => {
+  const client = createClient();
+  const scopes = { github: "user:email", google: "openid email" };
+  for (const [provider, scope] of Object.entries(scopes)) {
+    const body = { provider, callbackURL: "/plus/" };
+    const response = await client.request("/sign-in/social", body);
+    const { url } = await response.json();
+    expect(new URL(url).searchParams.get("scope")).toBe(scope);
+  }
+});
+
+test("delete an account without a password soon after the sign-in", async () => {
+  const client = createClient();
+  const session = await client.signInWithGitHub();
+  const cookie = client.getCookie(session);
+  const deleteUser = () => client.request("/delete-user", {}, { cookie });
+
+  client.execute("UPDATE session SET created_at = created_at - 86400000");
+  expect((await deleteUser()).status).toBe(400);
+  client.execute("UPDATE session SET created_at = created_at + 86400000");
+  expect((await deleteUser()).status).toBe(200);
   expect(await client.getUser(session)).toBeUndefined();
 });
 
@@ -383,9 +544,14 @@ test("log each failure without personal data", async () => {
   // The service of leaked passwords is down.
   stubServices({ leaks: new Response(null, { status: 503 }) });
   expect((await client.signUp(password)).status).toBe(500);
+  // After GitHub, the person must see a page.
+  const response = await client.signInWithGitHub("offline");
+  const location = response.headers.get("location");
+  expect(location).toBe("/sign-in/?error=internal_server_error");
   expect(log.mock.calls).toEqual([
     ["Failed to create user UNIQUE constraint failed: user.email"],
     [expect.stringMatching(/^The sign-in failed: .*Failed to check password/)],
+    ["The sign-in failed: No connection to GitHub"],
   ]);
 });
 
