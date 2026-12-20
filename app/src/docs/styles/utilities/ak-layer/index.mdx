@@ -93,7 +93,7 @@ Custom backgrounds can read the resolved `--ak-layer` color and `var(--ak-layer-
 </div>
 ```
 
-- The amount sets the ratio. The default, `30`, keeps 3:1, and each further `30` multiplies the ratio by 3, so `41` keeps about 4.5:1 and `53` about 7:1. Lower amounts, such as `ak-layer-contrast-10` at about 1.44:1, separate a surface without the 3:1 guarantee.
+- The amount sets the ratio. The default, `30`, keeps 3:1, and each further `30` multiplies the ratio by 3, so `41` keeps about 4.5:1 and `53` about 7:1. Lower amounts, such as `ak-layer-contrast-10` at about 1.44:1, separate a surface without the 3:1 guarantee. An unset custom property, as in `ak-layer-contrast-(--amount)`, keeps the default.
 - The [`contrast-more`](/tailwind/styles/variants/#accessibility) variant raises the ratio by half, so the default keeps 4.5:1. [`ak-disabled`](/tailwind/styles/ak-disabled/) lowers it with `--ak-disabled-contrast-scale`, to 1.5:1 by default.
 - The floor moves the color in the same direction as the lightness shift, away from the parent layer, and it follows [`ak-outset`](/tailwind/styles/ak-outset/). A ratio that this direction can't reach, such as 7:1 against a mid-tone parent layer, ends at black or white.
 - A layer stays out of the forbidden mid-lightness range, so a color that the floor moves into that range continues to its far side and can land well over the ratio.
