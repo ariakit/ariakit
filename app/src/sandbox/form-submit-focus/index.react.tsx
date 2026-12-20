@@ -26,6 +26,13 @@ function SignUpForm() {
     }
   });
 
+  // Submits the store without a submit event on the form, and shows the missing
+  // field when the submission fails.
+  const saveDraft = async () => {
+    if (await form.submit()) return;
+    setDetail("phone");
+  };
+
   return (
     <ak.Form
       store={form}
@@ -72,11 +79,7 @@ function SignUpForm() {
         >
           Edit nickname
         </ak.Button>
-        {/* Submits the store without a submit event on the form. */}
-        <ak.Button
-          {...button.jsx({ $kind: "bevel" })}
-          onClick={() => void form.submit()}
-        >
+        <ak.Button {...button.jsx({ $kind: "bevel" })} onClick={saveDraft}>
           Save draft
         </ak.Button>
         <ak.FormSubmit {...button.jsx({ $kind: "bevel" })}>

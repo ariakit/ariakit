@@ -100,6 +100,15 @@ test("a later submission without a submit event keeps focus on the button", asyn
   await expect.element(button("Save draft")).toHaveFocus();
 });
 
+test("a later submission without a submit event keeps focus when it reveals the rejected field", async () => {
+  await failSubmission();
+
+  await button("Save draft").click();
+  await expect.element(page.getByText("Failed submissions: 2")).toBeVisible();
+  await expect.element(textbox("Phone")).toBeVisible();
+  await expect.element(button("Save draft")).toHaveFocus();
+});
+
 test("a submission without a submit event keeps focus on the button after a success", async () => {
   await failSubmission();
   await button("Edit phone").click();

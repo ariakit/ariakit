@@ -111,7 +111,12 @@ export const useForm = createHook<TagName, FormOptions>(function useForm({
 
   useEffect(() => {
     if (!submitFailed) return;
-    if (!submittedRef.current) return;
+    if (!submittedRef.current) {
+      // A later `form.submit()` call ends the wait. So does a return from a
+      // hidden `<Activity>`, which runs this effect again.
+      submitErrorsRef.current = null;
+      return;
+    }
     const { items, errors, submitting } = store.getState();
     const focused = focusFirstInvalidField(items);
     // When submissions overlap, a later one may still reject a mounted field.
