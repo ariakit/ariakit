@@ -171,20 +171,33 @@ export function AuthCodeField({ name }: AuthCodeFieldProps) {
 export const SAVE_ERROR_TEXT =
   "We do not know if your password is saved. Try again, or try to sign in with it.";
 
-export interface SentEmailActionsProps {
+const SEND_ERROR_TEXT =
+  "We do not know if the email was sent. If it does not arrive, send another one.";
+
+export interface SentEmail {
   email: string;
+  /** Whether the server failed or did not answer. It can still arrive. */
+  uncertain: boolean;
+}
+
+export interface SentEmailActionsProps extends SentEmail {
   /** Goes back to the form that asked for the email address. */
   onBack: () => void;
 }
 
 /**
  * The actions for a person who does not find the email. Another email is
- * possible only after some time, since the first one needs time to arrive.
+ * possible only after some time, since the first one needs time to arrive. An
+ * uncertain one may never arrive, so there is no wait after it.
  */
-export function SentEmailActions({ email, onBack }: SentEmailActionsProps) {
-  const [seconds, setSeconds] = useState(RESEND_SECONDS);
+export function SentEmailActions({
+  email,
+  uncertain,
+  onBack,
+}: SentEmailActionsProps) {
+  const [seconds, setSeconds] = useState(uncertain ? 0 : RESEND_SECONDS);
   const [sending, setSending] = useState(false);
-  const [status, setStatus] = useState("");
+  const [status, setStatus] = useState(uncertain ? SEND_ERROR_TEXT : "");
   const waiting = seconds > 0;
 
   useEffect(() => {
@@ -201,7 +214,7 @@ export function SentEmailActions({ email, onBack }: SentEmailActionsProps) {
     const { error } = await sendCode(email);
     setSending(false);
     if (error) {
-      setStatus(getAuthErrorText(error));
+      setStatus(getAuthErrorText(error, SEND_ERROR_TEXT));
       return;
     }
     setSeconds(RESEND_SECONDS);
@@ -238,10 +251,8 @@ export function SentEmailActions({ email, onBack }: SentEmailActionsProps) {
   );
 }
 
-export interface ConfirmEmailFormProps extends Credentials {
-  /** Goes back to the form that asked for the email address. */
-  onBack: () => void;
-}
+export interface ConfirmEmailFormProps
+  extends Credentials, SentEmailActionsProps {}
 
 /**
  * Asks for the code that confirms an email address. The code also signs the
@@ -250,6 +261,7 @@ export interface ConfirmEmailFormProps extends Credentials {
 export function ConfirmEmailForm({
   email,
   password,
+  uncertain,
   onBack,
 }: ConfirmEmailFormProps) {
   const form = ak.useFormStore({ defaultValues: { code: "" } });
@@ -267,14 +279,14 @@ export function ConfirmEmailForm({
   return (
     <div className="grid gap-6">
       <p>
-        We sent an email to <strong>{email}</strong>. Enter the code from it to
-        confirm your address.
+        To confirm your address, enter the code from our email to{" "}
+        <strong>{email}</strong>.
       </p>
       <AuthForm store={form}>
         <AuthCodeField name={form.names.code} />
         <AuthSubmit>Continue</AuthSubmit>
       </AuthForm>
-      <SentEmailActions email={email} onBack={onBack} />
+      <SentEmailActions email={email} uncertain={uncertain} onBack={onBack} />
     </div>
   );
 }

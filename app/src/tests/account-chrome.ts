@@ -131,10 +131,18 @@ test("a password reset repairs an account that nobody confirmed", async ({
   q,
 }) => {
   const email = await createVisitor(page);
+  // Each email arrives, but the answer to its request gets lost.
+  const sendPath = "**/api/auth/email-otp/request-password-reset";
+  await page.route(sendPath, async (route) => {
+    await route.fetch();
+    await route.abort();
+  });
   await page.goto("/sign-up/");
   await q.textbox("Email").fill(email);
   await q.textbox("Password").fill("a password that nobody remembers");
   await q.button("Create account").click();
+  await expect(q.text(/^We do not know if the email was sent/)).toBeVisible();
+  await expect(q.button("Send another email")).toBeEnabled();
   await expect(q.textbox("Code")).toBeVisible();
 
   await page.goto("/sign-in/");

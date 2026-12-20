@@ -10,6 +10,10 @@
 import * as ak from "@ariakit/react";
 import { Link } from "@ariakit/ui/components/link.ariakit.react";
 import { useState } from "react";
+import type {
+  SentEmail,
+  SentEmailActionsProps,
+} from "#app/components/auth-form.react.tsx";
 import {
   AuthCodeField,
   AuthEmailField,
@@ -23,6 +27,7 @@ import { BotCheck } from "#app/components/bot-check.react.tsx";
 import {
   getAuthErrorText,
   isPasswordError,
+  isServerError,
   openAccount,
   savePassword,
   sendCode,
@@ -30,21 +35,21 @@ import {
 
 export function ResetPasswordForm() {
   const form = ak.useFormStore({ defaultValues: { email: "" } });
-  const [sentEmail, setSentEmail] = useState("");
+  const [sent, setSent] = useState<SentEmail | null>(null);
 
   ak.useFormSubmit(form, async ({ values }) => {
     const { error } = await sendCode(values.email);
-    if (error) {
+    // After a server error, the email can still arrive, and the person needs
+    // the field for its code.
+    if (error && !isServerError(error)) {
       form.setError(form.names.email, getAuthErrorText(error));
       return;
     }
-    setSentEmail(values.email);
+    setSent({ ...values, uncertain: !!error });
   });
 
-  if (sentEmail) {
-    return (
-      <NewPasswordForm email={sentEmail} onBack={() => setSentEmail("")} />
-    );
+  if (sent) {
+    return <NewPasswordForm {...sent} onBack={() => setSent(null)} />;
   }
 
   return (
@@ -61,12 +66,8 @@ export function ResetPasswordForm() {
   );
 }
 
-interface NewPasswordFormProps {
-  email: string;
-  onBack: () => void;
-}
-
-function NewPasswordForm({ email, onBack }: NewPasswordFormProps) {
+function NewPasswordForm(props: SentEmailActionsProps) {
+  const { email } = props;
   const form = ak.useFormStore({ defaultValues: { code: "", password: "" } });
 
   ak.useFormSubmit(form, async ({ values }) => {
@@ -83,8 +84,9 @@ function NewPasswordForm({ email, onBack }: NewPasswordFormProps) {
   return (
     <div className="grid gap-6">
       <p>
-        If <strong>{email}</strong> has an account, we sent it a code. The new
-        password signs you out on all your other devices.
+        Enter the code from our email to <strong>{email}</strong>. An address
+        without an account gets no email. The new password signs you out on all
+        your other devices.
       </p>
       <AuthForm store={form}>
         {/* Password managers save the new password for this address. */}
@@ -106,7 +108,7 @@ function NewPasswordForm({ email, onBack }: NewPasswordFormProps) {
         />
         <AuthSubmit>Change password</AuthSubmit>
       </AuthForm>
-      <SentEmailActions email={email} onBack={onBack} />
+      <SentEmailActions {...props} />
     </div>
   );
 }
