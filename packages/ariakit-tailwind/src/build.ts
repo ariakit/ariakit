@@ -79,6 +79,9 @@ function renderBlock(
 }
 
 function renderCustomProperty(property: CustomProperty, depth: number) {
+  if (property.initial === "") {
+    throw new Error(`Empty initial value for ${property.ident}`);
+  }
   const indentation = getIndent(depth);
   const nextIndentation = getIndent(depth + 1);
   const lines = [

@@ -75,6 +75,11 @@ export interface Var extends TypeObject<Type["Var"]>, DashedIdentObject {
 interface CustomPropertyOptions {
   syntax: string;
   inherits: boolean;
+  /**
+   * The initial value of the property. Don't use an empty string. The CSS
+   * minifier of Next.js removes an empty `initial-value`, so the property has
+   * no initial value in production.
+   */
   initial?: PropertyValue;
   defaultValue?: VarDefaultValue;
 }
@@ -269,6 +274,18 @@ interface Context {
   read: (getContextChildren: GetContextReadChildren) => AtRuleChild[];
   readNested: (getContextChildren: GetContextReadChildren) => AtRuleChild[];
   /**
+   * A style query for the value that the parent inherited from its own parent,
+   * on the parity that it does not provide. A context with `reset` has a single
+   * parity, so it never matches there.
+   */
+  styleOpposite: (property: VarProperty, value: Value) => string;
+  /**
+   * The parity var that the outermost providers don't provide. They have no
+   * provider to inherit it from. A context with `reset` has a single parity,
+   * which every provider provides, so it can't use this var.
+   */
+  outermost: (property: VarProperty) => VarProperty;
+  /**
    * A style query that matches inside an element that provides the context. The
    * context id is unregistered, so its presence reads the same in every
    * browser, unlike `style()` without a value on a registered property.
@@ -288,6 +305,10 @@ export function createContext(reset?: boolean): Context {
   const getNextParity = (parity: ContextParity): ContextParity => {
     if (parity === "even" && !reset) return "odd";
     return "even";
+  };
+
+  const getOppositeParity = (parity: ContextParity): ContextParity => {
+    return parity === "even" ? "odd" : "even";
   };
 
   const getParityVar = (
@@ -319,8 +340,7 @@ export function createContext(reset?: boolean): Context {
   ) => {
     const nextParity = getNextParity(parity);
     const contextChildren = getContextChildren({
-      opposite: (property) =>
-        getParityVar(property, parity === "even" ? "odd" : "even"),
+      opposite: (property) => getParityVar(property, getOppositeParity(parity)),
       provide: (property) => getParityVar(property, nextParity),
       inherit: (property, ...fallbacks) => {
         const inheritedVar = getParityVar(property, parity);
@@ -340,8 +360,7 @@ export function createContext(reset?: boolean): Context {
         return fn.var(inheritedVar, ...fallbacks);
       },
       parityVar: (property) => getParityVar(property, parity),
-      opposite: (property) =>
-        getParityVar(property, parity === "even" ? "odd" : "even"),
+      opposite: (property) => getParityVar(property, getOppositeParity(parity)),
     }).filter((child) => child != null);
   };
 
@@ -361,6 +380,17 @@ export function createContext(reset?: boolean): Context {
             getContextReadChildrenForParity(getContextChildren, parity),
           true,
         ),
+      styleOpposite: (property: VarProperty, value: Value) =>
+        (["even", "odd"] as const)
+          .map((parity) => {
+            const oppositeVar = getParityVar(
+              property,
+              getOppositeParity(parity),
+            );
+            return `(${fn.style(id, parity)} and ${fn.style(oppositeVar, value)})`;
+          })
+          .join(" or "),
+      outermost: (property: VarProperty) => getParityVar(property, "even"),
       provided: fn.style(id),
     },
   );

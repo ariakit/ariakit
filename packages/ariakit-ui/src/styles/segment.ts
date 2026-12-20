@@ -151,7 +151,7 @@ export const carouselFrameClass = cx(
   "[--carousel-inset:calc(var(--ak-frame-padding)+max(var(--carousel-button-space,0px),var(--carousel-clear,0px))+var(--carousel-fade-size,0px))]",
   "scroll-px-(--carousel-inset)",
   // Match the root's surface while letting items like the thumb read the
-  // surface outside both. The plugin detects outset elements by class name.
+  // surface outside both.
   "[.ui-carousel>&]:ak-outset",
 );
 
