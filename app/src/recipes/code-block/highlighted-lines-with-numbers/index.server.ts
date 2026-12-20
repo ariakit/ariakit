@@ -19,8 +19,8 @@ export async function fetchUsers(page: number, signal?: AbortSignal) {
 export function load() {
   return {
     code: highlight(source, "ts", {
-      // Lines 6 and 7 are next to each other. Line 10 is longer than the block,
-      // so its mark and the gutter stay when the code scrolls sideways.
+      // Lines 6 and 7 share a highlight. Line 10 is long enough to show how the
+      // mark and gutter behave during horizontal scrolling.
       lines: [6, 7, 10, 14],
       words: [
         // Each signal: in a comment, as a parameter, and on a marked line.

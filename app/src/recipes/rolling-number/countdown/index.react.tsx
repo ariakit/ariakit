@@ -35,9 +35,8 @@ export default function Example() {
     setRunning(false);
   }
 
-  // The digits roll down while the timer runs, even from 00 to 59. A reset
-  // rolls each number the way its value changes, so the minutes roll up and the
-  // seconds roll down to 00.
+  // Count down even across 00 to 59. On reset, minutes roll up and seconds roll
+  // down to 00.
   const trend = running ? -1 : undefined;
 
   return (

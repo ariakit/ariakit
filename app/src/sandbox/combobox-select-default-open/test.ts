@@ -1,26 +1,31 @@
-import { press, q } from "@ariakit/test";
 import { expect, test } from "vitest";
+import { page, userEvent } from "vitest/browser";
+import { expectVerticallyCentered } from "#app/test-utils/browser/scroll.ts";
 
-// The scroll side of the presentation is browser-only and lives in
-// test-chrome.ts.
-// #7068 redefines the focus contract #6832 established here: an open the select
-// did not initiate still takes focus, because the app asked for the popup.
-// combobox-select-programmatic-open covers the non-default openings.
 // https://github.com/ariakit/ariakit/pull/6832
 // https://github.com/ariakit/ariakit/issues/7068
-test("takes focus when the popup starts open", async () => {
-  await expect.poll(q.option.lazy("Onion")).toHaveAttribute("data-active-item");
+test("presents the selected item when the popup starts open", async () => {
+  const onion = page.getByRole("option", { name: "Onion" });
+  await expect.element(onion).toHaveAttribute("data-active-item");
 
-  // Virtual focus keeps DOM focus on the select, not on the active item.
-  expect(q.combobox("Vegetable")).toHaveFocus();
+  await expectVerticallyCentered(page.getByRole("listbox"), onion);
+  await expect
+    .element(page.getByRole("combobox", { name: "Vegetable" }))
+    .toHaveFocus();
 });
 
 // https://github.com/ariakit/ariakit/issues/7068
 test("navigates from the control when the popup starts open", async () => {
-  await expect.poll(q.option.lazy("Onion")).toHaveAttribute("data-active-item");
+  await expect
+    .element(page.getByRole("option", { name: "Onion" }))
+    .toHaveAttribute("data-active-item");
 
-  await press.ArrowDown();
+  await userEvent.keyboard("{ArrowDown}");
 
-  expect(q.option("Parsnip")).toHaveAttribute("data-active-item");
-  expect(q.combobox("Vegetable")).toHaveFocus();
+  await expect
+    .element(page.getByRole("option", { name: "Parsnip" }))
+    .toHaveAttribute("data-active-item");
+  await expect
+    .element(page.getByRole("combobox", { name: "Vegetable" }))
+    .toHaveFocus();
 });

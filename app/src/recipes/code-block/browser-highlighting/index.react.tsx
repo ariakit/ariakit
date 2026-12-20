@@ -63,9 +63,8 @@ function PreviewCode({
 export default function Example(props: ReturnType<typeof load>) {
   const id = useId();
   const [code, setCode] = useState(props.initialCode);
-  // The textarea updates at once, and React highlights the new code in the
-  // background. Until the HTML is ready, the preview keeps the last code that
-  // it highlighted, a bit faded.
+  // Update the textarea immediately and keep the last highlighted preview
+  // visible while React renders the next one.
   const previewCode = useDeferredValue(code);
   const stale = previewCode !== code;
   return (

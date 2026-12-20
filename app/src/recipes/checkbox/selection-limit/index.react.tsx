@@ -32,8 +32,7 @@ export default function Example() {
   const [selected, setSelected] = useState(["design", "engineering"]);
   const full = selected.length >= maxTopics;
   return (
-    // The width fits three columns of cards wide enough for the longest topic,
-    // so no label truncates at the default text size.
+    // Three columns fit the longest topic at the default text size.
     <CheckboxGroup
       label={`Pick up to ${maxTopics} topics`}
       className="w-[38rem] max-w-full"

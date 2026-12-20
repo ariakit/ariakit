@@ -1,12 +1,18 @@
-import { click, q } from "@ariakit/test";
-import { expect, test } from "vitest";
+import { expect } from "vitest";
+import { page } from "vitest/browser";
+import { testClipboard } from "#app/test-utils/browser/clipboard.ts";
 
-test("copies the code as written, without the marks", async () => {
-  await click(q.button("Copy disclosure.tsx"));
-  expect(await q.button.wait("Copied")).toBeInTheDocument();
-  const copied = await navigator.clipboard.readText();
-  expect(copied).toContain("  const [open, setOpen] = useState(false);\n");
-  expect(copied).toContain(
-    "<button aria-expanded={open} onClick={() => setOpen(!open)}>",
-  );
-});
+testClipboard(
+  "copies the code as written, without the marks",
+  async ({ clipboard }) => {
+    await page.getByRole("button", { name: "Copy disclosure.tsx" }).click();
+    await expect
+      .element(page.getByRole("button", { name: "Copied" }))
+      .toBeInTheDocument();
+    const copied = await clipboard.readText();
+    expect(copied).toContain("  const [open, setOpen] = useState(false);\n");
+    expect(copied).toContain(
+      "<button aria-expanded={open} onClick={() => setOpen(!open)}>",
+    );
+  },
+);

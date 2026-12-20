@@ -1,42 +1,36 @@
-import { click, press, q, type } from "@ariakit/test";
 import { expect, test } from "vitest";
+import { page, userEvent } from "vitest/browser";
 
-const validationError = () =>
-  q.text(
-    "Constraints not satisfied - Field 1 - Field 2 - Abstract Form - Form",
-  );
-const maybeValidationError = () =>
-  q.text.maybe(
-    "Constraints not satisfied - Field 1 - Field 2 - Abstract Form - Form",
-  );
-const submitErrors = () =>
-  q.text.all("Field - Abstract Form 1 - Abstract Form 2 - Form 1 - Form 2");
-
-test("validation on sync input", async () => {
-  const input = q.textbox.all().at(0);
-  if (!input) throw new Error("Missing textbox");
-  await click(input);
-  expect(maybeValidationError()).not.toBeInTheDocument();
-  await click(document.body);
-  expect(validationError()).toBeInTheDocument();
-});
-
-test("validation on async input", async () => {
-  const input = q.textbox.all().at(1);
-  if (!input) throw new Error("Missing textbox");
-  await click(input);
-  expect(maybeValidationError()).not.toBeInTheDocument();
-  await click(document.body);
-  expect(validationError()).toBeInTheDocument();
-});
+for (const [label, timing] of [
+  ["Name", "sync"],
+  ["Email", "async"],
+] as const) {
+  test(`validation on ${timing} input`, async () => {
+    const field = page.getByRole("textbox", { name: label });
+    await field.click();
+    const input = field.element();
+    if (!(input instanceof HTMLInputElement)) {
+      throw new Error("Missing form input");
+    }
+    const error = page.getByText(
+      `${input.validationMessage} - Field 1 - Field 2 - Abstract Form - Form`,
+    );
+    await expect.element(error).not.toBeInTheDocument();
+    await userEvent.tab();
+    await expect.element(error).toBeVisible();
+  });
+}
 
 test("submit", async () => {
-  expect(submitErrors()).toHaveLength(0);
-  await press.Tab();
-  await type("a");
-  await press.Tab();
-  await type("a");
-  await press.Tab();
-  await press.Enter();
-  expect(submitErrors()).toHaveLength(2);
+  const errors = page.getByText(
+    "Field - Abstract Form 1 - Abstract Form 2 - Form 1 - Form 2",
+  );
+  await expect.element(errors).toHaveLength(0);
+  await userEvent.tab();
+  await userEvent.keyboard("a");
+  await userEvent.tab();
+  await userEvent.keyboard("a");
+  await userEvent.tab();
+  await userEvent.keyboard("{Enter}");
+  await expect.element(errors).toHaveLength(2);
 });

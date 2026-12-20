@@ -1,81 +1,109 @@
-import { click, hover, press, q, sleep } from "@ariakit/test";
 import { expect, test } from "vitest";
+import { page, userEvent } from "vitest/browser";
 
 async function hoverOutside() {
-  await hover(document.body);
-  await hover(document.body, { clientX: 10, clientY: 10 });
+  await userEvent.pointer({ coords: { x: 10, y: 10 } });
 }
 
 test("shows the instant tooltip on hover and focus", async () => {
-  const anchor = q.button("Instant anchor");
-  await hover(anchor);
-  expect(q.tooltip("Instant tooltip")).toBeVisible();
+  const tooltip = page.getByRole("tooltip", { name: "Instant tooltip" });
+
+  const anchor = page.getByRole("button", { name: "Instant anchor" });
+  await anchor.hover();
+  await expect.element(tooltip).toBeVisible();
   await hoverOutside();
-  expect(q.tooltip.maybe("Instant tooltip")).not.toBeInTheDocument();
-  await press.Tab();
-  expect(anchor).toHaveFocus();
-  expect(q.tooltip("Instant tooltip")).toBeVisible();
+  await expect.element(tooltip).not.toBeInTheDocument();
+  await userEvent.tab();
+  await expect.element(anchor).toHaveFocus();
+  await expect.element(tooltip).toBeVisible();
 });
 
 test("keeps the label tooltip open when its anchor is clicked", async () => {
-  const anchor = q.button("Bold");
-  await hover(anchor);
-  expect(await q.tooltip.wait("Bold label")).toBeVisible();
-  await click(anchor);
-  expect(q.tooltip("Bold label")).toBeVisible();
-  await hoverOutside();
-  expect(q.tooltip.maybe("Bold label")).not.toBeInTheDocument();
-});
+  const tooltip = page.getByRole("tooltip", { name: "Bold label" });
 
-test("hideOnClick hides the tooltip until the pointer leaves the anchor", async () => {
-  const anchor = q.button("Italic");
-  await hover(anchor);
-  expect(await q.tooltip.wait("Italic label")).toBeVisible();
-  await click(anchor);
-  expect(q.tooltip.maybe("Italic label")).not.toBeInTheDocument();
-  await hover(anchor);
-  // The tooltip would show after its 20ms timeout, and no state shows that the
-  // timeout passed without it.
-  await sleep(50);
-  expect(q.tooltip.maybe("Italic label")).not.toBeInTheDocument();
+  const anchor = page.getByRole("button", { name: "Bold" });
+  await anchor.hover();
+  await expect.element(tooltip).toBeVisible();
+  await anchor.click();
+  await expect.element(tooltip).toBeVisible();
   await hoverOutside();
-  await hover(anchor);
-  expect(await q.tooltip.wait("Italic label")).toBeVisible();
+  await expect.element(tooltip).not.toBeInTheDocument();
 });
 
 test("keeps the hover-triggered tooltip mounted during leave", async () => {
-  const anchor = q.link("Animated anchor");
-  await hover(anchor);
-  expect(await q.tooltip.wait("Animated tooltip")).toBeVisible();
+  const animatedTooltip = page.getByRole("tooltip", {
+    name: "Animated tooltip",
+  });
+
+  const anchor = page.getByRole("link", { name: "Animated anchor" });
+  await anchor.hover();
+  await expect.element(animatedTooltip).toBeVisible();
   await hoverOutside();
-  expect(q.tooltip.hidden("Animated tooltip")).toBeVisible();
   await expect
-    .poll(q.tooltip.maybe.lazy("Animated tooltip"))
-    .not.toBeInTheDocument();
+    .element(
+      page.getByRole("tooltip", {
+        name: "Animated tooltip",
+        includeHidden: true,
+      }),
+    )
+    .toBeVisible();
+  await expect.element(animatedTooltip).not.toBeInTheDocument();
 });
 
 test("keeps the focus-triggered tooltip mounted during leave", async () => {
-  const anchor = q.link("Animated anchor");
-  await press.Tab();
-  await press.Tab();
-  await press.Tab();
-  expect(anchor).toHaveFocus();
-  expect(q.tooltip("Animated tooltip")).toBeVisible();
-  await click(q.button("Bold"));
-  expect(q.tooltip.hidden("Animated tooltip")).toBeVisible();
+  const animatedTooltip = page.getByRole("tooltip", {
+    name: "Animated tooltip",
+  });
+
+  const anchor = page.getByRole("link", { name: "Animated anchor" });
+  await userEvent.tab();
+  await userEvent.tab();
+  await userEvent.tab();
+  await expect.element(anchor).toHaveFocus();
+  await expect.element(animatedTooltip).toBeVisible();
+  await page.getByRole("button", { name: "Bold" }).click();
   await expect
-    .poll(q.tooltip.maybe.lazy("Animated tooltip"))
-    .not.toBeInTheDocument();
+    .element(
+      page.getByRole("tooltip", {
+        name: "Animated tooltip",
+        includeHidden: true,
+      }),
+    )
+    .toBeVisible();
+  await expect.element(animatedTooltip).not.toBeInTheDocument();
 });
 
 test("Escape from animated tooltip content restores the anchor", async () => {
-  const anchor = q.link("Animated anchor");
-  await hover(anchor);
-  expect(await q.tooltip.wait("Animated tooltip")).toBeVisible();
-  await click(q.tooltip("Animated tooltip"));
-  await press.Escape();
-  expect(anchor).toHaveFocus();
-  await expect
-    .poll(q.tooltip.maybe.lazy("Animated tooltip"))
-    .not.toBeInTheDocument();
+  const tooltip = page.getByRole("tooltip", { name: "Animated tooltip" });
+
+  const anchor = page.getByRole("link", { name: "Animated anchor" });
+  await anchor.hover();
+  await expect.element(tooltip).toBeVisible();
+  await tooltip.click();
+  await userEvent.keyboard("{Escape}");
+  await expect.element(anchor).toHaveFocus();
+  await expect.element(tooltip).not.toBeInTheDocument();
+});
+
+// The tooltips of the sandbox show after 20ms.
+const TIMEOUT = 20;
+
+test("hideOnClick hides the tooltip until the pointer leaves the anchor", async () => {
+  const anchor = page.getByRole("button", { name: "Italic" });
+  const tooltip = page.getByRole("tooltip", { name: "Italic label" });
+  await anchor.hover();
+  await expect.element(tooltip).toBeVisible();
+  await anchor.click();
+  await expect.element(tooltip).not.toBeInTheDocument();
+  // The pointer moves on the anchor, which doesn't show the tooltip again. The
+  // tooltip would show after its timeout, and no state shows that the timeout
+  // passed without it.
+  await anchor.hover({ position: { x: 2, y: 2 } });
+  await anchor.hover({ position: { x: 4, y: 4 } });
+  await new Promise((resolve) => setTimeout(resolve, TIMEOUT + 100));
+  await expect.element(tooltip).not.toBeInTheDocument();
+  // Once the pointer leaves the anchor, the anchor shows it again.
+  await userEvent.pointer({ coords: { x: 0, y: 0 } });
+  await anchor.hover();
+  await expect.element(tooltip).toBeVisible();
 });

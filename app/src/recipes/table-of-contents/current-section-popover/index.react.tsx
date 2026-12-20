@@ -41,9 +41,8 @@ export default function Example() {
       <ShellHeader $blur $p={2}>
         <ShellStart>
           <PopoverProvider placement="bottom-start">
-            {/* The button shows the section being read. The popover keeps
-                the table of contents mounted while it's closed, so the
-                current link stays up to date. */}
+            {/* Keep the table of contents mounted while closed so the button
+                tracks the current section. */}
             <PopoverDisclosure>
               <ButtonLabel>{title?.text ?? "On this page"}</ButtonLabel>
               <ButtonSlot>
@@ -68,10 +67,8 @@ export default function Example() {
       </ShellHeader>
       <ShellMain>
         <ShellMainIntro className="pb-3">
-          {/* The intro ends with the space that the first heading of the body
-              drops from its top margin, as the other sections have. It replaces
-              the fluid space of the intro, so this gap matches them at every
-              width. */}
+          {/* Replace the intro's fluid spacing with the first heading's missing
+              top margin to match later sections at every width. */}
           <Prose className="pb-[1.75em]">
             <Heading render={<h1 />}>Country bread</Heading>
             <HeadingDescription>

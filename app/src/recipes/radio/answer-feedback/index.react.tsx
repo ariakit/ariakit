@@ -88,8 +88,8 @@ export default function Example() {
           </InputError>
         )}
       </div>
-      {/* One button checks the answer and then starts over. It stays the same
-          element, so it keeps focus, and it stays focusable while disabled. */}
+      {/* Reuse the same focusable button for checking and restarting so focus
+          survives both the action change and the disabled state. */}
       <Button
         $kind={checked ? "flat" : "bevel"}
         $layer={checked ? undefined : "brand"}

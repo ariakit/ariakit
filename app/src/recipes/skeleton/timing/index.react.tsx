@@ -95,15 +95,14 @@ interface Times {
   content?: number;
 }
 
-// Records when each skeleton state appears, relative to the start of loading.
 function Timeline() {
   const state = useSkeletonState();
   const startRef = useRef(0);
   const [times, setTimes] = useState<Times>({});
   const [previousState, setPreviousState] = useState(state);
 
-  // Reset while rendering the pending state. A fast response can cancel a reset
-  // scheduled for the next frame and keep the previous times.
+  // Reset during render. A fast response can cancel a next-frame reset and
+  // leave stale times.
   if (state !== previousState) {
     setPreviousState(state);
     if (state === "pending") {
@@ -112,8 +111,8 @@ function Timeline() {
   }
 
   useEffect(() => {
-    // This effect runs before the effect of the parent Skeleton that starts the
-    // delay, so the times never come out shorter than the real delays.
+    // Measure before the parent Skeleton starts its timer to avoid
+    // underestimating the delay.
     if (state === "pending") {
       startRef.current = performance.now();
       return;

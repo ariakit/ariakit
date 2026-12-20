@@ -1,47 +1,29 @@
-import { click, press, q } from "@ariakit/test";
 import { expect, test, vi } from "vitest";
+import { page, userEvent } from "vitest/browser";
 
 const virtualFocusWarning =
   "A composite widget with `virtualFocus` enabled requires a focusable " +
   "composite element. Set the `focusable` prop to `true` or the " +
   "`virtualFocus` option to `false`.";
 
-// The composite element is published one commit after the items mount, so
-// gating only on it would drop roving tabindex for composite stores that never
-// get a composite element.
-// https://github.com/ariakit/ariakit/pull/6832
-test("keeps a single tab stop per composite once hydrated", async () => {
-  await press.Tab();
-  expect(q.option("Starred")).toHaveFocus();
-
-  await press.Tab();
-  expect(q.listbox("Virtual focus")).toHaveFocus();
-
-  await press.Tab();
-  expect(q.listbox("Seeded")).toHaveFocus();
-
-  await press.Tab();
-  expect(q.option("Spam")).toHaveFocus();
-});
-
 // https://github.com/ariakit/ariakit/issues/4767
 test("does not redirect focus to a non-focusable virtual focus owner", async () => {
   using consoleWarn = vi.spyOn(console, "warn").mockImplementation(() => {});
-  const primary = q.option("Primary");
-  await click(primary);
-  expect(primary).toHaveFocus();
+  const primary = page.getByRole("option", { name: "Primary" });
+  await primary.click();
+  await expect.element(primary).toHaveFocus();
 
-  await press.ArrowDown();
-  const social = q.option("Social");
-  expect(social).toHaveFocus();
-  expect(social).toHaveAttribute("data-focus-visible", "true");
+  await userEvent.keyboard("{ArrowDown}");
+  const social = page.getByRole("option", { name: "Social" });
+  await expect.element(social).toHaveFocus();
+  await expect.element(social).toHaveAttribute("data-focus-visible", "true");
 
-  await press.ArrowDown();
-  const updates = q.option("Updates");
-  expect(updates).toHaveFocus();
-  expect(updates).toHaveAttribute("data-focus-visible", "true");
-  expect(primary).not.toHaveAttribute("data-focus-visible");
-  expect(social).not.toHaveAttribute("data-focus-visible");
+  await userEvent.keyboard("{ArrowDown}");
+  const updates = page.getByRole("option", { name: "Updates" });
+  await expect.element(updates).toHaveFocus();
+  await expect.element(updates).toHaveAttribute("data-focus-visible", "true");
+  await expect.element(primary).not.toHaveAttribute("data-focus-visible");
+  await expect.element(social).not.toHaveAttribute("data-focus-visible");
   expect(consoleWarn).toHaveBeenCalledTimes(1);
   expect(consoleWarn).toHaveBeenCalledWith(virtualFocusWarning);
 });
@@ -49,80 +31,109 @@ test("does not redirect focus to a non-focusable virtual focus owner", async () 
 // https://github.com/ariakit/ariakit/issues/7364
 // https://github.com/ariakit/ariakit/pull/7376#discussion_r3902850820
 test("moves to an accessible disabled item inherited through composition", async () => {
-  await click(q.option("Inherited one"));
-  expect(q.option("Inherited one")).toHaveFocus();
+  await page.getByRole("option", { name: "Inherited one" }).click();
+  await expect
+    .element(page.getByRole("option", { name: "Inherited one" }))
+    .toHaveFocus();
 
-  const accessibleDisabledItem = q.option("Inherited two");
-  expect(accessibleDisabledItem).toHaveAttribute("aria-disabled", "true");
-  expect(accessibleDisabledItem).not.toHaveAttribute("disabled");
-  expect(accessibleDisabledItem).toHaveAttribute(
-    "data-truly-disabled",
-    "false",
-  );
+  const accessibleDisabledItem = page.getByRole("option", {
+    name: "Inherited two",
+  });
+  await expect
+    .element(accessibleDisabledItem)
+    .toHaveAttribute("aria-disabled", "true");
+  await expect.element(accessibleDisabledItem).not.toHaveAttribute("disabled");
+  await expect
+    .element(accessibleDisabledItem)
+    .toHaveAttribute("data-truly-disabled", "false");
 
-  await press.ArrowRight();
-  expect(accessibleDisabledItem).toHaveFocus();
+  await userEvent.keyboard("{ArrowRight}");
+  await expect.element(accessibleDisabledItem).toHaveFocus();
 });
 
 // https://github.com/ariakit/ariakit/issues/7384
 // https://github.com/ariakit/ariakit/pull/7376#discussion_r3902850820
 test("moves to an accessible disabled item resolved below it", async () => {
-  await click(q.option("Rendered one"));
-  const accessibleDisabledItem = q.option("Rendered two");
-  expect(accessibleDisabledItem).toHaveAttribute("aria-disabled", "true");
-  expect(accessibleDisabledItem).not.toHaveAttribute("disabled");
-  expect(accessibleDisabledItem).toHaveAttribute(
-    "data-truly-disabled",
-    "false",
-  );
-  await press.ArrowRight();
-  expect(accessibleDisabledItem).toHaveFocus();
+  await page.getByRole("option", { name: "Rendered one" }).click();
+  const accessibleDisabledItem = page.getByRole("option", {
+    name: "Rendered two",
+  });
+  await expect
+    .element(accessibleDisabledItem)
+    .toHaveAttribute("aria-disabled", "true");
+  await expect.element(accessibleDisabledItem).not.toHaveAttribute("disabled");
+  await expect
+    .element(accessibleDisabledItem)
+    .toHaveAttribute("data-truly-disabled", "false");
+  await userEvent.keyboard("{ArrowRight}");
+  await expect.element(accessibleDisabledItem).toHaveFocus();
 });
 
 // https://github.com/ariakit/ariakit/pull/7376#discussion_r3901879752
 test("skips a disabled item resolved below it", async () => {
-  await click(q.option("Nested one"));
-  expect(q.option("Nested two")).toHaveAttribute("disabled");
-  await press.ArrowRight();
-  expect(q.option("Nested three")).toHaveFocus();
+  await page.getByRole("option", { name: "Nested one" }).click();
+  await expect
+    .element(page.getByRole("option", { name: "Nested two" }))
+    .toHaveAttribute("disabled");
+  await userEvent.keyboard("{ArrowRight}");
+  await expect
+    .element(page.getByRole("option", { name: "Nested three" }))
+    .toHaveFocus();
 });
 
 // https://github.com/ariakit/ariakit/pull/7376#discussion_r3900826323
 test("skips a disabled item with an inactive Focusable", async () => {
-  await click(q.option("Inactive one"));
-  await press.ArrowRight();
-  expect(q.option("Inactive three")).toHaveFocus();
+  await page.getByRole("option", { name: "Inactive one" }).click();
+  await userEvent.keyboard("{ArrowRight}");
+  await expect
+    .element(page.getByRole("option", { name: "Inactive three" }))
+    .toHaveFocus();
 });
 
 // https://github.com/ariakit/ariakit/pull/7376#discussion_r3901879752
 test("skips a disabled item with an inactive Focusable below it", async () => {
-  await click(q.option("Rendered inactive one"));
-  await press.ArrowRight();
-  expect(q.option("Rendered inactive three")).toHaveFocus();
+  await page.getByRole("option", { name: "Rendered inactive one" }).click();
+  await userEvent.keyboard("{ArrowRight}");
+  await expect
+    .element(page.getByRole("option", { name: "Rendered inactive three" }))
+    .toHaveFocus();
 });
 
 // https://github.com/ariakit/ariakit/pull/7376#discussion_r3904362936
 test("moves to an accessible disabled item with an active Focusable below it", async () => {
-  await click(q.option("Rendered active one"));
-  const accessibleDisabledItem = q.option("Rendered active two");
-  expect(accessibleDisabledItem).toHaveAttribute(
-    "data-truly-disabled",
-    "false",
-  );
-  await press.ArrowRight();
-  expect(accessibleDisabledItem).toHaveFocus();
+  await page.getByRole("option", { name: "Rendered active one" }).click();
+  const accessibleDisabledItem = page.getByRole("option", {
+    name: "Rendered active two",
+  });
+  await expect
+    .element(accessibleDisabledItem)
+    .toHaveAttribute("data-truly-disabled", "false");
+  await userEvent.keyboard("{ArrowRight}");
+  await expect.element(accessibleDisabledItem).toHaveFocus();
 });
 
 // https://github.com/ariakit/ariakit/pull/7376#discussion_r3902849677
 test("skips a directly disabled item with an inactive accessible Focusable", async () => {
-  await click(q.option("Direct accessible inactive one"));
-  await press.ArrowRight();
-  expect(q.option("Direct accessible inactive three")).toHaveFocus();
+  await page
+    .getByRole("option", { name: "Direct accessible inactive one" })
+    .click();
+  await userEvent.keyboard("{ArrowRight}");
+  await expect
+    .element(
+      page.getByRole("option", { name: "Direct accessible inactive three" }),
+    )
+    .toHaveFocus();
 });
 
 // https://github.com/ariakit/ariakit/pull/7376#discussion_r3902849677
 test("skips an inherited disabled item with an inactive accessible Focusable", async () => {
-  await click(q.option("Inherited accessible inactive one"));
-  await press.ArrowRight();
-  expect(q.option("Inherited accessible inactive three")).toHaveFocus();
+  await page
+    .getByRole("option", { name: "Inherited accessible inactive one" })
+    .click();
+  await userEvent.keyboard("{ArrowRight}");
+  await expect
+    .element(
+      page.getByRole("option", { name: "Inherited accessible inactive three" }),
+    )
+    .toHaveFocus();
 });

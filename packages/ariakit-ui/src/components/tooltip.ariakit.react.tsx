@@ -118,14 +118,13 @@ export function Tooltip({
   // A TruncatedText in the anchor keeps the tooltip off while none of its text
   // is cut off.
   const hasText = hasContent(text) && truncation.truncated !== false;
-  // The store goes straight to the anchor and the popover, as a provider would
-  // also become the context of a disclosure in the anchor, and it would then
-  // open the tooltip instead of its own dialog or popover.
+  // Pass the store directly. A provider would also capture nested disclosures
+  // and make them open the tooltip instead of their own dialog or popover.
   const tooltipStore = ak.useTooltipStore({
     store,
-    // The tooltip closes when its text goes, and doesn't show when it comes
-    // back. A store from outside keeps its open state: if it holds the tooltip
-    // open, forcing it closed would never settle and would freeze the page.
+    // Close on text removal so restoring text won't reopen the tooltip. Forcing
+    // an externally controlled store closed can loop if its owner keeps it
+    // open.
     open: hasText || store ? open : false,
     setOpen,
     defaultOpen,
@@ -136,10 +135,8 @@ export function Tooltip({
     skipTimeout,
   });
   const { setTruncation, distance } = truncation;
-  // The text of a TruncatedText with marquee moves while the tooltip is open,
-  // after the same delay, so the delay is the rest before it moves. Only a
-  // tooltip with text that can move follows its open state, so other tooltips
-  // don't render again each time they show and hide.
+  // A marquee starts after the tooltip delay. Subscribe only movable text to
+  // open state to avoid rerendering other tooltips on every toggle.
   const tooltipOpen = ak.useStoreState(
     distance ? tooltipStore : undefined,
     "open",
@@ -162,10 +159,9 @@ export function Tooltip({
   );
   return (
     <>
-      {/* The tree keeps one shape, so a change of the text doesn't remount the
-          anchor and move focus out of it. Without text, hover and focus on the
-          anchor don't show the tooltip, so they can't hide another one or skip
-          the next delay. */}
+      {/* Keep the anchor mounted to preserve focus across text changes.
+          Ignore hover and focus without text so other tooltips and delays
+          stay intact. */}
       <TruncationContext.Provider value={truncationContext}>
         <ak.TooltipAnchor
           store={tooltipStore}
@@ -181,10 +177,9 @@ export function Tooltip({
           // it keeps the popover surface and edge instead of a label that
           // inverts the page colors.
           $invert={truncation.truncated ? false : undefined}
-          // While all the text that is cut off moves to show its end, the popup
-          // has nothing to add. It stays mounted but hidden, so that its
-          // handling of the pointer leaving, blur, and Escape still closes the
-          // tooltip, which takes the text back to its start.
+          // Hide the popup while all clipped text scrolls. Keep it mounted so
+          // pointer exit, blur, and Escape still close it and reset the
+          // marquee.
           hidden={truncation.moves || undefined}
           {...props}
         >

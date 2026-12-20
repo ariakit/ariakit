@@ -1,19 +1,25 @@
-import { click, q } from "@ariakit/test";
 import { expect, test } from "vitest";
+import { page } from "vitest/browser";
 
-test("exposes each card as a named and described switch", () => {
-  const group = q.within(q.group("Channels"));
-  const email = group.switch("Email");
-  expect(email).toBeChecked();
-  expect(email).toHaveAccessibleDescription("A summary of each day");
-  expect(group.switch("Push")).not.toBeChecked();
-  expect(group.switch("Calendar")).toBeChecked();
+test("exposes each card as a named and described switch", async () => {
+  const group = page.getByRole("group", { name: "Channels" });
+  const email = group.getByRole("switch", { name: "Email" });
+  await expect.element(email).toBeChecked();
+  await expect
+    .element(email)
+    .toHaveAccessibleDescription("A summary of each day");
+  await expect
+    .element(group.getByRole("switch", { name: "Push" }))
+    .not.toBeChecked();
+  await expect
+    .element(group.getByRole("switch", { name: "Calendar" }))
+    .toBeChecked();
 });
 
 test("turns a card's switch on and off with a click on the card", async () => {
-  const push = q.switch("Push");
-  await click(q.text("Push"));
-  expect(push).toBeChecked();
-  await click(q.text("Push"));
-  expect(push).not.toBeChecked();
+  const push = page.getByRole("switch", { name: "Push" });
+  await page.getByText("Push").click();
+  await expect.element(push).toBeChecked();
+  await page.getByText("Push").click();
+  await expect.element(push).not.toBeChecked();
 });

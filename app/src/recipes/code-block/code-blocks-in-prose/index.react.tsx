@@ -21,7 +21,6 @@ import { InstallBlock } from "./install-block.react.tsx";
 
 type File = ReturnType<typeof load>["usage"];
 
-// The title of a block, with the icon of its file.
 function getTitle(file: File) {
   return {
     children: file.name,
@@ -49,11 +48,8 @@ export default function Example({
           </Prose>
         </ShellMainIntro>
         <ShellMainBody>
-          {/* One Prose holds the whole article. Each code block is a popout in
-              it, so it's wider than the text column, and the code has more
-              room before it scrolls. The Prose spaces the popouts like its
-              other blocks, so they sit as far from the text as two
-              paragraphs. */}
+          {/* Keep popouts in the same Prose to preserve paragraph spacing while
+              giving code more room before it scrolls. */}
           <Prose>
             <Heading render={<h2 />}>Installation</Heading>
             <p>

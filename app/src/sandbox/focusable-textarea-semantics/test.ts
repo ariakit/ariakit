@@ -1,15 +1,14 @@
-import { press, q } from "@ariakit/test";
 import { expect, test } from "vitest";
+import { page, userEvent } from "vitest/browser";
 
 test("preserves textarea semantics and keyboard focus visibility", async () => {
-  const textarea = q.textbox("Comment");
-  expect(textarea).toHaveProperty("tagName", "TEXTAREA");
-  expect(textarea).toHaveAttribute(
-    "placeholder",
-    "Write your comment, be kind",
-  );
+  const textarea = page.getByRole("textbox", { name: "Comment" });
+  await expect.element(textarea).toHaveProperty("tagName", "TEXTAREA");
+  await expect
+    .element(textarea)
+    .toHaveAttribute("placeholder", "Write your comment, be kind");
 
-  await press.Tab();
-  expect(textarea).toHaveFocus();
-  expect(textarea).toHaveAttribute("data-focus-visible", "true");
+  await userEvent.tab();
+  await expect.element(textarea).toHaveFocus();
+  await expect.element(textarea).toHaveAttribute("data-focus-visible", "true");
 });

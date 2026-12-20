@@ -64,8 +64,7 @@ function getPath(title: string) {
 }
 
 function LessonSlot({ lesson }: { lesson: Lesson }) {
-  // An icon-sized slot takes the same room as a slot one line tall. Both close
-  // the label gap, so the labels stay in line with each other.
+  // Icon and one-line slots close the same gap to keep labels aligned.
   if (lesson.locked) {
     return (
       <NavSlot $mx="closeGap">

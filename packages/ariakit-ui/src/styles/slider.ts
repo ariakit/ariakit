@@ -42,8 +42,8 @@ export const slider = cv({
 export const sliderInput = cv({
   class: [
     "ui-slider-input",
-    // Stays a class to come after the classes of a caller, so that the forced
-    // colors rule still applies.
+    // Use classes so forced colors can override caller styles and expose the
+    // native slider.
     "forced-colors:opacity-100 forced-colors:appearance-auto",
     "forced-colors:[&::-webkit-slider-thumb]:appearance-auto",
   ],
@@ -57,12 +57,10 @@ export const sliderTrack = cv({
   extend: [progress],
   class: [
     "ui-slider-track",
-    // The thumb is wider than the track.
-    // Stays a class to come after the overflow of `ui-progress`, which it
-    // replaces.
+    // This class overrides `ui-progress` overflow to fit the wider thumb.
     "overflow-visible",
-    // Stays a class to come after the display of `ui-progress`, which it
-    // replaces.
+    // This class overrides `ui-progress` display to hide the custom track in
+    // forced colors.
     "forced-colors:hidden",
   ],
 });
@@ -82,14 +80,10 @@ export const sliderThumb = cv({
   extend: [frame],
   class: [
     "ui-slider-thumb",
-    // Stays a class to come after another class here that sets the inset, which
-    // it replaces.
+    // Keep both insets as classes so Tailwind preserves their order.
     "top-1/2",
-    // A percentage resolves against the width of the track, which is the width
-    // of the input. The logical side puts the minimum on the right in RTL, like
-    // the input.
-    // Stays a class, so that another class here that sets the inset still comes
-    // after it and replaces it.
+    // Percentages use the track width, which matches the input. Logical start
+    // puts the minimum on the right in RTL.
     "inset-s-[calc(var(--slider-value,0)*(100%-var(--slider-thumb-size)))]",
     "ak-outline ak-outline-brand ui-slider-disabled-part",
   ],

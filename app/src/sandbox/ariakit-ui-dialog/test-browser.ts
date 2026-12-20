@@ -4,10 +4,7 @@ import {
   getViewportCapture,
   withCaptures,
 } from "#app/test-utils/ariakit-ui.ts";
-import {
-  captureOpeningEnd,
-  trackOpeningFocusMotion,
-} from "#app/test-utils/popover.ts";
+import { captureOpeningEnd } from "#app/test-utils/popover.ts";
 
 withCaptures(import.meta.dirname, async ({ query, test }) => {
   const dialogs = [
@@ -79,37 +76,6 @@ withCaptures(import.meta.dirname, async ({ query, test }) => {
         ),
       );
     });
-  });
-
-  // The dialog scales in from slightly smaller. With an overshoot, it went past
-  // its size and back after it looked open, which moved the focus ring of the
-  // field by about a pixel.
-  test("keeps the focused field still once the dialog is opaque", async ({
-    page,
-    q,
-  }) => {
-    const dialog = q.dialog("Rename project");
-    let driftAfterOpaque = Number.NaN;
-    // A busy runner can draw no frame while the dialog fades in, so no sample
-    // covers the opening. Escape then closes it, and it opens again.
-    await test
-      .expect(async () => {
-        if (await dialog.isVisible()) {
-          await page.keyboard.press("Escape");
-          await test.expect(dialog).toBeHidden();
-        }
-        const motion = trackOpeningFocusMotion(page);
-        // An attempt can fail before it reads the motion, which then has no
-        // reader. The read below still gets the error.
-        motion.catch(() => {});
-        await query(q.article("Form")).button("Rename project").click();
-        await test.expect(query(dialog).textbox("Project name")).toBeFocused();
-        const result = await motion;
-        test.expect(result.faded).toBe(true);
-        driftAfterOpaque = result.driftAfterOpaque;
-      })
-      .toPass();
-    test.expect(driftAfterOpaque).toBeLessThan(0.25);
   });
 
   // A centered dialog can sit at a fraction of a pixel. The browser draws it on

@@ -35,8 +35,8 @@ async function fetchCodeFile(url: string, delay: number) {
  */
 export function codeFileQuery(url: string, delay = 0) {
   return queryOptions({
-    // The delay only simulates a slow network, so it isn't part of the key, and
-    // a change of the delay doesn't load the files again.
+    // Exclude the simulated delay from the query key so changing it won't
+    // reload files.
     queryKey: ["code-file", url],
     queryFn: () => fetchCodeFile(url, delay),
     staleTime: Infinity,

@@ -1,81 +1,101 @@
-import { click, hover, press, q } from "@ariakit/test";
 import { expect, test } from "vitest";
+import { page, userEvent } from "vitest/browser";
 
-const disclosure = () => q.button(/^More details/);
+function disclosure() {
+  return page.getByRole("button", { name: /^More details/ });
+}
 
 test("shows the hovercard after hovering", async () => {
-  await hover(q.link("@ariakit.com"));
-  expect(await q.dialog.wait("Ariakit")).toBeVisible();
+  await page.getByRole("link", { name: "@ariakit.com" }).hover();
+  await expect
+    .element(page.getByRole("dialog", { name: "Ariakit" }))
+    .toBeVisible();
 });
 
 test("keeps the disclosure hidden after mouse focus", async () => {
-  await click(q.link("@ariakit.com"));
-  expect(disclosure()).toHaveStyle({ height: "1px" });
+  await page.getByRole("link", { name: "@ariakit.com" }).click();
+  await expect.element(disclosure()).toHaveStyle({ height: "1px" });
 });
 
 test("shows and focuses the disclosure with the keyboard", async () => {
-  await press.Tab();
-  expect(disclosure()).not.toHaveStyle({ height: "1px" });
-  await press.Tab();
-  expect(disclosure()).toHaveFocus();
+  await userEvent.tab();
+  await expect.element(disclosure()).not.toHaveStyle({ height: "1px" });
+  await userEvent.tab();
+  await expect.element(disclosure()).toHaveFocus();
 });
 
 for (const trigger of ["click", "Enter", "Space"] as const) {
   test(`toggles the hovercard disclosure with ${trigger}`, async () => {
-    await press.Tab();
-    await press.Tab();
+    const dialog = page.getByRole("dialog", { name: "Ariakit" });
+
+    await userEvent.tab();
+    await userEvent.tab();
     if (trigger === "click") {
-      await click(disclosure());
+      await disclosure().click();
     } else if (trigger === "Enter") {
-      await press.Enter(disclosure());
+      disclosure().element().focus();
+      await userEvent.keyboard("{Enter}");
     } else {
-      await press.Space(disclosure());
+      disclosure().element().focus();
+      await userEvent.keyboard(" ");
     }
-    expect(q.dialog("Ariakit")).toBeVisible();
-    expect(q.link("Follow")).toHaveFocus();
-    await press.ShiftTab();
+    await expect.element(dialog).toBeVisible();
+    await expect
+      .element(page.getByRole("link", { name: "Follow" }))
+      .toHaveFocus();
+    await userEvent.tab({ shift: true });
     if (trigger === "click") {
-      await click(disclosure());
+      await disclosure().click();
     } else if (trigger === "Enter") {
-      await press.Enter(disclosure());
+      disclosure().element().focus();
+      await userEvent.keyboard("{Enter}");
     } else {
-      await press.Space(disclosure());
+      disclosure().element().focus();
+      await userEvent.keyboard(" ");
     }
-    expect(q.dialog.maybe("Ariakit")).not.toBeInTheDocument();
-    expect(disclosure()).toHaveFocus();
+    await expect.element(dialog).not.toBeInTheDocument();
+    await expect.element(disclosure()).toHaveFocus();
   });
 }
 
 test("Escape restores focus to the anchor", async () => {
-  await press.Tab();
-  await press.Tab();
-  await press.Enter();
-  await press.Escape();
-  expect(q.dialog.maybe("Ariakit")).not.toBeInTheDocument();
-  expect(q.link("@ariakit.com")).toHaveFocus();
+  await userEvent.tab();
+  await userEvent.tab();
+  await userEvent.keyboard("{Enter}");
+  await userEvent.keyboard("{Escape}");
+  await expect
+    .element(page.getByRole("dialog", { name: "Ariakit" }))
+    .not.toBeInTheDocument();
+  await expect
+    .element(page.getByRole("link", { name: "@ariakit.com" }))
+    .toHaveFocus();
 });
 
 test("hovering after disclosure use does not autofocus the card", async () => {
-  const anchor = q.link("@ariakit.com");
-  await press.Tab();
-  await press.Tab();
-  await press.Enter();
-  await press.Escape();
-  await hover(anchor);
-  expect(await q.dialog.wait("Ariakit")).toBeVisible();
-  expect(anchor).toHaveFocus();
+  const anchor = page.getByRole("link", { name: "@ariakit.com" });
+  await userEvent.tab();
+  await userEvent.tab();
+  await userEvent.keyboard("{Enter}");
+  await userEvent.keyboard("{Escape}");
+  await anchor.hover();
+  await expect
+    .element(page.getByRole("dialog", { name: "Ariakit" }))
+    .toBeVisible();
+  await expect.element(anchor).toHaveFocus();
 });
 
 test("hides the disclosure when keyboard focus leaves", async () => {
-  await press.Tab();
-  expect(disclosure()).not.toHaveStyle({ height: "1px" });
-  await press.Tab();
-  expect(disclosure()).toHaveFocus();
-  await press.Tab();
-  expect(q.button("After profile")).toHaveFocus();
-  expect(disclosure()).toHaveStyle({ height: "1px" });
-  await press.ShiftTab();
-  expect(disclosure()).not.toHaveStyle({ height: "1px" });
-  await press.ShiftTab();
-  expect(disclosure()).not.toHaveStyle({ height: "1px" });
+  await userEvent.tab();
+  await expect.element(disclosure()).not.toHaveStyle({ height: "1px" });
+  await userEvent.tab();
+  await expect.element(disclosure()).toHaveFocus();
+  await userEvent.tab();
+  await expect
+    .element(page.getByRole("button", { name: "After profile" }))
+    .toHaveFocus();
+  await expect.element(disclosure()).toHaveStyle({ height: "1px" });
+  await userEvent.tab({ shift: true });
+  await expect.element(disclosure()).not.toHaveStyle({ height: "1px" });
+  await userEvent.tab({ shift: true });
+  await expect.element(disclosure()).not.toHaveStyle({ height: "1px" });
 });

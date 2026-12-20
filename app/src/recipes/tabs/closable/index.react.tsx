@@ -49,14 +49,13 @@ export default function Example() {
     setSelectedId(note.id);
   };
 
-  // The tab moves the selection and the focus to the tab beside it before it
-  // calls onRemove, so this only removes the note.
+  // The tab moves focus and selection to a neighbor before calling onRemove.
   const removeNote = (id: string) => {
     setNotes((notes) => notes.filter((note) => note.id !== id));
   };
 
-  // The tab list doesn't change the order itself. After a drag or a move with
-  // the keyboard, it gives the IDs of the tabs in their new order.
+  // Apply the new ID order after a drag or keyboard move. The list doesn't
+  // reorder the data itself.
   const reorderNotes = (ids: string[]) => {
     setNotes((notes) =>
       [...notes].sort((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id)),

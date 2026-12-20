@@ -1,51 +1,70 @@
-import { click, press, q, sleep } from "@ariakit/test";
 import { expect, test } from "vitest";
+import { page, userEvent } from "vitest/browser";
+import { flushFrames } from "#app/test-utils/browser.ts";
 
 // The last PopoverDisclosure to mount claims the store, which here is
 // "Formatting". Opening from "Quick format" first moves the incumbent off that
 // default, so each test's expected opener is a genuine outcome rather than
 // whichever button happened to mount last.
 async function openFromQuickFormatAndClose() {
-  await click(q.button("Quick format"));
-  expect(q.dialog("Formatting")).toBeVisible();
+  await page.getByRole("button", { name: "Quick format" }).click();
+  await expect
+    .element(page.getByRole("dialog", { name: "Formatting" }))
+    .toBeVisible();
   // Pins that this button, not "Formatting", holds the store when each test
   // below starts, so naming "Formatting" there is a real change.
-  expect(q.button("Quick format")).toHaveAttribute("aria-expanded", "true");
-  await click(q.button("Quick format"));
-  await expect.poll(q.dialog.maybe.lazy("Formatting")).not.toBeInTheDocument();
+  await expect
+    .element(page.getByRole("button", { name: "Quick format" }))
+    .toHaveAttribute("aria-expanded", "true");
+  await page.getByRole("button", { name: "Quick format" }).click();
+  await expect
+    .element(page.getByRole("dialog", { name: "Formatting" }))
+    .not.toBeInTheDocument();
 }
 
 // https://github.com/ariakit/ariakit/issues/7087
 test("names the Formatting button as the opener of a programmatic open", async () => {
+  const dialog = page.getByRole("dialog", { name: "Formatting" });
+
   await openFromQuickFormatAndClose();
 
-  const note = q.textbox("Note");
-  await click(note);
-  await press("*", note);
+  const note = page.getByRole("textbox", { name: "Note" });
+  await note.click();
+  note.element().focus();
+  await userEvent.keyboard("*");
 
-  expect(q.dialog("Formatting")).toBeVisible();
-  expect(note).toHaveFocus();
-  expect(q.button("Formatting")).toHaveAttribute("aria-expanded", "true");
-  expect(q.button("Quick format")).toHaveAttribute("aria-expanded", "false");
+  await expect.element(dialog).toBeVisible();
+  await expect.element(note).toHaveFocus();
+  await expect
+    .element(page.getByRole("button", { name: "Formatting" }))
+    .toHaveAttribute("aria-expanded", "true");
+  await expect
+    .element(page.getByRole("button", { name: "Quick format" }))
+    .toHaveAttribute("aria-expanded", "false");
 
   // The popup takes its outside state from the named button, so the note the
   // caret sits in is outside and clicking it dismisses the popup.
-  await click(note);
-  await expect.poll(q.dialog.maybe.lazy("Formatting")).not.toBeInTheDocument();
+  await note.click();
+  await expect.element(dialog).not.toBeInTheDocument();
 });
 
 // https://github.com/ariakit/ariakit/issues/7087
 test("returns focus to the named button when dismissed from inside", async () => {
+  const dialog = page.getByRole("dialog", { name: "Formatting" });
+
   await openFromQuickFormatAndClose();
 
-  const note = q.textbox("Note");
-  await click(note);
-  await press("*", note);
-  expect(q.dialog("Formatting")).toBeVisible();
+  const note = page.getByRole("textbox", { name: "Note" });
+  await note.click();
+  note.element().focus();
+  await userEvent.keyboard("*");
+  await expect.element(dialog).toBeVisible();
 
-  await click(q.button("Done"));
-  await expect.poll(q.dialog.maybe.lazy("Formatting")).not.toBeInTheDocument();
-  expect(q.button("Formatting")).toHaveFocus();
+  await page.getByRole("button", { name: "Done" }).click();
+  await expect.element(dialog).not.toBeInTheDocument();
+  await expect
+    .element(page.getByRole("button", { name: "Formatting" }))
+    .toHaveFocus();
 });
 
 // The named button holds the store, but the popup still marks the caret's field
@@ -54,15 +73,19 @@ test("returns focus to the named button when dismissed from inside", async () =>
 // live, which is why the issue measured a deferred assignment losing it.
 // https://github.com/ariakit/ariakit/issues/7087
 test("dismisses with Escape from the field the caret is in", async () => {
+  const dialog = page.getByRole("dialog", { name: "Formatting" });
+
   await openFromQuickFormatAndClose();
 
-  const note = q.textbox("Note");
-  await click(note);
-  await press("*", note);
-  expect(q.dialog("Formatting")).toBeVisible();
+  const note = page.getByRole("textbox", { name: "Note" });
+  await note.click();
+  note.element().focus();
+  await userEvent.keyboard("*");
+  await expect.element(dialog).toBeVisible();
 
-  await press.Escape(note);
-  await expect.poll(q.dialog.maybe.lazy("Formatting")).not.toBeInTheDocument();
+  note.element().focus();
+  await userEvent.keyboard("{Escape}");
+  await expect.element(dialog).not.toBeInTheDocument();
 });
 
 // A mounted button already claims the store, and the store can't tell that
@@ -73,10 +96,16 @@ test("dismisses with Escape from the field the caret is in", async () => {
 test("keeps a mounted button as the opener when the open names none", async () => {
   await openFromQuickFormatAndClose();
 
-  await click(q.button("Suggest formatting"));
-  expect(q.dialog("Formatting")).toBeVisible();
-  expect(q.button("Quick format")).toHaveAttribute("aria-expanded", "true");
-  expect(q.button("Formatting")).toHaveAttribute("aria-expanded", "false");
+  await page.getByRole("button", { name: "Suggest formatting" }).click();
+  await expect
+    .element(page.getByRole("dialog", { name: "Formatting" }))
+    .toBeVisible();
+  await expect
+    .element(page.getByRole("button", { name: "Quick format" }))
+    .toHaveAttribute("aria-expanded", "true");
+  await expect
+    .element(page.getByRole("button", { name: "Formatting" }))
+    .toHaveAttribute("aria-expanded", "false");
 });
 
 // An open with nothing focused captures nothing, so the field captured by an
@@ -84,28 +113,33 @@ test("keeps a mounted button as the opener when the open names none", async () =
 // still treat it as a stale fallback rather than as somebody's choice.
 // https://github.com/ariakit/ariakit/issues/7087
 test("replaces the fallback after an open that captured nothing", async () => {
-  const note = q.textbox("Note");
-  const title = q.textbox("Title");
-  await click(note);
-  await press("/", note);
-  expect(q.dialog("Suggestions")).toBeVisible();
-  await press.Escape(note);
-  await expect.poll(q.dialog.maybe.lazy("Suggestions")).not.toBeInTheDocument();
+  const dialog = page.getByRole("dialog", { name: "Suggestions" });
 
-  await click(q.button("Summarize note"));
-  expect(q.dialog("Suggestions")).toBeVisible();
+  const note = page.getByRole("textbox", { name: "Note" });
+  const title = page.getByRole("textbox", { name: "Title" });
+  await note.click();
+  note.element().focus();
+  await userEvent.keyboard("/");
+  await expect.element(dialog).toBeVisible();
+  note.element().focus();
+  await userEvent.keyboard("{Escape}");
+  await expect.element(dialog).not.toBeInTheDocument();
+
+  await page.getByRole("button", { name: "Summarize note" }).click();
+  await expect.element(dialog).toBeVisible();
   // The button dropped focus, so this Escape comes from the body.
-  await press.Escape();
-  await expect.poll(q.dialog.maybe.lazy("Suggestions")).not.toBeInTheDocument();
+  await userEvent.keyboard("{Escape}");
+  await expect.element(dialog).not.toBeInTheDocument();
 
-  await click(title);
-  await press("/", title);
-  expect(q.dialog("Suggestions")).toBeVisible();
-  await click(title);
+  await title.click();
+  title.element().focus();
+  await userEvent.keyboard("/");
+  await expect.element(dialog).toBeVisible();
+  await title.click();
   // Nothing observable marks the dismissal that must not happen, so cross that
   // window before asserting the title is the opener rather than the note.
-  await sleep();
-  expect(q.dialog("Suggestions")).toBeVisible();
+  await flushFrames();
+  await expect.element(dialog).toBeVisible();
 });
 
 // The popup's own store is derived and gets replaced when its wrapper remounts,
@@ -114,50 +148,59 @@ test("replaces the fallback after an open that captured nothing", async () => {
 // opener forever.
 // https://github.com/ariakit/ariakit/issues/7087
 test("replaces the fallback after the popup's own store is replaced", async () => {
-  const note = q.textbox("Note");
-  const title = q.textbox("Title");
-  await click(note);
-  await press("/", note);
-  expect(q.dialog("Suggestions")).toBeVisible();
-  await press.Escape(note);
-  await expect.poll(q.dialog.maybe.lazy("Suggestions")).not.toBeInTheDocument();
+  const dialog = page.getByRole("dialog", { name: "Suggestions" });
 
-  await click(q.button("Reload suggestions"));
+  const note = page.getByRole("textbox", { name: "Note" });
+  const title = page.getByRole("textbox", { name: "Title" });
+  await note.click();
+  note.element().focus();
+  await userEvent.keyboard("/");
+  await expect.element(dialog).toBeVisible();
+  note.element().focus();
+  await userEvent.keyboard("{Escape}");
+  await expect.element(dialog).not.toBeInTheDocument();
 
-  await click(title);
-  await press("/", title);
-  expect(q.dialog("Suggestions")).toBeVisible();
-  await click(title);
+  await page.getByRole("button", { name: "Reload suggestions" }).click();
+
+  await title.click();
+  title.element().focus();
+  await userEvent.keyboard("/");
+  await expect.element(dialog).toBeVisible();
+  await title.click();
   // Nothing observable marks the dismissal that must not happen, so cross that
   // window before asserting the title is the opener rather than the note.
-  await sleep();
-  expect(q.dialog("Suggestions")).toBeVisible();
+  await flushFrames();
+  await expect.element(dialog).toBeVisible();
 });
 
 test("falls back to the focused field when no button is mounted", async () => {
-  const note = q.textbox("Note");
-  const title = q.textbox("Title");
-  await click(note);
-  await press("/", note);
-  expect(q.dialog("Suggestions")).toBeVisible();
+  const dialog = page.getByRole("dialog", { name: "Suggestions" });
+
+  const note = page.getByRole("textbox", { name: "Note" });
+  const title = page.getByRole("textbox", { name: "Title" });
+  await note.click();
+  note.element().focus();
+  await userEvent.keyboard("/");
+  await expect.element(dialog).toBeVisible();
 
   // The note opened the popup, so clicking it is not an outside interaction.
-  await click(note);
+  await note.click();
   // Nothing observable marks the moment an outside interaction would have
   // dismissed the popup, so cross that window before asserting it stayed open.
-  await sleep();
-  expect(q.dialog("Suggestions")).toBeVisible();
+  await flushFrames();
+  await expect.element(dialog).toBeVisible();
 
-  await click(title);
-  await expect.poll(q.dialog.maybe.lazy("Suggestions")).not.toBeInTheDocument();
+  await title.click();
+  await expect.element(dialog).not.toBeInTheDocument();
 
   // Reopening from the title hands the popup a new opener, so now it's the
   // title that no longer counts as outside. A fix that simply kept any opener
   // it found would leave the note in place and dismiss the popup here.
-  await press("/", title);
-  expect(q.dialog("Suggestions")).toBeVisible();
-  await click(title);
+  title.element().focus();
+  await userEvent.keyboard("/");
+  await expect.element(dialog).toBeVisible();
+  await title.click();
   // Same as above: nothing observable marks the dismissal that must not happen.
-  await sleep();
-  expect(q.dialog("Suggestions")).toBeVisible();
+  await flushFrames();
+  await expect.element(dialog).toBeVisible();
 });

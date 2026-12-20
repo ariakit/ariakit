@@ -235,8 +235,7 @@ export function InputDescription(props: InputDescriptionProps) {
   return <ak.Role.div {...inputDescription.jsx(variantProps)} {...rest} />;
 }
 
-// The error renders the icon before its children, so it can't take
-// dangerouslySetInnerHTML. HTML goes in a child element instead.
+// The error icon requires children, so put dangerouslySetInnerHTML on a child.
 export interface InputErrorProps
   extends
     Omit<ak.RoleProps<"div">, "dangerouslySetInnerHTML">,

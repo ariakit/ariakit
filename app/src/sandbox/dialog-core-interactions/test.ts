@@ -1,61 +1,88 @@
-import { click, press, q } from "@ariakit/test";
 import { expect, test } from "vitest";
+import { page, userEvent } from "vitest/browser";
 
 for (const trigger of ["click", "Enter", "Space"] as const) {
   test(`opens from the disclosure with ${trigger}`, async () => {
-    const disclosure = q.button("Show modal");
+    const disclosure = page.getByRole("button", { name: "Show modal" });
     if (trigger === "click") {
-      await click(disclosure);
+      await disclosure.click();
     } else if (trigger === "Enter") {
-      await press.Enter(disclosure);
+      disclosure.element().focus();
+      await userEvent.keyboard("{Enter}");
     } else {
-      await press.Space(disclosure);
+      disclosure.element().focus();
+      await userEvent.keyboard(" ");
     }
 
-    expect(q.dialog("Success")).toBeVisible();
-    expect(q.button("OK")).toHaveFocus();
+    await expect
+      .element(page.getByRole("dialog", { name: "Success" }))
+      .toBeVisible();
+    await expect
+      .element(page.getByRole("button", { name: "OK" }))
+      .toHaveFocus();
   });
 }
 
-test("keeps focus on the only dialog button with synthetic Tab", async () => {
-  await click(q.button("Show modal"));
-  expect(q.button("OK")).toHaveFocus();
-
-  await press.Tab();
-  expect(q.button("OK")).toHaveFocus();
-  await press.ShiftTab();
-  expect(q.button("OK")).toHaveFocus();
+test("keeps the only dialog button as the page's sole tab stop", async () => {
+  await page.getByRole("button", { name: "Show modal" }).click();
+  const ok = page.getByRole("button", { name: "OK" });
+  await expect.element(ok).toHaveFocus();
+  // Tab can reach the browser's own controls before returning to the page.
+  // https://github.com/ariakit/ariakit/issues/7092#issuecomment-5227754640
+  for (const shift of [false, true]) {
+    await userEvent.tab({ shift });
+    if (document.activeElement === document.body) {
+      await userEvent.tab({ shift: !shift });
+      // The tester iframe can be another stop on the way back.
+      if (document.activeElement === document.body) {
+        await userEvent.tab({ shift: !shift });
+      }
+    }
+    await expect.element(ok).toHaveFocus();
+  }
+  expect(
+    page
+      .getByRole("button", { name: "Show modal", includeHidden: true })
+      .element()
+      .closest("[inert]"),
+  ).not.toBeNull();
 });
 
 test("closes with Escape and restores disclosure focus", async () => {
-  const disclosure = q.button("Show modal");
-  await click(disclosure);
-  await press.Escape();
+  const disclosure = page.getByRole("button", { name: "Show modal" });
+  await disclosure.click();
+  await userEvent.keyboard("{Escape}");
 
-  expect(q.dialog.maybe("Success")).not.toBeInTheDocument();
-  expect(disclosure).toHaveFocus();
+  await expect
+    .element(page.getByRole("dialog", { name: "Success" }))
+    .not.toBeInTheDocument();
+  await expect.element(disclosure).toHaveFocus();
 });
 
 test("closes on outside click without restoring disclosure focus", async () => {
-  const disclosure = q.button("Show modal");
-  const outside = q.button("Outside dialog");
-  await click(disclosure);
-  await click(outside);
+  const disclosure = page.getByRole("button", { name: "Show modal" });
+  await disclosure.click();
+  // The modal makes the outside button inert and covers it with its backdrop.
+  await userEvent.pointer({ coords: { x: 8, y: 8 }, keys: "[MouseLeft]" });
 
-  expect(q.dialog.maybe("Success")).not.toBeInTheDocument();
-  expect(disclosure).not.toHaveFocus();
+  await expect
+    .element(page.getByRole("dialog", { name: "Success" }))
+    .not.toBeInTheDocument();
+  await expect.element(disclosure).not.toHaveFocus();
 });
 
 // The fix for #7616 runs onClose before the open state changes, so the outside
 // interaction must be recorded before the close request for this to hold.
 // https://github.com/ariakit/ariakit/issues/7616
 test("closes on a synchronous outside click without restoring disclosure focus", async () => {
-  const disclosure = q.button("Show details");
-  await click(disclosure);
-  expect(q.dialog("Details")).toBeVisible();
+  const dialog = page.getByRole("dialog", { name: "Details" });
 
-  await click(q.text("Text outside the details"));
-  expect(q.dialog.maybe("Details")).not.toBeInTheDocument();
+  const disclosure = page.getByRole("button", { name: "Show details" });
+  await disclosure.click();
+  await expect.element(dialog).toBeVisible();
+
+  await page.getByText("Text outside the details").click();
+  await expect.element(dialog).not.toBeInTheDocument();
   expect(document.body).toHaveFocus();
 });
 
@@ -63,39 +90,51 @@ test("closes on a synchronous outside click without restoring disclosure focus",
 // store from onClose must not dispatch the close event again.
 // https://github.com/ariakit/ariakit/issues/7616
 test("closes once when onClose hides the store on Escape", async () => {
-  await click(q.button("Show settings"));
-  expect(q.dialog("Settings")).toBeVisible();
+  const dialog = page.getByRole("dialog", { name: "Settings" });
 
-  await press.Escape();
-  expect(q.dialog.maybe("Settings")).not.toBeInTheDocument();
-  expect(q.text("Settings close events: 1")).toBeVisible();
+  await page.getByRole("button", { name: "Show settings" }).click();
+  await expect.element(dialog).toBeVisible();
+
+  await userEvent.keyboard("{Escape}");
+  await expect.element(dialog).not.toBeInTheDocument();
+  await expect
+    .element(page.getByText("Settings close events: 1"))
+    .toBeVisible();
 });
 
 // https://github.com/ariakit/ariakit/issues/7616
 test("closes once when onClose hides the store from the dismiss button", async () => {
-  await click(q.button("Show settings"));
-  expect(q.dialog("Settings")).toBeVisible();
+  const dialog = page.getByRole("dialog", { name: "Settings" });
 
-  await click(q.button("Close settings"));
-  expect(q.dialog.maybe("Settings")).not.toBeInTheDocument();
-  expect(q.text("Settings close events: 1")).toBeVisible();
+  await page.getByRole("button", { name: "Show settings" }).click();
+  await expect.element(dialog).toBeVisible();
+
+  await page.getByRole("button", { name: "Close settings" }).click();
+  await expect.element(dialog).not.toBeInTheDocument();
+  await expect
+    .element(page.getByText("Settings close events: 1"))
+    .toBeVisible();
 });
 
 for (const trigger of ["click", "Enter", "Space"] as const) {
   test(`closes from the dismiss button with ${trigger}`, async () => {
-    const disclosure = q.button("Show modal");
-    await click(disclosure);
-    const dismiss = q.button("OK");
+    const disclosure = page.getByRole("button", { name: "Show modal" });
+    await disclosure.click();
+    const dismiss = page.getByRole("button", { name: "OK" });
 
     if (trigger === "click") {
-      await click(dismiss);
+      await dismiss.click();
     } else if (trigger === "Enter") {
-      await press.Enter(dismiss);
+      dismiss.element().focus();
+      await userEvent.keyboard("{Enter}");
     } else {
-      await press.Space(dismiss);
+      dismiss.element().focus();
+      await userEvent.keyboard(" ");
     }
 
-    expect(q.dialog.maybe("Success")).not.toBeInTheDocument();
-    expect(disclosure).toHaveFocus();
+    await expect
+      .element(page.getByRole("dialog", { name: "Success" }))
+      .not.toBeInTheDocument();
+    await expect.element(disclosure).toHaveFocus();
   });
 }

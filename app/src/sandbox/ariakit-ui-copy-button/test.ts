@@ -1,24 +1,42 @@
-import { click, q, sleep } from "@ariakit/test";
 import { expect, test } from "vitest";
+import { page } from "vitest/browser";
+import { testClipboard } from "#app/test-utils/browser/clipboard.ts";
 
-test("names an icon button Copy by default", () => {
-  expect(q.button("Copy")).toHaveAccessibleName("Copy");
+test("names an icon button Copy by default", async () => {
+  await expect
+    .element(page.getByRole("button", { name: "Copy", exact: true }))
+    .toBeVisible();
 });
 
 test("reports a failure when the value function throws", async () => {
-  await click(q.button("Copy broken value"));
-  expect(await q.button.wait("Couldn't copy")).toBeInTheDocument();
+  await page.getByRole("button", { name: "Copy broken value" }).click();
+  await expect
+    .element(page.getByRole("button", { name: "Couldn't copy" }))
+    .toBeVisible();
 });
 
-test("skips the copy when onClick prevents the default", async () => {
-  const copy = q.button("Copy secret");
-  await click(copy);
-  // A copy would settle after the click, and no state tracks a copy that
-  // doesn't start, so the unchanged name needs a delay before it means
-  // anything.
-  await sleep();
-  expect(copy).toHaveAccessibleName("Copy secret");
-  await click(q.checkbox("I understand this key is secret"));
-  await click(copy);
-  expect(await q.button.wait("Copied")).toBe(copy);
-});
+testClipboard(
+  "skips the copy when onClick prevents the default",
+  async ({ clipboard }) => {
+    await clipboard.writeText("before");
+    const copy = page.getByRole("button", { name: "Copy secret" });
+    const button = copy.element();
+    await copy.click();
+    // A retrying assertion would pass before a copy could settle. The browser
+    // handles clipboard calls in order, so a single read comes after any copy
+    // that the click started.
+    const unchanged = await clipboard.readText();
+    expect(unchanged).toBe("before");
+    await expect.element(copy).toBeVisible();
+    await page
+      .getByRole("checkbox", { name: "I understand this key is secret" })
+      .click();
+    await copy.click();
+    await expect
+      .element(page.getByRole("button", { name: "Copied" }))
+      .toBeVisible();
+    expect(page.getByRole("button", { name: "Copied" }).element()).toBe(button);
+    const copied = await clipboard.readText();
+    expect(copied).toBe("secret");
+  },
+);

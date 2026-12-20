@@ -12,12 +12,10 @@ import {
 import { textFrame } from "./text-frame.ts";
 import { text } from "./text.ts";
 
-// The gap of each step stays a class, so that the gap of `choiceCard` still
-// comes after it and replaces it.
+// Keep step gaps as classes so `choiceCard` can override them.
 const slotFrameGapSteps = {
-  // With padding, sm follows the block padding, and the other steps follow the
-  // md side padding. Without padding, the slots have no side margins, so the
-  // gap alone keeps them apart from the text.
+  // With padding, sm follows block padding and larger steps follow md side
+  // padding. Without it, only the gap separates slots and text.
   sm: "ui-slot-frame--gap-sm gap-(--gap)",
   // Keep content apart in rows with little side padding.
   md: "ui-slot-frame--gap-md gap-(--gap)",
@@ -83,10 +81,8 @@ export const slotFrame = cv({
   extend: [textFrame, text],
   class: [
     "ui-slot-frame",
-    // Reset stacked-card spacing on nested controls' parts while preserving the
-    // element's own inherited alignment.
-    // Stays a class to keep its order with the classes of the elements that it
-    // styles.
+    // Use a class to sort with child utilities and reset stacked spacing for
+    // nested controls without changing the current alignment.
     "*:[--control-inline:initial]",
   ],
   variants: {
@@ -118,8 +114,7 @@ export const slotFrame = cv({
     $gapY(value?: GapValue) {
       return getGapYClass(value, [
         "ui-slot-frame--gap-y-auto",
-        // Stays a class to come after the gap of `controlFieldError`, which it
-        // replaces.
+        // This class overrides the row gap from `controlFieldError`.
         "gap-y-(--gap-y)",
       ]);
     },
@@ -144,9 +139,8 @@ export const slotFrame = cv({
   },
   refine({ variants, addClass }) {
     if (variants.$p === "none") {
-      // Mark a row without padding, so its slots start at its edges, like list
-      // bullets, and its gaps grow from --flush-gap. Field errors read
-      // --flush-gap to match the gap of the field above.
+      // Align flush slots with the row edges like bullets. Share their base gap
+      // with field errors to match the field above.
       addClass("ui-slot-frame--flush [--flush-gap:0.4375em]");
     }
     // Forced colors remove the fill, which may be the only boundary.
@@ -205,8 +199,7 @@ function drawsBorder(variants: VariantProps<typeof frame>) {
 }
 
 const floatingClass = [
-  // The rules that find the first and last item of a row skip an element
-  // that floats over the frame by this class.
+  // First and last item selectors skip floating slots.
   "ui-slot-frame-floating",
   "m-0! absolute border",
   "in-[.ui-control,.ui-badge]:[--bg-parent:var(--ak-layer-parent)] border-(--bg-parent)",
@@ -218,10 +211,9 @@ const floatingClass = [
   "[&.ui-slot-frame-slot]:[--slot-height:calc(var(--size)*var(--row-span)-2px)]",
 ];
 
-// The slot moves out by half its size, not half its width, so the round end of
-// a long badge stays on the corner, and the badge grows into the parent. Each
-// physical translation reverses in RTL, where the logical inset is on the other
-// side.
+// Translate by half the slot size so a long badge keeps its round end on the
+// corner and grows inward. Reverse the physical translations in RTL to follow
+// the logical insets.
 const floatingCornerClasses = {
   "top-start": [
     "top-0 inset-s-0 -translate-y-1/2",
@@ -254,10 +246,8 @@ export const slotFrameSlot = cv({
   extend: [frame],
   class: [
     "ui-slot-frame-slot",
-    // Outside a text frame, --px and --py are missing and the slot has no side
-    // margin.
-    // Stays a class, so that the margin of `ui-combobox-select-arrow` still
-    // comes after it and replaces it.
+    // Fall back to zero outside text frames without --px or --py. Keep the
+    // margin as a class so `ui-combobox-select-arrow` can override it.
     "mx-(--mx-inline,var(--mx,0px))",
   ],
   variants: {
@@ -271,53 +261,38 @@ export const slotFrameSlot = cv({
      * margins.
      */
     $mx: {
-      // The start margin of the next sibling replaces its own, so it keeps what
-      // a next text slot gives back next to another text slot. That value is
-      // zero on every other sibling.
+      // Preserve the next sibling's correction for adjacent text slots. Its
+      // value is zero on other siblings.
       unset: "",
-      // Add the far-side overflow of oversized icons to the label gap, and keep
-      // the room at a round end. Tailwind emits me-* after mx-*, so this margin
-      // wins. Stays a class to come after the margin of
-      // `controlFieldErrorIcon`, which it replaces.
+      // Include icon overflow and round-end space. Tailwind sorts me-* after
+      // mx-*. This class also overrides the `controlFieldErrorIcon` margin.
       auto: "me-[calc(var(--mx)+var(--text-room-end)+var(--round-end-room-end)+max(0px,(var(--size,1lh)-1lh)/2)*var(--slot-pull,1)*var(--control-inline,1))]",
-      // Stays a class to keep its order with the classes of the elements that
-      // it styles.
+      // All sibling margins below stay as classes to preserve Tailwind's order
+      // with siblings' own utilities.
       closeGap:
         "[&+*]:ms-[calc(var(--text-cut-start,0px)+var(--spacing)*-1*var(--control-inline,1))] [*:has(+&)]:me-[calc(var(--spacing)*-1*var(--control-inline,1))]",
       xs: [
         "ui-slot-frame-slot--mx-xs",
-        // Only a slot frame sets --gap-step, so the steps that read it apply
-        // only in one. Elsewhere, the margin would reset the margin of the
-        // sibling, such as the label of an xl switch on its own, or take the
-        // --gap-step of a sibling that is a slot frame.
-        // Stays a class to keep its order with the classes of the elements that
-        // it styles.
+        // Scope --gap-step to slot frames. Elsewhere it could reset a
+        // standalone switch label's margin or use a sibling frame's gap.
         "[:where(.ui-slot-frame)_&+*]:ms-[calc(var(--text-cut-start,0px)+var(--gap-step)*-1*var(--control-inline,1))] [:where(.ui-slot-frame)_*:has(+&)]:me-[calc(var(--gap-step)*-1*var(--control-inline,1))]",
       ],
       sm: [
         "ui-slot-frame-slot--mx-sm",
-        // Stays a class to keep its order with the classes of the elements that
-        // it styles.
         "[:where(.ui-slot-frame)_&+*]:ms-[calc(var(--text-cut-start,0px)+var(--gap-step)*-1*var(--control-inline,1))] [:where(.ui-slot-frame)_*:has(+&)]:me-[calc(var(--gap-step)*-1*var(--control-inline,1))]",
       ],
       md: "",
       lg: "",
       xl: [
         "ui-slot-frame-slot--mx-xl",
-        // Stays a class to keep its order with the classes of the elements that
-        // it styles.
         "[:where(.ui-slot-frame)_&+*]:ms-[calc(var(--text-cut-start,0px)+var(--gap-step)*var(--control-inline,1))] [:where(.ui-slot-frame)_*:has(+&)]:me-[calc(var(--gap-step)*var(--control-inline,1))]",
       ],
       "2xl": [
         "ui-slot-frame-slot--mx-2xl",
-        // Stays a class to keep its order with the classes of the elements that
-        // it styles.
         "[&+*]:ms-[calc(var(--text-cut-start,0px)+var(--py)*var(--control-inline,1))] [*:has(+&)]:me-[calc(var(--py)*var(--control-inline,1))]",
       ],
       full: [
         "ui-slot-frame-slot--mx-full",
-        // Stays a class to keep its order with the classes of the elements that
-        // it styles.
         "[&+*]:ms-[calc(var(--text-cut-start,0px)+1cap*var(--control-inline,1))] [*:has(+&)]:me-[calc(1cap*var(--control-inline,1))]",
       ],
     },
@@ -346,16 +321,14 @@ export const slotFrameSlot = cv({
       box: "",
       thumbnail: [
         "ui-slot-frame-slot--kind-thumbnail",
-        // Stays a class to keep its order with the classes of the elements that
-        // it styles.
+        // Separate classes preserve order with the image's sizing utilities.
         "*:size-full *:object-cover",
       ],
-      // Keep the side padding of the row text, and let nested slots move again.
-      // Fit short text, such as a single digit, instead of a line-wide box.
+      // Fit short text to its contents while keeping the row's side padding.
       text: [
         "ui-slot-frame-slot--kind-text",
-        // Stays a class to keep its order with the classes of the elements that
-        // it styles.
+        // Keep the reset as a class to sort with child utilities and let nested
+        // slots move again.
         "*:[--slot-pull:initial]",
       ],
     },
@@ -440,13 +413,11 @@ export const slotFrameSlot = cv({
       if (defaultValue != null) return defaultValue;
       // A picture needs at least a line of height to be legible.
       if (variants.$kind === "thumbnail") return "xl";
-      // Text takes a line of height, so it centers on the first label line.
+      // Text and inline boxes use one line to center on the first label line.
       if (variants.$kind === "text") return "xl";
-      // A floating box sets no size class, so slot-frame.css gives it the size
-      // of the slot that it sits on, or a line of height elsewhere.
+      // Let slot-frame.css size a floating box from its host slot or fall back
+      // to one line.
       if (variants.$kind === "box" && variants.$floating) return "unset";
-      // A box takes a line of height, so what fills it centers on the first
-      // label line.
       if (variants.$kind === "box") return "xl";
       return "md";
     },
@@ -472,15 +443,13 @@ export const slotFrameSlot = cv({
     $rowSpan: 1,
     $mx(defaultValue, variants) {
       if (defaultValue != null) return defaultValue;
-      // A floating slot is out of the row, so it doesn't move the text next to
-      // it. A centered label then stays centered.
+      // Floating slots must leave centered labels in place.
       if (variants.$floating) return "md";
       // A picture already reads as a separate box, so it keeps the default
       // label gap at any size.
       if (variants.$kind === "thumbnail") return "md";
-      // Text, such as plain keys, has the side bearings of its glyphs, so it
-      // also keeps the default label gap. The extra margin of line-tall slots
-      // makes up for the side bearings that a box has none of.
+      // Text already has glyph side bearings. Only line-tall boxes need extra
+      // margin to compensate for missing bearings.
       if (variants.$kind === "text") return "md";
       return variants.$size;
     },
@@ -492,15 +461,10 @@ export const slotFrameSlot = cv({
     },
   },
   refine({ variants, addClass }) {
-    // A group of controls takes the slot height, like a single control. Its
-    // controls get the padding that makes them as tall as the slot, less the
-    // padding and border of the group and their own borders. Their side padding
-    // follows, so an icon-only control stays square. A control without padding,
-    // such as one that an avatar fills, gets none. An unset size leaves the
-    // slot height unknown, so the controls keep their size, except in a
-    // floating slot, which takes its size from slot-frame.css. Extenders add
-    // sizes, such as `auto` and numbers, so this tests for `unset` instead of
-    // adding the classes to each size.
+    // Size grouped controls to the slot, subtracting group padding and all
+    // borders. Match side padding to keep icon buttons square and leave flush
+    // controls unpadded. Test for "unset" to include custom sizes. Floating
+    // slots still get a height from slot-frame.css.
     if (variants.$size !== "unset" || variants.$floating) {
       addClass([
         "[&>.ui-control-group]:[--slot-control-height:calc(var(--slot-height)-(var(--ak-frame-padding)+var(--ak-frame-border))*2)]",
@@ -530,7 +494,6 @@ export function getIconSlotSize<Size extends string>(
   variants: { $kind?: string },
 ) {
   if (variants.$kind !== "icon") return defaultValue;
-  // Preserve any size supplied by an extender.
   if (defaultValue !== "md") return defaultValue;
   return "auto" as const;
 }
@@ -570,7 +533,7 @@ export const slotFrameText = cv({
      * Fills the free space in its row, so the slots after it sit together at
      * the row end.
      */
-    // A grown label starts its text, also in a button, which centers it.
+    // Start-align growing labels even inside centered buttons.
     $grow: "ui-slot-frame-text--grow",
     /**
      * Shows the text from a size of the nearest size container up. Below that

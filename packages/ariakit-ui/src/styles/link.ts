@@ -12,9 +12,8 @@ export const link = cv({
   extend: [text, focus],
   class: [
     "ui-link font-medium underline decoration-1",
-    // Forced colors would replace the background with the canvas color.
-    // Stays a class to come after the classes of a caller, so that the forced
-    // colors rule still applies.
+    // Use a separate class so forced colors override caller styles without
+    // replacing the indicator with Canvas.
     "ui-new-window:forced-colors:after:forced-color-adjust-none",
     "ui-new-window:forced-colors:after:bg-[LinkText]",
   ],

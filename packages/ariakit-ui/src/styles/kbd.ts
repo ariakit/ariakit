@@ -25,23 +25,20 @@ export const kbd = cv({
     $kind: {
       keycap: [
         "ui-kbd--kind-keycap",
-        // Stays a class to come after the padding of `textFrame`, which it
-        // replaces.
+        // These classes override the padding from `textFrame`.
         "px-1 py-0",
-        // Browsers round borders down to device pixels. Keep the bottom lip at
-        // least 2px so it remains thicker than the top hairline.
-        // Stays a class, so that the border-style of `frameBase` still comes
-        // after it and replaces it.
+        // Borders round down to device pixels. A 2px minimum keeps the lip
+        // thicker than the hairline. Keep the classes so `frameBase` can
+        // override the border style.
         "border-t-0 border-x-0 border-b-[max(2px,0.15em)]",
-        // Dark parent surfaces need a deeper lip and lifted ring.
-        // Stays a class to come after the border-style of `frameBase`, which it
-        // replaces.
+        // Dark surfaces need a deeper lip and lifted ring. This class sorts
+        // after the `frameBase` border style.
         "ak-dark:border-b-[max(1px,0.2em)]",
       ],
       flat: [
         "ui-kbd--kind-flat",
-        // Stays a class to come after the padding of `textFrame`, which it
-        // replaces.
+        // Override `textFrame` padding with a later class only where text
+        // trimming works.
         "supports-[text-box:cap_alphabetic]:py-[calc(var(--py)+(1lh-1cap)/2)]",
       ],
       plain: "ui-kbd--kind-plain",
@@ -66,9 +63,8 @@ export const kbd = cv({
       if (variants.$kind !== "flat") return defaultValue;
       // Replace only the text frame default; explicit padding still wins.
       if (defaultValue !== "md") return defaultValue;
-      // Match the space above and below the capitals. Glyph side bearings
-      // already add about 0.06em on each side. In a slot, the slot height sets
-      // that space.
+      // Match the space above capitals, subtracting 0.06em for glyph side
+      // bearings. Slot height sets the space in a slot.
       return "var(--kbd-slot-px, calc(var(--ak-frame-padding) + (1lh - 1cap) / 2 - 0.06em))";
     },
     $rounded(defaultValue, variants) {

@@ -1,9 +1,11 @@
-import { q } from "@ariakit/test";
 import { expect, test } from "vitest";
+import { page } from "vitest/browser";
 
-test("renders a horizontal separator", () => {
-  const separator = q.separator();
-  expect(separator).toHaveProperty("tagName", "HR");
-  expect(separator).toHaveAttribute("role", "separator");
-  expect(separator).toHaveAttribute("aria-orientation", "horizontal");
+test("renders a horizontal separator", async () => {
+  const separator = page.getByRole("separator");
+  await expect.element(separator).toHaveProperty("tagName", "HR");
+  await expect.element(separator).toHaveAttribute("role", "separator");
+  await expect
+    .element(separator)
+    .toHaveAttribute("aria-orientation", "horizontal");
 });

@@ -17,8 +17,8 @@ interface ClippedStepProps {
 function ClippedStep({ href, children, separator }: ClippedStepProps) {
   return (
     <BreadcrumbItem separator={separator}>
-      {/* The anchor is the link, so the tooltip shows on keyboard focus. The
-          label inside it clips, and the tooltip shows only while it does. */}
+      {/* Anchor the tooltip to the focusable link and measure truncation on the
+          label. */}
       <Tooltip text={children}>
         <BreadcrumbLink href={href} item={false}>
           <TruncatedText render={<BreadcrumbLabel $truncate />}>

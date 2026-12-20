@@ -79,8 +79,8 @@ function ShippingMethods({ label, methods }: ShippingMethodsProps) {
             <RadioCardCheck />
             <RadioCardContent>
               <RadioCardLabel>{method.label}</RadioCardLabel>
-              {/* The description of the disabled card tells why it is not
-                  available, so it wraps instead of cutting the reason off. */}
+              {/* Let the reason for disabling the card wrap so it stays
+                  readable. */}
               <RadioCardDescription $truncate={false}>
                 {method.detail}
               </RadioCardDescription>

@@ -12,8 +12,8 @@ export default function Example() {
         Most guides about interface writing agree on one point, and one book
         puts it well:
       </p>
-      {/* The caption is outside the blockquote, so the name is not read as
-          part of the quoted words. */}
+      {/* Keep the attribution outside the blockquote so it isn't read as part
+          of the quote. */}
       <BlockquoteFigure>
         <Blockquote>
           <p>

@@ -31,17 +31,16 @@ import { Check, Hexagon, Minus } from "lucide-react";
 import { useState } from "react";
 import type { ReactNode } from "react";
 
-// Plans are columns, and features are grouped in row groups with a header row
-// each. The plan row sticks below the page header, so the plan names stay in
-// view on a long list. The recommended plan has a tinted column. Below 48rem, a
-// plan picker shows one plan column at a time.
+/**
+ * Keeps plan names below the sticky header. When the container is narrower than
+ * 48rem, a picker selects the plan column to show.
+ */
 export default function Example() {
   const [shownPlan, setShownPlan] = useState(
     plans.findIndex((plan) => plan.recommended),
   );
 
-  // The recommended plan paints a light brand surface on each of its cells, and
-  // a narrow table hides the plans that the picker doesn't show.
+  // Apply the same tint and visibility to every cell in a plan's column.
   const getPlanColumnProps = (index: number, className = "") => {
     const plan = plans[index];
     const hidden = index !== shownPlan && "@max-[48rem]/pricing:hidden";

@@ -59,15 +59,12 @@ function hasLayerHover(variants: VariantProps<typeof hover>) {
   return Boolean(variants.$hoverDesaturate);
 }
 
-// A button with quieter defaults, so a step reads as text above a page title.
 const breadcrumbStep = cv({
   extend: [button],
   class: [
     "ui-breadcrumb-step",
-    // Buttons can't be selected, but a trail can be copied. Only a rule with
-    // the same condition can undo the one in the button.
-    // Stays a class to come after the user-select of `ui-button`, which it
-    // replaces.
+    // Match the condition in `ui-button` so this class overrides its selection
+    // rule and users can copy non-button steps.
     "not-[button]:select-text",
   ],
   defaultVariants: {

@@ -70,12 +70,10 @@ export const avatar = cv({
     },
     $lightnessOffset(defaultValue, variants) {
       if (defaultValue != null) return defaultValue;
-      // An offset would paint an avatar without a surface, such as an outlined
-      // one.
+      // An offset would give an outlined avatar a fill.
       if (!variants.$layer) return false;
       if (variants.$layer === "transparent") return false;
-      // Shift the surface away from the parent, so the avatar shows on a
-      // surface of the same color.
+      // Keep the avatar visible on a matching surface.
       return true;
     },
     $mix(defaultValue, variants) {
@@ -84,9 +82,8 @@ export const avatar = cv({
       if (!takesTint(variants)) return defaultValue;
       return 15;
     },
-    // Forced colors remove the fill, and a higher contrast setting can move the
-    // fill to the color of the surface around it, such as a tint or a neutral
-    // fill on a white card. The fill may be the only boundary.
+    // A fill can vanish in forced colors or match its surroundings at high
+    // contrast. Keep a border for these modes.
     $border(defaultValue, variants) {
       if (defaultValue != null) return defaultValue;
       if (!hasLayerBackground(variants)) return defaultValue;
@@ -96,16 +93,15 @@ export const avatar = cv({
       if (defaultValue != null) return defaultValue;
       if (!variants.$border) return defaultValue;
       if (variants.$edgeRaw) return defaultValue;
-      // Without a fill, such as on an outlined avatar, the border is the
-      // boundary, so it keeps the edge of the frame.
+      // Without a fill the frame's edge is the only boundary.
       if (!hasLayerBackground(variants)) return defaultValue;
-      // The edge shows only in those modes, unless the caller sets a weight.
+      // Otherwise the default edge appears only in forced colors or high
+      // contrast.
       return "adaptive";
     },
     $borderType(defaultValue, variants) {
-      // Replace only frame's auto default, which draws a border on a dark
-      // surface. A ring takes no room, so the border doesn't move the initials
-      // or the image. Without a fill, the border keeps the type of the frame.
+      // A ring replaces the default border on dark surfaces without shifting
+      // the image or initials. Unfilled avatars keep the frame's border type.
       if (defaultValue !== "auto") return defaultValue;
       if (!hasLayerBackground(variants)) return defaultValue;
       return "ring";
@@ -117,11 +113,8 @@ export const avatar = cv({
     $p: "none",
   },
   refine({ variants, addClass }) {
-    // An avatar in a disabled control fades like the slots of the control.
     addClass(getDisabledContentClass(variants));
-    // The fade would leave almost nothing of a mix, such as the tint, so the
-    // mix goes back to the full color first. Only a surface that fades needs
-    // it.
+    // Restore full color before fading the surface so tints stay visible.
     if (!variants.$mix) return;
     if (!fadesDisabledSurface(variants)) return;
     addClass("ui-avatar--fade-mix");

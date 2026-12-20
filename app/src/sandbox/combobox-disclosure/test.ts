@@ -1,30 +1,34 @@
-import { click, press, q, type } from "@ariakit/test";
 import { expect, test } from "vitest";
+import { page, userEvent } from "vitest/browser";
+
+const showButton = page.getByRole("button", { name: "Show popup" });
+const hideButton = page.getByRole("button", { name: "Hide popup" });
+const listbox = page.getByRole("listbox");
 
 test("show and hide popup with disclosure button", async () => {
-  expect(q.button("Show popup")).toHaveAttribute("aria-expanded", "false");
-  await click(q.button("Show popup"));
-  expect(q.button("Hide popup")).toHaveAttribute("aria-expanded", "true");
-  expect(q.listbox()).toBeVisible();
-  await click(q.button("Hide popup"));
-  expect(q.button("Show popup")).toHaveAttribute("aria-expanded", "false");
-  expect(q.listbox.maybe()).not.toBeInTheDocument();
+  await expect.element(showButton).toHaveAttribute("aria-expanded", "false");
+  await showButton.click();
+  await expect.element(hideButton).toHaveAttribute("aria-expanded", "true");
+  await expect.element(listbox).toBeVisible();
+  await hideButton.click();
+  await expect.element(showButton).toHaveAttribute("aria-expanded", "false");
+  await expect.element(listbox).not.toBeInTheDocument();
 });
 
 test("show and hide popup with combobox", async () => {
-  expect(q.button("Show popup")).toHaveAttribute("aria-expanded", "false");
-  await click(q.combobox());
-  expect(q.button("Hide popup")).toHaveAttribute("aria-expanded", "true");
-  expect(q.listbox()).toBeVisible();
-  await press.Escape();
-  expect(q.button("Show popup")).toHaveAttribute("aria-expanded", "false");
-  expect(q.listbox.maybe()).not.toBeInTheDocument();
+  await expect.element(showButton).toHaveAttribute("aria-expanded", "false");
+  await page.getByRole("combobox").click();
+  await expect.element(hideButton).toHaveAttribute("aria-expanded", "true");
+  await expect.element(listbox).toBeVisible();
+  await userEvent.keyboard("{Escape}");
+  await expect.element(showButton).toHaveAttribute("aria-expanded", "false");
+  await expect.element(listbox).not.toBeInTheDocument();
 });
 
 test("keep focus on combobox if disclosure button pressed", async () => {
-  await click(q.button("Show popup"));
-  await type("abc");
-  expect(q.combobox()).toHaveFocus();
-  await click(q.button("Hide popup"));
-  expect(q.combobox()).toHaveFocus();
+  await showButton.click();
+  await userEvent.keyboard("abc");
+  await expect.element(page.getByRole("combobox")).toHaveFocus();
+  await hideButton.click();
+  await expect.element(page.getByRole("combobox")).toHaveFocus();
 });

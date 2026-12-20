@@ -1,6 +1,5 @@
-/* The CSS of the tooltip style recipe in tooltip.ts. Import this file in the
-   CSS file that imports Tailwind CSS, after ui.css and the CSS files of the
-   style recipes that tooltip.ts imports:
+/* For the style recipe in tooltip.ts, import these files in order after
+   Tailwind CSS.
 
    @import "./ui.css";
    @import "./active.css";
@@ -11,8 +10,7 @@
    @import "./popover.css";
    @import "./tooltip.css";
 
-   The style component in tooltip.ariakit.react.tsx also needs carousel.css,
-   which holds the CSS of a style recipe that it imports. Import that file too. */
+   The component in tooltip.ariakit.react.tsx also needs carousel.css. */
 
 @utility ui-tooltip {
   /* Allow caller max-w-* utilities to override the wrapping limit. */
@@ -21,10 +19,9 @@
 
   &[data-instant] {
     @variant ui-closed {
-      /* A tooltip that the next tooltip replaces at once hides without its exit
-         transition, so their contents don't overlap. Only transition: none
-         stops an exit transition that already runs. The next tooltip keeps its
-         enter transition. */
+      /* Hide the outgoing tooltip immediately to avoid overlap. Only
+         transition: none cancels an exit already in progress. The replacement
+         can still animate in. */
       transition-property: none;
     }
   }

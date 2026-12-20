@@ -49,8 +49,8 @@ export default function Example() {
             <CheckboxCardCheck />
             <CheckboxCardContent>
               <CheckboxCardLabel>{category.label}</CheckboxCardLabel>
-              {/* The description of the disabled card tells why it cannot
-                  change, so it wraps instead of cutting the reason off. */}
+              {/* Let the reason for disabling the card wrap so it stays
+                  readable. */}
               <CheckboxCardDescription $truncate={false}>
                 {category.description}
               </CheckboxCardDescription>

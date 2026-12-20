@@ -202,8 +202,7 @@ export function ComboboxDescription(props: ComboboxDescriptionProps) {
   return <ak.Role.div {...comboboxDescription.jsx(variantProps)} {...rest} />;
 }
 
-// The error renders the icon before its children, so it can't take
-// dangerouslySetInnerHTML. HTML goes in a child element instead.
+// The error icon requires children, so put dangerouslySetInnerHTML on a child.
 export interface ComboboxErrorProps
   extends
     Omit<ak.RoleProps<"div">, "dangerouslySetInnerHTML">,
@@ -582,7 +581,10 @@ export function ComboboxItemSlot(props: ComboboxItemSlotProps) {
 export interface ComboboxSelectedValueProps
   extends ak.ComboboxSelectedValueProps {}
 
-// React renders adjacent strings without separators.
+/**
+ * Joins several values with commas because React renders adjacent strings
+ * without separators.
+ */
 function joinSelectedValue(value: string | readonly string[]) {
   if (typeof value === "string") {
     return value;
@@ -692,9 +694,8 @@ export function ComboboxSelect({
     >
       {chevron === "before" && arrow}
       {chevron !== "before" && iconElement}
-      {/* An empty label still fills the free space, but cancels its gap, which
-          would push the arrow off center. An arrow before the label already
-          closes that gap. */}
+      {/* An empty label still fills the row. Cancel its gap to center the arrow
+          unless a preceding arrow already closed it. */}
       <ComboboxItemLabel
         className={cx(
           "flex-1 text-start",

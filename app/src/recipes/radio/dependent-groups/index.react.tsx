@@ -78,9 +78,8 @@ export default function Example() {
         }}
         $gap="lg"
       >
-        {/* The badges hang over the top of each card, so the rows take a
-            larger gap, and the group takes a larger gap to keep its label
-            further from the cards. */}
+        {/* Leave room above each row and below the group label for overhanging
+            badges. */}
         <RadioCardGrid $minItemSize="7rem" $gap="xl">
           {days.map((item) => {
             const openTimes = countOpenTimes(item);
@@ -114,9 +113,7 @@ export default function Example() {
           setValue={setTime}
           $gap="lg"
         >
-          {/* The badges hang over the top of each card, so the rows take a
-              larger gap, and the group takes a larger gap to keep its label
-              further from the cards. */}
+          {/* Allow the same clearance for badges in the time grid. */}
           <RadioCardGrid $minItemSize="4.5rem" $gap="xl">
             {day.times.map((slot) => (
               <RadioCard

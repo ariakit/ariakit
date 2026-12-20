@@ -218,3 +218,26 @@ test("a hide request on the combobox store still runs the handler after one of t
   unregister();
   stopDialog();
 });
+
+// https://github.com/ariakit/ariakit/issues/8906
+test.each([
+  ["child", "parent"],
+  ["parent", "child"],
+] as const)(
+  "preserves an explicit anchor set on a linked %s store",
+  (owner, other) => {
+    const parent = createMenuStore();
+    const child = createMenuStore({ store: parent });
+    const stores = { parent, child };
+    const stop = init(child);
+    const button = document.createElement("button");
+    const nextButton = document.createElement("button");
+
+    stores[other].setDisclosureElement(button);
+    stores[owner].setAnchorElement(button);
+    stores[other].setDisclosureElement(nextButton);
+    expect(parent.getState().anchorElement).toBe(button);
+    expect(child.getState().anchorElement).toBe(button);
+    stop();
+  },
+);

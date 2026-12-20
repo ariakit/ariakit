@@ -9,10 +9,9 @@ export const code = cv({
   class: "ui-code",
   defaultVariants: {
     $font: "mono",
-    // An inherited line height centers on this font's metrics, not those of the
-    // surrounding text, which makes the line taller. An inline chip paints from
-    // the font box and keeps its size, but a flex item or block gets shorter.
-    // The line height has zero specificity, so line-height utilities override.
+    // Inheriting line height stretches the line around the chip's own font
+    // metrics. Tighten flex and block boxes while inline chips keep their font
+    // box. Zero specificity lets line-height utilities win.
     $leading: "none",
     // Offset only neutral chips; transparent or colored chips keep their chosen
     // surface.

@@ -1,53 +1,54 @@
-import { click, focus, press, q, sleep } from "@ariakit/test";
 import { expect, test } from "vitest";
+import { page, userEvent } from "vitest/browser";
+import { flushFrames } from "#app/test-utils/browser.ts";
 
 test("navigates a non-looping composite", async () => {
-  const apple = q.button("Apple");
-  const grape = q.button("Grape");
-  const orange = q.button("Orange");
-  expect(apple).not.toHaveFocus();
-  await expect.poll(() => apple).toHaveAttribute("data-active-item");
+  const apple = page.getByRole("button", { name: "Apple" });
+  const grape = page.getByRole("button", { name: "Grape" });
+  const orange = page.getByRole("button", { name: "Orange" });
+  await expect.element(apple).not.toHaveFocus();
+  await expect.element(apple).toHaveAttribute("data-active-item");
 
-  await press.Tab();
-  expect(apple).toHaveFocus();
-  expect(apple).toHaveAttribute("data-active-item");
+  await userEvent.tab();
+  await expect.element(apple).toHaveFocus();
+  await expect.element(apple).toHaveAttribute("data-active-item");
 
-  await press.ArrowDown();
-  expect(grape).toHaveFocus();
-  expect(grape).toHaveAttribute("data-active-item");
+  await userEvent.keyboard("{ArrowDown}");
+  await expect.element(grape).toHaveFocus();
+  await expect.element(grape).toHaveAttribute("data-active-item");
 
-  await press.ArrowDown();
-  expect(orange).toHaveFocus();
-  await press.ArrowUp();
-  expect(grape).toHaveFocus();
-  await press.ArrowRight();
-  expect(orange).toHaveFocus();
-  await press.ArrowLeft();
-  expect(grape).toHaveFocus();
+  await userEvent.keyboard("{ArrowDown}");
+  await expect.element(orange).toHaveFocus();
+  await userEvent.keyboard("{ArrowUp}");
+  await expect.element(grape).toHaveFocus();
+  await userEvent.keyboard("{ArrowRight}");
+  await expect.element(orange).toHaveFocus();
+  await userEvent.keyboard("{ArrowLeft}");
+  await expect.element(grape).toHaveFocus();
 
-  await press.ArrowDown();
-  await press.ArrowDown();
-  expect(orange).toHaveFocus();
-  expect(orange).toHaveAttribute("data-active-item");
+  await userEvent.keyboard("{ArrowDown}");
+  await userEvent.keyboard("{ArrowDown}");
+  await expect.element(orange).toHaveFocus();
+  await expect.element(orange).toHaveAttribute("data-active-item");
 });
 
 // https://github.com/ariakit/ariakit/issues/4083
 test("moves focus-visible state to the next item", async () => {
-  await press.Tab();
-  const apple = q.button("Apple");
-  const grape = q.button("Grape");
-  expect(apple).toHaveAttribute("data-focus-visible", "true");
-  expect(apple).toHaveAttribute("data-active-item", "true");
+  await userEvent.tab();
+  const apple = page.getByRole("button", { name: "Apple" });
+  const grape = page.getByRole("button", { name: "Grape" });
+  await expect.element(apple).toHaveAttribute("data-focus-visible", "true");
+  await expect.element(apple).toHaveAttribute("data-active-item", "true");
 
-  await press.ArrowDown();
-  expect(apple).not.toHaveAttribute("data-focus-visible");
-  expect(apple).not.toHaveAttribute("data-active-item");
-  expect(grape).toHaveAttribute("data-focus-visible", "true");
-  expect(grape).toHaveAttribute("data-active-item", "true");
+  await userEvent.keyboard("{ArrowDown}");
+  await expect.element(apple).not.toHaveAttribute("data-focus-visible");
+  await expect.element(apple).not.toHaveAttribute("data-active-item");
+  await expect.element(grape).toHaveAttribute("data-focus-visible", "true");
+  await expect.element(grape).toHaveAttribute("data-active-item", "true");
 });
 
 test("navigates a grid without focus shifting", async () => {
-  await click(q.gridcell("0A1"));
+  await page.getByRole("gridcell", { name: "0A1" }).click();
   for (const [key, name] of [
     ["ArrowDown", "0B1"],
     ["ArrowRight", "0B2"],
@@ -56,13 +57,13 @@ test("navigates a grid without focus shifting", async () => {
     ["ArrowUp", "0A3"],
     ["ArrowDown", "0C3"],
   ] as const) {
-    await press(key);
-    expect(q.gridcell(name)).toHaveFocus();
+    await userEvent.keyboard(`{${key}}`);
+    await expect.element(page.getByRole("gridcell", { name })).toHaveFocus();
   }
 });
 
 test("navigates a grid with focus shifting", async () => {
-  await click(q.gridcell("1A1"));
+  await page.getByRole("gridcell", { name: "1A1" }).click();
   for (const [key, name] of [
     ["ArrowDown", "1B1"],
     ["ArrowRight", "1B2"],
@@ -74,23 +75,23 @@ test("navigates a grid with focus shifting", async () => {
     ["ArrowDown", "1B2"],
     ["ArrowDown", "1C2"],
   ] as const) {
-    await press(key);
-    expect(q.gridcell(name)).toHaveFocus();
+    await userEvent.keyboard(`{${key}}`);
+    await expect.element(page.getByRole("gridcell", { name })).toHaveFocus();
   }
 });
 
 // https://github.com/ariakit/ariakit/issues/7099
 test("moves focus-visible with an Alt-modified navigation key", async () => {
-  const apple = q.button("Apple");
-  const grape = q.button("Grape");
+  const apple = page.getByRole("button", { name: "Apple" });
+  const grape = page.getByRole("button", { name: "Grape" });
 
-  await click(apple);
-  expect(apple).toHaveFocus();
-  expect(apple).not.toHaveAttribute("data-focus-visible");
+  await apple.click();
+  await expect.element(apple).toHaveFocus();
+  await expect.element(apple).not.toHaveAttribute("data-focus-visible");
 
-  await press.ArrowDown(null, { altKey: true });
-  expect(grape).toHaveFocus();
-  expect(grape).toHaveAttribute("data-focus-visible", "true");
+  await userEvent.keyboard("{Alt>}{ArrowDown}{/Alt}");
+  await expect.element(grape).toHaveFocus();
+  await expect.element(grape).toHaveAttribute("data-focus-visible", "true");
 });
 
 // https://github.com/ariakit/ariakit/issues/7099
@@ -99,61 +100,92 @@ test("moves focus-visible with an Alt-modified navigation key", async () => {
 // apply the attribute here. The test above moves focus instead, which discards
 // that handling when the item blurs before its callback runs.
 test("shows focus-visible on the item when an Alt-modified navigation key doesn't move focus", async () => {
-  const orange = q.button("Orange");
+  const orange = page.getByRole("button", { name: "Orange" });
 
-  await click(orange);
-  expect(orange).toHaveFocus();
-  expect(orange).not.toHaveAttribute("data-focus-visible");
+  await orange.click();
+  await expect.element(orange).toHaveFocus();
+  await expect.element(orange).not.toHaveAttribute("data-focus-visible");
 
-  await press.ArrowDown(null, { altKey: true });
-  expect(orange).toHaveFocus();
-  expect(orange).toHaveAttribute("data-focus-visible", "true");
+  await userEvent.keyboard("{Alt>}{ArrowDown}{/Alt}");
+  await expect.element(orange).toHaveFocus();
+  await expect.element(orange).toHaveAttribute("data-focus-visible", "true");
 });
 
 // https://github.com/ariakit/ariakit/issues/7099
 test("moves focus-visible with Ctrl+Home on a grid", async () => {
-  const cell = q.gridcell("0B2");
-  const firstCell = q.gridcell("0A1");
+  const cell = page.getByRole("gridcell", { name: "0B2" });
+  const firstCell = page.getByRole("gridcell", { name: "0A1" });
 
-  await click(cell);
-  expect(cell).toHaveFocus();
-  expect(cell).not.toHaveAttribute("data-focus-visible");
+  await cell.click();
+  await expect.element(cell).toHaveFocus();
+  await expect.element(cell).not.toHaveAttribute("data-focus-visible");
 
-  await press.Home(null, { ctrlKey: true });
-  expect(firstCell).toHaveFocus();
-  expect(firstCell).toHaveAttribute("data-focus-visible", "true");
+  await userEvent.keyboard("{Control>}{Home}{/Control}");
+  await expect.element(firstCell).toHaveFocus();
+  await expect.element(firstCell).toHaveAttribute("data-focus-visible", "true");
 });
 
 // https://github.com/ariakit/ariakit/issues/7099
 // The counterpart of the tests above. A modified key that Ariakit doesn't use
 // to move focus is typing or a shortcut, so it must keep pointer modality.
 test("keeps pointer modality on a modified non-navigation key", async () => {
-  const orange = q.button("Orange");
-  const grape = q.button("Grape");
+  const orange = page.getByRole("button", { name: "Orange" });
+  const grape = page.getByRole("button", { name: "Grape" });
 
-  await click(orange);
-  expect(orange).toHaveFocus();
+  await orange.click();
+  await expect.element(orange).toHaveFocus();
 
-  await press("c", null, { ctrlKey: true });
-  expect(orange).toHaveFocus();
-  expect(orange).not.toHaveAttribute("data-focus-visible");
+  await userEvent.keyboard("{Control>}c{/Control}");
+  await expect.element(orange).toHaveFocus();
+  await expect.element(orange).not.toHaveAttribute("data-focus-visible");
 
   // The shortcut must leave the global modality alone too, which is only
   // observable on the next element to receive focus.
-  await focus(grape);
-  expect(grape).toHaveFocus();
+  grape.element().focus();
+  await expect.element(grape).toHaveFocus();
   // focus() only flushes microtasks, so cross the frame the queued
   // focus-visible callback would use before asserting it never arrives.
-  await sleep();
-  expect(grape).not.toHaveAttribute("data-focus-visible");
+  await flushFrames();
+  await expect.element(grape).not.toHaveAttribute("data-focus-visible");
 });
 
 test("updates focus order through the deprecated prop", async () => {
-  await click(q.checkbox("Include composite element in focus order"));
-  expect(q.checkbox("Include composite element in focus order")).toBeChecked();
+  await page
+    .getByRole("checkbox", { name: "Include composite element in focus order" })
+    .click();
+  await expect
+    .element(
+      page.getByRole("checkbox", {
+        name: "Include composite element in focus order",
+      }),
+    )
+    .toBeChecked();
 
-  await focus(q.button("Legacy two"));
-  await press.ArrowRight();
+  page.getByRole("button", { name: "Legacy two" }).element().focus();
+  await userEvent.keyboard("{ArrowRight}");
 
-  expect(q.toolbar("Legacy focus order")).toHaveFocus();
+  await expect
+    .element(page.getByRole("toolbar", { name: "Legacy focus order" }))
+    .toHaveFocus();
+});
+
+// Composite items are focused with `preventScroll`, so the item is only
+// revealed because the composite scrolls it into view afterwards. Without that,
+// keyboard navigation would silently move focus off screen.
+test("scrolls the page to reveal the item reached with the keyboard", async () => {
+  const near = page.getByRole("button", { name: "Near fruit" });
+  const distant = page.getByRole("button", { name: "Distant fruit" });
+  near.element().focus();
+  await expect.element(near).toHaveFocus();
+  await expect.element(distant).not.toBeInViewport();
+  const scrollY = window.scrollY;
+
+  await userEvent.keyboard("{ArrowDown}");
+
+  await expect.element(distant).toHaveAttribute("data-active-item");
+  await expect.element(distant).toHaveFocus();
+  await expect.element(distant).toBeInViewport();
+  // Pin the movement to the document scroller so a scrollable wrapper added to
+  // the fixture later cannot silently satisfy the viewport check instead.
+  await expect.poll(() => window.scrollY).toBeGreaterThan(scrollY);
 });

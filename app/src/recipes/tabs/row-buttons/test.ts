@@ -1,41 +1,78 @@
-import { click, press, q } from "@ariakit/test";
 import { expect, test } from "vitest";
+import { page, userEvent } from "vitest/browser";
 
-test("renders the buttons of the row outside the tab list", () => {
-  const list = q.within(q.tablist("Document"));
-  expect(q.tab.all()).toHaveLength(3);
-  for (const name of ["Outline", "Smaller text", "Larger text"]) {
-    expect(q.button(name)).toBeInTheDocument();
-    expect(list.button.maybe(name)).not.toBeInTheDocument();
-  }
+test("reaches the buttons of the row with the Tab key in reading order", async () => {
+  page.getByRole("button", { name: "Outline" }).element().focus();
+  await userEvent.tab();
+  // The tab list is one stop, on its selected tab.
+  await expect.element(page.getByRole("tab", { name: "Brief" })).toHaveFocus();
+  await userEvent.tab();
+  await expect
+    .element(page.getByRole("button", { name: "Smaller text" }))
+    .toHaveFocus();
+  await userEvent.tab();
+  await expect
+    .element(page.getByRole("button", { name: "Larger text" }))
+    .toHaveFocus();
 });
 
 test("moves between tabs only with the arrow keys", async () => {
-  await click(q.tab("Brief"));
-  await press.ArrowLeft();
-  expect(q.tab("Feedback")).toHaveFocus();
-  await press.ArrowRight();
-  expect(q.tab("Brief")).toHaveFocus();
+  await page.getByRole("tab", { name: "Brief" }).click();
+  await userEvent.keyboard("{ArrowLeft}");
+  await expect
+    .element(page.getByRole("tab", { name: "Feedback" }))
+    .toHaveFocus();
+  await expect
+    .element(page.getByRole("tab", { name: "Feedback" }))
+    .toHaveAttribute("aria-selected", "true");
+  await userEvent.keyboard("{ArrowRight}");
+  await expect.element(page.getByRole("tab", { name: "Brief" })).toHaveFocus();
+});
+
+test("shows the outline without changing the selected tab", async () => {
+  await page.getByRole("tab", { name: "Notes" }).click();
+  const outline = page.getByRole("button", { name: "Outline" });
+  await outline.click();
+  await expect.element(outline).toHaveAttribute("aria-expanded", "true");
+  await expect.element(page.getByText("Print run")).toBeVisible();
+  await expect
+    .element(page.getByRole("tab", { name: "Notes" }))
+    .toHaveAttribute("aria-selected", "true");
+});
+
+test("renders the buttons of the row outside the tab list", async () => {
+  const list = page.getByRole("tablist", { name: "Document" });
+  await expect.element(page.getByRole("tab")).toHaveLength(3);
+  for (const name of ["Outline", "Smaller text", "Larger text"]) {
+    await expect
+      .element(page.getByRole("button", { name }))
+      .toBeInTheDocument();
+    await expect
+      .element(list.getByRole("button", { name }))
+      .not.toBeInTheDocument();
+  }
 });
 
 test("shows the outline of the selected tab", async () => {
-  const outline = q.button("Outline");
-  expect(outline).toHaveAttribute("aria-expanded", "false");
-  expect(q.text("Audience")).not.toBeVisible();
-  await click(outline);
-  expect(outline).toHaveAttribute("aria-expanded", "true");
-  expect(q.text("Audience")).toBeVisible();
-  await click(q.tab("Notes"));
-  expect(q.text("Paper")).toBeVisible();
+  const outline = page.getByRole("button", { name: "Outline" });
+  await expect.element(outline).toHaveAttribute("aria-expanded", "false");
+  await expect.element(page.getByText("Audience")).not.toBeVisible();
+  await outline.click();
+  await expect.element(outline).toHaveAttribute("aria-expanded", "true");
+  await expect.element(page.getByText("Audience")).toBeVisible();
+  await page.getByRole("tab", { name: "Notes" }).click();
+  await expect.element(page.getByText("Paper")).toBeVisible();
   // The press on a button of the row doesn't change the selected tab.
-  expect(q.tab("Notes")).toHaveAttribute("aria-selected", "true");
+  await expect
+    .element(page.getByRole("tab", { name: "Notes" }))
+    .toHaveAttribute("aria-selected", "true");
 });
 
 test("disables a text size button at its limit and keeps its focus", async () => {
-  const larger = q.button("Larger text");
-  await click(larger);
-  expect(larger).toHaveAttribute("aria-disabled", "true");
-  expect(larger).toHaveFocus();
-  await click(q.button("Smaller text"));
-  expect(larger).not.toHaveAttribute("aria-disabled", "true");
+  const larger = page.getByRole("button", { name: "Larger text" });
+  await larger.click();
+  await expect.element(larger).toHaveAttribute("aria-disabled", "true");
+  await expect.element(larger).toHaveFocus();
+  await page.getByRole("button", { name: "Smaller text" }).click();
+  await expect.element(larger).not.toHaveAttribute("aria-disabled", "true");
 });

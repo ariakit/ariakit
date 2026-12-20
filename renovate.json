@@ -119,8 +119,8 @@
     {
       "matchPackageNames": [
         "@astrojs/check",
-        "@axe-core/playwright",
         "@wordpress/components",
+        "axe-core",
         "cross-env",
         "cross-spawn",
         "motion",

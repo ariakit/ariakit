@@ -32,7 +32,6 @@ const tracks: Track[] = [
 export default function Example() {
   const headingId = useId();
   return (
-    // Drag the corner to make the panel narrower or wider.
     <Frame
       render={<section aria-labelledby={headingId} />}
       $lighten
@@ -47,9 +46,8 @@ export default function Example() {
       <ul className="grid grid-cols-1">
         {tracks.map((track) => (
           <li key={track.title} className="grid">
-            {/* The texts move while the tooltip would show, in place of its
-                popup, which shows them only with reduced motion, when they
-                don't move. */}
+            {/* Use a marquee in place of the popup. With reduced motion, show
+                the tooltip instead. */}
             <Tooltip
               text={
                 <>

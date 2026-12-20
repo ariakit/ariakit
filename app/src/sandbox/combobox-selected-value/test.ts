@@ -1,103 +1,121 @@
-import { click, focus, press, q, type } from "@ariakit/test";
 import { expect, test } from "vitest";
+import { page, userEvent } from "vitest/browser";
+
+const favorite = page.getByRole("combobox", { name: "Favorite fruit" });
+const rendered = page.getByRole("status", { name: "Rendered favorite fruit" });
+const banana = page.getByRole("option", { name: "Banana" });
+const preview = page.getByRole("combobox", { name: "Preview fruit" });
+
+const apple = page.getByRole("option", { name: "Apple" });
 
 test("renders fallback, selected value, and item state", async () => {
-  expect(q.combobox("Favorite fruit")).toHaveTextContent("Apple");
-  expect(q.status("Rendered favorite fruit")).toHaveTextContent(
-    "Rendered fruit: Apple",
-  );
+  await expect.element(favorite).toMatchTextContent("Apple");
+  await expect.element(rendered).toMatchTextContent("Rendered fruit: Apple");
 
-  await click(q.combobox("Favorite fruit"));
+  await favorite.click();
 
-  expect(q.option("Apple")).toHaveTextContent("✓");
-  expect(q.option("Banana")).not.toHaveTextContent("✓");
-  expect(
-    q.option("Apple").querySelector("[data-selected]"),
-  ).toBeInTheDocument();
+  await expect.element(apple).toMatchTextContent("✓");
+  await expect.element(banana).not.toMatchTextContent("✓");
+  await expect.element(apple.getByCss("[data-selected]")).toBeInTheDocument();
 
-  await click(q.option("Banana"));
+  await banana.click();
 
-  expect(q.combobox("Favorite fruit")).toHaveTextContent("Banana");
-  expect(q.status("Rendered favorite fruit")).toHaveTextContent(
-    "Rendered fruit: Banana",
-  );
+  await expect.element(favorite).toMatchTextContent("Banana");
+  await expect.element(rendered).toMatchTextContent("Rendered fruit: Banana");
 
-  await click(q.combobox("Favorite fruit"));
-  await click(q.option("Clear selection"));
+  await favorite.click();
+  await page.getByRole("option", { name: "Clear selection" }).click();
 
-  expect(q.combobox("Favorite fruit")).toHaveTextContent("No fruit");
-  expect(q.status("Rendered favorite fruit")).toHaveTextContent(
-    "Rendered fruit: No fruit",
-  );
+  await expect.element(favorite).toMatchTextContent("No fruit");
+  await expect.element(rendered).toMatchTextContent("Rendered fruit: No fruit");
 });
 
 test("heading labels the popover and nested list", async () => {
-  await click(q.combobox("Favorite fruit"));
+  await favorite.click();
 
-  expect(q.dialog("Fruit options")).toBeVisible();
-  expect(q.listbox("Fruit options")).toBeVisible();
+  await expect
+    .element(page.getByRole("dialog", { name: "Fruit options" }))
+    .toBeVisible();
+  await expect
+    .element(page.getByRole("listbox", { name: "Fruit options" }))
+    .toBeVisible();
 
-  await click(q.button("Dismiss fruit options"));
+  await page.getByRole("button", { name: "Dismiss fruit options" }).click();
 
-  expect(q.dialog.maybe("Fruit options")).not.toBeInTheDocument();
+  await expect
+    .element(page.getByRole("dialog", { name: "Fruit options" }))
+    .not.toBeInTheDocument();
 });
 
 test("restores the selected value on Escape", async () => {
-  await click(q.combobox("Preview fruit"));
-  await press.ArrowDown();
+  await preview.click();
+  await userEvent.keyboard("{ArrowDown}");
 
-  expect(q.combobox("Preview fruit")).toHaveTextContent("Banana");
+  await expect.element(preview).toMatchTextContent("Banana");
 
-  await press.Escape();
+  await userEvent.keyboard("{Escape}");
 
-  expect(q.combobox("Preview fruit")).toHaveTextContent("Apple");
+  await expect.element(preview).toMatchTextContent("Apple");
 });
 
 // https://github.com/ariakit/ariakit/pull/6832#discussion_r3647555720
 test("keeps a disabled filterable select out of the tab order", async () => {
-  const select = q.combobox("Disabled fruit");
-  expect(select).toBeDisabled();
+  const select = page.getByRole("combobox", { name: "Disabled fruit" });
+  await expect.element(select).toBeDisabled();
 
-  await focus(q.textbox("Before disabled select"));
-  await press.Tab();
+  page
+    .getByRole("textbox", { name: "Before disabled select" })
+    .element()
+    .focus();
+  await userEvent.tab();
 
-  expect(q.textbox("After disabled select")).toHaveFocus();
+  await expect
+    .element(page.getByRole("textbox", { name: "After disabled select" }))
+    .toHaveFocus();
 });
 
 // https://github.com/ariakit/ariakit/pull/6832#discussion_r3647555511
 test("preserves the input value when resetValueOnSelect is false", async () => {
-  const input = q.combobox("Persistent fruit filter");
-  await type("ap", input);
-  await click(q.option("Apple"));
+  const input = page.getByRole("combobox", { name: "Persistent fruit filter" });
+  await userEvent.type(input, "ap");
+  await apple.click();
 
-  expect(input).toHaveValue("ap");
+  await expect.element(input).toHaveValue("ap");
 });
 
 // https://github.com/ariakit/ariakit/pull/6832
 test("preserves a select input value when resetValueOnSelect is false", async () => {
-  await click(q.combobox("Persistent select fruit"));
-  const input = q.combobox("Persistent select fruit filter");
-  await type("ap", input);
-  await click(q.option("Apple"));
+  await page.getByRole("combobox", { name: "Persistent select fruit" }).click();
+  const input = page.getByRole("combobox", {
+    name: "Persistent select fruit filter",
+  });
+  await userEvent.type(input, "ap");
+  await apple.click();
 
-  expect(input).toHaveValue("ap");
+  await expect.element(input).toHaveValue("ap");
 });
 
 // https://github.com/ariakit/ariakit/pull/6832#discussion_r3649285821
 test("keeps the selected value on Escape without a select", async () => {
-  await click(q.combobox("Plain fruit filter"));
-  await click(q.option("Banana"));
+  await page.getByRole("combobox", { name: "Plain fruit filter" }).click();
+  await banana.click();
 
-  expect(q.status("Plain fruit selection")).toHaveTextContent("Banana");
+  await expect
+    .element(page.getByRole("status", { name: "Plain fruit selection" }))
+    .toMatchTextContent("Banana");
 
-  await press.Escape();
+  await userEvent.keyboard("{Escape}");
 
-  expect(q.status("Plain fruit selection")).toHaveTextContent("Banana");
+  await expect
+    .element(page.getByRole("status", { name: "Plain fruit selection" }))
+    .toMatchTextContent("Banana");
 });
 
 // https://github.com/ariakit/ariakit/pull/6832#discussion_r3647556185
 test("preserves aria-selected on menu-role multi-select items", async () => {
-  await click(q.combobox("Menu fruit filter"));
+  await page.getByRole("combobox", { name: "Menu fruit filter" }).click();
 
-  expect(q.menuitem("Apple")).toHaveAttribute("aria-selected", "true");
+  await expect
+    .element(page.getByRole("menuitem", { name: "Apple" }))
+    .toHaveAttribute("aria-selected", "true");
 });

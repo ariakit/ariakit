@@ -19,11 +19,9 @@ export const shell = cv({
   extend: [frame],
   class: [
     "ui-shell",
-    // Stays a class to come after the classes of a caller, so that the reduced
-    // motion rule still applies.
+    // Keep motion and print overrides as classes so they sort after caller
+    // styles.
     "motion-reduce:[--shell-motion:0]",
-    // Stays a class to come after the classes of a caller, so that the print
-    // rule still applies.
     "print:h-auto print:min-h-0",
   ],
   variants: {
@@ -35,9 +33,9 @@ export const shell = cv({
      * `ShellMain`, and keeps the bar heights of the outer shell. Use another
      * value to change a nested shell's size. Defaults to `auto`.
      */
-    // Each size also sets the bar step in rem. Firefox resolves a registered em
-    // length against the parent font when the element changes its own size. The
-    // leading lets parts inside a sized main return to the shell's line height.
+    // Use rem for bar steps. Firefox resolves registered em lengths against the
+    // parent font when the shell changes size. The leading restores shell line
+    // height inside a resized main.
     $size: {
       auto: "ui-shell--size-auto",
       sm: "ui-shell--size-sm text-sm",
@@ -89,8 +87,6 @@ export const shell = cv({
      */
     $maxWidth(value?: ShellWidth) {
       if (value == null) return;
-      // The step is in rem, so Firefox doesn't resolve a number against the
-      // parent's text when the shell sets its own size.
       const width =
         typeof value === "number"
           ? `calc(var(--shell-header-step) * (${value}))`
@@ -105,9 +101,8 @@ export const shell = cv({
     $size: "auto",
     $center: "shell",
     $layer: "transparent",
-    // A page shell paints square corners, so the frames inside its parts keep
-    // their own radius, except next to an edge. Inside another frame, such as a
-    // dialog, the shell takes that frame's concentric radius.
+    // Square page corners leave nested frames their own radius except along
+    // edges. Inside a frame like a dialog the shell rounds concentrically.
     $rounded: "none",
     $p: "none",
   },
@@ -208,8 +203,7 @@ const barPaddingVariants = {
  */
 const bar = cx(
   "ui-shell-bar ui-shell-slot-state",
-  // Stays a class, so that the padding of `shellFooter` still comes after it
-  // and replaces it.
+  // As a class, this reset yields to safe-area padding from `shellFooter`.
   "py-0!",
 );
 
@@ -220,8 +214,7 @@ const bar = cx(
  */
 const blur = cx(
   "backdrop-blur-md",
-  // Stays a class to come after the background-color of `layer`, which it
-  // replaces.
+  // This class overrides the opaque background from `layer`.
   "bg-[color-mix(in_oklab,var(--ak-layer)_80%,transparent)]",
   "supports-[not(backdrop-filter:blur(1px))]:bg-(--ak-layer)",
   "[@media(prefers-reduced-transparency:reduce)]:bg-(--ak-layer)",
@@ -354,8 +347,7 @@ export const shellBarPart = cv({
  * content wraps only when the bar has no more room.
  */
 const loneSidePart = cx(
-  // Stays a class, so that the grid-column of `shellStart` still comes after
-  // it and replaces it.
+  // Use a class so `shellStart` and `shellEnd` can override the full span.
   "[.ui-shell-bar>&:only-child]:col-span-full",
 );
 
@@ -364,8 +356,7 @@ export const shellStart = cv({
   extend: [shellBarPart],
   class: [
     "ui-shell-start",
-    // Stays a class to come after the grid-column of `loneSidePart`, which it
-    // replaces.
+    // This class overrides `loneSidePart` to reserve the start column.
     "[.ui-shell-main-header:has(>.ui-shell-bar-part)>&]:col-1 [.ui-shell-bar>.ui-shell-main-band>&]:col-1",
     loneSidePart,
   ],
@@ -398,8 +389,7 @@ export const shellEnd = cv({
   extend: [shellBarPart],
   class: [
     "ui-shell-end",
-    // Stays a class to come after the grid-column of `loneSidePart`, which it
-    // replaces.
+    // This class overrides `loneSidePart` to reserve the end column.
     "[.ui-shell-main-header:has(>.ui-shell-bar-part)>&]:col-3 [.ui-shell-bar>.ui-shell-main-band>&]:col-3",
     loneSidePart,
   ],
@@ -421,7 +411,7 @@ export const shellFooter = cv({
   class: [
     bar,
     "ui-shell-footer",
-    // Stays a class to come after the padding of `bar`, which it replaces.
+    // These classes override `bar` padding to preserve the bottom safe area.
     "pbs-0! pbe-[env(safe-area-inset-bottom)]!",
   ],
   variants: {
@@ -436,8 +426,7 @@ export const shellFooter = cv({
      * footer, so a CSS length goes to `$px`, which sets only the sides.
      * Defaults to 3.
      */
-    // The shell reads the space only to place parts above a sticky footer, so
-    // only a sticky footer sets it on the shell. See the shell's footer height.
+    // Only sticky footers need to reserve space for parts above them.
     $p: {
       0: "ui-shell-footer--p-0",
       1: "ui-shell-footer--p-1",
@@ -600,9 +589,8 @@ export const shellSidebarHeader = cv({
   },
   defaultVariants: {
     $px: barInsetDefault,
-    // The body scrolls between the header and the footer, not under them, so
-    // they show the surface of the sidebar instead of painting it again. A
-    // transparent sidebar then stays transparent. Set `$layer` to paint.
+    // The body scrolls between the bars, so they can show the sidebar surface
+    // without repainting it. Use $layer to opt into a fill.
     $layer: "transparent",
   },
 });
@@ -623,7 +611,6 @@ export const shellSidebarBody = cv({
 export const shellSidebarFooter = cv({
   extend: [seam],
   class: "ui-shell-sidebar-footer flex-none",
-  // Shows the surface of the sidebar, like the sidebar header.
   defaultVariants: { $p: 3, $layer: "transparent" },
 });
 
@@ -642,13 +629,10 @@ const content = cx(
   // ak-frame-p-0 class doesn't remove this padding.
   // oxlint-disable-next-line tailwindcss/enforce-canonical -- ak-frame-p-(...) sorts before ak-frame-p-0
   "ak-frame-p-[var(--shell-track-gutter,var(--shell-gutter))]",
-  // Stays a class to come after the classes of a caller, so that the print rule
-  // still applies.
+  // Use a class so print styles override caller clipping.
   "print:overflow-visible",
-  // Bands and side parts set their own minimum, so a `min-w-*` class on them
-  // can hold. The zero-specificity list keeps this rule at one class.
-  // Stays a class to keep its order with the classes of the elements that it
-  // styles.
+  // Keep these as classes to sort with child utilities. Bands and side parts
+  // set their own minimum widths. :where() keeps specificity at one class.
   "*:col-[content] *:not-[:where(.ui-shell-main-band,.ui-shell-bar-part)]:min-w-0",
 );
 
@@ -773,8 +757,8 @@ export const shellMain = cv({
     $size: "md",
     $minSize: "md",
     $py: "gutter",
-    // Bars inset three steps of the shell's text, so the default gutter stays
-    // on their edge when main sets another size. The step is that text over 4.
+    // Match the bar inset of three steps at a quarter of the shell font size
+    // each, even when main overrides that size.
     $p(defaultValue, variants) {
       if (defaultValue != null) return defaultValue;
       if (variants.$size === "auto") return 3;
@@ -810,9 +794,8 @@ export const shellMainHeader = cv({
      * `$px`, which sets only the gutter. Defaults to the space of the shell
      * header, or to 3 without one.
      */
-    // The shell reads the space and the edge only to place parts below a sticky
-    // main header, so only a sticky main header sets them on the shell. A new
-    // inherited value on the shell restyles every part inside it.
+    // Publish spacing and edge only for sticky headers that need clearance
+    // below. Changing inherited values on the shell restyles every part.
     $p: {
       0: "ui-shell-main-header--p-0",
       1: "ui-shell-main-header--p-1",
@@ -975,9 +958,8 @@ const mainBand = cv({
   extend: [layer],
   class: [
     "ui-shell-main-band",
-    // Parts keep their content minimum unless they set `$shrink`.
-    // Stays a class to keep its order with the classes of the elements that it
-    // styles.
+    // Keep these as classes to sort with child utilities. Bar parts keep their
+    // content minimum unless $shrink is set.
     "*:col-span-full *:not-[:where(.ui-shell-bar-part)]:min-w-0",
   ],
   variants: {

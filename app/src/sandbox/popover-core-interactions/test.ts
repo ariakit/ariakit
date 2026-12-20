@@ -1,83 +1,104 @@
-import { click, press, q } from "@ariakit/test";
 import { expect, test } from "vitest";
+import { page, userEvent } from "vitest/browser";
 
 test("toggles provider popover with click, Enter, and Space", async () => {
-  const disclosure = q.button("Accept invite");
+  const dialog = page.getByRole("dialog", { name: "Team meeting" });
 
-  expect(q.dialog.maybe("Team meeting")).not.toBeInTheDocument();
-  await click(disclosure);
-  expect(q.dialog("Team meeting")).toBeVisible();
-  expect(q.button("Accept")).toHaveFocus();
-  await click(disclosure);
-  expect(q.dialog.maybe("Team meeting")).not.toBeInTheDocument();
-  expect(disclosure).toHaveFocus();
+  const disclosure = page.getByRole("button", { name: "Accept invite" });
 
-  await press.Enter(disclosure);
-  expect(q.dialog("Team meeting")).toBeVisible();
-  await press.ShiftTab();
-  await press.Enter();
-  expect(q.dialog.maybe("Team meeting")).not.toBeInTheDocument();
+  await expect.element(dialog).not.toBeInTheDocument();
+  await disclosure.click();
+  await expect.element(dialog).toBeVisible();
+  await expect
+    .element(page.getByRole("button", { name: "Accept" }))
+    .toHaveFocus();
+  await disclosure.click();
+  await expect.element(dialog).not.toBeInTheDocument();
+  await expect.element(disclosure).toHaveFocus();
 
-  await press.Space(disclosure);
-  expect(q.dialog("Team meeting")).toBeVisible();
-  await press.ShiftTab();
-  await press.Space();
-  expect(q.dialog.maybe("Team meeting")).not.toBeInTheDocument();
+  await userEvent.keyboard("{Enter}");
+  await expect.element(dialog).toBeVisible();
+  await userEvent.tab({ shift: true });
+  await userEvent.keyboard("{Enter}");
+  await expect.element(dialog).not.toBeInTheDocument();
+
+  disclosure.element().focus();
+  await userEvent.keyboard(" ");
+  await expect.element(dialog).toBeVisible();
+  await userEvent.tab({ shift: true });
+  await userEvent.keyboard(" ");
+  await expect.element(dialog).not.toBeInTheDocument();
 });
 
 test("hides provider popover with Escape from disclosure and content", async () => {
-  const disclosure = q.button("Accept invite");
+  const dialog = page.getByRole("dialog", { name: "Team meeting" });
 
-  await click(disclosure);
-  await press.ShiftTab();
-  expect(q.dialog("Team meeting")).toBeVisible();
-  await press.Escape();
-  expect(q.dialog.maybe("Team meeting")).not.toBeInTheDocument();
+  const disclosure = page.getByRole("button", { name: "Accept invite" });
 
-  await click(disclosure);
-  expect(q.button("Accept")).toHaveFocus();
-  await press.Escape();
-  expect(q.dialog.maybe("Team meeting")).not.toBeInTheDocument();
-  expect(disclosure).toHaveFocus();
+  await disclosure.click();
+  await userEvent.tab({ shift: true });
+  await expect.element(dialog).toBeVisible();
+  await userEvent.keyboard("{Escape}");
+  await expect.element(dialog).not.toBeInTheDocument();
+
+  await disclosure.click();
+  await expect
+    .element(page.getByRole("button", { name: "Accept" }))
+    .toHaveFocus();
+  await userEvent.keyboard("{Escape}");
+  await expect.element(dialog).not.toBeInTheDocument();
+  await expect.element(disclosure).toHaveFocus();
 });
 
 test("controlled standalone popover closes through onClose", async () => {
-  const disclosure = q.button("Review invite");
+  const dialog = page.getByRole("dialog", { name: "Review meeting" });
 
-  await click(disclosure);
-  expect(q.dialog("Review meeting")).toBeVisible();
-  await press.Escape();
-  expect(q.dialog.maybe("Review meeting")).not.toBeInTheDocument();
-  expect(disclosure).toHaveFocus();
+  const disclosure = page.getByRole("button", { name: "Review invite" });
+
+  await disclosure.click();
+  await expect.element(dialog).toBeVisible();
+  await userEvent.keyboard("{Escape}");
+  await expect.element(dialog).not.toBeInTheDocument();
+  await expect.element(disclosure).toHaveFocus();
 });
 
 for (const trigger of ["click", "Enter", "Space"] as const) {
   test(`toggles controlled standalone popover with ${trigger}`, async () => {
-    const disclosure = q.button("Review invite");
+    const dialog = page.getByRole("dialog", { name: "Review meeting" });
+
+    const disclosure = page.getByRole("button", { name: "Review invite" });
     if (trigger === "click") {
-      await click(disclosure);
+      await disclosure.click();
     } else if (trigger === "Enter") {
-      await press.Enter(disclosure);
+      disclosure.element().focus();
+      await userEvent.keyboard("{Enter}");
     } else {
-      await press.Space(disclosure);
+      disclosure.element().focus();
+      await userEvent.keyboard(" ");
     }
-    expect(q.dialog("Review meeting")).toBeVisible();
-    expect(q.button("Confirm")).toHaveFocus();
-    await press.ShiftTab();
+    await expect.element(dialog).toBeVisible();
+    await expect
+      .element(page.getByRole("button", { name: "Confirm" }))
+      .toHaveFocus();
+    await userEvent.tab({ shift: true });
     if (trigger === "click") {
-      await click(disclosure);
+      await disclosure.click();
     } else if (trigger === "Enter") {
-      await press.Enter(disclosure);
+      disclosure.element().focus();
+      await userEvent.keyboard("{Enter}");
     } else {
-      await press.Space(disclosure);
+      disclosure.element().focus();
+      await userEvent.keyboard(" ");
     }
-    expect(q.dialog.maybe("Review meeting")).not.toBeInTheDocument();
+    await expect.element(dialog).not.toBeInTheDocument();
   });
 }
 
 test("hides controlled standalone popover with Escape from disclosure", async () => {
-  await click(q.button("Review invite"));
-  await press.ShiftTab();
-  await press.Escape();
-  expect(q.dialog.maybe("Review meeting")).not.toBeInTheDocument();
+  await page.getByRole("button", { name: "Review invite" }).click();
+  await userEvent.tab({ shift: true });
+  await userEvent.keyboard("{Escape}");
+  await expect
+    .element(page.getByRole("dialog", { name: "Review meeting" }))
+    .not.toBeInTheDocument();
 });

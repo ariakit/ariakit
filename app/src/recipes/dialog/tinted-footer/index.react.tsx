@@ -51,10 +51,8 @@ export default function Example() {
               autoFocus
             />
           </InputField>
-          {/* A cover frame takes the padding of the dialog and reaches its
-              side and bottom edges, with the same bottom corners. The divide
-              draws only the top edge, which faces the field, with the width
-              and color of the dialog edge. */}
+          {/* Cover the dialog padding to share its bottom corners. Divide draws
+              only the top edge with the dialog's border width and color. */}
           <Frame
             $cover
             $darken={0.5}

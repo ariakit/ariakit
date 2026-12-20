@@ -46,9 +46,8 @@ export default function Example() {
         $p={2}
         className="w-72 text-sm"
       >
-        {/* Each group starts its own guide. The nested pages always show, and
-            a dot marks each of them on the guide. The bar of the current link
-            draws on the guide, and it fills the dot of a nested link. */}
+        {/* Each group starts a guide. The current link's bar fills its dot on
+            nested levels. */}
         <Nav aria-label="Docs" list={false} $guide="smooth" bar $cover>
           {groups.map((group) => (
             <NavGroup key={group.label}>

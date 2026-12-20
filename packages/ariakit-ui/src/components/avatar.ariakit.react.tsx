@@ -119,8 +119,7 @@ export function AvatarImage({ ref, ...props }: AvatarImageProps) {
     props,
     avatarImage,
   );
-  // The image element is state, so the check below also runs when a render
-  // element with a new key replaces it.
+  // Keep the element in state so replacing a keyed image reruns the load check.
   const [image, setImage] = useState<HTMLImageElement | null>(null);
   const mergedRef = useMergeRefs(ref, setImage);
   const [result, setResult] = useState<AvatarImageResult | null>(null);
@@ -128,25 +127,21 @@ export function AvatarImage({ ref, ...props }: AvatarImageProps) {
   const isCurrentResult =
     result != null && result.src === src && result.srcSet === srcSet;
   const failed = isCurrentResult && result.status === "failed";
-  // The browser keeps painting a loaded photo until the next source loads or
-  // fails, so the flag stays through a source change on the same element.
+  // Keep showing the previous photo while the same element loads a new source,
+  // as the browser does.
   const loaded = result?.status === "loaded";
 
-  // Forget a failure once the source changes, so a source that failed before
-  // gets a new try when it comes back, such as after a network error.
+  // Clear failures on source changes so returning to a failed URL retries it.
   if (result?.status === "failed" && !isCurrentResult) {
     setResult(null);
   }
 
-  // An image in the server HTML can load or fail before React attaches onLoad
-  // and onError, and React does not replay those events. Read the result once
-  // the image mounts, before the browser paints, so the fallback does not show
-  // for a frame under a photo that has already loaded.
+  // React doesn't replay image events fired before hydration. Check the image
+  // before paint to avoid flashing the fallback under a loaded photo.
   useSafeLayoutEffect(() => {
     if (!image) return;
     if (!image.complete) {
-      // A new image element, such as a render element with a key, paints
-      // nothing until its photo loads, so it does not keep the flag.
+      // A replacement element has no previous photo to display.
       setResult((result) => (result?.image === image ? result : null));
       return;
     }

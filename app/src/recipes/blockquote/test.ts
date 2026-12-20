@@ -1,5 +1,5 @@
-import { q } from "@ariakit/test";
 import { expect, test } from "vitest";
+import { page } from "vitest/browser";
 
 function follows(element: Node, reference: Node) {
   return !!(
@@ -8,13 +8,13 @@ function follows(element: Node, reference: Node) {
   );
 }
 
-test("renders the quote as a blockquote between the paragraphs", () => {
-  const quote = q.blockquote();
-  const intro = q.text(/^The release notes/);
-  const outro = q.text(/^The same fix covers/);
-  expect(quote).toHaveTextContent(/^Dialogs now return focus/);
-  expect(quote).not.toContainElement(intro);
-  expect(quote).not.toContainElement(outro);
-  expect(follows(quote, intro)).toBe(true);
-  expect(follows(outro, quote)).toBe(true);
+test("renders the quote as a blockquote between the paragraphs", async () => {
+  const quote = page.getByRole("blockquote");
+  const intro = page.getByText(/^The release notes/).element();
+  const outro = page.getByText(/^The same fix covers/).element();
+  await expect.element(quote).toMatchTextContent(/^Dialogs now return focus/);
+  await expect.element(quote).not.toContainElement(intro);
+  await expect.element(quote).not.toContainElement(outro);
+  expect(follows(quote.element(), intro)).toBe(true);
+  expect(follows(outro, quote.element())).toBe(true);
 });

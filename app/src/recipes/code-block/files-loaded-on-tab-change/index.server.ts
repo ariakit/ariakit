@@ -17,8 +17,8 @@ export function Toggle({ children }) {
   );
 }`;
 
-// The build highlights these files and writes each result to a JSON file. The
-// page sends only their names, URLs, and line counts.
+// The build writes highlighted JSON per file. Only names, URLs and line counts
+// need to travel with the page.
 export const lazyFiles = {
   "use-toggle.ts": {
     lang: "ts",

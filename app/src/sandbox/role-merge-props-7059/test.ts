@@ -1,12 +1,19 @@
-import { click, q, type } from "@ariakit/test";
 import { expect, test } from "vitest";
+import { page, userEvent } from "vitest/browser";
 
 // https://github.com/ariakit/ariakit/issues/7059
 test("an own __proto__ render prop does not remount the element", async () => {
-  await type("Haz", q.textbox("Profile name"));
-  expect(q.textbox("Profile name")).toHaveValue("Haz");
+  await userEvent.type(
+    page.getByRole("textbox", { name: "Profile name" }),
+    "Haz",
+  );
+  await expect
+    .element(page.getByRole("textbox", { name: "Profile name" }))
+    .toHaveValue("Haz");
 
-  await click(q.button("Refresh payload"));
+  await page.getByRole("button", { name: "Refresh payload" }).click();
 
-  expect(q.textbox("Profile name")).toHaveValue("Haz");
+  await expect
+    .element(page.getByRole("textbox", { name: "Profile name" }))
+    .toHaveValue("Haz");
 });

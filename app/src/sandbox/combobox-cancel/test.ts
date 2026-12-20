@@ -1,82 +1,97 @@
-import { click, dispatch, press, q, sleep, type } from "@ariakit/test";
 import { expect, test } from "vitest";
+import { cdp, page, userEvent } from "vitest/browser";
+import { expectActiveDescendant } from "#app/test-utils/browser.ts";
+
+const input = page.getByRole("combobox");
+const apple = page.getByRole("option", { name: "Apple" });
+const clearButton = page.getByRole("button", { name: "Clear input" });
 
 test("clear input with mouse", async () => {
-  await click(q.combobox());
-  expect(q.combobox()).toHaveValue("");
-  expect(q.listbox()).toBeVisible();
-  await click(q.option("Apple"));
-  expect(q.combobox()).toHaveFocus();
-  expect(q.combobox()).toHaveValue("Apple");
-  await click(q.button("Clear input"));
-  expect(q.combobox()).toHaveValue("");
-  expect(q.combobox()).toHaveFocus();
+  await input.click();
+  await expect.element(input).toHaveValue("");
+  await expect.element(page.getByRole("listbox")).toBeVisible();
+  await apple.click();
+  await expect.element(input).toHaveFocus();
+  await expect.element(input).toHaveValue("Apple");
+  await clearButton.click();
+  await expect.element(input).toHaveValue("");
+  await expect.element(input).toHaveFocus();
 });
 
 test("clear input with mouse after typing", async () => {
-  await press.Tab();
-  await type("a");
-  expect(q.combobox()).toHaveValue("a");
-  await click(q.button("Clear input"));
-  expect(q.combobox()).toHaveValue("");
-  expect(q.combobox()).toHaveFocus();
-  expect(q.listbox()).toBeVisible();
+  await userEvent.tab();
+  await userEvent.keyboard("a");
+  await expect.element(input).toHaveValue("a");
+  await clearButton.click();
+  await expect.element(input).toHaveValue("");
+  await expect.element(input).toHaveFocus();
+  await expect.element(page.getByRole("listbox")).toBeVisible();
 });
 
 test("clear input with keyboard (tab + enter)", async () => {
-  await click(q.combobox());
-  expect(q.combobox()).toHaveValue("");
-  await click(q.option("Apple"));
-  expect(q.combobox()).toHaveFocus();
-  expect(q.combobox()).toHaveValue("Apple");
-  await press.Tab();
-  await press.Enter();
-  expect(q.combobox()).toHaveValue("");
-  expect(q.combobox()).toHaveFocus();
+  await input.click();
+  await expect.element(input).toHaveValue("");
+  await apple.click();
+  await expect.element(input).toHaveFocus();
+  await expect.element(input).toHaveValue("Apple");
+  await userEvent.tab();
+  await userEvent.keyboard("{Enter}");
+  await expect.element(input).toHaveValue("");
+  await expect.element(input).toHaveFocus();
 });
 
 test("clear input with keyboard (tab + space)", async () => {
-  await click(q.combobox());
-  expect(q.combobox()).toHaveValue("");
-  await click(q.option("Apple"));
-  expect(q.combobox()).toHaveFocus();
-  expect(q.combobox()).toHaveValue("Apple");
-  await press.Tab();
-  await press.Space();
-  expect(q.combobox()).toHaveValue("");
-  expect(q.combobox()).toHaveFocus();
+  await input.click();
+  await expect.element(input).toHaveValue("");
+  await apple.click();
+  await expect.element(input).toHaveFocus();
+  await expect.element(input).toHaveValue("Apple");
+  await userEvent.tab();
+  await userEvent.keyboard(" ");
+  await expect.element(input).toHaveValue("");
+  await expect.element(input).toHaveFocus();
 });
 
 test("clear input with keyboard after typing", async () => {
-  await press.Tab();
-  await type("a");
-  expect(q.combobox()).toHaveValue("a");
-  await press.Tab();
-  await press.Enter();
-  expect(q.combobox()).toHaveValue("");
-  expect(q.combobox()).toHaveFocus();
-  expect(q.listbox()).toBeVisible();
+  await userEvent.tab();
+  await userEvent.keyboard("a");
+  await expect.element(input).toHaveValue("a");
+  await userEvent.tab();
+  await userEvent.keyboard("{Enter}");
+  await expect.element(input).toHaveValue("");
+  await expect.element(input).toHaveFocus();
+  await expect.element(page.getByRole("listbox")).toBeVisible();
 });
 
 // https://github.com/ariakit/ariakit/issues/1652
 test("clear the active option when the input is cleared", async () => {
-  await press.Tab();
-  await type("a");
-  await press.Tab();
-  await press.Enter();
-  expect(q.option("Apple")).not.toHaveFocus();
-  await type("a");
-  await click(q.button("Clear input"));
-  expect(q.option("Apple")).not.toHaveFocus();
+  await userEvent.tab();
+  await userEvent.keyboard("a");
+  await userEvent.tab();
+  await userEvent.keyboard("{Enter}");
+  await expect.element(apple).not.toHaveFocus();
+  await expect.element(input).not.toHaveAttribute("aria-activedescendant");
+  await userEvent.keyboard("a");
+  await clearButton.click();
+  await expect.element(apple).not.toHaveFocus();
+  await expect.element(input).not.toHaveAttribute("aria-activedescendant");
 });
 
 test("composition text", async () => {
-  await dispatch.compositionStart(q.combobox());
-  await type("'", q.combobox(), { isComposing: true });
-  expect(q.option("Apple")).not.toHaveFocus();
-  await type("á", q.combobox(), { isComposing: true });
-  await dispatch.compositionEnd(q.combobox());
-  await sleep();
-  expect(q.combobox()).toHaveValue("á");
-  expect(q.option("Apple")).toHaveFocus();
+  input.element().focus();
+  await cdp().send("Input.imeSetComposition", {
+    text: "'",
+    selectionStart: 1,
+    selectionEnd: 1,
+  });
+  await expect.element(apple).not.toHaveFocus();
+  await expect.element(input).not.toHaveAttribute("aria-activedescendant");
+  await cdp().send("Input.imeSetComposition", {
+    text: "á",
+    selectionStart: 1,
+    selectionEnd: 1,
+  });
+  await cdp().send("Input.insertText", { text: "á" });
+  await expect.element(input).toHaveValue("á");
+  await expectActiveDescendant(apple);
 });

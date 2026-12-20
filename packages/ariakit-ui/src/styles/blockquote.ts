@@ -48,8 +48,7 @@ export const blockquote = cv({
   },
   refine({ variants, addClass }) {
     if (!hasLayerBackground(variants)) {
-      // Keep the text color of the parent, as a paragraph does. A surface needs
-      // the text color of its layer for contrast.
+      // Inherit the paragraph color unless a surface needs contrasting text.
       addClass("ui-blockquote--clear");
       return;
     }
@@ -75,8 +74,7 @@ export const blockquoteFigure = cv({
   },
   refine({ variants, addClass }) {
     if (!hasLayerBackground(variants)) {
-      // Keep the text color of the parent. A surface needs the text color of
-      // its layer for contrast.
+      // Inherit text color only on a clear figure to preserve contrast.
       addClass("ui-blockquote-figure--clear");
       return;
     }

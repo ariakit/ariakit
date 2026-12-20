@@ -1,9 +1,7 @@
-import { click, press, q } from "@ariakit/test";
 import { expect, test } from "vitest";
-
-// `test-chrome.ts` is authoritative for the page movement that the replayed
-// focus request causes. happy-dom has no layout, so only the focus half is
-// observable here.
+import { page, userEvent } from "vitest/browser";
+import { flushFrames } from "#app/test-utils/browser.ts";
+import { recordScrollEvents } from "#app/test-utils/browser/scroll.ts";
 
 /**
  * Moves the active item with the keyboard. The move is what arms the replay: it
@@ -12,33 +10,68 @@ import { expect, test } from "vitest";
  * mounting again or by becoming a composite again.
  */
 async function moveToSecondItem() {
-  await click(q.button("Bold"));
-  await press.ArrowRight();
-  expect(q.button("Italic")).toHaveFocus();
+  await page.getByRole("button", { name: "Bold" }).click();
+  await userEvent.keyboard("{ArrowRight}");
+  await expect
+    .element(page.getByRole("button", { name: "Italic" }))
+    .toHaveFocus();
 }
 
-async function collapse() {
-  await click(q.button("Collapse toolbar"));
-  expect(q.toolbar.maybe("Formatting")).not.toBeInTheDocument();
-}
-
-async function expand() {
-  await click(q.button("Expand toolbar"));
-  expect(q.toolbar("Formatting")).toBeInTheDocument();
+/** Rests the page at its origin, away from the toolbar at the end. */
+async function scrollToTop() {
+  window.scrollTo({ top: 0 });
+  await expect.poll(() => window.scrollY).toBe(0);
 }
 
 function handOffControl() {
-  return q.checkbox("Hand off composite behavior");
+  return page.getByRole("checkbox", { name: "Hand off composite behavior" });
 }
 
+/** Hands composite behavior over and rests the page at its origin. */
 async function handOff() {
-  await click(handOffControl());
-  expect(handOffControl()).toBeChecked();
+  await handOffControl().click();
+  await expect.element(handOffControl()).toBeChecked();
+  await scrollToTop();
 }
 
-async function takeBack() {
-  await click(handOffControl());
-  expect(handOffControl()).not.toBeChecked();
+/**
+ * Takes composite behavior back and settles the point where a focus or scroll
+ * request would land.
+ */
+async function takeBackAndSettle() {
+  await handOffControl().click();
+  await expect.element(handOffControl()).not.toBeChecked();
+  // Same checkpoint as `expandAndSettle`, reached through the `composite` prop
+  // instead of a mount.
+  await flushFrames();
+}
+
+/**
+ * Returns to the controls at the top of the document and collapses the toolbar
+ * from there, so the page rests at its origin with the toggle holding focus and
+ * the toolbar unmounted.
+ */
+async function collapseFromTop() {
+  await scrollToTop();
+  await page.getByRole("button", { name: "Collapse toolbar" }).click();
+  await expect
+    .element(page.getByRole("toolbar", { name: "Formatting" }))
+    .not.toBeInTheDocument();
+}
+
+/**
+ * Brings the toolbar back and settles the point where a focus or scroll request
+ * would land.
+ */
+async function expandAndSettle() {
+  await page.getByRole("button", { name: "Expand toolbar" }).click();
+  await expect
+    .element(page.getByRole("toolbar", { name: "Formatting" }))
+    .toBeVisible();
+  // Focus staying put and the page not moving have no positive state to wait
+  // on, and the effect that would disturb either runs a commit after the
+  // toolbar appears, once its element reaches the store.
+  await flushFrames();
 }
 
 /**
@@ -46,56 +79,87 @@ async function takeBack() {
  * any other, but nothing can carry it out until the item registers.
  */
 async function askForHighlight() {
-  await click(q.button("Focus highlight tool"));
-  expect(q.button.maybe("Highlight")).not.toBeInTheDocument();
+  await scrollToTop();
+  await page.getByRole("button", { name: "Focus highlight tool" }).click();
+  await expect
+    .element(page.getByRole("button", { name: "Highlight" }))
+    .not.toBeInTheDocument();
 }
 
 async function loadHighlight() {
-  await click(q.button("Load highlight tool"));
-  expect(q.button("Highlight")).toBeInTheDocument();
+  await page.getByRole("button", { name: "Load highlight tool" }).click();
+  await expect
+    .element(page.getByRole("button", { name: "Highlight" }))
+    .toBeVisible();
 }
 
 // Pins the harness: with no move behind it, nothing in the library asks for
-// focus here.
-test("keeps focus when an untouched toolbar comes back", async () => {
-  await collapse();
+// focus or a scroll here, so this fails only if mounting the toolbar moves
+// focus or the page on its own.
+test("keeps focus and page position when an untouched toolbar comes back", async () => {
+  await collapseFromTop();
+  const scroll = await recordScrollEvents();
 
-  await expand();
+  await expandAndSettle();
 
-  expect(q.button("Collapse toolbar")).toHaveFocus();
+  await expect
+    .element(page.getByRole("button", { name: "Collapse toolbar" }))
+    .toHaveFocus();
+  expect(window.scrollY).toBe(0);
+  expect(await scroll.events()).not.toContain("document");
 });
 
 // https://github.com/ariakit/ariakit/issues/7360
-test("keeps focus when the toolbar comes back after a move", async () => {
+test("keeps focus and page position when the toolbar comes back after a move", async () => {
   await moveToSecondItem();
-  await collapse();
+  await collapseFromTop();
+  const scroll = await recordScrollEvents();
 
-  await expand();
+  await expandAndSettle();
 
-  expect(q.button("Collapse toolbar")).toHaveFocus();
+  await expect
+    .element(page.getByRole("button", { name: "Collapse toolbar" }))
+    .toHaveFocus();
+  expect(window.scrollY).toBe(0);
+  expect(await scroll.events()).not.toContain("document");
 });
 
 // https://github.com/ariakit/ariakit/issues/7360
-test("keeps focus through repeated remounts", async () => {
+test("keeps focus and page position through repeated remounts", async () => {
   await moveToSecondItem();
-  await collapse();
+  await collapseFromTop();
+  const scroll = await recordScrollEvents();
 
   for (let cycle = 0; cycle < 3; cycle += 1) {
-    await expand();
-    expect(q.button("Collapse toolbar")).toHaveFocus();
-    await collapse();
+    await expandAndSettle();
+    await expect
+      .element(page.getByRole("button", { name: "Collapse toolbar" }))
+      .toHaveFocus();
+    await page.getByRole("button", { name: "Collapse toolbar" }).click();
+    await expect
+      .element(page.getByRole("toolbar", { name: "Formatting" }))
+      .not.toBeInTheDocument();
   }
 
-  expect(q.button("Expand toolbar")).toHaveFocus();
+  await expect
+    .element(page.getByRole("button", { name: "Expand toolbar" }))
+    .toHaveFocus();
+  expect(window.scrollY).toBe(0);
+  expect(await scroll.events()).not.toContain("document");
 });
 
-// The same pin as the control above, for the other way the toolbar comes back.
-test("keeps focus when untouched composite behavior comes back", async () => {
+// The same pin as the control above, for the other way the toolbar comes back:
+// whatever the `composite` prop switching off and on does on its own, it isn't
+// what the tests below observe.
+test("keeps focus and page position when untouched composite behavior comes back", async () => {
   await handOff();
+  const scroll = await recordScrollEvents();
 
-  await takeBack();
+  await takeBackAndSettle();
 
-  expect(handOffControl()).toHaveFocus();
+  await expect.element(handOffControl()).toHaveFocus();
+  expect(window.scrollY).toBe(0);
+  expect(await scroll.events()).not.toContain("document");
 });
 
 // The sibling request: with an item still active, what gets replayed presents
@@ -103,13 +167,107 @@ test("keeps focus when untouched composite behavior comes back", async () => {
 // and taking it back remounts the effect without replacing the toolbar element,
 // so this also covers a remount the element itself survives.
 // https://github.com/ariakit/ariakit/issues/7360
-test("keeps focus when composite behavior comes back", async () => {
+test("keeps focus and page position when composite behavior comes back", async () => {
   await moveToSecondItem();
   await handOff();
+  const scroll = await recordScrollEvents();
 
-  await takeBack();
+  await takeBackAndSettle();
 
-  expect(handOffControl()).toHaveFocus();
+  await expect.element(handOffControl()).toHaveFocus();
+  expect(window.scrollY).toBe(0);
+  expect(await scroll.events()).not.toContain("document");
+});
+
+test("focuses the toolbar when a focus command runs while it is expanded", async () => {
+  // Pins the fixture geometry the two `toBeInViewport` assertions rely on: a
+  // shorter document would leave the toolbar on screen from the start and make
+  // them pass without the library scrolling anything.
+  await expect
+    .element(page.getByRole("toolbar", { name: "Formatting" }))
+    .not.toBeInViewport();
+
+  await page.getByRole("button", { name: "Focus toolbar" }).click();
+
+  await expect
+    .element(page.getByRole("toolbar", { name: "Formatting" }))
+    .toHaveFocus();
+  await expect
+    .element(page.getByRole("toolbar", { name: "Formatting" }))
+    .toBeInViewport();
+});
+
+// A move that arrives with no composite element to carry it out stays pending,
+// so the toolbar takes focus once it is back.
+test("focuses the toolbar when a focus command runs while it is collapsed", async () => {
+  await moveToSecondItem();
+  await collapseFromTop();
+
+  await page.getByRole("button", { name: "Focus toolbar" }).click();
+  await page.getByRole("button", { name: "Expand toolbar" }).click();
+
+  await expect
+    .element(page.getByRole("toolbar", { name: "Formatting" }))
+    .toHaveFocus();
+  await expect
+    .element(page.getByRole("toolbar", { name: "Formatting" }))
+    .toBeInViewport();
+});
+
+// Pins the third kind of pending move, the one waiting on its item rather than
+// on the toolbar: with nothing replacing the toolbar meanwhile, the request is
+// carried out when the tool loads.
+test("focuses a tool that loads after being asked for", async () => {
+  await askForHighlight();
+
+  await loadHighlight();
+
+  await expect
+    .element(page.getByRole("button", { name: "Highlight" }))
+    .toHaveFocus();
+  await expect
+    .element(page.getByRole("button", { name: "Highlight" }))
+    .toBeInViewport();
+});
+
+// The third thing a pending move can do: be given up on. Picking another tool
+// makes the toolbar abandon the request for the one that never arrived, and a
+// request it gave up on is spent rather than still waiting, so it is not left
+// behind for a later instance to carry out.
+// https://github.com/ariakit/ariakit/issues/7360
+test("keeps focus and page position when composite behavior comes back after an abandoned request", async () => {
+  await askForHighlight();
+  await page.getByRole("button", { name: "Bold" }).click();
+  await expect
+    .element(page.getByRole("button", { name: "Bold" }))
+    .toHaveFocus();
+  await handOff();
+  const scroll = await recordScrollEvents();
+
+  await takeBackAndSettle();
+
+  await expect.element(handOffControl()).toHaveFocus();
+  expect(window.scrollY).toBe(0);
+  expect(await scroll.events()).not.toContain("document");
+});
+
+// The same pending move, across the handoff that replaces what would carry it
+// out. Only the handoff is exercised here: collapsing also points the store at
+// the toolbar container, which retires the request instead of leaving it
+// pending.
+test("focuses a tool that loads after composite behavior comes back", async () => {
+  await askForHighlight();
+  await handOff();
+  await takeBackAndSettle();
+
+  await loadHighlight();
+
+  await expect
+    .element(page.getByRole("button", { name: "Highlight" }))
+    .toHaveFocus();
+  await expect
+    .element(page.getByRole("button", { name: "Highlight" }))
+    .toBeInViewport();
 });
 
 // The other half of that branch: a move recorded while composite behavior is
@@ -121,29 +279,13 @@ test("focuses a newly moved item when composite behavior comes back", async () =
   await moveToSecondItem();
   await handOff();
 
-  await click(q.button("Italic"));
-  await press.ArrowRight();
-  await takeBack();
+  await page.getByRole("button", { name: "Italic" }).click();
+  await userEvent.keyboard("{ArrowRight}");
+  await takeBackAndSettle();
 
-  expect(q.button("Underline")).toHaveFocus();
-});
-
-test("focuses the toolbar when a focus command runs while it is expanded", async () => {
-  await click(q.button("Focus toolbar"));
-
-  expect(q.toolbar("Formatting")).toHaveFocus();
-});
-
-// A move that arrives with no composite element to carry it out stays pending,
-// so the toolbar takes focus once it is back.
-test("focuses the toolbar when a focus command runs while it is collapsed", async () => {
-  await moveToSecondItem();
-  await collapse();
-
-  await click(q.button("Focus toolbar"));
-  await expand();
-
-  expect(q.toolbar("Formatting")).toHaveFocus();
+  await expect
+    .element(page.getByRole("button", { name: "Underline" }))
+    .toHaveFocus();
 });
 
 // The same pending move, but with the toolbar mounted the whole time and only
@@ -151,49 +293,10 @@ test("focuses the toolbar when a focus command runs while it is collapsed", asyn
 test("focuses the toolbar when a focus command runs while it is handed off", async () => {
   await handOff();
 
-  await click(q.button("Focus toolbar"));
-  await takeBack();
+  await page.getByRole("button", { name: "Focus toolbar" }).click();
+  await takeBackAndSettle();
 
-  expect(q.toolbar("Formatting")).toHaveFocus();
-});
-
-// Pins the third kind of pending move, the one waiting on its item rather than
-// on the toolbar: with nothing replacing the toolbar meanwhile, the request is
-// carried out when the tool loads.
-test("focuses a tool that loads after being asked for", async () => {
-  await askForHighlight();
-
-  await loadHighlight();
-
-  expect(q.button("Highlight")).toHaveFocus();
-});
-
-// The third thing a pending move can do: be given up on. Picking another tool
-// makes the toolbar abandon the request for the one that never arrived, and a
-// request it gave up on is spent rather than still waiting, so it is not left
-// behind for a later instance to carry out.
-// https://github.com/ariakit/ariakit/issues/7360
-test("keeps focus when composite behavior comes back after an abandoned request", async () => {
-  await askForHighlight();
-  await click(q.button("Bold"));
-  expect(q.button("Bold")).toHaveFocus();
-
-  await handOff();
-  await takeBack();
-
-  expect(handOffControl()).toHaveFocus();
-});
-
-// The same pending move, across the handoff that replaces what would carry it
-// out. Only the handoff is exercised here: collapsing also points the store at
-// the toolbar container, which retires the request instead of leaving it
-// pending.
-test("focuses a tool that loads after composite behavior comes back", async () => {
-  await askForHighlight();
-  await handOff();
-  await takeBack();
-
-  await loadHighlight();
-
-  expect(q.button("Highlight")).toHaveFocus();
+  await expect
+    .element(page.getByRole("toolbar", { name: "Formatting" }))
+    .toHaveFocus();
 });

@@ -1,21 +1,47 @@
-import { click, q } from "@ariakit/test";
 import { expect, test } from "vitest";
+import { page, userEvent } from "vitest/browser";
 
-test("exposes each setting as a named and described switch", () => {
-  const group = q.within(q.group("Connections"));
-  const wifi = group.switch("Wi-Fi");
-  expect(wifi).toBeChecked();
-  expect(wifi).toHaveAccessibleDescription(
-    "Connect to known networks automatically",
-  );
-  expect(group.switch("Bluetooth")).not.toBeChecked();
-  expect(group.switch("Location")).toBeChecked();
+test("tabs to each switch and toggles it with Space", async () => {
+  await userEvent.tab();
+  await expect
+    .element(page.getByRole("switch", { name: "Wi-Fi" }))
+    .toHaveFocus();
+  await userEvent.tab();
+  await expect
+    .element(page.getByRole("switch", { name: "Bluetooth" }))
+    .toHaveFocus();
+  await expect
+    .element(page.getByRole("switch", { name: "Bluetooth" }))
+    .not.toBeChecked();
+  await userEvent.keyboard(" ");
+  await expect
+    .element(page.getByRole("switch", { name: "Bluetooth" }))
+    .toBeChecked();
+  await userEvent.keyboard(" ");
+  await expect
+    .element(page.getByRole("switch", { name: "Bluetooth" }))
+    .not.toBeChecked();
+});
+
+test("exposes each setting as a named and described switch", async () => {
+  const group = page.getByRole("group", { name: "Connections" });
+  const wifi = group.getByRole("switch", { name: "Wi-Fi" });
+  await expect.element(wifi).toBeChecked();
+  await expect
+    .element(wifi)
+    .toHaveAccessibleDescription("Connect to known networks automatically");
+  await expect
+    .element(group.getByRole("switch", { name: "Bluetooth" }))
+    .not.toBeChecked();
+  await expect
+    .element(group.getByRole("switch", { name: "Location" }))
+    .toBeChecked();
 });
 
 test("turns a switch on and off with a click on its label", async () => {
-  const bluetooth = q.switch("Bluetooth");
-  await click(q.text("Bluetooth"));
-  expect(bluetooth).toBeChecked();
-  await click(q.text("Bluetooth"));
-  expect(bluetooth).not.toBeChecked();
+  const bluetooth = page.getByRole("switch", { name: "Bluetooth" });
+  await page.getByText("Bluetooth").click();
+  await expect.element(bluetooth).toBeChecked();
+  await page.getByText("Bluetooth").click();
+  await expect.element(bluetooth).not.toBeChecked();
 });

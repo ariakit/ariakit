@@ -146,7 +146,7 @@ export function getRollingNumberParts(
   const formatter = getFormatter(options.locales, options.format);
   const formatParts = formatter.formatToParts(value);
   const glyphs = getGlyphs(formatter.resolvedOptions().numberingSystem);
-  // Integer places count down to 0 from the number of integer digits.
+  // Count integer places down to zero so digits align from the right.
   let place = 0;
   for (const part of formatParts) {
     if (part.type !== "integer") continue;
@@ -247,8 +247,7 @@ function getMagnitude(value: RollingNumberValue): Magnitude | null {
   if (first < 0) {
     return { digits: "", exponent: 0 };
   }
-  // A loop finds the last significant digit in linear time, where a pattern for
-  // trailing zeros backtracks on long runs of zeros.
+  // Scan once to avoid regex backtracking on long runs of trailing zeros.
   let last = allDigits.length - 1;
   while (allDigits[last] === "0") {
     last -= 1;

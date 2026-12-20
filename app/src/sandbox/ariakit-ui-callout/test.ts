@@ -1,86 +1,107 @@
-import { q } from "@ariakit/test";
 import { expect, test } from "vitest";
+import { page } from "vitest/browser";
+import type { Locator } from "vitest/browser";
 
 // The text of a callout includes its visually hidden text, which screen readers
 // read, so the type word must be in it exactly once.
-function countWord(element: HTMLElement, word: string) {
-  return (element.textContent ?? "").split(word).length - 1;
+function countWord(note: Locator, word: string) {
+  const text = note.element().textContent ?? "";
+  return text.split(word).length - 1;
 }
 
-test("renders each type as a note with its type word as the title", () => {
-  const notes = q.within(q.article("Types")).note.all();
+test("renders each type as a note with its type word as the title", async () => {
+  const notes = page.getByRole("article", { name: "Types" }).getByRole("note");
   const words = ["Note", "Tip", "Important", "Warning", "Caution"];
-  expect(notes).toHaveLength(words.length);
+  await expect.element(notes).toHaveLength(words.length);
   for (const [index, word] of words.entries()) {
-    const note = notes[index];
-    if (!note) continue;
-    expect(q.within(note).text(word)).toBeInTheDocument();
+    const note = notes.nth(index);
+    await expect.element(note.getByText(word)).toBeVisible();
     expect(countWord(note, word)).toBe(1);
   }
 });
 
-test("says the type word once before a custom title", () => {
-  const note = q.within(q.article("Custom title")).note();
-  expect(note).toHaveTextContent(/^Warning: Preview links are public/);
+test("says the type word once before a custom title", async () => {
+  const note = page
+    .getByRole("article", { name: "Custom title" })
+    .getByRole("note");
+  await expect
+    .element(note)
+    .toMatchTextContent(/^Warning: Preview links are public/);
   expect(countWord(note, "Warning")).toBe(1);
 });
 
-test("renders a custom title as a heading", () => {
-  const box = q.within(q.article("Heading title"));
-  expect(box.heading("Delete the workspace")).toBeInTheDocument();
-  expect(box.note()).toHaveTextContent(/^Caution: Delete the workspace/);
-  expect(countWord(box.note(), "Caution")).toBe(1);
+test("renders a custom title as a heading", async () => {
+  const box = page.getByRole("article", { name: "Heading title" });
+  await expect
+    .element(box.getByRole("heading", { name: "Delete the workspace" }))
+    .toBeVisible();
+  await expect
+    .element(box.getByRole("note"))
+    .toMatchTextContent(/^Caution: Delete the workspace/);
+  expect(countWord(box.getByRole("note"), "Caution")).toBe(1);
 });
 
-test("renders the default title as a heading", () => {
-  const box = q.within(q.article("Default heading title"));
-  expect(box.heading("Tip")).toBeInTheDocument();
-  expect(countWord(box.note(), "Tip")).toBe(1);
+test("renders the default title as a heading", async () => {
+  const box = page.getByRole("article", { name: "Default heading title" });
+  await expect.element(box.getByRole("heading", { name: "Tip" })).toBeVisible();
+  expect(countWord(box.getByRole("note"), "Tip")).toBe(1);
 });
 
-test("keeps the type word of a hidden title", () => {
-  const note = q.within(q.article("Hidden title")).note();
-  expect(note).toHaveTextContent(/^Note/);
-  expect(countWord(note, "Note")).toBe(1);
+test("keeps the type word of a hidden title", async () => {
+  const box = page.getByRole("article", { name: "Hidden title" });
+  await expect.element(box.getByRole("note")).toMatchTextContent(/^Note/);
+  // The title stays in the accessibility tree in a box of one pixel.
+  const title = box.getByText("Note").element().getBoundingClientRect();
+  expect(title.width).toBeLessThanOrEqual(1);
+  expect(title.height).toBeLessThanOrEqual(1);
+  expect(countWord(box.getByRole("note"), "Note")).toBe(1);
 });
 
-test("keeps the default title next to a wrapped title", () => {
-  const box = q.within(q.article("Wrapped title"));
-  expect(box.heading("Billing moves to the new plan")).toBeInTheDocument();
-  expect(box.text("Important")).toBeInTheDocument();
-  expect(countWord(box.note(), "Important")).toBe(1);
+test("keeps the default title next to a wrapped title", async () => {
+  const box = page.getByRole("article", { name: "Wrapped title" });
+  await expect
+    .element(
+      box.getByRole("heading", { name: "Billing moves to the new plan" }),
+    )
+    .toBeVisible();
+  await expect.element(box.getByText("Important")).toBeVisible();
+  expect(countWord(box.getByRole("note"), "Important")).toBe(1);
 });
 
-test("hides the icons from assistive technology", () => {
-  const notes = q.note.all();
-  expect(notes.length).toBeGreaterThan(0);
-  for (const note of notes) {
-    for (const icon of note.querySelectorAll("svg")) {
-      expect(icon.closest("[aria-hidden='true']")).not.toBeNull();
-    }
+test("hides the icons from assistive technology", async () => {
+  const icons = page.getByRole("note").getByCss("svg");
+  await expect.element(icons.first()).toBeVisible();
+  for (const icon of icons.elements()) {
+    expect(icon.closest("[aria-hidden='true']")).not.toBeNull();
   }
 });
 
+test("takes the role that a caller passes", async () => {
+  const box = page.getByRole("article", { name: "Role" });
+  await expect
+    .element(box.getByRole("complementary", { name: "Release notes" }))
+    .toMatchTextContent(/^NoteVersion 2 adds dark mode\.$/);
+  await expect.element(box.getByRole("note")).toHaveLength(0);
+});
+
 test("renders a neutral callout without a type word", () => {
-  const [withIcon, textOnly] = q.within(q.article("No type")).note.all();
-  expect(withIcon).toHaveTextContent(/^What's new/);
+  const [withIcon, textOnly] = page
+    .getByRole("article", { name: "No type" })
+    .getByRole("note")
+    .elements();
+  expect(withIcon).toMatchTextContent(/^What's new/);
   expect(withIcon?.querySelector("svg")).not.toBeNull();
-  expect(textOnly).toHaveTextContent(/^A neutral callout with text only\.$/);
+  expect(textOnly).toMatchTextContent(/^A neutral callout with text only\.$/);
   expect(textOnly?.querySelector("svg")).toBeNull();
 });
 
 test("replaces or hides the icon of the type", () => {
-  const [custom, hidden] = q.within(q.article("Icon")).note.all();
+  const [custom, hidden] = page
+    .getByRole("article", { name: "Icon" })
+    .getByRole("note")
+    .elements();
   expect(custom?.querySelector("svg")).not.toBeNull();
-  expect(custom).toHaveTextContent(/^Note/);
+  expect(custom).toMatchTextContent(/^Note/);
   expect(hidden?.querySelector("svg")).toBeNull();
-  expect(hidden).toHaveTextContent(/^Note/);
-});
-
-test("takes the role that a caller passes", () => {
-  const box = q.within(q.article("Role"));
-  expect(box.complementary("Release notes")).toHaveTextContent(
-    /^NoteVersion 2 adds dark mode\.$/,
-  );
-  expect(box.note.maybe()).toBeNull();
+  expect(hidden).toMatchTextContent(/^Note/);
 });

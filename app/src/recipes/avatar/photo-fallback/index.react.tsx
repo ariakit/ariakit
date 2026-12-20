@@ -42,9 +42,8 @@ export default function Example() {
     <ul aria-label="Photos" className="flex gap-6 text-sm">
       {people.map((person) => (
         <li key={person.name} className="grid justify-items-center gap-2">
-          {/* The avatar stands alone, so the label names it. The photo is
-              decorative. The fallback shows while the photo loads, if it
-              fails, or without a photo, and it hides once the photo loads. */}
+          {/* Label the standalone avatar and keep the photo decorative. Show
+              the fallback until a photo loads successfully. */}
           <Avatar aria-label={person.name} $layer="brand" $size={14}>
             {person.photo && <AvatarImage src={person.photo} />}
             <AvatarFallback>{getInitials(person.name)}</AvatarFallback>

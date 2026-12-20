@@ -1,55 +1,69 @@
-import { click, focus, press, q, type } from "@ariakit/test";
 import { beforeEach, describe, expect, test, vi } from "vitest";
+import { page, userEvent } from "vitest/browser";
 
 describe("public-select-menu-default-open", () => {
   beforeEach(async () => {
-    await click(q.button("Show public-select-menu-default-open"));
+    await page
+      .getByRole("button", { name: "Show public-select-menu-default-open" })
+      .click();
   });
 
   // examples/select-menu-default-open/test.ts
   test("opens a newly added Select filter and commits its value", async () => {
-    await click(q.button("Filters (0)"));
-    await click(q.menuitem("Language"));
-    expect(q.combobox("Language filter")).toHaveAttribute(
-      "aria-expanded",
-      "true",
-    );
-    await click(q.option("French"));
-    expect(q.combobox("Language filter")).toHaveTextContent("French");
+    await page.getByRole("button", { name: "Filters (0)" }).click();
+    await page.getByRole("menuitem", { name: "Language" }).click();
+    await expect
+      .element(page.getByRole("combobox", { name: "Language filter" }))
+      .toHaveAttribute("aria-expanded", "true");
+    await page.getByRole("option", { name: "French" }).click();
+    await expect
+      .element(page.getByRole("combobox", { name: "Language filter" }))
+      .toMatchTextContent("French");
   });
 });
 
 describe("public-toolbar-select", () => {
   beforeEach(async () => {
-    await click(q.button("Show public-toolbar-select"));
+    await page
+      .getByRole("button", { name: "Show public-toolbar-select" })
+      .click();
   });
 
   // examples/toolbar-select/test.ts
   test("participates in toolbar navigation and selects an option", async () => {
-    await focus(q.button("Bold"));
-    expect(q.button("Bold")).toHaveFocus();
-    await press.End();
-    const select = q.combobox("Legacy text alignment");
-    expect(select).toHaveFocus();
-    await press.ArrowDown();
-    await press.ArrowDown();
-    await press.Enter();
-    expect(select).toHaveTextContent("Align Center");
+    page.getByRole("button", { name: "Bold" }).element().focus();
+    await expect
+      .element(page.getByRole("button", { name: "Bold" }))
+      .toHaveFocus();
+    await userEvent.keyboard("{End}");
+    const select = page.getByRole("combobox", {
+      name: "Legacy text alignment",
+    });
+    await expect.element(select).toHaveFocus();
+    await userEvent.keyboard("{ArrowDown}");
+    await userEvent.keyboard("{ArrowDown}");
+    await userEvent.keyboard("{Enter}");
+    await expect.element(select).toMatchTextContent("Align Center");
   });
 });
 
 describe("public-form-select", () => {
   beforeEach(async () => {
-    await click(q.button("Show public-form-select"));
+    await page.getByRole("button", { name: "Show public-form-select" }).click();
   });
 
   // examples/form-select/test.ts
   test("integrates a composed legacy Select with Form state", async () => {
     using alert = vi.spyOn(window, "alert").mockImplementation(() => {});
-    await type("John", q.textbox("Legacy name"));
-    await click(q.combobox("Legacy favorite fruit"));
-    await click(q.option("Banana"));
-    await click(q.button("Submit legacy custom form"));
+    await userEvent.type(
+      page.getByRole("textbox", { name: "Legacy name" }),
+      "John",
+    );
+    await page.getByRole("combobox", { name: "Legacy favorite fruit" }).click();
+    await page.getByRole("option", { name: "Banana" }).click();
+    await page
+      .getByRole("button", { name: "Submit legacy custom form" })
+      .click();
     expect(alert).toHaveBeenCalledWith(
       JSON.stringify({ name: "John", fruit: "Banana" }),
     );
@@ -61,16 +75,20 @@ describe.each([
   ["public-combobox-multiple-store", "Store multiple legacy fruits"],
 ])("%s", (caseName, label) => {
   beforeEach(async () => {
-    await click(q.button(`Show ${caseName}`));
+    await page.getByRole("button", { name: `Show ${caseName}` }).click();
   });
 
   // examples/combobox-multiple-select/combobox-multiple.tsx
   // examples/combobox-multiple-store/combobox-multiple.tsx
   test("combines ComboboxItem with multi-selectable SelectItem state", async () => {
-    await click(q.combobox(label));
-    expect(q.option("Apple")).toHaveAttribute("aria-selected", "true");
-    await click(q.option("Banana"));
-    expect(q.option("Banana")).toHaveAttribute("aria-selected", "true");
-    expect(q.listbox()).toBeVisible();
+    await page.getByRole("combobox", { name: label }).click();
+    await expect
+      .element(page.getByRole("option", { name: "Apple" }))
+      .toHaveAttribute("aria-selected", "true");
+    await page.getByRole("option", { name: "Banana" }).click();
+    await expect
+      .element(page.getByRole("option", { name: "Banana" }))
+      .toHaveAttribute("aria-selected", "true");
+    await expect.element(page.getByRole("listbox")).toBeVisible();
   });
 });

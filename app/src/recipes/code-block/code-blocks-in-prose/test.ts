@@ -1,24 +1,34 @@
-import { click, q } from "@ariakit/test";
 import { expect, test } from "vitest";
+import { page } from "vitest/browser";
 
 test("applies a package manager to every install block", async () => {
-  const [first] = q.tab.all("pnpm");
-  if (!first) throw new Error("Missing pnpm tab");
-  await click(first);
-  for (const tab of q.tab.all("pnpm")) {
-    expect(tab).toHaveAttribute("aria-selected", "true");
-  }
-  const panels = q.tabpanel.all();
+  const tabs = page.getByRole("tab", { name: "pnpm" });
+  await expect.element(tabs).toHaveLength(2);
+  await tabs.first().click();
+  await expect
+    .element(page.getByRole("tab", { name: "pnpm", selected: true }))
+    .toHaveLength(2);
+  const panels = page.getByRole("tabpanel").elements();
   expect(panels.map((panel) => panel.textContent)).toEqual([
     "pnpm add react react-dom",
     "pnpm add @ariakit/react",
   ]);
   // Each copy button names its command, as the page has two of them.
-  expect(q.button("Copy pnpm add react react-dom")).toBeInTheDocument();
-  expect(q.button("Copy pnpm add @ariakit/react")).toBeInTheDocument();
+  await expect
+    .element(
+      page.getByRole("button", { name: "Copy pnpm add react react-dom" }),
+    )
+    .toBeInTheDocument();
+  await expect
+    .element(page.getByRole("button", { name: "Copy pnpm add @ariakit/react" }))
+    .toBeInTheDocument();
 });
 
-test("names the copy buttons of the files with their titles", () => {
-  expect(q.button("Copy details.tsx")).toBeInTheDocument();
-  expect(q.button("Copy disclosure.css")).toBeInTheDocument();
+test("names the copy buttons of the files with their titles", async () => {
+  await expect
+    .element(page.getByRole("button", { name: "Copy details.tsx" }))
+    .toBeInTheDocument();
+  await expect
+    .element(page.getByRole("button", { name: "Copy disclosure.css" }))
+    .toBeInTheDocument();
 });

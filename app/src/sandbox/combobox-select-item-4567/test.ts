@@ -1,15 +1,23 @@
-import { click, q } from "@ariakit/test";
 import { expect, test } from "vitest";
+import { page } from "vitest/browser";
 
 // https://github.com/ariakit/ariakit/issues/4567
 test("exposes and updates the ComboboxItem selected state", async () => {
-  await click(q.combobox("Favorite fruits"));
-  expect(q.option("Apple (selected)")).toBeVisible();
-  expect(q.option("Banana (not selected)")).toBeVisible();
+  await page.getByRole("combobox", { name: "Favorite fruits" }).click();
+  await expect
+    .element(page.getByRole("option", { name: "Apple (selected)" }))
+    .toBeVisible();
+  await expect
+    .element(page.getByRole("option", { name: "Banana (not selected)" }))
+    .toBeVisible();
 
-  await click(q.option("Banana (not selected)"));
-  expect(q.option("Banana (selected)")).toBeVisible();
+  await page.getByRole("option", { name: "Banana (not selected)" }).click();
+  await expect
+    .element(page.getByRole("option", { name: "Banana (selected)" }))
+    .toBeVisible();
 
-  await click(q.option("Apple (selected)"));
-  expect(q.option("Apple (not selected)")).toBeVisible();
+  await page.getByRole("option", { name: "Apple (selected)" }).click();
+  await expect
+    .element(page.getByRole("option", { name: "Apple (not selected)" }))
+    .toBeVisible();
 });
