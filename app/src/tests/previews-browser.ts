@@ -4,7 +4,7 @@ import { test } from "#app/test-utils/fixtures.ts";
 import { viewports } from "#app/test-utils/visual.ts";
 
 // Keep discovery independent of the server and worker count. Twelve batches
-// give each of the four CI workers several chances to pick up more work.
+// divide evenly across the three Safari workers or four Linux workers in CI.
 const BATCH_COUNT = 12;
 const TIMEOUT_PER_STEP = 20_000;
 
