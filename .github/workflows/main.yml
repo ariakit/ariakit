@@ -4,6 +4,9 @@ on:
   push:
     branches: [main]
   workflow_call:
+    inputs:
+      skip-previews:
+        type: boolean
 
 permissions:
   contents: read
@@ -75,8 +78,14 @@ jobs:
       - name: Test
         run: pnpm test-unit
 
+      # The browser matrix normally runs the React 18 unit tests too.
+      - name: Test React 18
+        if: inputs.skip-previews
+        run: pnpm react18 -- pnpm test --project react
+
   previews:
     name: Test ${{ matrix.name }}
+    if: ${{ !inputs.skip-previews }}
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false

@@ -83,6 +83,8 @@ jobs:
     permissions:
       contents: read
     uses: ./.github/workflows/main.yml
+    with:
+      skip-previews: ${{ needs.plan.outputs.app == 'false' }}
     secrets: inherit
 
   app:
