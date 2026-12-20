@@ -367,6 +367,9 @@ function PinnedPopoverCase() {
         >
           Switch popover to second trigger
         </Ariakit.Button>
+        <Ariakit.Button onClick={() => store.setDisclosureElement(null)}>
+          Detach popover trigger
+        </Ariakit.Button>
         <Ariakit.Button onClick={() => store.setAnchorElement(null)}>
           Unpin popover
         </Ariakit.Button>
@@ -417,6 +420,9 @@ function PinnedComboboxCase() {
           onClick={() => store.setCompositeElement(secondRef.current)}
         >
           Switch combobox to second input
+        </Ariakit.Button>
+        <Ariakit.Button onClick={() => store.setCompositeElement(null)}>
+          Detach combobox input
         </Ariakit.Button>
         <Ariakit.Button onClick={() => store.setAnchorElement(null)}>
           Unpin combobox

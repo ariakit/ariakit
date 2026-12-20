@@ -234,6 +234,42 @@ withFramework(import.meta.dirname, async ({ test }) => {
   });
 
   // https://github.com/ariakit/ariakit/issues/8906
+  test("keeps the popover pinned when its disclosure is detached", async ({
+    q,
+  }) => {
+    const popover = q.dialog("Pinned popover details");
+
+    await q.button("Pin popover to first trigger").click();
+    await test.expect(popover).toBeVisible();
+    await q.button("Detach popover trigger").click();
+
+    await test
+      .expect(q.status("Pinned popover current anchor"))
+      .toHaveText("first");
+    await expectAligned(
+      test.expect,
+      q.button("First popover trigger"),
+      popover,
+    );
+  });
+
+  // https://github.com/ariakit/ariakit/issues/8906
+  test("keeps the combobox popover pinned when its input is detached", async ({
+    q,
+  }) => {
+    const popover = q.listbox("Pinned combobox items");
+
+    await q.button("Pin combobox to first input").click();
+    await test.expect(popover).toBeVisible();
+    await q.button("Detach combobox input").click();
+
+    await test
+      .expect(q.status("Pinned combobox current anchor"))
+      .toHaveText("first");
+    await expectAligned(test.expect, q.textbox("First search"), popover);
+  });
+
+  // https://github.com/ariakit/ariakit/issues/8906
   test("preserves ComboboxAnchor when ComboboxSelect is replaced", async ({
     q,
   }) => {
