@@ -3,6 +3,9 @@ import { isFramework } from "#app/lib/framework.ts";
 import { test } from "#app/test-utils/fixtures.ts";
 import { viewports } from "#app/test-utils/visual.ts";
 
+// Keep discovery independent of the server and worker count. Twelve batches
+// give each of the four CI workers several chances to pick up more work.
+const BATCH_COUNT = 12;
 const TIMEOUT_PER_STEP = 20_000;
 
 // Loading regions and skeleton placeholders finish on their own timers, and the
@@ -48,54 +51,66 @@ async function getPreviewPaths(baseURL: string) {
 
 test.describe.configure({ retries: 0 });
 
-test("previews @visual", async ({ page, baseURL, visual }) => {
+test.beforeEach(() => {
   test.skip(!process.env.VISUAL_TEST);
-  if (!baseURL) {
-    throw new Error("Missing baseURL");
-  }
-  const paths = await getPreviewPaths(baseURL);
-  test.setTimeout(
-    paths.length * TIMEOUT_PER_STEP + SETTLED_CONTENT.size * SETTLED_TIMEOUT,
-  );
-
-  for (const path of paths) {
-    const id = path.replace(/^\/+/, "");
-    const preview = /^([^/]+)\/previews\/(.+?)\/?$/.exec(id);
-    const framework = preview?.[1];
-    const previewId = preview?.[2];
-    if (!isFramework(framework) || !previewId) {
-      throw new Error(`Unexpected preview path: ${path}`);
-    }
-    const settledContent = SETTLED_CONTENT.get(previewId);
-    await test.step(
-      path,
-      async () => {
-        await page.goto(path);
-        await expect(page.locator(LOADING_SELECTOR)).toHaveCount(0, {
-          timeout: LOADING_TIMEOUT,
-        });
-        if (settledContent) {
-          await expect(page.locator(settledContent)).toBeVisible({
-            timeout: SETTLED_TIMEOUT,
-          });
-        }
-        const hiddenContent = HIDDEN_CONTENT.get(previewId);
-        if (hiddenContent) {
-          await page.addStyleTag({
-            content: `${hiddenContent} { visibility: hidden !important; }`,
-          });
-        }
-        await visual({
-          item: `previews/${previewId}`,
-          framework,
-          viewports,
-        });
-      },
-      {
-        timeout: settledContent
-          ? TIMEOUT_PER_STEP + SETTLED_TIMEOUT
-          : TIMEOUT_PER_STEP,
-      },
-    );
-  }
 });
+
+for (let batch = 0; batch < BATCH_COUNT; batch++) {
+  test(`previews @visual batch ${batch + 1}`, async ({
+    page,
+    baseURL,
+    visual,
+  }) => {
+    if (!baseURL) {
+      throw new Error("Missing baseURL");
+    }
+    // Each test fetches its own index, so sort it before assigning paths.
+    const paths = (await getPreviewPaths(baseURL))
+      .sort()
+      .filter((_, index) => index % BATCH_COUNT === batch);
+    test.setTimeout(
+      paths.length * TIMEOUT_PER_STEP + SETTLED_CONTENT.size * SETTLED_TIMEOUT,
+    );
+
+    for (const path of paths) {
+      const id = path.replace(/^\/+/, "");
+      const preview = /^([^/]+)\/previews\/(.+?)\/?$/.exec(id);
+      const framework = preview?.[1];
+      const previewId = preview?.[2];
+      if (!isFramework(framework) || !previewId) {
+        throw new Error(`Unexpected preview path: ${path}`);
+      }
+      const settledContent = SETTLED_CONTENT.get(previewId);
+      await test.step(
+        path,
+        async () => {
+          await page.goto(path);
+          await expect(page.locator(LOADING_SELECTOR)).toHaveCount(0, {
+            timeout: LOADING_TIMEOUT,
+          });
+          if (settledContent) {
+            await expect(page.locator(settledContent)).toBeVisible({
+              timeout: SETTLED_TIMEOUT,
+            });
+          }
+          const hiddenContent = HIDDEN_CONTENT.get(previewId);
+          if (hiddenContent) {
+            await page.addStyleTag({
+              content: `${hiddenContent} { visibility: hidden !important; }`,
+            });
+          }
+          await visual({
+            item: `previews/${previewId}`,
+            framework,
+            viewports,
+          });
+        },
+        {
+          timeout: settledContent
+            ? TIMEOUT_PER_STEP + SETTLED_TIMEOUT
+            : TIMEOUT_PER_STEP,
+        },
+      );
+    }
+  });
+}
