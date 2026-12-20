@@ -1124,9 +1124,12 @@ const inputs = {
   layerL: _ak.prop("layer-lightness"),
   layerC: _ak.prop("layer-chroma"),
   layerH: _ak.prop("layer-hue"),
-  layerLMin: _ak.prop("layer-lightness-min", { initial: 0 }),
-  layerLMax: _ak.prop("layer-lightness-max", { initial: 1 }),
-  layerCMin: _ak.prop("layer-chroma-min", { initial: 0 }),
+  // The limits, here and of the text color below, have their default where they
+  // are read. An unset custom property, as in `ak-layer-min-(--x)`, makes them
+  // missing, not initial, and the color that reads them would be invalid.
+  layerLMin: _ak.prop("layer-lightness-min", 0),
+  layerLMax: _ak.prop("layer-lightness-max", 1),
+  layerCMin: _ak.prop("layer-chroma-min", 0),
   layerCMax: _ak.prop("layer-chroma-max", vars.chromaP3Max),
   layerRelativeL: _ak.prop("layer-relative-lightness", 0),
   layerRelativeC: _ak.prop("layer-relative-chroma", 0),
@@ -1156,22 +1159,22 @@ const inputs = {
   edgeC: _ak.prop("edge-chroma"),
   edgeH: _ak.prop("edge-h"),
   edgeA: _ak.prop("edge-alpha", 0.1),
-  textPushL: _ak.prop("text-push-lightness", { initial: 0 }),
+  textPushL: _ak.prop("text-push-lightness", 0),
   // Typed, so the layer utility's style query reads a resolved number: an
   // amount written as `calc(100 / 100)` counts as 1 and skips the ink formula.
   textA: _ak.prop.number("text-alpha", { initial: 1, inherits: true }),
   textColor: _ak.prop("text-color"),
-  // The relative channels default to 0 where they are read. An unset custom
-  // property, as in `ak-text-lighten-(--x)`, makes them missing, not initial,
-  // and would give the text the color of its parent.
+  // The relative channels, and the push above, default to 0 where they are
+  // read. An unset custom property, as in `ak-text-lighten-(--x)`, makes them
+  // missing, not initial, and would give the text the color of its parent.
   textRelativeL: _ak.prop("text-relative-lightness", 0),
   textRelativeC: _ak.prop("text-relative-chroma", 0),
   textRelativeH: _ak.prop("text-relative-hue", 0),
   textL: _ak.prop("text-lightness"),
-  textLMin: _ak.prop("text-lightness-min", { initial: 0 }),
-  textLMax: _ak.prop("text-lightness-max", { initial: 1 }),
+  textLMin: _ak.prop("text-lightness-min", 0),
+  textLMax: _ak.prop("text-lightness-max", 1),
   textC: _ak.prop("text-chroma"),
-  textCMin: _ak.prop("text-chroma-min", { initial: 0 }),
+  textCMin: _ak.prop("text-chroma-min", 0),
   textCMax: _ak.prop("text-chroma-max", vars.chromaP3Max),
   textH: _ak.prop("text-hue"),
   outlinePushL: _ak.prop("outline-push-lightness", 0),
@@ -3182,8 +3185,12 @@ utility(
 
 function getLayerLightnessLimitDeclarations(bound: "min" | "max") {
   const input = bound === "min" ? inputs.layerLMin : inputs.layerLMax;
+  const defaultLimit =
+    bound === "min" ? vars.constNumberZero : vars.constNumberOne;
   const getDeclarations = (value: string) => {
-    const tokenInput = createVar(input.ident, value);
+    // The token only drops the clamp for the tokens that don't match. An unset
+    // custom property makes the input missing, and the default then applies.
+    const tokenInput = createVar(input.ident, fn.var(defaultLimit, value));
     const minL = bound === "min" ? tokenInput : inputs.layerLMin;
     const maxL = bound === "max" ? tokenInput : inputs.layerLMax;
     return [

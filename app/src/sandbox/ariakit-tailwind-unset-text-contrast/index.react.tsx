@@ -9,9 +9,10 @@ interface Scenario {
   value: number;
 }
 
-// Each text scenario has a utility that moves one channel of the text color.
-// The last scenario has the amount of ak-layer-contrast, which has a default.
-// The value is the raw value of the literal utility.
+// Each text scenario has a utility that moves or limits one channel of the text
+// color. The layer scenarios have the amount of ak-layer-contrast, which has a
+// default, and the limits of the layer color. The value is the raw value of the
+// literal utility.
 const SCENARIOS: Scenario[] = [
   {
     label: "Text lighten",
@@ -49,11 +50,99 @@ const SCENARIOS: Scenario[] = [
     value: 60,
   },
   {
+    label: "Text push",
+    base: "ak-text",
+    variable: "ak-text-push-(--amount)",
+    literal: "ak-text-push-10",
+    value: 0.1,
+  },
+  {
+    label: "Text minimum",
+    base: "ak-text",
+    variable: "ak-text-min-(--amount)",
+    literal: "ak-text-min-95",
+    value: 0.95,
+  },
+  {
+    label: "Text maximum",
+    base: "ak-text",
+    variable: "ak-text-max-(--amount)",
+    literal: "ak-text-max-20",
+    value: 0.2,
+  },
+  {
+    label: "Text minimum lightness",
+    base: "ak-text",
+    variable: "ak-text-min-l-(--amount)",
+    literal: "ak-text-min-l-95",
+    value: 0.95,
+  },
+  {
+    label: "Text maximum lightness",
+    base: "ak-text",
+    variable: "ak-text-max-l-(--amount)",
+    literal: "ak-text-max-l-20",
+    value: 0.2,
+  },
+  {
+    label: "Text minimum chroma",
+    base: "ak-text",
+    variable: "ak-text-min-c-(--amount)",
+    literal: "ak-text-min-c-15",
+    value: 0.15,
+  },
+  {
     label: "Layer contrast",
     base: "ak-layer ak-layer-contrast",
     variable: "ak-layer-contrast-(--amount)",
     literal: "ak-layer-contrast-60",
     value: 0.6,
+  },
+  {
+    label: "Layer minimum chroma",
+    // Without a color of its own, the layer has the color of its parent, which
+    // is also the wrong color.
+    base: "ak-layer ak-layer-[oklch(0.8_0.06_150)]",
+    variable: "ak-layer-min-c-(--amount)",
+    literal: "ak-layer-min-c-15",
+    value: 0.15,
+  },
+  // The color that a push, an offset, or the opposite limit paints also reads
+  // the lightness limit, so these layers have one of them.
+  {
+    label: "Layer minimum with a push",
+    base: "ak-layer ak-layer-push-10",
+    variable: "ak-layer-min-(--amount)",
+    literal: "ak-layer-min-95",
+    value: 0.95,
+  },
+  {
+    label: "Layer minimum with a maximum",
+    base: "ak-layer ak-layer-max-40",
+    variable: "ak-layer-min-(--amount)",
+    literal: "ak-layer-min-95",
+    value: 0.95,
+  },
+  {
+    label: "Layer maximum with an offset",
+    base: "ak-layer ak-layer-10",
+    variable: "ak-layer-max-(--amount)",
+    literal: "ak-layer-max-20",
+    value: 0.2,
+  },
+  {
+    label: "Layer minimum lightness with an offset",
+    base: "ak-layer ak-layer-10",
+    variable: "ak-layer-min-l-(--amount)",
+    literal: "ak-layer-min-l-95",
+    value: 0.95,
+  },
+  {
+    label: "Layer maximum lightness with a push",
+    base: "ak-layer ak-layer-push-10",
+    variable: "ak-layer-max-l-(--amount)",
+    literal: "ak-layer-max-l-20",
+    value: 0.2,
   },
 ];
 

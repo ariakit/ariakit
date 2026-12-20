@@ -1,8 +1,9 @@
 import { expect, test } from "vitest";
 import { page } from "vitest/browser";
 
-// Each of the 2 surfaces has a card with each text for each of the 6 scenarios.
-const CARDS = 12;
+// Each of the 2 surfaces has a card with each text for each of the 18
+// scenarios.
+const CARDS = 36;
 
 function getColors(label: string) {
   return page
@@ -16,8 +17,9 @@ function getColors(label: string) {
     });
 }
 
-// An unset variable gave the text the color of its parent, and the contrast
-// layer turned black or lost its chroma.
+// An unset variable gave the text, or a layer with a minimum chroma, the color
+// of its parent. The contrast layer turned black or lost its chroma, and a
+// lightness limit turned a layer with an offset white.
 test("an unset variable keeps the color without the amount", () => {
   const colors = getColors("No amount");
   expect(colors).toHaveLength(CARDS);
