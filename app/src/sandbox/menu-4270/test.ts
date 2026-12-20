@@ -1,42 +1,47 @@
-import { click, q } from "@ariakit/test";
-import { expect, test } from "vitest";
+import { assert, expect, test } from "vitest";
+import { page } from "vitest/browser";
+import { getMenuAccessibility } from "#app/test-utils/browser/accessibility.ts";
 
 // https://github.com/ariakit/ariakit/issues/4270
 test("modal menu exposes only its items to assistive technology", async () => {
-  await click(q.button("Preview"));
-  const menu = q.menu();
-  expect(menu).toBeVisible();
-  expect(q.within(menu).menuitem.all()).toHaveLength(3);
-  expect(q.within(menu).button.all()).toHaveLength(0);
+  await page.getByRole("button", { name: "Preview" }).click();
+  const menu = page.getByRole("menu");
+  await expect.element(menu).toBeVisible();
+  await expect.element(menu.getByRole("menuitem")).toHaveLength(3);
+  await expect.element(menu.getByRole("button")).toHaveLength(0);
   // The fallback dismiss button is still rendered, next to the menu rather than
   // inside it, so the menu owns only its own items.
   // https://github.com/ariakit/ariakit/issues/7310
-  const dismiss = q.button("Dismiss popup");
-  expect(menu).not.toContainElement(dismiss);
+  const dismiss = page.getByRole("button", { name: "Dismiss popup" });
+  await expect.element(dismiss).toBeVisible();
+  await expect.element(menu).not.toContainElement(dismiss);
+  await expect.poll(getMenuAccessibility).toMatchObject({
+    childRoles: ["menuitem", "menuitem", "menuitem"],
+  });
 });
 
 // https://github.com/ariakit/ariakit/issues/4270
-test("modal menu keeps its menu button exposed to assistive technology", async () => {
-  await click(q.button("Preview"));
-  expect(q.menu()).toBeVisible();
+test("modal menu keeps the accessible name from its menu button", async () => {
+  const previewButton = page.getByRole("button", { name: "Preview" });
+  const publishButton = page.getByRole("button", { name: "Publish" });
+  const menu = page.getByRole("menu");
+
+  await previewButton.click();
+  await expect.element(menu).toBeVisible();
   // The menu is named after the menu button through `aria-labelledby`, so the
   // button has to stay outside the `inert` subtree for that name to resolve.
-  expect(q.button.maybe("Preview")).toBeInTheDocument();
+  await expect.element(previewButton).not.toHaveAttribute("inert");
+  await expect.poll(getMenuAccessibility).toMatchObject({ name: "Preview" });
   // Only the menu button joins the modal context. The rest stays inert.
-  expect(q.button.maybe("Publish")).not.toBeInTheDocument();
-});
+  await expect.element(publishButton).toHaveAttribute("inert", "");
+  // An inert button cannot take focus away from the menu.
+  publishButton.element().focus();
+  await expect.element(menu).toHaveFocus();
 
-// https://github.com/ariakit/ariakit/issues/4270
-test("modal menu can be closed through its menu button", async () => {
-  await click(q.button("Preview"));
-  expect(q.menu()).toBeVisible();
-  // Touch based assistive technology can't press Escape or click outside, so
-  // the menu button is the route out of the menu. Query it again instead of
-  // reusing the element above, so that the query rejects it while it's inert.
-  // Activating it dispatches on the element like assistive technology does,
-  // without the pointer hit testing that a real browser backdrop absorbs.
-  const menuButton = q.button.maybe("Preview");
-  expect(menuButton).toBeInTheDocument();
-  await click(menuButton);
-  expect(q.menu.maybe()).not.toBeInTheDocument();
+  // Touch assistive technology can activate the exposed disclosure without
+  // moving keyboard focus or hitting the backdrop with a pointer.
+  const disclosure = previewButton.element();
+  assert.instanceOf(disclosure, HTMLElement);
+  disclosure.click();
+  await expect.element(menu).not.toBeInTheDocument();
 });

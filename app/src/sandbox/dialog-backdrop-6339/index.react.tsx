@@ -1,11 +1,10 @@
 import * as Ariakit from "@ariakit/react";
 
-// Regression fixture for https://github.com/ariakit/ariakit/issues/6339.
-// The backdrop must finish its own leave transition even when the panel has no
-// transition or a shorter one. Keep these styles inline because Vitest does not
-// process this sandbox's CSS imports in happy-dom.
-// The backdrops leave over 2s so that browser tests can still see the leave
-// state after they click Close on busy CI runners.
+// Regression fixture for https://github.com/ariakit/ariakit/issues/6339. The
+// backdrop must finish its own leave transition even when the panel has no
+// transition or a shorter one. The backdrops leave over 2s so that browser
+// tests can still see the leave state after they click Close on busy CI
+// runners.
 // https://github.com/ariakit/ariakit/issues/7603
 const css = `
   .backdrop {

@@ -1,14 +1,18 @@
-import { click, q } from "@ariakit/test";
 import { expect, test } from "vitest";
+import { page } from "vitest/browser";
 
 test("reads the badge after the add-on name and the price last", async () => {
-  const group = q.within(q.group("Add-ons"));
-  const setup = group.checkbox("Home setup New $29");
-  expect(setup).not.toBeChecked();
-  expect(setup).toHaveAccessibleDescription(
-    "A technician sets up the device and moves your data",
-  );
-  await click(group.text("Home setup"));
-  expect(setup).toBeChecked();
-  expect(group.checkbox("Gift wrap $5")).not.toBeChecked();
+  const group = page.getByRole("group", { name: "Add-ons" });
+  const setup = group.getByRole("checkbox", { name: "Home setup New $29" });
+  await expect.element(setup).not.toBeChecked();
+  await expect
+    .element(setup)
+    .toHaveAccessibleDescription(
+      "A technician sets up the device and moves your data",
+    );
+  await group.getByText("Home setup").click();
+  await expect.element(setup).toBeChecked();
+  await expect
+    .element(group.getByRole("checkbox", { name: "Gift wrap $5" }))
+    .not.toBeChecked();
 });

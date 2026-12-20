@@ -1,13 +1,20 @@
-import { q } from "@ariakit/test";
 import { expect, test } from "vitest";
+import { page } from "vitest/browser";
 
-test("names each field with its label", () => {
-  expect(q.textbox("Coupon")).toHaveAttribute("placeholder", "SPRING-25");
-  expect(q.textbox("Filter")).toHaveAttribute("placeholder", "Type to filter");
-  expect(q.textbox("Quantity")).toHaveValue("12");
-  expect(q.textbox("Company")).toHaveAttribute(
-    "placeholder",
-    "Oliveira Studio Ltd.",
-  );
-  expect(q.textbox("Title")).toHaveValue("Notes on the spring release");
+test("names each field with its label", async () => {
+  await expect
+    .element(page.getByRole("textbox", { name: "Coupon" }))
+    .toHaveAttribute("placeholder", "SPRING-25");
+  await expect
+    .element(page.getByRole("textbox", { name: "Filter" }))
+    .toHaveAttribute("placeholder", "Type to filter");
+  await expect
+    .element(page.getByRole("textbox", { name: "Quantity" }))
+    .toHaveValue("12");
+  await expect
+    .element(page.getByRole("textbox", { name: "Company" }))
+    .toHaveAttribute("placeholder", "Oliveira Studio Ltd.");
+  await expect
+    .element(page.getByRole("textbox", { name: "Title" }))
+    .toHaveValue("Notes on the spring release");
 });

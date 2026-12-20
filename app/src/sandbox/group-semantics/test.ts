@@ -1,12 +1,18 @@
-import { q } from "@ariakit/test";
 import { expect, test } from "vitest";
+import { page } from "vitest/browser";
 
-test("renders an unlabeled group with native buttons", () => {
-  const group = q.group();
-  expect(group).toBeVisible();
-  expect(group).not.toHaveAttribute("aria-label");
-  expect(group).not.toHaveAttribute("aria-labelledby");
-  expect(q.button("Bold")).toHaveAttribute("type", "button");
-  expect(q.button("Italic")).toHaveAttribute("type", "button");
-  expect(q.button("Underline")).toHaveAttribute("type", "button");
+test("renders an unlabeled group with native buttons", async () => {
+  const group = page.getByRole("group");
+  await expect.element(group).toBeVisible();
+  await expect.element(group).not.toHaveAttribute("aria-label");
+  await expect.element(group).not.toHaveAttribute("aria-labelledby");
+  await expect
+    .element(page.getByRole("button", { name: "Bold" }))
+    .toHaveAttribute("type", "button");
+  await expect
+    .element(page.getByRole("button", { name: "Italic" }))
+    .toHaveAttribute("type", "button");
+  await expect
+    .element(page.getByRole("button", { name: "Underline" }))
+    .toHaveAttribute("type", "button");
 });

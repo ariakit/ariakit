@@ -1,47 +1,81 @@
-import { click, q } from "@ariakit/test";
 import { expect, test } from "vitest";
+import { page } from "vitest/browser";
 
 // https://github.com/ariakit/ariakit/issues/6346
 test("activates the tab selected by setSelectedId after the popover opens", async () => {
-  await click(q.combobox("Grocery"));
-  expect(q.tab("Fruits")).toHaveAttribute("aria-selected", "true");
+  await page.getByRole("combobox", { name: "Grocery" }).click();
+  await expect
+    .element(page.getByRole("tab", { name: "Fruits" }))
+    .toHaveAttribute("aria-selected", "true");
 
-  await click(q.button("Browse vegetables"));
+  await page.getByRole("button", { name: "Browse vegetables" }).click();
 
-  expect(q.tab("Vegetables")).toHaveAttribute("aria-selected", "true");
-  expect(q.tab("Vegetables")).toHaveAttribute("data-active-item");
-  expect(q.tab("Vegetables")).not.toHaveAttribute("tabindex", "-1");
+  await expect
+    .element(page.getByRole("tab", { name: "Vegetables" }))
+    .toHaveAttribute("aria-selected", "true");
+  await expect
+    .element(page.getByRole("tab", { name: "Vegetables" }))
+    .toHaveAttribute("data-active-item");
+  await expect
+    .element(page.getByRole("tab", { name: "Vegetables" }))
+    .not.toHaveAttribute("tabindex", "-1");
 
-  await click(q.button("Browse fruits"));
+  await page.getByRole("button", { name: "Browse fruits" }).click();
 
-  expect(q.tab("Fruits")).toHaveAttribute("aria-selected", "true");
-  expect(q.tab("Fruits")).toHaveAttribute("data-active-item");
-  expect(q.tab("Fruits")).not.toHaveAttribute("tabindex", "-1");
+  await expect
+    .element(page.getByRole("tab", { name: "Fruits" }))
+    .toHaveAttribute("aria-selected", "true");
+  await expect
+    .element(page.getByRole("tab", { name: "Fruits" }))
+    .toHaveAttribute("data-active-item");
+  await expect
+    .element(page.getByRole("tab", { name: "Fruits" }))
+    .not.toHaveAttribute("tabindex", "-1");
 });
 
 // https://github.com/ariakit/ariakit/issues/6346
 test("activates the tab selected by setSelectedId after the popover toggles", async () => {
-  await click(q.combobox("Grocery"));
-  expect(q.tab("Fruits")).toHaveAttribute("aria-selected", "true");
+  await page.getByRole("combobox", { name: "Grocery" }).click();
+  await expect
+    .element(page.getByRole("tab", { name: "Fruits" }))
+    .toHaveAttribute("aria-selected", "true");
 
-  await click(q.button("Browse vegetables"));
-  expect(q.tab("Vegetables")).toHaveAttribute("aria-selected", "true");
+  await page.getByRole("button", { name: "Browse vegetables" }).click();
+  await expect
+    .element(page.getByRole("tab", { name: "Vegetables" }))
+    .toHaveAttribute("aria-selected", "true");
 
-  await click(q.combobox("Grocery"));
-  expect(q.combobox("Grocery")).toHaveAttribute("aria-expanded", "false");
+  await page.getByRole("combobox", { name: "Grocery" }).click();
+  await expect
+    .element(page.getByRole("combobox", { name: "Grocery" }))
+    .toHaveAttribute("aria-expanded", "false");
 
-  await click(q.combobox("Grocery"));
-  expect(q.tab("Fruits")).toHaveAttribute("aria-selected", "true");
+  await page.getByRole("combobox", { name: "Grocery" }).click();
+  await expect
+    .element(page.getByRole("tab", { name: "Fruits" }))
+    .toHaveAttribute("aria-selected", "true");
 
-  await click(q.button("Browse vegetables"));
+  await page.getByRole("button", { name: "Browse vegetables" }).click();
 
-  expect(q.tab("Vegetables")).toHaveAttribute("aria-selected", "true");
-  expect(q.tab("Vegetables")).toHaveAttribute("data-active-item");
-  expect(q.tab("Vegetables")).not.toHaveAttribute("tabindex", "-1");
+  await expect
+    .element(page.getByRole("tab", { name: "Vegetables" }))
+    .toHaveAttribute("aria-selected", "true");
+  await expect
+    .element(page.getByRole("tab", { name: "Vegetables" }))
+    .toHaveAttribute("data-active-item");
+  await expect
+    .element(page.getByRole("tab", { name: "Vegetables" }))
+    .not.toHaveAttribute("tabindex", "-1");
 
-  await click(q.button("Browse fruits"));
+  await page.getByRole("button", { name: "Browse fruits" }).click();
 
-  expect(q.tab("Fruits")).toHaveAttribute("aria-selected", "true");
-  expect(q.tab("Fruits")).toHaveAttribute("data-active-item");
-  expect(q.tab("Fruits")).not.toHaveAttribute("tabindex", "-1");
+  await expect
+    .element(page.getByRole("tab", { name: "Fruits" }))
+    .toHaveAttribute("aria-selected", "true");
+  await expect
+    .element(page.getByRole("tab", { name: "Fruits" }))
+    .toHaveAttribute("data-active-item");
+  await expect
+    .element(page.getByRole("tab", { name: "Fruits" }))
+    .not.toHaveAttribute("tabindex", "-1");
 });

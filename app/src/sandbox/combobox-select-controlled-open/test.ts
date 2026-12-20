@@ -1,10 +1,10 @@
-import { click, q } from "@ariakit/test";
 import { expect, test } from "vitest";
+import { page } from "vitest/browser";
 
 test("popover can be toggled", async () => {
-  expect(q.listbox()).toBeVisible();
-  await click(q.combobox());
-  expect(q.listbox.maybe()).not.toBeInTheDocument();
-  await click(q.combobox());
-  expect(q.listbox()).toBeVisible();
+  await expect.element(page.getByRole("listbox")).toBeVisible();
+  await page.getByRole("combobox").click();
+  await expect.element(page.getByRole("listbox")).not.toBeInTheDocument();
+  await page.getByRole("combobox").click();
+  await expect.element(page.getByRole("listbox")).toBeVisible();
 });

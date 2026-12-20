@@ -1,9 +1,13 @@
-import { click, q } from "@ariakit/test";
 import { expect, test } from "vitest";
+import { page } from "vitest/browser";
 
 test("runs an action from the buttons in the callout", async () => {
-  const note = q.within(q.note());
-  expect(note.button("Add payment method")).toBeInTheDocument();
-  await click(note.button("Remind me tomorrow"));
-  expect(q.status()).toHaveTextContent("We'll remind you tomorrow.");
+  const note = page.getByRole("note");
+  await expect
+    .element(note.getByRole("button", { name: "Add payment method" }))
+    .toBeVisible();
+  await note.getByRole("button", { name: "Remind me tomorrow" }).click();
+  await expect
+    .element(page.getByRole("status"))
+    .toHaveTextContent("We'll remind you tomorrow.");
 });

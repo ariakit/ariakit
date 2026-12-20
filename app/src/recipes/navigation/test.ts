@@ -1,15 +1,23 @@
-import { click, q } from "@ariakit/test";
 import { expect, test } from "vitest";
+import { page } from "vitest/browser";
 
 test("moves the current page to the clicked link", async () => {
-  const nav = q.within(q.navigation("Main"));
-  expect(nav.link("Home")).toHaveAttribute("aria-current", "page");
-  await click(nav.link("Inbox"));
-  expect(nav.link("Inbox")).toHaveAttribute("aria-current", "page");
-  expect(nav.link("Home")).not.toHaveAttribute("aria-current");
+  const nav = page.getByRole("navigation", { name: "Main" });
+  await expect
+    .element(nav.getByRole("link", { name: "Home" }))
+    .toHaveAttribute("aria-current", "page");
+  await nav.getByRole("link", { name: "Inbox" }).click();
+  await expect
+    .element(nav.getByRole("link", { name: "Inbox" }))
+    .toHaveAttribute("aria-current", "page");
+  await expect
+    .element(nav.getByRole("link", { name: "Home" }))
+    .not.toHaveAttribute("aria-current");
 });
 
-test("describes a link by the count on its icon", () => {
-  const nav = q.within(q.navigation("Main"));
-  expect(nav.link("Inbox")).toHaveAccessibleDescription("3 unread");
+test("describes a link by the count on its icon", async () => {
+  const nav = page.getByRole("navigation", { name: "Main" });
+  await expect
+    .element(nav.getByRole("link", { name: "Inbox" }))
+    .toHaveAccessibleDescription("3 unread");
 });

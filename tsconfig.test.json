@@ -5,5 +5,5 @@
   },
   "files": ["vitest.d.ts"],
   "include": ["**/*test.ts"],
-  "exclude": ["app"]
+  "exclude": ["app/**/*test.ts"]
 }

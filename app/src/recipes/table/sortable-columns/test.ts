@@ -1,45 +1,64 @@
-import { click, q } from "@ariakit/test";
 import { expect, test } from "vitest";
-
-const getFirstRow = () => q.row.all()[1];
+import { page } from "vitest/browser";
 
 test("sorts the rows by the column that people choose", async () => {
-  expect(q.columnheader("Date")).toHaveAttribute("aria-sort", "descending");
+  const table = page.getByRole("table", { name: "Payments" });
+  const firstRow = table.getByRole("row").nth(1);
+  await expect
+    .element(table.getByRole("columnheader", { name: "Date" }))
+    .toHaveAttribute("aria-sort", "descending");
   // The status message announces only the sorts that people make.
-  expect(q.status()).toBeEmptyDOMElement();
+  await expect.element(page.getByRole("status")).toBeEmptyDOMElement();
 
   // Amounts start with the largest value.
-  await click(q.button("Amount"));
-  expect(q.columnheader("Amount")).toHaveAttribute("aria-sort", "descending");
-  expect(q.columnheader("Date")).toHaveAttribute("aria-sort", "none");
-  expect(q.status()).toHaveTextContent("Sorted by Amount, descending");
-  expect(getFirstRow()).toHaveTextContent("$487.14");
+  await table.getByRole("button", { name: "Amount" }).click();
+  await expect
+    .element(table.getByRole("columnheader", { name: "Amount" }))
+    .toHaveAttribute("aria-sort", "descending");
+  await expect
+    .element(table.getByRole("columnheader", { name: "Date" }))
+    .toHaveAttribute("aria-sort", "none");
+  await expect
+    .element(page.getByRole("status"))
+    .toHaveTextContent("Sorted by Amount, descending");
+  await expect.element(firstRow).toMatchTextContent("$487.14");
 
-  await click(q.button("Amount"));
-  expect(q.columnheader("Amount")).toHaveAttribute("aria-sort", "ascending");
-  expect(getFirstRow()).toHaveTextContent("$12.00");
+  await table.getByRole("button", { name: "Amount" }).click();
+  await expect
+    .element(table.getByRole("columnheader", { name: "Amount" }))
+    .toHaveAttribute("aria-sort", "ascending");
+  await expect.element(firstRow).toMatchTextContent("$12.00");
 
   // Text starts with A.
-  await click(q.button("Customer"));
-  expect(q.columnheader("Customer")).toHaveAttribute("aria-sort", "ascending");
-  expect(getFirstRow()).toHaveTextContent("amara@example.com");
+  await table.getByRole("button", { name: "Customer" }).click();
+  await expect
+    .element(table.getByRole("columnheader", { name: "Customer" }))
+    .toHaveAttribute("aria-sort", "ascending");
+  await expect.element(firstRow).toMatchTextContent("amara@example.com");
 });
 
 test("shows the rows one page at a time", async () => {
-  expect(q.text("1–8 of 21 results")).toBeInTheDocument();
+  const table = page.getByRole("table", { name: "Payments" });
+  await expect.element(page.getByText("1–8 of 21 results")).toBeVisible();
   // Screen readers read the whole range, not only the numbers that change.
-  expect(q.text("1–8 of 21 results")).toHaveAttribute("aria-atomic", "true");
-  expect(q.button("Previous")).toHaveAttribute("aria-disabled", "true");
+  await expect
+    .element(page.getByText("1–8 of 21 results"))
+    .toHaveAttribute("aria-atomic", "true");
+  await expect
+    .element(page.getByRole("button", { name: "Previous" }))
+    .toHaveAttribute("aria-disabled", "true");
 
-  await click(q.button("Next"));
-  expect(q.text("9–16 of 21 results")).toBeInTheDocument();
-  await click(q.button("Next"));
-  expect(q.text("17–21 of 21 results")).toBeInTheDocument();
+  await page.getByRole("button", { name: "Next" }).click();
+  await expect.element(page.getByText("9–16 of 21 results")).toBeVisible();
+  await page.getByRole("button", { name: "Next" }).click();
+  await expect.element(page.getByText("17–21 of 21 results")).toBeVisible();
   // The head row and the last 5 rows.
-  expect(q.row.all()).toHaveLength(6);
-  expect(q.button("Next")).toHaveAttribute("aria-disabled", "true");
+  await expect.element(table.getByRole("row")).toHaveLength(6);
+  await expect
+    .element(page.getByRole("button", { name: "Next" }))
+    .toHaveAttribute("aria-disabled", "true");
 
   // A new sort starts again from the first page.
-  await click(q.button("Amount"));
-  expect(q.text("1–8 of 21 results")).toBeInTheDocument();
+  await table.getByRole("button", { name: "Amount" }).click();
+  await expect.element(page.getByText("1–8 of 21 results")).toBeVisible();
 });

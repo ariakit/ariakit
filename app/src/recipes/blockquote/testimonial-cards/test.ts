@@ -1,18 +1,22 @@
-import { q } from "@ariakit/test";
 import { expect, test } from "vitest";
+import { page } from "vitest/browser";
 
-test("names each quote in a caption outside it", () => {
-  const list = q.within(q.list("Testimonials"));
-  const items = list.listitem.all();
-  expect(items).toHaveLength(2);
-  for (const item of items) {
-    const card = q.within(item);
-    const quote = card.blockquote();
-    const caption = card.figure().querySelector("figcaption");
+test("names each quote in a caption outside it", async () => {
+  const list = page.getByRole("list", { name: "Testimonials" });
+  const items = list.getByRole("listitem");
+  await expect.element(items).toHaveLength(2);
+  for (const card of items.all()) {
+    const quote = card.getByRole("blockquote");
+    const caption = card
+      .getByRole("figure")
+      .element()
+      .querySelector("figcaption");
     expect(caption).not.toBeNull();
-    expect(quote.contains(caption)).toBe(false);
+    expect(quote.element().contains(caption)).toBe(false);
   }
-  expect(list.text("Rosa Delgado")).toBeVisible();
+  await expect.element(list.getByText("Rosa Delgado")).toBeVisible();
   // The name follows the avatar, so the avatar stays decorative.
-  expect(list.text("RD")).toHaveAttribute("aria-hidden", "true");
+  await expect
+    .element(list.getByText("RD"))
+    .toHaveAttribute("aria-hidden", "true");
 });

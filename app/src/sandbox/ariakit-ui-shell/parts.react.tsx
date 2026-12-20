@@ -618,9 +618,13 @@ function PartsShell({ controls, sizePane, setSizePane }: PartsShellProps) {
           {footerActions && (
             // A popover in a portal adds an anchor after its disclosure while
             // it is open.
-            <ak.PopoverDisclosure store={footerMenu} render={<ShellEnd />}>
+            <ShellEnd
+              render={
+                <ak.PopoverDisclosure store={footerMenu} render={<div />} />
+              }
+            >
               Discard or save all of the changes to this part
-            </ak.PopoverDisclosure>
+            </ShellEnd>
           )}
           {footerActions && (
             <ak.Popover store={footerMenu} portal aria-label="Footer actions">

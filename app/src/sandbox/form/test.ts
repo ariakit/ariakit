@@ -1,61 +1,85 @@
-import { click, press, q, type } from "@ariakit/test";
 import { expect, test, vi } from "vitest";
+import { page, userEvent } from "vitest/browser";
 
-const spyOnAlert = () => vi.spyOn(window, "alert").mockImplementation(() => {});
+function spyOnAlert() {
+  return vi.spyOn(window, "alert").mockImplementation(() => {});
+}
 
 test("focus on the first input by tabbing", async () => {
-  expect(q.textbox("Name")).not.toHaveFocus();
-  await press.Tab();
-  expect(q.textbox("Name")).toHaveFocus();
+  await expect
+    .element(page.getByRole("textbox", { name: "Name" }))
+    .not.toHaveFocus();
+  await userEvent.tab();
+  await expect
+    .element(page.getByRole("textbox", { name: "Name" }))
+    .toHaveFocus();
 });
 
+// Both fields show the browser's localized required-field message.
+function getRequiredErrors() {
+  const name = page.getByRole("textbox", { name: "Name" }).element();
+  if (!(name instanceof HTMLInputElement)) {
+    throw new Error("Missing name input");
+  }
+  return page.getByText(name.validationMessage);
+}
+
 test("show error on blur", async () => {
-  expect(q.text.all("Constraints not satisfied")).toHaveLength(0);
-  await press.Tab();
-  await press.Tab();
-  expect(q.text.all("Constraints not satisfied")).toHaveLength(1);
-  await press.Tab();
-  expect(q.text.all("Constraints not satisfied")).toHaveLength(2);
+  const errors = getRequiredErrors();
+  await expect.element(errors).toHaveLength(0);
+  await userEvent.tab();
+  await userEvent.tab();
+  await expect.element(errors).toHaveLength(1);
+  await userEvent.tab();
+  await expect.element(errors).toHaveLength(2);
 });
 
 test("show error on submit", async () => {
-  await press.Tab();
-  expect(q.text.all("Constraints not satisfied")).toHaveLength(0);
-  await press.Enter();
-  expect(q.text.all("Constraints not satisfied")).toHaveLength(2);
+  const errors = getRequiredErrors();
+  await userEvent.tab();
+  await expect.element(errors).toHaveLength(0);
+  await userEvent.keyboard("{Enter}");
+  await expect.element(errors).toHaveLength(2);
 });
 
 test("focus on input with error on submit", async () => {
-  await click(q.button("Add"));
-  expect(q.textbox("Name")).toHaveFocus();
+  await page.getByRole("button", { name: "Add" }).click();
+  await expect
+    .element(page.getByRole("textbox", { name: "Name" }))
+    .toHaveFocus();
 });
 
 test("fix error on change", async () => {
-  await press.Tab();
-  await press.Tab();
-  await press.ShiftTab();
-  expect(q.text.all("Constraints not satisfied")).toHaveLength(2);
-  await type("John");
-  expect(q.text.all("Constraints not satisfied")).toHaveLength(1);
+  const errors = getRequiredErrors();
+  await userEvent.tab();
+  await userEvent.tab();
+  await userEvent.tab({ shift: true });
+  await expect.element(errors).toHaveLength(2);
+  await userEvent.keyboard("John");
+  await expect.element(errors).toHaveLength(1);
 });
 
 test("reset form on reset", async () => {
-  await press.Tab();
-  await type("John");
-  await press.Tab();
-  await press.Tab();
-  expect(q.button("Reset")).toHaveFocus();
-  await press.Enter();
-  expect(q.textbox("Name")).toHaveValue("");
+  await userEvent.tab();
+  await userEvent.keyboard("John");
+  await userEvent.tab();
+  await userEvent.tab();
+  await expect
+    .element(page.getByRole("button", { name: "Reset" }))
+    .toHaveFocus();
+  await userEvent.keyboard("{Enter}");
+  await expect
+    .element(page.getByRole("textbox", { name: "Name" }))
+    .toHaveValue("");
 });
 
 test("submit form", async () => {
   using alert = spyOnAlert();
-  await press.Tab();
-  await type("John");
-  await press.Tab();
-  await type("john@example.com");
-  await press.Enter();
+  await userEvent.tab();
+  await userEvent.keyboard("John");
+  await userEvent.tab();
+  await userEvent.keyboard("john@example.com");
+  await userEvent.keyboard("{Enter}");
   expect(alert).toHaveBeenCalledWith(
     JSON.stringify({ name: "John", email: "john@example.com" }),
   );
@@ -63,12 +87,16 @@ test("submit form", async () => {
 
 test("reset form on submit", async () => {
   using alert = spyOnAlert();
-  await press.Tab();
-  await type("John");
-  await press.Tab();
-  await type("john@example.com");
-  await press.Enter();
+  await userEvent.tab();
+  await userEvent.keyboard("John");
+  await userEvent.tab();
+  await userEvent.keyboard("john@example.com");
+  await userEvent.keyboard("{Enter}");
   expect(alert).toHaveBeenCalledTimes(1);
-  expect(q.textbox("Name")).toHaveValue("");
-  expect(q.textbox("Email")).toHaveValue("");
+  await expect
+    .element(page.getByRole("textbox", { name: "Name" }))
+    .toHaveValue("");
+  await expect
+    .element(page.getByRole("textbox", { name: "Email" }))
+    .toHaveValue("");
 });

@@ -1,10 +1,12 @@
-import { q } from "@ariakit/test";
 import { expect, test } from "vitest";
+import { page } from "vitest/browser";
 
-test("hides the avatars and keeps the names", () => {
-  const list = q.within(q.list("Team"));
-  expect(list.listitem.all()).toHaveLength(3);
-  expect(list.text("Hana Kobayashi")).toBeVisible();
-  expect(list.text("HK")).toHaveAttribute("aria-hidden", "true");
-  expect(list.img.all()).toHaveLength(0);
+test("hides the avatars and keeps the names", async () => {
+  const list = page.getByRole("list", { name: "Team" });
+  await expect.element(list.getByRole("listitem")).toHaveLength(3);
+  await expect.element(list.getByText("Hana Kobayashi")).toBeVisible();
+  await expect
+    .element(list.getByText("HK"))
+    .toHaveAttribute("aria-hidden", "true");
+  await expect.element(list.getByRole("img")).toHaveLength(0);
 });

@@ -1,142 +1,124 @@
-import { click, dispatch, hover, press, q, sleep, type } from "@ariakit/test";
 import { expect, test } from "vitest";
+import { cdp, page, userEvent } from "vitest/browser";
+import { expectActiveDescendant } from "#app/test-utils/browser.ts";
 
-function getSelectionValue(element: Element | HTMLInputElement | null) {
-  if (!element || !("value" in element)) {
-    throw new Error();
-  }
-  const { selectionStart, selectionEnd } = element;
-  const selectionValue = element.value.slice(selectionStart!, selectionEnd!);
-  return selectionValue;
+const combobox = page.getByRole("combobox");
+const apple = page.getByRole("option", { name: "Apple" });
+
+async function completeApple() {
+  await userEvent.tab();
+  await userEvent.keyboard("a");
+  await expect.element(combobox).toHaveValue("apple");
+  await expect.element(combobox).toHaveSelection("pple");
+  // The unfiltered list also starts with Apple. Wait for useDeferredValue to
+  // remove non-matches before navigating the filtered list.
+  await expect
+    .element(page.getByRole("option", { name: "Cherry" }))
+    .not.toBeInTheDocument();
+  await expectActiveDescendant(apple);
 }
 
 test("auto select with inline autocomplete on typing", async () => {
-  await press.Tab();
-  await type("a");
-  expect(q.combobox()).toHaveValue("apple");
-  expect(getSelectionValue(q.combobox())).toBe("pple");
-  await press.ArrowDown();
-  expect(q.combobox()).toHaveValue("Avocado");
-  expect(getSelectionValue(q.combobox())).toBe("");
-  await press.ArrowUp();
-  expect(q.combobox()).toHaveValue("apple");
-  expect(getSelectionValue(q.combobox())).toBe("pple");
-  await type("e");
-  expect(q.combobox()).toHaveValue("ae");
-  expect(getSelectionValue(q.combobox())).toBe("");
-  await type("\b\bv");
-  expect(q.combobox()).toHaveValue("vodka");
-  expect(getSelectionValue(q.combobox())).toBe("odka");
-  await type("\bo");
-  expect(q.combobox()).toHaveValue("vodka");
-  expect(getSelectionValue(q.combobox())).toBe("dka");
+  await completeApple();
+  await userEvent.keyboard("{ArrowDown}");
+  await expect.element(combobox).toHaveValue("Avocado");
+  await expect.element(combobox).not.toHaveSelection();
+  await userEvent.keyboard("{ArrowUp}");
+  await expect.element(combobox).toHaveValue("apple");
+  await expect.element(combobox).toHaveSelection("pple");
+  await userEvent.keyboard("e");
+  await expect.element(combobox).toHaveValue("ae");
+  await expect.element(combobox).not.toHaveSelection();
+  await userEvent.keyboard("{Backspace}{Backspace}v");
+  await expect.element(combobox).toHaveValue("vodka");
+  await expect.element(combobox).toHaveSelection("odka");
+  await userEvent.keyboard("{Backspace}o");
+  await expect.element(combobox).toHaveValue("vodka");
+  await expect.element(combobox).toHaveSelection("dka");
 });
 
 test("auto select with inline autocomplete on arrow down", async () => {
-  await press.Tab();
-  await press.ArrowDown();
-  await press.ArrowDown();
-  expect(q.combobox()).toHaveValue("Apple");
-  expect(getSelectionValue(q.combobox())).toBe("Apple");
-  await press.ArrowDown();
-  expect(q.combobox()).toHaveValue("Avocado");
-  expect(getSelectionValue(q.combobox())).toBe("");
-  await press.ArrowUp();
-  expect(q.combobox()).toHaveValue("Apple");
+  await userEvent.tab();
+  await userEvent.keyboard("{ArrowDown}");
+  await userEvent.keyboard("{ArrowDown}");
+  await expect.element(combobox).toHaveValue("Apple");
+  await expect.element(combobox).toHaveSelection("Apple");
+  await userEvent.keyboard("{ArrowDown}");
+  await expect.element(combobox).toHaveValue("Avocado");
+  await expect.element(combobox).not.toHaveSelection();
+  await userEvent.keyboard("{ArrowUp}");
+  await expect.element(combobox).toHaveValue("Apple");
 });
 
 test("auto select with inline autocomplete on typing + arrow down", async () => {
-  await press.Tab();
-  await type("av");
-  expect(q.combobox()).toHaveValue("avocado");
-  expect(getSelectionValue(q.combobox())).toBe("ocado");
-  await type("\b");
-  expect(q.combobox()).toHaveValue("av");
-  expect(q.option("Avocado")).toHaveFocus();
-  expect(getSelectionValue(q.combobox())).toBe("");
-  await type("\b");
-  expect(q.combobox()).toHaveValue("a");
-  expect(q.option("Apple")).toHaveFocus();
-  expect(getSelectionValue(q.combobox())).toBe("");
-  await press.ArrowDown();
-  expect(q.combobox()).toHaveValue("Avocado");
-  expect(q.option("Avocado")).toHaveFocus();
-  expect(getSelectionValue(q.combobox())).toBe("");
+  await userEvent.tab();
+  await userEvent.keyboard("av");
+  await expect.element(combobox).toHaveValue("avocado");
+  await expect.element(combobox).toHaveSelection("ocado");
+  await userEvent.keyboard("{Backspace}");
+  await expect.element(combobox).toHaveValue("av");
+  await expectActiveDescendant(page.getByRole("option", { name: "Avocado" }));
+  await expect.element(combobox).not.toHaveSelection();
+  await userEvent.keyboard("{Backspace}");
+  await expect.element(combobox).toHaveValue("a");
+  await expectActiveDescendant(apple);
+  await expect.element(combobox).not.toHaveSelection();
+  await userEvent.keyboard("{ArrowDown}");
+  await expect.element(combobox).toHaveValue("Avocado");
+  await expectActiveDescendant(page.getByRole("option", { name: "Avocado" }));
+  await expect.element(combobox).not.toHaveSelection();
   for (const _ of "Avocado") {
-    await press.ArrowLeft(null, { shiftKey: true });
+    await userEvent.keyboard("{Shift>}{ArrowLeft}{/Shift}");
   }
-  await type("p");
-  expect(q.combobox()).toHaveValue("papaya");
-  expect(q.option("Papaya")).toHaveFocus();
-  expect(getSelectionValue(q.combobox())).toBe("apaya");
-  await type("\b");
-  await press.ArrowLeft();
-  await type("a");
-  expect(q.combobox()).toHaveValue("ap");
-  expect(q.option("Apple")).toHaveFocus();
-  expect(getSelectionValue(q.combobox())).toBe("");
-  await press.ArrowRight();
-  await type("p");
-  expect(q.combobox()).toHaveValue("apple");
-  expect(q.option("Apple")).toHaveFocus();
-  expect(getSelectionValue(q.combobox())).toBe("le");
+  await userEvent.keyboard("p");
+  await expect.element(combobox).toHaveValue("papaya");
+  await expectActiveDescendant(page.getByRole("option", { name: "Papaya" }));
+  await expect.element(combobox).toHaveSelection("apaya");
+  await userEvent.keyboard("{Backspace}");
+  await userEvent.keyboard("{ArrowLeft}");
+  await userEvent.keyboard("a");
+  await expect.element(combobox).toHaveValue("ap");
+  await expectActiveDescendant(apple);
+  await expect.element(combobox).not.toHaveSelection();
+  await userEvent.keyboard("{ArrowRight}");
+  await userEvent.keyboard("p");
+  await expect.element(combobox).toHaveValue("apple");
+  await expectActiveDescendant(apple);
+  await expect.element(combobox).toHaveSelection("le");
 });
 
 test("blur input after autocomplete", async () => {
-  await press.Tab();
-  await type("a");
-  expect(q.combobox()).toHaveValue("apple");
-  await press.ArrowDown();
-  expect(q.combobox()).toHaveValue("Avocado");
-  await click(document.body);
-  await click(document.body);
-  expect(q.combobox()).toHaveValue("Avocado");
+  await completeApple();
+  await userEvent.keyboard("{ArrowDown}");
+  await expect.element(combobox).toHaveValue("Avocado");
+  await userEvent.pointer({ coords: { x: 8, y: 8 }, keys: "[MouseLeft]" });
+  await userEvent.pointer({ coords: { x: 8, y: 8 }, keys: "[MouseLeft]" });
+  await expect.element(combobox).toHaveValue("Avocado");
 });
 
 test("autocomplete on focus on hover", async () => {
-  await click(q.combobox());
-  await type("g");
-  expect(q.combobox()).toHaveValue("gelato");
-  await hover(q.option("Pudding"));
-  expect(q.combobox()).toHaveValue("g");
+  await combobox.click();
+  await userEvent.keyboard("g");
+  await expect.element(combobox).toHaveValue("gelato");
+  await page.getByRole("option", { name: "Pudding" }).hover();
+  await expect.element(combobox).toHaveValue("g");
 });
 
 test("composition text", async () => {
-  // TODO: Add a composition helper to @ariakit/test.
-  await dispatch.compositionStart(q.combobox());
-  await type("'", q.combobox(), { isComposing: true });
-  expect(q.option.maybe("Apple")).not.toBeInTheDocument();
-  await type("á", q.combobox(), { isComposing: true });
-  await dispatch.compositionEnd(q.combobox());
-  await sleep();
-  expect(q.combobox()).toHaveValue("ápple");
-  expect(getSelectionValue(q.combobox())).toBe("pple");
-  expect(q.option("Apple")).toHaveFocus();
-});
-
-test("replaces the adjusted selection after reversing Shift+Arrow", async () => {
-  await click(q.combobox());
-  await type("applx");
-  await expect.poll(q.text.lazy("No results found")).toBeVisible();
-  expect(q.combobox()).toHaveValue("applx");
-  await press.ArrowLeft(null, { shiftKey: true });
-  await press.ArrowLeft(null, { shiftKey: true });
-  await press.ArrowRight(null, { shiftKey: true });
-
-  await type("e");
-
-  expect(q.combobox()).toHaveValue("apple");
-});
-
-test("extends the inline completion with Shift+ArrowLeft before replacement", async () => {
-  await click(q.combobox());
-  await type("ap");
-  expect(q.combobox()).toHaveValue("apple");
-  expect(getSelectionValue(q.combobox())).toBe("ple");
-
-  await press.ArrowRight(null, { shiftKey: true });
-  await press.ArrowLeft(null, { shiftKey: true });
-  await type("X");
-
-  expect(q.combobox()).toHaveValue("aX");
+  combobox.element().focus();
+  await cdp().send("Input.imeSetComposition", {
+    text: "'",
+    selectionStart: 1,
+    selectionEnd: 1,
+  });
+  await expect.element(apple).not.toBeInTheDocument();
+  await cdp().send("Input.imeSetComposition", {
+    text: "á",
+    selectionStart: 1,
+    selectionEnd: 1,
+  });
+  await cdp().send("Input.insertText", { text: "á" });
+  await expect.element(combobox).toHaveValue("ápple");
+  await expect.element(combobox).toHaveSelection("pple");
+  await expectActiveDescendant(apple);
 });

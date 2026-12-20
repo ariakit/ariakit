@@ -1,73 +1,82 @@
-import { click, press, q } from "@ariakit/test";
 import { expect, test } from "vitest";
-
-const backdrop = () => {
-  const dialog = q.dialog();
-  const id = dialog?.id;
-  const backdrop = document.querySelector(`[data-backdrop="${id}"]`);
-  expect(backdrop).toBeInTheDocument();
-  return backdrop!;
-};
+import { page, userEvent } from "vitest/browser";
 
 test("show dialog", async () => {
-  expect(q.dialog.maybe()).not.toBeInTheDocument();
-  await click(q.button("View recipe"));
-  expect(q.dialog()).toBeVisible();
+  await expect.element(page.getByRole("dialog")).not.toBeInTheDocument();
+  await page.getByRole("button", { name: "View recipe" }).click();
+  await expect.element(page.getByRole("dialog")).toBeVisible();
 });
 
 test("show/hide menu", async () => {
-  expect(q.menu.maybe()).not.toBeInTheDocument();
-  await click(q.button("View recipe"));
-  await click(q.button("Share"));
-  expect(q.menu()).toBeVisible();
-  expect(q.menu()).toHaveFocus();
-  await click(q.button("Share"));
-  expect(q.menu.maybe()).not.toBeInTheDocument();
-  await click(q.button("Share"));
-  expect(q.menu()).toBeVisible();
-  expect(q.menu()).toHaveFocus();
+  const menu = page.getByRole("menu");
+  const shareButton = page.getByRole("button", { name: "Share" });
+
+  await expect.element(menu).not.toBeInTheDocument();
+  await page.getByRole("button", { name: "View recipe" }).click();
+  await shareButton.click();
+  await expect.element(menu).toBeVisible();
+  await expect.element(menu).toHaveFocus();
+  await shareButton.click();
+  await expect.element(menu).not.toBeInTheDocument();
+  await shareButton.click();
+  await expect.element(menu).toBeVisible();
+  await expect.element(menu).toHaveFocus();
 });
 
 test("hide menu and dialog with esc", async () => {
-  await click(q.button("View recipe"));
-  await click(q.button("Share"));
-  expect(q.dialog()).toBeVisible();
-  expect(q.menu()).toBeVisible();
-  await press.Escape();
-  expect(q.dialog()).toBeVisible();
-  expect(q.menu.maybe()).not.toBeInTheDocument();
-  expect(q.button("Share")).toHaveFocus();
-  await press.Escape();
-  expect(q.dialog.maybe()).not.toBeInTheDocument();
-  expect(q.button("View recipe")).toHaveFocus();
+  const viewRecipeButton = page.getByRole("button", { name: "View recipe" });
+  const shareButton = page.getByRole("button", { name: "Share" });
+  const dialog = page.getByRole("dialog");
+
+  await viewRecipeButton.click();
+  await shareButton.click();
+  await expect.element(dialog).toBeVisible();
+  await expect.element(page.getByRole("menu")).toBeVisible();
+  await userEvent.keyboard("{Escape}");
+  await expect.element(dialog).toBeVisible();
+  await expect.element(page.getByRole("menu")).not.toBeInTheDocument();
+  await expect.element(shareButton).toHaveFocus();
+  await userEvent.keyboard("{Escape}");
+  await expect.element(dialog).not.toBeInTheDocument();
+  await expect.element(viewRecipeButton).toHaveFocus();
 });
 
 test("hide menu by clicking on dialog", async () => {
-  await click(q.button("View recipe"));
-  await click(q.button("Share"));
-  expect(q.dialog()).toBeVisible();
-  expect(q.menu()).toBeVisible();
-  await click(q.dialog());
-  expect(q.dialog()).toBeVisible();
-  expect(q.menu.maybe()).not.toBeInTheDocument();
-  expect(q.dialog()).toHaveFocus();
+  const dialog = page.getByRole("dialog");
+
+  await page.getByRole("button", { name: "View recipe" }).click();
+  await page.getByRole("button", { name: "Share" }).click();
+  await expect.element(dialog).toBeVisible();
+  await expect.element(page.getByRole("menu")).toBeVisible();
+  await dialog.click();
+  await expect.element(dialog).toBeVisible();
+  await expect.element(page.getByRole("menu")).not.toBeInTheDocument();
+  await expect.element(dialog).toHaveFocus();
 });
 
 test("hide both menu and dialog by clicking outside dialog", async () => {
-  await click(q.button("View recipe"));
-  await click(q.button("Share"));
-  expect(q.dialog()).toBeVisible();
-  expect(q.menu()).toBeVisible();
-  await click(backdrop());
-  expect(q.dialog.maybe()).not.toBeInTheDocument();
-  expect(q.menu.maybe()).not.toBeInTheDocument();
-  expect(q.button("View recipe")).not.toHaveFocus();
+  const viewRecipeButton = page.getByRole("button", { name: "View recipe" });
+  const dialog = page.getByRole("dialog");
+
+  await viewRecipeButton.click();
+  await page.getByRole("button", { name: "Share" }).click();
+  await expect.element(dialog).toBeVisible();
+  await expect.element(page.getByRole("menu")).toBeVisible();
+  const dialogId = dialog.element().id;
+  await page
+    .getByCss(`[data-backdrop="${dialogId}"]`)
+    .click({ position: { x: 8, y: 8 } });
+  await expect.element(dialog).not.toBeInTheDocument();
+  await expect.element(page.getByRole("menu")).not.toBeInTheDocument();
+  await expect.element(viewRecipeButton).not.toHaveFocus();
 });
 
 test("move back to menu button with Shift+Tab", async () => {
-  await click(q.button("View recipe"));
-  await click(q.button("Share"));
-  expect(q.menu()).toBeVisible();
-  await press.ShiftTab();
-  expect(q.button("Share")).toHaveFocus();
+  const shareButton = page.getByRole("button", { name: "Share" });
+
+  await page.getByRole("button", { name: "View recipe" }).click();
+  await shareButton.click();
+  await expect.element(page.getByRole("menu")).toBeVisible();
+  await userEvent.tab({ shift: true });
+  await expect.element(shareButton).toHaveFocus();
 });

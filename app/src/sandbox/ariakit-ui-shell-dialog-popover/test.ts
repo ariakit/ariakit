@@ -1,6 +1,6 @@
-import { click, press, q } from "@ariakit/test";
 import { invariant } from "@ariakit/utils";
 import { expect, test } from "vitest";
+import { page, userEvent } from "vitest/browser";
 
 // Records the elements that join or leave the children of an element until the
 // returned function runs. A portal used to add a placeholder element in place
@@ -27,34 +27,44 @@ function recordChildChanges(element: Element) {
 }
 
 function getShell() {
-  const shell = q.main().parentElement;
+  const shell = page.getByRole("main").element().parentElement;
   invariant(shell, "The main area must be in the shell");
   return shell;
 }
 
 test("opens a modal dialog without adding elements to the shell", async () => {
   const stopRecording = recordChildChanges(getShell());
-  await click(q.button("Invite people"));
-  expect(q.dialog("Invite people")).toBeVisible();
+  await page.getByRole("button", { name: "Invite people" }).click();
+  await expect
+    .element(page.getByRole("dialog", { name: "Invite people" }))
+    .toBeVisible();
   expect(stopRecording()).toEqual([]);
 });
 
 test("opens a popover in a portal without adding elements to the shell", async () => {
   const stopRecording = recordChildChanges(getShell());
-  await click(q.button("Notifications"));
-  expect(q.dialog("Notifications")).toBeVisible();
+  await page.getByRole("button", { name: "Notifications" }).click();
+  await expect
+    .element(page.getByRole("dialog", { name: "Notifications" }))
+    .toBeVisible();
   expect(stopRecording()).toEqual([]);
 });
 
 test("opens a dialog from a plain button again without adding elements to the shell", async () => {
   // The first open finds no disclosure element, so it uses the placeholder. The
   // dialog then knows the button that opened it.
-  await click(q.button("Help"));
-  expect(q.dialog("Help")).toBeVisible();
-  await press.Escape();
-  expect(q.dialog.maybe("Help")).not.toBeInTheDocument();
+  await page.getByRole("button", { name: "Help" }).click();
+  await expect
+    .element(page.getByRole("dialog", { name: "Help" }))
+    .toBeVisible();
+  await userEvent.keyboard("{Escape}");
+  await expect
+    .element(page.getByRole("dialog", { name: "Help" }))
+    .not.toBeInTheDocument();
   const stopRecording = recordChildChanges(getShell());
-  await click(q.button("Help"));
-  expect(q.dialog("Help")).toBeVisible();
+  await page.getByRole("button", { name: "Help" }).click();
+  await expect
+    .element(page.getByRole("dialog", { name: "Help" }))
+    .toBeVisible();
   expect(stopRecording()).toEqual([]);
 });

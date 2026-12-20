@@ -24,12 +24,6 @@ import { useId } from "react";
 import type { ComponentProps, CSSProperties, ReactNode } from "react";
 import { dedent } from "#app/lib/string.ts";
 
-// The titles of the only examples that the isolated page of a sandbox renders.
-const isolatedExamples =
-  typeof location === "undefined"
-    ? []
-    : new URLSearchParams(location.search).getAll("example");
-
 export interface ExampleGridProps extends ComponentProps<"main"> {}
 
 /**
@@ -92,8 +86,13 @@ export function Example({
   children,
 }: ExampleProps) {
   const titleId = useId();
-  // An empty grid item holds the place of the example, so the grid keeps its
-  // columns and the examples on the page keep their widths.
+  // Vitest can mount different examples in the same page. Read the selection
+  // when the box mounts, so the first test does not set it for the whole file.
+  const search = typeof location === "undefined" ? "" : location.search;
+  const isolatedExamples = search
+    ? new URLSearchParams(search).getAll("example")
+    : [];
+  // An empty grid item keeps the columns and widths of the other boxes.
   if (isolatedExamples.length && !isolatedExamples.includes(title)) {
     return <div className={cx(wide && "col-span-full")} />;
   }

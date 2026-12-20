@@ -1,41 +1,53 @@
-import { click, press, q } from "@ariakit/test";
 import { expect, test } from "vitest";
+import { page, userEvent } from "vitest/browser";
 
 for (const trigger of ["click", "Enter", "Space"] as const) {
   test(`toggles a lazy popover with ${trigger}`, async () => {
-    const disclosure = q.button("Accept invite");
+    const dialog = page.getByRole("dialog", { name: "Team meeting" });
+
+    const disclosure = page.getByRole("button", { name: "Accept invite" });
     if (trigger === "click") {
-      await click(disclosure);
+      await disclosure.click();
     } else if (trigger === "Enter") {
-      await press.Enter(disclosure);
+      disclosure.element().focus();
+      await userEvent.keyboard("{Enter}");
     } else {
-      await press.Space(disclosure);
+      disclosure.element().focus();
+      await userEvent.keyboard(" ");
     }
-    expect(await q.dialog.wait("Team meeting")).toBeVisible();
-    await expect.poll(q.button.lazy("Accept")).toHaveFocus();
-    await press.ShiftTab();
+    await expect.element(dialog).toBeVisible();
+    await expect
+      .element(page.getByRole("button", { name: "Accept" }))
+      .toHaveFocus();
+    await userEvent.tab({ shift: true });
     if (trigger === "click") {
-      await click(disclosure);
+      await disclosure.click();
     } else if (trigger === "Space") {
-      await press.Space(disclosure);
+      disclosure.element().focus();
+      await userEvent.keyboard(" ");
     } else {
-      await press.Enter(disclosure);
+      disclosure.element().focus();
+      await userEvent.keyboard("{Enter}");
     }
-    expect(q.dialog.maybe("Team meeting")).not.toBeInTheDocument();
+    await expect.element(dialog).not.toBeInTheDocument();
   });
 }
 
 test("hides a lazy popover with Escape from disclosure", async () => {
-  await click(q.button("Accept invite"));
-  await press.ShiftTab();
-  await press.Escape();
-  expect(q.dialog.maybe("Team meeting")).not.toBeInTheDocument();
+  await page.getByRole("button", { name: "Accept invite" }).click();
+  await userEvent.tab({ shift: true });
+  await userEvent.keyboard("{Escape}");
+  await expect
+    .element(page.getByRole("dialog", { name: "Team meeting" }))
+    .not.toBeInTheDocument();
 });
 
 test("hides a lazy popover with Escape from content", async () => {
-  const disclosure = q.button("Accept invite");
-  await click(disclosure);
-  await press.Escape();
-  expect(q.dialog.maybe("Team meeting")).not.toBeInTheDocument();
-  expect(disclosure).toHaveFocus();
+  const disclosure = page.getByRole("button", { name: "Accept invite" });
+  await disclosure.click();
+  await userEvent.keyboard("{Escape}");
+  await expect
+    .element(page.getByRole("dialog", { name: "Team meeting" }))
+    .not.toBeInTheDocument();
+  await expect.element(disclosure).toHaveFocus();
 });
