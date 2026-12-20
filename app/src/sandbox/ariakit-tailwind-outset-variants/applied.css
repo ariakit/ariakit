@@ -9,3 +9,11 @@
 .outset-variants-outset {
   @apply ak-outset;
 }
+
+/* Important declarations win from an earlier layer, so this one wins over the
+   declarations of any utility class, important ones included. */
+@layer components {
+  .outset-variants-important-layer {
+    @apply ak-layer!;
+  }
+}

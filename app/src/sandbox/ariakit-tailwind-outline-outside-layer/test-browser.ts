@@ -33,22 +33,27 @@ withFramework(import.meta.dirname, async ({ test, query }) => {
   });
 
   // https://github.com/ariakit/ariakit/issues/8926
-  test("ak-outset on a child of an outermost layer reads the canvas", async ({
-    page,
-  }) => {
-    const frame = page.frameLocator("iframe[title='Page without layers']");
-    const tab = query(query(frame.locator("body")).region("Outermost tab"));
-    for (const [name, property] of [
-      ["bar", "background-color"],
-      ["note", "color"],
-    ] as const) {
-      const color = await readColor(tab.text(`Canvas ${name}`), property);
-      await test.expect
-        .poll(() => readColor(tab.text(`Outset ${name}`), property))
-        .toBe(color);
-    }
-    const bar = tab.text("Outset bar");
-    await test.expect(bar).toHaveCSS("border-bottom-width", "3px");
-    await test.expect(bar).toHaveCSS("padding-inline-start", "16px");
-  });
+  for (const { label, border, padding } of [
+    { label: "Outermost tab", border: "3px", padding: "16px" },
+    { label: "Outermost tab in a dark section", border: "2px", padding: "4px" },
+  ]) {
+    test(`ak-outset on a child of an outermost layer reads the canvas: ${label}`, async ({
+      page,
+    }) => {
+      const frame = page.frameLocator("iframe[title='Page without layers']");
+      const tab = query(query(frame.locator("body")).region(label));
+      for (const [name, property] of [
+        ["bar", "background-color"],
+        ["note", "color"],
+      ] as const) {
+        const color = await readColor(tab.text(`Canvas ${name}`), property);
+        await test.expect
+          .poll(() => readColor(tab.text(`Outset ${name}`), property))
+          .toBe(color);
+      }
+      const bar = tab.text("Outset bar");
+      await test.expect(bar).toHaveCSS("border-bottom-width", border);
+      await test.expect(bar).toHaveCSS("padding-inline-start", padding);
+    });
+  }
 });

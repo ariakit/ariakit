@@ -75,6 +75,11 @@ export interface Var extends TypeObject<Type["Var"]>, DashedIdentObject {
 interface CustomPropertyOptions {
   syntax: string;
   inherits: boolean;
+  /**
+   * The initial value of the property. Don't use an empty string. The CSS
+   * minifier of Next.js removes an empty `initial-value`, so the property has
+   * no initial value in production.
+   */
   initial?: PropertyValue;
   defaultValue?: VarDefaultValue;
 }
@@ -249,24 +254,12 @@ export interface WithContextParams {
 interface WithContextReadParams {
   inherit: typeof fn.var;
   parityVar: (property: VarProperty | DashedIdent) => VarProperty;
-}
-
-interface WithContextReplaceParams {
   /**
-   * Sets the value that the element provides on the parity of its parent.
-   */
-  provide: (property: VarProperty, value: Value) => Decl;
-  /**
-   * The parity var on the parity that the parent does not provide. It holds the
-   * value that the parent inherited from its own parent, which the parent keeps
-   * because it provides on the other one.
+   * The parity var on the parity that the parent does not provide. In a
+   * container query, it reads the value that the parent inherited from its own
+   * parent, which the parent keeps because it provides on the other one.
    */
   opposite: (property: VarProperty) => VarProperty;
-  /**
-   * Keeps the value that the element inherits on the parity that its parent
-   * does not provide, for the children of the element.
-   */
-  keep: (property: VarProperty) => Decl;
 }
 
 type GetContextChildren = (
@@ -275,34 +268,21 @@ type GetContextChildren = (
 type GetContextReadChildren = (
   params: WithContextReadParams,
 ) => Array<AtRuleChild | undefined>;
-type GetContextReplaceChildren = (
-  params: WithContextReplaceParams,
-) => Array<AtRuleChild | undefined>;
 
 interface Context {
   (getContextChildren: GetContextChildren): AtRuleChild[];
   read: (getContextChildren: GetContextReadChildren) => AtRuleChild[];
   readNested: (getContextChildren: GetContextReadChildren) => AtRuleChild[];
   /**
-   * Provides the context on the same parity as the parent, so the element takes
-   * the place of its parent for its own children. It applies only inside an
-   * element that provides the context.
-   *
-   * The element can also provide the context in the regular way, which sets the
-   * same properties. The declarations here are important, so they win against
-   * normal ones from any cascade layer. Put them in `baseOverride()` to win
-   * against important ones in `base()` too.
-   */
-  replaceParent: (
-    getContextChildren: GetContextReplaceChildren,
-  ) => AtRuleChild[];
-  /**
    * A style query for the value that the parent inherited from its own parent,
-   * on the parity that it does not provide.
+   * on the parity that it does not provide. A context with `reset` has a single
+   * parity, so it never matches there.
    */
   styleOpposite: (property: VarProperty, value: Value) => string;
   /**
-   * The parity var that the outermost providers inherit and don't provide.
+   * The parity var that the outermost providers don't provide. They have no
+   * provider to inherit it from. A context with `reset` has a single parity,
+   * which every provider provides, so it can't use this var.
    */
   outermost: (property: VarProperty) => VarProperty;
   /**
@@ -325,6 +305,10 @@ export function createContext(reset?: boolean): Context {
   const getNextParity = (parity: ContextParity): ContextParity => {
     if (parity === "even" && !reset) return "odd";
     return "even";
+  };
+
+  const getOppositeParity = (parity: ContextParity): ContextParity => {
+    return parity === "even" ? "odd" : "even";
   };
 
   const getParityVar = (
@@ -356,8 +340,7 @@ export function createContext(reset?: boolean): Context {
   ) => {
     const nextParity = getNextParity(parity);
     const contextChildren = getContextChildren({
-      opposite: (property) =>
-        getParityVar(property, parity === "even" ? "odd" : "even"),
+      opposite: (property) => getParityVar(property, getOppositeParity(parity)),
       provide: (property) => getParityVar(property, nextParity),
       inherit: (property, ...fallbacks) => {
         const inheritedVar = getParityVar(property, parity);
@@ -377,6 +360,7 @@ export function createContext(reset?: boolean): Context {
         return fn.var(inheritedVar, ...fallbacks);
       },
       parityVar: (property) => getParityVar(property, parity),
+      opposite: (property) => getParityVar(property, getOppositeParity(parity)),
     }).filter((child) => child != null);
   };
 
@@ -396,23 +380,13 @@ export function createContext(reset?: boolean): Context {
             getContextReadChildrenForParity(getContextChildren, parity),
           true,
         ),
-      replaceParent: (getContextChildren: GetContextReplaceChildren) =>
-        withParityContainers((parity = "even") => {
-          const opposite = (property: VarProperty) =>
-            getParityVar(property, getNextParity(parity));
-          const children = getContextChildren({
-            provide: (property, value) =>
-              set(getParityVar(property, parity), fn.important(value)),
-            opposite,
-            keep: (property) =>
-              set(opposite(property), fn.important("inherit")),
-          }).filter((child) => child != null);
-          return [set(id, fn.important("inherit")), ...children];
-        }, true),
       styleOpposite: (property: VarProperty, value: Value) =>
         (["even", "odd"] as const)
           .map((parity) => {
-            const oppositeVar = getParityVar(property, getNextParity(parity));
+            const oppositeVar = getParityVar(
+              property,
+              getOppositeParity(parity),
+            );
             return `(${fn.style(id, parity)} and ${fn.style(oppositeVar, value)})`;
           })
           .join(" or "),
@@ -545,21 +519,6 @@ const BASE_LAYER = "ak";
  */
 export function base(...children: (AtRuleChild | AtRuleChild[])[]): AtRule {
   return atRule(AtRuleName.Layer, BASE_LAYER, ...children.flat());
-}
-
-/**
- * Lets a utility replace declarations of `base()` on the same element, also
- * where the base styles are important. The layer is nested in the one of
- * `base()`, so its important declarations win there, whatever the order or the
- * specificity of the rules. Its normal declarations lose to the base styles.
- *
- * An important base style in an earlier layer still wins, such as the one of
- * `@apply ak-layer!` in `components`.
- */
-export function baseOverride(
-  ...children: (AtRuleChild | AtRuleChild[])[]
-): AtRule {
-  return atRule(AtRuleName.Layer, `${BASE_LAYER}.override`, ...children.flat());
 }
 
 function variant(

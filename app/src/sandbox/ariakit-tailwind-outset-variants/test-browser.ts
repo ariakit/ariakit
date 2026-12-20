@@ -140,20 +140,25 @@ withFramework(import.meta.dirname, async ({ test, query }) => {
   });
 
   // https://github.com/ariakit/ariakit/issues/8926
-  test("ak-outset in an ak-outset layer reads the surface around both", async ({
-    q,
-  }) => {
-    const frame = query(q.region("Outset bar in an outset frame"));
-    for (const [name, property] of [
-      ["bar", "background-color"],
-      ["note", "color"],
-    ] as const) {
-      const color = await readColor(frame.text(`Surface ${name}`), property);
-      await test.expect
-        .poll(() => readColor(frame.text(`Outset ${name}`), property))
-        .toBe(color);
-    }
-  });
+  for (const label of [
+    "Outset bar in an outset frame",
+    "Outset bar in an important outset frame",
+  ]) {
+    test(`ak-outset in an ak-outset layer reads the surface around both: ${label}`, async ({
+      q,
+    }) => {
+      const frame = query(q.region(label));
+      for (const [name, property] of [
+        ["bar", "background-color"],
+        ["note", "color"],
+      ] as const) {
+        const color = await readColor(frame.text(`Surface ${name}`), property);
+        await test.expect
+          .poll(() => readColor(frame.text(`Outset ${name}`), property))
+          .toBe(color);
+      }
+    });
+  }
 
   // https://github.com/ariakit/ariakit/issues/8926
   test("ak-outset reads the nearest layer where the parent isn't a layer", async ({
@@ -166,7 +171,7 @@ withFramework(import.meta.dirname, async ({ test, query }) => {
       .toBe(color);
   });
 
-  // ak-outset sets some of the properties that ak-layer sets, so it must win
+  // ak-outset changes the parent color that ak-layer reads, so it must work
   // wherever each one comes from.
   // https://github.com/ariakit/ariakit/issues/8926
   for (const label of [
@@ -174,6 +179,8 @@ withFramework(import.meta.dirname, async ({ test, query }) => {
     "Applied outset bar",
     "Important layer bar",
     "Responsive layer bar",
+    "Important layer bar with an applied outset",
+    "Important applied layer bar",
   ]) {
     test(`ak-outset reads the outer layer in the cascade: ${label}`, async ({
       q,
