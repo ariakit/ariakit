@@ -17,6 +17,7 @@ import {
   AuthSubmit,
   ConfirmEmailForm,
 } from "#app/components/auth-form.react.tsx";
+import { BotCheck } from "#app/components/bot-check.react.tsx";
 import type { Credentials } from "#app/lib/auth-client.react.ts";
 import {
   authClient,
@@ -65,6 +66,7 @@ export function SignUpForm() {
           description="At least 8 characters."
         />
         <AuthSubmit>Create account</AuthSubmit>
+        <BotCheck />
       </AuthForm>
       <p className="text-sm">
         Already have an account? <Link href="/sign-in/">Sign in</Link>

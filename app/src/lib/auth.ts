@@ -12,12 +12,14 @@ import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { APIError, createAuthMiddleware } from "better-auth/api";
 import { verifyPassword } from "better-auth/crypto";
+import { captcha } from "better-auth/plugins/captcha";
 import { emailOTP } from "better-auth/plugins/email-otp";
 import { haveIBeenPwned } from "better-auth/plugins/haveibeenpwned";
 import { DrizzleQueryError } from "drizzle-orm";
 import type { EmailContent } from "#app/components/auth-emails.react.tsx";
 import { createCodeEmail } from "#app/components/auth-emails.react.tsx";
 import * as authSchema from "./auth-schema.ts";
+import { botCheckedPaths } from "./bot-check.ts";
 
 const MINUTE = 60;
 const DAY = 24 * 60 * MINUTE;
@@ -32,6 +34,10 @@ export interface CreateAuthParams {
    */
   baseURL: string;
   secret: string;
+  /**
+   * The secret key of the bot check, Cloudflare Turnstile.
+   */
+  turnstileSecretKey: string;
   database: Parameters<typeof drizzleAdapter>[0];
   sendEmail: (message: EmailMessage) => Promise<void>;
   /**
@@ -94,6 +100,7 @@ const sameAnswers: BetterAuthPlugin = {
 export function createAuth({
   baseURL,
   secret,
+  turnstileSecretKey,
   database,
   sendEmail,
   waitUntil,
@@ -188,6 +195,11 @@ export function createAuth({
       backgroundTasks: { handler: waitUntil },
     },
     plugins: [
+      captcha({
+        provider: "cloudflare-turnstile",
+        secretKey: turnstileSecretKey,
+        endpoints: botCheckedPaths,
+      }),
       emailOTP({
         expiresIn: 10 * MINUTE,
         allowedAttempts: 3,

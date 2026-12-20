@@ -18,6 +18,7 @@ import {
   AuthSubmit,
   SentEmailActions,
 } from "#app/components/auth-form.react.tsx";
+import { BotCheck } from "#app/components/bot-check.react.tsx";
 import {
   getAuthErrorText,
   isPasswordError,
@@ -49,6 +50,7 @@ export function ResetPasswordForm() {
       <AuthForm store={form}>
         <AuthEmailField name={form.names.email} />
         <AuthSubmit>Send the code</AuthSubmit>
+        <BotCheck />
       </AuthForm>
       <p className="text-sm">
         <Link href="/sign-in/">Back to sign in</Link>
@@ -98,6 +100,7 @@ function NewPasswordForm({ email, onBack }: NewPasswordFormProps) {
           description="At least 8 characters."
         />
         <AuthSubmit>Change password</AuthSubmit>
+        <BotCheck />
       </AuthForm>
       <SentEmailActions email={email} onBack={onBack} />
     </div>

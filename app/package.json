@@ -8,7 +8,7 @@
     "#app/*": "./src/*"
   },
   "scripts": {
-    "dev": "pnpm run db-migrate-local && astro dev",
+    "dev": "pnpm run db-migrate-local && cross-env TURNSTILE_SECRET_KEY=1x0000000000000000000000000000000AA astro dev",
     "listen-stripe": "stripe listen --forward-to http://localhost:4321/api/stripe-webhook",
     "dev-stripe": "pnpm run '/^(dev|listen-.*)$/'",
     "worker-types": "cf workers types",
@@ -20,7 +20,7 @@
     "sync": "cross-env APP_VITE_CACHE_DIR=node_modules/.vite-sync astro sync",
     "check": "cross-env APP_VITE_CACHE_DIR=node_modules/.vite-check astro check --tsconfig tsconfig.astro.json",
     "build": "astro build",
-    "preview": "pnpm run db-migrate-local && cross-env ASTRO_PREVIEW_BACKGROUND=0 BETTER_AUTH_SECRET=local-preview-servers-only-not-a-secret astro preview",
+    "preview": "pnpm run db-migrate-local && cross-env ASTRO_PREVIEW_BACKGROUND=0 BETTER_AUTH_SECRET=local-preview-servers-only-not-a-secret TURNSTILE_SECRET_KEY=1x0000000000000000000000000000000AA astro preview",
     "preview-stripe": "pnpm run '/^(preview|listen-.*)$/'",
     "test": "playwright test",
     "test-chrome": "pnpm run test --project=chrome",

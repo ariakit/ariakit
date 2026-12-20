@@ -25,6 +25,7 @@ import {
 import { Eye, EyeOff } from "lucide-react";
 import type { ReactNode } from "react";
 import { useEffect, useState } from "react";
+import { BotCheck } from "#app/components/bot-check.react.tsx";
 import type { Credentials } from "#app/lib/auth-client.react.ts";
 import {
   getAuthErrorText,
@@ -257,6 +258,7 @@ export function ConfirmEmailForm({
       <AuthForm store={form}>
         <AuthCodeField name={form.names.code} />
         <AuthSubmit>Continue</AuthSubmit>
+        <BotCheck />
       </AuthForm>
       <SentEmailActions email={email} onBack={onBack} />
     </div>

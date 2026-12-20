@@ -15,6 +15,7 @@ import {
   AuthForm,
   AuthSubmit,
 } from "#app/components/auth-form.react.tsx";
+import { BotCheck } from "#app/components/bot-check.react.tsx";
 import {
   authClient,
   getAuthErrorText,
@@ -50,6 +51,7 @@ export function SignInForm() {
           autoComplete="current-password"
         />
         <AuthSubmit>Sign in</AuthSubmit>
+        <BotCheck />
       </AuthForm>
       <div className="grid gap-2 text-sm">
         <p>

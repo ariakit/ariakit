@@ -9,15 +9,35 @@
  */
 import { emailOTPClient } from "better-auth/client/plugins";
 import { createAuthClient } from "better-auth/react";
+import { getBotCheckToken } from "#app/components/bot-check.react.tsx";
+import { BOT_CHECK_HEADER, botCheckedPaths } from "#app/lib/bot-check.ts";
+
+const BOT_CHECK_FAILED = "VERIFICATION_FAILED";
+
+/**
+ * Sends a request of the client, with a token of the bot check when the server
+ * asks for one. Every problem becomes an answer, since the client would throw
+ * an error of `fetch`.
+ */
+async function fetchAuth(input: RequestInfo | URL, init?: RequestInit) {
+  const request = new Request(input, init);
+  if (botCheckedPaths.some((path) => request.url.endsWith(path))) {
+    try {
+      request.headers.set(BOT_CHECK_HEADER, await getBotCheckToken());
+    } catch {
+      return Response.json({ code: BOT_CHECK_FAILED }, { status: 403 });
+    }
+  }
+  try {
+    return await fetch(request);
+  } catch {
+    return Response.json({}, { status: 503 });
+  }
+}
 
 export const authClient = createAuthClient({
   plugins: [emailOTPClient()],
-  fetchOptions: {
-    // Without a connection, the client would throw. This makes it return an
-    // error, as for each other problem.
-    customFetchImpl: (input, init) =>
-      fetch(input, init).catch(() => Response.json({}, { status: 503 })),
-  },
+  fetchOptions: { customFetchImpl: fetchAuth },
 });
 
 export interface AuthError {
@@ -41,6 +61,10 @@ const errorTexts = new Map([
   [
     "INVALID_OTP",
     "This code is not correct or does not work anymore. Check it, or send another email.",
+  ],
+  [
+    BOT_CHECK_FAILED,
+    "We could not check that you are not a bot. Try again. If that does not help, turn off content blockers for this page and reload it.",
   ],
 ]);
 

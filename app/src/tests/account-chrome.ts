@@ -40,7 +40,14 @@ async function readCode(email: string) {
 async function createVisitor(page: Page) {
   const id = crypto.randomUUID();
   const [a, b] = crypto.getRandomValues(new Uint8Array(2));
-  await page.setExtraHTTPHeaders({ "cf-connecting-ip": `198.18.${a}.${b}` });
+  // Only for this server, because Cloudflare refuses its own header on the
+  // requests of the bot check.
+  await page.route("**/api/auth/**", (route) => {
+    const visitor = { "cf-connecting-ip": `198.18.${a}.${b}` };
+    return route.continue({
+      headers: { ...route.request().headers(), ...visitor },
+    });
+  });
   return `${id}@example.com`;
 }
 

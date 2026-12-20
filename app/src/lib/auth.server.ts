@@ -20,6 +20,7 @@ export function getAuth(request: Request) {
   return createAuth({
     baseURL: new URL(request.url).origin,
     secret: env.BETTER_AUTH_SECRET,
+    turnstileSecretKey: env.TURNSTILE_SECRET_KEY,
     database: drizzle(env.DB),
     sendEmail,
     waitUntil,
