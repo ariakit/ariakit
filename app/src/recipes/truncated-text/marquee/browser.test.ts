@@ -55,6 +55,10 @@ interface FadeFrame {
   size: number;
   start: number;
   end: number;
+  /** When the text was measured, in milliseconds. */
+  measuredAt: number;
+  /** How long after the time of the frame the text was measured. */
+  lag: number;
 }
 
 /**
@@ -65,18 +69,23 @@ function recordFades(text: Locator) {
   const element = text.element();
   const frames: FadeFrame[] = [];
   let frame: number;
-  const record = () => {
+  const record = (time: number) => {
     const line = element.parentElement;
     if (!line) return;
     if (!element.isConnected) return;
-    const style = getComputedStyle(line);
+    // Measure the text and note the time at once, because WebKit places it at
+    // the time of the read. The fades keep the time of the frame.
     const lineRect = line.getBoundingClientRect();
     const textRect = element.getBoundingClientRect();
+    const measuredAt = performance.now();
+    const style = getComputedStyle(line);
     frames.push({
       mask: style.maskImage,
       size: Number.parseFloat(style.fontSize) * 2,
       start: lineRect.left - textRect.left,
       end: textRect.right - lineRect.right,
+      measuredAt,
+      lag: Math.max(0, measuredAt - time),
     });
     frame = requestAnimationFrame(record);
   };
@@ -88,23 +97,48 @@ function recordFades(text: Locator) {
 }
 
 /**
+ * The widths that a fade can have for the part of the text that one end of the
+ * line hides on `frame`. WebKit measures the moving text at the time of the
+ * read, but sets the fades at the time of the frame, which can be milliseconds
+ * earlier. Then the text was on its way from where `previous` measured it.
+ */
+function getFadeWidths(
+  frame: FadeFrame,
+  previous: FadeFrame | undefined,
+  side: "start" | "end",
+) {
+  const measured = frame[side];
+  let atFrame = measured;
+  const interval = previous ? frame.measuredAt - previous.measuredAt : 0;
+  if (previous && interval > 0) {
+    const share = Math.min(1, frame.lag / interval);
+    atFrame = measured + (previous[side] - measured) * share;
+  }
+  const getWidth = (hidden: number) =>
+    Math.min(frame.size, Math.max(0, hidden));
+  const min = getWidth(Math.min(measured, atFrame));
+  const max = getWidth(Math.max(measured, atFrame));
+  return { min, max };
+}
+
+/**
  * Whether each fade is as wide as the part of the text that its end of the line
  * hides, up to its full width.
  */
-function fadesHiddenParts({ mask, size, start, end }: FadeFrame) {
-  const stops = mask.match(
+function fadesHiddenParts(frame: FadeFrame, previous?: FadeFrame) {
+  const stops = frame.mask.match(
     /rgb\(0, 0, 0\) ([-\d.e]+)px, rgb\(0, 0, 0\) (?:100%|calc\(100% ([-+]) ([-\d.e]+)px\))/,
   );
   if (!stops) return false;
-  const isWidth = (fade: number, hidden: number) => {
-    const width = Math.min(size, Math.max(0, hidden));
+  const isWidth = (fade: number, side: "start" | "end") => {
+    const { min, max } = getFadeWidths(frame, previous, side);
     // The marquee moves the text by a distance in whole pixels.
-    return Math.abs(fade - width) < 1.5;
+    return fade > min - 1.5 && fade < max + 1.5;
   };
   const [, startFade, endSign, endFade = 0] = stops;
   // A browser can write a width close to 0 with the other sign.
   const endWidth = Number(endFade) * (endSign === "+" ? -1 : 1);
-  return isWidth(Number(startFade), start) && isWidth(endWidth, end);
+  return isWidth(Number(startFade), "start") && isWidth(endWidth, "end");
 }
 
 /** Whether the text at `index` shows its end on every frame from `time`. */
@@ -189,9 +223,10 @@ test("fades only as much as the title and the artist hide on each frame, also wh
       ({ size, start, end }) => start > size * 2 && end > size * 2,
     ),
   ).toBe(true);
-  const isWrong = (frame: FadeFrame) => !fadesHiddenParts(frame);
-  expect(titleFrames.filter(isWrong)).toEqual([]);
-  expect(artistFrames.filter(isWrong)).toEqual([]);
+  const getWrongFrames = (frames: FadeFrame[]) =>
+    frames.filter((frame, i) => !fadesHiddenParts(frame, frames[i - 1]));
+  expect(getWrongFrames(titleFrames)).toEqual([]);
+  expect(getWrongFrames(artistFrames)).toEqual([]);
 });
 
 test(
