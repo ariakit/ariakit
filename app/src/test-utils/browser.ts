@@ -1,5 +1,16 @@
 import { expect, onTestFinished } from "vitest";
+import { userEvent } from "vitest/browser";
 import type { Locator } from "vitest/browser";
+
+export function undo() {
+  return userEvent.keyboard("{ControlOrMeta>}z{/ControlOrMeta}");
+}
+
+export function redo() {
+  return userEvent.keyboard(
+    "{ControlOrMeta>}{Shift>}z{/Shift}{/ControlOrMeta}",
+  );
+}
 
 /** Mount just these example boxes in an Ariakit UI sandbox. */
 export function examples(...titles: string[]) {

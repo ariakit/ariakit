@@ -1,15 +1,6 @@
 import { expect, test } from "vitest";
 import { page, userEvent } from "vitest/browser";
-
-const modifier = navigator.platform.startsWith("Mac") ? "Meta" : "Control";
-
-function undo() {
-  return userEvent.keyboard(`{${modifier}>}z{/${modifier}}`);
-}
-
-function redo() {
-  return userEvent.keyboard(`{${modifier}>}{Shift>}z{/Shift}{/${modifier}}`);
-}
+import { redo, undo } from "#app/test-utils/browser.ts";
 
 function options() {
   return page
@@ -244,6 +235,63 @@ test("undo/redo removing tags", async () => {
     .element(page.getByRole("textbox", { name: "Tags" }))
     .toHaveFocus();
 });
+
+// https://github.com/ariakit/ariakit/issues/8904
+test("undoes a typed duplicate without removing the previous tag", async () => {
+  const input = page.getByRole("textbox", { name: "Tags" });
+  await userEvent.tab();
+  await userEvent.keyboard("abc React ");
+  const expected = ["JavaScript", "React", "abc"];
+  await expect.poll(options).toEqual(expected);
+  await expect.element(input).toHaveValue("");
+  await undo();
+  await expect.element(input).toHaveValue("React");
+  await expect.poll(options).toEqual(expected);
+  await redo();
+  await expect.element(input).toHaveValue("");
+  await expect.poll(options).toEqual(expected);
+});
+
+// https://github.com/ariakit/ariakit/issues/8904
+test.each([
+  ["insertText", "", "React", ""],
+  ["insertText", "", "Vue", ""],
+  ["insertText", "", "Vue", "neo"],
+  ["plain", "", "Vue", ""],
+  ["plain", "Vue", "Vue", ""],
+  ["plain", "", "Vue", "neo"],
+] as const)(
+  'undoes %s input changing "%s" to "%s %s"',
+  async (event, draft, tag, tail) => {
+    const input = page.getByRole("textbox", { name: "Tags" });
+    const initial = ["JavaScript", "React"];
+    const expected = tag === "React" ? initial : [...initial, tag];
+    const value = `${tag} ${tail}`;
+    await input.click();
+    if (draft) {
+      await userEvent.keyboard(draft);
+    }
+    if (event === "plain") {
+      const element = input.element() as HTMLInputElement;
+      element.setRangeText(value, 0, element.value.length, "end");
+      element.dispatchEvent(new Event("input", { bubbles: true }));
+    } else {
+      await input.fill(value);
+    }
+    await expect.poll(options).toEqual(expected);
+    await expect.element(input).toHaveValue(tail);
+    await undo();
+    await expect.poll(options).toEqual(initial);
+    await expect.element(input).toHaveValue(draft || value);
+    await undo();
+    await expect.element(input).toHaveValue("");
+    await redo();
+    await expect.element(input).toHaveValue(draft || value);
+    await redo();
+    await expect.poll(options).toEqual(expected);
+    await expect.element(input).toHaveValue(tail);
+  },
+);
 
 test("undo/redo typing", async () => {
   await userEvent.tab();

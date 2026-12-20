@@ -1,5 +1,6 @@
 import { expect, test } from "vitest";
 import { page, userEvent } from "vitest/browser";
+import { redo, undo } from "#app/test-utils/browser.ts";
 import { testClipboard } from "#app/test-utils/browser/clipboard.ts";
 
 function tags() {
@@ -39,18 +40,27 @@ testClipboard(
   },
 );
 
-testClipboard("paste tags with space", async ({ clipboard }) => {
-  await clipboard.writeText("abc def ghi");
-  await userEvent.tab();
-  await userEvent.paste();
-  await expect
-    .element(page.getByRole("textbox", { name: "Tags" }))
-    .toHaveValue("");
-  await expect
-    .element(page.getByRole("textbox", { name: "Tags" }))
-    .toHaveFocus();
-  await expect.poll(tags).toEqual(["JavaScript", "React", "abc", "def", "ghi"]);
-});
+// https://github.com/ariakit/ariakit/issues/8904
+testClipboard(
+  "pastes space-separated tags as one undoable edit",
+  async ({ clipboard }) => {
+    await clipboard.writeText("abc def ghi");
+    await userEvent.tab();
+    await userEvent.paste();
+    await expect
+      .element(page.getByRole("textbox", { name: "Tags" }))
+      .toHaveValue("");
+    await expect
+      .element(page.getByRole("textbox", { name: "Tags" }))
+      .toHaveFocus();
+    const pasted = ["JavaScript", "React", "abc", "def", "ghi"];
+    await expect.poll(tags).toEqual(pasted);
+    await undo();
+    await expect.poll(tags).toEqual(["JavaScript", "React"]);
+    await redo();
+    await expect.poll(tags).toEqual(pasted);
+  },
+);
 
 testClipboard("paste tags with comma and space", async ({ clipboard }) => {
   await clipboard.writeText("abc def, ghi");
