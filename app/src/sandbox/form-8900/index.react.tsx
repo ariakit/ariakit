@@ -13,6 +13,7 @@ export default function Example() {
   const form = ak.useFormStore({ defaultValues: { email: "invalid" } });
   const submitSucceed = ak.useStoreState(form, "submitSucceed");
   const submitFailed = ak.useStoreState(form, "submitFailed");
+  const submitting = ak.useStoreState(form, "submitting");
   const inputRef = useRef<HTMLInputElement>(null);
   const checkCountRef = useRef(0);
   const [sentEmail, setSentEmail] = useState("none");
@@ -43,6 +44,8 @@ export default function Example() {
       className="grid gap-4"
       // Keeps the submission counts visible.
       resetOnSubmit={false}
+      // TODO: Remove after https://github.com/ariakit/ariakit/issues/8900
+      validateOnBlur={!submitting}
       onSubmit={dismissKeyboard}
     >
       <div {...inputField.jsx()}>
