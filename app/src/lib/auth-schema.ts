@@ -10,8 +10,19 @@
 // Better Auth's command-line tool wrote this file (`auth generate` 1.7.31, with
 // passwords, email codes, GitHub, Google, and limits in the database). Do not
 // edit it by hand, because the next run replaces it.
+//
+// The unique index comes from a plugin with this schema:
+// { account: { fields: {}, indexes: [
+//   { fields: ["providerId", "accountId"], unique: true },
+// ] } }
 import { relations, sql } from "drizzle-orm";
-import { sqliteTable, text, integer, index } from "drizzle-orm/sqlite-core";
+import {
+  sqliteTable,
+  text,
+  integer,
+  index,
+  uniqueIndex,
+} from "drizzle-orm/sqlite-core";
 
 export const user = sqliteTable("user", {
   id: text("id").primaryKey(),
@@ -78,7 +89,13 @@ export const account = sqliteTable(
       .$onUpdate(() => /* @__PURE__ */ new Date())
       .notNull(),
   },
-  (table) => [index("account_userId_idx").on(table.userId)],
+  (table) => [
+    uniqueIndex("account_providerId_accountId_uidx").on(
+      table.providerId,
+      table.accountId,
+    ),
+    index("account_userId_idx").on(table.userId),
+  ],
 );
 
 export const verification = sqliteTable(

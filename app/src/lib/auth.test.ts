@@ -452,6 +452,28 @@ test("GitHub opens the account with the same confirmed address", async () => {
   ).toEqual([]);
 });
 
+test("two first sign-ins with GitHub link the account once", async () => {
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  const client = createClient();
+  await client.signUp(password);
+  await client.askForCode();
+  await client.savePassword(password);
+
+  const others: Response[] = [];
+  client.runBefore('insert into "account"', async () => {
+    others.push(await client.signInWithGitHub());
+  });
+  const refused = await client.signInWithGitHub();
+  const location = refused.headers.get("location");
+  expect(location).toBe("/sign-in/?error=unable_to_link_account");
+  // With two links, the library refuses each later sign-in.
+  others.push(await client.signInWithGitHub());
+  expect(others).toHaveLength(2);
+  for (const other of others) {
+    expect(await client.getUser(other)).toMatchObject({ email });
+  }
+});
+
 test("GitHub opens nothing with an address that nobody confirmed", async () => {
   vi.spyOn(console, "error").mockImplementation(() => {});
   const client = createClient();
