@@ -394,6 +394,56 @@ test.each(["new", "repeated", "delayed", "cached", "direct", "updater"])(
   },
 );
 
+// https://github.com/ariakit/ariakit/pull/8914#discussion_r4990594370
+test.each(["valid", "rejected", "cleared"])(
+  "a later validator rejects an edit while the original email is %s",
+  async (original) => {
+    const store = createFormStore({
+      defaultValues: { email: "ada@example.com" },
+    });
+    const first = Promise.withResolvers<void>();
+    const checked = Promise.withResolvers<void>();
+    const blur = Promise.withResolvers<void>();
+    const sent: string[] = [];
+    let checks = 0;
+    store.onValidate(() => {
+      if (++checks > 1) {
+        return blur.promise;
+      }
+      if (original !== "valid") {
+        store.setError("email", "Unavailable");
+      }
+      if (original === "cleared") {
+        store.setErrors({});
+      }
+      return first.promise;
+    });
+    store.onValidate(({ values }) => {
+      if (!values.email.includes("@")) {
+        store.setError("email", "Missing @");
+      }
+      checked.resolve();
+    });
+    store.onSubmit(({ values }) => {
+      sent.push(values.email);
+    });
+
+    const submission = store.submit();
+    store.setValue("email", "invalid");
+    first.resolve();
+    await checked.promise;
+    expect(store.getError("email")).toBe("Missing @");
+    store.setValue("email", "ada@example.com");
+    const retry = store.validate();
+    const result = await submission;
+    blur.resolve();
+    expect(await retry).toBe(true);
+    const accepted = original !== "rejected";
+    expect(sent).toEqual(accepted ? ["ada@example.com"] : []);
+    expect(result).toBe(accepted);
+  },
+);
+
 // https://github.com/ariakit/ariakit/pull/8914#discussion_r4989699806
 test.each(["manually", "in a listener", "in a parent listener"])(
   "a temporary edit doesn't invalidate a submission when restored %s",

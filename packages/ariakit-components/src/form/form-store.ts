@@ -459,13 +459,21 @@ export function createFormStore(props: FormStoreProps = {}): FormStore {
     let rejectedEdit = false;
     const onErrors: ErrorListener = (report) => {
       if (rejected) return;
-      if (pending.validations > 1 && previous) {
-        const matches = previous.source
-          ? previous.source === id || sameValues(previous.values, values)
-          : hasMatchingErrors(previous.errors, previous.values, values);
+      const overlapping = pending.validations > 1;
+      if (previous && (overlapping || report)) {
+        // Another validation can reject a different set of values. Our own
+        // later callbacks can also run after the user edits a field.
+        const matches =
+          previous.source && previous.source !== id
+            ? sameValues(previous.values, values)
+            : hasMatchingErrors(previous.errors, previous.values, values);
+        // Before blur starts, a later validator can replace a rejection of the
+        // original value with one for an edit. Keep the original until the
+        // errors are cleared.
+        if (!overlapping && matches) return;
         if (matches) {
           rejected = true;
-        } else {
+        } else if (overlapping) {
           rejectedEdit = true;
         }
       }
