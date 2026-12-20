@@ -194,6 +194,17 @@ export default defineConfig({
         extends: true as const,
         plugins: [...frameworkPlugins(framework), tailwindcss()],
         publicDir: "app/public",
+        resolve: {
+          alias: {
+            // The Tailwind plugin resolves packages in CSS from the root, which
+            // doesn't have this one. In a worktree inside the main checkout,
+            // the lookup would go on to the node_modules of that checkout.
+            "@ariakit/tailwind": join(
+              rootDir,
+              "packages/ariakit-tailwind/src/output.css",
+            ),
+          },
+        },
         // In test mode, Ariakit treats every mousemove as pointer movement.
         // https://github.com/ariakit/ariakit/pull/8923#discussion_r4990363225
         define: { "process.env.NODE_ENV": JSON.stringify("development") },
