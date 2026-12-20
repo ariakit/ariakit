@@ -35,12 +35,14 @@ function isField(element: HTMLElement, items: FormStoreState["items"]) {
 }
 
 function focusFirstInvalidField(items: FormStoreState["items"]) {
-  const sortedItems = sortBasedOnDOMPosition(items, (item) => item.element);
-  const field = sortedItems.find(
+  // Filter before sorting. An item without an element has no position in the
+  // document, so it could leave the items around it out of order.
+  const invalidFields = items.filter(
     (item) =>
       item.type === "field" &&
       item.element?.getAttribute("aria-invalid") === "true",
   );
+  const [field] = sortBasedOnDOMPosition(invalidFields, (item) => item.element);
   const element = field?.element;
   if (!element) return false;
   element.focus();

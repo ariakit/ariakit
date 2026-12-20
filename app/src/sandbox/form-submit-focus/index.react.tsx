@@ -229,12 +229,76 @@ function ColorForm() {
   );
 }
 
+// Registers the fields in a different order than the document. The phone never
+// mounts, so it has no position in the document.
+function CompanyForm() {
+  const form = ak.useFormStore({
+    defaultValues: { city: "", phone: "", company: "" },
+    defaultItems: [
+      { id: "city", type: "field", name: "city" },
+      { id: "phone", type: "field", name: "phone" },
+      { id: "company", type: "field", name: "company" },
+    ],
+  });
+  const failedCount = ak.useStoreState(form, "submitFailed");
+  const [showFields, setShowFields] = useState(false);
+
+  ak.useFormValidate(form, () => {
+    for (const name of [
+      form.names.city,
+      form.names.phone,
+      form.names.company,
+    ]) {
+      if (form.getValue(name)) continue;
+      form.setError(name, "Fill in this field");
+    }
+  });
+
+  return (
+    <ak.Form
+      store={form}
+      aria-label="Company profile"
+      className="grid max-w-80 justify-items-start gap-4"
+    >
+      {showFields && (
+        <>
+          <div className="grid gap-1">
+            <ak.FormLabel name={form.names.company}>Company</ak.FormLabel>
+            <ak.FormInput
+              id="company"
+              name={form.names.company}
+              {...input.jsx()}
+            />
+          </div>
+          <div className="grid gap-1">
+            <ak.FormLabel name={form.names.city}>City</ak.FormLabel>
+            <ak.FormInput id="city" name={form.names.city} {...input.jsx()} />
+          </div>
+        </>
+      )}
+      <div className="flex flex-wrap gap-2">
+        <ak.Button
+          {...button.jsx({ $kind: "bevel" })}
+          onClick={() => setShowFields(true)}
+        >
+          Edit company
+        </ak.Button>
+        <ak.FormSubmit {...button.jsx({ $kind: "bevel" })}>
+          Save company
+        </ak.FormSubmit>
+      </div>
+      <p>Failed company changes: {failedCount}</p>
+    </ak.Form>
+  );
+}
+
 export default function Example() {
   return (
     <div className="grid gap-12">
       <SignUpForm />
       <UsernameForm />
       <ColorForm />
+      <CompanyForm />
     </div>
   );
 }

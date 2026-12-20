@@ -207,6 +207,27 @@ test("the first invalid field takes focus when a second submission fails", async
   await expect.element(textbox("Email")).toHaveFocus();
 });
 
+test("the first invalid field in the document takes focus when an unmounted field is registered", async () => {
+  await button("Edit company").click();
+  await button("Save company").click();
+  await expect
+    .element(page.getByText("Failed company changes: 1"))
+    .toBeVisible();
+  await expect.element(textbox("City")).toHaveAttribute("aria-invalid", "true");
+  await expect.element(textbox("Company")).toHaveFocus();
+});
+
+test("the first late field in the document takes focus when an unmounted field is registered", async () => {
+  await button("Save company").click();
+  await expect
+    .element(page.getByText("Failed company changes: 1"))
+    .toBeVisible();
+
+  await button("Edit company").click();
+  await expect.element(textbox("City")).toHaveAttribute("aria-invalid", "true");
+  await expect.element(textbox("Company")).toHaveFocus();
+});
+
 test("the rejected field takes focus when an overlapping submission failed before", async () => {
   // The first submission passes the check and waits for the save.
   await button("Save username").click();
