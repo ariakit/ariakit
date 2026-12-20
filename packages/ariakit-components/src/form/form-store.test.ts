@@ -269,6 +269,454 @@ test.each(["submit", "blur"])(
   },
 );
 
+// https://github.com/ariakit/ariakit/pull/8914#discussion_r4989699805
+test.each(["before blur", "after blur", "in a controlled form"])(
+  "keeps a rejection when unrelated values change %s",
+  async (change) => {
+    const store = createFormStore({
+      defaultValues: { email: "invalid", name: "", tags: [] },
+    });
+    const first = Promise.withResolvers<void>();
+    const second = Promise.withResolvers<void>();
+    const sent: string[] = [];
+    let checks = 0;
+    store.onValidate(async () => {
+      if (++checks === 1) {
+        await first.promise;
+        store.setErrors({ email: "Missing @" });
+      } else {
+        await second.promise;
+        store.setErrors({});
+      }
+    });
+    store.onSubmit(({ values }) => {
+      sent.push(values.email);
+    });
+
+    const submission = store.submit();
+    if (change === "before blur") {
+      store.setValue("name", "Ada");
+    }
+    const blur = store.validate();
+    if (change === "after blur") {
+      store.setValue("name", "Ada");
+    } else if (change === "in a controlled form") {
+      // A controlled form can recreate unrelated selections between replies.
+      store.setValue("tags", []);
+    }
+    first.resolve();
+    await Promise.resolve();
+    expect(store.getError("email")).toBe("Missing @");
+    if (change === "in a controlled form") {
+      store.setValue("tags", []);
+    } else {
+      store.setValue("name", "");
+    }
+    second.resolve();
+    const result = await submission;
+    await blur;
+    expect(sent).toEqual([]);
+    expect(result).toBe(false);
+    expect(store.getState()).toMatchObject({
+      submitFailed: 1,
+      submitSucceed: 0,
+    });
+  },
+);
+
+test.each(["new", "repeated", "delayed", "cached", "direct", "updater"])(
+  "a second validator can reject the submission (%s)",
+  async (kind) => {
+    const store = createFormStore({
+      defaultValues: { email: "invalid", name: "" },
+    });
+    const first = Promise.withResolvers<void>();
+    const later = Promise.withResolvers<void>();
+    const checked = Promise.withResolvers<void>();
+    const sent: string[] = [];
+    const errors = { email: "Missing @" };
+    let checkingSubmit = false;
+    let checks = 0;
+    store.onValidate(() => {
+      if (++checks === 1) {
+        return first.promise;
+      }
+      if (kind !== "new" && checks === 2) return;
+      return later.promise;
+    });
+    store.onValidate(async ({ values }) => {
+      if (kind === "delayed" && checkingSubmit) {
+        await Promise.resolve();
+      }
+      if (values.email.includes("@")) return;
+      if (kind === "cached") {
+        store.setErrors(errors);
+      } else if (kind === "direct") {
+        store.setState("errors", errors);
+      } else if (kind === "updater") {
+        store.setState("errors", () => errors);
+      } else {
+        store.setError("email", errors.email);
+      }
+      if (checkingSubmit) {
+        checked.resolve();
+      }
+    });
+    store.onSubmit(({ values }) => {
+      sent.push(values.email);
+    });
+
+    const submission = store.submit();
+    store.setValue("name", "Ada");
+    if (kind !== "new") {
+      expect(await store.validate()).toBe(false);
+    }
+    const previous = store.getState().errors;
+    checkingSubmit = true;
+    first.resolve();
+    await checked.promise;
+    expect(store.getError("email")).toBe("Missing @");
+    if (kind !== "new") {
+      expect(store.getState().errors).toBe(previous);
+    }
+    store.setValue("name", "");
+    const blur = store.validate();
+    const result = await submission;
+    later.resolve();
+    await blur;
+
+    expect(sent).toEqual([]);
+    expect(result).toBe(false);
+    expect(store.getState()).toMatchObject({
+      submitFailed: 1,
+      submitSucceed: 0,
+    });
+  },
+);
+
+// https://github.com/ariakit/ariakit/pull/8914#discussion_r4989699806
+test.each(["manually", "in a listener", "in a parent listener"])(
+  "a temporary edit doesn't invalidate a submission when restored %s",
+  async (restore) => {
+    const parent = createFormStore({
+      defaultValues: { email: "ada@example.com" },
+    });
+    const store =
+      restore === "in a parent listener"
+        ? createFormStore({ store: parent })
+        : parent;
+    const cleanup = init(store);
+    let restored: Promise<boolean> | undefined;
+    const restoreEmail = () => {
+      store.setValue("email", "ada@example.com");
+      restored = store.validate();
+    };
+    const unsubscribe = subscribe(parent, ["errors"], ({ errors }) => {
+      if (restore !== "manually" && errors.email) {
+        restoreEmail();
+      }
+    });
+    const pending = Promise.withResolvers<void>();
+    const sent: string[] = [];
+    let checks = 0;
+    store.onValidate(async ({ values }) => {
+      if (++checks === 1) {
+        await pending.promise;
+      }
+      if (!values.email.includes("@")) {
+        store.setError("email", "Missing @");
+      }
+    });
+    store.onSubmit(({ values }) => {
+      sent.push(values.email);
+    });
+
+    const submission = store.submit();
+    store.setValue("email", "invalid");
+    const invalid = store.validate();
+    if (restore === "manually") {
+      restoreEmail();
+    }
+    expect(await restored).toBe(true);
+    expect(await invalid).toBe(false);
+    pending.resolve();
+
+    expect(await submission).toBe(true);
+    expect(sent).toEqual(["ada@example.com"]);
+    expect(store.getState()).toMatchObject({
+      submitFailed: 0,
+      submitSucceed: 1,
+    });
+    unsubscribe();
+    cleanup();
+  },
+);
+
+test("clearing the name error doesn't reject the restored email", async () => {
+  const store = createFormStore({
+    defaultValues: { email: "ada@example.com", name: "Ada" },
+  });
+  const available = Promise.withResolvers<void>();
+  const checked = Promise.withResolvers<void>();
+  const sent: string[] = [];
+  store.onValidate(async ({ values }) => {
+    if (values.email.includes("@")) {
+      await available.promise;
+    } else {
+      store.setError("email", "Missing @");
+    }
+  });
+  let checkingSubmit = false;
+  store.onValidate(({ values }) => {
+    store.setError("name", values.name ? null : "Required");
+    if (checkingSubmit) {
+      checked.resolve();
+    }
+  });
+  store.onSubmit(({ values }) => {
+    sent.push(values.email);
+  });
+
+  const submission = store.submit();
+  store.setValue("email", "invalid");
+  expect(await store.validate()).toBe(false);
+  checkingSubmit = true;
+  available.resolve();
+  await checked.promise;
+  expect(store.getError("email")).toBe("Missing @");
+  store.setValue("email", "ada@example.com");
+  const restored = store.validate();
+
+  expect(await restored).toBe(true);
+  expect(await submission).toBe(true);
+  expect(sent).toEqual(["ada@example.com"]);
+});
+
+test("restoring a nested selection lets the original submission finish", async () => {
+  const store = createFormStore({
+    defaultValues: { user: { tags: ["A"] } },
+  });
+  const pending = Promise.withResolvers<void>();
+  const sent: string[][] = [];
+  store.onValidate(async ({ values }) => {
+    if (values.user.tags.length) {
+      await pending.promise;
+    } else {
+      store.setError("user.tags", "Pick a tag");
+    }
+  });
+  store.onSubmit(({ values }) => {
+    sent.push(values.user.tags);
+  });
+
+  const submission = store.submit();
+  store.setValue("user.tags", []);
+  const edit = store.validate();
+  store.setValue("user.tags", ["A"]);
+  const restored = store.validate();
+  pending.resolve();
+
+  expect(await edit).toBe(false);
+  expect(await restored).toBe(true);
+  expect(await submission).toBe(true);
+  expect(sent).toEqual([["A"]]);
+});
+
+test.each(["setError", "setErrors", "setState"])(
+  "a validator can repeat a cached rejection with %s after restoring invalid input",
+  async (method) => {
+    const store = createFormStore({ defaultValues: { email: "invalid" } });
+    const pending = Promise.withResolvers<void>();
+    const reported = Promise.withResolvers<void>();
+    const errors = { email: "Missing @" };
+    const sent: string[] = [];
+    let checks = 0;
+    const stop = store.onValidate(async ({ values }) => {
+      const check = ++checks;
+      if (check === 1) {
+        await pending.promise;
+      }
+      if (values.email !== store.getValue("email")) return;
+      if (method === "setError") {
+        store.setError("email", errors.email);
+      } else if (method === "setErrors") {
+        store.setErrors(errors);
+      } else {
+        store.setState("errors", errors);
+      }
+      if (check === 1) {
+        reported.resolve();
+      }
+    });
+    store.onSubmit(({ values }) => {
+      sent.push(values.email);
+    });
+
+    const submission = store.submit();
+    store.setValue("email", "another");
+    await store.validate();
+    store.setValue("email", "invalid");
+    pending.resolve();
+    await reported.promise;
+    stop();
+    await store.validate();
+    expect(await submission).toBe(false);
+    expect(sent).toEqual([]);
+  },
+);
+
+test("a pending submission can't send a rejected edit during blur", async () => {
+  const store = createFormStore({
+    defaultValues: { email: "ada@example.com", name: "" },
+  });
+  const pending = Promise.withResolvers<void>();
+  const sent: string[] = [];
+  const unsubscribe = store.onValidate(() => pending.promise);
+  store.onSubmit(({ values }) => {
+    sent.push(values.email);
+  });
+  const submission = store.submit();
+  unsubscribe();
+
+  store.setValue("email", "invalid");
+  const stop = store.onValidate(() => store.setError("email", "Missing @"));
+  const edit = store.validate();
+  stop();
+  store.setValue("name", "Ada");
+  const blur = store.validate();
+  pending.resolve();
+
+  expect(await submission).toBe(false);
+  expect(sent).toEqual([]);
+  await Promise.all([edit, blur]);
+});
+
+test("a corrected range can submit when the error was on the other field", async () => {
+  const store = createFormStore({ defaultValues: { start: 5, end: 6 } });
+  const pending = Promise.withResolvers<void>();
+  const unsubscribe = store.onValidate(() => pending.promise);
+  const submission = store.submit();
+  unsubscribe();
+  store.onValidate(({ values }) => {
+    if (values.end < values.start) {
+      store.setError("end", "End before start");
+    }
+  });
+
+  store.setValue("start", 7);
+  const invalid = store.validate();
+  store.setValue("start", 5);
+  await store.validate();
+  expect(await invalid).toBe(false);
+  pending.resolve();
+  expect(await submission).toBe(true);
+});
+
+test("a copied checkbox selection keeps its rejection", async () => {
+  const store = createFormStore({ defaultValues: { tags: [] as string[] } });
+  const pending = Promise.withResolvers<void>();
+  const unsubscribe = store.onValidate(async () => {
+    await pending.promise;
+    store.setError("tags", "Pick a tag");
+  });
+  const submission = store.submit();
+  unsubscribe();
+  store.setValues({ tags: [] });
+  pending.resolve();
+  await Promise.resolve();
+  expect(store.getError("tags")).toBe("Pick a tag");
+  await store.validate();
+  expect(await submission).toBe(false);
+});
+
+test.each(["replace", "restore"])(
+  "keeps a rejection when we %s the same nested field value",
+  async (action) => {
+    const store = createFormStore({
+      defaultValues: { user: { email: "invalid" }, name: "" },
+    });
+    const reply = Promise.withResolvers<void>();
+    const reported = Promise.withResolvers<void>();
+    const sent: string[] = [];
+    const unsubscribe = store.onValidate(async () => {
+      await reply.promise;
+      store.setError("user.email", "Missing @");
+      reported.resolve();
+    });
+    store.onSubmit(({ values }) => {
+      sent.push(values.user.email);
+    });
+
+    const submission = store.submit();
+    unsubscribe();
+    if (action === "replace") {
+      store.setValues({ user: { email: "invalid" }, name: "Ada" });
+    } else {
+      store.setValue("user.email", "ada@example.com");
+      store.setValue("user.email", "invalid");
+    }
+    reply.resolve();
+    await reported.promise;
+    await store.validate();
+    expect(await submission).toBe(false);
+    expect(sent).toEqual([]);
+  },
+);
+
+test.each(["setErrors", "setState"])(
+  "keeps a rejection when an error listener revalidates during %s",
+  async (method) => {
+    const store = createFormStore({ defaultValues: { email: "", phone: "" } });
+    const first = Promise.withResolvers<void>();
+    const later = Promise.withResolvers<void>();
+    const sent: string[] = [];
+    let retry: Promise<boolean> | undefined;
+    const unsubscribe = subscribe(store, ["errors"], ({ errors }) => {
+      if (errors.email && !retry) {
+        retry = store.validate();
+      }
+    });
+    let checks = 0;
+    store.onValidate(() => {
+      if (++checks === 1) {
+        return first.promise;
+      }
+      if (checks === 2) return;
+      return later.promise;
+    });
+    store.onValidate(({ values }) => {
+      const errors =
+        values.email || values.phone
+          ? {}
+          : { email: "Enter your email or phone" };
+      if (method === "setErrors") {
+        store.setErrors(errors);
+      } else {
+        store.setState("errors", errors);
+      }
+    });
+    store.onSubmit(({ values }) => {
+      sent.push(values.email);
+    });
+
+    const submission = store.submit();
+    store.setValue("phone", "123");
+    expect(await store.validate()).toBe(true);
+    store.setValue("phone", "");
+    first.resolve();
+    const result = await submission;
+    later.resolve();
+    expect(await retry).toBe(false);
+    expect(sent).toEqual([]);
+    expect(result).toBe(false);
+    expect(store.getState()).toMatchObject({
+      submitFailed: 1,
+      submitSucceed: 0,
+    });
+    unsubscribe();
+  },
+);
+
 test("a composed form can submit a correction after overlapping checks", async () => {
   const store = createFormStore({ defaultValues: { email: "invalid" } });
   const form = createFormStore({ store });

@@ -4,7 +4,7 @@ import { useStore, useStoreProps, useStoreState } from "@ariakit/react-store";
 import type { Store } from "@ariakit/react-store";
 import { useEvent } from "@ariakit/react-utils";
 import type { PickRequired } from "@ariakit/utils";
-import { useCallback, useEffect, useMemo } from "react";
+import { useCallback, useEffect, useMemo, useRef } from "react";
 import type {
   CollectionStoreFunctions,
   CollectionStoreOptions,
@@ -105,8 +105,44 @@ export function useFormStoreProps<T extends FormStoreHookStore>(
 ) {
   const collectionStore = useCollectionStoreProps(store, update, props);
 
+  // React can reapply the current prop or pass back the store's own update.
+  // Neither is a new validation result. A change back to an earlier prop is.
+  const pendingErrors = useRef<FormStoreState["errors"] | undefined>(undefined);
+  const setErrors = (errors: FormStoreState["errors"]) => {
+    pendingErrors.current = errors;
+    props.setErrors?.(errors);
+  };
+  const errorStore = useMemo(() => {
+    const { __unstableSyncErrors } = collectionStore as T & {
+      __unstableSyncErrors?: T["setState"];
+    };
+    if (!__unstableSyncErrors) {
+      return collectionStore;
+    }
+    let previous: unknown;
+    const setState: T["setState"] = (key, value) => {
+      if (value === previous) {
+        return __unstableSyncErrors(key, value);
+      }
+      previous = value;
+      const pending = pendingErrors.current;
+      pendingErrors.current = undefined;
+      if (value === pending) {
+        return __unstableSyncErrors(key, value);
+      }
+      if (value === collectionStore.getState()[key]) return;
+      collectionStore.setState(key, value);
+    };
+    return { ...collectionStore, setState };
+  }, [collectionStore]);
+
   useStoreProps(collectionStore, props, "values", "setValues");
-  useStoreProps(collectionStore, props, "errors", "setErrors");
+  useStoreProps(
+    errorStore,
+    { errors: props.errors, setErrors: props.setErrors && setErrors },
+    "errors",
+    "setErrors",
+  );
   useStoreProps(collectionStore, props, "touched", "setTouched");
 
   const useValue = useCallback<FormStore["useValue"]>(

@@ -2,6 +2,7 @@ import {
   createStore,
   init,
   setup,
+  subscribe,
   sync,
   throwOnConflictingProps,
 } from "@ariakit/store";
@@ -57,15 +58,49 @@ function nextFrame() {
   });
 }
 
+// Restoring a nested value copies its parent objects and arrays. Compare those
+// containers by their fields, but keep opaque values like files by reference.
+function sameValues(a: unknown, b: unknown): boolean {
+  if (Object.is(a, b)) return true;
+  if (!isObject(a) || !isObject(b)) return false;
+  const prototype = Object.getPrototypeOf(a);
+  if (prototype !== Object.getPrototypeOf(b)) return false;
+  if (Array.isArray(a)) {
+    if (a.length !== b.length) return false;
+  } else if (prototype !== Object.prototype && prototype !== null) {
+    return false;
+  }
+  const keys = Object.keys(a);
+  if (keys.length !== Object.keys(b).length) return false;
+  for (const key of keys) {
+    if (!Object.hasOwn(b, key) || !sameValues(a[key], b[key])) return false;
+  }
+  return true;
+}
+
 export function hasMessages(object: FormStoreValues): boolean {
+  return hasMatchingErrors(object);
+}
+
+// After an await, a write to shared errors doesn't identify the callback. Keep
+// errors on fields that still match the values we validated.
+function hasMatchingErrors(
+  object: FormStoreValues,
+  values?: FormStoreValues,
+  otherValues?: FormStoreValues,
+): boolean {
   const keys = Object.keys(object);
   for (const key of keys) {
     if (isPrototypePathSegment(key)) continue;
-    if (isObject(object[key])) {
-      if (hasMessages(object[key])) return true;
+    const error = object[key];
+    if (!error) continue;
+    const value = values?.[key];
+    const otherValue = otherValues?.[key];
+    if (isObject(error)) {
+      if (hasMatchingErrors(error, value, otherValue)) return true;
       continue;
     }
-    if (object[key]) return true;
+    if (sameValues(value, otherValue)) return true;
   }
   return false;
 }
@@ -227,10 +262,19 @@ function getNameHandler(cache: FormStoreValues, prevKeys: string[] = []) {
   return handler;
 }
 
+interface ErrorReport {
+  errors: FormStoreValues;
+  values: FormStoreValues;
+  source?: symbol;
+}
+
+type ErrorListener = (report?: ErrorReport) => void;
+
 interface PendingCalls {
   validations: number;
   submissions: number;
-  errorResets?: number;
+  currentValidation?: symbol;
+  syncingErrors?: unknown;
 }
 
 function getStoreCallbacks(
@@ -238,6 +282,7 @@ function getStoreCallbacks(
     __unstableCallbacks?: Store<{
       validate: FormStoreCallback[];
       submit: FormStoreCallback[];
+      errorListeners?: Set<ErrorListener>;
       pending?: PendingCalls;
     }>;
   },
@@ -313,6 +358,8 @@ export function createFormStore(props: FormStoreProps = {}): FormStore {
   const callbacksInitialState = {
     validate: syncCallbacksState?.validate || [],
     submit: syncCallbacksState?.submit || [],
+    errorListeners:
+      syncCallbacksState?.errorListeners ?? new Set<ErrorListener>(),
     // Count overlapping validate() and submit() calls so each pending flag is
     // only cleared after the last call settles, including calls that started
     // before reset() or on a composed store. Composed stores share this object
@@ -323,7 +370,7 @@ export function createFormStore(props: FormStoreProps = {}): FormStore {
   };
 
   const callbacks = createStore(callbacksInitialState, syncCallbacks);
-  const { pending } = callbacksInitialState;
+  const { pending, errorListeners } = callbacksInitialState;
 
   setup(form, () => init(callbacks));
 
@@ -334,29 +381,83 @@ export function createFormStore(props: FormStoreProps = {}): FormStore {
     }),
   );
 
+  // Identify synchronous writes even if values change between callbacks.
+  // Restore the outer validation if a callback starts another one.
+  const runValidation = (id: symbol, callback: FormStoreCallback) => {
+    const previous = pending.currentValidation;
+    pending.currentValidation = id;
+    try {
+      return callback(form.getState());
+    } finally {
+      pending.currentValidation = previous;
+    }
+  };
+
+  const notifyErrors = () => {
+    if (!errorListeners.size) return;
+    const { errors, values } = form.getState();
+    // Reapplying an old prop or keeping another field's error doesn't report a
+    // new rejection. Preserve the previous report for a later blur, or account
+    // for its replacement if the checks already overlap.
+    const syncing = errors === pending.syncingErrors;
+    if (syncing && pending.validations === 1) return;
+    let report: ErrorReport | undefined;
+    if (!syncing && hasMessages(errors)) {
+      report = { errors, values, source: pending.currentValidation };
+    }
+    errorListeners.forEach((notify) => notify(report));
+  };
+
+  // Observe errors before an application listener can edit values and retry.
+  // Composed forms share the root listener so each change is processed once.
+  if (!syncCallbacksState?.errorListeners) {
+    subscribe(form, ["errors"], notifyErrors);
+  }
+
   const validate = async () => {
+    // Another validation can replace errors before this one finishes.
+    // Distinguish a rejection of these values from one for a temporary edit.
+    // https://github.com/ariakit/ariakit/issues/8900
+    const id = Symbol();
+    const { values } = form.getState();
+    let previous: ErrorReport | undefined;
+    let rejected = false;
+    let rejectedEdit = false;
+    const onErrors: ErrorListener = (report) => {
+      if (rejected) return;
+      if (pending.validations > 1 && previous) {
+        const matches = previous.source
+          ? previous.source === id || sameValues(previous.values, values)
+          : hasMatchingErrors(previous.errors, previous.values, values);
+        if (matches) {
+          rejected = true;
+        } else {
+          rejectedEdit = true;
+        }
+      }
+      previous = report;
+    };
+    errorListeners.add(onErrors);
     pending.validations += 1;
     try {
       form.setState("validating", true);
-      // A new validation can clear errors while an earlier one is still
-      // awaiting a callback or the next frame. Preserve that rejection.
-      // https://github.com/ariakit/ariakit/issues/8900
-      if (pending.validations > 1 && hasMessages(form.getState().errors)) {
-        pending.errorResets = (pending.errorResets ?? 0) + 1;
-      }
-      const errorResets = pending.errorResets;
       form.setState("errors", {});
       const validateCallbacks = callbacks.getState().validate;
       // Run all the validation callbacks sequentially so they run in a
       // predictable order. See https://github.com/ariakit/ariakit/issues/2282
       for (const callback of validateCallbacks) {
-        await callback(form.getState());
+        await runValidation(id, callback);
       }
       // Wait for the next frame to allow the errors to be set on the state.
       await nextFrame();
-      if (errorResets !== pending.errorResets) return false;
-      return !hasMessages(form.getState().errors);
+      if (rejected) return false;
+      const state = form.getState();
+      // Submit callbacks receive the current values. After a rejected edit,
+      // this validation can still accept its original values if restored.
+      if (rejectedEdit && !sameValues(state.values, values)) return false;
+      return !hasMessages(state.errors);
     } finally {
+      errorListeners.delete(onErrors);
       pending.validations -= 1;
       if (!pending.validations) {
         form.setState("validating", false);
@@ -364,9 +465,35 @@ export function createFormStore(props: FormStoreProps = {}): FormStore {
     }
   };
 
+  const setState: FormStore["setState"] = (key, value) => {
+    if (key !== "errors") {
+      return form.setState(key, value);
+    }
+    // Repeated errors still count even when the store skips the notification.
+    form.setState(key, (previous) => {
+      const next = applyState(value, previous);
+      if (next === previous) {
+        notifyErrors();
+      }
+      return next;
+    });
+  };
+
+  const syncErrors: FormStore["setState"] = (key, value) => {
+    // Identify just this update. A listener may report new errors in response.
+    const previous = pending.syncingErrors;
+    pending.syncingErrors = value;
+    try {
+      form.setState(key, value);
+    } finally {
+      pending.syncingErrors = previous;
+    }
+  };
+
   return {
     ...collection,
     ...form,
+    setState,
     names: createNames(),
 
     setValues: (values) => form.setState("values", values),
@@ -395,15 +522,25 @@ export function createFormStore(props: FormStoreProps = {}): FormStore {
         ]);
       }),
 
-    setErrors: (errors) => form.setState("errors", errors),
+    setErrors: (errors) => setState("errors", errors),
     getError: (name) => get(form.getState().errors, name),
-    setError: (name, error) =>
-      form.setState("errors", (errors) => {
-        const prevError = get(errors, name);
-        const nextError = applyState(error, prevError);
-        if (nextError === prevError) return errors;
-        return set(errors, name, nextError);
-      }),
+    setError: (name, error) => {
+      const { errors } = form.getState();
+      const prevError = get(errors, name);
+      const nextError = applyState(error, prevError);
+      if (nextError === prevError) {
+        if (nextError) {
+          notifyErrors();
+        }
+        return;
+      }
+      const next = set(errors, name, nextError);
+      // Clearing one field doesn't claim the other fields' errors.
+      if (!nextError && errorListeners.size && hasMessages(next)) {
+        return syncErrors("errors", next);
+      }
+      form.setState("errors", next);
+    },
 
     setTouched: (touched) => form.setState("touched", touched),
     getFieldTouched: (name) => !!get(form.getState().touched, name),
@@ -481,6 +618,7 @@ export function createFormStore(props: FormStoreProps = {}): FormStore {
 
     // @ts-expect-error Internal
     __unstableCallbacks: callbacks,
+    __unstableSyncErrors: syncErrors,
   };
 }
 
