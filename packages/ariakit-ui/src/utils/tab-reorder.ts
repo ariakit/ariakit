@@ -1,13 +1,13 @@
 import { getWindow, isApple } from "@ariakit/utils";
 import { scrollIntoClearRange } from "./carousel-clear.ts";
 
-// How long the tabs take to slide to their new places, in milliseconds.
+// Slide duration in milliseconds.
 const SLIDE_TIME = 200;
 const SLIDE_EASING = "cubic-bezier(0.3, 0, 0, 1)";
 const SLIDE_ID = "tab-slide";
 
-// A fast series of moves would fill the queue of a screen reader, so the status
-// text waits for the moves to stop.
+// Delay announcements until moves stop to avoid filling a screen reader's
+// queue.
 const STATUS_DELAY = 150;
 
 export interface TabReorderParams {
@@ -42,8 +42,7 @@ export function moveItem<T>(items: readonly T[], from: number, to: number) {
   if (from < 0) return next;
   if (from >= next.length) return next;
   const [item] = next.splice(from, 1);
-  // The index check above proves that the item is there, also when the list
-  // holds undefined values.
+  // The index check guarantees an item, even if T includes undefined.
   next.splice(to, 0, item as T);
   return next;
 }
@@ -77,8 +76,8 @@ export function setTabStatus(status: HTMLElement | null, text: string) {
   const win = getWindow(status);
   win.clearTimeout(statusTimers.get(status));
   const write = () => {
-    // The same text twice in a row has no change to speak, so the region
-    // empties first.
+    // Clear the live region first so screen readers can announce identical
+    // messages twice.
     status.textContent = "";
     status.textContent = text;
   };
@@ -99,8 +98,7 @@ function startFollow(strip: HTMLElement) {
   // corner of the panel round.
   const parent = strip.parentElement;
   const row = parent?.classList.contains("ui-tab-row") ? parent : strip;
-  // The elements that follow the box of a glider, such as the panels, follow a
-  // tab that moves by the same rules.
+  // Update the same followers as the glider so panels track the moving tab.
   const scope = strip.closest<HTMLElement>(".ui-glider-scope");
   const followers = Array.from(
     scope?.querySelectorAll<HTMLElement>(".ui-glider-follower") ?? [],
@@ -118,11 +116,10 @@ function startFollow(strip: HTMLElement) {
     const selected = strip.querySelector<HTMLElement>(
       ":scope > [role=tab][aria-selected=true]",
     );
-    // A tab in a hidden tab list has no box, so it shows nowhere, and the shape
-    // keeps the order of the tabs.
+    // Hidden tabs have no box. Fall back to DOM order for the shape.
     const tab = selected?.getClientRects().length ? selected : null;
-    // Only a folder tab meets the corners of the panels. A selected tab of
-    // another kind still gets its mark, which a glider in the strip reads.
+    // Only folders meet panel corners. The strip's glider still needs the
+    // selected mark on other tabs.
     const folder = tab?.classList.contains("ui-folder");
     const elements = tab ? [tab, ...(folder ? followers : [])] : [];
     for (const element of places.keys()) {
@@ -228,15 +225,12 @@ export function slideTabs({ strip, tab, change }: SlideTabsParams) {
   for (const item of getStripTabs(strip)) {
     lefts.set(item, item.getBoundingClientRect().left);
   }
-  // A separator is a part of its tab in the page, so it goes with the tab to
-  // the new place of the tab. On the screen, the separators stay between the
-  // same places, so each one slides from the separator that showed at its place
-  // in the row before, and not from where it was itself.
+  // Separators move with their tabs in the DOM but stay between positions on
+  // screen. Animate each from the previous separator at its new position.
   const separatorLefts = getSeparatorLefts(strip).map(({ left }) => left);
-  // The shape of the selected tab follows the tab from before the change, so no
-  // frame shows the shape of the new order at the old place.
+  // Track shape before reordering to avoid painting the new corners at the old
+  // position.
   const release = followSelectedTab(strip);
-  // The inline transitions of the separators during the change.
   const transitions = new Map<HTMLElement, string>();
   let played = false;
   const play = () => {
@@ -244,9 +238,8 @@ export function slideTabs({ strip, tab, change }: SlideTabsParams) {
     played = true;
     observer.disconnect();
     win.cancelAnimationFrame(frame);
-    // A separator that the new order added, such as before a tab that left the
-    // first place, takes its look at once too. Chrome can start its fade from
-    // the look that it had with no tab after it.
+    // Apply new separators' styles immediately. Chrome might otherwise fade
+    // them in from a state with no following tab.
     for (const child of getStripSeparators(strip)) {
       if (transitions.has(child)) continue;
       transitions.set(child, child.style.transition);
@@ -258,8 +251,7 @@ export function slideTabs({ strip, tab, change }: SlideTabsParams) {
       if (!element.isConnected) continue;
       moved.set(element, left);
     }
-    // With another number of separators, such as when a tab leaves, no
-    // separator has a place from before.
+    // A changed separator count breaks the mapping to previous positions.
     if (separators.length === separatorLefts.length) {
       separators.forEach(({ element }, index) => {
         const left = separatorLefts[index];
@@ -280,10 +272,8 @@ export function slideTabs({ strip, tab, change }: SlideTabsParams) {
         distances.set(element, left - element.getBoundingClientRect().left);
       }
     }
-    // The separators hide beside the selected tab. A separator that takes the
-    // place of another one in the row takes its look at once, with no fade
-    // between the two. This read applies the new look before the fades come
-    // back.
+    // Flush separator styles before restoring fades. Each separator must
+    // immediately reflect whether it now sits beside the selected tab.
     for (const element of transitions.keys()) {
       win.getComputedStyle(element).getPropertyValue("opacity");
     }
@@ -311,8 +301,8 @@ export function slideTabs({ strip, tab, change }: SlideTabsParams) {
   try {
     change();
   } finally {
-    // With a change that throws, such as an onReorder call with a bug, the
-    // slide still plays and gives the tabs their shape back.
+    // If the reorder callback throws, the scheduled slide still restores the
+    // tab shape and separator transitions.
     for (const element of getStripSeparators(strip)) {
       transitions.set(element, element.style.transition);
       element.style.transition = "none";

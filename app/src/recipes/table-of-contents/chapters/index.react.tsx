@@ -90,9 +90,8 @@ export default function Example() {
         $layer="transparent"
       >
         <ShellSidebarBody>
-          {/* The ordered list numbers the chapters on the guide, and the
-              ordered list element gives their order to screen readers. Each
-              number fills with the bar color where the bar passes. */}
+          {/* The ordered list exposes chapter order to screen readers. The
+              guide numbers fill as the bar passes. */}
           <Toc label="Chapters" ordered $cover>
             {chapters.map((chapter) => {
               const href = `#${chapter.slug}`;

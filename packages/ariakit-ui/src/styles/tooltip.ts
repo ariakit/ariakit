@@ -17,8 +17,6 @@ import {
  * `TooltipText` part.
  */
 export const tooltip = cv({
-  // The slot frame lays out `TooltipText` and `TooltipSlot` parts in a row,
-  // with the optical side padding and gaps of a control.
   extend: [popover, slotFrame],
   class: "ui-tooltip",
   variants: {
@@ -73,12 +71,10 @@ export const tooltipSlot = slotFrameSlot;
  */
 export const tooltipArrow = cv({
   class: [
-    // The arrow floats over the tooltip edge, so the rules that find the
-    // first and last item of the row skip it by this class.
+    // First and last item selectors skip the floating arrow.
     "ui-slot-frame-floating",
-    // A line-tall slot after the arrow gives the element before it a margin,
-    // which would move the arrow off the tooltip edge or the anchor. The slot
-    // rule comes later in the CSS, so this needs !important.
+    // A following line-tall slot adds a margin that would displace the arrow.
+    // The slot rule comes later, so override it with !important.
     "m-0!",
   ],
 });

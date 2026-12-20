@@ -20,7 +20,6 @@ const source = `{
 }`;
 
 export function load() {
-  // The description is the long line that the text explains.
   return {
     code: highlight(source, "json", { lines: [5] }),
     icon: getFileIcon("package.json"),

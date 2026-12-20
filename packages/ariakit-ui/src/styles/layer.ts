@@ -78,11 +78,10 @@ export function getStructuralLayer(variants: VariantProps<typeof layer>) {
 export function hasAutoChromaMax(variants: VariantProps<typeof layer>) {
   if (variants.$chromaMax !== undefined) return false;
   if (!variants.$layer) return false;
-  // The cap marks the layer as modified, so it applies only where a color or
-  // another modifier already does. A bare layer keeps the parent color and
-  // contrast bias, and a transparent one stays unpainted. A fade moves the
-  // color only toward the parent, so it needs no cap. A style recipe that
-  // extends this one can also give `$fade` another meaning.
+  // The cap itself marks a layer as modified. Avoid changing inherited contrast
+  // or painting a transparent layer by applying it only to colors or other
+  // modifiers. Ignore $fade since it only approaches the parent color and
+  // extenders can repurpose it.
   const $layer = variants.$layer === true ? "transparent" : variants.$layer;
   return hasLayerBackground({ ...variants, $layer, $fade: undefined });
 }
@@ -404,10 +403,8 @@ export const layer = cv({
       return defaultValue;
     },
   },
-  // Lose chroma near white and black, so a light surface on a tinted layer
-  // reads white or a pale tint instead of a saturated color. Refine adds the
-  // class once the variants settle, which costs less than a default that
-  // changes between passes.
+  // Limit saturation near white and black. Adding the cap once variants settle
+  // costs less than changing a default between passes.
   refine({ variants, addClass }) {
     if (!hasAutoChromaMax(variants)) return;
     addClass("ak-layer-max-c-auto");

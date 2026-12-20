@@ -30,26 +30,21 @@ import { getGapYClass } from "./slot-frame.ts";
 
 const disabledWithinDescendants = cx(
   "ui-choice-disabled-within-descendants",
-  // Stays a class, so that another class here that sets the color still comes
-  // after it and replaces it.
+  // Keep these as separate classes so GrayText overrides disabled ink in forced
+  // colors.
   "[@container_style(--choice-disabled:1)]:[&&_*]:ak-ink-0",
-  // Stays a class to come after another class here that sets the color, which
-  // it replaces.
   "forced-colors:[@container_style(--choice-disabled:1)]:[&&_*]:text-[GrayText]",
 );
 
-// While the choice is off, a box that $off hides shrinks to nothing and keeps
-// its space. It grows and shrinks the same way in a row and on every corner.
+// Scale the box away without freeing its space, in a row or on a corner.
 const offHiddenClasses = [
   "ui-choice-off:scale-0",
-  // The whole box grows from its center. The scale property is separate from
-  // translate, so a floating box stays on the corner.
+  // Scaling from the center leaves a floating box's translation intact.
   "motion-safe:ui-choice-on:transition-[scale]",
   "motion-safe:ui-choice-on:duration-(--duration-overshoot)",
   "motion-safe:ui-choice-on:ease-overshoot",
-  // While the box grows, the browser draws it on a layer of its own. If the
-  // layer went away when the box stopped, the box would move to the nearest
-  // pixel, so it keeps the layer while it shows.
+  // Keep the compositing layer after growth so the box doesn't snap to the
+  // nearest pixel.
   "motion-safe:ui-choice-on:will-change-[scale]",
   // The state changes the colors at once. Hold them until the box has shrunk.
   "motion-safe:ui-choice-off:transition-[scale,background-color,color]",
@@ -57,18 +52,16 @@ const offHiddenClasses = [
   "motion-safe:ui-choice-off:ease-[var(--ease-in-out),step-end,step-end]",
   // The mark starts once the box has mostly grown.
   "motion-safe:ui-choice-on:after:delay-100",
-  // The box shrinks as a whole, so the mark stays until it's gone instead of
-  // hiding when the state changes. The mask keeps a mixed box's dash from
-  // turning into a check on the way out.
+  // Hold the mark until the box shrinks away. Keeping its mask prevents a mixed
+  // dash from becoming a check mid-transition.
   "motion-safe:ui-choice-off:after:transition-[clip-path,mask-image,scale]",
   "motion-safe:ui-choice-off:after:transition-discrete",
   "motion-safe:ui-choice-off:after:duration-0",
   "motion-safe:ui-choice-off:after:delay-150",
 ];
 
-// A choice card reads the size of a box that $off centers from these classes,
-// because the items that it moves can't read the box. See ui-choice-card in
-// choice.css.
+// The items that move can't read the centered box's size. Expose it to the card
+// through these classes in choice.css.
 const offCenteredSizeClasses = {
   xs: "ui-choice--off-centered-size-xs",
   sm: "ui-choice--off-centered-size-sm",
@@ -86,8 +79,8 @@ const choiceBase = cv({
   extend: [controlSlot, hover],
   defaultVariants: {
     $rounded: "sm",
-    // The box paints its own surface, so it starts with a layer instead of the
-    // slot default, which leaves the layer out without a border or a modifier.
+    // Always give the box its own surface, even when a slot would omit the
+    // layer.
     $layer: true,
   },
 });
@@ -101,52 +94,35 @@ export const choice = cv({
   extend: [choiceBase, checkMark],
   class: [
     "ui-choice",
-    // The mark then inherits the box's text color from before forced colors,
-    // which can match the canvas. Set the system text color for it to inherit.
-    // Stays a class to come after the color of `ink`, which it replaces.
+    // Let CanvasText override `ink` by keeping it a separate class. Otherwise
+    // the mark may inherit a pre-adjustment color that matches the canvas.
     "forced-colors:text-[CanvasText]",
-    // A child reads the state of the box with a style query, because a :has()
-    // in ui-choice-off before the child selector would make Chrome restyle
-    // whole subtrees. See disabledWithinDescendants.
-    // Stays a class to keep its order with the classes of the elements that it
-    // styles.
+    // A style query avoids a :has() before the child selector, which makes
+    // Chrome restyle entire subtrees. Keeping the class preserves Tailwind's
+    // order with child utilities.
     "*:[@container_style(--choice-off:1)]:hidden!",
-    // The selected fill keeps the brand color on every surface. Like the empty
-    // box, a neutral edge keeps the 3:1 boundary. It has no alpha of its own,
-    // so it stays faint or hidden where the fill already passes the floor. The
-    // plugin's zero-lighten utility cancels the default lightening stored in
-    // the style attribute.
-    // Stays a class with the other `ui-choice-on:ak-layer-*` classes, which
-    // come after the layer classes of the control and replace them.
+    // Selected layer classes override the control's layer to preserve the brand
+    // fill on every surface. The neutral edge adds only enough contrast to
+    // reach 3:1.
     "ui-choice-enabled:ui-choice-on:ak-layer-brand",
-    // Stays a class to come after the --_ak-layer-idle-relative-lightness of
-    // `layer`, which it replaces.
+    // This utility sorts after `layer` and cancels its inline lightening.
     "ui-choice-on:ak-layer-lighten-0",
-    // A disabled checked mark draws its edge in the color of its faded fill.
-    // Stays a class to come after another class here that sets the
-    // --_ak-edge-alpha, which it replaces.
+    // This class overrides the disabled edge alpha so the checked edge matches
+    // the faded fill.
     "ui-choice-disabled:ui-choice-on:ak-edge-raw",
-    // The selected fill keeps its color; the chroma cap is for the raised box.
-    // Stays a class to come after the --_ak-layer-chroma-max of `layer`, which
-    // it replaces.
+    // The chroma cap only applies to the raised box. This class overrides the
+    // cap from `layer` to preserve the selected fill.
     "ui-choice-on:ak-layer-max-c-[initial]",
-    // Keep disabled marks and empty boxes distinct on light surfaces.
-    // Stays a class with the other `ui-choice-on:ak-layer-*` classes, which
-    // come after the layer classes of the control and replace them.
+    // This class overrides the control's layer to distinguish disabled marks
+    // from empty boxes on light surfaces.
     "ui-choice-disabled:ui-choice-on:ak-layer-15",
-    // Stays a class to come after the --_ak-text-alpha of `ink`, which it
-    // replaces.
+    // Use classes to override the alpha values from `ink` and `edge`.
     "ui-choice-disabled:ak-ink-0",
-    // Stays a class to come after the --_ak-edge-alpha of `edge`, which it
-    // replaces.
     "ui-choice-disabled:ak-edge-20",
-    // Forced colors replace the ink and edge with the normal text color. Use
-    // the system disabled color for the mark and the box. A native input needs
-    // the edge rule in Chromium; other hosts follow the text color.
-    // Stays a class to come after the color of `ink`, which it replaces.
+    // GrayText must override `ink` in forced colors. Chromium also needs an
+    // explicit border color on native inputs. Other hosts follow text color.
     "ui-choice-disabled:forced-colors:text-[GrayText]",
-    // Stays a class to come after the border-color of `floatingClass`, which it
-    // replaces.
+    // This class overrides the border color from `floatingClass`.
     "ui-choice-disabled:forced-colors:border-[GrayText]",
   ],
   variants: {
@@ -163,19 +139,16 @@ export const choice = cv({
       // text color.
       check: [
         "ui-choice--mark-check",
-        // Stays a class to come after the off-state transition classes of
-        // `$off`, which it replaces. Safari also applies those `ui-choice-off`
-        // classes to the `::after` of a checked choice, so the order decides.
+        // Safari can match ui-choice-off on a checked choice's ::after. Keep
+        // this transition as a class so it sorts after the $off rules.
         "motion-safe:ui-choice-on:after:transition-[clip-path]",
         "motion-safe:ui-choice-on:after:duration-150",
         "motion-safe:ui-choice-on:after:ease-linear",
       ],
       dot: [
         "ui-choice--mark-dot",
-        // Only the on state sets these, so unchecking is immediate.
-        // Stays a class to come after the off-state transition classes of
-        // `$off`, which it replaces. Safari also applies those `ui-choice-off`
-        // classes to the `::after` of a checked choice, so the order decides.
+        // Animate only checking so unchecking is immediate. As with the check
+        // mark, Safari needs this class to sort after $off.
         "motion-safe:ui-choice-on:after:transition-[scale]",
         "motion-safe:ui-choice-on:after:duration-150",
         "motion-safe:ui-choice-on:after:ease-in-out",
@@ -207,22 +180,22 @@ export const choice = cv({
       centered: offHiddenClasses,
     },
   },
-  // $off stays unset, which shows the box, so that an extender's "box" differs
-  // from no value in a computed default, such as the one of a card check.
+  // Leave $off unset so card checks can distinguish the implicit box from an
+  // extender's explicit "box".
   defaultVariants: {
     $mark: "check",
     $roundBox(defaultValue, variants) {
       if (variants.$mark !== "check") return defaultValue;
       return variants.$rounded === "full";
     },
-    // A switch needs more room than a box to show its thumb's two positions.
+    // A switch needs room for two thumb positions. Preserve custom sizes from
+    // extenders.
     $size(defaultValue, variants) {
-      // Preserve any size supplied by an extender.
       if (defaultValue !== "md") return defaultValue;
       if (variants.$mark === "switch") return "lg";
       return defaultValue;
     },
-    // A switch track is wider than it is tall.
+    // Switch tracks need room to grow wider than the box.
     $aspect(defaultValue, variants) {
       if (variants.$mark === "switch") return "auto";
       return defaultValue;
@@ -243,9 +216,8 @@ export const choice = cv({
     $lighten: true,
     $hoverOffset: true,
     $layer(defaultValue) {
-      // A static transparent layer of an extender gets here when the box draws
-      // a border or has a modifier, and the box keeps a layer of its own.
-      // Explicit colors still apply.
+      // A border or modifier still needs a layer when an extender defaults to
+      // transparent. Preserve explicit colors.
       if (defaultValue === "transparent") return true;
       return defaultValue;
     },
@@ -260,9 +232,8 @@ export const choice = cv({
     }
     const showsBox = variants.$off == null || variants.$off === "box";
     if (showsBox && variants.$floating) {
-      // A floating box takes the color around its parent as its border, so it
-      // cuts into the edge of the parent. The empty box would then have no
-      // edge, so while off it draws its own edge, like a box in the row.
+      // A floating box normally cuts into the parent with a matching border.
+      // Give the empty box its own visible edge.
       addClass("ui-choice-off:border-(--ak-edge)");
     }
     if (variants.$off !== "centered") return;
@@ -312,39 +283,31 @@ export const choiceField = cv({
   extend: [control],
   class: [
     "group/choice-field ui-choice-field",
-    // Stays a class to come after the content of `ui-control`, which it
-    // replaces.
+    // As a class, this overrides the centering in `ui-control`.
     "justify-start",
     // Group-disabled inputs may not pass $disabled to the row. Read their DOM
     // state and dim descendants, including independently colored descriptions.
     "ui-disabled-within:ak-disabled",
-    // Stays a class, so that another class here that sets the color still comes
-    // after it and replaces it.
+    // Keep both ink and GrayText as classes so forced colors can override the
+    // disabled ink.
     "ui-disabled-within:ak-ink-0",
     disabledWithinDescendants,
-    // An adaptive text color on the row or an ancestor targets nested text
-    // with higher specificity. The ui-text rules here and in forced colors set
-    // the disabled color on the same targets.
-    // https://github.com/ariakit/ariakit/issues/7869
+    // Target nested text in both modes to match the specificity of adaptive
+    // text colors on the row or its ancestors.
     "ui-disabled-within:not-forced-colors:ui-text:ak-ink-0",
     "ui-disabled-within:forced-colors:ui-text:text-[GrayText]",
-    // Forced colors replace the ink with the normal text color. Use the system
-    // disabled color instead.
-    // Stays a class to come after another class here that sets the color, which
-    // it replaces.
+    // Forced colors would otherwise restore normal text color.
     "ui-disabled-within:forced-colors:text-[GrayText]",
   ],
   defaultVariants: {
-    // Resolve the input against the surrounding surface without an extra layer.
-    // A border derives its edge color from a layer on the same element, so a
-    // bordered row gets one that paints no background.
+    // Only borders need a local layer to derive their edge color. Keep it
+    // transparent so the input sees the surrounding surface.
     $layer(_defaultValue, variants) {
       if (variants.$border) return "transparent";
       return false;
     },
-    // Without a background or border, the row box is invisible. Padding would
-    // only move the input away from the field edge. Only control's default of 2
-    // is replaced, so an extender's static $p of another value still applies.
+    // For unpainted rows, remove the default padding to align inputs with the
+    // field edge. Preserve other defaults from extenders.
     $p(defaultValue, variants) {
       if (defaultValue !== 2) return defaultValue;
       if (hasLayerBackground(variants)) return defaultValue;
@@ -373,41 +336,29 @@ const choiceCardSurface = cx(
   "ui-choice-card--surface",
   // Allow a direct description to occupy its own row.
   "flex-wrap",
-  // Stays a class to come after the content of `ui-control`, which it
-  // replaces.
+  // This class overrides the centering in `ui-control`, as on field rows.
   "justify-start",
-  // Stays a class to come after the --_ak-layer-color of `segmentBase`, which
-  // it replaces.
+  // Keep checked and mixed colors and mixes as classes so Tailwind preserves
+  // their order and the brand color overrides `segmentBase`.
   "not-ui-disabled-within:ui-checked-within:ak-layer-brand",
-  // Stays a class with another class here that sets the same property, so
-  // Tailwind keeps their order.
   "not-ui-disabled-within:ui-checked-within:ak-layer-mix-20",
-  // Stays a class to come after the --_ak-layer-color of `segmentBase`, which
-  // it replaces.
   "not-ui-disabled-within:ui-mixed-within:ak-layer-brand",
-  // Stays a class with another class here that sets the same property, so
-  // Tailwind keeps their order.
   "not-ui-disabled-within:ui-mixed-within:ak-layer-mix-20",
-  // Use the plugin's zero-lighten utility to cancel the default inline
-  // channel.
-  // Stays a class with another class here that sets the same property, so
-  // Tailwind keeps their order.
+  // Keep both zero-lighten classes in order with the other lightening utilities
+  // to cancel the inline default.
   "not-ui-disabled-within:ui-checked-within:ak-layer-lighten-0",
   "not-ui-disabled-within:ui-mixed-within:ak-layer-lighten-0",
-  // Forced colors remove shadows. Use a real border one pixel wider instead.
-  // Stays a class to come after the classes of a caller, so that the forced
-  // colors rule still applies.
+  // Forced colors remove shadows. Separate border classes sort after caller
+  // styles to preserve the extra pixel.
   "not-has-[.ui-choice-card-check]:ui-checked-within:forced-colors:ak-frame-border-[length:calc(var(--border-width,1px)+1px)]",
   "not-has-[.ui-choice-card-check]:ui-mixed-within:forced-colors:ak-frame-border-[length:calc(var(--border-width,1px)+1px)]",
 );
 
 const choiceCardSegment = cx(
   "ui-choice-card--segment",
-  // Stays a class to come after the flex-grow that the control gives its
-  // label, which it replaces.
+  // Keep both classes in order with child utilities to override the label's
+  // default flex-grow from control.
   "*:grow-0",
-  // Stays a class to keep its order with the classes of the elements that it
-  // styles.
   "*:text-center",
 );
 
@@ -417,33 +368,24 @@ export const choiceCard = cv({
   class: [
     // Let slots read the nested input's disabled state.
     "group/choice ui-choice-card",
-    // A click can't change a checked radio card, so hover doesn't light it. It
-    // keeps its selected offset, which the hover state would otherwise replace.
+    // Hover keeps the selected offset since clicking a checked radio can't
+    // change it.
     "ui-settled:ui-hover:ak-state-(--selected-offset,0)",
     // Group-disabled cards may not receive $disabled. Read the input state and
     // suppress hover and press on the label too.
     "ui-disabled-within:ak-disabled ui-disabled-within:ak-ink-0",
     disabledWithinDescendants,
-    // An adaptive text color on the card or an ancestor targets nested text
-    // with higher specificity. The ui-text rules here and in forced colors set
-    // the disabled color on the same targets.
-    // https://github.com/ariakit/ariakit/issues/7869
+    // Match adaptive text selectors on the card or its ancestors so nested text
+    // gets the disabled color in both modes.
     "ui-disabled-within:not-forced-colors:ui-text:ak-ink-0",
     "ui-disabled-within:ak-layer-fade-80",
-    // Forced colors replace the ink with the normal text color. Use the system
-    // disabled color instead; the label's edge follows the text color. It's
-    // important because hover and selected ink rules are more specific.
-    // Stays a class to come after the color of `ui-control-disabled`, which it
-    // replaces.
+    // GrayText must override `ui-control-disabled` for the label and its edge.
+    // The important flag beats more specific hover and selected ink rules.
     "ui-disabled-within:forced-colors:text-[GrayText]!",
-    // Stays a class to come after the color of `ui-choice-card`, which it
-    // replaces.
+    // This class overrides nested text color from `ui-choice-card`.
     "ui-disabled-within:forced-colors:ui-text:text-[GrayText]",
-    // Stays a class to come after the hover state of `hover`, which it replaces
-    // in a disabled choice.
+    // Both classes sort after `hover` to reset state and ink when disabled.
     "ui-disabled-within:ui-hover:ak-state-0",
-    // Stays a class to come after the hover ink of `hover`, which it replaces
-    // in a disabled choice.
     "ui-disabled-within:ui-hover:ak-ink-0",
   ],
   variants: {
@@ -455,9 +397,8 @@ export const choiceCard = cv({
     $orientation: {
       vertical: [
         "ui-choice-card--orientation-vertical",
-        // Override the control's reset of this flag on direct children.
-        // Stays a class to keep its order with the classes of the elements that
-        // it styles.
+        // Keep the reset as a class to override the control's flag on direct
+        // children in Tailwind order.
         "*:[--control-inline:0]!",
       ],
     },
@@ -471,8 +412,7 @@ export const choiceCard = cv({
       return getGapYClass(value, [
         // Share the smaller wrapped-row gap with the content wrapper.
         "[--gap-y:calc(var(--py)/2)]",
-        // Stays a class to come after the gap of `slotFrame`, which it
-        // replaces.
+        // This class overrides the row gap from `slotFrame`.
         "gap-y-(--gap-y)",
       ]);
     },
@@ -550,7 +490,7 @@ export const choiceCardCheck = cv({
     $off(defaultValue, variants) {
       // Preserve any value supplied by an extender, including "box".
       if (defaultValue != null) return defaultValue;
-      // A floating check stamps the checked state on a corner of the card.
+      // Hide the floating corner mark when the choice is off.
       if (!variants.$floating) return;
       return "hidden";
     },
@@ -583,14 +523,12 @@ export const choiceCardLabel = cv({
 /** Secondary choice card text that truncates by default. */
 export const choiceCardDescription = buttonDescription;
 
-// The named gap steps of choice groups, lists, and grids, with the keywords of
-// a control group.
+// Share the control group's gap names across choice groups, lists and grids.
 const CHOICE_GAP_STEPS = ["xs", "sm", "md", "lg", "xl"] as const;
 
 type ChoiceGapStep = (typeof CHOICE_GAP_STEPS)[number];
 
-// The gaps between the items of a list or a grid. Zero specificity lets caller
-// gap classes win.
+// Zero specificity lets caller gap classes win.
 const choiceItemsGapSteps = {
   xs: "ui-base:gap-0.5",
   sm: "ui-base:gap-1",
@@ -705,13 +643,9 @@ export const choiceGroupLabel = cv({
   extend: [controlFieldLabel],
   class: [
     "ui-choice-group-label",
-    // A disabled fieldset or radio group dims its label. Forced colors replace
-    // the ink with the normal text color, so use the system disabled color.
-    // Stays a class, so that another class here that sets the color still comes
-    // after it and replaces it.
+    // Forced colors can restore normal text color on disabled groups. Keep both
+    // classes so GrayText overrides the disabled ink.
     "group-ui-disabled/choice-group:ak-ink-0",
-    // Stays a class to come after another class here that sets the color, which
-    // it replaces.
     "group-ui-disabled/choice-group:forced-colors:text-[GrayText]",
   ],
 });
@@ -726,11 +660,8 @@ export const choiceGroupDescription = cv({
   extend: [controlFieldDescription],
   class: [
     "ui-choice-group-description",
-    // Stays a class, so that another class here that sets the color still comes
-    // after it and replaces it.
+    // Keep both as classes so GrayText wins over disabled ink, as on the label.
     "group-ui-disabled/choice-group:ak-ink-0",
-    // Stays a class to come after another class here that sets the color, which
-    // it replaces.
     "group-ui-disabled/choice-group:forced-colors:text-[GrayText]",
   ],
 });

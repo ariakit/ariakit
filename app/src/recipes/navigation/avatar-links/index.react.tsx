@@ -18,7 +18,6 @@ interface Item {
   title: string;
   description: string;
   icon?: LucideIcon;
-  // The hue of the cover art.
   hue?: "orange" | "green" | "cyan" | "blue" | "magenta";
   // Artists show a round photo instead of square cover art.
   artist?: string;

@@ -295,10 +295,9 @@ export const frameBase = cv({
   refine({ variants, addClass }) {
     if (variants.$border !== "inherit") return;
     if (!variants.$cover) return;
-    // A cover frame lies on the parent edge. A border covers a parent ring and
-    // paints the parent layer beneath it, so the edge keeps one color when that
-    // layer matches the surface around the parent. Without an inherited edge,
-    // such as on a shell seam, this class paints nothing.
+    // A cover border overlaps the parent's ring. Paint the parent layer beneath
+    // it for a uniform edge when that layer matches its surroundings. This has
+    // no effect without an inherited edge, as on shell seams.
     addClass("ak-frame-backdrop");
   },
 });

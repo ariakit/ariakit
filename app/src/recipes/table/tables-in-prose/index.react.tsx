@@ -25,9 +25,10 @@ import { Text } from "@ariakit/ui/components/text.ariakit.react";
 import { Check, Minus, X } from "lucide-react";
 import type { ReactNode } from "react";
 
-// Each table takes the band that fits its content: a two-column table stays in
-// the text column, a props table pops out one step, and a support matrix takes
-// the feature band and scrolls sideways when the page is narrow.
+/**
+ * Fits short tables in the text column, gives the props table a wider band and
+ * lets the support matrix scroll.
+ */
 export default function Example() {
   return (
     <Shell>
@@ -220,8 +221,7 @@ const supportIcons = {
   no: { icon: X, label: "Not supported", text: "danger" },
 } as const;
 
-// The icon shows the result at a glance, and the hidden label says it to screen
-// readers.
+/** Shows a result as an icon with a hidden label for screen readers. */
 function SupportIcon({ result }: { result: SupportResult }) {
   const { icon: Icon, label, text } = supportIcons[result];
   return (

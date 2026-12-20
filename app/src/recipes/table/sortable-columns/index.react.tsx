@@ -17,8 +17,7 @@ import { Text } from "@ariakit/ui/components/text.ariakit.react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useId, useState } from "react";
 
-// Only the sorted column shows a strong arrow. Screen readers don't announce a
-// change of aria-sort, so a status message announces each new sort.
+// Use a status message because screen readers may miss aria-sort changes.
 type SortKey = "amount" | "customer" | "date";
 
 interface Sort {

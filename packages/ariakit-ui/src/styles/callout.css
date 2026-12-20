@@ -1,6 +1,5 @@
-/* The CSS of the callout style recipe in callout.ts. Import this file in the
-   CSS file that imports Tailwind CSS, after ui.css and the CSS files of the
-   style recipes that callout.ts imports:
+/* For the style recipe in callout.ts, import these files in order after
+   Tailwind CSS.
 
    @import "./ui.css";
    @import "./slot-frame.css";

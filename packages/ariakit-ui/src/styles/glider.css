@@ -4,11 +4,9 @@
    @import "./ui.css";
    @import "./glider.css"; */
 
-/* How far the selected glider box is from the start and from the end of its
-   group, or of its row, along the inline axis. The box and the elements that
-   follow it add the two parts that the Glider style component writes. A rule
-   can then shape an element from the place of the box, as the curves of a
-   folder tab and the corners of its panel do. */
+/* Glider supplies two offsets for each inline edge. Add them to position the
+   selected box within its group or row and shape the tab curves and panel
+   corners that follow it. */
 @property --glider-start {
   syntax: "<length>";
   inherits: false;
@@ -90,9 +88,8 @@
   }
 
   &[data-traveling] {
-    /* While it travels, the box covers the items under it, and the window shows
-       a copy of those items in the state of the box. Items can set their own
-       place in the stack, as tabs do, so the track goes above them. */
+    /* Raise the track above items with their own stacking order. The moving box
+       masks them while its window shows copies in the box's state. */
     z-index: 10;
   }
 }
@@ -101,9 +98,8 @@
   @apply translate-x-(--glider-shift-x,0px);
   @apply translate-y-(--glider-shift-y,0px);
   @apply duration-(--glider-duration,200ms) ease-[cubic-bezier(0.3,0,0,1)];
-  /* The browser places the mover on whole pixels, like the item, so the box
-     has the same sharp edges at rest. A place that only a shift sets would
-     not. At rest, the shift is zero. */
+  /* Position the mover on whole pixels for sharp edges at rest. Use the shift
+     only during travel. */
   position: absolute;
   top: var(--glider-y);
   left: var(--glider-x);
@@ -151,10 +147,8 @@
   }
 }
 
-/* The distances of the selected box from the ends of its group, which travel
-   with the box, plus the distances of the group from the ends of its row, which
-   change at once, such as while a part of the row folds. The Glider style
-   component writes both parts. */
+/* Animate the box offsets within the group but apply row offsets immediately,
+   even while a neighboring control folds away. */
 @utility ui-glider-place {
   --glider-start: calc(var(--glider-travel-start) + var(--glider-row-start));
   --glider-end: calc(var(--glider-travel-end) + var(--glider-row-end));
@@ -208,20 +202,16 @@
 
   & .ui-control-separator {
     @variant ui-adjacent-selected {
-      /* A separator that hides beside the item that the box travels to fades
-         with the travel, so it is gone when the box arrives. A transition takes
-         the timing of the new state, so a hover or focus fade keeps its own
-         timing. */
+      /* Fade the separator by the time the box arrives. Transitions use the
+         destination timing so hover and focus keep their own durations. */
       @apply duration-(--glider-duration,200ms) ease-[cubic-bezier(0.3,0,0,1)];
     }
   }
 
   & .ui-control:not(.ui-glider-box, [data-tab-moving]) {
     @variant ui-selected {
-      /* The selected box paints the surface that the selected item painted. The
-         box sits behind the items, so a selected tab that moves over other
-         tabs, such as under the pointer of a drag, keeps its own surface for
-         that time, and covers them. The box stays under it. */
+      /* The selected box paints behind the items. A dragged tab must keep its
+         own surface to cover the tabs it crosses. */
       background-color: transparent !important;
       background-image: none !important;
       box-shadow: none !important;
@@ -230,8 +220,8 @@
   }
 
   & .ui-control[data-glider-masked] {
-    /* The item that the box travels to keeps its place and its clicks, and a
-       copy shows its content in the idle state until the box arrives. */
+    /* Keep the target in place and clickable while its idle copy shows until
+       the box arrives. */
     color: transparent !important;
   }
 

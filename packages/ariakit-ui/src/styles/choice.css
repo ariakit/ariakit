@@ -1,6 +1,5 @@
-/* The CSS of the choice style recipe in choice.ts. Import this file in the CSS
-   file that imports Tailwind CSS, after ui.css and the CSS files of the style
-   recipes that choice.ts imports:
+/* For the style recipe in choice.ts, import these files in order after
+   Tailwind CSS.
 
    @import "./ui.css";
    @import "./active.css";
@@ -11,18 +10,13 @@
    @import "./check-mark.css";
    @import "./choice.css";
 
-   The radio.ts style recipe has no CSS file, so this comment also covers the
-   style component in radio.ariakit.react.tsx. That component also needs
-   carousel.css, which holds the CSS of a style recipe that it imports. Import
-   that file too. */
+   The Radio component in radio.ariakit.react.tsx also needs carousel.css. The
+   radio.ts style recipe uses choice.css and has no separate stylesheet. */
 
-/* The complement of ui-choice-on, with the same specificity as not-ui-choice-on.
-   The not- variant turns the host check into `:where(…) *`. A :has() before a
-   universal selector makes Chrome restyle the whole subtree of every element
-   whose :has() state changes, so the host check names the element instead.
-   WebKit can keep a stale result for a :has() inside :not(), as it does for
-   not-ui-choice-on, so the complements come before the variants that they
-   complement, where the not- variants sort, and the on state still wins. */
+/* Match not-ui-choice-on specificity but name the element. Tailwind's not-
+   variant generates `:where(…) *` around the host check, so :has() before *
+   makes Chrome restyle whole subtrees. Put off and enabled first so on and
+   disabled win if WebKit keeps a stale :has() inside :not(). */
 @custom-variant ui-choice-off {
   &:not(
       :checked,
@@ -103,17 +97,15 @@
   }
 }
 
-/* How far the items of a choice card move while the box that $off centers is
-   off. It resolves in the font of the card, where the box takes its size, and
-   the items inherit the length. */
+/* Resolve the shift for a centered $off box in the card's font, which sizes the
+   box. Items inherit the resulting length. */
 @property --choice-off-shift {
   syntax: "<length>";
   inherits: true;
   initial-value: 0px;
 }
 
-/* 1 on a choice card whose box $off centers. It doesn't inherit, so only the
-   items of that card read it with a style query. */
+/* Only this card's items should detect a centered $off box in a style query. */
 @property --choice-off-centered {
   syntax: "<number>";
   inherits: false;
@@ -127,7 +119,6 @@
 
 @utility ui-choice {
   appearance: none;
-  /* The check and a custom child are relative to the box. */
   --check-mark-box: var(--size);
   --slot-icon-size: var(--check-mark-size);
   /* Restore text-line alignment for bare inputs; flex and grid parents still
@@ -170,8 +161,7 @@
   }
 
   &:where(.ui-choice--mark-check) {
-    /* The state comes from the input or a surrounding choice host, which
-       shows the mark with the wipe of the check mark. */
+    /* The input or its choice host triggers the check mark's wipe. */
     @variant after {
       clip-path: inset(0 100% 0 0);
     }
@@ -182,8 +172,7 @@
       }
     }
 
-    /* The mixed state replaces the check with a level dash, which the same
-       wipe also follows. */
+    /* Apply the same wipe to the horizontal dash in the mixed state. */
     @variant ui-choice-mixed {
       @variant after {
         mask-image: var(--choice-mark-dash);
@@ -197,15 +186,14 @@
       /* The fill changes at once, and the bullet grows from the center. */
       @apply scale-0;
       --choice-dot-inner: calc(var(--size) - 2 * var(--border-width));
-      /* The bullet is about half of the inner box. The browser rounds each
-         edge of the bullet to a device pixel, so a gap of half a pixel moves
-         it off center. A whole-pixel gap keeps both sides equal. */
+      /* Aim for half the inner box. Use whole-pixel gaps because rounding each
+         edge to a device pixel can shift the bullet off center. */
       --choice-dot-size: calc(
         var(--choice-dot-inner) - 2 * round(var(--choice-dot-inner) / 4, 1px)
       );
       border-radius: calc(var(--radius) * infinity);
-      /* Like the check, the bullet takes the fill's readable text color, so it
-         keeps its contrast against the box in checked and disabled states. */
+      /* Use the fill's text color to keep the bullet legible in checked and
+         disabled states. */
       background-color: currentcolor;
     }
 
@@ -218,8 +206,8 @@
 
   &:where(.ui-choice--mark-switch) {
     width: calc(var(--size) * 1.75);
-    /* The thumb moves from the center to the center of each round end, so
-       it stays concentric with the track at any thumb size. */
+    /* Moving between the centers of the round ends keeps any thumb size
+       concentric with the track. */
     --choice-switch-dir: 1;
     --choice-switch-travel: calc(var(--size) * 0.375 * var(--choice-switch-dir));
 
@@ -230,20 +218,18 @@
       /* The thumb takes the track's readable text color, because the edge
          color can fall below 3:1 against the track. */
       background-color: currentcolor;
-      /* A shadow lifts the thumb off the track, as on a slider thumb. */
       @apply shadow-sm;
     }
 
     @variant ui-choice-disabled {
       @variant after {
-        /* A disabled thumb is flat, as on a disabled slider. */
+        /* Match the flat disabled slider thumb. */
         @apply shadow-none;
       }
     }
 
     @variant motion-safe {
-      /* Unlike the check, the switch animates both ways, because its thumb
-         travels between two resting positions. */
+      /* Animate both ways because the thumb has two resting positions. */
       @apply transition-[background-color,border-color,color] duration-150;
       @apply ease-out;
 
@@ -313,11 +299,9 @@
   }
 }
 
-/* A row that holds a disabled input dims everything inside it. A :has() before
-   a universal selector makes Chrome restyle the whole subtree of each :has()
-   anchor whose state changes, on any page with this rule. So the row sets a
-   flag that its descendants read with a style query. The doubled class keeps
-   the specificity of the ui-disabled-within check that the rule replaces. */
+/* A disabled input dims the row. A style query avoids :has() before *, which
+   causes subtree restyles in Chrome even on unrelated :has() changes. Doubling
+   the class preserves ui-disabled-within specificity. */
 @utility ui-choice-disabled-within-descendants {
   @variant ui-disabled-within {
     --choice-disabled: 1;
@@ -340,9 +324,8 @@
     justify-content: space-between !important;
 
     @variant ui-base {
-      /* Keep shorter badges from stretching to the tallest slot. Zero
-         specificity lets caller alignment classes override this.
-         https://github.com/ariakit/ariakit/issues/7599 */
+      /* Keep short badges from stretching to the tallest slot. Zero specificity
+         lets alignment utilities win. */
       align-items: flex-start;
     }
 
@@ -356,18 +339,13 @@
     --disabled-border: var(--ak-edge);
   }
 
-  /* While off, a box that $off centers keeps its space, and the other items of
-     the card move into half of it, so the text sits in the middle and the card
-     keeps its size. The items can't read the box, so the card works out its
-     space with the margin rules of slot-frame.css: the size and the $mx step
-     from the classes of the box, and the padding, the least room next to text,
-     the gap, and the room of a round end from the card. This takes a label or
-     content next to the box, and a square box with a $rowSpan of 1, no
-     $roundEndInset, and an $mx other than closeGap or auto. An $aspect ratio
-     is an inline style of the box, which the card can't read, so the items
-     of a wider box stop short of the middle, and those of a narrower box go
-     past it. The items move with translate, so the slide needs no layout on
-     each frame. */
+  /* Keep the box in layout and translate adjacent items halfway into its space
+     to center the text while off without resizing or laying out each frame.
+     Mirror slot-frame.css using the box's size and $mx classes and the card's
+     spacing. This assumes an adjacent label or content, a square box with
+     $rowSpan of 1, no $roundEndInset, and $mx other than closeGap or auto. The
+     card can't read inline $aspect, so wider boxes undershoot center and
+     narrower ones overshoot. */
   &:has(> .ui-choice--off-centered) {
     --choice-off-centered: 1;
     /* The items move to the start for a box at the start. */
@@ -378,15 +356,14 @@
     --choice-off-round: 0px;
     /* The side margin of the box, as --mx in slot-frame.css. */
     --choice-off-mx: calc((var(--py) - var(--px) + (1lh - var(--choice-off-size)) / 2) * var(--choice-off-pull));
-    /* The box, its margins, the least room next to text, the margin that its
-       $mx step gives the item next to it, and the gap. */
+    /* Include both margins, minimum text clearance, the adjustment the box's
+       $mx adds to its neighbor and the gap. */
     --choice-off-room: calc(
       var(--choice-off-mx) * 2 + var(--choice-off-size) +
         max(0px, var(--slot-mx-min) - var(--choice-off-step) - var(--choice-off-mx)) * var(--choice-off-pull) +
         var(--choice-off-step) + var(--gap)
     );
-    /* The text at the other end has the room of a round end, so the items
-       move by half of what the box takes beyond it. */
+    /* Halve the space remaining after the opposite round-end inset. */
     --choice-off-shift: calc(
       (var(--choice-off-room) - var(--choice-off-round)) / 2 * var(--choice-off-side) * var(--choice-off-dir)
     );
@@ -396,8 +373,7 @@
     }
 
     &:where(.ui-slot-frame--flush) {
-      /* A card without padding doesn't pull its slots, and it keeps no least
-         room next to text. */
+      /* Flush cards have neither slot pull nor minimum text clearance. */
       --choice-off-pull: 0;
     }
 
@@ -419,9 +395,8 @@
     }
   }
 
-  /* The items read the flag of the card with a style query. A :has() before
-     their selector, which has no class, would make Chrome restyle whole
-     subtrees for the :has() rules of other parts on every page. */
+  /* Query the card's flag here. A :has() followed by a selector without a class
+     would make Chrome restyle whole subtrees for unrelated :has() changes. */
   @variant ui-base {
     & > :where(:not(.ui-choice, input, .ui-slot-frame-floating)) {
       @container style(--choice-off-centered: 1) {
@@ -434,13 +409,13 @@
     }
   }
 
-  /* The items move to the end for a box that is the last item of the row. The
-     items are the ones of ui-slot-frame-last-item in slot-frame.css. */
+  /* Reverse the shift for a trailing box. Keep these items in sync with
+     ui-slot-frame-last-item in slot-frame.css. */
   &:has(> .ui-choice--off-centered:nth-last-child(1 of :not(:where(input:is([type=checkbox], [type=radio], [type=file], [type=hidden]):not(.ui-slot-frame-slot)), [hidden], .ui-slot-frame-text--show-false, .ui-slot-frame-floating))) {
     --choice-off-side: 1;
   }
 
-  /* The lengths of the named sizes of slot-frame.ts. */
+  /* Match the named sizes in slot-frame.ts for a single row. */
   &:has(> .ui-choice--off-centered-size-xs) {
     --choice-off-size: 1ex;
   }
@@ -469,8 +444,7 @@
     --choice-off-size: calc(1lh + var(--py) * 2);
   }
 
-  /* What the $mx steps of slot-frame.ts add to the margin of the item next to
-     the box. */
+  /* Match the neighboring margins for each $mx step in slot-frame.ts. */
   &:has(> .ui-choice--off-centered.ui-slot-frame-slot--mx-xs, > .ui-choice--off-centered.ui-slot-frame-slot--mx-sm) {
     --choice-off-step: calc(var(--gap-step) * -1);
   }
@@ -487,10 +461,8 @@
     --choice-off-step: 1cap;
   }
 
-  /* The card shows the focus ring of its input, so in a joined group it takes
-     the highest level of ui-control, as a control with keyboard focus does.
-     The rule has a specificity above zero, so it wins over the levels of
-     ui-control, which have none, in any order. */
+  /* Raise the card's input focus ring to the top of a joined group. Any
+     specificity beats the zero-specificity levels in ui-control. */
   @variant ui-focus-visible-within {
     @apply ak-frame-join-active-3;
   }
@@ -558,11 +530,9 @@
 @utility ui-choice-card-label--grow {
   .ui-choice-card--surface > & {
     @variant ui-base {
-      /* The card wraps so a direct description can take its own row, and a
-         wrapping row moves an item to the next line before it shrinks it. A
-         zero basis keeps a direct label on the row of its slots, so it
-         truncates or wraps its text instead of moving the check below it.
-         Zero specificity lets a caller basis class win. */
+      /* The row wraps to fit a direct description. Flex wraps before shrinking,
+         so a zero basis keeps the label with its slots while its text wraps or
+         truncates. Zero specificity lets a caller set another basis. */
       flex-basis: 0;
     }
   }
@@ -642,25 +612,20 @@
 
 @utility ui-choice-group-label {
   legend& {
-    /* A legend is drawn above the fieldset's content, out of its flex layout,
-       so the group gap doesn't follow it. Its bottom padding makes the gap
-       instead. WebKit ignores a float on a flex child, so floating the legend
-       into the layout doesn't work there. */
+    /* A legend sits outside the fieldset's flex layout, so padding supplies the
+       missing gap. WebKit ignores floats on flex children. */
     margin-bottom: 0;
-    /* Chromium sizes a legend to its text, so it would overflow a narrow group
-       instead of truncating. Fill the width, like a label in the flex
-       layout. */
+    /* Fill the width so Chromium truncates a long legend instead of sizing it
+       to the text. */
     width: 100%;
   }
 }
 
 @utility ui-choice-group-description {
   .ui-choice-group-label + & {
-    /* Pull the text from the group gap up to a small gap under the label, or to
-       the group gap when it is smaller, such as none. The padding of a legend
-       makes the gap, so the margin also works there. The field gap holds the
-       group gap resolved in the group's font, which is larger than this text.
-       The small gap is one em step, so it follows this text. */
+    /* Limit the gap under a label to one step in the description's font, even
+       when the group uses larger text. This also accounts for the gap supplied
+       by legend padding. */
     margin-top: calc(max(0px, var(--_field-gap) - var(--spacing-em)) * -1);
   }
 }

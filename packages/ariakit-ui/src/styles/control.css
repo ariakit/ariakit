@@ -1,6 +1,5 @@
-/* The CSS of the control style recipe in control.ts. Import this file in the
-   CSS file that imports Tailwind CSS, after ui.css and the CSS files of the
-   style recipes that control.ts imports:
+/* For the style recipe in control.ts, import these files in order after
+   Tailwind CSS.
 
    @import "./ui.css";
    @import "./segment.css";
@@ -57,9 +56,8 @@
   }
 }
 
-/* Each field resolves the --field-gap and --field-column-gap that a caller
-   sets on it or on an ancestor into these lengths in its own font, so its
-   smaller label can cover the same gap. */
+/* Resolve --field-gap and --field-column-gap in each field's font so smaller
+   labels can cover the full gap, even when an ancestor sets it. */
 @property --_field-gap {
   syntax: "<length>";
   inherits: true;
@@ -72,78 +70,27 @@
   initial-value: 0px;
 }
 
-/* The gap between the controls of a group, which the group resolves in its own
-   font, as it lays out the controls with it. The controls read it to cover the
-   gap whatever their own font. */
+/* Resolve the group gap once so controls of any text size can cover it. */
 @property --control-hit-gap {
   syntax: "<length>";
   inherits: true;
   initial-value: 0px;
 }
 
-/* Gives a control a hit area that reaches past its box by an outset on each
-   side, so the pointer there is on the control. Set the outsets on the
-   ::before with --hit-block-start, --hit-block-end, --hit-inline-start, and
-   --hit-inline-end. Each is 0px by default.
+/* Extend pointer hits with a ::before ring. Each --hit-* outset defaults to
+   0px. Cut out the center to keep content accessible. Positioned children such
+   as inputs also paint above the ring. Zero specificity lets callers reuse
+   ::before, but changing its insets requires clearing clip-path too.
 
-   The hit area is a ring: the ::before covers the box and the outsets, and a
-   clip-path cuts the box of the control out of it. So the ring doesn't cover
-   the middle of the box, where the content of the control is. Positioned
-   content, such as the input of an input group, comes after the ::before, so
-   it stays above the ring anyway. The ring has zero specificity, so a
-   caller's ::before can replace it, as a pattern does. A ::before that sets
-   its own insets must also remove the clip-path, which depends on them.
+   Keep overflow visible on both axes. With a scale, Chrome can clip hits on
+   both axes even when only one clips. If the document listens for mouseleave,
+   Chrome can fire it when the pointer enters the box from the ring. Ignore it
+   when relatedTarget is still inside the control.
 
-   The pointer outside a round corner doesn't hit the control, so the cut
-   leaves each corner to the ring, as far as the radius and at most half of
-   each side. The cut line stays inside the round corner, so the ring covers
-   all the space outside it. A pill has a radius larger than its box, so its
-   cut reaches the middle of each side, and the ring also covers the ends of
-   its label, which take the pointer for the control either way. The cut is
-   also half a pixel smaller than the box on each side, so the ring overlaps
-   the edge of the box. Firefox otherwise leaves a seam between the two while
-   a press scales the control. Both take the pointer for the control, so the
-   overlap is harmless. The outer edge of the polygon is a pixel outside the
-   ::before, so the box of the ::before bounds the ring, not the clip-path.
-   Engines hit-test the edge of a box a little more loosely than the edge of
-   a clip-path, so the ring keeps the outermost fraction of a pixel, such as
-   at the ends of a gap.
-
-   A press scales a control from the middle of its bottom edge, by the
-   --active-scale-x and --active-scale-y that active.css sets, and the ring
-   with it. So each outer edge measures its distance from that point and
-   divides it by the scale. Then the ring keeps its resting outer edges while
-   pressed, so the gaps, the corners, and the space that the pressed box
-   leaves keep the pointer on the control. Engines hit-test a scaled edge less
-   exactly, so a press that starts within about half a pixel of an outer edge
-   that the press moves can still end outside the ring. The scale variables
-   change at once while the scale transitions, so for the frames of that
-   transition, the ring reaches past the resting edges that the press moves.
-
-   The cut is in the coordinates of the ::before, where 100% is the size of
-   the ::before, so it derives the box from the outsets and the scale. The
-   radius is a length in the coordinates of the control, which the ::before
-   shares, so it needs no scale.
-
-   A control with a hit area must not clip its overflow, which would clip the
-   ring too. A clip on one axis is not enough: Chrome then clips the pointer on
-   both axes while the control has a scale, as it does while pressed.
-
-   When the document listens to mouseleave, Chrome fires it on the control as
-   the pointer moves from the ring into the box, though the pointer stays on
-   the control. The related target of that event is in the control, so a
-   listener can ignore it.
-
-   Each @apply copies the ring into a new rule, and a browser can test each
-   rule on each element that it restyles. So apply ui-hit-area once to all the
-   selectors that need it, and set the outsets in other rules. Give each rule
-   a subject with one class that all its elements have, such as .ui-control,
-   and write a list of selectors as .ui-control:is(<selectors>). Chrome then
-   tests the rule only on elements with that class. A subject that is only an
-   :is() with several classes gives Chrome no class, and ui-base wraps a list
-   of selectors in :where(), which hides the class of each one. Chrome then
-   tests the rule on every element that it restyles, on every page that loads
-   the CSS. */
+   Each @apply copies the ring. Apply it once per selector group and set outsets
+   separately. Use a shared subject class, as in .ui-control:is(…). A bare
+   multi-class :is() or a selector list wrapped in :where() by ui-base hides
+   that class, so Chrome tests the rule on every restyled element. */
 @utility ui-hit-area {
   @variant ui-base {
     @variant before {
@@ -156,22 +103,31 @@
       --_hit-bottom: var(--hit-block-end, 0px);
       --_hit-left: var(--hit-inline-start, 0px);
       --_hit-right: var(--hit-inline-end, 0px);
+      /* Overlap by 0.5px to close a Firefox seam during presses. */
       --_hit-seam: 0.5px;
+      /* Divide each edge's distance from the bottom center by the press
+         scale from active.css to preserve the resting target. The variables
+         update before the transition ends, so the ring can overshoot.
+         Rounding may still lose hits within half a pixel of a scaled edge. */
       top: calc(100% + var(--_hit-border) - (100% + 2 * var(--_hit-border) + var(--_hit-top)) / var(--_hit-sy));
       bottom: calc(-1 * var(--_hit-border) - var(--_hit-bottom) / var(--_hit-sy));
       left: calc(50% - ((100% + 2 * var(--_hit-border)) / 2 + var(--_hit-left)) / var(--_hit-sx));
       right: calc(50% - ((100% + 2 * var(--_hit-border)) / 2 + var(--_hit-right)) / var(--_hit-sx));
-      /* The edges of the box of the control, as offsets in the ::before. The
-         top and the left are from its start, the bottom and the right are from
-         its end. */
+      /* Recover the box edges from the outsets and scale because these
+         percentages use the ::before dimensions. Measure each cut inward from
+         the corresponding edge. */
       --_hit-cut-top: calc(100% - 100% * var(--_hit-sy) - var(--_hit-bottom) / var(--_hit-sy) + var(--_hit-top) + var(--_hit-bottom) + var(--_hit-seam));
       --_hit-cut-bottom: calc(var(--_hit-bottom) / var(--_hit-sy) + var(--_hit-seam));
       --_hit-cut-left: calc(50% - 50% * var(--_hit-sx) + (var(--_hit-left) - var(--_hit-right)) / (2 * var(--_hit-sx)) + (var(--_hit-left) + var(--_hit-right)) / 2 + var(--_hit-seam));
       --_hit-cut-right: calc(50% - 50% * var(--_hit-sx) - (var(--_hit-left) - var(--_hit-right)) / (2 * var(--_hit-sx)) + (var(--_hit-left) + var(--_hit-right)) / 2 + var(--_hit-seam));
-      /* The corners of the cut, which the seam makes smaller, so that a pill
-         gives a cut that doesn't cross itself. */
+      /* Leave rounded corners to the ring up to half each side since the box
+         misses hits beyond the curve. Use the unscaled radius and subtract the
+         seam to avoid crossing on pills. The ring may cover label ends there,
+         but they target the same control. */
       --_hit-corner-x: min(var(--ak-frame-radius, 0px), (100% * var(--_hit-sx) - var(--_hit-left) - var(--_hit-right)) / 2 - var(--_hit-seam));
       --_hit-corner-y: min(var(--ak-frame-radius, 0px), (100% * var(--_hit-sy) - var(--_hit-top) - var(--_hit-bottom)) / 2 - var(--_hit-seam));
+      /* Extend the polygon 1px past ::before so the box bounds the target.
+         Clip edges can miss fractional hits at the ends of gaps. */
       clip-path: polygon(
         evenodd,
         -1px -1px,
@@ -193,7 +149,6 @@
 
     @variant rtl {
       @variant before {
-        /* The inline start is on the right. */
         --_hit-left: var(--hit-inline-end, 0px);
         --_hit-right: var(--hit-inline-start, 0px);
       }
@@ -201,15 +156,11 @@
   }
 }
 
-/* Gives the hit area of a control the gap before it in a group, so the pointer
-   in a gap is on a control, not on the group. Without it, the hover surface
-   goes out and comes back as the pointer moves from one control to the next,
-   and a click in the gap does nothing. The group sets --control-hit-gap. This
-   sets only the outset, so apply ui-hit-area to the control too. It uses
-   ::before, not the before variant, which also sets content, so without
-   ui-hit-area the control gets no ::before in its flow.
-
-   The block form covers the gap above a control in a column. */
+/* Give each control the preceding gap so clicks land and hover stays
+   continuous. The group supplies --control-hit-gap. Apply ui-hit-area too,
+   using the block gap for columns and inline for rows. Use ::before directly
+   here because Tailwind's before variant would generate content in the flow
+   even without ui-hit-area. */
 @utility ui-control-hit-gap-block {
   @variant ui-base {
     &::before {
@@ -218,8 +169,6 @@
   }
 }
 
-/* The inline form covers the gap before a control in a row, as
-   ui-control-hit-gap-block describes. */
 @utility ui-control-hit-gap-inline {
   @variant ui-base {
     &::before {
@@ -234,12 +183,9 @@
   /* Bars measure from the border edge, but frame borders do not inherit. */
   --control-border: var(--ak-frame-border);
 
-  /* In a joined group, a control owns the edges that it shares with a neighbor
-     of a lower level. A hovered neighbor doesn't take the edges of the selected
-     control, and the selected control doesn't cover the focus ring of a
-     neighbor with keyboard focus. ui-base removes the specificity of each
-     state, so the last rule that matches wins, and the levels go up in source
-     order. */
+  /* Higher levels own shared edges. A selection beats hover but yields to a
+     keyboard focus ring. Keep levels in ascending order because ui-base gives
+     every state zero specificity. */
   @variant ui-hover {
     @variant ui-base {
       @apply ak-frame-join-active;
@@ -259,9 +205,8 @@
   }
 }
 
-/* Disabled control styles. They follow the DOM disabled state and the
-   ui-disabled class that $disabled adds, which also stops hover and press
-   styles. */
+/* Follow both DOM state and the ui-disabled class from $disabled, which also
+   suppresses hover and press. */
 @utility ui-control-disabled {
   @variant ui-disabled {
     /* Cards can retain a faint disabled edge through --disabled-border. */
@@ -277,9 +222,8 @@
 
     @variant not-forced-colors {
       @variant ui-text {
-        /* An adaptive text color targets nested text and icons directly, so set
-           the ink on the same targets. Skip forced colors: this rule would
-           override the system disabled color on nested text. */
+        /* Match the targets of adaptive text colors so nested text and icons
+           dim too. Preserve the system disabled color in forced colors. */
         @apply ak-ink-0!;
       }
     }
@@ -289,9 +233,8 @@
 @utility ui-control-slot {
   @variant group-ui-disabled/control {
     & kbd {
-      /* Fade the surfaces of flat keys and keycaps, and mute key text like the
-         label. Plain keys set their own ink, which the control's ink would not
-         replace. */
+      /* Fade flat keys and keycaps. Set the ink directly because plain keys
+         override inherited ink. */
       @apply ak-layer-fade-80 ak-ink-0;
     }
   }
@@ -304,9 +247,8 @@
 
   @variant group-ui-field-disabled/control {
     & kbd:not(:is(button, input, a):not(:disabled, [aria-disabled='true']) *) {
-      /* A disabled input group mutes the text of its descendants itself. It is
-         disabled through its entry controls, so the keys of an enabled action
-         button in the group keep their surfaces. */
+      /* Input groups dim descendants based on entry controls. Leave key
+         surfaces intact on enabled action buttons inside them. */
       @apply ak-layer-fade-80;
     }
   }
@@ -353,12 +295,9 @@
 }
 
 @utility ui-control-field {
-  /* The gaps between the label, the control, and the texts follow the text
-     size. */
   @apply ui-spacing-em;
   min-width: 0;
-  /* Labels read the gap to cover it. Set --field-gap on the field or an
-     ancestor to change it. */
+  /* Set --field-gap on the field or an ancestor. Labels cover the gap. */
   --_field-gap: var(--field-gap,--spacing(1.5));
   gap: var(--_field-gap);
 
@@ -408,9 +347,8 @@
 
   @variant ui-base {
     & > * {
-      /* Every child takes a full row. Only direct fields use the columns as
-         their own, so a field in another child, such as a fieldset, uses its
-         own columns. */
+      /* Only direct fields share the grid columns. A field inside a fieldset
+         keeps its own columns. */
       grid-column: 1 / -1;
     }
   }
@@ -522,13 +460,10 @@
     --separator-shy-opacity: clamp(0, tan(atan2(calc(var(--separator-clearance) - 2px), 1px)) * 1000, 1);
   }
 
-  /* A list item has no sibling controls, only sibling list items that hover
-     through anything inside them, so a list sets its own rules. The delay keeps
-     the marks of a group from flickering while the pointer crosses a gap: while
-     the pointer is in the group, a mark shows again late, and a mark beside a
-     hovered, selected, or focused control hides at once. A :has(:hover) check
-     for the gap would make Chrome restyle the whole group, and more, on each
-     hover in it. */
+  /* Hide adjacent separators immediately but delay their return to avoid
+     flicker across gaps. Testing gaps with :has(:hover) makes Chrome restyle
+     the whole group and more on each hover. Lists handle this separately
+     because hovering any descendant hovers its list item. */
   &:where(.ui-control-separator--shy) {
     :where(:is(.ui-control-group:hover)) & {
       transition-delay: 150ms;
@@ -559,9 +494,8 @@
   border-radius: calc(var(--radius) * 0.5);
   /* Slot margin rules reach the next sibling; keep the bar on its insets. */
   margin: 0 !important;
-  /* Show the bar only while its control is checked, selected, or current. The
-     color modifiers of `controlBarBase` apply in the same state, so a change
-     here needs the same change there. */
+  /* Keep the checked, selected and current states in sync with the color
+     modifiers of `controlBarBase`. */
   display: none;
   /* A fixed width keeps the bar the same at every text size. Normalize the
      0–100 contrast scale so high contrast adds only 20%. */
@@ -621,29 +555,23 @@
 }
 
 @utility ui-control-group {
-  /* The padding and the gap of the group follow its text size, like those of
-     the controls inside it. */
   @apply ui-spacing-em;
   /* Bars inside the controls reach the group's padding edge. */
   --control-bar-gap: var(--ak-frame-padding);
-  /* The frame publishes the gap between controls, also from a named step, and
-     0px without one. Hit areas, separators, and tabs read it as the group
-     gap. */
+  /* Share the resolved gap with hit areas, separators and tabs. Joined controls
+     have no gap to cover. */
   --group-gap: var(--ak-frame-gap);
-  /* Joined controls have no gap, so they take none. */
   --control-hit-gap: var(--group-gap, 0px);
 
   & > .ui-control {
-    /* A navigation around the group sets the gap of its rows on each of its
-       elements, so the controls take the gap of their group again. */
+    /* Restore the group gap inside navigation, which sets its own on every row
+       descendant. */
     --control-hit-gap: inherit;
   }
 
-  /* Each control has a hit area, so its round corners and the space that a
-     press leaves take the pointer for it, and each control after the first
-     also takes the gap before it. Folder tabs draw their curves with both
-     pseudo-elements, so they have no hit area, and a gap beside them stays
-     empty. */
+  /* Cover rounded corners, space exposed by a press and the preceding gap.
+     Folder tabs need both pseudo-elements for their curves, so they leave
+     adjacent gaps empty. */
   & > .ui-control:not(.ui-folder) {
     @apply ui-hit-area;
   }

@@ -37,10 +37,8 @@ export const disclosureGroup = cv({
      */
     $fill: [
       "ui-disclosure-group--fill flex-col",
-      // The root disables its own transitions, so the growth transition must
-      // take precedence.
-      // Stays a class to keep its order with the classes of the elements that
-      // it styles.
+      // Keep these classes in order with child utilities. The growth transition
+      // must override the root's transition reset.
       "*:transition-[flex-grow]! *:flex *:flex-col",
     ],
   },
@@ -64,8 +62,7 @@ export const disclosure = cv({
   extend: [frame],
   class: [
     "ui-disclosure",
-    // Stays a class to come after the classes of a caller, so that the reduced
-    // motion rule still applies.
+    // Keep reduced motion as a class so it overrides caller durations.
     "motion-reduce:duration-0",
     // Cover the group frame; this utility sorts after the member's radius and
     // padding.
@@ -160,11 +157,8 @@ export const disclosureButton = cv({
   extend: [button],
   class: [
     "ui-disclosure-button",
-    // Let guide and list indentation override horizontal padding without
-    // changing ordinary buttons. Without indentation, plain text at a round
-    // start keeps the room that `--px-plain` adds at the end.
-    // Stays a class to come after the padding of `textFrame`, which it
-    // replaces.
+    // This class overrides `textFrame` start padding for guide and list
+    // indents. Otherwise preserve matching space at both round ends.
     "ps-(--disclosure-ps,var(--px-plain,var(--px)))",
   ],
   variants: {
@@ -245,12 +239,11 @@ export const disclosureButton = cv({
       // Fade across twice the button's bottom padding unless the content
       // supplies its own gap.
       "[--disclosure-hover-fade:calc(var(--py,0px)*2*var(--disclosure-open,0)*(1-var(--disclosure-content-padding,0)))]",
-      // End the fade where the rounded bottom corners start, so their curve
-      // doesn't show. A split layout squares the open corners. A pill rounds
-      // half its height at most, and the radius can be much larger.
+      // Stop the fade at the bottom curve. Split layouts square the open
+      // corners and a pill's visible radius can't exceed half its height.
       "[--disclosure-hover-end:calc(min(var(--ak-frame-radius,0px),50%)*var(--disclosure-open,0)*(1-var(--disclosure-content-padding,0))*(1-var(--disclosure-split,0)))]",
-      // A group squares the bottom corners of each member but the last one
-      // that shows, or one with $frameEnd, as ak-frame-cover does.
+      // As with ak-frame-cover, square the bottom of every visible group member
+      // except the last or those with $frameEnd.
       "[.ui-disclosure-group>:not(.ak-frame-end):has(~:not([hidden],template))>&]:[--disclosure-hover-end:0px]",
       // Animate the fade on open and close, without animating it on hover.
       "from-[calc(100%-var(--disclosure-hover-fade)-var(--disclosure-hover-end))]",
@@ -285,8 +278,7 @@ export const disclosureButtonDescription = cv({
   // Inherit the measured gap so smaller description text does not rescale it.
   class: [
     "gap-y-[inherit]",
-    // Stays a class to come after the display of `controlDescription`, which it
-    // replaces.
+    // As a class, grid overrides the display from `controlDescription`.
     "grid",
   ],
   defaultVariants: {
@@ -390,19 +382,14 @@ export const disclosureContentBody = cv({
   extend: [edge],
   class: [
     "ui-disclosure-content-body",
-    // Stays a class, so that the padding of `listDisclosureContentBody` still
-    // comes after it and replaces it.
+    // Keep padding classes in Tailwind order so start padding overrides the
+    // shorthand and `listDisclosureContentBody` can override both.
     "p-(--ak-frame-padding)",
-    // Stays a class to come after another class here that sets the padding,
-    // which it replaces.
     "ps-(--disclosure-body-ps)",
-    // Use padding for the body offset. A margin can collapse through clipped
-    // content and keep a closed disclosure tall.
-    // Stays a class, so that the padding of `listDisclosureContentBody` still
-    // comes after it and replaces it.
+    // Use a padding class so the list can override it. A margin could collapse
+    // through clipped content and keep the disclosure tall when closed.
     "pbs-[calc(var(--disclosure-body-offset)+var(--ak-frame-padding)*var(--disclosure-content-padding,0))]",
-    // Stays a class, so that the border-style of `frameBase` still comes after
-    // it and replaces it.
+    // As a class, this sorts before the border style from `frameBase`.
     "border-bs-[calc(var(--disclosure-border)*var(--disclosure-split,0))]",
   ],
   variants: {

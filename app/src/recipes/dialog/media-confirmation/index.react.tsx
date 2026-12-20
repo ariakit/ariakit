@@ -30,9 +30,8 @@ export default function Example() {
           $maxWidth={120}
           className="flex flex-col gap-4"
         >
-          {/* The tile shows what the action does, and the text sits beside
-              it. The tile is two text rows tall, so it spans the title and
-              the first line of the description. */}
+          {/* Size the illustration to span the title and first line of the
+              description. */}
           <DialogHeader>
             <DialogHeaderSlot $lightnessOffset={2} $size="xl" $rowSpan={2}>
               <ArchiveIcon strokeWidth={1.5} />

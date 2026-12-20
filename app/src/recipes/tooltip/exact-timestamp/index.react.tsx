@@ -2,8 +2,8 @@ import { Link } from "@ariakit/ui/components/link.ariakit.react";
 import { Tooltip } from "@ariakit/ui/components/tooltip.ariakit.react";
 import { useId } from "react";
 
-// A fixed time stands in for the current time, so the server and the browser
-// render the same text. An app would use the current time and update it.
+// Fix the time for matching server and client text. In a live app, update it as
+// time passes.
 const NOW = Date.parse("2026-10-25T15:00:00Z");
 
 const MINUTE = 60_000;
@@ -64,8 +64,8 @@ function CommentTime({ id, time }: Pick<Comment, "id" | "time">) {
   const exactTime = dateFormat.format(date);
   return (
     <>
-      {/* The link names its comment with the relative time, and the exact
-          time is its description, since the tooltip is only visual. */}
+      {/* The tooltip is visual only. Use relative time for the link name and
+          exact time for its accessible description. */}
       {/* The tooltip opens to the right, so it doesn't cover the comment
           above. */}
       <Tooltip text={exactTime} placement="right">

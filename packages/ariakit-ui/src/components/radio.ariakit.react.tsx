@@ -445,9 +445,8 @@ export interface RadioCardProps
 export function RadioCard({ separator, children, ...props }: RadioCardProps) {
   const [variantProps, rest] = splitProps(props, radioCard);
   const { id, describedBy, context } = useLabelDescription(rest);
-  // Labels cannot match :disabled, so mirror the input state. A segment reads
-  // it from the input instead, because the variant removes the surface of the
-  // thumb, which is the only mark of a checked segment.
+  // Labels can't match :disabled. Segments read the input directly because the
+  // disabled variant would erase the thumb, their only checked indicator.
   const disabled = isSegmentedKind(variantProps.$kind)
     ? undefined
     : rest.disabled;

@@ -1,6 +1,5 @@
-/* The CSS of the toc style recipe in toc.ts. Import this file in the CSS file
-   that imports Tailwind CSS, after ui.css and the CSS files of the style
-   recipes that toc.ts imports:
+/* For the style recipe in toc.ts, import these files in order after Tailwind
+   CSS.
 
    @import "./ui.css";
    @import "./active.css";
@@ -15,12 +14,9 @@
    @import "./nav.css";
    @import "./toc.css"; */
 
-/* A flag that an item sets while its nested rows hold the current link, for its
-   link to read with a style query. See the tabs flags in tabs.css. A :has()
-   check before the link, such as `li:has(...) > a`, makes Chrome restyle each
-   item above a link, with the rows inside it, when the current link moves.
-   Without inheritance, a change of the flag restyles only the children that
-   read it. */
+/* A :has() ancestor selector before the link makes Chrome restyle whole nested
+   lists when the current link changes. Expose that state via a non-inherited
+   flag so only children reading it need restyling. */
 @property --toc-item-nested-current {
   syntax: "<integer>";
   inherits: false;

@@ -260,10 +260,7 @@ export default function Example() {
 
   return (
     <Shell>
-      {/*
-       * The outer shell owns the full-height sidebar; the inner shell is its
-       * main cell.
-       */}
+      {/* Nest the main shell beside the full-height sidebar. */}
       <ShellSidebar
         id={sidebarId}
         open={sidebarOpen}

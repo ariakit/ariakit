@@ -43,7 +43,6 @@ const calloutTypes = {
 
 export type CalloutType = keyof typeof calloutTypes;
 
-// The word of the callout type, which an empty CalloutTitle shows.
 const CalloutWordContext = React.createContext<string | undefined>(undefined);
 
 function isCalloutTitle(
@@ -100,8 +99,8 @@ export interface CalloutProps
  */
 export function Callout({ type, icon, ...props }: CalloutProps) {
   const [variantProps, { children, ...rest }] = splitProps(props, callout);
-  // A type from data that TypeScript doesn't check, such as "constructor",
-  // isn't one of the types, so the callout stays neutral.
+  // Unchecked data can name an inherited key like "constructor". Treat unknown
+  // types as neutral.
   const info: CalloutTypeInfo | undefined =
     type && Object.hasOwn(calloutTypes, type) ? calloutTypes[type] : undefined;
   const iconElement = icon === undefined && info ? <info.Icon /> : icon;

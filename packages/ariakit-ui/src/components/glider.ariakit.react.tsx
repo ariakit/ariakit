@@ -48,8 +48,8 @@ const stateAttributes = [
 
 const svgNamespace = "http://www.w3.org/2000/svg";
 
-// A copy is only a picture of an item. These attributes would make it take the
-// place of the item for labels, forms, focus, and assistive technologies.
+// Strip attributes that could interfere with labels, form submission, focus or
+// the accessibility tree.
 const identityAttributes = [
   "id",
   "for",
@@ -65,9 +65,8 @@ const identityAttributes = [
   "data-glider-masked",
 ];
 
-// A copy is not in the place of its item, so a rule that needs that place does
-// not match it, such as a rule for the direct children of the group. The copy
-// takes these values from its item instead.
+// Position-dependent selectors like direct-child rules may miss a relocated
+// copy. Transfer those styles from the original item.
 const placeProperties = [
   "border-top-width",
   "border-right-width",
@@ -337,10 +336,9 @@ function forceState(
   if (selected) {
     element.setAttribute("data-selected", "true");
   }
-  // A checked input in a label selects the label, and a second checked radio
-  // with the same name would uncheck the real one. A copy that shows another
-  // checked state than its item has no value, so a :has() rule around the group
-  // on the value and the checked state of an input reads only the item.
+  // A checked clone selects its label but mustn't uncheck a same-name radio. If
+  // its state differs, remove its value so :has() queries for checked values
+  // only match the original.
   const checked = selected;
   for (const input of element.querySelectorAll("input")) {
     // The copy has the checked state of its item until this loop changes it.
@@ -547,10 +545,8 @@ function hideTrack(track: GliderTrack) {
   track.key = null;
 }
 
-// The items that enter and leave, such as tabs that grow in and close, have
-// these attributes, like Ariakit disclosure content. A selected tab that moves
-// to a new place in its list, such as under the pointer of a drag, has
-// data-tab-moving, and it also changes its place on each frame.
+// Track entering, leaving and dragged tabs (data-tab-moving) on every frame as
+// their positions change.
 const SETTLING_SELECTOR = "[data-enter], [data-leave], [data-tab-moving]";
 
 /**
@@ -574,9 +570,8 @@ function readShown<T>(track: GliderTrack, read: () => T): T {
     if (animation.transitionProperty !== "translate") continue;
     const { startTime, currentTime } = animation;
     if (typeof currentTime !== "number") continue;
-    // The travel starts on the screen with its first frame, but the browser can
-    // report its start time a frame or more later. The start time is on the
-    // timeline of the document, which shares its origin with performance.now().
+    // The first frame can precede the reported start time. The document
+    // timeline and performance.now() share an origin.
     const start = typeof startTime === "number" ? startTime : track.shownAt;
     // A travel that waits for its first frame, such as after a long task,
     // doesn't move on the screen either.
@@ -589,10 +584,9 @@ function readShown<T>(track: GliderTrack, read: () => T): T {
   try {
     return read();
   } finally {
-    // A new current time also moves the start time of the travel in Chrome and
-    // Firefox, so a travel that goes on, such as when the box keeps its place,
-    // would then run ahead of the screen and of the window of the box. A new
-    // travel replaces it anyway.
+    // Setting currentTime shifts the start time in Chrome and Firefox. An
+    // uninterrupted animation would run ahead of the box and its clipping
+    // window.
     for (const [animation, currentTime] of caughtUp) {
       animation.currentTime = currentTime;
     }
@@ -660,9 +654,8 @@ function isTravel(animation: Animation) {
  */
 function startPendingTravels(track: GliderTrack) {
   if (!isSafari()) return;
-  // The timeline can still have the time of a frame before a long task, and a
-  // travel from that time would jump ahead by the long task. The timeline has
-  // the same time origin as performance.now().
+  // A stale timeline after a long task would jump the animation forward.
+  // performance.now() shares the same time origin.
   const now = getWindow(track.element).performance.now();
   // Reading the animations flushes the style, which makes the new travels.
   for (const element of [...track.movers, ...track.followers]) {
@@ -709,13 +702,12 @@ function moveTrack({
   const { start = 0, end = 0 } = offsets ?? {};
   const place = [x, y, width, height, start, end];
   const key = [className, style, focused, ...place].join("|");
-  // A new follower, such as a panel that the framework replaced, needs the
-  // place of the box even when the box stays where it is.
+  // Position replacement followers even when the box hasn't moved.
   const fresh = followers.filter((follower) => !placed.has(follower));
   if (key === track.key && !fresh.length) {
-    // A move at once also ends a travel to the same place, such as when items
-    // settle while the box travels, because the copies of the travel end too.
-    // The style is clean here, so reading the animations doesn't flush it.
+    // An instant update must end even a same-target transition because its
+    // copies disappear too. Styles are clean here, so reading animations won't
+    // flush them.
     if (!animated && track.mover.getAnimations().length) {
       element.setAttribute("data-instant", "");
       for (const follower of followers) {
@@ -741,10 +733,9 @@ function moveTrack({
       ? { x: from.shownX - x, y: from.shownY - y }
       : null;
   if (!instant && fresh.length) {
-    // A new follower starts at the place of the box, which can be in the middle
-    // of a travel, so it changes with the box. This runs before the box gets
-    // the style of its item, which drops its place until the loop below, so the
-    // flush does not restart the transitions of the box.
+    // Start new followers at the box's current position, even mid-transition.
+    // Flush before applying the item's styles, which temporarily clear that
+    // position and could restart the box's transitions.
     const boxStyle = getWindow(box).getComputedStyle(box);
     const boxStart = boxStyle.getPropertyValue("--glider-travel-start");
     const boxEnd = boxStyle.getPropertyValue("--glider-travel-end");
@@ -758,7 +749,6 @@ function moveTrack({
       follower.removeAttribute("data-glider-instant");
     }
   }
-  // The box takes the look of the item from its classes and its state.
   box.className = className;
   box.style.cssText = style;
   box.toggleAttribute("data-focus-visible", focused);
@@ -841,9 +831,8 @@ function createGlider({ root, group, ...variants }: GliderOptions) {
     createElement(root, gliderScaleClass),
     gliderScaleProbeClass,
   );
-  // Paint order: the idle copies of the items that the hover box travels over,
-  // the hover box and its window, the idle copy of the item that the selected
-  // box travels to, then the selected box and its window.
+  // Paint idle hover copies first, then the hover box and window, the selected
+  // target's idle copy, and finally the selected box and window.
   const hoverParts = hover ? createHoverTrack(root) : null;
   const hoverTrack = hoverParts?.track ?? null;
   const idleLayer = createElement(root, gliderIdleLayerClass);
@@ -857,12 +846,9 @@ function createGlider({ root, group, ...variants }: GliderOptions) {
   const addedClasses = new Set<string>();
   let selectedItem: HTMLElement | null = null;
   let hoveredItem: HTMLElement | null = null;
-  // The item that the selected box travels to, until the travel ends.
   let travelTarget: HTMLElement | null = null;
-  // The item that the selected box travels to. Its idle copy shows its content
-  // until the box arrives.
+  // An idle copy stands in for the selected item until the box arrives.
   let maskedItem: HTMLElement | null = null;
-  // The path that the copies show, with the places of its items.
   let copiedPath: CopiedPath | null = null;
   // The items that the hover box travels over. Their copies show their content
   // until the box stops.
@@ -914,10 +900,9 @@ function createGlider({ root, group, ...variants }: GliderOptions) {
     removeCopies();
   };
 
-  // Without copies, the items that the hover box travels over show their own
-  // content again. A sync ends the hover copies before the selected box starts
-  // a travel, and they leave out the item that the selected box travels to, so
-  // the two boxes never mask the same item.
+  // Restore the original items before starting a selection transition. Exclude
+  // the selected target from hover copies so the boxes never mask the same
+  // item.
   const endHoverTravel = () => {
     if (!hoverParts) return;
     view.clearTimeout(hoverParts.track.travelTimeout);
@@ -942,9 +927,8 @@ function createGlider({ root, group, ...variants }: GliderOptions) {
     return path;
   };
 
-  // Whether the copies still show their path to the target, with each item in
-  // its place. Then new copies would look the same. Copies exist only during a
-  // travel to the selected item, so they show its path.
+  // Reuse copies only if the selected box still crosses the same items at the
+  // same positions.
   const hasCurrentCopies = (to: ItemRect) => {
     if (!copiedPath) return false;
     if (!isSameRect(copiedPath.to, to)) return false;
@@ -958,10 +942,9 @@ function createGlider({ root, group, ...variants }: GliderOptions) {
     return true;
   };
 
-  // While the selected box travels, it covers the items under it, and its
-  // window shows a copy of those items in the selected state. So the content of
-  // an item changes state at the edge of the box. The item that the box travels
-  // to shows an idle copy of its content until the box arrives.
+  // Clip selected copies to the moving box so each item changes state at its
+  // edge. The data-glider-masked attribute hides the target's content while an
+  // idle copy takes its place.
   const showCopies = (from: ItemRect, target: HTMLElement, to: ItemRect) => {
     // A box that shows the items behind it can't cover their content, so the
     // items change their own content at once.
@@ -975,10 +958,9 @@ function createGlider({ root, group, ...variants }: GliderOptions) {
         look: target,
       }),
     ];
-    // A copy is not in the place of its item, so it takes the values and the
-    // size that need that place from the item. For that, each item looks for a
-    // moment like its copy: the target unselected, the others selected. The
-    // browser does not paint between these two steps.
+    // Temporarily deselect the target and select the other items to measure
+    // position-dependent styles and sizes for their copies. Restore them before
+    // paint.
     const states = new Map<HTMLElement, string | null>();
     for (const element of path.keys()) {
       const state = element === target ? "false" : "true";
@@ -1022,10 +1004,8 @@ function createGlider({ root, group, ...variants }: GliderOptions) {
     dropOwnMutations();
   };
 
-  // The timeout ends a travel that sends no transitionend event, such as one
-  // that a new place for the box interrupts. The box can still move when the
-  // timeout comes, because the item can change its place during the travel, so
-  // the timeout waits for that move.
+  // Interrupted moves can skip transitionend. If the item moved during the
+  // transition, wait for the box to catch up even after the timeout.
   const waitForTravelEnd = (track: GliderTrack, onEnd: () => void) => {
     const duration = getTransitionTime(track.mover);
     track.travelTimeout = view.setTimeout(() => {
@@ -1043,11 +1023,9 @@ function createGlider({ root, group, ...variants }: GliderOptions) {
     showCopies(from, target, to);
   };
 
-  // The hover box stays behind the items, so the selected box can paint over
-  // it. While it travels, the items under its way hide their content, idle
-  // copies of the items show it behind the box, and the window of the box shows
-  // copies in the hover state. So the content of an item changes state at the
-  // edge of the box, as with the selected box.
+  // Keep the hover box below the selected box. Hide the originals and layer
+  // idle copies behind the box with hover copies clipped inside it, so content
+  // changes at its edge.
   const showHoverCopies = (from: ItemRect, target: HTMLElement) => {
     if (!hoverParts) return;
     const { track } = hoverParts;
@@ -1151,11 +1129,8 @@ function createGlider({ root, group, ...variants }: GliderOptions) {
     showHoverCopies(from, hoveredItem);
   };
 
-  // In a row with the ui-glider-row class, the followers also know how far the
-  // group is from each end of the row. A part of the row that changes size,
-  // mounts, or unmounts can change that, such as a part that folds away with an
-  // animation. The followers take the new place at once on each frame, apart
-  // from the place of the box, so the box keeps its travel.
+  // In a ui-glider-row, adjacent controls can animate, mount or leave. Update
+  // both row offsets on every frame without interrupting the box's transition.
   const row = group.parentElement?.classList.contains("ui-glider-row")
     ? group.parentElement
     : null;
@@ -1192,23 +1167,15 @@ function createGlider({ root, group, ...variants }: GliderOptions) {
     const previousItem = selectedItem;
     selectedItem =
       items.find((element) => element.matches(selectedSelector)) ?? null;
-    // While an item enters or leaves, such as a tab that grows in or one that
-    // closes, the items move on each frame, so the selected box goes to its
-    // item at once and changes with it. A box that traveled there would go to a
-    // place that changes on each frame, and its copies would start again on
-    // each one.
+    // Follow moving items instantly during entry and exit. Animating toward a
+    // moving target would rebuild copies on every frame.
     const wasSettling = settling;
     settling = items.some((item) => item.matches(SETTLING_SELECTOR));
-    // The items can move once more when they settle, such as when a closed tab
-    // leaves the list with the gap beside it, so the boxes go there at once
-    // too.
+    // Include the final layout shift when an item and its gap disappear.
     const boxesAnimated = animated && !settling && !wasSettling;
-    // The keyboard moves the focus ring at once, such as with the arrow keys in
-    // a radio group, so the selected box goes to the item that the keyboard
-    // selects at once too. A box that travels there would lag behind the ring.
-    // After a click, Firefox shows the ring of the next item only when Ariakit
-    // sets data-focus-visible, before the next frame, so that ring also ends a
-    // travel to its item.
+    // Move instantly with keyboard focus to avoid lagging behind the ring.
+    // After a click in Firefox, data-focus-visible can reveal the next ring
+    // just before paint and must also end the transition.
     const followsKeyboard =
       !!selectedItem &&
       (selectedItem !== previousItem || selectedItem === travelTarget) &&
@@ -1218,9 +1185,8 @@ function createGlider({ root, group, ...variants }: GliderOptions) {
     if (!settling) {
       endInstant(selectedTrack);
     }
-    // The window has the corners of the box, which has the corners of the item.
-    // This reads them before the moves below change any style, so it doesn't
-    // flush the style.
+    // Read the item's corners for the window before any style writes to avoid a
+    // flush.
     const borderRadius = selectedItem
       ? view.getComputedStyle(selectedItem).borderRadius
       : "";
@@ -1229,9 +1195,8 @@ function createGlider({ root, group, ...variants }: GliderOptions) {
       !!previousItem &&
       !!selectedItem &&
       selectedItem !== previousItem;
-    // The items can change while the box travels, such as a count in a badge,
-    // so the copies start again from the place of the box. The travel keeps its
-    // timeout.
+    // Refresh changed content like badge counts from the box's current position
+    // without restarting the timeout.
     const refreshes =
       selectedAnimated &&
       !!maskedItem &&
@@ -1249,10 +1214,9 @@ function createGlider({ root, group, ...variants }: GliderOptions) {
             )
           : null;
       const to = getRect(scaleProbe, selectedItem);
-      // A resize callback can report a size that the last sync already used,
-      // such as when the selected item grows with its state. New copies would
-      // flush the style of the items around the group twice for no change. This
-      // reads the places before the moves below change any style.
+      // A resize callback can report geometry already used by the last sync.
+      // Compare before writing styles to avoid two unnecessary style flushes
+      // when rebuilding copies.
       const keepsCopies = refreshes && resizeOnly && hasCurrentCopies(to);
       const offsets = getInlineOffsets(group, to);
       findFollowers();
@@ -1310,10 +1274,9 @@ function createGlider({ root, group, ...variants }: GliderOptions) {
   };
   const resizeObserver = new view.ResizeObserver(onResize);
   resizeObserver.observe(group);
-  // A part of a tab row that mounts beside the strip can change the padding of
-  // the strip, which moves the items. The content box reports it when the outer
-  // size stays, and the border box when the content size stays. An observer
-  // watches only one box of an element.
+  // Padding can change when controls mount beside the strip. Observe both
+  // content and border boxes because either can stay fixed. Each needs its own
+  // observer.
   const groupBorderObserver = new view.ResizeObserver(onResize);
   groupBorderObserver.observe(group, { box: "border-box" });
 
@@ -1345,9 +1308,8 @@ function createGlider({ root, group, ...variants }: GliderOptions) {
     rowMutationObserver.observe(row, { childList: true });
   }
 
-  // Observing an item again would report its size again. The border box keeps
-  // reporting a tab that closes after its content has no width left, while its
-  // padding still shrinks.
+  // Reobserving would report the same size again. Watch the border box to track
+  // shrinking padding even after the content reaches zero width.
   const observeItems = (items: HTMLElement[]) => {
     for (const element of observedItems) {
       if (items.includes(element)) continue;
@@ -1449,9 +1411,8 @@ function createGlider({ root, group, ...variants }: GliderOptions) {
   // A native input changes its checked state without a mutation.
   group.addEventListener("change", scheduleSync);
 
-  // The pointer can be over an item when the glider starts, with no new
-  // pointerover event to come. A touch leaves its item in :hover, but a touch
-  // does not move the hover box.
+  // The pointer may already be over an item on mount. Ignore sticky :hover from
+  // touch, which shouldn't move the box.
   if (hoverTrack && view.matchMedia("(hover: hover)").matches) {
     hoveredItem =
       getItems(group, root).find((element) => {
@@ -1535,8 +1496,8 @@ export function Glider({ $hover, enabled = true, ref, ...props }: GliderProps) {
   const rootRef = React.useRef<HTMLSpanElement>(null);
   const [variantProps, rest] = splitProps(props, glider);
 
-  // The copies in the glider can hold native inputs, which must stay out of the
-  // tab order. The property works in React 18 too, which has no inert prop.
+  // Keep cloned inputs out of the tab order. Set the DOM property because React
+  // 18 has no inert prop.
   useSafeLayoutEffect(() => {
     const root = rootRef.current;
     if (!root) return;

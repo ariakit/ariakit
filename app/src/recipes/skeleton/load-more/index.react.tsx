@@ -99,17 +99,16 @@ export default function Example() {
           {loading ? "Loading posts" : ""}
         </p>
         {pages.map((page, pageIndex) => (
-          // Each page is its own root, so loading the next page does not turn
-          // the posts that are already visible back into placeholders.
+          // Give each page its own Skeleton so loading more posts leaves
+          // earlier pages visible.
           <Skeleton
             key={pageIndex}
             loading={!page.posts}
             className={[
               "grid gap-3",
-              // A page that "Load more" adds grows from no height, so elements
-              // that follow the height of the feed, such as a preview card in
-              // the same row, move smoothly. Only browsers that can grow the
-              // page clip it, and the clip margin keeps the card rings.
+              // Animate new pages from zero height to avoid abrupt shifts below
+              // the feed. Clip only where height can animate and leave room for
+              // the card rings.
               pageIndex > 0
                 ? "[interpolate-size:allow-keywords] max-h-max starting:max-h-0 transition-[max-height] duration-300 motion-reduce:duration-0 supports-[interpolate-size:allow-keywords]:overflow-clip supports-[interpolate-size:allow-keywords]:[overflow-clip-margin:0.25rem]"
                 : "",
@@ -139,9 +138,8 @@ export default function Example() {
   );
 }
 
-// Whether each placeholder post shows an image. A mix looks like a real feed,
-// and the sample posts follow the same pattern on every page, so the cards keep
-// their height when the posts load.
+// Match the image placeholders to each page's mix of posts so the cards keep
+// their height when data arrives.
 const placeholders = [true, false];
 
 interface PostCardProps {

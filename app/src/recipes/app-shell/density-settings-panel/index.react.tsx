@@ -403,7 +403,6 @@ export default function Example() {
                   </ak.Radio>
                   <ak.Radio
                     value="comfortable"
-                    // Renders the radio role before hydration.
                     type="button"
                     render={<Button $selectedOffset={2} />}
                   >

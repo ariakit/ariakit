@@ -13,19 +13,18 @@ import {
 } from "./tab-reorder.ts";
 import type { TabReorderParams } from "./tab-reorder.ts";
 
-// How far a mouse or a pen moves along the strip before a press is a drag.
-// Chrome starts the drag of a browser tab at the same distance.
+// Match Chrome's tab drag threshold for mouse and pen movement along the strip,
+// in pixels.
 const DRAG_DISTANCE = 10;
-// How long a finger rests on a tab before it picks the tab up, in milliseconds.
-// A finger that moves first scrolls the strip or the page.
+// Hold for this many milliseconds to drag. Moving beyond the tolerance sooner
+// scrolls the strip or page.
 const TOUCH_HOLD_TIME = 300;
-// How far a finger can move while it rests.
+// Allow slight finger movement during the hold, in pixels.
 const TOUCH_HOLD_DISTANCE = 8;
-// The strip scrolls while the pointer is this near to an end of its clear
-// range, faster toward the end, up to this many pixels each millisecond.
+// Within this many pixels of a clear edge, accelerate scrolling up to
+// SCROLL_SPEED pixels per millisecond.
 const SCROLL_EDGE = 48;
 const SCROLL_SPEED = 0.7;
-// How the other tabs slide out of the way of the tab under the pointer.
 const SHIFT_TRANSITION = "translate 200ms cubic-bezier(0.3, 0, 0, 1)";
 
 export interface TabDragParams extends TabReorderParams {
@@ -90,8 +89,8 @@ export function observeTabDrag(params: TabDragParams) {
   let press: Press | null = null;
   let drag: Drag | null = null;
 
-  // Positions run along the strip from its start, with the scroll, so they grow
-  // with the index of a tab in both text directions.
+  // Measure from the scrollable start so positions increase with tab index in
+  // both directions.
   const isRtl = () => win.getComputedStyle(strip).direction === "rtl";
   const getPosition = (clientX: number, rtl: boolean) => {
     const offset = clientX - strip.getBoundingClientRect().left;
@@ -115,9 +114,7 @@ export function observeTabDrag(params: TabDragParams) {
     press = null;
   };
 
-  // Where the tabs start when the dragged tab sits at an index. The room after
-  // each place stays, because a separator belongs to its place and not to a
-  // tab.
+  // Keep separator space with each position when a tab moves.
   const getStarts = (current: Drag, to: number) => {
     const order = moveItem(current.tabs, current.from, to);
     const starts = new Map<HTMLElement, number>();
@@ -136,8 +133,6 @@ export function observeTabDrag(params: TabDragParams) {
     element.style.translate = value;
   };
 
-  // Moves the other tabs, and the separators between the places, to where they
-  // are when the dragged tab sits at an index.
   const shiftTabs = (current: Drag, to: number, rtl: boolean) => {
     const { order, starts } = getStarts(current, to);
     current.tabs.forEach((tab, index) => {
@@ -152,8 +147,8 @@ export function observeTabDrag(params: TabDragParams) {
     });
   };
 
-  // The separator of the control after the strip, such as a button of a tab
-  // row, which follows the last tab.
+  // Include the separator of the control after the strip. It follows the last
+  // tab.
   const getSeparatorAfterStrip = () => {
     let next = strip.nextElementSibling;
     if (next?.classList.contains("ui-carousel-button-area")) {
@@ -162,10 +157,9 @@ export function observeTabDrag(params: TabDragParams) {
     return next?.classList.contains("ui-control-separator") ? next : null;
   };
 
-  // A separator hides beside the selected tab. The style rules find that tab
-  // from the order in the page, where the dragged tab keeps its place, so
-  // during the drag the separators on each side of the place that the tab takes
-  // get data-shy instead.
+  // CSS hides separators beside the selected tab in DOM order. During a drag
+  // that order stays fixed, so mark the neighbors of the visual position with
+  // data-shy.
   const markSeparators = (current: Drag, to: number) => {
     const before = current.separators[to] ?? null;
     const after =
@@ -183,7 +177,6 @@ export function observeTabDrag(params: TabDragParams) {
     current.shy = shy;
   };
 
-  // Scrolls the strip while the pointer rests near an end of its clear range.
   const scrollNearEnd = (current: Drag, elapsed: number) => {
     const clear = getClearRange(strip);
     const before = clear.left + SCROLL_EDGE - current.pointerX;
@@ -195,8 +188,6 @@ export function observeTabDrag(params: TabDragParams) {
     strip.scrollTo({ left: strip.scrollLeft + distance, behavior: "instant" });
   };
 
-  // Puts the dragged tab under the pointer, and the other tabs around the place
-  // that it takes.
   const place = (current: Drag) => {
     const rtl = isRtl();
     const rest = current.starts[current.from] ?? 0;
@@ -205,7 +196,6 @@ export function observeTabDrag(params: TabDragParams) {
     const lastIndex = current.tabs.length - 1;
     const end =
       (current.starts[lastIndex] ?? 0) + (current.sizes[lastIndex] ?? 0);
-    // The tab stays between the first and the last place of the strip.
     const wanted = rest + getPosition(current.pointerX, rtl) - current.origin;
     const start = Math.max(first, Math.min(end - size, wanted));
     setShift(current.tab, start - rest, rtl);
@@ -232,21 +222,19 @@ export function observeTabDrag(params: TabDragParams) {
     scrollNearEnd(current, Math.min(50, time - current.time));
     current.time = time;
     place(current);
-    // The shape of a selected folder tab takes the place of the tab on this
-    // frame.
+    // Keep the selected folder's shape in sync with its position each frame.
     updateSelectedTabFollow(strip);
   };
 
-  // Starts the drag of the pressed tab, with the pointer where it is now: past
-  // the distance that starts a drag, or still at the press after a long press.
+  // Use the current pointer position, which may have crossed the drag threshold
+  // or stayed still through a long press.
   const startDrag = (pointerX: number) => {
     if (!press) return;
     const { pointerId, tab, touch, x } = press;
     endPress();
     const tabs = getStripTabs(strip);
     const from = tabs.indexOf(tab);
-    // The tab can become disabled or start to close while the pointer holds it,
-    // such as during the long press of a finger.
+    // A tab can become disabled or start closing during a long press.
     const movable = from >= 0 && !isFixedTab(tab);
     if (!movable) {
       removePointerListeners();
@@ -257,8 +245,8 @@ export function observeTabDrag(params: TabDragParams) {
     const styles = new Map<HTMLElement, InlineStyle>([
       [tab, { translate, transition: tabTransition, scale }],
     ]);
-    // A pressed tab that isn't selected yet shows a little smaller. The drag
-    // measures the tab and its gaps at full size, and the tab keeps that size.
+    // Pressed, unselected tabs shrink. Restore full size before measuring the
+    // tab and gaps, and keep it through the drag.
     tab.style.transition = "none";
     tab.style.scale = "none";
     const starts = tabs.map((item) => getStart(item, rtl));
@@ -318,7 +306,6 @@ export function observeTabDrag(params: TabDragParams) {
     tab.setAttribute("data-dragging", "");
     strip.setAttribute("data-tab-dragging", "");
     markSeparators(drag, from);
-    // The tab keeps the pointer when it leaves the strip.
     tab.setPointerCapture(pointerId);
     doc.addEventListener("keydown", onKeyDown, true);
     win.addEventListener("blur", cancelDrag);
@@ -326,8 +313,8 @@ export function observeTabDrag(params: TabDragParams) {
     drag.frame = win.requestAnimationFrame(step);
   };
 
-  // Ends the drag, and slides the tabs from where they show to their places
-  // after a change, if any.
+  // Slide from the current visual positions to the final order, even on
+  // cancellation.
   const endDrag = (change?: () => void) => {
     const current = drag;
     if (!current) return;
@@ -367,7 +354,6 @@ export function observeTabDrag(params: TabDragParams) {
     }
   };
 
-  // Puts the tab back, with no call, and says so.
   const cancelDrag = () => {
     const current = drag;
     if (!current) return;
@@ -376,8 +362,8 @@ export function observeTabDrag(params: TabDragParams) {
     announce(getCancelStatus(tab, from, tabs.length));
   };
 
-  // The browser sends a click after the pointer goes up on the tab that holds
-  // it, which would press the tab, or its close mark under the pointer.
+  // Suppress the click after pointer release so dropping can't activate the tab
+  // or its close button.
   const dropClick = () => {
     const onClick = (event: MouseEvent) => {
       event.preventDefault();
@@ -387,9 +373,9 @@ export function observeTabDrag(params: TabDragParams) {
     win.setTimeout(() => win.removeEventListener("click", onClick, true));
   };
 
-  // The pointer is still down after the Escape key, and its click comes when it
-  // goes up. A pointer that goes up outside the window sends no event here, so
-  // the wait also ends when the window loses focus or the drag stops.
+  // Escape cancels the drag before pointer release. Suppress the eventual
+  // click, but stop waiting on blur or cleanup since a release outside the
+  // window may never arrive.
   let stopRelease: (() => void) | null = null;
   const dropClickAfterRelease = (pointerId: number) => {
     stopRelease?.();
@@ -464,11 +450,8 @@ export function observeTabDrag(params: TabDragParams) {
       endDrag();
       return;
     }
-    // Tabs can open, close, or become disabled during the drag, such as from
-    // the keyboard. A tab that opened has no place in the order from the start
-    // of the drag, and a dragged tab that closed or can't move now has no new
-    // place, so the dragged tab goes back with no call. The other tabs that
-    // closed leave the order.
+    // New tabs have no original position. Skip onReorder if any appeared or the
+    // dragged tab closed or became fixed. Filter out other closed tabs.
     const stripTabs = getStripTabs(strip);
     const opened = stripTabs.some((item) => !tabs.includes(item));
     const movable = !opened && stripTabs.includes(tab) && !isFixedTab(tab);
@@ -512,7 +495,6 @@ export function observeTabDrag(params: TabDragParams) {
     const tab = tabs.find((item) => event.composedPath().includes(item));
     if (!tab) return;
     if (isFixedTab(tab)) return;
-    // A press on the close mark closes the tab.
     const mark = tab.querySelector(".ui-tab-remove");
     if (mark && event.composedPath().includes(mark)) return;
     const touch = event.pointerType === "touch";
@@ -526,10 +508,8 @@ export function observeTabDrag(params: TabDragParams) {
     win.addEventListener("pointercancel", onPointerCancel);
   };
 
-  // The browser decides whether a touch scrolls when the touch starts, and then
-  // cancels the pointer. Only a touchmove listener that was there before the
-  // touch can stop that, so this one is always there, and stops the scroll only
-  // while a finger drags a tab.
+  // Register before touch starts, when the browser decides whether to scroll
+  // and cancel the pointer. Prevent scrolling only during a touch drag.
   const onTouchMove = (event: TouchEvent) => {
     if (!drag?.touch) return;
     if (!event.cancelable) return;

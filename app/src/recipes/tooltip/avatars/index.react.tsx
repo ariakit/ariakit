@@ -61,8 +61,9 @@ function AvatarLink({ href, label, children, hue }: AvatarLinkProps) {
   );
 }
 
-// The avatars share this tooltip, which names the avatar that it shows for. The
-// $slide variant slides it from name to name.
+/**
+ * Slides between avatars and shows the active avatar's `aria-label`.
+ */
 function SharedTooltip() {
   const store = ak.useTooltipContext();
   const anchor = ak.useStoreState(store, "anchorElement");

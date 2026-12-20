@@ -35,9 +35,8 @@ export const hovercardDisclosure = cv({
   extend: [button],
   defaultVariants: {
     $rounded: "full",
-    // Extra-small text sizes the icon in its slot to 12px on a 16px line. A
-    // spacing step would shrink with that text, so a fixed padding makes the
-    // icon-only button a 24px circle.
+    // At xs the icon is 12px on a 16px line. Fixed padding keeps the button a
+    // 24px circle where spacing steps would shrink with the text.
     $size: "xs",
     $p: "0.25rem",
   },

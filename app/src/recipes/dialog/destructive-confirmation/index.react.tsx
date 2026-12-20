@@ -27,8 +27,8 @@ export default function Example() {
         >
           Delete project
         </DialogDisclosure>
-        {/* An alert dialog needs an answer, so a click outside doesn't close
-            it, and focus starts on the choice that changes nothing. */}
+        {/* Focus Cancel as the safe default. Escape cancels the dialog, but
+            outside clicks leave it open. */}
         <Dialog
           role="alertdialog"
           initialFocus={cancelRef}

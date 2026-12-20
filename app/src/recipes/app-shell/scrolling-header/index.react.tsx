@@ -132,10 +132,7 @@ const usage: UsageFamily[] = [
 export default function Example() {
   return (
     <Shell>
-      {/*
-       * The outer shell owns the full-height sidebar; the inner shell is its
-       * main cell.
-       */}
+      {/* Nest the main shell beside the full-height sidebar. */}
       <ShellSidebar aria-label="Account" landmark="nav">
         <ShellSidebarHeader $p={2}>
           <SlotFrame $p={2} $weight="semibold">
@@ -164,8 +161,8 @@ export default function Example() {
       </ShellSidebar>
 
       <Shell>
-        {/* The header scrolls away with the page, so the sticky main header
-            below takes the top of the page once the header is out of view. */}
+        {/* The sticky main header takes over once the page header scrolls
+            away. */}
         <ShellHeader $sticky={false} $p={2}>
           <ShellStart>
             <Breadcrumb aria-label="Breadcrumb">

@@ -25,10 +25,9 @@ interface TabsEdgeVariants {
 // The space that a full panel corner and a full folder curve need side by side.
 const TABS_FULL_MEET = "(var(--tabs-notch,0px) + var(--tabs-radius))";
 
-// Fits that space between the outer root edge and the first folder. The folder
-// also sits past the root edge, by at most the indent, so the indent leaves
-// that edge out. A root edge wider than the indent pulls the folder onto it, so
-// the folder sits twice the indent away, and half of the space is enough.
+// Subtract the root edge from the space the two curves need. When the edge
+// exceeds the indent, the folder overlaps it and sits twice the indent from the
+// outside, so half the space suffices.
 const TABS_AUTO_INDENT = `max(${TABS_FULL_MEET} - var(--tabs-bordering), ${TABS_FULL_MEET} / 2)`;
 
 /** Whether the tabs root edge is hidden at rest by its weight. */
@@ -60,10 +59,8 @@ export const tabs = cv({
     $outerEdge: {
       false: [
         "ui-tabs--outer-edge-false",
-        // Forced colors draw a transparent border in the text color, but keep
-        // the system color of the page.
-        // Stays a class to come after the classes of a caller, so that the
-        // forced colors rule still applies.
+        // Forced colors paint transparent borders in the text color. Use a
+        // Canvas class that sorts after caller styles.
         "forced-colors:border-[Canvas]",
       ],
     },
@@ -132,9 +129,8 @@ export const tabs = cv({
     // Not transparent like other frames, so an explicit transparent layer can
     // opt out of the strip color below.
     $layer: true,
-    // Darken the strip half a step so tabs and panels stand out together. A
-    // transparent root keeps the layer around it, for tabs whose strip darkens
-    // itself, or that have none. An extender's default stays.
+    // Darken the strip half a step to separate it from tabs and panels.
+    // Preserve extender defaults and let transparent roots opt out.
     $darken(defaultValue, variants) {
       if (defaultValue != null) return defaultValue;
       if (variants.$layer === "transparent") return;
@@ -147,9 +143,8 @@ export const tabs = cv({
       return defaultValue;
     },
     $outerEdge: true,
-    // The root edge shows the line that cuts a curve. Without it, nothing
-    // explains the cut, so the curve shrinks to fit instead. An extender's
-    // default stays.
+    // Only cut a curve against a visible root edge. Otherwise shrink it to fit,
+    // preserving extender defaults.
     $folderCurve(defaultValue, variants) {
       if (defaultValue != null) return defaultValue;
       if (variants.$outerEdge === false) return "adapt";
@@ -164,15 +159,13 @@ export const tabs = cv({
       addClass("ui-tabs-edge-hidden-at-rest");
     }
     if (variants.$layer === "transparent" && !hasLayerBackground(variants)) {
-      // A transparent root has no strip color of its own, so the strip paints
-      // nothing and shows what is under it, such as tabs that the root lies
-      // over.
+      // Let a transparent root reveal whatever lies beneath the strip.
       addClass("ui-tabs--strip-clear");
     }
     if (variants.$border !== false) return;
-    // An explicit false must publish zero edge width instead of inheriting the
-    // parent frame edge. Set the type because frame treats zero as no border,
-    // and a zero-width ring can paint corner arcs in Firefox.
+    // Publish zero width to block inherited edges. Force a real border since
+    // frame treats zero as absent and Firefox can paint arcs for zero-width
+    // rings.
     setVariants({ $border: 0, $borderType: "border" });
   },
 });
@@ -197,24 +190,21 @@ function keepsTabsLayer(variants: Parameters<typeof hasLayerBackground>[0]) {
   const parentLayer =
     $layer === TABS_LAYER || $layer === true || $layer === "transparent";
   if (!parentLayer) return false;
-  // With a transparent layer, only a modifier paints. The lighten is left out,
-  // as it holds the default of the recipe that this extends.
+  // Test for other modifiers on a transparent layer, ignoring inherited
+  // lightening.
   const others = { ...variants, $layer: "transparent", $lighten: false };
   return !hasLayerBackground(others);
 }
 
 const tabsBorder = cx("ui-tabs-border ak-edge-inherit");
 
-// A folder border with the root edge width. On a root ring, it covers the ring
-// instead of adding a second translucent edge. Like the panel, it paints the
-// strip color beneath itself, so both draw the edge as over the strip on all
-// sides, which differs from the root ring over the page. Under an edge hidden
-// at rest, the folder paints its own surface there instead, so it leaves no
-// line on the hidden ring, and its curves still cover the straight borders.
+// Cover the root ring at its own width to avoid doubling translucent edges.
+// Like the panel, paint the strip beneath the border on all sides. When the
+// edge is hidden at rest, use the folder surface to hide the seam while the
+// curves cover straight borders.
 const tabsInheritedBorder = cx(
   "ak-frame-bordering-inherit ak-frame-backdrop",
-  // Stays a class to come after the background-image of `tab`, which it
-  // replaces.
+  // This class overrides the background image from `tab`.
   "[.ui-tabs-edge-hidden-at-rest>.ui-tab-strip>&,.ui-tabs-edge-hidden-at-rest>*>.ui-tab-strip>&]:ak-frame-backdrop-(--ak-layer)",
 );
 
@@ -236,19 +226,16 @@ function inheritsTabsBorder(variants: TabsBorderVariants) {
 const tabFolder = cx(
   "ui-tab--folder ui-folder",
   tabsBorder,
-  // Forced colors remove the fill, the only mark of a selected folder under a
-  // root with no edge, so the selected folder keeps an edge there. A root with
-  // an edge keeps its own width.
-  // https://github.com/ariakit/ariakit/issues/7519
+  // Forced colors remove a selected folder's only marker on a borderless root.
+  // Give it at least a 1px edge and preserve wider root borders.
   "ui-selected:forced-colors:ak-frame-border-[length:max(1px,var(--border-width,1px))]",
   // Use brand contrast so the focus surface remains distinct on a
   // brand-colored strip.
   "not-ui-selected:ui-focus-visible:ak-layer-brand",
 );
 
-// The strip padding shows above and below the tabs, so folders take it from
-// their own padding, and padding on Tabs makes the strip only a little taller.
-// They keep at least 1.5 spacing steps.
+// Strip padding already shows on both sides. Subtract it from folder padding
+// down to 1.5 steps to limit strip growth.
 const TAB_FOLDER_PADDING =
   "round(max(var(--spacing) * 1.5, var(--spacing) * 2 - var(--tabs-float, 0px)), 1px)";
 
@@ -257,7 +244,7 @@ export const tab = cv({
   extend: [button],
   class: [
     "ui-tab",
-    // Stays a class to come after the z-index of `control`, which it replaces.
+    // Use a class to override the z-index from `control`.
     "z-6",
     // Unselected tabs use the strip surface without a lift. Selected tabs use
     // the root surface to match the panel.
@@ -292,9 +279,8 @@ export const tab = cv({
   defaultVariants: {
     $kind: "folder",
     $layer: TABS_LAYER,
-    // Tabs size to their text, so a heavier selected tab would move the tabs
-    // after it. Only a label with data-text turns heavier, because it keeps
-    // that width.
+    // Only labels with data-text reserve the heavier width. Changing a tab's
+    // weight would shift neighboring tabs.
     $weight: "normal",
     // Flat and bevel tabs lift 1.5 steps, above the one-step hover state.
     // Folders use the same lightening as the panel.
@@ -317,7 +303,7 @@ export const tab = cv({
     $lighten(defaultValue, variants) {
       if (isSegmentedKind(variants.$kind)) return defaultValue;
       if (variants.$kind !== "folder") return false;
-      // A default of an extending recipe wins over the layer check.
+      // Preserve any lightening set by an extender.
       if (defaultValue != null) return defaultValue;
       return keepsTabsLayer(variants);
     },
@@ -373,12 +359,12 @@ export const tabRemove = cv({
   extend: [tabSlot, hover],
   class: [
     "ui-tab-remove",
-    // The icon keeps the text size in a box as tall as the line.
+    // Keep the icon at font size inside the larger pointer target.
     "[--slot-icon-size:1em]",
   ],
   defaultVariants: {
-    // A line-tall square sits as far from the side of the tab as from its top,
-    // and gives the pointer more room than the icon.
+    // A line-tall square keeps equal top and side spacing and enlarges the
+    // pointer target.
     $size: "xl",
     $aspect: "square",
     // A round hover surface sets the mark apart from the corners of the tab.
@@ -424,16 +410,13 @@ export const tabBar = buttonBar;
 const tabStrip = cx(
   "ui-tab-strip",
   "ui-tabs-float",
-  // Stays a class to come after the start margin of `ui-tab-strip` beside a
-  // control of a tab row, which it replaces.
+  // This class overrides the `ui-tab-strip` margin beside a row control.
   "[.ui-tab-list-carousel>&&]:[@container_style(--tab-list-followed:0)]:mb-(--ak-frame-margin)",
-  // Stays a class to come after the --carousel-inset of `carouselFrameClass`,
-  // which it replaces.
+  // These classes override the inset and scroll padding from
+  // `carouselFrameClass`.
   "[--carousel-inset:calc(var(--carousel-overhang)+max(var(--carousel-button-space),var(--carousel-clear))+var(--carousel-fade-size))]",
-  // Scroll the tab clear of the fade and the buttons, and its outer curve into
-  // view too. This overrides the smaller frame scroll padding.
-  // Stays a class to come after the scroll-padding of `carouselFrameClass`,
-  // which it replaces.
+  // Scroll the whole tab, including its outer curve, clear of the fade and
+  // buttons.
   "scroll-px-[max(var(--tabs-radius),var(--carousel-inset))]",
 );
 
@@ -463,9 +446,8 @@ export const tabList = cv({
      */
     $layout(value?: "horizontal" | "stretch") {
       if (value !== "stretch") return;
-      // Keep the strip width automatic so negative margins can extend it over
-      // the root edge. Without the end spacer, the last tab mirrors the first:
-      // same inset from the root edge, and a selected folder meets the panel.
+      // Auto width lets negative margins cross the root edge. Remove the end
+      // spacer so the outer tabs match and either folder can meet the panel.
       return "ui-tab-list--layout-stretch after:hidden [&>.ui-control]:basis-0 [&>.ui-control]:min-w-0 [&>.ui-control]:grow [&>.ui-control]:[--stretch-px-scale:0.75]";
     },
     /**
@@ -547,26 +529,19 @@ export const tabListCarousel = cv({
 
 const tabRowSticky = cx(
   "ui-tab-row--sticky",
-  // Forced colors drop shadows, so a border draws the edge there, and the frame
-  // keeps its cover in the canvas color, which also covers the content behind
-  // the tabs and in the margin above the row.
-  // Stays a class to come after the classes of a caller, so that the forced
-  // colors rule still applies.
+  // Forced colors drop shadows. Use classes that sort after caller styles to
+  // draw the edge with a border and cover content behind and above the tabs
+  // with Canvas.
   "forced-colors:after:border-(length:--tabs-bordering)",
   "forced-colors:after:forced-color-adjust-none forced-colors:after:border-[CanvasText]",
   "forced-colors:after:shadow-[0_0_0_100vmax_Canvas]",
-  // With a glider in the strip, the row follows the selected box like the
-  // panels do, so the corners of the frame change with the box while it
-  // travels. The frame is a pseudo-element, so it takes the corners from the
-  // row by inheritance. The parts of the row reset them, so a frame of the
-  // travel restyles those parts but not the tabs inside them. The place of the
-  // box counts the parts of the row before and after the strip, so a control
-  // there keeps the corners round, and they shrink with a control that folds
-  // away. The row is the parent of the strip, so the glider of the strip still
-  // finds the followers of the tabs, the row included.
+  // The strip's glider finds the parent row as a follower. The row's frame
+  // pseudo-element inherits its corners as the selected box travels. Count
+  // controls beside the strip so corners stay round and shrink as those
+  // controls fold.
   gliderHolder,
-  // Stays a class to keep its order with the classes of the elements that it
-  // styles.
+  // Keep resets as classes to sort with child utilities. Each animation frame
+  // should restyle row parts without reaching the tabs inside.
   "[&>*]:[--tab-row-corner-s:initial] [&>*]:[--tab-row-corner-e:initial]",
   "[&>*]:[--tab-row-radius-s:initial] [&>*]:[--tab-row-radius-e:initial]",
 );
@@ -629,7 +604,7 @@ const TAB_ROW_PART_MARGIN = "calc(-1 * var(--tabs-merge))";
 
 const tabRowPart = cx(
   "ui-tab-row-part",
-  // Stays a class to come after the margin of `control`, which it replaces.
+  // This class overrides the bottom margin from `control`.
   "[&.ak-frame]:mb-0",
 );
 
@@ -674,24 +649,18 @@ export const tabPanels = cv({
   extend: [frame, focus],
   class: [
     "ui-tab-panels",
-    // The root sets the meet when the selection moves to or from an outer
-    // folder. The panels read it, but their content doesn't, so the panels
-    // reset it for their children. Otherwise, Chrome restyles all the content
-    // of the panels, which inherits the change.
-    // Stays a class to keep its order with the classes of the elements that it
-    // styles.
+    // Reset the root's corner overlap on panel children so Chrome doesn't
+    // restyle their contents when selection enters or leaves an outer folder.
+    // Classes preserve the order with child utilities.
     "[&>*]:[--tabs-meet:initial] [&>*]:[--tabs-meet-end:initial]",
     tabsBorder,
-    // With a glider in the strip, a selected folder is where the box is. A
-    // first folder sits at twice the meet from the start of the strip, so the
-    // corners take the meet from the place of the box, and change with it
-    // while it travels. Other selected tabs don't meet the panel.
+    // Only folders meet the panel. The first folder sits twice the overlap from
+    // the strip start, so derive moving corners from the glider position.
     gliderFollower,
   ],
   variants: {
-    // A tab panel without a tab stop inside takes the keyboard focus, so the
-    // panels show its ring then too, like focusWithin for a control with a
-    // nested input.
+    // A panel with no tab stops takes keyboard focus itself, so show the ring
+    // for that case too.
     $focus: {
       1: "ui-tab-panels--focus-1",
       true: "ui-tab-panels--focus-true",
@@ -700,12 +669,11 @@ export const tabPanels = cv({
     },
   },
   defaultVariants: {
-    // Lighten from the layer around the root, like selected tabs, not from the
-    // root layer, which is the strip color. A color or another modifier
-    // replaces the lighten.
+    // Like selected tabs, lighten the surrounding layer unless a color or
+    // modifier overrides it. The root layer belongs to the strip.
     $layer: TABS_LAYER,
     $lighten(defaultValue, variants) {
-      // A default of an extending recipe wins over the layer check.
+      // Preserve any lightening set by an extender.
       if (defaultValue != null) return defaultValue;
       return keepsTabsLayer(variants);
     },
@@ -721,9 +689,8 @@ export const tabPanels = cv({
   },
   refine({ variants, addClass }) {
     if (!inheritsTabsBorder(variants)) return;
-    // The root layer, which is the strip color, is the backdrop by default.
-    // Under an edge hidden at rest, the border lies on the hidden root ring,
-    // outside the root, so it paints the layer around the root.
+    // Use the strip as the backdrop except over a hidden root ring, where the
+    // border lies outside the root and needs the surrounding layer.
     addClass(
       "ak-frame-bordering-inherit ak-frame-backdrop [.ui-tabs-edge-hidden-at-rest>&]:ak-frame-backdrop-(--tabs-layer)",
     );

@@ -4,7 +4,6 @@ import { Tooltip } from "@ariakit/ui/components/tooltip.ariakit.react";
 
 type Side = "top" | "right" | "bottom" | "left";
 
-// The buttons sit around the center, each next to the side of its tooltip.
 const sides: Record<Side, string> = {
   top: "col-start-2 row-start-1",
   right: "col-start-3 row-start-2",

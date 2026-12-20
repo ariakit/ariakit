@@ -15,7 +15,6 @@ const themes = [
 
 export default function Example() {
   return (
-    // The stretched group fills this column, and its segments share the width.
     <div className="w-[22rem] max-w-full">
       <RadioGroup
         aria-label="Theme"

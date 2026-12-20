@@ -19,9 +19,8 @@ export default function Example() {
   return (
     <Shell>
       <ShellMain>
-        {/* The shell gives the headings a scroll margin, which sets where a
-            clicked heading lands. That is where its link becomes current. Each
-            heading also links to itself, as on documentation pages. */}
+        {/* The shell's scroll margin determines where a linked heading lands
+            and when its link becomes current. */}
         <ShellMainBody>
           {/* The article text gets smaller in a narrow frame, so the sidebar
               keeps its room beside it. */}

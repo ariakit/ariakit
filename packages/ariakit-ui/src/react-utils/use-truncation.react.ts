@@ -130,30 +130,29 @@ function getOverflow(element: HTMLElement): Overflow {
 }
 
 function getReducedMotionQuery(element: HTMLElement) {
-  // Some environments, such as jsdom, don't implement it.
+  // Some DOM environments lack matchMedia.
   const win: Partial<typeof globalThis> = getWindow(element);
   return win.matchMedia?.("(prefers-reduced-motion: reduce)");
 }
 
-// The fades and the marquee follow this property: 1 when the text moves to the
-// right, as in right-to-left text, and -1 when it moves to the left. The CSS
-// sets it from :dir(), which matches only the direction that the HTML sets. CSS
-// can't read the direction property, so this corrects it where they differ.
+/**
+ * Aligns the fade and marquee with the computed CSS direction because `:dir()`
+ * only follows HTML direction. Positive values move text to the right.
+ */
 function setTextDirection(element: HTMLElement) {
   const property = "--truncated-text-direction";
   const style = getWindow(element).getComputedStyle(element);
   const value = style.direction === "rtl" ? 1 : -1;
   // A style that changes restyles the element and measures the text again.
   if (Number(style.getPropertyValue(property)) === value) return;
-  // The CSS can be right again without the value from an earlier correction,
-  // which would hide the next direction that the HTML sets.
+  // Remove stale corrections so they don't mask later changes to HTML
+  // direction.
   element.style.removeProperty(property);
   if (Number(style.getPropertyValue(property)) === value) return;
   element.style.setProperty(property, `${value}`);
 }
 
-// The element that this one inherits its styles from, also across a slot or the
-// edge of an open shadow root.
+/** Follows style inheritance through assigned slots and shadow hosts. */
 function getStyleParent(element: Element): Element | null {
   const { assignedSlot, parentElement, parentNode } = element;
   if (assignedSlot) return assignedSlot;
@@ -180,7 +179,7 @@ const directionObservers = new WeakMap<Element, DirectionObserver>();
  */
 function observeDirection(element: Element, callback: () => void): () => void {
   const parent = getStyleParent(element);
-  // Some environments, such as jsdom and happy-dom, don't implement it.
+  // Some DOM environments lack MutationObserver.
   const win: Partial<typeof globalThis> = getWindow(element);
   if (!parent || !win.MutationObserver) return () => {};
   let entry = directionObservers.get(parent);
@@ -255,8 +254,7 @@ export function useTruncation(
   useSafeLayoutEffect(() => {
     if (!element) return;
     if (!setTruncation && !measure) return;
-    // Some environments, such as jsdom and happy-dom, don't implement all of
-    // these APIs.
+    // Observers and font events aren't available in every DOM environment.
     const win: Partial<typeof globalThis> = getWindow(element);
     const doc: Partial<Document> = getDocument(element);
     const reducedMotion = marquee ? getReducedMotionQuery(element) : undefined;
@@ -265,8 +263,8 @@ export function useTruncation(
 
     const update = () => {
       if (!element.getClientRects().length) {
-        // The browser drops the animations, and would start them again when the
-        // element shows.
+        // Cancel dropped animations so they don't restart when the element
+        // reappears.
         cancelMarquee(element);
         setTruncationState(REST);
         setTruncation?.(id, null);
@@ -281,9 +279,8 @@ export function useTruncation(
         setTextDirection(element);
       }
       const overflow = getOverflow(element);
-      // The marquee shows the end of a line, so it can't show a hidden line.
-      // With reduced motion, or in a browser that can't move the text, a
-      // tooltip around the text shows it instead.
+      // A marquee can't reveal hidden lines. Fall back to the tooltip for those
+      // and when motion is unsupported or reduced.
       const moves =
         !!marquee &&
         canPlayMarquee(marquee) &&
@@ -303,14 +300,12 @@ export function useTruncation(
       setTruncation?.(id, report);
     };
 
-    // The measure runs before paint, so the first frame already knows whether
-    // the text is cut off.
+    // Measure before first paint so truncation is known immediately.
     update();
     const resizeObserver = win.ResizeObserver && new win.ResizeObserver(update);
     resizeObserver?.observe(element);
-    // Text can change below the element, such as in a child component that
-    // renders on its own, and a new class or style can change the size of the
-    // text but not the size of the element.
+    // Descendant text or styles can change overflow without resizing the
+    // element.
     const mutationObserver =
       win.MutationObserver && new win.MutationObserver(update);
     mutationObserver?.observe(element, {
@@ -337,8 +332,8 @@ export function useTruncation(
   }, [element, marquee, setTruncation, id, measure]);
 
   const moving = !!context?.moving && truncation.distance > 0;
-  // The text goes back in the same way whatever they are, so a change of them
-  // doesn't start the return again.
+  // Keep distance and speed stable while returning so changes don't restart the
+  // return.
   const distance = moving ? truncation.distance : 0;
   const speed = moving ? context.speed : 0;
 
@@ -355,8 +350,8 @@ export function useTruncation(
     } else {
       stopMarquee(element, marquee);
     }
-    // A fade that comes while the text moves starts its animations then, so the
-    // text starts again from where it is to keep them together.
+    // If a fade appears mid-motion, restart the text at its current position to
+    // sync both animations.
   }, [element, marquee, moving, distance, speed, measure]);
 
   useSafeLayoutEffect(() => {

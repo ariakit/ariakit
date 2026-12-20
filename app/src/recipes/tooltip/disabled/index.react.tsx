@@ -30,9 +30,8 @@ export default function Example() {
           value={title}
           onChange={(event) => setTitle(event.target.value)}
         />
-        {/* Touch screens don't show tooltips, so the reason also shows here.
-            It keeps its line without a reason, so the form doesn't move when
-            the reason goes. */}
+        {/* Show the reason outside the tooltip for touch users. Reserve its
+            line to avoid moving the form when it disappears. */}
         <InputDescription id={reasonId} className="min-h-lh">
           {reason}
         </InputDescription>

@@ -24,23 +24,20 @@ import {
  */
 export type SkeletonState = "pending" | "skeleton" | "content";
 
-// A reveal follows the skeleton state. The content has loaded, and the parts
-// replace their placeholders one row at a time, from the top.
+// Reveal loaded content one row at a time from the top.
 type SkeletonPhase = SkeletonState | "reveal";
 
 interface SkeletonStatus {
   phase: SkeletonPhase;
-  // The last row that shows content during a reveal. Before the root measures
-  // the rows, it is -1, and all parts still show placeholders.
+  // Until measurement, -1 keeps every row on placeholders.
   step: number;
-  // The reveal row of each part, by part id.
   rows: Map<string, number> | null;
 }
 
 interface SkeletonPartContextValue {
   status: SkeletonStatus;
-  // The placeholder elements of the parts, by part id. Parts in a portal
-  // register here too, so the root does not query its own DOM.
+  // Register placeholders by id so parts in portals work outside the root's
+  // DOM.
   parts: Map<string, HTMLElement>;
 }
 
@@ -91,7 +88,10 @@ function getNextStatus(
   return { phase: state, step: -1, rows: null };
 }
 
-// A skeleton fill generates no box, so its child stands for it.
+/**
+ * Returns the rect of a skeleton part. A skeleton fill generates no box, so its
+ * child stands in for it.
+ */
 function getPartRect(element: HTMLElement) {
   const rect = element.getBoundingClientRect();
   if (rect.width || rect.height) {
@@ -105,9 +105,10 @@ function prefersReducedMotion(element: HTMLElement) {
   return win.matchMedia("(prefers-reduced-motion: reduce)").matches;
 }
 
-// Groups the parts into reveal rows by their distance from the topmost visible
-// part. Parts off the screen show their children with the first row, without a
-// fade, since nobody sees them fade.
+/**
+ * Groups visible parts by distance from the topmost one. Offscreen parts get a
+ * separate marker so they can skip the fade and switch with the first row.
+ */
 function getRevealRows(
   parts: Map<string, HTMLElement>,
   viewportHeight: number,
@@ -180,8 +181,8 @@ export function Skeleton({
   const [variantProps, rest] = splitProps(props, skeleton);
   const shown = usePerceptibleValue(loading, {
     delay: loading ? delay : 0,
-    // Only the placeholders stay for a minimum. Content that stays would show
-    // blank pending parts when the next load starts right after it.
+    // Enforce a minimum only for placeholders. Holding content during a new
+    // load could expose blank pending parts.
     minDuration: loading ? 200 : 0,
     // A delay starts from the pending state, so a fast load on mount never
     // shows the placeholders.
@@ -203,12 +204,11 @@ export function Skeleton({
   const mergedRef = useMergeRefs(ref, rootRef);
   const { phase } = status;
   const shimmer = (variantProps.$animate ?? "shimmer") === "shimmer";
-  // The placeholders that remain during a reveal keep their shimmer. A pulse
-  // fades the whole area, content included, so it stops when the reveal starts.
+  // Keep unrevealed placeholders shimmering. Stop the pulse because it would
+  // fade the newly visible content too.
   const animated = phase === "skeleton" || (phase === "reveal" && shimmer);
 
-  // Measures the reveal rows while all parts still show placeholders, before
-  // the browser paints.
+  // Measure while all placeholders are still present, before paint.
   useSafeLayoutEffect(() => {
     if (status.phase !== "reveal") return;
     if (status.step !== -1) return;
@@ -302,20 +302,21 @@ function useSkeletonPart(): SkeletonPart {
   };
 }
 
-// Whether every child is text, which can move into a wrapper and out of it
-// without losing anything.
+/**
+ * Checks whether the children contain only strings and numbers after React
+ * removes empty nodes. These can take a temporary wrapper without losing state.
+ */
 function isText(children: React.ReactNode) {
   return React.Children.toArray(children).every(
     (child) => typeof child === "string" || typeof child === "number",
   );
 }
 
-// Fades in children that replace a placeholder. An element child takes the
-// animation through its class name, so it keeps its place in the tree after the
-// reveal. With `wrap`, text children fade in a wrapper. Other children show
-// without a fade, because a wrapper would mount them again when the reveal
-// ends. The result is memoized, because every row of a reveal renders all parts
-// again, and a new element would render the whole child tree again.
+/**
+ * Animates a single element in place and wraps only text when `wrap` is set.
+ * Removing a temporary wrapper would remount other children. Memoization keeps
+ * each reveal step from rendering every child tree again.
+ */
 function useRevealContent(
   reveal: boolean,
   children: React.ReactNode,
@@ -466,9 +467,8 @@ export function SkeletonLine<
   );
 }
 
-// React 19 renders a boolean inert attribute and drops an empty one, while
-// React 18 does the opposite. The attribute must be in the server HTML, so the
-// child cannot take focus before hydration. The types follow React 19.
+// Emit inert before hydration to prevent focus. React 19 and its types expect a
+// boolean, while React 18 needs an empty string.
 const inertProps = (
   Number.parseInt(React.version, 10) >= 19 ? { inert: true } : { inert: "" }
 ) as { inert?: boolean };

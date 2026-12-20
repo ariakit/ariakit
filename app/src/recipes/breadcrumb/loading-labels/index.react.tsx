@@ -25,7 +25,7 @@ export default function Example() {
   const [loadedId, setLoadedId] = useState<number>();
   const loading = loadedId !== requestId;
 
-  // Simulates the request that gives the ancestors of the page.
+  // Simulate a slow request for the labels of the page's ancestors.
   useEffect(() => {
     const timer = setTimeout(() => setLoadedId(requestId), 1500);
     return () => clearTimeout(timer);
