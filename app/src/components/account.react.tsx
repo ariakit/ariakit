@@ -171,15 +171,6 @@ interface DeleteAccountProps {
 }
 
 function DeleteAccount({ onDelete }: DeleteAccountProps) {
-  const [hasPassword, setHasPassword] = useState(true);
-
-  useEffect(() => {
-    void authClient.listAccounts().then(({ data }) => {
-      if (!data) return;
-      setHasPassword(data.some((item) => item.providerId === "credential"));
-    });
-  }, []);
-
   return (
     <DialogProvider>
       <DialogDisclosure $kind="bevel">Delete account…</DialogDisclosure>
@@ -191,19 +182,25 @@ function DeleteAccount({ onDelete }: DeleteAccountProps) {
           </DialogHeaderContent>
           <DialogClose />
         </DialogHeader>
-        <DeleteAccountForm hasPassword={hasPassword} onDelete={onDelete} />
+        <DeleteAccountForm onDelete={onDelete} />
       </Dialog>
     </DialogProvider>
   );
 }
 
-interface DeleteAccountFormProps extends DeleteAccountProps {
-  hasPassword: boolean;
-}
-
-// A separate component, so the password is gone when the dialog closes.
-function DeleteAccountForm({ hasPassword, onDelete }: DeleteAccountFormProps) {
+// A separate component, so the password is gone when the dialog closes, and the
+// next one asks again whether the account has a password.
+function DeleteAccountForm({ onDelete }: DeleteAccountProps) {
+  const [hasPassword, setHasPassword] = useState<boolean>();
   const form = ak.useFormStore({ defaultValues: { password: "" } });
+
+  useEffect(() => {
+    void authClient.listAccounts().then(({ data }) => {
+      const isPassword = data?.some((item) => item.providerId === "credential");
+      // After an error, the server still checks whether there is a password.
+      setHasPassword(isPassword ?? true);
+    });
+  }, []);
 
   ak.useFormSubmit(form, async ({ values }) => {
     const { error } = await authClient.deleteUser(hasPassword ? values : {});
@@ -214,6 +211,11 @@ function DeleteAccountForm({ hasPassword, onDelete }: DeleteAccountFormProps) {
     }
     onDelete();
   });
+
+  // A password field that goes away would take the focus with it.
+  if (hasPassword == null) {
+    return <p role="status">Loading…</p>;
+  }
 
   return (
     <AuthForm store={form}>

@@ -113,7 +113,26 @@ test("create an account, sign out, sign in, and delete it", async ({
   await q.textbox("Password").fill(password);
   await q.button("Sign in").click();
 
+  // An account without a password, and a slow answer about it.
+  const accountsPath = "**/api/auth/list-accounts*";
+  const answer = Promise.withResolvers<void>();
+  await page.route(accountsPath, async (route) => {
+    await answer.promise;
+    await route.fulfill({ json: [] });
+  });
   await q.button("Delete account…").click();
+  await expect(q.text("Loading…")).toBeVisible();
+  await expect(q.dialog().locator(":focus")).toBeVisible();
+  answer.resolve();
+  await expect(q.button("Delete account")).toBeVisible();
+  await expect(q.dialog().locator(":focus")).toBeVisible();
+  await q.button("Cancel").click();
+  // The form stays until the dialog is gone.
+  await expect(q.dialog()).toBeHidden();
+  await page.unroute(accountsPath);
+
+  await q.button("Delete account…").click();
+  await expect(q.textbox("Password")).toBeFocused();
   await q.textbox("Password").fill(password);
   await q.button("Delete account").click();
   await expect(q.text("Your account is deleted.")).toBeVisible();
