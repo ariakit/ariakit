@@ -148,7 +148,9 @@ test("a password reset repairs an account that nobody confirmed", async ({
   const signInPath = "**/api/auth/sign-in/email";
   await page.route(signInPath, (route) => route.abort());
   await q.button("Change password").click();
-  await expect(q.text(/^Your password is saved/)).toBeVisible();
+  await expect(
+    q.text("Your password is saved. Sign in with it."),
+  ).toBeVisible();
   await page.unroute(signInPath);
   await q.textbox("Email").fill(email);
   await q.textbox("Password").fill(password);
@@ -245,4 +247,31 @@ test("the bot check asks for a click while a request needs it", async ({
   await human.click();
   await human.click();
   await expect(q.button("Sign out")).toBeVisible();
+});
+
+test("a person who saved a password can leave before the sign-in", async ({
+  page,
+  q,
+}) => {
+  const email = await createVisitor(page, { suspicious: true });
+  const savePath = "**/api/auth/email-otp/reset-password";
+  await page.route(savePath, (route) =>
+    route.fulfill({ json: { success: true } }),
+  );
+  await page.goto("/reset-password/");
+  await q.textbox("Email").fill(email);
+  await q.button("Send the code").click();
+  await q.text("I am human").click();
+  await q.textbox("Code").fill("123456");
+  await q.textbox("New password").fill(password);
+  await q.button("Change password").click();
+  await expect(q.text("Your password is saved.")).toBeVisible();
+  await expect(q.button("Send another email")).toBeHidden();
+  await expect(q.text("I am human")).toBeVisible();
+
+  await q.link("Components").first().click();
+  await expect(page).toHaveURL(/\/components\//);
+  // The sign-in fails now, and must not open another page.
+  await page.waitForTimeout(1000);
+  await expect(page).toHaveURL(/\/components\//);
 });

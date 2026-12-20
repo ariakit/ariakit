@@ -114,31 +114,13 @@ export interface SavePasswordParams extends Credentials {
 }
 
 /**
- * Saves the password with the code from the email, and opens the account. The
- * code shows that the person owns the address, so this also confirms a new
- * account. Returns the error when the password is not saved.
+ * Saves the password with the code from the email. The code shows that the
+ * person owns the address, so this also confirms a new account.
  */
-export async function savePassword({
-  email,
-  code,
-  password,
-}: SavePasswordParams) {
+export function savePassword({ email, code, password }: SavePasswordParams) {
   // Some email apps copy the digits with spaces.
   const otp = code.replace(/\D/g, "");
-  const { error } = await authClient.emailOtp.resetPassword({
-    email,
-    otp,
-    password,
-  });
-  if (error) return error;
-  const signIn = await authClient.signIn.email({ email, password });
-  if (signIn.error) {
-    // The code is used up, so the person cannot try this step again.
-    window.location.replace(SIGN_IN_PATH + PASSWORD_SAVED_HASH);
-  } else {
-    openAccount();
-  }
-  return null;
+  return authClient.emailOtp.resetPassword({ email, otp, password });
 }
 
 export const ACCOUNT_PATH = "/plus/";

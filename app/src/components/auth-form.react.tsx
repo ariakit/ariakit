@@ -24,13 +24,20 @@ import {
 } from "@ariakit/ui/components/input.ariakit.react";
 import { Eye, EyeOff } from "lucide-react";
 import type { ReactNode } from "react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { BotCheck } from "#app/components/bot-check.react.tsx";
-import type { Credentials } from "#app/lib/auth-client.react.ts";
+import type {
+  Credentials,
+  SavePasswordParams,
+} from "#app/lib/auth-client.react.ts";
 import {
+  authClient,
   getAuthErrorText,
+  openAccount,
+  PASSWORD_SAVED_HASH,
   savePassword,
   sendCode,
+  SIGN_IN_PATH,
 } from "#app/lib/auth-client.react.ts";
 
 const RESEND_SECONDS = 30;
@@ -166,8 +173,40 @@ export function AuthCodeField({ name }: AuthCodeFieldProps) {
   );
 }
 
+/**
+ * Saves the password, then opens the account with it. The sign-in can wait for
+ * the bot check, so the form must tell when the password is `saved`. The form
+ * gets the ref, which is empty after the person leaves. Then the page that they
+ * chose must stay open.
+ */
+export function useSavePassword() {
+  const ref = useRef<HTMLDivElement>(null);
+  const [saved, setSaved] = useState(false);
+
+  const save = async (params: SavePasswordParams) => {
+    const { email, password } = params;
+    const { error } = await savePassword(params);
+    if (error) return error;
+    if (!ref.current) return null;
+    setSaved(true);
+    const signIn = await authClient.signIn.email({ email, password });
+    if (!ref.current) return null;
+    if (signIn.error) {
+      // The code is used up, so the person cannot try this step again.
+      window.location.replace(SIGN_IN_PATH + PASSWORD_SAVED_HASH);
+    } else {
+      openAccount();
+    }
+    return null;
+  };
+
+  return { ref, saved, save };
+}
+
 export interface SentEmailActionsProps {
   email: string;
+  /** Whether the code did its work, so nobody needs another one. */
+  saved: boolean;
   /** Goes back to the form that asked for the email address. */
   onBack: () => void;
 }
@@ -176,7 +215,11 @@ export interface SentEmailActionsProps {
  * The actions for a person who does not find the email. Another email is
  * possible only after some time, since the first one needs time to arrive.
  */
-export function SentEmailActions({ email, onBack }: SentEmailActionsProps) {
+export function SentEmailActions({
+  email,
+  saved,
+  onBack,
+}: SentEmailActionsProps) {
   const [seconds, setSeconds] = useState(RESEND_SECONDS);
   const [sending, setSending] = useState(false);
   const [status, setStatus] = useState("");
@@ -206,27 +249,29 @@ export function SentEmailActions({ email, onBack }: SentEmailActionsProps) {
 
   return (
     <div className="grid gap-3 text-sm">
-      <div className="flex flex-wrap gap-2">
-        <Button
-          $lightnessPush
-          disabled={waiting || sending}
-          accessibleWhenDisabled
-          onClick={onSend}
-        >
-          Send another email
-          {/* Hidden, because a screen reader would read each new number. */}
-          {waiting && (
-            <span aria-hidden className="tabular-nums">
-              ({seconds} s)
-            </span>
-          )}
-        </Button>
-        <Button $lightnessPush onClick={onBack}>
-          Use another address
-        </Button>
-      </div>
+      {!saved && (
+        <div className="flex flex-wrap gap-2">
+          <Button
+            $lightnessPush
+            disabled={waiting || sending}
+            accessibleWhenDisabled
+            onClick={onSend}
+          >
+            Send another email
+            {/* Hidden, because a screen reader would read each new number. */}
+            {waiting && (
+              <span aria-hidden className="tabular-nums">
+                ({seconds} s)
+              </span>
+            )}
+          </Button>
+          <Button $lightnessPush onClick={onBack}>
+            Use another address
+          </Button>
+        </div>
+      )}
       <p role="status" className="empty:hidden">
-        {status}
+        {saved ? "Your password is saved." : status}
       </p>
     </div>
   );
@@ -247,17 +292,18 @@ export function ConfirmEmailForm({
   onBack,
 }: ConfirmEmailFormProps) {
   const form = ak.useFormStore({ defaultValues: { code: "" } });
+  const { ref, saved, save } = useSavePassword();
 
   ak.useFormSubmit(form, async ({ values }) => {
     const { code } = values;
-    const error = await savePassword({ email, code, password });
+    const error = await save({ email, code, password });
     if (error) {
       form.setError(form.names.code, getAuthErrorText(error));
     }
   });
 
   return (
-    <div className="grid gap-6">
+    <div ref={ref} className="grid gap-6">
       <p>
         We sent an email to <strong>{email}</strong>. Enter the code from it to
         confirm your address.
@@ -267,7 +313,7 @@ export function ConfirmEmailForm({
         <AuthSubmit>Continue</AuthSubmit>
         <BotCheck />
       </AuthForm>
-      <SentEmailActions email={email} onBack={onBack} />
+      <SentEmailActions email={email} saved={saved} onBack={onBack} />
     </div>
   );
 }
