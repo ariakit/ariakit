@@ -236,6 +236,9 @@ test("the bot check asks for a click while a request needs it", async ({
   await page.clock.runFor(30_000);
   await q.button("Send another email").click();
   await expect(human).toBeVisible();
+  // The first one still waits, so the person cannot ask for a third email.
+  await page.clock.runFor(30_000);
+  await expect(q.button("Send another email")).toBeDisabled();
   const passwordSaved = page.waitForResponse("**/reset-password");
   await q.button("Continue").click();
   await passwordSaved;

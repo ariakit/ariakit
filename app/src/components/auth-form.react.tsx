@@ -178,6 +178,7 @@ export interface SentEmailActionsProps {
  */
 export function SentEmailActions({ email, onBack }: SentEmailActionsProps) {
   const [seconds, setSeconds] = useState(RESEND_SECONDS);
+  const [sending, setSending] = useState(false);
   const [status, setStatus] = useState("");
   const waiting = seconds > 0;
 
@@ -190,11 +191,17 @@ export function SentEmailActions({ email, onBack }: SentEmailActionsProps) {
   }, [waiting]);
 
   const onSend = async () => {
-    setSeconds(RESEND_SECONDS);
+    setSending(true);
     setStatus("");
     const { error } = await sendCode(email);
+    setSending(false);
+    if (error) {
+      setStatus(getAuthErrorText(error));
+      return;
+    }
+    setSeconds(RESEND_SECONDS);
     // This must not tell whether the address has an account.
-    setStatus(error ? getAuthErrorText(error) : "Check your inbox again.");
+    setStatus("Check your inbox again.");
   };
 
   return (
@@ -202,7 +209,7 @@ export function SentEmailActions({ email, onBack }: SentEmailActionsProps) {
       <div className="flex flex-wrap gap-2">
         <Button
           $lightnessPush
-          disabled={waiting}
+          disabled={waiting || sending}
           accessibleWhenDisabled
           onClick={onSend}
         >
