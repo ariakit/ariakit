@@ -152,7 +152,8 @@ export async function getBotCheckToken() {
 export function BotCheck() {
   const ref = useRef<HTMLDivElement>(null);
   const [visible, setVisible] = useState(false);
-  const [waiting, setWaiting] = useState(false);
+  // A person can send another email and the form at the same time.
+  const [waitingRequests, setWaitingRequests] = useState(0);
 
   useEffect(() => {
     const container = ref.current;
@@ -190,11 +191,11 @@ export function BotCheck() {
       }
       const token = nextToken;
       prepare(token);
-      setWaiting(true);
+      setWaitingRequests((count) => count + 1);
       try {
         return await token;
       } finally {
-        setWaiting(false);
+        setWaitingRequests((count) => count - 1);
       }
     };
     return () => {
@@ -203,20 +204,22 @@ export function BotCheck() {
     };
   }, []);
 
+  // The next check can ask for a click while no request needs its token yet.
+  const needed = visible && waitingRequests > 0;
+
   useEffect(() => {
-    if (!visible) return;
-    if (!waiting) return;
+    if (!needed) return;
     ref.current?.scrollIntoView({ block: "nearest" });
-  }, [visible, waiting]);
+  }, [needed]);
 
   return (
-    // The margin takes back the gap of the form while nothing is visible.
-    <div className={visible ? "grid gap-3" : "-mt-5"}>
+    // Without a place in the layout, the form adds no gap for it.
+    <div className={needed ? "grid gap-3" : "absolute"}>
       {/* Always there, or a screen reader may not read the text. */}
       <p role="status">
-        {visible && "Confirm that you are not a bot to continue."}
+        {needed && "Confirm that you are not a bot to continue."}
       </p>
-      <div ref={ref} />
+      <div ref={ref} hidden={visible && !needed} />
     </div>
   );
 }

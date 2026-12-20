@@ -36,10 +36,18 @@ async function readCode(email: string) {
   return code;
 }
 
+interface VisitorOptions {
+  /** Cloudflare asks the visitor to click in each check. */
+  suspicious?: boolean;
+}
+
 // Each test is a new visitor with a new address, so the tests can run at the
 // same time, and a retry does not meet the limits or the account of the first
 // try.
-async function createVisitor(page: Page) {
+async function createVisitor(
+  page: Page,
+  { suspicious = false }: VisitorOptions = {},
+) {
   const id = crypto.randomUUID();
   const [a, b] = crypto.getRandomValues(new Uint8Array(2));
   await page.setExtraHTTPHeaders({ "cf-connecting-ip": `198.18.${a}.${b}` });
@@ -49,7 +57,14 @@ async function createVisitor(page: Page) {
       contentType: "text/javascript",
       body: `window.turnstile = {
         render(element, options) {
-          options.callback("XXXX.DUMMY.TOKEN.XXXX");
+          const pass = () => options.callback("XXXX.DUMMY.TOKEN.XXXX");
+          if (!${suspicious}) return pass();
+          const button = document.createElement("button");
+          button.type = "button";
+          button.textContent = "I am human";
+          button.onclick = pass;
+          element.append(button);
+          options["before-interactive-callback"]();
         },
         remove() {},
       };`,
@@ -193,4 +208,38 @@ test("an answer that stops halfway does not block the form", async ({
   await page.clock.fastForward(30_000);
   await expect(q.text(/^Something went wrong/)).toBeVisible();
   await expect(q.button("Sign in")).toBeEnabled();
+});
+
+test("the bot check asks for a click while a request needs it", async ({
+  page,
+  q,
+}) => {
+  await page.clock.install();
+  const email = await createVisitor(page, { suspicious: true });
+  await page.goto("/sign-up/");
+  const human = q.text("I am human");
+  await expect(human).toBeAttached();
+  await expect(human).toBeHidden();
+  await q.textbox("Email").fill(email);
+  await q.textbox("Password").fill(password);
+  await q.button("Create account").click();
+  await expect(q.text(/^Confirm that you are not a bot/)).toBeVisible();
+  // The new account and its email need one check each.
+  await human.click();
+  await human.click();
+
+  await q.textbox("Code").fill(await readCode(email));
+  await expect(human).toBeAttached();
+  await expect(human).toBeHidden();
+  // Another email is possible after 30 seconds. Then two requests wait at the
+  // same time, so the person selects two checks.
+  await page.clock.runFor(30_000);
+  await q.button("Send another email").click();
+  await expect(human).toBeVisible();
+  const passwordSaved = page.waitForResponse("**/reset-password");
+  await q.button("Continue").click();
+  await passwordSaved;
+  await human.click();
+  await human.click();
+  await expect(q.button("Sign out")).toBeVisible();
 });
