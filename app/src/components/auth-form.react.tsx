@@ -25,9 +25,11 @@ import {
 import { Eye, EyeOff } from "lucide-react";
 import type { ReactNode } from "react";
 import { useEffect, useState } from "react";
+import { BotCheck } from "#app/components/bot-check.react.tsx";
 import type { Credentials } from "#app/lib/auth-client.react.ts";
 import {
   getAuthErrorText,
+  openAccount,
   savePassword,
   sendCode,
 } from "#app/lib/auth-client.react.ts";
@@ -165,19 +167,37 @@ export function AuthCodeField({ name }: AuthCodeFieldProps) {
   );
 }
 
-export interface SentEmailActionsProps {
+// The code works once, so it is used up when only the answer is lost.
+export const SAVE_ERROR_TEXT =
+  "We do not know if your password is saved. Try again, or try to sign in with it.";
+
+const SEND_ERROR_TEXT =
+  "We do not know if the email was sent. If it does not arrive, send another one.";
+
+export interface SentEmail {
   email: string;
+  /** Whether the server failed or did not answer. It can still arrive. */
+  uncertain: boolean;
+}
+
+export interface SentEmailActionsProps extends SentEmail {
   /** Goes back to the form that asked for the email address. */
   onBack: () => void;
 }
 
 /**
  * The actions for a person who does not find the email. Another email is
- * possible only after some time, since the first one needs time to arrive.
+ * possible only after some time, since the first one needs time to arrive. An
+ * uncertain one may never arrive, so there is no wait after it.
  */
-export function SentEmailActions({ email, onBack }: SentEmailActionsProps) {
-  const [seconds, setSeconds] = useState(RESEND_SECONDS);
-  const [status, setStatus] = useState("");
+export function SentEmailActions({
+  email,
+  uncertain,
+  onBack,
+}: SentEmailActionsProps) {
+  const [seconds, setSeconds] = useState(uncertain ? 0 : RESEND_SECONDS);
+  const [sending, setSending] = useState(false);
+  const [status, setStatus] = useState(uncertain ? SEND_ERROR_TEXT : "");
   const waiting = seconds > 0;
 
   useEffect(() => {
@@ -189,11 +209,17 @@ export function SentEmailActions({ email, onBack }: SentEmailActionsProps) {
   }, [waiting]);
 
   const onSend = async () => {
-    setSeconds(RESEND_SECONDS);
+    setSending(true);
     setStatus("");
     const { error } = await sendCode(email);
+    setSending(false);
+    if (error) {
+      setStatus(getAuthErrorText(error, SEND_ERROR_TEXT));
+      return;
+    }
+    setSeconds(RESEND_SECONDS);
     // This must not tell whether the address has an account.
-    setStatus(error ? getAuthErrorText(error) : "Check your inbox again.");
+    setStatus("Check your inbox again.");
   };
 
   return (
@@ -201,7 +227,7 @@ export function SentEmailActions({ email, onBack }: SentEmailActionsProps) {
       <div className="flex flex-wrap gap-2">
         <Button
           $lightnessPush
-          disabled={waiting}
+          disabled={waiting || sending}
           accessibleWhenDisabled
           onClick={onSend}
         >
@@ -217,6 +243,7 @@ export function SentEmailActions({ email, onBack }: SentEmailActionsProps) {
           Use another address
         </Button>
       </div>
+      <BotCheck />
       <p role="status" className="empty:hidden">
         {status}
       </p>
@@ -224,10 +251,8 @@ export function SentEmailActions({ email, onBack }: SentEmailActionsProps) {
   );
 }
 
-export interface ConfirmEmailFormProps extends Credentials {
-  /** Goes back to the form that asked for the email address. */
-  onBack: () => void;
-}
+export interface ConfirmEmailFormProps
+  extends Credentials, SentEmailActionsProps {}
 
 /**
  * Asks for the code that confirms an email address. The code also signs the
@@ -236,29 +261,32 @@ export interface ConfirmEmailFormProps extends Credentials {
 export function ConfirmEmailForm({
   email,
   password,
+  uncertain,
   onBack,
 }: ConfirmEmailFormProps) {
   const form = ak.useFormStore({ defaultValues: { code: "" } });
 
   ak.useFormSubmit(form, async ({ values }) => {
     const { code } = values;
-    const error = await savePassword({ email, code, password });
+    const { error } = await savePassword({ email, code, password });
     if (error) {
-      form.setError(form.names.code, getAuthErrorText(error));
+      form.setError(form.names.code, getAuthErrorText(error, SAVE_ERROR_TEXT));
+      return;
     }
+    openAccount();
   });
 
   return (
     <div className="grid gap-6">
       <p>
-        We sent an email to <strong>{email}</strong>. Enter the code from it to
-        confirm your address.
+        To confirm your address, enter the code from our email to{" "}
+        <strong>{email}</strong>.
       </p>
       <AuthForm store={form}>
         <AuthCodeField name={form.names.code} />
         <AuthSubmit>Continue</AuthSubmit>
       </AuthForm>
-      <SentEmailActions email={email} onBack={onBack} />
+      <SentEmailActions email={email} uncertain={uncertain} onBack={onBack} />
     </div>
   );
 }

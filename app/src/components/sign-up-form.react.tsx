@@ -10,6 +10,7 @@
 import * as ak from "@ariakit/react";
 import { Link } from "@ariakit/ui/components/link.ariakit.react";
 import { useState } from "react";
+import type { SentEmail } from "#app/components/auth-form.react.tsx";
 import {
   AuthEmailField,
   AuthField,
@@ -17,17 +18,21 @@ import {
   AuthSubmit,
   ConfirmEmailForm,
 } from "#app/components/auth-form.react.tsx";
+import { BotCheck } from "#app/components/bot-check.react.tsx";
 import type { Credentials } from "#app/lib/auth-client.react.ts";
 import {
   authClient,
   getAuthErrorText,
   isPasswordError,
+  isServerError,
   sendCode,
 } from "#app/lib/auth-client.react.ts";
 
 export function SignUpForm() {
   const form = ak.useFormStore({ defaultValues: { email: "", password: "" } });
-  const [unconfirmed, setUnconfirmed] = useState<Credentials | null>(null);
+  const [unconfirmed, setUnconfirmed] = useState<
+    (Credentials & SentEmail) | null
+  >(null);
 
   ak.useFormSubmit(form, async ({ values }) => {
     const { email, password } = form.names;
@@ -39,11 +44,13 @@ export function SignUpForm() {
       return;
     }
     const sent = await sendCode(values.email);
-    if (sent.error) {
+    // After a server error, the email can still arrive, and the person needs
+    // the field for its code.
+    if (sent.error && !isServerError(sent.error)) {
       form.setError(email, getAuthErrorText(sent.error));
       return;
     }
-    setUnconfirmed(values);
+    setUnconfirmed({ ...values, uncertain: !!sent.error });
   });
 
   if (unconfirmed) {
@@ -61,10 +68,11 @@ export function SignUpForm() {
           label="Password"
           type="password"
           autoComplete="new-password"
-          minLength={12}
-          description="At least 12 characters."
+          minLength={8}
+          description="At least 8 characters."
         />
         <AuthSubmit>Create account</AuthSubmit>
+        <BotCheck />
       </AuthForm>
       <p className="text-sm">
         Already have an account? <Link href="/sign-in/">Sign in</Link>

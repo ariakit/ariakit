@@ -9,15 +9,47 @@
  */
 import { emailOTPClient } from "better-auth/client/plugins";
 import { createAuthClient } from "better-auth/react";
+import { getBotCheckToken } from "#app/components/bot-check.react.tsx";
+import { BOT_CHECK_HEADER, botCheckedPaths } from "#app/lib/bot-check.ts";
+
+const BOT_CHECK_FAILED = "VERIFICATION_FAILED";
+
+// The server asks other services, such as the one of the bot check, and can
+// wait for them. The form must not wait longer than this.
+const ANSWER_TIMEOUT = 30 * 1000;
+
+/**
+ * Sends a request of the client, with a token of the bot check when the server
+ * asks for one. Every problem becomes an answer, since the client would throw
+ * an error of `fetch`.
+ */
+async function fetchAuth(input: RequestInfo | URL, init?: RequestInit) {
+  const request = new Request(input, init);
+  if (botCheckedPaths.some((path) => request.url.endsWith(path))) {
+    try {
+      request.headers.set(BOT_CHECK_HEADER, await getBotCheckToken());
+    } catch {
+      return Response.json({ code: BOT_CHECK_FAILED }, { status: 403 });
+    }
+  }
+  const signal = AbortSignal.any([
+    // The client cancels an older request of the session.
+    request.signal,
+    AbortSignal.timeout(ANSWER_TIMEOUT),
+  ]);
+  try {
+    const response = await fetch(request, { signal });
+    // An answer can also stop after its headers.
+    await response.clone().arrayBuffer();
+    return response;
+  } catch {
+    return Response.json({}, { status: 503 });
+  }
+}
 
 export const authClient = createAuthClient({
   plugins: [emailOTPClient()],
-  fetchOptions: {
-    // Without a connection, the client would throw. This makes it return an
-    // error, as for each other problem.
-    customFetchImpl: (input, init) =>
-      fetch(input, init).catch(() => Response.json({}, { status: 503 })),
-  },
+  fetchOptions: { customFetchImpl: fetchAuth },
 });
 
 export interface AuthError {
@@ -32,7 +64,7 @@ const errorTexts = new Map([
     "The email address or the password is not correct. If you did not confirm the address yet, choose “Forgot password?”.",
   ],
   ["INVALID_PASSWORD", "The password is not correct."],
-  ["PASSWORD_TOO_SHORT", "Use at least 12 characters."],
+  ["PASSWORD_TOO_SHORT", "Use at least 8 characters."],
   ["PASSWORD_TOO_LONG", "Use no more than 128 characters."],
   [
     "PASSWORD_COMPROMISED",
@@ -42,15 +74,35 @@ const errorTexts = new Map([
     "INVALID_OTP",
     "This code is not correct or does not work anymore. Check it, or send another email.",
   ],
+  [
+    BOT_CHECK_FAILED,
+    "We could not check that you are not a bot. Try again. If that does not help, turn off content blockers for this page and reload it.",
+  ],
 ]);
 
+const UNKNOWN_ERROR_TEXT = "Something went wrong. Try again.";
+
 /**
- * Returns the text that a person sees for an error of the sign-in.
+ * Whether the server failed or did not answer. The action can still have
+ * worked.
  */
-export function getAuthErrorText({ status, code }: AuthError) {
+export function isServerError({ status }: AuthError) {
+  return status >= 500;
+}
+
+/**
+ * Returns the text that a person sees for an error of the sign-in. Pass a
+ * `serverErrorText` when the person needs more help after a server error.
+ */
+export function getAuthErrorText(
+  error: AuthError,
+  serverErrorText = UNKNOWN_ERROR_TEXT,
+) {
+  const { status, code } = error;
   if (status === 429) return "Too many tries. Wait a minute, then try again.";
+  if (isServerError(error)) return serverErrorText;
   const text = code && errorTexts.get(code);
-  return text || "Something went wrong. Try again.";
+  return text || UNKNOWN_ERROR_TEXT;
 }
 
 /**
@@ -78,38 +130,17 @@ export interface SavePasswordParams extends Credentials {
 }
 
 /**
- * Saves the password with the code from the email, and opens the account. The
- * code shows that the person owns the address, so this also confirms a new
- * account. Returns the error when the password is not saved.
+ * Saves the password with the code from the email, and signs in. The code shows
+ * that the person owns the address, so this also confirms a new account.
  */
-export async function savePassword({
-  email,
-  code,
-  password,
-}: SavePasswordParams) {
+export function savePassword({ email, code, password }: SavePasswordParams) {
   // Some email apps copy the digits with spaces.
   const otp = code.replace(/\D/g, "");
-  const { error } = await authClient.emailOtp.resetPassword({
-    email,
-    otp,
-    password,
-  });
-  if (error) return error;
-  const signIn = await authClient.signIn.email({ email, password });
-  if (signIn.error) {
-    // The code is used up, so the person cannot try this step again.
-    window.location.replace(SIGN_IN_PATH + PASSWORD_SAVED_HASH);
-  } else {
-    openAccount();
-  }
-  return null;
+  return authClient.emailOtp.resetPassword({ email, otp, password });
 }
 
 export const ACCOUNT_PATH = "/plus/";
 export const SIGN_IN_PATH = "/sign-in/";
-// Tells the sign-in page that a new password is saved. The browser does not
-// send this part of the address to the server.
-export const PASSWORD_SAVED_HASH = "#password-saved";
 
 /**
  * Opens the account after a sign-in. A new document makes the browser offer to

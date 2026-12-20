@@ -14,6 +14,7 @@ import { drizzle } from "drizzle-orm/sqlite-proxy";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import type { EmailMessage } from "./auth.ts";
 import { createAuth, handleAuthRequest } from "./auth.ts";
+import { BOT_CHECK_HEADER } from "./bot-check.ts";
 
 const origin = "https://next.ariakit.com";
 const migrations = join(import.meta.dirname, "../../migrations");
@@ -22,14 +23,22 @@ const password = "a long password for ada";
 const leakedPassword = "a password from a leak";
 // The SHA-1 hash of that password, without the first five characters.
 const leakedHashEnd = "A892A57A50C925481EB469649A95C8AC03C";
+const botToken = "a token of a person";
 
-beforeEach(() => {
-  // The service of leaked passwords gets the start of a hash, and answers with
-  // the rest of each hash that it knows.
-  vi.stubGlobal("fetch", async () => {
-    return new Response(`${leakedHashEnd}:42`);
+// Answers for the two services that the server asks.
+function stubServices({ leaks = new Response(`${leakedHashEnd}:42`) } = {}) {
+  vi.stubGlobal("fetch", async (url: string | URL, init: { body: string }) => {
+    if (String(url).endsWith("/turnstile/v0/siteverify")) {
+      const { response } = JSON.parse(init.body);
+      return Response.json({ success: response === botToken });
+    }
+    // The service of leaked passwords gets the start of a hash, and answers
+    // with the rest of each hash that it knows.
+    return leaks.clone();
   });
-});
+}
+
+beforeEach(() => stubServices());
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -81,6 +90,7 @@ function createClient() {
     const auth = createAuth({
       baseURL: origin,
       secret: "a secret that only this test uses",
+      turnstileSecretKey: "a secret key that only this test uses",
       database,
       sendEmail: async (message) => void emails.push(message),
       waitUntil: (promise) => void pending.push(promise),
@@ -95,6 +105,7 @@ function createClient() {
           "content-type": "application/json",
           // A new visitor each time, so only the test of the limits meets them.
           "cf-connecting-ip": `192.0.2.${++visitors}`,
+          [BOT_CHECK_HEADER]: botToken,
           ...headers,
         },
       }),
@@ -160,6 +171,12 @@ test("confirm the address before the first sign-in", async () => {
 
   await client.askForCode();
   const otp = client.getCode();
+  const wrong = await client.savePassword(
+    password,
+    otp === "000000" ? "111111" : "000000",
+  );
+  expect(wrong.status).toBe(400);
+  expect(wrong.headers.getSetCookie()).toEqual([]);
   expect(client.emails).toEqual([
     {
       to: email,
@@ -169,11 +186,12 @@ test("confirm the address before the first sign-in", async () => {
       html: expect.stringContaining(otp),
     },
   ]);
-  expect((await client.savePassword(password)).status).toBe(200);
-  expect(await client.getUser(await client.signIn(password))).toMatchObject({
-    email,
-    emailVerified: true,
-  });
+  // The password also signs in, without another bot check.
+  const user = { email, emailVerified: true };
+  const saved = await client.savePassword(password);
+  expect(await client.getUser(saved)).toMatchObject(user);
+  const signedIn = await client.signIn(password);
+  expect(await client.getUser(signedIn)).toMatchObject(user);
   // The code works once.
   expect((await client.savePassword(password, otp)).status).toBe(400);
 });
@@ -275,6 +293,18 @@ test("a reset ends only the sign-ins with the old password", async () => {
   expect(late.status).toBe(401);
   expect(await client.getUser(late)).toBeUndefined();
 
+  // A whole reset happens after another one saved its password.
+  await client.askForCode();
+  let newest = new Response();
+  client.runBefore('insert into "session"', async () => {
+    await client.askForCode();
+    newest = await client.savePassword(newPassword);
+  });
+  const replaced = await client.savePassword(password);
+  expect(replaced.status).toBe(401);
+  expect(await client.getUser(replaced)).toBeUndefined();
+  expect(await client.getUser(newest)).toMatchObject({ email });
+
   // The whole sign-in happens before the reset saves the new password.
   await client.askForCode();
   let early = new Response();
@@ -351,12 +381,32 @@ test("log each failure without personal data", async () => {
   // The second query breaks the rule that each address has one account.
   await Promise.all([client.signUp(password), client.signUp(password)]);
   // The service of leaked passwords is down.
-  vi.stubGlobal("fetch", async () => new Response(null, { status: 503 }));
+  stubServices({ leaks: new Response(null, { status: 503 }) });
   expect((await client.signUp(password)).status).toBe(500);
   expect(log.mock.calls).toEqual([
     ["Failed to create user UNIQUE constraint failed: user.email"],
     [expect.stringMatching(/^The sign-in failed: .*Failed to check password/)],
   ]);
+});
+
+test("a bot cannot sign up, try a password, or send an email", async () => {
+  const client = createClient();
+  const body = { name: "Ada", email, password };
+  for (const path of [
+    "/sign-up/email",
+    "/sign-in/email",
+    "/email-otp/request-password-reset",
+  ]) {
+    const tryWith = async (token: string) => {
+      const headers = { [BOT_CHECK_HEADER]: token };
+      return (await client.request(path, body, headers)).status;
+    };
+    expect(await tryWith("")).toBe(400);
+    expect(await tryWith("a token of a bot")).toBe(403);
+  }
+  // The address has no account yet.
+  await client.askForCode();
+  expect(client.emails).toEqual([]);
 });
 
 test("limit the tries of a visitor who fakes another address", async () => {

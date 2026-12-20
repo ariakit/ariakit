@@ -15,11 +15,11 @@ import {
   AuthForm,
   AuthSubmit,
 } from "#app/components/auth-form.react.tsx";
+import { BotCheck } from "#app/components/bot-check.react.tsx";
 import {
   authClient,
   getAuthErrorText,
   openAccount,
-  PASSWORD_SAVED_HASH,
 } from "#app/lib/auth-client.react.ts";
 
 export function SignInForm() {
@@ -38,9 +38,6 @@ export function SignInForm() {
 
   return (
     <div className="grid gap-6">
-      {globalThis.location?.hash === PASSWORD_SAVED_HASH && (
-        <p>Your password is saved. Sign in with it.</p>
-      )}
       <AuthForm store={form}>
         <AuthEmailField name={form.names.email} />
         <AuthField
@@ -50,6 +47,7 @@ export function SignInForm() {
           autoComplete="current-password"
         />
         <AuthSubmit>Sign in</AuthSubmit>
+        <BotCheck />
       </AuthForm>
       <div className="grid gap-2 text-sm">
         <p>
