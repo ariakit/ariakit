@@ -36,22 +36,33 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+// An action that runs once, next to the first query that starts with the text.
+interface Overlap {
+  time: "before" | "after";
+  query: string;
+  action: () => Promise<unknown>;
+}
+
 function createClient() {
   const client = new DatabaseSync(":memory:");
   for (const file of readdirSync(migrations).sort()) {
     if (!file.endsWith(".sql")) continue;
     client.exec(readFileSync(join(migrations, file), "utf8"));
   }
-  let overlap: { query: string; action: () => Promise<unknown> } | null = null;
+  let overlap: Overlap | null = null;
+  const runOverlap = async (time: Overlap["time"], sql: string) => {
+    if (overlap?.time !== time) return;
+    if (!sql.startsWith(overlap.query)) return;
+    const { action } = overlap;
+    overlap = null;
+    await action();
+  };
   const database = drizzle(async (sql, params, method) => {
-    if (overlap && sql.startsWith(overlap.query)) {
-      const { action } = overlap;
-      overlap = null;
-      await action();
-    }
+    await runOverlap("before", sql);
     const statement = client.prepare(sql);
     statement.setReturnArrays(true);
     const rows = statement.all(...params);
+    await runOverlap("after", sql);
     return {
       rows: method === "get" ? (rows[0] as unknown as unknown[]) : rows,
     };
@@ -92,9 +103,12 @@ function createClient() {
     return response;
   };
 
-  // Runs an action once, right before the next query that starts with the text.
-  const runBefore = (query: string, action: () => Promise<unknown>) => {
-    overlap = { query, action };
+  const runBefore = (query: string, action: Overlap["action"]) => {
+    overlap = { time: "before", query, action };
+  };
+
+  const runAfter = (query: string, action: Overlap["action"]) => {
+    overlap = { time: "after", query, action };
   };
 
   const getCode = () => emails.at(-1)?.text.match(/^\d{6}$/m)?.[0] ?? "";
@@ -128,6 +142,7 @@ function createClient() {
     execute: (sql: string) => client.exec(sql),
     request,
     runBefore,
+    runAfter,
     getCode,
     signUp,
     askForCode,
@@ -244,7 +259,7 @@ test("reset the password with the code of either email", async () => {
   expect((await client.signIn(newPassword)).status).toBe(200);
 });
 
-test("a reset ends a sign-in that overlaps it", async () => {
+test("a reset ends only the sign-ins with the old password", async () => {
   const client = createClient();
   const newPassword = "another long password for ada";
   await client.signUp(password);
@@ -270,9 +285,18 @@ test("a reset ends a sign-in that overlaps it", async () => {
   expect(early.status).toBe(200);
   expect(early.headers.getSetCookie()).not.toEqual([]);
   expect(await client.getUser(early)).toBeUndefined();
+
+  // Another device signs in after the reset saved the new password.
+  await client.askForCode();
+  let other = new Response();
+  client.runAfter('update "account"', async () => {
+    other = await client.signIn(newPassword);
+  });
+  expect((await client.savePassword(newPassword)).status).toBe(200);
+  expect(await client.getUser(other)).toMatchObject({ email });
 });
 
-test("a reset fails as a whole when the sessions cannot end", async () => {
+test("the old password stays when the sessions cannot end", async () => {
   const client = createClient();
   const newPassword = "another long password for ada";
   await client.signUp(password);
@@ -292,6 +316,11 @@ test("a reset fails as a whole when the sessions cannot end", async () => {
   client.execute("DROP TRIGGER fail");
   expect((await client.signIn(newPassword)).status).toBe(401);
   expect((await client.signIn(password)).status).toBe(200);
+
+  // The failed reset can use up its code, but a new one works.
+  await client.askForCode();
+  expect((await client.savePassword(newPassword)).status).toBe(200);
+  expect((await client.signIn(newPassword)).status).toBe(200);
 });
 
 test("change or delete an account only with a code or the password", async () => {
