@@ -24,15 +24,16 @@ import {
   Heading,
   HeadingLevel,
 } from "@ariakit/ui/components/heading.ariakit.react";
+import { InputError } from "@ariakit/ui/components/input.ariakit.react";
 import { Link } from "@ariakit/ui/components/link.ariakit.react";
 import type { ReactNode } from "react";
 import { useEffect, useRef, useState } from "react";
 import {
+  AuthAction,
   AuthField,
   AuthForm,
   AuthSubmit,
 } from "#app/components/auth-form.react.tsx";
-import type { AuthError } from "#app/lib/auth-client.react.ts";
 import {
   authClient,
   getAuthErrorText,
@@ -94,6 +95,12 @@ function AccountDeleted() {
   );
 }
 
+// The session is over, so the page must not wait for another answer before it
+// hides the account.
+function leave() {
+  window.location.replace(SIGN_IN_PATH);
+}
+
 interface AccountDetailsProps {
   email: string;
   onDelete: () => void;
@@ -108,15 +115,23 @@ function AccountDetails({ email, onDelete }: AccountDetailsProps) {
             You are signed in as <strong>{email}</strong>.
           </p>
           <div className="flex flex-wrap gap-2">
-            <AccountAction action={() => authClient.signOut()}>
+            <AuthAction
+              action={() => authClient.signOut()}
+              serverErrorText={ACTION_ERROR_TEXT}
+              onSuccess={leave}
+            >
               Sign out
-            </AccountAction>
-            <AccountAction action={() => authClient.revokeSessions()}>
+            </AuthAction>
+            <AuthAction
+              action={() => authClient.revokeSessions()}
+              serverErrorText={ACTION_ERROR_TEXT}
+              onSuccess={leave}
+            >
               Sign out on all devices
-            </AccountAction>
+            </AuthAction>
           </div>
           <p>
-            <Link href="/reset-password/">Change your password</Link>
+            <Link href="/reset-password/">Change or add a password</Link>
           </p>
         </AccountSection>
         <AccountSection title="Ariakit Plus">
@@ -151,47 +166,20 @@ function AccountSection({ title, children }: AccountSectionProps) {
   );
 }
 
-interface AccountActionProps {
-  action: () => Promise<{ error: AuthError | null }>;
-  children: ReactNode;
-}
-
-function AccountAction({ action, children }: AccountActionProps) {
-  const [pending, setPending] = useState(false);
-  const [error, setError] = useState("");
-  return (
-    <div className="grid gap-2">
-      <Button
-        $kind="bevel"
-        disabled={pending}
-        accessibleWhenDisabled
-        onClick={async () => {
-          setPending(true);
-          const result = await action();
-          if (!result.error) {
-            // The session is over, so the page must not wait for another answer
-            // before it hides the account.
-            window.location.replace(SIGN_IN_PATH);
-            return;
-          }
-          setPending(false);
-          setError(getAuthErrorText(result.error, ACTION_ERROR_TEXT));
-        }}
-      >
-        {children}
-      </Button>
-      <p role="alert" className="text-sm empty:hidden">
-        {error}
-      </p>
-    </div>
-  );
-}
-
 interface DeleteAccountProps {
   onDelete: () => void;
 }
 
 function DeleteAccount({ onDelete }: DeleteAccountProps) {
+  const [hasPassword, setHasPassword] = useState(true);
+
+  useEffect(() => {
+    void authClient.listAccounts().then(({ data }) => {
+      if (!data) return;
+      setHasPassword(data.some((item) => item.providerId === "credential"));
+    });
+  }, []);
+
   return (
     <DialogProvider>
       <DialogDisclosure $kind="bevel">Delete account…</DialogDisclosure>
@@ -203,18 +191,22 @@ function DeleteAccount({ onDelete }: DeleteAccountProps) {
           </DialogHeaderContent>
           <DialogClose />
         </DialogHeader>
-        <DeleteAccountForm onDelete={onDelete} />
+        <DeleteAccountForm hasPassword={hasPassword} onDelete={onDelete} />
       </Dialog>
     </DialogProvider>
   );
 }
 
+interface DeleteAccountFormProps extends DeleteAccountProps {
+  hasPassword: boolean;
+}
+
 // A separate component, so the password is gone when the dialog closes.
-function DeleteAccountForm({ onDelete }: DeleteAccountProps) {
+function DeleteAccountForm({ hasPassword, onDelete }: DeleteAccountFormProps) {
   const form = ak.useFormStore({ defaultValues: { password: "" } });
 
   ak.useFormSubmit(form, async ({ values }) => {
-    const { error } = await authClient.deleteUser(values);
+    const { error } = await authClient.deleteUser(hasPassword ? values : {});
     if (error) {
       const text = getAuthErrorText(error, ACTION_ERROR_TEXT);
       form.setError(form.names.password, text);
@@ -225,13 +217,17 @@ function DeleteAccountForm({ onDelete }: DeleteAccountProps) {
 
   return (
     <AuthForm store={form}>
-      <AuthField
-        name={form.names.password}
-        label="Password"
-        type="password"
-        autoComplete="current-password"
-        autoFocus
-      />
+      {hasPassword ? (
+        <AuthField
+          name={form.names.password}
+          label="Password"
+          type="password"
+          autoComplete="current-password"
+          autoFocus
+        />
+      ) : (
+        <ak.FormError name={form.names.password} render={<InputError />} />
+      )}
       <div className="flex justify-end gap-2">
         <DialogDismiss>Cancel</DialogDismiss>
         <AuthSubmit

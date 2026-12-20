@@ -46,6 +46,8 @@ jobs:
         env:
           BETTER_AUTH_SECRET: ${{ secrets.APP_BETTER_AUTH_SECRET }}
           TURNSTILE_SECRET_KEY: ${{ secrets.APP_TURNSTILE_SECRET_KEY }}
+          GITHUB_CLIENT_SECRET: ${{ secrets.APP_GITHUB_CLIENT_SECRET }}
+          GOOGLE_CLIENT_SECRET: ${{ secrets.APP_GOOGLE_CLIENT_SECRET }}
           STRIPE_SECRET_KEY: ${{ secrets.APP_STRIPE_SECRET_KEY }}
           STRIPE_WEBHOOK_SECRET: ${{ secrets.APP_STRIPE_WEBHOOK_SECRET }}
         run: |

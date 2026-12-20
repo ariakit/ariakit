@@ -64,6 +64,13 @@ const errorTexts = new Map([
     "The email address or the password is not correct. If you did not confirm the address yet, choose “Forgot password?”.",
   ],
   ["INVALID_PASSWORD", "The password is not correct."],
+  [
+    "CREDENTIAL_ACCOUNT_NOT_FOUND",
+    "Your account has no password. Reload the page, then try again.",
+  ],
+  // The page did not know about the password, or the session is over.
+  ["PASSWORD_REQUIRED", "Reload the page, then try again."],
+  ["SESSION_EXPIRED", "Sign out and sign in again, then delete your account."],
   ["PASSWORD_TOO_SHORT", "Use at least 8 characters."],
   ["PASSWORD_TOO_LONG", "Use no more than 128 characters."],
   [
@@ -103,6 +110,23 @@ export function getAuthErrorText(
   if (isServerError(error)) return serverErrorText;
   const text = code && errorTexts.get(code);
   return text || UNKNOWN_ERROR_TEXT;
+}
+
+const providerErrorTexts = new Map([
+  ["access_denied", "You did not finish the sign-in."],
+  [
+    // This must not tell whether the address has an account here.
+    "account_not_linked",
+    "Your email address is not confirmed. Confirm it on the other site. If you also have an account here, choose “Forgot password?” to confirm it here. Then try again.",
+  ],
+]);
+
+/**
+ * Returns the text for an error that GitHub or Google, or the return from
+ * there, adds to the address of the page.
+ */
+export function getProviderErrorText(code: string) {
+  return providerErrorTexts.get(code) || "The sign-in did not work. Try again.";
 }
 
 /**

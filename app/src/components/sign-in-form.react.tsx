@@ -16,13 +16,17 @@ import {
   AuthSubmit,
 } from "#app/components/auth-form.react.tsx";
 import { BotCheck } from "#app/components/bot-check.react.tsx";
+import { ProviderSignIn } from "#app/components/provider-sign-in.react.tsx";
 import {
   authClient,
   getAuthErrorText,
+  getProviderErrorText,
   openAccount,
 } from "#app/lib/auth-client.react.ts";
 
 export function SignInForm() {
+  const search = new URLSearchParams(globalThis.location?.search);
+  const providerError = search.get("error");
   const form = ak.useFormStore({ defaultValues: { email: "", password: "" } });
 
   ak.useFormSubmit(form, async ({ values }) => {
@@ -38,6 +42,10 @@ export function SignInForm() {
 
   return (
     <div className="grid gap-6">
+      {providerError && (
+        <p role="alert">{getProviderErrorText(providerError)}</p>
+      )}
+      <ProviderSignIn />
       <AuthForm store={form}>
         <AuthEmailField name={form.names.email} />
         <AuthField

@@ -10,7 +10,12 @@
 import type { BetterAuthPlugin } from "better-auth";
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
-import { APIError, createAuthMiddleware, isAPIError } from "better-auth/api";
+import {
+  APIError,
+  createAuthMiddleware,
+  getSessionFromCtx,
+  isAPIError,
+} from "better-auth/api";
 import { setSessionCookie } from "better-auth/cookies";
 import { hashPassword, verifyPassword } from "better-auth/crypto";
 import { captcha } from "better-auth/plugins/captcha";
@@ -29,6 +34,12 @@ export interface EmailMessage extends EmailContent {
   to: string;
 }
 
+/** The keys of the app at GitHub or Google that signs people in. */
+export interface ProviderKeys {
+  clientId: string;
+  clientSecret: string;
+}
+
 export interface CreateAuthParams {
   /**
    * The origin that the person sees, such as `https://next.ariakit.com`.
@@ -39,6 +50,8 @@ export interface CreateAuthParams {
    * The secret key of the bot check, Cloudflare Turnstile.
    */
   turnstileSecretKey: string;
+  github: ProviderKeys;
+  google: ProviderKeys;
   database: Parameters<typeof drizzleAdapter>[0];
   sendEmail: (message: EmailMessage) => Promise<void>;
   /**
@@ -86,6 +99,14 @@ const sameAnswers: BetterAuthPlugin = {
   id: "same-answers",
   async onResponse(response) {
     if (response.ok) return;
+    const location = response.headers.get("location");
+    if (location) {
+      // After GitHub or Google, the library describes the error only when the
+      // address has no account. The visitor can add more of these parameters.
+      const sameLocation = location.replace(/&error_description=[^&#]*/g, "");
+      response.headers.set("location", sameLocation);
+      return;
+    }
     const text = await response.clone().text();
     const answer = replacedAnswers.find(({ pattern }) => pattern.test(text));
     if (!answer) return;
@@ -93,6 +114,9 @@ const sameAnswers: BetterAuthPlugin = {
     return { response: Response.json(body, { status }) };
   },
 };
+
+// Nothing here uses the name and the picture that GitHub and Google send.
+const mapProfileToUser = () => ({ name: "", image: undefined });
 
 /**
  * Configures the sign-in. Create one instance for each request, because on
@@ -102,6 +126,8 @@ export function createAuth({
   baseURL,
   secret,
   turnstileSecretKey,
+  github,
+  google,
   database,
   sendEmail,
   waitUntil,
@@ -118,7 +144,11 @@ export function createAuth({
       log: (_level, message, error) => logAuthError(message, error),
     },
     // Otherwise, the library logs an unexpected error itself, with all values.
-    onAPIError: { throw: true },
+    onAPIError: {
+      throw: true,
+      // Where a person returns after a problem at GitHub or Google.
+      errorURL: `${baseURL}/sign-in/`,
+    },
     database: drizzleAdapter(database, {
       provider: "sqlite",
       schema: authSchema,
@@ -134,17 +164,31 @@ export function createAuth({
       "/forget-password/email-otp",
       // The pages do not use this route, and it can keep old sessions.
       "/change-password",
+      // Nor these, which add and remove ways to sign in, and read the tokens of
+      // GitHub and Google.
+      "/link-social",
+      "/unlink-account",
+      "/get-access-token",
+      "/refresh-token",
+      "/account-info",
     ],
     hooks: {
-      // The library also deletes an account without the password when the
-      // session is less than one day old.
+      // The library deletes an account without a password when the session is
+      // less than one day old. That is only right for a person who signs in
+      // with GitHub or Google and has no password.
       before: createAuthMiddleware(async (context) => {
         if (context.path !== "/delete-user") return;
         if (context.body?.password) return;
-        const code = "INVALID_PASSWORD";
+        const { internalAdapter } = context.context;
+        const session = await getSessionFromCtx(context);
+        const account =
+          session &&
+          (await internalAdapter.findCredentialAccount(session.user.id));
+        // Without a session, nobody knows whether there is a password.
+        if (session && !account) return;
         throw new APIError("BAD_REQUEST", {
-          message: "Invalid password",
-          code,
+          message: "Password required",
+          code: "PASSWORD_REQUIRED",
         });
       }),
       after: createAuthMiddleware(async (context) => {
@@ -197,8 +241,54 @@ export function createAuth({
         },
       },
     },
+    socialProviders: {
+      // GitHub shows the name and the picture to every app.
+      github: {
+        ...github,
+        mapProfileToUser,
+        disableDefaultScope: true,
+        scope: ["user:email"],
+      },
+      google: {
+        ...google,
+        mapProfileToUser,
+        prompt: "select_account",
+        // The pages do not use this other way to sign in.
+        disableIdTokenSignIn: true,
+      },
+    },
     user: {
       deleteUser: { enabled: true },
+      // Anyone can add the address of another person at GitHub. An account with
+      // it would open later for both of them. The library gives the same answer
+      // when the address already has an account here.
+      validateUserInfo({ user, source }) {
+        if (source.method !== "oauth") return;
+        if (user.emailVerified) return;
+        return { error: "account_not_linked" };
+      },
+    },
+    // GitHub or Google opens an existing account only when the address is
+    // confirmed on both sides, which is the rule of the library.
+    account: { updateAccountOnSignIn: false },
+    databaseHooks: {
+      account: {
+        create: {
+          // The app never calls GitHub or Google later.
+          async before(account) {
+            return {
+              data: {
+                ...account,
+                accessToken: null,
+                refreshToken: null,
+                idToken: null,
+                accessTokenExpiresAt: null,
+                refreshTokenExpiresAt: null,
+              },
+            };
+          },
+        },
+      },
     },
     rateLimit: {
       enabled: true,
@@ -252,6 +342,11 @@ export async function handleAuthRequest(
     return response;
   } catch (error) {
     logAuthError("The sign-in failed:", error);
+    if (request.url.includes("/callback/")) {
+      // The person comes from GitHub or Google, so this must show a page.
+      const location = "/sign-in/?error=internal_server_error";
+      return new Response(null, { status: 302, headers: { location } });
+    }
     return new Response(null, { status: 500 });
   }
 }

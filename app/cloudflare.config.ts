@@ -53,6 +53,12 @@ export default defineConfig(({ mode, isPreview }) => {
           ...getEmailBindings("no-reply-preview@ariakit.com"),
           BETTER_AUTH_SECRET: bindings.secret(),
           TURNSTILE_SECRET_KEY: bindings.secret(),
+          GITHUB_CLIENT_ID: bindings.text("Ov23lipLV3XQJC61H5Nl"),
+          GITHUB_CLIENT_SECRET: bindings.secret(),
+          GOOGLE_CLIENT_ID: bindings.text(
+            "1028628405019-shru5j22aj7e124cqamogo1r8sj5gq0r.apps.googleusercontent.com",
+          ),
+          GOOGLE_CLIENT_SECRET: bindings.secret(),
           ASSETS: bindings.assets(),
         },
       },
@@ -80,6 +86,17 @@ export default defineConfig(({ mode, isPreview }) => {
         ...getEmailBindings("no-reply@ariakit.com"),
         BETTER_AUTH_SECRET: bindings.secret(),
         TURNSTILE_SECRET_KEY: bindings.secret(),
+        GITHUB_CLIENT_ID: bindings.text("415998680a1ffd0dd3fa"),
+        GITHUB_CLIENT_SECRET: bindings.secret(),
+        // TODO: When the site has a privacy policy, add its link to the Google
+        // project, change the home page there to https://ariakit.com, and
+        // verify the project. Google saves no change without the link, and it
+        // shows the name and the logo only after the verification.
+        // https://console.cloud.google.com/auth/branding?project=ariakit
+        GOOGLE_CLIENT_ID: bindings.text(
+          "1028628405019-ugvb7cas8m0h3dlu653nk3q6j8gjtld4.apps.googleusercontent.com",
+        ),
+        GOOGLE_CLIENT_SECRET: bindings.secret(),
         ASSETS: bindings.assets(),
       },
     },

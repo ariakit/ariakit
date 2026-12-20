@@ -19,6 +19,7 @@ import {
   ConfirmEmailForm,
 } from "#app/components/auth-form.react.tsx";
 import { BotCheck } from "#app/components/bot-check.react.tsx";
+import { ProviderSignIn } from "#app/components/provider-sign-in.react.tsx";
 import type { Credentials } from "#app/lib/auth-client.react.ts";
 import {
   authClient,
@@ -61,6 +62,7 @@ export function SignUpForm() {
 
   return (
     <div className="grid gap-6">
+      <ProviderSignIn />
       <AuthForm store={form}>
         <AuthEmailField name={form.names.email} />
         <AuthField

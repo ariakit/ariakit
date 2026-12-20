@@ -249,3 +249,24 @@ test("the bot check asks for a click while a request needs it", async ({
   await q.button("Continue").click();
   await expect(q.button("Sign out")).toBeVisible();
 });
+
+test("a cancel at GitHub leads back to the sign-in page", async ({
+  page,
+  q,
+}) => {
+  await createVisitor(page);
+  // The answer of GitHub when the person cancels there.
+  await page.route("https://github.com/login/oauth/authorize?*", (route) => {
+    const { searchParams } = new URL(route.request().url());
+    const answer = new URLSearchParams({
+      error: "access_denied",
+      state: searchParams.get("state") ?? "",
+    });
+    const location = `${searchParams.get("redirect_uri")}?${answer}`;
+    return route.fulfill({ status: 302, headers: { location } });
+  });
+  await page.goto("/sign-up/");
+  await q.button("Continue with GitHub").click();
+  await expect(q.heading("Sign in")).toBeVisible();
+  await expect(q.text("You did not finish the sign-in.")).toBeVisible();
+});
