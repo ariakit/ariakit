@@ -13,14 +13,7 @@
       "idx": 1,
       "version": "6",
       "when": 1797730211501,
-      "tag": "0001_rate_limit",
-      "breakpoints": true
-    },
-    {
-      "idx": 2,
-      "version": "6",
-      "when": 1797748035064,
-      "tag": "0002_end_sessions",
+      "tag": "0001_sign_in",
       "breakpoints": true
     }
   ]

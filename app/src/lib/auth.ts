@@ -140,8 +140,8 @@ export function createAuth({
         });
       }),
       // A reset can replace the password while a sign-in checks the old one.
-      // The new password ends all sessions (0002_end_sessions.sql), and this
-      // ends a session that the sign-in creates after that.
+      // The new password ends all sessions (0001_sign_in.sql), and this ends a
+      // session that the sign-in creates after that.
       after: createAuthMiddleware(async (context) => {
         const { internalAdapter, newSession } = context.context;
         if (context.path !== "/sign-in/email") return;
