@@ -1,4 +1,4 @@
-import { expect, test } from "vitest";
+import { expect, onTestFinished, test } from "vitest";
 import { page } from "vitest/browser";
 
 const LIGHT = "3px";
@@ -9,6 +9,36 @@ const DARK_LOW = "8px";
 const DARK_HIGH = "4px";
 const NOT_DARK = "underline";
 const DARK_LINE = "none";
+
+interface ReadColorParams {
+  region?: string;
+  text: string;
+  property?: "background-color" | "border-top-color" | "color";
+  pseudo?: "::before" | "::after";
+}
+
+/**
+ * Reads a computed color with its channels rounded, because two paths to the
+ * same color can differ in the last digits.
+ */
+function readColor({
+  region,
+  text,
+  property = "background-color",
+  pseudo,
+}: ReadColorParams) {
+  const scope = region ? page.getByRole("region", { name: region }) : page;
+  const element = scope.getByText(text, { exact: true }).element();
+  return roundColor(
+    getComputedStyle(element, pseudo).getPropertyValue(property),
+  );
+}
+
+function roundColor(color: string) {
+  return color.replace(/\d+\.\d+(e-\d+)?/g, (channel) =>
+    String(Math.round(Number(channel) * 1000) / 1000),
+  );
+}
 
 // The ak-outset-* variants set the bottom border, the padding, and the
 // underline. The regular variants set the top border.
@@ -121,4 +151,103 @@ test("a bare layer with ak-outset takes the color of the outer layer", () => {
       getComputedStyle(surface.getByText("Bar").element()).backgroundColor,
     ).toBe(surfaceColor);
   }
+});
+
+// https://github.com/ariakit/ariakit/issues/8926
+test.each([
+  "Outset bar in an outset frame",
+  "Outset bar in an important outset frame",
+])(
+  "ak-outset in an ak-outset layer reads the surface around both: %s",
+  (region) => {
+    expect(readColor({ region, text: "Outset bar" })).toBe(
+      readColor({ region, text: "Surface bar" }),
+    );
+    expect(readColor({ region, text: "Outset note", property: "color" })).toBe(
+      readColor({ region, text: "Surface note", property: "color" }),
+    );
+  },
+);
+
+// https://github.com/ariakit/ariakit/issues/8926
+test("ak-outset reads the nearest layer where the parent isn't a layer", () => {
+  const region = "Outset elements in a wrapper";
+  expect(readColor({ region, text: "Wrapped bar" })).toBe(
+    readColor({ region, text: "Tab bar" }),
+  );
+});
+
+// ak-outset changes the parent color that ak-layer reads, so it must work
+// wherever each one comes from.
+// https://github.com/ariakit/ariakit/issues/8926
+test.each([
+  "Applied layer bar",
+  "Applied outset bar",
+  "Important layer bar",
+  "Responsive layer bar",
+  "Important layer bar with an applied outset",
+  "Important applied layer bar",
+])("ak-outset reads the outer layer in the cascade: %s", (text) => {
+  const region = "Outset bars in the cascade";
+  expect(readColor({ region, text })).toBe(
+    readColor({ region, text: "Surface bar" }),
+  );
+});
+
+// https://github.com/ariakit/ariakit/issues/8926
+test("ak-outset reads the outer layer on pseudo-elements", () => {
+  const region = "Outset pseudo-elements";
+  const text = "Pseudo tab";
+  expect(
+    readColor({ region, text, property: "color", pseudo: "::before" }),
+  ).toBe(readColor({ region, text: "Surface note", property: "color" }));
+  expect(readColor({ region, text, pseudo: "::after" })).toBe(
+    readColor({ region, text: "Surface bar" }),
+  );
+});
+
+// An ak-outset element without ak-layer doesn't start a layer, so the parent
+// color that it inherits must reach the elements inside it.
+// https://github.com/ariakit/ariakit/issues/8926
+test("ak-outset text keeps the parent layer color for its descendants", () => {
+  const region = "Outset elements in a wrapper";
+  const surface = page.getByRole("region", { name: region }).element();
+  expect(
+    readColor({ region, text: "Badge", property: "border-top-color" }),
+  ).toBe(roundColor(getComputedStyle(surface).backgroundColor));
+});
+
+// A body layer paints the canvas, so there is no other surface around it.
+// https://github.com/ariakit/ariakit/issues/8926
+test("ak-outset on a child of a body layer reads the body", () => {
+  const { body } = document;
+  const { className } = body;
+  body.classList.add("ak-layer", "ak-layer-l-20");
+  const bars = [
+    ["Body bar", "ak-layer ak-layer-contrast"],
+    [
+      "Outset body bar",
+      "ak-layer ak-layer-contrast ak-outset ak-outset-dark:border-b-[2px] ak-outset-dark-high:ps-1",
+    ],
+  ].map(([text = "", className = ""]) => {
+    const bar = document.createElement("div");
+    bar.className = className;
+    bar.textContent = text;
+    body.append(bar);
+    return bar;
+  });
+  onTestFinished(() => {
+    body.className = className;
+    for (const bar of bars) {
+      bar.remove();
+    }
+  });
+  expect(readColor({ text: "Outset body bar" })).toBe(
+    readColor({ text: "Body bar" }),
+  );
+  const outsetBar = getComputedStyle(
+    page.getByText("Outset body bar", { exact: true }).element(),
+  );
+  expect(outsetBar.borderBottomWidth).toBe(DARK);
+  expect(outsetBar.paddingInlineStart).toBe(DARK_HIGH);
 });

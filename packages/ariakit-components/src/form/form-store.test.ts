@@ -344,3 +344,245 @@ test.each(pendingOperations)(
     expect(isPending()).toBe(false);
   },
 );
+
+interface PendingReply {
+  reject: () => void;
+  accept: () => void;
+}
+
+// Each validation waits for its own reply, so a test can settle overlapping
+// validations in any order.
+function createValidatedStore() {
+  const store = createFormStore({ defaultValues: { email: "invalid" } });
+  const replies: PendingReply[] = [];
+  store.onValidate(async () => {
+    const accepted = await new Promise<boolean>((resolve) => {
+      replies.push({
+        reject: () => resolve(false),
+        accept: () => resolve(true),
+      });
+    });
+    if (accepted) return;
+    store.setError("email", "Invalid");
+  });
+  const getReply = (index: number) => {
+    const reply = replies[index];
+    if (!reply) {
+      throw new Error("Missing pending reply");
+    }
+    return reply;
+  };
+  return { store, getReply };
+}
+
+// Lets a settled reply reach the store without reaching the next frame, where
+// validate() and submit() read their result.
+async function flushReply(store: FormStore) {
+  for (let i = 0; i < 10; i += 1) {
+    await Promise.resolve();
+  }
+  expect(store.getError("email")).toBe("Invalid");
+}
+
+function getSubmitCounts(store: FormStore) {
+  const { submitSucceed, submitFailed } = store.getState();
+  return { submitSucceed, submitFailed };
+}
+
+// https://github.com/ariakit/ariakit/issues/8900
+test.each(["after", "before"] as const)(
+  "submit keeps its rejection when a later validation settles %s it",
+  async (order) => {
+    const { store, getReply } = createValidatedStore();
+    let submitted = false;
+    store.onSubmit(() => {
+      submitted = true;
+    });
+    const submission = store.submit();
+    getReply(0).reject();
+    await flushReply(store);
+    const validation = store.validate();
+    expect(store.getState().errors).toEqual({});
+    if (order === "before") {
+      getReply(1).accept();
+      expect(await validation).toBe(true);
+    }
+    expect(await submission).toBe(false);
+    if (order === "after") {
+      getReply(1).reject();
+      expect(await validation).toBe(false);
+    }
+    expect(submitted).toBe(false);
+    expect(getSubmitCounts(store)).toEqual({
+      submitSucceed: 0,
+      submitFailed: 1,
+    });
+  },
+);
+
+// https://github.com/ariakit/ariakit/issues/8900
+test.each(["the same", "a composed"] as const)(
+  "submit keeps the rejection of a pending validator when %s store validates",
+  async (target) => {
+    const store = createFormStore({ defaultValues: { email: "invalid" } });
+    const composed = createFormStore({ store });
+    const cleanup = init(composed);
+    const validatedStore = target === "the same" ? store : composed;
+    let checks = 0;
+    store.onValidate(async () => {
+      checks += 1;
+      if (checks > 1) return;
+      await Promise.resolve();
+      store.setError("email", "Invalid");
+      // Keeps the submission pending while both validations below settle.
+      await new Promise((resolve) => setTimeout(resolve, 100));
+    });
+    const submission = store.submit();
+    const firstValidation = validatedStore.validate();
+    await flushReply(store);
+    const secondValidation = validatedStore.validate();
+    expect(store.getState().errors).toEqual({});
+    expect(await secondValidation).toBe(true);
+    await firstValidation;
+    expect(await submission).toBe(false);
+    expect(getSubmitCounts(store)).toEqual({
+      submitSucceed: 0,
+      submitFailed: 1,
+    });
+    cleanup();
+  },
+);
+
+// https://github.com/ariakit/ariakit/issues/8900
+test("submit keeps its rejection when another validation reports the same error", async () => {
+  const { store, getReply } = createValidatedStore();
+  const firstValidation = store.validate();
+  const submission = store.submit();
+  getReply(0).reject();
+  expect(await firstValidation).toBe(false);
+  const secondValidation = store.validate();
+  getReply(1).accept();
+  getReply(2).accept();
+  expect(await submission).toBe(false);
+  expect(await secondValidation).toBe(true);
+});
+
+// https://github.com/ariakit/ariakit/issues/8900
+test.each(["finishes", "keeps waiting", "throws"] as const)(
+  "submit keeps its rejection when an older validation unsets the error and %s",
+  async (next) => {
+    const store = createFormStore({ defaultValues: { email: "a@b.c" } });
+    const replies: Array<() => void> = [];
+    const waitForReply = () =>
+      new Promise<void>((resolve) => replies.push(resolve));
+    let submitted = false;
+    store.onValidate(async ({ values }) => {
+      await waitForReply();
+      const valid = values.email.includes("@");
+      store.setError("email", valid ? undefined : "Invalid");
+      if (!valid) return;
+      if (next === "keeps waiting") {
+        await waitForReply();
+      }
+      if (next === "throws") {
+        throw new Error("Check failed");
+      }
+    });
+    store.onSubmit(() => {
+      submitted = true;
+    });
+    const validation = store.validate().catch(() => "failed");
+    store.setValue("email", "invalid");
+    const submission = store.submit();
+    replies[1]?.();
+    await flushReply(store);
+    replies[0]?.();
+    expect(await submission).toBe(false);
+    replies[2]?.();
+    expect(await validation).toBe(next === "throws" ? "failed" : true);
+    expect(submitted).toBe(false);
+    expect(getSubmitCounts(store)).toEqual({
+      submitSucceed: 0,
+      submitFailed: 1,
+    });
+  },
+);
+
+test.each(["starts", "is pending", "that cleared them starts again"] as const)(
+  "submit ignores older errors that the app restores while another validation %s",
+  async (state) => {
+    const errors = { email: "Invalid" };
+    const store = createFormStore({
+      defaultValues: { email: "a@b.c" },
+      defaultErrors: errors,
+    });
+    // Accepts every value, after the app has restored the errors.
+    store.onValidate(() => Promise.resolve());
+    let finishCheck: (() => void) | undefined;
+    if (state === "is pending") {
+      const cleanup = store.onValidate(
+        () =>
+          new Promise<void>((resolve) => {
+            finishCheck = resolve;
+          }),
+      );
+      store.setErrors({});
+      void store.validate();
+      cleanup();
+      store.setErrors(errors);
+    }
+    if (state === "that cleared them starts again") {
+      void store.validate();
+    }
+    const submission = store.submit();
+    // A controlled `errors` prop stays in the store until the app renders.
+    store.setErrors(errors);
+    for (let i = 0; i < 10; i += 1) {
+      await Promise.resolve();
+    }
+    if (state === "is pending") {
+      store.setErrors({});
+    } else {
+      void store.validate();
+    }
+    expect(await submission).toBe(true);
+    finishCheck?.();
+  },
+);
+
+// https://github.com/ariakit/ariakit/issues/8900
+test("submit keeps its rejection when a validator reuses an errors object", async () => {
+  const errors = { email: "Invalid" };
+  const store = createFormStore({ defaultValues: { email: "invalid" } });
+  let rejects = true;
+  store.onValidate(() => {
+    if (!rejects) return;
+    store.setErrors(errors);
+  });
+  expect(await store.validate()).toBe(false);
+  // Clears the object once, before the submission starts.
+  rejects = false;
+  expect(await store.validate()).toBe(true);
+  rejects = true;
+  const submission = store.submit();
+  rejects = false;
+  const validation = store.validate();
+  expect(await submission).toBe(false);
+  expect(await validation).toBe(true);
+});
+
+test("submit succeeds when the app clears the errors of its only validation", async () => {
+  const { store, getReply } = createValidatedStore();
+  const submission = store.submit();
+  getReply(0).reject();
+  await flushReply(store);
+  store.setErrors({});
+  expect(await submission).toBe(true);
+});
+
+test("submit succeeds when a later validator clears the error of an earlier one", async () => {
+  const store = createFormStore({ defaultValues: { email: "" } });
+  store.onValidate(() => store.setError("email", "Required"));
+  store.onValidate(() => store.setError("email", undefined));
+  expect(await store.submit()).toBe(true);
+});

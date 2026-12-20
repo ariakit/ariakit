@@ -5,7 +5,9 @@
    @import "./blockquote.css"; */
 
 /* Resolve the space after the bar where it is set, so a caption with smaller
-   text lines up with the text of the quote. */
+   text lines up with the text of the quote. When the em of a registered length
+   comes only from another property, Firefox can use the font size of the parent
+   instead, so the declarations below also add 0em. */
 @property --blockquote-gap {
   syntax: "<length>";
   inherits: true;
@@ -21,7 +23,7 @@
      the children. */
   display: flow-root;
   --blockquote-bar: 3px;
-  --blockquote-gap: --spacing(4);
+  --blockquote-gap: calc(--spacing(4) + 0em);
 
   @variant ui-base {
     /* Zero specificity lets padding classes replace it. */
@@ -106,7 +108,7 @@
   display: flex;
   flex-direction: column;
   --blockquote-bar: 3px;
-  --blockquote-gap: --spacing(4);
+  --blockquote-gap: calc(--spacing(4) + 0em);
 
   &:where(.ui-blockquote-figure--clear) {
     @variant ui-base {

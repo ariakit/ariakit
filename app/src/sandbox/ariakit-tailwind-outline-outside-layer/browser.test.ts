@@ -23,3 +23,37 @@ test("an outline inside another outline pushes away from the canvas", async () =
     )
     .toMatch(/^oklch\(0\.5 /);
 });
+
+// https://github.com/ariakit/ariakit/issues/8926
+test.each([
+  { name: "Outermost tab", border: "3px", padding: "16px" },
+  { name: "Outermost tab in a dark section", border: "2px", padding: "4px" },
+])(
+  "ak-outset on a child of an outermost layer reads the canvas: $name",
+  async ({ name, border, padding }) => {
+    const frame = page.frameLocator(
+      page.getByCss("iframe[title='Page without layers']"),
+    );
+    const tab = frame
+      .getByCss("body")
+      .getByRole("region", { name, exact: true });
+    // Two paths to the same color can differ in the last digits.
+    const readColor = (text: string, property: "backgroundColor" | "color") =>
+      getComputedStyle(tab.getByText(text).element())[property].replace(
+        /\d+\.\d+(e-\d+)?/g,
+        (channel) => String(Math.round(Number(channel) * 1000) / 1000),
+      );
+    await expect
+      .poll(() => getComputedStyle(tab.getByText("Outset bar").element()))
+      .toMatchObject({
+        borderBottomWidth: border,
+        paddingInlineStart: padding,
+      });
+    expect(readColor("Outset bar", "backgroundColor")).toBe(
+      readColor("Canvas bar", "backgroundColor"),
+    );
+    expect(readColor("Outset note", "color")).toBe(
+      readColor("Canvas note", "color"),
+    );
+  },
+);
