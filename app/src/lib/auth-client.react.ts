@@ -32,20 +32,18 @@ async function fetchAuth(input: RequestInfo | URL, init?: RequestInit) {
       return Response.json({ code: BOT_CHECK_FAILED }, { status: 403 });
     }
   }
-  const controller = new AbortController();
-  const abort = () => controller.abort();
-  const timeout = setTimeout(abort, ANSWER_TIMEOUT);
-  // The client cancels an older request of the session.
-  request.signal.addEventListener("abort", abort);
+  const signal = AbortSignal.any([
+    // The client cancels an older request of the session.
+    request.signal,
+    AbortSignal.timeout(ANSWER_TIMEOUT),
+  ]);
   try {
-    const response = await fetch(request, { signal: controller.signal });
+    const response = await fetch(request, { signal });
     // An answer can also stop after its headers.
     await response.clone().arrayBuffer();
     return response;
   } catch {
     return Response.json({}, { status: 503 });
-  } finally {
-    clearTimeout(timeout);
   }
 }
 
