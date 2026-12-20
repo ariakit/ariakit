@@ -18,6 +18,15 @@ const sharedWorkerConfig = {
   observability: { enabled: true },
 } satisfies Partial<WorkerConfig>;
 
+// Staging and previews have their own sender, so nobody takes a test email for
+// a real one. Each Worker can send only from its own address.
+function getEmailBindings(sender: string) {
+  return {
+    EMAIL: bindings.sendEmail({ allowedSenderAddresses: [sender] }),
+    EMAIL_SENDER: bindings.text(sender),
+  };
+}
+
 // The mode is the Vite mode: `astro build --mode preview` selects the preview
 // Worker, and `astro dev` (development) and `astro build` (production) select
 // the production Worker. Pull request builds also set CLOUDFLARE_PREVIEW_BUILD,
@@ -41,9 +50,7 @@ export default defineConfig(({ mode, isPreview }) => {
           // Staging and all pull request previews share this database, so it
           // holds test data only. deploy-preview.yml refuses any other one.
           DB: bindings.d1({ id: "68c6e93b-a6ea-4331-ab1d-d7fbaa5b6c84" }),
-          EMAIL: bindings.sendEmail({
-            allowedSenderAddresses: ["login@ariakit.com"],
-          }),
+          ...getEmailBindings("no-reply-preview@ariakit.com"),
           BETTER_AUTH_SECRET: bindings.secret(),
           ASSETS: bindings.assets(),
         },
@@ -69,9 +76,7 @@ export default defineConfig(({ mode, isPreview }) => {
         // its environment.
         STRIPE_SECRET_KEY: bindings.secret(),
         STRIPE_WEBHOOK_SECRET: bindings.secret(),
-        EMAIL: bindings.sendEmail({
-          allowedSenderAddresses: ["login@ariakit.com"],
-        }),
+        ...getEmailBindings("no-reply@ariakit.com"),
         BETTER_AUTH_SECRET: bindings.secret(),
         ASSETS: bindings.assets(),
       },

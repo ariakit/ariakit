@@ -16,7 +16,7 @@ import type { EmailMessage } from "./auth.ts";
  */
 export async function sendEmail(message: EmailMessage) {
   await env.EMAIL.send({
-    from: { email: "login@ariakit.com", name: "Ariakit" },
+    from: { email: env.EMAIL_SENDER, name: "Ariakit" },
     ...message,
   });
 }
