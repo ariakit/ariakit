@@ -367,6 +367,11 @@ export function createFormStore(props: FormStoreProps = {}): FormStore {
       if (pending.clearedErrors !== clearedErrors) return false;
       if (sawErrors && pending.validations > 1) return false;
       return !hasMessages(form.getState().errors);
+    } catch (error) {
+      // Stay pending until the next frame, like a validation that finishes,
+      // because the callback can unset errors before it throws.
+      await nextFrame();
+      throw error;
     } finally {
       pending.validations -= 1;
       if (!pending.validations) {

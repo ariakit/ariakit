@@ -468,7 +468,7 @@ test("submit keeps its rejection when another validation reports the same error"
 });
 
 // https://github.com/ariakit/ariakit/issues/8900
-test.each(["finishes", "keeps waiting"] as const)(
+test.each(["finishes", "keeps waiting", "throws"] as const)(
   "submit keeps its rejection when an older validation unsets the error and %s",
   async (next) => {
     const store = createFormStore({ defaultValues: { email: "a@b.c" } });
@@ -480,14 +480,18 @@ test.each(["finishes", "keeps waiting"] as const)(
       await waitForReply();
       const valid = values.email.includes("@");
       store.setError("email", valid ? undefined : "Invalid");
-      if (valid && next === "keeps waiting") {
+      if (!valid) return;
+      if (next === "keeps waiting") {
         await waitForReply();
+      }
+      if (next === "throws") {
+        throw new Error("Check failed");
       }
     });
     store.onSubmit(() => {
       submitted = true;
     });
-    const validation = store.validate();
+    const validation = store.validate().catch(() => "failed");
     store.setValue("email", "invalid");
     const submission = store.submit();
     replies[1]?.();
@@ -495,7 +499,7 @@ test.each(["finishes", "keeps waiting"] as const)(
     replies[0]?.();
     expect(await submission).toBe(false);
     replies[2]?.();
-    expect(await validation).toBe(true);
+    expect(await validation).toBe(next === "throws" ? "failed" : true);
     expect(submitted).toBe(false);
     expect(getSubmitCounts(store)).toEqual({
       submitSucceed: 0,
