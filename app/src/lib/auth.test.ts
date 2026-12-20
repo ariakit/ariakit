@@ -36,7 +36,7 @@ function stubServices({ leaks = new Response(`${leakedHashEnd}:42`) } = {}) {
     }
     if (href === "https://github.com/login/oauth/access_token") {
       const code = new URLSearchParams(String(init.body)).get("code");
-      return Response.json({ access_token: code, token_type: "bearer" });
+      return Response.json({ access_token: code, refresh_token: "refresh" });
     }
     const [, address = ""] =
       new Headers(init?.headers).get("authorization")?.split(" ") ?? [];
@@ -448,7 +448,9 @@ test("GitHub opens the account with the same confirmed address", async () => {
   expect(await client.getUser(await client.signInWithGitHub())).toEqual(user);
   // Nor the tokens of GitHub.
   expect(
-    client.query("SELECT * FROM account WHERE access_token IS NOT NULL"),
+    client.query(
+      "SELECT * FROM account WHERE coalesce(access_token, refresh_token) NOT NULL",
+    ),
   ).toEqual([]);
 });
 
@@ -508,6 +510,17 @@ test("GitHub opens nothing with an address that nobody confirmed", async () => {
   // This way to sign in gives different answers, and no page uses it.
   const body = { provider: "google", idToken: { token: "a token of Google" } };
   expect((await client.request("/sign-in/social", body)).status).toBe(404);
+});
+
+test("ask GitHub and Google only for the email address", async () => {
+  const client = createClient();
+  const scopes = { github: "user:email", google: "openid email" };
+  for (const [provider, scope] of Object.entries(scopes)) {
+    const body = { provider, callbackURL: "/plus/" };
+    const response = await client.request("/sign-in/social", body);
+    const { url } = await response.json();
+    expect(new URL(url).searchParams.get("scope")).toBe(scope);
+  }
 });
 
 test("delete an account without a password soon after the sign-in", async () => {

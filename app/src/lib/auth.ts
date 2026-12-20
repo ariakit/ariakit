@@ -242,7 +242,8 @@ export function createAuth({
       },
     },
     socialProviders: {
-      // GitHub shows the name and the picture to every app.
+      // The app asks only for the email address. GitHub shows the name and the
+      // picture to every app.
       github: {
         ...github,
         mapProfileToUser,
@@ -252,6 +253,8 @@ export function createAuth({
       google: {
         ...google,
         mapProfileToUser,
+        disableDefaultScope: true,
+        scope: ["openid", "email"],
         prompt: "select_account",
         // The pages do not use this other way to sign in.
         disableIdTokenSignIn: true,
