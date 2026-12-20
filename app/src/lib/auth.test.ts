@@ -7,7 +7,6 @@
  *
  * SPDX-License-Identifier: UNLICENSED
  */
-import { createHash } from "node:crypto";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
@@ -21,13 +20,14 @@ const migrations = join(import.meta.dirname, "../../migrations");
 const email = "ada@example.com";
 const password = "a long password for ada";
 const leakedPassword = "a password from a leak";
+// The SHA-1 hash of that password, without the first five characters.
+const leakedHashEnd = "A892A57A50C925481EB469649A95C8AC03C";
 
 beforeEach(() => {
-  const leakedHash = createHash("sha1").update(leakedPassword).digest("hex");
   // The service of leaked passwords gets the start of a hash, and answers with
   // the rest of each hash that it knows.
   vi.stubGlobal("fetch", async () => {
-    return new Response(`${leakedHash.slice(5).toUpperCase()}:42`);
+    return new Response(`${leakedHashEnd}:42`);
   });
 });
 

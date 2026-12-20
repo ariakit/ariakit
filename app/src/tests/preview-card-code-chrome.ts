@@ -2,7 +2,11 @@ import { query } from "@ariakit/test/playwright";
 import type { Locator } from "@playwright/test";
 import { expect } from "@playwright/test";
 import { test } from "#app/test-utils/fixtures.ts";
-import { flushFrames, gotoAndSettle } from "#app/test-utils/preview.ts";
+import {
+  flushFrames,
+  gotoAndSettle,
+  waitForIslands,
+} from "#app/test-utils/preview.ts";
 import { largestStyleRecalculation } from "#app/test-utils/style.ts";
 
 // A card hydrates as it comes near the viewport, and a click before then does
@@ -358,6 +362,7 @@ test("preview card code renders hidden only near the button, without styles", as
   const cellsWithCode = page.locator("[data-code-cell]:has([data-code-panel])");
   const root = page.locator("html");
   await q.button("Theme", { exact: true }).click();
+  await waitForIslands(q.complementary("Theme"));
   const mode = query(q.radiogroup("Mode"));
   const setMode = async (name: string) => {
     await mode.radio(name).click();

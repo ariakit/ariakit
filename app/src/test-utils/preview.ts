@@ -1,8 +1,8 @@
 import { resolve } from "node:path";
 import { query } from "@ariakit/test/playwright";
 import { invariant } from "@ariakit/utils";
-import { errors } from "@playwright/test";
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
+import { errors, expect } from "@playwright/test";
 import { isNextjsPreviewId } from "#app/lib/nextjs.ts";
 import { previewConfig } from "#app/lib/preview-config.ts";
 import {
@@ -51,6 +51,20 @@ export async function gotoAndHydrate(page: Page, url: string) {
   // Some previews, such as those that render into a shadow root, start loading
   // the font only when they render text after hydration.
   await waitForFonts(page);
+}
+
+/**
+ * Waits until the container shows and its Astro islands work. Astro removes the
+ * ssr attribute once an island hydrates, and its controls ignore clicks before
+ * that.
+ */
+export async function waitForIslands(container: Locator) {
+  // A hidden container can match nothing, so the second wait alone would pass.
+  await expect(container).toBeVisible();
+  // Scripts can take long on a busy server, so this has no time limit of its
+  // own, unlike an assertion.
+  const pending = container.locator("astro-island[ssr]").first();
+  await pending.waitFor({ state: "detached" });
 }
 
 /**
