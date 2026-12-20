@@ -1,4 +1,4 @@
-import { click, press, q, type } from "@ariakit/test";
+import { click, dispatch, press, q, type } from "@ariakit/test";
 import { getTextboxSelection } from "@ariakit/utils";
 import { expect, test } from "vitest";
 
@@ -171,6 +171,60 @@ test("undo/redo removing tags", async () => {
   expect(options()).toEqual(["React"]);
   expect(q.textbox("Tags")).toHaveFocus();
 });
+
+// https://github.com/ariakit/ariakit/issues/8904
+test("undoes a typed duplicate without removing the previous tag", async () => {
+  await press.Tab();
+  await type("abc React ");
+  const expected = ["JavaScript", "React", "abc"];
+  expect(options()).toEqual(expected);
+  expect(q.textbox("Tags")).toHaveValue("");
+  await undo();
+  expect(q.textbox("Tags")).toHaveValue("React");
+  expect(options()).toEqual(expected);
+  await redo();
+  expect(q.textbox("Tags")).toHaveValue("");
+  expect(options()).toEqual(expected);
+});
+
+// https://github.com/ariakit/ariakit/issues/8904
+test.each([
+  ["insertText", "", "React", ""],
+  ["insertText", "", "Vue", ""],
+  ["insertText", "", "Vue", "neo"],
+  ["plain", "", "Vue", ""],
+  ["plain", "Vue", "Vue", ""],
+  ["plain", "", "Vue", "neo"],
+] as const)(
+  'undoes %s input changing "%s" to "%s %s"',
+  async (event, draft, tag, tail) => {
+    const input = q.textbox("Tags");
+    const initial = ["JavaScript", "React"];
+    const expected = tag === "React" ? initial : [...initial, tag];
+    const value = `${tag} ${tail}`;
+    await click(input);
+    if (draft) {
+      await type(draft);
+    }
+    if (event === "plain") {
+      await dispatch.change(input, { target: { value } });
+    } else {
+      await dispatch.input(input, { target: { value }, inputType: event });
+    }
+    expect(options()).toEqual(expected);
+    expect(input).toHaveValue(tail);
+    await undo();
+    expect(options()).toEqual(initial);
+    expect(input).toHaveValue(draft || value);
+    await undo();
+    expect(input).toHaveValue("");
+    await redo();
+    expect(input).toHaveValue(draft || value);
+    await redo();
+    expect(options()).toEqual(expected);
+    expect(input).toHaveValue(tail);
+  },
+);
 
 test("undo/redo typing", async () => {
   await press.Tab();

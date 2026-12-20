@@ -41,6 +41,71 @@ test("groups consecutive actions under the same group", async () => {
   expect(log).toEqual(["do:one", "do:two", "undo:two", "undo:one"]);
 });
 
+test("does not start a group with an action that changes nothing", async () => {
+  const log: string[] = [];
+  const manager = createUndoManager();
+
+  await manager.execute(createUndoableAction(log, "bold"), "weight");
+  await manager.execute(() => {}, "size");
+  await manager.execute(createUndoableAction(log, "16pt"), "size");
+  await manager.undo();
+
+  expect(log).toEqual(["do:bold", "do:16pt", "undo:16pt"]);
+  await manager.redo();
+  expect(log).toEqual(["do:bold", "do:16pt", "undo:16pt", "do:16pt"]);
+});
+
+test("keeps the previous group when an action changes nothing", async () => {
+  const log: string[] = [];
+  const manager = createUndoManager();
+
+  await manager.execute(createUndoableAction(log, "one"), "group");
+  await manager.execute(() => {}, "other");
+  await manager.execute(createUndoableAction(log, "two"), "group");
+  await manager.undo();
+
+  expect(log).toEqual(["do:one", "do:two", "undo:two", "undo:one"]);
+});
+
+test.each([
+  ["a", "b"],
+  ["b", "a"],
+] as const)(
+  "undoes overlapping actions separately when %s finishes before %s",
+  async (first, last) => {
+    const log: string[] = [];
+    const manager = createUndoManager({ limit: 2 });
+    await manager.execute(createUndoableAction(log, "old"));
+
+    const ready = {
+      a: Promise.withResolvers<void>(),
+      b: Promise.withResolvers<void>(),
+    };
+    const execute = (name: "a" | "b") =>
+      manager.execute(() =>
+        ready[name].promise.then(createUndoableAction(log, name)),
+      );
+    const pending = { a: execute("a"), b: execute("b") };
+    ready[first].resolve();
+    await pending[first];
+    ready[last].resolve();
+    await pending[last];
+
+    await manager.undo();
+    expect(log).toEqual([
+      "do:old",
+      `do:${first}`,
+      `do:${last}`,
+      `undo:${last}`,
+    ]);
+    await manager.undo();
+    expect(log.at(-1)).toBe(`undo:${first}`);
+    expect(manager.canUndo()).toBe(false);
+    await manager.redo();
+    expect(log.at(-1)).toBe(`do:${first}`);
+  },
+);
+
 test("keeps ungrouped actions within the configured limit", async () => {
   const log: string[] = [];
   const manager = createUndoManager({ limit: 2 });
