@@ -4,7 +4,7 @@ import { useStore, useStoreProps, useStoreState } from "@ariakit/react-store";
 import type { Store } from "@ariakit/react-store";
 import { useEvent } from "@ariakit/react-utils";
 import type { PickRequired } from "@ariakit/utils";
-import { useCallback, useEffect, useMemo, useRef } from "react";
+import { useCallback, useEffect, useMemo } from "react";
 import type {
   CollectionStoreFunctions,
   CollectionStoreOptions,
@@ -105,55 +105,28 @@ export function useFormStoreProps<T extends FormStoreHookStore>(
 ) {
   const collectionStore = useCollectionStoreProps(store, update, props);
 
-  // React can reapply the current prop or pass back the store's own update.
-  // Neither is a new validation result. A change back to an earlier prop is.
-  const pendingErrors = useRef<
-    Pick<FormStoreState, "values" | "errors"> | undefined
-  >(undefined);
-  const setErrors = (errors: FormStoreState["errors"]) => {
-    pendingErrors.current = {
-      errors,
-      values: collectionStore.getState().values,
-    };
-    props.setErrors?.(errors);
-  };
+  // Distinguish a changed errors prop from React reapplying the current one.
   const errorStore = useMemo(() => {
     const { __unstableSyncErrors } = collectionStore as T & {
-      __unstableSyncErrors?: T["setState"];
+      __unstableSyncErrors?: (value: unknown, changed: boolean) => void;
     };
     if (!__unstableSyncErrors) {
       return collectionStore;
     }
     let previous: unknown;
     const setState: T["setState"] = (key, value) => {
-      if (value === previous) {
-        return __unstableSyncErrors(key, value);
+      if (key !== "errors") {
+        return collectionStore.setState(key, value);
       }
+      const changed = value !== previous;
       previous = value;
-      const pending = pendingErrors.current;
-      pendingErrors.current = undefined;
-      // The parent can ignore an update and reuse that same errors object later
-      // to reject different values.
-      if (
-        pending &&
-        value === pending.errors &&
-        pending.values === collectionStore.getState().values
-      ) {
-        return __unstableSyncErrors(key, value);
-      }
-      if (value === collectionStore.getState()[key]) return;
-      collectionStore.setState(key, value);
+      __unstableSyncErrors(value, changed);
     };
     return { ...collectionStore, setState };
   }, [collectionStore]);
 
   useStoreProps(collectionStore, props, "values", "setValues");
-  useStoreProps(
-    errorStore,
-    { errors: props.errors, setErrors: props.setErrors && setErrors },
-    "errors",
-    "setErrors",
-  );
+  useStoreProps(errorStore, props, "errors", "setErrors");
   useStoreProps(collectionStore, props, "touched", "setTouched");
 
   const useValue = useCallback<FormStore["useValue"]>(

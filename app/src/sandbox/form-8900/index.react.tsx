@@ -180,6 +180,14 @@ function ConfirmEmail() {
       await new Promise<void>((resolve) => setFinish(() => resolve));
       setFinish(undefined);
       setWarning("");
+      const entered = form.getValue("confirm");
+      if (checkReservations && entered !== entered.trim()) {
+        // Preview the reservation, then confirm the normalized address in the
+        // same render.
+        form.setErrors(reserved);
+        form.setValue("confirm", entered.trim());
+        setWarning("");
+      }
       const current = form.getState().values;
       if (
         current.address !== values.address ||
@@ -200,6 +208,8 @@ function ConfirmEmail() {
     }
     if (values.address !== values.confirm) {
       form.setError("confirm", "Addresses must match");
+      // Only the confirmation is invalid. The parent echoes both fields.
+      form.setError("address", null);
     }
   });
   ak.useFormSubmit(form, () => setSent(true));
@@ -251,7 +261,21 @@ function ConfirmEmail() {
           Preview reservation
         </button>
       )}
-      {warning && <p>{warning}</p>}
+      {warning && (
+        <>
+          <p>{warning}</p>
+          <button
+            type="button"
+            {...button.jsx({ $kind: "bevel" })}
+            onClick={() => {
+              form.setErrors(errors);
+              setWarning("");
+            }}
+          >
+            Dismiss preview
+          </button>
+        </>
+      )}
       <ak.FormSubmit
         {...button.jsx({ $kind: "bevel" })}
         disabled={!address || !confirm || !!finish}
@@ -273,6 +297,71 @@ function ConfirmEmail() {
   );
 }
 
+interface DraftProps {
+  store: ak.FormStore<{ email: string; name: string }>;
+  onClose: () => void;
+}
+
+function Draft({ store, onClose }: DraftProps) {
+  const draft = ak.useFormStore({ store });
+  ak.useFormValidate(draft, async ({ values }) => {
+    if (values.email.includes("@")) return;
+    await new Promise(requestAnimationFrame);
+    draft.setError("email", "Missing @ in draft");
+    // The parent receives both the rejected email and the valid name.
+    draft.setError("name", values.name ? null : "Name required");
+  });
+  return (
+    <button
+      {...button.jsx({ $kind: "bevel" })}
+      type="button"
+      onClick={() => {
+        // Leaving the draft starts a check that outlives the editor.
+        const pending = draft.validate();
+        flushSync(onClose);
+        store.setValue("email", "ada@example.com");
+        // Recheck the saved address once the draft check finishes.
+        const stop = store.onValidate(async () => {
+          await pending;
+          await store.validate();
+        });
+        void store.submit();
+        stop();
+      }}
+    >
+      Use saved email instead
+    </button>
+  );
+}
+
+function SavedEmail() {
+  const [editing, setEditing] = useState(true);
+  const [errors, setErrors] = useState<{ email?: string | null }>({});
+  const [sent, setSent] = useState("");
+  const form = ak.useFormStore({
+    defaultValues: { email: "invalid", name: "Ada" },
+    errors,
+    setErrors,
+  });
+  ak.useFormSubmit(form, ({ values }) => setSent(values.email));
+  const failed = ak.useStoreState(form, "submitFailed");
+  const email = ak.useFormValue(form, "email");
+  return (
+    <ak.Form
+      store={form}
+      validateOnChange={false}
+      resetOnSubmit={false}
+      className="mt-2 grid gap-2"
+    >
+      <p>Current address: {email}</p>
+      {editing && <Draft store={form} onClose={() => setEditing(false)} />}
+      {errors.email && <p role="alert">{errors.email}</p>}
+      {!!failed && <p>Could not save address</p>}
+      {sent && <p>Saved {sent}</p>}
+    </ak.Form>
+  );
+}
+
 export default function Example() {
   const [mode, setMode] = useState<Mode>("default");
   return (
@@ -288,6 +377,10 @@ export default function Example() {
       <details>
         <summary>Confirm a saved address</summary>
         <ConfirmEmail />
+      </details>
+      <details>
+        <summary>Replace an email draft</summary>
+        <SavedEmail />
       </details>
     </div>
   );

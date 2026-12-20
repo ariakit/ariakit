@@ -293,6 +293,7 @@ interface PendingCalls {
     errors?: unknown;
     syncing?: boolean;
   };
+  lastReport?: ErrorReport;
 }
 
 function getStoreCallbacks(
@@ -439,6 +440,11 @@ export function createFormStore(props: FormStoreProps = {}): FormStore {
     // for its replacement if the checks already overlap.
     const current = pending.reporter;
     const syncing = current?.syncing && current.errors === errors;
+    // A detached child can clear a second field. The parent echoes the
+    // remaining errors for its own values.
+    if (syncing && !parentListeners && pending.lastReport?.errors === errors) {
+      pending.lastReport = { errors, values: state.values };
+    }
     if (syncing && pending.validations === 1) return;
     let report: ErrorReport | undefined;
     if (!syncing && hasMessages(errors)) {
@@ -448,6 +454,12 @@ export function createFormStore(props: FormStoreProps = {}): FormStore {
         values: current?.store.getState().values ?? state.values,
         source: current?.id,
       };
+    }
+    // The parent's controlled prop echoes this update for the parent's values,
+    // even if a detached child reported it for different values. Explicit
+    // clears retire the update even when the setter won't run.
+    if (!syncing && !parentListeners) {
+      pending.lastReport = report && { errors, values: state.values };
     }
     errorListeners.forEach((notify) => notify(report));
   };
@@ -519,6 +531,7 @@ export function createFormStore(props: FormStoreProps = {}): FormStore {
       localListeners.delete(onErrors);
       pending.validations -= 1;
       if (!pending.validations) {
+        pending.lastReport = undefined;
         form.setState("validating", false);
       }
     }
@@ -551,12 +564,21 @@ export function createFormStore(props: FormStoreProps = {}): FormStore {
     }
   };
 
-  const syncErrors: FormStore["setState"] = (key, value) => {
+  const syncErrors = (value: FormStoreState["errors"], changed = false) => {
+    // A changed prop can echo the store's latest report. Reusing the same error
+    // after an edit or a clear is a new rejection.
+    if (changed) {
+      const last = pending.lastReport;
+      if (value !== last?.errors || last.values !== form.getState().values) {
+        return setState("errors", value);
+      }
+      pending.lastReport = undefined;
+    }
     // Identify just this update. A listener may report new errors in response.
     const previous = pending.reporter;
     pending.reporter = { store: form, errors: value, syncing: true };
     try {
-      form.setState(key, value);
+      form.setState("errors", value);
     } finally {
       pending.reporter = previous;
     }
@@ -607,9 +629,11 @@ export function createFormStore(props: FormStoreProps = {}): FormStore {
         return;
       }
       const next = set(errors, name, nextError);
-      // Clearing one field doesn't claim the other fields' errors.
+      // Clearing one field doesn't claim the other fields' errors, even when a
+      // controlled form passes the updated object back.
       if (!nextError && pending.validations && hasMessages(next)) {
-        return syncErrors("errors", next);
+        pending.lastReport = { errors: next, values: form.getState().values };
+        return syncErrors(next);
       }
       setState("errors", next);
     },

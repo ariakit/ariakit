@@ -109,21 +109,43 @@ withFramework(import.meta.dirname, async ({ test }) => {
     });
   }
 
-  // https://github.com/ariakit/ariakit/pull/8914#pullrequestreview-6427184446
-  test("a cached reservation can reject a restored address", async ({ q }) => {
-    await q.text("Confirm a saved address").click();
-    await q.checkbox("Check reserved addresses").check();
-    const confirmation = q.textbox("Confirmation address");
-    await confirmation.press("Enter");
-    await test.expect(q.button("Finish account check")).toBeVisible();
-    await confirmation.fill("ada@example.co");
-    await q.button("Preview reservation").click();
-    await test.expect(q.text("Address reserved")).toBeVisible();
-    await confirmation.fill("ada@example.com");
-    await q.button("Finish account check").click();
-    await test.expect(q.text("Confirmation failed")).toBeVisible();
-    await test.expect(q.text("Address confirmed")).toHaveCount(0);
+  // https://github.com/ariakit/ariakit/pull/8914#discussion_r4990748969
+  test("an unmounted draft cannot reject a saved address", async ({ q }) => {
+    await q.text("Replace an email draft").click();
+    await q.button("Use saved email instead").click();
+    await test.expect(q.text("Saved ada@example.com")).toBeVisible();
   });
+
+  // https://github.com/ariakit/ariakit/pull/8914#discussion_r4990748979
+  for (const action of ["restoring", "trimming", "dismissing"]) {
+    test(`a cached reservation can reject an address after ${action}`, async ({
+      q,
+    }) => {
+      await q.text("Confirm a saved address").click();
+      await q.checkbox("Check reserved addresses").check();
+      const confirmation = q.textbox("Confirmation address");
+      await confirmation.press("Enter");
+      await test.expect(q.button("Finish account check")).toBeVisible();
+      if (action === "trimming") {
+        await confirmation.fill("ada@example.com ");
+      } else {
+        if (action === "restoring") {
+          await confirmation.fill("ada@example.co");
+        }
+        await q.button("Preview reservation").click();
+        await test.expect(q.text("Address reserved")).toBeVisible();
+        if (action === "restoring") {
+          await confirmation.fill("ada@example.com");
+        } else {
+          await q.button("Dismiss preview").click();
+        }
+      }
+      await q.button("Finish account check").click();
+      await test.expect(confirmation).toHaveValue("ada@example.com");
+      await test.expect(q.text("Confirmation failed")).toBeVisible();
+      await test.expect(q.text("Address confirmed")).toHaveCount(0);
+    });
+  }
 
   // https://github.com/ariakit/ariakit/pull/8914#discussion_r4990748970
   test("changing the address during an account check requires a retry", async ({
