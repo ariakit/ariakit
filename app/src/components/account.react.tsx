@@ -164,8 +164,14 @@ function AccountAction({ action, children }: AccountActionProps) {
         onClick={async () => {
           setPending(true);
           const result = await action();
+          if (!result.error) {
+            // The session is over, so the page must not wait for another answer
+            // before it hides the account.
+            window.location.replace(SIGN_IN_PATH);
+            return;
+          }
           setPending(false);
-          setError(result.error ? getAuthErrorText(result.error) : "");
+          setError(getAuthErrorText(result.error));
         }}
       >
         {children}

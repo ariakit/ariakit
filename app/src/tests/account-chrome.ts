@@ -73,7 +73,13 @@ test("create an account, sign out, sign in, and delete it", async ({
   // Some email apps copy the code with a space.
   await q.textbox("Code").fill(`${code.slice(0, 3)} ${code.slice(3)}`);
   await q.button("Continue").click();
+  await expect(q.button("Sign out")).toBeVisible();
+  // The connection drops after the sign-out.
+  const sessionPath = "**/api/auth/get-session*";
+  await page.route(sessionPath, (route) => route.abort());
   await q.button("Sign out").click();
+  await expect(q.heading("Sign in")).toBeVisible();
+  await page.unroute(sessionPath);
   await q.textbox("Email").fill(email);
   await q.textbox("Password").fill(password);
   await q.button("Sign in").click();
