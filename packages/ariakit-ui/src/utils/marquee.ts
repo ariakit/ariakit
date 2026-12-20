@@ -10,8 +10,10 @@ const MAX_TIME = 5000;
 // cause a jump.
 const MIN_MOVE_TIME = 1000;
 
-// How far the marquee has moved the text in the wrapper toward its start, in
-// pixels.
+/**
+ * Returns how far the marquee has moved the text in the wrapper toward its
+ * start, in pixels.
+ */
 function getMarqueeOffset(wrapper: HTMLElement) {
   const { translate } = getWindow(wrapper).getComputedStyle(wrapper);
   return Math.abs(Number.parseFloat(translate)) || 0;
@@ -19,7 +21,7 @@ function getMarqueeOffset(wrapper: HTMLElement) {
 
 const FADE_ID = "ui-truncated-text-fade";
 
-// The CSS times of the marquee are in seconds.
+/** Converts a computed CSS time, which is in seconds, to milliseconds. */
 function getMilliseconds(time: string) {
   return (Number.parseFloat(time) || 0) * 1000;
 }

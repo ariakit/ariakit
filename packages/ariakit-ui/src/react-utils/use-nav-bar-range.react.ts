@@ -110,7 +110,7 @@ function updateShownRange(
   }
 }
 
-// CSS decides whether the marker of a link shows.
+/** Returns the link's marker, or `null` if it has none or CSS hides it. */
 function getVisibleMarker(entry: NavBarRangeEntry) {
   const marker = entry.marker.current;
   if (!marker) return null;

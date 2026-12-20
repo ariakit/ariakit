@@ -221,8 +221,7 @@ const supportIcons = {
   no: { icon: X, label: "Not supported", text: "danger" },
 } as const;
 
-// The icon shows the result at a glance, and the hidden label says it to screen
-// readers.
+/** Shows a result as an icon with a hidden label for screen readers. */
 function SupportIcon({ result }: { result: SupportResult }) {
   const { icon: Icon, label, text } = supportIcons[result];
   return (

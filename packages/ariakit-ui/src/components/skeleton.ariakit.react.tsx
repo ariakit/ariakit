@@ -88,7 +88,10 @@ function getNextStatus(
   return { phase: state, step: -1, rows: null };
 }
 
-// A skeleton fill generates no box, so its child stands for it.
+/**
+ * Returns the rect of a skeleton part. A skeleton fill generates no box, so its
+ * child stands in for it.
+ */
 function getPartRect(element: HTMLElement) {
   const rect = element.getBoundingClientRect();
   if (rect.width || rect.height) {

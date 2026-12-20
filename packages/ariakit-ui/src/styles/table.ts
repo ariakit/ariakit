@@ -20,8 +20,10 @@ import {
 import { textFrame } from "./text-frame.ts";
 import { text } from "./text.ts";
 
-// Resolve edge colors on each cell so hover and selection surfaces keep
-// matching grid lines.
+/**
+ * Returns the edge settings as custom properties. Each table part resolves them
+ * on its own surface so grid lines keep matching hovered and selected rows.
+ */
 function getTableEdgeStyle(variants: VariantProps<typeof edge>) {
   const color = getEdgeColorValue(variants.$edge);
   const weight = getEdgeWeightValue(variants.$edgeWeight);

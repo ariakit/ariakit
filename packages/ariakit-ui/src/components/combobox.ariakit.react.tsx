@@ -581,7 +581,10 @@ export function ComboboxItemSlot(props: ComboboxItemSlotProps) {
 export interface ComboboxSelectedValueProps
   extends ak.ComboboxSelectedValueProps {}
 
-// React renders adjacent strings without separators.
+/**
+ * Joins several values with commas because React renders adjacent strings
+ * without separators.
+ */
 function joinSelectedValue(value: string | readonly string[]) {
   if (typeof value === "string") {
     return value;

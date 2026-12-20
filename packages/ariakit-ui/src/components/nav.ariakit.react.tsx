@@ -93,8 +93,10 @@ interface NavGuideBar {
   addCurrent: (id: string) => () => void;
 }
 
-// Covers the current link with a bar range, so the bar on the guide glides to
-// the next current link.
+/**
+ * Covers the current link with a bar range so the bar on the guide glides to
+ * the next current link.
+ */
 function createNavGuideBar(barRange: NavBarRangeStore): NavGuideBar {
   const entries = new Map<string, NavBarRangeEntry>();
   const ids = new Set<string>();
@@ -573,7 +575,10 @@ export function NavLinkMarker(props: NavLinkMarkerProps) {
 export interface NavLinkBarProps
   extends ak.RoleProps<"span">, VariantProps<typeof navLinkBar> {}
 
-// Only edge and halfway bars at the start of the row follow the guide.
+/**
+ * Checks whether a bar follows the guide. Only `edge` and `halfway` bars at the
+ * start of the row do.
+ */
 function isGuideBar(variants: VariantProps<typeof navLinkBar>) {
   if (variants.$side === "end") return false;
   if (variants.$offset == null) return true;

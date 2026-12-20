@@ -96,8 +96,11 @@ function isVisible(element: Element) {
   return element.getClientRects().length > 0;
 }
 
-// Hidden content can keep its boxes, such as closed details, or a panel that
-// collapses with a transition and hides with the visibility property.
+/**
+ * Checks whether a link's target is visible. Hidden content can keep its boxes,
+ * such as closed details or a panel that collapses with a transition and hides
+ * with the `visibility` property.
+ */
 function isTargetVisible(target: Element) {
   if (typeof target.checkVisibility === "function") {
     return target.checkVisibility({ visibilityProperty: true });
@@ -114,8 +117,11 @@ function isScrollContainer(element: Element) {
   return element.scrollHeight > element.clientHeight + 1;
 }
 
-// The body scrolls on its own only when the root element clips its overflow.
-// Otherwise, the overflow of the body moves to the viewport, which is the page.
+/**
+ * Checks whether the body scrolls on its own, which it does only when the root
+ * element clips its overflow. Otherwise, the body's overflow moves to the
+ * viewport, which is the page.
+ */
 function isBodyScrollContainer(doc: Document) {
   const root = doc.documentElement;
   const style = getWindow(root).getComputedStyle(root);
@@ -125,8 +131,10 @@ function isBodyScrollContainer(doc: Document) {
   return isScrollContainer(doc.body);
 }
 
-// Returns the nearest scroll container around the element, or null for the
-// page.
+/**
+ * Returns the nearest scroll container around the element or `null` for the
+ * page.
+ */
 function getScrollContainer(element: Element) {
   const doc = getDocument(element);
   let parent = element.parentElement;
@@ -159,8 +167,10 @@ interface GetSectionsParams {
   container: HTMLElement | null;
 }
 
-// Measures the headings of the links relative to the top of the scroll
-// container. Missing, hidden, and repeated targets have no section.
+/**
+ * Measures the headings of the links relative to the top of the scroll
+ * container. Missing, hidden and repeated targets have a `null` section.
+ */
 function getSections({
   doc,
   entries,
@@ -268,8 +278,10 @@ function isSameSpyState(a: TocSpyState, b: TocSpyState) {
   return a.last === b.last;
 }
 
-// Returns the nearest scroll container that holds the element but not the
-// headings, so scrolling it never moves the page.
+/**
+ * Returns the nearest scroll container that holds the element but not the
+ * headings, so scrolling it never moves the page.
+ */
 function getOwnScrollBox(element: HTMLElement, headings: Element | null) {
   const doc = getDocument(element);
   let box: HTMLElement | null = element;
@@ -336,8 +348,10 @@ function getRowCurrent(sections: (TocSection | null)[], index: number) {
   return first;
 }
 
-// Returns how far the travel is along the length, from 0 to 1. With no length
-// to travel, the travel is complete.
+/**
+ * Returns how far the travel is along the length, from 0 to 1. With no length
+ * to travel, the travel is complete.
+ */
 function getProgress(travel: number, length: number) {
   if (length <= 0) return 1;
   return Math.min(1, Math.max(0, travel / length));

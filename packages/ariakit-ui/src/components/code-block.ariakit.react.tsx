@@ -176,7 +176,7 @@ function hasTabProviderProps(props: CodeBlockProps) {
   return TAB_PROVIDER_KEYS.some((key) => Object.hasOwn(props, key));
 }
 
-// The focused element in the document or the shadow root of the node.
+/** Returns the focused element in the node's document or shadow root. */
 function getFocusedElement(node: Node) {
   const root = node.getRootNode();
   if (!isDocumentOrShadowRoot(root)) return null;
@@ -229,9 +229,11 @@ function withLabel(
   return nextLabels;
 }
 
-// The title part that the shorthand prop renders. An element that renders a
-// CodeBlockTitle inside it registers its id and its text after it mounts.
-// Another element names nothing.
+/**
+ * Returns the `CodeBlockTitle` that the `title` prop renders. An element with a
+ * `CodeBlockTitle` inside it registers its id and text after it mounts. Other
+ * elements name nothing.
+ */
 function getTitlePart(title: React.ReactNode) {
   if (!React.isValidElement<CodeBlockTitleProps>(title)) return;
   if (title.type !== CodeBlockTitle) return;
@@ -527,8 +529,10 @@ export function CodeBlockTabList({
   );
 }
 
-// Registers the text of a title or a file tab in the block, so the copy button
-// of the code that it names can name it too.
+/**
+ * Registers the text of a title or a file tab in the block so the copy button
+ * of the code that it names can include it.
+ */
 function useLabel(id?: string, text?: string) {
   const setLabel = React.useContext(CodeBlockContext)?.setLabel;
   React.useEffect(() => {
@@ -540,7 +544,10 @@ function useLabel(id?: string, text?: string) {
   }, [setLabel, id, text]);
 }
 
-// The name of the file says what the icon shows, so screen readers skip it.
+/**
+ * Renders an icon that screen readers skip because the file name says what it
+ * shows.
+ */
 function renderIcon(icon: React.ReactNode) {
   if (!isRenderable(icon)) return null;
   return <TabSlot aria-hidden>{icon}</TabSlot>;
@@ -731,8 +738,10 @@ export function CodeBlockCopy({
   );
 }
 
-// Text children replace the label, and the icon stays. Other children replace
-// the whole content.
+/**
+ * Renders a button's label and icon. Text children replace only the label.
+ * Other children replace the whole content.
+ */
 function renderButtonContent(
   children: React.ReactNode,
   label: string,
@@ -939,7 +948,7 @@ function getCodeTabIndex(
   return;
 }
 
-// The scroll area of a code panel is the pre element in it.
+/** Returns the scroll area of a code panel, which is its `pre` element. */
 function getCodeScrollElement(panel: HTMLElement) {
   return panel.querySelector<HTMLElement>(":scope > pre");
 }
@@ -1203,8 +1212,10 @@ const SKELETON_LINES = [
   "",
 ].map(parseSkeletonLine);
 
-// The tokens of a line, after a placeholder of its number, which shows only in
-// code with line numbers.
+/**
+ * Renders the tokens of a line after a placeholder for its number, which shows
+ * only in code with line numbers.
+ */
 function renderSkeletonLine(index: number) {
   const line = SKELETON_LINES[index % SKELETON_LINES.length];
   const number = (

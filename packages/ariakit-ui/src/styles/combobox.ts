@@ -153,8 +153,10 @@ export const comboboxItemLabel = optionLabel;
 /** A text-aligned slot for combobox item icons and other content. */
 export const comboboxItemSlot = optionSlot;
 
-// Neutral flat selects use input styling. Transparent, colored, and beveled
-// selects keep button styling.
+/**
+ * Checks whether a select uses input styling. Neutral flat selects do.
+ * Transparent, colored and beveled selects keep button styling.
+ */
 function isSelectField(variants: { $kind?: unknown; $layer?: unknown }) {
   if (variants.$kind === "bevel") return false;
   return variants.$layer === true;
