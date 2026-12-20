@@ -17,5 +17,9 @@ import AccountLayout from "./_account-layout.astro";
   title="Create an account"
   description="We email you a code to confirm your address."
 >
-  <SignUpForm client:only="react" />
+  <SignUpForm client:only="react">
+    <div slot="fallback" inert aria-hidden="true">
+      <SignUpForm />
+    </div>
+  </SignUpForm>
 </AccountLayout>

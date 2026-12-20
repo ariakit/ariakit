@@ -21,9 +21,10 @@ interface Props {
 const { title, description } = Astro.props;
 ---
 
-{/* These pages are static files, the same for everyone. Their forms render
-    only in the browser, so nobody can type in a form, or send it, before its
-    script runs. */}
+{/* These pages are static files, the same for everyone. Each page shows an inert
+    copy of its form, and the browser replaces it with the real one. So the form
+    is there with the rest of the page, but nobody can type in it, or send it,
+    before its script runs. */}
 <Layout {title}>
   <PageIntro slot="intro" {title}>
     <HeadingDescription>{description}</HeadingDescription>

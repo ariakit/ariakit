@@ -17,5 +17,9 @@ import AccountLayout from "./_account-layout.astro";
   title="Your account"
   description="Sign-in, password, and Ariakit Plus."
 >
-  <Account client:only="react" />
+  <Account client:only="react">
+    <div slot="fallback" inert aria-hidden="true">
+      <Account />
+    </div>
+  </Account>
 </AccountLayout>

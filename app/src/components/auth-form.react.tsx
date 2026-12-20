@@ -43,6 +43,9 @@ export interface AuthFormProps extends ak.FormProps {}
 export function AuthForm(props: AuthFormProps) {
   return (
     <ak.Form
+      // A browser extension can send the form before its script runs. Then the
+      // password must not go into the address.
+      method="post"
       resetOnSubmit={false}
       validateOnBlur={false}
       className="grid gap-5"

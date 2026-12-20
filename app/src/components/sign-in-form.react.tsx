@@ -38,7 +38,7 @@ export function SignInForm() {
 
   return (
     <div className="grid gap-6">
-      {window.location.hash === PASSWORD_SAVED_HASH && (
+      {globalThis.location?.hash === PASSWORD_SAVED_HASH && (
         <p>Your password is saved. Sign in with it.</p>
       )}
       <AuthForm store={form}>
