@@ -747,6 +747,45 @@ test("overlapping checks can compare a copy of a cyclic value", async () => {
   ]);
 });
 
+// https://github.com/ariakit/ariakit/pull/8914#discussion_r4990594367
+test.each(["attached", "detached"])(
+  "a pending submission observes parent errors only while connected (%s)",
+  async (connection) => {
+    const parent = createFormStore({
+      defaultValues: { email: "ada@example.com" },
+    });
+    const child = createFormStore({ store: parent });
+    const cleanup = init(child);
+    const first = Promise.withResolvers<void>();
+    const sent: string[] = [];
+    let checks = 0;
+    parent.onValidate(async () => {
+      if (++checks === 1) {
+        await first.promise;
+      } else if (checks === 2) {
+        parent.setError("email", "Unavailable");
+      }
+    });
+    child.onSubmit(({ values }) => {
+      sent.push(values.email);
+    });
+
+    const submission = child.submit();
+    const detached = connection === "detached";
+    if (detached) {
+      cleanup();
+    }
+    expect(await parent.validate()).toBe(false);
+    expect(await parent.validate()).toBe(true);
+    first.resolve();
+    expect(await submission).toBe(detached);
+    expect(sent).toEqual(detached ? ["ada@example.com"] : []);
+    if (!detached) {
+      cleanup();
+    }
+  },
+);
+
 test("a composed form can submit a correction after overlapping checks", async () => {
   const store = createFormStore({ defaultValues: { email: "invalid" } });
   const form = createFormStore({ store });

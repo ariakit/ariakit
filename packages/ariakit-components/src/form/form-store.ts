@@ -368,12 +368,13 @@ export function createFormStore(props: FormStoreProps = {}): FormStore {
 
   const syncCallbacks = getStoreCallbacks(props.store);
   const syncCallbacksState = syncCallbacks?.getState();
+  const localListeners = new Set<ErrorListener>();
+  const parentListeners = syncCallbacksState?.errorListeners;
 
   const callbacksInitialState = {
     validate: syncCallbacksState?.validate || [],
     submit: syncCallbacksState?.submit || [],
-    errorListeners:
-      syncCallbacksState?.errorListeners ?? new Set<ErrorListener>(),
+    errorListeners: parentListeners ?? localListeners,
     // Count overlapping validate() and submit() calls so each pending flag is
     // only cleared after the last call settles, including calls that started
     // before reset() or on a composed store. Composed stores share this object
@@ -384,9 +385,26 @@ export function createFormStore(props: FormStoreProps = {}): FormStore {
   };
 
   const callbacks = createStore(callbacksInitialState, syncCallbacks);
-  const { pending, errorListeners } = callbacksInitialState;
+  const { pending } = callbacksInitialState;
+  let errorListeners = localListeners;
 
   setup(form, () => init(callbacks));
+
+  // Forward parent reports only while the composed form syncs its errors. A
+  // validation can outlive that connection and still receive local writes.
+  if (parentListeners) {
+    setup(form, () => {
+      const forward: ErrorListener = (report) => {
+        localListeners.forEach((notify) => notify(report));
+      };
+      errorListeners = parentListeners;
+      parentListeners.add(forward);
+      return () => {
+        parentListeners.delete(forward);
+        errorListeners = localListeners;
+      };
+    });
+  }
 
   setup(form, () =>
     sync(form, ["validating", "errors"], (state) => {
@@ -408,6 +426,7 @@ export function createFormStore(props: FormStoreProps = {}): FormStore {
   };
 
   const notifyErrors = () => {
+    if (!pending.validations) return;
     if (!errorListeners.size) return;
     const { errors, values } = form.getState();
     // Reapplying an old prop or keeping another field's error doesn't report a
@@ -424,9 +443,10 @@ export function createFormStore(props: FormStoreProps = {}): FormStore {
 
   // Observe errors before an application listener can edit values and retry.
   // Composed forms share the root listener so each change is processed once.
-  if (!syncCallbacksState?.errorListeners) {
-    subscribe(form, ["errors"], notifyErrors);
-  }
+  subscribe(form, ["errors"], () => {
+    if (errorListeners !== localListeners) return;
+    notifyErrors();
+  });
 
   const validate = async () => {
     // Another validation can replace errors before this one finishes.
@@ -451,7 +471,7 @@ export function createFormStore(props: FormStoreProps = {}): FormStore {
       }
       previous = report;
     };
-    errorListeners.add(onErrors);
+    localListeners.add(onErrors);
     pending.validations += 1;
     try {
       form.setState("validating", true);
@@ -471,7 +491,7 @@ export function createFormStore(props: FormStoreProps = {}): FormStore {
       if (rejectedEdit && !sameValues(state.values, values)) return false;
       return !hasMessages(state.errors);
     } finally {
-      errorListeners.delete(onErrors);
+      localListeners.delete(onErrors);
       pending.validations -= 1;
       if (!pending.validations) {
         form.setState("validating", false);
@@ -550,7 +570,7 @@ export function createFormStore(props: FormStoreProps = {}): FormStore {
       }
       const next = set(errors, name, nextError);
       // Clearing one field doesn't claim the other fields' errors.
-      if (!nextError && errorListeners.size && hasMessages(next)) {
+      if (!nextError && pending.validations && hasMessages(next)) {
         return syncErrors("errors", next);
       }
       form.setState("errors", next);
