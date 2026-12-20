@@ -287,8 +287,12 @@ type ErrorListener = (report?: ErrorReport) => void;
 interface PendingCalls {
   validations: number;
   submissions: number;
-  currentValidation?: symbol;
-  syncingErrors?: unknown;
+  reporter?: {
+    id?: symbol;
+    store: Store<FormStoreState>;
+    errors?: unknown;
+    syncing?: boolean;
+  };
 }
 
 function getStoreCallbacks(
@@ -416,36 +420,49 @@ export function createFormStore(props: FormStoreProps = {}): FormStore {
   // Identify synchronous writes even if values change between callbacks.
   // Restore the outer validation if a callback starts another one.
   const runValidation = (id: symbol, callback: FormStoreCallback) => {
-    const previous = pending.currentValidation;
-    pending.currentValidation = id;
+    const previous = pending.reporter;
+    pending.reporter = { id, store: form };
     try {
       return callback(form.getState());
     } finally {
-      pending.currentValidation = previous;
+      pending.reporter = previous;
     }
   };
 
   const notifyErrors = () => {
     if (!pending.validations) return;
     if (!errorListeners.size) return;
-    const { errors, values } = form.getState();
+    const state = form.getState();
+    const { errors } = state;
     // Reapplying an old prop or keeping another field's error doesn't report a
     // new rejection. Preserve the previous report for a later blur, or account
     // for its replacement if the checks already overlap.
-    const syncing = errors === pending.syncingErrors;
+    const current = pending.reporter;
+    const syncing = current?.syncing && current.errors === errors;
     if (syncing && pending.validations === 1) return;
     let report: ErrorReport | undefined;
     if (!syncing && hasMessages(errors)) {
-      report = { errors, values, source: pending.currentValidation };
+      // Read the validating store's values after any normalization.
+      report = {
+        errors,
+        values: current?.store.getState().values ?? state.values,
+        source: current?.id,
+      };
     }
     errorListeners.forEach((notify) => notify(report));
   };
 
   // Observe errors before an application listener can edit values and retry.
   // Composed forms share the root listener so each change is processed once.
-  subscribe(form, ["errors"], () => {
-    if (errorListeners !== localListeners) return;
-    notifyErrors();
+  subscribe(form, ["errors"], ({ errors }) => {
+    if (errorListeners === localListeners) {
+      notifyErrors();
+    }
+    // A listener on any store can independently report the same error, even
+    // with the exact same object.
+    if (pending.reporter?.errors === errors) {
+      pending.reporter = undefined;
+    }
   });
 
   const validate = async () => {
@@ -511,24 +528,37 @@ export function createFormStore(props: FormStoreProps = {}): FormStore {
     if (key !== "errors") {
       return form.setState(key, value);
     }
-    // Repeated errors still count even when the store skips the notification.
-    form.setState(key, (previous) => {
-      const next = applyState(value, previous);
-      if (next === previous) {
-        notifyErrors();
-      }
-      return next;
-    });
+    const previous = pending.reporter;
+    try {
+      form.setState(key, (errors) => {
+        const next = applyState(value, errors);
+        // Follow this update through parent stores. A detached child can still
+        // write to its parent after an await.
+        if (
+          previous ||
+          (parentListeners && errorListeners === localListeners)
+        ) {
+          pending.reporter = { store: form, ...previous, errors: next };
+        }
+        // Repeated errors still count when the store skips the notification.
+        if (next === errors) {
+          notifyErrors();
+        }
+        return next;
+      });
+    } finally {
+      pending.reporter = previous;
+    }
   };
 
   const syncErrors: FormStore["setState"] = (key, value) => {
     // Identify just this update. A listener may report new errors in response.
-    const previous = pending.syncingErrors;
-    pending.syncingErrors = value;
+    const previous = pending.reporter;
+    pending.reporter = { store: form, errors: value, syncing: true };
     try {
       form.setState(key, value);
     } finally {
-      pending.syncingErrors = previous;
+      pending.reporter = previous;
     }
   };
 
@@ -581,7 +611,7 @@ export function createFormStore(props: FormStoreProps = {}): FormStore {
       if (!nextError && pending.validations && hasMessages(next)) {
         return syncErrors("errors", next);
       }
-      form.setState("errors", next);
+      setState("errors", next);
     },
 
     setTouched: (touched) => form.setState("touched", touched),

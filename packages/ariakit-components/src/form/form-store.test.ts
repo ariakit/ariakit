@@ -394,6 +394,40 @@ test.each(["new", "repeated", "delayed", "cached", "direct", "updater"])(
   },
 );
 
+test("a validator can reject the email it just normalized", async () => {
+  const store = createFormStore({
+    defaultValues: { email: "taken@example.com" },
+  });
+  const first = Promise.withResolvers<void>();
+  const checked = Promise.withResolvers<void>();
+  const sent: string[] = [];
+  let checks = 0;
+  store.onValidate(() => first.promise);
+  store.onValidate(({ values }) => {
+    if (++checks > 1) return;
+    store.setValue("email", values.email.trim());
+    if (store.getValue("email") === "taken@example.com") {
+      store.setError("email", "Reserved");
+    }
+    checked.resolve();
+  });
+  store.onSubmit(({ values }) => {
+    sent.push(values.email);
+  });
+
+  const submission = store.submit();
+  store.setValue("email", "taken@example.com ");
+  first.resolve();
+  await checked.promise;
+  expect(store.getError("email")).toBe("Reserved");
+  const blur = store.validate();
+  const result = await submission;
+  expect(await blur).toBe(true);
+  expect(sent).toEqual([]);
+  expect(result).toBe(false);
+  expect(store.getState()).toMatchObject({ submitFailed: 1, submitSucceed: 0 });
+});
+
 // https://github.com/ariakit/ariakit/pull/8914#discussion_r4990594370
 test.each(["valid", "rejected", "cleared"])(
   "a later validator rejects an edit while the original email is %s",
@@ -833,6 +867,135 @@ test.each(["attached", "detached"])(
     if (!detached) {
       cleanup();
     }
+  },
+);
+
+// https://github.com/ariakit/ariakit/pull/8914#discussion_r4990748969
+test.each([
+  ["before", "sync"],
+  ["before", "async"],
+  ["after", "sync"],
+  ["after", "async"],
+  ["before", "reserved"],
+  ["before", "repeated"],
+  ["before", "cached"],
+  ["before", "clear, repeated"],
+  ["before", "clear, cached"],
+  ["before", "clear, restored"],
+])(
+  "a child check started %s detaching preserves the parent's result (%s)",
+  async (when, timing) => {
+    const parent = createFormStore({
+      defaultValues: { email: "invalid", name: "Ada" },
+    });
+    const child = createFormStore({ store: parent });
+    const cleanup = init(child);
+    const first = Promise.withResolvers<void>();
+    const second = Promise.withResolvers<void>();
+    const sent: string[] = [];
+    const reserved = timing !== "sync" && timing !== "async";
+    const email = reserved ? "taken@example.com" : "ada@example.com";
+    const clear = timing.startsWith("clear");
+    let rechecked = false;
+    const unsubscribe = subscribe(parent, ["errors"], ({ errors }) => {
+      // The parent may recheck the address after clearing a different field.
+      if (clear && errors.name !== null) return;
+      if (
+        errors.email === "Unavailable" &&
+        parent.getValue("email") === "taken@example.com"
+      ) {
+        if (rechecked) return;
+        rechecked = true;
+        if (timing.endsWith("restored")) {
+          parent.setErrors({});
+          parent.setErrors(errors);
+        } else if (timing.endsWith("cached")) {
+          parent.setErrors(errors);
+        } else {
+          parent.setError(
+            "email",
+            timing === "reserved" ? "Reserved" : "Unavailable",
+          );
+        }
+      }
+    });
+    parent.onValidate(({ values }) =>
+      values.email === "invalid" ? first.promise : second.promise,
+    );
+    parent.onValidate(async ({ values }) => {
+      if (!values.email.includes("@")) {
+        if (timing === "async") await Promise.resolve();
+        child.setError("email", "Unavailable");
+      }
+    });
+    parent.onSubmit(({ values }) => {
+      sent.push(values.email);
+    });
+
+    const pending = when === "before" ? child.validate() : undefined;
+    cleanup();
+    parent.setValue("email", email);
+    const submission = parent.submit();
+    const check = pending ?? child.validate();
+    first.resolve();
+    expect(await check).toBe(false);
+    if (clear) parent.setError("name", null);
+    expect(parent.getError("email")).toBe(
+      timing === "reserved" ? "Reserved" : "Unavailable",
+    );
+    const blur = parent.validate();
+    second.resolve();
+    expect(await blur).toBe(true);
+    expect(await submission).toBe(!reserved);
+    expect(sent).toEqual(reserved ? [] : [email]);
+    unsubscribe();
+  },
+);
+
+// https://github.com/ariakit/ariakit/pull/8914#discussion_r4990748969
+test.each(["accepted", "new", "repeated", "cached"])(
+  "a connected form can recheck a restored address in a listener (%s)",
+  async (result) => {
+    const accepted = result === "accepted";
+    const email = accepted ? "ada@example.com" : "taken@example.com";
+    const parent = createFormStore({ defaultValues: { email, name: "Ada" } });
+    const child = createFormStore({ store: parent });
+    const cleanup = init(child);
+    const pending = Promise.withResolvers<void>();
+    const sent: string[] = [];
+    const stop = child.onValidate(() => pending.promise);
+    child.onSubmit(({ values }) => {
+      sent.push(values.email);
+    });
+
+    const submission = child.submit();
+    stop();
+    child.setValue("email", "retired@example.com");
+    const stopEdit = child.onValidate(() => {
+      child.setError("email", "Unavailable");
+    });
+    expect(await child.validate()).toBe(false);
+    stopEdit();
+    child.setValue("email", email);
+
+    // Checking the name can trigger another check of the restored address.
+    const unsubscribe = subscribe(child, ["errors"], ({ errors }) => {
+      if (errors.name !== null || errors.email !== "Unavailable") return;
+      if (accepted) return;
+      if (result === "cached") {
+        child.setErrors(errors);
+      } else {
+        child.setError("email", result === "new" ? "Reserved" : "Unavailable");
+      }
+    });
+    child.setError("name", null);
+    unsubscribe();
+    const blur = child.validate();
+    pending.resolve();
+    expect(await blur).toBe(true);
+    expect(await submission).toBe(accepted);
+    expect(sent).toEqual(accepted ? [email] : []);
+    cleanup();
   },
 );
 
