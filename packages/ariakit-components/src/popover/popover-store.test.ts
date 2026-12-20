@@ -333,6 +333,25 @@ test("follows the fallback after setState clears a stopped store", () => {
 });
 
 // https://github.com/ariakit/ariakit/issues/8906
+test("follows the fallback after setState rewrites it on a stopped store", () => {
+  const store = createPopoverStore();
+  const stop = init(store);
+  const disclosure = document.createElement("button");
+  const nextDisclosure = document.createElement("button");
+
+  store.setDisclosureElement(disclosure);
+  store.setAnchorElement(disclosure);
+  stop();
+  store.setState("anchorElement", null);
+  store.setState("anchorElement", disclosure);
+
+  const nextStop = init(store);
+  store.setDisclosureElement(nextDisclosure);
+  expect(store.getState().anchorElement).toBe(nextDisclosure);
+  nextStop();
+});
+
+// https://github.com/ariakit/ariakit/issues/8906
 test("does not share an explicit anchor through the popover option", () => {
   const popover = createPopoverStore();
   const store = createPopoverStore({ popover });

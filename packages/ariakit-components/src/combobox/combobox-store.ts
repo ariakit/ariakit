@@ -300,7 +300,6 @@ export function createComboboxStore({
           syncedAnchorElement = null;
           return;
         }
-        anchorPin.clear();
         const fallback =
           state.selectElement ||
           state.compositeElement ||
