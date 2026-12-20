@@ -45,7 +45,9 @@ function EmailForm() {
 
   ak.useFormValidate(form, ({ values }) => {
     if (values.email.includes("@")) return;
-    form.setError(form.names.email, "Enter a valid email");
+    // Workaround: a new errors object always reaches setErrors, even when the
+    // message is the same as the visible one.
+    form.setErrors((errors) => ({ ...errors, email: "Enter a valid email" }));
   });
 
   ak.useFormSubmit(form, ({ values }) => {
@@ -98,7 +100,9 @@ function UsernameForm() {
 
   ak.useFormValidate(form, async ({ values }) => {
     if (!(await isUsernameTaken(values.username))) return;
-    form.setError(form.names.username, "Username is taken");
+    // Workaround: a new errors object always reaches setErrors, even when the
+    // message is the same as the visible one.
+    form.setErrors((errors) => ({ ...errors, username: "Username is taken" }));
   });
 
   ak.useFormSubmit(form, ({ values }) => {
