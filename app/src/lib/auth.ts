@@ -10,7 +10,7 @@
 import type { BetterAuthPlugin } from "better-auth";
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
-import { APIError, createAuthMiddleware, isAPIError } from "better-auth/api";
+import { APIError, createAuthMiddleware } from "better-auth/api";
 import { emailOTP } from "better-auth/plugins/email-otp";
 import { haveIBeenPwned } from "better-auth/plugins/haveibeenpwned";
 import { DrizzleQueryError } from "drizzle-orm";
@@ -136,33 +136,20 @@ export function createAuth({
           code,
         });
       }),
-      // While a reset runs, a sign-in with the old password could still get a
-      // session that the reset does not end. So a reset ends all sessions again
-      // after it saves the password, and a sign-in checks the password again
-      // after it creates the session.
+      // A reset can replace the password while a sign-in checks the old one.
+      // The new password ends all sessions (0002_end_sessions.sql), and this
+      // ends a session that the sign-in creates after that.
       after: createAuthMiddleware(async (context) => {
-        const { body, path } = context;
         const { internalAdapter, newSession, password } = context.context;
-        if (isAPIError(context.context.returned)) return;
-        if (path === "/email-otp/reset-password") {
-          const email = body.email.toLowerCase();
-          const found = await internalAdapter.findUserByEmail(email);
-          if (!found) return;
-          await internalAdapter.deleteUserSessions(found.user.id);
-        }
-        if (path === "/sign-in/email" && newSession) {
-          const { session, user } = newSession;
-          const account = await internalAdapter.findCredentialAccount(user.id);
-          const hash = account?.password;
-          if (
-            hash &&
-            (await password.verify({ hash, password: body.password }))
-          ) {
-            return;
-          }
-          await internalAdapter.deleteSession(session.token);
-          throw new APIError("UNAUTHORIZED", invalidSignIn);
-        }
+        if (context.path !== "/sign-in/email") return;
+        if (!newSession) return;
+        const { session, user } = newSession;
+        const account = await internalAdapter.findCredentialAccount(user.id);
+        const hash = account?.password;
+        const data = { hash: hash ?? "", password: context.body.password };
+        if (hash && (await password.verify(data))) return;
+        await internalAdapter.deleteSession(session.token);
+        throw new APIError("UNAUTHORIZED", invalidSignIn);
       }),
     },
     session: {

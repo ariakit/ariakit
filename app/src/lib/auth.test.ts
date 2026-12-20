@@ -125,6 +125,7 @@ function createClient() {
 
   return {
     emails,
+    execute: (sql: string) => client.exec(sql),
     request,
     runBefore,
     getCode,
@@ -269,6 +270,28 @@ test("a reset ends a sign-in that overlaps it", async () => {
   expect(early.status).toBe(200);
   expect(early.headers.getSetCookie()).not.toEqual([]);
   expect(await client.getUser(early)).toBeUndefined();
+});
+
+test("a reset fails as a whole when the sessions cannot end", async () => {
+  const client = createClient();
+  const newPassword = "another long password for ada";
+  await client.signUp(password);
+  await client.askForCode();
+  await client.savePassword(password);
+
+  await client.askForCode();
+  client.runBefore('update "account"', async () => {
+    await client.signIn(password);
+    client.execute(`
+      CREATE TRIGGER fail BEFORE DELETE ON session
+      BEGIN SELECT RAISE(ABORT, 'no deletion'); END;
+    `);
+  });
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  expect((await client.savePassword(newPassword)).status).toBe(500);
+  client.execute("DROP TRIGGER fail");
+  expect((await client.signIn(newPassword)).status).toBe(401);
+  expect((await client.signIn(password)).status).toBe(200);
 });
 
 test("change or delete an account only with a code or the password", async () => {
