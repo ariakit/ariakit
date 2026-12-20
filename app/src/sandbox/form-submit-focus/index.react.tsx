@@ -1,0 +1,206 @@
+import * as ak from "@ariakit/react";
+import { button } from "@ariakit/ui/styles/button";
+import { input } from "@ariakit/ui/styles/input";
+import { radio, radioField } from "@ariakit/ui/styles/radio";
+import { useRef, useState } from "react";
+
+function SignUpForm() {
+  // The email has no default value, so a submission doesn't mark it as touched
+  // until the user types in it.
+  const form = ak.useFormStore({
+    defaultValues: { phone: "", nickname: "" },
+  });
+  const email = ak.useFormValue<string | undefined>(form, "email");
+  const submitting = ak.useStoreState(form, "submitting");
+  const failedCount = ak.useStoreState(form, "submitFailed");
+  const [detail, setDetail] = useState<"phone" | "nickname">();
+
+  // Both rules can reject a field that isn't mounted, so a submission can fail
+  // while no field in the form is invalid.
+  ak.useFormValidate(form, () => {
+    if (!form.getValue(form.names.phone)) {
+      form.setError(form.names.phone, "Add a phone number to sign up");
+    }
+    if (email?.startsWith("team@") && !form.getValue(form.names.nickname)) {
+      form.setError(form.names.nickname, "Add a nickname for a team email");
+    }
+  });
+
+  return (
+    <ak.Form
+      store={form}
+      aria-label="Sign up"
+      className="grid max-w-80 justify-items-start gap-4"
+    >
+      <div className="grid gap-1">
+        <ak.FormLabel name="email">Email</ak.FormLabel>
+        <ak.FormInput
+          name="email"
+          value={email ?? ""}
+          required
+          {...input.jsx()}
+        />
+        <ak.FormError name="email" />
+        {/* Adds and removes a form item while the submission is pending. */}
+        {submitting && (
+          <ak.FormDescription name="email">
+            Checking your details
+          </ak.FormDescription>
+        )}
+      </div>
+      {/* Shows one detail at a time, so React reuses the input for both. */}
+      {detail && (
+        <div className="grid gap-1">
+          <ak.FormLabel name={detail}>
+            {detail === "phone" ? "Phone" : "Nickname"}
+          </ak.FormLabel>
+          <ak.FormInput name={detail} {...input.jsx()} />
+        </div>
+      )}
+      <ak.FormError name={form.names.phone} />
+      <ak.FormError name={form.names.nickname} />
+      <div className="flex flex-wrap gap-2">
+        <ak.Button
+          {...button.jsx({ $kind: "bevel" })}
+          onClick={() => setDetail("phone")}
+        >
+          Edit phone
+        </ak.Button>
+        <ak.Button
+          {...button.jsx({ $kind: "bevel" })}
+          onClick={() => setDetail("nickname")}
+        >
+          Edit nickname
+        </ak.Button>
+        {/* Submits the store without a submit event on the form. */}
+        <ak.Button
+          {...button.jsx({ $kind: "bevel" })}
+          onClick={() => void form.submit()}
+        >
+          Save draft
+        </ak.Button>
+        <ak.FormSubmit {...button.jsx({ $kind: "bevel" })}>
+          Sign up
+        </ak.FormSubmit>
+      </div>
+      <p>Failed submissions: {failedCount}</p>
+    </ak.Form>
+  );
+}
+
+// The username check and the save stay pending until the visible button
+// finishes them, so two submissions can overlap. A native button submits again
+// while the first submission is pending, unlike FormSubmit.
+function UsernameForm() {
+  const form = ak.useFormStore({ defaultValues: { username: "jane" } });
+  const failedCount = ak.useStoreState(form, "submitFailed");
+  const requestsRef = useRef<Array<() => void>>([]);
+  const [requestCount, setRequestCount] = useState(0);
+
+  const waitForServer = () =>
+    new Promise<void>((resolve) => {
+      requestsRef.current.push(resolve);
+      setRequestCount(requestsRef.current.length);
+    });
+
+  const finishOldestRequest = () => {
+    const resolve = requestsRef.current.shift();
+    setRequestCount(requestsRef.current.length);
+    resolve?.();
+  };
+
+  ak.useFormValidate(form, async ({ values }) => {
+    await waitForServer();
+    if (values.username !== "marta") return;
+    form.setError(form.names.username, "Username is taken");
+  });
+
+  ak.useFormSubmit(form, async () => {
+    await waitForServer();
+    form.setError("server", "Try again later");
+  });
+
+  return (
+    <ak.Form
+      store={form}
+      aria-label="Change username"
+      validateOnChange={false}
+      validateOnBlur={false}
+      className="grid max-w-80 justify-items-start gap-4"
+    >
+      <div className="grid gap-1">
+        <ak.FormLabel name={form.names.username}>Username</ak.FormLabel>
+        <ak.FormInput name={form.names.username} {...input.jsx()} />
+        <ak.FormError name={form.names.username} />
+      </div>
+      <div className="flex flex-wrap gap-2">
+        <button type="submit" {...button.jsx({ $kind: "bevel" })}>
+          Save username
+        </button>
+        <ak.Button
+          {...button.jsx({ $kind: "bevel" })}
+          onClick={finishOldestRequest}
+        >
+          Finish oldest request
+        </ak.Button>
+      </div>
+      <p>
+        {`Pending requests: ${requestCount} | Failed saves: ${failedCount}`}
+      </p>
+    </ak.Form>
+  );
+}
+
+// No color is selected at first, so a submission rejects the group without
+// marking it as touched. Each radio is a separate form item with the same name.
+function ColorForm() {
+  const form = ak.useFormStore({ defaultValues: {} });
+  const failedCount = ak.useStoreState(form, "submitFailed");
+  const [colors, setColors] = useState(["Red", "Blue"]);
+
+  ak.useFormValidate(form, () => {
+    if (form.getValue("color")) return;
+    form.setError("color", "Pick a color");
+  });
+
+  return (
+    <ak.Form
+      store={form}
+      aria-label="Choose color"
+      className="grid max-w-80 justify-items-start gap-4"
+    >
+      <ak.FormRadioGroup className="grid gap-1">
+        <ak.FormGroupLabel>Color</ak.FormGroupLabel>
+        {colors.map((color) => (
+          <label key={color} {...radioField.jsx()}>
+            <ak.FormRadio name="color" value={color} {...radio.jsx()} />
+            {color}
+          </label>
+        ))}
+        <ak.FormError name="color" />
+      </ak.FormRadioGroup>
+      <div className="flex flex-wrap gap-2">
+        <ak.Button
+          {...button.jsx({ $kind: "bevel" })}
+          onClick={() => setColors(["Red", "Blue", "Green"])}
+        >
+          More colors
+        </ak.Button>
+        <ak.FormSubmit {...button.jsx({ $kind: "bevel" })}>
+          Save color
+        </ak.FormSubmit>
+      </div>
+      <p>Failed color changes: {failedCount}</p>
+    </ak.Form>
+  );
+}
+
+export default function Example() {
+  return (
+    <div className="grid gap-12">
+      <SignUpForm />
+      <UsernameForm />
+      <ColorForm />
+    </div>
+  );
+}
