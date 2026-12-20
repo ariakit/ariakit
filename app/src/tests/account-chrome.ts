@@ -42,14 +42,19 @@ async function readCode(email: string) {
 async function createVisitor(page: Page) {
   const id = crypto.randomUUID();
   const [a, b] = crypto.getRandomValues(new Uint8Array(2));
-  // Only for this server, because Cloudflare refuses its own header on the
-  // requests of the bot check.
-  await page.route("**/api/auth/**", (route) => {
-    const visitor = { "cf-connecting-ip": `198.18.${a}.${b}` };
-    return route.continue({
-      headers: { ...route.request().headers(), ...visitor },
-    });
-  });
+  await page.setExtraHTTPHeaders({ "cf-connecting-ip": `198.18.${a}.${b}` });
+  // The real check needs seconds on CI, and these tests need many of them.
+  await page.route("https://challenges.cloudflare.com/**", (route) =>
+    route.fulfill({
+      contentType: "text/javascript",
+      body: `window.turnstile = {
+        render(element, options) {
+          options.callback("XXXX.DUMMY.TOKEN.XXXX");
+        },
+        remove() {},
+      };`,
+    }),
+  );
   return `${id}@example.com`;
 }
 
@@ -144,7 +149,8 @@ test("a bot check without an answer does not block the form", async ({
   await page.clock.install();
   // A firewall holds the script of the check.
   await page.route("https://challenges.cloudflare.com/**", () => {});
-  await page.goto("/sign-in/");
+  // The load event can wait for the script.
+  await page.goto("/sign-in/", { waitUntil: "domcontentloaded" });
   await q.textbox("Email").fill("ada@example.com");
   await q.textbox("Password").fill(password);
   await q.button("Sign in").click();
@@ -160,6 +166,7 @@ test("a bot check without an answer does not block the form", async ({
   await expect(q.button("Sign in")).toBeEnabled();
 });
 
+// This test uses the real bot check.
 test("an answer that stops halfway does not block the form", async ({
   page,
   q,
