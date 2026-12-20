@@ -10,8 +10,9 @@
 import type { BetterAuthPlugin } from "better-auth";
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
-import { APIError, createAuthMiddleware } from "better-auth/api";
-import { verifyPassword } from "better-auth/crypto";
+import { APIError, createAuthMiddleware, isAPIError } from "better-auth/api";
+import { setSessionCookie } from "better-auth/cookies";
+import { hashPassword, verifyPassword } from "better-auth/crypto";
 import { captcha } from "better-auth/plugins/captcha";
 import { emailOTP } from "better-auth/plugins/email-otp";
 import { haveIBeenPwned } from "better-auth/plugins/haveibeenpwned";
@@ -105,8 +106,8 @@ export function createAuth({
   sendEmail,
   waitUntil,
 }: CreateAuthParams) {
-  // The hash of the password that this request checked.
-  let checkedHash = "";
+  // The hash of the password that this request checked or saved.
+  let currentHash = "";
   return betterAuth({
     baseURL,
     secret,
@@ -146,16 +147,29 @@ export function createAuth({
           code,
         });
       }),
-      // A reset can replace the password while a sign-in checks the old one.
-      // The new password ends all sessions (0001_sign_in.sql), and this ends a
-      // session that the sign-in creates after that.
       after: createAuthMiddleware(async (context) => {
-        const { internalAdapter, newSession } = context.context;
-        if (context.path !== "/sign-in/email") return;
+        const { internalAdapter, returned } = context.context;
+        const isReset = context.path === "/email-otp/reset-password";
+        if (!isReset && context.path !== "/sign-in/email") return;
+        // The code shows that the person owns the address, so the new password
+        // also signs in. A separate sign-in would need another bot check.
+        if (isReset && !isAPIError(returned)) {
+          const found = await internalAdapter.findUserByEmail(
+            context.body.email,
+          );
+          if (!found) return;
+          const { user } = found;
+          const session = await internalAdapter.createSession(user.id);
+          await setSessionCookie(context, { session, user });
+        }
+        // Another reset can replace the password during this request. The newer
+        // password ends all sessions (0001_sign_in.sql), and this ends a
+        // session that this request creates after that.
+        const { newSession } = context.context;
         if (!newSession) return;
         const { session, user } = newSession;
         const account = await internalAdapter.findCredentialAccount(user.id);
-        if (account?.password === checkedHash) return;
+        if (account?.password === currentHash) return;
         await internalAdapter.deleteSession(session.token);
         throw new APIError("UNAUTHORIZED", invalidSignIn);
       }),
@@ -170,10 +184,14 @@ export function createAuth({
       requireEmailVerification: true,
       revokeSessionsOnPasswordReset: true,
       password: {
+        async hash(password) {
+          currentHash = await hashPassword(password);
+          return currentHash;
+        },
         async verify(data) {
           const valid = await verifyPassword(data);
           if (valid) {
-            checkedHash = data.hash;
+            currentHash = data.hash;
           }
           return valid;
         },

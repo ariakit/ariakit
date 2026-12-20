@@ -122,8 +122,8 @@ export interface SavePasswordParams extends Credentials {
 }
 
 /**
- * Saves the password with the code from the email. The code shows that the
- * person owns the address, so this also confirms a new account.
+ * Saves the password with the code from the email, and signs in. The code shows
+ * that the person owns the address, so this also confirms a new account.
  */
 export function savePassword({ email, code, password }: SavePasswordParams) {
   // Some email apps copy the digits with spaces.
@@ -133,9 +133,6 @@ export function savePassword({ email, code, password }: SavePasswordParams) {
 
 export const ACCOUNT_PATH = "/plus/";
 export const SIGN_IN_PATH = "/sign-in/";
-// Tells the sign-in page that a new password is saved. The browser does not
-// send this part of the address to the server.
-export const PASSWORD_SAVED_HASH = "#password-saved";
 
 /**
  * Opens the account after a sign-in. A new document makes the browser offer to

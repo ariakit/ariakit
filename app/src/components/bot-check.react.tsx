@@ -152,7 +152,6 @@ export async function getBotCheckToken() {
 export function BotCheck() {
   const ref = useRef<HTMLDivElement>(null);
   const [visible, setVisible] = useState(false);
-  // A person can send another email and the form at the same time.
   const [waitingRequests, setWaitingRequests] = useState(0);
 
   useEffect(() => {

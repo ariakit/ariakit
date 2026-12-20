@@ -144,17 +144,14 @@ test("a password reset repairs an account that nobody confirmed", async ({
   await q.button("Send the code").click();
   await q.textbox("Code").fill(await readCode(email));
   await q.textbox("New password").fill(password);
-  // The connection drops after the new password is saved.
-  const signInPath = "**/api/auth/sign-in/email";
-  await page.route(signInPath, (route) => route.abort());
+  // The connection drops.
+  const savePath = "**/api/auth/email-otp/reset-password";
+  await page.route(savePath, (route) => route.abort(), { times: 1 });
   await q.button("Change password").click();
   await expect(
-    q.text("Your password is saved. Sign in with it."),
+    q.text(/^We do not know if your password is saved/),
   ).toBeVisible();
-  await page.unroute(signInPath);
-  await q.textbox("Email").fill(email);
-  await q.textbox("Password").fill(password);
-  await q.button("Sign in").click();
+  await q.button("Change password").click();
   await expect(q.button("Sign out")).toBeVisible();
   await expect(q.text(email)).toBeVisible();
 });
@@ -233,51 +230,14 @@ test("the bot check asks for a click while a request needs it", async ({
   await q.textbox("Code").fill(await readCode(email));
   await expect(human).toBeAttached();
   await expect(human).toBeHidden();
-  // Another email is possible after 30 seconds. Then two requests wait at the
-  // same time, so the person selects two checks.
+  // Another email is possible after 30 seconds.
   await page.clock.runFor(30_000);
   await q.button("Send another email").click();
   await expect(human).toBeVisible();
-  // The first one still waits, so the person cannot ask for a third email.
+  // The email still waits, so the person cannot ask for a third one.
   await page.clock.runFor(30_000);
   await expect(q.button("Send another email")).toBeDisabled();
-  const passwordSaved = page.waitForResponse("**/reset-password");
+  // The code needs no check.
   await q.button("Continue").click();
-  await passwordSaved;
-  await human.click();
-  await human.click();
   await expect(q.button("Sign out")).toBeVisible();
-});
-
-test("a person who saved a password can leave before the sign-in", async ({
-  page,
-  q,
-}) => {
-  const email = await createVisitor(page, { suspicious: true });
-  const savePath = "**/api/auth/email-otp/reset-password";
-  await page.route(savePath, (route) =>
-    route.fulfill({ json: { success: true } }),
-  );
-  // The answer to the first try is lost.
-  await page.route(savePath, (route) => route.abort(), { times: 1 });
-  await page.goto("/reset-password/");
-  await q.textbox("Email").fill(email);
-  await q.button("Send the code").click();
-  await q.text("I am human").click();
-  await q.textbox("Code").fill("123456");
-  await q.textbox("New password").fill(password);
-  await q.button("Change password").click();
-  await expect(
-    q.text(/^We do not know if your password is saved/),
-  ).toBeVisible();
-  await q.button("Change password").click();
-  await expect(q.text("Your password is saved.")).toBeVisible();
-  await expect(q.button("Send another email")).toBeHidden();
-  await expect(q.text("I am human")).toBeVisible();
-
-  await q.link("Components").first().click();
-  await expect(page).toHaveURL(/\/components\//);
-  // The sign-in fails now, and must not open another page.
-  await page.waitForTimeout(1000);
-  await expect(page).toHaveURL(/\/components\//);
 });

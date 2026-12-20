@@ -171,6 +171,12 @@ test("confirm the address before the first sign-in", async () => {
 
   await client.askForCode();
   const otp = client.getCode();
+  const wrong = await client.savePassword(
+    password,
+    otp === "000000" ? "111111" : "000000",
+  );
+  expect(wrong.status).toBe(400);
+  expect(wrong.headers.getSetCookie()).toEqual([]);
   expect(client.emails).toEqual([
     {
       to: email,
@@ -180,11 +186,12 @@ test("confirm the address before the first sign-in", async () => {
       html: expect.stringContaining(otp),
     },
   ]);
-  expect((await client.savePassword(password)).status).toBe(200);
-  expect(await client.getUser(await client.signIn(password))).toMatchObject({
-    email,
-    emailVerified: true,
-  });
+  // The password also signs in, without another bot check.
+  const user = { email, emailVerified: true };
+  const saved = await client.savePassword(password);
+  expect(await client.getUser(saved)).toMatchObject(user);
+  const signedIn = await client.signIn(password);
+  expect(await client.getUser(signedIn)).toMatchObject(user);
   // The code works once.
   expect((await client.savePassword(password, otp)).status).toBe(400);
 });
@@ -285,6 +292,18 @@ test("a reset ends only the sign-ins with the old password", async () => {
   const late = await client.signIn(password);
   expect(late.status).toBe(401);
   expect(await client.getUser(late)).toBeUndefined();
+
+  // A whole reset happens after another one saved its password.
+  await client.askForCode();
+  let newest = new Response();
+  client.runBefore('insert into "session"', async () => {
+    await client.askForCode();
+    newest = await client.savePassword(newPassword);
+  });
+  const replaced = await client.savePassword(password);
+  expect(replaced.status).toBe(401);
+  expect(await client.getUser(replaced)).toBeUndefined();
+  expect(await client.getUser(newest)).toMatchObject({ email });
 
   // The whole sign-in happens before the reset saves the new password.
   await client.askForCode();

@@ -18,12 +18,13 @@ import {
   AuthSubmit,
   SAVE_ERROR_TEXT,
   SentEmailActions,
-  useSavePassword,
 } from "#app/components/auth-form.react.tsx";
 import { BotCheck } from "#app/components/bot-check.react.tsx";
 import {
   getAuthErrorText,
   isPasswordError,
+  openAccount,
+  savePassword,
   sendCode,
 } from "#app/lib/auth-client.react.ts";
 
@@ -67,19 +68,20 @@ interface NewPasswordFormProps {
 
 function NewPasswordForm({ email, onBack }: NewPasswordFormProps) {
   const form = ak.useFormStore({ defaultValues: { code: "", password: "" } });
-  const { ref, saved, save } = useSavePassword();
 
   ak.useFormSubmit(form, async ({ values }) => {
-    const error = await save({ email, ...values });
+    const { error } = await savePassword({ email, ...values });
     if (error) {
       const field = isPasswordError(error) ? "password" : "code";
       const text = getAuthErrorText(error, SAVE_ERROR_TEXT);
       form.setError(form.names[field], text);
+      return;
     }
+    openAccount();
   });
 
   return (
-    <div ref={ref} className="grid gap-6">
+    <div className="grid gap-6">
       <p>
         If <strong>{email}</strong> has an account, we sent it a code. The new
         password signs you out on all your other devices.
@@ -103,9 +105,8 @@ function NewPasswordForm({ email, onBack }: NewPasswordFormProps) {
           description="At least 8 characters."
         />
         <AuthSubmit>Change password</AuthSubmit>
-        <BotCheck />
       </AuthForm>
-      <SentEmailActions email={email} saved={saved} onBack={onBack} />
+      <SentEmailActions email={email} onBack={onBack} />
     </div>
   );
 }
