@@ -717,6 +717,36 @@ test.each(["setErrors", "setState"])(
   },
 );
 
+// https://github.com/ariakit/ariakit/pull/8914#discussion_r4990594363
+test("overlapping checks can compare a copy of a cyclic value", async () => {
+  function createUser() {
+    const user: { name: string; self?: object } = { name: "Ada" };
+    user.self = user;
+    return user;
+  }
+  const store = createFormStore({ defaultValues: { user: createUser() } });
+  const first = Promise.withResolvers<void>();
+  let checks = 0;
+  store.onValidate(async () => {
+    if (++checks === 1) {
+      await first.promise;
+    } else if (checks === 2) {
+      store.setError("user.name", "Unavailable");
+    }
+  });
+
+  const initial = store.validate();
+  store.setValue("user", createUser());
+  const copy = store.validate();
+  const retry = store.validate();
+  first.resolve();
+  expect(await Promise.all([initial, copy, retry])).toEqual([
+    false,
+    false,
+    true,
+  ]);
+});
+
 test("a composed form can submit a correction after overlapping checks", async () => {
   const store = createFormStore({ defaultValues: { email: "invalid" } });
   const form = createFormStore({ store });

@@ -60,7 +60,11 @@ function nextFrame() {
 
 // Restoring a nested value copies its parent objects and arrays. Compare those
 // containers by their fields, but keep opaque values like files by reference.
-function sameValues(a: unknown, b: unknown): boolean {
+function sameValues(
+  a: unknown,
+  b: unknown,
+  visited?: Map<object, Set<object>>,
+): boolean {
   if (Object.is(a, b)) return true;
   if (!isObject(a) || !isObject(b)) return false;
   const prototype = Object.getPrototypeOf(a);
@@ -70,10 +74,20 @@ function sameValues(a: unknown, b: unknown): boolean {
   } else if (prototype !== Object.prototype && prototype !== null) {
     return false;
   }
+  // A pair can recur through a shared or circular reference.
+  visited ??= new Map();
+  const matches = visited.get(a);
+  if (matches?.has(b)) return true;
+  if (matches) {
+    matches.add(b);
+  } else {
+    visited.set(a, new Set([b]));
+  }
   const keys = Object.keys(a);
   if (keys.length !== Object.keys(b).length) return false;
   for (const key of keys) {
-    if (!Object.hasOwn(b, key) || !sameValues(a[key], b[key])) return false;
+    if (!Object.hasOwn(b, key)) return false;
+    if (!sameValues(a[key], b[key], visited)) return false;
   }
   return true;
 }
