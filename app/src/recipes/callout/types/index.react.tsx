@@ -2,8 +2,8 @@ import { Callout } from "@ariakit/ui/components/callout.ariakit.react";
 
 export default function Example() {
   return (
-    // Give the query container its own width so it can't collapse when the
-    // columns stack.
+    // Give the query container a width. Inline-size containment ignores the
+    // callouts, so the container can collapse when sized to its content.
     <div className="@container/types w-3xl max-w-full">
       <div className="grid gap-3 @[34rem]/types:grid-cols-2">
         <Callout type="note">

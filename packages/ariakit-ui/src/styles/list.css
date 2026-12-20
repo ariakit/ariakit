@@ -600,7 +600,8 @@
     --list-progress-thickness: 0.15em;
 
     &:has(> .ui-progress-circular-fill) {
-      /* Leave one stroke width on either side of the progress arc. */
+      /* Reserve two stroke widths on each side of the content, one for the
+         arc and one for the gap inside it. */
       --list-progress-room: calc(var(--list-progress-thickness) * 4);
     }
   }

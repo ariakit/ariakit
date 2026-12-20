@@ -47,6 +47,7 @@
   /* Use the Ariakit anchor origin when supplied; native popovers retain the
      default center origin. */
   transform-origin: var(--popover-transform-origin);
+  /* Reset the page offsets because sticky page bars don't cover the popup. */
   --scrollport-start: 0px;
   --scrollport-end: 0px;
 
@@ -54,9 +55,8 @@
     /* Reset the scale on each popup so nested ones don't inherit it. Zero
        specificity lets extenders set --popover-hidden-scale. */
     --popover-hidden-scale: 95%;
-    /* Publish the available inner height for content like code blocks,
-       excluding padding, edges and sticky page bars. Zero specificity lets
-       dialogs supply their own height. */
+    /* Give content such as code blocks the height inside the padding and
+       borders. Zero specificity lets dialogs supply their own height. */
     --scrollport-height: calc(var(--popover-available-height,100dvh) - 2 * (var(--ak-frame-padding,0px) + var(--ak-frame-border,0px)));
   }
 

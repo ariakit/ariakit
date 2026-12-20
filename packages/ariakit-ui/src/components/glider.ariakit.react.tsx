@@ -943,8 +943,8 @@ function createGlider({ root, group, ...variants }: GliderOptions) {
   };
 
   // Clip selected copies to the moving box so each item changes state at its
-  // edge. An idle copy hides the selected target's real content until the box
-  // arrives.
+  // edge. The data-glider-masked attribute hides the target's content while an
+  // idle copy takes its place.
   const showCopies = (from: ItemRect, target: HTMLElement, to: ItemRect) => {
     // A box that shows the items behind it can't cover their content, so the
     // items change their own content at once.

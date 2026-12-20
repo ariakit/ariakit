@@ -4,10 +4,11 @@
    @import "./ui.css";
    @import "./truncated-text.css"; */
 
-/* TruncatedText sets --truncated-text-overflow for fades only. The marquee uses
-   --truncated-text-from for its starting offset, --truncated-text-distance for
-   the far end and --truncated-text-speed for pixels per second. Use plain
-   numbers because older browsers can't divide lengths to get a duration.
+/* For fades, TruncatedText sets --truncated-text-overflow to the length of
+   the hidden text in px. The marquee uses --truncated-text-from for its
+   starting offset, --truncated-text-distance for the far end and
+   --truncated-text-speed for pixels per second. Keep these three values
+   unitless because older browsers can't divide lengths to get a duration.
    data-marquee stays "move" through the pause at the end and switches to
    "return" on the way back. */
 

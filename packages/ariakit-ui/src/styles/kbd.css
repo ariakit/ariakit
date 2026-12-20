@@ -26,8 +26,8 @@
     @apply to-[oklch(from_var(--ak-layer)_calc(l+0.08-0.03*var(--kbd-light-face))_c_h)];
     /* Close the borderless sides with a hairline shadow. */
     @apply shadow-[0_0_0_max(1px,0.034em)_var(--ak-edge)];
-    /* Size by x-height to avoid jumps on font swaps. The em-based geometry
-       scales with it, to about 0.79em for Inter capitals. */
+    /* Match the x-height across fonts to reduce jumps when the font loads.
+       Lengths in em still use the unadjusted font size. */
     font-size-adjust: 0.49;
     /* Center the face and label on surrounding capitals. Counting the lip would
        make the key sit too low, especially in large text. */

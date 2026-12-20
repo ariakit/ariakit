@@ -358,8 +358,9 @@ export const controlFieldError = cv({
     if (hasSlotSurface(variants)) {
       addClass("empty:sr-only");
     }
-    // Let the error or an ancestor override the fallback icon size. With no
-    // margin on the text side, padding beyond md widens the gap only once.
+    // Keep the fallback icon size in sync with `controlFieldErrorIcon`. The
+    // error or an ancestor can override both. With no margin on the text side,
+    // padding beyond md widens the gap only once.
     if (autoGap && padded) {
       addClass(
         "[--gap:var(--field-error-icon-gap,calc(max(0.375em,calc(var(--py)+(1lh-var(--field-error-icon-size,1.125em))/2-var(--gap-step)))+var(--px-extra)))] gap-(--gap)",

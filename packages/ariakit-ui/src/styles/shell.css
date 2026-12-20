@@ -3515,8 +3515,8 @@
   }
 
   .ui-shell-bar > &.ui-shell-main-band:has(> .ui-shell-bar-part) {
-    /* Match bar tracks for start, center and end parts. The extra class
-       overrides the single track above. */
+    /* The extra class gives these start, center and end tracks enough
+       specificity to override the single track below. */
     grid-template-columns: 1fr auto 1fr;
     align-items: center;
     gap: --spacing(2);

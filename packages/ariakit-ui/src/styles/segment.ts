@@ -145,9 +145,9 @@ export const segment = cv({
  */
 export const carouselFrameClass = cx(
   "ui-carousel-frame",
-  // Use classes so `tabStrip` can override the inset and scroll padding. Scroll
-  // focus clear of padding and the larger of the fade and button spaces. Both
-  // spaces default to zero outside carousels.
+  // Use classes so `tabStrip` can override the inset and scroll padding. Add
+  // the fade width to the larger of the button space and `--carousel-clear`
+  // to keep focused items visible. Outside carousels only the padding applies.
   "[--carousel-inset:calc(var(--ak-frame-padding)+max(var(--carousel-button-space,0px),var(--carousel-clear,0px))+var(--carousel-fade-size,0px))]",
   "scroll-px-(--carousel-inset)",
   // Match the root's surface while letting items like the thumb read the

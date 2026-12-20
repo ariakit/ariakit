@@ -697,9 +697,9 @@
     inset-inline-start: var(--bar-inset);
     inset-inline-end: var(--bar-inset);
     height: var(--bar);
-    /* Center rows in taller regions such as shell bars. A tall row plus
-       navigation padding sets the minimum region height. Percentages use the
-       row height. */
+    /* Measure the gap to the edge of a taller region, such as a shell bar,
+       assuming the row is centered. The row and navigation padding set the
+       minimum region height. Percentages use the row height. */
     --bar-gap: calc(max(var(--nav-block-size,0px), 100% + var(--control-border,0px) * 2 + var(--nav-bar-gap,0px) * 2) / 2 - 50% - var(--control-border,0px));
     /* Measure `edge` bars to the outside of the region border and other offsets
        to the inside. */
