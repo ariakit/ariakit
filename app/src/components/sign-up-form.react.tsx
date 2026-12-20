@@ -61,8 +61,8 @@ export function SignUpForm() {
           label="Password"
           type="password"
           autoComplete="new-password"
-          minLength={12}
-          description="At least 12 characters."
+          minLength={8}
+          description="At least 8 characters."
         />
         <AuthSubmit>Create account</AuthSubmit>
       </AuthForm>

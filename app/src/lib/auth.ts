@@ -159,7 +159,7 @@ export function createAuth({
     },
     emailAndPassword: {
       enabled: true,
-      minPasswordLength: 12,
+      minPasswordLength: 8,
       requireEmailVerification: true,
       revokeSessionsOnPasswordReset: true,
       password: {

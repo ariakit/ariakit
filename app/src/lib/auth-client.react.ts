@@ -32,7 +32,7 @@ const errorTexts = new Map([
     "The email address or the password is not correct. If you did not confirm the address yet, choose “Forgot password?”.",
   ],
   ["INVALID_PASSWORD", "The password is not correct."],
-  ["PASSWORD_TOO_SHORT", "Use at least 12 characters."],
+  ["PASSWORD_TOO_SHORT", "Use at least 8 characters."],
   ["PASSWORD_TOO_LONG", "Use no more than 128 characters."],
   [
     "PASSWORD_COMPROMISED",

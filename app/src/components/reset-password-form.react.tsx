@@ -94,8 +94,8 @@ function NewPasswordForm({ email, onBack }: NewPasswordFormProps) {
           label="New password"
           type="password"
           autoComplete="new-password"
-          minLength={12}
-          description="At least 12 characters."
+          minLength={8}
+          description="At least 8 characters."
         />
         <AuthSubmit>Change password</AuthSubmit>
       </AuthForm>
