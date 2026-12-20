@@ -42,7 +42,13 @@ function createClient() {
     if (!file.endsWith(".sql")) continue;
     client.exec(readFileSync(join(migrations, file), "utf8"));
   }
+  let overlap: { query: string; action: () => Promise<unknown> } | null = null;
   const database = drizzle(async (sql, params, method) => {
+    if (overlap && sql.startsWith(overlap.query)) {
+      const { action } = overlap;
+      overlap = null;
+      await action();
+    }
     const statement = client.prepare(sql);
     statement.setReturnArrays(true);
     const rows = statement.all(...params);
@@ -86,6 +92,11 @@ function createClient() {
     return response;
   };
 
+  // Runs an action once, right before the next query that starts with the text.
+  const runBefore = (query: string, action: () => Promise<unknown>) => {
+    overlap = { query, action };
+  };
+
   const getCode = () => emails.at(-1)?.text.match(/^\d{6}$/m)?.[0] ?? "";
 
   const signUp = (password: string, address = email) =>
@@ -115,6 +126,7 @@ function createClient() {
   return {
     emails,
     request,
+    runBefore,
     getCode,
     signUp,
     askForCode,
@@ -221,6 +233,7 @@ test("reset the password with the code of either email", async () => {
   expect(client.getCode()).toBe(otp);
 
   expect((await client.savePassword(leakedPassword)).status).toBe(400);
+  expect(await client.getUser(oldSession)).toMatchObject({ email });
   // The refused password did not use up the code.
   const newPassword = "another long password for ada";
   expect((await client.savePassword(newPassword)).status).toBe(200);
@@ -228,6 +241,34 @@ test("reset the password with the code of either email", async () => {
   expect(await client.getUser(oldSession)).toBeUndefined();
   expect((await client.signIn(password)).status).toBe(401);
   expect((await client.signIn(newPassword)).status).toBe(200);
+});
+
+test("a reset ends a sign-in that overlaps it", async () => {
+  const client = createClient();
+  const newPassword = "another long password for ada";
+  await client.signUp(password);
+  await client.askForCode();
+  await client.savePassword(password);
+
+  // The whole reset happens after the sign-in checked the old password.
+  await client.askForCode();
+  client.runBefore('insert into "session"', () =>
+    client.savePassword(newPassword),
+  );
+  const late = await client.signIn(password);
+  expect(late.status).toBe(401);
+  expect(await client.getUser(late)).toBeUndefined();
+
+  // The whole sign-in happens before the reset saves the new password.
+  await client.askForCode();
+  let early = new Response();
+  client.runBefore('update "account"', async () => {
+    early = await client.signIn(newPassword);
+  });
+  expect((await client.savePassword(password)).status).toBe(200);
+  expect(early.status).toBe(200);
+  expect(early.headers.getSetCookie()).not.toEqual([]);
+  expect(await client.getUser(early)).toBeUndefined();
 });
 
 test("change or delete an account only with a code or the password", async () => {
