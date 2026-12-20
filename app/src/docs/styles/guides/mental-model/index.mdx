@@ -310,6 +310,8 @@ Bare numeric modifiers use Ariakit's documented authoring scales. For example, l
 
 Arbitrary values and custom properties are raw CSS values. Percent-style modifiers use normalized `0`–`1` values in arbitrary or custom-property form, even when their bare numeric forms use Ariakit's `0`–`100` or `0`–`40` authoring scales. Use normalized OKLCH channel values like `ak-layer-l-[0.8]`, normalized percent-style values like `ak-layer-warm-[0.4]` or `ak-text-saturate-[0.25]`, raw deltas like `ak-layer-[calc(l+0.1)]`, percentages where CSS expects them like `ak-layer-mix-amount-[35%]`, and custom properties that already contain those raw values.
 
+When its custom property is unset, a color modifier uses its default value. For most modifiers, this means no change: `ak-state-(--depth)` keeps the color of the layer when neither the element nor an ancestor sets `--depth`. Some modifiers can still change the layer. For example, `ak-layer-fade-(--fade)` fades it by 50%, and `ak-layer-push-(--push)` works like `ak-layer-push-0`, which can still move the lightness. To use another value, write a fallback, such as `ak-state-(--depth,0.1)`. An invalid value, such as `10px`, doesn't count as unset, and the modifier can then give a wrong color.
+
 ## Judge the whole scene
 
 Accessibility math protects contrast, not taste. Before shipping, inspect the complete scene and ask:
