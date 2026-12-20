@@ -19,6 +19,7 @@ import {
   authClient,
   getAuthErrorText,
   openAccount,
+  PASSWORD_SAVED_HASH,
 } from "#app/lib/auth-client.react.ts";
 
 export function SignInForm() {
@@ -37,6 +38,9 @@ export function SignInForm() {
 
   return (
     <div className="grid gap-6">
+      {window.location.hash === PASSWORD_SAVED_HASH && (
+        <p>Your password is saved. Sign in with it.</p>
+      )}
       <AuthForm store={form}>
         <AuthEmailField name={form.names.email} />
         <AuthField

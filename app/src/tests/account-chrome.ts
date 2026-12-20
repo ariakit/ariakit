@@ -109,7 +109,15 @@ test("a password reset repairs an account that nobody confirmed", async ({
   await q.button("Send the code").click();
   await q.textbox("Code").fill(await readCode(email));
   await q.textbox("New password").fill(password);
+  // The connection drops after the new password is saved.
+  const signInPath = "**/api/auth/sign-in/email";
+  await page.route(signInPath, (route) => route.abort());
   await q.button("Change password").click();
+  await expect(q.text(/^Your password is saved/)).toBeVisible();
+  await page.unroute(signInPath);
+  await q.textbox("Email").fill(email);
+  await q.textbox("Password").fill(password);
+  await q.button("Sign in").click();
   await expect(q.button("Sign out")).toBeVisible();
   await expect(q.text(email)).toBeVisible();
 });

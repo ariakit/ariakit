@@ -98,7 +98,7 @@ export async function savePassword({
   const signIn = await authClient.signIn.email({ email, password });
   if (signIn.error) {
     // The code is used up, so the person cannot try this step again.
-    window.location.replace(SIGN_IN_PATH);
+    window.location.replace(SIGN_IN_PATH + PASSWORD_SAVED_HASH);
   } else {
     openAccount();
   }
@@ -107,6 +107,9 @@ export async function savePassword({
 
 export const ACCOUNT_PATH = "/plus/";
 export const SIGN_IN_PATH = "/sign-in/";
+// Tells the sign-in page that a new password is saved. The browser does not
+// send this part of the address to the server.
+export const PASSWORD_SAVED_HASH = "#password-saved";
 
 /**
  * Opens the account after a sign-in. A new document makes the browser offer to
