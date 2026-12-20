@@ -103,6 +103,7 @@ const CONTRAST_FLOOR_PREFERENCE_SCALE = 0.5;
 // https://github.com/ariakit/ariakit/issues/8080
 const LAYER_CONTRAST_RATIO_BASE = 3;
 const LAYER_CONTRAST_RATIO_STEP = 0.3;
+const LAYER_CONTRAST_DEFAULT_AMOUNT = 0.3;
 // A floored layer that passes keeps its lightness at a forbidden boundary, but
 // the floor stages add float noise, and Firefox rounds the packed alpha. Only a
 // lightness this far inside the forbidden interval moves away from the parent.
@@ -1094,7 +1095,12 @@ const inputs = {
   layerIdleLOffsetAmount: _ak.prop.number("lioa", { initial: -999 }),
   layerIdleLOffsetL: _ak.prop("layer-idle-lightness-offset-resolved"),
   layerIdlePushL: _ak.prop("layer-idle-push-lightness", { initial: 0 }),
-  layerIdleContrastL: _ak.prop("layer-idle-contrast-lightness", { initial: 0 }),
+  // An unset custom property, as in `ak-layer-contrast-(--x)`, makes the amount
+  // missing, not initial, so the default also applies where the amount is read.
+  layerIdleContrastL: _ak.prop(
+    "layer-idle-contrast-lightness",
+    LAYER_CONTRAST_DEFAULT_AMOUNT,
+  ),
   layerL: _ak.prop("layer-lightness"),
   layerC: _ak.prop("layer-chroma"),
   layerH: _ak.prop("layer-hue"),
@@ -1132,9 +1138,12 @@ const inputs = {
   // amount written as `calc(100 / 100)` counts as 1 and skips the ink formula.
   textA: _ak.prop.number("text-alpha", { initial: 1, inherits: true }),
   textColor: _ak.prop("text-color"),
-  textRelativeL: _ak.prop("text-relative-lightness", { initial: 0 }),
-  textRelativeC: _ak.prop("text-relative-chroma", { initial: 0 }),
-  textRelativeH: _ak.prop("text-relative-hue", { initial: 0 }),
+  // The relative channels default to 0 where they are read. An unset custom
+  // property, as in `ak-text-lighten-(--x)`, makes them missing, not initial,
+  // and would give the text the color of its parent.
+  textRelativeL: _ak.prop("text-relative-lightness", 0),
+  textRelativeC: _ak.prop("text-relative-chroma", 0),
+  textRelativeH: _ak.prop("text-relative-hue", 0),
   textL: _ak.prop("text-lightness"),
   textLMin: _ak.prop("text-lightness-min", { initial: 0 }),
   textLMax: _ak.prop("text-lightness-max", { initial: 1 }),
@@ -3131,7 +3140,7 @@ utility(
 // https://github.com/ariakit/ariakit/issues/8080
 utility(
   "layer-contrast",
-  set(inputs.layerIdleContrastL, 0.3),
+  set(inputs.layerIdleContrastL, LAYER_CONTRAST_DEFAULT_AMOUNT),
   mapLayerLightnessSteps((parentL, isDark) => [
     set(
       vars.layerContrastDirection,
