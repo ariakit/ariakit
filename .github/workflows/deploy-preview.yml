@@ -148,6 +148,8 @@ jobs:
       - name: Collect the secrets that the app declares
         if: steps.pull-request.outputs.state != 'closed' && steps.download-app-artifact.outcome == 'success'
         env:
+          # Staging and Preview need the same value. They share one database,
+          # and each must read the codes that the other one saved.
           BETTER_AUTH_SECRET: ${{ secrets.APP_BETTER_AUTH_SECRET }}
           NEXTJS_URL: ${{ steps.nextjs-preview.outputs.deployment-url }}
         run: |
