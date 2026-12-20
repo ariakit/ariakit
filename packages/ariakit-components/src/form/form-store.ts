@@ -230,6 +230,11 @@ function getNameHandler(cache: FormStoreValues, prevKeys: string[] = []) {
 interface PendingCalls {
   validations: number;
   submissions: number;
+  /**
+   * The last errors that a validation cleared when it started. Kept only while
+   * validations are pending.
+   */
+  clearedErrors?: FormStoreState["errors"];
 }
 
 function getStoreCallbacks(
@@ -337,6 +342,11 @@ export function createFormStore(props: FormStoreProps = {}): FormStore {
     pending.validations += 1;
     try {
       form.setState("validating", true);
+      const { errors: previousErrors } = form.getState();
+      if (hasMessages(previousErrors)) {
+        pending.clearedErrors = previousErrors;
+      }
+      const { clearedErrors } = pending;
       form.setState("errors", {});
       const validateCallbacks = callbacks.getState().validate;
       // Run all the validation callbacks sequentially so they run in a
@@ -344,12 +354,23 @@ export function createFormStore(props: FormStoreProps = {}): FormStore {
       for (const callback of validateCallbacks) {
         await callback(form.getState());
       }
+      const { errors } = form.getState();
+      // A controlled `errors` prop can put the cleared errors back into the
+      // store until the app renders, so they are not a result of this call.
+      const sawErrors = hasMessages(errors) && errors !== clearedErrors;
       // Wait for the next frame to allow the errors to be set on the state.
       await nextFrame();
+      // Errors do not say which validation set them. If another validation
+      // cleared or unset errors in the meantime, they may be a result of this
+      // call. Rejecting a valid value is better than continuing with a rejected
+      // one. See https://github.com/ariakit/ariakit/issues/8900
+      if (pending.clearedErrors !== clearedErrors) return false;
+      if (sawErrors && pending.validations > 1) return false;
       return !hasMessages(form.getState().errors);
     } finally {
       pending.validations -= 1;
       if (!pending.validations) {
+        pending.clearedErrors = undefined;
         form.setState("validating", false);
       }
     }
