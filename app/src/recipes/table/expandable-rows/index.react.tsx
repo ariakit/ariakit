@@ -31,9 +31,11 @@ import {
 import { useRef, useState } from "react";
 import { isPassiveRowClick, preventRowClickSelection } from "../row-click.ts";
 
-// Name the deployment in the disclosure button and point aria-controls at the
-// details row. Spanning the remaining columns frees its layout from the table
-// grid.
+/**
+ * Shows deployment steps in a separate row. Each disclosure button names the
+ * deployment and points to its details row with `aria-controls`. The steps span
+ * the remaining columns so they can use their own layout.
+ */
 export default function Example() {
   return (
     <Table
@@ -190,9 +192,11 @@ function DeploymentRows({
   );
 }
 
-// Animate from zero only after a toggle. Browsers that can't interpolate to
-// max-content show the details immediately. Keep padding inside so it collapses
-// too, matching the table gutter at the edges.
+/**
+ * Collapses the padding with the content. The opening animation starts at zero
+ * only after a toggle. Browsers that can't animate to `max-content` show the
+ * details immediately.
+ */
 function DetailsCell({ children, ...props }: TableCellProps) {
   return (
     <TableCell $lightnessOffset={0.5} className="p-0" {...props}>

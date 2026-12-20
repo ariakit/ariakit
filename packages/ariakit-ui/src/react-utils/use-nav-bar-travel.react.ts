@@ -35,8 +35,10 @@ function isSamePlace(a: NavBarPlace, b: NavBarPlace) {
   return a.height === b.height;
 }
 
-// Measure from the root's scrollable content origin so scrolling doesn't move
-// the target. A bar without a box has no measurable position.
+/**
+ * Measures the bar from the origin of the root's scrollable content so
+ * scrolling doesn't move the target. Returns `null` for a bar without a box.
+ */
 function getPlace(root: HTMLElement, bar: HTMLElement): NavBarPlace | null {
   if (!bar.getClientRects().length) return null;
   // Rects include the CSS zoom of the root, unlike the lengths that place the
@@ -52,8 +54,10 @@ function getPlace(root: HTMLElement, bar: HTMLElement): NavBarPlace | null {
   };
 }
 
-// Follow bars through an opening disclosure's temporary clipping. Only
-// scrollable overflow counts here.
+/**
+ * Counts only `auto` and `scroll` so the bar can travel through the temporary
+ * clipping of an opening disclosure.
+ */
 function isScrollOverflow(value: string) {
   return value === "auto" || value === "scroll";
 }
@@ -67,8 +71,10 @@ function isScrollArea(view: Window, element: HTMLElement) {
   return element.scrollWidth > element.clientWidth;
 }
 
-// The root clips its traveling bar, but nested scroll areas can't. Stop travel
-// if one clips the target to avoid painting over neighboring rows.
+/**
+ * Checks whether a scroll area inside the root clips the target. The root can
+ * clip the traveling bar itself, but a nested scroll area can't.
+ */
 function isClipped(root: HTMLElement, bar: HTMLElement) {
   const view = getWindow(root);
   const rect = bar.getBoundingClientRect();
@@ -87,8 +93,10 @@ function isClipped(root: HTMLElement, bar: HTMLElement) {
   return false;
 }
 
-// Reveal the inactive bar only for measurement, restoring it before paint. Skip
-// clipped targets.
+/**
+ * Temporarily shows an inactive bar to measure it and restores its display
+ * before paint. Returns `null` for a clipped target.
+ */
 function getHiddenPlace(root: HTMLElement, bar: HTMLElement) {
   const { display } = bar.style;
   bar.style.display = "block";
@@ -107,7 +115,10 @@ const travelerProperties = [
   "--nav-bar-traveler-radius",
 ];
 
-// Include the subtree to see the root pseudo-element's transitions.
+/**
+ * Checks the root's `::after` animations. The subtree includes transitions on
+ * this pseudo-element.
+ */
 function isTraveling(root: HTMLElement) {
   return root.getAnimations({ subtree: true }).some((animation) => {
     const { effect } = animation;

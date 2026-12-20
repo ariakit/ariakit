@@ -34,7 +34,9 @@ const sections: Section[] = [
   { id: "settings", label: "Settings", icon: SettingsIcon },
 ];
 
-// Slide one shared tooltip between links and update its text for each one.
+/**
+ * Slides between links and shows the active link's `aria-label`.
+ */
 function SharedTooltip() {
   const store = ak.useTooltipContext();
   const anchor = ak.useStoreState(store, "anchorElement");

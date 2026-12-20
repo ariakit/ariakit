@@ -11,8 +11,10 @@ export function Counter() {
   );
 }`;
 
-// Highlight on the server or at build time so the browser receives HTML and
-// plain text to copy without downloading Shiki.
+/**
+ * Highlights the code on the server or at build time so the browser gets HTML
+ * and plain text to copy without downloading Shiki.
+ */
 export function load() {
   return { code: highlight(source, "tsx") };
 }

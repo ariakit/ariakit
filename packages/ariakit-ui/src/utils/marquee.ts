@@ -30,8 +30,10 @@ function getFades(element: HTMLElement) {
     .filter((animation) => animation.id === FADE_ID);
 }
 
-// Use Web Animations to sync fades with the text without replacing existing CSS
-// animations on the element.
+/**
+ * Uses Web Animations to synchronize the fades with the moving text without
+ * replacing the element's CSS animations.
+ */
 function playFades(element: HTMLElement, wrapper: HTMLElement) {
   // Chromium omits detached elements' animations, so cancelMarquee may have
   // missed fades that would now hide the overflow cue.
@@ -153,8 +155,10 @@ function startMarquee(
   element.setAttribute("data-marquee", state);
 }
 
-// Force a style calculation without the animation so CSS restarts it even if
-// the name stays the same.
+/**
+ * Forces a style calculation with the animation off so it can restart even when
+ * its name stays the same.
+ */
 function resetMarquee(element: HTMLElement, wrapper: HTMLElement) {
   if (!element.hasAttribute("data-marquee")) return;
   cancelMarquee(element);

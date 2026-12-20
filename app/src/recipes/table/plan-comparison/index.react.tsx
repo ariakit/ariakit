@@ -31,8 +31,10 @@ import { Check, Hexagon, Minus } from "lucide-react";
 import { useState } from "react";
 import type { ReactNode } from "react";
 
-// Keep plan names below the sticky header. Below 48rem the picker chooses which
-// column to show.
+/**
+ * Keeps plan names below the sticky header. When the container is narrower than
+ * 48rem, a picker selects the plan column to show.
+ */
 export default function Example() {
   const [shownPlan, setShownPlan] = useState(
     plans.findIndex((plan) => plan.recommended),

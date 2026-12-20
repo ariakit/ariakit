@@ -102,8 +102,10 @@ function prefersReducedMotion(element: HTMLElement) {
   return win.matchMedia("(prefers-reduced-motion: reduce)").matches;
 }
 
-// Group visible parts by distance from the topmost one. Offscreen parts switch
-// immediately with the first row and skip the fade.
+/**
+ * Groups visible parts by distance from the topmost one. Offscreen parts get a
+ * separate marker so they can skip the fade and switch with the first row.
+ */
 function getRevealRows(
   parts: Map<string, HTMLElement>,
   viewportHeight: number,
@@ -297,16 +299,21 @@ function useSkeletonPart(): SkeletonPart {
   };
 }
 
-// Text can move into and out of a wrapper without losing state.
+/**
+ * Checks whether the children contain only strings and numbers after React
+ * removes empty nodes. These can take a temporary wrapper without losing state.
+ */
 function isText(children: React.ReactNode) {
   return React.Children.toArray(children).every(
     (child) => typeof child === "string" || typeof child === "number",
   );
 }
 
-// Animate an element in place and wrap only text. Removing a temporary wrapper
-// would remount other children. Memoize the result so each reveal row doesn't
-// rerender every child tree.
+/**
+ * Animates a single element in place and wraps only text when `wrap` is set.
+ * Removing a temporary wrapper would remount other children. Memoization keeps
+ * each reveal step from rendering every child tree again.
+ */
 function useRevealContent(
   reveal: boolean,
   children: React.ReactNode,

@@ -135,8 +135,10 @@ function getReducedMotionQuery(element: HTMLElement) {
   return win.matchMedia?.("(prefers-reduced-motion: reduce)");
 }
 
-// :dir() follows HTML direction only. Correct the fade and marquee direction
-// when CSS overrides it. Positive values move text right.
+/**
+ * Aligns the fade and marquee with the computed CSS direction because `:dir()`
+ * only follows HTML direction. Positive values move text to the right.
+ */
 function setTextDirection(element: HTMLElement) {
   const property = "--truncated-text-direction";
   const style = getWindow(element).getComputedStyle(element);
@@ -150,7 +152,7 @@ function setTextDirection(element: HTMLElement) {
   element.style.setProperty(property, `${value}`);
 }
 
-// Follow style inheritance through assigned slots and open shadow roots.
+/** Follows style inheritance through assigned slots and shadow hosts. */
 function getStyleParent(element: Element): Element | null {
   const { assignedSlot, parentElement, parentNode } = element;
   if (assignedSlot) return assignedSlot;

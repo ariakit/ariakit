@@ -142,8 +142,10 @@ function getScrollContainer(element: Element) {
   return null;
 }
 
-// Computed scroll padding preserves percentages. Resolve them against the
-// container height and scale CSS lengths by the element's zoom.
+/**
+ * Resolves percentage scroll padding against the container height and scales
+ * fixed lengths by the element's zoom.
+ */
 function getScrollPadding(value: string, height: number, zoom = 1) {
   if (value.endsWith("%")) {
     return (Number.parseFloat(value) / 100) * height;
@@ -281,7 +283,10 @@ function getOwnScrollBox(element: HTMLElement, headings: Element | null) {
   return null;
 }
 
-// Find the next distinct row in either direction, or -1 at the boundary.
+/**
+ * Searches in the direction of `step` for a heading in a different row. Returns
+ * its index or `-1` if there is no match.
+ */
 function getAdjacentSection(
   sections: (TocSection | null)[],
   index: number,
@@ -298,7 +303,9 @@ function getAdjacentSection(
   return -1;
 }
 
-// Find the last heading in this row along the direction of travel.
+/**
+ * Returns the last heading index in this row in the direction of `step`.
+ */
 function getRowEdge(
   sections: (TocSection | null)[],
   index: number,
@@ -316,8 +323,10 @@ function getRowEdge(
   return edge;
 }
 
-// Match getSpyState by preferring the hash target, then the row's first
-// heading.
+/**
+ * Returns the index of the hash target in this row. Falls back to the row's
+ * first heading, as `getSpyState` does.
+ */
 function getRowCurrent(sections: (TocSection | null)[], index: number) {
   const first = getRowEdge(sections, index, -1);
   const last = getRowEdge(sections, index, 1);
@@ -348,9 +357,11 @@ interface KeepInViewParams {
   bottom: number;
 }
 
-// Scroll only the list box. scrollIntoView could interrupt smooth page
-// scrolling. Respect scroll padding for sticky labels and prioritize the
-// current link if the rows don't fit.
+/**
+ * Scrolls only the list to avoid interrupting smooth page scrolling. Respects
+ * scroll padding for sticky labels and gives the current link priority when the
+ * rows don't fit.
+ */
 function keepInView({ box, link, top, bottom }: KeepInViewParams) {
   if (!isVisible(link)) return;
   const win = getWindow(box);
@@ -408,8 +419,10 @@ interface UseTocSpyParams {
   onCurrentChange?: (href: string | null) => void;
 }
 
-// Keep only the current link in React state. Update the visible range with
-// inline styles so scrolling within a section doesn't rerender links.
+/**
+ * Tracks the current link in React state and updates the visible range with
+ * inline styles so scrolling within a section doesn't rerender the links.
+ */
 function useTocSpy({ rootRef, barRange, onCurrentChange }: UseTocSpyParams) {
   const [currentId, setCurrentId] = React.useState<string | null>(null);
   // Links that register again restart the effect, which must not report the

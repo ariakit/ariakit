@@ -55,8 +55,10 @@ class FileErrorBoundary extends Component<
   }
 }
 
-// Reserve the file's height and disable copying until it loads. Safari rejects
-// clipboard writes that wait for a request.
+/**
+ * Reserves space for the file and disables copying while it loads. Safari can
+ * reject clipboard writes that wait for a request.
+ */
 function PlaceholderPanel({ tabId, file }: CodeFilePanelProps) {
   return (
     <CodeBlockPanel

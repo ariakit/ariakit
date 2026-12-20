@@ -213,8 +213,10 @@ export default function Example() {
   );
 }
 
-// Stick to the start and subtract cell padding from the visible width to keep
-// the message centered even during horizontal scrolling.
+/**
+ * Keeps the message centered as the table scrolls horizontally. Its width
+ * excludes the cell padding on both sides of the visible area.
+ */
 function StateMessage(props: ComponentProps<"div">) {
   return (
     <div

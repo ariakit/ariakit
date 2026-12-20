@@ -25,8 +25,10 @@ import { Text } from "@ariakit/ui/components/text.ariakit.react";
 import { Check, Minus, X } from "lucide-react";
 import type { ReactNode } from "react";
 
-// Match the band to the content. Keep short tables in the text column, give
-// props a popout and let the wider support matrix scroll.
+/**
+ * Fits short tables in the text column, gives the props table a wider band and
+ * lets the support matrix scroll.
+ */
 export default function Example() {
   return (
     <Shell>

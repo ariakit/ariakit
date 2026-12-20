@@ -168,8 +168,10 @@ const TAB_PROVIDER_KEYS = [
   "selectOnMove",
 ] as const;
 
-// Even an undefined tab prop opts into shared state. A controlled block can
-// then start empty without remounting. Static blocks need no store.
+/**
+ * Counts a tab prop even when its value is `undefined` so the block keeps the
+ * same `TabProvider` when the value changes.
+ */
 function hasTabProviderProps(props: CodeBlockProps) {
   return TAB_PROVIDER_KEYS.some((key) => Object.hasOwn(props, key));
 }
@@ -186,9 +188,11 @@ interface ToggleFocus {
   cleanup: () => void;
 }
 
-// Remember focus until a controlled toggle takes effect. Cancel on further
-// pointer, keyboard or wheel input so a late update can't steal focus or
-// scroll.
+/**
+ * Records focus for a pending controlled toggle. Calls `onCancel` on
+ * `pointerdown`, `keydown` or `wheel` so a late update can't steal focus or
+ * interrupt scrolling.
+ */
 function trackToggleFocus(block: HTMLElement, onCancel: () => void) {
   const controller = new AbortController();
   const cancel = () => {
@@ -207,7 +211,9 @@ function trackToggleFocus(block: HTMLElement, onCancel: () => void) {
   return toggleFocus;
 }
 
-// Keep the same labels object for unchanged text. Empty text removes the id.
+/**
+ * Reuses the map if the label is unchanged. Omit `text` to remove the label.
+ */
 function withLabel(
   labels: ReadonlyMap<string, string>,
   id: string,
@@ -917,9 +923,11 @@ function getLineCount(html: string | undefined, children: React.ReactNode) {
   return;
 }
 
-// Only scrollable code belongs in the tab order. Exclude collapsed code even
-// before inert applies. Wrapped code still needs programmatic focus on
-// expansion.
+/**
+ * Includes only expanded, scrollable code in the tab order. A value of `-1`
+ * keeps collapsed code out even before `inert` applies and lets scripts focus
+ * wrapped code on expansion.
+ */
 function getCodeTabIndex(
   scrollable: boolean,
   collapsible: boolean,

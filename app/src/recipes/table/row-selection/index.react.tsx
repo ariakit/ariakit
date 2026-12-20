@@ -31,8 +31,10 @@ import {
 import { useRef, useState } from "react";
 import { isPassiveRowClick, preventRowClickSelection } from "../row-click.ts";
 
-// Use a grid for arrow navigation and aria-selected on rows. Shift-click
-// selects a range.
+/**
+ * Uses a grid for arrow key navigation and `aria-selected` to mark selected
+ * rows. Shift-click selects a range.
+ */
 export default function Example() {
   const composite = ak.useCompositeStore();
   const [selected, setSelected] = useState<string[]>(["q3-report.pdf"]);

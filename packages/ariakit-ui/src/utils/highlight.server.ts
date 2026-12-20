@@ -106,7 +106,7 @@ function getText(node: ElementContent): string {
   return node.children.map(getText).join("");
 }
 
-// Merge touching and overlapping matches before splitting them into lines.
+/** Returns matches in source order and merges ranges that touch or overlap. */
 function findWordRanges(code: string, words: HighlightWord[]) {
   const ranges: TextRange[] = [];
   for (const word of words) {
@@ -135,8 +135,10 @@ function findWordRanges(code: string, words: HighlightWord[]) {
   return merged;
 }
 
-// Each line renders in a separate element and needs offsets relative to its
-// start.
+/**
+ * Splits ranges across lines and makes each offset relative to the start of its
+ * line. Each line renders in a separate element.
+ */
 function splitRangesByLine(code: string, ranges: TextRange[]) {
   const rangesByLine = new Map<number, TextRange[]>();
   let lineStart = 0;
@@ -169,7 +171,10 @@ function addStyleProps(node: Element, { class: className, style }: HTMLProps) {
   node.properties.style = style;
 }
 
-// Pass the enclosing token for its colors. Plain text tokens have none.
+/**
+ * Creates a highlight for a range. Pass the enclosing token when the mark
+ * should use its colors.
+ */
 function createMark(children: ElementContent[], token?: Element): Element {
   const mark: Element = {
     type: "element",
@@ -182,8 +187,11 @@ function createMark(children: ElementContent[], token?: Element): Element {
   return mark;
 }
 
-// Range boundaries split tokens. Nest a single-token mark to inherit its colors
-// without changing the text, and wrap multi-token ranges.
+/**
+ * Marks ranges in place after Shiki splits tokens at the range boundaries. A
+ * mark inside a single token inherits its colors. A mark across tokens wraps
+ * them together.
+ */
 function markTokens(line: Element, ranges: TextRange[]) {
   const bounds: TextRange[] = [];
   let column = 0;

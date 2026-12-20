@@ -84,8 +84,10 @@ function isVisible(element: Element) {
   return element.getClientRects().length > 0;
 }
 
-// Read the bar's current position mid-glide from a piece with a box. Its target
-// range may still be ahead.
+/**
+ * Reads the bar's current range from a visible piece. During a glide, the bar
+ * can still be on its way to the target range.
+ */
 function updateShownRange(
   entries: Map<string, NavBarRangeEntry>,
   shownRangeRef: React.RefObject<NavBarShownRange | null>,

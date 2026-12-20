@@ -71,8 +71,10 @@ interface GetMarkerEdgePropsParams extends Pick<
   guide?: ListItemProps["guide"];
 }
 
-// Plain markers inherit the row's guide color. Checks, empty slots and progress
-// indicators keep their own colors.
+/**
+ * Returns the guide's edge settings for plain markers. Checks, empty check
+ * slots and progress indicators keep their own colors.
+ */
 function getMarkerEdgeProps({
   guide,
   checked,
