@@ -1,75 +1,145 @@
-import { press, q } from "@ariakit/test";
 import { expect, test } from "vitest";
+import { page, userEvent } from "vitest/browser";
+import type { Locator } from "vitest/browser";
 
 // https://github.com/ariakit/ariakit/issues/7410
 test("arrow keys open and close the menus of a vertical menubar", async () => {
-  await press.Tab();
-  expect(q.menuitem("File")).toHaveFocus();
+  const fileItem = page.getByRole("menuitem", { name: "File" });
+  const fileMenu = page.getByRole("menu", { name: "File" });
+  const newItem = page.getByRole("menuitem", { name: "New" });
+  const editItem = page.getByRole("menuitem", { name: "Edit" });
 
-  await press.ArrowRight();
-  expect(q.menu("File")).toBeVisible();
-  expect(q.menuitem("New")).toHaveFocus();
+  await userEvent.tab();
+  await expect.element(fileItem).toHaveFocus();
 
-  await press.ArrowDown();
-  expect(q.menuitem("Open")).toHaveFocus();
-  await press.ArrowUp();
-  expect(q.menuitem("New")).toHaveFocus();
+  await userEvent.keyboard("{ArrowRight}");
+  await expect.element(fileMenu).toBeVisible();
+  await expect.element(newItem).toHaveFocus();
 
-  await press.ArrowLeft();
-  expect(q.menu.maybe("File")).not.toBeInTheDocument();
-  expect(q.menuitem("File")).toHaveAttribute("aria-expanded", "false");
-  expect(q.menuitem("File")).toHaveFocus();
+  await userEvent.keyboard("{ArrowDown}");
+  await expect
+    .element(page.getByRole("menuitem", { name: "Open" }))
+    .toHaveFocus();
+  await userEvent.keyboard("{ArrowUp}");
+  await expect.element(newItem).toHaveFocus();
 
-  await press.ArrowDown();
-  expect(q.menuitem("Edit")).toHaveFocus();
-  expect(q.menuitem("Edit")).toHaveAttribute("aria-expanded", "false");
-  expect(q.menu.maybe("Edit")).not.toBeInTheDocument();
+  await userEvent.keyboard("{ArrowLeft}");
+  await expect.element(fileMenu).not.toBeInTheDocument();
+  await expect.element(fileItem).toHaveAttribute("aria-expanded", "false");
+  await expect.element(fileItem).toHaveFocus();
 
-  await press.ArrowUp();
-  expect(q.menuitem("File")).toHaveFocus();
-  expect(q.menuitem("File")).toHaveAttribute("aria-expanded", "false");
-  expect(q.menu.maybe("File")).not.toBeInTheDocument();
+  await userEvent.keyboard("{ArrowDown}");
+  await expect.element(editItem).toHaveFocus();
+  await expect.element(editItem).toHaveAttribute("aria-expanded", "false");
+  await expect
+    .element(page.getByRole("menu", { name: "Edit" }))
+    .not.toBeInTheDocument();
+
+  await userEvent.keyboard("{ArrowUp}");
+  await expect.element(fileItem).toHaveFocus();
+  await expect.element(fileItem).toHaveAttribute("aria-expanded", "false");
+  await expect.element(fileMenu).not.toBeInTheDocument();
 });
 
 // https://github.com/ariakit/ariakit/issues/7410
 test("submenus keep following their parent menu", async () => {
-  await press.Tab();
-  await press.ArrowRight();
-  expect(q.menuitem("New")).toHaveFocus();
+  const shareItem = page.getByRole("menuitem", { name: "Share" });
+  const shareMenu = page.getByRole("menu", { name: "Share" });
 
-  await press.ArrowDown();
-  await press.ArrowDown();
-  expect(q.menuitem("Share")).toHaveFocus();
+  await userEvent.tab();
+  await userEvent.keyboard("{ArrowRight}");
+  await expect
+    .element(page.getByRole("menuitem", { name: "New" }))
+    .toHaveFocus();
 
-  await press.ArrowRight();
-  expect(q.menu("Share")).toBeVisible();
-  expect(q.menuitem("Email")).toHaveFocus();
+  await userEvent.keyboard("{ArrowDown}");
+  await userEvent.keyboard("{ArrowDown}");
+  await expect.element(shareItem).toHaveFocus();
 
-  await press.ArrowLeft();
-  expect(q.menu.maybe("Share")).not.toBeInTheDocument();
-  expect(q.menu("File")).toBeVisible();
-  expect(q.menuitem("Share")).toHaveFocus();
+  await userEvent.keyboard("{ArrowRight}");
+  await expect.element(shareMenu).toBeVisible();
+  await expect
+    .element(page.getByRole("menuitem", { name: "Email" }))
+    .toHaveFocus();
 
-  await press.ArrowLeft();
-  expect(q.menu.maybe("File")).not.toBeInTheDocument();
-  expect(q.menuitem("File")).toHaveFocus();
+  await userEvent.keyboard("{ArrowLeft}");
+  await expect.element(shareMenu).not.toBeInTheDocument();
+  await expect.element(page.getByRole("menu", { name: "File" })).toBeVisible();
+  await expect.element(shareItem).toHaveFocus();
+
+  await userEvent.keyboard("{ArrowLeft}");
+  await expect
+    .element(page.getByRole("menu", { name: "File" }))
+    .not.toBeInTheDocument();
+  await expect
+    .element(page.getByRole("menuitem", { name: "File" }))
+    .toHaveFocus();
+});
+
+// The popover settles its position asynchronously, so poll the geometry instead
+// of sampling it once.
+function expectGap(
+  anchor: Locator,
+  popover: Locator,
+  getGap: (anchorBox: DOMRect, popoverBox: DOMRect) => number,
+) {
+  return expect
+    .poll(() => {
+      const anchorBox = anchor.element().getBoundingClientRect();
+      const popoverBox = popover.element().getBoundingClientRect();
+      return getGap(anchorBox, popoverBox);
+    })
+    .toBeGreaterThanOrEqual(0);
+}
+
+// https://github.com/ariakit/ariakit/issues/7410
+test("menus open beside their vertical menubar item", async () => {
+  const file = page.getByRole("menuitem", { name: "File" });
+  const menu = page.getByRole("menu", { name: "File" });
+
+  await userEvent.tab();
+  await expect.element(file).toHaveFocus();
+  // Enter already opens the menu, so this test isolates the placement from the
+  // opening key that the test above covers.
+  await userEvent.keyboard("{Enter}");
+  await expect.element(menu).toBeVisible();
+  await expect
+    .element(page.getByRole("menuitem", { name: "New" }))
+    .toHaveFocus();
+
+  await expectGap(file, menu, (anchor, popover) => {
+    return popover.x - (anchor.x + anchor.width - 1);
+  });
 });
 
 // https://github.com/ariakit/ariakit/issues/7410
 test("an explicit placement wins in a right-to-left menubar", async () => {
-  await press.Tab();
-  await press.Tab();
-  expect(q.menuitem("Insert")).toHaveFocus();
+  const insert = page.getByRole("menuitem", { name: "Insert" });
+  const menu = page.getByRole("menu", { name: "Insert" });
 
-  await press.ArrowLeft();
-  expect(q.menu("Insert")).toBeVisible();
-  expect(q.menuitem("Image")).toHaveFocus();
+  await userEvent.tab();
+  await userEvent.tab();
+  await expect.element(insert).toHaveFocus();
 
-  await press.ArrowRight();
-  expect(q.menu.maybe("Insert")).not.toBeInTheDocument();
-  expect(q.menuitem("Insert")).toHaveFocus();
+  await userEvent.keyboard("{ArrowLeft}");
+  await expect.element(menu).toBeVisible();
+  await expect
+    .element(page.getByRole("menuitem", { name: "Image" }))
+    .toHaveFocus();
 
-  await press.ArrowDown();
-  expect(q.menuitem("Format")).toHaveFocus();
-  expect(q.menu.maybe("Format")).not.toBeInTheDocument();
+  await expectGap(insert, menu, (anchor, popover) => {
+    return anchor.x - (popover.x + popover.width - 1);
+  });
+
+  await userEvent.keyboard("{ArrowRight}");
+  await expect.element(menu).not.toBeInTheDocument();
+  await expect.element(insert).toHaveFocus();
+
+  await userEvent.keyboard("{ArrowDown}");
+  await expect
+    .element(page.getByRole("menuitem", { name: "Format" }))
+    .toHaveFocus();
+  await expect
+    .element(page.getByRole("menu", { name: "Format" }))
+    .not.toBeInTheDocument();
 });

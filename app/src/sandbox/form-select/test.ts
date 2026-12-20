@@ -1,69 +1,75 @@
-import { click, press, q, type } from "@ariakit/test";
 import { expect, test, vi } from "vitest";
+import { page, userEvent } from "vitest/browser";
 
-const errors = () => q.text.all("Constraints not satisfied");
-const spyOnAlert = () => vi.spyOn(window, "alert").mockImplementation(() => {});
+const errors = page.getByRole("alert").filter({ hasText: /\S/ });
+function spyOnAlert() {
+  return vi.spyOn(window, "alert").mockImplementation(() => {});
+}
 
 test("click on label", async () => {
-  await click(q.text("Favorite fruit"));
-  expect(q.combobox()).toHaveFocus();
-  expect(q.combobox()).toHaveAttribute("data-focus-visible");
-  expect(q.listbox.maybe()).not.toBeInTheDocument();
+  await page.getByText("Favorite fruit").click();
+  await expect.element(page.getByRole("combobox")).toHaveFocus();
+  await expect
+    .element(page.getByRole("combobox"))
+    .toHaveAttribute("data-focus-visible");
+  await expect.element(page.getByRole("listbox")).not.toBeInTheDocument();
 });
 
 test("show error on tabbing through select button", async () => {
-  await press.ShiftTab();
-  await press.ShiftTab();
-  expect(q.combobox()).toHaveFocus();
-  expect(errors()).toHaveLength(0);
-  await press.Tab();
-  expect(errors()).toHaveLength(1);
+  page.getByRole("button", { name: "Submit" }).element().focus();
+  await userEvent.tab({ shift: true });
+  await expect.element(page.getByRole("combobox")).toHaveFocus();
+  await expect.element(errors).toHaveLength(0);
+  await userEvent.tab();
+  await expect.element(errors).toHaveLength(1);
 });
 
 test("show error only on blur both the select button and the popover", async () => {
-  await click(q.combobox());
-  expect(errors()).toHaveLength(0);
-  await press.Escape();
-  expect(errors()).toHaveLength(0);
-  await press.Space();
-  await press.ArrowDown();
-  await press.Enter();
-  expect(errors()).toHaveLength(0);
-  await press.Enter();
-  await click(q.option("Select an item"));
-  expect(errors()).toHaveLength(0);
-  await press.Tab();
-  expect(errors()).toHaveLength(1);
+  await page.getByRole("combobox").click();
+  await expect.element(errors).toHaveLength(0);
+  await userEvent.keyboard("{Escape}");
+  await expect.element(errors).toHaveLength(0);
+  await userEvent.keyboard("{Space}");
+  await userEvent.keyboard("{ArrowDown}");
+  await userEvent.keyboard("{Enter}");
+  await expect.element(errors).toHaveLength(0);
+  await userEvent.keyboard("{Enter}");
+  await page.getByRole("option", { name: "Select an item" }).click();
+  await expect.element(errors).toHaveLength(0);
+  await userEvent.tab();
+  await expect.element(errors).toHaveLength(1);
 });
 
 test("submit failed", async () => {
-  expect(errors()).toHaveLength(0);
-  await press.Tab();
-  await type("John");
-  await click(q.button("Submit"));
-  expect(errors()).toHaveLength(1);
-  expect(q.combobox()).toHaveFocus();
-  expect(q.listbox.maybe()).not.toBeInTheDocument();
+  await expect.element(errors).toHaveLength(0);
+  await userEvent.tab();
+  await userEvent.keyboard("John");
+  await page.getByRole("button", { name: "Submit" }).click();
+  await expect.element(errors).toHaveLength(1);
+  await expect.element(page.getByRole("combobox")).toHaveFocus();
+  await expect.element(page.getByRole("listbox")).not.toBeInTheDocument();
 });
 
 test("submit succeed", async () => {
   using alert = spyOnAlert();
-  await press.Tab();
-  await type("John");
-  await click(q.combobox());
-  await click(q.option("Banana"));
+  await userEvent.tab();
+  await userEvent.keyboard("John");
+  await page.getByRole("combobox").click();
+  await page.getByRole("option", { name: "Banana" }).click();
   expect(alert).not.toHaveBeenCalled();
-  await press.Enter();
-  expect(q.listbox()).toBeVisible();
+  await userEvent.keyboard("{Enter}");
+  await expect.element(page.getByRole("listbox")).toBeVisible();
   expect(alert).not.toHaveBeenCalled();
-  await press.Escape();
-  await press.Tab();
-  await press.Enter();
+  await userEvent.keyboard("{Escape}");
+  await userEvent.tab();
+  await userEvent.keyboard("{Enter}");
   expect(alert).toHaveBeenCalledWith(
     JSON.stringify({
       name: "John",
       fruit: "Banana",
     }),
   );
-  expect(q.combobox()).toHaveTextContent("Select an item");
+  await expect
+    .element(page.getByRole("combobox"))
+    .toHaveTextContent("Select an item");
 });

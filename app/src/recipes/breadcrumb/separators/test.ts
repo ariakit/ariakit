@@ -1,15 +1,19 @@
-import { q } from "@ariakit/test";
 import { expect, test } from "vitest";
+import { page } from "vitest/browser";
 
 test.each(["Slash", "Chevron", "Pipe", "Dot"])(
   "keeps the marks of the %s trail hidden",
-  (name) => {
-    const trail = q.within(q.navigation(name));
-    expect(trail.listitem.all()).toHaveLength(3);
-    expect(q.navigation(name)).toHaveTextContent(/Garden/);
+  async (name) => {
+    const trail = page.getByRole("navigation", { name });
+    await expect.element(trail.getByRole("listitem")).toHaveLength(3);
+    await expect
+      .element(page.getByRole("navigation", { name }))
+      .toMatchTextContent(/Garden/);
   },
 );
 
-test("shows a custom mark in the children", () => {
-  expect(q.navigation("Dot")).toHaveTextContent("·");
+test("shows a custom mark in the children", async () => {
+  await expect
+    .element(page.getByRole("navigation", { name: "Dot" }))
+    .toMatchTextContent("·");
 });

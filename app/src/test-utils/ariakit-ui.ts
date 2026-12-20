@@ -224,56 +224,10 @@ export async function hoverOver(
 }
 
 /** Waits until the engine matches `:hover` on an element. */
-export async function expectHovered(element: Locator) {
+async function expectHovered(element: Locator) {
   await expect
     .poll(() => element.evaluate((node) => node.matches(":hover")))
     .toBe(true);
-}
-
-/**
- * Reads the alpha of an element's computed text color: the ink of a layer, or
- * of the text and icons that inherit it. An opaque color reads as 1.
- */
-export function inkAlpha(element: Locator) {
-  return element.evaluate((node) => {
-    const color = getComputedStyle(node).color;
-    // The ak-* colors serialize to the modern syntax, with the alpha after a
-    // slash. A plain sRGB color serializes to the legacy form, where only
-    // rgba() carries an alpha, as its fourth component.
-    const modern = /\/\s*([\d.]+)\s*\)$/.exec(color)?.[1];
-    const legacy = /^rgba\((?:[^,]+,){3}\s*([\d.]+)\s*\)$/.exec(color)?.[1];
-    const alpha = modern ?? legacy;
-    return alpha ? Number(alpha) : 1;
-  });
-}
-
-/**
- * Measures how far the capitals of a text element sit above the center of its
- * parent box, such as a badge. No layout API reports where the capitals are, so
- * a probe as tall as them sits on the text baseline.
- */
-export function getCapsOffset(text: Locator) {
-  return text.evaluate((node) => {
-    const box = node.parentElement;
-    if (!box) {
-      throw new Error("Missing parent box");
-    }
-    const probe = node.ownerDocument.createElement("span");
-    probe.style.display = "inline-block";
-    probe.style.height = "1cap";
-    node.append(probe);
-    const caps = probe.getBoundingClientRect();
-    probe.remove();
-    const rect = box.getBoundingClientRect();
-    return rect.top + rect.height / 2 - (caps.top + caps.height / 2);
-  });
-}
-
-/** Measures the height of the badge around a badge label. */
-export function getBadgeHeight(label: Locator) {
-  return label
-    .locator("..")
-    .evaluate((badge) => badge.getBoundingClientRect().height);
 }
 
 /** Waits until an element has focus that the engine shows as keyboard focus. */
@@ -289,64 +243,6 @@ export async function expectMedia(page: Page, mediaQuery: string) {
   await expect
     .poll(() => page.evaluate((media) => matchMedia(media).matches, mediaQuery))
     .toBe(true);
-}
-
-interface MoveToGapParams {
-  page: Page;
-  first: Locator;
-  second: Locator;
-  /**
-   * The distance of the point from the first item, as a fraction of the gap,
-   * more than 0.
-   * @default 0.5
-   */
-  position?: number;
-}
-
-/**
- * Moves the pointer into the gap between two items of a group, in a column or
- * in a row, and returns that point. Engines can round a fractional point, so
- * the point moves to the next whole pixel away from the first item. It fails
- * when the items are less than 2px apart, so the pointer can't land on one of
- * them by accident.
- */
-export async function moveToGap({
-  page,
-  first,
-  second,
-  position = 0.5,
-}: MoveToGapParams) {
-  await second.scrollIntoViewIfNeeded();
-  const [a, b] = await Promise.all([first.boundingBox(), second.boundingBox()]);
-  if (!a || !b) {
-    throw new Error("An item has no box");
-  }
-  const columnGap = Math.max(b.y - a.y - a.height, a.y - b.y - b.height);
-  const rowGap = Math.max(b.x - a.x - a.width, a.x - b.x - b.width);
-  // The middle of the range that the two items share on the other axis.
-  const x = (Math.max(a.x, b.x) + Math.min(a.x + a.width, b.x + b.width)) / 2;
-  const y = (Math.max(a.y, b.y) + Math.min(a.y + a.height, b.y + b.height)) / 2;
-  const inColumn = columnGap > rowGap;
-  const gap = inColumn ? columnGap : rowGap;
-  expect(gap).toBeGreaterThanOrEqual(2);
-  const offset = gap * position;
-  const point = inColumn
-    ? {
-        x,
-        y:
-          a.y <= b.y
-            ? Math.ceil(a.y + a.height + offset)
-            : Math.floor(a.y - offset),
-      }
-    : {
-        x:
-          a.x <= b.x
-            ? Math.ceil(a.x + a.width + offset)
-            : Math.floor(a.x - offset),
-        y,
-      };
-  await page.mouse.move(point.x, point.y);
-  return point;
 }
 
 /**
@@ -382,59 +278,4 @@ export function countAnimations(overlay: Locator, withBackdrop = false) {
     if (!element) return Number.NaN;
     return count + element.getAnimations().length;
   }, withBackdrop);
-}
-
-/**
- * Skips the current test in a browser without scroll-driven animations, where
- * the row buttons of a carousel and a tab strip never show. The styles test the
- * same condition with `@supports`. Firefox enables these animations from
- * version 159, and the Firefox build of Playwright 1.63 is version 155.
- */
-export async function skipWithoutScrollAnimations(page: Page) {
-  const supported = await page.evaluate(() =>
-    CSS.supports("animation-timeline: scroll()"),
-  );
-  test.skip(!supported, "The row buttons need scroll-driven animations");
-}
-
-interface GetCoveredWidthParams {
-  /** The element that scrolls. */
-  viewport: Locator;
-  item: Locator;
-  /** The scroll buttons of the row, which can be hidden. */
-  buttons: Locator[];
-}
-
-/**
- * Measures how much of an item in a carousel row lies under a visible scroll
- * button or the fade beside it. A hidden button has no fade beside it, such as
- * at the end of the row that it scrolls toward. Firefox reports fractional
- * positions, so the measure ignores one pixel.
- */
-export async function getCoveredWidth({
-  viewport,
-  item,
-  buttons,
-}: GetCoveredWidthParams) {
-  const fade = await viewport.evaluate((node) =>
-    Number.parseFloat(
-      getComputedStyle(node).getPropertyValue("--carousel-fade-size"),
-    ),
-  );
-  const viewportBox = await viewport.boundingBox();
-  const itemBox = await item.boundingBox();
-  if (!viewportBox || !itemBox) return Number.NaN;
-  const center = viewportBox.x + viewportBox.width / 2;
-  let covered = 0;
-  for (const button of buttons) {
-    if (!(await button.isVisible())) continue;
-    const box = await button.boundingBox();
-    if (!box) continue;
-    if (box.x + box.width / 2 < center) {
-      covered += Math.max(0, box.x + box.width + fade - itemBox.x);
-    } else {
-      covered += Math.max(0, itemBox.x + itemBox.width - (box.x - fade));
-    }
-  }
-  return Math.max(0, covered - 1);
 }

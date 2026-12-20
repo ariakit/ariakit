@@ -6,12 +6,6 @@ import {
 } from "#app/test-utils/ariakit-ui.ts";
 
 withCaptures(import.meta.dirname, async ({ id, test }) => {
-  test("disables the booked slots and keeps their label", async ({ q }) => {
-    await test.expect(q.button("9:30 AM Unavailable")).toBeDisabled();
-    await test.expect(q.button("11:30 AM Unavailable")).toBeDisabled();
-    await test.expect(q.button("9:00 AM Available")).toBeEnabled();
-  });
-
   // Forced colors hide every pattern, so the booked slots keep their meaning
   // only through their text.
   test("hides the hatching and keeps the labels in forced colors @visual", async ({

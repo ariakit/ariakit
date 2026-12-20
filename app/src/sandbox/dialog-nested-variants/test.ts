@@ -1,311 +1,190 @@
-import { click, press, q } from "@ariakit/test";
-import { expect, test, vi } from "vitest";
+import { expect, test } from "vitest";
+import { page, userEvent } from "vitest/browser";
+import {
+  expectActive,
+  expectInactive,
+  expectScrollLocked,
+  expectScrollRestored,
+  openDialog,
+  variants,
+} from "./browser.test-helper.ts";
+import { setScrollbar } from "./scrollbar.test-helper.ts";
 
-function getBackdrop(name: string) {
-  const dialog = q.dialog.hidden(name);
-  const selector = `[data-backdrop="${dialog?.id}"]`;
-  return document.querySelector<HTMLElement>(selector);
-}
-
-function expectModalStyle(toHaveStyle: boolean) {
-  const { documentElement, body } = document;
-  const prop = toHaveStyle ? "itself" : "not";
-  expect(documentElement)[prop].toHaveStyle("scrollbar-gutter: stable");
-  expect(documentElement)[prop].toHaveStyle("overflow-x: hidden");
-  expect(documentElement)[prop].toHaveStyle("overflow-y: hidden");
-  // The scrollbar-gutter lock neither defines --scrollbar-width nor touches the
-  // body styles.
-  expect(
-    getComputedStyle(documentElement).getPropertyValue("--scrollbar-width"),
-  ).toBe("");
-  expect(body).not.toHaveStyle("overflow-y: hidden");
-  expect(body).not.toHaveStyle("padding-right: 1024px");
+function expectGutterLock(locked: boolean) {
+  const { documentElement: html, body } = document;
+  expect(html.style.scrollbarGutter).toBe(locked ? "stable" : "");
+  expect(html.style.overflowX).toBe(locked ? "hidden" : "");
+  expect(html.style.overflowY).toBe(locked ? "hidden" : "");
+  expect(html.style.getPropertyValue("--scrollbar-width")).toBe("");
+  expect(body.style.overflowY).toBe("");
+  expect(body.style.paddingRight).toBe("");
 }
 
 test("show dialog and hide with escape", async () => {
-  expect(q.dialog.maybe("Dialog")).not.toBeInTheDocument();
-  expectModalStyle(false);
-  await click(q.button("Open dialog"));
-  expect(q.dialog("Dialog")).toBeVisible();
-  expect(q.button("Close")).toHaveFocus();
-  expectModalStyle(true);
-  await press.Escape();
-  expect(q.dialog.maybe("Dialog")).not.toBeInTheDocument();
-  expect(q.button("Open dialog")).toHaveFocus();
-  expectModalStyle(false);
+  setScrollbar();
+  await expect
+    .element(page.getByRole("dialog", { name: "Dialog" }))
+    .not.toBeInTheDocument();
+  expectGutterLock(false);
+  const dialog = await openDialog("Open dialog", "Dialog");
+  await expect
+    .element(page.getByRole("button", { name: "Close" }))
+    .toHaveFocus();
+  expectGutterLock(true);
+  await userEvent.keyboard("{Escape}");
+  await expect.element(dialog).not.toBeInTheDocument();
+  await expect
+    .element(page.getByRole("button", { name: "Open dialog" }))
+    .toHaveFocus();
+  expectGutterLock(false);
 });
 
 test("fall back to body padding without scrollbar-gutter support", async () => {
-  const { documentElement, body } = document;
-  // happy-dom's window.CSS getter returns a fresh object on every access, so
-  // the getter itself must be mocked rather than a single instance's method.
-  const unsupportedCSS: Pick<typeof CSS, "supports"> = {
-    supports: () => false,
-  };
-  using _supports = vi
-    .spyOn(window, "CSS", "get")
-    .mockReturnValue(unsupportedCSS as typeof CSS);
-  await click(q.button("Open dialog"));
-  expect(q.dialog("Dialog")).toBeVisible();
-  expect(
-    getComputedStyle(documentElement).getPropertyValue("--scrollbar-width"),
-  ).toBe("1024px");
-  expect(documentElement).not.toHaveStyle("scrollbar-gutter: stable");
-  // The html overflow is visible here, so the fallback must leave the html
-  // element's overflow alone and lock the body only.
-  expect(documentElement).not.toHaveStyle("overflow-y: hidden");
-  expect(body).toHaveStyle("overflow-y: hidden");
-  expect(body).toHaveStyle("padding-right: 1024px");
-  await press.Escape();
-  expect(q.dialog.maybe("Dialog")).not.toBeInTheDocument();
-  expect(
-    getComputedStyle(documentElement).getPropertyValue("--scrollbar-width"),
-  ).toBe("");
-  expect(body).not.toHaveStyle("overflow-y: hidden");
-  expect(body).not.toHaveStyle("padding-right: 1024px");
+  setScrollbar({ gutter: false });
+  const { documentElement: html, body } = document;
+  const dialog = await openDialog("Open dialog", "Dialog");
+  expect(html.style.getPropertyValue("--scrollbar-width")).toBe("16px");
+  expect(html.style.scrollbarGutter).toBe("");
+  // The page scrolls through the body, so only the body needs a lock.
+  expect(html.style.overflowY).toBe("");
+  await expect
+    .element(body)
+    .toHaveStyle({ overflowY: "hidden", paddingRight: "16px" });
+  await userEvent.keyboard("{Escape}");
+  await expect.element(dialog).not.toBeInTheDocument();
+  expect(html.style.getPropertyValue("--scrollbar-width")).toBe("");
+  expect(body.style.overflowY).toBe("");
+  expect(body.style.paddingRight).toBe("");
 });
 
-test.each(["nested", "sibling"])(
-  "show %s dialog and hide with escape",
-  async (name) => {
-    await click(q.button("Open dialog"));
-    await click(q.button(name));
-    expect(q.dialog.hidden("Dialog")).toBeVisible();
-    expect(q.dialog.maybe("Dialog")).not.toBeInTheDocument();
-    expect(q.button("Close")).toHaveFocus();
-    expect(q.dialog(name)).toBeVisible();
-    expectModalStyle(true);
-    await click(q.button(`${name} ${name}`));
-    expect(q.dialog.hidden("Dialog")).toBeVisible();
-    expect(q.dialog.hidden(name)).toBeVisible();
-    expect(q.button("Close")).toHaveFocus();
-    expect(q.dialog.maybe("Dialog")).not.toBeInTheDocument();
-    expect(q.dialog.maybe(name)).not.toBeInTheDocument();
-    expect(q.dialog(`${name} ${name}`)).toBeVisible();
-    expectModalStyle(true);
-    await press.Escape();
-    expect(q.dialog.maybe.hidden(`${name} ${name}`)).not.toBeVisible();
-    expect(q.dialog.hidden("Dialog")).toBeVisible();
-    expect(q.button(`${name} ${name}`)).toHaveFocus();
-    expect(q.dialog.maybe("Dialog")).not.toBeInTheDocument();
-    expect(q.dialog(name)).toBeVisible();
-    expectModalStyle(true);
-    await press.Escape();
-    expect(q.dialog.maybe.hidden(name)).not.toBeVisible();
-    expect(q.button(name)).toHaveFocus();
-    expect(q.dialog("Dialog")).toBeVisible();
-    expectModalStyle(true);
-    await press.Escape();
-    expect(q.dialog.maybe("Dialog")).not.toBeInTheDocument();
-    expect(q.button("Open dialog")).toHaveFocus();
-    expectModalStyle(false);
-  },
-  10000,
-);
+async function expectCloseFocus(name: string) {
+  const dialog = page.getByRole("dialog", { name });
+  await expect
+    .element(dialog.getByRole("button", { name: "Close" }))
+    .toHaveFocus();
+}
 
-test.each(["nested", "sibling"])(
-  "show %s unmount dialog and hide with escape",
-  async (name) => {
-    await click(q.button("Open dialog"));
-    await click(q.button(`${name} unmount`));
-    expect(q.dialog.hidden("Dialog")).toBeVisible();
-    expect(q.button("Close")).toHaveFocus();
-    expect(q.dialog.maybe("Dialog")).not.toBeInTheDocument();
-    expect(q.dialog(`${name} unmount`)).toBeVisible();
-    expectModalStyle(true);
-    await click(q.button(`${name} unmount ${name}`));
-    expect(q.dialog.hidden("Dialog")).toBeVisible();
-    expect(q.dialog.hidden(`${name} unmount`)).toBeVisible();
-    expect(q.button("Close")).toHaveFocus();
-    expect(q.dialog.maybe("Dialog")).not.toBeInTheDocument();
-    expect(q.dialog.maybe(`${name} unmount`)).not.toBeInTheDocument();
-    expect(q.dialog(`${name} unmount ${name}`)).toBeVisible();
-    expectModalStyle(true);
-    await press.Escape();
-    expect(
-      q.dialog.maybe.hidden(`${name} unmount ${name}`),
-    ).not.toBeInTheDocument();
-    expect(q.button(`${name} unmount ${name}`)).toHaveFocus();
-    expect(q.dialog.hidden("Dialog")).toBeVisible();
-    expect(q.dialog.maybe("Dialog")).not.toBeInTheDocument();
-    expect(q.dialog(`${name} unmount`)).toBeVisible();
-    expectModalStyle(true);
-    await press.Escape();
-    expect(q.dialog.maybe.hidden(`${name} unmount`)).not.toBeInTheDocument();
-    expect(q.button(`${name} unmount`)).toHaveFocus();
-    expect(q.dialog("Dialog")).toBeVisible();
-    expectModalStyle(true);
-    await press.Escape();
-    expect(q.dialog.maybe.hidden("Dialog")).not.toBeInTheDocument();
-    expect(q.button("Open dialog")).toHaveFocus();
-    expectModalStyle(false);
-  },
-  10000,
-);
+async function checkReverseTab(name: string) {
+  // A modal lets Tab reach browser chrome. Shift+Tab can focus the browser
+  // before it re-enters the dialog, but never a control behind the modal.
+  const dialog = page.getByRole("dialog", { name }).element();
+  await userEvent.tab({ shift: true });
+  const active = document.activeElement;
+  expect(active === document.body || dialog.contains(active)).toBe(true);
+  await userEvent.tab();
+  // The tester iframe can be a separate stop when focus re-enters the page.
+  if (document.activeElement === document.body) await userEvent.tab();
+  await expectCloseFocus(name);
+}
 
-test.each(["nested", "sibling"])(
-  "show %s no portal dialog and hide with escape",
-  async (name) => {
-    const maybeNoRole = name === "nested" ? q.none.hidden : q.dialog.hidden;
-    await click(q.button("Open dialog"));
-    await click(q.button(`${name} no portal`));
-    expect(maybeNoRole("Dialog")).toBeVisible();
-    expect(q.button("Close")).toHaveFocus();
-    await press.ShiftTab();
-    await press.ShiftTab();
-    expect(q.button("Close")).toHaveFocus();
-    expect(maybeNoRole("Dialog")).toBeVisible();
-    expect(q.dialog(`${name} no portal`)).toBeVisible();
-    expectModalStyle(true);
-    await click(q.button(`${name} no portal ${name}`));
-    expect(maybeNoRole("Dialog")).toBeVisible();
-    expect(maybeNoRole(`${name} no portal`)).toBeVisible();
-    expect(q.button("Close")).toHaveFocus();
-    await press.ShiftTab();
-    await press.ShiftTab();
-    expect(q.button("Close")).toHaveFocus();
-    expect(maybeNoRole("Dialog")).toBeVisible();
-    expect(maybeNoRole(`${name} no portal`)).toBeVisible();
-    expect(q.dialog(`${name} no portal ${name}`)).toBeVisible();
-    expectModalStyle(true);
-    await press.Escape();
-    expect(
-      q.dialog.maybe.hidden(`${name} no portal ${name}`),
-    ).not.toBeVisible();
-    expect(q.button(`${name} no portal ${name}`)).toHaveFocus();
-    expect(getBackdrop(`${name} no portal ${name}`)).not.toBeVisible();
-    expect(maybeNoRole("Dialog")).toBeVisible();
-    expect(q.dialog(`${name} no portal`)).toBeVisible();
-    expectModalStyle(true);
-    await press.Escape();
-    expect(q.dialog.maybe.hidden(`${name} no portal`)).not.toBeVisible();
-    expect(q.button(`${name} no portal`)).toHaveFocus();
-    expect(getBackdrop(`${name} no portal`)).not.toBeVisible();
-    expect(q.dialog("Dialog")).toBeVisible();
-    expectModalStyle(true);
-    await press.Escape();
-    expect(q.dialog.maybe("Dialog")).not.toBeInTheDocument();
-    expect(q.button("Open dialog")).toHaveFocus();
-    expectModalStyle(false);
-  },
-  10000,
-);
+for (const name of ["nested", "sibling"]) {
+  for (const type of [...variants, " no backdrop"]) {
+    test(`hide ${name}${type} dialog by pressing Escape`, async () => {
+      setScrollbar();
+      const middle = `${name}${type}`;
+      const last = `${middle} ${name}`;
+      const first = await openDialog("Open dialog", "Dialog");
+      const second = await openDialog(middle);
+      await expectInactive(first);
+      await expectCloseFocus(middle);
+      expectGutterLock(true);
+      if (type.startsWith(" no portal")) {
+        if (name === "nested") {
+          await expect.element(first).toHaveAttribute("role", "none");
+        }
+        await checkReverseTab(middle);
+      }
 
-test.each(["nested", "sibling"])(
-  "show %s no portal portal dialog and hide with escape",
-  async (name) => {
-    const noRole = name === "nested" ? q.none.hidden : q.dialog.hidden;
-    const maybeNoRole =
-      name === "nested" ? q.none.maybe.hidden : q.dialog.maybe.hidden;
-    await click(q.button("Open dialog"));
-    await click(q.button(`${name} no portal portal`));
-    expect(q.button("Close")).toHaveFocus();
-    await press.ShiftTab();
-    await press.ShiftTab();
-    expect(q.button("Close")).toHaveFocus();
-    expect(noRole("Dialog")).toBeVisible();
-    expect(q.dialog(`${name} no portal portal`)).toBeVisible();
-    expectModalStyle(true);
-    await click(q.button(`${name} no portal portal ${name}`));
-    expect(noRole("Dialog")).toBeVisible();
-    expect(q.dialog.hidden(`${name} no portal portal`)).toBeVisible();
-    expect(q.button("Close")).toHaveFocus();
-    expect(q.dialog(`${name} no portal portal ${name}`)).toBeVisible();
-    expectModalStyle(true);
-    await press.Escape();
-    expect(
-      q.dialog.maybe.hidden(`${name} no portal portal ${name}`),
-    ).not.toBeVisible();
-    expect(q.button(`${name} no portal portal ${name}`)).toHaveFocus();
-    expect(noRole("Dialog")).toBeVisible();
-    expect(q.dialog(`${name} no portal portal`)).toBeVisible();
-    expectModalStyle(true);
-    await press.Escape();
-    expect(q.dialog.maybe.hidden(`${name} no portal portal`)).not.toBeVisible();
-    expect(q.button(`${name} no portal portal`)).toHaveFocus();
-    expect(q.dialog("Dialog")).toBeVisible();
-    expectModalStyle(true);
-    await press.Escape();
-    expect(maybeNoRole("Dialog")).not.toBeInTheDocument();
-    expect(q.button("Open dialog")).toHaveFocus();
-    expectModalStyle(false);
-  },
-  10000,
-);
+      const third = await openDialog(last);
+      await expectInactive(first);
+      await expectInactive(second);
+      await expectActive(third);
+      await expectCloseFocus(last);
+      expectGutterLock(true);
+      if (type === " no portal") {
+        if (name === "nested") {
+          await expect.element(second).toHaveAttribute("role", "none");
+        }
+        await checkReverseTab(last);
+      }
+      await expectScrollLocked();
 
-test.each(["nested", "sibling"])(
-  "show %s no backdrop dialog and hide by clicking outside",
-  async (name) => {
-    await click(q.button("Open dialog"));
-    await click(q.button(`${name} no backdrop`));
-    expect(q.dialog.hidden("Dialog")).toBeVisible();
-    expect(q.button("Close")).toHaveFocus();
-    expect(q.dialog.maybe("Dialog")).not.toBeInTheDocument();
-    expect(q.dialog(`${name} no backdrop`)).toBeVisible();
-    expectModalStyle(true);
-    await click(q.button(`${name} no backdrop ${name}`));
-    expect(q.dialog.hidden("Dialog")).toBeVisible();
-    expect(q.dialog.hidden(`${name} no backdrop`)).toBeVisible();
-    expect(q.button("Close")).toHaveFocus();
-    expect(q.dialog.maybe("Dialog")).not.toBeInTheDocument();
-    expect(q.dialog.maybe(`${name} no backdrop`)).not.toBeInTheDocument();
-    expect(q.dialog(`${name} no backdrop ${name}`)).toBeVisible();
-    expectModalStyle(true);
-    await click(document.body);
-    expect(q.dialog.maybe.hidden("Dialog")).not.toBeInTheDocument();
-    expect(q.button("Open dialog")).not.toHaveFocus();
-    expect(
-      q.dialog.maybe(`${name} no backdrop ${name}`),
-    ).not.toBeInTheDocument();
-    expect(q.dialog.maybe(`${name} no backdrop`)).not.toBeInTheDocument();
-    expectModalStyle(false);
-  },
-);
+      await userEvent.keyboard("{Escape}");
+      await expect.element(third).not.toBeVisible();
+      if (type === " unmount") {
+        await expect.element(third).not.toBeInTheDocument();
+      }
+      if (type === " no portal") {
+        await expect
+          .element(page.getByCss(`[data-backdrop="${third.id}"]`))
+          .not.toBeVisible();
+      }
+      await expectInactive(first);
+      await expectActive(second);
+      await expect
+        .element(page.getByRole("button", { name: last }))
+        .toHaveFocus();
+      expectGutterLock(true);
+      await expectScrollLocked();
 
-test.each(["nested", "sibling"])(
-  "show %s dismiss dialog and hide with escape",
-  async (name) => {
-    await click(q.button("Open dialog"));
-    await click(q.button(`${name} dismiss`));
-    await expect.poll(q.button.lazy("Close")).toHaveFocus();
-    expect(q.dialog(`${name} dismiss`)).toBeVisible();
-    expect(q.dialog.maybe("Dialog")).not.toBeInTheDocument();
-    expectModalStyle(true);
-    await click(q.button(`${name} dismiss ${name}`));
+      await userEvent.keyboard("{Escape}");
+      await expect.element(second).not.toBeVisible();
+      if (type === " unmount") {
+        await expect.element(second).not.toBeInTheDocument();
+      }
+      if (type === " no portal") {
+        await expect
+          .element(page.getByCss(`[data-backdrop="${second.id}"]`))
+          .not.toBeVisible();
+      }
+      await expectActive(first);
+      await expect
+        .element(page.getByRole("button", { name: middle }))
+        .toHaveFocus();
+      expectGutterLock(true);
+      await expectScrollLocked();
+
+      await userEvent.keyboard("{Escape}");
+      await expect.element(first).not.toBeInTheDocument();
+      await expect
+        .element(page.getByRole("button", { name: "Open dialog" }))
+        .toHaveFocus();
+      expectGutterLock(false);
+      await expectScrollRestored();
+    });
+  }
+}
+
+for (const label of [
+  "nested dismiss",
+  "sibling dismiss",
+  "sibling dismiss unmount",
+]) {
+  test(`show ${label} dialog and hide with escape`, async () => {
+    setScrollbar();
+    const last = `${label} ${label.startsWith("nested") ? "nested" : "sibling"}`;
+    const first = await openDialog("Open dialog", "Dialog");
+    const second = await openDialog(label);
+    await expect.element(first).not.toBeVisible();
+    await expectCloseFocus(label);
+    expectGutterLock(true);
+
+    const third = await openDialog(last);
+    await expect.element(second).not.toBeVisible();
+    if (label.endsWith("unmount")) {
+      await expect.element(first).not.toBeInTheDocument();
+      await expect.element(second).not.toBeInTheDocument();
+    }
+    await expectCloseFocus(last);
+    expectGutterLock(true);
+    await userEvent.keyboard("{Escape}");
+    await expect.element(third).not.toBeVisible();
+    if (label.endsWith("unmount")) {
+      await expect.element(third).not.toBeInTheDocument();
+    }
     await expect
-      .poll(q.dialog.hidden.lazy(`${name} dismiss`))
-      .not.toBeVisible();
-    await expect.poll(q.button.lazy("Close")).toHaveFocus();
-    expect(q.dialog(`${name} dismiss ${name}`)).toBeVisible();
-    expectModalStyle(true);
-    await press.Escape();
-    expect(q.button("Open dialog")).toHaveFocus();
-    expect(q.dialog.maybe(`${name} dismiss ${name}`)).not.toBeInTheDocument();
-    expectModalStyle(false);
-  },
-);
-
-test.each(["sibling"])(
-  "show %s dismiss unmount dialog and hide with escape",
-  async (name) => {
-    await click(q.button("Open dialog"));
-    await click(q.button(`${name} dismiss unmount`));
-    expect(q.dialog.maybe.hidden("Dialog")).not.toBeInTheDocument();
-    expect(q.button("Close")).toHaveFocus();
-    expect(q.dialog(`${name} dismiss unmount`)).toBeVisible();
-    expectModalStyle(true);
-    await click(q.button(`${name} dismiss unmount ${name}`));
-    expect(
-      q.dialog.maybe.hidden(`${name} dismiss unmount`),
-    ).not.toBeInTheDocument();
-    expect(q.button("Close")).toHaveFocus();
-    expect(q.dialog(`${name} dismiss unmount ${name}`)).toBeVisible();
-    expectModalStyle(true);
-    await press.Escape();
-    expect(
-      q.dialog.maybe.hidden(`${name} dismiss unmount ${name}`),
-    ).not.toBeInTheDocument();
-    expect(q.button("Open dialog")).toHaveFocus();
-    expectModalStyle(false);
-  },
-);
+      .element(page.getByRole("button", { name: "Open dialog" }))
+      .toHaveFocus();
+    expectGutterLock(false);
+  });
+}

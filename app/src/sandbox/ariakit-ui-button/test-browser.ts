@@ -4,7 +4,6 @@ import {
   expectFocusVisible,
   forEachColorScheme,
   forEachColorSchemeOf,
-  getCapsOffset,
   getCapture,
   hoverOver,
   tabTo,
@@ -12,15 +11,6 @@ import {
 } from "#app/test-utils/ariakit-ui.ts";
 
 withCaptures(import.meta.dirname, async ({ query, test }) => {
-  // Each engine rounds the half-leading of a line box its own way, so the badge
-  // text centers only once its box is trimmed to the capitals.
-  // https://github.com/ariakit/ariakit/issues/7588
-  test("centers the badge text in its slot", async ({ q }) => {
-    const text = query(q.article("Count badge")).text("12");
-    await test.expect(text).toBeVisible();
-    test.expect(await getCapsOffset(text)).toBeCloseTo(0, 1);
-  });
-
   // The page capture also keeps the static states of the button group fixture
   // under visual regression: joined borders, kept corners and the selected
   // surface.

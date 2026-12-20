@@ -217,8 +217,7 @@ export default function Example() {
         </button>
       </div>
 
-      {/* happy-dom proxies forms for named access. Their descendants must still
-          resolve to the public form through ancestor APIs. */}
+      {/* Descendants of a persistent form stay in the dialog context. */}
       <form ref={persistentFormRef}>
         <input
           aria-label="Persistent form field"

@@ -1,24 +1,32 @@
-import { q } from "@ariakit/test";
 import { expect, test } from "vitest";
+import { page } from "vitest/browser";
 
 test("registers uncontrolled items", async () => {
   await expect
-    .poll(() => q.status("Uncontrolled items"))
+    .element(page.getByRole("status", { name: "Uncontrolled items" }))
     .toHaveTextContent("3");
 });
 
 test("reports controlled store items", async () => {
-  await expect.poll(() => q.status("Controlled items")).toHaveTextContent("3");
+  await expect
+    .element(page.getByRole("status", { name: "Controlled items" }))
+    .toHaveTextContent("3");
 });
 
 test("reports controlled provider items", async () => {
-  await expect.poll(() => q.status("Provider items")).toHaveTextContent("3");
+  await expect
+    .element(page.getByRole("status", { name: "Provider items" }))
+    .toHaveTextContent("3");
 });
 
 test("customizes a registered item with getItem", async () => {
-  await expect.poll(() => q.status("Custom items")).toHaveTextContent("1");
+  await expect
+    .element(page.getByRole("status", { name: "Custom items" }))
+    .toHaveTextContent("1");
 });
 
 test("excludes an item when registration is disabled", async () => {
-  await expect.poll(() => q.status("Registered items")).toHaveTextContent("2");
+  await expect
+    .element(page.getByRole("status", { name: "Registered items" }))
+    .toHaveTextContent("2");
 });

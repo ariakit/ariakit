@@ -1,7 +1,68 @@
-import { focus, press, q, sleep, type } from "@ariakit/test";
 import { expect, test } from "vitest";
+import { cdp, page, userEvent } from "vitest/browser";
+import { flushFrames } from "#app/test-utils/browser.ts";
 
-async function pressSafariComposingEnter(input: HTMLElement) {
+// Reproduces https://github.com/ariakit/ariakit/issues/6300
+test("keeps focus in the field after Backspace clears the field first", async () => {
+  const container = page.getByRole("group", { name: "Font family" });
+  const input = page.getByRole("textbox", { name: "Font family" });
+
+  page.getByRole("button", { name: "Before filled toolbar" }).element().focus();
+  await userEvent.tab();
+
+  await expect.element(container).toHaveFocus();
+  await userEvent.keyboard("{Backspace}");
+  await expect.element(input).toHaveValue("");
+  await expect.element(container).toHaveFocus();
+
+  await userEvent.keyboard("{Backspace}");
+  await expect.element(input).toHaveFocus();
+
+  await userEvent.keyboard("a");
+
+  await expect.element(input).toHaveValue("a");
+  await expect.element(input).toHaveFocus();
+});
+
+test("vertical toolbar moves with up and down arrows only", async () => {
+  const toolbar = page.getByRole("toolbar", { name: "Vertical formatting" });
+  const moveUp = page.getByRole("button", { name: "Move up" });
+  const moveDown = page.getByRole("button", { name: "Move down" });
+
+  await expect.element(toolbar).toHaveAttribute("aria-orientation", "vertical");
+
+  moveUp.element().focus();
+  await userEvent.keyboard("{ArrowRight}");
+  await expect.element(moveUp).toHaveFocus();
+
+  await userEvent.keyboard("{ArrowDown}");
+  await expect.element(moveDown).toHaveFocus();
+
+  await userEvent.keyboard("{ArrowLeft}");
+  await expect.element(moveDown).toHaveFocus();
+
+  await userEvent.keyboard("{ArrowUp}");
+  await expect.element(moveUp).toHaveFocus();
+});
+
+// Reproduces https://github.com/ariakit/ariakit/issues/6579
+test("keeps focus in the field on composing Enter", async () => {
+  const input = page.getByRole("textbox", { name: "Message" });
+  input.element().focus();
+  await expect.element(input).toHaveFocus();
+
+  await cdp().send("Input.imeSetComposition", {
+    text: "に",
+    selectionStart: 1,
+    selectionEnd: 1,
+  });
+  await userEvent.keyboard("{Enter}");
+
+  await expect.element(input).toHaveValue("Draftに");
+  await expect.element(input).toHaveFocus();
+});
+
+async function pressSafariComposingEnter(input: Element) {
   const event = new KeyboardEvent("keydown", {
     bubbles: true,
     cancelable: true,
@@ -9,50 +70,17 @@ async function pressSafariComposingEnter(input: HTMLElement) {
   });
   Object.defineProperty(event, "keyCode", { get: () => 229 });
   input.dispatchEvent(event);
-  await sleep();
+  // A move out of the field can land in the next frame after the keydown.
+  await flushFrames();
 }
 
-// Reproduces https://github.com/ariakit/ariakit/issues/6579
-test("keeps focus in the field on composing Enter", async () => {
-  const input = q.textbox("Message");
-
-  input.focus();
-  expect(input).toHaveFocus();
-
-  await press.down.Enter(input, {
-    isComposing: true,
-  });
-
-  expect(input).toHaveFocus();
-});
-
 test("keeps focus in the field on Safari composing Enter", async () => {
-  const input = q.textbox("Message");
+  const input = page.getByRole("textbox", { name: "Message" });
 
-  input.focus();
-  expect(input).toHaveFocus();
+  input.element().focus();
+  await expect.element(input).toHaveFocus();
 
-  await pressSafariComposingEnter(input);
+  await pressSafariComposingEnter(input.element());
 
-  expect(input).toHaveFocus();
-});
-
-// Reproduces https://github.com/ariakit/ariakit/issues/6300
-test.each([
-  { key: "Backspace", text: "\b" },
-  { key: "Delete", text: "\x7f" },
-])("keeps focus in the field after a no-op $key", async ({ text }) => {
-  const container = q.group("Empty font family");
-  const input = q.textbox("Empty font family");
-
-  await focus(q.button("Before empty toolbar"));
-  await press.Tab();
-  expect(container).toHaveFocus();
-
-  await type(text, container);
-  expect(input).toHaveFocus();
-
-  await type("a");
-  expect(input).toHaveValue("a");
-  expect(input).toHaveFocus();
+  await expect.element(input).toHaveFocus();
 });

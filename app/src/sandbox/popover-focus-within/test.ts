@@ -1,18 +1,24 @@
-import { press, q } from "@ariakit/test";
 import { expect, test } from "vitest";
+import { page, userEvent } from "vitest/browser";
 
 test("tracks focus within the popover trigger group", async () => {
-  expect(q.group()).not.toHaveClass("focus-within");
-  await press.Tab();
-  expect(q.group()).toHaveClass("focus-within");
-  await press.Tab();
-  expect(q.group()).not.toHaveClass("focus-within");
-  await press.ShiftTab();
-  expect(q.group()).toHaveClass("focus-within");
+  const group = page.getByRole("group");
 
-  await press.Enter();
-  expect(q.button("Accept")).toHaveFocus();
-  await press.Tab();
-  expect(q.button("External button")).toHaveFocus();
-  expect(q.group()).not.toHaveClass("focus-within");
+  await expect.element(group).not.toHaveClass("focus-within");
+  await userEvent.tab();
+  await expect.element(group).toHaveClass("focus-within");
+  await userEvent.tab();
+  await expect.element(group).not.toHaveClass("focus-within");
+  await userEvent.tab({ shift: true });
+  await expect.element(group).toHaveClass("focus-within");
+
+  await userEvent.keyboard("{Enter}");
+  await expect
+    .element(page.getByRole("button", { name: "Accept" }))
+    .toHaveFocus();
+  await userEvent.tab();
+  await expect
+    .element(page.getByRole("button", { name: "External button" }))
+    .toHaveFocus();
+  await expect.element(group).not.toHaveClass("focus-within");
 });

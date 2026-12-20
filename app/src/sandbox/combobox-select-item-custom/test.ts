@@ -1,36 +1,39 @@
-import { click, hover, press, q, type } from "@ariakit/test";
 import { expect, test } from "vitest";
+import { page, userEvent } from "vitest/browser";
+import { expectActiveDescendant } from "#app/test-utils/browser.ts";
 
-test("default value", () => {
-  expect(q.combobox("Account")).toHaveTextContent(/John Doe/);
+const select = page.getByRole("combobox", { name: "Account" });
+
+test("default value", async () => {
+  await expect.element(select).toMatchTextContent(/John Doe/);
 });
 
 test("set value on move", async () => {
-  await click(q.combobox("Account"));
-  expect(q.option(/John Doe/)).toHaveFocus();
-  await press.ArrowUp();
-  expect(q.option(/Jane Doe/)).toHaveFocus();
-  expect(q.combobox("Account")).toHaveTextContent(/Jane Doe/);
-  await press.Enter();
-  expect(q.combobox("Account")).toHaveTextContent(/Jane Doe/);
-  await press.Enter();
-  await hover(q.option(/Harry Poe/));
-  expect(q.combobox("Account")).toHaveTextContent(/Jane Doe/);
-  await press.End();
-  expect(q.option(/Sonia Poe/)).toHaveFocus();
-  expect(q.combobox("Account")).toHaveTextContent(/Sonia Poe/);
-  await press.Escape();
-  expect(q.listbox.maybe()).not.toBeInTheDocument();
-  expect(q.combobox("Account")).toHaveTextContent(/Jane Doe/);
+  await select.click();
+  await expectActiveDescendant(page.getByRole("option", { name: /John Doe/ }));
+  await userEvent.keyboard("{ArrowUp}");
+  await expectActiveDescendant(page.getByRole("option", { name: /Jane Doe/ }));
+  await expect.element(select).toMatchTextContent(/Jane Doe/);
+  await userEvent.keyboard("{Enter}");
+  await expect.element(select).toMatchTextContent(/Jane Doe/);
+  await userEvent.keyboard("{Enter}");
+  await page.getByRole("option", { name: /Harry Poe/ }).hover();
+  await expect.element(select).toMatchTextContent(/Jane Doe/);
+  await userEvent.keyboard("{End}");
+  await expectActiveDescendant(page.getByRole("option", { name: /Sonia Poe/ }));
+  await expect.element(select).toMatchTextContent(/Sonia Poe/);
+  await userEvent.keyboard("{Escape}");
+  await expect.element(page.getByRole("listbox")).not.toBeInTheDocument();
+  await expect.element(select).toMatchTextContent(/Jane Doe/);
 });
 
 test("typeahead", async () => {
-  expect(q.combobox("Account")).toHaveTextContent(/John Doe/);
-  await press.Tab();
-  await type("jjj");
-  expect(q.combobox("Account")).toHaveTextContent(/Jane Doe/);
-  await press.Enter();
-  expect(q.option(/Jane Doe/)).toHaveFocus();
-  await type("harry");
-  expect(q.combobox("Account")).toHaveTextContent(/Harry Poe/);
+  await expect.element(select).toMatchTextContent(/John Doe/);
+  await userEvent.tab();
+  await userEvent.keyboard("jjj");
+  await expect.element(select).toMatchTextContent(/Jane Doe/);
+  await userEvent.keyboard("{Enter}");
+  await expectActiveDescendant(page.getByRole("option", { name: /Jane Doe/ }));
+  await userEvent.keyboard("harry");
+  await expect.element(select).toMatchTextContent(/Harry Poe/);
 });

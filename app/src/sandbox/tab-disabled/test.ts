@@ -1,21 +1,39 @@
-import { press, q } from "@ariakit/test";
 import { expect, test } from "vitest";
+import { page, userEvent } from "vitest/browser";
 
 test("navigate through tabs with keyboard", async () => {
-  await press.Tab();
-  expect(q.tab("Vegetables")).toHaveFocus();
-  expect(q.tab("Vegetables")).toHaveAttribute("aria-selected", "true");
-  expect(q.tabpanel("Vegetables")).toBeVisible();
+  await userEvent.tab();
+  await expect
+    .element(page.getByRole("tab", { name: "Vegetables" }))
+    .toHaveFocus();
+  await expect
+    .element(page.getByRole("tab", { name: "Vegetables" }))
+    .toHaveAttribute("aria-selected", "true");
+  await expect
+    .element(page.getByRole("tabpanel", { name: "Vegetables" }))
+    .toBeVisible();
 
-  await press.ArrowRight();
-  expect(q.tab("Meat")).toHaveFocus();
-  expect(q.tab("Meat")).toHaveAttribute("aria-selected", "false");
-  expect(q.tabpanel.maybe.hidden("Meat")).not.toBeVisible();
-  expect(q.tab("Vegetables")).toHaveAttribute("aria-selected", "true");
-  expect(q.tabpanel("Vegetables")).toBeVisible();
+  await userEvent.keyboard("{ArrowRight}");
+  await expect.element(page.getByRole("tab", { name: "Meat" })).toHaveFocus();
+  await expect
+    .element(page.getByRole("tab", { name: "Meat" }))
+    .toHaveAttribute("aria-selected", "false");
+  await expect
+    .element(page.getByRole("tabpanel", { name: "Meat", includeHidden: true }))
+    .not.toBeVisible();
+  await expect
+    .element(page.getByRole("tab", { name: "Vegetables" }))
+    .toHaveAttribute("aria-selected", "true");
+  await expect
+    .element(page.getByRole("tabpanel", { name: "Vegetables" }))
+    .toBeVisible();
 
-  await press.ArrowRight();
-  expect(q.tab("Fruits")).toHaveFocus();
-  expect(q.tab("Fruits")).toHaveAttribute("aria-selected", "true");
-  expect(q.tabpanel("Fruits")).toBeVisible();
+  await userEvent.keyboard("{ArrowRight}");
+  await expect.element(page.getByRole("tab", { name: "Fruits" })).toHaveFocus();
+  await expect
+    .element(page.getByRole("tab", { name: "Fruits" }))
+    .toHaveAttribute("aria-selected", "true");
+  await expect
+    .element(page.getByRole("tabpanel", { name: "Fruits" }))
+    .toBeVisible();
 });

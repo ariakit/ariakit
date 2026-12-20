@@ -277,7 +277,8 @@ function DocumentRootExample({ stopPropagation }: DocumentRootExampleProps) {
     const root = createRoot(document);
     root.render(<DocumentRootDocument />);
     return () => {
-      root.unmount();
+      // The parent root may still be rendering its cleanup.
+      queueMicrotask(() => root.unmount());
       document.removeEventListener("keydown", onKeyDown, capture);
     };
   }, [iframe, stopPropagation]);

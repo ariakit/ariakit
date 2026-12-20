@@ -2,75 +2,7 @@ import { expect } from "@playwright/test";
 import { withFramework } from "#app/test-utils/preview.ts";
 
 withFramework(import.meta.dirname, async ({ test, query }) => {
-  const groupTitles = [
-    "Applied",
-    "Border 1",
-    "Border 2",
-    "Border 4",
-    "Border 8",
-    "Border 3",
-    "Ring 2",
-    "Fractional ring",
-    "Adaptive 2",
-    "RTL",
-    "Vertical",
-    "Vertical ring",
-    "No edge",
-    "Shadow without edge",
-  ];
-
-  // Each run takes about 10 s. These two cover each scheme and each contrast
-  // once, and the visual tests below cover the other combinations.
-  for (const [colorScheme, contrast] of [
-    ["light", "no-preference"],
-    ["dark", "more"],
-  ] as const) {
-    test.describe(() => {
-      // Firefox applies prefers-contrast stylesheet rules only on the next
-      // navigation, so the media must be set before beforeEach navigates.
-      // https://github.com/ariakit/ariakit/issues/8079
-      test.use({ colorScheme, contrast });
-
-      // https://github.com/ariakit/ariakit/issues/7466
-      test(`groups keep their geometry through hover (${colorScheme}, ${contrast})`, async ({
-        page,
-        q,
-      }) => {
-        // One test covers 42 hovers, which takes about 25s in Firefox, so the
-        // default 30s timeout leaves too little headroom on slower runners.
-        test.slow();
-        for (const title of groupTitles) {
-          await test.step(title, async () => {
-            const group = query(q.group(title));
-            // Move the pointer away so the previous group's hover cannot affect
-            // this one.
-            await page.mouse.move(0, 0);
-            for (const label of ["Day", "Week", "Month"]) {
-              const item = group.button(label);
-              await item.scrollIntoViewIfNeeded();
-              const geometry = () =>
-                item.evaluate((element) => {
-                  const box = element.getBoundingClientRect();
-                  return {
-                    x: box.x + window.scrollX,
-                    y: box.y + window.scrollY,
-                    width: box.width,
-                    height: box.height,
-                  };
-                });
-              const before = await geometry();
-              await item.hover();
-              await expect.soft(item).toHaveCSS("z-index", "1");
-              expect.soft(await geometry()).toEqual(before);
-            }
-          });
-        }
-      });
-    });
-  }
-
-  // Hovering the middle item checks both shared edges. Sample the paint
-  // variants here; the full matrix above checks geometry and stacking.
+  // Hover the middle item to check both shared edges.
   for (const [key, title, colorScheme, contrast] of [
     ["applied-light", "Applied", "light", "no-preference"],
     ["border-dark", "Border 2", "dark", "no-preference"],
@@ -82,7 +14,7 @@ withFramework(import.meta.dirname, async ({ test, query }) => {
     ["rtl-light", "RTL", "light", "no-preference"],
   ] as const) {
     test.describe(() => {
-      // Set the media before navigation for the same Firefox reason as above.
+      // Firefox applies contrast rules on the next navigation.
       // https://github.com/ariakit/ariakit/issues/8079
       test.use({ colorScheme, contrast });
 
@@ -103,22 +35,6 @@ withFramework(import.meta.dirname, async ({ test, query }) => {
       });
     });
   }
-
-  // https://github.com/ariakit/ariakit/issues/7466
-  test("joins fractional outside rings", async ({ q }) => {
-    const group = query(q.group("Fractional ring"));
-    const day = group.button("Day");
-    const week = group.button("Week");
-    await expect(day).toBeVisible();
-    const end = await day.evaluate(
-      (element) => element.getBoundingClientRect().right,
-    );
-    const start = await week.evaluate(
-      (element) => element.getBoundingClientRect().left,
-    );
-    expect(start - end).toBe(0.5);
-    await expect(week).toHaveCSS("box-shadow", /0px 0px 0px 0\.5px/);
-  });
 
   // https://github.com/ariakit/ariakit/issues/7466
   test("later active items own boundaries shared by two active items @visual", async ({

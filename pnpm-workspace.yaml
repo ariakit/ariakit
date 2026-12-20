@@ -60,6 +60,11 @@ patchedDependencies:
   # versionless so compatible adapter updates reuse the patch and pnpm install
   # fails loudly if a new version drifts or ships the PR.
   "@opennextjs/cloudflare": patches/@opennextjs__cloudflare.patch
+  # Vitest's bundled role selector counts the hidden ::before copy of button
+  # labels twice. Omit pseudo-elements with visibility:hidden or display:none,
+  # as Playwright does. Remove once Vitest includes this fix in its locator.
+  # https://github.com/microsoft/playwright/pull/32251
+  "@vitest/browser@5.1.2": patches/@vitest__browser@5.1.2.patch
 
 saveExact: true
 

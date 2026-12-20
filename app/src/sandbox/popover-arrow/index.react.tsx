@@ -47,9 +47,8 @@ function RingPopover({ label, boxShadow, style }: RingPopoverProps) {
 // Two user-level triggers change the resolved placement while the popover is
 // open:
 // 1. Scrolling the container so the anchor nears its right edge, which makes
-//    the popover flip above the anchor (browser test).
-// 2. Clicking "Show above", which changes the `placement` prop (also covered by
-//    the happy-dom test, where layout-driven flips can't happen).
+//    the popover flip above the anchor.
+// 2. Clicking "Show above", which changes the `placement` prop.
 function RtlPlacementPopover() {
   const [placement, setPlacement] = useState<"right" | "top">("right");
   return (

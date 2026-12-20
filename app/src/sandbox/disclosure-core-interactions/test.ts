@@ -1,24 +1,28 @@
-import { click, press, q } from "@ariakit/test";
 import { expect, test } from "vitest";
+import { page, userEvent } from "vitest/browser";
 
 test("toggles disclosure with click, Enter, and Space", async () => {
-  const disclosure = q.button("What are vegetables?");
-  const content = q.text("Vegetables are parts of plants.");
+  const disclosure = page.getByRole("button", { name: "What are vegetables?" });
+  const content = page.getByText("Vegetables are parts of plants.");
 
-  expect(content).not.toBeVisible();
-  expect(disclosure).toHaveAttribute("aria-expanded", "false");
+  await expect.element(content).not.toBeVisible();
+  await expect.element(disclosure).toHaveAttribute("aria-expanded", "false");
 
-  await click(disclosure);
-  expect(content).toBeVisible();
-  expect(disclosure).toHaveAttribute("aria-expanded", "true");
+  await disclosure.click();
+  await expect.element(content).toBeVisible();
+  await expect.element(disclosure).toHaveAttribute("aria-expanded", "true");
 
-  await press.Enter(disclosure);
-  expect(content).not.toBeVisible();
-  await press.Enter(disclosure);
-  expect(content).toBeVisible();
+  disclosure.element().focus();
+  await userEvent.keyboard("{Enter}");
+  await expect.element(content).not.toBeVisible();
+  disclosure.element().focus();
+  await userEvent.keyboard("{Enter}");
+  await expect.element(content).toBeVisible();
 
-  await press.Space(disclosure);
-  expect(content).not.toBeVisible();
-  await press.Space(disclosure);
-  expect(content).toBeVisible();
+  disclosure.element().focus();
+  await userEvent.keyboard("{Space}");
+  await expect.element(content).not.toBeVisible();
+  disclosure.element().focus();
+  await userEvent.keyboard("{Space}");
+  await expect.element(content).toBeVisible();
 });

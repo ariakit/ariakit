@@ -1,25 +1,33 @@
-import { click, q, sleep } from "@ariakit/test";
 import { expect, test } from "vitest";
+import { page } from "vitest/browser";
+import {
+  expectActiveDescendant,
+  flushFrames,
+} from "#app/test-utils/browser.ts";
+
+const banana = page.getByRole("option", { name: "Banana" });
+const search = page.getByRole("combobox", { name: "Search fruits" });
+const listbox = page.getByRole("listbox");
 
 // https://github.com/ariakit/ariakit/issues/6623
 test("redirects focus to the select when an option is focused on mount", async () => {
-  const select = q.combobox("Favorite fruit");
-  await click(select);
-  await expect.poll(q.listbox.lazy()).toBeVisible();
-  expect(select).toHaveFocus();
-  // The custom toHaveFocus matcher (vitest.setup.ts) follows the select's
-  // aria-activedescendant to the virtually focused option.
-  expect(q.option("Banana")).toHaveFocus();
+  const select = page.getByRole("combobox", { name: "Favorite fruit" });
+  await select.click();
+  await expect.element(listbox).toBeVisible();
+  await expect.element(select).toHaveFocus();
+  await expectActiveDescendant(banana);
+  await expect.element(banana).toHaveAttribute("data-active-item");
 });
 
 // https://github.com/ariakit/ariakit/issues/6623
 test("discards the redirect when the option loses focus before the listbox is available", async () => {
-  await click(q.checkbox("Show search"));
-  await click(q.combobox("Favorite fruit"));
-  await expect.poll(q.listbox.lazy()).toBeVisible();
-  expect(q.combobox("Search fruits")).toHaveFocus();
-  // Give a stray redirect a chance to fire before asserting focus stayed put.
-  await sleep(100);
-  expect(q.combobox("Search fruits")).toHaveFocus();
-  expect(q.listbox()).not.toHaveFocus();
+  await page.getByRole("checkbox", { name: "Show search" }).click();
+  await page.getByRole("combobox", { name: "Favorite fruit" }).click();
+  await expect.element(listbox).toBeVisible();
+  await expect.element(search).toHaveFocus();
+  // The pending redirect runs when the mounted listbox is published. There is
+  // no state for a discarded request, so cross the next render.
+  await flushFrames();
+  await expect.element(search).toHaveFocus();
+  await expect.element(listbox).not.toHaveFocus();
 });

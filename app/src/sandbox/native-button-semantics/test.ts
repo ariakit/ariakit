@@ -1,78 +1,123 @@
-import { click, focus, press, q } from "@ariakit/test";
 import { act, createElement } from "react";
 import { hydrateRoot } from "react-dom/client";
 import { renderToString } from "react-dom/server";
 import { expect, test, vi } from "vitest";
+import { page, userEvent } from "vitest/browser";
+import type { LocatorSelectors } from "vitest/browser";
 import { TypeFixture } from "./index.react.tsx";
 
-function expectSharedButtonTypes(query: ReturnType<typeof q.within>) {
-  expect(query.tab("Default tab")).toHaveAttribute("type", "button");
-  expect(query.tab("Submit tab")).toHaveAttribute("type", "submit");
-  expect(query.tab("Reset tab")).toHaveAttribute("type", "reset");
-  expect(query.tab("Div tab")).not.toHaveAttribute("type");
-  expect(query.tab("Hook tab")).not.toHaveAttribute("type");
-  expect(query.button("Input command")).toHaveAttribute("type", "submit");
-  expect(query.button("Default command")).toHaveAttribute("type", "button");
-  expect(query.button("Default button")).toHaveAttribute("type", "button");
-  expect(query.button("Submit button")).toHaveAttribute("type", "submit");
-  expect(query.button("Reset button")).toHaveAttribute("type", "reset");
-  expect(query.link("Link button")).toHaveAttribute("href", "#button-link");
-  expect(query.button("Toolbar item")).toHaveAttribute("type", "button");
-  expect(query.button("Root menu")).toHaveAttribute("type", "button");
-  const nestedMenuButton = query.menuitem("Nested menu");
-  expect(nestedMenuButton).toHaveProperty("tagName", "DIV");
-  expect(nestedMenuButton).not.toHaveAttribute("type");
+async function expectSharedButtonTypes(query: LocatorSelectors) {
+  await expect
+    .element(query.getByRole("tab", { name: "Default tab" }))
+    .toHaveAttribute("type", "button");
+  await expect
+    .element(query.getByRole("tab", { name: "Submit tab" }))
+    .toHaveAttribute("type", "submit");
+  await expect
+    .element(query.getByRole("tab", { name: "Reset tab" }))
+    .toHaveAttribute("type", "reset");
+  await expect
+    .element(query.getByRole("tab", { name: "Div tab" }))
+    .not.toHaveAttribute("type");
+  await expect
+    .element(query.getByRole("tab", { name: "Hook tab" }))
+    .not.toHaveAttribute("type");
+  await expect
+    .element(query.getByRole("button", { name: "Input command" }))
+    .toHaveAttribute("type", "submit");
+  await expect
+    .element(query.getByRole("button", { name: "Default command" }))
+    .toHaveAttribute("type", "button");
+  await expect
+    .element(query.getByRole("button", { name: "Default button" }))
+    .toHaveAttribute("type", "button");
+  await expect
+    .element(query.getByRole("button", { name: "Submit button" }))
+    .toHaveAttribute("type", "submit");
+  await expect
+    .element(query.getByRole("button", { name: "Reset button" }))
+    .toHaveAttribute("type", "reset");
+  await expect
+    .element(query.getByRole("link", { name: "Link button" }))
+    .toHaveAttribute("href", "#button-link");
+  await expect
+    .element(query.getByRole("button", { name: "Toolbar item" }))
+    .toHaveAttribute("type", "button");
+  await expect
+    .element(query.getByRole("button", { name: "Root menu" }))
+    .toHaveAttribute("type", "button");
+  const nestedMenuButton = query.getByRole("menuitem", { name: "Nested menu" });
+  await expect.element(nestedMenuButton).toHaveProperty("tagName", "DIV");
+  await expect.element(nestedMenuButton).not.toHaveAttribute("type");
 }
 
-function expectServerButtonTypes(query: ReturnType<typeof q.within>) {
-  expectSharedButtonTypes(query);
-  const divButton = query.text("Div button");
-  expect(divButton).not.toHaveAttribute("type");
+async function expectServerButtonTypes(query: LocatorSelectors) {
+  await expectSharedButtonTypes(query);
+  const divButton = query.getByText("Div button");
+  await expect.element(divButton).not.toHaveAttribute("type");
 }
 
-function expectNativeButtonTypes(query: ReturnType<typeof q.within>) {
-  expectSharedButtonTypes(query);
-  expect(query.tab("Button tab")).toHaveAttribute("type", "button");
-  const divButton = query.button("Div button");
-  expect(divButton).not.toHaveAttribute("type");
-  expect(divButton).toHaveAttribute("role", "button");
-  expect(divButton).toHaveAttribute("tabindex", "0");
+async function expectNativeButtonTypes(query: LocatorSelectors) {
+  await expectSharedButtonTypes(query);
+  await expect
+    .element(query.getByRole("tab", { name: "Button tab" }))
+    .toHaveAttribute("type", "button");
+  const divButton = query.getByRole("button", { name: "Div button" });
+  await expect.element(divButton).not.toHaveAttribute("type");
+  await expect.element(divButton).toHaveAttribute("role", "button");
+  await expect.element(divButton).toHaveAttribute("tabindex", "0");
 }
 
-test("declares native button types before refs run", () => {
-  expectNativeButtonTypes(q);
-  expect(q.status("Default button ref type")).toHaveTextContent("button");
-  expect(q.status("Default command ref type")).toHaveTextContent("button");
-  expect(q.status("Default tab ref type")).toHaveTextContent("button");
-  expect(q.status("Toolbar item ref type")).toHaveTextContent("button");
+test("declares native button types before refs run", async () => {
+  await expectNativeButtonTypes(page);
+  await expect
+    .element(page.getByRole("status", { name: "Default button ref type" }))
+    .toHaveTextContent("button");
+  await expect
+    .element(page.getByRole("status", { name: "Default command ref type" }))
+    .toHaveTextContent("button");
+  await expect
+    .element(page.getByRole("status", { name: "Default tab ref type" }))
+    .toHaveTextContent("button");
+  await expect
+    .element(page.getByRole("status", { name: "Toolbar item ref type" }))
+    .toHaveTextContent("button");
 });
 
-test("preserves custom element semantics", () => {
-  expect(q.text("Focusable div")).toHaveAttribute("tabindex", "0");
-  expect(q.link("Disabled anchor")).toHaveAttribute("tabindex", "-1");
-  expect(q.link("Disabled anchor")).not.toHaveAttribute("disabled");
-  expect(q.button("Disabled button")).toHaveAttribute("disabled");
+test("preserves custom element semantics", async () => {
+  await expect
+    .element(page.getByText("Focusable div"))
+    .toHaveAttribute("tabindex", "0");
+  await expect
+    .element(page.getByRole("link", { name: "Disabled anchor" }))
+    .toHaveAttribute("tabindex", "-1");
+  await expect
+    .element(page.getByRole("link", { name: "Disabled anchor" }))
+    .not.toHaveAttribute("disabled");
+  await expect
+    .element(page.getByRole("button", { name: "Disabled button" }))
+    .toHaveAttribute("disabled");
 });
 
 test("updates custom focusability", async () => {
-  const focusable = q.text("Focusable div");
-  expect(focusable).toHaveAttribute("tabindex", "0");
+  const focusable = page.getByText("Focusable div");
+  await expect.element(focusable).toHaveAttribute("tabindex", "0");
 
-  await click(q.button("Toggle focusable"));
-  expect(focusable).not.toHaveAttribute("tabindex");
+  await page.getByRole("button", { name: "Toggle focusable" }).click();
+  await expect.element(focusable).not.toHaveAttribute("tabindex");
 
-  await click(q.button("Toggle focusable"));
-  expect(focusable).toHaveAttribute("tabindex", "0");
+  await page.getByRole("button", { name: "Toggle focusable" }).click();
+  await expect.element(focusable).toHaveAttribute("tabindex", "0");
 });
 
 test("clears submit focus visibility when focusable is disabled", async () => {
-  const button = q.button("Submit focus target");
-  await focus(button);
-  await press("a");
-  expect(button).toHaveAttribute("data-focus-visible", "true");
+  const button = page.getByRole("button", { name: "Submit focus target" });
+  button.element().focus();
+  await userEvent.keyboard("a");
+  await expect.element(button).toHaveAttribute("data-focus-visible", "true");
 
-  await press("f");
-  expect(button).not.toHaveAttribute("data-focus-visible");
+  await userEvent.keyboard("f");
+  await expect.element(button).not.toHaveAttribute("data-focus-visible");
 });
 
 test("server markup and hydration use the same native button type", async () => {
@@ -93,15 +138,15 @@ test("server markup and hydration use the same native button type", async () => 
     consoleError.mockClear();
     document.body.appendChild(container);
 
-    const containerQuery = q.within(container);
-    expectServerButtonTypes(containerQuery);
+    const containerQuery = page.elementLocator(container);
+    await expectServerButtonTypes(containerQuery);
 
     await act(async () => {
       root = hydrateRoot(container, element);
     });
     expect(consoleError).not.toHaveBeenCalled();
 
-    expectNativeButtonTypes(containerQuery);
+    await expectNativeButtonTypes(containerQuery);
   } finally {
     consoleError.mockRestore();
     if (root) {

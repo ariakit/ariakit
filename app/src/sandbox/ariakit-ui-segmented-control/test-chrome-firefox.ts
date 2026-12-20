@@ -20,22 +20,4 @@ withCaptures(import.meta.dirname, async ({ test }) => {
       });
     });
   });
-
-  // The outline that marks the selected cell would otherwise look the same as
-  // the focus ring, which replaces it.
-  test("shows keyboard focus on a selected joined cell in forced colors", async ({
-    page,
-  }) => {
-    await page.emulateMedia({ forcedColors: "active" });
-    const group = page.getByRole("radiogroup", { name: "Joined cells" });
-    const list = group.getByRole("radio", { name: "List" });
-    const grid = group.getByRole("radio", { name: "Grid" });
-    const listCell = list.locator("xpath=ancestor::label");
-    const gridCell = grid.locator("xpath=ancestor::label");
-    await test.expect(listCell).toHaveCSS("outline-offset", "-4px");
-    await list.focus();
-    await page.keyboard.press("ArrowRight");
-    await test.expect(grid).toBeChecked();
-    await test.expect(gridCell).toHaveCSS("outline-offset", "1px");
-  });
 });

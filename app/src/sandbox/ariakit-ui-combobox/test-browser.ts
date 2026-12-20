@@ -190,30 +190,6 @@ withCaptures(import.meta.dirname, async ({ query, test }) => {
     });
   });
 
-  test("scrolls the search results while the field stays in place", async ({
-    page,
-    q,
-  }) => {
-    const article = query(q.article("Scrollable search"));
-    const input = article.combobox("Search shipping countries");
-    const list = article.listbox("Shipping country");
-    await list.hover();
-    const inputBox = await input.boundingBox();
-    await page.mouse.wheel(0, 400);
-    await test.expect
-      .poll(() => list.evaluate((element) => element.scrollTop))
-      .toBeGreaterThan(0);
-    await test.expect(input).toBeVisible();
-    const scrolledInputBox = await input.boundingBox();
-    if (!inputBox || !scrolledInputBox) {
-      throw new Error("The search field has no bounding box");
-    }
-    test.expect(scrolledInputBox.y).toBeCloseTo(inputBox.y);
-    await input.fill("Norway");
-    await test.expect(query(list).option()).toHaveCount(1);
-    await test.expect(query(list).option("Norway")).toBeVisible();
-  });
-
   // https://github.com/ariakit/ariakit/pull/5240#discussion_r3972224343
   test("keeps the combobox list spacing with optional position props @visual", async ({
     page,

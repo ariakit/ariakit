@@ -1,5 +1,5 @@
-import { click, press, q } from "@ariakit/test";
 import { expect, test } from "vitest";
+import { page, userEvent } from "vitest/browser";
 
 // The combobox popover sets its own tree snapshot key so it reads the element
 // tree again when tags render. A caller's key used to replace that one, so a
@@ -8,20 +8,32 @@ import { expect, test } from "vitest";
 // instead of an element outside it.
 // https://github.com/ariakit/ariakit/issues/7330
 test("popup's own tree snapshot key survives the caller's key", async () => {
-  await press.Tab();
-  expect(q.combobox("Invitees")).toHaveFocus();
-  await press.ArrowDown();
-  expect(q.listbox("Suggestions")).toBeVisible();
-  expect(q.listbox.maybe("Invitees")).not.toBeInTheDocument();
+  await userEvent.tab();
+  await expect
+    .element(page.getByRole("combobox", { name: "Invitees" }))
+    .toHaveFocus();
+  await userEvent.keyboard("{ArrowDown}");
+  await expect
+    .element(page.getByRole("listbox", { name: "Suggestions" }))
+    .toBeVisible();
+  await expect
+    .element(page.getByRole("listbox", { name: "Invitees" }))
+    .not.toBeInTheDocument();
 
-  await click(q.option("Irene Petrov"));
+  await page.getByRole("option", { name: "Irene Petrov" }).click();
 
-  expect(q.listbox("Suggestions")).toBeVisible();
-  const tag = q.within(q.listbox("Invitees")).option("Irene Petrov");
+  await expect
+    .element(page.getByRole("listbox", { name: "Suggestions" }))
+    .toBeVisible();
+  const tag = page
+    .getByRole("listbox", { name: "Invitees" })
+    .getByRole("option", { name: "Irene Petrov" });
 
-  await click(tag);
+  await tag.click();
 
-  expect(q.listbox.maybe("Suggestions")).not.toBeInTheDocument();
+  await expect
+    .element(page.getByRole("listbox", { name: "Suggestions" }))
+    .not.toBeInTheDocument();
 });
 
 // The caller's key has to keep working alongside the popup's own key, the same
@@ -29,19 +41,33 @@ test("popup's own tree snapshot key survives the caller's key", async () => {
 // disclosure.
 // https://github.com/ariakit/ariakit/pull/7303#discussion_r3887846878
 test("caller's tree snapshot key still refreshes the tree", async () => {
-  await press.Tab();
-  expect(q.combobox("Invitees")).toHaveFocus();
-  await press.ArrowDown();
-  expect(q.listbox("Suggestions")).toBeVisible();
-  expect(q.button.maybe("Copy invite link")).not.toBeInTheDocument();
+  await userEvent.tab();
+  await expect
+    .element(page.getByRole("combobox", { name: "Invitees" }))
+    .toHaveFocus();
+  await userEvent.keyboard("{ArrowDown}");
+  await expect
+    .element(page.getByRole("listbox", { name: "Suggestions" }))
+    .toBeVisible();
+  await expect
+    .element(page.getByRole("button", { name: "Copy invite link" }))
+    .not.toBeInTheDocument();
 
-  await click(q.option("Invite by link"));
+  await page.getByRole("option", { name: "Invite by link" }).click();
 
-  expect(q.listbox("Suggestions")).toBeVisible();
-  expect(q.button.maybe("Copy invite link")).toBeInTheDocument();
+  await expect
+    .element(page.getByRole("listbox", { name: "Suggestions" }))
+    .toBeVisible();
+  await expect
+    .element(page.getByRole("button", { name: "Copy invite link" }))
+    .toBeInTheDocument();
 
-  await click(q.button("Copy invite link"));
+  await page.getByRole("button", { name: "Copy invite link" }).click();
 
-  expect(q.status()).toHaveTextContent("Link copied");
-  expect(q.listbox.maybe("Suggestions")).not.toBeInTheDocument();
+  await expect
+    .element(page.getByRole("status"))
+    .toMatchTextContent("Link copied");
+  await expect
+    .element(page.getByRole("listbox", { name: "Suggestions" }))
+    .not.toBeInTheDocument();
 });

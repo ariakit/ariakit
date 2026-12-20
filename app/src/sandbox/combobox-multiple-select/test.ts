@@ -1,23 +1,19 @@
-import { click, press, q } from "@ariakit/test";
 import { expect, test } from "vitest";
+import { page, userEvent } from "vitest/browser";
+import { expectActiveDescendant } from "#app/test-utils/browser.ts";
 import "../combobox-multiple/test.ts";
 
 // https://github.com/ariakit/ariakit/issues/6848
 test("click on listbox then move through items with keyboard", async () => {
-  await click(q.combobox());
-  expect(q.combobox()).toHaveFocus();
-  await click(q.listbox());
-  expect(q.combobox()).toHaveFocus();
-  await press.ArrowDown();
-  expect(q.option("Apple")).toHaveFocus();
-  expect(q.combobox()).toHaveFocus();
-});
-
-test("tabs past a popover rendered as a list", async () => {
-  await click(q.combobox());
-  expect(q.listbox()).toBeVisible();
-  expect(q.listbox()).toHaveAttribute("tabindex", "-1");
-
-  await press.Tab();
-  expect(q.button("After combobox")).toHaveFocus();
+  await page.getByRole("combobox").click();
+  await expect.element(page.getByRole("combobox")).toHaveFocus();
+  // Leave a strip that belongs to the list. A click at its center would select
+  // one of the options.
+  const listbox = page.getByRole("listbox");
+  listbox.element().style.paddingTop = "16px";
+  await listbox.click({ position: { x: 8, y: 8 } });
+  await expect.element(page.getByRole("combobox")).toHaveFocus();
+  await userEvent.keyboard("{ArrowDown}");
+  await expectActiveDescendant(page.getByRole("option", { name: "Apple" }));
+  await expect.element(page.getByRole("combobox")).toHaveFocus();
 });

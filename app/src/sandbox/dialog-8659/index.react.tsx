@@ -10,8 +10,6 @@ import { dialog, dialogHeading } from "@ariakit/ui/styles/dialog";
 export default function Example() {
   return (
     <div className="flex flex-col items-start gap-3 p-8">
-      {/* An inline style, so that happy-dom, which doesn't load the page CSS,
-          resolves the accent color too. */}
       <p style={{ color: "var(--accent)" }}>Accent preview</p>
       {/* Models a page that clips horizontal overflow with an inline style on
           the body element. The scroll lock also hides the body overflow, so

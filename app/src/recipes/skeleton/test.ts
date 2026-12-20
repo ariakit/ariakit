@@ -1,29 +1,25 @@
-import { press, q } from "@ariakit/test";
 import { expect, test } from "vitest";
+import { page, userEvent } from "vitest/browser";
 
-// The simulated request takes 1.5 seconds.
-const timeout = 3000;
-
-test("hides the follow button until the profile loads", async () => {
-  expect(q.status()).toHaveTextContent("Loading profile");
-  expect(q.button.maybe("Follow")).not.toBeInTheDocument();
-  // The placeholders stay for at least 200 ms after the data arrives.
+test("skips the filled button until the profile loads", async () => {
   await expect
-    .poll(() => q.heading.maybe("Maya Chen"), { timeout })
-    .toBeInTheDocument();
-  expect(q.status()).toHaveTextContent("Profile loaded");
-  expect(q.button("Follow")).toBeInTheDocument();
-});
-
-// https://github.com/ariakit/ariakit/pull/7993#discussion_r4317370417
-test("skips the filled button while the profile loads", async () => {
-  expect(q.status()).toHaveTextContent("Loading profile");
+    .element(page.getByRole("status"))
+    .toHaveTextContent("Loading profile");
+  // https://github.com/ariakit/ariakit/pull/7993#discussion_r4317370417
+  await expect
+    .element(page.getByRole("button", { name: "Follow" }))
+    .not.toBeInTheDocument();
   // The filled button is the only control in the example.
-  await press.Tab();
-  expect(document.body).toHaveFocus();
+  await userEvent.tab();
+  await expect.element(page.getByCss(":focus")).toHaveLength(0);
   await expect
-    .poll(() => q.button.maybe("Follow"), { timeout })
-    .toBeInTheDocument();
-  await press.Tab();
-  expect(q.button("Follow")).toHaveFocus();
+    .element(page.getByRole("status"))
+    .toHaveTextContent("Profile loaded");
+  await expect
+    .element(page.getByRole("heading", { name: "Maya Chen" }))
+    .toBeVisible();
+  await userEvent.tab();
+  await expect
+    .element(page.getByRole("button", { name: "Follow" }))
+    .toHaveFocus();
 });
