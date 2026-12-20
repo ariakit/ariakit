@@ -16,14 +16,16 @@ function getColors(cards: Locator) {
   );
 }
 
-// Each of the 2 surfaces has a card with each text for each of the 6 scenarios.
-const CARDS = 12;
+// Each of the 2 surfaces has a card with each text for each of the 18
+// scenarios.
+const CARDS = 36;
 
 // Firefox doesn't support if(), so it computes these colors with other rules
 // than Chrome and Safari.
 withFramework(import.meta.dirname, async ({ test }) => {
-  // An unset variable gave the text the color of its parent, and the contrast
-  // layer turned black or lost its chroma.
+  // An unset variable gave the text, or a layer with a minimum chroma, the
+  // color of its parent. The contrast layer turned black or lost its chroma,
+  // and a lightness limit turned a layer with an offset white.
   test("an unset variable keeps the color without the amount", async ({
     q,
   }) => {
