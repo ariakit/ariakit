@@ -100,6 +100,7 @@ async function runCheck({
   signal,
   onVisibleChange,
 }: RunCheckParams) {
+  signal.throwIfAborted();
   const turnstile = await loadTurnstile();
   signal.throwIfAborted();
   const element = document.createElement("div");
@@ -108,7 +109,7 @@ async function runCheck({
   try {
     return await new Promise<string>((resolve, reject) => {
       const fail = () => reject(new Error("The bot check failed"));
-      signal.addEventListener("abort", fail);
+      signal.onabort = fail;
       widgetId = turnstile.render(element, {
         sitekey: getSiteKey(),
         appearance: "interaction-only",
@@ -126,6 +127,7 @@ async function runCheck({
       });
     });
   } finally {
+    signal.onabort = null;
     onVisibleChange(false);
     turnstile.remove(widgetId);
     element.remove();
