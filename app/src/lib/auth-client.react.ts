@@ -80,13 +80,21 @@ const errorTexts = new Map([
   ],
 ]);
 
+const UNKNOWN_ERROR_TEXT = "Something went wrong. Try again.";
+
 /**
- * Returns the text that a person sees for an error of the sign-in.
+ * Returns the text that a person sees for an error of the sign-in. When the
+ * server fails or does not answer, the action can still have worked. Pass a
+ * `serverErrorText` for an action that cannot work twice.
  */
-export function getAuthErrorText({ status, code }: AuthError) {
+export function getAuthErrorText(
+  { status, code }: AuthError,
+  serverErrorText = UNKNOWN_ERROR_TEXT,
+) {
   if (status === 429) return "Too many tries. Wait a minute, then try again.";
+  if (status >= 500) return serverErrorText;
   const text = code && errorTexts.get(code);
-  return text || "Something went wrong. Try again.";
+  return text || UNKNOWN_ERROR_TEXT;
 }
 
 /**

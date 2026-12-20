@@ -258,12 +258,18 @@ test("a person who saved a password can leave before the sign-in", async ({
   await page.route(savePath, (route) =>
     route.fulfill({ json: { success: true } }),
   );
+  // The answer to the first try is lost.
+  await page.route(savePath, (route) => route.abort(), { times: 1 });
   await page.goto("/reset-password/");
   await q.textbox("Email").fill(email);
   await q.button("Send the code").click();
   await q.text("I am human").click();
   await q.textbox("Code").fill("123456");
   await q.textbox("New password").fill(password);
+  await q.button("Change password").click();
+  await expect(
+    q.text(/^We do not know if your password is saved/),
+  ).toBeVisible();
   await q.button("Change password").click();
   await expect(q.text("Your password is saved.")).toBeVisible();
   await expect(q.button("Send another email")).toBeHidden();

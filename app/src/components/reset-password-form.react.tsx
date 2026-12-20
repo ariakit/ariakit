@@ -16,6 +16,7 @@ import {
   AuthField,
   AuthForm,
   AuthSubmit,
+  SAVE_ERROR_TEXT,
   SentEmailActions,
   useSavePassword,
 } from "#app/components/auth-form.react.tsx";
@@ -72,7 +73,8 @@ function NewPasswordForm({ email, onBack }: NewPasswordFormProps) {
     const error = await save({ email, ...values });
     if (error) {
       const field = isPasswordError(error) ? "password" : "code";
-      form.setError(form.names[field], getAuthErrorText(error));
+      const text = getAuthErrorText(error, SAVE_ERROR_TEXT);
+      form.setError(form.names[field], text);
     }
   });
 

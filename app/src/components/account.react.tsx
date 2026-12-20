@@ -39,6 +39,10 @@ import {
   SIGN_IN_PATH,
 } from "#app/lib/auth-client.react.ts";
 
+// Each action ends the session, so a second try can fail.
+const ACTION_ERROR_TEXT =
+  "We do not know if this worked. Reload the page to check.";
+
 /**
  * The account of the person who is signed in. Anyone else goes to the sign-in
  * page. The page itself is the same file for everyone, so all personal data
@@ -171,7 +175,7 @@ function AccountAction({ action, children }: AccountActionProps) {
             return;
           }
           setPending(false);
-          setError(getAuthErrorText(result.error));
+          setError(getAuthErrorText(result.error, ACTION_ERROR_TEXT));
         }}
       >
         {children}
@@ -212,7 +216,8 @@ function DeleteAccountForm({ onDelete }: DeleteAccountProps) {
   ak.useFormSubmit(form, async ({ values }) => {
     const { error } = await authClient.deleteUser(values);
     if (error) {
-      form.setError(form.names.password, getAuthErrorText(error));
+      const text = getAuthErrorText(error, ACTION_ERROR_TEXT);
+      form.setError(form.names.password, text);
       return;
     }
     onDelete();

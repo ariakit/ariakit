@@ -173,6 +173,10 @@ export function AuthCodeField({ name }: AuthCodeFieldProps) {
   );
 }
 
+// The code works once, so it is used up when only the answer is lost.
+export const SAVE_ERROR_TEXT =
+  "We do not know if your password is saved. Try again, or try to sign in with it.";
+
 /**
  * Saves the password, then opens the account with it. The sign-in can wait for
  * the bot check, so the form must tell when the password is `saved`. The form
@@ -298,7 +302,7 @@ export function ConfirmEmailForm({
     const { code } = values;
     const error = await save({ email, code, password });
     if (error) {
-      form.setError(form.names.code, getAuthErrorText(error));
+      form.setError(form.names.code, getAuthErrorText(error, SAVE_ERROR_TEXT));
     }
   });
 
