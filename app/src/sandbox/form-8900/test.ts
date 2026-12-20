@@ -52,6 +52,7 @@ test("a cached blur result cannot erase a rejection on either attempt", async ()
     await expect
       .poll(q.status.lazy())
       .toHaveTextContent(`Sent: nothing · Failed: ${attempt} · Succeeded: 0`);
+    expect(email).toHaveAttribute("aria-invalid", "false");
   }
 });
 

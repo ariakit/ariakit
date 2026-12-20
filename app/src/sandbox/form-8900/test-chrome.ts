@@ -76,6 +76,7 @@ withFramework(import.meta.dirname, async ({ test }) => {
       await test
         .expect(q.status())
         .toHaveText(`Sent: nothing · Failed: ${attempt} · Succeeded: 0`);
+      await test.expect(q.text("Email already registered")).toHaveCount(0);
     }
   });
 
