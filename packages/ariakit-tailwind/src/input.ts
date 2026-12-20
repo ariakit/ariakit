@@ -1074,9 +1074,13 @@ const vars = {
 
 const inputs = {
   layerColor: _ak.prop("layer-color"),
-  layerIdleRelativeL: _ak.prop("layer-idle-relative-lightness", { initial: 0 }),
-  layerIdleRelativeC: _ak.prop("layer-idle-relative-chroma", { initial: 0 }),
-  layerIdleRelativeH: _ak.prop("layer-idle-relative-hue", { initial: 0 }),
+  // The relative channels, here and of the state color below, default to 0
+  // where they are read. An unset custom property, as in
+  // `ak-layer-lighten-(--x)`, makes them missing, not initial, and would give
+  // the layer the canvas color.
+  layerIdleRelativeL: _ak.prop("layer-idle-relative-lightness", 0),
+  layerIdleRelativeC: _ak.prop("layer-idle-relative-chroma", 0),
+  layerIdleRelativeH: _ak.prop("layer-idle-relative-hue", 0),
   layerIdleLOffset: _ak.prop("layer-idle-lightness-offset", { initial: 0 }),
   // The arbitrary value of an offset utility, which is missing when its custom
   // property is unset, and the same value with 0 in place of a missing one. See
@@ -1098,9 +1102,9 @@ const inputs = {
   layerLMax: _ak.prop("layer-lightness-max", { initial: 1 }),
   layerCMin: _ak.prop("layer-chroma-min", { initial: 0 }),
   layerCMax: _ak.prop("layer-chroma-max", vars.chromaP3Max),
-  layerRelativeL: _ak.prop("layer-relative-lightness", { initial: 0 }),
-  layerRelativeC: _ak.prop("layer-relative-chroma", { initial: 0 }),
-  layerRelativeH: _ak.prop("layer-relative-hue", { initial: 0 }),
+  layerRelativeL: _ak.prop("layer-relative-lightness", 0),
+  layerRelativeC: _ak.prop("layer-relative-chroma", 0),
+  layerRelativeH: _ak.prop("layer-relative-hue", 0),
   layerLOffsetDelta: _ak.prop("layer-lightness-offset-delta", { initial: 0 }),
   layerLOffsetL: _ak.prop("layer-lightness-offset-resolved"),
   layerPushL: _ak.prop("layer-push-lightness", { initial: 0 }),

@@ -239,11 +239,11 @@
 @utility ak-layer-* {
   --_ak-layer-chroma: --value(--chroma-*);
   --_ak-lioc: var(--_ak-c1, --value(--chroma-*));
-  --_ak-libv: oklch(from var(--_ak-layer-color, var(--ak-layer-parent, canvas)) var(--_ak-layer-lightness, calc(max(l, (0.13 * clamp(0, (var(--_ak-layer-idle-relative-lightness) * 1000000), 1))) + var(--_ak-layer-idle-relative-lightness))) var(--_ak-layer-chroma, --value(--chroma-*)) var(--_ak-layer-hue, calc(h + var(--_ak-layer-idle-relative-hue))));
+  --_ak-libv: oklch(from var(--_ak-layer-color, var(--ak-layer-parent, canvas)) var(--_ak-layer-lightness, calc(max(l, (0.13 * clamp(0, (var(--_ak-layer-idle-relative-lightness, 0) * 1000000), 1))) + var(--_ak-layer-idle-relative-lightness, 0))) var(--_ak-layer-chroma, --value(--chroma-*)) var(--_ak-layer-hue, calc(h + var(--_ak-layer-idle-relative-hue, 0))));
   --_ak-lib: var(--_ak-libv, --value(--chroma-*));
   --_ak-layer-hue: --value(--hue-*);
   --_ak-lioc: var(--_ak-c1, --value(--hue-*));
-  --_ak-libv: oklch(from var(--_ak-layer-color, var(--ak-layer-parent, canvas)) var(--_ak-layer-lightness, calc(max(l, (0.13 * clamp(0, (var(--_ak-layer-idle-relative-lightness) * 1000000), 1))) + var(--_ak-layer-idle-relative-lightness))) var(--_ak-layer-chroma, calc(c + var(--_ak-layer-idle-relative-chroma))) var(--_ak-layer-hue, --value(--hue-*)));
+  --_ak-libv: oklch(from var(--_ak-layer-color, var(--ak-layer-parent, canvas)) var(--_ak-layer-lightness, calc(max(l, (0.13 * clamp(0, (var(--_ak-layer-idle-relative-lightness, 0) * 1000000), 1))) + var(--_ak-layer-idle-relative-lightness, 0))) var(--_ak-layer-chroma, calc(c + var(--_ak-layer-idle-relative-chroma, 0))) var(--_ak-layer-hue, --value(--hue-*)));
   --_ak-lib: var(--_ak-libv, --value(--hue-*));
   --_ak-layer-color: --value(--color-*, [color]);
   --_ak-lioc: var(--_ak-c1, --value(--color-*, [color]));
@@ -437,7 +437,7 @@
   --_ak-layer-idle-relative-lightness: --value([*]);
   --_ak-lm: 1;
   --_ak-lcf: ;
-  --_ak-libv: oklch(from var(--_ak-layer-color, var(--ak-layer-parent, canvas)) var(--_ak-layer-lightness, calc(max(l, (0.13 * clamp(0, (var(--_ak-layer-idle-relative-lightness) * 1000000), 1))) + var(--_ak-layer-idle-relative-lightness))) var(--_ak-layer-chroma, calc(c + var(--_ak-layer-idle-relative-chroma))) var(--_ak-layer-hue, calc(h + var(--_ak-layer-idle-relative-hue))));
+  --_ak-libv: oklch(from var(--_ak-layer-color, var(--ak-layer-parent, canvas)) var(--_ak-layer-lightness, calc(max(l, (0.13 * clamp(0, (var(--_ak-layer-idle-relative-lightness, 0) * 1000000), 1))) + var(--_ak-layer-idle-relative-lightness, 0))) var(--_ak-layer-chroma, calc(c + var(--_ak-layer-idle-relative-chroma, 0))) var(--_ak-layer-hue, calc(h + var(--_ak-layer-idle-relative-hue, 0))));
   --_ak-lib: var(--_ak-libv);
   --_ak-lioc: 1;
 }
@@ -447,7 +447,7 @@
   --_ak-layer-idle-relative-lightness: calc(--value([*]) * -1);
   --_ak-lm: 1;
   --_ak-lcf: ;
-  --_ak-libv: oklch(from var(--_ak-layer-color, var(--ak-layer-parent, canvas)) var(--_ak-layer-lightness, calc(max(l, (0.13 * clamp(0, (var(--_ak-layer-idle-relative-lightness) * 1000000), 1))) + var(--_ak-layer-idle-relative-lightness))) var(--_ak-layer-chroma, calc(c + var(--_ak-layer-idle-relative-chroma))) var(--_ak-layer-hue, calc(h + var(--_ak-layer-idle-relative-hue))));
+  --_ak-libv: oklch(from var(--_ak-layer-color, var(--ak-layer-parent, canvas)) var(--_ak-layer-lightness, calc(max(l, (0.13 * clamp(0, (var(--_ak-layer-idle-relative-lightness, 0) * 1000000), 1))) + var(--_ak-layer-idle-relative-lightness, 0))) var(--_ak-layer-chroma, calc(c + var(--_ak-layer-idle-relative-chroma, 0))) var(--_ak-layer-hue, calc(h + var(--_ak-layer-idle-relative-hue, 0))));
   --_ak-lib: var(--_ak-libv);
   --_ak-lioc: 1;
 }
@@ -458,7 +458,7 @@
   --_ak-lm: 1;
   --_ak-lcf: ;
   --_ak-laom: 1;
-  --_ak-lscv: oklch(from var(--_ak-layer-idle-floor, var(--_ak-li, var(--_ak-layer-fade, var(--_ak-lio, var(--_ak-lic, var(--_ak-layer-mix, var(--_ak-lib, var(--_ak-layer-color, var(--ak-layer-parent, canvas))))))))) calc(max(l, (0.13 * clamp(0, (var(--_ak-layer-relative-lightness) * 1000000), 1))) + var(--_ak-layer-relative-lightness)) calc(c + var(--_ak-layer-relative-chroma)) calc(h + var(--_ak-layer-relative-hue)));
+  --_ak-lscv: oklch(from var(--_ak-layer-idle-floor, var(--_ak-li, var(--_ak-layer-fade, var(--_ak-lio, var(--_ak-lic, var(--_ak-layer-mix, var(--_ak-lib, var(--_ak-layer-color, var(--ak-layer-parent, canvas))))))))) calc(max(l, (0.13 * clamp(0, (var(--_ak-layer-relative-lightness, 0) * 1000000), 1))) + var(--_ak-layer-relative-lightness, 0)) calc(c + var(--_ak-layer-relative-chroma, 0)) calc(h + var(--_ak-layer-relative-hue, 0)));
   --_ak-lsc: var(--_ak-lscv);
   --_ak-lbv: oklch(from oklch(from oklch(from var(--_ak-lsc, var(--_ak-layer-idle-floor, var(--_ak-li, var(--_ak-layer-fade, var(--_ak-lio, var(--_ak-lic, var(--_ak-layer-mix, var(--_ak-lib, var(--_ak-layer-color, var(--ak-layer-parent, canvas)))))))))) clamp(min(l, var(--_ak-fla, var(--_ak-flan))), ((l - ((var(--_ak-fla, var(--_ak-flan)) + var(--_ak-flb, var(--_ak-flbn))) / 2)) * 1000000000), max(l, var(--_ak-flb, var(--_ak-flbn)))) c h) l c h / var(--_ak-lsonl, 1)) var(--_ak-layer-lightness-offset-resolved, l) c h / 1);
   --_ak-lb: var(--_ak-lbv);
@@ -470,7 +470,7 @@
   --_ak-lm: 1;
   --_ak-lcf: ;
   --_ak-laom: 1;
-  --_ak-lscv: oklch(from var(--_ak-layer-idle-floor, var(--_ak-li, var(--_ak-layer-fade, var(--_ak-lio, var(--_ak-lic, var(--_ak-layer-mix, var(--_ak-lib, var(--_ak-layer-color, var(--ak-layer-parent, canvas))))))))) calc(max(l, (0.13 * clamp(0, (var(--_ak-layer-relative-lightness) * 1000000), 1))) + var(--_ak-layer-relative-lightness)) calc(c + var(--_ak-layer-relative-chroma)) calc(h + var(--_ak-layer-relative-hue)));
+  --_ak-lscv: oklch(from var(--_ak-layer-idle-floor, var(--_ak-li, var(--_ak-layer-fade, var(--_ak-lio, var(--_ak-lic, var(--_ak-layer-mix, var(--_ak-lib, var(--_ak-layer-color, var(--ak-layer-parent, canvas))))))))) calc(max(l, (0.13 * clamp(0, (var(--_ak-layer-relative-lightness, 0) * 1000000), 1))) + var(--_ak-layer-relative-lightness, 0)) calc(c + var(--_ak-layer-relative-chroma, 0)) calc(h + var(--_ak-layer-relative-hue, 0)));
   --_ak-lsc: var(--_ak-lscv);
   --_ak-lbv: oklch(from oklch(from oklch(from var(--_ak-lsc, var(--_ak-layer-idle-floor, var(--_ak-li, var(--_ak-layer-fade, var(--_ak-lio, var(--_ak-lic, var(--_ak-layer-mix, var(--_ak-lib, var(--_ak-layer-color, var(--ak-layer-parent, canvas)))))))))) clamp(min(l, var(--_ak-fla, var(--_ak-flan))), ((l - ((var(--_ak-fla, var(--_ak-flan)) + var(--_ak-flb, var(--_ak-flbn))) / 2)) * 1000000000), max(l, var(--_ak-flb, var(--_ak-flbn)))) c h) l c h / var(--_ak-lsonl, 1)) var(--_ak-layer-lightness-offset-resolved, l) c h / 1);
   --_ak-lb: var(--_ak-lbv);
@@ -481,7 +481,7 @@
   --_ak-layer-hue: calc(h + ((mod(((var(--hue-cool, 220) - h) + 540), 360) - 180) * clamp(0, --value([*]), 1)));
   --_ak-lm: 1;
   --_ak-lcf: ;
-  --_ak-libv: oklch(from var(--_ak-layer-color, var(--ak-layer-parent, canvas)) var(--_ak-layer-lightness, calc(max(l, (0.13 * clamp(0, (var(--_ak-layer-idle-relative-lightness) * 1000000), 1))) + var(--_ak-layer-idle-relative-lightness))) var(--_ak-layer-chroma, calc(c + var(--_ak-layer-idle-relative-chroma))) var(--_ak-layer-hue, calc(h + var(--_ak-layer-idle-relative-hue))));
+  --_ak-libv: oklch(from var(--_ak-layer-color, var(--ak-layer-parent, canvas)) var(--_ak-layer-lightness, calc(max(l, (0.13 * clamp(0, (var(--_ak-layer-idle-relative-lightness, 0) * 1000000), 1))) + var(--_ak-layer-idle-relative-lightness, 0))) var(--_ak-layer-chroma, calc(c + var(--_ak-layer-idle-relative-chroma, 0))) var(--_ak-layer-hue, calc(h + var(--_ak-layer-idle-relative-hue, 0))));
   --_ak-lib: var(--_ak-libv);
   --_ak-lioc: 1;
 }
@@ -491,7 +491,7 @@
   --_ak-layer-hue: calc(h + ((mod(((var(--hue-warm, 90) - h) + 540), 360) - 180) * clamp(0, --value([*]), 1)));
   --_ak-lm: 1;
   --_ak-lcf: ;
-  --_ak-libv: oklch(from var(--_ak-layer-color, var(--ak-layer-parent, canvas)) var(--_ak-layer-lightness, calc(max(l, (0.13 * clamp(0, (var(--_ak-layer-idle-relative-lightness) * 1000000), 1))) + var(--_ak-layer-idle-relative-lightness))) var(--_ak-layer-chroma, calc(c + var(--_ak-layer-idle-relative-chroma))) var(--_ak-layer-hue, calc(h + var(--_ak-layer-idle-relative-hue))));
+  --_ak-libv: oklch(from var(--_ak-layer-color, var(--ak-layer-parent, canvas)) var(--_ak-layer-lightness, calc(max(l, (0.13 * clamp(0, (var(--_ak-layer-idle-relative-lightness, 0) * 1000000), 1))) + var(--_ak-layer-idle-relative-lightness, 0))) var(--_ak-layer-chroma, calc(c + var(--_ak-layer-idle-relative-chroma, 0))) var(--_ak-layer-hue, calc(h + var(--_ak-layer-idle-relative-hue, 0))));
   --_ak-lib: var(--_ak-libv);
   --_ak-lioc: 1;
 }
@@ -662,7 +662,7 @@
   --_ak-layer-idle-relative-chroma: --value([*]);
   --_ak-lm: 1;
   --_ak-lcf: ;
-  --_ak-libv: oklch(from var(--_ak-layer-color, var(--ak-layer-parent, canvas)) var(--_ak-layer-lightness, calc(max(l, (0.13 * clamp(0, (var(--_ak-layer-idle-relative-lightness) * 1000000), 1))) + var(--_ak-layer-idle-relative-lightness))) var(--_ak-layer-chroma, calc(c + var(--_ak-layer-idle-relative-chroma))) var(--_ak-layer-hue, calc(h + var(--_ak-layer-idle-relative-hue))));
+  --_ak-libv: oklch(from var(--_ak-layer-color, var(--ak-layer-parent, canvas)) var(--_ak-layer-lightness, calc(max(l, (0.13 * clamp(0, (var(--_ak-layer-idle-relative-lightness, 0) * 1000000), 1))) + var(--_ak-layer-idle-relative-lightness, 0))) var(--_ak-layer-chroma, calc(c + var(--_ak-layer-idle-relative-chroma, 0))) var(--_ak-layer-hue, calc(h + var(--_ak-layer-idle-relative-hue, 0))));
   --_ak-lib: var(--_ak-libv);
   --_ak-lioc: 1;
 }
@@ -672,7 +672,7 @@
   --_ak-layer-idle-relative-chroma: calc(--value([*]) * -1);
   --_ak-lm: 1;
   --_ak-lcf: ;
-  --_ak-libv: oklch(from var(--_ak-layer-color, var(--ak-layer-parent, canvas)) var(--_ak-layer-lightness, calc(max(l, (0.13 * clamp(0, (var(--_ak-layer-idle-relative-lightness) * 1000000), 1))) + var(--_ak-layer-idle-relative-lightness))) var(--_ak-layer-chroma, calc(c + var(--_ak-layer-idle-relative-chroma))) var(--_ak-layer-hue, calc(h + var(--_ak-layer-idle-relative-hue))));
+  --_ak-libv: oklch(from var(--_ak-layer-color, var(--ak-layer-parent, canvas)) var(--_ak-layer-lightness, calc(max(l, (0.13 * clamp(0, (var(--_ak-layer-idle-relative-lightness, 0) * 1000000), 1))) + var(--_ak-layer-idle-relative-lightness, 0))) var(--_ak-layer-chroma, calc(c + var(--_ak-layer-idle-relative-chroma, 0))) var(--_ak-layer-hue, calc(h + var(--_ak-layer-idle-relative-hue, 0))));
   --_ak-lib: var(--_ak-libv);
   --_ak-lioc: 1;
 }
@@ -681,7 +681,7 @@
   --_ak-layer-idle-relative-hue: --value(number, [*], "0", "15", "30", "45", "60", "75", "90", "105", "120", "135", "150", "165", "180", "195", "210", "225", "240", "255", "270", "285", "300", "315", "330", "345", "360");
   --_ak-lm: 1;
   --_ak-lcf: ;
-  --_ak-libv: oklch(from var(--_ak-layer-color, var(--ak-layer-parent, canvas)) var(--_ak-layer-lightness, calc(max(l, (0.13 * clamp(0, (var(--_ak-layer-idle-relative-lightness) * 1000000), 1))) + var(--_ak-layer-idle-relative-lightness))) var(--_ak-layer-chroma, calc(c + var(--_ak-layer-idle-relative-chroma))) var(--_ak-layer-hue, calc(h + var(--_ak-layer-idle-relative-hue))));
+  --_ak-libv: oklch(from var(--_ak-layer-color, var(--ak-layer-parent, canvas)) var(--_ak-layer-lightness, calc(max(l, (0.13 * clamp(0, (var(--_ak-layer-idle-relative-lightness, 0) * 1000000), 1))) + var(--_ak-layer-idle-relative-lightness, 0))) var(--_ak-layer-chroma, calc(c + var(--_ak-layer-idle-relative-chroma, 0))) var(--_ak-layer-hue, calc(h + var(--_ak-layer-idle-relative-hue, 0))));
   --_ak-lib: var(--_ak-libv);
   --_ak-lioc: 1;
 }
@@ -691,7 +691,7 @@
   --_ak-lm: 1;
   --_ak-lcf: ;
   --_ak-laom: 1;
-  --_ak-lscv: oklch(from var(--_ak-layer-idle-floor, var(--_ak-li, var(--_ak-layer-fade, var(--_ak-lio, var(--_ak-lic, var(--_ak-layer-mix, var(--_ak-lib, var(--_ak-layer-color, var(--ak-layer-parent, canvas))))))))) calc(max(l, (0.13 * clamp(0, (var(--_ak-layer-relative-lightness) * 1000000), 1))) + var(--_ak-layer-relative-lightness)) calc(c + var(--_ak-layer-relative-chroma)) calc(h + var(--_ak-layer-relative-hue)));
+  --_ak-lscv: oklch(from var(--_ak-layer-idle-floor, var(--_ak-li, var(--_ak-layer-fade, var(--_ak-lio, var(--_ak-lic, var(--_ak-layer-mix, var(--_ak-lib, var(--_ak-layer-color, var(--ak-layer-parent, canvas))))))))) calc(max(l, (0.13 * clamp(0, (var(--_ak-layer-relative-lightness, 0) * 1000000), 1))) + var(--_ak-layer-relative-lightness, 0)) calc(c + var(--_ak-layer-relative-chroma, 0)) calc(h + var(--_ak-layer-relative-hue, 0)));
   --_ak-lsc: var(--_ak-lscv);
   --_ak-lbv: oklch(from oklch(from oklch(from var(--_ak-lsc, var(--_ak-layer-idle-floor, var(--_ak-li, var(--_ak-layer-fade, var(--_ak-lio, var(--_ak-lic, var(--_ak-layer-mix, var(--_ak-lib, var(--_ak-layer-color, var(--ak-layer-parent, canvas)))))))))) clamp(min(l, var(--_ak-fla, var(--_ak-flan))), ((l - ((var(--_ak-fla, var(--_ak-flan)) + var(--_ak-flb, var(--_ak-flbn))) / 2)) * 1000000000), max(l, var(--_ak-flb, var(--_ak-flbn)))) c h) l c h / var(--_ak-lsonl, 1)) var(--_ak-layer-lightness-offset-resolved, l) c h / 1);
   --_ak-lb: var(--_ak-lbv);
@@ -702,7 +702,7 @@
   --_ak-layer-lightness: --value([*]);
   --_ak-lm: 1;
   --_ak-lcf: ;
-  --_ak-libv: oklch(from var(--_ak-layer-color, var(--ak-layer-parent, canvas)) var(--_ak-layer-lightness, calc(max(l, (0.13 * clamp(0, (var(--_ak-layer-idle-relative-lightness) * 1000000), 1))) + var(--_ak-layer-idle-relative-lightness))) var(--_ak-layer-chroma, calc(c + var(--_ak-layer-idle-relative-chroma))) var(--_ak-layer-hue, calc(h + var(--_ak-layer-idle-relative-hue))));
+  --_ak-libv: oklch(from var(--_ak-layer-color, var(--ak-layer-parent, canvas)) var(--_ak-layer-lightness, calc(max(l, (0.13 * clamp(0, (var(--_ak-layer-idle-relative-lightness, 0) * 1000000), 1))) + var(--_ak-layer-idle-relative-lightness, 0))) var(--_ak-layer-chroma, calc(c + var(--_ak-layer-idle-relative-chroma, 0))) var(--_ak-layer-hue, calc(h + var(--_ak-layer-idle-relative-hue, 0))));
   --_ak-lib: var(--_ak-libv);
   --_ak-lioc: 1;
 }
@@ -713,7 +713,7 @@
   --_ak-layer-chroma: --value([*]);
   --_ak-lm: 1;
   --_ak-lcf: ;
-  --_ak-libv: oklch(from var(--_ak-layer-color, var(--ak-layer-parent, canvas)) var(--_ak-layer-lightness, calc(max(l, (0.13 * clamp(0, (var(--_ak-layer-idle-relative-lightness) * 1000000), 1))) + var(--_ak-layer-idle-relative-lightness))) var(--_ak-layer-chroma, calc(c + var(--_ak-layer-idle-relative-chroma))) var(--_ak-layer-hue, calc(h + var(--_ak-layer-idle-relative-hue))));
+  --_ak-libv: oklch(from var(--_ak-layer-color, var(--ak-layer-parent, canvas)) var(--_ak-layer-lightness, calc(max(l, (0.13 * clamp(0, (var(--_ak-layer-idle-relative-lightness, 0) * 1000000), 1))) + var(--_ak-layer-idle-relative-lightness, 0))) var(--_ak-layer-chroma, calc(c + var(--_ak-layer-idle-relative-chroma, 0))) var(--_ak-layer-hue, calc(h + var(--_ak-layer-idle-relative-hue, 0))));
   --_ak-lib: var(--_ak-libv);
   --_ak-lioc: 1;
 }
@@ -723,7 +723,7 @@
   --_ak-layer-hue: --value(number, [*], "0", "15", "30", "45", "60", "75", "90", "105", "120", "135", "150", "165", "180", "195", "210", "225", "240", "255", "270", "285", "300", "315", "330", "345", "360");
   --_ak-lm: 1;
   --_ak-lcf: ;
-  --_ak-libv: oklch(from var(--_ak-layer-color, var(--ak-layer-parent, canvas)) var(--_ak-layer-lightness, calc(max(l, (0.13 * clamp(0, (var(--_ak-layer-idle-relative-lightness) * 1000000), 1))) + var(--_ak-layer-idle-relative-lightness))) var(--_ak-layer-chroma, calc(c + var(--_ak-layer-idle-relative-chroma))) var(--_ak-layer-hue, calc(h + var(--_ak-layer-idle-relative-hue))));
+  --_ak-libv: oklch(from var(--_ak-layer-color, var(--ak-layer-parent, canvas)) var(--_ak-layer-lightness, calc(max(l, (0.13 * clamp(0, (var(--_ak-layer-idle-relative-lightness, 0) * 1000000), 1))) + var(--_ak-layer-idle-relative-lightness, 0))) var(--_ak-layer-chroma, calc(c + var(--_ak-layer-idle-relative-chroma, 0))) var(--_ak-layer-hue, calc(h + var(--_ak-layer-idle-relative-hue, 0))));
   --_ak-lib: var(--_ak-libv);
   --_ak-lioc: 1;
 }
@@ -771,7 +771,7 @@
   --_ak-lm: 1;
   --_ak-lcf: ;
   --_ak-laom: 1;
-  --_ak-lscv: oklch(from var(--_ak-layer-idle-floor, var(--_ak-li, var(--_ak-layer-fade, var(--_ak-lio, var(--_ak-lic, var(--_ak-layer-mix, var(--_ak-lib, var(--_ak-layer-color, var(--ak-layer-parent, canvas))))))))) calc(max(l, (0.13 * clamp(0, (var(--_ak-layer-relative-lightness) * 1000000), 1))) + var(--_ak-layer-relative-lightness)) calc(c + var(--_ak-layer-relative-chroma)) calc(h + var(--_ak-layer-relative-hue)));
+  --_ak-lscv: oklch(from var(--_ak-layer-idle-floor, var(--_ak-li, var(--_ak-layer-fade, var(--_ak-lio, var(--_ak-lic, var(--_ak-layer-mix, var(--_ak-lib, var(--_ak-layer-color, var(--ak-layer-parent, canvas))))))))) calc(max(l, (0.13 * clamp(0, (var(--_ak-layer-relative-lightness, 0) * 1000000), 1))) + var(--_ak-layer-relative-lightness, 0)) calc(c + var(--_ak-layer-relative-chroma, 0)) calc(h + var(--_ak-layer-relative-hue, 0)));
   --_ak-lsc: var(--_ak-lscv);
   --_ak-lbv: oklch(from oklch(from oklch(from var(--_ak-lsc, var(--_ak-layer-idle-floor, var(--_ak-li, var(--_ak-layer-fade, var(--_ak-lio, var(--_ak-lic, var(--_ak-layer-mix, var(--_ak-lib, var(--_ak-layer-color, var(--ak-layer-parent, canvas)))))))))) clamp(min(l, var(--_ak-fla, var(--_ak-flan))), ((l - ((var(--_ak-fla, var(--_ak-flan)) + var(--_ak-flb, var(--_ak-flbn))) / 2)) * 1000000000), max(l, var(--_ak-flb, var(--_ak-flbn)))) c h) l c h / var(--_ak-lsonl, 1)) var(--_ak-layer-lightness-offset-resolved, l) c h / 1);
   --_ak-lb: var(--_ak-lbv);
@@ -783,7 +783,7 @@
   --_ak-lm: 1;
   --_ak-lcf: ;
   --_ak-laom: 1;
-  --_ak-lscv: oklch(from var(--_ak-layer-idle-floor, var(--_ak-li, var(--_ak-layer-fade, var(--_ak-lio, var(--_ak-lic, var(--_ak-layer-mix, var(--_ak-lib, var(--_ak-layer-color, var(--ak-layer-parent, canvas))))))))) calc(max(l, (0.13 * clamp(0, (var(--_ak-layer-relative-lightness) * 1000000), 1))) + var(--_ak-layer-relative-lightness)) calc(c + var(--_ak-layer-relative-chroma)) calc(h + var(--_ak-layer-relative-hue)));
+  --_ak-lscv: oklch(from var(--_ak-layer-idle-floor, var(--_ak-li, var(--_ak-layer-fade, var(--_ak-lio, var(--_ak-lic, var(--_ak-layer-mix, var(--_ak-lib, var(--_ak-layer-color, var(--ak-layer-parent, canvas))))))))) calc(max(l, (0.13 * clamp(0, (var(--_ak-layer-relative-lightness, 0) * 1000000), 1))) + var(--_ak-layer-relative-lightness, 0)) calc(c + var(--_ak-layer-relative-chroma, 0)) calc(h + var(--_ak-layer-relative-hue, 0)));
   --_ak-lsc: var(--_ak-lscv);
   --_ak-lbv: oklch(from oklch(from oklch(from var(--_ak-lsc, var(--_ak-layer-idle-floor, var(--_ak-li, var(--_ak-layer-fade, var(--_ak-lio, var(--_ak-lic, var(--_ak-layer-mix, var(--_ak-lib, var(--_ak-layer-color, var(--ak-layer-parent, canvas)))))))))) clamp(min(l, var(--_ak-fla, var(--_ak-flan))), ((l - ((var(--_ak-fla, var(--_ak-flan)) + var(--_ak-flb, var(--_ak-flbn))) / 2)) * 1000000000), max(l, var(--_ak-flb, var(--_ak-flbn)))) c h) l c h / var(--_ak-lsonl, 1)) var(--_ak-layer-lightness-offset-resolved, l) c h / 1);
   --_ak-lb: var(--_ak-lbv);
@@ -2404,7 +2404,7 @@
 
 @utility ak-frame-bordering {
   --_ak-frame-bordering: 1px;
-  --_ak-fbd: clamp(0, ((var(--_ak-layer-idle-relative-lightness) * -1) * 1000000), 1);
+  --_ak-fbd: clamp(0, ((var(--_ak-layer-idle-relative-lightness, 0) * -1) * 1000000), 1);
   @variant ak-dark {
     --_ak-frame-border: calc((1 - var(--_ak-fbd)) * var(--_ak-frame-bordering));
     border-width: calc((1 - var(--_ak-fbd)) * var(--_ak-frame-bordering));
@@ -2447,7 +2447,7 @@
   @container (style(--_context-2: even)) or (not style(--_context-2)) {
     --_ak-frame-bordering: max(var(--_ak-fpbbc-even, 0px), var(--_ak-fpbgc-even, 0px));
     --_ak-frame-on-parent-ring: sign(var(--_ak-fpbgc-even, 0px));
-    --_ak-fbd: clamp(0, ((var(--_ak-layer-idle-relative-lightness) * -1) * 1000000), 1);
+    --_ak-fbd: clamp(0, ((var(--_ak-layer-idle-relative-lightness, 0) * -1) * 1000000), 1);
     @variant ak-dark {
       --_ak-frame-border: calc(max((1 - var(--_ak-fbd)), var(--_ak-frame-backdrop-on)) * var(--_ak-frame-bordering));
       border-width: calc(max((1 - var(--_ak-fbd)), var(--_ak-frame-backdrop-on)) * var(--_ak-frame-bordering));
@@ -2467,7 +2467,7 @@
   @container style(--_context-2: odd) {
     --_ak-frame-bordering: max(var(--_ak-fpbbc-odd, 0px), var(--_ak-fpbgc-odd, 0px));
     --_ak-frame-on-parent-ring: sign(var(--_ak-fpbgc-odd, 0px));
-    --_ak-fbd: clamp(0, ((var(--_ak-layer-idle-relative-lightness) * -1) * 1000000), 1);
+    --_ak-fbd: clamp(0, ((var(--_ak-layer-idle-relative-lightness, 0) * -1) * 1000000), 1);
     @variant ak-dark {
       --_ak-frame-border: calc(max((1 - var(--_ak-fbd)), var(--_ak-frame-backdrop-on)) * var(--_ak-frame-bordering));
       border-width: calc(max((1 - var(--_ak-fbd)), var(--_ak-frame-backdrop-on)) * var(--_ak-frame-bordering));
@@ -2511,7 +2511,7 @@
   --_ak-frame-bordering: calc(--value([*]) + 0lh);
   --_ak-frame-bordering: calc(--value(number, [number], "0", "1", "2", "4", "8") * 1px);
   --_ak-frame-bordering: calc(--value([ratio]) + 0lh);
-  --_ak-fbd: clamp(0, ((var(--_ak-layer-idle-relative-lightness) * -1) * 1000000), 1);
+  --_ak-fbd: clamp(0, ((var(--_ak-layer-idle-relative-lightness, 0) * -1) * 1000000), 1);
   @variant ak-dark {
     --_ak-frame-border: calc((1 - var(--_ak-fbd)) * var(--_ak-frame-bordering));
     border-width: calc((1 - var(--_ak-fbd)) * var(--_ak-frame-bordering));
@@ -3228,19 +3228,16 @@
 @property --_ak-layer-idle-relative-lightness {
   syntax: "*";
   inherits: false;
-  initial-value: 0;
 }
 
 @property --_ak-layer-idle-relative-chroma {
   syntax: "*";
   inherits: false;
-  initial-value: 0;
 }
 
 @property --_ak-layer-idle-relative-hue {
   syntax: "*";
   inherits: false;
-  initial-value: 0;
 }
 
 @property --_ak-layer-idle-lightness-offset {
@@ -3323,19 +3320,16 @@
 @property --_ak-layer-relative-lightness {
   syntax: "*";
   inherits: false;
-  initial-value: 0;
 }
 
 @property --_ak-layer-relative-chroma {
   syntax: "*";
   inherits: false;
-  initial-value: 0;
 }
 
 @property --_ak-layer-relative-hue {
   syntax: "*";
   inherits: false;
-  initial-value: 0;
 }
 
 @property --_ak-layer-lightness-offset-delta {
