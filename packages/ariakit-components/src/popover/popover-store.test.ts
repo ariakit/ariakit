@@ -262,6 +262,56 @@ test.each(["child", "parent"] as const)(
   },
 );
 
+// A linked store doesn't receive the parent changes until it initializes.
+// https://github.com/ariakit/ariakit/issues/8906
+test("preserves an explicit anchor set on an outdated linked store", () => {
+  const parent = createPopoverStore();
+  const stop = init(parent);
+  const disclosure = document.createElement("button");
+  const nextDisclosure = document.createElement("button");
+
+  parent.setDisclosureElement(disclosure);
+  const child = createPopoverStore({ store: parent });
+  parent.setDisclosureElement(nextDisclosure);
+  child.setAnchorElement(disclosure);
+  expect(parent.getState().anchorElement).toBe(disclosure);
+
+  child.setAnchorElement(null);
+  expect(parent.getState().anchorElement).toBe(nextDisclosure);
+
+  parent.setDisclosureElement(disclosure);
+  child.setAnchorElement((anchor) => anchor);
+  parent.setDisclosureElement(nextDisclosure);
+  const stopChild = init(child);
+  expect(parent.getState().anchorElement).toBe(disclosure);
+  expect(child.getState().anchorElement).toBe(disclosure);
+  stopChild();
+  stop();
+});
+
+// https://github.com/ariakit/ariakit/issues/8906
+test.each(["disclosure", "other"] as const)(
+  "follows the fallback after an outdated linked store clears the %s anchor",
+  (anchor) => {
+    const parent = createPopoverStore();
+    const child = createPopoverStore({ store: parent });
+    const stop = init(parent);
+    const disclosure = document.createElement("button");
+    const nextDisclosure = document.createElement("button");
+    const other = document.createElement("div");
+
+    parent.setDisclosureElement(disclosure);
+    parent.setAnchorElement(anchor === "other" ? other : disclosure);
+    parent.setDisclosureElement(nextDisclosure);
+    child.setAnchorElement(null);
+    expect(parent.getState().anchorElement).toBe(nextDisclosure);
+
+    parent.setDisclosureElement(disclosure);
+    expect(parent.getState().anchorElement).toBe(disclosure);
+    stop();
+  },
+);
+
 // https://github.com/ariakit/ariakit/issues/8906
 test("follows the fallback after setState clears a stopped store", () => {
   const store = createPopoverStore();

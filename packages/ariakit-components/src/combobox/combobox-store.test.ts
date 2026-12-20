@@ -254,6 +254,31 @@ test.each(["child", "parent"] as const)(
   },
 );
 
+// A linked store doesn't receive the parent changes until it initializes.
+// https://github.com/ariakit/ariakit/issues/8906
+test("sets and clears an explicit anchor on an outdated linked store", () => {
+  const parent = createComboboxStore();
+  const stop = init(parent);
+  const combobox = document.createElement("input");
+  const nextCombobox = document.createElement("input");
+
+  parent.setCompositeElement(combobox);
+  const child = createComboboxStore({ store: parent });
+  parent.setCompositeElement(nextCombobox);
+  child.setAnchorElement(combobox);
+  expect(parent.getState().anchorElement).toBe(combobox);
+
+  child.setAnchorElement(null);
+  expect(parent.getState().anchorElement).toBe(nextCombobox);
+
+  parent.setCompositeElement(combobox);
+  const stopChild = init(child);
+  expect(parent.getState().anchorElement).toBe(combobox);
+  expect(child.getState().anchorElement).toBe(combobox);
+  stopChild();
+  stop();
+});
+
 // https://github.com/ariakit/ariakit/issues/8906
 test.each(["setAnchorElement", "setState"] as const)(
   "follows the composite fallback after %s clears an explicit anchor",

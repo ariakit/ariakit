@@ -8,7 +8,7 @@ import {
 } from "@ariakit/store";
 import type { Store, StoreOptions, StoreProps } from "@ariakit/store";
 import { applyState, defaultValue } from "@ariakit/utils";
-import type { SetState } from "@ariakit/utils";
+import type { SetState, SetStateAction } from "@ariakit/utils";
 import type {
   DialogStoreFunctions,
   DialogStoreOptions,
@@ -75,13 +75,23 @@ export function createPopoverStore({
   const popover = createStore(initialState, dialog, store);
 
   // Stores connected through the store option share the anchor element, so they
-  // also share the pin, which the topmost store keeps. The pin counts only
-  // while that store still has the pinned element as its anchor, because the
-  // state of a linked store can be outdated until it initializes.
+  // also share the pin, which the topmost store keeps. The state of a linked
+  // store can be outdated until it initializes, so the pin reads and writes the
+  // anchor of the topmost store, and counts only while that is still the pinned
+  // element.
   let pinnedAnchorElement: HTMLElement | null = null;
   const anchorPin = getParentAnchorPin(props.store) ?? {
-    set: (element) => {
-      pinnedAnchorElement = element;
+    set: (value) => {
+      const { anchorElement } = popover.getState();
+      // The state doesn't change when the element is already the fallback, so
+      // the listeners can't tell that it's now explicit.
+      // https://github.com/ariakit/ariakit/issues/8906
+      pinnedAnchorElement = applyState(value, anchorElement);
+      popover.setState("anchorElement", pinnedAnchorElement);
+      return popover.getState().anchorElement;
+    },
+    clear: () => {
+      pinnedAnchorElement = null;
     },
     isActive: () => {
       if (!pinnedAnchorElement) return false;
@@ -104,7 +114,7 @@ export function createPopoverStore({
       }
       // The fallback can be the element that was pinned before setState cleared
       // the anchor.
-      anchorPin.set(null);
+      anchorPin.clear();
       syncedAnchorElement = state.disclosureElement;
       popover.setState("anchorElement", syncedAnchorElement);
     });
@@ -118,21 +128,12 @@ export function createPopoverStore({
     otherPopover?.unstable_onHideRequest(dialog.unstable_requestHide),
   );
 
-  const setAnchorElement: PopoverStore["setAnchorElement"] = (value) => {
-    const { anchorElement } = popover.getState();
-    const nextAnchorElement = applyState(value, anchorElement);
-    // The state doesn't change when the element is already the fallback, so the
-    // listeners can't tell that it's now explicit.
-    // https://github.com/ariakit/ariakit/issues/8906
-    anchorPin.set(nextAnchorElement);
-    popover.setState("anchorElement", nextAnchorElement);
-  };
-
   return {
     ...dialog,
     ...popover,
     unstable_anchorPin: anchorPin,
-    setAnchorElement,
+    setAnchorElement: (value) =>
+      popover.setState("anchorElement", anchorPin.set(value)),
     setPopoverElement: (element) => popover.setState("popoverElement", element),
     setArrowElement: (element) => popover.setState("arrowElement", element),
     render: () => popover.setState("rendered", Symbol("rendered")),
@@ -226,7 +227,18 @@ export interface PopoverStoreFunctions extends DialogStoreFunctions {
    * @private
    */
   unstable_anchorPin: {
-    set: (element: HTMLElement | null) => void;
+    /**
+     * Pins the element as the anchor of the topmost store. Returns the anchor
+     * of that store, which is the fallback when the pinned element is `null`.
+     */
+    set: (value: SetStateAction<HTMLElement | null>) => HTMLElement | null;
+    /**
+     * Forgets the pinned element without changing the anchor.
+     */
+    clear: () => void;
+    /**
+     * Whether the anchor of the topmost store is the pinned element.
+     */
     isActive: () => boolean;
   };
   /**
