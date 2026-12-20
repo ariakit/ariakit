@@ -563,8 +563,8 @@ function useCarousel({
     [goToSlide],
   );
 
-  // Place the initial slide before paint. For hidden viewports, wait for the
-  // resize observer.
+  // Show the initial slide without a scroll animation. If the viewport is
+  // hidden, the resize observer tries again when it appears.
   useEffect(() => {
     const placePending = () => {
       const id = pendingIdRef.current;
