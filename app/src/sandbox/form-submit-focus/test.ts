@@ -169,3 +169,24 @@ test("the rejected field takes focus when an overlapping submission failed befor
   await expect.element(page.getByText(/Failed saves: 2/)).toBeVisible();
   await expect.element(textbox("Username")).toHaveFocus();
 });
+
+test("a late field that already took focus does not take it again when an overlapping submission fails", async () => {
+  // The first submission passes the check and waits for the save.
+  await button("Save username").click();
+  await expect.element(page.getByText(/Pending requests: 1/)).toBeVisible();
+  await button("Finish oldest request").click();
+  await expect.element(page.getByText(/Pending requests: 1/)).toBeVisible();
+  await button("Save username").click();
+  await expect.element(page.getByText(/Pending requests: 2/)).toBeVisible();
+
+  // The save rejects the password, which takes focus when it mounts.
+  await button("Finish oldest request").click();
+  await expect.element(page.getByText(/Failed saves: 1/)).toBeVisible();
+  await button("Enter password").click();
+  await expect.element(textbox("Password")).toHaveFocus();
+
+  // The second submission fails because of the same error.
+  await button("Finish oldest request").click();
+  await expect.element(page.getByText(/Failed saves: 2/)).toBeVisible();
+  await expect.element(button("Finish oldest request")).toHaveFocus();
+});

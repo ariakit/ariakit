@@ -137,6 +137,7 @@ export const useForm = createHook<TagName, FormOptions>(function useForm({
       );
     });
     if (!focusFirstInvalidField(lateItems)) return;
+    submittedRef.current = false;
     submitErrorsRef.current = null;
   }, [items]);
 

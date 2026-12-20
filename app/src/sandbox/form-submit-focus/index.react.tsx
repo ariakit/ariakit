@@ -92,10 +92,13 @@ function SignUpForm() {
 // finishes them, so two submissions can overlap. A native button submits again
 // while the first submission is pending, unlike FormSubmit.
 function UsernameForm() {
-  const form = ak.useFormStore({ defaultValues: { username: "jane" } });
+  const form = ak.useFormStore({
+    defaultValues: { username: "jane", password: "" },
+  });
   const failedCount = ak.useStoreState(form, "submitFailed");
   const requestsRef = useRef<Array<() => void>>([]);
   const [requestCount, setRequestCount] = useState(0);
+  const [showPassword, setShowPassword] = useState(false);
 
   const waitForServer = () =>
     new Promise<void>((resolve) => {
@@ -117,7 +120,7 @@ function UsernameForm() {
 
   ak.useFormSubmit(form, async () => {
     await waitForServer();
-    form.setError("server", "Try again later");
+    form.setError(form.names.password, "Enter your password to continue");
   });
 
   return (
@@ -133,10 +136,23 @@ function UsernameForm() {
         <ak.FormInput name={form.names.username} {...input.jsx()} />
         <ak.FormError name={form.names.username} />
       </div>
+      {showPassword && (
+        <div className="grid gap-1">
+          <ak.FormLabel name={form.names.password}>Password</ak.FormLabel>
+          <ak.FormInput name={form.names.password} {...input.jsx()} />
+        </div>
+      )}
+      <ak.FormError name={form.names.password} />
       <div className="flex flex-wrap gap-2">
         <button type="submit" {...button.jsx({ $kind: "bevel" })}>
           Save username
         </button>
+        <ak.Button
+          {...button.jsx({ $kind: "bevel" })}
+          onClick={() => setShowPassword(true)}
+        >
+          Enter password
+        </ak.Button>
         <ak.Button
           {...button.jsx({ $kind: "bevel" })}
           onClick={finishOldestRequest}
