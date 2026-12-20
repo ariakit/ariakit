@@ -5,11 +5,18 @@ import { createPreviewContainer } from "./app/src/test-utils/browser/setup.ts";
 
 failOnConsole({
   silenceMessage(message: string, method: string) {
-    const file = expect.getState().testPath;
+    const { testPath: file, currentTestName } = expect.getState();
     // The virtual list measures rows and resizes its scrollport in a resize
     // callback. Vitest forwards the browser's deferred delivery notification
     // as a console error.
-    if (method === "error" && file?.includes("/combobox-select-renderer/")) {
+    const resizesScrollport = file?.includes("/combobox-select-renderer/");
+    // In React 18, a resize callback can flush the effects of a new nested
+    // renderer. That renderer then observes the scrollport too late for the
+    // current delivery, but it ignores its first notification anyway.
+    const observesScrollport =
+      file?.includes("/combobox-renderer-perf/") &&
+      currentTestName?.includes("grouped");
+    if (method === "error" && (resizesScrollport || observesScrollport)) {
       return message.startsWith(
         "Error: ResizeObserver loop completed with undelivered notifications.",
       );
