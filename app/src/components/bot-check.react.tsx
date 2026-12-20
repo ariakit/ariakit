@@ -48,10 +48,10 @@ const TOKEN_LIFETIME = 4 * 60 * 1000;
  */
 function getSiteKey() {
   const { hostname } = window.location;
-  if (hostname.endsWith("preview.ariakit.com")) {
+  if (/(^|\.)preview\.ariakit\.com$/.test(hostname)) {
     return "0x4AAAAAAG4pMiskgxUQ5MI5";
   }
-  if (hostname.endsWith("ariakit.com")) {
+  if (/(^|\.)ariakit\.com$/.test(hostname)) {
     return "0x4AAAAAAG4pM6dv5o3TbV6y";
   }
   // Cloudflare's key for tests, which always passes.
