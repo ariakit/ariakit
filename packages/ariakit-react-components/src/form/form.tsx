@@ -24,7 +24,10 @@ type HTMLType = HTMLElementTagNameMap[TagName];
 
 interface Rejection {
   errors: FormStoreState["errors"];
-  /** The names of the fields that have mounted since the failure. */
+  /**
+   * The names of the fields that were mounted at the failure, and of the
+   * rejected fields that have mounted since then.
+   */
   mountedNames: Set<string>;
 }
 
@@ -52,8 +55,10 @@ function focusFirstInvalidField(items: FormStoreState["items"]) {
   return true;
 }
 
-function getMountedFieldNames(items: FormStoreState["items"]) {
-  const names = new Set<string>();
+function addMountedFieldNames(
+  names: Set<string>,
+  items: FormStoreState["items"],
+) {
   for (const item of items) {
     if (item.type !== "field") continue;
     // Items passed to the store have no element until their field mounts.
@@ -141,7 +146,7 @@ export const useForm = createHook<TagName, FormOptions>(function useForm({
     submittedRef.current = !focused && submitting;
     rejectionRef.current = focused
       ? null
-      : { errors, mountedNames: getMountedFieldNames(items) };
+      : { errors, mountedNames: addMountedFieldNames(new Set(), items) };
   }, [submitFailed, store]);
 
   // Focus a rejected field that first mounts after the submission fails.
@@ -155,9 +160,7 @@ export const useForm = createHook<TagName, FormOptions>(function useForm({
     const lateItems = items.filter(
       (item) => !mountedNames.has(item.name) && !!get(errors, item.name),
     );
-    for (const name of getMountedFieldNames(items)) {
-      mountedNames.add(name);
-    }
+    addMountedFieldNames(mountedNames, lateItems);
     if (!focusFirstInvalidField(lateItems)) return;
     submittedRef.current = false;
     rejectionRef.current = null;
