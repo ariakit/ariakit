@@ -21,7 +21,6 @@ import {
 import {
   getAuthErrorText,
   isPasswordError,
-  openAccount,
   savePassword,
   sendCode,
 } from "#app/lib/auth-client.react.ts";
@@ -67,13 +66,11 @@ function NewPasswordForm({ email, onBack }: NewPasswordFormProps) {
   const form = ak.useFormStore({ defaultValues: { code: "", password: "" } });
 
   ak.useFormSubmit(form, async ({ values }) => {
-    const { error } = await savePassword({ email, ...values });
+    const error = await savePassword({ email, ...values });
     if (error) {
       const field = isPasswordError(error) ? "password" : "code";
       form.setError(form.names[field], getAuthErrorText(error));
-      return;
     }
-    openAccount();
   });
 
   return (

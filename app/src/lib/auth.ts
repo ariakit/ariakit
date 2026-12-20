@@ -10,6 +10,7 @@
 import type { BetterAuthPlugin } from "better-auth";
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
+import { APIError, createAuthMiddleware } from "better-auth/api";
 import { emailOTP } from "better-auth/plugins/email-otp";
 import { haveIBeenPwned } from "better-auth/plugins/haveibeenpwned";
 import { DrizzleQueryError } from "drizzle-orm";
@@ -118,7 +119,22 @@ export function createAuth({
       "/email-otp/send-verification-otp",
       "/email-otp/check-verification-otp",
       "/forget-password/email-otp",
+      // The pages do not use this route, and it can keep old sessions.
+      "/change-password",
     ],
+    hooks: {
+      // The library also deletes an account without the password when the
+      // session is less than one day old.
+      before: createAuthMiddleware(async (context) => {
+        if (context.path !== "/delete-user") return;
+        if (context.body?.password) return;
+        const code = "INVALID_PASSWORD";
+        throw new APIError("BAD_REQUEST", {
+          message: "Invalid password",
+          code,
+        });
+      }),
+    },
     session: {
       expiresIn: 30 * DAY,
       updateAge: DAY,

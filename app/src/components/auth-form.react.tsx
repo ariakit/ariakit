@@ -28,7 +28,6 @@ import { useEffect, useState } from "react";
 import type { Credentials } from "#app/lib/auth-client.react.ts";
 import {
   getAuthErrorText,
-  openAccount,
   savePassword,
   sendCode,
 } from "#app/lib/auth-client.react.ts";
@@ -240,12 +239,10 @@ export function ConfirmEmailForm({
 
   ak.useFormSubmit(form, async ({ values }) => {
     const { code } = values;
-    const { error } = await savePassword({ email, code, password });
+    const error = await savePassword({ email, code, password });
     if (error) {
       form.setError(form.names.code, getAuthErrorText(error));
-      return;
     }
-    openAccount();
   });
 
   return (

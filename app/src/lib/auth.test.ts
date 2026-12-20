@@ -100,11 +100,14 @@ function createClient() {
   const signIn = (password: string, address = email) =>
     request("/sign-in/email", { email: address, password });
 
-  const getUser = async (response: Response) => {
-    const cookie = response.headers
+  const getCookie = (response: Response) =>
+    response.headers
       .getSetCookie()
       .map((value) => value.split(";")[0])
       .join("; ");
+
+  const getUser = async (response: Response) => {
+    const cookie = getCookie(response);
     const session = await request("/get-session", undefined, { cookie });
     return (await session.json())?.user;
   };
@@ -117,6 +120,7 @@ function createClient() {
     askForCode,
     savePassword,
     signIn,
+    getCookie,
     getUser,
   };
 }
@@ -224,6 +228,28 @@ test("reset the password with the code of either email", async () => {
   expect(await client.getUser(oldSession)).toBeUndefined();
   expect((await client.signIn(password)).status).toBe(401);
   expect((await client.signIn(newPassword)).status).toBe(200);
+});
+
+test("change or delete an account only with a code or the password", async () => {
+  const client = createClient();
+  await client.signUp(password);
+  await client.askForCode();
+  await client.savePassword(password);
+  const session = await client.signIn(password);
+  const send = (path: string, body: Record<string, string>) =>
+    client.request(path, body, { cookie: client.getCookie(session) });
+
+  // This route would keep the sessions on other devices.
+  const newPassword = "another long password for ada";
+  const change = { currentPassword: password, newPassword };
+  expect((await send("/change-password", change)).status).toBe(404);
+
+  expect((await send("/delete-user", {})).status).toBe(400);
+  const wrong = { password: "not the password" };
+  expect((await send("/delete-user", wrong)).status).toBe(400);
+  expect(await client.getUser(session)).toMatchObject({ email });
+  expect((await send("/delete-user", { password })).status).toBe(200);
+  expect(await client.getUser(session)).toBeUndefined();
 });
 
 test("log each failure without personal data", async () => {
