@@ -20,6 +20,65 @@ withFramework(import.meta.dirname, async ({ test }) => {
     await test.expect(email).toHaveAttribute("aria-invalid", "true");
   });
 
+  // https://github.com/ariakit/ariakit/pull/8914#discussion_r4990748983
+  test("reset during a retry still focuses the invalid field", async ({
+    page,
+    q,
+  }) => {
+    const email = q.textbox("Email");
+    const failure = "Sent: nothing · Failed: 1 · Succeeded: 0";
+    await email.press("Enter");
+    await test.expect(q.status()).toHaveText(failure);
+    await test.expect(q.text("Missing @")).toBeVisible();
+    await page.clock.install();
+    await page.clock.pauseAt(Date.now() + 1000);
+    await q.button("Save").click();
+    await q.button("Reset").click();
+    await test
+      .expect(q.status())
+      .toHaveText("Sent: nothing · Failed: 0 · Succeeded: 0");
+    await page.clock.runFor(100);
+    await page.clock.resume();
+    await test.expect(q.status()).toHaveText(failure);
+    await test.expect(email).toHaveAttribute("aria-invalid", "true");
+    await test.expect(email).toBeFocused();
+  });
+
+  // https://github.com/ariakit/ariakit/pull/8914#discussion_r4990748983
+  test("reset retires a completed failure waiting for a field", async ({
+    q,
+  }) => {
+    const email = q.textbox("Email");
+    await email.fill("invalid@profile.example");
+    await email.press("Enter");
+    await test
+      .expect(q.status())
+      .toHaveText("Sent: nothing · Failed: 1 · Succeeded: 0");
+    await test.expect(q.text("Nickname required")).toBeVisible();
+    await q.button("Reset").click();
+    await email.press("Tab");
+    await test.expect(q.text("Missing @")).toBeVisible();
+    await q.button("Add nickname").click();
+    await test.expect(q.textbox("Nickname")).toBeVisible();
+    await test.expect(q.button("Remove nickname")).toBeFocused();
+  });
+
+  // https://github.com/ariakit/ariakit/pull/8914#discussion_r4990748983
+  test("a validator that throws still focuses the invalid field", async ({
+    page,
+    q,
+  }) => {
+    const email = q.textbox("Email");
+    await email.fill("offline@example.com");
+    const error = page.waitForEvent("pageerror");
+    await q.button("Save").click();
+    await test
+      .expect(error)
+      .resolves.toHaveProperty("message", "Email service unavailable");
+    await test.expect(q.text("Could not check email")).toBeVisible();
+    await test.expect(email).toBeFocused();
+  });
+
   // https://github.com/ariakit/ariakit/issues/8900
   test("a delayed blur preserves the controlled submit error", async ({
     q,

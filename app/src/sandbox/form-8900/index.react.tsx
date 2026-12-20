@@ -20,6 +20,7 @@ function Signup({ mode }: { mode: Mode }) {
   const [errors, setErrors] = useState<{ email?: string | null }>(noErrors);
   const form = ak.useFormStore({
     defaultValues: { email: "invalid", nickname: "" },
+    defaultTouched: { email: true },
     ...(mode === "default" ? {} : { errors, setErrors }),
   });
   const email = useRef<HTMLInputElement>(null);
@@ -33,6 +34,18 @@ function Signup({ mode }: { mode: Mode }) {
   ak.useFormValidate(form, async ({ values }) => {
     const submitting = checkAvailability.current;
     checkAvailability.current = false;
+    if (mode === "default" && values.email === "invalid@profile.example") {
+      if (!values.nickname) form.setError("nickname", "Nickname required");
+      return;
+    }
+    if (mode === "default" && values.email === "offline@example.com") {
+      form.setError("email", "Could not check email");
+      if (submitting) {
+        await new Promise(requestAnimationFrame);
+        throw new Error("Email service unavailable");
+      }
+      return;
+    }
     // Submit checks availability. Blur only checks the format. Commit each
     // cached result separately so both responses reach the controlled form.
     if (immediate && values.email.endsWith("@taken.example")) {
@@ -60,8 +73,10 @@ function Signup({ mode }: { mode: Mode }) {
       store={form}
       resetOnSubmit={false}
       validateOnChange={false}
+      onReset={() => setSent("nothing")}
       onSubmit={(event) => {
         if (mode === "default") {
+          checkAvailability.current = true;
           if (retry.current) {
             retry.current = false;
             form.reset();
@@ -133,6 +148,7 @@ function Signup({ mode }: { mode: Mode }) {
           <ak.FormInput {...input.jsx()} name={form.names.nickname} />
         </>
       )}
+      {mode === "default" && <ak.FormError name={form.names.nickname} />}
       {mode === "default" && (
         <button
           {...button.jsx({ $kind: "bevel" })}
@@ -142,6 +158,11 @@ function Signup({ mode }: { mode: Mode }) {
           }}
         >
           Retry original email
+        </button>
+      )}
+      {mode === "default" && (
+        <button {...button.jsx({ $kind: "bevel" })} type="reset">
+          Reset
         </button>
       )}
     </ak.Form>

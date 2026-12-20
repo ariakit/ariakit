@@ -31,6 +31,24 @@ test("a delayed blur preserves the controlled submit error", async () => {
     .toHaveTextContent("Sent: nothing · Failed: 1 · Succeeded: 0");
 });
 
+// https://github.com/ariakit/ariakit/pull/8914#discussion_r4990748983
+test("reset retires a completed failure waiting for a field", async () => {
+  await click(q.textbox("Email"));
+  await type("@profile.example");
+  await press.Enter();
+  await expect
+    .poll(q.status.lazy())
+    .toHaveTextContent("Sent: nothing · Failed: 1 · Succeeded: 0");
+  await expect.poll(q.text.lazy("Nickname required")).toBeVisible();
+  await click(q.button("Reset"));
+  await click(q.textbox("Email"));
+  await press.Tab();
+  await expect.poll(q.text.lazy("Missing @")).toBeVisible();
+  await click(q.button("Add nickname"));
+  await expect.poll(q.textbox.lazy("Nickname")).toBeVisible();
+  expect(q.button("Remove nickname")).toHaveFocus();
+});
+
 // https://github.com/ariakit/ariakit/pull/8914#discussion_r4989699806
 test("an immediate blur accepts a corrected email with controlled errors", async () => {
   await click(q.button("Control errors and blur immediately"));

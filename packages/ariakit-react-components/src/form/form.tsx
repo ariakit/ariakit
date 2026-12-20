@@ -89,29 +89,38 @@ export const useForm = createHook<TagName, FormOptions>(function useForm({
     store?.reset();
   }, [resetOnSubmit, submitSucceed, store]);
 
-  const [failuresAtSubmit, setFailuresAtSubmit] = useState<number>();
+  const latestSubmit = useRef<Promise<boolean> | null>(null);
+  const [shouldFocus, setShouldFocus] = useState(false);
+
+  useUpdateEffect(() => {
+    latestSubmit.current = null;
+    setShouldFocus(false);
+  }, [store]);
 
   useEffect(() => {
     if (!submitSucceed) return;
-    setFailuresAtSubmit(undefined);
+    setShouldFocus(false);
   }, [submitSucceed]);
 
   useEffect(() => {
-    if (failuresAtSubmit === undefined) return;
-    if (failuresAtSubmit === submitFailed) return;
-    if (!submitFailed) return;
+    if (!shouldFocus) return;
+    // Reset can retire a completed failure while we wait for a field.
+    if (!submitFailed) {
+      setShouldFocus(false);
+      return;
+    }
     const field = getFirstInvalidField(items);
     const element = field?.element;
     // Wait for a field to mount only if there's still an error to focus. A blur
     // check may have cleared the rejected submission's errors.
     if (!element && store && hasMessages(store.getState().errors)) return;
-    setFailuresAtSubmit(undefined);
+    setShouldFocus(false);
     if (!element) return;
     element.focus();
     if (isTextField(element)) {
       element.select();
     }
-  }, [failuresAtSubmit, submitFailed, items, store]);
+  }, [shouldFocus, submitFailed, items, store]);
 
   const onSubmitProp = props.onSubmit;
   // React 19 types submit handlers with SubmitEvent instead of FormEvent.
@@ -121,11 +130,26 @@ export const useForm = createHook<TagName, FormOptions>(function useForm({
     onSubmitProp?.(event);
     if (event.defaultPrevented) return;
     event.preventDefault();
-    // The submit handler may have reset the previous failure count.
-    if (autoFocusOnSubmit) {
-      setFailuresAtSubmit(store?.getState().submitFailed);
-    }
-    void store?.submit();
+    if (!store) return;
+    // Resetting the form clears the counters without canceling the current
+    // submission. Only the latest submit should request focus.
+    const submission = store.submit();
+    latestSubmit.current = submission;
+    setShouldFocus(false);
+    if (!autoFocusOnSubmit) return;
+    const requestFocus = () => {
+      if (latestSubmit.current !== submission) return;
+      setShouldFocus(true);
+    };
+    void submission.then(
+      (success) => {
+        if (!success) requestFocus();
+      },
+      (error) => {
+        requestFocus();
+        throw error;
+      },
+    );
   });
 
   const onBlurProp = props.onBlur;
