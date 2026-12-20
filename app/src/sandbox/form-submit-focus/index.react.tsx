@@ -97,6 +97,8 @@ function SignUpForm() {
 function UsernameForm() {
   const form = ak.useFormStore({
     defaultValues: { username: "jane", password: "" },
+    // Registers the password before its input mounts.
+    defaultItems: [{ id: "password", type: "field", name: "password" }],
   });
   const failedCount = ak.useStoreState(form, "submitFailed");
   const requestsRef = useRef<Array<() => void>>([]);
@@ -142,7 +144,11 @@ function UsernameForm() {
       {showPassword && (
         <div className="grid gap-1">
           <ak.FormLabel name={form.names.password}>Password</ak.FormLabel>
-          <ak.FormInput name={form.names.password} {...input.jsx()} />
+          <ak.FormInput
+            id="password"
+            name={form.names.password}
+            {...input.jsx()}
+          />
         </div>
       )}
       <ak.FormError name={form.names.password} />
@@ -176,6 +182,7 @@ function ColorForm() {
   const form = ak.useFormStore({ defaultValues: {} });
   const failedCount = ak.useStoreState(form, "submitFailed");
   const [colors, setColors] = useState(["Red", "Blue"]);
+  const [showColors, setShowColors] = useState(true);
 
   ak.useFormValidate(form, () => {
     if (form.getValue("color")) return;
@@ -188,16 +195,24 @@ function ColorForm() {
       aria-label="Choose color"
       className="grid max-w-80 justify-items-start gap-4"
     >
-      <ak.FormRadioGroup className="grid gap-1">
-        <ak.FormGroupLabel>Color</ak.FormGroupLabel>
-        {colors.map((color) => (
-          <label key={color} {...radioField.jsx()}>
-            <ak.FormRadio name="color" value={color} {...radio.jsx()} />
-            {color}
-          </label>
-        ))}
-        <ak.FormError name="color" />
-      </ak.FormRadioGroup>
+      <ak.Button
+        {...button.jsx({ $kind: "bevel" })}
+        onClick={() => setShowColors(!showColors)}
+      >
+        Toggle colors
+      </ak.Button>
+      {showColors && (
+        <ak.FormRadioGroup className="grid gap-1">
+          <ak.FormGroupLabel>Color</ak.FormGroupLabel>
+          {colors.map((color) => (
+            <label key={color} {...radioField.jsx()}>
+              <ak.FormRadio name="color" value={color} {...radio.jsx()} />
+              {color}
+            </label>
+          ))}
+          <ak.FormError name="color" />
+        </ak.FormRadioGroup>
+      )}
       <div className="flex flex-wrap gap-2">
         <ak.Button
           {...button.jsx({ $kind: "bevel" })}

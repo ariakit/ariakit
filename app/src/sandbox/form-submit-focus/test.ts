@@ -31,6 +31,13 @@ async function clearEmail() {
     .toHaveAttribute("aria-invalid", "true");
 }
 
+// Leaves the color group without a choice, so it becomes invalid.
+async function leaveColors() {
+  page.getByRole("radio", { name: "Red" }).element().focus();
+  await userEvent.tab();
+  await expect.element(page.getByText("Pick a color")).toBeVisible();
+}
+
 test("mounting a field after the email becomes invalid keeps focus on the button", async () => {
   await failSubmission();
   await clearEmail();
@@ -63,11 +70,41 @@ test("a new radio in a rejected group that was already mounted does not take foc
   await button("Save color").click();
   await expect.element(page.getByText("Failed color changes: 1")).toBeVisible();
   await expect.element(button("Save color")).toHaveFocus();
-  // Leave the group without a choice, so it becomes invalid.
-  await userEvent.tab({ shift: true });
-  await userEvent.tab({ shift: true });
-  await userEvent.tab();
-  await expect.element(page.getByText("Pick a color")).toBeVisible();
+  await leaveColors();
+
+  await expect.element(button("More colors")).toHaveFocus();
+  await userEvent.keyboard("{Enter}");
+  await expect
+    .element(page.getByRole("radio", { name: "Green" }))
+    .toHaveAttribute("aria-invalid", "true");
+  await expect.element(button("More colors")).toHaveFocus();
+});
+
+test("a rejected group that mounts again does not take focus", async () => {
+  await button("Save color").click();
+  await expect.element(page.getByText("Failed color changes: 1")).toBeVisible();
+  await leaveColors();
+
+  await button("Toggle colors").click();
+  await expect
+    .element(page.getByRole("radio", { name: "Red" }))
+    .not.toBeInTheDocument();
+  await button("Toggle colors").click();
+  await expect
+    .element(page.getByRole("radio", { name: "Red" }))
+    .toHaveAttribute("aria-invalid", "true");
+  await expect.element(button("Toggle colors")).toHaveFocus();
+});
+
+test("a rejected group that becomes invalid after it mounts does not take focus", async () => {
+  await button("Toggle colors").click();
+  await button("Save color").click();
+  await expect.element(page.getByText("Failed color changes: 1")).toBeVisible();
+  await button("Toggle colors").click();
+  await expect
+    .element(page.getByRole("radio", { name: "Red" }))
+    .toHaveAttribute("aria-invalid", "false");
+  await leaveColors();
 
   await expect.element(button("More colors")).toHaveFocus();
   await userEvent.keyboard("{Enter}");
@@ -147,6 +184,18 @@ test("the rejected field takes focus when it reuses the input of another field",
 
   await button("Edit phone").click();
   await expect.element(textbox("Phone")).toHaveFocus();
+});
+
+test("a rejected field that was registered before it mounts takes focus", async () => {
+  await button("Save username").click();
+  await expect.element(page.getByText(/Pending requests: 1/)).toBeVisible();
+  await button("Finish oldest request").click();
+  await expect.element(page.getByText(/Pending requests: 1/)).toBeVisible();
+  await button("Finish oldest request").click();
+  await expect.element(page.getByText(/Failed saves: 1/)).toBeVisible();
+
+  await button("Enter password").click();
+  await expect.element(textbox("Password")).toHaveFocus();
 });
 
 test("the first invalid field takes focus when a second submission fails", async () => {

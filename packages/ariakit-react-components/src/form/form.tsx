@@ -22,6 +22,12 @@ const TagName = "form" satisfies ElementType;
 type TagName = typeof TagName;
 type HTMLType = HTMLElementTagNameMap[TagName];
 
+interface Rejection {
+  errors: FormStoreState["errors"];
+  /** The names of the fields that have mounted since the failure. */
+  mountedNames: Set<string>;
+}
+
 function isField(element: HTMLElement, items: FormStoreState["items"]) {
   return items.some(
     (item) => item.type === "field" && item.element === element,
@@ -42,6 +48,17 @@ function focusFirstInvalidField(items: FormStoreState["items"]) {
     element.select();
   }
   return true;
+}
+
+function getMountedFieldNames(items: FormStoreState["items"]) {
+  const names = new Set<string>();
+  for (const item of items) {
+    if (item.type !== "field") continue;
+    // Items passed to the store have no element until their field mounts.
+    if (!item.element) continue;
+    names.add(item.name);
+  }
+  return names;
 }
 
 /**
@@ -98,15 +115,14 @@ export const useForm = createHook<TagName, FormOptions>(function useForm({
 
   // Whether a submission from the submit event is still waiting for its result.
   const submittedRef = useRef(false);
-  // The errors of a failed submission that left no invalid field to focus. The
-  // rejected field may mount later.
-  const submitErrorsRef = useRef<FormStoreState["errors"]>(null);
-  const previousItemsRef = useRef(items);
+  // A failed submission that left no invalid field to focus. The rejected field
+  // may mount later.
+  const rejectionRef = useRef<Rejection>(null);
 
   useEffect(() => {
     if (!submitSucceed) return;
     submittedRef.current = false;
-    submitErrorsRef.current = null;
+    rejectionRef.current = null;
   }, [submitSucceed]);
 
   useEffect(() => {
@@ -114,36 +130,35 @@ export const useForm = createHook<TagName, FormOptions>(function useForm({
     if (!submittedRef.current) {
       // A later `form.submit()` call ends the wait. So does a return from a
       // hidden `<Activity>`, which runs this effect again.
-      submitErrorsRef.current = null;
+      rejectionRef.current = null;
       return;
     }
     const { items, errors, submitting } = store.getState();
     const focused = focusFirstInvalidField(items);
     // When submissions overlap, a later one may still reject a mounted field.
     submittedRef.current = !focused && submitting;
-    submitErrorsRef.current = focused ? null : errors;
+    rejectionRef.current = focused
+      ? null
+      : { errors, mountedNames: getMountedFieldNames(items) };
   }, [submitFailed, store]);
 
-  // Focus a rejected field that mounts after the submission fails. Mounted
-  // fields and fields that the submission didn't reject may become invalid in
-  // the meantime, but they must not take focus.
+  // Focus a rejected field that first mounts after the submission fails.
+  // Mounted fields and fields that the submission didn't reject may become
+  // invalid in the meantime, but they must not take focus.
   useEffect(() => {
-    const previousItems = previousItemsRef.current;
-    previousItemsRef.current = items;
-    const submitErrors = submitErrorsRef.current;
-    if (!submitErrors) return;
-    const lateItems = items.filter((item) => {
-      if (!get(submitErrors, item.name)) return false;
-      // Compare names, not ids. Errors are stored by name, radios in a group
-      // share one, and React may reuse an input for another field.
-      return !previousItems.some(
-        (previousItem) =>
-          previousItem.type === "field" && previousItem.name === item.name,
-      );
-    });
+    if (!rejectionRef.current) return;
+    const { errors, mountedNames } = rejectionRef.current;
+    // Compare names, not ids. Errors are stored by name, radios in a group
+    // share one, and React may reuse an input for another field.
+    const lateItems = items.filter(
+      (item) => !mountedNames.has(item.name) && !!get(errors, item.name),
+    );
+    for (const name of getMountedFieldNames(items)) {
+      mountedNames.add(name);
+    }
     if (!focusFirstInvalidField(lateItems)) return;
     submittedRef.current = false;
-    submitErrorsRef.current = null;
+    rejectionRef.current = null;
   }, [items]);
 
   const onSubmitProp = props.onSubmit;
@@ -155,7 +170,7 @@ export const useForm = createHook<TagName, FormOptions>(function useForm({
     if (event.defaultPrevented) return;
     event.preventDefault();
     submittedRef.current = autoFocusOnSubmit;
-    submitErrorsRef.current = null;
+    rejectionRef.current = null;
     void store?.submit();
   });
 
