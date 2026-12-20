@@ -14,6 +14,10 @@ import { BOT_CHECK_HEADER, botCheckedPaths } from "#app/lib/bot-check.ts";
 
 const BOT_CHECK_FAILED = "VERIFICATION_FAILED";
 
+// The server asks other services, such as the one of the bot check, and can
+// wait for them. The form must not wait longer than this.
+const ANSWER_TIMEOUT = 30 * 1000;
+
 /**
  * Sends a request of the client, with a token of the bot check when the server
  * asks for one. Every problem becomes an answer, since the client would throw
@@ -28,10 +32,20 @@ async function fetchAuth(input: RequestInfo | URL, init?: RequestInit) {
       return Response.json({ code: BOT_CHECK_FAILED }, { status: 403 });
     }
   }
+  const controller = new AbortController();
+  const abort = () => controller.abort();
+  const timeout = setTimeout(abort, ANSWER_TIMEOUT);
+  // The client cancels an older request of the session.
+  request.signal.addEventListener("abort", abort);
   try {
-    return await fetch(request);
+    const response = await fetch(request, { signal: controller.signal });
+    // An answer can also stop after its headers.
+    await response.clone().arrayBuffer();
+    return response;
   } catch {
     return Response.json({}, { status: 503 });
+  } finally {
+    clearTimeout(timeout);
   }
 }
 

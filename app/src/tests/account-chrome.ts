@@ -7,7 +7,9 @@
  *
  * SPDX-License-Identifier: UNLICENSED
  */
+import { once } from "node:events";
 import { globSync, readFileSync } from "node:fs";
+import { createServer } from "node:http";
 import { join } from "node:path";
 import type { Page } from "@playwright/test";
 import { expect } from "@playwright/test";
@@ -155,5 +157,33 @@ test("a bot check without an answer does not block the form", async ({
       q.text(/^We could not check that you are not a bot/),
     ).toBeVisible({ timeout: 500 });
   }).toPass({ timeout: 5000 });
+  await expect(q.button("Sign in")).toBeEnabled();
+});
+
+test("an answer that stops halfway does not block the form", async ({
+  page,
+  q,
+}) => {
+  const server = createServer((_request, response) => {
+    response.write("{");
+  });
+  await once(server.listen(0), "listening");
+  const address = server.address();
+  const port = typeof address === "object" ? address?.port : address;
+  const url = `http://localhost:${port}/`;
+  await page.route("**/api/auth/sign-in/email", (route) =>
+    route.continue({ url }),
+  );
+  await page.clock.install();
+  await page.goto("/sign-in/");
+  await q.textbox("Email").fill("ada@example.com");
+  await q.textbox("Password").fill(password);
+  const started = page.waitForResponse(url);
+  await q.button("Sign in").click();
+  await started;
+  server.close();
+  await expect(q.button("Sign in")).toBeDisabled();
+  await page.clock.fastForward(30_000);
+  await expect(q.text(/^Something went wrong/)).toBeVisible();
   await expect(q.button("Sign in")).toBeEnabled();
 });
