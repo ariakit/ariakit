@@ -3270,24 +3270,18 @@ utility(
 function getStateOffsetDeclarations() {
   const bareValue = getBarePercentTokenValue();
   const arbitraryValue = fn.value("[*]");
-  // The delta and the amount hold the utility token, so each declaration only
-  // applies to matching tokens.
-  const getDeclarations = (
-    delta: string | number | VarProperty,
-    amount: string,
-  ) => [
-    set(inputs.layerLOffsetDelta, delta),
+  // The amount holds the utility token, so each declaration only applies to
+  // matching tokens.
+  const getDeclarations = (amount: string) => [
+    set(
+      inputs.layerLOffsetDelta,
+      fn.mul(amount, vars.lightnessOffsetDirection),
+    ),
     set(inputs.layerLOffsetL, getLayerOffsetL(alpha, amount)),
   ];
   return [
-    ...getDeclarations(
-      fn.mul(bareValue, vars.lightnessOffsetDirection),
-      bareValue,
-    ),
-    ...getDeclarations(
-      fn.mul(arbitraryValue, vars.lightnessOffsetDirection),
-      arbitraryValue,
-    ),
+    ...getDeclarations(bareValue),
+    ...getDeclarations(arbitraryValue),
     set(vars.layerStateOffsetNextL, getLayerL(inputs.layerLOffsetDelta)),
     // An unset custom property makes both inputs above missing, and layerState
     // then keeps the color without the offset.
