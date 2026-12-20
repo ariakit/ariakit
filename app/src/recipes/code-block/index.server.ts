@@ -11,9 +11,10 @@ export function Counter() {
   );
 }`;
 
-// The page calls this function on the server or at build time, and passes the
-// result to the example as props. The browser gets the HTML and the text to
-// copy, but not Shiki.
+/**
+ * Highlights the code on the server or at build time so the browser gets HTML
+ * and plain text to copy without downloading Shiki.
+ */
 export function load() {
   return { code: highlight(source, "tsx") };
 }

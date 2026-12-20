@@ -19,10 +19,8 @@
   --animate-ui-skeleton-shimmer: ui-skeleton-shimmer 1.5s linear infinite;
 
   @keyframes ui-skeleton-shimmer {
-    /* Moving the layer by one tile of the highlight stream repeats the stream
-       exactly. This repeats --skeleton-tile from ui-skeleton-shimmer-layer
-       without the variable, which would make every main-thread style update
-       of the layers slower. */
+    /* Move exactly one tile for a seamless repeat. Duplicate --skeleton-tile
+       here to avoid resolving a variable on every main-thread style update. */
     from {
       translate: calc(-50rem / sin(110deg));
     }
@@ -53,9 +51,9 @@
   --skeleton-tile: calc(50rem / sin(110deg));
   width: calc(100% + var(--skeleton-tile));
   background-color: var(--skeleton-highlight);
-  /* Fixed stops in a mask cost much less to restyle than stops that mix the
-     highlight color. The highlight eases in over most of its 20rem band and
-     eases out quickly, so a sharp edge leads and a soft tail follows. */
+  /* Fixed mask stops cost less to restyle than color mixes. Ease in slowly
+     across the 20rem band and out quickly for a soft tail and sharp leading
+     edge. */
   mask-image: repeating-linear-gradient(
     110deg,
     transparent 0rem,
@@ -85,9 +83,8 @@
 
 /** Moves the skeleton highlight across the child of a skeleton fill. */
 @utility ui-skeleton-fill-shimmer {
-  /* The child's pseudo-elements carry the highlight and the edge, as on the
-     other skeleton parts. Form controls render no pseudo-elements, or render
-     their own marks with them, so they keep the static tint and edge. */
+  /* Form controls can lack pseudo-elements or use them for native marks. Keep
+     their static tint and edge instead of using those layers for shimmer. */
   @media (prefers-reduced-motion: no-preference) and (not (forced-colors: active)) {
     :where(.ui-skeleton--animate-shimmer) & > :not(input, select, textarea) {
       /* Paint containment clips the layers to the child and gives them a
@@ -154,9 +151,8 @@
      move when the placeholders fade in. */
   @apply transition-opacity;
   pointer-events: none;
-  /* Parts read the highlight from a variable so that each shape can paint it on
-     its own layer: over the element, its bar, or the child it fills. The tint
-     resolves here, before a filled child redefines the layer color. */
+  /* Share the highlight across shapes that paint on different layers. Resolve
+     the tint before a filled child redefines the layer color. */
   --skeleton-highlight: oklch(from var(--ak-layer) calc(l + 0.07) c h);
 
   &[data-pending] {
@@ -168,10 +164,9 @@
   display: block;
 }
 
-/* The highlight moves on a layer one tile of the highlight stream wider than
-   the part. Moving a layer runs on the compositor, while moving a background
-   repaints the part on every frame. The layers can move the part's edges by a
-   fraction of a pixel, so they exist only while the highlight moves. */
+/* Move a layer one tile wider than the part on the compositor to avoid
+   repainting the background every frame. Create it only during shimmer because
+   it can shift edges by a fraction of a pixel. */
 @utility ui-skeleton-shimmer-before {
   @variant before {
     @apply ui-skeleton-shimmer-layer;
@@ -208,8 +203,7 @@
   }
 }
 
-/* The inset edge moves from the part to a layer above the highlight, so the
-   highlight passes under it, as it did as a background. Other edge types paint
+/* Paint the inset edge above the highlight. Other edge types already sit
    outside the clipped layer. */
 @utility ui-skeleton-shimmer-inset-edge {
   @variant after {
@@ -253,10 +247,8 @@
 
   @variant after {
     @apply ui-skeleton-shimmer-layer;
-    /* The highlight moves on a layer above the bar, one tile of the highlight
-       stream wider than the bar. Paint containment clips it to the bar's ends,
-       and a clip path to the bar's height and corners. As on the other parts,
-       they exist only while the highlight moves. */
+    /* Add one tile for travel during shimmer. Paint containment clips the ends
+       and the clip path follows the bar's height and corners. */
     display: none;
     position: absolute;
     inset-block: var(--skeleton-bar-inset);

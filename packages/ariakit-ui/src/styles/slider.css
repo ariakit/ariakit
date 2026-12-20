@@ -1,6 +1,5 @@
-/* The CSS of the slider style recipe in slider.ts. Import this file in the CSS
-   file that imports Tailwind CSS, after ui.css and the CSS files of the style
-   recipes that slider.ts imports:
+/* For the style recipe in slider.ts, import these files in order after
+   Tailwind CSS.
 
    @import "./ui.css";
    @import "./progress.css";
@@ -51,10 +50,9 @@
   width: calc(var(--slider-thumb-size) / 2 + var(--slider-value, 0) * (100% - var(--slider-thumb-size)));
 }
 
-/* The slider root reads the state of its own input with :has(). A sibling
-   combinator from the input would make Chrome restyle later siblings across the
-   page when the DOM changes. Child combinators keep the match to the input and
-   the parts of this slider. */
+/* Scope :has() to this slider's input and parts with child combinators. A
+   sibling selector could make Chrome restyle later siblings across the page on
+   DOM changes. */
 @utility ui-slider-disabled-part {
   .ui-slider:has(> input:disabled) > * > & {
     @apply ak-disabled ak-layer-fade-80 ak-layer-contrast-0;

@@ -13,8 +13,8 @@ import { useId, useState } from "react";
 export default function Example() {
   const id = useId();
   const [source, setSource] = useState<string | number | null>(null);
-  // The field unmounts while Other is not checked, so its text lives here and
-  // comes back when Other is checked again.
+  // Keep the text here so it survives unmounting the field when Other is
+  // unchecked.
   const [otherSource, setOtherSource] = useState("");
   return (
     <div className="grid w-[24rem] max-w-full gap-3">
@@ -30,9 +30,8 @@ export default function Example() {
           <RadioField value="other">Other</RadioField>
         </RadioList>
       </RadioGroup>
-      {/* The field is not one of the options, and the arrow keys would skip it
-          inside the group, so it comes after the group. Other is the last
-          option, so the field shows right below it. */}
+      {/* Arrow keys skip non-options. Put the field after the group and Other
+          last so the two stay together. */}
       {source === "other" && (
         <InputField>
           <InputLabel htmlFor={id}>Where did you hear about us?</InputLabel>

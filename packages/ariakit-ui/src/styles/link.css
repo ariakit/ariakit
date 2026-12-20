@@ -40,12 +40,10 @@
 
   @variant ui-new-window {
     @variant after {
-      /* A word joiner in an inline box keeps its padding with the text before
-         it and out of the underline. An inline-block or a nested icon could
-         wrap onto its own line. Without a character in the box, Chromium would
-         not count the padding when it breaks a line, and the icon would pass
-         the column edge. The height and alignment only apply when a flex link
-         blockifies the box. */
+      /* The inline word joiner keeps padding with the preceding text but
+         outside its underline. A separate icon can wrap alone, and Chromium
+         ignores empty inline padding when breaking lines. Height and alignment
+         apply when a flex link turns the box into a block. */
       @apply content-(--link-new-window-content);
       padding-inline-start: 1em;
       height: 1em;

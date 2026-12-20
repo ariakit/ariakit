@@ -65,10 +65,9 @@
   scroll-timeline: --carousel inline;
 
   .ui-carousel > & {
-    /* The root takes the edge, the margins, and the font size of the frame, and
-       the frame covers its padding box and matches its corners. A numeric size
-       sets the line height from the line height around it, which the root has
-       already scaled, so the frame takes the line height of the root too. */
+    /* The carousel root takes the edge, margins and font size. Stretch the
+       frame over its padding box with matching corners. Inherit line height to
+       avoid applying numeric scaling twice. */
     @apply ak-frame-cover ak-frame-start ak-frame-end text-[1em]/[inherit]!;
     max-width: none;
     width: auto;
@@ -78,9 +77,8 @@
     grid-column-start: 1;
     --border-width: 0px !important;
     --frame-margin: 0px !important;
-    /* The frame reads the layer around the root, so it takes the same color as
-       the root, and items that read the surface around the frame, such as the
-       thumb of a segmented group, take the color around both. */
+    /* Read the layer outside the root so the frame matches it and the segmented
+       thumb sees the surface behind both. */
     background-color: transparent !important;
   }
 }

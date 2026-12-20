@@ -3,6 +3,10 @@ name: deploy
 on:
   workflow_dispatch:
 
+# Two runs at the same time could deploy older code after newer migrations.
+concurrency:
+  group: deploy
+
 jobs:
   deploy-production:
     name: Deploy to production
@@ -29,9 +33,13 @@ jobs:
       - name: Build app
         run: pnpm run build-app
 
-      # These two steps run before both deploys, so a failure here changes
-      # nothing in production. The action masks the values in the logs and sets
-      # them as environment variables.
+      # These three steps run before the migrations and both deploys, so a
+      # failure here changes nothing in production.
+      - name: Check database migrations
+        run: pnpm -F app run db-check
+
+      # The action masks the values in the logs and sets them as environment
+      # variables.
       - name: Read app secrets from Infisical
         uses: Infisical/secrets-action@d2e351f16c6ca20d17c85e6c992e04bdeb64e87d # v1.0.18
         with:
@@ -55,6 +63,21 @@ jobs:
             echo "Infisical has no value for: $missing" >&2
             exit 1
           fi
+
+      # The running version must also work with the changed tables: it answers
+      # requests until the deploy ends, and again after a rollback, which does
+      # not undo a migration. `cf d1 time-travel restore` with the bookmark from
+      # this log does, but it also deletes everything written since then.
+      - name: Apply database migrations
+        working-directory: app
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CF_SEND_TELEMETRY: "false"
+        run: |
+          database_id=$(jq -r .env.DB.id .cloudflare/output/v1/workers/default/worker.config.json)
+          pnpm exec cf d1 time-travel get-bookmark "$database_id"
+          pnpm exec cf d1 migrations apply "$database_id"
 
       - name: Deploy Next.js app to Cloudflare
         uses: cloudflare/wrangler-action@953926a2e2182532811c01a25e53647d93bf07c0 # v4

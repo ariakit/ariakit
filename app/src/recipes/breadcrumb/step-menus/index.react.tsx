@@ -34,18 +34,17 @@ function getServerSection() {
 }
 
 export default function Example() {
-  // In an app, the current page gives this value. Here, the URL hash stands in
-  // for the page, so a link that opens in a new tab changes nothing here, and
-  // the browser's back button changes the step.
+  // The hash stands in for the current route. Back updates this step and
+  // opening a link in another tab leaves it alone.
   const section = useSyncExternalStore(subscribe, getSection, getServerSection);
   return (
     <Breadcrumb aria-label="Breadcrumb">
       <BreadcrumbLink href="#field-notes">Field Notes</BreadcrumbLink>
       <BreadcrumbItem separator>
         <BreadcrumbCurrent item={false}>{section}</BreadcrumbCurrent>
-        {/* The current page owns the value, so the provider has no setter.
-            With a default value, typing on the closed button would change its
-            value without leaving the page. */}
+        {/* Keep the value controlled by the page. A default value would let
+            typing on the closed button change the selection without
+            navigating. */}
         <ComboboxProvider selectedValue={section}>
           <ComboboxSelect
             aria-label="Switch section"

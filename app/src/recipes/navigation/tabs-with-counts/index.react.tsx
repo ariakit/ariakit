@@ -55,11 +55,9 @@ function Repository() {
             <BadgeLabel>Public</BadgeLabel>
           </Badge>
         </span>
-        {/* The tabs cover the sides and the bottom of the header and take its
-            padding, so they scroll from edge to edge. The bar marks the
-            current tab on the edge of the header, on the line below it, so
-            the current tab needs no surface of its own. The scroll buttons
-            stay round instead of following the corners of the card. */}
+        {/* Cover the header padding to scroll edge to edge. The current tab's
+            bar sits on the divider, so it needs no surface. Keep the scroll
+            buttons round. */}
         <Nav
           aria-label="Repository"
           $layout="horizontal"
@@ -73,8 +71,8 @@ function Repository() {
               <NavSlot>
                 <tab.icon />
               </NavSlot>
-              {/* The text reserves the width of the heavier current label, so
-                  the tabs keep their widths when the current tab changes. */}
+              {/* Reserve the heavier label's width so switching tabs doesn't
+                  resize them. */}
               <NavLinkLabel text={tab.label} />
               {tab.count && (
                 <NavSlot $kind="box">

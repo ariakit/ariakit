@@ -32,7 +32,8 @@ export function createUndoManager({
 }: CreateUndoManagerOptions = {}) {
   const undoStack: Callback[] = [];
   let redoStack: Callback[] = [];
-  let currentGroup: string | null = null;
+  const syncBatch = Symbol();
+  let currentGroup: string | typeof syncBatch | null = null;
 
   const canUndo = () => undoStack.length > 0;
 
@@ -53,28 +54,35 @@ export function createUndoManager({
   const execute = async (callback: Callback, group?: string) => {
     if (!callback) return;
 
-    const sameGroup = group === currentGroup;
-    currentGroup = group ?? null;
-
-    const nextIndex = sameGroup
-      ? Math.max(0, undoStack.length - 1)
-      : undoStack.length;
-
-    const undoCallback = await callback();
+    const result = callback();
+    const synchronous = typeof result === "function";
+    const undoCallback = synchronous ? result : await result;
     if (!undoCallback) return;
     redoStack = [];
 
-    const currentUndo = undoStack[nextIndex];
+    // A single input event can add several tags and then reset the input. Keep
+    // these synchronous changes together until the next microtask.
+    const sameBatch = synchronous && currentGroup === syncBatch;
+    const sameGroup = sameBatch || group === currentGroup;
+    const currentUndo = sameGroup ? undoStack.pop() : undefined;
+    currentGroup = group ?? (synchronous ? syncBatch : null);
+    if (currentGroup === syncBatch && !sameBatch) {
+      queueMicrotask(() => {
+        if (currentGroup === syncBatch) {
+          currentGroup = null;
+        }
+      });
+    }
 
-    undoStack[nextIndex] = createUndoCallback(async () => {
-      await undoCallback?.();
+    const entry = createUndoCallback(async () => {
+      await undoCallback();
       const currentRedo = await currentUndo?.();
       return async () => {
         await currentRedo?.();
-        await callback?.();
+        await callback();
       };
     });
-
+    undoStack.push(entry);
     while (undoStack.length > limit) {
       undoStack.shift();
     }

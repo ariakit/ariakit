@@ -38,10 +38,9 @@ export default function Example() {
       <Dialog $placement="end" $p="none" $maxWidth={96}>
         <DialogScroll>
           <Shell>
-            {/* The close button takes a negative margin, so the header space
-                puts its hover surface as far from the top as from the end.
-                The sides keep the padding of main, so the title lines up
-                with the filters. */}
+            {/* Account for the close button's negative margin to center its
+                hover surface in the corner. Match the main padding to align the
+                title with the filters. */}
             <ShellHeader $p={2} $px={4}>
               <ShellStart>
                 <DialogHeading $size="sm">Filters</DialogHeading>

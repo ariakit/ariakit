@@ -1,6 +1,5 @@
-/* The CSS of the tabs style recipe in tabs.ts. Import this file in the CSS file
-   that imports Tailwind CSS, after ui.css and the CSS files of the style
-   recipes that tabs.ts imports:
+/* For the style recipe in tabs.ts, import these files in order after Tailwind
+   CSS.
 
    @import "./ui.css";
    @import "./active.css";
@@ -20,14 +19,11 @@
   initial-value: 0px;
 }
 
-/* Flags that a tabs root or a tab list carousel sets from its own :has()
-   checks, for its children to read with a style query. A :has() check on an
-   ancestor of a child, such as `.ui-tabs:has(…) > &`, makes Chrome restyle
-   parts of that ancestor's subtree when anything that a :has() reads changes in
-   it, such as the selected tab, the hidden panels, or the pointer, and all of
-   it when any rule in the stylesheet has a :has() before a universal selector.
-   Without inheritance, a change of a flag restyles only the children that read
-   it. */
+/* Keep :has() checks on the root or carousel. Ancestor checks like
+   `.ui-tabs:has(…) > &` make Chrome restyle descendants for selection,
+   visibility or pointer changes. A :has() before a universal selector anywhere
+   in the stylesheet can expand that to the whole subtree. Non-inheriting flags
+   limit restyles to children that query them. */
 @property --tabs-selected-folder {
   syntax: "<integer>";
   inherits: false;
@@ -82,9 +78,7 @@
   initial-value: 0;
 }
 
-/* The top corners of the tab panels. They can change on each frame, with a
-   glider or while the strip scrolls. Without inheritance, that change doesn't
-   restyle the content of the panels. */
+/* Non-inheriting corners keep glide and scroll updates local to the panel. */
 @property --tabs-corner-s {
   syntax: "<length>";
   inherits: false;
@@ -97,11 +91,9 @@
   initial-value: 0px;
 }
 
-/* How far a selected folder tab that moves, such as under the pointer of a
-   drag, is from the start and from the end of its row. The tab style component
-   writes them on each frame of the move, on the tab and on the elements that
-   take their corners from its place. Without inheritance, that change doesn't
-   restyle the content of the panels. */
+/* During a move, the tab component writes the selected folder's distances from
+   the row ends to the tab and each element that adjusts its corners. Avoid
+   inheritance so panel contents won't restyle on every frame. */
 @property --tab-move-start {
   syntax: "<length>";
   inherits: false;
@@ -163,19 +155,17 @@
     animation-range:
       0 var(--tabs-panel-radius, var(--ak-frame-radius)),
       calc(100% - var(--tabs-panel-radius, var(--ak-frame-radius))) 100%;
-    /* A strip with nothing to scroll has an inactive scroll timeline, where
-       browsers can keep the last progress of the corners. The panel follows
-       the root of the strip, which marks that state. Important wins over the
-       rules that keep the animation of one corner, such as beside a control
-       of a tab row. */
+    /* When the strip fits, browsers can retain stale corner progress on the
+       inactive scroll timeline. The strip root flags this state. Override even
+       the rules that animate only one corner. */
     [data-carousel-fits] ~ & {
       animation-name: none !important;
     }
   }
 }
 
-/* How far each corner opens from where a selected outer folder covers it to a
-   full corner, from 0 to 1 once the strip fades the folder out. */
+/* Open each corner from its covered radius to full radius as the outer folder
+   fades out. */
 @property --tabs-open-s {
   syntax: "<number>";
   inherits: false;
@@ -290,7 +280,6 @@
 }
 
 @utility ui-tabs {
-  /* The padding of the strip and the panels follows the text size. */
   @apply ui-spacing-em;
   /* Keep one stack for the strip, panel (1), and tabs (6), so selected tabs
      cover the panel seam. */
@@ -308,17 +297,16 @@
   /* A sticky row keeps the root margin around it. The margin does not
      inherit either. */
   --tabs-margin: var(--ak-frame-margin);
-  /* The root layer is the strip color, so the strip inherits it and the
-     panel draws its border over it. Selected tabs and the panel lighten from
-     the layer around the root instead. */
+  /* The strip inherits the root layer and the panel draws its border over it.
+     Selected tabs and the panel lighten from the surrounding layer. */
   --tabs-layer: var(--ak-layer-parent);
-  /* The darkened layer would paint the strip color under the root's own
-     edge. The strip paints it inside the edge. */
+  /* Paint the darkened strip inside the root edge to keep its color out from
+     under the edge. */
   background-color: transparent !important;
   /* The space where a selected outer folder meets the panel. Without
      $indent, it follows the root padding. */
   --tabs-indent: var(--tabs-padding);
-  /* Nested tabs set their own values instead of inheriting them. */
+  /* Reset inherited geometry for nested tabs. */
   --tabs-meet: initial;
   --tabs-meet-end: initial;
   --tabs-folder: initial;
@@ -334,12 +322,10 @@
   }
 
   &:has(> .ui-tab-row--sticky) {
-    /* Around a sticky tab row, the root is at least as tall as the scroll area:
-       the screen, or a size container, less the sticky bars that a shell
-       publishes and the margin of the root. Outside a size container, cqb is
-       the small viewport, so the dynamic viewport follows mobile browser bars
-       instead. The panels take the height that the row leaves, so short panels
-       still fill the frame that the row keeps in view. */
+    /* Fill the scroll area below a sticky row even with short panels. Subtract
+       shell bars and root margins from the size container or screen. Outside a
+       size container, cqb uses the small viewport, so use the dynamic viewport
+       to follow mobile browser bars. */
     --tabs-scrollport: var(--scrollport-height,100dvh);
     --tabs-scroll-area: calc(var(--tabs-scrollport) - var(--scrollport-start,0px) - var(--scrollport-end,0px) - 2 * var(--tabs-margin));
     min-height: var(--tabs-scroll-area);
@@ -353,8 +339,7 @@
   }
 
   &:has(> .ui-tab-row > :not(.ui-carousel-button-area) ~ .ui-tab-strip:not(.ui-carousel-faded)) {
-    /* Beside a control of a tab row, no tab passes over the corner of the
-       panels at that end. A strip that fades keeps clear of the corners. */
+    /* Keep corners round where a control or fade keeps tabs away. */
     --tabs-row-start-part: 1;
   }
 
@@ -373,9 +358,8 @@
     > .ui-tab-strip.ui-tab-list--layout-stretch > .ui-folder:is([aria-selected='true'], [data-selected='true']):nth-last-child(1 of .ui-control),
     > * > .ui-tab-strip.ui-tab-list--layout-stretch:nth-last-child(1 of :not(.ui-carousel-button-area)) > .ui-folder:is([aria-selected='true'], [data-selected='true']):nth-last-child(1 of .ui-control)
   ) {
-    /* A stretched strip has no room after its last tab, so a selected last
-       folder meets the panel in the same way at the end, unless a control of a
-       tabRow sits after the strip. */
+    /* A stretched strip leaves no space after its last folder. Share the corner
+       there too unless a row control follows the strip. */
     --tabs-meet-end: calc((var(--tabs-indent) + min(var(--tabs-indent), var(--tabs-bordering))) / 2);
   }
 
@@ -384,9 +368,8 @@
     > * > .ui-tab-strip > .ui-folder,
     > .ui-tab-row > .ui-folder
   ) {
-    /* Only the tabs of this root's own strip count, not those of nested tabs.
-       A folder button of a tab row counts too, so the button keeps its place
-       and its hover surface in a row whose strip has no tabs. */
+    /* Ignore nested strips. Count folder buttons even on an empty strip so they
+       keep their position and hover surface. */
     --tabs-folder: 1;
   }
 
@@ -394,9 +377,6 @@
     > .ui-tab-strip > .ui-folder:is([aria-selected='true'], [data-selected='true']),
     > * > .ui-tab-strip > .ui-folder:is([aria-selected='true'], [data-selected='true'])
   ) {
-    /* The row and the panels read these flags with a style query, so the
-       :has() checks stay on the root and restyle only the root and the parts
-       that read them. See the flags at the top of this file. */
     --tabs-selected-folder: 1;
   }
 
@@ -404,19 +384,16 @@
     > .ui-tab-strip > .ui-folder:is([aria-selected='true'], [data-selected='true']):nth-child(1 of .ui-control),
     > * > .ui-tab-strip:nth-child(1 of :not(.ui-carousel-button-area)) > .ui-folder:is([aria-selected='true'], [data-selected='true']):nth-child(1 of .ui-control)
   ) {
-    /* A selected first folder shares the available indent and edge with the
-       panel corner, which takes up to half. The panel border covers a root
-       ring too.
-       The strip is a child of the root, or of tabListCarousel in the root. In a
-       tabRow, the strip counts only when no control sits before it, because a
-       first folder beside a control is not at the corner of the root. */
+    /* Give the panel corner up to half the indent and edge beside a selected
+       first folder. The panel border also covers a root ring. Match direct and
+       carousel strips, excluding a strip preceded by a row control that
+       occupies the corner. */
     --tabs-meet: calc((var(--tabs-indent) + min(var(--tabs-indent), var(--tabs-bordering))) / 2);
   }
 
   @variant ui-base {
-    /* Without padding, a root edge drawn as a ring leaves nothing between the
-       root and the strip or panels. In block flow, their negative margins
-       would then collapse through the root and move the root instead. */
+    /* Without padding, a root ring can't stop negative strip or panel margins
+       from collapsing through the root and moving it. */
     display: flow-root;
   }
 
@@ -437,10 +414,9 @@
 }
 
 @utility ui-tab {
-  /* The parts read the state of the tab with a style query. A rule for the
-     children of any element with data-enter would make Chrome restyle the
-     whole subtree of each element that enters or leaves, such as a tab panel.
-     The doubled class keeps the specificity of the attribute check. */
+  /* Query the tab's motion flag so Chrome avoids restyling every subtree with
+     data-enter, including panels. Doubling the class preserves attribute
+     specificity. */
   --tab-motion: 0;
 
   @variant not-ui-selected {
@@ -454,8 +430,7 @@
 
   &[data-leave] {
     @apply border-x-0!;
-    /* The size that a tab enters from and leaves to. It also gives back the gap
-       of its list, so the tabs after it don't jump when it's removed. */
+    /* Return the gap as a tab shrinks so later tabs don't jump. */
     width: 0;
     flex-grow: 0 !important;
     padding-inline: 0 !important;
@@ -488,23 +463,17 @@
   }
 
   &:is([data-dragging], [data-tab-moving]) {
-    /* A tab under the pointer of a drag, and a selected tab that slides to a
-       new place, pass over the other tabs. */
+    /* Raise dragged tabs and sliding selected tabs above their neighbors. */
     z-index: 7;
   }
 
   &:is([data-enter], [data-leave]) {
-    /* This list replaces the press transition for that time. */
+    /* Replace the press transition during entry and exit. */
     @apply transition-[width,min-width,flex-grow,padding,margin,border-width,opacity];
     @apply duration-0 ease-out;
-    /* A tab that was added to a tab list grows in from no width, and a tab that
-       closes shrinks to no width before it's removed. The `Tab` style component
-       sets data-enter and data-leave for the time of each transition. The names
-       are those of Ariakit disclosure content, but data-enter doesn't stay
-       here: a tab only has it while it grows in after its tab list mounted, so
-       tabs don't animate when the page loads. Like disclosure content, the
-       width only animates where the browser can interpolate to a keyword, and
-       reduced motion turns it off. */
+    /* Tab sets data-enter and data-leave only during entry and exit, skipping
+       initial mount. Animate width to or from zero only with keyword
+       interpolation and without reduced motion. */
     interpolate-size: allow-keywords;
     --tab-motion: 1;
   }
@@ -518,17 +487,14 @@
   }
 
   &:is([data-enter], [data-leave]):not(:has(> .ui-tab-remove)) {
-    /* The tab doesn't clip, so a selected folder keeps its curves. Its parts
-       shrink with it and clip their own content instead. */
+    /* Clip shrinking children individually to preserve the folder curves. */
     min-width: 0;
   }
 
   :where(&:has(> .ui-tab-remove)) {
-    /* A tab that can close has a minimum width, so a press on a short tab
-       doesn't land on the close mark by accident. That width enters and leaves
-       with the tab.
-       Zero specificity lets a min-width class on the tab win, and the tabs of a
-       stretched strip still shrink to fit it. */
+    /* Reserve enough width to avoid accidental closes on short tabs and animate
+       that minimum with the tab. Zero specificity allows min-width overrides
+       and lets stretched tabs shrink to fit. */
     min-width: 8em;
   }
 
@@ -579,10 +545,8 @@
     }
 
     &[data-tab-moving] {
-      /* A selected folder that moves, such as under the pointer of a drag,
-         shows away from its place in the page, so it takes the meet from where
-         it shows. The `TabList` style component sets data-tab-moving and the
-         distances for the time of the move. */
+      /* During movement use the visible folder position. TabList supplies
+         data-tab-moving and distances from both ends. */
       --tabs-meet: calc(var(--tab-move-start) / 2);
     }
 
@@ -591,9 +555,7 @@
       margin-bottom: calc(var(--tab-reach) * -1);
 
       @variant before {
-        /* Where a selected folder meets the panel corner, its side curve takes
-           the space that the corner leaves, so a square corner leaves all of
-           it. */
+        /* Give the side curve whatever space the panel corner leaves. */
         --folder-radius: min(var(--tabs-radius), calc(2 * var(--tabs-meet,var(--tabs-radius)) - min(var(--tabs-notch,0px), var(--tabs-meet,var(--tabs-radius)))));
       }
 
@@ -617,10 +579,8 @@
     }
 
     &.ui-glider-box {
-      /* The box of a glider paints the selected folder, wherever it is. It
-         takes the meet from its own place, so its curves change while it
-         travels. Beside a control of a tab row, that place holds the control,
-         so the box keeps its full curve there. */
+      /* Follow the glider box as it paints the selected folder in transit. A
+         row control leaves room for the full curve at its end. */
       --tabs-meet: calc(var(--glider-start) / 2);
     }
 
@@ -630,14 +590,10 @@
     .ui-tabs--folder-curve-cut > * > .ui-tab-strip &.ui-glider-box {
       @variant ui-selected {
         @variant before {
-          /* A cut curve keeps the full radius and drops the part past the outer
-             side of the root edge, where the curve paints the edge across the
-             cut. A selected outer folder starts twice the meet from that side,
-             and its border is as wide as the root edge, so the curve passes the
-             side by the radius less both. A folder on that side, with no meet,
-             has no room past its own border, so it has no curve, like an
-             adapted one. The box of a glider in the strip paints the selected
-             folder, so it takes the same curve. */
+          /* Keep the full radius but trim the curve at the outer edge, painting
+             the edge across the cut. The available width is twice the meet plus
+             the root border width. At zero meet only the border fits, so drop
+             the curve entirely. Apply this to the glider box too. */
           --folder-radius: min(var(--tabs-radius), var(--tabs-meet,var(--tabs-radius)) * 1000000);
           --folder-cut: calc(var(--tabs-radius) - 2 * var(--tabs-meet,var(--tabs-radius)) - var(--tabs-bordering));
         }
@@ -680,9 +636,8 @@
     @variant not-ui-selected {
       @variant ui-focus-visible {
         @variant ui-hover {
-          /* The hover offset is also a state offset, which can move the focus
-             fill of an unselected tab under 3:1 against the strip.
-             https://github.com/ariakit/ariakit/issues/8111 */
+          /* Clear the hover state offset or an unselected tab's focus fill can
+             fall below 3:1 contrast against the strip. */
           @apply ak-state-0;
         }
       }
@@ -690,11 +645,9 @@
 
     @variant ui-selected {
       @variant ui-focus-visible {
-        /* The selected lift is a state offset or push, which the idle offset
-           reset above leaves. A lifted focus fill can fall under 3:1 against
-           the strip. The hover rule that keeps the selected offset needs its
-           own reset.
-           https://github.com/ariakit/ariakit/issues/8101 */
+        /* The idle reset leaves the selected state offset or push, which can
+           lower focus contrast below 3:1 against the strip. Reset the offset
+           again on hover to beat the selected hover rule. */
         @apply ak-state-0 ak-state-push-0;
 
         @variant ui-hover {
@@ -719,8 +672,7 @@
   }
 
   &:has(+ [data-leave]) {
-    /* The separator of a tab that enters or leaves shows with the tab, so it
-       doesn't take the delay that a control group gives its marks. */
+    /* Skip the control group's delay so the separator follows the tab. */
     opacity: 0;
   }
 
@@ -735,17 +687,10 @@
 
   .ui-tab-strip + &&, .ui-tab-strip + .ui-carousel-button-area + && {
     @container style(--tab-list-end-shy: 1) {
-      /* The outer tab of a strip and a control of a tab row beside it are not
-         siblings, so the separator between them can't find them as the elements
-         beside it. A separator after the strip follows its last tab, and the
-         first separator in the strip follows the control before the strip. The
-         parent of the strip reads its last tab, and the separator reads the
-         flag of its parent with a style query. A :has() check on the strip
-         would make Chrome restyle parts of the strip on each hover in it, or
-         all of it with a :has() before a universal selector anywhere in the
-         stylesheet. See the tabs flags at the top of this file. The doubled
-         class outranks the separator of an entering or leaving tab, as the
-         :has() check did. */
+      /* Outer tabs and row controls aren't siblings. The first separator
+         follows the preceding control. This trailing one queries the parent's
+         last-tab flag to avoid Chrome restyling the strip on every hover.
+         Double the class to beat entry and exit rules. */
       opacity: var(--separator-shy-opacity);
     }
   }
@@ -753,11 +698,9 @@
   [data-tab-dragging] > &,
   [data-tab-dragging] + &,
   [data-tab-dragging] + .ui-carousel-button-area + & {
-    /* While a tab drags, it shows away from its place in the page, where the
-       rules above find the selected tab. The `TabList` style component sets
-       data-tab-dragging on the strip for that time, and data-shy on the
-       separators on each side of the place that the dragged tab takes, also on
-       the separator after the strip. The other separators show. */
+    /* During a drag, DOM order no longer reflects position. TabList marks the
+       strip with data-tab-dragging and sets data-shy only on separators
+       flanking the visible tab, including the one after the strip. */
     opacity: 1 !important;
   }
 
@@ -770,13 +713,11 @@
 
 /* The strip that joins the panel. A segmented list stands on its own. */
 @utility ui-tab-strip {
-  /* Paint within the root edge, though the scroll box extends beyond it. In
-     tabListCarousel, which paints the strip color behind the strip, the fade
-     mask fades only the tabs. */
+  /* Paint inside the root edge. In a carousel the background sits behind the
+     strip so only tabs fade. */
   @apply ui-tabs-well;
   display: flex;
-  /* In tabListCarousel, share the first grid cell with the scroll buttons and
-     the strip color that it paints behind the strip. */
+  /* Share a carousel grid cell with the buttons and background. */
   grid-row-start: 1;
   grid-column-start: 1;
   border-start-start-radius: calc(var(--tabs-radius) + var(--tabs-ring)) !important;
@@ -812,42 +753,34 @@
   --carousel-overhang: calc(var(--tabs-padding) + var(--tabs-bordering));
 
   @variant after {
-    /* Reserve a non-shrinking spacer for the final folder curve. Beside a
-       rounded panel corner, it also keeps that curve clear of the corner, less
-       the strip padding that already separates them. */
+    /* Reserve space for the last folder curve and any rounded panel corner,
+       discounting the strip padding between them. */
     width: max(var(--tabs-radius), calc(var(--tabs-radius) + var(--tabs-notch, 0px) - var(--tabs-float-x) + var(--tabs-merge-x)));
     flex-shrink: 0;
   }
 
   .ui-tab-list-carousel.ui-tab-row > &.ui-tab-strip {
-    /* The row keeps the space below the tabs as its own padding. The selector
-       names the strip and both classes of the row, so it outranks the bottom
-       margins of a strip in tabListCarousel. */
+    /* The row supplies bottom padding. Match both row classes and the strip to
+       override carousel strip margins. */
     margin-bottom: calc(var(--tab-row-below) * -1);
   }
 
   .ui-tab-list-carousel > & {
-    /* In tabListCarousel, the fade mask paints the strip in a layer of its own,
-       so the strip stacks above the panel for selected folders to cover the
-       seam. The strip paints no color there, so it covers nothing else. */
+    /* The fade creates a stacking context. Raise the transparent strip above
+       the panel so selected folders cover just the seam. */
     position: relative;
     z-index: 2;
     background-image: none !important;
-    /* Frame rules give the strip a bottom margin when nothing follows it. In
-       tabListCarousel, the next button follows it, so the position of
-       tabListCarousel in the root decides instead. */
+    /* The carousel's next button follows the strip, so use the carousel's
+       position to decide whether to apply the final frame margin. */
     margin-bottom: 0;
   }
 
-  /* Beside a control of a tab row, the strip is not at the end of the row, so
-     it drops the margin, the padding, and the corner that it has over the root
-     edge. A strip that fades keeps a gutter as wide as a folder curve there,
-     and reaches under the control by that width. The control then sits as
-     close to the outer tab as a tab would, and the curve of a selected outer
-     folder shows under the control. The fade hides the tabs that scroll into
-     the gutter, and behind a scroll button, which sits after the gutter.
-     Without the fade, nothing would hide them, so the strip has no gutter: the
-     tabs and the curve of an outer folder end at the control. */
+  /* Drop the outer edge spacing and corner beside a row control. With a fade,
+     extend a curve-width gutter under the control to keep normal tab spacing
+     and show a selected folder's curve. Mask scrolling tabs in the gutter and
+     behind the scroll button just past it. Without a fade, end both tabs and
+     curve at the control. */
   .ui-tab-row > &.ui-carousel-faded:has(~ :not(.ui-carousel-button-area)) {
     margin-inline-end: calc(var(--tabs-radius) * -1);
     --carousel-cover-end: calc(var(--tabs-radius) + var(--carousel-button-space));
@@ -872,8 +805,7 @@
 
     @variant after {
       width: 0;
-      /* The spacer is a flex item, so the gap of the strip would add to the gap
-         of the row between the last tab and the control. */
+      /* Cancel the flex spacer's gap to avoid doubling the row gap. */
       margin-inline-start: calc(var(--group-gap, 0px) * -1);
     }
   }
@@ -907,23 +839,18 @@
 
   .ui-tab-list-carousel.ui-tab-row > &&.ui-tab-strip {
     @container style(--tab-list-followed: 1) {
-      /* Before panels, the strip color of the row fills the rounded panel
-         corners. So the strip ends where the selected folder covers the seam,
-         and doesn't take the pointer over the panel below it. Without panels,
-         the strip keeps the whole strip color below the tabs, where it takes
-         the pointer. The row tells whether panels follow it, with a flag that
-         the strip reads, so a panel that shows or hides restyles only the row
-         and the strip. The doubled class keeps the specificity of the :has()
-         check. */
+      /* With panels, end the strip at the seam so clicks below reach the panel.
+         The row fills the rounded corners. Otherwise the strip keeps the whole
+         hit area. Query the row flag to limit visibility restyles to row and
+         strip. Double the class to preserve specificity. */
       padding-bottom: var(--tabs-dock);
       margin-bottom: calc(var(--tabs-dock) * -1);
     }
   }
 }
 
-/* The space that the strip keeps above its tabs, and how far the tabs move onto
-   a root edge that is wider than that space. A tab row sets the same values for
-   the controls beside the strip, which sit like its tabs. */
+/* Move tabs onto a root edge wider than their top padding. Apply the same shift
+   to adjacent row controls. */
 @utility ui-tabs-float {
   --tabs-float: var(--ak-frame-padding);
   /* Folder borders lie on a root ring too, so its width also affects the frame
@@ -935,8 +862,8 @@
 
 @utility ui-tab-list--fade-true {
   .ui-carousel > & {
-    /* A list outside a carousel, such as a strip outside tabListCarousel,
-       has no buttons and paints its own color, which a fade would fade too. */
+    /* Only fade inside a carousel. Standalone lists have no buttons and the
+       mask would fade their background too. */
     @apply ui-carousel-fade;
   }
 
@@ -953,9 +880,8 @@
   isolation: auto;
   /* The strip stacks above the panel, so the buttons stack above the strip. */
   --carousel-button-z: 3;
-  /* Shift the buttons from the middle of their areas onto the tabs. The strip
-     reaches below the tabs down to the panel by the notch and by the part of
-     the root edge that folders cover. */
+  /* Center buttons on the tabs by compensating for the notch and root edge
+     below them. */
   --carousel-button-y: calc((var(--tabs-notch,0px) + max(0px, var(--tabs-bordering) - var(--tabs-padding)) * var(--tabs-folder,0)) / -2);
   /* With the root padding and edge beside them, the buttons keep about as
      much space from the side of the strip as from its top. */
@@ -974,11 +900,9 @@
   }
 
   &:has(~ :not([hidden], template)) {
-    /* Flags for the strip and the separators beside it, which read them with a
-       style query. A :has() check on the carousel in their selectors would
-       make Chrome restyle parts of the row, or all of it, when a panel shows or
-       hides, or when the pointer moves over a tab. See the tabs flags at the
-       top of this file. */
+    /* Publish flags for the strip and its separators. Querying them avoids
+       Chrome restyling the row on panel visibility changes and tab hover
+       through ancestor :has() selectors. */
     --tab-list-followed: 1;
   }
 
@@ -996,21 +920,17 @@
 }
 
 @utility ui-tab-row {
-  /* The parts lay out in one line, in place of the single grid cell of a
-     carousel root, which this follows in the stylesheet.
-     The glider of the strip counts the other parts of the row in the place
-     of its box, so the corners know how far the box is from each end. */
+  /* Override the earlier carousel grid to lay parts out in one line. The glider
+     includes the other parts when measuring its box from each end for corner
+     rounding. */
   display: flex !important;
   align-items: flex-start;
-  /* The controls keep the space of the tabs between them. */
   gap: var(--tabs-float);
-  /* The row is as tall as the tabs, so a part can center itself on them. The
-     strip reaches below the tabs, down to the panel, and the row keeps that
-     space as padding. */
+  /* Keep row height aligned with tabs for centering. Reserve the strip's
+     extension to the panel as row padding. */
   --tab-row-below: calc(var(--tabs-float) + var(--tabs-bordering) + var(--tabs-notch,0px));
   padding-bottom: var(--tab-row-below);
-  /* A scroll button area takes no room in the line. It lies over its end of
-     the strip, past the gutter that the strip keeps under a control. */
+  /* Overlay scroll buttons past the gutter under each control. */
   --tab-row-area: calc(var(--carousel-button-size) + 2 * var(--carousel-button-padding) + var(--tabs-float));
 
   @variant before {
@@ -1021,18 +941,15 @@
   }
 
   &.ui-tab-row {
-    /* The area starts over the root padding and edge, above the tabs, unless
-       the tabs lie on the edge, and ends below them. The button moves by half
-       of that difference, onto the middle of the tabs. The selector names the
-       row, so this rule wins over the shift of tabListCarousel. */
+    /* Center buttons over tabs by moving half the difference between the extra
+       space above and below them. The row class overrides the carousel
+       shift. */
     --carousel-button-y: calc((var(--carousel-overhang) - var(--tabs-merge) - var(--tab-row-below)) / 2);
   }
 
   &.ui-tab-row > .ui-carousel-button-area {
-    /* Like the strip, a scroll button area reaches below the tabs, down to the
-       panel, so a scroll button taller than the tabs doesn't make the row
-       taller. The selector names both classes of the row, so it outranks the
-       bottom margin of tabListCarousel. */
+    /* Let buttons extend to the panel so tall buttons don't enlarge the row.
+       Both row classes override the carousel bottom margin. */
     margin-bottom: calc(var(--tab-row-below) * -1);
   }
 
@@ -1057,7 +974,6 @@
   }
 
   & > .ui-tab-list--layout-stretch {
-    /* A stretched strip fills the row. */
     flex-grow: 1;
   }
 
@@ -1067,60 +983,44 @@
 
   @variant ui-base {
     & > :where(:not(.ui-tab-strip, .ui-carousel-button-area)) {
-      /* The strip reaches under the parts beside it, so they stack above it to
-         show and to take the pointer. Zero specificity lets a class on a part
-         win. */
+      /* Stack adjacent parts above the overlapping strip so they receive
+         clicks. Zero specificity lets caller classes win. */
       position: relative;
       z-index: 3;
     }
   }
 
-  /* A sticky box always makes a stacking context, so a sticky row can't share
-     one with the panels. It stacks above them, and the panels scroll under it.
-     The row then can't paint under the panels, so a frame in the row paints
-     their edge and corners over them instead. */
+  /* Sticky rows form their own stacking context above scrolling panels, so the
+     row must redraw panel edges and corners over them. */
   &:where(.ui-tab-row--sticky) {
     @apply ui-tabs-round;
     position: sticky;
     z-index: 3;
-    /* The row starts inside the root margin, border, and padding, so it sticks
-       there too. A root edge drawn as a ring takes no room, so the row starts
-       on it, and only the frame and the clip reach over it. */
+    /* Stick at the normal inset inside the root margin, border and padding. A
+       ring takes no space, so only the frame and clip extend over it. */
     --tab-row-top: calc(var(--tabs-padding) + var(--tabs-border));
     --tab-row-inset: calc(var(--tabs-padding) + var(--tabs-bordering));
     inset-block-start: calc(var(--scrollport-start, 0px) + var(--tabs-margin) + var(--tab-row-top));
-    /* The row reaches below the top edge of the panels, by the notch and the
-       root edge. The strip color stops at that edge, so the panels show in the
-       frame. */
+    /* Stop the strip background at the panel edge even though the row overlaps
+       by the notch and root edge. */
     --tab-row-overlap: calc(var(--tabs-notch,0px) + var(--tabs-bordering));
-    /* Below that edge, the box of the row takes no pointer, so the content of
-       the panels does. The strip color and the parts of the row still do. Zero
-       specificity lets a part that hides keep its own value. */
+    /* Pass hits below the edge to panel content. Keep the strip background and
+       row parts interactive at zero specificity so hidden parts can opt out. */
     pointer-events: none;
     /* The top corners follow those of the panels beside a selected outer
        folder, which shrinks or cuts its curve. */
     --tab-row-corner-s: min(var(--tabs-notch,0px), var(--tabs-meet,var(--tabs-notch,0px)));
     --tab-row-corner-e: min(var(--tabs-notch,0px), var(--tabs-meet-end,var(--tabs-notch,0px)));
-    /* While the strip scrolls, the panels square a corner that tabs pass over,
-       and open a corner that a faded outer folder no longer covers, with
-       scroll-driven animations. Their values don't inherit, so the row runs the
-       same animations on the same conditions, and folds them into the corners
-       of the frame here. The ranges take the radius of the panels, which cover
-       a root ring. */
+    /* Mirror panel scroll animations because corner values don't inherit.
+       Include the root ring in the panel radius used for the ranges. */
     --tabs-panel-radius: calc(var(--tabs-radius) + var(--tabs-ring));
     --tab-row-radius-s: calc(var(--tab-row-corner-s) * var(--tabs-round-s,1) + (var(--tabs-notch,0px) - var(--tab-row-corner-s) * var(--tabs-round-s,1)) * var(--tabs-open-s,0));
     --tab-row-radius-e: calc(var(--tab-row-corner-e) * var(--tabs-round-e,1) + (var(--tabs-notch,0px) - var(--tab-row-corner-e) * var(--tabs-round-e,1)) * var(--tabs-open-e,0));
-    /* A shadow follows the corners of its box, so it covers the content that
-       scrolls outside the frame: past each corner, and below the frame. It also
-       covers the row, under the tabs, and the root margin above the row, where
-       the content also scrolls. The clip ends at the root margin on each side,
-       so the shadow stays off what is above and beside that margin. Two inset
-       shadows draw the edge of the frame: the edge color over the surface that
-       the border of the panels is on. A root edge drawn as a ring is on the
-       strip color, so the frame paints that color under its edge, on each side
-       and over the content that scrolls under it. A root border is on the
-       surface of the panels, like the border of a selected tab, so the frame
-       paints nothing under its edge there. */
+    /* A rounded shadow hides content scrolling past the frame corners, below
+       the frame and under the row and its top margin. Clip it at the root
+       margins so it doesn't cover neighbors. Two inset shadows draw the edge
+       and its backing. A root ring needs the strip color under it to hide
+       scrolling content. A root border already sits on the panel surface. */
     --tab-row-backdrop: color-mix(in oklab,var(--ak-layer) calc(sign(var(--tabs-ring)) * 100%),transparent);
     clip-path: inset(calc(-1 * (var(--tab-row-inset) + var(--tabs-margin))) calc(-1 * (var(--tab-row-inset) + var(--tabs-margin))) -100vmax);
 
@@ -1131,9 +1031,8 @@
 
     @variant after {
       @apply shadow-[inset_0_0_0_var(--tabs-bordering)_var(--ak-edge),inset_0_0_0_var(--tabs-bordering)_var(--tab-row-backdrop),0_0_0_100vmax_var(--ak-layer)];
-      /* The frame has the box of the panels, from their top edge down to the
-         end of the scroll area, which the root measures. Its height takes the
-         height of the row as 100%. */
+      /* Extend the frame from the panel top to the end of the scroll area. Here
+         100% is the row height. */
       position: absolute;
       z-index: 1;
       pointer-events: none;
@@ -1146,24 +1045,20 @@
     }
 
     &[data-carousel-fits] {
-      /* A strip with nothing to scroll has an inactive scroll timeline. The row
-         itself marks that state, which the animations above read on a
-         sibling. */
+      /* The row flags an inactive timeline when the strip fits. */
       animation-name: none !important;
     }
 
     &[data-tab-moving] {
-      /* The corners follow a selected folder that moves in the same way, from
-         the distances that the `TabList` style component writes. */
+      /* Follow a moving folder using the distances supplied by TabList. */
       --tab-row-corner-s: min(var(--tabs-notch,0px), var(--tab-move-start) / 2);
     }
 
     &.ui-tab-row--sticky {
       @variant before {
-        /* The strip color also covers the root margin above the row, where the
-           content scrolls under it, so it takes the pointer there too, and a
-           press doesn't reach content that it can't see. The class outranks the
-           margin of the strip color in tabListCarousel. */
+        /* Extend the strip background over the top margin so clicks can't reach
+           content hidden underneath. The extra class overrides the carousel
+           margin. */
         margin-top: calc(calc(var(--tabs-padding) + var(--tabs-bordering) + var(--tabs-margin)) * -1);
       }
     }
@@ -1242,9 +1137,8 @@
     .ui-tabs > & {
       @container style(--tabs-selected-folder: 1) {
         &[data-glider-following] {
-          /* The root flags a selected folder, which the row reads with a style
-             query. The repeated class keeps the end corners above those of a
-             tab that moves, below, as the :has() checks did. */
+          /* Query the root for selection. The repeated class on the end corner
+             rules gives the glider precedence over a moving tab. */
           --tab-row-corner-s: min(var(--tabs-notch,0px), var(--glider-start) / 2);
         }
       }
@@ -1252,9 +1146,8 @@
   }
 }
 
-/* A part of a tab row keeps its size. The frame margin of TAB_ROW_PART_MARGIN
-   moves the part onto the root edge only at the top, and at an end of the row.
-   The extra class outranks the frame margin. */
+/* Keep each part's size and overlap the root edge only at the top and outer
+   ends. The extra class beats the frame margin on inner sides. */
 @utility ui-tab-row-part {
   flex: none;
 
@@ -1270,19 +1163,17 @@
 }
 
 @utility ui-tab-row-frame {
-  /* A folder has no bottom border, so the frame is as tall as the tabs, and
-     it doesn't make the row taller than the selected folder reaches. */
+  /* Match folder height by omitting the bottom border. */
   @apply border-b-0!;
-  /* The border of an unselected folder: as wide as the root edge, a border
-     in each color scheme, and clear. Like an unselected folder, it paints
-     nothing beneath itself, so a separator beside it shows. */
+  /* Match the unselected folder's transparent edge in both schemes. Leave its
+     backing clear so adjacent separators show. */
   --border-width: var(--tabs-bordering);
   border-color: transparent;
   background-image: none;
 }
 
-/* The panels while they, or a tab panel in them, have the keyboard focus. The
-   panels show the focus ring of such a tab panel. */
+/* Show the ring on the panels for keyboard focus on either the wrapper or a
+   direct tab panel. */
 @custom-variant ui-tab-panels-focus-visible {
   &:is(:focus-visible, [data-focus-visible]),
   &:has(> [role='tabpanel']:is(:focus-visible, [data-focus-visible])) {
@@ -1291,42 +1182,34 @@
 }
 
 @utility ui-tab-panels {
-  /* Square the corners while tabs pass over them. A strip that fades keeps
-     its ends clear of the corners instead, so they stay round. The start
-     corner opens as the fade hides a selected first folder. The end corner
-     squares while a selected last folder leaves the end, before the fade
-     hides it, and opens again once the fade does. */
+  /* Square corners while tabs cross them. Fades keep tabs clear except where a
+     selected last folder needs a square corner until the end fade catches
+     up. */
   @apply ui-tabs-round;
   position: relative;
   z-index: 1;
   overflow: clip;
-  /* Use root corner geometry, reducing the start radius beside the first
-     selected folder, and the end radius beside a last one in a stretched
-     strip. --tabs-round-s and --tabs-round-e square each corner while tabs
-     pass over it. */
+  /* Reduce the radius beside a selected first folder, and beside a selected
+     last folder in a stretched strip. */
   --tabs-corner-s: calc(min(var(--tabs-notch,0px), var(--tabs-meet,var(--tabs-notch,0px))) * var(--tabs-round-s,1));
   --tabs-corner-e: calc(min(var(--tabs-notch,0px), var(--tabs-meet-end,var(--tabs-notch,0px))) * var(--tabs-round-e,1));
-  /* The panels show the focus ring of a tab panel inside, and their own, on
-     their edge, so it follows the corners. */
+  /* Draw the ring at the panel edge to follow its corners. */
   &:where(.ui-tab-panels--focus-1, .ui-tab-panels--focus-true, .ui-tab-panels--focus-2, .ui-tab-panels--focus-3) {
     outline-offset: calc(var(--ak-frame-border) * -1);
 
-    /* With focus, the panels go up to the layer of the strip, which they
-       follow in the DOM, so the ring crosses the selected tab. What stacks
-       above the strip, such as its scroll buttons, stays above them. */
+    /* Match strip stacking so the later panels draw their focus ring across the
+       selected tab but below scroll buttons. */
     @variant ui-tab-panels-focus-visible {
       z-index: 2;
 
-      /* Outside tabListCarousel, the strip has no layer, and its tabs stack
-         with the panels, so the panels go up to the tabs. */
+      /* Without a carousel layer, match the tabs' stacking level directly. */
       .ui-tab-strip ~ & {
         z-index: 6;
       }
     }
 
-    /* A focused tab panel inside would draw its ring around its content, in
-       the padding of the panels. A tab panel without the focus keeps its
-       outline, which can show the ring of a control in it. */
+    /* Suppress the extra ring inside the padding only on a focused panel. An
+       unfocused panel may show a child control's ring. */
     & > :where([role='tabpanel']) {
       @variant ui-focus-visible {
         @apply outline-none;
@@ -1353,21 +1236,17 @@
   }
 
   @variant not-first {
-    /* Overlap the strip notch and root edge so the selected folder covers the
-       seam. The top margin and corners here apply only below a strip. A panel
-       with no strip before it keeps those of $cover, like the first frame. */
+    /* Overlap the notch and root edge to hide the seam under a selected folder.
+       Without a preceding strip keep the $cover margin and corners. */
     margin-top: calc(calc(var(--tabs-notch, 0px) + var(--tabs-bordering)) * -1);
-    /* Each corner opens from that radius to a full corner as --tabs-open-s or
-       --tabs-open-e grows, while the fade hides a selected outer folder. */
+    /* Restore the full radius as the selected outer folder fades out. */
     border-start-start-radius: calc(var(--tabs-corner-s) + (var(--tabs-notch, 0px) - var(--tabs-corner-s)) * var(--tabs-open-s, 0));
     border-start-end-radius: calc(var(--tabs-corner-e) + (var(--tabs-notch, 0px) - var(--tabs-corner-e)) * var(--tabs-open-e, 0));
   }
 
   &[data-tab-moving] {
-    /* A selected folder that moves, such as under the pointer of a drag, shows
-       away from its place in the page. The corners then take the meet from
-       where the tab shows, like with a glider, from the distances that the
-       `TabList` style component writes on each frame of the move. */
+    /* Track the selected folder's visible position using the distances TabList
+       updates each frame. */
     --tabs-corner-s: calc(min(var(--tabs-notch,0px), var(--tab-move-start) / 2) * var(--tabs-round-s,1));
   }
 
@@ -1377,10 +1256,9 @@
     border-color: transparent;
 
     @variant after {
-      /* Below the frame of a sticky row, the strip color covers the content in
-         the root margin, so an invisible sticky box at the end of the panels
-         takes the pointer there. Its negative margin adds no height. At the end
-         of the page, it rests below the content of the panels. */
+      /* Catch hits in the root margin where the sticky frame hides content. The
+         negative margin keeps the blocker below content at the end of the page
+         without adding height. */
       display: block;
       position: sticky;
       z-index: 10;
@@ -1407,10 +1285,9 @@
     }
 
     @container style(--tabs-row-start-part: 1) {
-      /* Beside a control of a tab row, no tab passes over the corner at that
-         end, so a strip without the fade keeps that corner round. The root
-         flags these parts, which the panels read with a style query. The
-         doubled class lets the rule for both ends win. */
+      /* Without a fade, keep the corner round beside a control because no tab
+         crosses it. Query the root flags and double the class to give the
+         two-end rule precedence. */
       animation-name: none, ui-tabs-round-e;
     }
   }
@@ -1458,17 +1335,11 @@
   .ui-tabs > & {
     @container style(--tabs-selected-folder: 1) {
       &[data-glider-following] {
-        /* With a glider in the strip, the corners take the meet from the place
-           of the box, which is half of its distance from the end of the row.
-           Beside a control of a tab row, that distance holds the control, so
-           the corner stays round, and it shrinks with a control that folds
-           away. These rules set the corners and not the meet, because the
-           corners are registered and don't inherit. A value that changes on
-           each frame of the travel would otherwise restyle everything in the
-           panels on each frame. The root flags a selected folder, which the
-           panels read with a style query. The repeated class keeps the end
-           corners above those of a tab that moves, below, as the :has() checks
-           did. */
+        /* Use half the glider's distance from each row end. Adjacent controls
+           keep corners round until they fold away. Update non-inheriting
+           corners directly to avoid restyling panel contents every frame. Query
+           the root for selection. The repeated class on the end corner rules
+           gives the glider precedence over a moving tab. */
         --tabs-corner-s: calc(min(var(--tabs-notch,0px), var(--glider-start) / 2) * var(--tabs-round-s,1));
       }
     }
@@ -1480,8 +1351,8 @@
     }
 
     @container style(--tabs-strip-fade: 1) {
-      /* The root flags a strip that fades, and a selected last folder in it.
-         The doubled class lets the end win over the start. */
+      /* The doubled class on the last-folder rule lets the end animation
+         override the start animation. */
       @apply ui-tabs-open-start;
     }
   }

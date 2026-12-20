@@ -21,8 +21,7 @@ export default function Example() {
   const [loadedId, setLoadedId] = useState(selectedId);
   const loading = loadedId !== selectedId;
 
-  // This stands for a request. Only a selection starts one, so moving across
-  // the tabs with the arrow keys loads nothing.
+  // Arrow keys only move focus. Selecting a tab starts the simulated request.
   useEffect(() => {
     const timeout = setTimeout(() => setLoadedId(selectedId), 900);
     return () => clearTimeout(timeout);

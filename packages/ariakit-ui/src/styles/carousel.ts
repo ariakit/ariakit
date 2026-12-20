@@ -101,8 +101,8 @@ export const carousel = cv({
     },
   },
   defaultVariants: {
-    // The root takes no frame geometry and no layer until a surface needs them,
-    // so the frames inside it keep the corners of the frames around it.
+    // Leave frame and layer unset until a surface needs them so nested frames
+    // follow the outer corners.
     $frame: false,
     $layer: false,
     $kind: "slides",
@@ -280,9 +280,8 @@ export const carouselButton = cv({
   extend: [button],
   class: [
     "ui-carousel-button shadow-md",
-    // A row button grows in from its middle, and the press scales it there too.
-    // Stays a class to come after the transform-origin of `active`, which it
-    // replaces.
+    // This class overrides the origin from `active` so row buttons grow and
+    // press from the center.
     "origin-center",
   ],
   variants: {
@@ -294,9 +293,8 @@ export const carouselButton = cv({
   },
   defaultVariants: {
     $side: "end",
-    // A neutral button lightens from the color around the carousel. A layer
-    // color keeps the button offset, because lightening a saturated color can
-    // flip its text.
+    // Lighten only neutral buttons. Saturated colors can flip text contrast, so
+    // they keep the offset.
     $lighten(defaultValue, variants) {
       if (isLayerColor(variants.$layer)) return defaultValue;
       return defaultValue ?? true;
@@ -343,8 +341,8 @@ export const carouselTab = cv({
   extend: [button],
   class: [
     "ui-carousel-tab",
-    // Stays a class to come after the classes of a caller, so that the reduced
-    // motion rule still applies.
+    // Use a separate class so reduced motion overrides caller transitions on
+    // the dot.
     "motion-reduce:before:transition-none",
   ],
   defaultVariants: {

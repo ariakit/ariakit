@@ -98,8 +98,8 @@ export const nav = cv({
   extend: [list, frame, segmentGroup],
   class: [
     "ui-nav ui-nav-bar-size",
-    // Stays a class to come after the classes of a caller, so that the forced
-    // colors rule still applies.
+    // Keep system colors as classes so forced colors override caller styles for
+    // the guide, surface and bar.
     "forced-colors:[--nav-guide-color:GrayText]",
     "forced-colors:[--nav-surface-color:Canvas]",
     "forced-colors:[--nav-bar-color:CanvasText]",
@@ -121,10 +121,9 @@ export const nav = cv({
      * `false`.
      */
     $guide(value?: "smooth" | "diagonal" | "rail" | false) {
-      // The guide of a navigation always has a shape, so the type leaves out
-      // the `true` and `auto` values of a list guide. Guide pieces inherit
-      // these flags: whether rows bend between levels, and whether a bend
-      // curves or runs straight. The list flag centers dots on the guide.
+      // Navigation guides always have a shape. Pieces inherit flags for bending
+      // between levels and for straight or curved bends. The list flag centers
+      // dots.
       if (value === "smooth") {
         return "[--list-guide:1] [--nav-guide-bends:1] [--guide-curve:1]";
       }
@@ -150,9 +149,8 @@ export const nav = cv({
       vertical: "ui-vertical ui-nav--layout-vertical",
       horizontal: [
         "ui-nav--layout-horizontal",
-        // A bar outside the padding must not let the row scroll vertically.
-        // Stays a class to come after the overflow of
-        // `ui-segment-group-scroll`, which it replaces.
+        // This class overrides `ui-segment-group-scroll` overflow so bars
+        // outside the padding can't cause vertical scrolling.
         "overflow-y-hidden",
         carouselFrameClass,
       ],
@@ -212,9 +210,7 @@ export const nav = cv({
         style: { "--nav-slot-size": getEmSpacingValue(value) },
       };
     },
-    // A link draws only numbers and dots, so the type leaves out the icons, the
-    // boxes, and the dashes of a list. The default of a list resolves through
-    // `auto`, so that value stays.
+    // Links show only numbers or dots. Keep auto to resolve the list default.
     $marker: {
       icon: null,
       box: null,
@@ -256,7 +252,7 @@ export const nav = cv({
       return "none";
     },
     $itemPadding: 2,
-    // The list computes its own default, which this one replaces.
+    // Use a function to override the list's computed guide default.
     $guide: () => false as const,
     $p(defaultValue, variants) {
       // A covering frame takes its padding from the parent.
@@ -274,8 +270,8 @@ export const nav = cv({
     if (isAutoGap(variants.$gap)) {
       setVariants({ $gap: getNavGap(variants) });
     }
-    // Segments rarely draw bars, and a selected segment's shadow would paint
-    // over an edge that the navigation reached over, so it stays inside.
+    // Keep segmented rows inside the edge so the selected shadow doesn't cover
+    // it.
     if (variants.$kind === "segmented") {
       addClass("[--nav-edge-start:0px]! [--nav-edge-end:0px]!");
     }
@@ -286,11 +282,8 @@ export const nav = cv({
       addClass("[--nav-guide-offset:0px] [--nav-gutter:0px]");
       return;
     }
-    // The guide and the markers sit in a gutter before the top-level rows.
-    // Number markers need a wider gutter to stay inside the navigation. A
-    // number overlaps the start of its row, which keeps the rows at the same
-    // distance from the markers with and without a guide. The class tells the
-    // navigation that its links have numbers.
+    // Widen the top-level gutter to fit numbers. They overlap the row start to
+    // keep marker spacing constant with or without a guide.
     if (numbered) {
       addClass("ui-nav--numbers ui-nav-numbers-gutter");
       return;
@@ -311,8 +304,7 @@ export const nav = cv({
  */
 export const navRowsClass = cx(
   "ui-nav-rows",
-  // Stays a class to come after the display of `proseColumn`, which it
-  // replaces.
+  // As a class, grid overrides the display from `proseColumn`.
   "grid",
 );
 
@@ -360,8 +352,8 @@ export const navList = cv({
     $marker: "none",
   },
   refine({ variants, addClass }) {
-    // An outermost list with numbers makes room for them, like an ordered
-    // navigation, such as in a group of a navigation without markers.
+    // Reserve the number gutter even when only a group's outer list is
+    // numbered.
     if (!variants.$gutter) return;
     if (variants.$marker !== "counter") return;
     addClass("ui-nav-numbers-gutter");
@@ -416,9 +408,8 @@ export const navGroup = cv({
 export const navGroupLabel = cv({
   extend: [textFrame, text],
   class: [
-    // The label takes the vertical padding of a row, so the space between the
-    // label and the first row matches the space between rows. Its smaller text
-    // and the group gap above it set it apart as a heading.
+    // Match row padding to keep spacing below the label consistent. Smaller
+    // text and the group gap above distinguish the heading.
     "ui-nav-group-label",
     "font-medium",
   ],
@@ -469,8 +460,8 @@ const navSlotBase = cv({
     $mx: {
       auto: [
         "ui-nav-slot-base--mx-auto",
-        // Keeps the room at a round end. Stays a class to come after the margin
-        // of `slotFrameSlot`, which it replaces.
+        // This class extends the `slotFrameSlot` margin to make room at round
+        // ends.
         "[*+&]:me-[calc(var(--mx)+var(--round-end-room-end))]",
       ],
     },
@@ -510,9 +501,8 @@ export const navSlot = cv({
     if (variants.$kind !== "box") return;
     // A floating box sits on another slot, so it keeps the icon size.
     if (variants.$floating) return;
-    // A box after the label takes the nav's $slotSize, or the line height like
-    // a button box. A box before it sits in the icon column, where it keeps the
-    // icon size. The variant class sorts after the base size class.
+    // Before the label, boxes use the icon column size. After it, a later
+    // variant class overrides the base size with $slotSize or one line height.
     if (variants.$size === "auto") {
       addClass("[*+&]:[--size:var(--nav-slot-size,1lh)]");
     }
@@ -524,9 +514,8 @@ export const navLink = cv({
   extend: [button],
   class: [
     "ui-nav-link",
-    // Include optical padding so icon rows align with disclosures. Disable the
-    // inherited gap variant below.
-    // Stays a class to come after the gap of `slotFrame`, which it replaces.
+    // Disable the inherited gap and use a class that sorts after `slotFrame`.
+    // Optical padding aligns icon rows with disclosures.
     "gap-[calc(var(--nav-row-gap,--spacing(3))+var(--px)-var(--py))]",
   ],
   variants: {
@@ -569,9 +558,9 @@ export const navLink = cv({
     if (isSegmentedKind(variants.$kind)) return;
     addClass([
       "not-ui-selected:font-normal",
-      // Rows in a horizontal navigation size to their text, so a heavier current
-      // row would shift the rows after it. Its surface or bar marks it instead,
-      // unless navLinkLabel reserves the heavier width from data-text.
+      // Heavier text shifts adjacent horizontal links. Mark the current link
+      // with its surface or bar unless navLinkLabel reserves the width with
+      // data-text.
       "[.ui-nav.ui-nav--layout-horizontal>&,.ui-nav.ui-nav--layout-horizontal>.ui-nav-list>li>&]:font-normal",
     ]);
   },
@@ -617,9 +606,8 @@ export const navButton = cv({
   extend: [button],
   class: [
     "ui-nav-button",
-    // Include optical padding so icon rows align with disclosures. Disable the
-    // inherited gap variant below.
-    // Stays a class to come after the gap of `slotFrame`, which it replaces.
+    // As on links, override `slotFrame` with a later gap class that includes
+    // optical padding and disable the inherited gap.
     "gap-[calc(var(--nav-row-gap,--spacing(3))+var(--px)-var(--py))]",
   ],
   variants: {
@@ -641,8 +629,7 @@ export const navButton = cv({
     $rounded: "auto",
     $lightnessOffset: false,
     $gap: "unset",
-    // The item padding of the navigation, or the padding of a control outside a
-    // navigation.
+    // Fall back to control padding outside navigation.
     $p: `var(--list-item-padding, ${getEmPaddingValue(2)})`,
   },
 });
@@ -745,8 +732,8 @@ export const navDisclosureGroup = cv({
      */
     $cover: [
       "ui-nav-disclosure-group--cover",
-      // Stays a class to keep its order with the classes of the elements that
-      // it styles.
+      // Keep the radius reset as a class so it sorts with the children's own
+      // utilities.
       "*:rounded-none!",
     ],
   },
@@ -777,9 +764,8 @@ export const navDisclosure = cv({
      */
     $slotSize(value?: string | number) {
       if (value == null) return;
-      // The button and the body indent read the icon size of this section, so
-      // it resolves on the root. Nested rows read the slot size against their
-      // own text size.
+      // Resolve icon size on the section so the button and body indent agree.
+      // Nested rows resolve slots against their own font.
       return {
         style: {
           "--disclosure-icon-size": getContextSpacingValue(value),
@@ -805,7 +791,6 @@ export const navDisclosure = cv({
     // Separate row and content spacing removes the need for a hover ramp.
     $contentPadding: true,
     $rounded: "auto",
-    // The item padding of the navigation, like its other rows.
     $p: "var(--list-item-padding)",
     // Keep the navigation surface visible through the disclosure root.
     $layer: "transparent",
@@ -871,8 +856,8 @@ export const navLinkPiece = cv({
   extend: [listGuide],
   class: "ui-nav-link-piece",
   defaultVariants: {
-    // A piece takes its color from the navigation, which also sets system
-    // colors in forced colors, so it needs no layer to resolve an edge.
+    // Inherit the navigation's guide color, including system colors, without an
+    // extra layer.
     $layer: false,
     // The navigation sets the shape of the bends for all pieces.
     $bend: false,
@@ -895,9 +880,8 @@ export const navLinkGuide = cv({
     },
   },
   refine({ variants, addClass }) {
-    // Without an edge color of its own, the piece takes the color that the
-    // navigation resolves. A class can't clear that color for a piece that has
-    // one.
+    // Skip the inherited navigation color when the piece supplies one. A class
+    // can't clear it.
     if (hasEdgeColor(variants.$edge)) return;
     addClass("[--guide-color:var(--nav-guide-color)]");
   },
@@ -941,8 +925,8 @@ export const navLinkGuideBar = cv({
     $glide: {
       true: [
         "ui-nav-glide-timing ui-nav-link-guide-bar--glide-true",
-        // Stays a class to come after the classes of a caller, so that the
-        // reduced motion rule still applies.
+        // Keep reduced motion as a class so caller transitions can't restore
+        // the glide.
         "motion-reduce:transition-none",
       ],
       false: "",
@@ -970,8 +954,7 @@ export const navLinkMarker = cv({
     "ui-nav-link-marker ui-nav-glide-timing",
     // The marker sits outside the link, on the surface around the rows.
     "[.ak-layer>&]:ak-outset",
-    // Outside the link, the marker takes no room in its row, so the rules that
-    // find the first and last item of the row skip it by this class.
+    // First and last item selectors skip the floating marker.
     "ui-slot-frame-floating",
   ],
   variants: {
@@ -985,16 +968,12 @@ export const navLinkMarker = cv({
      */
     $glide: {
       true: [
-        // Stays a class, so that another class here that sets the transition
-        // still comes after it and replaces it.
+        // Keep ring and fill transitions as classes so Tailwind applies
+        // inherited timing and reduced motion after the transition defaults.
         "[.ui-nav--marker-highlight-ring_&]:ui-list-guide:after:transition-[--nav-bar-start,--nav-bar-end]",
-        // Stays a class to come after another class here that sets the
-        // transition, which it replaces.
         "[.ui-nav--marker-highlight-ring_&]:ui-list-guide:after:duration-[inherit]",
         "[.ui-nav--marker-highlight-ring_&]:ui-list-guide:after:ease-[inherit]",
         "motion-reduce:[.ui-nav--marker-highlight-ring_&]:ui-list-guide:after:transition-none",
-        // Stays a class, so that another class here that sets the transition
-        // still comes after it and replaces it.
         "[.ui-nav--marker-highlight-fill_&]:ui-list-guide:after:transition-[--nav-bar-start,--nav-bar-end]",
         "[.ui-nav--marker-highlight-fill_&]:ui-list-guide:after:duration-[inherit]",
         "[.ui-nav--marker-highlight-fill_&]:ui-list-guide:after:ease-[inherit]",

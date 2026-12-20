@@ -65,13 +65,11 @@ import type {
 // Whether a tab list is in a TabRow, which then holds its scroll buttons.
 const TabRowContext = createContext(false);
 
-// Whether the tab list around a tab mounted before the tab did. Such a tab was
-// added to the list, so it enters with a transition.
+// Animate only tabs added after the list mounted.
 const TabListMountedContext = createContext(false);
 
-// Whether the tab around a label shows a close mark. Its label then takes the
-// free room by default, such as the room of the minimum width of the tab, so
-// the text starts at the start of the tab and the mark stays at its end.
+// Let the label fill unused space, including the tab's minimum width, to keep
+// the close mark at the far end.
 const TabMarkContext = createContext(false);
 
 /** The longest transition of an element, with its delay, in milliseconds. */
@@ -121,8 +119,7 @@ function useTabRemove({ store, onRemove }: UseTabRemoveParams) {
     // The next tab takes the place of the closed one, or the previous tab when
     // the last one closes.
     const next = items?.[index + 1] ?? items?.[index - 1];
-    // While another tab still leaves, the app can't know yet that this tab is
-    // the only one left, so the tab waits for that tab to close first.
+    // Wait for the previous removal so the app knows when only one tab remains.
     const anotherLeaves = state?.renderedItems.some((item) =>
       item.element?.hasAttribute("data-leave"),
     );
@@ -254,10 +251,9 @@ function getGrownStrip(element: HTMLElement, strip: HTMLElement) {
   return { offset, scrollWidth, clientWidth, entering };
 }
 
-// The reveal that runs in each strip. Effects run in tree order, so a selected
-// tab that enters earlier in the strip than a tab that still reveals starts its
-// reveal before that tab stops its own. The new reveal then stops the old one
-// first, which gives the strip back its own end padding.
+// Effects run in tree order. A newly selected tab can start revealing before
+// the previous tab cleans up. Stop the old reveal first to restore the strip's
+// end padding.
 const stripReveals = new WeakMap<HTMLElement, () => void>();
 
 /**
@@ -307,10 +303,9 @@ function revealEnteringTab(element: HTMLElement) {
     room = next;
     strip.style.paddingInlineEnd = `${paddingEnd + room}px`;
   };
-  // A strip that changes its width while the tab grows, such as beside a
-  // sidebar that opens, measures the grown tab again, or the scroll would take
-  // the strip back to where the tab was before. The measure counts the room in
-  // the end padding as scroll width, so the room comes off.
+  // Remeasure the grown tab if the strip resizes during entry, or scrolling can
+  // target the old position. Subtract the temporary end padding included in
+  // scroll width.
   let width = strip.clientWidth;
   const followWidth = () => {
     if (strip.clientWidth === width) return;
@@ -325,20 +320,15 @@ function revealEnteringTab(element: HTMLElement) {
   // The strip gets there in half the time, so the room for the tab shows before
   // the tab fills it.
   const scrollTime = growTime / 2;
-  // The transition of the tab takes the time of the frame that renders it,
-  // which is the current frame or a later one. The scroll starts at the time of
-  // the current frame, so it leads the tab by the time since that frame. After
-  // quick presses, the strip can be far behind the tab, and a clock that
-  // started with this effect, or with the transition, could let the tab grow
-  // past the strip on its first frames.
+  // Start scrolling from the current frame time so it leads the width
+  // transition, which can start a frame later. After rapid presses the strip
+  // may be far behind and clip the tab if both start together.
   const frameTime = win.document.timeline.currentTime;
   const startTime =
     typeof frameTime === "number" ? frameTime : win.performance.now();
-  // A new transition takes its start time on the next frame, which a long task
-  // can delay, such as the render of a large panel, so a fixed time could end
-  // before the tabs grow. The strip keeps the room while the tabs that it
-  // measured still enter. A tab ends its enter on a timer, which the long task
-  // delays too, and the tab then shows whole, also if it hasn't grown yet.
+  // A long render can delay the first transition frame past a fixed deadline.
+  // Keep the space until all measured tabs finish entering. Their timers are
+  // delayed too and show the whole tab even if it hasn't grown yet.
   const isGrowing = () =>
     grown.entering.some((tab) => {
       if (!tab.isConnected) return false;
@@ -393,8 +383,8 @@ function useTabEntering(
   const [entering, setEntering] = useState(listMounted);
   const revealedRef = useRef(false);
   const stopRevealRef = useRef<(() => void) | undefined>(undefined);
-  // Like Ariakit tabs, each tab follows only whether it is selected, so a new
-  // selection renders only the two tabs that it changes.
+  // Subscribe each tab to its own selected state so only the old and new
+  // selections rerender.
   const selected = ak.useStoreState(store, (state) => state?.selectedId === id);
   useEffect(() => {
     if (!entering) return;
@@ -408,18 +398,16 @@ function useTabEntering(
       release?.();
     };
   }, [entering, ref]);
-  // A tab that a button opens can get the selection in a later update than the
-  // one that adds it, such as when the store takes a controlled selection, so
-  // this runs again with the selection. The end of the enter doesn't stop the
-  // scroll, which ends at the same time, but another selection does.
+  // Controlled selection may arrive after insertion. Restart on selection
+  // changes, but let scrolling finish when entry ends.
   useEffect(() => {
     const element = ref.current;
     if (!element) return;
     if (!selected) {
       stopRevealRef.current?.();
       stopRevealRef.current = undefined;
-      // The tab can get the selection back while it still enters, such as after
-      // quick selections between new tabs, and it comes into view again.
+      // Rapid selections can return to a tab while it still enters. Reveal it
+      // again.
       revealedRef.current = false;
       return;
     }
@@ -465,10 +453,8 @@ function useSelectedTabInView(strip: HTMLElement | null) {
       const tab = getSelectedTab(strip);
       clearTab = tab && showsWhole(tab) ? tab : null;
     };
-    // The browser sends scroll events before resize callbacks in a frame, so a
-    // scroll event can come after the strip shrinks and before its resize
-    // callback. The strip then cuts the tab, which the callback still has to
-    // scroll clear.
+    // Scroll events precede resize callbacks. A shrink may already clip the
+    // tab, but the callback still needs to know it was previously visible.
     const updateAtSameWidth = () => {
       if (strip.offsetWidth !== width) return;
       update();
@@ -612,9 +598,8 @@ export interface TabProviderProps extends ak.TabProviderProps {}
  */
 export function TabProvider(props: TabProviderProps) {
   return (
-    // A tab list of these tabs is in a row only when a TabRow below this
-    // provider holds it, not when the provider itself is in the row of other
-    // tabs, such as in a popover of a row button.
+    // Reset the row context so nested tabs, such as those inside a row button's
+    // popover, don't inherit the outer TabRow.
     <TabRowContext.Provider value={false}>
       <ak.TabProvider {...props} />
     </TabRowContext.Provider>
@@ -730,8 +715,8 @@ export function Tab({
       if (!isSelfTarget(event)) return;
       if (event.key !== "Delete" && event.key !== "Backspace") return;
       event.preventDefault();
-      // Each close moves the focus to the next tab, so a key that repeats while
-      // it's held would close the tabs one after another.
+      // Ignore key repeats because each removal focuses the next tab, which the
+      // same held key would close.
       if (event.repeat) return;
       tabRemoval.remove();
     },
@@ -970,11 +955,9 @@ export function TabList({
     );
   }
   if (segmented) {
-    // A segmented list with padding scrolls in a carousel row too. Its fades
-    // would fade its surface, so the carousel paints the surface with the frame
-    // of the list, and the list covers the carousel. The fade of the list is
-    // not the layer fade of the surface. The gap is between the tabs, not the
-    // parts of the carousel.
+    // Paint the padded segmented list's frame on the carousel so the strip
+    // fades without fading the surface. Keep the layer fade separate and apply
+    // the gap between tabs.
     const [{ $fade, $gap, ...surfaceProps }] = splitProps(variants, frame);
     const { className, style, ...listProps } = variantProps;
     return (
@@ -1006,9 +989,8 @@ export function TabList({
     );
   }
   if (inRow) {
-    // The row is the carousel root, so the strip and its buttons sit beside the
-    // other controls of the row. The row stays when the list hides, so the
-    // buttons of the list leave with it.
+    // The row stays mounted for adjacent controls. Hide the scroll buttons with
+    // the list.
     return (
       <CarouselViewport
         ref={listRef}
@@ -1022,9 +1004,7 @@ export function TabList({
       </CarouselViewport>
     );
   }
-  // A strip is a carousel row: the carousel root holds the strip and the
-  // buttons beside it, outside the element with the tablist role, and hides
-  // with it.
+  // Keep scroll buttons outside the tablist role and hide them with the strip.
   return (
     <Carousel recipe={tabListCarousel} {...buttonProps} hidden={rest.hidden}>
       <CarouselViewport

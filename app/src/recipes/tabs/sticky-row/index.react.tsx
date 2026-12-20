@@ -93,10 +93,9 @@ const notebooks = [
   { id: "archive", name: "Archive", icon: ArchiveIcon },
 ];
 
-// Both Tabs keep this margin, so the toggle button is where a first button of
-// the row below would be. The edge is inside the margin: an edge that is a
-// border takes room, and one that is a ring doesn't, so the margin gives up the
-// width of the border, and the tabs stay in place in light and dark mode.
+// Both rows share a margin to align the toggle with the tabs. Subtract the
+// border width because rings take no space and switching themes mustn't move
+// the tabs.
 const tabsMargin = "calc(var(--spacing) * 2 - var(--ak-frame-border))";
 
 /** The logo of the app: its mark and its name, in a part of a tab row. */
@@ -154,14 +153,13 @@ export default function Example() {
     );
   };
 
-  // The tab moves the selection and the focus to the tab beside it before it
-  // calls onRemove, so this only removes the note.
+  // The tab moves focus and selection to a neighbor before calling onRemove.
   const removeNote = (id: string) => {
     setNotes((notes) => notes.filter((note) => note.id !== id));
   };
 
-  // The tab list doesn't change the order itself. After a drag or a move with
-  // the keyboard, it gives the IDs of the tabs in their new order.
+  // Apply the new ID order after a drag or keyboard move. The list doesn't
+  // reorder the data itself.
   const reorderNotes = (ids: string[]) => {
     setNotes((notes) =>
       [...notes].sort((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id)),
@@ -172,31 +170,25 @@ export default function Example() {
   const closable = notes.length > 1;
 
   return (
-    // The places of the rows come from the 1px edge of the tabs and the padding
-    // of the tabs, the buttons, and the logo, which each part resolves with its
-    // own text size.
+    // Each part resolves padding at its own font size. Account for the 1px tab
+    // edge when aligning the rows.
     <Shell
       $darken={0.5}
       className="[--edge:1px] [--tab-padding:round(--spacing(3),1px)]"
     >
-      {/* A scroll padding keeps a focused field or link out from under the
-          sticky row and the margin below the frame. CSS can't give the height
-          of the row to the page, so these are fixed values for the default
-          text size, with some room. Firefox and Safari keep only the text of
-          a field out of the padding, so the room also takes the border, the
-          padding, and the ring of the title field. */}
+      {/* CSS can't pass the sticky row height to the page. Estimate scroll
+          padding at the default text size for the row and bottom margin.
+          Firefox and Safari clear only the field text, so include extra room
+          for its padding, border and focus ring. */}
       <style>
         {
           "html { scroll-padding-block: calc(var(--spacing) * 10 + 1.75rem) calc(var(--spacing) * 4); }"
         }
       </style>
-      {/* The toggle button and the logo take their styles from a Tabs, so they
-          are in a second Tabs, in a layer above the sidebar and the tabs, and
-          stay in place while those move. Its transparent layer leaves out the
-          strip color of the row, which would cover the first tab. This Tabs
-          has no panel, so $panelRoundedTop={false} drops the notch for panel
-          corners, and its row is only as tall as the tabs and takes no presses
-          below them. */}
+      {/* A separate Tabs keeps the toggle and logo fixed above the moving rows.
+          Use a transparent strip to avoid covering the first tab. Without a
+          panel, drop the corner notch so the row doesn't intercept presses
+          below the tabs. */}
       <Tabs
         $outerEdge={false}
         $layer="transparent"
@@ -206,9 +198,8 @@ export default function Example() {
         className="sticky top-(--ak-frame-margin) z-3 col-[shell] row-[main-start/body-end] self-start justify-self-start"
       >
         <TabRow>
-          {/* The button shows only an icon, so a tooltip names the action that
-              a click takes. The accessible name stays the same, and
-              aria-expanded tells the state. */}
+          {/* The tooltip describes the action. Keep the button name stable and
+              expose the state through aria-expanded. */}
           <Tooltip text={sidebarOpen ? "Close sidebar" : "Open sidebar"}>
             <TabRowButton
               aria-label="Toggle sidebar"
@@ -222,15 +213,13 @@ export default function Example() {
               </TabSlot>
             </TabRowButton>
           </Tooltip>
-          {/* The logo stays beside the button in both states. It has the box
-              of a tab, so its mark and its name line up with the button and
-              the tabs. */}
+          {/* Use a tab-sized logo to align with the toggle and tabs in both
+              states. */}
           <NotesLogo separator />
         </TabRow>
       </Tabs>
-      {/* The sidebar is on the background of the shell, beside the frame of
-          the tabs, so it draws no edge toward main, and its header draws no
-          line below it. */}
+      {/* The sidebar shares the shell background, so omit the edges against
+          main and below its header. */}
       <ShellSidebar
         id={sidebarId}
         open={sidebarOpen}
@@ -245,10 +234,8 @@ export default function Example() {
             and the logo, so the links start below it. */}
         <ShellSidebarHeader $border={false} />
         <ShellSidebarBody>
-          {/* The tabs keep their margin beside the sidebar, so the links reach
-              into the end padding of the body by that margin, less the edge of
-              the tabs, which is inside the margin. The links then have the
-              same space on each side. */}
+          {/* Extend links by the tab margin minus its included border to
+              balance the space on both sides. */}
           <div className="-me-[calc(--spacing(2)-var(--edge))]">
             <Nav $p="none">
               {notebooks.map((notebook, index) => (
@@ -270,29 +257,24 @@ export default function Example() {
       {/* Main takes all the room beside the sidebar, not a column of the
           default width, so the tabs fill the window. */}
       <ShellMain $size="auto">
-        {/* The tabs have no padding, so while the sidebar is open, the first
-            tab starts at the edge of the panel, and a selected first tab and
-            the panel share a straight edge. */}
+        {/* Remove the padding so the selected first tab shares a straight edge
+            with the panel when the sidebar is open. */}
         <Tabs
           selectedId={selectedId}
           setSelectedId={setSelectedId}
           $outerEdge={false}
           $darken={false}
           $border="var(--edge)"
-          // The sticky row and the frame of the panel keep the margin, so the
-          // tabs have the same space on each side while the page scrolls, and
-          // the corners are concentric with the shell.
+          // Keep the same margin around the sticky row and panel so their
+          // corners stay concentric with the shell during scrolling.
           $m={tabsMargin}
           className="col-[main] row-[main-header-start/body-end]"
         >
           <TabRow $sticky>
-            {/* While the sidebar is closed, this invisible copy of the toggle
-                button and the logo holds their room, and a grid column folds it
-                as the sidebar opens. It is a part of the row, so the scroll
-                button starts after it, and the glider counts it. Like a first
-                part of a row, it moves onto the edge of the tabs by their
-                merge, and the copies have no margin, so the room ends where the
-                logo ends. */}
+            {/* Reserve the toggle and logo width inside the row so scrolling
+                and the glider account for it. Merge the edge and omit margins
+                to end the space at the logo. Collapse the grid column as the
+                sidebar opens. */}
             <span
               aria-hidden
               className={`invisible -ms-(--tabs-merge) grid h-0 shrink-0 transition-[grid-template-columns] duration-(--shell-time) ease-(--shell-ease) ${
@@ -322,8 +304,8 @@ export default function Example() {
                 </Tab>
               ))}
             </TabList>
-            {/* A button after the tab list, not a tab, opens a tab. It shows
-                only an icon, so a tooltip shows its name. */}
+            {/* Keep the new-tab button outside the tab list and show its name
+                in a tooltip. */}
             <Tooltip text="New note">
               <TabRowButton
                 aria-label="New note"
@@ -343,12 +325,10 @@ export default function Example() {
                 {/* The note stays on the center of the window, not of the
                     panel, so it doesn't move when the sidebar opens. */}
                 <ShellMainBody $center="outer">
-                  {/* The title of the note names its tab. The field is a tab
-                      stop, so the tab panel doesn't take the focus itself. The
-                      frame of the sticky row covers the edge of the panels,
-                      where their focus ring would be. A field in the shell body
-                      keeps its content width, so the field part stretches it
-                      to the column. */}
+                  {/* The title field names its tab and takes focus instead of
+                      the panel, whose ring the sticky frame would cover.
+                      Stretch the field part because shell body fields default
+                      to their content width. */}
                   <InputField>
                     <Input
                       aria-label="Title"

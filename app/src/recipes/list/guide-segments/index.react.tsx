@@ -13,8 +13,7 @@ const currentIndex = 2;
 
 export default function Example() {
   return (
-    // The guide prop turns the guide on and sets its color. Each stop is a
-    // circle in the color of its guide, which runs to it with no gap.
+    // Remove the gap so the guide meets the circle of the same color.
     <List
       $marker="circle"
       guide={{ $edge: "success" }}
@@ -26,9 +25,8 @@ export default function Example() {
           <ListItem
             key={stop.name}
             aria-current={current ? "step" : undefined}
-            // The piece of a row runs from its marker to the next marker. A row
-            // sets its own guide props, so the part of the route that is still
-            // to come is dashed.
+            // Each row controls the segment to the next marker, so only
+            // upcoming segments need dashes.
             guide={
               index >= currentIndex
                 ? { $edge: "success", $line: "dashed" }

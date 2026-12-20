@@ -12,9 +12,8 @@ export default function Example() {
             We tested four article layouts with the same text. Readers finished
             the narrowest one first and remembered more of it a day later.
           </p>
-          {/* A pull quote repeats words from the article, so it is an aside,
-              not a quote from another source. Inside an article, the aside is
-              not a landmark. */}
+          {/* Repeated article text belongs in an aside. Inside the article it
+              creates no extra landmark. */}
           <Blockquote
             render={<aside />}
             $bar={false}

@@ -55,10 +55,9 @@ export const gliderMover = cv({
 export const gliderBox = cv({
   class: [
     "ui-glider-box",
-    // The box knows how far it is from each end of the group, so a rule of its
-    // item can shape it from its place, as a folder tab does with its curves.
-    // Only those distances change with the travel. The box takes the look of
-    // the item that it travels to at once.
+    // Only the distances to the group ends animate. The box takes the
+    // destination style immediately, so folder tabs can shape their curves from
+    // its changing position.
     "ui-glider-place",
   ],
 });

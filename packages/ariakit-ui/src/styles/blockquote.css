@@ -17,9 +17,8 @@
      the quote. */
   @apply ui-spacing-em;
   position: relative;
-  /* Text and inline elements directly inside share line boxes, as in a
-     paragraph. A flex or grid container would put each of them on its own
-     row. */
+  /* Preserve shared line boxes for inline content. Flex or grid would separate
+     the children. */
   display: flow-root;
   --blockquote-bar: 3px;
   --blockquote-gap: --spacing(4);
@@ -29,16 +28,13 @@
     padding-inline-start: calc(var(--ak-frame-padding, 0px) + var(--blockquote-bar) + var(--blockquote-gap));
   }
 
-  /* Only block elements get the space. A margin on an inline box, such as a
-     badge in text directly inside the quote, would make its line taller.
-     `:not(:first-child)` matches the same elements as `* + ...`. With `* +`,
-     Chrome restyles every block element in a parent, at any depth, when an
-     element is added before another anywhere in the page. */
+  /* Margins on inline badges would stretch their line. For blocks,
+     :not(:first-child) avoids the broad restyles Chrome triggers on insertion
+     with a universal sibling selector. */
   @variant ui-base {
     & > :where(:is(address, article, aside, blockquote, details, div, dl, fieldset, figure, footer, form, h1, h2, h3, h4, h5, h6, header, hgroup, hr, menu, nav, ol, p, pre, section, table, ul):not(:first-child)) {
-      /* Tailwind's preflight removes the margins of paragraphs, so space them,
-         lists, and nested quotes like a prose column. Zero specificity lets
-         margin classes on the children replace it. */
+      /* Restore paragraph spacing after Tailwind Preflight, including lists and
+         nested quotes. Keep specificity low so child margins win. */
       margin-block-start: var(--prose-gap, --spacing(5));
     }
   }
@@ -48,9 +44,8 @@
        start side moves it to the right in right-to-left text. */
     position: absolute;
     inset-inline-start: 0;
-    /* Leave out the space that the line height adds above the first line and
-       below the last, so the bar is about as tall as the text. A bar trimmed
-       to the capitals looks like a tick mark next to one line. */
+    /* Trim the outer leading to match the text height. Trimming to capitals
+       alone makes a single-line bar look like a tick. */
     inset-block: calc(var(--ak-frame-padding, 0px) + (1lh - 1em) / 2);
     border-inline-start: var(--blockquote-bar) solid var(--ak-edge);
     pointer-events: none;
@@ -64,9 +59,8 @@
 
   &:where(.ui-blockquote--clear) {
     @variant ui-base {
-      /* Without a surface, keep the text color of the parent, as a paragraph
-         does. This beats the base color of the layer. Zero specificity lets
-         color classes and $ink replace it. */
+      /* Without a surface, inherit the parent's ink over the base layer color.
+         Zero specificity leaves room for color classes and $ink. */
       color: inherit;
     }
   }

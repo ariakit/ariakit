@@ -82,7 +82,6 @@ function Field({ label, children }: FieldProps) {
   );
 }
 
-// Content outside skeleton parts reads the state to stay in step with them.
 function SaveButton() {
   const state = useSkeletonState();
   return (

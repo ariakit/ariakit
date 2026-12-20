@@ -172,9 +172,8 @@ export function HovercardDismiss({
   ...props
 }: HovercardDismissProps) {
   const [variantProps, rest] = splitProps(props, hovercardDismiss);
-  // A slot keeps the icon-only button square. Its hidden icon needs a button
-  // label. Empty children, such as an optional label that is null, render the
-  // icon too, so the button keeps a name.
+  // For empty children, use a slot to keep the button square. The decorative
+  // icon can't name the button, so provide a fallback label.
   const iconOnly = !hasContent(children);
   const fallbackLabel = iconOnly ? "Dismiss popup" : undefined;
   return (

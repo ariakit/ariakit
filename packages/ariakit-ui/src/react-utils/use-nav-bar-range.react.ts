@@ -48,7 +48,6 @@ interface NavBarRow {
   bottom: number;
 }
 
-// The range in the inline styles of the pieces, as CSS lengths.
 interface NavBarShownRange {
   start: string;
   end: string;
@@ -85,9 +84,10 @@ function isVisible(element: Element) {
   return element.getClientRects().length > 0;
 }
 
-// Moves the range that the pieces show to where the bar is now. A glide
-// animates the range on each piece, so the bar can be between two ranges. Only
-// a piece with a box animates.
+/**
+ * Reads the bar's current range from a visible piece. During a glide, the bar
+ * can still be on its way to the target range.
+ */
 function updateShownRange(
   entries: Map<string, NavBarRangeEntry>,
   shownRangeRef: React.RefObject<NavBarShownRange | null>,
@@ -96,8 +96,8 @@ function updateShownRange(
   for (const [, entry] of entries) {
     const bar = entry.bar.current;
     if (!bar?.isConnected) continue;
-    // A piece that registered in the same update has no range yet, so it reads
-    // the range that CSS sets in its own box, or none.
+    // Newly registered pieces without a measured range still rely on their
+    // local CSS range.
     if (!bar.style.getPropertyValue("--nav-bar-start")) continue;
     if (!isVisible(bar)) continue;
     const style = getWindow(bar).getComputedStyle(bar);
@@ -110,7 +110,7 @@ function updateShownRange(
   }
 }
 
-// CSS decides whether the marker of a link shows.
+/** Returns the link's marker, or `null` if it has none or CSS hides it. */
 function getVisibleMarker(entry: NavBarRangeEntry) {
   const marker = entry.marker.current;
   if (!marker) return null;
@@ -151,7 +151,6 @@ export function useNavBarRange({
   growFirstRange = false,
 }: UseNavBarRangeParams) {
   const entriesRef = React.useRef(new Map<string, NavBarRangeEntry>());
-  // The first range waits, then has no length for one frame, then shows.
   const firstRangeRef = React.useRef<"waiting" | "collapsed" | "shown">(
     "waiting",
   );
@@ -166,8 +165,7 @@ export function useNavBarRange({
   const store = React.useMemo<NavBarRangeStore>(
     () => ({
       register: (id, entry) => {
-        // The pieces start where the bar is now, which is not the end of its
-        // glide yet, so a new piece joins the others there.
+        // Let new pieces join a glide at its current position.
         updateShownRange(entriesRef.current, shownRangeRef);
         entriesRef.current.set(id, entry);
         setVersion((value) => value + 1);
@@ -198,23 +196,19 @@ export function useNavBarRange({
     const doc = getDocument(root);
     const win = getWindow(root);
     const entries = [...entriesRef.current];
-    // A navigation without pieces, such as one without a guide, has no range.
     if (!entries.length) return;
     let rows = new Map<string, NavBarRow>();
     let markers: NavBarMarkerRow[] = [];
-    // The top of each bar piece. It goes on the piece with the range, because
-    // the range that CSS sets without a measured one is in the box of the
-    // piece.
+    // Keep each piece's top with its range because the CSS fallback uses local
+    // coordinates.
     let barTops = new Map<HTMLElement, number>();
     let firstRow: NavBarRow | null = null;
     let ready = false;
-    // The range that other pieces showed before these registered. The first
-    // range of these pieces glides from it.
     let lastRange = shownRangeRef.current;
     let glideFrame = 0;
 
-    // Measures each piece relative to the content of the root, which stays the
-    // same while the page or the root scrolls.
+    // Measure from the root's content origin so page and root scrolling don't
+    // change positions.
     const measure = () => {
       // Rects include the CSS zoom of the root, unlike the lengths the pieces
       // compare in CSS.
@@ -244,11 +238,11 @@ export function useNavBarRange({
         const linkRect = link.getBoundingClientRect();
         const barRect = bar.getBoundingClientRect();
         barTops.set(bar, getOffset(barRect.top));
-        // A piece ends this far from the row edges, so the bar covers the line
-        // along the links in the range and the bends between them.
+        // Use the same inset at both ends of a row to cover the line along the
+        // links and the bends between them.
         const joint = linkRect.bottom - barRect.bottom;
-        // The bar stops at a marker. The gap around a dot is shorter than its
-        // row, so a bar that ran to the row edge would show past the gap.
+        // Stop at a marker so the bar doesn't show past the shorter gap around
+        // a dot.
         const row = markerRow ?? {
           top: getOffset(linkRect.top + joint),
           bottom: getOffset(barRect.bottom),
@@ -271,17 +265,14 @@ export function useNavBarRange({
       return { start, end };
     };
 
-    // The pieces that read the range: the bars and the markers that show.
     const getPieces = () => {
       const bars = entries.map(([, entry]) => entry.bar.current);
       const elements = markers.map((marker) => marker.element);
       return [...bars, ...elements].filter((piece) => piece != null);
     };
 
-    // CSS draws the bar of each current link from a range in the box of its own
-    // piece, so the measured values go. The pieces stop their transitions until
-    // the next measured range, because a glide between the CSS ranges of two
-    // pieces would show their bends for a moment.
+    // Revert to each piece's local CSS range. Disable transitions until the
+    // next measurement so bends don't flash between unrelated ranges.
     const clear = () => {
       lastRange = null;
       shownRangeRef.current = null;
@@ -308,10 +299,8 @@ export function useNavBarRange({
         shownRangeRef.current = null;
         return;
       }
-      // The first range starts with no length at its start, and grows to its
-      // place on the next frame. Until then, every update keeps it without a
-      // length, so an update in the same frame doesn't end the growth before it
-      // starts.
+      // Keep the first range collapsed through every update in this frame so
+      // growth starts on the next one.
       if (growFirstRange && firstRangeRef.current === "waiting") {
         firstRangeRef.current = "collapsed";
         win.requestAnimationFrame(() => {
@@ -322,9 +311,8 @@ export function useNavBarRange({
       const collapsed = growFirstRange && firstRangeRef.current === "collapsed";
       const start = `${range.start}px`;
       const end = collapsed ? start : `${range.end}px`;
-      // The range goes on each piece that reads it, which glides it, so a glide
-      // restyles only these pieces, not every row. The top of a piece goes on
-      // with the range.
+      // Set range and top only on the pieces that animate to avoid restyling
+      // every row.
       const pieces = getPieces();
       const setRange = ({ start, end }: NavBarShownRange) => {
         shownRangeRef.current = { start, end };
@@ -352,15 +340,13 @@ export function useNavBarRange({
         return;
       }
       ready = true;
-      // Reading the style applies the range before the transitions turn back
-      // on, so only later ranges glide. The highlight of a marker animates the
-      // range on a pseudo-element, which takes its duration from the marker and
-      // needs its own read.
+      // Flush the range before restoring transitions. The marker highlight
+      // inherits duration but animates on its own pseudo-element, which needs a
+      // separate read.
       for (const piece of pieces) {
         piece.style.transitionDuration = "0s";
       }
-      // New pieces start at the range that the last pieces showed, so the bar
-      // glides from there to their range.
+      // Start new pieces at the last visible range.
       const startRange = lastRange;
       lastRange = null;
       setRange(startRange ?? { start, end });
@@ -373,9 +359,8 @@ export function useNavBarRange({
         piece.style.transitionDuration = "";
       }
       if (!startRange) return;
-      // New pieces can come in a slow frame, such as the first frame of a new
-      // page, which would take the start of the glide. So the browser paints
-      // the bar at its start first, and the next frame moves it.
+      // Paint the starting position before moving so a slow first frame doesn't
+      // consume the start of the glide.
       glideFrame = win.requestAnimationFrame(() => {
         glideFrame = win.requestAnimationFrame(() => {
           glideFrame = 0;
@@ -413,9 +398,8 @@ export function useNavBarRange({
       observer.observe(list);
     }
 
-    // A popover or dialog can scale the navigation while it opens, and a
-    // transform doesn't resize it, so the pieces are measured again when an
-    // animation around the root ends. The corrected range appears at once.
+    // A dialog or popover can scale the navigation with a transform without
+    // firing a resize event. Remeasure when the ancestor animation ends.
     const onAnimationEnd = (event: Event) => {
       const { target } = event;
       if (target === root) return;
@@ -430,8 +414,7 @@ export function useNavBarRange({
 
     doc.addEventListener("transitionend", onAnimationEnd, true);
     doc.addEventListener("animationend", onAnimationEnd, true);
-    // Late fonts resize the rows, which the observer measures again, and can
-    // wrap labels without a resize of the list.
+    // Late fonts can rewrap labels without resizing the list.
     void doc.fonts?.ready.then(() => {
       if (!root.isConnected) return;
       if (applyRef.current !== apply) return;

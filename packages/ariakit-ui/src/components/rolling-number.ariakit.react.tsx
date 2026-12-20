@@ -29,8 +29,8 @@ import {
 // The defaults of rolling-number.css.
 const DEFAULT_DURATION = 600;
 const DEFAULT_STAGGER = 0;
-// The strip has seven copies of its glyphs, and a roll ends on the middle one,
-// so it has three copies of room at each side.
+// End each roll on the middle of seven copies to leave three in either
+// direction.
 const COPIES_AT_EACH_SIDE = 3;
 // Large translations lose precision on the compositor, so a digit that rolls
 // this far in one direction starts again near zero.
@@ -489,8 +489,8 @@ export function RollingNumber({
 
   return (
     <ak.Role.span
-      // The number takes the direction of its text, like a bdi element, so the
-      // parts of the visual layer go in the same order as the text.
+      // Follow the number's own text direction like bdi to preserve the order
+      // of its parts.
       dir="auto"
       // Page translators would replace the text that React updates.
       translate="no"

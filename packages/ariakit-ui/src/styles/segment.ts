@@ -11,8 +11,8 @@ export function isSegmentedKind(kind?: string) {
 const segmentBase = cx(
   "ui-segment-base not-ui-selected:ak-layer-color-(--ak-layer-parent)",
   "not-ui-selected:ak-layer-lighten-0 not-ui-selected:ak-layer-offset-0",
-  // A press can't change a settled segment, so its surface doesn't react. It
-  // keeps its selected offset, which the hover state would otherwise replace.
+  // Keep the selected offset on hover since pressing a settled segment can't
+  // change it.
   "ui-settled:ui-hover:ak-state-(--selected-offset,0)",
 );
 
@@ -111,9 +111,8 @@ export const segment = cv({
       addClass([
         "not-ui-selected:border-transparent",
         "not-ui-selected:ring-0",
-        // Forced colors paint a transparent border, which would hide the only
-        // mark of the selected segment. This includes disabled segments, which
-        // otherwise take the system disabled color.
+        // A transparent border would hide the only selection indicator in
+        // forced colors. Override the disabled color too.
         "not-ui-selected:forced-colors:border-[Canvas]!",
         // Extenders can keep a faint edge on disabled items.
         "[--disabled-border:transparent]!",
@@ -124,10 +123,10 @@ export const segment = cv({
     // stays closed.
     addClass([
       "[--disabled-border:var(--ak-edge)]",
-      // Every cell has an edge and the fill fades in high contrast, so a second
-      // edge pixel marks the selected cell. High contrast widens it and moves
-      // its color to the text color. Forced colors remove shadows and fills but
-      // keep outlines, so an inset outline marks it there.
+      // With edges on every cell, mark selection with a second pixel. As
+      // contrast increases and the fill fades, widen the mark and shift it
+      // toward the text color. Forced colors need an inset outline because
+      // shadows and fills disappear.
       "inset-ring-[color-mix(in_oklab,currentColor_calc(var(--contrast)*1%),var(--ak-edge))]",
       "ui-selected:inset-ring-[calc(1px+var(--contrast)*0.01px)]",
       "ui-selected:forced-colors:outline-2",
@@ -146,19 +145,13 @@ export const segment = cv({
  */
 export const carouselFrameClass = cx(
   "ui-carousel-frame",
-  // Scroll a focused item clear of the padding, the fade, and the button, or
-  // the space that the fade keeps clear without a button, if it's larger, like
-  // the mask of the fade. Outside a carousel, the fade and the button take no
-  // space.
-  // Stays a class, so that the --carousel-inset of `tabStrip` still comes
-  // after it and replaces it.
+  // Use classes so `tabStrip` can override the inset and scroll padding. Add
+  // the fade width to the larger of the button space and `--carousel-clear`
+  // to keep focused items visible. Outside carousels only the padding applies.
   "[--carousel-inset:calc(var(--ak-frame-padding)+max(var(--carousel-button-space,0px),var(--carousel-clear,0px))+var(--carousel-fade-size,0px))]",
-  // Stays a class, so that the scroll-padding of `tabStrip` still comes after
-  // it and replaces it.
   "scroll-px-(--carousel-inset)",
-  // The frame reads the layer around the root, so it takes the same color as
-  // the root, and items that read the surface around the frame, such as the
-  // thumb of a segmented group, take the color around both.
+  // Match the root's surface while letting items like the thumb read the
+  // surface outside both.
   "[.ui-carousel>&]:ak-outset",
 );
 
@@ -204,8 +197,8 @@ export const segmentGroup = cv({
       if (variants.$layer !== true) return false;
       return defaultValue ?? 0.5;
     },
-    // The group clips at its padding box, and a focus ring reaches 3px past a
-    // segment at any text size, so this is the smallest padding that fits it.
+    // The group clips at its padding box. Reserve 3px for the focus ring at any
+    // font size.
     $p(defaultValue, variants) {
       if (variants.$kind !== "segmented") return defaultValue;
       return "3px";

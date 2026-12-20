@@ -86,16 +86,15 @@ export const button = cv({
     $weight(defaultValue, variants) {
       // Text defaults to auto, so another value is the default of an extender.
       if (defaultValue !== "auto") return defaultValue;
-      // Segments size to their text, so a heavier thumb would move the segments
-      // after it. Only a label with data-text turns heavier, because it keeps
-      // that width.
+      // Only data-text labels reserve the heavier width. Changing a segment's
+      // weight would shift its neighbors.
       if (isSegmentedKind(variants.$kind)) return "normal";
       return "adaptive";
     },
     $lightnessOffset(defaultValue, variants) {
       if (defaultValue != null) return defaultValue;
-      // An explicit lightness shift replaces the offset. The offset would add
-      // to it, and on light surfaces it would darken a lightened button.
+      // Offsets add to explicit shifts and could darken a lightened button on a
+      // light surface.
       if (hasLightnessShift(variants)) return false;
       // Neutral bevels use their gradient and explicit lightening. Colored or
       // disabled bevels use the ordinary offset.
@@ -125,20 +124,17 @@ export const button = cv({
     ) {
       addClass("forced-colors:ak-frame-border");
     }
-    // Fade the surface like control does for $disabled. DOM disabled state can
-    // change without rerendering the recipe.
+    // Mirror the $disabled surface fade when DOM state changes after render.
     if (fadesDisabledSurface(variants)) {
       addClass("ui-disabled:ak-layer-fade-80");
     }
     if (!variants.$disabled) {
-      // DOM disabled state can change after render. control.$disabled adds the
-      // same classes.
+      // control.$disabled already supplies these classes when set.
       addClass(controlDisabledClass);
       return;
     }
-    // The ui-disabled class already stops hover and press styles. Clearing the
-    // variants also drops their inline values and makes a disabled breadcrumb
-    // step quiet, so the separators beside it stay while it's hovered.
+    // Clearing hover and press also removes inline values and keeps separators
+    // visible beside a disabled breadcrumb step.
     setVariants({
       $hoverOffset: false,
       $hoverPush: false,
@@ -173,9 +169,8 @@ export const buttonLabel = cv({
      * the row end.
      */
     $grow: {
-      // A grown label starts its text in the free space of the control. In the
-      // control row, other labels keep the text in the middle of the reserved
-      // width at both weights.
+      // Start-align growing labels. Center other row labels in the width
+      // reserved for both weights.
       false: "ui-button-label--grow-false",
     },
   },

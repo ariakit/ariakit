@@ -14,17 +14,14 @@ import { tint } from "./tint.ts";
  * beside it. Put it in a `box` slot there too.
  */
 export const badge = cv({
-  // The tint supplies the mix and the text colors of each kind.
   extend: [slotFrame, tint],
   class: [
     // Rules that keep controls at their content width or color the border of a
     // floating slot also match this marker.
     "ui-badge",
     "font-medium",
-    // Keep badges aligned with surrounding text while allowing flex and grid
-    // placement.
-    // Stays a class to come after the display of `ui-slot-frame`, which it
-    // replaces.
+    // As a class, inline-flex overrides `ui-slot-frame` display so badges align
+    // with surrounding text.
     "inline-flex",
   ],
   variants: {
@@ -54,28 +51,25 @@ export const badge = cv({
       if (defaultValue !== "transparent") return defaultValue;
       return variants.$kind === "solid" ? "brand" : true;
     },
-    // Concentric rounding would collapse the pill in a parent frame whose
-    // padding is less than its radius, such as a control with default padding.
+    // Concentric rounding can collapse the pill when the parent's padding is
+    // smaller than its radius.
     $forceRounded: true,
     $rounded(defaultValue, variants) {
       if (defaultValue != null) return defaultValue;
-      // Without the force, the radius shows only where the badge isn't
-      // concentric. A tag shape there reads as intended, unlike a near pill.
+      // Where concentric rounding doesn't apply, use a tag shape to avoid a
+      // partial pill.
       return variants.$forceRounded ? "full" : "lg";
     },
-    // A bit smaller than the text around the badge. A number follows the parent
-    // font, so the badge scales with it, also in a slot, and can center its
-    // capitals on those of the text around it.
+    // A numeric size scales with the surrounding font, even in a slot, so the
+    // capitals can align.
     $size: 0.8125,
-    // A tinted badge pushes its text further than the shared tint, so a short
-    // label stands out on the small fill.
+    // Give short labels more contrast against the small tinted area.
     $textPush(defaultValue, variants) {
       if (variants.$kind !== "tint") return defaultValue;
       return 40;
     },
-    // Half a step keeps a badge in running text within a line of leading-tight
-    // or taller, so it doesn't make the line taller. In a slot, the slot height
-    // sets the padding.
+    // Half a step fits within leading-tight. In a slot the slot height sets the
+    // padding.
     $p: 0.5,
     $border(defaultValue, variants) {
       if (variants.$kind === "solid") return defaultValue;
@@ -122,21 +116,18 @@ export const badge = cv({
     },
   },
   refine({ variants, addClass }) {
-    // In running text, a numeric size centers the capitals of the badge on
-    // those of the text around it. The badge text is the parent text times the
-    // font scale, so the parent capital height is the badge capital height
-    // divided by it. Flex and grid items ignore vertical-align.
+    // Center the capitals by shifting half the difference in cap heights. The
+    // parent's cap height is 1cap divided by the font scale. Flex and grid
+    // items ignore vertical-align.
     if (typeof variants.$size === "number") {
       addClass("align-[calc(1cap*(1/var(--font-scale)-1)/2)]");
     }
-    // A badge in a disabled control fades like the slots of the control.
     addClass(getDisabledContentClass(variants));
     if (variants.$p !== "none") {
       addClass([
-        // In a slot, the space above and below the line replaces the frame
-        // padding, and $px still sets the extra at the sides. Slot padding
-        // would sit outside the fill. --slot-height is a registered length that
-        // keeps the font of the slot, and 1lh and 1cap follow the badge.
+        // Pad inside the fill, keeping the extra $px at the sides. The
+        // registered --slot-height uses the slot's font, while 1lh and 1cap use
+        // the badge's.
         "[.ui-slot-frame-slot>&]:[--py:max(0px,calc((var(--slot-height)-1lh)/2))]",
         "[.ui-slot-frame-slot>&]:[--px:max(0px,calc((var(--slot-height)-1lh)/2+(1lh-1cap)*var(--px-scale)))]",
       ]);

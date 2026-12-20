@@ -25,9 +25,8 @@ const links = [
 function WorkspaceNav() {
   const { pathname } = useLocation();
   return (
-    // The current link blends the brand color into its surface and shows its
-    // icon and label in the brand color. The bar also marks the link in high
-    // contrast, where the surface takes the page color.
+    // The bar still marks the current link in high contrast, where its surface
+    // blends into the page.
     <Nav
       aria-label="Workspace"
       bar={{ $offset: "inset", $layer: "brand" }}
