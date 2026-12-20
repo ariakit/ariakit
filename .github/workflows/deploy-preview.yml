@@ -7,8 +7,11 @@ jobs:
   deploy:
     name: Deploy
     runs-on: ubuntu-latest
+    # Pull requests run code that nobody has reviewed yet, so only main gets the
+    # token with D1 access, which the migrations need. GitHub limits Staging to
+    # main. The Preview token can still deploy Workers that bind a database.
     environment:
-      name: Preview
+      name: ${{ github.ref == 'refs/heads/main' && 'Staging' || 'Preview' }}
       url: ${{ steps.app-preview.outputs.deployment-url || steps.deploy.outputs.url }}
     concurrency:
       group: deploy-preview-${{ github.head_ref || github.ref_name }}
@@ -25,6 +28,8 @@ jobs:
       # Production Next.js changes only with the app's production deploy in
       # deploy.yml.
       NEXTJS_PREVIEW_NAME: ${{ github.event.pull_request.number && format('pr-{0}', github.event.pull_request.number) || (github.head_ref || github.ref_name) == 'main' && 'main' || '' }}
+      # The database of staging and all previews (ariakit-preview).
+      STAGING_DATABASE_ID: 68c6e93b-a6ea-4331-ab1d-d7fbaa5b6c84
     permissions:
       actions: read
       contents: read
@@ -102,6 +107,18 @@ jobs:
           name: app-build
           path: app/.cloudflare/output/v1
 
+      # A preview runs code that nobody has reviewed yet, so it must never reach
+      # the production database. The ID is repeated in this file on purpose, so
+      # one wrong edit in cloudflare.config.ts is not enough.
+      - name: Check the database of the app build
+        if: steps.download-app-artifact.outcome == 'success'
+        run: |
+          if ! jq -e '[.env[] | select(.type == "d1") | .id] | all(. == $ENV.STAGING_DATABASE_ID)' \
+            app/.cloudflare/output/v1/workers/default/worker.config.json; then
+            echo "The app build names a database other than the staging one." >&2
+            exit 1
+          fi
+
       - name: Deploy Next.js preview
         id: nextjs-preview
         if: env.NEXTJS_PREVIEW_NAME && steps.pull-request.outputs.state != 'closed' && steps.download-nextjs-artifact.outcome == 'success'
@@ -160,6 +177,22 @@ jobs:
           printf '%s\n' "$result"
           echo "preview-url=$(jq -r '.preview_urls[0] // empty' <<< "$result")" >> "$GITHUB_OUTPUT"
           echo "deployment-url=$(jq -r '.deployment_urls[0] // empty' <<< "$result")" >> "$GITHUB_OUTPUT"
+
+      # Only `main` changes the tables of staging, so a pull request that
+      # changes them cannot use them on its preview. These two steps do not read
+      # `head_ref`, because the branch of a fork can also be named main.
+      - name: Check database migrations
+        if: steps.download-app-artifact.outcome == 'success' && github.ref == 'refs/heads/main'
+        run: pnpm -F app run db-check
+
+      - name: Apply database migrations
+        if: steps.download-app-artifact.outcome == 'success' && github.ref == 'refs/heads/main'
+        working-directory: app
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CF_SEND_TELEMETRY: "false"
+        run: pnpm exec cf d1 migrations apply "$STAGING_DATABASE_ID"
 
       # `main` deploys the staging Worker behind preview.ariakit.com. The
       # Worker has no workers.dev or version URLs, so this host is its only URL.

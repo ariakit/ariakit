@@ -38,6 +38,9 @@ export default defineConfig(({ mode, isPreview }) => {
         previewUrls: false,
         env: {
           SESSION: bindings.kv({ id: "77a040b4f42e4f2f984fb81b9d7866af" }),
+          // Staging and all pull request previews share this database, so it
+          // holds test data only. deploy-preview.yml refuses any other one.
+          DB: bindings.d1({ id: "68c6e93b-a6ea-4331-ab1d-d7fbaa5b6c84" }),
           ASSETS: bindings.assets(),
         },
       },
@@ -53,6 +56,7 @@ export default defineConfig(({ mode, isPreview }) => {
       previewUrls: false,
       env: {
         SESSION: bindings.kv({ id: "0f9b6f7e893f4404919acd893a220ac4" }),
+        DB: bindings.d1({ id: "da88ee9e-44fc-47dc-9c66-b98473a619c1" }),
         PLUS: bindings.kv({ id: "805a2deebf034516b9fdaa776ebaf83e" }),
         EVENTS: bindings.kv({ id: "2693472753774223ab25c58880991173" }),
         ADMIN: bindings.kv({ id: "added36c1d7349b887e9d0caab35dd6c" }),
