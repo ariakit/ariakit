@@ -14,9 +14,10 @@ export interface RouterNavLinkProps extends NavLinkProps {
   to: string;
 }
 
-// The memory router's paths don't exist on the page that renders the example,
-// so links point to a fragment of the page instead. A link opened without the
-// router, such as in a new tab, then stays on the page.
+/**
+ * Converts a memory router path to a fragment so a new tab opens this page. The
+ * server doesn't handle the router's paths.
+ */
 function getFragment(path: string) {
   return `#${path.slice(1)}`;
 }

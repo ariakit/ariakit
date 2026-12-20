@@ -68,7 +68,6 @@ export function Shell(props: ShellProps) {
 export interface ShellPartProps
   extends ak.RoleProps<"div">, VariantProps<typeof shellStart> {}
 
-// All bar parts share these variants.
 type BarPartRecipe = typeof shellStart;
 
 /** Renders a header, footer, or main header part with its recipe. */

@@ -19,12 +19,10 @@ const SLOW_NETWORK_DELAY = 1500;
 
 export default function Example({ first, lazy }: Props) {
   const [slowNetwork, setSlowNetwork] = useState(true);
-  // The example owns its query client, so a new mount, such as a reload of the
-  // preview, loads the files again. It doesn't suspend, so the state stays
-  // while the panels load. An app usually has one client at its root instead.
+  // Keep the client above Suspense so it survives loading. Remounting this
+  // example resets the cache. An app can share one client at the root.
   const [queryClient] = useState(() => new QueryClient());
-  // The wait before each request. A file loads once, so the skeleton shows only
-  // the first time.
+  // Once a file loads, revisiting its tab skips the delay and uses the cache.
   const delay = slowNetwork ? SLOW_NETWORK_DELAY : 0;
   return (
     <QueryClientProvider client={queryClient}>
@@ -49,10 +47,8 @@ export default function Example({ first, lazy }: Props) {
                 key={file.name}
                 id={file.name}
                 icon={file.icon && <FileIcon icon={file.icon} />}
-                // The first tab comes before the lazy ones.
                 separator
-                // A pointer over the tab is a sign of intent, so the file can
-                // start to load before the click.
+                // Prefetch on hover to give the request a head start.
                 onPointerEnter={() => {
                   void queryClient.prefetchQuery(
                     codeFileQuery(file.url, delay),

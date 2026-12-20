@@ -24,8 +24,7 @@ const post = {
   ],
 };
 
-// Widths of the placeholder lines for each paragraph. The last line of a
-// paragraph is shorter, like real text.
+// Shorten each paragraph's last line to mimic real text.
 const paragraphLines = [
   ["w-full", "w-full", "w-3/5"],
   ["w-full", "w-1/3"],

@@ -38,8 +38,8 @@ export default function Example() {
       {quotes.map((quote) => (
         <li key={quote.lang} className="grid gap-2">
           <p className="ak-ink-70 text-sm">{quote.language}</p>
-          {/* $marks picks the marks for the lang of the quote and hangs the
-              opening mark, so the text keeps one straight edge. */}
+          {/* $marks follows the quote's language and hangs the opening mark to
+              align the text. */}
           <Blockquote lang={quote.lang} $marks $size={1.25}>
             <p>{quote.text}</p>
           </Blockquote>

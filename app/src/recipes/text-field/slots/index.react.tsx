@@ -52,9 +52,8 @@ function AmountField({ label, currencyLabel, hint }: AmountFieldProps) {
           setCurrency(value);
         }}
       >
-        {/* The group fits the amount as it changes. The symbol follows the
-            currency that the select shows. A click on the symbol focuses the
-            amount, and the select keeps its own focus. */}
+        {/* Fit the group to the amount. Clicking the currency symbol focuses
+            the amount, while the select keeps its own focus. */}
         <InputGroup $fitContent>
           <InputSlot aria-hidden $kind="text" $ink={60}>
             {currencies.find(({ code }) => code === currency)?.symbol}
@@ -138,9 +137,8 @@ export default function Example() {
         </InputGroup>
         <InputDescription id={`${id}-domain-hint`}>Verified.</InputDescription>
       </InputField>
-      {/* In a right-to-left language, the slots trade sides: the symbol and
-          the search icon move to the right, and the currency select to the
-          left. */}
+      {/* In right-to-left layouts the symbol and search icon move right and the
+          currency select moves left. */}
       <div
         dir="rtl"
         lang="ar"

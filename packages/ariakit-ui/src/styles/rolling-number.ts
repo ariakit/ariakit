@@ -98,8 +98,8 @@ export const rollingNumberRun = cv({
 export const rollingNumberPart = cv({
   class: [
     "ui-rolling-number-part",
-    // Stays a class to come after the classes of a caller, so that the reduced
-    // motion rule still applies.
+    // Use a class so reduced motion overrides caller transitions on entering
+    // and leaving parts.
     "motion-reduce:transition-none",
   ],
   variants: {
@@ -120,8 +120,8 @@ export const rollingNumberPart = cv({
 export const rollingNumberDigit = cv({
   class: [
     "ui-rolling-number-digit",
-    // Stays a class to come after the classes of a caller, so that the reduced
-    // motion rule still applies.
+    // The digit strip needs its own reduced-motion class to override caller
+    // transitions.
     "motion-reduce:before:transition-none",
   ],
   variants: {
@@ -186,9 +186,8 @@ export const rollingNumberTextBox = cv({
 export const rollingNumberText = cv({
   class: [
     "ui-rolling-number-text",
-    // Stays a class to come after the classes of a caller, so that the forced
-    // colors rule still applies. A selected number then takes the system pair,
-    // which Chromium doesn't give to selected transparent text.
+    // Chromium doesn't give selected transparent text the system colors. Keep
+    // these classes so they override caller styles in forced colors.
     "forced-colors:selection:bg-[Highlight] forced-colors:selection:text-[HighlightText]",
   ],
 });

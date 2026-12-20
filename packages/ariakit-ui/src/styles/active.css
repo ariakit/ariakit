@@ -9,9 +9,7 @@
      transition lists stay valid. */
   --active-transition: scale;
   --active-duration: 100ms;
-  /* The scale that a press gives the element, as numbers, so other rules can
-     divide by it, such as the hit area of a control in a group. It is 1 at
-     rest. */
+  /* Keep the press scales unitless so hit areas can divide by them. */
   --active-scale-x: 1;
   --active-scale-y: 1;
 
@@ -31,11 +29,9 @@
     }
 
     @variant ui-settled {
-      /* A press can't change a settled element, such as the current page, so
-         it doesn't scale, and neither does a bar inside it. An element that
-         settles while easing back from a press drops to full size at once, so
-         a script that measures it, such as for a bar that glides, reads it
-         where it rests. */
+      /* Settled elements ignore presses. Cancel any return transition
+         immediately so scripts measuring a moving bar see the final
+         geometry. */
       scale: none;
       --active-transition: --none;
       --active-scale-x: 1;

@@ -28,11 +28,9 @@ export default function Example() {
           <li key={title}>
             <Tooltip text={title} placement="right" fitViewport>
               <Link href={getHref(title)} className="block">
-                {/* The link pads its text for the focus ring, where a clamp on
-                    the link would show part of the next line. The span clamps
-                    the text instead. The taller lines keep the thicker
-                    underline of a hovered link inside each line, so the clamp
-                    doesn't cut it off on the last one. */}
+                {/* Clamp the inner span because the link's focus padding would
+                    expose part of the next line. Allow enough line height for
+                    the thicker hover underline on the last line. */}
                 <TruncatedText className="line-clamp-2 leading-[1.75]">
                   {title}
                 </TruncatedText>

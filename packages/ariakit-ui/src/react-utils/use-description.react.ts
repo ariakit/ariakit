@@ -20,9 +20,8 @@ export const DescriptionContext =
  */
 export function useDescriptionRegistry() {
   const defaultDescriptionId = React.useId();
-  // Server markup can't know whether a description follows, so the element
-  // first expects one with the default id. That keeps the description out of
-  // the name before hydration.
+  // The server can't know whether a description follows. Assume its default ID
+  // to keep it out of the accessible name before hydration.
   const [descriptionId, setDescriptionId] = React.useState<string | undefined>(
     defaultDescriptionId,
   );
@@ -41,8 +40,8 @@ export function useDescriptionRegistry() {
     [descriptionId, defaultDescriptionId, registerDescription],
   );
 
-  // Child effects run first, so descriptions have registered by now. Drop the
-  // reference to a description that the element doesn't have.
+  // Child effects register descriptions first, so it's safe to drop a dangling
+  // reference now.
   React.useEffect(() => {
     if (hasDescriptionRef.current) return;
     setDescriptionId(undefined);
@@ -100,8 +99,8 @@ export interface UseLabelDescriptionProps {
 export function useLabelDescription(props: UseLabelDescriptionProps) {
   const defaultId = React.useId();
   const { describedBy, context } = useDescribedBy(props["aria-describedby"]);
-  // Assistive technologies such as Dragon and Voice Control don't recognize a
-  // label that only wraps its input, so the label also points at the input.
+  // Associate the label explicitly. Dragon and Voice Control can miss a label
+  // that only wraps its input.
   const id = props.id ?? defaultId;
   return { id, describedBy, context };
 }

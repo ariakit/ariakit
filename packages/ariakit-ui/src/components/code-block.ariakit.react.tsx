@@ -89,8 +89,7 @@ const CodeBlockContext = React.createContext<CodeBlockContextValue | null>(
   null,
 );
 
-// The code passes its id and line count to the buttons that it renders, so they
-// have them in the server HTML too.
+// Pass the id and line count down so the buttons have them before hydration.
 const CodeBlockCodeContext = React.createContext<CodeBlockCodeInfo | null>(
   null,
 );
@@ -153,7 +152,6 @@ export interface CodeBlockProps
   collapse?: string | React.ReactElement | CodeBlockCollapseProps;
 }
 
-// A string is the label of the button.
 function getButtonShorthand<P extends { label?: unknown }>(
   value?: string | React.ReactElement | P,
 ) {
@@ -170,14 +168,15 @@ const TAB_PROVIDER_KEYS = [
   "selectOnMove",
 ] as const;
 
-// A tab prop makes the block share tab state, even when its value is undefined,
-// so a controlled value can start empty without remounting the block. A static
-// block creates no tab store.
+/**
+ * Counts a tab prop even when its value is `undefined` so the block keeps the
+ * same `TabProvider` when the value changes.
+ */
 function hasTabProviderProps(props: CodeBlockProps) {
   return TAB_PROVIDER_KEYS.some((key) => Object.hasOwn(props, key));
 }
 
-// The focused element in the document or the shadow root of the node.
+/** Returns the focused element in the node's document or shadow root. */
 function getFocusedElement(node: Node) {
   const root = node.getRootNode();
   if (!isDocumentOrShadowRoot(root)) return null;
@@ -189,10 +188,11 @@ interface ToggleFocus {
   cleanup: () => void;
 }
 
-// Remembers the element that has the focus when a button toggles the block,
-// until the state changes. Another press of a pointer or a key, or a turn of
-// the wheel, means that the user moved on, such as after a toggle that the page
-// ignored, so a later state from outside doesn't move the focus or scroll.
+/**
+ * Records focus for a pending controlled toggle. Calls `onCancel` on
+ * `pointerdown`, `keydown` or `wheel` so a late update can't steal focus or
+ * interrupt scrolling.
+ */
 function trackToggleFocus(block: HTMLElement, onCancel: () => void) {
   const controller = new AbortController();
   const cancel = () => {
@@ -211,8 +211,9 @@ function trackToggleFocus(block: HTMLElement, onCancel: () => void) {
   return toggleFocus;
 }
 
-// Returns the labels with the text of an id, or without the id when it has no
-// text. The same labels come back when nothing changes.
+/**
+ * Reuses the map if the label is unchanged. Omit `text` to remove the label.
+ */
 function withLabel(
   labels: ReadonlyMap<string, string>,
   id: string,
@@ -228,9 +229,11 @@ function withLabel(
   return nextLabels;
 }
 
-// The title part that the shorthand prop renders. An element that renders a
-// CodeBlockTitle inside it registers its id and its text after it mounts.
-// Another element names nothing.
+/**
+ * Returns the `CodeBlockTitle` that the `title` prop renders. An element with a
+ * `CodeBlockTitle` inside it registers its id and text after it mounts. Other
+ * elements name nothing.
+ */
 function getTitlePart(title: React.ReactNode) {
   if (!React.isValidElement<CodeBlockTitleProps>(title)) return;
   if (title.type !== CodeBlockTitle) return;
@@ -329,13 +332,9 @@ export function CodeBlock(props: CodeBlockProps) {
     setExpanded?.(nextExpanded);
   });
 
-  // The button that the user pressed goes away, so the focus moves to the code
-  // that now shows, or back to the expand button. The block scrolls into view,
-  // as a collapse can leave the page scrolled past it, and an expanded block
-  // fits on the screen. A state from outside, such as a button that expands
-  // every block on the page, doesn't move the focus. A controlled page can
-  // apply a toggle later, such as in a transition, so the focus waits for the
-  // state to change.
+  // A local toggle removes the pressed button. Wait for the state change, which
+  // can be deferred, before moving focus and scrolling back to the block.
+  // External changes must leave focus alone.
   useSafeLayoutEffect(() => {
     const pending = toggleFocus.current;
     if (!pending) return;
@@ -343,10 +342,8 @@ export function CodeBlock(props: CodeBlockProps) {
     toggleFocus.current = null;
     const block = blockRef.current;
     if (!block) return;
-    // The focus is still where it was, such as on a dialog around the block
-    // that a click on the collapsed code focused, or it fell to the body with
-    // the pressed button. Otherwise, something else moved the focus, and it
-    // stays.
+    // Only restore focus if it stayed put or fell back to the body when the
+    // button disappeared.
     const stayed = getFocusedElement(block) === pending.origin;
     // A shadow root has no focused element when the focus is outside it, so the
     // document tells whether the focus fell to the body.
@@ -359,10 +356,9 @@ export function CodeBlock(props: CodeBlockProps) {
       block.scrollIntoView({ block: "nearest" });
       return;
     }
-    // The collapse button comes into view smoothly. A block that fits on the
-    // screen comes into view whole. Without a height limit, the block can be
-    // taller than the screen, so only the button does. One smooth scroll would
-    // stop another.
+    // Choose one scroll target because smooth scrolls interrupt each other.
+    // Show the whole block if it fits, otherwise prioritize the collapse
+    // button.
     const win = getWindow(block);
     const reduced = win.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const fits = block.offsetHeight <= win.innerHeight;
@@ -375,10 +371,8 @@ export function CodeBlock(props: CodeBlockProps) {
 
   React.useEffect(() => () => toggleFocus.current?.cleanup(), []);
 
-  // A title from the shorthand prop names the scroll area and the copy button
-  // in the server HTML too, with the id that it renders. A title written as a
-  // part registers its id and its text after it mounts, like a file tab
-  // registers its text.
+  // A shorthand title names the scroll area and copy button on the server.
+  // Explicit titles and file tabs register their labels after mounting.
   const titlePart = getTitlePart(titleElement);
   const shorthandTitleId = titlePart
     ? (titlePart.props.id ?? defaultTitleId)
@@ -535,8 +529,10 @@ export function CodeBlockTabList({
   );
 }
 
-// Registers the text of a title or a file tab in the block, so the copy button
-// of the code that it names can name it too.
+/**
+ * Registers the text of a title or a file tab in the block so the copy button
+ * of the code that it names can include it.
+ */
 function useLabel(id?: string, text?: string) {
   const setLabel = React.useContext(CodeBlockContext)?.setLabel;
   React.useEffect(() => {
@@ -548,7 +544,10 @@ function useLabel(id?: string, text?: string) {
   }, [setLabel, id, text]);
 }
 
-// The name of the file says what the icon shows, so screen readers skip it.
+/**
+ * Renders an icon that screen readers skip because the file name says what it
+ * shows.
+ */
 function renderIcon(icon: React.ReactNode) {
   if (!isRenderable(icon)) return null;
   return <TabSlot aria-hidden>{icon}</TabSlot>;
@@ -739,8 +738,10 @@ export function CodeBlockCopy({
   );
 }
 
-// Text children replace the label, and the icon stays. Other children replace
-// the whole content.
+/**
+ * Renders a button's label and icon. Text children replace only the label.
+ * Other children replace the whole content.
+ */
 function renderButtonContent(
   children: React.ReactNode,
   label: string,
@@ -791,7 +792,6 @@ export function CodeBlockExpand({
   ...props
 }: CodeBlockExpandProps) {
   const context = React.useContext(CodeBlockContext);
-  // The code that renders the button passes its id and line count.
   const codeInfo = React.useContext(CodeBlockCodeContext);
   const mergedRef = useMergeRefs(context?.expandRef, ref);
   if (!context) return null;
@@ -854,7 +854,6 @@ export function CodeBlockCollapse({
   ...props
 }: CodeBlockCollapseProps) {
   const context = React.useContext(CodeBlockContext);
-  // The code that renders the button passes its id and line count.
   const codeInfo = React.useContext(CodeBlockCodeContext);
   const mergedRef = useMergeRefs(context?.collapseRef, ref);
   if (!context) return null;
@@ -922,8 +921,8 @@ function countLines(html: string) {
 function getLineCount(html: string | undefined, children: React.ReactNode) {
   if (html != null) return countLines(html);
   if (typeof children === "string") return children.split("\n").length;
-  // A skeleton has the lines of the code that loads, so the line numbers and
-  // the buttons stay the same when the code arrives.
+  // Match the file's line count so the gutter and buttons stay stable while
+  // loading.
   if (
     React.isValidElement<CodeBlockSkeletonProps>(children) &&
     children.type === CodeBlockSkeleton
@@ -933,10 +932,11 @@ function getLineCount(html: string | undefined, children: React.ReactNode) {
   return;
 }
 
-// Scrollable code is a tab stop. Collapsed code is not one, even in the server
-// HTML before it becomes inert. The expand button moves the focus to the code,
-// so code that wraps takes the focus when it can collapse, but it's not a tab
-// stop either.
+/**
+ * Includes only expanded, scrollable code in the tab order. A value of `-1`
+ * keeps collapsed code out even before `inert` applies and lets scripts focus
+ * wrapped code on expansion.
+ */
 function getCodeTabIndex(
   scrollable: boolean,
   collapsible: boolean,
@@ -948,7 +948,7 @@ function getCodeTabIndex(
   return;
 }
 
-// The scroll area of a code panel is the pre element in it.
+/** Returns the scroll area of a code panel, which is its `pre` element. */
 function getCodeScrollElement(panel: HTMLElement) {
   return panel.querySelector<HTMLElement>(":scope > pre");
 }
@@ -1010,19 +1010,16 @@ export function CodeBlockCode({
     showsButtons ? context?.codeRef : undefined,
   );
   const maxLines = scrollProps.$maxLines ?? (collapsed ? blockMaxLines : null);
-  // $maxLines shows the first lines, and the fade follows them. Code that
-  // scrolled down while all lines showed would keep its scroll position, with
-  // other lines in view and the fade out of place.
+  // Reset the scroll position on collapse so the fade lines up with the first
+  // $maxLines lines.
   useSafeLayoutEffect(() => {
     if (maxLines == null) return;
     const element = scrollRef.current;
     if (!element) return;
     element.scrollTop = 0;
   }, [maxLines]);
-  // Collapsed code is inert, so the tab order and screen readers skip it. The
-  // expand button, which is in the panel but not in the scroll area, is the way
-  // in. The copy button in the scroll area stays out of it. The property works
-  // in React 18 too, which has no inert prop.
+  // Make only the collapsed code inert so Copy and Expand stay accessible. Set
+  // the DOM property because React 18 lacks the inert prop.
   useSafeLayoutEffect(() => {
     if (!collapsed) return;
     const element = linesRef.current;
@@ -1045,9 +1042,8 @@ export function CodeBlockCode({
   const titleId = context?.titleId;
   // A region needs a name: the title of the block, or a label of its own.
   const named = !!(titleId || ariaLabel || ariaLabelledBy);
-  // The copy button names the tab of a panel or the title of the block, even
-  // when a label of its own names the code. Text is the value to copy, not the
-  // content of the button. The title names the code only without such a label.
+  // Look up the copy button's name by aria-labelledby or the title ID. An
+  // aria-label on the code doesn't override it. The text is the value to copy.
   const labelledByTitle =
     !!titleId && ariaLabel == null && ariaLabelledBy == null;
   const nameId = ariaLabelledBy ?? titleId;
@@ -1063,9 +1059,9 @@ export function CodeBlockCode({
     scrollProps.$lineNumbers === true && lineCount != null
       ? lineCount
       : scrollProps.$lineNumbers;
-  // A panel with a role, such as a tab panel, keeps its name, its description,
-  // and its busy state. The scroll area takes the name too, as it takes the
-  // focus. Other code has only the scroll area to name and describe.
+  // A panel with a role keeps its name, description and busy state. Also name
+  // the focusable scroll area. Without a panel role, label and describe only
+  // the scroll area.
   const description = {
     "aria-describedby": ariaDescribedBy,
     "aria-busy": ariaBusy,
@@ -1089,11 +1085,9 @@ export function CodeBlockCode({
           "aria-labelledby":
             scrollable && labelledByTitle ? titleId : ariaLabelledBy,
         };
-  // The same shape in every state, so the code keeps its element, its scroll
-  // position, and the focus when the buttons come and go. The copy button is in
-  // the scroll area, so its scrollbars paint over the button, and it comes
-  // before the expand button in the tab order. The collapse button goes in a
-  // row under the panel.
+  // Keep the DOM stable across toggles to preserve scroll and focus. Put Copy
+  // inside the scroll area so scrollbars paint above it and it precedes Expand
+  // in tab order. Collapse sits below the panel.
   return (
     <>
       <ak.Role.div
@@ -1164,9 +1158,8 @@ export function CodeBlockPanel({
   scrollElement = getCodeScrollElement,
   ...props
 }: CodeBlockPanelProps) {
-  // The tab panel passes its own props and the props of the code, such as html,
-  // copy, and $lineNumbers, to the code it renders. The code scrolls, not the
-  // panel around it, so scroll restoration follows the code.
+  // Pass panel and code props through. Restore scrolling on the inner code
+  // element that actually scrolls.
   return (
     <TabPanel
       scrollElement={scrollElement}
@@ -1199,12 +1192,9 @@ function parseSkeletonLine(shape: string) {
   return { indent: shape.length - code.length, tokens };
 }
 
-// The shape of a short component: two imports, a function with a state hook,
-// and the markup that it returns. Each line is an indent and tokens. A token is
-// its kind and its length in characters: k for a keyword, f for a function, s
-// for a string, c for a constant, and t for other text. Tokens are at least two
-// characters long, because a shorter one looks like a dot, not code. Longer
-// code repeats the shape.
+// Repeat a component outline. Keep the indent, then use a letter and length per
+// token (k keyword, f function, s string, c constant, t text). One character
+// would look like a dot, so the minimum is two.
 const SKELETON_LINES = [
   "k6 t12 k4 s8",
   "k6 t10 k4 s15",
@@ -1222,8 +1212,10 @@ const SKELETON_LINES = [
   "",
 ].map(parseSkeletonLine);
 
-// The tokens of a line, after a placeholder of its number, which shows only in
-// code with line numbers.
+/**
+ * Renders the tokens of a line after a placeholder for its number, which shows
+ * only in code with line numbers.
+ */
 function renderSkeletonLine(index: number) {
   const line = SKELETON_LINES[index % SKELETON_LINES.length];
   const number = (

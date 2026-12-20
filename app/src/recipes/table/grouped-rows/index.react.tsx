@@ -58,9 +58,6 @@ import {
 } from "lucide-react";
 import { useId, useState } from "react";
 
-// The table fills the main width, and its head sticks under the main header.
-// The first and last cells keep the main gutter, so the text lines up with the
-// toolbar above it. Less important columns leave when the table gets narrow.
 export default function Example() {
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const sidebarId = useId();

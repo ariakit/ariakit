@@ -7,9 +7,8 @@ export const active = cv({
     /** Whether to scale the element when active (pressed). */
     $active: [
       "ui-active--on",
-      // Keep the same origin for the press and release.
-      // Stays a class, so that the transform-origin of `carouselButton` still
-      // comes after it and replaces it.
+      // Press and release share an origin. As a class it sorts before the
+      // override in `carouselButton`.
       "origin-bottom",
     ],
     /**

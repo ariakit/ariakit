@@ -48,9 +48,8 @@ export default function Example() {
       setSelectedId={setSelectedId}
       className="w-[32rem] max-w-full"
     >
-      {/* The row holds the tab list and the buttons beside it. The buttons are
-          outside the tab list, so the Tab key reaches them, and they are not
-          tabs for screen readers. */}
+      {/* Keep buttons outside the tab list so Tab reaches them and screen
+          readers don't announce them as tabs. */}
       <TabRow>
         <TabRowButton
           aria-label="Outline"

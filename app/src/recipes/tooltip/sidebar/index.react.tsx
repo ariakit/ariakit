@@ -34,8 +34,9 @@ const sections: Section[] = [
   { id: "settings", label: "Settings", icon: SettingsIcon },
 ];
 
-// The links share this tooltip, which names the link that it shows for. The
-// $slide variant slides it from link to link.
+/**
+ * Slides between links and shows the active link's `aria-label`.
+ */
 function SharedTooltip() {
   const store = ak.useTooltipContext();
   const anchor = ak.useStoreState(store, "anchorElement");

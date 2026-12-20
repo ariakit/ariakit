@@ -26,7 +26,6 @@ const roles = [
 
 export default function Example() {
   const [selected, setSelected] = useState(["engineering"]);
-  // Without a filter, all roles show.
   const visibleRoles = selected.length
     ? roles.filter((role) => selected.includes(role.team))
     : roles;

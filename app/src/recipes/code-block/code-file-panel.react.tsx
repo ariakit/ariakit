@@ -31,9 +31,8 @@ interface FileErrorBoundaryProps extends CodeFilePanelProps {
   children: ReactNode;
 }
 
-// Only a class component can catch an error in rendering, such as a failed
-// request that useSuspenseQuery throws. A retry resets the query and renders
-// the children again, which start a new request.
+// A class error boundary catches render errors from useSuspenseQuery. Retry
+// must reset the query before rendering the children again.
 class FileErrorBoundary extends Component<
   FileErrorBoundaryProps,
   { failed: boolean }
@@ -56,9 +55,10 @@ class FileErrorBoundary extends Component<
   }
 }
 
-// Skeleton lines take the final height of the file, so nothing moves when it
-// arrives. The copy button waits for the file, because Safari rejects a copy
-// that waits for a request.
+/**
+ * Reserves space for the file and disables copying while it loads. Safari can
+ * reject clipboard writes that wait for a request.
+ */
 function PlaceholderPanel({ tabId, file }: CodeFilePanelProps) {
   return (
     <CodeBlockPanel
@@ -72,7 +72,6 @@ function PlaceholderPanel({ tabId, file }: CodeFilePanelProps) {
 }
 
 function FilePanel({ tabId, file, delay }: CodeFilePanelProps) {
-  // Suspends until the file arrives, or throws the error of the request.
   const { data: code } = useSuspenseQuery(codeFileQuery(file.url, delay));
   return <CodeBlockPanel tabId={tabId} html={code.html} copy={code.text} />;
 }
@@ -106,9 +105,8 @@ export function CodeFilePanel(props: CodeFilePanelProps) {
   const { tabId, file } = props;
   const tab = useTabContext();
   const selected = useStoreState(tab, "selectedId") === tabId;
-  // A hidden panel doesn't read its file, so the file loads only when its tab
-  // is selected, unless a pointer over the tab started it earlier. It renders
-  // no skeleton either, because it doesn't show.
+  // Keep hidden panels empty so they start no requests. Hovering a tab can
+  // still prefetch its file.
   if (!selected) return <CodeBlockPanel tabId={tabId} />;
   return (
     <QueryErrorResetBoundary>

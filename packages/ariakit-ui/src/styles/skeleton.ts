@@ -28,8 +28,7 @@ export const skeleton = cv({
 
 const shimmerInsetEdge = cx(
   "ui-skeleton-shimmer-inset-edge",
-  // Stays a class to come after the --tw-ring-shadow of `frameBase`, which it
-  // replaces.
+  // This class overrides the `frameBase` ring during shimmer.
   "ui-skeleton-shimmer:ring-0",
 );
 
@@ -77,8 +76,7 @@ export const skeletonBox = cv({
   extend: [skeletonBase],
   class: [
     "ui-skeleton-box ui-skeleton-shimmer-before",
-    // Stays a class to come after the classes of a caller, so that the forced
-    // colors rule still applies.
+    // Use an outline class so the forced-colors edge overrides caller styles.
     "forced-colors:outline",
   ],
   variants: {
@@ -94,8 +92,8 @@ export const skeletonCircle = cv({
   extend: [skeletonBase],
   class: [
     "ui-skeleton-circle ui-skeleton-shimmer-before",
-    // Stays a class to come after the classes of a caller, so that the forced
-    // colors rule still applies.
+    // As on the box, keep the outline as a class to override caller styles in
+    // forced colors.
     "forced-colors:outline",
   ],
   variants: {
@@ -118,21 +116,19 @@ export const skeletonLine = cv({
   extend: [skeletonBase],
   class: [
     "ui-skeleton-line",
-    // Stays a class to come after the classes of a caller, so that the forced
-    // colors rule still applies.
+    // The bar needs its own outline class to override caller styles in forced
+    // colors.
     "forced-colors:before:outline",
   ],
   defaultVariants: {
     // About a quarter of the bar height.
     $rounded: "sm",
-    // A bar never sits in the corner of its container, so it keeps its radius
-    // inside frames with tight corners, such as table rows.
+    // Bars sit away from frame corners, so tight frames needn't reduce their
+    // radius.
     $forceRounded: true,
     // The bar draws its own ring.
     $borderType: "unset",
-    // Lines draw no edge. They push their tint away from the surface instead,
-    // and the push grows with the contrast preference, so a thin bar stays
-    // visible in high contrast without an outline around it.
+    // Increase tint contrast instead of outlining thin bars in high contrast.
     $border: false,
     $lightnessOffset: false,
     $lightnessPush(defaultValue, variants) {
@@ -166,26 +162,19 @@ export const skeletonFill = cv({
   extend: [skeletonBase],
   class: [
     "ui-skeleton-fill",
-    // Important utilities replace the child's own paint.
-    // Stays a class to keep its order with the classes of the elements that it
-    // styles.
+    // Keep these rules as classes to sort with child utilities. Use !important
+    // to replace the child's own paint.
     "*:bg-(--skeleton-tint)! *:bg-none! *:text-transparent!",
     "*:border-transparent! *:[box-shadow:inset_0_0_0_var(--border-width)_var(--skeleton-edge)]!",
-    // Opacity does not apply to the wrapper without a box, so the child fades
-    // with the same timing as the other parts, not its own.
-    // Stays a class to keep its order with the classes of the elements that it
-    // styles.
+    // A boxless wrapper can't fade. Use a class to match the child's timing to
+    // the other parts and keep its order with child utilities.
     "*:[transition:opacity_var(--default-transition-duration)_var(--default-transition-timing-function)]!",
-    // Forced colors replace the transparent text color, so match the text to
-    // the background instead. The outline then needs its own color.
-    // Stays a class to keep its order with the classes of the elements that it
-    // styles.
+    // Forced colors replace transparent text, so match the background and set a
+    // separate outline color. Class variants preserve order with child styles.
     "forced-colors:*:text-[Canvas]! forced-colors:*:outline",
-    // Stays a class to come after the outline of `ak-outline` on the child,
-    // which it replaces in forced colors.
+    // This class overrides the child's `ak-outline` color.
     "forced-colors:*:outline-[CanvasText]",
-    // Stays a class to keep its order with the classes of the elements that it
-    // styles.
+    // A class keeps nested visibility in order with descendants' utilities.
     "*:*:invisible",
   ],
   defaultVariants: {

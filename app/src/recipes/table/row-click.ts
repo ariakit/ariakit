@@ -61,9 +61,8 @@ export function preventRowClickSelection(event: React.MouseEvent<HTMLElement>) {
   if (event.detail < 2 && !event.shiftKey) return;
   if (!isPassiveRowClick(event)) return;
   event.preventDefault();
-  // Without the default, focus would stay where it was, such as on the cell
-  // that started a Shift-click range. A press doesn't scroll the element that
-  // it focuses, so this focus doesn't either.
+  // Restore the focus that preventing the default press would suppress,
+  // including on Shift-click. Match native presses by avoiding a scroll.
   if (!isElement(event.target)) return;
   const focusable = event.target.closest<HTMLElement>("[tabindex]");
   if (!focusable) return;

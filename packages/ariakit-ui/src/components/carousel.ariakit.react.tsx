@@ -42,16 +42,16 @@ import type { ButtonProps } from "./button.ariakit.react.tsx";
 type CarouselKind = "row" | "slides";
 type CarouselSide = "start" | "end";
 
-// The fades and the buttons treat the last 2px at each end as the end, because
-// Chromium can stop scrolling up to 1px before the end of the scroll timeline.
+// Treat the last 2px as the end for both fades and buttons. Chromium can stop
+// 1px short of the timeline's end.
 const END_TOLERANCE = 2;
 
-// While a scroll that a button or a slide tab started runs, the slide tabs stay
-// on its target, so they don't flicker through the slides in between.
+// Keep the target tab selected during a programmatic scroll to avoid flickering
+// through intermediate slides.
 const TARGET_TIMEOUT = 1200;
 
-// The slide position text waits for scrolling to settle, so screen readers
-// announce the slides that people stop on, not every slide on the way.
+// Wait for scrolling to settle so screen readers announce only the final
+// slides.
 const STATUS_DELAY = 300;
 
 function isRtl(element: HTMLElement) {
@@ -152,9 +152,8 @@ function getRowStepTarget(viewport: HTMLElement, side: CarouselSide) {
   const style = getWindow(viewport).getComputedStyle(viewport);
   const step = style.getPropertyValue("--carousel-step").trim();
   if (step === "item") {
-    // Each item scrolls to the start of the visible part of the row. An item
-    // that would move less than the scroll padding is skipped, so a press
-    // doesn't move the row by just a few pixels.
+    // Align items to the visible start. Skip steps shorter than the scroll
+    // padding to avoid moving just a few pixels.
     const minStep = Math.max(1, padding.start);
     const targets = Array.from(
       viewport.children,
@@ -295,9 +294,8 @@ function useCarousel({
   const [viewport, setViewport] = useState<HTMLElement | null>(null);
   const [atStart, setAtStart] = useState(true);
   const [atEnd, setAtEnd] = useState(false);
-  // Whether the viewport has nothing to scroll. Its scroll timeline is then
-  // inactive, and browsers can keep the last progress of the animations on it,
-  // such as a button that stays after the content shrinks, so CSS stops them.
+  // When overflow disappears, browsers can freeze animations on the inactive
+  // scroll timeline. Let CSS reset the buttons and fades.
   const [fits, setFits] = useState(false);
   const [rtl, setRtl] = useState(false);
   const [internalSelectedId, setInternalSelectedId] =
@@ -305,19 +303,17 @@ function useCarousel({
   const selectedId = selectedIdProp ?? internalSelectedId;
   const [status, setStatus] = useState("");
   const onSelectedIdChange = useEvent(setSelectedIdProp);
-  // The last selection that the carousel showed or reported, so a controlled
-  // value that matches it doesn't scroll again.
+  // Avoid scrolling again when a controlled value echoes the reported
+  // selection.
   const reportedIdRef = useRef(selectedId);
   // A slide to go to once its element registers, such as the first one.
   const pendingIdRef = useRef(selectedId);
   const targetRef = useRef<string>(undefined);
   const targetTimerRef = useRef(0);
-  // The slide that a press, a slide tab, or `selectedId` went to last. At the
-  // end of a row with several slides per view, it stays selected after its
-  // target times out, until the row scrolls away from the end.
+  // At the end, several slides can share a scroll position. Keep the requested
+  // slide selected even after its target times out, until we scroll away.
   const pickedIdRef = useRef<string>(undefined);
-  // Whether the carousel moved by a scroll, a press, or a slide tab. Until it
-  // does, the status stays quiet.
+  // Keep the status quiet until a scroll, button press or tab selection.
   const movedRef = useRef(false);
   const updateRef = useRef<() => void>(undefined);
   const placePendingRef = useRef<() => void>(undefined);
@@ -331,13 +327,11 @@ function useCarousel({
     const win = getWindow(viewport);
     let frame = 0;
     let statusTimer = 0;
-    // The slides that show, as the status reads them. The status speaks only
-    // when they change after the carousel moved, so placing the first slide, or
-    // a resize that snaps back to the same slides, stays quiet.
+    // Announce only a changed set of visible slides after movement. Initial
+    // placement and resizes that snap back stay quiet.
     let shownStatus = "";
-    // Whether the last update found the row at each end. A focused row button
-    // hands focus over only when the row reaches its end, so a button that
-    // takes focus there, such as with Tab, stays through later updates.
+    // Transfer focus only on reaching an end. A button focused later with Tab
+    // must keep focus on subsequent updates.
     let wasAtStart = false;
     let wasAtEnd = false;
 
@@ -350,8 +344,8 @@ function useCarousel({
     };
 
     const update = () => {
-      // A hidden viewport, such as one in a tab panel that isn't selected, has
-      // no box to measure, so the carousel keeps its state until it shows.
+      // A hidden viewport has no measurable box. Preserve its state until it
+      // appears.
       if (!viewport.clientWidth) return;
       const offset = getOffset(viewport);
       const max = getMaxOffset(viewport);
@@ -381,10 +375,8 @@ function useCarousel({
       const current = getCurrentSlide(viewport, slides, pickedIdRef.current);
       const target = targetRef.current;
       const targetSlide = slides.find((slide) => slide.id === target);
-      // A smooth scroll passes the slides before its target, and the target is
-      // the closest slide before the scroll gets there, so the target holds
-      // until the scroll reaches its position. Otherwise, another press during
-      // the scroll would step from the scroll position to the same target.
+      // Keep the target until scrolling reaches its position, even once it's
+      // the closest slide. Otherwise a second press can target the same slide.
       const reached =
         !!targetSlide &&
         Math.abs(getSlideScrollOffset(viewport, targetSlide) - offset) <=
@@ -422,26 +414,13 @@ function useCarousel({
       schedule();
     };
 
-    // The browser scrolls a focused element into view only when it lies outside
-    // the viewport, so an element under a fade or a button would stay there.
-    // The scroll padding covers them, and a scroll to the nearest edge keeps
-    // the element clear of it. In a row too narrow to fit the element between
-    // them, the nearest edge would cut its other end, so the element goes to
-    // the middle of the row instead. A press focuses the element before its
-    // click, so a scroll then would move the element away from the pointer, and
-    // only focus that matches :focus-visible scrolls. A viewport that snaps
-    // would snap a scroll to the element back to where it was, so it scrolls
-    // the item that holds the element, which can snap. An item that doesn't fit
-    // would go to the middle of the row, with an element at its edge under a
-    // fade, so the element scrolls instead. A text field that a press focuses
-    // matches :focus-visible too, so the carousel also skips the focus that a
-    // press moves. A tap sends its mousedown after the pointer lifts, before
-    // the focus.
+    // Native focus scrolling can leave controls under fades or buttons. Avoid
+    // moving a target between press and click, even for text fields that match
+    // :focus-visible. A tap sends mousedown after release but before focus.
     let pressing = false;
     let pressTimer = 0;
-    // The browser moves focus right after the mousedown, before a timer can
-    // run. A drag or a context menu can end the press without a mouseup, so a
-    // timer ends it instead.
+    // Focus follows mousedown before the timer runs. Drags and context menus
+    // may never send mouseup.
     const onMouseDown = () => {
       pressing = true;
       clearTimeout(pressTimer);
@@ -466,27 +445,25 @@ function useCarousel({
               child.contains(target),
             )
           : undefined;
+      // Scroll the snap item to avoid snapping back. If it can't fit between
+      // the fades, reveal the focused control itself, centering it if needed.
       const snaps = snapItem != null && fits(snapItem);
       const item = snaps ? snapItem : target;
       const getItemOffset = () =>
         getViewportClearOffset(viewport, item.getBoundingClientRect());
       const offset = getItemOffset();
       if (!offset) return;
-      // The carousel scrolls the viewport alone. scrollIntoView would also
-      // scroll the page to show the whole item, and Chrome and Firefox miss the
-      // middle of a row whose scroll padding takes the whole row. A scroll to a
-      // position snaps to the closest item, where a scroll by an offset would
-      // snap to the next one. The scroll is instant, so a viewport that scrolls
-      // smoothly already shows the item where it stops when it's measured
-      // again.
+      // scrollIntoView can move the page and miss the center in Chrome and
+      // Firefox when padding fills the row. Scroll instantly to measure the
+      // result. Absolute positions snap to the closest item instead of the
+      // next.
       viewport.scrollTo({
         left: viewport.scrollLeft + offset,
         behavior: "instant",
       });
       if (!snaps) return;
-      // The nearest edge can lie closer to the snap position where the row was
-      // than to the one of the item, so the row snaps back. The item then goes
-      // to its own snap position.
+      // If nearest-edge alignment snapped back to the previous item, target the
+      // item's own snap position.
       if (!getItemOffset()) return;
       const snapOffset = getSnapOffset({
         rect: item.getBoundingClientRect(),
@@ -505,8 +482,7 @@ function useCarousel({
     viewport.addEventListener("scroll", onScroll, { passive: true });
     viewport.addEventListener("focusin", onFocusIn);
     viewport.addEventListener("mousedown", onMouseDown, true);
-    // Items can grow while the viewport keeps its size, such as when an image
-    // or a font loads, so the observer watches each item too.
+    // Fonts and images can resize items without resizing the viewport.
     const resizeObserver = new win.ResizeObserver(() => {
       // A slide that waited for a hidden viewport takes its place here, after
       // layout and before the browser paints the first slide.
@@ -554,7 +530,6 @@ function useCarousel({
     };
   }, [viewport, kind, renderedItems, onSelectedIdChange]);
 
-  // Returns whether the slide was there to scroll to.
   const goToSlide = useCallback(
     (id: string, instant = false) => {
       if (!viewport) return false;
@@ -564,9 +539,8 @@ function useCarousel({
       if (!slide) return false;
       targetRef.current = id;
       pickedIdRef.current = id;
-      // An instant move only places a slide that waited, such as the first one.
-      // Other moves come from a press, a slide tab, or `selectedId`, and
-      // reduced motion can scroll them at once, before the scroll event.
+      // Instant moves place pending slides. Other moves can also finish before
+      // the scroll event under reduced motion.
       if (!instant) {
         movedRef.current = true;
       }
@@ -589,9 +563,8 @@ function useCarousel({
     [goToSlide],
   );
 
-  // The first slide shows at once, without a scroll that people can see. A
-  // hidden viewport keeps the slide pending, and the resize observer places it
-  // once the viewport shows.
+  // Show the initial slide without a scroll animation. If the viewport is
+  // hidden, the resize observer tries again when it appears.
   useEffect(() => {
     const placePending = () => {
       const id = pendingIdRef.current;
@@ -621,11 +594,9 @@ function useCarousel({
         scrollToOffset(viewport, getRowTarget(viewport, side));
         return;
       }
-      // Slides scroll to the position of a slide, because WebKit ignores
-      // mandatory snapping for a smooth scroll by a distance. The step starts
-      // where a running scroll goes, or at the scroll position, and skips the
-      // slides that scroll to the same place, such as the last slides when
-      // several show at the end of the row.
+      // WebKit ignores mandatory snapping on smooth relative scrolls. Step from
+      // the pending destination or current position, skipping slides that share
+      // a position at the end.
       const slides = getSlideItems(renderedItems);
       const getSlideOffset = (slide: SlideItem) =>
         getSlideScrollOffset(viewport, slide);
@@ -715,8 +686,8 @@ function useWheelScroll(
     if (!viewport) return;
     const onWheel = (event: WheelEvent) => {
       if (event.defaultPrevented) return;
-      // The browser still scrolls for an event that can't be canceled, such as
-      // a late event of a swipe, so a scroll here would add to its own.
+      // Let the browser handle noncancelable events, such as a late swipe
+      // event, to avoid scrolling twice.
       if (!event.cancelable) return;
       // Firefox reports lines when a script reads deltaMode before the deltas,
       // so the deltas come first.
@@ -1172,8 +1143,8 @@ export function CarouselTabList({ children, ...props }: CarouselTabListProps) {
   const slides = ak.useStoreState(collection, "renderedItems");
   const defaultId = useId();
   const baseId = rest.id ?? defaultId;
-  // Tabs and slides pair by position, so the tabs, and the selected one, can
-  // render before any slide registers, such as on the server.
+  // Pair tabs and slides by position so selection can render on the server
+  // before slides register.
   const tabs = Children.toArray(children).filter(isValidElement);
   const selectedIndex = slides.findIndex(
     (slide) => slide.id === state.selectedId,

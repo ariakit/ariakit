@@ -37,9 +37,8 @@ function Settings() {
             Manage the details, the members, and the plan of your workspace.
           </HeadingDescription>
         </Prose>
-        {/* The divider draws the line under the tabs, and the bar of the
-            current tab covers it. The bar and the heavier label mark the
-            current tab, so it needs no surface of its own. */}
+        {/* The current tab's bar covers the divider. The bar and heavier label
+            replace a separate surface. */}
         <Nav aria-label="Settings" $layout="horizontal" $divider bar>
           {sections.map((section) => (
             <RouterNavLink

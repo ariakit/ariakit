@@ -31,7 +31,6 @@ const files: File[] = [
 export default function Example() {
   const headingId = useId();
   return (
-    // Drag the corner to make the panel narrower or wider.
     <Frame
       render={<section aria-labelledby={headingId} />}
       $lighten

@@ -34,8 +34,7 @@ type PatternFade =
   | "radial"
   | "hole";
 
-// Quiet default opacities on the 0–100 scale. Small marks, such as dots and
-// crosses, cover less of the surface, so they need more opacity to show.
+// Small marks cover less area, so they need more opacity on the 0–100 scale.
 const KIND_OPACITY = {
   dots: 24,
   grid: 14,
@@ -47,11 +46,9 @@ const KIND_OPACITY = {
   noise: 40,
 } satisfies Record<PatternKind, number>;
 
-// A fade at both ends of an axis ramps over less of each end than a fade at one
-// end. Radial and hole fades fit the ellipse to the farthest side: a closest
-// side at the center of the fade, such as with `$fadeAt="top"`, would collapse
-// the ellipse, so a radial fade would hide the whole pattern and a hole fade
-// would clear nothing.
+// Shorten ramps when both ends fade. At an edge like $fadeAt="top", the closest
+// side would collapse the ellipse, hiding the whole pattern or leaving no hole.
+// Use the farthest side instead.
 const FADE_SIZE = {
   edges: "20%",
   x: "20%",
@@ -91,8 +88,7 @@ export const pattern = cv({
   extend: [layer],
   class: [
     "ui-pattern",
-    // Stays a class to come after the classes of a caller, so that the forced
-    // colors rule still applies.
+    // Use a class so forced colors hide the pattern even with caller styles.
     "forced-colors:before:hidden",
   ],
   variants: {
@@ -248,8 +244,8 @@ export const pattern = cv({
       return {
         class: [
           "ui-pattern--surface",
-          // Stays a class to come after the classes of a caller, so that the
-          // forced colors rule still applies.
+          // The surface needs a separate class too so forced colors can
+          // override caller styles.
           "forced-colors:after:hidden",
         ],
         style: { "--pattern-surface": value },
@@ -283,17 +279,13 @@ export const pattern = cv({
       // Replace only the true default of layer. An extender default of true is
       // the same value, so it takes this default too.
       if (defaultValue !== true) return defaultValue;
-      // Take the color of the surface around it without a layer of its own, so
-      // an element that it renders keeps its layer, unless a layer variant
-      // paints the pattern. The $fade of a pattern fades the pattern, not the
-      // layer.
+      // Reuse the surrounding surface unless a layer variant paints a new one.
+      // Ignore $fade here because it fades only the pattern.
       return getStructuralLayer({ ...variants, $fade: undefined });
     },
     $kind: "dots",
     $center(defaultValue, variants) {
       if (defaultValue != null) return defaultValue;
-      // Cells center by default, such as in a hero section, so their grid
-      // starts at the start edge only when $center is false.
       if (variants.$cells) return true;
       return defaultValue;
     },
@@ -438,8 +430,8 @@ export const patternCell = cv({
 export const patternCellSurface = cv({
   class: [
     "ui-pattern-cell-surface",
-    // Stays a class to come after the classes of a caller, so that the forced
-    // colors rule still applies.
+    // Use a class so forced colors hide the cell surface even with caller
+    // styles.
     "forced-colors:before:hidden",
   ],
 });
@@ -487,8 +479,7 @@ export const patternRow = cv({
 export const patternHalo = cv({
   class: [
     "ui-pattern-halo",
-    // Stays a class to come after the classes of a caller, so that the forced
-    // colors rule still applies.
+    // Use a class so forced colors hide the halo even with caller styles.
     "forced-colors:before:hidden",
   ],
 });

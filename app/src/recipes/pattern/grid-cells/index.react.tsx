@@ -16,8 +16,8 @@ const stats = [
   { value: "AA", label: "Contrast by default" },
 ];
 
-// The gradient mixes two hues into the layer color, so it follows the light and
-// dark themes. The cells repaint it, lined up with the section.
+// Mix the hues into the layer to follow both themes. Align the cells' gradients
+// with the section.
 const surface = `linear-gradient(
   135deg,
   color-mix(in oklab, var(--ak-layer), oklch(0.7 0.14 230) 22%),
@@ -61,9 +61,8 @@ export default function Example() {
           stats centers on the modules too. */}
       <PatternRow $space={2} render={<ul />} className="justify-center">
         {stats.map((stat) => (
-          // Eight columns fit the widest stat and make an even row of 24
-          // modules, so the stats share one width and the row centers on the
-          // grid.
+          // Eight columns fit the widest stat and divide the 24-module row
+          // evenly.
           <PatternCell key={stat.label} $columns={8} render={<li />}>
             <strong className="block text-2xl font-semibold">
               {stat.value}

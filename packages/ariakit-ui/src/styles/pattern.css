@@ -4,9 +4,8 @@
    @import "./ui.css";
    @import "./pattern.css"; */
 
-/* The module of the cells. Registered, so a size in em resolves on the
-   pattern, and cells with another text size keep the same module. It also
-   takes auto, so an image tile can keep the width of the image. */
+/* Register the module size so em resolves on the pattern even for cells with
+   different fonts. Allow auto for images at their intrinsic width. */
 @property --pattern-size {
   syntax: "<length-percentage> | auto";
   inherits: true;
@@ -47,10 +46,8 @@
      device pixels, so centered origins round to whole pixels. */
   --pattern-x: 0px;
   --pattern-y: 0px;
-  /* The inline direction of vertical lines and of the start and end fades.
-     Lines sit at the start edge of their tile, so a right-to-left page
-     mirrors them, as it mirrors the origin. Shapes such as stripes keep their
-     orientation. */
+  /* Mirror vertical lines and inline fades with the tile origin in RTL. Keep
+     shapes such as stripes in their original orientation. */
   --pattern-to-end: to right;
   /* A pattern inside another one takes the text color of its surface, not the
      $color of the outer one. */
@@ -80,9 +77,8 @@
     inset: 0;
     z-index: -1;
     pointer-events: none;
-    /* A control in a group and a row in a navigation cut their box out of
-       their ::before with a clip-path, for a hit area around the box. The
-       pattern covers the box, so it removes the cut. */
+    /* Remove the hit-area cutout that grouped controls and navigation rows
+       apply to ::before. The pattern needs the whole box. */
     clip-path: none;
     border-radius: inherit;
     /* The text color of the layer, at an opacity that ignores the contrast
@@ -156,9 +152,8 @@
   }
 
   &:where(.ui-pattern--kind-stripes) {
-    /* The diagonal of the tile and its two corners draw one line each, so the
-       lines join across tiles. On the 135deg gradient line, distances are
-       perpendicular to the lines, so each line is as wide as the thickness. */
+    /* Lines through the diagonal and two corners join across tiles. A 135deg
+       gradient measures thickness perpendicular to each line. */
     --pattern-tile: linear-gradient(
       135deg,
       #000 0 calc(var(--pattern-thickness) / 2),
@@ -197,10 +192,8 @@
 
   &:where(.ui-pattern--kind-crosses) {
     --pattern-arm: max(3px, round(down, calc(var(--pattern-size) / 5), 1px));
-    /* A cross is the grid kept only near each crossing: two bands around the
-       crossings intersect the union of the two lines. The bands reach one
-       thickness further after the crossing, so the arms are even on both
-       sides of the other line. */
+    /* Intersect the grid with two bands around each crossing. Extend the bands
+       one line thickness past the crossing to balance the arms. */
     --pattern-band:
       #000 calc(var(--pattern-arm) + var(--pattern-thickness)),
       #0000 0 calc(100% - var(--pattern-arm)),
@@ -219,9 +212,9 @@
       var(--pattern-size) var(--pattern-size),
       var(--pattern-size) var(--pattern-size),
       var(--pattern-size) var(--pattern-size);
-    /* About half a tile from the origin, so no cross is cut at the start
-       edges. The inset rounds to 4px, because Firefox blurs crosses that start
-       between device pixels, such as at 10px with a 125% zoom. */
+    /* Inset by about half a tile to avoid clipping. Round to 4px because
+       Firefox blurs fractional device-pixel positions, such as 10px at 125%
+       zoom. */
     --pattern-cross-inset: round(calc(var(--pattern-size) / 2), 4px);
     --pattern-cross-position:
       calc(var(--pattern-x) + var(--pattern-cross-inset))
@@ -288,9 +281,8 @@
             var(--pattern-size) * 2
           ) - var(--pattern-gutter)
       );
-      /* The major lines start at the gutter that the grid aligns on: the
-         middle one for centered cells, so they stay centered at any width, or
-         the one before the cells at the start. */
+      /* Align major lines to the middle gutter for centered cells at any width,
+         otherwise to the gutter before the first cell. */
       --pattern-major-start: round(
         down,
         (var(--pattern-major-content) - var(--pattern-major-width)) *
@@ -376,7 +368,6 @@
     --pattern-cross-inset: 0px;
 
     @variant rtl {
-      /* The start edge is at the right. */
       --pattern-cells-align: 1;
       /* The cells keep their columns on a right-to-left page, and a mirrored
          line sits at the end edge of its tile, one gutter later. */
@@ -608,10 +599,9 @@
   );
   gap: var(--pattern-gutter);
   width: var(--pattern-cells-box);
-  /* The grid is centered, or at the start edge, on a whole pixel, where the
-     pattern starts its tiles. The margins are physical, so the columns stay in
-     place on a right-to-left page. There, a box with both margins set ignores
-     its left margin, so the right margin is auto. */
+  /* Align the grid and tile origin on whole pixels. Physical margins keep RTL
+     columns in place. Leave the right margin auto or RTL layout ignores the
+     left one. */
   margin-right: auto;
   margin-left: round(
     down,
@@ -679,9 +669,8 @@
     --pattern-cell-step: var(--pattern-size);
     --pattern-cell-justify: stretch;
     justify-self: start;
-    /* A minimum width fills the row of the grid, which is whole modules minus
-       one gutter, so the cell stays on the modules, also without calc-size().
-       In a pattern row, it fills a line of the row. */
+    /* Fill a grid row in whole modules minus one gutter, even without
+       calc-size(). Within a pattern row, fill one line. */
     min-width: 100%;
   }
 
@@ -724,19 +713,17 @@
   justify-self: var(--pattern-cell-justify);
   align-content: var(--pattern-cell-align);
   padding: var(--pattern-cell-py) var(--pattern-cell-px);
-  /* A minimum height lets cells in a row, and cells with columns in one row of
-     the grid, stretch to the tallest one. calc-size() takes fit-content here,
-     because a minimum height of auto is zero. */
+  /* Use a minimum height so cells stretch to the tallest in the row. Base
+     calc-size() on fit-content because auto would give a zero minimum. */
   min-height: calc-size(
     fit-content,
     round(up, size + var(--pattern-gutter), var(--pattern-size)) -
       var(--pattern-gutter)
   );
 
-  /* Without calc-size(), the cells hug their content and stack one gutter
-     apart, so a heading would sit on its text. A quarter of a module above and
-     below the content keeps room between them. A margin adds to any $py, and
-     the surface of the cell, in the same grid area, still covers it. */
+  /* Without calc-size(), content-sized cells stack just one gutter apart. Add a
+     quarter module above and below to separate headings from text. Margins add
+     to $py and stay inside the shared surface. */
   @supports not (width: calc-size(auto, size)) {
     margin-block: calc(var(--pattern-size) / 4);
   }
@@ -790,10 +777,9 @@
       );
     }
 
-    /* The last cell takes the spare module of a row with an odd number of
-       modules, and no more on a line of a wrapped row. A cell with columns
-       keeps its width, so the spare module stays empty after it. Without
-       calc-size(), cells hug their content, and the cap wouldn't apply. */
+    /* Give the last cell at most one spare module on odd or wrapped rows.
+       Explicit columns keep their width. Without calc-size() cells hug their
+       content and need no cap. */
     @supports (width: calc-size(auto, size)) {
       &:last-child:not(.ui-pattern-cell--columns) {
         flex-grow: 1;

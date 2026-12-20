@@ -22,8 +22,8 @@ export const floatingFrame = cv({
     $layer: "canvas",
     $shadow: "xl",
     $rounded: "2xl",
-    // The frame floats over its parent frame and doesn't sit in its padding, so
-    // a radius from that padding would not be concentric.
+    // A floating frame sits outside the parent padding, so using it to
+    // calculate the radius would misalign corners.
     $forceRounded: true,
     $p: 4,
     $lighten: true,

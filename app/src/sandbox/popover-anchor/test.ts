@@ -34,6 +34,7 @@ for (const label of ["Disclosure first", "Anchor first"]) {
   });
 }
 
+// https://github.com/ariakit/ariakit/issues/3729
 test("falls back to PopoverDisclosure when PopoverAnchor unmounts", async () => {
   const label = "Disclosure first";
   const disclosure = page.getByRole("button", { name: `Open ${label}` });
@@ -48,6 +49,7 @@ test("falls back to PopoverDisclosure when PopoverAnchor unmounts", async () => 
   await expectAligned(disclosure, popover);
 });
 
+// https://github.com/ariakit/ariakit/issues/3729
 test("preserves HovercardAnchor after keyboard activation", async () => {
   const hovercardCurrentAnchorStatus = page.getByRole("status", {
     name: "Hovercard current anchor",
@@ -76,6 +78,7 @@ test("preserves HovercardAnchor after keyboard activation", async () => {
   await expectAligned(anchor, hovercard);
 });
 
+// https://github.com/ariakit/ariakit/issues/3729
 test("keeps MenuButton as the disclosure for MenuAnchor", async () => {
   const button = page.getByRole("button", { name: "Open Menu" });
   await button.click();
@@ -95,6 +98,7 @@ test("keeps MenuButton as the disclosure for MenuAnchor", async () => {
   await expect.element(button).toHaveFocus();
 });
 
+// https://github.com/ariakit/ariakit/issues/3729
 test("keeps a hover menu open over MenuButton", async () => {
   const button = page.getByRole("button", { name: "Open Hover Menu" });
   const menu = page.getByRole("menu", { name: "Hover Menu items" });
@@ -109,6 +113,7 @@ test("keeps a hover menu open over MenuButton", async () => {
   await expect.element(menu).toBeVisible();
 });
 
+// https://github.com/ariakit/ariakit/issues/3729
 test("positions SelectPopover next to SelectAnchor", async () => {
   await page.getByRole("combobox", { name: "Open Select" }).click();
 
@@ -121,6 +126,7 @@ test("positions SelectPopover next to SelectAnchor", async () => {
 });
 
 for (const type of ["Explicit", "Input", "Disclosure"]) {
+  // https://github.com/ariakit/ariakit/issues/3729
   test(`uses the ${type.toLowerCase()} Combobox anchor`, async () => {
     const disclosure = page.getByRole("button", {
       name: `Open ${type} Combobox`,
@@ -167,6 +173,7 @@ for (const [label, expectedAnchor] of [
   ["Non-composite input", "input"],
   ["Non-composite explicit", "explicit"],
 ] as const) {
+  // https://github.com/ariakit/ariakit/issues/3729
   test(`uses the ${label.toLowerCase()} Combobox anchor`, async () => {
     await page
       .getByRole("button", { name: "Mount non-composite Comboboxes" })
@@ -192,6 +199,7 @@ for (const [label, expectedAnchor] of [
   });
 }
 
+// https://github.com/ariakit/ariakit/issues/3729
 test("clears the disclosure fallback when it unmounts", async () => {
   const label = "Disclosure first";
 
@@ -212,6 +220,7 @@ test("clears the disclosure fallback when it unmounts", async () => {
     .toBeVisible();
 });
 
+// https://github.com/ariakit/ariakit/issues/3729
 test("restores the disclosure when a callback ref changes", async () => {
   await page
     .getByRole("button", { name: "Mount changing disclosure ref" })
@@ -230,6 +239,7 @@ test("restores the disclosure when a callback ref changes", async () => {
     .toBeVisible();
 });
 
+// https://github.com/ariakit/ariakit/issues/3729
 test("uses ComboboxDisclosure when the combobox input unmounts", async () => {
   const openInputComboboxButton = page.getByRole("button", {
     name: "Open Input Combobox",
@@ -255,8 +265,127 @@ test("uses ComboboxDisclosure when the combobox input unmounts", async () => {
   await expectAligned(openInputComboboxButton, popover);
 });
 
+// https://github.com/ariakit/ariakit/issues/3729
 test("provides the Combobox store to disclosure descendants", async () => {
   await expect
     .element(page.getByRole("status", { name: "Scoped Combobox context" }))
     .toHaveTextContent("right");
+});
+
+// https://github.com/ariakit/ariakit/issues/8906
+test("keeps the popover pinned to the previous disclosure", async () => {
+  const popover = page.getByRole("dialog", { name: "Pinned popover details" });
+  const anchor = page.getByRole("status", {
+    name: "Pinned popover current anchor",
+  });
+  const firstTrigger = page.getByRole("button", {
+    name: "First popover trigger",
+  });
+
+  await page
+    .getByRole("button", { name: "Pin popover to first trigger" })
+    .click();
+  await expect.element(popover).toBeVisible();
+  await expect.element(anchor).toHaveTextContent("first");
+  await expectAligned(firstTrigger, popover);
+
+  await page
+    .getByRole("button", { name: "Switch popover to second trigger" })
+    .click();
+  await expect.element(anchor).toHaveTextContent("first");
+  await expectAligned(firstTrigger, popover);
+
+  await page.getByRole("button", { name: "Unpin popover" }).click();
+  await expect.element(anchor).toHaveTextContent("second");
+  await expectAligned(
+    page.getByRole("button", { name: "Second popover trigger" }),
+    popover,
+  );
+});
+
+// https://github.com/ariakit/ariakit/issues/8906
+test("keeps the combobox popover pinned to the previous input", async () => {
+  const popover = page.getByRole("listbox", { name: "Pinned combobox items" });
+  const anchor = page.getByRole("status", {
+    name: "Pinned combobox current anchor",
+  });
+  const firstInput = page.getByRole("textbox", { name: "First search" });
+
+  await page
+    .getByRole("button", { name: "Pin combobox to first input" })
+    .click();
+  await expect.element(popover).toBeVisible();
+  await expect.element(anchor).toHaveTextContent("first");
+  await expectAligned(firstInput, popover);
+
+  await page
+    .getByRole("button", { name: "Switch combobox to second input" })
+    .click();
+  await expect.element(anchor).toHaveTextContent("first");
+  await expectAligned(firstInput, popover);
+
+  await page.getByRole("button", { name: "Unpin combobox" }).click();
+  await expect.element(anchor).toHaveTextContent("second");
+  await expectAligned(
+    page.getByRole("textbox", { name: "Second search" }),
+    popover,
+  );
+});
+
+// https://github.com/ariakit/ariakit/issues/8906
+test("keeps the popover pinned when its disclosure is detached", async () => {
+  const popover = page.getByRole("dialog", { name: "Pinned popover details" });
+
+  await page
+    .getByRole("button", { name: "Pin popover to first trigger" })
+    .click();
+  await expect.element(popover).toBeVisible();
+  await page.getByRole("button", { name: "Detach popover trigger" }).click();
+  await expect.element(popover).toBeVisible();
+  await expect
+    .element(
+      page.getByRole("status", { name: "Pinned popover current anchor" }),
+    )
+    .toHaveTextContent("first");
+  await expectAligned(
+    page.getByRole("button", { name: "First popover trigger" }),
+    popover,
+  );
+});
+
+// https://github.com/ariakit/ariakit/issues/8906
+test("keeps the combobox popover pinned when its input is detached", async () => {
+  const popover = page.getByRole("listbox", { name: "Pinned combobox items" });
+
+  await page
+    .getByRole("button", { name: "Pin combobox to first input" })
+    .click();
+  await expect.element(popover).toBeVisible();
+  await page.getByRole("button", { name: "Detach combobox input" }).click();
+  await expect.element(popover).toBeVisible();
+  await expect
+    .element(
+      page.getByRole("status", { name: "Pinned combobox current anchor" }),
+    )
+    .toHaveTextContent("first");
+  await expectAligned(
+    page.getByRole("textbox", { name: "First search" }),
+    popover,
+  );
+});
+
+// https://github.com/ariakit/ariakit/issues/8906
+test("preserves ComboboxAnchor when ComboboxSelect is replaced", async () => {
+  const anchor = page.getByRole("status", {
+    name: "Replaced select current anchor",
+  });
+  await expect.element(anchor).toHaveTextContent("explicit");
+
+  await page.getByRole("button", { name: "Replace select" }).click();
+  await page.getByRole("combobox", { name: "Replaced select" }).click();
+
+  const popover = page.getByRole("listbox", { name: "Replaced select items" });
+  await expect.element(popover).toBeVisible();
+  await expect.element(anchor).toHaveTextContent("explicit");
+  await expectAligned(page.getByText("Replaced select anchor"), popover);
 });

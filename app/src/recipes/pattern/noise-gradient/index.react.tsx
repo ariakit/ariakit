@@ -6,9 +6,8 @@ import {
 import { Pattern } from "@ariakit/ui/components/pattern.ariakit.react";
 import { Text } from "@ariakit/ui/components/text.ariakit.react";
 
-// A dark gradient over a large area has few colors to step through, so it shows
-// rings of color. The glow starts from the layer color, so the text keeps the
-// contrast of that layer.
+// Large dark gradients show banding. Start the glow at the layer color to
+// preserve text contrast.
 const surface = `radial-gradient(
   farthest-corner at 50% 0%,
   oklch(from var(--ak-layer) calc(l + 0.14) calc(c + 0.05) h),

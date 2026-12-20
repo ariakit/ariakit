@@ -14,16 +14,13 @@ export const popover = cv({
   extend: [floatingFrame],
   class: [
     "ui-popover",
-    // Animate only backdrop opacity. A display transition would delay removal
-    // of the Ariakit backdrop after it is hidden.
-    // Stays a class to keep its order with the classes of the elements that it
-    // styles.
+    // Animate only opacity. A display transition would delay removal of the
+    // hidden backdrop. Classes preserve the order with other backdrop
+    // utilities.
     "ui-backdrop:transition-opacity ui-backdrop:duration-250 ui-backdrop:ease-[ease]",
     "motion-reduce:ui-backdrop:transition-none",
-    // Remove transition properties so state-specific durations cannot delay
-    // hiding under reduced motion.
-    // Stays a class to come after the classes of a caller, so that the reduced
-    // motion rule still applies.
+    // Remove the transition itself so state-specific durations can't delay
+    // hiding. The reduced-motion class sorts after caller styles.
     "motion-reduce:transition-none",
   ],
 });
@@ -59,9 +56,9 @@ export const popoverDisclosure = cv({
   extend: [button],
   refine({ variants, addClass }) {
     if (!hasSelectedSurface(variants)) return;
-    // Only here, because ui-selected would also match open nav sections,
-    // sidebar toggles, and comboboxes, which stay expanded while people work
-    // elsewhere.
+    // Limit this to popover disclosures. A shared ui-selected rule would also
+    // match long-lived expanded states like nav sections, sidebar toggles and
+    // comboboxes.
     addClass([
       "ui-popover-disclosure--surface [--selected-push:initial]",
       "aria-expanded:ak-state-(--selected-offset,0)",

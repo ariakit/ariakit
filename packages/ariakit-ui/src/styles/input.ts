@@ -42,13 +42,9 @@ export const input = cv({
   class: [
     "ui-input",
     inputInvalidEdge,
-    // Forced colors replace the ink and edge with the normal text color. Use
-    // the system disabled color instead. An enabled action button and its
-    // content keep their system colors, so the button does not look disabled:
-    // the descendant rule leaves them out, and the last rule stops the button
-    // from inheriting the field's color.
-    // Stays a class to come after the classes of a caller, so that the forced
-    // colors rule still applies.
+    // Use classes to override caller styles with GrayText in forced colors.
+    // Exclude enabled actions and reset their inherited color so their contents
+    // still look enabled.
     "ui-field-disabled:forced-colors:text-[GrayText]",
     "forced-colors:[@container_style(--field-disabled:1)]:[&&&&&_*:not(:is(button,input,a):not(:disabled,[aria-disabled='true']),:is(button,input,a):not(:disabled,[aria-disabled='true'])_*)]:text-[GrayText]",
     "ui-field-disabled:forced-colors:border-[GrayText]",
@@ -114,8 +110,7 @@ export const input = cv({
     // Keep the field boundary at 3:1 against the surface around it, like choice
     // boxes. A variant default lets callers turn it off.
     $edgeContrast: true,
-    // Raise the writing surface like other materials above their support: white
-    // on light layers and lighter on dark layers, never a dark well.
+    // Raise the writing surface toward white on both light and dark layers.
     $lighten: true,
     $edgeRaw: getInputEdgeRaw,
     $focus: true,

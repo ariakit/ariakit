@@ -23,9 +23,8 @@ export default function Example() {
   return (
     <CheckboxGroup label="Data to export">
       <CheckboxList>
-        {/* The parent shows the state of its children and lists them in
-            aria-controls. A click on a parent in the mixed state checks all of
-            them. */}
+        {/* aria-controls lists the child checkboxes. Activating a mixed parent
+            checks them all. */}
         <CheckboxField
           checked={allChecked ? true : selected.length ? "mixed" : false}
           aria-controls={allValues.map(getItemId).join(" ")}
@@ -33,9 +32,8 @@ export default function Example() {
         >
           All data
         </CheckboxField>
-        {/* The items start where the text of All data starts: after the box
-            and the gap of a field without padding. The margin follows the font
-            size of each field, like its box and gap. */}
+        {/* Match the parent field's box and gap in em to keep child checkboxes
+            aligned with "All data" as the font size changes. */}
         <ak.CheckboxProvider value={selected} setValue={setSelected}>
           {items.map((item) => (
             <CheckboxField

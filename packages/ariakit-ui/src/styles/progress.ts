@@ -7,10 +7,8 @@ const progressBase = cv({
   extend: [frame],
   class: [
     "ui-progress-base",
-    // Forced colors remove shadow edges; an outer outline keeps the track
-    // visible without covering the fill.
-    // Stays a class to come after the classes of a caller, so that the forced
-    // colors rule still applies.
+    // Forced colors remove shadow edges. The outline class sorts after caller
+    // styles and leaves the fill unobstructed.
     "forced-colors:outline",
   ],
   variants: {
@@ -65,9 +63,8 @@ export const progressCircular = cv({
   extend: [progressBase],
   class: [
     "ui-progress-circular after:ak-layer",
-    // An outline preserves the inner ring edge in forced colors.
-    // Stays a class to come after the classes of a caller, so that the forced
-    // colors rule still applies.
+    // A separate class preserves the inner ring edge over caller styles in
+    // forced colors.
     "forced-colors:after:outline",
   ],
 });
@@ -77,13 +74,10 @@ const progressFillBase = cv({
   extend: [frame],
   class: [
     "ui-progress-fill-base",
-    // Stays a class to come after the classes of a caller, so that the reduced
-    // motion rule still applies.
+    // Keep duration as a class so reduced motion overrides caller timing.
     "motion-reduce:duration-0",
-    // Use system highlight colors without losing the circular gradient in
-    // forced colors.
-    // Stays a class to come after the classes of a caller, so that the forced
-    // colors rule still applies.
+    // These classes override caller styles to preserve the circular gradient in
+    // system highlight colors.
     "forced-colors:forced-color-adjust-none forced-colors:[--ak-layer:Highlight]",
   ],
   defaultVariants: {
@@ -103,8 +97,7 @@ export const progressCircularFill = cv({
   extend: [progressFillBase],
   class: [
     "ui-progress-circular-fill",
-    // Stays a class to come after the background-color of `layer`, which it
-    // replaces.
+    // This class clears the `layer` background so only the arc shows.
     "bg-transparent",
   ],
   defaultVariants: {

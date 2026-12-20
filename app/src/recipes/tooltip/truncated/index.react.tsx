@@ -29,9 +29,8 @@ export default function Example() {
       <ul className="grid grid-cols-1 gap-2 text-sm">
         {documents.map((name) => (
           <li key={name}>
-            {/* The tooltip opens to the right, so it doesn't cover the next
-                link in the list. It also fits the viewport, so a long title
-                wraps instead of going off the screen there. */}
+            {/* Open beside the list to avoid covering the next link. Fit the
+                viewport so long titles wrap. */}
             <Tooltip text={name} placement="right" fitViewport>
               {/* The link cuts its own text off, so it is the anchor and the
                   truncated text. */}

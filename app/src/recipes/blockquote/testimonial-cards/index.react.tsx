@@ -59,9 +59,8 @@ export default function Example() {
               </Blockquote>
               <BlockquoteCaption>
                 <SlotFrame $p="none">
-                  {/* The slot spans the name and the role, and the avatar
-                      fills it. The name follows the avatar, so the avatar
-                      stays decorative. */}
+                  {/* The avatar fills a two-line slot. The adjacent name makes
+                      it decorative. */}
                   <SlotFrameSlot $kind="box" $rowSpan={2}>
                     <Avatar $layer="brand" $hue={testimonial.hue}>
                       {testimonial.initials}

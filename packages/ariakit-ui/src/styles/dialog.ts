@@ -28,8 +28,8 @@ export const dialog = cv({
   extend: [popover],
   class: [
     "ui-dialog",
-    // Stays a class to keep its order with the classes of the elements that it
-    // styles.
+    // Use classes to keep backdrop colors in Tailwind order with other backdrop
+    // utilities.
     "ui-backdrop:bg-(--ak-layer)/10 ak-dark:ui-backdrop:bg-(--ak-layer)/30",
     "ui-backdrop:backdrop-blur-xs",
   ],
@@ -88,7 +88,6 @@ export const dialogDisclosure = cv({
 /** Button styles for a dialog dismiss control. */
 export const dialogDismiss = popoverDismiss;
 
-// The negative margin of a close button without a surface.
 const CLOSE_PULL = "calc(var(--ak-frame-padding,0px)*-1)";
 
 /** Whether a fill, a border, or a bevel shows the box of a button. */
@@ -118,11 +117,9 @@ export const dialogClose = cv({
   },
   refine({ variants, addClass }) {
     if (variants.$m !== CLOSE_PULL) return;
-    // The start side keeps its margin, so the hover surface stays off the
-    // title. In a bar, the top and bottom margins keep the button centered. In
-    // a header, the button sits at the top of the row, so the bottom side keeps
-    // its margin, and the hover surface stays off the content below. The extra
-    // class outranks the frame margin.
+    // The extra class beats the frame margin. Keep hover clear of the title
+    // and, in top-aligned headers, the content below. Bars keep both block
+    // margins for centering.
     addClass("[&.ak-frame]:ms-0 [.ui-dialog-header>&.ak-frame]:mbe-0");
   },
 });
@@ -168,8 +165,8 @@ export const dialogHeader = cv({
 export const dialogHeaderSlot = cv({
   extend: [slotFrameSlot],
   defaultVariants: {
-    // The dialog padding keeps the slot away from the dialog corner, so the
-    // slot has its own radius, not one concentric with the dialog.
+    // The padded slot sits too far from the dialog corner to round
+    // concentrically.
     $rounded: "lg",
   },
 });

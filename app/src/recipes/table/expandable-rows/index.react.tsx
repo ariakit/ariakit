@@ -31,11 +31,11 @@ import {
 import { useRef, useState } from "react";
 import { isPassiveRowClick, preventRowClickSelection } from "../row-click.ts";
 
-// A button in the first cell shows a details row under its row. The details row
-// spans the other columns, so its content can have any layout. The button names
-// the deployment it expands, and aria-controls points to the details row. A
-// click on the row toggles it too, but a click on the commit link in the row
-// only follows the link.
+/**
+ * Shows deployment steps in a separate row. Each disclosure button names the
+ * deployment and points to its details row with `aria-controls`. The steps span
+ * the remaining columns so they can use their own layout.
+ */
 export default function Example() {
   return (
     <Table
@@ -84,9 +84,8 @@ function DeploymentRows({
 }) {
   const status = statuses[deployment.status];
   const buttonRef = useRef<HTMLButtonElement>(null);
-  // Only a row that the user toggles animates in, not a row that is open on
-  // load. A Disclosure checks for focus in the page instead, but a click on the
-  // row doesn't move focus.
+  // Track user toggles to skip the initial animation. A row click can leave
+  // focus unchanged, so the usual focus check won't work.
   const [toggled, setToggled] = useState(false);
   return (
     <ak.DisclosureProvider
@@ -156,9 +155,8 @@ function DeploymentRows({
           {deployment.age}
         </TableCell>
       </TableRow>
-      {/* The visibility transition keeps the closing row visible while its
-          content collapses. Ariakit waits for it before it hides the row, and
-          a hidden row isn't an edge of the table. */}
+      {/* The visibility transition delays hiding until the row collapses.
+          Hidden rows don't count toward the table's edges. */}
       <ak.DisclosureContent
         render={
           <TableRow
@@ -194,18 +192,17 @@ function DeploymentRows({
   );
 }
 
-// A cell of a details row. Like the content of a Disclosure, its content grows
-// from a max height of 0 to max-content. It starts from 0 only in a row that
-// the user toggled, so a row that is open on load doesn't animate. A browser
-// that can't interpolate to max-content shows it at once. The padding is
-// inside, so it collapses with the content, and it reads the side padding of
-// the cell, which follows the gutter of the table at its edges.
+/**
+ * Collapses the padding with the content. The opening animation starts at zero
+ * only after a toggle. Browsers that can't animate to `max-content` show the
+ * details immediately.
+ */
 function DetailsCell({ children, ...props }: TableCellProps) {
   return (
     <TableCell $lightnessOffset={0.5} className="p-0" {...props}>
-      {/* Relative positioning makes the clip apply to absolute content too,
-          such as visually hidden text. Otherwise, that content stays at its
-          place below the closed row, and the table scrolls to it. */}
+      {/* Position the clip container to catch absolute content too. Otherwise
+          even visually hidden text below a closed row can make the table
+          scroll. */}
       <div className="relative max-h-0 overflow-clip transition-[max-height] duration-300 [interpolate-size:allow-keywords] group-data-open/details:max-h-max [[data-toggled]_&]:starting:max-h-0 motion-reduce:transition-none">
         <div className="ps-(--table-ps) pe-(--table-pe) py-(--table-py)">
           {children}

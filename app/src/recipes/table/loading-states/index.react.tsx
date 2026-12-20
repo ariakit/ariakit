@@ -25,9 +25,8 @@ import { KeyRound, Plus, RotateCw, TriangleAlert } from "lucide-react";
 import { useId, useState } from "react";
 import type { ComponentProps } from "react";
 
-// The head stays in every state, so the columns stay in place. Loading rows are
-// skeleton lines that fade into the data, and the empty and error states are
-// one cell that spans every column.
+// Keep the head mounted so columns stay aligned through loading, empty and
+// error states.
 const states = ["loaded", "loading", "empty", "error"] as const;
 
 type State = (typeof states)[number];
@@ -214,9 +213,10 @@ export default function Example() {
   );
 }
 
-// Sticks to the start of the scroller and takes its visible width, less the
-// side padding of the cell, so the message stays centered when the columns are
-// wider than the scroller.
+/**
+ * Keeps the message centered as the table scrolls horizontally. Its width
+ * excludes the cell padding on both sides of the visible area.
+ */
 function StateMessage(props: ComponentProps<"div">) {
   return (
     <div

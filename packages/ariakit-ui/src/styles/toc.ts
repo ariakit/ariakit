@@ -33,7 +33,7 @@ export const toc = cv({
   class: "ui-toc",
   defaultVariants: {
     $size: "sm",
-    // The navigation has no guide by default.
+    // A function overrides the navigation's computed guide default.
     $guide: () => "smooth" as const,
     // Smaller than the bullet of a list, for the smaller rows. A whole number
     // of pixels stays centered on the guide.
@@ -98,9 +98,8 @@ export const tocLink = cv({
      * the current link. The value inherits into slots.
      */
     $parentInk(value?: (string & {}) | number | false) {
-      // The item sets a flag while its nested rows hold the current link, and
-      // the link reads it with a style query. The item and the repeated class
-      // match or beat the specificity of the ink and weight of `navLink`.
+      // Read the parent's current-descendant flag with a style query. The item
+      // and repeated class match or beat `navLink` ink and weight specificity.
       return getScaledStyleClass({
         value,
         allowZero: true,
@@ -113,14 +112,14 @@ export const tocLink = cv({
      * Shows the links whose nested rows hold the current link in a heavier
      * weight.
      */
-    // Stays a class to come after the --tw-font-weight of `navLink`, which it
-    // replaces. See `$parentInk` for the selector.
+    // The $parentInk selector lets this class override the weight from
+    // `navLink`.
     $parentBold:
       "[li.ui-toc-item>&&&]:[@container_style(--toc-item-nested-current:1)]:font-adaptive",
   },
   defaultVariants: {
-    // The guide, bar, and marker pieces sit inside the link, so press scaling
-    // would pull them out of line with the pieces of the other rows.
+    // Press scaling would pull the guide, bar and marker out of line with
+    // neighboring rows.
     $active: false,
   },
 });

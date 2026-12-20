@@ -94,12 +94,9 @@ export function Slider({
     setRatio(getInputRatio(input));
   }, [value, defaultValue, min, max, step]);
 
-  // A form reset changes the value with no input event. The new value is set
-  // after the reset event, so read it on the next task. The root of the input,
-  // a document or a shadow root, catches the reset of the form that owns the
-  // input when it happens, also after the form attribute changes. The reset
-  // event doesn't leave a shadow root. A detached element tree can join a form
-  // in the document later, so an element root uses the document instead.
+  // Reset fires no input event. Listen on the root because form ownership can
+  // change and reset cannot escape a shadow root. Detached trees may later join
+  // a form in the document.
   useEffect(() => {
     const input = inputRef.current;
     if (!input) return;
@@ -111,6 +108,7 @@ export function Slider({
     let timeout = 0;
     const onReset = (event: Event) => {
       if (event.target !== inputRef.current?.form) return;
+      // The form applies the reset on return from this event.
       win.clearTimeout(timeout);
       timeout = win.setTimeout(() => {
         const input = inputRef.current;
@@ -136,9 +134,8 @@ export function Slider({
         ref={mergedRef}
         type="range"
         onChange={(event) => {
-          // React puts a controlled value back on the input after this event,
-          // and the effect above reads it when the value prop changes. So only
-          // an uncontrolled input sets the position here.
+          // React restores controlled values after the event, so the effect
+          // tracks those. Update only uncontrolled inputs here.
           if (!controlled) {
             setRatio(getInputRatio(event.currentTarget));
           }

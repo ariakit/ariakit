@@ -40,10 +40,8 @@ export default function Example() {
           </Prose>
         </ShellMainBody>
       </ShellMain>
-      {/* The list is taller than the sidebar body, which scrolls. When the
-          rows of the sections on screen leave the body, the body scrolls by
-          itself to keep them in view, the current link first, and the page
-          keeps its place. */}
+      {/* Scroll the sidebar independently to keep links for visible sections in
+          view, prioritizing the current link. */}
       <ShellSidebar
         $side="end"
         $show

@@ -9,8 +9,6 @@ import {
 } from "@ariakit/ui/components/table.ariakit.react";
 import { Text } from "@ariakit/ui/components/text.ariakit.react";
 
-// The foot holds the subtotal, the tax, and the total under the amount column,
-// with row headers that span the other columns.
 export default function Example() {
   const subtotal = items.reduce(
     (sum, item) => sum + item.quantity * item.price,

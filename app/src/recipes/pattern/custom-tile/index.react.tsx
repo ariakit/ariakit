@@ -5,8 +5,7 @@ import {
   PatternHalo,
 } from "@ariakit/ui/components/pattern.ariakit.react";
 
-// The image is a mask, so only its opaque pixels matter, not its colors. A
-// path-relative URL would load from the style sheet, not from this page.
+// Only the mask's opacity matters. Relative URLs resolve from the stylesheet.
 const waveTile = `url("data:image/svg+xml,${encodeURIComponent(
   `<svg xmlns="http://www.w3.org/2000/svg" width="32" height="16"><path d="M0 8q8-8 16 0t16 0" fill="none" stroke="black" stroke-width="1.5"/></svg>`,
 )}")`;

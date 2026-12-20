@@ -130,9 +130,8 @@ export default function Example() {
                 landmark="nav"
                 aria-label="Sections"
               >
-                {/* The title names the dialog. The header and the body have
-                    the same space, and the text frame has the side padding of
-                    the links, so the title lines up with their labels. */}
+                {/* Match the header and body spacing and the links' side
+                    padding to align the dialog title with the labels. */}
                 <ShellSidebarHeader $p={2}>
                   <TextFrame $p={2}>
                     <DialogHeading $size="md">Settings</DialogHeading>
@@ -172,9 +171,8 @@ export default function Example() {
                   and not the sidebar. */}
               <Shell>
                 <ShellMain $size="auto" $p={4}>
-                  {/* Like the header of a side sheet, the space puts the hover
-                      surface of the close button as far from the top as from
-                      the end, and the sides keep the gutter of main. */}
+                  {/* Match the main gutter at the sides and leave equal space
+                      above and beside the close button's hover surface. */}
                   <ShellMainHeader $blur $p={2} $px={4}>
                     <ShellStart>
                       <HeadingLevel>

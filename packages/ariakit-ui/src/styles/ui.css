@@ -7,9 +7,8 @@
   --color-secondary: oklch(65.59% 0.2118 354.31);
   --color-success: var(--color-green-700);
   --color-warning: var(--color-yellow-500);
-  /* Red near the lightness and chroma of the brand color, so a danger button
-     weighs the same as a brand button. Like the brand color, it keeps one
-     value in both color schemes. */
+  /* Keep this red close to the brand color in lightness and chroma so both
+     buttons have similar weight in either scheme. */
   --color-danger: oklch(58% 0.16 25);
 
   --font-sans:
@@ -55,9 +54,8 @@
   --radius-4xl: calc(var(--radius) * 8);
   --radius-full: calc(var(--radius) * infinity);
 
-  /* The font-adaptive weight: medium that grows to semibold as --contrast goes
-     from 0 to 100. Inline, the value reads --contrast on each element, so a
-     subtree with its own contrast gets its own weight. */
+  /* Interpolate from medium to semibold as contrast rises from 0 to 100. Inline
+     the value so it reads each subtree's own --contrast. */
   --font-weight-adaptive: calc(500 + var(--contrast, 0));
 }
 
@@ -82,20 +80,16 @@ body > * {
   @apply ak-dark:scheme-dark;
 }
 
-/* Registration resolves the em step of ui-spacing-em on the element that sets
-   it, and the content inside inherits that length. Without it, each element
-   inside would resolve the step against its own text size. */
+/* Registration resolves em on the spacing context so descendants inherit the
+   length even when their font sizes differ. */
 @property --spacing-context {
   syntax: "<length>";
   inherits: true;
   initial-value: 0px;
 }
 
-/* The spacing step of a spacing context. It is not registered, so it stays in
-   em, and each element that reads it resolves it against its own text size. A
-   component uses it for a length that it gives to its controls, such as the
-   padding of the rows of a list. Then a row with smaller text gets less
-   padding. */
+/* Leave this step unregistered so each control resolves em in its own font.
+   Smaller list rows then get less padding. */
 :root {
   --spacing-em: 0.25em;
 }
@@ -110,13 +104,11 @@ body > * {
  */
 @utility ui-spacing-em {
   --spacing-context: var(--spacing-em);
-  /* The element reads the em step, not the registered length. In Firefox, a
-     line height that reads a registered em length makes a cycle with the
-     font, so leading-* on the element would drop its line height and step. */
+  /* Use the raw em step here. In Firefox, leading-* using a registered em
+     length creates a font cycle that drops both line height and spacing. */
   --spacing: var(--spacing-em);
-  /* The children take the resolved step. The rule has no specificity, so a
-     child that is a spacing context, or that sets --spacing with a utility,
-     keeps its own step. Variants of this utility apply to the rule too. */
+  /* Pass the resolved step to children at zero specificity so nested contexts
+     and spacing utilities win. Utility variants also apply here. */
   :where(&) > * {
     --spacing: var(--spacing-context);
   }
@@ -137,12 +129,9 @@ body > * {
   initial-value: 0px;
 }
 
-/* Registration lets a glider box travel: the Glider style component sets the
-   place and the size of the box, and the browser animates them as lengths. They
-   don't inherit, so an animation frame changes only the element that travels,
-   not the box or the copies of the items inside it. The bar that travels
-   between the links of a navigation takes its place and its size from the same
-   values, which the Nav style component sets on the navigation. */
+/* Glider and Nav set the position and size of their moving boxes and bars.
+   Register lengths so the browser can animate them. Disable inheritance to
+   avoid restyling descendants and copies on every frame. */
 @property --glider-x {
   syntax: "<length>";
   inherits: false;
@@ -167,24 +156,13 @@ body > * {
   initial-value: 0px;
 }
 
-/* Zero specificity, so any caller class overrides the default it sets. Place it
-   last in a variant stack so that it wraps the whole selector, except as the
-   next paragraph describes.
-
-   A browser tests a rule only on the elements that have the class, ID,
-   attribute, or tag of its subject, the last compound of its selector. It tests
-   a rule whose subject has none, such as `& > *`, on each element that it
-   restyles, on every page that loads the CSS. Chrome then skips most elements
-   fast by the classes of their ancestors, but not when the subject is a
-   :where() or an :is() that holds the ancestors too, such as the
-   `:where(.a > *)` that this variant gives `& > *`. So for such a rule, put the
-   @variant ui-base block around it, which wraps only the element of the
-   utility, and keep the rest of the selector at zero specificity with * or
-   :where(), such as `& > :where(:not(.b))`. Chrome also can't read the class of
-   a subject that is only an :is() or a :where() with a list, such as
-   `& :is(.b, .c)`. Write such a list as `& .b, & .c`, or as
-   `& :where(.b), & :where(.c)` for a :where(), and nest no selector in it,
-   which would wrap the list in an :is() again. */
+/* Put ui-base last to zero the whole selector's specificity so caller utilities
+   win. For a subject without a class, id, attribute or tag, wrap only the
+   ancestor in ui-base. Chrome can skip unrelated ancestors for :where(.a) > *
+   but must check :where(.a > *) on every restyled element. Keep the child at
+   zero specificity with * or :where(). Chrome also misses the class filter in
+   lists like :is(.b, .c). Split them into & .b, & .c or & :where(.b), &
+   :where(.c) and avoid nesting that recreates :is(). */
 @custom-variant ui-base (:where(&));
 
 /* Also match the class that the $disabled variant of the control style recipe
@@ -210,10 +188,8 @@ body > * {
   }
 }
 
-/* The hover variant of Tailwind, which also matches the class that the
-   $hovered variant of the hover style recipe adds, so an element can show its
-   hover state while the pointer is elsewhere. One selector keeps the
-   specificity of :hover and emits each utility once. */
+/* Match real hover and forced $hovered in one selector to preserve :hover
+   specificity and emit each utility once. */
 @custom-variant ui-hover {
   &:is(:hover, .ui-hovered) {
     @media (hover: hover) {
@@ -276,13 +252,11 @@ body > * {
   }
 }
 
-/* Any nonempty aria-current value except "false" is current. Keep this check
-   consistent across selected variants. A pressed toggle button is selected too,
-   but not settled, because a press turns it off. data-selected="true" marks an
-   element that looks selected but has no selectable role, such as the title of
-   a code block, which looks like a selected tab. data-selected="false" marks an
-   element that looks unselected whatever its state, such as a selected item
-   that a glider reads in its idle state. That check adds no specificity. */
+/* Treat nonempty aria-current values except "false" as current across variants.
+   Pressed toggles are selected but can still change. Use data-selected="true"
+   for a visual selection without a selectable role, such as a code title. The
+   zero-specificity "false" override lets a glider measure a selected item at
+   rest. */
 @custom-variant ui-selected {
   &:is(
       :checked,
@@ -297,9 +271,9 @@ body > * {
   }
 }
 
-/* Selected elements that a press can't change: the current page, a selected
-   tab, and a checked radio, including a label that holds one. Checkboxes,
-   switches, and options change when pressed, so they aren't settled. */
+/* A press can't change the current page, a selected tab or a checked radio and
+   its label. Checkboxes, switches and options can change, so they aren't
+   settled. */
 @custom-variant ui-settled {
   &:is(
     [aria-current]:not([aria-current=""], [aria-current="false"]),
@@ -502,10 +476,9 @@ body > * {
       --folder-extra-smoothness: min(0.2px, var(--folder-extra, 0px));
       --folder-extra-inner: calc(var(--folder-inner) + var(--folder-extra, 0px));
       --folder-extra-gradient: transparent calc(var(--folder-inner-border) - var(--folder-extra-smoothness)), var(--folder-edge) var(--folder-inner-border), var(--folder-edge) calc(var(--folder-extra-inner) - var(--folder-extra-smoothness)), transparent calc(var(--folder-extra-inner) + var(--folder-extra-smoothness));
-      /* A cut narrows the box from the far end and moves the gradients with
-         it, so the rest of the curve keeps its place. A clip path would change
-         the antialiasing at the side next to the tab. A curve without a radius
-         has nothing to cut, so it ignores the cut. */
+      /* Narrow from the far end and shift the gradients to keep the curve in
+         place. A clip path would change antialiasing next to the tab. Ignore
+         cuts when the radius is zero. */
       --folder-cut-length: clamp(0px, var(--folder-cut, 0px), var(--folder-radius) * 1000000);
       /* The side border of a cut keeps the focus extra, like the folder sides.
          It fills the far end of the narrowed box, so a curve without a cut

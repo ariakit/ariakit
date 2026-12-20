@@ -9,10 +9,9 @@ export const proseColumn = cv({
   class: [
     "ui-prose-column",
     "flex-col",
-    // Stays a class, so that the display of `listDisclosureContentBody` still
-    // comes after it and replaces it.
+    // Keep flex as a class so `listDisclosureContentBody` can override it.
     "flex",
-    // Stays a class to come after the gap of `ui-nav-rows`, which it replaces.
+    // This class overrides the gap from `ui-nav-rows`.
     "gap-(--prose-gap)",
   ],
   variants: {
@@ -39,8 +38,7 @@ export const prose = cv({
   extend: [proseColumn],
   class: [
     "ui-prose",
-    // Stays a class to come after the --_ak-text-alpha of `ink`, which it
-    // replaces.
+    // These classes override the default alpha from `ink`.
     "ak-dark:ak-ink-75 ak-light:ak-ink-90",
   ],
 });
