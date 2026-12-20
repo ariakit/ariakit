@@ -86,7 +86,7 @@ export default defineConfig(({ mode, isPreview }) => {
         ...getEmailBindings("no-reply@ariakit.com"),
         BETTER_AUTH_SECRET: bindings.secret(),
         TURNSTILE_SECRET_KEY: bindings.secret(),
-        GITHUB_CLIENT_ID: bindings.text("415998680a1ffd0dd3fa"),
+        GITHUB_CLIENT_ID: bindings.text("Ov23liZYEjWi8duaW2HH"),
         GITHUB_CLIENT_SECRET: bindings.secret(),
         // TODO: When the site has a privacy policy, add its link to the Google
         // project, change the home page there to https://ariakit.com, and
