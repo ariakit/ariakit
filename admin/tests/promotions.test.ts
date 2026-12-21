@@ -7,7 +7,7 @@
  *
  * SPDX-License-Identifier: UNLICENSED
  */
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
 import {
   createPromotion,
   endPromotion,
@@ -171,7 +171,11 @@ test("a promotion for one account belongs to it", async () => {
     expect.objectContaining({ action: "promotion", userId: "ada" }),
   ]);
   expect(
-    await createPromotion(database, stripe, { ...params, userId: "nobody" }),
+    await createPromotion(database, stripe, {
+      ...params,
+      changeId: crypto.randomUUID(),
+      userId: "nobody",
+    }),
   ).toEqual({ ok: false, error: "account" });
 });
 
@@ -277,6 +281,51 @@ test("a promotion form sent again after Stripe forgot its key asks nothing of St
   });
   expect(later.requests).toEqual([]);
   expect(await listPromotions(database)).toHaveLength(1);
+});
+
+test("a saved promotion form answers that it was sent after its day passes", async () => {
+  const database = await createTestDatabase();
+  const { stripe, requests } = createStripeAccount();
+  const day = 24 * 60 * 60 * 1000;
+  // Noon in UTC, so the test never runs across the end of the day.
+  const noon = Date.UTC(2030, 0, 15, 12);
+  vi.useFakeTimers({ now: noon, toFake: ["Date"] });
+  try {
+    const params = {
+      ...empty,
+      changeId: crypto.randomUUID(),
+      userId: "ada",
+      percentOff: "20",
+      // Its last day is today, in UTC.
+      endsOn: getDay(noon),
+      staffEmail,
+      reason,
+    };
+    expect(await createPromotion(database, stripe, params)).toEqual({
+      ok: true,
+    });
+    const sent = requests.length;
+    vi.setSystemTime(noon + day);
+    expect(await createPromotion(database, stripe, params)).toEqual({
+      ok: false,
+      error: "sent",
+    });
+    // Also when its account changed since.
+    expect(
+      await createPromotion(database, stripe, { ...params, userId: "nobody" }),
+    ).toEqual({ ok: false, error: "sent" });
+    // A new form with that day is too late.
+    expect(
+      await createPromotion(database, stripe, {
+        ...params,
+        changeId: crypto.randomUUID(),
+      }),
+    ).toEqual({ ok: false, error: "date" });
+    expect(requests).toHaveLength(sent);
+    expect(await readLog(database)).toHaveLength(1);
+  } finally {
+    vi.useRealTimers();
+  }
 });
 
 test("a promotion that loses its code to another form stops applying in Stripe", async () => {

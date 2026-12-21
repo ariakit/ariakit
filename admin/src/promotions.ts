@@ -138,15 +138,11 @@ export async function createPromotion(
   if (params.endsOn.trim()) {
     expiresAt = parseEndDay(params.endsOn.trim());
     if (!expiresAt) return { ok: false, error: "date" };
-    if (expiresAt.getTime() <= Date.now()) return { ok: false, error: "date" };
   }
   let maxRedemptions: number | null = null;
   if (params.maxRedemptions.trim()) {
     maxRedemptions = parseWholeNumber(params.maxRedemptions, 1_000_000);
     if (!maxRedemptions) return { ok: false, error: "limit" };
-  }
-  if (userId && !(await accountExists(database, userId))) {
-    return { ok: false, error: "account" };
   }
   // A code names one promotion, also after it ends, so an old link never starts
   // to give another discount.
@@ -161,6 +157,14 @@ export async function createPromotion(
   // here, before Stripe. This check comes after the read above, so a send that
   // took the code before that read shows here too.
   if (await wasSent(database, changeId)) return { ok: false, error: "sent" };
+  // These can change after a send, so a form sent again answers that it was
+  // sent before, and not that its day passed or its account left.
+  if (expiresAt && expiresAt.getTime() <= Date.now()) {
+    return { ok: false, error: "date" };
+  }
+  if (userId && !(await accountExists(database, userId))) {
+    return { ok: false, error: "account" };
+  }
   if (taken) return { ok: false, error: "codeTaken" };
 
   let created: Stripe.PromotionCode;
