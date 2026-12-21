@@ -31,13 +31,15 @@ export function stripeError(code: string, status = 400) {
  * A Stripe client of the real SDK whose requests go to `answer` and not to
  * Stripe. `answer` returns the JSON of the answer, or a `Response` for an
  * error. The tests read what the client sent in `requests`. A request with an
- * idempotency key that came before gets the same answer, as from Stripe.
+ * idempotency key that came before, also while the first is in progress, gets
+ * the same answer, as from Stripe.
  */
 export function createFakeStripe(answer: (request: StripeRequest) => unknown) {
   const requests: StripeRequest[] = [];
   // Stripe answers a request with a key that it saw before with the first
-  // answer, and does nothing more.
-  const answers = new Map<string, Response>();
+  // answer, and does nothing more. The map holds the answer before it ends, so
+  // two sends at once also get one answer.
+  const answers = new Map<string, Promise<Response>>();
   const fetchFunction: typeof fetch = async (input, init) => {
     const url = new URL(input instanceof Request ? input.url : String(input));
     const body = typeof init?.body === "string" ? init.body : "";
@@ -50,14 +52,16 @@ export function createFakeStripe(answer: (request: StripeRequest) => unknown) {
     requests.push(request);
     const key = request.idempotencyKey;
     const saved = key && answers.get(key);
-    if (saved) return saved.clone();
-    const result = await answer(request);
-    const response =
-      result instanceof Response ? result : Response.json(result);
+    if (saved) return (await saved).clone();
+    const response = Promise.resolve(answer(request)).then((result) =>
+      result instanceof Response ? result : Response.json(result),
+    );
     if (key) {
-      answers.set(key, response.clone());
+      answers.set(key, response);
+      // A request that fails can be sent again.
+      response.catch(() => answers.delete(key));
     }
-    return response;
+    return (await response).clone();
   };
   return { stripe: createStripe("sk_test_fake", fetchFunction), requests };
 }
