@@ -8,6 +8,7 @@
  * SPDX-License-Identifier: UNLICENSED
  */
 import type { APIRoute } from "astro";
+import { getRetryPath } from "#app/lib/checkout.ts";
 import { fulfillAndSettle } from "#app/lib/fulfillment.ts";
 import { ACCOUNT_PATH, CHECKOUT_PATH } from "#app/lib/paths.ts";
 import { getDatabase } from "#app/lib/plus.server.ts";
@@ -42,7 +43,7 @@ export const GET: APIRoute = async ({ request }) => {
     // A refund or a dispute ended it, and the account shows what remains.
     if (result.status === "ended") return go(ACCOUNT_PATH);
     if (result.status === "processing") return go(ACCOUNT_PATH, "processing");
-    if (result.status === "open") return go(CHECKOUT_PATH, "open");
+    if (result.status === "open") return go(getRetryPath(session), "open");
     return go(CHECKOUT_PATH, "error");
   } catch (error) {
     // The webhook gives the license too, so the account can show it soon.

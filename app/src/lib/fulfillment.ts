@@ -36,6 +36,8 @@ export interface CheckoutMetadata {
   license: License;
   /** The promotion in D1 that the session applied. */
   promotion_id?: string;
+  /** The code in the link of the buyer, who keeps it to try again. */
+  code?: string;
 }
 
 function readMetadata(metadata: Stripe.Metadata | null) {

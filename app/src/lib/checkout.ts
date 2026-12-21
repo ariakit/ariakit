@@ -17,7 +17,7 @@ import { getPaymentId } from "./fulfillment.ts";
 import type { License } from "./license.ts";
 import type { Offer } from "./offer.ts";
 import { getPrice, getPromotion } from "./offer.ts";
-import { CHECKOUT_RETURN_PATH } from "./paths.ts";
+import { CHECKOUT_PATH, CHECKOUT_RETURN_PATH } from "./paths.ts";
 
 type AnyDatabase = BaseSQLiteDatabase<"async", unknown>;
 
@@ -276,6 +276,22 @@ async function getPersonalConflict({
   return null;
 }
 
+/**
+ * The checkout page for a buyer who did not finish the payment of a session,
+ * such as one who canceled it on the page of a bank. It keeps the license and
+ * the code of the link, so the buyer does not get another license or price.
+ */
+export function getRetryPath(session: Stripe.Checkout.Session) {
+  const params = new URLSearchParams();
+  for (const key of ["license", "code"] as const) {
+    const value = session.metadata?.[key];
+    if (value) {
+      params.set(key, value);
+    }
+  }
+  return `${CHECKOUT_PATH}?${params}`;
+}
+
 export interface StartCheckoutParams {
   database: AnyDatabase;
   stripe: Stripe;
@@ -333,6 +349,9 @@ export async function startCheckout({
       user_id: user.id,
       license,
       ...(applied && { promotion_id: applied.id }),
+      // The other license can use a code that this one cannot. Stripe refuses a
+      // value over 500 characters, and no promotion has a code that long.
+      ...(code && { code: code.slice(0, 500) }),
     };
     return stripe.checkout.sessions.create({
       ui_mode: "form",

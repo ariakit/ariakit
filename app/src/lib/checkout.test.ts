@@ -11,7 +11,12 @@ import { DatabaseSync } from "node:sqlite";
 import { eq } from "drizzle-orm";
 import { expect, test, vi } from "vitest";
 import { user } from "./auth-schema.ts";
-import { getCustomerId, getPlusAccount, startCheckout } from "./checkout.ts";
+import {
+  getCustomerId,
+  getPlusAccount,
+  getRetryPath,
+  startCheckout,
+} from "./checkout.ts";
 import { createDatabase } from "./database.test-helper.ts";
 import {
   customer,
@@ -68,6 +73,8 @@ function answerSession(request: StripeRequest) {
 interface FakeSession {
   id: string;
   license: string;
+  /** The code in the link of the buyer. */
+  code?: string;
   status: "open" | "complete" | "expired";
   /** In seconds, as Stripe writes it. */
   created: number;
@@ -124,7 +131,8 @@ function createCheckoutAccount(
     if (method === "POST" && path === "/v1/checkout/sessions") {
       const id = `cs_${next++}`;
       const license = request.body["metadata[license]"] ?? "";
-      sessions.push({ id, license, status: "open", created: NOW });
+      const code = request.body["metadata[code]"];
+      sessions.push({ id, license, code, status: "open", created: NOW });
       return { ...answerSession(request), id, client_secret: `${id}_secret` };
     }
     const sessionId = /^\/v1\/checkout\/sessions\/(\w+)$/.exec(path)?.[1];
@@ -135,6 +143,7 @@ function createCheckoutAccount(
         id: session.id,
         object: "checkout.session",
         status: session.status,
+        metadata: { license: session.license, code: session.code },
       };
     }
     const expired = /^\/v1\/checkout\/sessions\/(\w+)\/expire$/.exec(path);
@@ -594,6 +603,40 @@ test.each([
         request.method === "POST" && request.path === "/v1/checkout/sessions",
     )?.body,
   ).toMatchObject({ customer: "cus_new" });
+});
+
+test("a buyer who did not pay goes back to the same license and code", async () => {
+  using client = new DatabaseSync(":memory:");
+  const database = createDatabase(client);
+  await addPrices(database);
+  await database.insert(promotion).values({
+    id: "friends",
+    percentOff: 20,
+    code: "FRIENDS",
+    license: "team",
+    stripePromotionCodeId: "promo_friends",
+  });
+  const sessions: FakeSession[] = [];
+  const { stripe } = createCheckoutAccount(sessions);
+  const getPath = async (params: Parameters<typeof start>[2]) => {
+    expect(await start(database, stripe, params)).toMatchObject({ ok: true });
+    const id = sessions.at(-1)?.id ?? "";
+    return getRetryPath(await stripe.checkout.sessions.retrieve(id));
+  };
+
+  expect(await getPath({ license: "team", code: "friends" })).toBe(
+    "/plus/checkout/?license=team&code=friends",
+  );
+  // This license cannot use the code, but the buyer can still choose a team.
+  expect(await getPath({ license: "personal", code: "friends" })).toBe(
+    "/plus/checkout/?license=personal&code=friends",
+  );
+  expect(await getPath({ license: "personal" })).toBe(
+    "/plus/checkout/?license=personal",
+  );
+  // Stripe refuses a longer value in the metadata.
+  const path = await getPath({ license: "personal", code: "a".repeat(501) });
+  expect(new URLSearchParams(path.split("?")[1]).get("code")).toHaveLength(500);
 });
 
 test("a checkout with no price yet pays nothing", async () => {
