@@ -172,19 +172,13 @@ test("an offer has the price, the promotion, and the amount after it", async () 
   using client = new DatabaseSync(":memory:");
   const database = createDatabase(client);
   await addPrice(database, { currency: "usd", amount: 26700 });
-  const expiresAt = new Date("2027-01-01T00:00:00Z");
-  await database.insert(promotion).values({
-    percentOff: 15,
-    expiresAt,
-    maxRedemptions: 10,
-    redemptions: 3,
-    stripePromotionCodeId: "promo_1",
-  });
+  await database
+    .insert(promotion)
+    .values({ percentOff: 15, stripePromotionCodeId: "promo_1" });
   expect(
     await getOffer(database, {
       license: "personal",
       country: "BR",
-      now: new Date("2026-12-21T00:00:00Z"),
     }),
   ).toEqual({
     license: "personal",
@@ -192,10 +186,6 @@ test("an offer has the price, the promotion, and the amount after it", async () 
     amount: 26700,
     // 15% of $267 is $40.05.
     total: 22695,
-    promotion: {
-      percentOff: 15,
-      expiresAt: expiresAt.getTime(),
-      remaining: 7,
-    },
+    promotion: { percentOff: 15 },
   });
 });

@@ -56,7 +56,7 @@ export function getCountry(request: Request) {
   const country = request.headers.get("cf-ipcountry")?.toUpperCase();
   if (!country) return null;
   if (!/^[A-Z]{2}$/.test(country)) return null;
-  if (country === "XX" || country === "T1") return null;
+  if (country === "XX") return null;
   return country;
 }
 
@@ -167,13 +167,7 @@ export interface Offer {
   amount: number;
   /** The amount after the promotion, without tax. */
   total: number;
-  promotion: {
-    percentOff: number;
-    /** When the promotion ends, in milliseconds. */
-    expiresAt: number | null;
-    /** How many more buyers can use the promotion. */
-    remaining: number | null;
-  } | null;
+  promotion: { percentOff: number } | null;
 }
 
 export interface GetOfferParams extends GetPromotionParams {
@@ -198,13 +192,6 @@ export async function getOffer<TSchema extends Record<string, unknown>>(
     currency: found.currency,
     amount: found.amount,
     total: best ? applyPercentOff(found.amount, best.percentOff) : found.amount,
-    promotion: best && {
-      percentOff: best.percentOff,
-      expiresAt: best.expiresAt?.getTime() ?? null,
-      remaining:
-        best.maxRedemptions == null
-          ? null
-          : best.maxRedemptions - best.redemptions,
-    },
+    promotion: best && { percentOff: best.percentOff },
   };
 }

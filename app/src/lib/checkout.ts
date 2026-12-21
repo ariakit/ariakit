@@ -431,16 +431,7 @@ export async function startCheckout({
       amount: found.amount,
       total: (session.amount_subtotal ?? found.amount) - discount,
       promotion:
-        applied && promotion
-          ? {
-              percentOff: promotion.percentOff,
-              expiresAt: promotion.expiresAt?.getTime() ?? null,
-              remaining:
-                promotion.maxRedemptions == null
-                  ? null
-                  : promotion.maxRedemptions - promotion.redemptions,
-            }
-          : null,
+        applied && promotion ? { percentOff: promotion.percentOff } : null,
     },
   };
 }
