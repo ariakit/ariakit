@@ -22,4 +22,7 @@ test.each(Object.keys(views))(
     if (!load) throw new Error(`No view at ${path}`);
     await expect(load()).resolves.toBeDefined();
   },
+  // The first view also transforms the modules that all views share, which
+  // took more than 5 seconds in CI.
+  30_000,
 );
