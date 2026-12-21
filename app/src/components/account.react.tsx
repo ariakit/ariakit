@@ -20,14 +20,18 @@ import {
   DialogHeading,
   DialogProvider,
 } from "@ariakit/ui/components/dialog.ariakit.react";
-import {
-  Heading,
-  HeadingLevel,
-} from "@ariakit/ui/components/heading.ariakit.react";
+import { HeadingLevel } from "@ariakit/ui/components/heading.ariakit.react";
 import { InputError } from "@ariakit/ui/components/input.ariakit.react";
 import { Link } from "@ariakit/ui/components/link.ariakit.react";
-import type { ReactNode } from "react";
 import { useEffect, useRef, useState } from "react";
+import {
+  AccountSection,
+  ConfirmAction,
+  LoadError,
+  SignedIn,
+  StatusNotice,
+} from "#app/components/account-parts.react.tsx";
+import { ActionButton } from "#app/components/action-button.react.tsx";
 import {
   AuthAction,
   AuthField,
@@ -41,53 +45,33 @@ import {
 } from "#app/lib/auth-client.react.ts";
 import type { PlusAccount } from "#app/lib/checkout.ts";
 import { getOwn } from "#app/lib/object.ts";
-import { CHECKOUT_PATH } from "#app/lib/paths.ts";
+import { CHECKOUT_PATH, TEAM_PATH } from "#app/lib/paths.ts";
+import { useAnswer, useTeamAction } from "#app/lib/plus-client.react.ts";
 
 // Each action ends the session, so a second try can fail.
 const ACTION_ERROR_TEXT =
   "We do not know if this worked. Reload the page to check.";
 
-/**
- * The account of the person who is signed in. Anyone else goes to the sign-in
- * page. The page itself is the same file for everyone, so all personal data
- * comes from the server through this component.
- */
+/** The account of the person who is signed in. */
 export function Account() {
-  const { data, error, isPending, refetch } = authClient.useSession();
   const [deleted, setDeleted] = useState(false);
-  const signedOut = !data && !isPending && !error && !deleted;
-
-  // This also runs after a sign-out, here or in another tab.
-  useEffect(() => {
-    if (!signedOut) return;
-    window.location.replace(SIGN_IN_PATH);
-  }, [signedOut]);
-
   if (deleted) {
     return <AccountDeleted />;
   }
-  if (data) {
-    return (
-      // Another account, such as after a sign-in in another tab, reads its own
-      // licenses.
-      <AccountDetails
-        key={data.user.id}
-        email={data.user.email}
-        onDelete={() => setDeleted(true)}
-      />
-    );
-  }
-  if (error) {
-    return (
-      <div className="grid justify-items-start gap-4">
-        <p role="alert">We could not load your account.</p>
-        <Button $kind="bevel" onClick={() => refetch()}>
-          Try again
-        </Button>
-      </div>
-    );
-  }
-  return <p role="status">Loading your account…</p>;
+  return (
+    <SignedIn>
+      {({ id, email }) => (
+        // Another account, such as after a sign-in in another tab, reads its
+        // own licenses.
+        <AccountDetails
+          key={id}
+          userId={id}
+          email={email}
+          onDelete={() => setDeleted(true)}
+        />
+      )}
+    </SignedIn>
+  );
 }
 
 function AccountDeleted() {
@@ -110,11 +94,12 @@ function leave() {
 }
 
 interface AccountDetailsProps {
+  userId: string;
   email: string;
   onDelete: () => void;
 }
 
-function AccountDetails({ email, onDelete }: AccountDetailsProps) {
+function AccountDetails({ userId, email, onDelete }: AccountDetailsProps) {
   return (
     <HeadingLevel level={2}>
       <div className="grid gap-10">
@@ -143,7 +128,7 @@ function AccountDetails({ email, onDelete }: AccountDetailsProps) {
           </p>
         </AccountSection>
         <AccountSection title="Ariakit Plus">
-          <PlusDetails />
+          <PlusDetails userId={userId} />
           <p>
             Purchases from ariakit.com do not show here yet. To use them, sign
             in on <Link href="https://ariakit.com/plus">ariakit.com</Link>.
@@ -173,86 +158,121 @@ const billingText: Record<string, string> = {
   unavailable: "We could not open the billing page. Try again later.",
 };
 
-type PlusState =
-  | { type: "loading" }
-  | { type: "error" }
-  | { type: "ready"; account: PlusAccount };
+const teamText: Record<string, string> = {
+  passed: "The team has a new owner.",
+};
 
 function isPlusAccount(value: unknown): value is PlusAccount {
   if (!value || typeof value !== "object") return false;
-  return "personal" in value && "teams" in value && "billing" in value;
+  return "personal" in value && "teams" in value && "invitations" in value;
 }
 
-/** The licenses and teams of the person, read fresh on each visit. */
-function PlusDetails() {
+/** The licenses and teams of the person. */
+function PlusDetails({ userId }: { userId: string }) {
   const [search] = useState(
     () => new URLSearchParams(globalThis.location?.search),
   );
-  // Each try is a new component, which starts in its loading state.
-  const [attempt, setAttempt] = useState(0);
+  const { state, reload, retry } = useAnswer(
+    "/api/plus/account",
+    isPlusAccount,
+  );
   const checkout = getOwn(checkoutText, search.get("checkout"));
   const billing = getOwn(billingText, search.get("billing"));
+  const team = getOwn(teamText, search.get("team"));
   return (
     <>
       {checkout && <p role="status">{checkout}</p>}
       {billing && <p role="alert">{billing}</p>}
-      <PlusAttempt
-        key={attempt}
-        onRetry={() => setAttempt((value) => value + 1)}
-      />
+      {team && <p role="status">{team}</p>}
+      {state.type === "loading" && <p role="status">Loading your licenses…</p>}
+      {state.type === "error" && (
+        <LoadError onRetry={retry}>We could not load your licenses.</LoadError>
+      )}
+      {state.type === "ready" && (
+        <PlusLicenses userId={userId} account={state.data} onChange={reload} />
+      )}
     </>
   );
 }
 
-function PlusAttempt({ onRetry }: { onRetry: () => void }) {
-  const [state, setState] = useState<PlusState>({ type: "loading" });
-
-  useEffect(() => {
-    const controller = new AbortController();
-    fetch("/api/plus/account", { signal: controller.signal })
-      .then((response) => (response.ok ? response.json() : null))
-      .then((body: unknown) => {
-        setState(
-          isPlusAccount(body)
-            ? { type: "ready", account: body }
-            : { type: "error" },
-        );
-      })
-      .catch(() => {
-        if (controller.signal.aborted) return;
-        setState({ type: "error" });
-      });
-    return () => controller.abort();
-  }, []);
-
-  if (state.type === "loading") {
-    return <p role="status">Loading your licenses…</p>;
-  }
-  if (state.type === "error") {
-    return (
-      <>
-        <p role="alert">We could not load your licenses.</p>
-        <Button $kind="bevel" onClick={onRetry}>
-          Try again
-        </Button>
-      </>
-    );
-  }
-  return <PlusLicenses account={state.account} />;
+interface PlusLicensesProps {
+  userId: string;
+  account: PlusAccount;
+  /** Reads the licenses again. */
+  onChange: () => Promise<void>;
 }
 
-function PlusLicenses({ account }: { account: PlusAccount }) {
-  const { personal, teams, billing } = account;
+function PlusLicenses({ userId, account, onChange }: PlusLicensesProps) {
+  const { personal, teams, invitations, billing } = account;
+  const { notice, run } = useTeamAction(onChange);
   return (
     <>
+      <StatusNotice notice={notice} />
+      {invitations.map(({ id, team, owner }) => (
+        <div key={id} className="grid gap-4">
+          <p>
+            {owner
+              ? `${owner} invites you to the team “${team}”.`
+              : `You have an invitation to the team “${team}”.`}
+          </p>
+          <div className="flex flex-wrap gap-2">
+            <ActionButton
+              $layer="brand"
+              action={() =>
+                run(
+                  { action: "accept", invitationId: id },
+                  `You joined the team “${team}”.`,
+                )
+              }
+            >
+              Accept<span className="sr-only"> (“{team}”)</span>
+            </ActionButton>
+            <ActionButton
+              action={() =>
+                run(
+                  { action: "decline", invitationId: id },
+                  `You declined the invitation to the team “${team}”.`,
+                )
+              }
+            >
+              Decline<span className="sr-only"> (“{team}”)</span>
+            </ActionButton>
+          </div>
+        </div>
+      ))}
       {personal && <p>You have Ariakit Plus with a personal license.</p>}
       {teams.map((team) => (
-        <p key={team.id}>
-          {team.seat
-            ? `You have Ariakit Plus through the team “${team.name}”.`
-            : `You manage the team “${team.name}”.`}
-          {team.seat && team.owner && " You manage it."}
-        </p>
+        <div key={team.id} className="grid justify-items-start gap-4">
+          <p>
+            {team.seat
+              ? `You have Ariakit Plus through the team “${team.name}”.`
+              : `You manage the team “${team.name}”.`}
+          </p>
+          {team.owner ? (
+            <p>
+              <Link
+                href={`${TEAM_PATH}?${new URLSearchParams({ id: team.id })}`}
+              >
+                Manage the team “{team.name}”
+              </Link>
+            </p>
+          ) : (
+            <ConfirmAction
+              title={`Leave the team “${team.name}”?`}
+              description="You lose Ariakit Plus from this team at once. To come back, you need a new invitation."
+              confirm="Leave"
+              danger
+              action={() =>
+                run(
+                  { action: "remove", teamId: team.id, userId },
+                  `You left the team “${team.name}”.`,
+                )
+              }
+            >
+              Leave the team…<span className="sr-only"> (“{team.name}”)</span>
+            </ConfirmAction>
+          )}
+        </div>
       ))}
       {!personal && !teams.length && <p>You do not have Ariakit Plus yet.</p>}
       <div className="flex flex-wrap gap-2">
@@ -279,20 +299,6 @@ function PlusLicenses({ account }: { account: PlusAccount }) {
         )}
       </div>
     </>
-  );
-}
-
-interface AccountSectionProps {
-  title: string;
-  children: ReactNode;
-}
-
-function AccountSection({ title, children }: AccountSectionProps) {
-  return (
-    <section className="grid justify-items-start gap-4">
-      <Heading $level={3}>{title}</Heading>
-      {children}
-    </section>
   );
 }
 

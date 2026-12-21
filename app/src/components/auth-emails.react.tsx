@@ -9,7 +9,7 @@
  */
 import type { ReactElement, ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { Body, Container, Head, Html, Preview, Text } from "react-email";
+import { Body, Container, Head, Html, Link, Preview, Text } from "react-email";
 
 export interface EmailContent {
   /**
@@ -59,6 +59,47 @@ export function createCodeEmail(email: string, code: string): EmailContent {
         <Text>{intro}</Text>
         <Text style={{ fontSize: 32, lineHeight: "40px", fontWeight: 600 }}>
           {code}
+        </Text>
+        <Text>{lifetime}</Text>
+        <Text>{ignore}</Text>
+      </EmailLayout>,
+    ),
+  };
+}
+
+export interface InvitationEmailParams {
+  /** The invited address. */
+  email: string;
+  /** The address of the owner of the team. */
+  owner: string;
+  /** The address of the account page, which shows the invitation. */
+  url: string;
+}
+
+/**
+ * The email for an invitation to a team. It leaves out the name of the team,
+ * because the owner writes that name, and nobody must send their own text from
+ * our address.
+ */
+export function createInvitationEmail({
+  email,
+  owner,
+  url,
+}: InvitationEmailParams): EmailContent {
+  const intro = `${owner} invites you to their Ariakit Plus team.`;
+  const steps = `To answer, sign in or create an account with ${email}:`;
+  const lifetime = "The invitation works for 7 days.";
+  const ignore = "If you do not know this person, you can ignore this email.";
+  return {
+    subject: "You are invited to Ariakit Plus",
+    text: [intro, steps, url, lifetime, ignore].join("\n\n"),
+    html: renderEmail(
+      <EmailLayout preview={intro}>
+        <Text>{intro}</Text>
+        <Text>
+          {steps}
+          <br />
+          <Link href={url}>{url}</Link>
         </Text>
         <Text>{lifetime}</Text>
         <Text>{ignore}</Text>

@@ -18,6 +18,8 @@ import type { License } from "./license.ts";
 import type { Offer } from "./offer.ts";
 import { getPrice, getPromotion } from "./offer.ts";
 import { CHECKOUT_PATH, CHECKOUT_RETURN_PATH } from "./paths.ts";
+import type { TeamUser, UserInvitation } from "./teams.ts";
+import { getUserInvitations } from "./teams.ts";
 
 type AnyDatabase = BaseSQLiteDatabase<"async", unknown>;
 
@@ -442,15 +444,18 @@ export interface PlusAccount {
   personal: boolean;
   /** The active teams of the person, with a seat or as the owner. */
   teams: { id: string; name: string; owner: boolean; seat: boolean }[];
+  /** The team invitations that wait for an answer of the person. */
+  invitations: UserInvitation[];
   /** A Stripe customer with invoices. */
   billing: boolean;
 }
 
 export async function getPlusAccount(
   database: AnyDatabase,
-  userId: string,
+  person: TeamUser,
 ): Promise<PlusAccount> {
-  const [personal, teams, customerId] = await Promise.all([
+  const userId = person.id;
+  const [personal, teams, invitations, customerId] = await Promise.all([
     hasPersonalLicense(database, userId),
     database
       .select({
@@ -475,7 +480,8 @@ export async function getPlusAccount(
         ),
       )
       .orderBy(team.createdAt),
+    getUserInvitations(database, person),
     getBillingCustomerId(database, userId),
   ]);
-  return { personal, teams, billing: !!customerId };
+  return { personal, teams, invitations, billing: !!customerId };
 }

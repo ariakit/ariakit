@@ -33,6 +33,10 @@ type Database = ReturnType<typeof createDatabase>;
 
 const ada = { id: "ada", email: "ada@example.com" };
 
+function person(id: string) {
+  return { id, email: `${id}@example.com`, emailVerified: true };
+}
+
 async function addPrices(database: Database) {
   await database.insert(user).values({ ...ada, name: "" });
   await database.insert(price).values([
@@ -721,9 +725,10 @@ test("the account shows its licenses, its active teams, and its billing", async 
     { ...ada, name: "" },
     { id: "bob", name: "", email: "bob@example.com" },
   ]);
-  expect(await getPlusAccount(database, "ada")).toEqual({
+  expect(await getPlusAccount(database, person("ada"))).toEqual({
     personal: false,
     teams: [],
+    invitations: [],
     billing: false,
   });
   await database.insert(purchase).values([
@@ -757,14 +762,16 @@ test("the account shows its licenses, its active teams, and its billing", async 
   await database
     .insert(customer)
     .values({ userId: "ada", stripeCustomerId: "cus_ada" });
-  expect(await getPlusAccount(database, "ada")).toEqual({
+  expect(await getPlusAccount(database, person("ada"))).toEqual({
     personal: true,
     teams: [{ id: "a", name: "Ada's team", owner: true, seat: false }],
+    invitations: [],
     billing: true,
   });
-  expect(await getPlusAccount(database, "bob")).toEqual({
+  expect(await getPlusAccount(database, person("bob"))).toEqual({
     personal: false,
     teams: [{ id: "a", name: "Ada's team", owner: false, seat: true }],
+    invitations: [],
     billing: false,
   });
   // Staff link the purchase of Ada to Bob. Bob gets the team, and the billing
@@ -774,10 +781,10 @@ test("the account shows its licenses, its active teams, and its billing", async 
     .set({ userId: "bob" })
     .where(eq(purchase.id, "active"));
   await database.update(team).set({ ownerId: "bob" }).where(eq(team.id, "a"));
-  expect(await getPlusAccount(database, "bob")).toMatchObject({
+  expect(await getPlusAccount(database, person("bob"))).toMatchObject({
     billing: false,
   });
-  expect(await getPlusAccount(database, "ada")).toMatchObject({
+  expect(await getPlusAccount(database, person("ada"))).toMatchObject({
     billing: true,
   });
 });
@@ -790,7 +797,7 @@ test("an account opens no billing page before a payment", async () => {
   await database
     .insert(customer)
     .values({ userId: "ada", stripeCustomerId: "cus_ada" });
-  expect(await getPlusAccount(database, "ada")).toMatchObject({
+  expect(await getPlusAccount(database, person("ada"))).toMatchObject({
     billing: false,
   });
 });

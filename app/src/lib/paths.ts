@@ -15,6 +15,8 @@ export const RESET_PASSWORD_PATH = "/reset-password/";
 export const CHECKOUT_PATH = "/plus/checkout/";
 /** The page that the buyer returns to after the payment. */
 export const CHECKOUT_RETURN_PATH = "/plus/checkout/complete/";
+/** The page where the owner manages a team, whose id is the parameter `id`. */
+export const TEAM_PATH = "/plus/team/";
 
 /** The parameter of the page that a sign-in returns to. */
 export const NEXT_PARAM = "next";
