@@ -129,12 +129,25 @@ export async function getOwnedTeam(
   };
 }
 
+/**
+ * A short name of an invitation, which its email and the account page both
+ * show. Two teams can have the same name, and the email leaves the name out.
+ */
+function getInvitationReference(invitationId: string) {
+  return invitationId.slice(0, 6).toUpperCase();
+}
+
+export interface SentInvitation {
+  email: string;
+  reference: string;
+}
+
 export interface InviteParams extends OwnerParams {
   email: string;
 }
 
 export type InviteResult =
-  | { ok: true; email: string }
+  | { ok: true; invitation: SentInvitation }
   | { ok: false; error: "email" | "team" | "member" | "full" };
 
 /**
@@ -169,7 +182,10 @@ export async function inviteToTeam(
       set: { expiresAt },
     })
     .returning({ id: invitation.id });
-  if (saved) return { ok: true, email };
+  if (saved) {
+    const reference = getInvitationReference(saved.id);
+    return { ok: true, invitation: { email, reference } };
+  }
   // Only for the text of the error. The statement above already decided. The
   // template around `isMember` keeps the names of its tables, which Drizzle
   // drops from the columns of a query on one table.
@@ -214,6 +230,7 @@ export async function cancelInvitation(
  */
 export interface UserInvitation {
   id: string;
+  reference: string;
   team: string;
 }
 
@@ -227,7 +244,7 @@ export async function getUserInvitations(
   now = new Date(),
 ): Promise<UserInvitation[]> {
   if (!emailVerified) return [];
-  return database
+  const invitations = await database
     .select({ id: invitation.id, team: team.name })
     .from(invitation)
     .innerJoin(team, eq(team.id, invitation.teamId))
@@ -240,6 +257,11 @@ export async function getUserInvitations(
       ),
     )
     .orderBy(asc(invitation.createdAt));
+  return invitations.map(({ id, team }) => ({
+    id,
+    reference: getInvitationReference(id),
+    team,
+  }));
 }
 
 /**
@@ -458,8 +480,8 @@ export interface RunTeamActionParams {
   /** The person who sends the request. */
   user: TeamUser;
   action: TeamAction;
-  /** Sends the email of an invitation to this address. */
-  sendInvitation: (email: string) => Promise<void>;
+  /** Sends the email of an invitation. */
+  sendInvitation: (invitation: SentInvitation) => Promise<void>;
 }
 
 /** Runs an action, and returns why it did not work, or `null` when it did. */
@@ -485,7 +507,7 @@ export async function runTeamAction({
       const result = await inviteToTeam(database, params);
       if (!result.ok) return result.error;
       try {
-        await sendInvitation(result.email);
+        await sendInvitation(result.invitation);
         return null;
       } catch (error) {
         // The invitation stays, because it also shows in the account of the

@@ -58,10 +58,10 @@ export const POST = privateRoute(async ({ request }) => {
     database: getDatabase(),
     user,
     action,
-    sendInvitation: (email) =>
+    sendInvitation: (invitation) =>
       sendEmail({
-        to: email,
-        ...createInvitationEmail({ email, owner: user.email, url }),
+        to: invitation.email,
+        ...createInvitationEmail({ ...invitation, owner: user.email, url }),
       }),
   });
   if (!error) return privateJson({}, { headers });

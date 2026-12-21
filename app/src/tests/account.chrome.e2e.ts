@@ -295,6 +295,22 @@ test("a payment stays on the page when the session cannot be read again", async 
   await expect.poll(() => licenses).toEqual(["team", "personal"]);
 });
 
+/** Signs in without an account, for a page whose answers a test mocks. */
+async function mockSession(page: Page) {
+  const now = new Date().toISOString();
+  const dates = { createdAt: now, updatedAt: now };
+  const user = { id: "ada", email: "ada@example.com", emailVerified: true };
+  await page.route("**/api/auth/get-session*", (route) =>
+    route.fulfill({
+      json: {
+        session: { id: "1", userId: user.id, expiresAt: now, ...dates },
+        user: { ...user, name: "", ...dates },
+      },
+    }),
+  );
+  return user;
+}
+
 /** Creates two accounts at the same time, because each one takes seconds. */
 async function signUpTwo(page: Page, otherPage: Page) {
   const signUpNew = async (page: Page) => {
@@ -336,13 +352,16 @@ test("a person joins a team with the invitation of its owner", async ({
   const invitation = await readEmail(`${ownerEmail} invites you`);
   expect(invitation).toContain(memberEmail);
   expect(invitation).toContain(new URL("/plus/", page.url()).href);
+  const reference = invitation.match(/the reference ([0-9A-F]{6})\./)?.[1];
 
   const oldPage = await page.context().newPage();
   await oldPage.goto(page.url());
   await expect(oldPage.getByText("2 of 10 places are taken.")).toBeVisible();
   await memberPage.reload();
   await memberPage
-    .getByRole("button", { name: "Accept (“The first team”)" })
+    .getByRole("button", {
+      name: `Accept the invitation to “The first team” (reference ${reference})`,
+    })
     .click();
   // The button is gone, so the result has the focus.
   await expect(
@@ -376,6 +395,41 @@ test("a person joins a team with the invitation of its owner", async ({
   await expect(
     page.getByRole("button", { name: `Remove… (${memberEmail})` }),
   ).toBeVisible();
+});
+
+test("a person tells apart two teams with the same name", async ({ page }) => {
+  await mockSession(page);
+  let invitations = ["1A2B3C", "4D5E6F"].map((reference) => ({
+    id: reference,
+    reference,
+    team: "design's team",
+  }));
+  await page.route("**/api/plus/account", (route) =>
+    route.fulfill({
+      json: { personal: false, teams: [], invitations, billing: false },
+    }),
+  );
+  await page.route("**/api/plus/team", (route) => {
+    const { invitationId } = route.request().postDataJSON();
+    invitations = invitations.filter(({ id }) => id !== invitationId);
+    return route.fulfill({ json: {} });
+  });
+  await page.goto("/plus/");
+  const second = "“design's team” (reference 4D5E6F)";
+  await expect(
+    page.getByText(`You have an invitation to the team ${second}.`),
+  ).toBeVisible();
+  await page
+    .getByRole("button", { name: `Decline the invitation to ${second}` })
+    .click();
+  await expect(
+    page.getByText("You declined the invitation to the team “design's team”."),
+  ).toBeVisible();
+  // The email of this one still has its reference.
+  await expect(
+    page.getByText("“design's team” (reference 1A2B3C)."),
+  ).toBeVisible();
+  expect(invitations.map(({ id }) => id)).toEqual(["1A2B3C"]);
 });
 
 test("the owner of a team passes it to a member and leaves", async ({
@@ -423,17 +477,7 @@ test("the owner of a team passes it to a member and leaves", async ({
 test("the team page shows the result and the list of the last action", async ({
   page,
 }) => {
-  const now = new Date().toISOString();
-  const user = { id: "ada", email: "ada@example.com", emailVerified: true };
-  const dates = { createdAt: now, updatedAt: now };
-  await page.route("**/api/auth/get-session*", (route) =>
-    route.fulfill({
-      json: {
-        session: { id: "1", userId: "ada", expiresAt: now, ...dates },
-        user: { ...user, name: "", ...dates },
-      },
-    }),
-  );
+  const user = await mockSession(page);
   // This stands in for the server, whose answers can get out of order.
   let emails = ["bob@example.com", "cid@example.com"];
   let error = "";

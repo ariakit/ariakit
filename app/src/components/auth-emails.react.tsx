@@ -70,6 +70,8 @@ export function createCodeEmail(email: string, code: string): EmailContent {
 export interface InvitationEmailParams {
   /** The invited address. */
   email: string;
+  /** The short name of the invitation, which the account page shows too. */
+  reference: string;
   /** The address of the owner of the team. */
   owner: string;
   /** The address of the account page, which shows the invitation. */
@@ -83,16 +85,18 @@ export interface InvitationEmailParams {
  */
 export function createInvitationEmail({
   email,
+  reference,
   owner,
   url,
 }: InvitationEmailParams): EmailContent {
   const intro = `${owner} invites you to their Ariakit Plus team.`;
   const steps = `To answer, sign in or create an account with ${email}:`;
+  const match = `Your account shows this invitation with the reference ${reference}.`;
   const lifetime = "The invitation works for 7 days.";
   const ignore = "If you do not know this person, you can ignore this email.";
   return {
     subject: "You are invited to Ariakit Plus",
-    text: [intro, steps, url, lifetime, ignore].join("\n\n"),
+    text: [intro, steps, url, match, lifetime, ignore].join("\n\n"),
     html: renderEmail(
       <EmailLayout preview={intro}>
         <Text>{intro}</Text>
@@ -101,6 +105,7 @@ export function createInvitationEmail({
           <br />
           <Link href={url}>{url}</Link>
         </Text>
+        <Text>{match}</Text>
         <Text>{lifetime}</Text>
         <Text>{ignore}</Text>
       </EmailLayout>,

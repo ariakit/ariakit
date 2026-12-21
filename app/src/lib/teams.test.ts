@@ -93,7 +93,7 @@ async function endTeam(database: TestDatabase) {
 async function invite(database: TestDatabase, id: string, now?: number) {
   const { email } = person(id);
   const result = await inviteToTeam(database, { ...owner, email }, now);
-  expect(result).toEqual({ ok: true, email });
+  expect(result).toMatchObject({ ok: true, invitation: { email } });
   const row = await database
     .select({ id: invitation.id })
     .from(invitation)
@@ -109,7 +109,10 @@ test("a person with the invited address joins the team", async () => {
     ...owner,
     email: " Bob@Example.com ",
   });
-  expect(result).toEqual({ ok: true, email: "bob@example.com" });
+  expect(result).toMatchObject({
+    ok: true,
+    invitation: { email: "bob@example.com" },
+  });
   expect(await getUserInvitations(database, person("cid"))).toEqual([]);
   // Anyone can sign up with the address of Bob.
   const stranger = person("bob", false);
@@ -117,7 +120,7 @@ test("a person with the invited address joins the team", async () => {
 
   const invitations = await getUserInvitations(database, person("bob"));
   const id = invitations[0]?.id ?? "";
-  expect(invitations).toEqual([{ id, team: "ada's team" }]);
+  expect(invitations).toMatchObject([{ id, team: "ada's team" }]);
   expect(await acceptInvitation(database, person("cid"), id)).toBe(false);
   expect(await acceptInvitation(database, stranger, id)).toBe(false);
   expect(await hasPlus(database, "bob")).toBe(false);
@@ -137,6 +140,38 @@ test("a person with the invited address joins the team", async () => {
   expect(
     await inviteToTeam(database, { ...owner, email: "bob@example.com" }),
   ).toEqual({ ok: false, error: "member" });
+});
+
+test("the email and the account name an invitation the same way", async () => {
+  using client = new DatabaseSync(":memory:");
+  const database = await createTeam(client);
+  // Another owner has a team with the same name.
+  await database.insert(purchase).values({
+    id: "other",
+    userId: "cid",
+    grantReason: "A gift",
+    license: "team",
+  });
+  await database.insert(team).values({
+    id: "other",
+    name: "ada's team",
+    ownerId: "cid",
+    purchaseId: "other",
+  });
+  const sendInvitation = async (teamId: string, ownerId: string) => {
+    const { email } = person("bob");
+    const result = await inviteToTeam(database, { teamId, ownerId, email });
+    return result.ok ? result.invitation.reference : null;
+  };
+  const references = [
+    await sendInvitation("team", "ada"),
+    await sendInvitation("other", "cid"),
+  ];
+  expect(new Set(references).size).toBe(2);
+  const invitations = await getUserInvitations(database, person("bob"));
+  expect(invitations.map(({ reference }) => reference)).toEqual(references);
+  // The second email of an invitation has the same reference.
+  expect(await sendInvitation("team", "ada")).toBe(references[0]);
 });
 
 test("only the owner of an active team sees it and changes it", async () => {
@@ -388,7 +423,7 @@ test("an action of a request has the rights of the person who sends it", async (
       database,
       user: person(id),
       action: teamActionSchema.parse(action),
-      sendInvitation: async (email) => void sent.push(email),
+      sendInvitation: async ({ email }) => void sent.push(email),
     });
   const teamId = "team";
   const invite: TeamAction = {
@@ -478,7 +513,7 @@ test("an invitation stays when its email does not go out", async () => {
     database,
     user: person("ada"),
     action: { action: "invite", teamId: "team", email: "bob@example.com" },
-    sendInvitation: async (email) => {
+    sendInvitation: async ({ email }) => {
       throw new Error(`No answer about ${email}`);
     },
   });

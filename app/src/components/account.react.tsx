@@ -47,6 +47,7 @@ import type { PlusAccount } from "#app/lib/checkout.ts";
 import { getOwn } from "#app/lib/object.ts";
 import { CHECKOUT_PATH, TEAM_PATH } from "#app/lib/paths.ts";
 import { useAnswer, useTeamAction } from "#app/lib/plus-client.react.ts";
+import type { UserInvitation } from "#app/lib/teams.ts";
 
 // Each action ends the session, so a second try can fail.
 const ACTION_ERROR_TEXT =
@@ -208,33 +209,8 @@ function PlusLicenses({ userId, account, onChange }: PlusLicensesProps) {
   return (
     <>
       <StatusNotice notice={notice} />
-      {invitations.map(({ id, team }) => (
-        <div key={id} className="grid gap-4">
-          <p>You have an invitation to the team “{team}”.</p>
-          <div className="flex flex-wrap gap-2">
-            <ActionButton
-              $layer="brand"
-              action={() =>
-                run(
-                  { action: "accept", invitationId: id },
-                  `You joined the team “${team}”.`,
-                )
-              }
-            >
-              Accept<span className="sr-only"> (“{team}”)</span>
-            </ActionButton>
-            <ActionButton
-              action={() =>
-                run(
-                  { action: "decline", invitationId: id },
-                  `You declined the invitation to the team “${team}”.`,
-                )
-              }
-            >
-              Decline<span className="sr-only"> (“{team}”)</span>
-            </ActionButton>
-          </div>
-        </div>
+      {invitations.map((invitation) => (
+        <Invitation key={invitation.id} invitation={invitation} run={run} />
       ))}
       {personal && <p>You have Ariakit Plus with a personal license.</p>}
       {teams.map((team) => (
@@ -295,6 +271,46 @@ function PlusLicenses({ userId, account, onChange }: PlusLicensesProps) {
         )}
       </div>
     </>
+  );
+}
+
+interface InvitationProps {
+  invitation: UserInvitation;
+  run: ReturnType<typeof useTeamAction>["run"];
+}
+
+function Invitation({ invitation, run }: InvitationProps) {
+  const { id: invitationId, team, reference } = invitation;
+  // The email has no name of the team, so the reference shows which invitation
+  // it is for, also when the other invitations are gone.
+  const name = `“${team}” (reference ${reference})`;
+  return (
+    <div className="grid gap-4">
+      <p>You have an invitation to the team {name}.</p>
+      <div className="flex flex-wrap gap-2">
+        <ActionButton
+          $layer="brand"
+          action={() =>
+            run(
+              { action: "accept", invitationId },
+              `You joined the team “${team}”.`,
+            )
+          }
+        >
+          Accept<span className="sr-only"> the invitation to {name}</span>
+        </ActionButton>
+        <ActionButton
+          action={() =>
+            run(
+              { action: "decline", invitationId },
+              `You declined the invitation to the team “${team}”.`,
+            )
+          }
+        >
+          Decline<span className="sr-only"> the invitation to {name}</span>
+        </ActionButton>
+      </div>
+    </div>
   );
 }
 
