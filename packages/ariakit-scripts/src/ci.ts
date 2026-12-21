@@ -247,6 +247,14 @@ function addPackageJSONReasons(plan: CIPlan, change: PackageJSONChange) {
       return false;
     }
     addDependencyReason(plan, "main", file);
+    // Main skips browser previews when App is off. Both tools run in the
+    // preview setup.
+    if (
+      dependencyNames.includes("vitest") ||
+      dependencyNames.includes("vitest-fail-on-console")
+    ) {
+      addDependencyReason(plan, "app", file);
+    }
     if (dependencyNames.includes("vitest")) {
       addDependencyReason(plan, "perf", file);
     }
@@ -309,31 +317,33 @@ function addFileReasons(plan: CIPlan, file: string) {
     return;
   }
 
+  const packageRuntime = isPackageRuntimePath(file);
+  // The app and dashboard use the private UI package. Main checks the
+  // dashboard.
+  const publicPackageRuntime =
+    packageRuntime && !file.startsWith("packages/ariakit-ui/src/");
   let matched = false;
-  if (/^(?:app|nextjs)\//.test(file) || isPackageRuntimePath(file)) {
+  if (/^(?:app|nextjs)\//.test(file) || packageRuntime) {
     addReason(plan, "app", `App input: ${file}`);
     matched = true;
   }
 
-  if (isAppRuntimePath(file) || isPackageRuntimePath(file)) {
+  if (isAppRuntimePath(file) || packageRuntime) {
     addReason(plan, "perf", `Performance-sensitive runtime: ${file}`);
     matched = true;
   }
 
-  if (isPackageRuntimePath(file)) {
+  if (publicPackageRuntime) {
     addReason(plan, "release_preview", `Publishable package input: ${file}`);
     matched = true;
   }
 
-  if (
-    isPackageRuntimePath(file) ||
-    /^packages\/[^/]+\/readme\.md$/i.test(file)
-  ) {
+  if (publicPackageRuntime || /^packages\/[^/]+\/readme\.md$/i.test(file)) {
     addReason(plan, "docs", `API documentation input: ${file}`);
     matched = true;
   }
 
-  if (/^(?:website|guide)\//.test(file) || isPackageRuntimePath(file)) {
+  if (/^(?:website|guide)\//.test(file) || publicPackageRuntime) {
     addReason(plan, "plus", `Plus website input: ${file}`);
     matched = true;
   }
@@ -341,7 +351,7 @@ function addFileReasons(plan: CIPlan, file: string) {
   if (
     file.startsWith("app/public/og-image/") ||
     (file.startsWith("app/src/") && !isTestFile(file)) ||
-    isPackageRuntimePath(file)
+    packageRuntime
   ) {
     addReason(plan, "og_images", `OG image input: ${file}`);
     matched = true;
@@ -487,9 +497,28 @@ function readRevisionFile(revision: string, file: string) {
 }
 
 function parseLockfileImporters(value: string) {
-  const lines = value.replaceAll("\r\n", "\n").split("\n");
+  // pnpm can write a separate document for the package manager. Both documents
+  // have a root importer, but only the workspace lists our packages.
+  const documents = value.replaceAll("\r\n", "\n").split(/^---$/m);
+  if (documents[0] === "") {
+    documents.shift();
+  }
+  const workspace = documents.pop();
+  if (!workspace) return;
+  if (documents.length > 1) return;
+  const [manager] = documents;
+  if (
+    manager != null &&
+    !manager.includes("\n    packageManagerDependencies:")
+  ) {
+    return;
+  }
+  const lines = workspace.split("\n");
   const importersIndex = lines.indexOf("importers:");
   if (importersIndex < 0) return;
+  if (importersIndex !== lines.lastIndexOf("importers:")) return;
+  if (lines.includes("    packageManagerDependencies:")) return;
+  const settings = lines.slice(0, importersIndex).join("\n");
 
   const importers = new Map<string, string>();
   let currentImporter: string | undefined;
@@ -525,13 +554,18 @@ function parseLockfileImporters(value: string) {
   }
   if (!saveCurrentImporter()) return;
   if (importers.size === 0) return;
-  return importers;
+  return { manager, settings, importers };
 }
 
 export function parseLockfileImporterChanges(base: string, head: string) {
-  const baseImporters = parseLockfileImporters(base);
-  const headImporters = parseLockfileImporters(head);
-  if (!baseImporters || !headImporters) return;
+  const before = parseLockfileImporters(base);
+  const after = parseLockfileImporters(head);
+  if (!before) return;
+  if (!after) return;
+  if (before.manager !== after.manager) return;
+  if (before.settings !== after.settings) return;
+  const baseImporters = before.importers;
+  const headImporters = after.importers;
   if (baseImporters.size !== headImporters.size) return;
   for (const importer of baseImporters.keys()) {
     if (!headImporters.has(importer)) return;
