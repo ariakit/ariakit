@@ -280,10 +280,15 @@ async function saveChange(database: Database, change: Query, entry: LogEntry) {
   return (result?.meta.changes ?? 0) > 0;
 }
 
-/** Returns the reason without spaces around it, or `null` if it is unusable. */
+/**
+ * Returns the reason with `\n` line breaks and without spaces around it, or
+ * `null` if it is unusable.
+ */
 export function cleanReason(reason: unknown) {
   if (typeof reason !== "string") return null;
-  const text = reason.trim();
+  // A form sends each line break of a textarea as `\r\n`, but the textarea and
+  // its `maxlength` count it as one character, so the limit does too.
+  const text = reason.replaceAll("\r\n", "\n").trim();
   if (!text || text.length > MAX_REASON_LENGTH) return null;
   return text;
 }

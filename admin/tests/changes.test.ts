@@ -11,7 +11,7 @@ import { env } from "cloudflare:workers";
 import { expect, test } from "vitest";
 import type { ChangeContext } from "../src/changes.ts";
 import { PREVIEW_STAFF, handleChange } from "../src/changes.ts";
-import { grantLicense } from "../src/data.ts";
+import { MAX_REASON_LENGTH, grantLicense } from "../src/data.ts";
 import { environments } from "../src/environments.ts";
 import {
   createTestDatabase,
@@ -95,6 +95,41 @@ test("a change saves to its environment and shows the account again", async () =
     "grant",
   );
   expect(empty.headers.get("location")).toBe(
+    "/preview/accounts/ada?error=reason",
+  );
+});
+
+test("a line break in a reason counts as one character", async () => {
+  const preview = await createTestDatabase(env.PREVIEW_DB);
+  // A form sends each line break of a textarea as CRLF, while the textarea and
+  // its maxlength count one character, so this reason fills the limit.
+  const fields = {
+    reason: `${"a".repeat(MAX_REASON_LENGTH - 2)}\r\nb`,
+    grantId: crypto.randomUUID(),
+  };
+  const response = await handleChange(
+    getContext("ada", fields),
+    grant,
+    "grant",
+  );
+  expect(response.headers.get("location")).toBe(
+    "/preview/accounts/ada?done=grant",
+  );
+  expect(await readPurchases(preview)).toEqual([
+    expect.objectContaining({
+      grantReason: `${"a".repeat(MAX_REASON_LENGTH - 2)}\nb`,
+    }),
+  ]);
+
+  const tooLong = await handleChange(
+    getContext("ada", {
+      reason: "a".repeat(MAX_REASON_LENGTH + 1),
+      grantId: crypto.randomUUID(),
+    }),
+    grant,
+    "grant",
+  );
+  expect(tooLong.headers.get("location")).toBe(
     "/preview/accounts/ada?error=reason",
   );
 });
