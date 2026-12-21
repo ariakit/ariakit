@@ -14,35 +14,37 @@ function getNav(page: Page) {
 
 // https://github.com/ariakit/ariakit/issues/8141
 withFramework(import.meta.dirname, async ({ test }) => {
-  test("scroll through the releases of a long table of contents", async ({
-    perf,
-  }) => {
-    await perf.measure(
-      async (page) => {
-        for (const minor of minors) {
-          await page.evaluate((id) => {
-            document.getElementById(id)?.scrollIntoView({ block: "start" });
-          }, `version-2-${minor}`);
-          const link = getNav(page).getByRole("link", {
-            name: `Version 2.${minor}.0`,
-          });
-          await expect(link).toHaveAttribute("aria-current", "location");
-          await expectTocBarStill(page, getNav(page));
-        }
-      },
-      {
-        setup: async (page) => {
-          await page.setViewportSize({ width: 1280, height: 800 });
-          await expect(getNav(page)).toBeVisible();
-          await expectTocBarStill(page, getNav(page));
+  test(
+    "scroll through the releases of a long table of contents",
+    { tag: "@ci" },
+    async ({ perf }) => {
+      await perf.measure(
+        async (page) => {
+          for (const minor of minors) {
+            await page.evaluate((id) => {
+              document.getElementById(id)?.scrollIntoView({ block: "start" });
+            }, `version-2-${minor}`);
+            const link = getNav(page).getByRole("link", {
+              name: `Version 2.${minor}.0`,
+            });
+            await expect(link).toHaveAttribute("aria-current", "location");
+            await expectTocBarStill(page, getNav(page));
+          }
         },
-        verify: async (page) => {
-          const link = getNav(page).getByRole("link", {
-            name: "Version 2.10.0",
-          });
-          await expect(link).toHaveAttribute("aria-current", "location");
+        {
+          setup: async (page) => {
+            await page.setViewportSize({ width: 1280, height: 800 });
+            await expect(getNav(page)).toBeVisible();
+            await expectTocBarStill(page, getNav(page));
+          },
+          verify: async (page) => {
+            const link = getNav(page).getByRole("link", {
+              name: "Version 2.10.0",
+            });
+            await expect(link).toHaveAttribute("aria-current", "location");
+          },
         },
-      },
-    );
-  });
+      );
+    },
+  );
 });

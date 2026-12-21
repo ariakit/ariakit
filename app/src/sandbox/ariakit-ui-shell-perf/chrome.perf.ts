@@ -6,8 +6,9 @@ function getSidebar(page: Page) {
   return page.getByRole("navigation", { name: "Documentation" });
 }
 
+// A sidebar fold can restyle the centered bars and the whole main column.
 withFramework(import.meta.dirname, async ({ test }) => {
-  test("close a sidebar", async ({ perf }) => {
+  test("close a sidebar", { tag: "@ci" }, async ({ perf }) => {
     await perf.measure(
       async (page) => {
         await page.getByRole("button", { name: "Toggle sidebar" }).click();
@@ -24,7 +25,7 @@ withFramework(import.meta.dirname, async ({ test }) => {
     );
   });
 
-  test("open a sidebar", async ({ perf }) => {
+  test("open a sidebar", { tag: "@ci" }, async ({ perf }) => {
     await perf.measure(
       async (page) => {
         await page.getByRole("button", { name: "Toggle sidebar" }).click();

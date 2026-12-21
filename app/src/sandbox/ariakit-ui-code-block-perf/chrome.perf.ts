@@ -21,7 +21,7 @@ function getKeyword(page: Page, title: string) {
 withFramework(import.meta.dirname, async ({ test }) => {
   // Every token adapts its theme color to the layer of its line, so a layer
   // switch restyles every token of the block.
-  test("switch the layer of a code block", async ({ perf }) => {
+  test("switch the layer of a code block", { tag: "@ci" }, async ({ perf }) => {
     await perf.measure(
       async (page) => {
         await page.getByRole("button", { name: "Light layer" }).click();
@@ -46,31 +46,35 @@ withFramework(import.meta.dirname, async ({ test }) => {
 
   // A file that loads on demand, or a tab panel that renders when selected,
   // styles all its tokens at once.
-  test("insert a code block with 1,000 tokens", async ({ perf }) => {
-    await perf.measure(
-      async (page) => {
-        await page.getByRole("button", { name: "Insert a file" }).click();
-        await expect(
-          page.getByRole("region", { name: "inserted.ts" }),
-        ).toBeVisible();
-        await expect
-          .poll(() => getLightness(getKeyword(page, "inserted.ts")))
-          .toBeGreaterThan(50);
-      },
-      {
-        setup: async (page) => {
-          await page.setViewportSize({ width: 1280, height: 800 });
+  test(
+    "insert a code block with 1,000 tokens",
+    { tag: "@ci" },
+    async ({ perf }) => {
+      await perf.measure(
+        async (page) => {
+          await page.getByRole("button", { name: "Insert a file" }).click();
           await expect(
-            page.getByRole("region", { name: "format-price.ts" }),
+            page.getByRole("region", { name: "inserted.ts" }),
           ).toBeVisible();
+          await expect
+            .poll(() => getLightness(getKeyword(page, "inserted.ts")))
+            .toBeGreaterThan(50);
         },
-        verify: (page) =>
-          expect(
-            page
-              .getByRole("region", { name: "inserted.ts" })
-              .getByText("formatPrice29"),
-          ).toBeAttached(),
-      },
-    );
-  });
+        {
+          setup: async (page) => {
+            await page.setViewportSize({ width: 1280, height: 800 });
+            await expect(
+              page.getByRole("region", { name: "format-price.ts" }),
+            ).toBeVisible();
+          },
+          verify: (page) =>
+            expect(
+              page
+                .getByRole("region", { name: "inserted.ts" })
+                .getByText("formatPrice29"),
+            ).toBeAttached(),
+        },
+      );
+    },
+  );
 });

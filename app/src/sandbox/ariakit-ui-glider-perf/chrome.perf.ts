@@ -23,7 +23,7 @@ async function selectTab(page: Page, name: string) {
 withFramework(import.meta.dirname, async ({ test }) => {
   // The pointer crosses the tabs on its way to one, so each tab that it enters
   // pays this cost.
-  test("hover a tab", async ({ perf }) => {
+  test("hover a tab", { tag: "@ci" }, async ({ perf }) => {
     await perf.measure(
       async (page) => {
         await page.getByRole("tab", { name: "Onboarding" }).hover();
@@ -38,7 +38,7 @@ withFramework(import.meta.dirname, async ({ test }) => {
     );
   });
 
-  test("select the next tab", async ({ perf }) => {
+  test("select the next tab", { tag: "@ci" }, async ({ perf }) => {
     await perf.measure((page) => selectTab(page, "Sales"), {
       setup,
       verify: (page) =>
@@ -48,7 +48,7 @@ withFramework(import.meta.dirname, async ({ test }) => {
 
   // The selected box travels over every tab, so its window shows a copy of each
   // one.
-  test("select the last tab", async ({ perf }) => {
+  test("select the last tab", { tag: "@ci" }, async ({ perf }) => {
     await perf.measure((page) => selectTab(page, "Recruiting"), {
       setup,
       verify: (page) =>

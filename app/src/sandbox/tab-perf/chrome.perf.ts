@@ -61,15 +61,16 @@ async function verifyMovedAcrossTabs(page: Page) {
   await verifyTabControlsPanel(page, `Tab ${tabCount}`);
 }
 
+// Moving focus also changes the selected tab and the visible panel.
 withFramework(import.meta.dirname, async ({ test }) => {
-  test("mount tabs", async ({ perf }) => {
+  test("mount tabs", { tag: "@ci" }, async ({ perf }) => {
     await perf.measure(mountTabs, {
       scriptProfile: true,
       verify: verifyTabsMounted,
     });
   });
 
-  test("move across tabs", async ({ perf }) => {
+  test("move across tabs", { tag: "@ci" }, async ({ perf }) => {
     await perf.measure(moveAcrossTabs, {
       scriptProfile: true,
       setup: setupTabs,

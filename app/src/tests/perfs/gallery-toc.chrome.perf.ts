@@ -33,32 +33,36 @@ function getNav(page: Page) {
 }
 
 // https://github.com/ariakit/ariakit/issues/8141
-test("scroll through the gallery of a recipe page", async ({ page, perf }) => {
-  await page.setViewportSize({ width: 1600, height: 1000 });
-  await gotoAndSettle(page, recipePath);
-  await perf.measure(
-    async (page) => {
-      for (const step of steps) {
-        await page.evaluate((id) => {
-          document.getElementById(id)?.scrollIntoView({ block: "start" });
-        }, step.id);
-        const link = getNav(page).getByRole("link", { name: step.link });
-        await expect(link).toHaveAttribute("aria-current", "location");
-        await expectTocBarStill(page, getNav(page));
-      }
-    },
-    {
-      setup: async (page) => {
-        await page.setViewportSize({ width: 1600, height: 1000 });
-        // The table of contents is an island, which marks a current link once
-        // it hydrates.
-        await expect(getNav(page).locator("[aria-current]")).toHaveCount(1);
-        await expectTocBarStill(page, getNav(page));
+test(
+  "scroll through the gallery of a recipe page",
+  { tag: "@ci" },
+  async ({ page, perf }) => {
+    await page.setViewportSize({ width: 1600, height: 1000 });
+    await gotoAndSettle(page, recipePath);
+    await perf.measure(
+      async (page) => {
+        for (const step of steps) {
+          await page.evaluate((id) => {
+            document.getElementById(id)?.scrollIntoView({ block: "start" });
+          }, step.id);
+          const link = getNav(page).getByRole("link", { name: step.link });
+          await expect(link).toHaveAttribute("aria-current", "location");
+          await expectTocBarStill(page, getNav(page));
+        }
       },
-      verify: async (page) => {
-        const link = getNav(page).getByRole("link", { name: "Overview" });
-        await expect(link).toHaveAttribute("aria-current", "location");
+      {
+        setup: async (page) => {
+          await page.setViewportSize({ width: 1600, height: 1000 });
+          // The table of contents is an island, which marks a current link once
+          // it hydrates.
+          await expect(getNav(page).locator("[aria-current]")).toHaveCount(1);
+          await expectTocBarStill(page, getNav(page));
+        },
+        verify: async (page) => {
+          const link = getNav(page).getByRole("link", { name: "Overview" });
+          await expect(link).toHaveAttribute("aria-current", "location");
+        },
       },
-    },
-  );
-});
+    );
+  },
+);

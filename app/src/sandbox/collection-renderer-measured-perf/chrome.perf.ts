@@ -35,19 +35,21 @@ async function scrollWindow(page: Page, far: boolean) {
 
 withFramework(import.meta.dirname, async ({ test }) => {
   for (const count of [1000, 10000]) {
+    // Use the smaller list locally to check how each operation scales.
+    const details = count === 10000 ? { tag: "@ci" } : {};
     test.describe(`${count} items`, () => {
       const setup = async (page: Page) => {
         await configure(page, count);
         await mount(page);
       };
 
-      test("mount measured items", async ({ perf }) => {
+      test("mount measured items", details, async ({ perf }) => {
         await perf.measure(mount, {
           setup: (page) => configure(page, count),
         });
       });
 
-      test("scroll measured items", async ({ perf }) => {
+      test("scroll measured items", details, async ({ perf }) => {
         await perf.measure(
           async (page) => {
             for (let index = 0; index < 10; index += 1) {
@@ -58,7 +60,7 @@ withFramework(import.meta.dirname, async ({ test }) => {
         );
       });
 
-      test("resize the viewport", async ({ perf }) => {
+      test("resize the viewport", details, async ({ perf }) => {
         await perf.measure(
           async (page) => {
             for (let index = 0; index < 10; index += 1) {
@@ -78,7 +80,7 @@ withFramework(import.meta.dirname, async ({ test }) => {
         );
       });
 
-      test("resize measured items", async ({ perf }) => {
+      test("resize measured items", details, async ({ perf }) => {
         await perf.measure(
           async (page) => {
             const item = page.getByRole("listitem", { name: "Item 2" });

@@ -8,7 +8,7 @@ function getDialog(page: Page) {
 }
 
 withFramework(import.meta.dirname, async ({ test }) => {
-  test("open the settings dialog", async ({ perf }) => {
+  test("open the settings dialog", { tag: "@ci" }, async ({ perf }) => {
     await perf.measure(
       async (page) => {
         await page.getByRole("button", { name: "Open settings" }).click();
@@ -21,7 +21,7 @@ withFramework(import.meta.dirname, async ({ test }) => {
     );
   });
 
-  test("close the settings dialog", async ({ perf }) => {
+  test("close the settings dialog", { tag: "@ci" }, async ({ perf }) => {
     await perf.measure(
       async (page) => {
         await getDialog(page)

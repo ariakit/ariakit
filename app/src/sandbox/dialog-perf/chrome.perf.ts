@@ -1,8 +1,9 @@
 import { expect } from "@playwright/test";
 import { withFramework } from "#app/test-utils/preview.ts";
 
+// Opening and closing make the large tree outside the dialog inert and active.
 withFramework(import.meta.dirname, async ({ test }) => {
-  test("open dialog", async ({ perf }) => {
+  test("open dialog", { tag: "@ci" }, async ({ perf }) => {
     await perf.measure(
       (page) => page.getByRole("button", { name: "Open dialog" }).click(),
       {
@@ -13,7 +14,7 @@ withFramework(import.meta.dirname, async ({ test }) => {
     );
   });
 
-  test("close dialog", async ({ perf }) => {
+  test("close dialog", { tag: "@ci" }, async ({ perf }) => {
     await perf.measure(
       (page) => page.getByRole("button", { name: "Cancel" }).click(),
       {

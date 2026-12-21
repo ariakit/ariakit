@@ -45,30 +45,29 @@ async function verifyMovedAcrossItems(page: Page) {
   ).toHaveAttribute("data-active-item");
 }
 
+// A long menu exercises item registration and focus changes across 200 items.
 withFramework(import.meta.dirname, async ({ test }) => {
-  test("open menu", async ({ perf }) => {
+  test("open menu", { tag: "@ci" }, async ({ perf }) => {
     await perf.measure(openMenu, {
       verify: verifyMenuOpen,
     });
   });
 
-  test("close menu", async ({ perf }) => {
+  test("close menu", { tag: "@ci" }, async ({ perf }) => {
     await perf.measure(closeMenu, {
       setup: setupMenu,
       verify: verifyMenuClosed,
     });
   });
 
-  test("move across items", async ({ perf }) => {
+  test("move across items", { tag: "@ci" }, async ({ perf }) => {
     await perf.measure(moveAcrossItems, {
       setup: setupMenuMove,
       verify: verifyMovedAcrossItems,
     });
   });
 
-  // Same interaction as "open menu", but with the script profiler enabled so
-  // the PR comment shows where the scripting time goes. Profiling adds
-  // overhead, so the unprofiled test above is the one to read for timings.
+  // Run locally to attribute scripting costs without profiling the timing test.
   test("open menu (script profile)", async ({ perf }) => {
     await perf.measure(openMenu, {
       scriptProfile: true,

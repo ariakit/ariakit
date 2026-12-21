@@ -58,8 +58,9 @@ async function verifyControlledItemsUpdated(page: Page) {
   );
 }
 
+// Controlled items also exercise updates that replace the item collection.
 withFramework(import.meta.dirname, async ({ test }) => {
-  test("mount composite", async ({ perf }) => {
+  test("mount composite", { tag: "@ci" }, async ({ perf }) => {
     await perf.measure(mountComposite, {
       verify: verifyCompositeMounted,
     });
@@ -73,7 +74,7 @@ withFramework(import.meta.dirname, async ({ test }) => {
     });
   });
 
-  test("move across items", async ({ perf }) => {
+  test("move across items", { tag: "@ci" }, async ({ perf }) => {
     await perf.measure(moveAcrossItems, {
       setup: setupComposite,
       verify: verifyMovedAcrossItems,
@@ -89,7 +90,7 @@ withFramework(import.meta.dirname, async ({ test }) => {
     });
   });
 
-  test("mount controlled composite", async ({ perf }) => {
+  test("mount controlled composite", { tag: "@ci" }, async ({ perf }) => {
     await perf.measure(
       (page) =>
         page
@@ -101,7 +102,7 @@ withFramework(import.meta.dirname, async ({ test }) => {
     );
   });
 
-  test("update controlled items", async ({ perf }) => {
+  test("update controlled items", { tag: "@ci" }, async ({ perf }) => {
     await perf.measure(updateControlledItems, {
       setup: setupControlledComposite,
       verify: verifyControlledItemsUpdated,

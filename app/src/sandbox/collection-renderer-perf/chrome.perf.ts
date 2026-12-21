@@ -99,14 +99,15 @@ async function verifyRendererScrolled(page: Page) {
   ).toBeVisible();
 }
 
+// Fixed-size groups isolate the work of updating nested renderers.
 withFramework(import.meta.dirname, async ({ test }) => {
-  test("mount nested renderers", async ({ perf }) => {
+  test("mount nested renderers", { tag: "@ci" }, async ({ perf }) => {
     await perf.measure(mountRenderer, {
       verify: verifyRendererMounted,
     });
   });
 
-  test("rerender nested renderers", async ({ perf }) => {
+  test("rerender nested renderers", { tag: "@ci" }, async ({ perf }) => {
     await perf.measure(rerenderNestedRenderers, {
       setup: mountRenderer,
       scriptProfile: true,
@@ -115,14 +116,14 @@ withFramework(import.meta.dirname, async ({ test }) => {
     });
   });
 
-  test("toggle renderer items", async ({ perf }) => {
+  test("toggle renderer items", { tag: "@ci" }, async ({ perf }) => {
     await perf.measure(toggleRendererItems, {
       setup: mountRenderer,
       verify: verifyRendererItemsVisible,
     });
   });
 
-  test("scroll nested renderers", async ({ perf }) => {
+  test("scroll nested renderers", { tag: "@ci" }, async ({ perf }) => {
     await perf.measure(scrollNestedRenderers, {
       setup: mountRenderer,
       verify: verifyRendererScrolled,
