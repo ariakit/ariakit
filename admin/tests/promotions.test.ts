@@ -242,6 +242,23 @@ test("staff ends a promotion in Stripe and in D1", async () => {
   ]);
 });
 
+test("an old promotion stays on the list, so staff can still end it", async () => {
+  const database = await createTestDatabase();
+  for (let i = 0; i <= 100; i++) {
+    await database.insert(promotion).values({
+      id: `promotion-${i}`,
+      percentOff: 10,
+      stripePromotionCodeId: `promo_${i}`,
+      createdAt: new Date(i * 1000),
+    });
+  }
+  const listed = await listPromotions(database);
+  expect(listed).toHaveLength(101);
+  expect(listed.at(-1)?.promotion).toEqual(
+    expect.objectContaining({ id: "promotion-0", state: "active" }),
+  );
+});
+
 test("a promotion form sent again after Stripe forgot its key asks nothing of Stripe", async () => {
   const database = await createTestDatabase();
   const params = {

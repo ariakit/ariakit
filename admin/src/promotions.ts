@@ -26,8 +26,6 @@ import { getProductId } from "./stripe.ts";
 
 export type Promotion = typeof promotion.$inferSelect;
 
-const PAGE_SIZE = 100;
-
 /**
  * A promotion with its state now. The server sets the state, so a view that
  * hydrates later shows the same state as its HTML.
@@ -40,14 +38,17 @@ function withState(item: Promotion): ListedPromotion {
   return { ...item, state: getPromotionState(item) };
 }
 
-/** The promotions, newest first, with the email address of their account. */
+/**
+ * All promotions, newest first, with the email address of their account. The
+ * list has no limit: staff create each promotion by hand, and only this page
+ * can end one.
+ */
 export async function listPromotions(database: Database) {
   const rows = await database
     .select({ promotion, email: user.email })
     .from(promotion)
     .leftJoin(user, eq(promotion.userId, user.id))
-    .orderBy(desc(promotion.createdAt))
-    .limit(PAGE_SIZE);
+    .orderBy(desc(promotion.createdAt));
   return rows.map((row) => ({ ...row, promotion: withState(row.promotion) }));
 }
 
