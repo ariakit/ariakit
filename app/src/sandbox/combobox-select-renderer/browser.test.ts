@@ -35,13 +35,12 @@ test("renders horizontal items when the popup also clips vertical overflow", asy
 });
 
 // https://github.com/ariakit/ariakit/issues/7628
-test("keeps a far typeahead move in view when items have different sizes", async () => {
+test("scrolls down to a far typeahead match and preserves a manual scroll as item sizes change", async () => {
+  const listbox = page.getByRole("listbox", { name: "Country" });
   const uganda = page.getByRole("option", { name: "Uganda" });
 
   await page.getByRole("combobox", { name: "Country" }).click();
-  await expect
-    .element(page.getByRole("listbox", { name: "Country" }))
-    .not.toHaveAttribute("data-placing");
+  await expect.element(listbox).not.toHaveAttribute("data-placing");
 
   await userEvent.keyboard("u");
   await expect.element(uganda).toHaveAttribute("data-active-item");
@@ -54,6 +53,22 @@ test("keeps a far typeahead move in view when items have different sizes", async
   // Items that are not measured yet keep fractional estimated offsets, so the
   // ratio allows for subpixel clipping at the scroller edge.
   await expect.element(uganda).toBeInViewport({ ratio: 0.9 });
+
+  // A scroll without a wheel or touch event, as a scrollbar drag makes, does
+  // not release the active item. The distance leaves part of the active item in
+  // view at the top edge, and it brings in items after it that the renderer has
+  // not measured yet.
+  const list = listbox.element();
+  list.scrollBy({ top: 160 });
+  const scroll = { top: list.scrollTop, height: list.scrollHeight };
+  // The measured sizes of those items change the size of the list content, but
+  // they do not move the active item.
+  await expect
+    .poll(() => listbox.element().scrollHeight)
+    .not.toBe(scroll.height);
+
+  // Without a move, the active item stays partly out of view.
+  expect(listbox.element().scrollTop).toBe(scroll.top);
 });
 
 // https://github.com/ariakit/ariakit/issues/7628
@@ -149,36 +164,6 @@ for (const gesture of ["wheel", "touchmove"]) {
     expect(listbox.element().scrollTop).toBe(scrollTop);
   });
 }
-
-// https://github.com/ariakit/ariakit/issues/7628
-test("does not scroll to a partly visible active item when the renderer measures other items", async () => {
-  const listbox = page.getByRole("listbox", { name: "Country" });
-  const uganda = page.getByRole("option", { name: "Uganda" });
-
-  await page.getByRole("combobox", { name: "Country" }).click();
-  await expect.element(listbox).not.toHaveAttribute("data-placing");
-  await userEvent.keyboard("u");
-  await expect.element(uganda).toHaveAttribute("data-active-item");
-  // See the downward test above for these frames.
-  await flushFrames();
-  await expect.element(uganda).toBeInViewport({ ratio: 0.9 });
-
-  // A scroll without a wheel or touch event, as a scrollbar drag makes, does
-  // not release the active item. The distance leaves part of the active item in
-  // view at the top edge, and it brings in items after it that the renderer has
-  // not measured yet.
-  const list = listbox.element();
-  list.scrollBy({ top: 160 });
-  const scroll = { top: list.scrollTop, height: list.scrollHeight };
-  // The measured sizes of those items change the size of the list content, but
-  // they do not move the active item.
-  await expect
-    .poll(() => listbox.element().scrollHeight)
-    .not.toBe(scroll.height);
-
-  // Without a move, the active item stays partly out of view.
-  expect(listbox.element().scrollTop).toBe(scroll.top);
-});
 
 // https://github.com/ariakit/ariakit/issues/7628
 test("keeps a far typeahead move in view in a grouped list when items have different sizes", async () => {

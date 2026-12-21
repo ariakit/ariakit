@@ -17,13 +17,6 @@ test("keeps the disclosure hidden after mouse focus", async () => {
   await expect.element(disclosure()).toHaveStyle({ height: "1px" });
 });
 
-test("shows and focuses the disclosure with the keyboard", async () => {
-  await userEvent.tab();
-  await expect.element(disclosure()).not.toHaveStyle({ height: "1px" });
-  await userEvent.tab();
-  await expect.element(disclosure()).toHaveFocus();
-});
-
 for (const trigger of ["click", "Enter", "Space"] as const) {
   test(`toggles the hovercard disclosure with ${trigger}`, async () => {
     const dialog = page.getByRole("dialog", { name: "Ariakit" });
@@ -84,7 +77,7 @@ test("hovering after disclosure use does not autofocus the card", async () => {
   await expect.element(anchor).toHaveFocus();
 });
 
-test("hides the disclosure when keyboard focus leaves", async () => {
+test("shows the disclosure on keyboard focus and hides it when focus leaves", async () => {
   await userEvent.tab();
   await expect.element(disclosure()).not.toHaveStyle({ height: "1px" });
   await userEvent.tab();

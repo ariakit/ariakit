@@ -231,27 +231,8 @@ test("keeps the keyboard event constructor's contract while patching it", () => 
   expect(() => nameless.getModifierState()).toThrow(TypeError);
 });
 
-test("exposes the dispatched event on window.event while listeners run", async () => {
-  if (isBrowser) return;
-  const button = document.createElement("button");
-  document.body.append(button);
-  let eventTypeDuringDispatch: string | undefined;
-  button.addEventListener("click", () => {
-    eventTypeDuringDispatch = (window as { event?: Event }).event?.type;
-  });
-  try {
-    // React 18 reads `window.event` to give updates dispatched from a native
-    // listener discrete-event (sync) priority. happy-dom omits the global, so
-    // `@ariakit/test`'s dispatch sets it for the synchronous duration of the
-    // dispatch to match jsdom and real browsers.
-    await dispatch.click(button);
-    expect(eventTypeDuringDispatch).toBe("click");
-    expect("event" in window).toBe(false);
-  } finally {
-    button.remove();
-  }
-});
-
+// React 18 reads `window.event` to assign priority to native listener updates.
+// happy-dom omits it, so dispatch exposes it only while listeners run.
 test("restores window.event around a nested dispatch", async () => {
   if (isBrowser) return;
   const outer = document.createElement("button");
