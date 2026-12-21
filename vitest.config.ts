@@ -23,6 +23,7 @@ import {
   getVitestInclude,
 } from "./app/src/test-utils/test-files.ts";
 import type { Framework } from "./app/src/test-utils/test-files.ts";
+import { browserStallReporter } from "./vitest.browser-stall.ts";
 
 const rootDir = process.cwd();
 const srcDir = join(rootDir, "app/src");
@@ -121,6 +122,10 @@ export default defineConfig({
   root: rootDir,
   test: {
     watch: false,
+    reporters:
+      process.env.GITHUB_ACTIONS === "true"
+        ? [...configDefaults.reporters, browserStallReporter()]
+        : configDefaults.reporters,
     // The setup files import a glob of previews. Editing one entry would
     // otherwise rerun every test that imports the same setup file.
     watchTriggerPatterns: [
