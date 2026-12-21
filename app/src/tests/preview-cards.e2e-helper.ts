@@ -102,12 +102,23 @@ export async function waitForArticle(article: Locator) {
 export async function getViewportEdge(viewport: Locator) {
   return viewport.evaluate((element) => {
     // A gallery tile rings the whole tile instead of its viewport, with a layer
-    // that shows while the preview is active.
+    // that shows while the preview is active. A tile of a recipe gallery
+    // selects its bounding box instead, which outlines the tile on the lines of
+    // the grid, and hides the ring.
     const tile = element.closest("[data-preview-tile]");
     const ring = tile?.querySelector(":scope > [data-preview-ring]");
     if (!ring) return getComputedStyle(element).boxShadow;
-    const { display, boxShadow } = getComputedStyle(ring);
-    return `${display} ${boxShadow}`;
+    const edges = [
+      ring,
+      tile?.querySelector(":scope > [data-tile-bounding-box]"),
+    ];
+    return edges
+      .map((edge) => {
+        if (!edge) return "";
+        const { display, visibility, boxShadow } = getComputedStyle(edge);
+        return `${display} ${visibility} ${boxShadow}`;
+      })
+      .join(" | ");
   });
 }
 

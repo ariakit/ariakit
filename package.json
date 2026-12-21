@@ -35,7 +35,7 @@
     "lint": "pnpm run sync-astro-types && oxlint --disable-nested-config && oxfmt --check",
     "lint-fix": "pnpm run sync-astro-types && oxlint --disable-nested-config --fix && oxfmt",
     "worker-types": "pnpm -F app run worker-types",
-    "tsc": "pnpm -F app run check && tsc -b",
+    "tsc": "pnpm -F app -F admin run check && tsc -b",
     "tsc-clean": "tsc -b --clean",
     "build": "pnpm -F \"@ariakit/*\" run build",
     "build-website": "pnpm -F website run build",

@@ -111,6 +111,8 @@ const headingId = id + "-title";
 const browser =
   !inline && (Astro.props.browser ?? isNextjsPreviewId(source.name));
 const fullscreen = preview?.data.fullscreen;
+// A tile of a recipe gallery has a bounding box. See gallery.css.
+const boundingBox = !!tile && !!Astro.locals.galleryBoundingBoxes;
 // A tile that takes a whole row resizes its preview. A tile that shares a row
 // keeps its width, even when a narrow grid gives each tile its own row.
 const wide = className?.split(/\s+/).includes("col-span-full");
@@ -210,6 +212,7 @@ const files = Object.entries(source.files).map(([name, file]) => {
       tile={!!tile}
       number={tile && formatGalleryTileNumber(tile)}
       {resizable}
+      {boundingBox}
       {files}
       {fileIcons}
     >

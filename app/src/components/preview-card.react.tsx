@@ -7,6 +7,7 @@
  *
  * SPDX-License-Identifier: UNLICENSED
  */
+import { BoundingBox } from "@ariakit/ui/components/bounding-box.ariakit.react";
 import { ButtonGroup } from "@ariakit/ui/components/button-group.ariakit.react";
 import {
   Button,
@@ -195,6 +196,12 @@ export interface PreviewCardProps {
    */
   resizable?: boolean;
   /**
+   * Whether the tile has a bounding box: a square on each of its four outer
+   * corners, on the lines of the grid. It doesn't move or resize with the
+   * preview.
+   */
+  boundingBox?: boolean;
+  /**
    * The inline preview.
    */
   children?: ReactNode;
@@ -246,6 +253,7 @@ export function PreviewCard({
   tile,
   number,
   resizable = true,
+  boundingBox,
   children,
   files: fileProps,
   fileIcons,
@@ -336,6 +344,10 @@ export function PreviewCard({
           // it, so focus stays in the window.
           data-preview-card
           data-preview-tile={tile || undefined}
+          // An active tile paints above the tiles around it, whose bounding
+          // boxes share its corners, so its selected bounding box stays whole.
+          // See gallery.css.
+          data-preview-active={(tile && active) || undefined}
           tabIndex={-1}
           // A tile is the window, on the surface of the gallery, between the
           // lines of the grid.
@@ -515,6 +527,19 @@ export function PreviewCard({
               minHeight={minHeight}
               tile={tile}
               resizable={resizable}
+            />
+          )}
+          {tile && boundingBox && (
+            // The squares mark the corners of the whole tile, and the lines of
+            // the grid are its outline. While the preview scrolls instead of the
+            // page, the bounding box is selected: it draws its outline in brand on the
+            // lines of the grid, with brand squares, in place of the ring below.
+            // It always renders, as the ring does. See gallery.css.
+            <BoundingBox
+              data-tile-bounding-box
+              data-selected={active || undefined}
+              $corners
+              $outline={false}
             />
           )}
           {tile && (

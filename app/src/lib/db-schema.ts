@@ -46,9 +46,12 @@ export const purchase = sqliteTable(
     // Why the person got the license with no payment.
     grantReason: text("grant_reason"),
     // A full refund or a lost dispute ends the access. A partial refund does
-    // not. Only TypeScript limits this value, because SQLite cannot change a
-    // CHECK constraint without a new table, and a new status would need one.
-    status: text("status", { enum: ["active", "refunded", "dispute_lost"] })
+    // not. Staff can revoke a license that they granted by hand. Only
+    // TypeScript limits this value, because SQLite cannot change a CHECK
+    // constraint without a new table, and a new status would need one.
+    status: text("status", {
+      enum: ["active", "refunded", "dispute_lost", "revoked"],
+    })
       .default("active")
       .notNull(),
     // When the person paid or got the license. An import sets the date of the
@@ -69,5 +72,39 @@ export const purchase = sqliteTable(
       "purchase_origin_check",
       sql`(${table.stripePaymentId} is null) = (${table.stripeAccount} is null) and (${table.stripePaymentId} is null) <> (${table.grantReason} is null)`,
     ),
+  ],
+);
+
+/**
+ * A change that staff made in the dashboard at admin.ariakit.com. Only the
+ * dashboard writes this table, in the same batch as the change.
+ */
+export const auditLog = sqliteTable(
+  "audit_log",
+  {
+    id: text("id")
+      .primaryKey()
+      .$defaultFn(() => crypto.randomUUID()),
+    // The address that Cloudflare Access confirmed, because the dashboard has
+    // no sign-in of its own.
+    staffEmail: text("staff_email").notNull(),
+    // Only TypeScript limits this value, as the comment of `status` explains.
+    action: text("action", {
+      enum: ["link", "unlink", "grant", "revoke"],
+    }).notNull(),
+    // No foreign keys, so the log keeps these ids after a person deletes the
+    // account. An id alone names nobody.
+    userId: text("user_id"),
+    purchaseId: text("purchase_id"),
+    // Free text from staff. It also stays after a person deletes the account,
+    // so it must not name the person, such as with an email address.
+    reason: text("reason").notNull(),
+    createdAt: integer("created_at", { mode: "timestamp_ms" })
+      .default(sql`(cast(unixepoch('subsecond') * 1000 as integer))`)
+      .notNull(),
+  },
+  (table) => [
+    index("audit_log_userId_idx").on(table.userId),
+    index("audit_log_createdAt_idx").on(table.createdAt),
   ],
 );

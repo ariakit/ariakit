@@ -1,0 +1,32 @@
+---
+/**
+ * @license
+ * Copyright 2025-present Ariakit FZ-LLC. All Rights Reserved.
+ *
+ * This software is proprietary. See the license.md file in the root of this
+ * package for licensing terms.
+ *
+ * SPDX-License-Identifier: UNLICENSED
+ */
+import { env } from "cloudflare:workers";
+import { findAccounts, getOverview } from "#admin/data.ts";
+import { getDatabase } from "#admin/environments.ts";
+import Layout from "#admin/layouts/layout.astro";
+import { AccountsPage } from "#admin/views/accounts.react.tsx";
+
+const database = getDatabase(Astro.locals.environment.id, env);
+const query = Astro.url.searchParams.get("q") ?? "";
+const [overview, accounts] = await Promise.all([
+  getOverview(database),
+  findAccounts(database, query),
+]);
+---
+
+<Layout title="Accounts">
+  <AccountsPage
+    locals={Astro.locals}
+    query={query}
+    accounts={accounts}
+    overview={overview}
+  />
+</Layout>

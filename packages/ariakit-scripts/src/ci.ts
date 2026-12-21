@@ -117,6 +117,7 @@ const rootMainDependencies = new Set([
 
 const workspaceDependencyWorkflows = new Map<string, readonly CIWorkflowName[]>(
   [
+    ["admin/package.json", []],
     ["app/package.json", ["app", "perf", "og_images"]],
     ["examples/package.json", []],
     ["guide/package.json", ["plus"]],
@@ -351,8 +352,11 @@ function addFileReasons(plan: CIPlan, file: string) {
     matched = true;
   }
 
+  // Main runs the tests and the build of the dashboard, and nothing else
+  // imports it.
   const safelyCoveredByMain =
     isMarkdown(file) ||
+    file.startsWith("admin/") ||
     file.startsWith("examples/") ||
     (file.startsWith("packages/") && isTestFile(file));
   if (!matched && !safelyCoveredByMain) {

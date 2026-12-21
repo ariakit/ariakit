@@ -18,7 +18,8 @@ import {
 // formats, so an element with the brand color resolves the token as the browser
 // writes the edge. The site theme can change the brand color. A gallery tile
 // rings the whole tile instead of its viewport, with a layer that it marks
-// while the preview is active.
+// while the preview is active. A tile of a recipe gallery selects its bounding
+// box, which outlines the tile on the lines of the grid in place of the ring.
 async function hasBrandEdge(viewport: Locator) {
   return viewport.evaluate((element) => {
     const doc = element.ownerDocument;
@@ -28,11 +29,17 @@ async function hasBrandEdge(viewport: Locator) {
     const brand = getComputedStyle(probe).color;
     probe.remove();
     const tile = element.closest("[data-preview-tile]");
-    const edge = tile
-      ? tile.querySelector(":scope > [data-preview-ring][data-active]")
-      : element;
-    if (!edge) return false;
-    return getComputedStyle(edge).boxShadow.includes(brand);
+    const edges: Element[] = tile
+      ? Array.from(
+          tile.querySelectorAll(
+            ":scope > [data-preview-ring][data-active], :scope > [data-tile-bounding-box][data-selected]",
+          ),
+        )
+      : [element];
+    return edges.some((edge) => {
+      const { visibility, boxShadow } = getComputedStyle(edge);
+      return visibility === "visible" && boxShadow.includes(brand);
+    });
   });
 }
 

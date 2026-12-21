@@ -1,0 +1,43 @@
+---
+/**
+ * @license
+ * Copyright 2025-present Ariakit FZ-LLC. All Rights Reserved.
+ *
+ * This software is proprietary. See the license.md file in the root of this
+ * package for licensing terms.
+ *
+ * SPDX-License-Identifier: UNLICENSED
+ */
+import { env } from "cloudflare:workers";
+import { getAccount } from "#admin/data.ts";
+import { getDatabase } from "#admin/environments.ts";
+import Layout from "#admin/layouts/layout.astro";
+import { AccountPage } from "#admin/views/account.react.tsx";
+import { getResultTitle } from "#admin/views/messages.react.tsx";
+import { MissingAccountPage } from "#admin/views/missing.react.tsx";
+
+const database = getDatabase(Astro.locals.environment.id, env);
+const account = await getAccount(database, Astro.params.id ?? "");
+if (!account) {
+  Astro.response.status = 404;
+}
+const done = Astro.url.searchParams.get("done");
+const error = Astro.url.searchParams.get("error");
+const result = getResultTitle(done, error);
+---
+
+{account ? (
+  <Layout title={result ? `${result} · ${account.email}` : account.email}>
+    <AccountPage
+      locals={Astro.locals}
+      account={account}
+      grantId={crypto.randomUUID()}
+      done={done}
+      error={error}
+    />
+  </Layout>
+) : (
+  <Layout title="No account">
+    <MissingAccountPage locals={Astro.locals} />
+  </Layout>
+)}

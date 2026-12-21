@@ -146,7 +146,8 @@ export default defineConfig({
         settings: { enableIframePageLoading: true },
       },
     },
-    exclude: [...configDefaults.exclude, ".claude/**"],
+    // The dashboard runs its tests in the Workers runtime, with its own config.
+    exclude: [...configDefaults.exclude, ".claude/**", "admin/**"],
     coverage: { include: ["packages/*/src/**/*.{ts,tsx}"] },
     projects: [
       {

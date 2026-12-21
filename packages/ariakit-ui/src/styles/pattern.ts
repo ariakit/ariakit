@@ -7,6 +7,7 @@ import {
   getSpacingValue,
 } from "../utils/styles.ts";
 import type { ColorValues } from "../utils/styles.ts";
+import { boundingBox } from "./bounding-box.ts";
 import { getStructuralLayer, layer } from "./layer.ts";
 
 type PatternKind =
@@ -346,7 +347,8 @@ export const patternCells = cv({ class: "ui-pattern-cells" });
  * A box on the grid of `patternCells` that rounds its width and height up to
  * whole modules, minus one gutter, so the lines of the pattern run around it.
  * Render an element with `patternCellSurface` and then an element with
- * `patternCellContent` inside it. The surface copies the background of the
+ * `patternCellContent` inside it, and an element with `patternCellBoundingBox`
+ * between them to outline the cell. The surface copies the background of the
  * pattern, so no element between the cell and the pattern may be positioned,
  * including the cell itself. Without `calc-size()`, the cell hugs its content.
  */
@@ -434,6 +436,21 @@ export const patternCellSurface = cv({
     // styles.
     "forced-colors:before:hidden",
   ],
+});
+
+/**
+ * The bounding box of a cell: an empty element, hidden from assistive
+ * technologies, that draws a `boundingBox` around the cell. Its outline runs in
+ * the gutter around the cell, so cells one gutter apart share a line, and
+ * `$corners` puts a square on each corner. It sits in the box of the cell
+ * beside the surface and the content, and isn't a positioned ancestor of the
+ * surface, so a gradient of `$surface` still lines up. Its edge variants set
+ * the color of the lines and the squares, and a bounding box with an edge color
+ * paints over the ones around it.
+ */
+export const patternCellBoundingBox = cv({
+  extend: [boundingBox],
+  class: "ui-pattern-cell-bounding-box",
 });
 
 /**
