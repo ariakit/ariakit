@@ -33,7 +33,7 @@ test("the first click on the submit button submits when the error disappears on 
   await userEvent.keyboard("jane{Enter}");
   await expect.element(result).toHaveTextContent("Succeeded: 0 | Failed: 1");
   await userEvent.keyboard("jane@example.com");
-  await expect.element(error).toHaveTextContent("Enter your work email");
+  await expect.element(error).toMatchTextContent("Enter your work email");
 
   await submit.click(press);
   await expect.element(result).toHaveTextContent("Succeeded: 1 | Failed: 1");
