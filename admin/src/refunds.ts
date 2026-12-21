@@ -91,7 +91,17 @@ export interface RefundPurchaseParams extends ChangeParams {
   currency: string;
 }
 
-export type RefundResult = ChangeResult & { full?: boolean };
+export type RefundResult = ChangeResult & {
+  full?: boolean;
+  /** Stripe accepted the refund, but it has not sent the money yet. */
+  pending?: boolean;
+};
+
+/** What a refund did, as its log entry and its message on the page name it. */
+export function getRefundAction({ full, pending }: RefundResult) {
+  if (pending) return full ? "full_refund_pending" : "refund_pending";
+  return full ? "full_refund" : "refund";
+}
 
 /**
  * Refunds a payment in Stripe, then logs it. A refund that leaves nothing more
@@ -134,7 +144,9 @@ export async function refundPurchase(
         payment_intent: paymentIntent,
         // Without an amount, Stripe refunds all that remains.
         ...(amount && { amount }),
-        metadata: { purchase_id: purchaseId },
+        // The id of the log entry, so a later event of this refund, such as a
+        // failure, can find it.
+        metadata: { purchase_id: purchaseId, log_id: refundId },
         // The charge after this refund, to tell whether any money remains.
         expand: ["charge"],
       },
@@ -145,6 +157,15 @@ export async function refundPurchase(
     return { ok: false, error: "stripe" };
   }
 
+  // Stripe can create a refund that has already failed, or one that it sends
+  // later, such as when the balance cannot cover it yet. A pending refund still
+  // ends a purchase when it takes all that remained, because nothing is left to
+  // refund.
+  if (refund.status === "failed" || refund.status === "canceled") {
+    console.error("Stripe did not refund", refund.id, refund.failure_reason);
+    return { ok: false, error: "stripe" };
+  }
+  const pending = refund.status !== "succeeded";
   const charge = refund.charge;
   const full = typeof charge === "object" && !!charge?.refunded;
   try {
@@ -157,7 +178,7 @@ export async function refundPurchase(
         // With the id of the form, so the same form sent again logs once and
         // then refunds nothing more.
         id: refundId,
-        action: full ? "full_refund" : "refund",
+        action: getRefundAction({ ok: true, full, pending }),
         staffEmail,
         reason,
         userId,
@@ -173,7 +194,7 @@ export async function refundPurchase(
     console.error("Saving refund", refund.id, error);
     return { ok: false, error: "refundSaved" };
   }
-  return { ok: true, full };
+  return { ok: true, full, pending };
 }
 
 export type Refundable = NonNullable<Awaited<ReturnType<typeof getRefundable>>>;

@@ -118,6 +118,8 @@ export const auditLog = sqliteTable(
         "revoke",
         "refund",
         "full_refund",
+        "refund_pending",
+        "full_refund_pending",
         "price",
         "promotion",
         "end_promotion",

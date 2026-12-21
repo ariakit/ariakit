@@ -25,6 +25,10 @@ export const doneMessages = {
   revoke: "The license was revoked.",
   refund: "Part of the payment was refunded. The purchase keeps its status.",
   full_refund: "The payment was refunded in full, so its purchase ended.",
+  refund_pending:
+    "Stripe has not sent the refund yet. The purchase keeps its status.",
+  full_refund_pending:
+    "Stripe has not sent the refund yet. It was all that remained, so the purchase ended.",
   price: "The price was saved.",
   promotion: "The promotion was created.",
   end_promotion: "The promotion was ended.",

@@ -71,6 +71,10 @@ export function describeEntry(entry: AuditEntry) {
       return `Refunded ${amount} of a payment`;
     case "full_refund":
       return `Refunded ${amount}, all that remained of a payment`;
+    case "refund_pending":
+      return `Asked Stripe to refund ${amount} of a payment (pending at the time)`;
+    case "full_refund_pending":
+      return `Asked Stripe to refund ${amount}, all that remained of a payment (pending at the time)`;
     case "price":
       return `Set a price to ${amount}`;
     case "promotion":

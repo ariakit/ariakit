@@ -50,6 +50,7 @@ function createStripeAccount(amounts: Record<string, number>) {
       object: "refund",
       amount,
       currency: "usd",
+      status: "succeeded",
       charge: {
         id: `ch_${paymentIntent}`,
         object: "charge",
@@ -91,6 +92,7 @@ test("a refund that leaves money keeps the purchase, and the last one ends it", 
   expect(await refundPurchase(database, stripe, params)).toEqual({
     ok: true,
     full: false,
+    pending: false,
   });
   expect(requests).toEqual([
     {
@@ -100,6 +102,7 @@ test("a refund that leaves money keeps the purchase, and the last one ends it", 
         payment_intent: "pi_personal",
         amount: "7315",
         "metadata[purchase_id]": "personal",
+        "metadata[log_id]": first,
         "expand[0]": "charge",
       },
       idempotencyKey: first,
@@ -128,7 +131,7 @@ test("a refund that leaves money keeps the purchase, and the last one ends it", 
       refundId: last,
       amount: "",
     }),
-  ).toEqual({ ok: true, full: true });
+  ).toEqual({ ok: true, full: true, pending: false });
   expect(requests[0]?.body).not.toHaveProperty("amount");
   expect(await readPurchases(database)).toEqual([
     expect.objectContaining({ id: "personal", status: "refunded" }),
@@ -195,7 +198,7 @@ test("a full refund of a team ends its seats and gives back the credit", async (
       staffEmail,
       reason,
     }),
-  ).toEqual({ ok: true, full: true });
+  ).toEqual({ ok: true, full: true, pending: false });
   expect(await readPurchases(database)).toEqual([
     expect.objectContaining({ id: "order", status: "refunded" }),
     expect.objectContaining({ id: "personal", status: "active" }),
@@ -262,6 +265,70 @@ test("a refund that Stripe refuses or that the dashboard cannot make logs nothin
   );
 });
 
+test("a refund that Stripe sends later says so, and one that failed logs nothing", async () => {
+  const database = await createTestDatabase();
+  await addPersonalPurchase(database);
+  const answer = (status: string, amount: number, refunded: boolean) =>
+    createFakeStripe(() => ({
+      id: `re_${status}_${amount}`,
+      object: "refund",
+      amount,
+      currency: "usd",
+      status,
+      charge: { id: "ch_pi_personal", object: "charge", refunded },
+    })).stripe;
+  const params = {
+    userId: "ada",
+    purchaseId: "personal",
+    currency: "usd",
+    staffEmail,
+    reason,
+  };
+  for (const status of ["failed", "canceled"]) {
+    expect(
+      await refundPurchase(database, answer(status, 32_076, true), {
+        ...params,
+        amount: "",
+        refundId: crypto.randomUUID(),
+      }),
+    ).toEqual({ ok: false, error: "stripe" });
+  }
+  expect(await readLog(database)).toEqual([]);
+
+  const partial = { ...params, amount: "10", refundId: crypto.randomUUID() };
+  const stripe = answer("pending", 1000, false);
+  expect(await refundPurchase(database, stripe, partial)).toEqual({
+    ok: true,
+    full: false,
+    pending: true,
+  });
+  // The same form sent again refunds nothing more.
+  expect(await refundPurchase(database, stripe, partial)).toEqual({
+    ok: false,
+    error: "sent",
+  });
+  expect(await readPurchases(database)).toEqual([
+    expect.objectContaining({ id: "personal", status: "active" }),
+  ]);
+
+  // A pending refund of all that remained ends the purchase, because nothing is
+  // left to refund.
+  expect(
+    await refundPurchase(database, answer("pending", 31_076, true), {
+      ...params,
+      amount: "",
+      refundId: crypto.randomUUID(),
+    }),
+  ).toEqual({ ok: true, full: true, pending: true });
+  expect(await readLog(database)).toEqual([
+    expect.objectContaining({ action: "refund_pending", amount: 1000 }),
+    expect.objectContaining({ action: "full_refund_pending", amount: 31_076 }),
+  ]);
+  expect(await readPurchases(database)).toEqual([
+    expect.objectContaining({ id: "personal", status: "refunded" }),
+  ]);
+});
+
 test("a refund that Stripe made but D1 did not save says so", async () => {
   const database = await createTestDatabase();
   await addPersonalPurchase(database);
@@ -314,6 +381,7 @@ test("a refund form sent again after its refund was saved refunds nothing more",
   expect(await refundPurchase(database, stripe, params)).toEqual({
     ok: true,
     full: true,
+    pending: false,
   });
   // Such as after a network error, when the purchase already ended, and with
   // any amount.

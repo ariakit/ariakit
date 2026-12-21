@@ -387,6 +387,26 @@ test("the log names the money and the team of each change", async () => {
       reason: "The buyer asked for it.",
       createdAt: new Date(3000),
     },
+    {
+      staffEmail,
+      action: "refund_pending",
+      userId: "gone",
+      purchaseId: "order",
+      amount: 1000,
+      currency: "usd",
+      reason: "The buyer asked for it.",
+      createdAt: new Date(4000),
+    },
+    {
+      staffEmail,
+      action: "full_refund_pending",
+      userId: "gone",
+      purchaseId: "order",
+      amount: 93_932,
+      currency: "eur",
+      reason: "The buyer asked for it.",
+      createdAt: new Date(5000),
+    },
   ]);
   const { rows } = await getLog(database);
   const page = renderToStaticMarkup(
@@ -397,6 +417,13 @@ test("the log names the money and the team of each change", async () => {
   expect(page).toContain(">None<");
   expect(page).toContain('href="/teams/team"');
   expect(page).toContain("Refunded €949.32, all that remained of a payment");
+  // A pending refund names its state when staff made it.
+  expect(page).toContain(
+    "Asked Stripe to refund $10.00 of a payment (pending at the time)",
+  );
+  expect(page).toContain(
+    "Asked Stripe to refund €939.32, all that remained of a payment (pending at the time)",
+  );
   // A refund of a team payment shows its purchase next to its team.
   expect(page).toMatch(/<code[^>]*>order<\/code><a[^>]*href="\/teams\/team"/);
   expect(page).toContain("Deleted account");
