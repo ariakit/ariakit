@@ -86,6 +86,25 @@ test("a country takes its own price, then its currency, then dollars", async () 
   ).toMatchObject({ currency: "usd", country: null, amount: 78900 });
 });
 
+test("a country price in another currency comes before other prices", async () => {
+  using client = new DatabaseSync(":memory:");
+  const database = createDatabase(client);
+  await addPrice(database, { currency: "usd", amount: 26700 });
+  await addPrice(database, { currency: "gbp", amount: 21700 });
+  await addPrice(database, { currency: "usd", country: "IN", amount: 12300 });
+  await addPrice(database, { currency: "usd", country: "GB", amount: 25000 });
+
+  const amountFor = async (country: string) => {
+    const found = await getPrice(database, { license: "personal", country });
+    return found && [found.currency, found.amount];
+  };
+  expect(await amountFor("IN")).toEqual(["usd", 12300]);
+  expect(await amountFor("GB")).toEqual(["usd", 25000]);
+  // A price of the country in its own currency comes first.
+  await addPrice(database, { currency: "inr", country: "IN", amount: 970000 });
+  expect(await amountFor("IN")).toEqual(["inr", 970000]);
+});
+
 test("a license with no price has no offer", async () => {
   using client = new DatabaseSync(":memory:");
   const database = createDatabase(client);

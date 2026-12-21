@@ -74,10 +74,11 @@ export interface GetPriceParams {
 }
 
 /**
- * Returns the price of a license for a country: the price of that country in
- * its currency, then the price of the currency for all other countries, then
- * the dollar price for all other countries. Stripe shows a dollar price in the
- * local currency of the buyer.
+ * Returns the price of a license for a country: the price of that country, in
+ * its currency before any other, then the price of the currency for all other
+ * countries, then the dollar price for all other countries. The dashboard saves
+ * a country price in any currency, such as dollars for India, and Stripe shows
+ * a price in another currency in the local currency of the buyer.
  */
 export async function getPrice<TSchema extends Record<string, unknown>>(
   database: BaseSQLiteDatabase<"async", unknown, TSchema>,
@@ -89,17 +90,15 @@ export async function getPrice<TSchema extends Record<string, unknown>>(
     and(eq(price.currency, "usd"), isNull(price.country)),
   ];
   if (country) {
-    candidates.push(
-      and(eq(price.currency, currency), eq(price.country, country)),
-    );
+    candidates.push(eq(price.country, country));
   }
   const rows = await database
     .select()
     .from(price)
     .where(and(eq(price.license, license), or(...candidates)));
   const rank = (row: (typeof rows)[number]) => {
-    if (row.currency !== currency) return 2;
-    return row.country ? 0 : 1;
+    if (row.country) return row.currency === currency ? 0 : 1;
+    return row.currency === currency ? 2 : 3;
   };
   return rows.sort((a, b) => rank(a) - rank(b))[0] ?? null;
 }
