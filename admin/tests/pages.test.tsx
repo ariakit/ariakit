@@ -11,6 +11,7 @@ import { env } from "cloudflare:workers";
 import { sql } from "drizzle-orm";
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, test } from "vitest";
+import { getEndPurchaseQueries } from "../../app/src/lib/plus.ts";
 import {
   findPurchases,
   getAccount,
@@ -430,6 +431,33 @@ test("a refund page of a license that counted toward a team names the team", asy
   expect(page).toContain('href="/teams/team"');
   expect(page).toContain("A refund of this payment does not change the team.");
   expect(page).not.toContain("ends this purchase and its Plus");
+
+  // A refund of the team makes the personal license active again, so a refund
+  // of it now ends its Plus.
+  for (const query of getEndPurchaseQueries(database, {
+    purchaseId: "order",
+    status: "refunded",
+  })) {
+    await query;
+  }
+  const restored = await getRefundable(database, {
+    userId: "ada",
+    purchaseId: "personal",
+  });
+  if (!restored) throw new Error("No purchase");
+  expect(restored.purchase.status).toBe("active");
+  const restoredPage = renderToStaticMarkup(
+    <RefundPage
+      locals={getLocals(environments.production, "/accounts/ada")}
+      refundable={restored}
+      payment={{ amount: 32_076, refunded: 0, currency: "usd" }}
+      canChange
+      refundId={crypto.randomUUID()}
+      error={null}
+    />,
+  );
+  expect(restoredPage).not.toContain('href="/teams/team"');
+  expect(restoredPage).toContain("ends this purchase and its Plus");
 });
 
 test("an expired invitation holds no place in a team", async () => {

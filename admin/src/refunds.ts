@@ -65,7 +65,15 @@ export async function getRefundable(
     .from(purchase)
     .innerJoin(user, eq(user.id, purchase.userId))
     .leftJoin(team, eq(team.purchaseId, purchase.id))
-    .leftJoin(creditTeam, eq(creditTeam.creditPurchaseId, purchase.id))
+    // A team that counts this license toward its price. When the team ends,
+    // the license is active again, and the team no longer counts it.
+    .leftJoin(
+      creditTeam,
+      and(
+        eq(creditTeam.creditPurchaseId, purchase.id),
+        eq(purchase.status, "upgraded"),
+      ),
+    )
     .where(and(eq(purchase.id, purchaseId), eq(purchase.userId, userId)))
     .get();
   if (!found || !canRefund(found.purchase)) return null;
