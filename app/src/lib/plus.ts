@@ -69,20 +69,24 @@ export interface EndPurchaseParams {
  * An ended team purchase ends Plus for each seat of its team. If the team took
  * the credit of a personal purchase, that personal license is active again,
  * unless it ended in another way since the upgrade.
+ *
+ * A lost dispute also replaces a full refund, because a refund that fails later
+ * makes only a refunded purchase active again.
  */
 export function getEndPurchaseQueries<TSchema extends Record<string, unknown>>(
   database: BaseSQLiteDatabase<"async", unknown, TSchema>,
   { purchaseId, status }: EndPurchaseParams,
 ) {
+  const ending =
+    status === "dispute_lost"
+      ? (["active", "upgraded", "refunded"] as const)
+      : (["active", "upgraded"] as const);
   return [
     database
       .update(purchase)
       .set({ status })
       .where(
-        and(
-          eq(purchase.id, purchaseId),
-          inArray(purchase.status, ["active", "upgraded"]),
-        ),
+        and(eq(purchase.id, purchaseId), inArray(purchase.status, ending)),
       ),
     database
       .update(purchase)

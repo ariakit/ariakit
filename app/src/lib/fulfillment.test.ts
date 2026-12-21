@@ -15,6 +15,7 @@ import { createDatabase } from "./database.test-helper.ts";
 import { promotion, purchase, seat, team } from "./db-schema.ts";
 import {
   endDisputedPurchase,
+  fulfillAndSettle,
   fulfillCheckout,
   getPaidAmount,
   settleRefunds,
@@ -463,4 +464,145 @@ test("a lost dispute ends the purchase", async () => {
   expect(await getStatus(database, "order")).toBe("active");
   await endDisputedPurchase(database, "pi_1");
   expect(await getStatus(database, "order")).toBe("dispute_lost");
+});
+
+test("a lost dispute after a full refund stays when the refund fails", async () => {
+  using client = new DatabaseSync(":memory:");
+  const database = createDatabase(client);
+  await addPeople(database);
+  await database.insert(purchase).values({
+    id: "order",
+    userId: "ada",
+    stripeAccount: "fz-llc",
+    stripePaymentId: "pi_1",
+  });
+  const state: RefundState = { refunded: true, refunds: ["succeeded"] };
+  const { stripe } = createRefundAccount(state);
+  const settle = () =>
+    settleRefunds({
+      database,
+      stripe,
+      paymentIntentId: "pi_1",
+      chargeId: "ch_1",
+    });
+
+  await settle();
+  expect(await getStatus(database, "order")).toBe("refunded");
+  await endDisputedPurchase(database, "pi_1");
+  expect(await getStatus(database, "order")).toBe("dispute_lost");
+  // The refund fails, but the buyer kept the money of the dispute.
+  state.refunded = false;
+  state.refunds = ["failed"];
+  expect(await settle()).toBe(null);
+  expect(await getStatus(database, "order")).toBe("dispute_lost");
+  expect(await hasPlus(database, "ada")).toBe(false);
+});
+
+interface PaymentState {
+  /** The amount that Stripe gave back. */
+  refunded: number;
+  /** The status of each dispute of the charge. */
+  disputes: string[];
+}
+
+/** A Stripe account with one payment, `pi_1`, of 26700 cents. */
+function createPaymentAccount(state: PaymentState) {
+  return createFakeStripe((request) => {
+    const charge = {
+      id: "ch_1",
+      object: "charge",
+      amount: 26700,
+      amount_refunded: state.refunded,
+      refunded: state.refunded === 26700,
+      disputed: state.disputes.length > 0,
+    };
+    if (request.path === "/v1/payment_intents/pi_1") {
+      return { id: "pi_1", object: "payment_intent", latest_charge: charge };
+    }
+    if (request.path === "/v1/charges/ch_1") return charge;
+    const list = (data: unknown[]) => ({
+      object: "list",
+      has_more: false,
+      data,
+    });
+    if (request.path === "/v1/refunds") {
+      return list([{ id: "re_1", object: "refund", status: "succeeded" }]);
+    }
+    if (request.path === "/v1/disputes") {
+      return list(
+        state.disputes.map((status, index) => ({
+          id: `dp_${index}`,
+          object: "dispute",
+          status,
+        })),
+      );
+    }
+    return new Response("Not found", { status: 404 });
+  });
+}
+
+test("a refund or a lost dispute before the checkout ends the new purchase", async () => {
+  using client = new DatabaseSync(":memory:");
+  const database = createDatabase(client);
+  await addPeople(database);
+  const session = await getSession();
+  const state: PaymentState = { refunded: 0, disputes: [] };
+  const { stripe, requests } = createPaymentAccount(state);
+  const fulfill = () => fulfillAndSettle({ database, stripe, session });
+
+  // A payment with no refund and no dispute reads the payment once.
+  const result = await fulfill();
+  expect(result).toMatchObject({ status: "fulfilled" });
+  expect(requests.map((request) => request.path)).toEqual([
+    "/v1/payment_intents/pi_1",
+  ]);
+
+  // Staff refunded it all before the webhook came, such as in an outage of the
+  // webhook. The webhook found no purchase then, so the next fulfillment ends
+  // it.
+  state.refunded = 26700;
+  expect(await fulfill()).toEqual({
+    status: "ended",
+    purchaseId: expect.any(String),
+  });
+  expect(
+    await database.select({ status: purchase.status }).from(purchase),
+  ).toEqual([{ status: "refunded" }]);
+  expect(await hasPlus(database, "ada")).toBe(false);
+
+  // A lost dispute of another payment, before its checkout.
+  await database.delete(purchase);
+  state.refunded = 0;
+  state.disputes = ["won", "lost"];
+  expect(await fulfill()).toMatchObject({ status: "ended" });
+  expect(
+    await database.select({ status: purchase.status }).from(purchase),
+  ).toEqual([{ status: "dispute_lost" }]);
+});
+
+test("a partial refund before the checkout keeps the new purchase", async () => {
+  using client = new DatabaseSync(":memory:");
+  const database = createDatabase(client);
+  await addPeople(database);
+  const session = await getSession();
+  const { stripe } = createPaymentAccount({
+    refunded: 13350,
+    disputes: ["won"],
+  });
+  expect(await fulfillAndSettle({ database, stripe, session })).toMatchObject({
+    status: "fulfilled",
+  });
+  expect(await hasPlus(database, "ada")).toBe(true);
+});
+
+test("a free checkout has no payment to settle", async () => {
+  using client = new DatabaseSync(":memory:");
+  const database = createDatabase(client);
+  await addPeople(database);
+  const session = await getSession({ payment_intent: null, amount_total: 0 });
+  const { stripe, requests } = createFakeStripe();
+  expect(await fulfillAndSettle({ database, stripe, session })).toMatchObject({
+    status: "fulfilled",
+  });
+  expect(requests).toEqual([]);
 });

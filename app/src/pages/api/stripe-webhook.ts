@@ -12,7 +12,7 @@ import { env } from "cloudflare:workers";
 import type { Stripe } from "stripe";
 import {
   endDisputedPurchase,
-  fulfillCheckout,
+  fulfillAndSettle,
   settleRefunds,
 } from "#app/lib/fulfillment.ts";
 import { createLogger } from "#app/lib/logger.ts";
@@ -54,7 +54,11 @@ async function applyEvent(stripe: Stripe, event: Stripe.Event) {
     // first and pays later.
     case "checkout.session.completed":
     case "checkout.session.async_payment_succeeded": {
-      const result = await fulfillCheckout(database, event.data.object);
+      const result = await fulfillAndSettle({
+        database,
+        stripe,
+        session: event.data.object,
+      });
       logger.info(event.type, event.id, result.status);
       return;
     }

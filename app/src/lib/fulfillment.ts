@@ -69,6 +69,8 @@ function getPaymentId(session: Stripe.Checkout.Session) {
 
 export type FulfillResult =
   | { status: "fulfilled"; purchaseId: string; license: License }
+  /** A full refund or a lost dispute ended the purchase of the session. */
+  | { status: "ended"; purchaseId: string }
   /** Stripe waits for a payment method that takes days, such as a transfer. */
   | { status: "processing" }
   /** The buyer has not paid, or left. */
@@ -267,4 +269,80 @@ export async function endDisputedPurchase(
       status: "dispute_lost",
     }),
   );
+}
+
+export interface SettlePaymentParams {
+  database: Database;
+  stripe: Stripe;
+  paymentIntentId: string;
+}
+
+/**
+ * Makes a purchase follow the refunds and the lost disputes of its payment, as
+ * Stripe has them now. Stripe can send a refund or a dispute before the event
+ * that completes the checkout, and the webhook then has no purchase to end, so
+ * each fulfillment calls this after it saves the purchase.
+ */
+export async function settlePayment({
+  database,
+  stripe,
+  paymentIntentId,
+}: SettlePaymentParams) {
+  const paymentIntent = await stripe.paymentIntents.retrieve(paymentIntentId, {
+    expand: ["latest_charge"],
+  });
+  const charge = paymentIntent.latest_charge;
+  if (!charge || typeof charge === "string") return;
+  if (charge.disputed) {
+    for await (const dispute of stripe.disputes.list({
+      charge: charge.id,
+      limit: 100,
+    })) {
+      if (dispute.status !== "lost") continue;
+      await endDisputedPurchase(database, paymentIntentId);
+      return;
+    }
+  }
+  if (!charge.amount_refunded) return;
+  await settleRefunds({
+    database,
+    stripe,
+    paymentIntentId,
+    chargeId: charge.id,
+  });
+}
+
+export interface FulfillAndSettleParams {
+  database: Database;
+  stripe: Stripe;
+  session: Stripe.Checkout.Session;
+}
+
+/**
+ * Gives the license of a paid Checkout Session, and then ends it if Stripe
+ * already refunded the payment in full or the seller lost a dispute of it. The
+ * return page and the webhook both use this. An error leaves the purchase
+ * saved, and a retry of the webhook settles it again.
+ */
+export async function fulfillAndSettle({
+  database,
+  stripe,
+  session,
+}: FulfillAndSettleParams): Promise<FulfillResult> {
+  const result = await fulfillCheckout(database, session);
+  if (result.status !== "fulfilled") return result;
+  // A free checkout has no payment to refund or dispute.
+  const paymentIntentId = objectId(session.payment_intent);
+  if (paymentIntentId) {
+    await settlePayment({ database, stripe, paymentIntentId });
+  }
+  const row = await database
+    .select({ status: purchase.status })
+    .from(purchase)
+    .where(eq(purchase.id, result.purchaseId))
+    .get();
+  if (row?.status === "refunded" || row?.status === "dispute_lost") {
+    return { status: "ended", purchaseId: result.purchaseId };
+  }
+  return result;
 }
