@@ -79,9 +79,9 @@ export async function setPrice(
       ),
     )
     .get();
-  // Stripe would answer a form sent again with its first price, even after a
-  // later change. This check comes after the read above, so a send that
-  // finished before that read shows here too.
+  // A form sent again after its own change reads its new price, so its key is
+  // new, and Stripe would make a second price. This check comes after the read
+  // above, so a send that finished before that read shows here too.
   if (await wasSent(database, changeId)) return { ok: false, error: "sent" };
   if (existing?.amount === amount) return { ok: false, error: "unchanged" };
 
@@ -103,7 +103,10 @@ export async function setPrice(
         }),
         transfer_lookup_key: true,
       },
-      { idempotencyKey: changeId },
+      // The key also names the price that this form read. After another
+      // change, the same form gets a new price, and not the answer to its
+      // first send, which a lost race turned off.
+      { idempotencyKey: `${changeId}-${existing?.stripePriceId ?? "new"}` },
     );
   } catch (error) {
     console.error("Stripe refused a price", error);
@@ -144,15 +147,23 @@ export async function setPrice(
     },
   );
   if (!changed) {
-    // The same form sent twice at once: the other send saved this price.
-    if (await wasSent(database, changeId)) return { ok: false, error: "sent" };
-    // Another change won the race, so the new price must not sell.
-    await stripe.prices
-      .update(created.id, { active: false })
-      .catch((error: unknown) => {
-        console.error("Stripe kept a price active", error);
-      });
-    return { ok: false, error: "unchanged" };
+    // Another change won the race. It can be the other send of this form, which
+    // may have read another price and so made another one in Stripe.
+    const sent = await wasSent(database, changeId);
+    const kept = await database
+      .select({ id: price.id })
+      .from(price)
+      .where(eq(price.stripePriceId, created.id))
+      .get();
+    // A price that no row holds must not sell.
+    if (!kept) {
+      await stripe.prices
+        .update(created.id, { active: false })
+        .catch((error: unknown) => {
+          console.error("Stripe kept a price active", error);
+        });
+    }
+    return { ok: false, error: sent ? "sent" : "unchanged" };
   }
 
   if (existing) {

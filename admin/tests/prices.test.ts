@@ -74,7 +74,7 @@ test("a new amount is a new Stripe price that takes the lookup key", async () =>
         lookup_key: "ariakit-plus-usd",
         transfer_lookup_key: "true",
       },
-      idempotencyKey: first,
+      idempotencyKey: `${first}-new`,
     },
   ]);
 
@@ -94,7 +94,7 @@ test("a new amount is a new Stripe price that takes the lookup key", async () =>
         unit_amount: "27950",
         lookup_key: "ariakit-plus-usd",
       }),
-      idempotencyKey: second,
+      idempotencyKey: `${second}-price_1`,
     }),
     // The old price stops selling.
     expect.objectContaining({
@@ -245,6 +245,51 @@ test("a price that loses a race to another change stops selling in Stripe", asyn
   ]);
 });
 
+test("a price form that lost a race makes a new price when sent again", async () => {
+  const database = await createTestDatabase();
+  const { stripe } = createStripeAccount();
+  const usd = {
+    license: "personal",
+    currency: "usd",
+    country: "",
+    staffEmail,
+    reason,
+  };
+  await setPrice(database, stripe, {
+    ...usd,
+    amount: "297",
+    changeId: crypto.randomUUID(),
+  });
+  // Another staff person saves a price while Stripe creates the first price of
+  // this form, which then stops selling.
+  let prices = 0;
+  const racing = createFakeStripe(async (request) => {
+    if (request.path === "/v1/prices") {
+      prices += 1;
+      if (prices > 1) return { id: "price_new", object: "price" };
+      await database.update(price).set({ stripePriceId: "price_other" });
+      return { id: "price_late", object: "price" };
+    }
+    return { id: request.path.split("/").at(-1), object: "price" };
+  });
+  const lost = { ...usd, amount: "279", changeId: crypto.randomUUID() };
+  expect(await setPrice(database, racing.stripe, lost)).toEqual({
+    ok: false,
+    error: "unchanged",
+  });
+  // The same form, sent again before Stripe forgets its key.
+  expect(await setPrice(database, racing.stripe, lost)).toEqual({ ok: true });
+  expect(await listPrices(database)).toEqual([
+    expect.objectContaining({ amount: 27_900, stripePriceId: "price_new" }),
+  ]);
+  expect(racing.requests.at(-1)).toEqual(
+    expect.objectContaining({
+      path: "/v1/prices/price_other",
+      body: { active: "false" },
+    }),
+  );
+});
+
 test("the same price form sent twice at once keeps the saved price", async () => {
   const database = await createTestDatabase();
   const { stripe, requests } = createStripeAccount();
@@ -271,6 +316,54 @@ test("the same price form sent twice at once keeps the saved price", async () =>
     [],
   );
   expect(await readLog(database)).toHaveLength(1);
+});
+
+test("a price form sent twice around another change keeps one price", async () => {
+  const database = await createTestDatabase();
+  const { stripe } = createStripeAccount();
+  const usd = {
+    license: "personal",
+    currency: "usd",
+    country: "",
+    staffEmail,
+    reason,
+  };
+  await setPrice(database, stripe, {
+    ...usd,
+    amount: "297",
+    changeId: crypto.randomUUID(),
+  });
+  const form = { ...usd, amount: "279", changeId: crypto.randomUUID() };
+  // While Stripe creates the price of the first send, another staff person
+  // saves a price, and the second send of the form reads it and saves first.
+  let prices = 0;
+  let second: unknown;
+  const racing = createFakeStripe(async (request) => {
+    if (request.path === "/v1/prices") {
+      prices += 1;
+      if (prices > 1) return { id: "price_new", object: "price" };
+      await database.update(price).set({ stripePriceId: "price_other" });
+      second = await setPrice(database, racing.stripe, form);
+      return { id: "price_late", object: "price" };
+    }
+    return { id: request.path.split("/").at(-1), object: "price" };
+  });
+  expect(await setPrice(database, racing.stripe, form)).toEqual({
+    ok: false,
+    error: "sent",
+  });
+  expect(second).toEqual({ ok: true });
+  expect(await listPrices(database)).toEqual([
+    expect.objectContaining({ amount: 27_900, stripePriceId: "price_new" }),
+  ]);
+  // The price of the first send stops selling.
+  expect(racing.requests.at(-1)).toEqual(
+    expect.objectContaining({
+      path: "/v1/prices/price_late",
+      body: { active: "false" },
+    }),
+  );
+  expect(await readLog(database)).toHaveLength(2);
 });
 
 test("a price form sent again changes nothing, whatever its values", async () => {
