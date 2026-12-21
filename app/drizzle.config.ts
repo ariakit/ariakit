@@ -13,6 +13,6 @@ import { defineConfig } from "drizzle-kit";
 // the new files. The deploy workflows apply them before the app is deployed.
 export default defineConfig({
   dialect: "sqlite",
-  schema: "./src/lib/auth-schema.ts",
+  schema: ["./src/lib/auth-schema.ts", "./src/lib/db-schema.ts"],
   out: "./migrations",
 });
