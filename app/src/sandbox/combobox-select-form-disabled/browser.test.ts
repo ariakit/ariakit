@@ -2,18 +2,7 @@ import { expect, test } from "vitest";
 import { page } from "vitest/browser";
 
 // https://github.com/ariakit/ariakit/issues/6892
-test("accessible disabled selects do not submit values", async () => {
-  await page
-    .getByRole("button", { name: "Submit transformed selects" })
-    .click();
-
-  await expect
-    .element(page.getByRole("status"))
-    .toHaveTextContent("select-rendered, combobox-rendered");
-});
-
-// https://github.com/ariakit/ariakit/issues/6892
-test("aria-disabled selects do not submit values", async () => {
+test("disabled selects do not submit values with accessibleWhenDisabled or aria-disabled", async () => {
   await expect
     .element(page.getByRole("combobox", { name: "Select aria disabled" }))
     .toHaveAttribute("aria-disabled", "true");
