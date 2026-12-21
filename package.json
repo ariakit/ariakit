@@ -76,7 +76,7 @@
     "oxlint-tailwindcss": "1.17.4",
     "oxlint-tsgolint": "7.1.2000",
     "pkg-pr-new": "0.0.95",
-    "playwright": "1.66.0",
+    "playwright": "1.66.1",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "rimraf": "6.1.5",

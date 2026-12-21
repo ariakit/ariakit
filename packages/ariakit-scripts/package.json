@@ -11,7 +11,7 @@
   },
   "dependencies": {
     "@jridgewell/trace-mapping": "0.3.31",
-    "@playwright/test": "1.66.0",
+    "@playwright/test": "1.66.1",
     "chokidar": "6.0.1",
     "commander": "15.1.0",
     "rolldown": "1.5.1",
