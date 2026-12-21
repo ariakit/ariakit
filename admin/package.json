@@ -11,7 +11,7 @@
     "dev": "pnpm run db-migrate-local && astro dev",
     "build": "astro build",
     "worker-types": "cf workers types",
-    "check": "astro sync && tsc --runExternalCode",
+    "check": "astro sync && tsc --runExternalCode -p tsconfig.astro.json",
     "test": "vitest",
     "check-migrations": "node scripts/check-migrations.ts",
     "db-migrate-local": "node scripts/local-database.ts migrate",
