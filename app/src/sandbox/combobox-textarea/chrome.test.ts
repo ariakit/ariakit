@@ -76,20 +76,31 @@ test(": at the beginning", async () => {
 
 test("typing on the textarea", async () => {
   await userEvent.tab();
+  // The list renders in a deferred update. Enter picks the item that it shows,
+  // so wait for the active item before each choice.
   await userEvent.keyboard("Hi @");
+  await expectActiveDescendant(page.getByRole("option", { name: "diegohaz" }));
   await userEvent.keyboard("{ArrowDown}");
+  await expectActiveDescendant(page.getByRole("option", { name: "tcodes0" }));
   await userEvent.keyboard("{Enter}");
   await expect.element(input).toHaveValue("Hi @tcodes0 ");
   await userEvent.keyboard("@ma");
+  await expectActiveDescendant(
+    page.getByRole("option", { name: "matheus1lva" }),
+  );
   await userEvent.keyboard("{Enter}");
   await expect.element(input).toHaveValue("Hi @tcodes0 @matheus1lva ");
   await userEvent.keyboard("{Backspace}{Enter}{Enter}#lat");
+  await expectActiveDescendant(page.getByRole("option", { name: /Latest/ }));
   await userEvent.keyboard("{ArrowLeft}");
   await expect.element(listbox).not.toBeInTheDocument();
   await userEvent.keyboard("{Backspace}");
   await expect.element(listbox).not.toBeInTheDocument();
   await userEvent.keyboard("{Backspace}");
   await expect.element(listbox).toBeVisible();
+  await expectActiveDescendant(
+    page.getByRole("option", { name: /Critical dependency/ }),
+  );
   await userEvent.keyboard("{Enter}");
   await expect
     .element(input)

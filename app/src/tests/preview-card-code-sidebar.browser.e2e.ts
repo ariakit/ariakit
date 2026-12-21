@@ -1,10 +1,17 @@
 import type { Locator } from "@playwright/test";
-import { expect } from "@playwright/test";
+import { expect as baseExpect } from "@playwright/test";
 import { test } from "#app/test-utils/fixtures.ts";
 import { flushFrames, gotoAndSettle } from "#app/test-utils/preview.ts";
 
 // The sidebar lays out beside the content of main from 80rem.
 test.use({ viewport: { width: 1512, height: 900 } });
+
+// These tests load whole galleries, and the cards hydrate and render their code
+// on the main thread. On a busy runner, most of all in Safari, that work can
+// take over the default 30 seconds of a test, and one update can take over the
+// default 5 seconds of an assertion.
+test.describe.configure({ timeout: 90_000 });
+const expect = baseExpect.configure({ timeout: 20_000 });
 
 // A card hydrates as it comes near the viewport, and a click before then does
 // nothing. Astro removes the ssr attribute of the island once it hydrates.
@@ -28,8 +35,6 @@ async function getDistance(locator: Locator, top: number) {
 test("the code sidebar shows the code of each example beside it", async ({
   page,
 }) => {
-  // The jump to the end of the gallery below can take seconds on a busy runner.
-  test.slow();
   await gotoAndSettle(page, "/react/recipes/navigation/");
   const card = page.getByRole("region", { name: "Progress Tracking" });
   await waitForCardHydration(card);
@@ -88,11 +93,8 @@ test("the code sidebar shows the code of each example beside it", async ({
   const lastCard = page.getByRole("region", { name: "Compact Rows" });
   await lastCard.scrollIntoViewIfNeeded();
   // The jump hydrates the cards at the end of the gallery, and the rows near
-  // them render their code, one on each frame. A busy runner can take over the
-  // default 5 seconds for that work.
-  await expect(lastCard.getByRole("tab", { name: "index.tsx" })).toBeVisible({
-    timeout: 20_000,
-  });
+  // them render their code, one on each frame.
+  await expect(lastCard.getByRole("tab", { name: "index.tsx" })).toBeVisible();
 
   // Escape closes the sidebar, and the card is back at its place on the screen.
   await card.scrollIntoViewIfNeeded();
@@ -110,9 +112,6 @@ test("the code sidebar shows the code of each example beside it", async ({
 test("a card keeps its height and sticks beside its expanded code", async ({
   page,
 }) => {
-  // Loading the gallery and expanding the code can take over 30 seconds on a
-  // busy Safari runner.
-  test.slow();
   await gotoAndSettle(page, "/react/recipes/code-block/");
   const card = page.getByRole("region", { name: "File Tabs", exact: true });
   await waitForCardHydration(card);
@@ -160,8 +159,6 @@ test("a card keeps its height and sticks beside its expanded code", async ({
 test("code that renders before the sidebar opens fits a taller card", async ({
   page,
 }) => {
-  // The code that renders on the hover below can take seconds on a busy runner.
-  test.slow();
   await gotoAndSettle(page, "/react/recipes/navigation/");
   const card = page.getByRole("region", { name: "Top Bar" });
   await waitForCardHydration(card);
@@ -170,11 +167,8 @@ test("code that renders before the sidebar opens fits a taller card", async ({
   await getCode.hover();
   // The cell skips its code, which leaves the accessibility tree, so the text
   // of the cell shows that the file arrived. The row and the rows near it
-  // render their code, one on each frame, which a busy runner can take over the
-  // default 5 seconds to do.
-  await expect(card.locator("[data-code-cell]")).toContainText("import", {
-    timeout: 20_000,
-  });
+  // render their code, one on each frame.
+  await expect(card.locator("[data-code-cell]")).toContainText("import");
   await getCode.click();
   await expect(getCode).toHaveAttribute("aria-pressed", "true");
   // The lines fit once the motion ends. More than 16 show, and they end less
@@ -218,9 +212,6 @@ test("the site navigation closes the code sidebar", async ({ page }) => {
 });
 
 test("the code sidebar starts closed on the next page", async ({ page }) => {
-  // The test loads two pages and opens the sidebar on each, which can take over
-  // 30 seconds on a busy runner.
-  test.slow();
   await gotoAndSettle(page, "/react/recipes/navigation/");
   const card = page.getByRole("region", { name: "Progress Tracking" });
   await waitForCardHydration(card);
@@ -229,18 +220,14 @@ test("the code sidebar starts closed on the next page", async ({ page }) => {
     page.getByRole("navigation", { name: "Site" }),
   ).not.toBeVisible();
   // The rows get their code after the motion, one on each frame. A navigation
-  // during that work waits for it, which can take over 5 seconds on a busy
-  // runner, so the link waits for the code of this row and the next one.
-  await expect(card.getByRole("tab", { name: "index.tsx" })).toBeVisible({
-    timeout: 20_000,
-  });
+  // during that work waits for it, so the link waits for the code of this row
+  // and the next one.
+  await expect(card.getByRole("tab", { name: "index.tsx" })).toBeVisible();
   await expect(
     page
       .getByRole("region", { name: "Shortcut Hints" })
       .getByRole("tab", { name: "index.tsx" }),
-  ).toBeVisible({
-    timeout: 20_000,
-  });
+  ).toBeVisible();
   // The client router loads the next page, where the code is closed and the
   // site navigation shows. The code opens there too. The link of the header
   // needs no scroll down the gallery, which would hydrate the cards at its end
@@ -250,9 +237,8 @@ test("the code sidebar starts closed on the next page", async ({ page }) => {
     .getByRole("link", { name: "Components" })
     .click();
   // The client router changes the URL once it has taken a picture of this page,
-  // with the code of its rows, and swapped it, which a busy runner can take
-  // over the default 5 seconds to do.
-  await expect(page).toHaveURL(/\/react\/components\//, { timeout: 15_000 });
+  // with the code of its rows, and swapped it.
+  await expect(page).toHaveURL(/\/react\/components\//);
   await expect(page.getByRole("navigation", { name: "Site" })).toBeVisible();
   const nextCard = page
     .getByRole("region")
@@ -427,6 +413,9 @@ test("the code sidebar keeps the row in view in place when the code with the foc
   const card = page.getByRole("region", { name: "Progress Tracking" });
   await waitForCardHydration(card);
   await card.getByRole("button", { name: "Get code" }).click();
+  // The sidebar opens in a view transition, which scrolls the page to keep this
+  // card in place. A jump before that would be undone.
+  await expect(card.getByRole("tab", { name: "index.tsx" })).toBeVisible();
   // The focus stays in the code of the last row while the page scrolls to a row
   // far from it and from the row that opened the sidebar.
   const lastCard = page.getByRole("region", { name: "Compact Rows" });
@@ -483,9 +472,8 @@ test("the code sidebar fits in main beside the theme panel", async ({
 
   await card.getByRole("button", { name: "Get code" }).click();
   const copy = card.getByRole("button", { name: "Copy index.tsx" });
-  // The row gets its code after the motion, whose frames take a few hundred
-  // milliseconds each in Firefox and Safari, and more on a busy runner.
-  await expect(copy).toBeVisible({ timeout: 20_000 });
+  // The row gets its code after the motion.
+  await expect(copy).toBeVisible();
   const mainBox = await page.locator("main").boundingBox();
   const copyBox = await copy.boundingBox();
   expect(mainBox).not.toBeNull();
@@ -499,11 +487,6 @@ test("the code sidebar fits in main beside the theme panel", async ({
 test("the code sidebar covers the page beside the open theme panel", async ({
   page,
 }) => {
-  // The motion and each toggle of the theme panel lay out the page with the
-  // code of its rows, which can take seconds in Firefox and Safari on a busy
-  // runner.
-  test.slow();
-  const layout = { timeout: 20_000 };
   await gotoAndSettle(page, "/react/recipes/navigation/");
   const theme = page.getByRole("button", { name: "Theme", exact: true });
   await theme.click();
@@ -513,9 +496,7 @@ test("the code sidebar covers the page beside the open theme panel", async ({
 
   await card.getByRole("button", { name: "Get code" }).click();
   // The row gets its code after the motion.
-  await expect(card.getByRole("tab", { name: "index.tsx" })).toBeVisible(
-    layout,
-  );
+  await expect(card.getByRole("tab", { name: "index.tsx" })).toBeVisible();
   // The end of the intro text, less the start of the text of the code sidebar.
   const intro = page.getByText(/^Sidebars, top bars, tab bars/);
   const sidebarText = page.getByText(
@@ -531,18 +512,18 @@ test("the code sidebar covers the page beside the open theme panel", async ({
   // the 80rem where the code shows beside the content, so the code covers the
   // page: the intro runs under it, and the row has its own close button.
   const close = card.getByRole("button", { name: "Close code" });
-  await expect(close).toBeVisible(layout);
-  await expect.poll(getIntroOverlap, layout).toBeGreaterThan(0);
+  await expect(close).toBeVisible();
+  await expect.poll(getIntroOverlap).toBeGreaterThan(0);
   // Without the panel, the page has room for the code beside the content.
   await theme.click();
   await expect(theme).toHaveAttribute("aria-expanded", "false");
-  await expect(close).toBeHidden(layout);
-  await expect.poll(getIntroOverlap, layout).toBeLessThanOrEqual(0);
+  await expect(close).toBeHidden();
+  await expect.poll(getIntroOverlap).toBeLessThanOrEqual(0);
   // The panel takes the room again while the code is open.
   await theme.click();
   await expect(theme).toHaveAttribute("aria-expanded", "true");
-  await expect(close).toBeVisible(layout);
-  await expect.poll(getIntroOverlap, layout).toBeGreaterThan(0);
+  await expect(close).toBeVisible();
+  await expect.poll(getIntroOverlap).toBeGreaterThan(0);
 });
 
 // The theme panel can open during the motion that opens the sidebar.

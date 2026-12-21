@@ -1,11 +1,21 @@
-import { expect, test } from "vitest";
+import { expect, onTestFinished, test, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
+
+// Ariakit hides a closed dialog with a timer that lasts as long as its exit
+// transition. Hold the timer, so the dialog can't leave before a slow click.
+function holdExit() {
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  onTestFinished(() => {
+    vi.useRealTimers();
+  });
+}
 
 test("lets clicks reach the page while the backdrop fades out", async () => {
   const closeButton = page.getByRole("button", { name: "Close" });
 
   await page.getByRole("button", { name: "TransitionBackdrop" }).click();
   await expect.element(closeButton).toHaveFocus();
+  holdExit();
   // The fixed backdrop paints over the dialog, which has no position in this
   // fixture, so a click on the Close button would hit the backdrop.
   closeButton.element().focus();
@@ -20,9 +30,9 @@ test("lets clicks reach the page while the backdrop fades out", async () => {
   // backdrop finish its exit animation first. The force option clicks at once,
   // so the browser decides which element gets the click.
   await page.getByRole("button", { name: "Transition" }).click({ force: true });
-  // The backdrop leaves with the dialog, so a dialog that's still painted shows
+  // The backdrop leaves with the dialog, so a dialog that isn't hidden shows
   // that the backdrop covered the page when the click happened.
-  await expect.element(closingDialog).toBeVisible();
+  await expect.element(closingDialog).not.toHaveAttribute("hidden");
   await expect
     .element(page.getByRole("dialog", { name: "Transition" }))
     .toHaveAttribute("data-open");
@@ -65,6 +75,7 @@ test("lets clicks reach the page after the fading backdrop gets another element"
 
   await page.getByRole("button", { name: "TransitionBackdropSwap" }).click();
   await expect.element(closeButton).toHaveFocus();
+  holdExit();
   // As above, the backdrop paints over the Close button.
   closeButton.element().focus();
   await userEvent.keyboard("{Enter}");
@@ -76,10 +87,11 @@ test("lets clicks reach the page after the fading backdrop gets another element"
   // The fixture replaces the backdrop with a section element 50ms after the
   // dialog starts to close. The section is hidden until then, since the fixture
   // also renders it while the dialog is closed.
+  await vi.advanceTimersByTimeAsync(50);
   await expect.element(page.getByCss("section[data-backdrop]")).toBeVisible();
   // As above, click at once, so the browser decides which element gets it.
   await page.getByRole("button", { name: "Transition" }).click({ force: true });
-  await expect.element(closingDialog).toBeVisible();
+  await expect.element(closingDialog).not.toHaveAttribute("hidden");
   await expect
     .element(page.getByRole("dialog", { name: "Transition" }))
     .toHaveAttribute("data-open");

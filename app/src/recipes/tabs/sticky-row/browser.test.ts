@@ -246,14 +246,22 @@ test("keeps the same space on each side of the sidebar links", async () => {
   const surface = getPanelSurface(page.getByRole("tabpanel", { name: "Trip" }));
   // The tabs follow the sidebar, so the positions settle with its fold.
   await expect.poll(() => getFirstTabInset(tab, surface)).toBeLessThan(0.5);
-  const linkBox = getBox(link);
-  const surfaceBox = getBox(surface);
-  const spaceAfter = surfaceBox.x - (linkBox.x + linkBox.width);
-  expect(spaceAfter).toBeCloseTo(linkBox.x, 0);
+  // The links zoom in as the sidebar shows, which can end after the fold.
+  await expect
+    .poll(() => {
+      const linkBox = getBox(link);
+      const spaceAfter = getBox(surface).x - (linkBox.x + linkBox.width);
+      return Math.abs(spaceAfter - linkBox.x);
+    })
+    .toBeLessThan(0.5);
   // The icon of the link is below the icon of the toggle button.
-  const toggleIcon = getBox(toggle.getByCss("svg"));
-  const linkIcon = getBox(link.getByCss("svg"));
-  expect(linkIcon.x).toBeCloseTo(toggleIcon.x, 0);
+  await expect
+    .poll(() => {
+      const toggleIcon = getBox(toggle.getByCss("svg"));
+      const linkIcon = getBox(link.getByCss("svg"));
+      return Math.abs(linkIcon.x - toggleIcon.x);
+    })
+    .toBeLessThan(0.5);
 });
 
 test("lines up the logo with the toggle button and the tabs", () => {

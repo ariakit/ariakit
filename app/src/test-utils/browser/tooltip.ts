@@ -1,5 +1,5 @@
 import type { Locator } from "vitest/browser";
-import { flushFrames } from "../browser.ts";
+import { flushFrames, scrollBeforeHover } from "../browser.ts";
 
 // Helpers for tests of Ariakit UI tooltips in recipes, sandboxes, and app
 // pages.
@@ -72,9 +72,7 @@ export function watchOpening(anchor: Locator, text: string) {
  * timeout, so a test can assert that none shows.
  */
 export async function hoverPastShowTimeout(anchor: Locator) {
-  // Ariakit resets hover intent on scroll, so the anchor must be in view before
-  // the pointer moves over it.
-  anchor.element().scrollIntoView({ block: "nearest", inline: "nearest" });
+  await scrollBeforeHover(anchor.element());
   await anchor.hover();
   // No state tracks a tooltip that doesn't show. Cross Ariakit's show timeout,
   // then the frames that would render the tooltip.
