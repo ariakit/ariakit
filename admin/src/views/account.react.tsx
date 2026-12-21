@@ -38,6 +38,7 @@ const statusBadges = {
   refunded: { layer: undefined, label: "Refunded" },
   dispute_lost: { layer: "danger", label: "Dispute lost" },
   revoked: { layer: undefined, label: "Revoked" },
+  upgraded: { layer: undefined, label: "Upgraded to a team" },
 } as const satisfies Record<
   Purchase["status"],
   { layer: "success" | "danger" | undefined; label: string }
@@ -49,6 +50,11 @@ export const stripeAccountLabels: Record<
 > = {
   legacy: "Legacy Stripe account",
   "fz-llc": "Ariakit FZ-LLC Stripe account",
+};
+
+export const licenseLabels: Record<Purchase["license"], string> = {
+  personal: "Personal license",
+  team: "Team license",
 };
 
 /** The status of a purchase, as a badge. */
@@ -139,7 +145,8 @@ function PurchaseItem({ purchase, accountPath }: PurchaseItemProps) {
             </>
           )}
           <p className="ak-ink-60 text-xs">
-            {formatDate(purchase.createdAt)} · <Id>{purchase.id}</Id>
+            {formatDate(purchase.createdAt)} · {licenseLabels[purchase.license]}{" "}
+            · <Id>{purchase.id}</Id>
           </p>
         </div>
         <PurchaseStatus status={purchase.status} />
@@ -151,6 +158,12 @@ function PurchaseItem({ purchase, accountPath }: PurchaseItemProps) {
             action={`${actionPath}/unlink`}
             className="grid w-80 max-w-full gap-3"
           >
+            {purchase.license === "team" && (
+              <p className="ak-ink-70 text-sm">
+                This changes only who paid. The team keeps its owner and its
+                seats.
+              </p>
+            )}
             <ReasonField placeholder="The buyer asked to move it to another address." />
             <Button type="submit" $kind="bevel" className="justify-self-start">
               Unlink purchase
@@ -265,7 +278,7 @@ export function AccountPage({
         <div className="grid gap-6">
           <Card
             title="Purchases"
-            description="Each active purchase gives Plus. A refund or a lost dispute in Stripe ends it."
+            description="An active personal purchase gives Plus to this account, and an active team purchase gives Plus to each person with a seat in its team. A refund or a lost dispute in Stripe ends it."
           >
             {account.purchases.length ? (
               <ul className="grid divide-y divide-(--ak-edge)">

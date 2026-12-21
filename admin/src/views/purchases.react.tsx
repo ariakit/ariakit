@@ -24,7 +24,11 @@ import {
 } from "@ariakit/ui/components/table.ariakit.react";
 import { button, buttonGroup } from "@ariakit/ui/styles/button";
 import type { Purchase } from "../data.ts";
-import { PurchaseStatus, stripeAccountLabels } from "./account.react.tsx";
+import {
+  licenseLabels,
+  PurchaseStatus,
+  stripeAccountLabels,
+} from "./account.react.tsx";
 import { formatDay } from "./format.ts";
 import type { PageLocals } from "./shell.react.tsx";
 import { AdminShell } from "./shell.react.tsx";
@@ -136,6 +140,7 @@ export function PurchasesPage({
                         {/* The same payment ID can exist in both accounts. */}
                         {purchase.stripeAccount &&
                           `${stripeAccountLabels[purchase.stripeAccount]} · `}
+                        {`${licenseLabels[purchase.license]} · `}
                         <Id>{purchase.id}</Id>
                       </span>
                     </span>

@@ -12,7 +12,7 @@ import { eq } from "drizzle-orm";
 import { expect, test } from "vitest";
 import { user } from "./auth-schema.ts";
 import { createDatabase } from "./database.test-helper.ts";
-import { purchase } from "./db-schema.ts";
+import { purchase, seat, team } from "./db-schema.ts";
 import { hasPlus } from "./plus.ts";
 
 function refusal(message: string) {
@@ -94,4 +94,119 @@ test("a purchase stays after the person deletes the account", async () => {
 
   const rows = await database.select().from(purchase);
   expect(rows).toMatchObject([{ id: "first", userId: null }]);
+});
+
+// Ada buys a team license, and the team gives seats to her and to Bob.
+async function addTeam(database: ReturnType<typeof createDatabase>) {
+  await database.insert(user).values([
+    { id: "ada", name: "", email: "ada@example.com" },
+    { id: "bob", name: "", email: "bob@example.com" },
+    { id: "cid", name: "", email: "cid@example.com" },
+  ]);
+  await database.insert(purchase).values({
+    id: "order",
+    userId: "ada",
+    stripeAccount: "fz-llc",
+    stripePaymentId: "pi_1",
+    license: "team",
+  });
+  await database.insert(team).values({
+    id: "team",
+    name: "Ada's Team",
+    ownerId: "ada",
+    purchaseId: "order",
+  });
+  await database.insert(seat).values([
+    { teamId: "team", userId: "ada" },
+    { teamId: "team", userId: "bob" },
+  ]);
+}
+
+test("a team gives Plus to each person with a seat while its purchase is active", async () => {
+  using client = new DatabaseSync(":memory:");
+  const database = createDatabase(client);
+  await addTeam(database);
+  const people = ["ada", "bob", "cid"];
+  const withPlus = async () => {
+    const values = await Promise.all(people.map((id) => hasPlus(database, id)));
+    return people.filter((_, index) => values[index]);
+  };
+  expect(await withPlus()).toEqual(["ada", "bob"]);
+
+  // The owner manages the team without a seat.
+  await database.delete(seat).where(eq(seat.userId, "ada"));
+  expect(await withPlus()).toEqual(["bob"]);
+
+  // A full refund of the team ends Plus for each seat.
+  await database
+    .update(purchase)
+    .set({ status: "refunded" })
+    .where(eq(purchase.id, "order"));
+  expect(await withPlus()).toEqual([]);
+});
+
+test("a purchase gives Plus by itself only while it is personal and active", async () => {
+  using client = new DatabaseSync(":memory:");
+  const database = createDatabase(client);
+  await database
+    .insert(user)
+    .values({ id: "ada", name: "", email: "ada@example.com" });
+  await database.insert(purchase).values([
+    // A team license with no team yet.
+    { userId: "ada", grantReason: "A gift", license: "team" },
+    // A personal license that became a team.
+    { userId: "ada", grantReason: "A gift", status: "upgraded" },
+  ]);
+  expect(await hasPlus(database, "ada")).toBe(false);
+  expect(await hasPlus(database, "nobody")).toBe(false);
+});
+
+test("a purchase makes one team, and a person has one seat in a team", async () => {
+  using client = new DatabaseSync(":memory:");
+  const database = createDatabase(client);
+  await addTeam(database);
+
+  // The same payment event can come twice.
+  const sameTeam = { name: "Ada's Team", ownerId: "ada", purchaseId: "order" };
+  await expect(database.insert(team).values(sameTeam)).rejects.toMatchObject(
+    refusal("UNIQUE constraint failed: team.purchase_id"),
+  );
+  await expect(
+    database.insert(seat).values({ teamId: "team", userId: "bob" }),
+  ).rejects.toMatchObject(
+    refusal("UNIQUE constraint failed: seat.team_id, seat.user_id"),
+  );
+  // A personal purchase counts toward one team only.
+  await database.insert(purchase).values([
+    { id: "personal", userId: "ada", grantReason: "A gift" },
+    { id: "second", userId: "ada", grantReason: "A gift", license: "team" },
+  ]);
+  await database
+    .update(team)
+    .set({ creditPurchaseId: "personal" })
+    .where(eq(team.id, "team"));
+  await expect(
+    database.insert(team).values({
+      ...sameTeam,
+      purchaseId: "second",
+      creditPurchaseId: "personal",
+    }),
+  ).rejects.toMatchObject(
+    refusal("UNIQUE constraint failed: team.credit_purchase_id"),
+  );
+});
+
+test("a deleted account frees its seat and leaves its teams without an owner", async () => {
+  using client = new DatabaseSync(":memory:");
+  const database = createDatabase(client);
+  await addTeam(database);
+
+  await database.delete(user).where(eq(user.id, "bob"));
+  const seats = await database.select({ userId: seat.userId }).from(seat);
+  expect(seats).toEqual([{ userId: "ada" }]);
+
+  // The deletion check in auth.ts stops this for the owner of an active team.
+  await database.delete(user).where(eq(user.id, "ada"));
+  const teams = await database.select({ ownerId: team.ownerId }).from(team);
+  expect(teams).toEqual([{ ownerId: null }]);
 });

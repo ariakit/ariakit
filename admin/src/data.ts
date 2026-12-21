@@ -19,6 +19,7 @@ import {
   or,
   sql,
 } from "drizzle-orm";
+import { plusUserIds, userHasPlus } from "../../app/src/lib/plus.ts";
 import type { Database } from "./database.ts";
 import { account, auditLog, purchase, session, user } from "./schema.ts";
 
@@ -29,14 +30,6 @@ export type AuditAction = AuditEntry["action"];
 const PAGE_SIZE = 50;
 export const MAX_REASON_LENGTH = 500;
 
-// The same rule as `hasPlus` in app/src/lib/plus.ts. The names have their
-// tables, because Drizzle leaves the table out of a query on one table, and
-// inside this subquery `id` would be the id of the purchase.
-const hasPlus = sql<boolean>`exists (
-  select 1 from "purchase"
-  where "purchase"."user_id" = "user"."id" and "purchase"."status" = 'active'
-)`.mapWith(Boolean);
-
 const userColumns = {
   id: user.id,
   email: user.email,
@@ -44,7 +37,7 @@ const userColumns = {
   createdAt: user.createdAt,
 };
 
-const accountColumns = { ...userColumns, hasPlus };
+const accountColumns = { ...userColumns, hasPlus: userHasPlus };
 
 export type AccountSummary = Awaited<ReturnType<typeof findAccounts>>[number];
 
@@ -57,10 +50,10 @@ function escapeLike(text: string) {
 export async function getOverview(database: Database) {
   const [accounts, withPlus, purchases, unlinked] = await Promise.all([
     database.$count(user),
+    // From the purchases and seats, which are far fewer than the accounts.
     database
-      .select({ value: countDistinct(purchase.userId) })
-      .from(purchase)
-      .where(eq(purchase.status, "active"))
+      .select({ value: countDistinct(sql`"plus"."user_id"`) })
+      .from(sql`${plusUserIds} as "plus"`)
       .get(),
     database.$count(purchase),
     database.$count(purchase, isNull(purchase.userId)),
@@ -91,13 +84,22 @@ export function findAccounts(database: Database, query = "") {
 
 /** An account with its sign-in methods, purchases, and history. */
 export async function getAccount(database: Database, id: string) {
-  const found = await database
-    .select({ ...userColumns, updatedAt: user.updatedAt })
-    .from(user)
-    .where(eq(user.id, id))
-    .get();
+  // One batch, which D1 runs as one transaction, so the Plus badge and the
+  // purchases describe the same moment.
+  const [[found], purchases] = await database.batch([
+    database
+      .select({ ...accountColumns, updatedAt: user.updatedAt })
+      .from(user)
+      .where(eq(user.id, id))
+      .limit(1),
+    database
+      .select()
+      .from(purchase)
+      .where(eq(purchase.userId, id))
+      .orderBy(desc(purchase.createdAt)),
+  ]);
   if (!found) return null;
-  const [methods, sessions, purchases, history] = await Promise.all([
+  const [methods, sessions, history] = await Promise.all([
     database
       .select({ providerId: account.providerId })
       .from(account)
@@ -111,11 +113,6 @@ export async function getAccount(database: Database, id: string) {
       .get(),
     database
       .select()
-      .from(purchase)
-      .where(eq(purchase.userId, id))
-      .orderBy(desc(purchase.createdAt)),
-    database
-      .select()
       .from(auditLog)
       .where(eq(auditLog.userId, id))
       .orderBy(desc(auditLog.createdAt))
@@ -123,9 +120,6 @@ export async function getAccount(database: Database, id: string) {
   ]);
   return {
     ...found,
-    // The same rule as `hasPlus` above, on the rows that the page lists, so the
-    // badge agrees with them when a change lands between the reads.
-    hasPlus: purchases.some((row) => row.status === "active"),
     methods: methods.map((method) => method.providerId).toSorted(),
     activeSessions: sessions?.value ?? 0,
     purchases,
