@@ -390,9 +390,9 @@ export type StartCheckoutResult =
 /**
  * Starts a Checkout Session for a license, with its price for the country of
  * the buyer and the best promotion that the buyer can use. A personal license
- * of the buyer first lowers the price of a team, as `getCredit` describes.
- * Stripe adds the tax, and the buyer pays in the form of `ui_mode: "form"` on
- * our page.
+ * of the buyer first lowers the price of a team, as `getCredit` describes. When
+ * one of the two makes the team free, the buyer keeps the other. Stripe adds
+ * the tax, and the buyer pays in the form of `ui_mode: "form"` on our page.
  */
 export async function startCheckout({
   database,
@@ -414,9 +414,9 @@ export async function startCheckout({
   if (!found) return { ok: false, error: "unavailable" };
   const personal = license === "personal";
   let customerId: string;
-  let credit: Credit | null;
+  let personalCredit: Credit | null;
   try {
-    [customerId, credit] = await Promise.all([
+    [customerId, personalCredit] = await Promise.all([
       getOrCreateCustomerId({ database, stripe, user }),
       personal
         ? null
@@ -428,7 +428,11 @@ export async function startCheckout({
     return { ok: false, error: "stripe" };
   }
 
-  let applied = promotion;
+  // One that makes the team free leaves nothing for the other to take off, so
+  // the other must not end or count as used.
+  let credit = promotion?.percentOff === 100 ? null : personalCredit;
+  let applied = credit?.amount === found.amount ? null : promotion;
+
   const create = () => {
     const metadata: CheckoutMetadata = {
       user_id: user.id,
@@ -492,6 +496,7 @@ export async function startCheckout({
       // Staff can then end the promotion in the dashboard too.
       console.warn("Stripe refused a promotion", applied.id, error);
       applied = null;
+      credit = personalCredit;
       session = await create();
     }
   } catch (error) {

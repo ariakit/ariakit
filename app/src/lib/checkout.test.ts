@@ -60,7 +60,9 @@ async function addPrices(database: Database) {
 // Stripe answers a new session with its amounts before tax, which it does not
 // know until the buyer enters an address.
 function answerSession(request: StripeRequest) {
-  const discounted = !!request.body["discounts[0][promotion_code]"];
+  const code = request.body["discounts[0][promotion_code]"];
+  // The other promotions of these tests take 20% off.
+  const percentOff = code === "promo_free" ? 100 : code ? 20 : 0;
   const team = request.body["line_items[0][price]"] === "price_team";
   const amount = request.body["line_items[0][price_data][unit_amount]"];
   const subtotal = amount ? Number(amount) : team ? 78900 : 26700;
@@ -70,8 +72,7 @@ function answerSession(request: StripeRequest) {
     client_secret: "cs_1_secret",
     currency: "usd",
     amount_subtotal: subtotal,
-    // The promotions of these tests take 20% off.
-    total_details: { amount_discount: discounted ? subtotal * 0.2 : 0 },
+    total_details: { amount_discount: (subtotal * percentOff) / 100 },
   };
 }
 
@@ -359,6 +360,8 @@ async function addPersonalPurchase(
 interface CreditAccountParams {
   /** What Stripe gave back of `pi_personal`, with tax. */
   refunded?: number;
+  /** A promotion code that ended in Stripe. */
+  refusedPromotion?: string;
   /** Runs while Stripe creates a session. */
   onSession?: () => Promise<void>;
 }
@@ -366,7 +369,11 @@ interface CreditAccountParams {
 /** A Stripe account that also has the personal payments of Ada. */
 function createCreditAccount(
   sessions: FakeSession[] = [],
-  { refunded = 0, onSession = async () => {} }: CreditAccountParams = {},
+  {
+    refunded = 0,
+    refusedPromotion = "",
+    onSession = async () => {},
+  }: CreditAccountParams = {},
 ) {
   return createCheckoutAccount(sessions, async (request) => {
     const { method, path } = request;
@@ -385,6 +392,10 @@ function createCreditAccount(
     }
     if (method === "POST" && path === "/v1/checkout/sessions") {
       await onSession();
+      const code = request.body["discounts[0][promotion_code]"];
+      if (code && code === refusedPromotion) {
+        return stripeError({ code: "promotion_code_inactive" });
+      }
     }
     return undefined;
   });
@@ -472,6 +483,81 @@ test("the personal license with the most left counts toward a team", async () =>
   await expectCredit(10769, "linked", 20000);
   // Nothing is left of the first one, whose status waits for Stripe.
   await expectCredit(32307, "linked", 20000);
+});
+
+/** A promotion that anyone can use for a team. */
+async function addTeamPromotion(database: Database, percentOff: number) {
+  await database.insert(promotion).values({
+    id: "sale",
+    percentOff,
+    license: "team",
+    stripePromotionCodeId: percentOff === 100 ? "promo_free" : "promo_sale",
+  });
+}
+
+test("a promotion that makes a team free keeps the personal license", async () => {
+  using client = new DatabaseSync(":memory:");
+  const database = createDatabase(client);
+  await addPrices(database);
+  await addPersonalPurchase(database);
+  await addTeamPromotion(database, 100);
+  const { stripe, requests } = createCreditAccount();
+
+  expect(await start(database, stripe, { license: "team" })).toMatchObject({
+    ok: true,
+    offer: {
+      amount: 78900,
+      credit: 0,
+      total: 0,
+      promotion: { percentOff: 100 },
+    },
+  });
+  const body = getCreatedSession(requests);
+  expect(body).toMatchObject({
+    "line_items[0][price]": "price_team",
+    "discounts[0][promotion_code]": "promo_free",
+    "metadata[promotion_id]": "sale",
+  });
+  expect(body).not.toHaveProperty("metadata[credit_purchase_id]");
+});
+
+test("a personal license counts when Stripe refuses a promotion that makes a team free", async () => {
+  using client = new DatabaseSync(":memory:");
+  const database = createDatabase(client);
+  await addPrices(database);
+  await addPersonalPurchase(database);
+  await addTeamPromotion(database, 100);
+  const sessions: FakeSession[] = [];
+  const { stripe } = createCreditAccount(sessions, {
+    refusedPromotion: "promo_free",
+  });
+  const log = vi.spyOn(console, "warn").mockImplementation(() => {});
+
+  expect(await start(database, stripe, { license: "team" })).toMatchObject({
+    ok: true,
+    offer: { credit: 26700, total: 52200, promotion: null },
+  });
+  expect(sessions).toMatchObject([{ credit: "personal", status: "open" }]);
+  log.mockRestore();
+});
+
+test("a personal license that makes a team free keeps the promotion", async () => {
+  using client = new DatabaseSync(":memory:");
+  const database = createDatabase(client);
+  await addPrices(database);
+  await addPersonalPurchase(database, { amount: 90000 });
+  await addTeamPromotion(database, 20);
+  const { stripe, requests } = createCreditAccount();
+
+  expect(await start(database, stripe, { license: "team" })).toMatchObject({
+    ok: true,
+    offer: { credit: 78900, total: 0, promotion: null },
+  });
+  const body = getCreatedSession(requests);
+  expect(body).toMatchObject({ "metadata[credit_purchase_id]": "personal" });
+  // The payment counts a use of the promotion in the metadata.
+  expect(body).not.toHaveProperty("metadata[promotion_id]");
+  expect(body).not.toHaveProperty("discounts[0][promotion_code]");
 });
 
 test("a personal license that cost more than the team makes it free", async () => {
