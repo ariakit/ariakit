@@ -21,13 +21,13 @@ import { hashPassword, verifyPassword } from "better-auth/crypto";
 import { captcha } from "better-auth/plugins/captcha";
 import { emailOTP } from "better-auth/plugins/email-otp";
 import { haveIBeenPwned } from "better-auth/plugins/haveibeenpwned";
-import { DrizzleQueryError, eq } from "drizzle-orm";
+import { and, DrizzleQueryError, eq } from "drizzle-orm";
 import type { BaseSQLiteDatabase } from "drizzle-orm/sqlite-core";
 import type { EmailContent } from "#app/components/auth-emails.react.tsx";
 import { createCodeEmail } from "#app/components/auth-emails.react.tsx";
 import * as authSchema from "./auth-schema.ts";
 import { botCheckedPaths } from "./bot-check.ts";
-import { team } from "./db-schema.ts";
+import { purchase, team } from "./db-schema.ts";
 
 const MINUTE = 60;
 const DAY = 24 * 60 * MINUTE;
@@ -265,19 +265,23 @@ export function createAuth({
     user: {
       deleteUser: {
         enabled: true,
-        // The database refuses to delete the owner of a team, so the team keeps
-        // a manager. That refusal comes after the library deleted the ways to
-        // sign in, so this one comes first.
+        // Only this check keeps the manager of an active team. The database
+        // sets the owner to null instead of refusing, because Better Auth
+        // deletes the ways to sign in before the user. An ended team gives Plus
+        // to nobody, so it does not stop the deletion.
         async beforeDelete(user) {
           const owned = await database
             .select({ id: team.id })
             .from(team)
-            .where(eq(team.ownerId, user.id))
+            .innerJoin(purchase, eq(purchase.id, team.purchaseId))
+            .where(
+              and(eq(team.ownerId, user.id), eq(purchase.status, "active")),
+            )
             .limit(1)
             .get();
           if (!owned) return;
           throw new APIError("BAD_REQUEST", {
-            message: "Pass each team to another person first",
+            message: "Pass each active team to another person first",
             code: "TEAM_OWNER",
           });
         },

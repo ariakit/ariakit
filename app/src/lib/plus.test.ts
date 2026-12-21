@@ -196,7 +196,7 @@ test("a purchase makes one team, and a person has one seat in a team", async () 
   );
 });
 
-test("a deleted account frees its seat, and an owner cannot be deleted", async () => {
+test("a deleted account frees its seat and leaves its teams without an owner", async () => {
   using client = new DatabaseSync(":memory:");
   const database = createDatabase(client);
   await addTeam(database);
@@ -205,7 +205,8 @@ test("a deleted account frees its seat, and an owner cannot be deleted", async (
   const seats = await database.select({ userId: seat.userId }).from(seat);
   expect(seats).toEqual([{ userId: "ada" }]);
 
-  await expect(
-    database.delete(user).where(eq(user.id, "ada")),
-  ).rejects.toMatchObject(refusal("FOREIGN KEY constraint failed"));
+  // The deletion check in auth.ts stops this for the owner of an active team.
+  await database.delete(user).where(eq(user.id, "ada"));
+  const teams = await database.select({ ownerId: team.ownerId }).from(team);
+  expect(teams).toEqual([{ ownerId: null }]);
 });

@@ -73,7 +73,7 @@ const errorTexts = new Map([
   ["SESSION_EXPIRED", "Sign out and sign in again, then delete your account."],
   [
     "TEAM_OWNER",
-    "You own a team. Pass each team to another person, then delete your account.",
+    "You own an active team. Pass each active team to another person, then delete your account.",
   ],
   ["PASSWORD_TOO_SHORT", "Use at least 8 characters."],
   ["PASSWORD_TOO_LONG", "Use no more than 128 characters."],

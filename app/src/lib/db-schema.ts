@@ -137,12 +137,13 @@ export const team = sqliteTable(
   {
     id: id(),
     name: text("name").notNull(),
-    // The person who manages the team, with or without a seat. The database
-    // refuses to delete the account of an owner, so the owner passes the team
-    // to another person first, or staff does it.
-    ownerId: text("owner_id")
-      .notNull()
-      .references(() => user.id, { onDelete: "restrict" }),
+    // The person who manages the team, with or without a seat. The deletion
+    // check in auth.ts makes the owner of an active team pass it to another
+    // person first, or staff does it. Any other deletion sets the owner to
+    // null.
+    ownerId: text("owner_id").references(() => user.id, {
+      onDelete: "set null",
+    }),
     purchaseId: text("purchase_id")
       .notNull()
       .references(() => purchase.id),

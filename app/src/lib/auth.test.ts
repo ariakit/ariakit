@@ -520,13 +520,12 @@ test("delete an account without a password soon after the sign-in", async () => 
   expect(await client.getUser(session)).toBeUndefined();
 });
 
-test("an owner passes each team to another person before deleting the account", async () => {
+test("only the owner of an active team must pass it on before deleting the account", async () => {
   const client = createClient();
   const session = await client.signInWithGitHub();
   const cookie = client.getCookie(session);
   const deleteUser = () => client.request("/delete-user", {}, { cookie });
   client.execute(`
-    INSERT INTO user (id, name, email) VALUES ('grace', '', 'grace@example.com');
     INSERT INTO purchase (id, user_id, grant_reason, license)
       SELECT 'order', id, 'A gift', 'team' FROM user WHERE email = '${email}';
     INSERT INTO team (id, name, owner_id, purchase_id)
@@ -541,9 +540,13 @@ test("an owner passes each team to another person before deleting the account", 
     email,
   });
 
-  client.execute("UPDATE team SET owner_id = 'grace'");
+  // An ended team gives Plus to nobody, so it loses its owner instead.
+  client.execute("UPDATE purchase SET status = 'refunded'");
   expect((await deleteUser()).status).toBe(200);
   expect(await client.getUser(session)).toBeUndefined();
+  expect(client.query("SELECT owner_id FROM team")).toEqual([
+    { owner_id: null },
+  ]);
 });
 
 test("log each failure without personal data", async () => {

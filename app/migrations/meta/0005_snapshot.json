@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "9974857b-0db6-4dd0-97ae-d65472ec46db",
+  "id": "ef6f7340-a910-4f21-aa78-f5c0df7868ed",
   "prevId": "c570928a-5314-4bca-8916-0f7b01f93bf8",
   "tables": {
     "account": {
@@ -1035,7 +1035,7 @@
           "name": "owner_id",
           "type": "text",
           "primaryKey": false,
-          "notNull": true,
+          "notNull": false,
           "autoincrement": false
         },
         "purchase_id": {
@@ -1095,7 +1095,7 @@
           "columnsTo": [
             "id"
           ],
-          "onDelete": "restrict",
+          "onDelete": "set null",
           "onUpdate": "no action"
         },
         "team_purchase_id_purchase_id_fk": {

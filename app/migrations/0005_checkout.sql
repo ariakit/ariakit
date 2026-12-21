@@ -62,11 +62,11 @@ CREATE INDEX `seat_userId_idx` ON `seat` (`user_id`);--> statement-breakpoint
 CREATE TABLE `team` (
 	`id` text PRIMARY KEY NOT NULL,
 	`name` text NOT NULL,
-	`owner_id` text NOT NULL,
+	`owner_id` text,
 	`purchase_id` text NOT NULL,
 	`credit_purchase_id` text,
 	`created_at` integer DEFAULT (cast(unixepoch('subsecond') * 1000 as integer)) NOT NULL,
-	FOREIGN KEY (`owner_id`) REFERENCES `user`(`id`) ON UPDATE no action ON DELETE restrict,
+	FOREIGN KEY (`owner_id`) REFERENCES `user`(`id`) ON UPDATE no action ON DELETE set null,
 	FOREIGN KEY (`purchase_id`) REFERENCES `purchase`(`id`) ON UPDATE no action ON DELETE no action,
 	FOREIGN KEY (`credit_purchase_id`) REFERENCES `purchase`(`id`) ON UPDATE no action ON DELETE no action
 );
