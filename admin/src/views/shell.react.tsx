@@ -91,13 +91,7 @@ export function AdminShell({
         className={`h-1 ${environmentClasses[environment.id]}`}
       />
       <Shell>
-        <ShellSidebar
-          open
-          $show
-          $width="sm"
-          landmark="nav"
-          aria-label="Sections"
-        >
+        <ShellSidebar open $width="sm" landmark="nav" aria-label="Sections">
           <ShellSidebarHeader>
             <a href={`${base}/`} className="px-2 py-1 font-semibold">
               Ariakit <span className="ak-ink-60 font-normal">Admin</span>
@@ -160,7 +154,28 @@ export function AdminShell({
             </ShellEnd>
           </ShellHeader>
           <ShellMain $maxWidth="72rem">
-            <ShellMainIntro>{intro}</ShellMainIntro>
+            <ShellMainIntro>
+              {/* Below 48rem the sidebar folds and this row takes its links.
+                  The query reads the outer shell like the sidebar; a main
+                  header would read main, which the sidebar narrows. With no
+                  scripts, scroll buttons would do nothing. */}
+              <Nav
+                aria-label="Sections"
+                $layout="horizontal"
+                buttons={false}
+                className="@3xl/shell:hidden"
+              >
+                {sections.map((item) => (
+                  <NavLink
+                    key={item.id}
+                    href={`${base}${item.path}`}
+                    aria-current={item.id === section ? "true" : undefined}
+                    text={item.label}
+                  />
+                ))}
+              </Nav>
+              {intro}
+            </ShellMainIntro>
             <ShellMainBody>
               {environment.id === "preview" && (
                 <Callout $layer="warning">

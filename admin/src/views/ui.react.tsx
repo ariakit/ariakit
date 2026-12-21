@@ -40,7 +40,9 @@ export function Card({ title, description, actions, children }: CardProps) {
       $rounded="xl"
       $p={4}
       $border
-      className="grid content-start gap-4"
+      // One column that can shrink below its content, so a narrow screen fits
+      // the search forms and scrolls the tables inside their frames.
+      className="grid grid-cols-1 content-start gap-4"
     >
       {(title || actions) && (
         <div className="flex flex-wrap items-start justify-between gap-3">

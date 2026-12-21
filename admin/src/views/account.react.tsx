@@ -86,7 +86,8 @@ interface ChangeFormProps {
  */
 function ChangeForm({ label, children }: ChangeFormProps) {
   return (
-    <details className="group">
+    // It can shrink below its form, which then takes the width of the line.
+    <details className="group min-w-0">
       <summary
         {...button.jsx({
           $kind: "bevel",
@@ -114,7 +115,7 @@ function PurchaseItem({ purchase, accountPath }: PurchaseItemProps) {
   const isActiveGrant =
     purchase.status === "active" && purchase.grantReason != null;
   return (
-    <li className="grid gap-3 py-4 first:pt-0 last:pb-0">
+    <li className="grid grid-cols-1 gap-3 py-4 first:pt-0 last:pb-0">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="grid min-w-0 gap-1">
           {purchase.stripeAccount ? (
@@ -291,7 +292,8 @@ export function AccountPage({
           <Card title="Details">
             <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-2 text-sm">
               <dt className="ak-ink-70">Account ID</dt>
-              <dd>
+              {/* An id has no place to wrap, and a narrow card cuts it. */}
+              <dd className="break-all">
                 <Id>{account.id}</Id>
               </dd>
               <dt className="ak-ink-70">Created</dt>
