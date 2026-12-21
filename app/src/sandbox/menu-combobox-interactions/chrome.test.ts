@@ -1,6 +1,9 @@
 import { describe, expect, test } from "vitest";
 import { page, userEvent } from "vitest/browser";
-import { expectActiveDescendant } from "#app/test-utils/browser.ts";
+import {
+  expectActiveDescendant,
+  flushFrames,
+} from "#app/test-utils/browser.ts";
 
 const cases = [
   ["Provider Add block", "Search provider blocks"],
@@ -178,6 +181,9 @@ describe.each(cases)("%s", (buttonLabel, searchLabel) => {
           .getByRole("option", { name: "Paragraph", includeHidden: true }),
       )
       .toBeInTheDocument();
+    // The menu hides again two frames after Escape if it's open by then, and no
+    // state tracks that pending hide.
+    await flushFrames();
     await userEvent.keyboard("{ArrowDown}");
     await expectActiveDescendant(paragraphOption);
   });
