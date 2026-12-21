@@ -116,7 +116,7 @@
     "@visonaut/playwright": "0.6.3",
     "@vitest/browser-playwright": "5.1.2",
     "axe-core": "4.14.1",
-    "cf": "1.1.0",
+    "cf": "1.2.0",
     "cross-env": "10.1.0",
     "drizzle-kit": "0.31.11",
     "lightningcss": "1.33.0",

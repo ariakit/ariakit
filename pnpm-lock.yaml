@@ -392,8 +392,8 @@ importers:
         specifier: 19.3.0
         version: 19.3.0(@types/react@19.3.4)
       cf:
-        specifier: 1.1.0
-        version: 1.1.0(@types/node@24.19.5)
+        specifier: 1.2.0
+        version: 1.2.0(@types/node@24.19.5)
       tailwindcss:
         specifier: 4.3.5
         version: 4.3.5
@@ -618,8 +618,8 @@ importers:
         specifier: 4.14.1
         version: 4.14.1
       cf:
-        specifier: 1.1.0
-        version: 1.1.0(@types/node@24.19.5)
+        specifier: 1.2.0
+        version: 1.2.0(@types/node@24.19.5)
       cross-env:
         specifier: 10.1.0
         version: 10.1.0
@@ -6710,9 +6710,9 @@ packages:
   ccount@2.0.1:
     resolution: {integrity: sha512-eyrF0jiFpY+3drT6383f1qhkbGsLSifNAjA61IUjZjmLCWjItY6LB9ft9YhoDgwfmclB2zhu51Lc7+95b8NRAg==}
 
-  cf@1.1.0:
-    resolution: {integrity: sha512-c271h/ZYq/icFbb2SieCNHlY17VQWrMXHntX8lYyMTvGpL04E6MS29wRGYoq4Jm1VObW/xFMGM18a9Yp+MIgQA==}
-    engines: {node: ^22.23.0 || ^24.22.0 || ^26.12.0}
+  cf@1.2.0:
+    resolution: {integrity: sha512-9/FlEmSS5seV1udpDOh5kqBEZaHpqfRWFFbIGTB/jVpExG5EkvrMHS8kgzooarF//NBndvDmuZISMM5CFmm3iQ==}
+    engines: {node: '>=22.19.0'}
     hasBin: true
 
   chai@6.3.0:
@@ -16449,7 +16449,7 @@ snapshots:
 
   ccount@2.0.1: {}
 
-  cf@1.1.0(@types/node@24.19.5):
+  cf@1.2.0(@types/node@24.19.5):
     dependencies:
       '@cloudflare/build-output-utils': 1.0.2
       '@cloudflare/config': 1.1.1
