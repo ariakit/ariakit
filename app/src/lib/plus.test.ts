@@ -86,15 +86,18 @@ test("the database keeps one row for each payment", async () => {
   await database
     .insert(purchase)
     .values({ ...payment, stripeAccount: "fz-llc" });
-  // A row has a payment or a reason for the grant, and never both.
-  await expect(database.insert(purchase).values({})).rejects.toMatchObject(
-    refusal("purchase_origin_check"),
-  );
-  await expect(
-    database
-      .insert(purchase)
-      .values({ ...payment, stripePaymentId: "pi_2", grantReason: "A gift" }),
-  ).rejects.toMatchObject(refusal("purchase_origin_check"));
+  // A row has a payment in one Stripe account or a reason for the grant.
+  const invalidRows: (typeof purchase.$inferInsert)[] = [
+    {},
+    { ...payment, stripePaymentId: "pi_2", grantReason: "A gift" },
+    { stripePaymentId: "pi_2" },
+    { stripeAccount: "legacy", grantReason: "A gift" },
+  ];
+  for (const row of invalidRows) {
+    await expect(database.insert(purchase).values(row)).rejects.toMatchObject(
+      refusal("purchase_origin_check"),
+    );
+  }
 });
 
 test("a purchase stays after the person deletes the account", async () => {
