@@ -9,7 +9,6 @@
  */
 import { and, asc, eq, isNull } from "drizzle-orm";
 import type Stripe from "stripe";
-import { getPlusPriceKey } from "../../app/src/lib/price-key.ts";
 import type { ChangeParams, ChangeResult } from "./change-log.ts";
 import { UUID, cleanReason, saveChange, wasSent } from "./change-log.ts";
 import type { Database } from "./database.ts";
@@ -47,8 +46,8 @@ export interface SetPriceParams extends ChangeParams {
 
 /**
  * Sets the price of a license in a currency, or in one country. A new amount is
- * a new price in Stripe that takes the lookup key of the old one, and the old
- * one stops selling. D1 then keeps the new price with its log entry.
+ * a new price in Stripe, and the old one stops selling. D1 then keeps the new
+ * price with its log entry, and the checkout reads it from there.
  */
 export async function setPrice(
   database: Database,
@@ -96,12 +95,6 @@ export async function setPrice(
         unit_amount: amount,
         // The amount is without tax, and Stripe Tax adds it at the checkout.
         tax_behavior: "exclusive",
-        lookup_key: getPlusPriceKey({
-          type: license,
-          currency,
-          countryCode: country ?? undefined,
-        }),
-        transfer_lookup_key: true,
       },
       // The key also names the price that this form read. After another
       // change, the same form gets a new price, and not the answer to its

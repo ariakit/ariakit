@@ -60,7 +60,7 @@ export const errorMessages: Record<ChangeError, string> = {
   refund: "This purchase cannot be refunded here.",
   sent: "This form was sent before, and its change is in the log. The forms on this page make new changes.",
   refundSaved:
-    "Stripe made the refund, but the dashboard did not save it. Before you refund again, open the refund page: it shows what Stripe refunded.",
+    "Stripe made the refund, but the dashboard did not save it. Before you refund again, check the payment in Stripe's dashboard, which shows what Stripe refunded.",
   owner: "No account has this email address or ID.",
 };
 

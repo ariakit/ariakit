@@ -26,6 +26,7 @@ import {
 import { BotCheck } from "#app/components/bot-check.react.tsx";
 import {
   getAuthErrorText,
+  getAuthPath,
   isPasswordError,
   isServerError,
   openAccount,
@@ -60,7 +61,7 @@ export function ResetPasswordForm() {
         <BotCheck />
       </AuthForm>
       <p className="text-sm">
-        <Link href="/sign-in/">Back to sign in</Link>
+        <Link href={getAuthPath("/sign-in/")}>Back to sign in</Link>
       </p>
     </div>
   );

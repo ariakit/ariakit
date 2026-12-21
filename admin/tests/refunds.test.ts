@@ -432,6 +432,74 @@ test("a refund that Stripe made but D1 did not save says so", async () => {
   ]);
 });
 
+test("a refund that the webhook ended before its log was saved logs on a second send", async () => {
+  const database = await createTestDatabase();
+  await addPersonalPurchase(database);
+  const account = createStripeAccount({ pi_personal: 32_076 });
+  const params = {
+    userId: "ada",
+    purchaseId: "personal",
+    refundId: crypto.randomUUID(),
+    amount: "",
+    currency: "usd",
+    staffEmail,
+    reason,
+  };
+  // Stripe refunded it all, and the log entry failed to save.
+  const failing = new Proxy(database, {
+    get(target, key, receiver) {
+      if (key !== "$client") {
+        return Reflect.get(target, key, receiver);
+      }
+      return new Proxy(target.$client, {
+        get(client, name, clientReceiver) {
+          if (name !== "batch") {
+            return Reflect.get(client, name, clientReceiver);
+          }
+          return () => Promise.reject(new Error("D1 is down"));
+        },
+      });
+    },
+  });
+  expect(await refundPurchase(failing, account.stripe, params)).toEqual({
+    ok: false,
+    error: "refundSaved",
+  });
+  // The webhook of the site ends the purchase.
+  await database
+    .update(purchase)
+    .set({ status: "refunded" })
+    .where(eq(purchase.id, "personal"));
+
+  // Another form refunds nothing for the ended purchase.
+  const other = account.forget();
+  expect(
+    await refundPurchase(database, other.stripe, {
+      ...params,
+      refundId: crypto.randomUUID(),
+    }),
+  ).toEqual({ ok: false, error: "refund" });
+  expect(other.requests.map((request) => request.method)).toEqual(["GET"]);
+
+  // The same form finds its refund and logs it.
+  const later = account.forget();
+  expect(await refundPurchase(database, later.stripe, params)).toEqual({
+    ok: false,
+    error: "sent",
+  });
+  expect(later.requests.map((request) => request.method)).toEqual(["GET"]);
+  expect(await readLog(database)).toEqual([
+    expect.objectContaining({
+      id: params.refundId,
+      action: "full_refund",
+      amount: 32_076,
+    }),
+  ]);
+  expect(await readPurchases(database)).toEqual([
+    expect.objectContaining({ id: "personal", status: "refunded" }),
+  ]);
+});
+
 test("a refund form sent again finds its refund in Stripe, also a failed or pending one", async () => {
   const database = await createTestDatabase();
   await addPersonalPurchase(database);

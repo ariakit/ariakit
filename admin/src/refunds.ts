@@ -15,7 +15,7 @@ import type { ChangeParams, ChangeResult } from "./change-log.ts";
 import { UUID, cleanReason, saveEntry, wasSent } from "./change-log.ts";
 import type { Database } from "./database.ts";
 import { parseAmount } from "./money.ts";
-import { canRefund } from "./rules.ts";
+import { canRefund, hasRefundablePayment } from "./rules.ts";
 import { purchase, team, user } from "./schema.ts";
 
 /** What the buyer paid with tax, and what Stripe already gave back. */
@@ -45,37 +45,52 @@ export async function getPayment(
 // The team whose price this personal purchase counted toward.
 const creditTeam = alias(team, "credit_team");
 
+interface FindPurchaseParams {
+  userId: string;
+  purchaseId: string;
+}
+
 /**
- * A purchase of an account that staff can refund, with the email address of the
- * account. For a team, the personal purchase that counted toward its price, and
- * for a personal purchase, the team that it counted toward.
+ * A purchase of an account, with the email address of the account. For a team,
+ * the personal purchase that counted toward its price, and for a personal
+ * purchase, the team that it counted toward.
  */
+function findPurchase(
+  database: Database,
+  { userId, purchaseId }: FindPurchaseParams,
+) {
+  return (
+    database
+      .select({
+        purchase,
+        email: user.email,
+        teamId: team.id,
+        creditPurchaseId: team.creditPurchaseId,
+        creditTeam: { id: creditTeam.id, name: creditTeam.name },
+      })
+      .from(purchase)
+      .innerJoin(user, eq(user.id, purchase.userId))
+      .leftJoin(team, eq(team.purchaseId, purchase.id))
+      // A team that counts this license toward its price. When the team ends,
+      // the license is active again, and the team no longer counts it.
+      .leftJoin(
+        creditTeam,
+        and(
+          eq(creditTeam.creditPurchaseId, purchase.id),
+          eq(purchase.status, "upgraded"),
+        ),
+      )
+      .where(and(eq(purchase.id, purchaseId), eq(purchase.userId, userId)))
+      .get()
+  );
+}
+
+/** A purchase of an account that staff can refund, as `findPurchase` reads. */
 export async function getRefundable(
   database: Database,
-  { userId, purchaseId }: { userId: string; purchaseId: string },
+  params: FindPurchaseParams,
 ) {
-  const found = await database
-    .select({
-      purchase,
-      email: user.email,
-      teamId: team.id,
-      creditPurchaseId: team.creditPurchaseId,
-      creditTeam: { id: creditTeam.id, name: creditTeam.name },
-    })
-    .from(purchase)
-    .innerJoin(user, eq(user.id, purchase.userId))
-    .leftJoin(team, eq(team.purchaseId, purchase.id))
-    // A team that counts this license toward its price. When the team ends,
-    // the license is active again, and the team no longer counts it.
-    .leftJoin(
-      creditTeam,
-      and(
-        eq(creditTeam.creditPurchaseId, purchase.id),
-        eq(purchase.status, "upgraded"),
-      ),
-    )
-    .where(and(eq(purchase.id, purchaseId), eq(purchase.userId, userId)))
-    .get();
+  const found = await findPurchase(database, params);
   if (!found || !canRefund(found.purchase)) return null;
   return found;
 }
@@ -118,12 +133,20 @@ export async function refundPurchase(
   if (!reason) return { ok: false, error: "reason" };
   if (!stripe) return { ok: false, error: "stripeKey" };
   if (!UUID.test(refundId)) return { ok: false, error: "form" };
-  const found = await getRefundable(database, { userId, purchaseId });
+  const found = await findPurchase(database, { userId, purchaseId });
   // A refund form sent again, such as after a network error, refunds nothing
   // more. This check comes after the read above, so a send that ended the
   // purchase before that read shows here too.
   if (await wasSent(database, refundId)) return { ok: false, error: "sent" };
   if (!found) return { ok: false, error: "refund" };
+  const refundable = canRefund(found.purchase);
+  // The webhook ends a purchase when Stripe refunds all of it, also when the
+  // log entry of the refund failed to save. The same form sent again then only
+  // finds and logs its refund below.
+  const ended =
+    found.purchase.status === "refunded" &&
+    hasRefundablePayment(found.purchase);
+  if (!refundable && !ended) return { ok: false, error: "refund" };
   const paymentIntent = found.purchase.stripePaymentId;
   if (!paymentIntent) return { ok: false, error: "refund" };
   let amount: number | undefined;
@@ -153,6 +176,7 @@ export async function refundPurchase(
       sentBefore = item;
       break;
     }
+    if (ended && !sentBefore) return { ok: false, error: "refund" };
     refund =
       sentBefore ??
       (await stripe.refunds.create(
@@ -160,8 +184,8 @@ export async function refundPurchase(
           payment_intent: paymentIntent,
           // Without an amount, Stripe refunds all that remains.
           ...(amount && { amount }),
-          // The id of the log entry, so a later event of this refund, such as a
-          // failure, can find it.
+          // The id of the log entry, so a form sent again finds this refund in
+          // the list above.
           metadata: { purchase_id: purchaseId, log_id: refundId },
           // The charge after this refund, to tell whether any money remains.
           expand: ["charge"],

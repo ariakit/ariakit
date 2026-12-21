@@ -203,6 +203,37 @@ test("a password reset repairs an account that nobody confirmed", async ({
   await expect(page.getByText(email)).toBeVisible();
 });
 
+test("a payment stays on the page when the session cannot be read again", async ({
+  page,
+}) => {
+  const email = await createVisitor(page);
+  // This stands in for Stripe. Each new payment form starts one checkout.
+  const licenses: string[] = [];
+  await page.route("**/api/plus/checkout", (route) => {
+    licenses.push(route.request().postDataJSON().license);
+    return route.fulfill({ status: 502, json: { error: "stripe" } });
+  });
+  const next = encodeURIComponent("/plus/checkout/?license=team");
+  await page.goto(`/sign-up/?next=${next}`);
+  await page.getByRole("textbox", { name: "Email" }).fill(email);
+  await page.getByRole("textbox", { name: "Password" }).fill(password);
+  await page.getByRole("button", { name: "Create account" }).click();
+  await page.getByRole("textbox", { name: "Code" }).fill(await readCode(email));
+  await page.getByRole("button", { name: "Continue" }).click();
+  await expect(page.getByRole("radio", { name: "Team" })).toBeChecked();
+  await expect.poll(() => licenses).toEqual(["team"]);
+
+  // The buyer comes back from the app of the bank while the connection drops.
+  await page.route("**/api/auth/get-session*", (route) => route.abort());
+  const failed = page.waitForEvent("requestfailed");
+  await page.evaluate(() =>
+    document.dispatchEvent(new Event("visibilitychange")),
+  );
+  await failed;
+  await page.getByText("Personal").click();
+  await expect.poll(() => licenses).toEqual(["team", "personal"]);
+});
+
 test("a bot check without an answer does not block the form", async ({
   page,
 }) => {

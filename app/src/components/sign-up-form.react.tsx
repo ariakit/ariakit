@@ -24,6 +24,7 @@ import type { Credentials } from "#app/lib/auth-client.react.ts";
 import {
   authClient,
   getAuthErrorText,
+  getAuthPath,
   isPasswordError,
   isServerError,
   sendCode,
@@ -77,7 +78,8 @@ export function SignUpForm() {
         <BotCheck />
       </AuthForm>
       <p className="text-sm">
-        Already have an account? <Link href="/sign-in/">Sign in</Link>
+        Already have an account?{" "}
+        <Link href={getAuthPath("/sign-in/")}>Sign in</Link>
       </p>
     </div>
   );
