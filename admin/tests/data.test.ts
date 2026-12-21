@@ -1,0 +1,142 @@
+/**
+ * @license
+ * Copyright 2025-present Ariakit FZ-LLC. All Rights Reserved.
+ *
+ * This software is proprietary. See the license.md file in the root of this
+ * package for licensing terms.
+ *
+ * SPDX-License-Identifier: UNLICENSED
+ */
+import { expect, test } from "vitest";
+import {
+  findAccounts,
+  getAccount,
+  grantLicense,
+  linkPurchase,
+  revokeGrant,
+  unlinkPurchase,
+} from "../src/data.ts";
+import {
+  addPurchase,
+  createTestDatabase,
+  readLog,
+  readPurchases,
+  staffEmail,
+} from "./helpers.ts";
+
+const reason = "The buyer emailed support.";
+
+test("a grant gives Plus once, and logs who did it and why", async () => {
+  const database = await createTestDatabase();
+  const grantId = crypto.randomUUID();
+  const grant = (userId: string, text = reason) =>
+    grantLicense(database, { userId, grantId, staffEmail, reason: text });
+  expect(await grant("ada", " ")).toEqual({ ok: false, error: "reason" });
+  expect(await grant("nobody")).toEqual({ ok: false, error: "account" });
+  expect(await readPurchases(database)).toEqual([]);
+
+  expect(await grant("ada")).toEqual({ ok: true });
+  // A second send of the same form adds nothing.
+  expect(await grant("ada")).toEqual({ ok: true });
+  expect(await readPurchases(database)).toEqual([
+    expect.objectContaining({
+      id: grantId,
+      userId: "ada",
+      grantReason: reason,
+      status: "active",
+    }),
+  ]);
+  expect(await readLog(database)).toEqual([
+    expect.objectContaining({
+      action: "grant",
+      staffEmail,
+      userId: "ada",
+      purchaseId: grantId,
+      reason,
+    }),
+  ]);
+  const [ada] = await findAccounts(database, "ADA@");
+  expect(ada).toMatchObject({ id: "ada", hasPlus: true });
+});
+
+test("a change that touches no row writes no log entry", async () => {
+  const database = await createTestDatabase();
+  await addPurchase(database, {
+    id: "paid",
+    stripeAccount: "legacy",
+    stripePaymentId: "pi_1",
+  });
+  const link = (userId: string, reference: string) =>
+    linkPurchase(database, { userId, reference, staffEmail, reason });
+
+  expect(await link("ada", "pi_unknown")).toEqual({
+    ok: false,
+    error: "purchase",
+  });
+  expect(await link("ada", "pi_1")).toEqual({ ok: true });
+  // Another account cannot take it until someone unlinks it.
+  expect(await link("grace", "paid")).toEqual({ ok: false, error: "linked" });
+  const unlink = (userId: string) =>
+    unlinkPurchase(database, {
+      purchaseId: "paid",
+      userId,
+      staffEmail,
+      reason,
+    });
+  expect(await unlink("grace")).toEqual({ ok: false, error: "unchanged" });
+  expect(await unlink("ada")).toEqual({ ok: true });
+  expect(await link("grace", "pi_1")).toEqual({ ok: true });
+
+  // Only a grant can be revoked. A paid purchase ends with a refund.
+  const revoke = (purchaseId: string) =>
+    revokeGrant(database, { purchaseId, userId: "grace", staffEmail, reason });
+  expect(await revoke("paid")).toEqual({ ok: false, error: "unchanged" });
+
+  const log = await readLog(database);
+  expect(log.map(({ action, userId }) => [action, userId])).toEqual([
+    ["link", "ada"],
+    ["unlink", "ada"],
+    ["link", "grace"],
+  ]);
+});
+
+test("a revoked grant ends Plus, and the same payment in two accounts needs the purchase ID", async () => {
+  const database = await createTestDatabase();
+  await grantLicense(database, {
+    userId: "ada",
+    grantId: crypto.randomUUID(),
+    staffEmail,
+    reason,
+  });
+  const [grant] = await readPurchases(database);
+  const purchaseId = grant?.id ?? "";
+  expect(
+    await revokeGrant(database, {
+      purchaseId,
+      userId: "ada",
+      staffEmail,
+      reason,
+    }),
+  ).toEqual({
+    ok: true,
+  });
+  expect(await getAccount(database, "ada")).toMatchObject({
+    hasPlus: false,
+    purchases: [{ status: "revoked" }],
+  });
+
+  await addPurchase(database, {
+    id: "a",
+    stripeAccount: "legacy",
+    stripePaymentId: "pi_2",
+  });
+  await addPurchase(database, {
+    id: "b",
+    stripeAccount: "fz-llc",
+    stripePaymentId: "pi_2",
+  });
+  const link = (reference: string) =>
+    linkPurchase(database, { userId: "grace", reference, staffEmail, reason });
+  expect(await link("pi_2")).toEqual({ ok: false, error: "ambiguous" });
+  expect(await link("b")).toEqual({ ok: true });
+});

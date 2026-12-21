@@ -6,6 +6,7 @@ packages:
   - guide
   - website
   - app
+  - admin
 
 allowBuilds:
   "@clerk/shared": false

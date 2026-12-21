@@ -1,0 +1,41 @@
+@import "tailwindcss";
+@import "@ariakit/tailwind";
+
+@theme {
+  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+
+  --spacing-px: 1px;
+
+  --color-canvas: oklch(0.985 0.002 260);
+  --color-primary: oklch(0.55 0.19 262);
+  --color-success: oklch(0.62 0.15 150);
+  --color-warning: oklch(0.75 0.15 75);
+  --color-danger: oklch(0.58 0.21 25);
+
+  --radius-card: var(--radius-xl);
+  --spacing-card: --spacing(5);
+
+  --radius-field: var(--radius-lg);
+  --spacing-field: --spacing(2);
+
+  --radius-badge: calc(infinity * 1px);
+  --spacing-badge: --spacing(1.5);
+}
+
+:root {
+  color-scheme: light;
+
+  @variant dark {
+    --color-canvas: oklch(0.17 0.006 260);
+    color-scheme: dark;
+  }
+}
+
+@layer base {
+  /* Tabular digits keep dates and counts aligned in the tables. */
+  td,
+  th {
+    font-variant-numeric: tabular-nums;
+  }
+}

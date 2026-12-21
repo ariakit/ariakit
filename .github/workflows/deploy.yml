@@ -26,12 +26,17 @@ jobs:
         with:
           # `app...` already selects `nextjs` through `app`'s `workspace:*`
           # devDependency, so a separate `nextjs...` entry is redundant.
-          filters: app...
+          filters: |
+            app...
+            admin...
 
       - name: Build app
         run: pnpm run build-app
 
-      # These two steps run before the migrations and both deploys, so a
+      - name: Build admin dashboard
+        run: pnpm -F admin build
+
+      # These two steps run before the migrations and the deploys, so a
       # failure here changes nothing in production.
       - name: Check database migrations
         run: pnpm -F app run db-check
@@ -94,3 +99,27 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           CF_SEND_TELEMETRY: "false"
         run: pnpm exec cf deploy --prebuilt --secrets-file "$RUNNER_TEMP/app-secrets.json"
+
+      # The dashboard at admin.ariakit.com reads and changes both databases,
+      # so it deploys after the migrations. This step only reads: it stops the
+      # deploy when the preview database lacks a migration, which the deploy of
+      # preview.ariakit.com applies on each push to main.
+      - name: Check the dashboard's database migrations
+        working-directory: admin
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.ADMIN_CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CF_SEND_TELEMETRY: "false"
+        run: pnpm run check-migrations
+
+      # The dashboard has its own token, which can also attach its domain.
+      # Without --force, cf stops in CI when the Worker has changes from the
+      # Cloudflare dashboard or the API. With it, the deploy applies
+      # cloudflare.config.ts over them, also the domain.
+      - name: Deploy admin dashboard to Cloudflare
+        working-directory: admin
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.ADMIN_CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CF_SEND_TELEMETRY: "false"
+        run: pnpm exec cf deploy --prebuilt --force

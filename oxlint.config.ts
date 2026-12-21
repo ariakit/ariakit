@@ -191,6 +191,14 @@ export default defineConfig({
       },
     },
     {
+      // The dashboard renders each page once to a string with Hono, which never
+      // compares lists between renders, so list items need no key.
+      files: ["admin/src/**"],
+      rules: {
+        "react/jsx-key": "off",
+      },
+    },
+    {
       // ts-morph declares Node subclasses via intersection-based mixin bases,
       // which triggers false positives. Remove once oxlint-tsgolint traverses
       // intersection base types.

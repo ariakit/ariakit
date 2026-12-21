@@ -81,6 +81,30 @@ jobs:
       - name: Test
         run: pnpm test-unit
 
+      # The dashboard runs its tests in the Workers runtime with its own
+      # config, so the projects of the root config leave it out.
+      - name: Test admin dashboard
+        run: pnpm -F admin test
+
+      # The build needs no Cloudflare credentials.
+      - name: Build admin dashboard
+        run: pnpm -F admin build
+
+      # A local server signs everyone in as DEV_STAFF_EMAIL. Only development
+      # builds may know that name. The code and the config only, because the
+      # source map has the source. grep answers 0 for a match, 1 for none, and
+      # 2 when it cannot read the folder, such as after cf moves its output.
+      # Only 1 passes.
+      - name: Check that the dashboard build has no local sign-in
+        working-directory: admin
+        run: |
+          grep_status=0
+          grep -r -q --include='*.js' --include='*.json' DEV_STAFF_EMAIL .cloudflare/output || grep_status=$?
+          if [[ "$grep_status" != 1 ]]; then
+            echo "The production build reads DEV_STAFF_EMAIL, or it is not in .cloudflare/output (grep status $grep_status)." >&2
+            exit 1
+          fi
+
       # The browser matrix normally runs the React 18 unit tests too.
       - name: Test React 18
         if: inputs.skip-previews

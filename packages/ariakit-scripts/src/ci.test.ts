@@ -181,6 +181,7 @@ test("keeps unreviewed root dependency updates on full CI", () => {
 });
 
 test.each([
+  { file: "admin/package.json", workflows: ["main"] },
   {
     file: "app/package.json",
     workflows: ["main", "app", "perf", "og_images"],
@@ -538,6 +539,15 @@ test("runs app tests without treating them as performance inputs", () => {
 
   expect(plan.workflows.app).toBe(true);
   expect(plan.workflows.perf).toBe(false);
+});
+
+test("runs only core checks for the dashboard", () => {
+  const plan = createCIPlan([
+    "admin/src/index.tsx",
+    "admin/tests/routes.test.ts",
+  ]);
+
+  expectSelectedWorkflows(plan, ["main"]);
 });
 
 test("falls back to full CI for unknown non-documentation paths", () => {

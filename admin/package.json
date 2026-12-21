@@ -1,0 +1,34 @@
+{
+  "name": "admin",
+  "version": "0.0.1",
+  "private": true,
+  "license": "See license.md",
+  "type": "module",
+  "scripts": {
+    "dev": "pnpm run db-migrate-local && cf dev",
+    "build": "cf build",
+    "worker-types": "cf workers types",
+    "check": "tsc",
+    "test": "vitest",
+    "check-migrations": "node scripts/check-migrations.ts",
+    "db-migrate-local": "node scripts/local-database.ts migrate",
+    "db-seed-local": "node scripts/local-database.ts seed"
+  },
+  "dependencies": {
+    "drizzle-orm": "0.45.4",
+    "hono": "5.0.3",
+    "jose": "6.3.1"
+  },
+  "devDependencies": {
+    "@ariakit/tailwind": "workspace:*",
+    "@cloudflare/vite-plugin": "2.0.3",
+    "@cloudflare/vitest-plugin": "1.13.0",
+    "@tailwindcss/vite": "4.3.5",
+    "@types/node": "24.19.5",
+    "cf": "1.1.0",
+    "tailwindcss": "4.3.5",
+    "typescript": "npm:@typescript/typescript6@6.0.2",
+    "vite": "8.4.4",
+    "vitest": "5.1.2"
+  }
+}
