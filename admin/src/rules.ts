@@ -15,13 +15,18 @@ import type { Promotion } from "./promotions.ts";
 export const MAX_REASON_LENGTH = 500;
 
 /**
- * Whether staff can refund a purchase here: a payment in the Stripe account of
- * Ariakit FZ-LLC that has not ended. The dashboard has no key of the legacy
- * account, and a purchase with no charge has no payment intent.
+ * Whether a purchase has a payment in the Stripe account of Ariakit FZ-LLC. The
+ * dashboard has no key of the legacy account, and a purchase with no charge has
+ * no payment intent.
  */
-export function canRefund(item: Purchase) {
+export function hasRefundablePayment(item: Purchase) {
   if (item.stripeAccount !== "fz-llc") return false;
-  if (!item.stripePaymentId?.startsWith("pi_")) return false;
+  return !!item.stripePaymentId?.startsWith("pi_");
+}
+
+/** Whether staff can refund a purchase here: a payment that has not ended. */
+export function canRefund(item: Purchase) {
+  if (!hasRefundablePayment(item)) return false;
   return item.status === "active" || item.status === "upgraded";
 }
 
