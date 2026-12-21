@@ -23,6 +23,8 @@ test("a sign-in returns only to a page of this site", () => {
     "plus/",
     "//evil.example/plus/",
     "/\\evil.example/plus/",
+    "/a/..//evil.example/plus/",
+    "/a/../\\evil.example/plus/",
     "https://evil.example/plus/",
     "https://ariakit.com/plus/",
     "javascript:alert(1)",

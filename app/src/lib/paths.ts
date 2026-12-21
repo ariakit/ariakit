@@ -27,10 +27,13 @@ export const NEXT_PARAM = "next";
 export function getLocalPath(value: string | null | undefined, origin: string) {
   if (!value) return null;
   // `//host` and `/\host` are addresses of other hosts.
-  if (!value.startsWith("/") || /^\/[/\\]/.test(value)) return null;
+  const otherHost = /^\/[/\\]/;
+  if (!value.startsWith("/") || otherHost.test(value)) return null;
   try {
     const url = new URL(value, origin);
     if (url.origin !== origin) return null;
+    // `/a/..//host` is on this origin, but its path is `//host`.
+    if (otherHost.test(url.pathname)) return null;
     return `${url.pathname}${url.search}${url.hash}`;
   } catch {
     return null;
