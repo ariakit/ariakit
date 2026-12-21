@@ -11,6 +11,7 @@ import type { Props } from "@ariakit/react-utils";
 import type { ElementType } from "react";
 import type { CollectionItemOptions } from "../collection/collection-item.tsx";
 import { useCollectionItem } from "../collection/collection-item.tsx";
+import { useHeldDuringPress } from "./__press.ts";
 import { useFormItem } from "./form-context.tsx";
 import type { FormStore } from "./form-store.ts";
 
@@ -61,12 +62,13 @@ export const useFormError = createHook<TagName, FormErrorOptions>(
       component: "FormError",
     });
 
-    const children = useStoreState(form, ["errors", "touched"], () => {
+    const message = useStoreState(form, ["errors", "touched"], () => {
       const error = form.getError(name);
       if (error == null) return;
       if (!form.getFieldTouched(name)) return;
       return error;
     });
+    const children = useHeldDuringPress(message);
 
     props = {
       role: "alert",

@@ -42,15 +42,16 @@ function EmailForm({ label, submit, ...props }: EmailFormProps) {
           Email
         </ak.FormLabel>
         <ak.FormInput name={form.names.email} {...input.jsx()} />
-        {/* TODO: Remove the minimum height when Form keeps the button in place
-        during a press. */}
-        <div {...inputError.jsx({ className: "min-h-24" })}>
+        <div {...inputError.jsx()}>
           <ak.FormError name={form.names.email} {...inputErrorText.jsx()} />
         </div>
       </div>
       <ak.FormSubmit {...button.jsx({ $kind: "bevel" })}>
         {submit}
       </ak.FormSubmit>
+      <a href="#terms" tabIndex={0} className="underline">
+        Terms
+      </a>
       <p>{`Succeeded: ${succeededCount} | Failed: ${failedCount}`}</p>
     </ak.Form>
   );

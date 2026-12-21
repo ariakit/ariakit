@@ -10,6 +10,7 @@ function getForm(name: string) {
   return {
     email: form.getByRole("textbox", { name: "Email" }),
     submit: form.getByRole("button"),
+    terms: form.getByRole("link", { name: "Terms" }),
     error: form.getByRole("alert"),
     result: form.getByText(/^Succeeded/),
   };
@@ -37,4 +38,23 @@ test("the first click on the submit button submits when the error disappears on 
 
   await submit.click(press);
   await expect.element(result).toHaveTextContent("Succeeded: 1 | Failed: 1");
+});
+
+test("the error appears when the press ends outside the submit button", async () => {
+  const { email, submit, error, result } = getForm("Sign up");
+  await email.click();
+  await userEvent.keyboard("jane");
+
+  await userEvent.dragAndDrop(submit, result);
+  await expect.element(error).toMatchTextContent("Enter your work email");
+  await expect.element(result).toHaveTextContent("Succeeded: 0 | Failed: 0");
+});
+
+test("the error appears when the press ends with a native drag", async () => {
+  const { email, terms, error, result } = getForm("Sign up");
+  await email.click();
+  await userEvent.keyboard("jane");
+
+  await userEvent.dragAndDrop(terms, result);
+  await expect.element(error).toMatchTextContent("Enter your work email");
 });
