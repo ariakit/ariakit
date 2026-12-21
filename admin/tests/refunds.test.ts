@@ -405,17 +405,27 @@ test("a refund that Stripe made but D1 did not save says so", async () => {
   expect(requests).toHaveLength(2);
   expect(await readLog(database)).toEqual([]);
 
-  // The same form, sent again after Stripe forgot its key, finds the refund by
-  // its log id and does not refund twice.
+  // The same form, edited and sent again after Stripe forgot its key, finds the
+  // refund by its log id, logs it with its own amount, and answers that the
+  // form was sent before. Stripe makes no other refund.
   const later = account.forget();
-  expect(await refundPurchase(database, later.stripe, params)).toEqual({
-    ok: true,
-    full: true,
-    pending: false,
-  });
+  expect(
+    await refundPurchase(database, later.stripe, {
+      ...params,
+      amount: "10",
+      reason: "The buyer asked again.",
+    }),
+  ).toEqual({ ok: false, error: "sent" });
   expect(later.requests).toEqual([expect.objectContaining({ method: "GET" })]);
   expect(await readLog(database)).toEqual([
-    expect.objectContaining({ id: params.refundId, action: "full_refund" }),
+    // The reason of the first send was never saved, so the entry keeps the
+    // reason of this one.
+    expect.objectContaining({
+      id: params.refundId,
+      action: "full_refund",
+      amount: 32_076,
+      reason: "The buyer asked again.",
+    }),
   ]);
   expect(await readPurchases(database)).toEqual([
     expect.objectContaining({ id: "personal", status: "refunded" }),
@@ -465,9 +475,8 @@ test("a refund form sent again finds its refund in Stripe, also a failed or pend
   expect(await readLog(database)).toEqual([]);
   const pending = withEarlier("pending");
   expect(await refundPurchase(database, pending.stripe, params)).toEqual({
-    ok: true,
-    full: false,
-    pending: true,
+    ok: false,
+    error: "sent",
   });
   // Neither send asked Stripe for another refund.
   expect(

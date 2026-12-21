@@ -138,11 +138,11 @@ export async function refundPurchase(
   }
 
   let refund: Stripe.Refund;
+  let sentBefore: Stripe.Refund | undefined;
   try {
     // Stripe forgets an idempotency key after a day. A form sent again after
     // its refund was not logged finds that refund by its log id, and does not
     // refund twice.
-    let sentBefore: Stripe.Refund | undefined;
     const earlier = stripe.refunds.list({
       payment_intent: paymentIntent,
       limit: 100,
@@ -212,6 +212,10 @@ export async function refundPurchase(
     console.error("Saving refund", refund.id, error);
     return { ok: false, error: "refundSaved" };
   }
+  // The log now has the refund that this form made before, with its own amount
+  // from Stripe. The page says that the form was sent before, so staff do not
+  // read the values of this send as a new refund.
+  if (sentBefore) return { ok: false, error: "sent" };
   return { ok: true, full, pending };
 }
 
