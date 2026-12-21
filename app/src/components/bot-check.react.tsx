@@ -84,6 +84,8 @@ function loadTurnstile() {
       if (!window.turnstile) return fail();
       resolve(window.turnstile);
     };
+    // Use appendChild here and below. Astro checks this file with Cloudflare's
+    // HTMLRewriter types, where Element.append rejects DOM nodes.
     document.head.appendChild(element);
   });
   return script;
