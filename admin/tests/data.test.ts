@@ -116,6 +116,10 @@ test("a revoked grant ends Plus, and the same payment in two accounts needs the 
   });
   const [grant] = await readPurchases(database);
   const purchaseId = grant?.id ?? "";
+  expect(await getAccount(database, "ada")).toMatchObject({
+    hasPlus: true,
+    purchases: [{ status: "active" }],
+  });
   expect(
     await revokeGrant(database, {
       purchaseId,

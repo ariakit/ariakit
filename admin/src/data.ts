@@ -37,13 +37,14 @@ const hasPlus = sql<boolean>`exists (
   where "purchase"."user_id" = "user"."id" and "purchase"."status" = 'active'
 )`.mapWith(Boolean);
 
-const accountColumns = {
+const userColumns = {
   id: user.id,
   email: user.email,
   emailVerified: user.emailVerified,
   createdAt: user.createdAt,
-  hasPlus,
 };
+
+const accountColumns = { ...userColumns, hasPlus };
 
 export type AccountSummary = Awaited<ReturnType<typeof findAccounts>>[number];
 
@@ -91,7 +92,7 @@ export function findAccounts(database: Database, query = "") {
 /** An account with its sign-in methods, purchases, and history. */
 export async function getAccount(database: Database, id: string) {
   const found = await database
-    .select({ ...accountColumns, updatedAt: user.updatedAt })
+    .select({ ...userColumns, updatedAt: user.updatedAt })
     .from(user)
     .where(eq(user.id, id))
     .get();
@@ -122,6 +123,9 @@ export async function getAccount(database: Database, id: string) {
   ]);
   return {
     ...found,
+    // The same rule as `hasPlus` above, on the rows that the page lists, so the
+    // badge agrees with them when a change lands between the reads.
+    hasPlus: purchases.some((row) => row.status === "active"),
     methods: methods.map((method) => method.providerId).toSorted(),
     activeSessions: sessions?.value ?? 0,
     purchases,
