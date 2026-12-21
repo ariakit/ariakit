@@ -150,7 +150,7 @@ jobs:
             echo "$marker"
             echo "This issue has been fixed and will be included in the next release."
             echo ""
-            echo "If you'd like to try it now, you can install the canary version:"
+            echo "If you'd like to try it now, you can install the canary version of the packages that you use:"
             echo ""
             while IFS= read -r cmd; do
               printf '    %s\n' "$cmd"
