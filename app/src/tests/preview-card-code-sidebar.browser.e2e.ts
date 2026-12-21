@@ -110,6 +110,9 @@ test("the code sidebar shows the code of each example beside it", async ({
 test("a card keeps its height and sticks beside its expanded code", async ({
   page,
 }) => {
+  // Loading the gallery and expanding the code can take over 30 seconds on a
+  // busy Safari runner.
+  test.slow();
   await gotoAndSettle(page, "/react/recipes/code-block/");
   const card = page.getByRole("region", { name: "File Tabs", exact: true });
   await waitForCardHydration(card);
