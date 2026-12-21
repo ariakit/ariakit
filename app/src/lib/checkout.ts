@@ -7,7 +7,7 @@
  *
  * SPDX-License-Identifier: UNLICENSED
  */
-import { and, desc, eq, sql } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import type { BaseSQLiteDatabase } from "drizzle-orm/sqlite-core";
 // oxlint-disable-next-line no-named-as-default
 import Stripe from "stripe";
@@ -150,11 +150,30 @@ interface Credit {
 }
 
 /**
+ * How much of the amount of a purchase Stripe did not refund. The charge has
+ * the tax and the amount does not, so a refund takes the same share of both.
+ */
+async function getAmountLeft(
+  stripe: Stripe,
+  amount: number,
+  paymentIntentId: string,
+) {
+  const paymentIntent = await stripe.paymentIntents.retrieve(paymentIntentId, {
+    expand: ["latest_charge"],
+  });
+  const charge = paymentIntent.latest_charge;
+  if (!charge || typeof charge === "string") return 0;
+  const left = charge.amount - charge.amount_refunded;
+  return Math.floor((amount * left) / charge.amount);
+}
+
+/**
  * What the personal license of a buyer takes off the price of a team, or `null`
  * without one: the amount that the buyer paid in the same currency. The amount
  * of a purchase stays the same after a partial refund, so this asks Stripe how
  * much of the payment is left. A license that staff gave, or that was free, has
- * no amount.
+ * no amount. Of two licenses, such as one that staff linked to the account, the
+ * one with the most left counts.
  *
  * A purchase of the legacy account does not count yet, because this account
  * cannot read its refunds.
@@ -165,7 +184,7 @@ async function getCredit({
   userId,
   price,
 }: GetCreditParams): Promise<Credit | null> {
-  const found = await database
+  const purchases = await database
     .select({
       id: purchase.id,
       amount: purchase.amount,
@@ -180,23 +199,15 @@ async function getCredit({
         eq(purchase.stripeAccount, "fz-llc"),
         eq(purchase.currency, price.currency),
       ),
-    )
-    .orderBy(desc(purchase.amount))
-    .limit(1)
-    .get();
-  if (!found?.amount || !found.paymentIntentId) return null;
-  const paymentIntent = await stripe.paymentIntents.retrieve(
-    found.paymentIntentId,
-    { expand: ["latest_charge"] },
-  );
-  const charge = paymentIntent.latest_charge;
-  if (!charge || typeof charge === "string") return null;
-  // The charge has the tax and the purchase does not, so a refund takes the
-  // same share of both.
-  const left = charge.amount - charge.amount_refunded;
-  const amount = Math.floor((found.amount * left) / charge.amount);
-  if (amount <= 0) return null;
-  return { purchaseId: found.id, amount: Math.min(amount, price.amount) };
+    );
+  let credit: Credit | null = null;
+  for (const { id, amount, paymentIntentId } of purchases) {
+    if (!amount || !paymentIntentId) continue;
+    const left = await getAmountLeft(stripe, amount, paymentIntentId);
+    if (left <= (credit?.amount ?? 0)) continue;
+    credit = { purchaseId: id, amount: left };
+  }
+  return credit && { ...credit, amount: Math.min(credit.amount, price.amount) };
 }
 
 async function isActivePurchase(database: AnyDatabase, purchaseId: string) {

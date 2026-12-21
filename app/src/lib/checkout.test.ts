@@ -356,22 +356,26 @@ async function addPersonalPurchase(
   });
 }
 
-/** A Stripe account that also has the personal payment of Ada. */
+/**
+ * A Stripe account that also has the personal payments of Ada. `refunded` is
+ * for the first one.
+ */
 function createCreditAccount(
   sessions: FakeSession[] = [],
   { refunded = 0, onSession = async () => {} } = {},
 ) {
   return createCheckoutAccount(sessions, async (request) => {
     const { method, path } = request;
-    if (path === "/v1/payment_intents/pi_personal") {
+    const payment = /^\/v1\/payment_intents\/pi_(\w+)$/.exec(path)?.[1];
+    if (payment) {
       return {
-        id: "pi_personal",
+        id: `pi_${payment}`,
         object: "payment_intent",
         latest_charge: {
-          id: "ch_personal",
+          id: `ch_${payment}`,
           object: "charge",
           amount: 32307,
-          amount_refunded: refunded,
+          amount_refunded: payment === "personal" ? refunded : 0,
         },
       };
     }
@@ -435,6 +439,34 @@ test("only what is left of the personal payment counts", async () => {
     ok: true,
     offer: { amount: 78900, credit: 17800, total: 61100 },
   });
+});
+
+test("the personal license with the most left counts toward a team", async () => {
+  using client = new DatabaseSync(":memory:");
+  const database = createDatabase(client);
+  await addPrices(database);
+  await addPersonalPurchase(database);
+  // Staff linked a cheaper one to the account.
+  await addPersonalPurchase(database, {
+    id: "linked",
+    stripePaymentId: "pi_linked",
+    amount: 20000,
+  });
+  const expectCredit = async (refunded: number, id: string, credit: number) => {
+    const { stripe, requests } = createCreditAccount([], { refunded });
+    expect(await start(database, stripe, { license: "team" })).toMatchObject({
+      ok: true,
+      offer: { credit },
+    });
+    expect(getCreatedSession(requests)).toMatchObject({
+      "metadata[credit_purchase_id]": id,
+    });
+  };
+  await expectCredit(0, "personal", 26700);
+  // Two thirds of the first one are left, which is less than the second.
+  await expectCredit(10769, "linked", 20000);
+  // Nothing is left of the first one, whose status waits for Stripe.
+  await expectCredit(32307, "linked", 20000);
 });
 
 test("a personal license that cost more than the team makes it free", async () => {
