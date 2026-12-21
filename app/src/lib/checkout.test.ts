@@ -592,29 +592,35 @@ test("a team payment on its way keeps the personal license that it counts", asyn
   expect(sessions[1]).toMatchObject({ id: "cs_2", status: "expired" });
 });
 
-test("a personal license that ends while a checkout starts stops it", async () => {
-  using client = new DatabaseSync(":memory:");
-  const database = createDatabase(client);
-  await addPrices(database);
-  await addPersonalPurchase(database);
-  const sessions: FakeSession[] = [];
-  const { stripe } = createCreditAccount(sessions, {
-    // Another page of the buyer pays for a team that counts it.
-    onSession: async () => {
-      await database.update(purchase).set({ status: "upgraded" });
-    },
-  });
-  expect(await start(database, stripe, { license: "team" })).toEqual({
-    ok: false,
-    error: "replaced",
-  });
-  expect(sessions).toMatchObject([{ id: "cs_1", status: "expired" }]);
-  // The next try starts with the price.
-  expect(await start(database, stripe, { license: "team" })).toMatchObject({
-    ok: true,
-    offer: { credit: 0, total: 78900 },
-  });
-});
+test.each<[string, Partial<typeof purchase.$inferInsert>]>([
+  // Another page of the buyer pays for a team that counts it.
+  ["ends", { status: "upgraded" }],
+  ["leaves the account", { userId: null }],
+])(
+  "a personal license that %s while a checkout starts stops it",
+  async (_, change) => {
+    using client = new DatabaseSync(":memory:");
+    const database = createDatabase(client);
+    await addPrices(database);
+    await addPersonalPurchase(database);
+    const sessions: FakeSession[] = [];
+    const { stripe } = createCreditAccount(sessions, {
+      onSession: async () => {
+        await database.update(purchase).set(change);
+      },
+    });
+    expect(await start(database, stripe, { license: "team" })).toEqual({
+      ok: false,
+      error: "replaced",
+    });
+    expect(sessions).toMatchObject([{ id: "cs_1", status: "expired" }]);
+    // The next try starts with the price.
+    expect(await start(database, stripe, { license: "team" })).toMatchObject({
+      ok: true,
+      offer: { credit: 0, total: 78900 },
+    });
+  },
+);
 
 test("a second page of a personal checkout expires the first one", async () => {
   using client = new DatabaseSync(":memory:");

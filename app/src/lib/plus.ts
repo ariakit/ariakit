@@ -10,7 +10,7 @@
 import { and, eq, inArray, sql } from "drizzle-orm";
 import type { BaseSQLiteDatabase } from "drizzle-orm/sqlite-core";
 import { user } from "./auth-schema.ts";
-import { purchase } from "./db-schema.ts";
+import { purchase, team } from "./db-schema.ts";
 
 /**
  * The ids of the people with Ariakit Plus, as a subquery with one `user_id`
@@ -114,8 +114,10 @@ export function getEndPurchaseQueries<TSchema extends Record<string, unknown>>(
  * This undoes `getEndPurchaseQueries`. A personal purchase whose amount counts
  * toward an active team goes back to `upgraded`, and the personal license that
  * an ended team gave back goes back to `upgraded` when the team is active
- * again. Seats stay through the refund, so a team gives Plus to its seats
- * again.
+ * again. When that license and the team purchase have different accounts now,
+ * because staff moved one of them, the license stays as it is and does not
+ * count toward the team anymore. Seats stay through the refund, so a team gives
+ * Plus to its seats again.
  */
 export function getRestorePurchaseQueries<
   TSchema extends Record<string, unknown>,
@@ -134,6 +136,22 @@ export function getRestorePurchaseQueries<
         status: sql`case when ${creditOfActiveTeam} then 'upgraded' else 'active' end`,
       })
       .where(and(eq(purchase.id, purchaseId), eq(purchase.status, "refunded"))),
+    // `is not` also compares the empty accounts after a deletion.
+    database
+      .update(team)
+      .set({ creditPurchaseId: null })
+      .where(
+        and(
+          eq(team.purchaseId, purchaseId),
+          sql`(
+            select ${purchase.userId} from ${purchase}
+            where ${purchase.id} = ${team.creditPurchaseId}
+          ) is not (
+            select ${purchase.userId} from ${purchase}
+            where ${purchase.id} = ${team.purchaseId}
+          )`,
+        ),
+      ),
     database
       .update(purchase)
       .set({ status: "upgraded" })

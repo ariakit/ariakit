@@ -210,11 +210,25 @@ async function getCredit({
   return credit && { ...credit, amount: Math.min(credit.amount, price.amount) };
 }
 
-async function isActivePurchase(database: AnyDatabase, purchaseId: string) {
+interface HasActivePurchaseParams {
+  userId: string;
+  purchaseId: string;
+}
+
+async function hasActivePurchase(
+  database: AnyDatabase,
+  { userId, purchaseId }: HasActivePurchaseParams,
+) {
   const row = await database
     .select({ id: purchase.id })
     .from(purchase)
-    .where(and(eq(purchase.id, purchaseId), eq(purchase.status, "active")))
+    .where(
+      and(
+        eq(purchase.id, purchaseId),
+        eq(purchase.userId, userId),
+        eq(purchase.status, "active"),
+      ),
+    )
     .get();
   return !!row;
 }
@@ -523,10 +537,12 @@ export async function startCheckout({
     const { purchaseId } = credit;
     group = {
       includes: (item) => item.metadata?.credit_purchase_id === purchaseId,
-      // The license counted toward a team of another page, or it ended. The
-      // next try starts with the price of that moment.
-      getConflict: async () =>
-        (await isActivePurchase(database, purchaseId)) ? null : "replaced",
+      // The license counted toward a team of another page, it ended, or staff
+      // moved it. The next try starts with the price of that moment.
+      getConflict: async () => {
+        const params = { userId: user.id, purchaseId };
+        return (await hasActivePurchase(database, params)) ? null : "replaced";
+      },
     };
   }
   if (group) {

@@ -101,8 +101,9 @@ interface WarnUnusedCreditParams {
 
 /**
  * Tells staff about a team that cost less for a personal license that it did
- * not end, because a refund or another team ended the license after the
- * checkout started. The buyer paid, so the team stays.
+ * not end, because after the checkout started, a refund or another team ended
+ * the license, or it left the account of the buyer. The buyer paid, so the team
+ * stays.
  */
 async function warnUnusedCredit(
   database: Database,
@@ -118,7 +119,7 @@ async function warnUnusedCredit(
     .get();
   if (used) return;
   console.warn(
-    "A personal license lowered the price of a team, but it ended before the payment. Check both purchases in the dashboard.",
+    "A personal license lowered the price of a team, but it ended or left the account of the buyer before the payment. Check both purchases in the dashboard.",
     purchaseId,
     creditPurchaseId,
   );
@@ -208,11 +209,13 @@ export async function fulfillCheckout(
           ),
       );
     }
-    // Empty when another active team has it. The unique index would refuse the
-    // whole batch, but the buyer paid for this team too.
+    // Empty when staff moved the license to another person, who must keep it.
+    // Also empty when another active team has it. The unique index would refuse
+    // the whole batch, but the buyer paid for this team too.
     const freeCreditId = sql`(
       select ${purchase.id} from ${purchase}
       where ${purchase.id} = ${creditPurchaseId}
+      and ${purchase.userId} = ${userId}
       and not exists (
         select 1 from ${team} where ${team.creditPurchaseId} = ${purchase.id}
       )
