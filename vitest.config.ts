@@ -1,5 +1,5 @@
 import { statSync } from "node:fs";
-import { dirname, join, relative, resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import tailwindcss from "@tailwindcss/vite";
 import reactPlugin from "@vitejs/plugin-react";
 import { playwright } from "@vitest/browser-playwright";
@@ -8,7 +8,7 @@ import { version as reactVersion } from "react";
 import reactForwardRef from "rolldown-plugin-react-forward-ref";
 import solidPlugin from "vite-plugin-solid";
 import { configDefaults, defineConfig } from "vitest/config";
-import type { BrowserConfigOptions, Reporter } from "vitest/node";
+import type { BrowserConfigOptions } from "vitest/node";
 import { getPreviewLoadContext } from "./app/src/lib/code-files.ts";
 import type { PreviewLoadContext } from "./app/src/lib/code-files.ts";
 import { previewConfig } from "./app/src/lib/preview-config.ts";
@@ -23,6 +23,7 @@ import {
   getVitestInclude,
 } from "./app/src/test-utils/test-files.ts";
 import type { Framework } from "./app/src/test-utils/test-files.ts";
+import { browserStallReporter } from "./vitest.browser-stall.ts";
 
 const rootDir = process.cwd();
 const srcDir = join(rootDir, "app/src");
@@ -111,45 +112,6 @@ function packageTests(framework: Framework) {
 }
 
 const setupFiles = ["./vitest.setup.ts"];
-
-// A browser can stop reporting a file before its test timeout even starts.
-// Check progress from Node, outside the browser.
-// https://github.com/vitest-dev/vitest/issues/11243
-function browserStallReporter(): Reporter {
-  let timer: NodeJS.Timeout | undefined;
-  const progress = () => {
-    timer?.refresh();
-  };
-  return {
-    onTestRunStart(specs) {
-      if (!specs.some((spec) => spec.pool === "browser")) return;
-      // The longest browser test has a 90s timeout. Each retry runs the preview
-      // setup hook again, so it gets a fresh interval too.
-      timer = setTimeout(() => {
-        console.error("Vitest reported no progress for 3 minutes.");
-        for (const spec of specs) {
-          const state = spec.testModule?.state();
-          if (state === "passed") continue;
-          if (state === "failed") continue;
-          if (state === "skipped") continue;
-          const file = relative(rootDir, spec.moduleId);
-          console.error(
-            `Unfinished [${spec.project.name}] ${file} (${state ?? "not loaded"})`,
-          );
-        }
-        // Vitest's graceful cancellation waits for the stalled file.
-        process.exit(1);
-      }, 3 * 60_000).unref();
-    },
-    onHookStart: progress,
-    onTestCaseResult: progress,
-    onTestModuleEnd: progress,
-    onTestRunEnd() {
-      clearTimeout(timer);
-      timer = undefined;
-    },
-  };
-}
 
 // Workers in one browser share its clipboard, even in separate contexts. Queue
 // only tests that copy or paste. A closed page must give up its turn.
