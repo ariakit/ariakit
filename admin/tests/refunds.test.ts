@@ -22,10 +22,17 @@ import {
 import type { StripeRequest } from "./stripe.ts";
 import { createFakeStripe, stripeError } from "./stripe.ts";
 
-// One charge for each payment intent, which refunds add up on.
+// One charge for each payment intent, which refunds add up on. `forget` gives a
+// client that has lost every idempotency key, as Stripe does after a day.
 function createStripeAccount(amounts: Record<string, number>) {
   const refunded: Record<string, number> = {};
-  return createFakeStripe((request: StripeRequest) => {
+  const refunds: Record<string, Array<Record<string, unknown>>> = {};
+  const getCharge = (intent: string) => ({
+    id: `ch_${intent}`,
+    object: "charge",
+    refunded: refunded[intent] === amounts[intent],
+  });
+  const answer = (request: StripeRequest) => {
     const intent = request.path.match(/^\/v1\/payment_intents\/(\w+)/)?.[1];
     if (intent) {
       return {
@@ -38,6 +45,17 @@ function createStripeAccount(amounts: Record<string, number>) {
         },
       };
     }
+    if (request.method === "GET") {
+      const query = new URL(request.path, "https://api.stripe.com");
+      const listed = query.searchParams.get("payment_intent") ?? "";
+      // Stripe gives the charge as an id unless the request expands it.
+      const expanded = query.searchParams.get("expand[0]") === "data.charge";
+      const data = (refunds[listed] ?? []).map((item) => ({
+        ...item,
+        charge: expanded ? getCharge(listed) : `ch_${listed}`,
+      }));
+      return { object: "list", data, has_more: false, url: "/v1/refunds" };
+    }
     const paymentIntent = request.body.payment_intent ?? "";
     const total = amounts[paymentIntent];
     if (total == null) return stripeError("resource_missing", 404);
@@ -45,19 +63,24 @@ function createStripeAccount(amounts: Record<string, number>) {
     const amount = Number(request.body.amount ?? total - before);
     if (before + amount > total) return stripeError("amount_too_large");
     refunded[paymentIntent] = before + amount;
-    return {
+    const refund = {
       id: `re_${paymentIntent}_${before}`,
       object: "refund",
       amount,
       currency: "usd",
       status: "succeeded",
-      charge: {
-        id: `ch_${paymentIntent}`,
-        object: "charge",
-        refunded: before + amount === total,
+      metadata: {
+        purchase_id: request.body["metadata[purchase_id]"],
+        log_id: request.body["metadata[log_id]"],
       },
     };
-  });
+    refunds[paymentIntent] = [...(refunds[paymentIntent] ?? []), refund];
+    return { ...refund, charge: getCharge(paymentIntent) };
+  };
+  return {
+    ...createFakeStripe(answer),
+    forget: () => createFakeStripe(answer),
+  };
 }
 
 const reason = "The buyer asked for it.";
@@ -95,6 +118,11 @@ test("a refund that leaves money keeps the purchase, and the last one ends it", 
     pending: false,
   });
   expect(requests).toEqual([
+    // The refunds of the payment, to find one that this form made before.
+    expect.objectContaining({
+      method: "GET",
+      path: expect.stringContaining("/v1/refunds?payment_intent=pi_personal"),
+    }),
     {
       method: "POST",
       path: "/v1/refunds",
@@ -132,7 +160,7 @@ test("a refund that leaves money keeps the purchase, and the last one ends it", 
       amount: "",
     }),
   ).toEqual({ ok: true, full: true, pending: false });
-  expect(requests[0]?.body).not.toHaveProperty("amount");
+  expect(requests[1]?.body).not.toHaveProperty("amount");
   expect(await readPurchases(database)).toEqual([
     expect.objectContaining({ id: "personal", status: "refunded" }),
   ]);
@@ -252,7 +280,7 @@ test("a refund that Stripe refuses or that the dashboard cannot make logs nothin
       }),
     ).toEqual({ ok: false, error });
   }
-  expect(requests).toHaveLength(1);
+  expect(requests).toHaveLength(2);
   expect(await refundPurchase(database, null, params)).toEqual({
     ok: false,
     error: "stripeKey",
@@ -269,14 +297,24 @@ test("a refund that Stripe sends later says so, and one that failed logs nothing
   const database = await createTestDatabase();
   await addPersonalPurchase(database);
   const answer = (status: string, amount: number, refunded: boolean) =>
-    createFakeStripe(() => ({
-      id: `re_${status}_${amount}`,
-      object: "refund",
-      amount,
-      currency: "usd",
-      status,
-      charge: { id: "ch_pi_personal", object: "charge", refunded },
-    })).stripe;
+    createFakeStripe((request) => {
+      if (request.method === "GET") {
+        return {
+          object: "list",
+          data: [],
+          has_more: false,
+          url: "/v1/refunds",
+        };
+      }
+      return {
+        id: `re_${status}_${amount}`,
+        object: "refund",
+        amount,
+        currency: "usd",
+        status,
+        charge: { id: "ch_pi_personal", object: "charge", refunded },
+      };
+    }).stripe;
   const params = {
     userId: "ada",
     purchaseId: "personal",
@@ -311,8 +349,8 @@ test("a refund that Stripe sends later says so, and one that failed logs nothing
     expect.objectContaining({ id: "personal", status: "active" }),
   ]);
 
-  // A pending refund of all that remained ends the purchase, because nothing is
-  // left to refund.
+  // A pending refund of all that remained keeps the purchase too, until Stripe
+  // sends the money.
   expect(
     await refundPurchase(database, answer("pending", 31_076, true), {
       ...params,
@@ -325,14 +363,24 @@ test("a refund that Stripe sends later says so, and one that failed logs nothing
     expect.objectContaining({ action: "full_refund_pending", amount: 31_076 }),
   ]);
   expect(await readPurchases(database)).toEqual([
-    expect.objectContaining({ id: "personal", status: "refunded" }),
+    expect.objectContaining({ id: "personal", status: "active" }),
   ]);
 });
 
 test("a refund that Stripe made but D1 did not save says so", async () => {
   const database = await createTestDatabase();
   await addPersonalPurchase(database);
-  const { stripe, requests } = createStripeAccount({ pi_personal: 32_076 });
+  const account = createStripeAccount({ pi_personal: 32_076 });
+  const { stripe, requests } = account;
+  const params = {
+    userId: "ada",
+    purchaseId: "personal",
+    refundId: crypto.randomUUID(),
+    amount: "",
+    currency: "usd",
+    staffEmail,
+    reason,
+  };
   // Only the batch of the log entry fails. Drizzle reads through its own copy
   // of the client.
   const failing = new Proxy(database, {
@@ -350,19 +398,91 @@ test("a refund that Stripe made but D1 did not save says so", async () => {
       });
     },
   });
-  expect(
-    await refundPurchase(failing, stripe, {
-      userId: "ada",
-      purchaseId: "personal",
-      refundId: crypto.randomUUID(),
-      amount: "",
-      currency: "usd",
-      staffEmail,
-      reason,
-    }),
-  ).toEqual({ ok: false, error: "refundSaved" });
-  expect(requests).toHaveLength(1);
+  expect(await refundPurchase(failing, stripe, params)).toEqual({
+    ok: false,
+    error: "refundSaved",
+  });
+  expect(requests).toHaveLength(2);
   expect(await readLog(database)).toEqual([]);
+
+  // The same form, sent again after Stripe forgot its key, finds the refund by
+  // its log id and does not refund twice.
+  const later = account.forget();
+  expect(await refundPurchase(database, later.stripe, params)).toEqual({
+    ok: true,
+    full: true,
+    pending: false,
+  });
+  expect(later.requests).toEqual([expect.objectContaining({ method: "GET" })]);
+  expect(await readLog(database)).toEqual([
+    expect.objectContaining({ id: params.refundId, action: "full_refund" }),
+  ]);
+  expect(await readPurchases(database)).toEqual([
+    expect.objectContaining({ id: "personal", status: "refunded" }),
+  ]);
+});
+
+test("a refund form sent again finds its refund in Stripe, also a failed or pending one", async () => {
+  const database = await createTestDatabase();
+  await addPersonalPurchase(database);
+  const refundId = crypto.randomUUID();
+  // Stripe forgot the key of this form, but still lists its refund.
+  const withEarlier = (status: string) =>
+    createFakeStripe((request) => {
+      if (request.method !== "GET") {
+        return stripeError("refund_not_expected");
+      }
+      const refund = {
+        id: `re_${status}`,
+        object: "refund",
+        amount: 1000,
+        currency: "usd",
+        status,
+        metadata: { purchase_id: "personal", log_id: refundId },
+        charge: { id: "ch_pi_personal", object: "charge", refunded: false },
+      };
+      return {
+        object: "list",
+        data: [refund],
+        has_more: false,
+        url: "/v1/refunds",
+      };
+    });
+  const params = {
+    userId: "ada",
+    purchaseId: "personal",
+    refundId,
+    amount: "",
+    currency: "usd",
+    staffEmail,
+    reason,
+  };
+  const failed = withEarlier("failed");
+  expect(await refundPurchase(database, failed.stripe, params)).toEqual({
+    ok: false,
+    error: "stripe",
+  });
+  expect(await readLog(database)).toEqual([]);
+  const pending = withEarlier("pending");
+  expect(await refundPurchase(database, pending.stripe, params)).toEqual({
+    ok: true,
+    full: false,
+    pending: true,
+  });
+  // Neither send asked Stripe for another refund.
+  expect(
+    [...failed.requests, ...pending.requests].map((request) => request.method),
+  ).toEqual(["GET", "GET"]);
+  expect(await readLog(database)).toEqual([
+    expect.objectContaining({
+      id: refundId,
+      action: "refund_pending",
+      amount: 1000,
+    }),
+  ]);
+  expect(await readPurchases(database)).toEqual([
+    expect.objectContaining({ id: "personal", status: "active" }),
+  ]);
 });
 
 test("a refund form sent again after its refund was saved refunds nothing more", async () => {
@@ -390,6 +510,6 @@ test("a refund form sent again after its refund was saved refunds nothing more",
       await refundPurchase(database, stripe, { ...params, amount }),
     ).toEqual({ ok: false, error: "sent" });
   }
-  expect(requests).toHaveLength(1);
+  expect(requests).toHaveLength(2);
   expect(await readLog(database)).toHaveLength(1);
 });

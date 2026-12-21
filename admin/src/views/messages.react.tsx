@@ -28,7 +28,7 @@ export const doneMessages = {
   refund_pending:
     "Stripe has not sent the refund yet. The purchase keeps its status.",
   full_refund_pending:
-    "Stripe has not sent the refund yet. It was all that remained, so the purchase ended.",
+    "Stripe has not sent the refund yet. It was all that remained, but the purchase keeps its status until Stripe sends it.",
   price: "The price was saved.",
   promotion: "The promotion was created.",
   end_promotion: "The promotion was ended.",

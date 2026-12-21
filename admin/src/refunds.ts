@@ -104,9 +104,9 @@ export function getRefundAction({ full, pending }: RefundResult) {
 }
 
 /**
- * Refunds a payment in Stripe, then logs it. A refund that leaves nothing more
- * to refund ends the purchase, as a full refund does, in the same batch as the
- * log entry. A smaller one keeps it.
+ * Refunds a payment in Stripe, then logs it. A refund that Stripe sent and that
+ * leaves nothing more to refund ends the purchase, as a full refund does, in
+ * the same batch as the log entry. A smaller or pending one keeps it.
  */
 export async function refundPurchase(
   database: Database,
@@ -139,28 +139,46 @@ export async function refundPurchase(
 
   let refund: Stripe.Refund;
   try {
-    refund = await stripe.refunds.create(
-      {
-        payment_intent: paymentIntent,
-        // Without an amount, Stripe refunds all that remains.
-        ...(amount && { amount }),
-        // The id of the log entry, so a later event of this refund, such as a
-        // failure, can find it.
-        metadata: { purchase_id: purchaseId, log_id: refundId },
-        // The charge after this refund, to tell whether any money remains.
-        expand: ["charge"],
-      },
-      { idempotencyKey: refundId },
-    );
+    // Stripe forgets an idempotency key after a day. A form sent again after
+    // its refund was not logged finds that refund by its log id, and does not
+    // refund twice.
+    let sentBefore: Stripe.Refund | undefined;
+    const earlier = stripe.refunds.list({
+      payment_intent: paymentIntent,
+      limit: 100,
+      expand: ["data.charge"],
+    });
+    for await (const item of earlier) {
+      if (item.metadata?.log_id !== refundId) continue;
+      sentBefore = item;
+      break;
+    }
+    refund =
+      sentBefore ??
+      (await stripe.refunds.create(
+        {
+          payment_intent: paymentIntent,
+          // Without an amount, Stripe refunds all that remains.
+          ...(amount && { amount }),
+          // The id of the log entry, so a later event of this refund, such as a
+          // failure, can find it.
+          metadata: { purchase_id: purchaseId, log_id: refundId },
+          // The charge after this refund, to tell whether any money remains.
+          expand: ["charge"],
+        },
+        { idempotencyKey: refundId },
+      ));
   } catch (error) {
     console.error("Stripe refused a refund", error);
     return { ok: false, error: "stripe" };
   }
 
   // Stripe can create a refund that has already failed, or one that it sends
-  // later, such as when the balance cannot cover it yet. A pending refund still
-  // ends a purchase when it takes all that remained, because nothing is left to
-  // refund.
+  // later, such as when the balance cannot cover it yet. A pending refund ends
+  // no purchase, so the buyer keeps Plus until Stripe sends the money, and a
+  // refund that fails then leaves nothing to undo. The webhook is to end it
+  // when Stripe sends the money.
+  // https://github.com/ariakit/ariakit/issues/8982
   if (refund.status === "failed" || refund.status === "canceled") {
     console.error("Stripe did not refund", refund.id, refund.failure_reason);
     return { ok: false, error: "stripe" };
@@ -171,7 +189,7 @@ export async function refundPurchase(
   try {
     await saveEntry(
       database,
-      full
+      full && !pending
         ? getEndPurchaseQueries(database, { purchaseId, status: "refunded" })
         : [],
       {
