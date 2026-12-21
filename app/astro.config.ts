@@ -31,7 +31,6 @@ import { sourcePlugin } from "./src/lib/source.ts";
 
 const port = Number(process.env.APP_PORT) || 4321;
 const inspectorPort = Number(process.env.APP_INSPECTOR_PORT) || 0;
-const viteCacheDir = process.env.APP_VITE_CACHE_DIR;
 const srcDir = join(import.meta.dirname, "src");
 const previewRoots = resolvePreviewRoots({ ...previewConfig, srcDir });
 
@@ -122,11 +121,6 @@ export default defineConfig({
         exclude: Features.DirSelector,
       },
     },
-    // TODO: Remove this workaround once Astro isolates optimizer cache writes.
-    // Isolate check/sync/dev optimizer writes so a concurrent check or lint
-    // cannot invalidate the dev server's SSR modules.
-    // https://github.com/ariakit/ariakit/pull/6418
-    cacheDir: viteCacheDir,
     build: {
       // Perf CI enables this so CDP script profiles can resolve source maps.
       sourcemap: process.env.PERF_SOURCE_MAP === "true",
