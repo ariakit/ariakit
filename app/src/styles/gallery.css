@@ -180,9 +180,16 @@
    shell, so the grid comes up to their layer to paint the squares over their
    lines. A sidebar is a column of the shell beside main, so nothing else of
    the grid reaches it. */
-.ui-shell-main-body[data-tile-bounding-boxes] {
+[data-tile-bounding-boxes] .ui-shell-main-body {
   overflow: clip;
   overflow-clip-margin: 4px;
+}
+
+/* Where main reaches the edge of the screen, the squares stick inside it, but
+   they take their place past it first, which would let the page scroll
+   sideways. The shell clips them there. */
+.ui-shell[data-tile-bounding-boxes] {
+  overflow-x: clip;
 }
 
 [data-tile-bounding-boxes] .preview-grid {
