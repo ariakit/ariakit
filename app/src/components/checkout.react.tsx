@@ -89,7 +89,9 @@ export function Checkout() {
     return (
       <div className="grid justify-items-start gap-4">
         <p role="alert">We could not load your account.</p>
-        <Button onClick={() => refetch()}>Try again</Button>
+        <Button $kind="bevel" onClick={() => refetch()}>
+          Try again
+        </Button>
       </div>
     );
   }
@@ -180,7 +182,9 @@ function PublicOfferAttempt({ license, code, onRetry }: PaymentAttemptProps) {
     return (
       <div className="grid justify-items-start gap-4">
         <p role="alert">We could not load the price.</p>
-        <Button onClick={onRetry}>Try again</Button>
+        <Button $kind="bevel" onClick={onRetry}>
+          Try again
+        </Button>
       </div>
     );
   }
@@ -195,10 +199,16 @@ function SignInFirst() {
     <div className="grid justify-items-start gap-4">
       <p>Sign in to buy Ariakit Plus. The license goes to your account.</p>
       <div className="flex flex-wrap gap-2">
-        <Button render={<a href={withNext(SIGN_IN_PATH, next)} />}>
+        <Button
+          $kind="bevel"
+          render={<a href={withNext(SIGN_IN_PATH, next)} />}
+        >
           Sign in
         </Button>
-        <Button $kind="flat" render={<a href={withNext(SIGN_UP_PATH, next)} />}>
+        <Button
+          $kind="bevel"
+          render={<a href={withNext(SIGN_UP_PATH, next)} />}
+        >
           Create an account
         </Button>
       </div>
@@ -283,7 +293,9 @@ function PaymentAttempt({ license, code, onRetry }: PaymentAttemptProps) {
       return (
         <div className="grid justify-items-start gap-4">
           <p role="alert">{errorText.owned}</p>
-          <Button render={<a href={ACCOUNT_PATH} />}>Open your account</Button>
+          <Button $kind="bevel" render={<a href={ACCOUNT_PATH} />}>
+            Open your account
+          </Button>
         </div>
       );
     }
@@ -292,7 +304,9 @@ function PaymentAttempt({ license, code, onRetry }: PaymentAttemptProps) {
         <p role="alert">
           {errorText[state.error] ?? "We could not start the payment."}
         </p>
-        <Button onClick={onRetry}>Try again</Button>
+        <Button $kind="bevel" onClick={onRetry}>
+          Try again
+        </Button>
       </div>
     );
   }
@@ -386,7 +400,9 @@ function PaymentForm({ dark }: { dark: boolean }) {
     return (
       <div className="grid justify-items-start gap-4">
         <p role="alert">We could not load the payment form.</p>
-        <Button onClick={() => window.location.reload()}>Reload</Button>
+        <Button $kind="bevel" onClick={() => window.location.reload()}>
+          Reload
+        </Button>
       </div>
     );
   }

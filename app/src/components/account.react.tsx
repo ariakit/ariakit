@@ -77,7 +77,9 @@ export function Account() {
     return (
       <div className="grid justify-items-start gap-4">
         <p role="alert">We could not load your account.</p>
-        <Button onClick={() => refetch()}>Try again</Button>
+        <Button $kind="bevel" onClick={() => refetch()}>
+          Try again
+        </Button>
       </div>
     );
   }
@@ -226,7 +228,9 @@ function PlusAttempt({ onRetry }: { onRetry: () => void }) {
     return (
       <>
         <p role="alert">We could not load your licenses.</p>
-        <Button onClick={onRetry}>Try again</Button>
+        <Button $kind="bevel" onClick={onRetry}>
+          Try again
+        </Button>
       </>
     );
   }
@@ -249,17 +253,22 @@ function PlusLicenses({ account }: { account: PlusAccount }) {
       {!personal && !teams.length && <p>You do not have Ariakit Plus yet.</p>}
       <div className="flex flex-wrap gap-2">
         {!personal && (
-          <Button render={<a href={CHECKOUT_PATH} />}>Buy Ariakit Plus</Button>
+          <Button $kind="bevel" render={<a href={CHECKOUT_PATH} />}>
+            Buy Ariakit Plus
+          </Button>
         )}
         <Button
-          $kind={personal ? undefined : "flat"}
+          $kind="bevel"
           render={<a href={`${CHECKOUT_PATH}?license=team`} />}
         >
           Buy a team license
         </Button>
+        {/* Stripe's page is on another site, and the client router of the
+            site sends a form with fetch, which cannot follow a redirect to
+            another site. So this form loads a new page. */}
         {billing && (
-          <form method="post" action="/api/plus/billing">
-            <Button type="submit" $kind="flat">
+          <form method="post" action="/api/plus/billing" data-astro-reload="">
+            <Button type="submit" $kind="bevel">
               Invoices and billing
             </Button>
           </form>
