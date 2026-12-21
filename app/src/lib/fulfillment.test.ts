@@ -351,7 +351,7 @@ test("a full refund that fails later makes the purchase active again", async () 
   expect(await settle()).toEqual({ change: "restored", purchaseId: "order" });
   // Staff check the refund, because the buyer got no money back.
   expect(warn).toHaveBeenCalledWith(
-    expect.stringContaining("purchase is active again"),
+    expect.stringContaining("purchase becomes active again"),
     "order",
   );
   warn.mockRestore();
@@ -386,6 +386,7 @@ test("an event that read an older state reads Stripe again after its change", as
     refunds: ["failed", "succeeded"],
   };
   const { stripe } = createRefundAccount(state);
+  const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
 
   expect(
     await settleRefunds({
@@ -397,8 +398,91 @@ test("an event that read an older state reads Stripe again after its change", as
   ).toEqual({ change: "ended", purchaseId: "order" });
   expect(await getStatus(database, "order")).toBe("refunded");
   expect(await hasPlus(database, "ada")).toBe(false);
-  // The purchase did not stay active, so staff get no warning, which the test
-  // setup would report.
+  // The first pass made the purchase active again, and a refund did fail, so
+  // the warning stands.
+  expect(warn).toHaveBeenCalledTimes(1);
+  warn.mockRestore();
+});
+
+test("a read that fails after a restore still warns staff once", async () => {
+  using client = new DatabaseSync(":memory:");
+  const database = createDatabase(client);
+  await addPeople(database);
+  await database.insert(purchase).values({
+    id: "order",
+    userId: "ada",
+    stripeAccount: "fz-llc",
+    stripePaymentId: "pi_1",
+    status: "refunded",
+  });
+  // The refund failed. Stripe answers the first read of the charge, and then
+  // fails until the event comes again.
+  let down = true;
+  let chargeReads = 0;
+  const state: RefundState = {
+    get refunded() {
+      chargeReads++;
+      if (down && chargeReads > 1) throw new Error("Stripe is down");
+      return false;
+    },
+    refunds: ["failed"],
+  };
+  const { stripe } = createRefundAccount(state);
+  const settle = () =>
+    settleRefunds({
+      database,
+      stripe,
+      paymentIntentId: "pi_1",
+      chargeId: "ch_1",
+    });
+  const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+
+  await expect(settle()).rejects.toThrow();
+  expect(await getStatus(database, "order")).toBe("active");
+  expect(warn).toHaveBeenCalledTimes(1);
+  // Stripe sends the event again, which finds the purchase active.
+  down = false;
+  expect(await settle()).toBe(null);
+  expect(warn).toHaveBeenCalledTimes(1);
+  warn.mockRestore();
+});
+
+test("a restore that D1 does not confirm still warns staff", async () => {
+  using client = new DatabaseSync(":memory:");
+  const database = createDatabase(client);
+  await addPeople(database);
+  await database.insert(purchase).values({
+    id: "order",
+    userId: "ada",
+    stripeAccount: "fz-llc",
+    stripePaymentId: "pi_1",
+    status: "refunded",
+  });
+  const { stripe } = createRefundAccount({
+    refunded: false,
+    refunds: ["failed"],
+  });
+  const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+  // D1 can save a write and still answer with an error, and the retry of the
+  // event then finds nothing to change.
+  const batch = vi
+    .spyOn(database, "batch")
+    .mockRejectedValueOnce(new Error("D1 is down"));
+
+  await expect(
+    settleRefunds({
+      database,
+      stripe,
+      paymentIntentId: "pi_1",
+      chargeId: "ch_1",
+    }),
+  ).rejects.toThrow("D1 is down");
+  expect(warn).toHaveBeenCalledWith(
+    expect.stringContaining("purchase becomes active again"),
+    "order",
+  );
+  batch.mockRestore();
+  warn.mockRestore();
 });
 
 test("a team that is active again after its owner left has no owner", async () => {

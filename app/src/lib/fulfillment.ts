@@ -215,8 +215,9 @@ const MAX_SETTLE_PASSES = 3;
  * at the same moment can see two states, so after each change this reads Stripe
  * again, and the event that writes last also checks the newest state.
  *
- * Returns the last change, so the webhook can log it. A purchase that this
- * leaves active again warns staff, as `warnRestored` describes.
+ * Returns the last change, so the webhook can log it. Each change that makes a
+ * purchase active again warns staff right before it, as `warnRestored`
+ * describes, also when a later pass ends the purchase again.
  */
 export async function settleRefunds(
   params: SettleRefundsParams,
@@ -227,9 +228,6 @@ export async function settleRefunds(
     if (!change) break;
     last = change;
   }
-  if (last?.change === "restored") {
-    await warnRestored(params.database, last.purchaseId);
-  }
   return last;
 }
 
@@ -238,17 +236,18 @@ export async function settleRefunds(
  * the buyer asked for money and did not get it, and can have bought another
  * license since. Its team can also have no owner, when the owner deleted the
  * account after the end, and staff then passes it on in the dashboard.
+ *
+ * This runs right before the restore, because D1 can save a write and still
+ * answer with an error, and the retry of the event then finds the purchase
+ * active and changes nothing. A warning can repeat, such as when the restore
+ * fails and the event comes again, or stand after a later change, and staff
+ * then find the purchase as Stripe has it.
  */
-async function warnRestored(database: Database, purchaseId: string) {
-  const ownerless = await database
-    .select({ id: team.id })
-    .from(team)
-    .where(and(eq(team.purchaseId, purchaseId), isNull(team.ownerId)))
-    .get();
+function warnRestored(purchaseId: string, ownerless: boolean) {
   console.warn(
     ownerless
-      ? "A refund failed, so its purchase is active again, and its team has no owner. Check the refund, and pass the team on in the dashboard."
-      : "A refund failed, so its purchase is active again. Check the refund in the dashboard.",
+      ? "A refund failed, so its purchase becomes active again, and its team has no owner. Check the refund, and pass the team on in the dashboard."
+      : "A refund failed, so its purchase becomes active again. Check the refund in the dashboard.",
     purchaseId,
   );
 }
@@ -285,6 +284,14 @@ async function settleRefundsOnce({
     return { change: "ended", purchaseId: found.id };
   }
   if (charge.refunded || found.status !== "refunded") return null;
+  // Read before the restore, so a failed read restores nothing, and the retry
+  // of the event restores and warns.
+  const ownerless = await database
+    .select({ id: team.id })
+    .from(team)
+    .where(and(eq(team.purchaseId, found.id), isNull(team.ownerId)))
+    .get();
+  warnRestored(found.id, !!ownerless);
   await database.batch(getRestorePurchaseQueries(database, found.id));
   return { change: "restored", purchaseId: found.id };
 }
