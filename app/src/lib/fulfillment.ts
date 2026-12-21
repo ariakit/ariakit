@@ -200,6 +200,10 @@ export interface SettleRefundsParams {
   chargeId: string;
 }
 
+// The number of times that `settleRefunds` reads Stripe again after a change.
+// Each read follows a change of another event, so a few are enough.
+const MAX_SETTLE_PASSES = 3;
+
 /**
  * Makes the status of a purchase follow the refunds of its payment, after any
  * refund event. A payment that is all refunded, with no refund that waits, ends
@@ -208,14 +212,26 @@ export interface SettleRefundsParams {
  *
  * This reads the current state from Stripe, and not the event, so an event that
  * comes twice or late still gives the state of the payment. Two events that run
- * at the same moment can still see two states, but Stripe sends a failure days
- * after the refund.
+ * at the same moment can see two states, so after each change this reads Stripe
+ * again, and the event that writes last also checks the newest state.
  *
- * Returns what changed, so the webhook can log it. A team that is active again
- * can have no owner, when the owner deleted the account after the end, and
- * staff then passes it on in the dashboard.
+ * Returns the last change, so the webhook can log it. A team that is active
+ * again can have no owner, when the owner deleted the account after the end,
+ * and staff then passes it on in the dashboard.
  */
-export async function settleRefunds({
+export async function settleRefunds(
+  params: SettleRefundsParams,
+): Promise<SettleResult | null> {
+  let last: SettleResult | null = null;
+  for (let pass = 0; pass < MAX_SETTLE_PASSES; pass++) {
+    const change = await settleRefundsOnce(params);
+    if (!change) break;
+    last = change;
+  }
+  return last;
+}
+
+async function settleRefundsOnce({
   database,
   stripe,
   paymentIntentId,

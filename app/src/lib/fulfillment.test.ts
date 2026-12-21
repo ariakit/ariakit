@@ -358,6 +358,44 @@ test("a full refund that fails later makes the purchase active again", async () 
   expect(await hasPlus(database, "bob")).toBe(true);
 });
 
+test("an event that read an older state reads Stripe again after its change", async () => {
+  using client = new DatabaseSync(":memory:");
+  const database = createDatabase(client);
+  await addPeople(database);
+  // A full refund ended the purchase, and then it failed. Staff gave a second
+  // full refund, and its event ended the purchase again before the event of the
+  // failure, which read Stripe before the second refund, wrote.
+  await database.insert(purchase).values({
+    id: "order",
+    userId: "ada",
+    stripeAccount: "fz-llc",
+    stripePaymentId: "pi_1",
+    status: "refunded",
+  });
+  // The fake reads this once for each request of the charge, so the second
+  // request sees the second refund.
+  let chargeReads = 0;
+  const state: RefundState = {
+    get refunded() {
+      chargeReads++;
+      return chargeReads > 1;
+    },
+    refunds: ["failed", "succeeded"],
+  };
+  const { stripe } = createRefundAccount(state);
+
+  expect(
+    await settleRefunds({
+      database,
+      stripe,
+      paymentIntentId: "pi_1",
+      chargeId: "ch_1",
+    }),
+  ).toEqual({ change: "ended", purchaseId: "order" });
+  expect(await getStatus(database, "order")).toBe("refunded");
+  expect(await hasPlus(database, "ada")).toBe(false);
+});
+
 test("a team that is active again after its owner left has no owner", async () => {
   using client = new DatabaseSync(":memory:");
   const database = createDatabase(client);
