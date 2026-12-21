@@ -18,12 +18,36 @@ import {
   TableRow,
   TableRowGroup,
 } from "@ariakit/ui/components/table.ariakit.react";
-import type { AuditEntry } from "../data.ts";
-import { describeEntry } from "./account.react.tsx";
+import type { AuditEntry } from "../change-log.ts";
 import { formatDate } from "./format.ts";
+import { describeEntry } from "./records.react.tsx";
 import type { PageLocals } from "./shell.react.tsx";
 import { AdminShell } from "./shell.react.tsx";
 import { Card, EmptyState, Id } from "./ui.react.tsx";
+
+interface EntryTargetProps {
+  entry: AuditEntry;
+  base: string;
+}
+
+/**
+ * What a change was made to, other than the account. A refund of a team payment
+ * shows both its purchase and its team.
+ */
+function EntryTarget({ entry, base }: EntryTargetProps) {
+  const id = entry.purchaseId ?? entry.priceId ?? entry.promotionId;
+  if (!id && !entry.teamId) return null;
+  return (
+    <span className="ak-ink-60 flex flex-wrap gap-x-2 text-xs">
+      {id && <Id>{id}</Id>}
+      {entry.teamId && (
+        <Link href={`${base}/teams/${encodeURIComponent(entry.teamId)}`}>
+          Team <Id>{entry.teamId}</Id>
+        </Link>
+      )}
+    </span>
+  );
+}
 
 export interface LogPageProps {
   locals: PageLocals;
@@ -69,15 +93,13 @@ export function LogPage({ locals, rows, older }: LogPageProps) {
                       <span className="font-medium">
                         {describeEntry(entry)}
                       </span>
-                      {entry.purchaseId && (
-                        <span className="ak-ink-60 text-xs">
-                          <Id>{entry.purchaseId}</Id>
-                        </span>
-                      )}
+                      <EntryTarget entry={entry} base={base} />
                     </span>
                   </TableCell>
                   <TableCell>
-                    {entry.userId && email ? (
+                    {!entry.userId ? (
+                      <span className="ak-ink-60">None</span>
+                    ) : email ? (
                       <Link
                         href={`${base}/accounts/${encodeURIComponent(entry.userId)}`}
                       >

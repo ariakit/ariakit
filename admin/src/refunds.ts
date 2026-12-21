@@ -1,0 +1,171 @@
+/**
+ * @license
+ * Copyright 2025-present Ariakit FZ-LLC. All Rights Reserved.
+ *
+ * This software is proprietary. See the license.md file in the root of this
+ * package for licensing terms.
+ *
+ * SPDX-License-Identifier: UNLICENSED
+ */
+import { and, eq } from "drizzle-orm";
+import { alias } from "drizzle-orm/sqlite-core";
+import type Stripe from "stripe";
+import { getEndPurchaseQueries } from "../../app/src/lib/plus.ts";
+import type { ChangeParams, ChangeResult } from "./change-log.ts";
+import { UUID, cleanReason, saveEntry, wasSent } from "./change-log.ts";
+import type { Database } from "./database.ts";
+import { parseAmount } from "./money.ts";
+import { canRefund } from "./rules.ts";
+import { purchase, team, user } from "./schema.ts";
+
+/** What the buyer paid with tax, and what Stripe already gave back. */
+export interface Payment {
+  amount: number;
+  refunded: number;
+  currency: string;
+}
+
+/** The charge of a payment intent, or `null` if it has none. */
+export async function getPayment(
+  stripe: Stripe,
+  paymentIntentId: string,
+): Promise<Payment | null> {
+  const intent = await stripe.paymentIntents.retrieve(paymentIntentId, {
+    expand: ["latest_charge"],
+  });
+  const charge = intent.latest_charge;
+  if (!charge || typeof charge === "string") return null;
+  return {
+    amount: charge.amount,
+    refunded: charge.amount_refunded,
+    currency: charge.currency,
+  };
+}
+
+// The team whose price this personal purchase counted toward.
+const creditTeam = alias(team, "credit_team");
+
+/**
+ * A purchase of an account that staff can refund, with the email address of the
+ * account. For a team, the personal purchase that counted toward its price, and
+ * for a personal purchase, the team that it counted toward.
+ */
+export async function getRefundable(
+  database: Database,
+  { userId, purchaseId }: { userId: string; purchaseId: string },
+) {
+  const found = await database
+    .select({
+      purchase,
+      email: user.email,
+      teamId: team.id,
+      creditPurchaseId: team.creditPurchaseId,
+      creditTeam: { id: creditTeam.id, name: creditTeam.name },
+    })
+    .from(purchase)
+    .innerJoin(user, eq(user.id, purchase.userId))
+    .leftJoin(team, eq(team.purchaseId, purchase.id))
+    .leftJoin(creditTeam, eq(creditTeam.creditPurchaseId, purchase.id))
+    .where(and(eq(purchase.id, purchaseId), eq(purchase.userId, userId)))
+    .get();
+  if (!found || !canRefund(found.purchase)) return null;
+  return found;
+}
+
+export interface RefundPurchaseParams extends ChangeParams {
+  userId: string;
+  purchaseId: string;
+  /** A value that the form brings, so a second send refunds once. */
+  refundId: string;
+  /** As staff wrote it, or empty for all that remains. */
+  amount: string;
+  /** The currency of the charge, which the page showed the amounts in. */
+  currency: string;
+}
+
+export type RefundResult = ChangeResult & { full?: boolean };
+
+/**
+ * Refunds a payment in Stripe, then logs it. A refund that leaves nothing more
+ * to refund ends the purchase, as a full refund does, in the same batch as the
+ * log entry. A smaller one keeps it.
+ */
+export async function refundPurchase(
+  database: Database,
+  stripe: Stripe | null,
+  params: RefundPurchaseParams,
+): Promise<RefundResult> {
+  const { userId, purchaseId, refundId, staffEmail } = params;
+  const reason = cleanReason(params.reason);
+  if (!reason) return { ok: false, error: "reason" };
+  if (!stripe) return { ok: false, error: "stripeKey" };
+  if (!UUID.test(refundId)) return { ok: false, error: "form" };
+  const found = await getRefundable(database, { userId, purchaseId });
+  // A refund form sent again, such as after a network error, refunds nothing
+  // more. This check comes after the read above, so a send that ended the
+  // purchase before that read shows here too.
+  if (await wasSent(database, refundId)) return { ok: false, error: "sent" };
+  if (!found) return { ok: false, error: "refund" };
+  const paymentIntent = found.purchase.stripePaymentId;
+  if (!paymentIntent) return { ok: false, error: "refund" };
+  let amount: number | undefined;
+  if (params.amount.trim()) {
+    // Stripe refunds in the currency of the charge, and refuses another one.
+    if (!/^[a-z]{3}$/.test(params.currency)) {
+      return { ok: false, error: "form" };
+    }
+    const parsed = parseAmount(params.amount, params.currency);
+    if (!parsed) return { ok: false, error: "amount" };
+    amount = parsed;
+  }
+
+  let refund: Stripe.Refund;
+  try {
+    refund = await stripe.refunds.create(
+      {
+        payment_intent: paymentIntent,
+        // Without an amount, Stripe refunds all that remains.
+        ...(amount && { amount }),
+        metadata: { purchase_id: purchaseId },
+        // The charge after this refund, to tell whether any money remains.
+        expand: ["charge"],
+      },
+      { idempotencyKey: refundId },
+    );
+  } catch (error) {
+    console.error("Stripe refused a refund", error);
+    return { ok: false, error: "stripe" };
+  }
+
+  const charge = refund.charge;
+  const full = typeof charge === "object" && !!charge?.refunded;
+  try {
+    await saveEntry(
+      database,
+      full
+        ? getEndPurchaseQueries(database, { purchaseId, status: "refunded" })
+        : [],
+      {
+        // With the id of the form, so the same form sent again logs once and
+        // then refunds nothing more.
+        id: refundId,
+        action: full ? "full_refund" : "refund",
+        staffEmail,
+        reason,
+        userId,
+        purchaseId,
+        // So the history of the team shows a refund of its purchase.
+        teamId: found.teamId,
+        amount: refund.amount,
+        currency: refund.currency,
+      },
+    );
+  } catch (error) {
+    // Stripe already refunded, so the page must not suggest a second refund.
+    console.error("Saving refund", refund.id, error);
+    return { ok: false, error: "refundSaved" };
+  }
+  return { ok: true, full };
+}
+
+export type Refundable = NonNullable<Awaited<ReturnType<typeof getRefundable>>>;

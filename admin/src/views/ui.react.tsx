@@ -8,6 +8,10 @@
  * SPDX-License-Identifier: UNLICENSED
  */
 import * as ak from "@ariakit/react";
+import {
+  Disclosure,
+  DisclosureGroup,
+} from "@ariakit/ui/components/disclosure.ariakit.react";
 import { Frame } from "@ariakit/ui/components/frame.ariakit.react";
 import {
   HeadingDescription,
@@ -20,9 +24,14 @@ import {
   InputLabel,
 } from "@ariakit/ui/components/input.ariakit.react";
 import { Link } from "@ariakit/ui/components/link.ariakit.react";
+import {
+  RadioField,
+  RadioGroup,
+  RadioList,
+} from "@ariakit/ui/components/radio.ariakit.react";
 import type { ReactNode } from "react";
 import { useId } from "react";
-import { MAX_REASON_LENGTH } from "../data.ts";
+import { MAX_REASON_LENGTH } from "../rules.ts";
 
 export interface CardProps {
   title?: ReactNode;
@@ -126,6 +135,86 @@ export function ReasonField({ placeholder }: ReasonFieldProps) {
         Saved in the log. Do not write the email address of the person: the log
         keeps it after the account is deleted.
       </InputDescription>
+    </InputField>
+  );
+}
+
+export interface ChangeFormProps {
+  label: string;
+  children: ReactNode;
+}
+
+/**
+ * A change that opens its form below its label, so it asks for a reason before
+ * anything happens. Put one or more in a `ChangeForms` group.
+ */
+export function ChangeForm({ label, children }: ChangeFormProps) {
+  return <Disclosure button={label}>{children}</Disclosure>;
+}
+
+/** A frame with dividers between the change forms of one item. */
+export function ChangeForms({ children }: { children: ReactNode }) {
+  return (
+    <DisclosureGroup $border $rounded="lg" $p={2}>
+      {children}
+    </DisclosureGroup>
+  );
+}
+
+export interface ChoiceFieldProps {
+  label: string;
+  name: string;
+  options: ReadonlyArray<{ value: string; label: string }>;
+  defaultValue: string;
+}
+
+/** A choice of one option, with radios, so it works without scripts. */
+export function ChoiceField({
+  label,
+  name,
+  options,
+  defaultValue,
+}: ChoiceFieldProps) {
+  return (
+    <RadioGroup label={label} defaultValue={defaultValue}>
+      <RadioList>
+        {options.map((option) => (
+          <RadioField key={option.value} name={name} value={option.value}>
+            {option.label}
+          </RadioField>
+        ))}
+      </RadioList>
+    </RadioGroup>
+  );
+}
+
+export interface TextFieldProps {
+  label: string;
+  name: string;
+  /** A short hint below the field. */
+  hint?: ReactNode;
+  required?: boolean;
+  placeholder?: string;
+  type?: string;
+  inputMode?: "decimal" | "numeric" | "text" | "email";
+  maxLength?: number;
+}
+
+/** A field of one line, with its label and an optional hint. */
+export function TextField({ label, hint, ...props }: TextFieldProps) {
+  const id = useId();
+  const hintId = `${id}-hint`;
+  return (
+    <InputField>
+      <InputLabel htmlFor={id}>{label}</InputLabel>
+      <Input
+        id={id}
+        autoComplete="off"
+        spellCheck={false}
+        aria-describedby={hint ? hintId : undefined}
+        {...props}
+      />
+      {hint && <InputDescription id={hintId}>{hint}</InputDescription>}
     </InputField>
   );
 }

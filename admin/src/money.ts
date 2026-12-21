@@ -1,0 +1,86 @@
+/**
+ * @license
+ * Copyright 2025-present Ariakit FZ-LLC. All Rights Reserved.
+ *
+ * This software is proprietary. See the license.md file in the root of this
+ * package for licensing terms.
+ *
+ * SPDX-License-Identifier: UNLICENSED
+ */
+
+/** The currencies that Plus sells in, as Stripe writes them. */
+export const currencies = ["usd", "eur", "gbp", "inr"] as const;
+
+export type Currency = (typeof currencies)[number];
+
+export function isCurrency(value: string): value is Currency {
+  return (currencies as readonly string[]).includes(value);
+}
+
+// Stripe counts these in whole units, such as yen, and all others in
+// hundredths. The purchases of the legacy account can be in any currency.
+// https://docs.stripe.com/currencies#zero-decimal
+const zeroDecimalCurrencies = new Set([
+  "bif",
+  "clp",
+  "djf",
+  "gnf",
+  "jpy",
+  "kmf",
+  "krw",
+  "mga",
+  "pyg",
+  "rwf",
+  "ugx",
+  "vnd",
+  "vuv",
+  "xaf",
+  "xof",
+  "xpf",
+]);
+
+function getDecimals(currency: string) {
+  return zeroDecimalCurrencies.has(currency.toLowerCase()) ? 0 : 2;
+}
+
+/**
+ * Reads an amount that staff wrote, such as `297`, `148.50`, or `9,700`, in the
+ * smallest unit of the currency, as Stripe counts it. A comma only separates
+ * thousands, so `148,50` is not an amount. Returns `null` for anything else,
+ * and for zero.
+ */
+export function parseAmount(text: string, currency: string) {
+  const decimals = getDecimals(currency);
+  const match = text.trim().match(/^(\d{1,3}(?:,\d{3})+|\d+)(?:\.(\d+))?$/);
+  if (!match) return null;
+  const whole = (match[1] ?? "").replaceAll(",", "");
+  const fraction = match[2] ?? "";
+  if (whole.length > 9) return null;
+  if (fraction.length > decimals) return null;
+  const amount =
+    Number(whole) * 10 ** decimals + Number(fraction.padEnd(decimals, "0"));
+  return amount > 0 ? amount : null;
+}
+
+/**
+ * An amount in the smallest unit of its currency, as staff can write it in a
+ * form, such as `9,700.00`.
+ */
+export function formatNumber(amount: number, currency: string) {
+  const decimals = getDecimals(currency);
+  return new Intl.NumberFormat("en-US", {
+    minimumFractionDigits: decimals,
+    maximumFractionDigits: decimals,
+  }).format(amount / 10 ** decimals);
+}
+
+/** An amount in the smallest unit of its currency, such as `€699.00`. */
+export function formatAmount(amount: number, currency: string) {
+  const decimals = getDecimals(currency);
+  return new Intl.NumberFormat("en-US", {
+    style: "currency",
+    currency: currency.toUpperCase(),
+    minimumFractionDigits: decimals,
+    maximumFractionDigits: decimals,
+  }).format(amount / 10 ** decimals);
+}

@@ -1,0 +1,100 @@
+---
+/**
+ * @license
+ * Copyright 2025-present Ariakit FZ-LLC. All Rights Reserved.
+ *
+ * This software is proprietary. See the license.md file in the root of this
+ * package for licensing terms.
+ *
+ * SPDX-License-Identifier: UNLICENSED
+ */
+import { env } from "cloudflare:workers";
+import { getAccountPage, handleChange } from "#admin/changes.ts";
+import { getDatabase } from "#admin/database.ts";
+import Layout from "#admin/layouts/layout.astro";
+import { getPayment, getRefundable, refundPurchase } from "#admin/refunds.ts";
+import { getStripe } from "#admin/stripe.ts";
+import { getResultTitle } from "#admin/views/messages.react.tsx";
+import { MissingPage } from "#admin/views/missing.react.tsx";
+import { RefundPage } from "#admin/views/refund.react.tsx";
+import { getPageLocals } from "#admin/views/shell.react.tsx";
+
+const userId = Astro.params.id ?? "";
+const purchaseId = Astro.params.purchaseId ?? "";
+const accountPage = getAccountPage(userId);
+const refundPage = `${accountPage}/purchases/${encodeURIComponent(purchaseId)}/refund`;
+
+// The form of this page sends the refund to its own address.
+if (Astro.request.method === "POST") {
+  return handleChange(Astro, {
+    run: ({ database, stripe, staffEmail, read }) =>
+      refundPurchase(database, stripe, {
+        userId,
+        purchaseId,
+        refundId: read("refundId"),
+        amount: read("amount"),
+        currency: read("currency"),
+        staffEmail,
+        reason: read("reason"),
+      }),
+    done: (result) => (result.full ? "full_refund" : "refund"),
+    // A refund that happened or was sent before, or a purchase that cannot be
+    // refunded, goes back to the account. Any other error keeps the form at
+    // hand.
+    page: (result) =>
+      result.ok ||
+      result.error === "refund" ||
+      result.error === "refundSaved" ||
+      result.error === "sent"
+        ? accountPage
+        : refundPage,
+  });
+}
+
+const { environment } = Astro.locals;
+const database = getDatabase(environment.id, env);
+const stripe = getStripe(environment.id, env);
+const refundable = await getRefundable(database, { userId, purchaseId });
+const paymentIntent = refundable?.purchase.stripePaymentId;
+// The page still opens when Stripe fails, and then it has no form.
+const payment =
+  stripe && paymentIntent
+    ? await getPayment(stripe, paymentIntent).catch((error: unknown) => {
+        console.error("Stripe gave no payment", error);
+        return null;
+      })
+    : null;
+if (!refundable) {
+  Astro.response.status = 404;
+}
+const error = Astro.url.searchParams.get("error");
+const result = getResultTitle(null, error);
+---
+
+{refundable ? (
+  <Layout
+    title={
+      result
+        ? `${result} · Refund · ${refundable.email}`
+        : `Refund · ${refundable.email}`
+    }
+  >
+    <RefundPage
+      client:load
+      locals={getPageLocals(Astro.locals)}
+      refundable={refundable}
+      payment={payment}
+      canChange={!!stripe}
+      refundId={crypto.randomUUID()}
+      error={error}
+    />
+  </Layout>
+) : (
+  <Layout title="No payment to refund">
+    <MissingPage
+      client:load
+      locals={getPageLocals(Astro.locals)}
+      kind="purchase"
+    />
+  </Layout>
+)}

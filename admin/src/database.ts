@@ -8,6 +8,7 @@
  * SPDX-License-Identifier: UNLICENSED
  */
 import { drizzle } from "drizzle-orm/d1";
+import type { EnvironmentId } from "./environments.ts";
 import * as schema from "./schema.ts";
 
 export function createDatabase(d1: D1Database) {
@@ -16,3 +17,13 @@ export function createDatabase(d1: D1Database) {
 
 /** A Drizzle database, with its D1 binding in `$client`. */
 export type Database = ReturnType<typeof createDatabase>;
+
+export interface EnvironmentsEnv {
+  DB: D1Database;
+  PREVIEW_DB: D1Database;
+}
+
+/** The database of an environment. */
+export function getDatabase(id: EnvironmentId, env: EnvironmentsEnv) {
+  return createDatabase(id === "preview" ? env.PREVIEW_DB : env.DB);
+}

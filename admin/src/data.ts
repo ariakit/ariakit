@@ -13,6 +13,7 @@ import {
   countDistinct,
   desc,
   eq,
+  getTableColumns,
   isNotNull,
   isNull,
   lt,
@@ -20,15 +21,16 @@ import {
   sql,
 } from "drizzle-orm";
 import { plusUserIds, userHasPlus } from "../../app/src/lib/plus.ts";
+import type { AuditEntry, ChangeParams, ChangeResult } from "./change-log.ts";
+import { UUID, accountExists, cleanReason, saveChange } from "./change-log.ts";
 import type { Database } from "./database.ts";
-import { account, auditLog, purchase, session, user } from "./schema.ts";
+import { listAccountPromotions } from "./promotions.ts";
+import { account, auditLog, purchase, session, team, user } from "./schema.ts";
+import { listAccountTeams } from "./teams.ts";
 
 export type Purchase = typeof purchase.$inferSelect;
-export type AuditEntry = typeof auditLog.$inferSelect;
-export type AuditAction = AuditEntry["action"];
 
 const PAGE_SIZE = 50;
-export const MAX_REASON_LENGTH = 500;
 
 const userColumns = {
   id: user.id,
@@ -82,7 +84,10 @@ export function findAccounts(database: Database, query = "") {
     .limit(PAGE_SIZE);
 }
 
-/** An account with its sign-in methods, purchases, and history. */
+/**
+ * An account with its sign-in methods, purchases, history, teams, and
+ * promotions.
+ */
 export async function getAccount(database: Database, id: string) {
   // One batch, which D1 runs as one transaction, so the Plus badge and the
   // purchases describe the same moment.
@@ -93,13 +98,19 @@ export async function getAccount(database: Database, id: string) {
       .where(eq(user.id, id))
       .limit(1),
     database
-      .select()
+      // Drizzle reads the rows of a batch by column name, so the id of the
+      // team needs a name of its own.
+      .select({
+        ...getTableColumns(purchase),
+        teamId: sql<string | null>`${team.id}`.as("team_id"),
+      })
       .from(purchase)
+      .leftJoin(team, eq(team.purchaseId, purchase.id))
       .where(eq(purchase.userId, id))
       .orderBy(desc(purchase.createdAt)),
   ]);
   if (!found) return null;
-  const [methods, sessions, history] = await Promise.all([
+  const [methods, sessions, history, teams, promotions] = await Promise.all([
     database
       .select({ providerId: account.providerId })
       .from(account)
@@ -117,6 +128,8 @@ export async function getAccount(database: Database, id: string) {
       .where(eq(auditLog.userId, id))
       .orderBy(desc(auditLog.createdAt))
       .limit(PAGE_SIZE),
+    listAccountTeams(database, id),
+    listAccountPromotions(database, id),
   ]);
   return {
     ...found,
@@ -124,10 +137,15 @@ export async function getAccount(database: Database, id: string) {
     activeSessions: sessions?.value ?? 0,
     purchases,
     history,
+    teams,
+    promotions,
   };
 }
 
 export type Account = NonNullable<Awaited<ReturnType<typeof getAccount>>>;
+
+/** A purchase of an account, with the id of its team, if any. */
+export type AccountPurchase = Account["purchases"][number];
 
 export interface FindPurchasesParams {
   /** A purchase id, a Stripe payment id, or a Stripe customer id. */
@@ -219,87 +237,6 @@ export async function getLog(database: Database, before?: LogCursor) {
   return { rows: page, older };
 }
 
-export interface ChangeParams {
-  /** The address that Cloudflare Access confirmed. */
-  staffEmail: string;
-  reason: string;
-}
-
-export type ChangeResult = { ok: true } | { ok: false; error: ChangeError };
-
-export type ChangeError =
-  | "reason"
-  | "account"
-  | "purchase"
-  | "ambiguous"
-  | "linked"
-  | "unchanged";
-
-interface LogEntry {
-  action: AuditAction;
-  staffEmail: string;
-  reason: string;
-  userId?: string | null;
-  purchaseId?: string | null;
-}
-
-interface Query {
-  toSQL: () => { sql: string; params: unknown[] };
-}
-
-/**
- * Saves a change and its log entry in one batch, which D1 runs as one
- * transaction. The entry is written only when the change touched a row, so a
- * change that lost a race to another one leaves no entry. Returns whether the
- * change touched a row.
- */
-async function saveChange(database: Database, change: Query, entry: LogEntry) {
-  // Drizzle 0.45 cannot batch a raw query with values, so the batch goes to D1
-  // with the SQL that Drizzle writes for the change.
-  const { sql: changeSql, params } = change.toSQL();
-  const client = database.$client;
-  const [result] = await client.batch([
-    client.prepare(changeSql).bind(...params),
-    client
-      .prepare(
-        `insert into audit_log
-          (id, staff_email, action, user_id, purchase_id, reason)
-        select ?, ?, ?, ?, ?, ? where changes() = 1`,
-      )
-      .bind(
-        crypto.randomUUID(),
-        entry.staffEmail,
-        entry.action,
-        entry.userId ?? null,
-        entry.purchaseId ?? null,
-        entry.reason,
-      ),
-  ]);
-  return (result?.meta.changes ?? 0) > 0;
-}
-
-/**
- * Returns the reason with `\n` line breaks and without spaces around it, or
- * `null` if it is unusable.
- */
-export function cleanReason(reason: unknown) {
-  if (typeof reason !== "string") return null;
-  // A form sends each line break of a textarea as `\r\n`, but the textarea and
-  // its `maxlength` count it as one character, so the limit does too.
-  const text = reason.replaceAll("\r\n", "\n").trim();
-  if (!text || text.length > MAX_REASON_LENGTH) return null;
-  return text;
-}
-
-async function accountExists(database: Database, userId: string) {
-  const found = await database
-    .select({ id: user.id })
-    .from(user)
-    .where(eq(user.id, userId))
-    .get();
-  return !!found;
-}
-
 export interface GrantLicenseParams extends ChangeParams {
   userId: string;
   /**
@@ -308,8 +245,6 @@ export interface GrantLicenseParams extends ChangeParams {
    */
   grantId: string;
 }
-
-const UUID = /^[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12}$/;
 
 /** Gives Plus to an account with no payment. */
 export async function grantLicense(

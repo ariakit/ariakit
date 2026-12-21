@@ -16,16 +16,33 @@ import {
   InputLabel,
 } from "@ariakit/ui/components/input.ariakit.react";
 import { Link } from "@ariakit/ui/components/link.ariakit.react";
-import { button } from "@ariakit/ui/styles/button";
-import { ChevronDownIcon } from "lucide-react";
-import type { ReactNode } from "react";
 import { useId } from "react";
-import type { Account, AuditEntry, Purchase } from "../data.ts";
+import type { Account, AccountPurchase, Purchase } from "../data.ts";
+import { formatAmount } from "../money.ts";
+import { canRefund } from "../rules.ts";
+import type { AccountTeam } from "../teams.ts";
 import { formatDate } from "./format.ts";
 import { Messages } from "./messages.react.tsx";
+import {
+  History,
+  PromotionFields,
+  PromotionState,
+  PurchaseStatus,
+  StripeKeyMissing,
+  describePromotion,
+  licenseLabels,
+  stripeAccountLabels,
+} from "./records.react.tsx";
 import type { PageLocals } from "./shell.react.tsx";
 import { AdminShell } from "./shell.react.tsx";
-import { Card, EmptyState, Id, ReasonField } from "./ui.react.tsx";
+import {
+  Card,
+  ChangeForm,
+  ChangeForms,
+  EmptyState,
+  Id,
+  ReasonField,
+} from "./ui.react.tsx";
 
 const methodLabels: Record<string, string> = {
   credential: "Password",
@@ -33,90 +50,13 @@ const methodLabels: Record<string, string> = {
   google: "Google",
 };
 
-const statusBadges = {
-  active: { layer: "success", label: "Active" },
-  refunded: { layer: undefined, label: "Refunded" },
-  dispute_lost: { layer: "danger", label: "Dispute lost" },
-  revoked: { layer: undefined, label: "Revoked" },
-  upgraded: { layer: undefined, label: "Upgraded to a team" },
-} as const satisfies Record<
-  Purchase["status"],
-  { layer: "success" | "danger" | undefined; label: string }
->;
-
-export const stripeAccountLabels: Record<
-  NonNullable<Purchase["stripeAccount"]>,
-  string
-> = {
-  legacy: "Legacy Stripe account",
-  "fz-llc": "Ariakit FZ-LLC Stripe account",
-};
-
-export const licenseLabels: Record<Purchase["license"], string> = {
-  personal: "Personal license",
-  team: "Team license",
-};
-
-/** The status of a purchase, as a badge. */
-export function PurchaseStatus({ status }: { status: Purchase["status"] }) {
-  const badge = statusBadges[status];
-  return (
-    <Badge $layer={badge.layer}>
-      <BadgeLabel>{badge.label}</BadgeLabel>
-    </Badge>
-  );
-}
-
-/** What a log entry did, in a few words. */
-export function describeEntry(entry: AuditEntry) {
-  switch (entry.action) {
-    case "grant":
-      return "Granted a license";
-    case "revoke":
-      return "Revoked a license";
-    case "link":
-      return "Linked a purchase";
-    case "unlink":
-      return "Unlinked a purchase";
-  }
-}
-
-interface ChangeFormProps {
-  label: string;
-  children: ReactNode;
-}
-
-/**
- * A button that opens a small form below it. Each change needs a reason, so the
- * form asks for it before anything happens. It works without scripts.
- */
-function ChangeForm({ label, children }: ChangeFormProps) {
-  return (
-    // It can shrink below its form, which then takes the width of the line.
-    <details className="group min-w-0">
-      <summary
-        {...button.jsx({
-          $kind: "bevel",
-          className: "list-none [&::-webkit-details-marker]:hidden",
-        })}
-      >
-        {label}
-        <ChevronDownIcon
-          aria-hidden
-          className="size-4 transition-transform group-open:rotate-180"
-        />
-      </summary>
-      <div className="pt-3">{children}</div>
-    </details>
-  );
-}
-
 interface PurchaseItemProps {
-  purchase: Purchase;
+  purchase: AccountPurchase;
   accountPath: string;
+  base: string;
 }
 
-function PurchaseItem({ purchase, accountPath }: PurchaseItemProps) {
+function PurchaseItem({ purchase, accountPath, base }: PurchaseItemProps) {
   const actionPath = `${accountPath}/purchases/${encodeURIComponent(purchase.id)}`;
   const isActiveGrant =
     purchase.status === "active" && purchase.grantReason != null;
@@ -145,18 +85,45 @@ function PurchaseItem({ purchase, accountPath }: PurchaseItemProps) {
             </>
           )}
           <p className="ak-ink-60 text-xs">
-            {formatDate(purchase.createdAt)} · {licenseLabels[purchase.license]}{" "}
+            {formatDate(purchase.createdAt)} · {licenseLabels[purchase.license]}
+            {purchase.amount != null && purchase.currency && (
+              <>
+                {" · "}
+                {formatAmount(purchase.amount, purchase.currency)} without tax
+              </>
+            )}{" "}
             · <Id>{purchase.id}</Id>
           </p>
         </div>
         <PurchaseStatus status={purchase.status} />
       </div>
-      <div className="flex flex-wrap items-start gap-2">
-        <ChangeForm label="Unlink">
+      {(purchase.teamId || canRefund(purchase)) && (
+        <div className="flex flex-wrap items-start gap-2">
+          {purchase.teamId && (
+            <Button
+              $kind="bevel"
+              render={
+                <a
+                  href={`${base}/teams/${encodeURIComponent(purchase.teamId)}`}
+                />
+              }
+            >
+              Team
+            </Button>
+          )}
+          {canRefund(purchase) && (
+            <Button $kind="bevel" render={<a href={`${actionPath}/refund`} />}>
+              Refund
+            </Button>
+          )}
+        </div>
+      )}
+      <ChangeForms>
+        <ChangeForm label="Unlink purchase">
           <form
             method="post"
             action={`${actionPath}/unlink`}
-            className="grid w-80 max-w-full gap-3"
+            className="grid max-w-96 gap-3"
           >
             {purchase.license === "team" && (
               <p className="ak-ink-70 text-sm">
@@ -171,11 +138,11 @@ function PurchaseItem({ purchase, accountPath }: PurchaseItemProps) {
           </form>
         </ChangeForm>
         {isActiveGrant && (
-          <ChangeForm label="Revoke">
+          <ChangeForm label="Revoke license">
             <form
               method="post"
               action={`${actionPath}/revoke`}
-              className="grid w-80 max-w-full gap-3"
+              className="grid max-w-96 gap-3"
             >
               <ReasonField placeholder="Granted to the wrong account." />
               <Button
@@ -189,37 +156,42 @@ function PurchaseItem({ purchase, accountPath }: PurchaseItemProps) {
             </form>
           </ChangeForm>
         )}
-      </div>
+      </ChangeForms>
     </li>
   );
 }
 
-function History({ entries }: { entries: AuditEntry[] }) {
-  if (!entries.length) {
-    return <EmptyState>No change from this dashboard yet.</EmptyState>;
-  }
+const teamStatus = {
+  active: "Active",
+  refunded: "Ended by a refund",
+  dispute_lost: "Ended by a dispute",
+  revoked: "Revoked",
+  upgraded: "Upgraded",
+} satisfies Record<Purchase["status"], string>;
+
+interface TeamItemProps {
+  item: AccountTeam;
+  base: string;
+}
+
+function TeamItem({ item, base }: TeamItemProps) {
+  const role = item.isOwner
+    ? item.hasSeat
+      ? "Owner, with a seat"
+      : "Owner"
+    : "Seat";
   return (
-    <ol className="grid gap-4">
-      {entries.map((entry) => (
-        <li
-          key={entry.id}
-          className="grid gap-0.5 border-l-2 border-(--ak-edge) pl-3"
-        >
-          <p className="text-sm font-medium">{describeEntry(entry)}</p>
-          <p className="ak-ink-80 text-sm">{entry.reason}</p>
-          <p className="ak-ink-60 text-xs">
-            {entry.staffEmail} · {formatDate(entry.createdAt)}
-            {/* An unlinked purchase leaves the list above, but not this. */}
-            {entry.purchaseId && (
-              <>
-                {" · "}
-                <Id>{entry.purchaseId}</Id>
-              </>
-            )}
-          </p>
-        </li>
-      ))}
-    </ol>
+    <li className="flex flex-wrap items-start justify-between gap-2 py-2 first:pt-0 last:pb-0">
+      <Link
+        href={`${base}/teams/${encodeURIComponent(item.id)}`}
+        className="break-all"
+      >
+        {item.name}
+      </Link>
+      <span className="ak-ink-60">
+        {role} · {teamStatus[item.status]}
+      </span>
+    </li>
   );
 }
 
@@ -228,6 +200,10 @@ export interface AccountPageProps {
   account: Account;
   /** A value that the form puts in each grant, so it counts once. */
   grantId: string;
+  /** The same for a new promotion. */
+  promotionId: string;
+  /** Whether the environment has a Stripe key. */
+  canChangeStripe: boolean;
   done: string | null;
   error: string | null;
 }
@@ -236,6 +212,8 @@ export function AccountPage({
   locals,
   account,
   grantId,
+  promotionId,
+  canChangeStripe,
   done,
   error,
 }: AccountPageProps) {
@@ -278,7 +256,7 @@ export function AccountPage({
         <div className="grid gap-6">
           <Card
             title="Purchases"
-            description="An active personal purchase gives Plus to this account, and an active team purchase gives Plus to each person with a seat in its team. A refund or a lost dispute in Stripe ends it."
+            description="An active personal purchase gives Plus to this account, and an active team purchase gives Plus to each person with a seat in its team. A full refund or a lost dispute ends it."
           >
             {account.purchases.length ? (
               <ul className="grid divide-y divide-(--ak-edge)">
@@ -287,11 +265,46 @@ export function AccountPage({
                     key={purchase.id}
                     purchase={purchase}
                     accountPath={accountPath}
+                    base={base}
                   />
                 ))}
               </ul>
             ) : (
               <EmptyState>No purchase belongs to this account.</EmptyState>
+            )}
+          </Card>
+          <Card
+            title="Teams"
+            description="The teams that this account owns or has a seat in."
+          >
+            {account.teams.length ? (
+              <ul className="grid divide-y divide-(--ak-edge) text-sm">
+                {account.teams.map((item) => (
+                  <TeamItem key={item.id} item={item} base={base} />
+                ))}
+              </ul>
+            ) : (
+              <EmptyState>No team.</EmptyState>
+            )}
+          </Card>
+          <Card
+            title="Promotions"
+            description="The checkout applies the best promotion that this account can use."
+          >
+            {account.promotions.length ? (
+              <ul className="grid divide-y divide-(--ak-edge) text-sm">
+                {account.promotions.map((item) => (
+                  <li
+                    key={item.id}
+                    className="flex flex-wrap items-start justify-between gap-2 py-2 first:pt-0 last:pb-0"
+                  >
+                    <span>{describePromotion(item)}</span>
+                    <PromotionState item={item} />
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <EmptyState>No promotion for this account only.</EmptyState>
             )}
           </Card>
           <Card
@@ -340,6 +353,26 @@ export function AccountPage({
                 Grant license
               </Button>
             </form>
+          </Card>
+          <Card
+            title="Give a promotion"
+            description="For this account only. To end it, open Promotions."
+          >
+            {canChangeStripe ? (
+              <form
+                method="post"
+                action={`${accountPath}/promotions`}
+                className="grid gap-4"
+              >
+                <PromotionFields changeId={promotionId} />
+                <ReasonField placeholder="A discount for a conference speaker." />
+                <Button type="submit" $kind="bevel">
+                  Give promotion
+                </Button>
+              </form>
+            ) : (
+              <StripeKeyMissing />
+            )}
           </Card>
           <Card
             title="Link a purchase"

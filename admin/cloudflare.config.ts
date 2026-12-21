@@ -46,6 +46,12 @@ export default defineConfig(({ mode }) => ({
       PREVIEW_DB: bindings.d1({ id: PREVIEW_DATABASE_ID }),
       ACCESS_TEAM_DOMAIN: bindings.text(ACCESS_TEAM_DOMAIN),
       ACCESS_AUDIENCE: bindings.text(ACCESS_AUDIENCE),
+      // The keys of the Stripe account of Ariakit FZ-LLC: the live key for
+      // production, and the test key for preview, as the site uses each. The
+      // deploy workflow passes both, and a local server reads the same names
+      // from its environment.
+      STRIPE_SECRET_KEY: bindings.secret(),
+      PREVIEW_STRIPE_SECRET_KEY: bindings.secret(),
       // A local server has no Access in front of it, so it signs in everyone as
       // this address. src/access.ts reads it only in development builds.
       ...(mode === "development" && {

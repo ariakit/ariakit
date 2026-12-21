@@ -7,6 +7,8 @@
  *
  * SPDX-License-Identifier: UNLICENSED
  */
+import { ButtonGroup } from "@ariakit/ui/components/button-group.ariakit.react";
+import { Button } from "@ariakit/ui/components/button.ariakit.react";
 import { Callout } from "@ariakit/ui/components/callout.ariakit.react";
 import {
   Nav,
@@ -25,9 +27,14 @@ import {
   ShellSidebarHeader,
   ShellStart,
 } from "@ariakit/ui/components/shell.ariakit.react";
-import { button, buttonGroup } from "@ariakit/ui/styles/button";
 import type { LucideIcon } from "lucide-react";
-import { ReceiptTextIcon, ScrollTextIcon, UsersIcon } from "lucide-react";
+import {
+  BadgePercentIcon,
+  ReceiptTextIcon,
+  ScrollTextIcon,
+  TagIcon,
+  UsersIcon,
+} from "lucide-react";
 import type { ReactNode } from "react";
 import type { EnvironmentId } from "../environments.ts";
 import {
@@ -36,13 +43,31 @@ import {
   switchEnvironment,
 } from "../environments.ts";
 
-export type Section = "accounts" | "purchases" | "log";
+export type Section =
+  | "accounts"
+  | "purchases"
+  | "prices"
+  | "promotions"
+  | "log";
 
 /** What the middleware tells each page about the request. */
 export type PageLocals = Pick<
   App.Locals,
   "staffEmail" | "environment" | "path"
 >;
+
+/**
+ * The part of the locals that a page view reads. A view hydrates in the browser
+ * with its props in the page, so it gets these fields and nothing else of the
+ * request.
+ */
+export function getPageLocals({
+  staffEmail,
+  environment,
+  path,
+}: PageLocals): PageLocals {
+  return { staffEmail, environment, path };
+}
 
 const sections = [
   { id: "accounts", label: "Accounts", path: "/", Icon: UsersIcon },
@@ -51,6 +76,13 @@ const sections = [
     label: "Purchases",
     path: "/purchases",
     Icon: ReceiptTextIcon,
+  },
+  { id: "prices", label: "Prices", path: "/prices", Icon: TagIcon },
+  {
+    id: "promotions",
+    label: "Promotions",
+    path: "/promotions",
+    Icon: BadgePercentIcon,
   },
   { id: "log", label: "Log", path: "/log", Icon: ScrollTextIcon },
 ] satisfies Array<{
@@ -120,19 +152,23 @@ export function AdminShell({
           <ShellHeader>
             <ShellStart>
               <nav aria-label="Environment">
-                <div {...buttonGroup.jsx({ $kind: "segmented" })}>
+                <ButtonGroup $kind="segmented">
                   {environmentIds.map((id) => {
                     const target = environments[id];
                     return (
-                      <a
+                      <Button
                         key={id}
-                        href={switchEnvironment(path, environment, target)}
+                        $kind="segmented"
                         // The current environment, which links to the start of
                         // its section, not to this page.
                         aria-current={
                           id === environment.id ? "true" : undefined
                         }
-                        {...button.jsx({ $kind: "segmented" })}
+                        render={
+                          <a
+                            href={switchEnvironment(path, environment, target)}
+                          />
+                        }
                       >
                         <span className="flex items-center gap-2">
                           <span
@@ -141,10 +177,10 @@ export function AdminShell({
                           />
                           {target.label}
                         </span>
-                      </a>
+                      </Button>
                     );
                   })}
-                </div>
+                </ButtonGroup>
               </nav>
             </ShellStart>
             <ShellEnd>
@@ -157,12 +193,10 @@ export function AdminShell({
             <ShellMainIntro>
               {/* Below 48rem the sidebar folds and this row takes its links.
                   The query reads the outer shell like the sidebar; a main
-                  header would read main, which the sidebar narrows. With no
-                  scripts, scroll buttons would do nothing. */}
+                  header would read main, which the sidebar narrows. */}
               <Nav
                 aria-label="Sections"
                 $layout="horizontal"
-                buttons={false}
                 className="@3xl/shell:hidden"
               >
                 {sections.map((item) => (

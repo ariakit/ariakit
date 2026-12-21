@@ -10,7 +10,7 @@
 import { env } from "cloudflare:workers";
 import type { Database } from "../src/database.ts";
 import { createDatabase } from "../src/database.ts";
-import { auditLog, purchase, user } from "../src/schema.ts";
+import { auditLog, purchase, seat, team, user } from "../src/schema.ts";
 
 export const staffEmail = "staff@ariakit.org";
 
@@ -37,4 +37,22 @@ export function readLog(database: Database) {
 
 export function readPurchases(database: Database) {
   return database.select().from(purchase).orderBy(purchase.id);
+}
+
+/** A team that Ada bought and owns, with a seat for Grace. */
+export async function addTeam(database: Database) {
+  await addPurchase(database, {
+    id: "order",
+    userId: "ada",
+    stripeAccount: "fz-llc",
+    stripePaymentId: "pi_team",
+    license: "team",
+  });
+  await database.insert(team).values({
+    id: "team",
+    name: "Ada's Team",
+    ownerId: "ada",
+    purchaseId: "order",
+  });
+  await database.insert(seat).values({ teamId: "team", userId: "grace" });
 }
