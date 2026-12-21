@@ -41,7 +41,7 @@ The tests run in the Workers runtime with `pnpm -F admin test`, so the root `pnp
 
 The "deploy" workflow deploys the dashboard after the site, in the same run and with the same approval. Before the dashboard, it checks that production has exactly the migrations of `app/migrations`, and only warns for the preview database, which the previews of pull requests can change. The deploy of preview.ariakit.com applies the migrations to it on each push to `main`.
 
-The `Production` environment holds the secrets of the dashboard, and the deploy stops before any change when one is missing:
+The `Production` environment holds the secrets of the dashboard. The deploy stops before any change when a Stripe key is missing, and the dashboard step fails without the token:
 
 - `ADMIN_CLOUDFLARE_API_TOKEN`, the token of the dashboard, which can also attach admin.ariakit.com.
 - `ADMIN_STRIPE_SECRET_KEY` and `ADMIN_PREVIEW_STRIPE_SECRET_KEY`, the live and test keys of the Stripe account of Ariakit FZ-LLC. They are restricted keys with write access to Charges and Refunds, Products, Prices, Coupons, and Promotion Codes, and read access to Payment Intents. A key with less access makes a change fail with the error that Stripe refused it.
