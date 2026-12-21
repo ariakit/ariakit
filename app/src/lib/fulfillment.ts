@@ -49,25 +49,14 @@ function readMetadata(metadata: Stripe.Metadata | null) {
 /**
  * Returns what the buyer paid for the license, without tax, in the currency of
  * the price. When Stripe shows the price in the local currency of the buyer,
- * the session amounts are in that currency, and `currency_conversion` has the
- * amounts before the conversion. An upgrade credit must be in the currency of
- * the price.
+ * the session keeps the amounts in the currency of the price, and only
+ * `presentment_details` has the local amount. An upgrade credit must be in the
+ * currency of the price.
  */
 export function getPaidAmount(session: Stripe.Checkout.Session) {
   const discount = session.total_details?.amount_discount ?? 0;
   const subtotal = session.amount_subtotal ?? 0;
-  const conversion = session.currency_conversion;
-  if (!conversion) {
-    return { amount: subtotal - discount, currency: session.currency };
-  }
-  // Stripe converts the discount too, so its share of the subtotal is the same
-  // in both currencies.
-  const share = subtotal ? discount / subtotal : 0;
-  const converted = conversion.amount_subtotal;
-  return {
-    amount: converted - Math.round(converted * share),
-    currency: conversion.source_currency,
-  };
+  return { amount: subtotal - discount, currency: session.currency };
 }
 
 /**

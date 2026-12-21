@@ -48,7 +48,6 @@ async function getSession(fields: Record<string, unknown> = {}) {
     amount_subtotal: 26700,
     amount_total: 26700,
     total_details: { amount_discount: 0, amount_shipping: 0, amount_tax: 0 },
-    currency_conversion: null,
     metadata: { user_id: "ada", license: "personal" },
     ...fields,
   }));
@@ -135,21 +134,19 @@ test("the paid amount is without tax and in the currency of the price", async ()
   });
   expect(getPaidAmount(plain)).toEqual({ amount: 21360, currency: "usd" });
 
-  // Stripe showed the dollar price in reais, with 20% off.
+  // Stripe showed the dollar price in euros, with 20% off. The session keeps
+  // the dollar amounts, as a test payment showed.
   const converted = await getSession({
-    currency: "brl",
-    amount_subtotal: 157736,
-    amount_total: 126189,
+    amount_subtotal: 26700,
+    amount_total: 21360,
     total_details: {
-      amount_discount: 31547,
+      amount_discount: 5340,
       amount_shipping: 0,
       amount_tax: 0,
     },
-    currency_conversion: {
-      amount_subtotal: 26700,
-      amount_total: 21360,
-      fx_rate: "5.9077",
-      source_currency: "usd",
+    presentment_details: {
+      presentment_amount: 20741,
+      presentment_currency: "eur",
     },
   });
   expect(getPaidAmount(converted)).toEqual({ amount: 21360, currency: "usd" });
