@@ -79,13 +79,22 @@ export function findAccounts(database: Database, query = "") {
 
 /** An account with its sign-in methods, purchases, and history. */
 export async function getAccount(database: Database, id: string) {
-  const found = await database
-    .select({ ...accountColumns, updatedAt: user.updatedAt })
-    .from(user)
-    .where(eq(user.id, id))
-    .get();
+  // One batch, which D1 runs as one transaction, so the Plus badge and the
+  // purchases describe the same moment.
+  const [[found], purchases] = await database.batch([
+    database
+      .select({ ...accountColumns, updatedAt: user.updatedAt })
+      .from(user)
+      .where(eq(user.id, id))
+      .limit(1),
+    database
+      .select()
+      .from(purchase)
+      .where(eq(purchase.userId, id))
+      .orderBy(desc(purchase.createdAt)),
+  ]);
   if (!found) return null;
-  const [methods, sessions, purchases, history] = await Promise.all([
+  const [methods, sessions, history] = await Promise.all([
     database
       .select({ providerId: account.providerId })
       .from(account)
@@ -97,11 +106,6 @@ export async function getAccount(database: Database, id: string) {
         and(eq(session.userId, id), sql`${session.expiresAt} > ${Date.now()}`),
       )
       .get(),
-    database
-      .select()
-      .from(purchase)
-      .where(eq(purchase.userId, id))
-      .orderBy(desc(purchase.createdAt)),
     database
       .select()
       .from(auditLog)
