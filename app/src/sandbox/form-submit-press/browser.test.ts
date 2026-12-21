@@ -1,0 +1,40 @@
+import { expect, test } from "vitest";
+import { page, userEvent } from "vitest/browser";
+
+// A real press takes time. Without the delay, Firefox releases the button
+// before the page can move.
+const press = { delay: 80 };
+
+function getForm(name: string) {
+  const form = page.getByRole("form", { name });
+  return {
+    email: form.getByRole("textbox", { name: "Email" }),
+    submit: form.getByRole("button"),
+    error: form.getByRole("alert"),
+    result: form.getByText(/^Succeeded/),
+  };
+}
+
+test("the first click on the submit button submits when the error appears on blur", async () => {
+  const { email, submit, result } = getForm("Sign up");
+  await email.click();
+  await userEvent.keyboard("jane");
+  await expect.element(email).toHaveAttribute("aria-invalid", "false");
+
+  await submit.click(press);
+  await expect.element(result).toHaveTextContent("Succeeded: 0 | Failed: 1");
+  await expect.element(email).toHaveAttribute("aria-invalid", "true");
+  await expect.element(email).toHaveFocus();
+});
+
+test("the first click on the submit button submits when the error disappears on blur", async () => {
+  const { email, submit, error, result } = getForm("Invite");
+  await email.click();
+  await userEvent.keyboard("jane{Enter}");
+  await expect.element(result).toHaveTextContent("Succeeded: 0 | Failed: 1");
+  await userEvent.keyboard("jane@example.com");
+  await expect.element(error).toHaveTextContent("Enter your work email");
+
+  await submit.click(press);
+  await expect.element(result).toHaveTextContent("Succeeded: 1 | Failed: 1");
+});
