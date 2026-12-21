@@ -7,7 +7,8 @@
  *
  * SPDX-License-Identifier: UNLICENSED
  */
-import { and, asc, eq, gt, or, sql } from "drizzle-orm";
+import type { SQL } from "drizzle-orm";
+import { and, asc, eq, gt, not, or, sql } from "drizzle-orm";
 import type { BaseSQLiteDatabase } from "drizzle-orm/sqlite-core";
 import { z } from "zod";
 import { user } from "./auth-schema.ts";
@@ -492,11 +493,17 @@ export async function runTeamAction({
   sendInvitation,
 }: RunTeamActionParams): Promise<TeamError | null> {
   // The page of a former owner, or of a team that ended, can still be open.
-  const getReason = async (teamId: string, error: TeamError | null) => {
+  const getReason = async (
+    teamId: string,
+    error: TeamError | null,
+    condition?: SQL,
+  ) => {
     const owned = await database
       .select({ id: team.id })
       .from(team)
-      .where(and(eq(team.id, teamId), ownsActiveTeam(teamId, user.id)))
+      .where(
+        and(eq(team.id, teamId), ownsActiveTeam(teamId, user.id), condition),
+      )
       .get();
     return owned ? error : "team";
   };
@@ -527,8 +534,10 @@ export async function runTeamAction({
       const params = { teamId, userId, actorId: user.id };
       if (await removeSeat(database, params)) return null;
       if (userId === user.id) return null;
-      // The person can have left before, which the owner wants too.
-      return getReason(teamId, null);
+      // The person can have left before, which the owner wants too. The team
+      // can also come back to this owner after the statement above, so this
+      // checks the seat again.
+      return getReason(teamId, null, not(hasSeat(teamId, userId)));
     }
     case "takeSeat": {
       const { teamId } = action;

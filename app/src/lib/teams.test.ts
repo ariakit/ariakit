@@ -505,6 +505,32 @@ test("an action of a request has the rights of the person who sends it", async (
   });
 });
 
+test("a removal that changed nothing does not succeed when the team comes back", async () => {
+  using client = new DatabaseSync(":memory:");
+  let passBack: (() => Promise<unknown>) | null = null;
+  const database = await createTeam(client, async (time, sql) => {
+    if (time !== "after") return;
+    if (!sql.startsWith('delete from "seat"')) return;
+    const run = passBack;
+    passBack = null;
+    await run?.();
+  });
+  await database.insert(seat).values({ teamId: "team", userId: "bob" });
+  await passTeam(database, { ...owner, newOwnerId: "bob" });
+  passBack = () =>
+    passTeam(database, { teamId: "team", ownerId: "bob", newOwnerId: "ada" });
+  const error = await runTeamAction({
+    database,
+    user: person("ada"),
+    action: { action: "remove", teamId: "team", userId: "bob" },
+    sendInvitation: async () => {},
+  });
+  expect(passBack).toBe(null);
+  expect(await getOwnedTeam(database, owner)).not.toBe(null);
+  expect(await hasPlus(database, "bob")).toBe(true);
+  expect(error).toBe("team");
+});
+
 test("an invitation stays when its email does not go out", async () => {
   using client = new DatabaseSync(":memory:");
   const database = await createTeam(client);
