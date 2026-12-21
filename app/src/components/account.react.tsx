@@ -40,6 +40,7 @@ import {
   SIGN_IN_PATH,
 } from "#app/lib/auth-client.react.ts";
 import type { PlusAccount } from "#app/lib/checkout.ts";
+import { getOwn } from "#app/lib/object.ts";
 import { CHECKOUT_PATH } from "#app/lib/paths.ts";
 
 // Each action ends the session, so a second try can fail.
@@ -67,7 +68,10 @@ export function Account() {
   }
   if (data) {
     return (
+      // Another account, such as after a sign-in in another tab, reads its own
+      // licenses.
       <AccountDetails
+        key={data.user.id}
         email={data.user.email}
         onDelete={() => setDeleted(true)}
       />
@@ -186,8 +190,8 @@ function PlusDetails() {
   );
   // Each try is a new component, which starts in its loading state.
   const [attempt, setAttempt] = useState(0);
-  const checkout = checkoutText[search.get("checkout") ?? ""];
-  const billing = billingText[search.get("billing") ?? ""];
+  const checkout = getOwn(checkoutText, search.get("checkout"));
+  const billing = getOwn(billingText, search.get("billing"));
   return (
     <>
       {checkout && <p role="status">{checkout}</p>}

@@ -31,6 +31,7 @@ import { authClient } from "#app/lib/auth-client.react.ts";
 import type { License } from "#app/lib/license.ts";
 import { isLicense } from "#app/lib/license.ts";
 import { formatAmount } from "#app/lib/money.ts";
+import { getOwn } from "#app/lib/object.ts";
 import type { Offer } from "#app/lib/offer.ts";
 import {
   ACCOUNT_PATH,
@@ -99,7 +100,7 @@ export function Checkout() {
     return <p role="status">Loading…</p>;
   }
 
-  const status = initial.status && returnText[initial.status];
+  const status = getOwn(returnText, initial.status);
   return (
     <div className="grid gap-8">
       {status && <p role="alert">{status}</p>}
@@ -126,7 +127,13 @@ export function Checkout() {
       </RadioGroup>
       <p>One payment. Access for life, with all updates.</p>
       {data ? (
-        <Payment key={license} license={license} code={initial.code} />
+        // A new account, such as after a sign-in in another tab, starts a new
+        // checkout, which gives the license to that account.
+        <Payment
+          key={`${data.user.id}:${license}`}
+          license={license}
+          code={initial.code}
+        />
       ) : (
         <>
           <PublicOffer license={license} code={initial.code} />
@@ -302,7 +309,7 @@ function PaymentAttempt({ license, code, onRetry }: PaymentAttemptProps) {
     return (
       <div className="grid justify-items-start gap-4">
         <p role="alert">
-          {errorText[state.error] ?? "We could not start the payment."}
+          {getOwn(errorText, state.error) ?? "We could not start the payment."}
         </p>
         <Button $kind="bevel" onClick={onRetry}>
           Try again
@@ -346,17 +353,16 @@ function Order({ answer }: OrderProps) {
   const dark = useDarkMode();
   // Stripe's script loads once for the key, and from Stripe's own site.
   const stripe = useMemo(() => loadStripe(publishableKey), [publishableKey]);
-  // The provider reads its options once. A change of theme goes to the form in
-  // `PaymentForm`.
-  const [options] = useState(() => ({
-    clientSecret,
-    appearance: getAppearance(dark),
-  }));
+  // The provider starts the form once, and sends a new appearance to it.
+  const options = useMemo(
+    () => ({ clientSecret, appearance: getAppearance(dark) }),
+    [clientSecret, dark],
+  );
   return (
     <div className="grid gap-6">
       <Summary offer={offer} />
       <CheckoutFormProvider stripe={stripe} options={options}>
-        <PaymentForm dark={dark} />
+        <PaymentForm />
       </CheckoutFormProvider>
       <p className="text-sm">
         By paying, you agree to the{" "}
@@ -388,13 +394,9 @@ function Summary({ offer }: { offer: Offer }) {
   );
 }
 
-function PaymentForm({ dark }: { dark: boolean }) {
+function PaymentForm() {
   const result = useCheckoutForm();
   const checkout = result.type === "success" ? result.checkout : null;
-
-  useEffect(() => {
-    checkout?.changeAppearance(getAppearance(dark));
-  }, [checkout, dark]);
 
   if (result.type === "error") {
     return (
