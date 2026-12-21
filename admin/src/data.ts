@@ -10,6 +10,7 @@
 import {
   and,
   count,
+  countDistinct,
   desc,
   eq,
   isNotNull,
@@ -18,7 +19,7 @@ import {
   or,
   sql,
 } from "drizzle-orm";
-import { userHasPlus } from "../../app/src/lib/plus.ts";
+import { plusUserIds, userHasPlus } from "../../app/src/lib/plus.ts";
 import type { Database } from "./database.ts";
 import { account, auditLog, purchase, session, user } from "./schema.ts";
 
@@ -49,11 +50,15 @@ function escapeLike(text: string) {
 export async function getOverview(database: Database) {
   const [accounts, withPlus, purchases, unlinked] = await Promise.all([
     database.$count(user),
-    database.$count(user, userHasPlus),
+    // From the purchases and seats, which are far fewer than the accounts.
+    database
+      .select({ value: countDistinct(sql`"plus"."user_id"`) })
+      .from(sql`${plusUserIds} as "plus"`)
+      .get(),
     database.$count(purchase),
     database.$count(purchase, isNull(purchase.userId)),
   ]);
-  return { accounts, withPlus, purchases, unlinked };
+  return { accounts, withPlus: withPlus?.value ?? 0, purchases, unlinked };
 }
 
 /**

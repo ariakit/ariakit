@@ -192,6 +192,16 @@ test("a seat in a team with an active purchase gives Plus", async () => {
     hasPlus: true,
     purchases: [],
   });
+
+  // Grace also has a license of her own, and an unlinked purchase has no
+  // person, so neither changes the count.
+  await addPurchase(database, { userId: "grace", grantReason: "A gift" });
+  await addPurchase(database, {
+    stripeAccount: "fz-llc",
+    stripePaymentId: "pi_1",
+  });
+
+  expect(await getOverview(database)).toMatchObject({ withPlus: 2 });
 });
 
 // A database that runs `write` once, right after its first read, so a test can

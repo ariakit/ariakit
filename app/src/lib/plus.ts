@@ -12,23 +12,30 @@ import type { BaseSQLiteDatabase } from "drizzle-orm/sqlite-core";
 import { user } from "./auth-schema.ts";
 
 /**
- * Whether the person of a row of `user` has Ariakit Plus: an active personal
- * purchase, or a seat in a team whose purchase is active. The site and the
- * dashboard select it, so both follow one rule.
+ * The ids of the people with Ariakit Plus, as a subquery with one `user_id`
+ * column: one row for each active personal purchase, and one for each seat in a
+ * team whose purchase is active. A person can have more than one row, and an
+ * unlinked purchase has a null id. The site and the dashboard read Plus from
+ * this one rule.
  */
 // The names have their tables, because Drizzle leaves the table out of a query
-// on one table, and inside these subqueries `id` would be another column.
-export const userHasPlus = sql<boolean>`(exists (
-  select 1 from "purchase"
-  where "purchase"."user_id" = "user"."id"
-    and "purchase"."license" = 'personal'
-    and "purchase"."status" = 'active'
-) or exists (
-  select 1 from "seat"
+// on one table, and inside a subquery `id` would be another column.
+export const plusUserIds = sql`(
+  select "purchase"."user_id" as "user_id" from "purchase"
+  where "purchase"."license" = 'personal' and "purchase"."status" = 'active'
+  union all
+  select "seat"."user_id" from "seat"
   join "team" on "team"."id" = "seat"."team_id"
   join "purchase" on "purchase"."id" = "team"."purchase_id"
-  where "seat"."user_id" = "user"."id" and "purchase"."status" = 'active'
-))`.mapWith(Boolean);
+  where "purchase"."status" = 'active'
+)`;
+
+/** Whether the person of a row of `user` has Ariakit Plus. */
+// SQLite moves the condition on `user_id` into each part of the subquery, so it
+// reads only the purchases and seats of this person.
+export const userHasPlus = sql<boolean>`exists (
+  select 1 from ${plusUserIds} as "plus" where "plus"."user_id" = "user"."id"
+)`.mapWith(Boolean);
 
 /**
  * Returns whether a person has Ariakit Plus, as `userHasPlus` describes. It
