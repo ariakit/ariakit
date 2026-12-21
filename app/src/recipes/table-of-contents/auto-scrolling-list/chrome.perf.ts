@@ -9,7 +9,7 @@ import { expectTocBarStill } from "#app/test-utils/toc.ts";
 const minors = Array.from({ length: 7 }, (_, index) => 22 - index * 2);
 
 function getNav(page: Page) {
-  return page.getByRole("navigation", { name: "Releases", exact: true });
+  return page.getByRole("navigation", { name: "Releases" });
 }
 
 // https://github.com/ariakit/ariakit/issues/8141
@@ -25,7 +25,6 @@ withFramework(import.meta.dirname, async ({ test }) => {
           }, `version-2-${minor}`);
           const link = getNav(page).getByRole("link", {
             name: `Version 2.${minor}.0`,
-            exact: true,
           });
           await expect(link).toHaveAttribute("aria-current", "location");
           await expectTocBarStill(page, getNav(page));
@@ -40,7 +39,6 @@ withFramework(import.meta.dirname, async ({ test }) => {
         verify: async (page) => {
           const link = getNav(page).getByRole("link", {
             name: "Version 2.10.0",
-            exact: true,
           });
           await expect(link).toHaveAttribute("aria-current", "location");
         },

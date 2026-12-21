@@ -2,7 +2,7 @@ import { withFramework } from "#app/test-utils/preview.ts";
 
 withFramework(import.meta.dirname, async ({ test }) => {
   test("stops a fast swipe at the next slide", async ({ page }) => {
-    const carousel = page.getByRole("region", { name: "Tips", exact: true });
+    const carousel = page.getByRole("region", { name: "Tips" });
     const viewport = carousel.getByRole("group").first().locator("xpath=..");
     const box = await viewport.boundingBox();
     test.expect(box).not.toBeNull();
@@ -56,7 +56,7 @@ withFramework(import.meta.dirname, async ({ test }) => {
       .toBeGreaterThan(0);
     await scrollEnd.evaluate(({ ended }) => ended);
     await test
-      .expect(carousel.getByRole("tab", { name: "Slide 2", exact: true }))
+      .expect(carousel.getByRole("tab", { name: "Slide 2" }))
       .toHaveAttribute("aria-selected", "true");
   });
 });

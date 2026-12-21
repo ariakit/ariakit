@@ -14,9 +14,10 @@ test("reading pages set the default text in a 42em column beside smaller bars", 
   await expect(prose).toHaveCSS("font-size", "16px");
   await expect(prose).toHaveCSS("row-gap", "20px");
   await expect(prose).toHaveCSS("width", "672px");
-  await expect(
-    page.getByRole("navigation", { name: "Site", exact: true }),
-  ).toHaveCSS("font-size", "14px");
+  await expect(page.getByRole("navigation", { name: "Site" })).toHaveCSS(
+    "font-size",
+    "14px",
+  );
   await expect(page.getByRole("banner")).toHaveCSS("font-size", "14px");
 });
 

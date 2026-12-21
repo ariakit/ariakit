@@ -14,26 +14,14 @@ withFramework(import.meta.dirname, async ({ test }) => {
     await gotoAndSettle(page, page.url());
 
     await test
-      .expect(
-        page.getByRole("status", { name: "useStoreState calls", exact: true }),
-      )
+      .expect(page.getByRole("status", { name: "useStoreState calls" }))
       .not.toHaveText("0");
     await test
-      .expect(
-        page.getByRole("status", {
-          name: "useStoreStateObject calls",
-          exact: true,
-        }),
-      )
+      .expect(page.getByRole("status", { name: "useStoreStateObject calls" }))
       .not.toHaveText("0");
     // https://github.com/ariakit/ariakit/issues/7240
     await test
-      .expect(
-        page.getByRole("status", {
-          name: "Sparse selector values",
-          exact: true,
-        }),
-      )
+      .expect(page.getByRole("status", { name: "Sparse selector values" }))
       .toHaveText("0:0");
     test.expect(hydrationErrors).toEqual([]);
   });

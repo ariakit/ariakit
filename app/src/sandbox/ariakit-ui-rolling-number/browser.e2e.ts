@@ -12,10 +12,7 @@ withCaptures(import.meta.dirname, async ({ test }) => {
     await forEachColorScheme(page, (colorScheme) =>
       captureInView({
         visual,
-        box: page.getByRole("article", {
-          name: "Numbers in styled text",
-          exact: true,
-        }),
+        box: page.getByRole("article", { name: "Numbers in styled text" }),
         colorScheme,
         item: "ariakit-ui-rolling-number/styled-text",
       }),

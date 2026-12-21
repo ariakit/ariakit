@@ -34,16 +34,13 @@ withCaptures(import.meta.dirname, async ({ test }) => {
         await expectMedia(page, "(prefers-contrast: more)");
         await captureInView({
           visual,
-          box: page.getByRole("article", { name: "Default", exact: true }),
+          box: page.getByRole("article", { name: "Default" }),
           colorScheme,
           item: "ariakit-ui-progress/high-contrast/bordered-track",
         });
         await captureInView({
           visual,
-          box: page.getByRole("article", {
-            name: "Borderless track",
-            exact: true,
-          }),
+          box: page.getByRole("article", { name: "Borderless track" }),
           colorScheme,
           item: "ariakit-ui-progress/high-contrast/borderless-track",
         });
@@ -58,16 +55,11 @@ withCaptures(import.meta.dirname, async ({ test }) => {
     visual,
   }) => {
     await forEachColorSchemeOf(page, ["Value change"], async (colorScheme) => {
-      const box = page.getByRole("article", {
-        name: "Value change",
-        exact: true,
-      });
+      const box = page.getByRole("article", { name: "Value change" });
 
-      await box.getByRole("button", { name: "Advance", exact: true }).click();
+      await box.getByRole("button", { name: "Advance" }).click();
       await test
-        .expect(
-          box.getByRole("progressbar", { name: "Build bar", exact: true }),
-        )
+        .expect(box.getByRole("progressbar", { name: "Build bar" }))
         .toHaveAttribute("aria-valuenow", "0.5");
       await captureInView({
         visual,

@@ -14,11 +14,8 @@ withCaptures(import.meta.dirname, async ({ id, test }) => {
     visual,
   }) => {
     await forEachColorScheme(page, async (colorScheme) => {
-      const nav = page.getByRole("navigation", {
-        name: "Repository",
-        exact: true,
-      });
-      const code = nav.getByRole("link", { name: "Code", exact: true });
+      const nav = page.getByRole("navigation", { name: "Repository" });
+      const code = nav.getByRole("link", { name: "Code" });
       await test.expect(code).toHaveAttribute("aria-current", "page");
       await hoverOver(code);
       await visual(

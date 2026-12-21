@@ -17,10 +17,8 @@ import { gotoAndSettle } from "#app/test-utils/preview.ts";
 test("renders a GitHub alert as a warning callout", async ({ page }) => {
   await gotoAndSettle(page, "/tailwind/styles/ak-frame/");
   const note = page.getByRole("note");
-  await expect(note.getByText("Warning", { exact: true })).toBeVisible();
-  await expect(
-    note.getByRole("region", { name: "HTML code", exact: true }),
-  ).toBeVisible();
+  await expect(note.getByText("Warning")).toBeVisible();
+  await expect(note.getByRole("region", { name: "HTML code" })).toBeVisible();
   const readNotes = await createNoteAccessibilityReader(page);
   const notes = await readNotes();
   const callouts = notes.filter((node) => node.text.includes("radius math"));
@@ -34,9 +32,7 @@ test("renders a GitHub alert as a warning callout", async ({ page }) => {
 test("renders the title of an alert after the type word", async ({ page }) => {
   await gotoAndSettle(page, "/react/components/styling/");
   const title = "Do not use any selectors that are not listed below";
-  await expect(
-    page.getByRole("note").getByText(title, { exact: true }),
-  ).toBeVisible();
+  await expect(page.getByRole("note").getByText(title)).toBeVisible();
   const readNotes = await createNoteAccessibilityReader(page);
   const notes = await readNotes();
   const callouts = notes.filter((node) => node.text.includes(title));

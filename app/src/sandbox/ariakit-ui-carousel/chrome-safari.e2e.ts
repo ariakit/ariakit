@@ -25,19 +25,17 @@ withCaptures(import.meta.dirname, async ({ test }) => {
       ["Filter row", "Right to left row"],
       async (colorScheme) => {
         for (const name of ["Filter row", "Right to left row"]) {
-          const box = page.getByRole("article", { name, exact: true });
+          const box = page.getByRole("article", { name });
           const viewport = box.getByRole("toolbar");
           await scrollTo(viewport, 150 * (name === "Filter row" ? 1 : -1));
           await test
-            .expect(
-              box.getByRole("button", { name: "Scroll backward", exact: true }),
-            )
+            .expect(box.getByRole("button", { name: "Scroll backward" }))
             .toBeVisible();
         }
         for (const name of ["Filter row", "Right to left row"]) {
           await captureInView({
             visual,
-            box: page.getByRole("article", { name, exact: true }),
+            box: page.getByRole("article", { name }),
             colorScheme,
             item: `ariakit-ui-carousel/scrolled-${name === "Filter row" ? "row" : "rtl-row"}`,
           });

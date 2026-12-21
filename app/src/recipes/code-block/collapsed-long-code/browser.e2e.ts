@@ -11,9 +11,7 @@ withCaptures(import.meta.dirname, async ({ id, test }) => {
   test("shows the collapsed code @visual", async ({ page, visual }) => {
     await forEachColorScheme(page, async (colorScheme) => {
       await test
-        .expect(
-          page.getByRole("button", { name: "Show all 36 lines", exact: true }),
-        )
+        .expect(page.getByRole("button", { name: "Show all 36 lines" }))
         .toBeVisible();
       await visual(
         getCapture(page.locator(".ui-code-block"), colorScheme, {
@@ -47,13 +45,9 @@ withCaptures(import.meta.dirname, async ({ id, test }) => {
       // The expanded block scrolls into view smoothly, and the capture would
       // start during the scroll.
       await page.emulateMedia({ reducedMotion: "reduce" });
-      await page
-        .getByRole("button", { name: "Show all 36 lines", exact: true })
-        .click();
+      await page.getByRole("button", { name: "Show all 36 lines" }).click();
       await test
-        .expect(
-          page.getByRole("button", { name: "Show fewer lines", exact: true }),
-        )
+        .expect(page.getByRole("button", { name: "Show fewer lines" }))
         .toBeInViewport({ ratio: 1 });
       await visual(
         getCapture(page.locator(".ui-code-block"), colorScheme, {

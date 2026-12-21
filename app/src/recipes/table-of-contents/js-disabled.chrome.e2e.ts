@@ -7,12 +7,9 @@ withFramework(import.meta.dirname, async ({ test }) => {
   test("shows the links and the guide with no current link before hydration", async ({
     page,
   }) => {
-    const nav = page.getByRole("navigation", {
-      name: "On this page",
-      exact: true,
-    });
+    const nav = page.getByRole("navigation", { name: "On this page" });
     await test
-      .expect(nav.getByRole("link", { name: "Basic example", exact: true }))
+      .expect(nav.getByRole("link", { name: "Basic example" }))
       .toBeVisible();
     await test.expect(nav.locator("[aria-current]")).toHaveCount(0);
     // CSS draws the guide from the list structure. The bar range stays empty

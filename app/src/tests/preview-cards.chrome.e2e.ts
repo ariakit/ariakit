@@ -42,29 +42,20 @@ test("Next.js preview cards stay in sync after the browser moves their frame", a
 
   const card = page.getByRole("region", {
     name: "Tabs with the Next.js App Router",
-    exact: true,
   });
-  const address = card.getByRole("textbox", { name: "Address", exact: true });
+  const address = card.getByRole("textbox", { name: "Address" });
 
-  await frame.getByRole("tab", { name: "Sent", exact: true }).click();
+  await frame.getByRole("tab", { name: "Sent" }).click();
   await expect(address).toHaveValue("/tabs/nextjs/sent");
-  await expect(
-    card.getByRole("button", { name: "Back", exact: true }),
-  ).toBeEnabled();
+  await expect(card.getByRole("button", { name: "Back" })).toBeEnabled();
 
   // This is the traversal of the browser back button, which page.goBack()
   // cannot run because it waits for the top-level page to navigate.
   await frame.locator("body").evaluate(() => history.back());
   await expect(address).toHaveValue("/tabs/nextjs");
-  await expect(
-    frame.getByRole("tabpanel", { name: "Inbox", exact: true }),
-  ).toBeVisible();
-  await expect(
-    card.getByRole("button", { name: "Back", exact: true }),
-  ).toBeDisabled();
-  await expect(
-    card.getByRole("button", { name: "Forward", exact: true }),
-  ).toBeDisabled();
+  await expect(frame.getByRole("tabpanel", { name: "Inbox" })).toBeVisible();
+  await expect(card.getByRole("button", { name: "Back" })).toBeDisabled();
+  await expect(card.getByRole("button", { name: "Forward" })).toBeDisabled();
   await expect(page).toHaveURL(/\/react\/recipes\/tabs\/$/);
 });
 
@@ -75,11 +66,10 @@ test("Next.js preview cards keep their history after fragment links", async ({
 
   const card = page.getByRole("region", {
     name: "Tabs with the Next.js App Router",
-    exact: true,
   });
-  const address = card.getByRole("textbox", { name: "Address", exact: true });
+  const address = card.getByRole("textbox", { name: "Address" });
 
-  await frame.getByRole("tab", { name: "Sent", exact: true }).click();
+  await frame.getByRole("tab", { name: "Sent" }).click();
   await expect(address).toHaveValue("/tabs/nextjs/sent");
 
   // The example has no fragment links, which fire popstate like a traversal.
@@ -89,17 +79,13 @@ test("Next.js preview cards keep their history after fragment links", async ({
     link.textContent = "Skip to posts";
     body.prepend(link);
   });
-  await frame.getByRole("link", { name: "Skip to posts", exact: true }).click();
+  await frame.getByRole("link", { name: "Skip to posts" }).click();
   await expect(address).toHaveValue("/tabs/nextjs/sent#posts");
-  await expect(
-    card.getByRole("button", { name: "Back", exact: true }),
-  ).toBeEnabled();
+  await expect(card.getByRole("button", { name: "Back" })).toBeEnabled();
 
-  await card.getByRole("button", { name: "Back", exact: true }).click();
+  await card.getByRole("button", { name: "Back" }).click();
   await expect(address).toHaveValue("/tabs/nextjs");
-  await expect(
-    frame.getByRole("tabpanel", { name: "Inbox", exact: true }),
-  ).toBeVisible();
+  await expect(frame.getByRole("tabpanel", { name: "Inbox" })).toBeVisible();
   await expect(page).toHaveURL(/\/react\/recipes\/tabs\/$/);
 });
 
@@ -107,28 +93,20 @@ test("inline preview cards reload their example from its initial state", async (
   page,
 }) => {
   await gotoAndSettle(page, "/react/recipes/skeleton/");
-  const card = page.getByRole("region", { name: "Timing", exact: true });
+  const card = page.getByRole("region", { name: "Timing" });
   const status = card.getByRole("status");
-  await card
-    .getByRole("radio", { name: "Medium", exact: true })
-    .scrollIntoViewIfNeeded();
+  await card.getByRole("radio", { name: "Medium" }).scrollIntoViewIfNeeded();
   // The server HTML only shows the loading status, so the loaded status means
   // the example hydrated.
   await expect(status).toHaveText("Contact loaded");
-  await card.getByRole("radio", { name: "Slow", exact: true }).click();
-  await expect(
-    card.getByRole("radio", { name: "Slow", exact: true }),
-  ).toBeChecked();
+  await card.getByRole("radio", { name: "Slow" }).click();
+  await expect(card.getByRole("radio", { name: "Slow" })).toBeChecked();
   await expect(status).toHaveText("Loading contact");
 
-  await card
-    .getByRole("button", { name: "Reload preview", exact: true })
-    .click();
+  await card.getByRole("button", { name: "Reload preview" }).click();
+  await expect(card.getByRole("radio", { name: "Medium" })).toBeChecked();
   await expect(
-    card.getByRole("radio", { name: "Medium", exact: true }),
-  ).toBeChecked();
-  await expect(
-    card.getByRole("button", { name: "Reload preview", exact: true }),
+    card.getByRole("button", { name: "Reload preview" }),
   ).toBeFocused();
   await expect(status).toHaveText("Contact loaded");
 });
@@ -139,13 +117,12 @@ test("browser preview cards keep the reload button in their navigation", async (
   await gotoNextjsCard(page);
   const card = page.getByRole("region", {
     name: "Tabs with the Next.js App Router",
-    exact: true,
   });
   await expect(
     card.getByRole("button", { name: "Reload", exact: true }),
   ).toBeVisible();
   await expect(
-    card.getByRole("button", { name: "Reload preview", exact: true }),
+    card.getByRole("button", { name: "Reload preview" }),
   ).toHaveCount(0);
 });
 
@@ -189,14 +166,10 @@ test("inline previews judge the direction of a whole wheel gesture", async ({
 }) => {
   await page.setViewportSize({ width: 1440, height: 700 });
   await gotoAndSettle(page, "/react/recipes/skeleton/");
-  const article = page.getByRole("region", {
-    name: "Paragraph Lines",
-    exact: true,
-  });
+  const article = page.getByRole("region", { name: "Paragraph Lines" });
   await waitForArticle(article);
   const handle = article.getByRole("separator", {
     name: "Resize preview",
-    exact: true,
     includeHidden: true,
   });
   const viewportId = await handle.getAttribute("aria-controls");
@@ -279,22 +252,17 @@ test("preview card frames judge the direction of a whole wheel gesture", async (
 
 test("inline preview cards fit an expanded code block", async ({ page }) => {
   await gotoAndSettle(page, "/react/recipes/code-block/");
-  const article = page.getByRole("region", {
-    name: "Collapsed Long Code",
-    exact: true,
-  });
+  const article = page.getByRole("region", { name: "Collapsed Long Code" });
   await article.scrollIntoViewIfNeeded();
 
   // Astro removes the ssr attribute once the island hydrates, and the buttons
   // ignore clicks before that.
   await expect(article.locator("astro-island[ssr]")).toHaveCount(0);
-  await article
-    .getByRole("button", { name: "Show all 36 lines", exact: true })
-    .click();
+  await article.getByRole("button", { name: "Show all 36 lines" }).click();
   // The example scrolls in the card, so the button only shows in full when the
   // expanded block fits in the card.
   await expect(
-    article.getByRole("button", { name: "Show fewer lines", exact: true }),
+    article.getByRole("button", { name: "Show fewer lines" }),
   ).toBeInViewport({ ratio: 1 });
 });
 
@@ -430,13 +398,12 @@ for (const { path, title } of containerExamples) {
     await gotoAndSettle(page, path);
     const navigationToggle = page.getByRole("button", {
       name: "Toggle navigation",
-      exact: true,
     });
     const themeToggle = page.getByRole("button", {
       name: "Theme",
       exact: true,
     });
-    const tile = page.getByRole("region", { name: title, exact: true });
+    const tile = page.getByRole("region", { name: title });
     const card = tile.locator("[data-preview-card]");
     // The stage of the example gets a width in pixels, which must follow its
     // tile.
@@ -460,28 +427,20 @@ for (const { path, title } of containerExamples) {
     // A closed sidebar leaves the accessibility tree when its fold ends, and an
     // open one reaches its width.
     await fold(navigationToggle, () =>
-      expect(
-        page.getByRole("navigation", { name: "Site", exact: true }),
-      ).toBeHidden(),
+      expect(page.getByRole("navigation", { name: "Site" })).toBeHidden(),
     );
     await fold(navigationToggle, () =>
       expect(
-        page
-          .getByRole("navigation", { name: "Site", exact: true })
-          .locator(".."),
+        page.getByRole("navigation", { name: "Site" }).locator(".."),
       ).toHaveCSS("width", "256px"),
     );
     await fold(themeToggle, () =>
       expect(
-        page
-          .getByRole("complementary", { name: "Theme", exact: true })
-          .locator(".."),
+        page.getByRole("complementary", { name: "Theme" }).locator(".."),
       ).toHaveCSS("width", "320px"),
     );
     await fold(themeToggle, () =>
-      expect(
-        page.getByRole("complementary", { name: "Theme", exact: true }),
-      ).toBeHidden(),
+      expect(page.getByRole("complementary", { name: "Theme" })).toBeHidden(),
     );
   });
 }
@@ -607,25 +566,19 @@ test("inline preview cards give size containers their widths before the client r
   await recordContainerStage(page, "billing-toggle");
   await gotoAndSettle(page, "/react/recipes/avatar/");
   const root = page.locator("html");
-  const navigation = page.getByRole("navigation", {
-    name: "Site",
-    exact: true,
-  });
-  await navigation
-    .getByRole("link", { name: "Rolling Number", exact: true })
-    .click();
+  const navigation = page.getByRole("navigation", { name: "Site" });
+  await navigation.getByRole("link", { name: "Rolling Number" }).click();
   await expect(page).toHaveURL(/\/react\/recipes\/rolling-number\/$/);
   await expect(root).toHaveAttribute("data-stage-at-swap", "pixels");
   await expectStageWidth(page, "billing-toggle", "pixels");
 
   const tile = page.getByRole("region", {
     name: "Billing Toggle Without JavaScript",
-    exact: true,
   });
   await tile.scrollIntoViewIfNeeded();
   const getScrollY = () => page.evaluate(() => window.scrollY);
   await expect.poll(getScrollY).toBeGreaterThan(0);
-  await navigation.getByRole("link", { name: "Avatar", exact: true }).click();
+  await navigation.getByRole("link", { name: "Avatar" }).click();
   await expect(page).toHaveURL(/\/react\/recipes\/avatar\/$/);
   await expect(root).toHaveAttribute("data-stage-at-swap", "none");
   await page.goBack();
@@ -648,12 +601,11 @@ test("inline preview cards give size containers their widths when the client rou
   const root = page.locator("html");
   const tile = page.getByRole("region", {
     name: "Billing Toggle Without JavaScript",
-    exact: true,
   });
   await tile.scrollIntoViewIfNeeded();
   const getScrollY = () => page.evaluate(() => window.scrollY);
   await expect.poll(getScrollY).toBeGreaterThan(0);
-  await page.getByRole("link", { name: "Ariakit", exact: true }).click();
+  await page.getByRole("link", { name: "Ariakit" }).click();
   await expect(page).toHaveURL((url) => url.pathname === "/");
   await page.reload();
   await expect(root).not.toHaveAttribute("data-stage-at-swap");
@@ -670,7 +622,6 @@ test("inline preview cards load the files of an example again after a reload", a
   await gotoAndSettle(page, "/react/recipes/code-block/");
   const article = page.getByRole("region", {
     name: "Files Loaded on Tab Change",
-    exact: true,
   });
   await article.scrollIntoViewIfNeeded();
 
@@ -678,23 +629,18 @@ test("inline preview cards load the files of an example again after a reload", a
   // ignore clicks before that.
   await expect(article.locator("astro-island[ssr]")).toHaveCount(0);
   await article
-    .getByRole("checkbox", { name: "Simulate a slow network", exact: true })
+    .getByRole("checkbox", { name: "Simulate a slow network" })
     .click();
-  await article.getByRole("tab", { name: "toggle.css", exact: true }).click();
+  await article.getByRole("tab", { name: "toggle.css" }).click();
   await expect(
-    article.getByRole("tabpanel", { name: "toggle.css", exact: true }),
+    article.getByRole("tabpanel", { name: "toggle.css" }),
   ).toContainText(".toggle {");
 
   // The example keeps its requests in its state, so the reload loads the file
   // again, after the delay of the slow network, which is on again.
-  await article
-    .getByRole("button", { name: "Reload preview", exact: true })
-    .click();
-  await article.getByRole("tab", { name: "toggle.css", exact: true }).click();
-  const panel = article.getByRole("tabpanel", {
-    name: "toggle.css",
-    exact: true,
-  });
+  await article.getByRole("button", { name: "Reload preview" }).click();
+  await article.getByRole("tab", { name: "toggle.css" }).click();
+  const panel = article.getByRole("tabpanel", { name: "toggle.css" });
   await expect(panel).toHaveAttribute("aria-busy", "true");
   await expect(panel).toContainText(".toggle {");
 });
@@ -707,25 +653,16 @@ test("inline preview cards keep their examples in place when heights change", as
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await gotoAndSettle(page, "/react/recipes/text-field/");
-  const slots = page.getByRole("region", { name: "Slots", exact: true });
-  const composer = page.getByRole("region", {
-    name: "Auto-Growing Textarea",
-    exact: true,
-  });
+  const slots = page.getByRole("region", { name: "Slots" });
+  const composer = page.getByRole("region", { name: "Auto-Growing Textarea" });
   await composer.scrollIntoViewIfNeeded();
   // Astro removes the ssr attribute once the island hydrates, and the composer
   // doesn't send messages before that.
   await expect(slots.locator("astro-island[ssr]")).toHaveCount(0);
   await expect(composer.locator("astro-island[ssr]")).toHaveCount(0);
-  const messages = composer.getByRole("list", {
-    name: "Messages",
-    exact: true,
-  });
+  const messages = composer.getByRole("list", { name: "Messages" });
   const send = async (count: number) => {
-    const input = composer.getByRole("textbox", {
-      name: "Message",
-      exact: true,
-    });
+    const input = composer.getByRole("textbox", { name: "Message" });
     for (let i = 0; i < count; i++) {
       const sent = await messages.getByRole("listitem").count();
       await input.fill("A new message");
@@ -744,7 +681,7 @@ test("inline preview cards keep their examples in place when heights change", as
   };
   const getComposer = () => measure(composer, messages);
   const getSlots = () =>
-    measure(slots, slots.getByRole("textbox", { name: "Email", exact: true }));
+    measure(slots, slots.getByRole("textbox", { name: "Email" }));
 
   // The new messages bring the composer card to the height of the row, which
   // the Slots card sets.
@@ -781,10 +718,7 @@ test("inline preview cards center short examples within the minimum height", asy
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await gotoAndSettle(page, "/react/recipes/tabs/");
-  const article = page.getByRole("region", {
-    name: "Scrolling Tab Strip",
-    exact: true,
-  });
+  const article = page.getByRole("region", { name: "Scrolling Tab Strip" });
   await article.scrollIntoViewIfNeeded();
   // Astro removes the ssr attribute once the island hydrates, and the tab strip
   // can change its layout then.
@@ -830,7 +764,7 @@ test("preview card frames fill their tile, past the minimum height", async ({
   await page.setViewportSize({ width: 1440, height: 900 });
   await gotoAndSettle(page, "/react/recipes/tooltip/");
   const title = "Tooltip";
-  const article = page.getByRole("region", { name: title, exact: true });
+  const article = page.getByRole("region", { name: title });
   await article.scrollIntoViewIfNeeded();
   const iframe = await waitForShownFrame(page, title);
   const viewport = await getPreviewViewport(article);
@@ -856,7 +790,7 @@ test("preview card frames show their loader where their page centers the example
   });
   await page.goto("/react/recipes/tooltip/", { waitUntil: "commit" });
   const title = "Tooltip";
-  const article = page.getByRole("region", { name: title, exact: true });
+  const article = page.getByRole("region", { name: title });
   await article.scrollIntoViewIfNeeded();
   const iframe = page.locator(`iframe[title="${title}"]`);
   await expect(iframe.locator("xpath=..")).toHaveAttribute("aria-busy", "true");
@@ -953,8 +887,8 @@ test("preview card frames show their loader on a reload once the page takes a wh
       }),
   );
   await page
-    .getByRole("region", { name: "App Shell", exact: true })
-    .getByRole("button", { name: "Reload preview", exact: true })
+    .getByRole("region", { name: "App Shell" })
+    .getByRole("button", { name: "Reload preview" })
     .click();
   // The card is busy and hides the frame at once, but shows the loader only
   // once the page takes 300ms. A timer never fires early.

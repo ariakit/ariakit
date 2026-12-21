@@ -23,14 +23,12 @@ withFramework(import.meta.dirname, async ({ test }) => {
       });
       await selectScenario(page, "page");
       await page
-        .getByRole("checkbox", { name: "Right to left", exact: true })
+        .getByRole("checkbox", { name: "Right to left" })
         .setChecked(rtl);
-      await page
-        .getByRole("checkbox", { name: "Inner header", exact: true })
-        .check();
+      await page.getByRole("checkbox", { name: "Inner header" }).check();
       await expectAligned(
-        page.getByRole("group", { name: "Inner header area", exact: true }),
-        page.getByRole("group", { name: "Body column", exact: true }),
+        page.getByRole("group", { name: "Inner header area" }),
+        page.getByRole("group", { name: "Body column" }),
       );
     });
   }

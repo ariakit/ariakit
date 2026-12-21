@@ -24,22 +24,20 @@ withCaptures(import.meta.dirname, async ({ test }) => {
       ["Slides per view", "Slides with fades"],
       async (colorScheme) => {
         for (const name of ["Slides per view", "Slides with fades"]) {
-          const box = page.getByRole("article", { name, exact: true });
+          const box = page.getByRole("article", { name });
           const tabs = box.getByRole("tab");
           await tabs.last().click();
           await test
             .expect(tabs.last())
             .toHaveAttribute("aria-selected", "true");
           await test
-            .expect(
-              box.getByRole("button", { name: "Next slide", exact: true }),
-            )
+            .expect(box.getByRole("button", { name: "Next slide" }))
             .toHaveAttribute("aria-disabled", "true");
         }
         for (const name of ["Slides per view", "Slides with fades"]) {
           await captureInView({
             visual,
-            box: page.getByRole("article", { name, exact: true }),
+            box: page.getByRole("article", { name }),
             colorScheme,
             item: `ariakit-ui-carousel/last-slides-${name === "Slides per view" ? "thirds" : "fades"}`,
           });

@@ -13,7 +13,7 @@ function getLightness(locator: Locator) {
 
 function getKeyword(page: Page, title: string) {
   return page
-    .getByRole("region", { name: title, exact: true })
+    .getByRole("region", { name: title })
     .getByText("export", { exact: true })
     .first();
 }
@@ -24,11 +24,9 @@ withFramework(import.meta.dirname, async ({ test }) => {
   test("switch the layer of a code block", async ({ perf }) => {
     await perf.measure(
       async (page) => {
-        await page
-          .getByRole("button", { name: "Light layer", exact: true })
-          .click();
+        await page.getByRole("button", { name: "Light layer" }).click();
         await expect(
-          page.getByRole("button", { name: "Light layer", exact: true }),
+          page.getByRole("button", { name: "Light layer" }),
         ).toHaveAttribute("aria-pressed", "true");
         // Tokens on a light layer get dark colors.
         await expect
@@ -51,11 +49,9 @@ withFramework(import.meta.dirname, async ({ test }) => {
   test("insert a code block with 1,000 tokens", async ({ perf }) => {
     await perf.measure(
       async (page) => {
-        await page
-          .getByRole("button", { name: "Insert a file", exact: true })
-          .click();
+        await page.getByRole("button", { name: "Insert a file" }).click();
         await expect(
-          page.getByRole("region", { name: "inserted.ts", exact: true }),
+          page.getByRole("region", { name: "inserted.ts" }),
         ).toBeVisible();
         await expect
           .poll(() => getLightness(getKeyword(page, "inserted.ts")))
@@ -65,14 +61,14 @@ withFramework(import.meta.dirname, async ({ test }) => {
         setup: async (page) => {
           await page.setViewportSize({ width: 1280, height: 800 });
           await expect(
-            page.getByRole("region", { name: "format-price.ts", exact: true }),
+            page.getByRole("region", { name: "format-price.ts" }),
           ).toBeVisible();
         },
         verify: (page) =>
           expect(
             page
-              .getByRole("region", { name: "inserted.ts", exact: true })
-              .getByText("formatPrice29", { exact: true }),
+              .getByRole("region", { name: "inserted.ts" })
+              .getByText("formatPrice29"),
           ).toBeAttached(),
       },
     );

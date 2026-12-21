@@ -12,12 +12,11 @@ withFramework(import.meta.dirname, async ({ test }) => {
   test("restyles a long title and a short artist only while their fades change", async ({
     page,
   }) => {
-    const queue = page.getByRole("region", { name: "Up next", exact: true });
-    const title = queue.getByText(LONG_TITLE, { exact: true });
-    const artist = queue.getByText(LONG_ARTIST, { exact: true });
+    const queue = page.getByRole("region", { name: "Up next" });
+    const title = queue.getByText(LONG_TITLE);
+    const artist = queue.getByText(LONG_ARTIST);
     const button = page.getByRole("button", {
       name: new RegExp(`^${LONG_TITLE}`),
-      exact: true,
     });
     // Ariakit resets hover intent on scroll, so the anchor must be in view
     // before the pointer moves over it.

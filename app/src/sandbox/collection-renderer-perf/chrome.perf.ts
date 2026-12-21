@@ -17,84 +17,72 @@ function getGroupFirstItemLabel(groupIndex: number) {
 }
 
 async function verifyRendererMounted(page: Page) {
-  await expect(
-    page.getByRole("listitem", { name: "Item 10", exact: true }),
-  ).toBeVisible();
+  await expect(page.getByRole("listitem", { name: "Item 10" })).toBeVisible();
 }
 
 async function mountRenderer(page: Page) {
-  await page
-    .getByRole("button", { name: "Mount nested renderers", exact: true })
-    .click();
+  await page.getByRole("button", { name: "Mount nested renderers" }).click();
   await verifyRendererMounted(page);
 }
 
 async function rerenderNestedRenderers(page: Page) {
   const updateButton = page.getByRole("button", {
     name: "Rerender nested renderers",
-    exact: true,
   });
   for (let index = 0; index < updateCount; index += 1) {
     await updateButton.click();
   }
-  await expect(
-    page.getByRole("status", { name: "Updates", exact: true }),
-  ).toHaveText(String(updateCount));
-  await expect(
-    page.getByRole("listitem", { name: "Item 10", exact: true }),
-  ).toHaveAttribute("data-update", String(updateCount));
+  await expect(page.getByRole("status", { name: "Updates" })).toHaveText(
+    String(updateCount),
+  );
+  await expect(page.getByRole("listitem", { name: "Item 10" })).toHaveAttribute(
+    "data-update",
+    String(updateCount),
+  );
 }
 
 async function verifyNestedRenderersUpdated(page: Page) {
-  await expect(
-    page.getByRole("status", { name: "Updates", exact: true }),
-  ).toHaveText(String(updateCount));
-  await expect(
-    page.getByRole("listitem", { name: "Item 10", exact: true }),
-  ).toHaveAttribute("data-update", String(updateCount));
+  await expect(page.getByRole("status", { name: "Updates" })).toHaveText(
+    String(updateCount),
+  );
+  await expect(page.getByRole("listitem", { name: "Item 10" })).toHaveAttribute(
+    "data-update",
+    String(updateCount),
+  );
 }
 
 async function toggleRendererItems(page: Page) {
   const toggleButton = page.getByRole("button", {
     name: "Toggle renderer items",
-    exact: true,
   });
   for (let index = 0; index < toggleCount; index += 1) {
     const itemsVisible = index % 2 === 1;
     await toggleButton.click();
     await expect(
-      page.getByRole("status", { name: "Items visible", exact: true }),
+      page.getByRole("status", { name: "Items visible" }),
     ).toHaveText(itemsVisible ? "yes" : "no");
-    await expect(
-      page.getByRole("listitem", { name: "Item 10", exact: true }),
-    ).toHaveCount(itemsVisible ? 1 : 0);
+    await expect(page.getByRole("listitem", { name: "Item 10" })).toHaveCount(
+      itemsVisible ? 1 : 0,
+    );
   }
 }
 
 async function verifyRendererItemsVisible(page: Page) {
-  await expect(
-    page.getByRole("status", { name: "Items visible", exact: true }),
-  ).toHaveText("yes");
-  await expect(
-    page.getByRole("listitem", { name: "Item 10", exact: true }),
-  ).toBeVisible();
+  await expect(page.getByRole("status", { name: "Items visible" })).toHaveText(
+    "yes",
+  );
+  await expect(page.getByRole("listitem", { name: "Item 10" })).toBeVisible();
 }
 
 async function scrollNestedRenderers(page: Page) {
-  const scroller = page.getByRole("region", {
-    name: "Renderer viewport",
-    exact: true,
-  });
+  const scroller = page.getByRole("region", { name: "Renderer viewport" });
   for (const groupIndex of scrollGroupIndices) {
     await scroller.evaluate((element, scrollTop) => {
       element.scrollTop = scrollTop;
       element.dispatchEvent(new Event("scroll"));
     }, groupIndex * groupSize);
     await expect(
-      page.getByRole("listitem", {
-        name: getGroupFirstItemLabel(groupIndex),
-        exact: true,
-      }),
+      page.getByRole("listitem", { name: getGroupFirstItemLabel(groupIndex) }),
     ).toBeVisible();
   }
 }
@@ -107,7 +95,6 @@ async function verifyRendererScrolled(page: Page) {
   await expect(
     page.getByRole("listitem", {
       name: getGroupFirstItemLabel(finalGroupIndex),
-      exact: true,
     }),
   ).toBeVisible();
 }

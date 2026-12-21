@@ -30,13 +30,10 @@ withFramework(import.meta.dirname, async ({ test }) => {
   test("waits before it loads a file on a slow network", async ({ page }) => {
     const requests = await holdRequests(page, cssUrl);
     await test
-      .expect(page.getByRole("checkbox", { name: slowNetwork, exact: true }))
+      .expect(page.getByRole("checkbox", { name: slowNetwork }))
       .toBeChecked();
-    await page.getByRole("tab", { name: "toggle.css", exact: true }).click();
-    const panel = page.getByRole("tabpanel", {
-      name: "toggle.css",
-      exact: true,
-    });
+    await page.getByRole("tab", { name: "toggle.css" }).click();
+    const panel = page.getByRole("tabpanel", { name: "toggle.css" });
     await test.expect(panel).toHaveAttribute("aria-busy", "true");
     // The request waits for the 1.5s delay of the slow network. A request
     // without the delay reaches the route well within half a second.
@@ -53,13 +50,11 @@ withFramework(import.meta.dirname, async ({ test }) => {
   test("marks only the panel that loads as busy", async ({ page }) => {
     const busy = page.locator("[aria-busy='true']");
     await test.expect(busy).toHaveCount(0);
-    await page
-      .getByRole("checkbox", { name: slowNetwork, exact: true })
-      .click();
+    await page.getByRole("checkbox", { name: slowNetwork }).click();
     const requests = await holdRequests(page, cssUrl);
-    await page.getByRole("tab", { name: "toggle.css", exact: true }).click();
+    await page.getByRole("tab", { name: "toggle.css" }).click();
     await test
-      .expect(page.getByRole("tabpanel", { name: "toggle.css", exact: true }))
+      .expect(page.getByRole("tabpanel", { name: "toggle.css" }))
       .toHaveAttribute("aria-busy", "true");
     await test.expect(busy).toHaveCount(1);
     await test.expect.poll(requests.getCount).toBe(1);
@@ -69,25 +64,16 @@ withFramework(import.meta.dirname, async ({ test }) => {
 
   test("loads a file when its tab is selected", async ({ context, page }) => {
     await context.grantPermissions(["clipboard-read", "clipboard-write"]);
-    await page
-      .getByRole("checkbox", { name: slowNetwork, exact: true })
-      .click();
+    await page.getByRole("checkbox", { name: slowNetwork }).click();
     const requests = await holdRequests(page, cssUrl);
-    await page.getByRole("tab", { name: "use-toggle.ts", exact: true }).hover();
+    await page.getByRole("tab", { name: "use-toggle.ts" }).hover();
     test.expect(requests.getCount()).toBe(0);
-    await page.getByRole("tab", { name: "toggle.css", exact: true }).click();
-    const panel = page.getByRole("tabpanel", {
-      name: "toggle.css",
-      exact: true,
-    });
+    await page.getByRole("tab", { name: "toggle.css" }).click();
+    const panel = page.getByRole("tabpanel", { name: "toggle.css" });
     await test.expect(panel).toHaveAttribute("aria-busy", "true");
+    await test.expect(page.getByText("Loading toggle.css")).toBeAttached();
     await test
-      .expect(page.getByText("Loading toggle.css", { exact: true }))
-      .toBeAttached();
-    await test
-      .expect(
-        page.getByRole("button", { name: "Copy toggle.css", exact: true }),
-      )
+      .expect(page.getByRole("button", { name: "Copy toggle.css" }))
       .toBeDisabled();
     const loadingHeight = await panel.evaluate(
       (element) => element.getBoundingClientRect().height,
@@ -104,65 +90,57 @@ withFramework(import.meta.dirname, async ({ test }) => {
         ),
       )
       .toBe(loadingHeight);
-    await page
-      .getByRole("button", { name: "Copy toggle.css", exact: true })
-      .click();
+    await page.getByRole("button", { name: "Copy toggle.css" }).click();
     await test
-      .expect(page.getByRole("button", { name: "Copied", exact: true }))
+      .expect(page.getByRole("button", { name: "Copied" }))
       .toBeVisible();
     const copied = await page.evaluate(() => navigator.clipboard.readText());
     test.expect(copied).toMatch(/^\.toggle \{\n {2}display: grid;/);
   });
 
   test("loads each file once", async ({ page }) => {
-    await page
-      .getByRole("checkbox", { name: slowNetwork, exact: true })
-      .click();
+    await page.getByRole("checkbox", { name: slowNetwork }).click();
     const requests = await holdRequests(page, cssUrl);
-    await page.getByRole("tab", { name: "toggle.css", exact: true }).hover();
+    await page.getByRole("tab", { name: "toggle.css" }).hover();
     await test.expect.poll(requests.getCount).toBe(1);
-    await page.getByRole("tab", { name: "toggle.css", exact: true }).click();
+    await page.getByRole("tab", { name: "toggle.css" }).click();
     await requests.release();
     await test
-      .expect(page.getByRole("tabpanel", { name: "toggle.css", exact: true }))
+      .expect(page.getByRole("tabpanel", { name: "toggle.css" }))
       .toContainText(".toggle {");
-    await page.getByRole("tab", { name: "toggle.tsx", exact: true }).click();
-    await page.getByRole("tab", { name: "toggle.css", exact: true }).click();
+    await page.getByRole("tab", { name: "toggle.tsx" }).click();
+    await page.getByRole("tab", { name: "toggle.css" }).click();
     await test
-      .expect(page.getByRole("tabpanel", { name: "toggle.css", exact: true }))
+      .expect(page.getByRole("tabpanel", { name: "toggle.css" }))
       .toContainText(".toggle {");
     test.expect(requests.getCount()).toBe(1);
   });
 
   test("keeps a file after a long time on another tab", async ({ page }) => {
-    await page
-      .getByRole("checkbox", { name: slowNetwork, exact: true })
-      .click();
+    await page.getByRole("checkbox", { name: slowNetwork }).click();
     let count = 0;
     await page.route(cssUrl, async (route) => {
       count++;
       await route.continue();
     });
     await page.clock.install();
-    await page.getByRole("tab", { name: "toggle.css", exact: true }).click();
+    await page.getByRole("tab", { name: "toggle.css" }).click();
     await test
-      .expect(page.getByRole("tabpanel", { name: "toggle.css", exact: true }))
+      .expect(page.getByRole("tabpanel", { name: "toggle.css" }))
       .toContainText(".toggle {");
-    await page.getByRole("tab", { name: "toggle.tsx", exact: true }).click();
+    await page.getByRole("tab", { name: "toggle.tsx" }).click();
     // TanStack Query drops a file that no panel reads after 5 minutes by
     // default, so the clock goes past that while another tab shows.
     await page.clock.fastForward("06:00");
-    await page.getByRole("tab", { name: "toggle.css", exact: true }).click();
+    await page.getByRole("tab", { name: "toggle.css" }).click();
     await test
-      .expect(page.getByRole("tabpanel", { name: "toggle.css", exact: true }))
+      .expect(page.getByRole("tabpanel", { name: "toggle.css" }))
       .toContainText(".toggle {");
     test.expect(count).toBe(1);
   });
 
   test("loads a file again after a failure", async ({ page }) => {
-    await page
-      .getByRole("checkbox", { name: slowNetwork, exact: true })
-      .click();
+    await page.getByRole("checkbox", { name: slowNetwork }).click();
     let failures = 1;
     await page.route(cssUrl, async (route) => {
       if (failures-- > 0) {
@@ -171,13 +149,13 @@ withFramework(import.meta.dirname, async ({ test }) => {
       }
       await route.continue();
     });
-    await page.getByRole("tab", { name: "toggle.css", exact: true }).click();
+    await page.getByRole("tab", { name: "toggle.css" }).click();
     await test
-      .expect(page.getByText("Couldn't load toggle.css.", { exact: true }))
+      .expect(page.getByText("Couldn't load toggle.css."))
       .toBeVisible();
-    await page.getByRole("button", { name: "Try again", exact: true }).click();
+    await page.getByRole("button", { name: "Try again" }).click();
     await test
-      .expect(page.getByRole("tabpanel", { name: "toggle.css", exact: true }))
+      .expect(page.getByRole("tabpanel", { name: "toggle.css" }))
       .toContainText(".toggle {");
   });
 });

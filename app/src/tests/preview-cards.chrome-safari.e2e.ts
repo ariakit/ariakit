@@ -15,9 +15,8 @@ test("Next.js preview cards follow routes in their browser chrome", async ({
   await gotoAndSettle(page, "/react/recipes/tabs/");
   const card = page.getByRole("region", {
     name: "Tabs with the Next.js App Router",
-    exact: true,
   });
-  const address = card.getByRole("textbox", { name: "Address", exact: true });
+  const address = card.getByRole("textbox", { name: "Address" });
   const iframe = page.locator(
     'iframe[title="Tabs with the Next.js App Router"]',
   );
@@ -30,36 +29,24 @@ test("Next.js preview cards follow routes in their browser chrome", async ({
   const preview = iframe.contentFrame();
 
   await expect(address).toHaveValue("/tabs/nextjs");
-  await expect(
-    card.getByRole("button", { name: "Back", exact: true }),
-  ).toBeDisabled();
-  await expect(
-    card.getByRole("button", { name: "Forward", exact: true }),
-  ).toBeDisabled();
+  await expect(card.getByRole("button", { name: "Back" })).toBeDisabled();
+  await expect(card.getByRole("button", { name: "Forward" })).toBeDisabled();
 
-  await preview.getByRole("tab", { name: "Sent", exact: true }).click();
+  await preview.getByRole("tab", { name: "Sent" }).click();
   await expect(address).toHaveValue("/tabs/nextjs/sent");
   await expect(
-    card.getByRole("link", { name: "Open preview in a new tab", exact: true }),
+    card.getByRole("link", { name: "Open preview in a new tab" }),
   ).toHaveAttribute("href", /\/tabs\/nextjs\/sent$/);
 
-  await card.getByRole("button", { name: "Back", exact: true }).click();
+  await card.getByRole("button", { name: "Back" }).click();
   await expect(address).toHaveValue("/tabs/nextjs");
-  await expect(
-    preview.getByRole("tabpanel", { name: "Inbox", exact: true }),
-  ).toBeVisible();
-  await expect(
-    card.getByRole("button", { name: "Back", exact: true }),
-  ).toBeDisabled();
+  await expect(preview.getByRole("tabpanel", { name: "Inbox" })).toBeVisible();
+  await expect(card.getByRole("button", { name: "Back" })).toBeDisabled();
 
-  await card.getByRole("button", { name: "Forward", exact: true }).click();
+  await card.getByRole("button", { name: "Forward" }).click();
   await expect(address).toHaveValue("/tabs/nextjs/sent");
-  await expect(
-    preview.getByRole("tabpanel", { name: "Sent", exact: true }),
-  ).toBeVisible();
-  await expect(
-    card.getByRole("button", { name: "Forward", exact: true }),
-  ).toBeDisabled();
+  await expect(preview.getByRole("tabpanel", { name: "Sent" })).toBeVisible();
+  await expect(card.getByRole("button", { name: "Forward" })).toBeDisabled();
   // The frame history stays inside the frame.
   await expect(page).toHaveURL(/\/react\/recipes\/tabs\/$/);
 });
@@ -103,7 +90,6 @@ test("Next.js preview cards show the loading state while their frame reloads", a
   await gotoAndSettle(page, "/react/recipes/tabs/");
   const card = page.getByRole("region", {
     name: "Tabs with the Next.js App Router",
-    exact: true,
   });
   const iframe = page.locator(
     'iframe[title="Tabs with the Next.js App Router"]',
@@ -127,7 +113,7 @@ test("Next.js preview cards show the loading state while their frame reloads", a
     }
     await route.continue();
   });
-  await card.getByRole("button", { name: "Reload", exact: true }).click();
+  await card.getByRole("button", { name: "Reload" }).click();
   await expect(viewport).toHaveAttribute("aria-busy", "true");
 
   release(undefined);
@@ -142,11 +128,10 @@ test("Next.js preview cards hide the code label in narrow browser chrome", async
   await gotoAndSettle(page, "/react/recipes/tabs/");
   const card = page.getByRole("region", {
     name: "Tabs with the Next.js App Router",
-    exact: true,
   });
   const label = card
-    .getByRole("button", { name: "Get code", exact: true })
-    .getByText("Get code", { exact: true });
+    .getByRole("button", { name: "Get code" })
+    .getByText("Get code");
   const getLabelWidth = async () => (await label.boundingBox())?.width;
   await expect.poll(getLabelWidth).toBeGreaterThan(1);
   // A small phone viewport makes the bar of the tile narrower than 24rem.
@@ -165,7 +150,7 @@ test("preview card frames take focus from another frame after a horizontal scrol
   // The gallery has two frames, one next to the other.
   await gotoAndSettle(page, "/react/recipes/combobox-group/");
   const card = page
-    .getByRole("region", { name: "Combobox Group", exact: true })
+    .getByRole("region", { name: "Combobox Group" })
     .locator("[data-preview-card]");
   const iframe = page.locator('iframe[title="Combobox Group"]');
   const frame = await waitForFrameHydration(iframe);
@@ -182,7 +167,6 @@ test("preview card frames take focus from another frame after a horizontal scrol
   // The person works in the other frame first.
   const otherCombobox = otherFrame.getByRole("combobox", {
     name: "Find records",
-    exact: true,
   });
   await otherCombobox.click();
   await expect(otherCombobox).toBeFocused();

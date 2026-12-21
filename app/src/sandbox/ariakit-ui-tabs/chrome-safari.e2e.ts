@@ -20,24 +20,16 @@ withCaptures(import.meta.dirname, async ({ test }) => {
       page,
       ["Overflowing strip"],
       async (colorScheme) => {
-        const box = page.getByRole("article", {
-          name: "Overflowing strip",
-          exact: true,
-        });
-        const list = box.getByRole("tablist", {
-          name: "Overflowing strip",
-          exact: true,
-        });
+        const box = page.getByRole("article", { name: "Overflowing strip" });
+        const list = box.getByRole("tablist", { name: "Overflowing strip" });
         await list.evaluate((node) => {
           node.scrollTo({ left: 120, behavior: "instant" });
         });
         await test
-          .expect(
-            box.getByRole("button", { name: "Previous tabs", exact: true }),
-          )
+          .expect(box.getByRole("button", { name: "Previous tabs" }))
           .toBeVisible();
         await test
-          .expect(box.getByRole("button", { name: "Next tabs", exact: true }))
+          .expect(box.getByRole("button", { name: "Next tabs" }))
           .toBeVisible();
         await captureInView({
           visual,
@@ -58,10 +50,10 @@ withCaptures(import.meta.dirname, async ({ test }) => {
   }) => {
     const title = "Overflowing strip without buttons";
     await forEachColorSchemeOf(page, [title], async (colorScheme) => {
-      const box = page.getByRole("article", { name: title, exact: true });
-      const list = box.getByRole("tablist", { name: title, exact: true });
+      const box = page.getByRole("article", { name: title });
+      const list = box.getByRole("tablist", { name: title });
       await test
-        .expect(box.getByRole("button", { name: "Previous tabs", exact: true }))
+        .expect(box.getByRole("button", { name: "Previous tabs" }))
         .toHaveCount(0);
       // Scroll the start of the selected tab just past the start of the strip,
       // over the panel corner.

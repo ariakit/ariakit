@@ -32,8 +32,8 @@ withFramework(import.meta.dirname, async ({ test }) => {
       // border of the selected folder lies on that ring, outside the root.
       await page.emulateMedia({ colorScheme: "light" });
       const tab = page
-        .getByRole("article", { name: "Adaptive root edge", exact: true })
-        .getByRole("tab", { name: "Code", exact: true });
+        .getByRole("article", { name: "Adaptive root edge" })
+        .getByRole("tab", { name: "Code" });
       await test.expect(tab).toHaveAttribute("aria-selected", "true");
       await tab.scrollIntoViewIfNeeded();
       const box = await tab.boundingBox();
@@ -68,11 +68,8 @@ withFramework(import.meta.dirname, async ({ test }) => {
       // top border.
       await page.emulateMedia({ colorScheme: "light", contrast: "more" });
       const tab = page
-        .getByRole("article", {
-          name: "Adaptive root edge with padding",
-          exact: true,
-        })
-        .getByRole("tab", { name: "Code", exact: true });
+        .getByRole("article", { name: "Adaptive root edge with padding" })
+        .getByRole("tab", { name: "Code" });
       await test.expect(tab).toHaveAttribute("aria-selected", "true");
       await tab.scrollIntoViewIfNeeded();
       const box = await tab.boundingBox();

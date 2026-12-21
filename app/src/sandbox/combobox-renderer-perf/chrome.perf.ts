@@ -6,14 +6,12 @@ const itemCount = 10000;
 
 async function configure(page: Page, mode: string) {
   await page
-    .getByRole("combobox", { name: "Item count", exact: true })
+    .getByRole("combobox", { name: "Item count" })
     .selectOption(String(itemCount));
-  await page
-    .getByRole("combobox", { name: "Layout", exact: true })
-    .selectOption(mode);
-  await expect(
-    page.getByRole("combobox", { name: "Choice", exact: true }),
-  ).toHaveText("Item 1");
+  await page.getByRole("combobox", { name: "Layout" }).selectOption(mode);
+  await expect(page.getByRole("combobox", { name: "Choice" })).toHaveText(
+    "Item 1",
+  );
 }
 
 async function expectActiveInView(page: Page, value: string) {
@@ -26,10 +24,8 @@ async function expectActiveInView(page: Page, value: string) {
 }
 
 async function open(page: Page, value = "Item 1") {
-  await page.getByRole("combobox", { name: "Choice", exact: true }).click();
-  await expect(
-    page.getByRole("listbox", { name: "Choices", exact: true }),
-  ).toBeVisible();
+  await page.getByRole("combobox", { name: "Choice" }).click();
+  await expect(page.getByRole("listbox", { name: "Choices" })).toBeVisible();
   await expectActiveInView(page, value);
 }
 
@@ -46,12 +42,10 @@ withFramework(import.meta.dirname, async ({ test }) => {
         await perf.measure((page) => open(page, target), {
           setup: async (page) => {
             await configure(page, mode);
-            await page
-              .getByRole("combobox", { name: "Choice", exact: true })
-              .focus();
+            await page.getByRole("combobox", { name: "Choice" }).focus();
             await page.keyboard.press("t");
             await expect(
-              page.getByRole("combobox", { name: "Choice", exact: true }),
+              page.getByRole("combobox", { name: "Choice" }),
             ).toHaveText(target);
           },
         });
@@ -76,32 +70,24 @@ withFramework(import.meta.dirname, async ({ test }) => {
       test("filter and restore items", async ({ perf }) => {
         await perf.measure(
           async (page) => {
-            const input = page.getByRole("combobox", {
-              name: "Search items",
-              exact: true,
-            });
+            const input = page.getByRole("combobox", { name: "Search items" });
             await input.fill(`Item ${itemCount}`);
             await expect(
-              page.getByRole("status", { name: "Matching items", exact: true }),
+              page.getByRole("status", { name: "Matching items" }),
             ).toHaveText("1");
             await expectActiveInView(page, `Item ${itemCount}`);
             await input.fill("");
             await expect(
-              page.getByRole("status", { name: "Matching items", exact: true }),
+              page.getByRole("status", { name: "Matching items" }),
             ).toHaveText(String(itemCount));
             await expectActiveInView(page, "Item 1");
           },
           {
             setup: async (page) => {
-              await page
-                .getByRole("checkbox", { name: "Searchable", exact: true })
-                .check();
+              await page.getByRole("checkbox", { name: "Searchable" }).check();
               await setup(page);
               await expect(
-                page.getByRole("combobox", {
-                  name: "Search items",
-                  exact: true,
-                }),
+                page.getByRole("combobox", { name: "Search items" }),
               ).toBeFocused();
             },
           },

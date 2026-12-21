@@ -50,7 +50,7 @@ withCaptures(import.meta.dirname, async ({ id, test }) => {
           exact: true,
         });
         await test
-          .expect(nav.getByRole("link", { name: "Overview", exact: true }))
+          .expect(nav.getByRole("link", { name: "Overview" }))
           .toHaveAttribute("aria-current", "location");
         // The tables of contents wrap below the viewport. The headings scroll
         // in their own box, so the window scroll that centers each capture
@@ -78,7 +78,7 @@ withCaptures(import.meta.dirname, async ({ id, test }) => {
         exact: true,
       });
       await test
-        .expect(nav.getByRole("link", { name: "Install", exact: true }))
+        .expect(nav.getByRole("link", { name: "Install" }))
         .toHaveAttribute("aria-current", "location");
       await captureInView({
         visual,
@@ -88,7 +88,6 @@ withCaptures(import.meta.dirname, async ({ id, test }) => {
       });
       const rightToLeft = page.getByRole("navigation", {
         name: "Right to left, dot steps",
-        exact: true,
       });
       await captureInView({
         visual,
@@ -96,12 +95,9 @@ withCaptures(import.meta.dirname, async ({ id, test }) => {
         colorScheme,
         item: `${id}/right-to-left-dot-steps-lit`,
       });
-      const circles = page.getByRole("navigation", {
-        name: "Circle steps",
-        exact: true,
-      });
+      const circles = page.getByRole("navigation", { name: "Circle steps" });
       await test
-        .expect(circles.getByRole("link", { name: "Install", exact: true }))
+        .expect(circles.getByRole("link", { name: "Install" }))
         .toHaveAttribute("aria-current", "location");
       await captureInView({
         visual,
@@ -126,7 +122,7 @@ withCaptures(import.meta.dirname, async ({ id, test }) => {
         exact: true,
       });
       await test
-        .expect(nav.getByRole("link", { name: "Install", exact: true }))
+        .expect(nav.getByRole("link", { name: "Install" }))
         .toHaveAttribute("aria-current", "location");
       await captureInView({
         visual,
@@ -134,12 +130,9 @@ withCaptures(import.meta.dirname, async ({ id, test }) => {
         colorScheme,
         item: `${id}/dot-steps-forced-colors`,
       });
-      const circles = page.getByRole("navigation", {
-        name: "Circle steps",
-        exact: true,
-      });
+      const circles = page.getByRole("navigation", { name: "Circle steps" });
       await test
-        .expect(circles.getByRole("link", { name: "Install", exact: true }))
+        .expect(circles.getByRole("link", { name: "Install" }))
         .toHaveAttribute("aria-current", "location");
       await captureInView({
         visual,

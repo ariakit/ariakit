@@ -24,14 +24,14 @@ withFramework(import.meta.dirname, async ({ test }) => {
         visual,
       }) => {
         const week = page
-          .getByRole("group", { name: title, exact: true })
-          .getByRole("button", { name: "Week", exact: true });
+          .getByRole("group", { name: title })
+          .getByRole("button", { name: "Week" });
         await week.scrollIntoViewIfNeeded();
         await week.hover();
         await expect(week).toHaveCSS("z-index", "1");
         await visual({
           item: `ariakit-tailwind-7466/${key}-week-hover`,
-          element: page.getByRole("group", { name: title, exact: true }),
+          element: page.getByRole("group", { name: title }),
           styles: {},
         });
       });
@@ -43,9 +43,9 @@ withFramework(import.meta.dirname, async ({ test }) => {
     page,
     visual,
   }) => {
-    const group = page.getByRole("group", { name: "Border 2", exact: true });
-    const day = group.getByRole("button", { name: "Day", exact: true });
-    const week = group.getByRole("button", { name: "Week", exact: true });
+    const group = page.getByRole("group", { name: "Border 2" });
+    const day = group.getByRole("button", { name: "Day" });
+    const week = group.getByRole("button", { name: "Week" });
     await day.click();
     await week.click();
     await expect(day).toHaveAttribute("aria-pressed", "true");
@@ -55,7 +55,7 @@ withFramework(import.meta.dirname, async ({ test }) => {
     await expect(week).toHaveCSS("z-index", "1");
     await visual({
       item: "ariakit-tailwind-7466/selected-active-edges",
-      element: page.getByRole("group", { name: "Border 2", exact: true }),
+      element: page.getByRole("group", { name: "Border 2" }),
       styles: {},
     });
     await week.click();
@@ -68,12 +68,9 @@ withFramework(import.meta.dirname, async ({ test }) => {
     page,
     visual,
   }) => {
-    const group = page.getByRole("group", {
-      name: "Focus priority",
-      exact: true,
-    });
-    const week = group.getByRole("button", { name: "Week", exact: true });
-    const month = group.getByRole("button", { name: "Month", exact: true });
+    const group = page.getByRole("group", { name: "Focus priority" });
+    const week = group.getByRole("button", { name: "Week" });
+    const month = group.getByRole("button", { name: "Month" });
     await page.keyboard.press("Tab");
     await week.focus();
     await expect(week).toBeFocused();
@@ -81,7 +78,7 @@ withFramework(import.meta.dirname, async ({ test }) => {
     await expect(month).toHaveCSS("z-index", "1");
     await visual({
       item: "ariakit-tailwind-7466/focus-priority",
-      element: page.getByRole("group", { name: "Focus priority", exact: true }),
+      element: page.getByRole("group", { name: "Focus priority" }),
       styles: {},
     });
   });
@@ -92,19 +89,16 @@ withFramework(import.meta.dirname, async ({ test }) => {
     page,
     visual,
   }) => {
-    const group = page.getByRole("group", {
-      name: "Active levels",
-      exact: true,
-    });
-    const week = group.getByRole("button", { name: "Week", exact: true });
-    const month = group.getByRole("button", { name: "Month", exact: true });
+    const group = page.getByRole("group", { name: "Active levels" });
+    const week = group.getByRole("button", { name: "Week" });
+    const month = group.getByRole("button", { name: "Month" });
     await month.scrollIntoViewIfNeeded();
     await month.hover();
     await expect(month).toHaveCSS("z-index", "1");
     await expect(week).toHaveCSS("z-index", "2");
     await visual({
       item: "ariakit-tailwind-7466/active-levels",
-      element: page.getByRole("group", { name: "Active levels", exact: true }),
+      element: page.getByRole("group", { name: "Active levels" }),
       styles: {},
     });
   });

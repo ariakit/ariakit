@@ -4,15 +4,9 @@ import { withFramework } from "#app/test-utils/preview.ts";
 withFramework(import.meta.dirname, async ({ test }) => {
   // https://github.com/ariakit/ariakit/issues/3274
   test("keeps the select open when the viewport resizes", async ({ page }) => {
-    const select = page.getByRole("combobox", {
-      name: "Language",
-      exact: true,
-    });
-    const input = page.getByRole("combobox", {
-      name: "Search languages",
-      exact: true,
-    });
-    const dialog = page.getByRole("dialog", { name: "Languages", exact: true });
+    const select = page.getByRole("combobox", { name: "Language" });
+    const input = page.getByRole("combobox", { name: "Search languages" });
+    const dialog = page.getByRole("dialog", { name: "Languages" });
 
     await select.tap();
     await expect(dialog).toBeVisible();

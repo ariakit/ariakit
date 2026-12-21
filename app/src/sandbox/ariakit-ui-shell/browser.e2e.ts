@@ -52,7 +52,7 @@ withDeferredVisualLoad(import.meta.dirname, async ({ test }) => {
       await forEachColorScheme(page, async (colorScheme) => {
         await selectScenario(page, "reading");
         await page
-          .getByRole("combobox", { name: "Main size", exact: true })
+          .getByRole("combobox", { name: "Main size" })
           .selectOption("lg");
         await visual({
           ...getViewportCapture(
@@ -74,9 +74,7 @@ withDeferredVisualLoad(import.meta.dirname, async ({ test }) => {
     test("flush band at the shell edge @visual", async ({ page, visual }) => {
       await forEachColorScheme(page, async (colorScheme) => {
         await selectScenario(page, "geometry");
-        await page
-          .getByRole("checkbox", { name: "Flush gutter", exact: true })
-          .check();
+        await page.getByRole("checkbox", { name: "Flush gutter" }).check();
         const frame = page.locator('[aria-label="Flush frame"]');
         await visual({
           ...getCapture(frame, colorScheme, {
@@ -96,11 +94,10 @@ withDeferredVisualLoad(import.meta.dirname, async ({ test }) => {
       await forEachColorScheme(page, async (colorScheme) => {
         const toggle = page.getByRole("button", {
           name: "Toggle table of contents",
-          exact: true,
         });
         await toggle.click();
         await expect(
-          page.getByRole("navigation", { name: "On this page", exact: true }),
+          page.getByRole("navigation", { name: "On this page" }),
         ).toBeVisible();
         await visual(
           getViewportCapture(page, colorScheme, "ariakit-ui-shell/docs-site"),
@@ -120,7 +117,7 @@ withDeferredVisualLoad(import.meta.dirname, async ({ test }) => {
       await forEachColorScheme(page, async (colorScheme) => {
         for (const direction of ["ltr", "rtl"]) {
           await page
-            .getByRole("checkbox", { name: "Right to left", exact: true })
+            .getByRole("checkbox", { name: "Right to left" })
             .setChecked(direction === "rtl");
           for (const [state, sidebar] of [
             ["sidebar-closed", "Toggle sidebar"],
@@ -128,9 +125,7 @@ withDeferredVisualLoad(import.meta.dirname, async ({ test }) => {
             ["sidebar-open", "Toggle sidebar"],
             ["toc-open", "Toggle table of contents"],
           ] as const) {
-            await page
-              .getByRole("button", { name: sidebar, exact: true })
-              .click();
+            await page.getByRole("button", { name: sidebar }).click();
             await visual({
               ...getViewportCapture(
                 page,
@@ -175,7 +170,7 @@ withDeferredVisualLoad(import.meta.dirname, async ({ test }) => {
           ["shrink-sides", "Shrink the sides"],
           ["grow-center", "Grow the center"],
         ] as const) {
-          await page.getByRole("radio", { name: sizing, exact: true }).check();
+          await page.getByRole("radio", { name: sizing }).check();
           await visual({
             ...getViewportCapture(
               page,
@@ -246,7 +241,7 @@ withDeferredVisualLoad(import.meta.dirname, async ({ test }) => {
         await forEachColorScheme(page, async (colorScheme) => {
           await selectScenario(page, scenario);
           await expect(
-            page.getByRole("combobox", { name: "Scenario", exact: true }),
+            page.getByRole("combobox", { name: "Scenario" }),
           ).toHaveValue(scenario);
           await visual(
             getViewportCapture(

@@ -12,11 +12,7 @@ withFramework(import.meta.dirname, async ({ test }) => {
       });
     });
     await page.reload();
-    await expect(
-      page.getByRole("dialog", { name: "Success", exact: true }),
-    ).toBeVisible();
-    await expect(
-      page.getByRole("button", { name: "OK", exact: true }),
-    ).toBeFocused();
+    await expect(page.getByRole("dialog", { name: "Success" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "OK" })).toBeFocused();
   });
 });

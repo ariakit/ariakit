@@ -13,15 +13,12 @@ withFramework(import.meta.dirname, async ({ test }) => {
     await page.goto("about:blank");
     await page.goto(`${url}#installation`, { waitUntil: "load" });
     await page.waitForFunction(isPreviewHydrated);
-    const nav = page.getByRole("navigation", {
-      name: "On this page",
-      exact: true,
-    });
+    const nav = page.getByRole("navigation", { name: "On this page" });
     await test
-      .expect(nav.getByRole("link", { name: "Installation", exact: true }))
+      .expect(nav.getByRole("link", { name: "Installation" }))
       .toHaveAttribute("aria-current", "location");
     await test
-      .expect(nav.getByRole("link", { name: "Overview", exact: true }))
+      .expect(nav.getByRole("link", { name: "Overview" }))
       .not.toHaveAttribute("aria-current");
   });
 });

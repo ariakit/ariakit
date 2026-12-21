@@ -8,7 +8,7 @@ withFramework(import.meta.dirname, async ({ test }) => {
     page,
   }) => {
     const checkbox = page
-      .getByRole("article", { name: "Field with description", exact: true })
+      .getByRole("article", { name: "Field with description" })
       .getByRole("checkbox");
     await test.expect(checkbox).toHaveAccessibleName("Product updates");
     await test
@@ -20,7 +20,7 @@ withFramework(import.meta.dirname, async ({ test }) => {
     page,
   }) => {
     const checkbox = page
-      .getByRole("article", { name: "Card with description", exact: true })
+      .getByRole("article", { name: "Card with description" })
       .getByRole("checkbox");
     await test.expect(checkbox).toHaveAccessibleName("Analytics");
     await test

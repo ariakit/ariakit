@@ -13,26 +13,24 @@ import {
 const examples = [
   {
     title: "Narrow",
-    getGroup: (page: Page) =>
-      page.getByRole("radiogroup", { name: "Narrow", exact: true }),
+    getGroup: (page: Page) => page.getByRole("radiogroup", { name: "Narrow" }),
     buttons: ["Scroll backward", "Scroll forward"],
   },
   {
     title: "Narrow tabs",
     getGroup: (page: Page) =>
-      page.getByRole("tablist", { name: "Narrow period", exact: true }),
+      page.getByRole("tablist", { name: "Narrow period" }),
     buttons: ["Previous tabs", "Next tabs"],
   },
   {
     title: "Narrow buttons",
-    getGroup: (page: Page) =>
-      page.getByRole("group", { name: "Narrow pages", exact: true }),
+    getGroup: (page: Page) => page.getByRole("group", { name: "Narrow pages" }),
     buttons: ["Scroll backward", "Scroll forward"],
   },
   {
     title: "Narrow navigation",
     getGroup: (page: Page) =>
-      page.getByRole("navigation", { name: "Narrow range", exact: true }),
+      page.getByRole("navigation", { name: "Narrow range" }),
     buttons: ["Scroll backward", "Scroll forward"],
   },
 ];
@@ -57,7 +55,7 @@ withCaptures(import.meta.dirname, async ({ test }) => {
         });
         for (const button of buttons) {
           await test
-            .expect(box.getByRole("button", { name: button, exact: true }))
+            .expect(box.getByRole("button", { name: button }))
             .toBeVisible();
         }
       }

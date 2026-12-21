@@ -110,7 +110,6 @@ async function findSlotsViewport(page: Page, card: Locator) {
   // that the handle can resize to. The handle names the viewport it resizes.
   const handle = card.getByRole("separator", {
     name: "Resize preview",
-    exact: true,
     includeHidden: true,
   });
   await handle.and(page.locator("[data-enabled]")).waitFor({
@@ -159,10 +158,7 @@ test("preview card frames pass touch scrolling to the page until activated", asy
 
   // The swipe is not an interaction, so the frame still ignores focus calls,
   // such as from a component that moves focus on hover.
-  const combobox = frame.getByRole("combobox", {
-    name: "Find records",
-    exact: true,
-  });
+  const combobox = frame.getByRole("combobox", { name: "Find records" });
   await combobox.evaluate((element) => element.focus());
   await expect(combobox).not.toBeFocused();
 
@@ -183,8 +179,8 @@ test("preview card frames pass touch scrolling to the page until activated", asy
   // stays in it, so only a tap activates it again. The popup scrolled down, so
   // the next swipes move the finger down.
   const cardTitle = page
-    .getByRole("region", { name: "Combobox Group", exact: true })
-    .getByRole("heading", { name: "Combobox Group", exact: true });
+    .getByRole("region", { name: "Combobox Group" })
+    .getByRole("heading", { name: "Combobox Group" });
   await cardTitle.scrollIntoViewIfNeeded();
   const cardScroll = await getPageScroll(page);
   await swipe({ page, from: await getCenter(cardTitle), distance: 100 });
@@ -238,18 +234,18 @@ test("preview card frames take arrow keys after a touch on the docs page", async
   // The sidebar fits the frame, but it can overflow once the frame resizes, so
   // it stops before any touch.
   const sidebar = frame
-    .getByRole("navigation", { name: "Primary", exact: true })
+    .getByRole("navigation", { name: "Primary" })
     .locator(".ui-shell-sidebar-body");
   expect(await isOverflowing(sidebar)).toBe(false);
   await expect(sidebar).toHaveCSS("overflow-y", "hidden");
-  const today = frame.getByRole("radio", { name: "Today", exact: true });
+  const today = frame.getByRole("radio", { name: "Today" });
   await today.tap();
   await expect(today).toBeFocused();
   await expect(root).toHaveAttribute("data-preview-active", "");
 
   const cardTitle = page
-    .getByRole("region", { name: "Dashboard", exact: true })
-    .getByRole("heading", { name: "Dashboard", exact: true });
+    .getByRole("region", { name: "Dashboard" })
+    .getByRole("heading", { name: "Dashboard" });
   await cardTitle.scrollIntoViewIfNeeded();
   const pageScroll = await getPageScroll(page);
   await swipe({ page, from: await getCenter(cardTitle), distance: 40 });
@@ -259,16 +255,14 @@ test("preview card frames take arrow keys after a touch on the docs page", async
   // The radio group moves focus with the arrow keys, and the key brings the
   // person back to the frame.
   await page.keyboard.press("ArrowRight");
-  await expect(
-    frame.getByRole("radio", { name: "7D", exact: true }),
-  ).toBeFocused();
+  await expect(frame.getByRole("radio", { name: "7D" })).toBeFocused();
   await expect(root).toHaveAttribute("data-preview-active", "");
 });
 
 test("inline previews pass touch scrolling to the page until tapped", async ({
   page,
 }) => {
-  const card = page.getByRole("region", { name: "Slots", exact: true });
+  const card = page.getByRole("region", { name: "Slots" });
   const viewport = await getSlotsViewport(page, card);
   // The browser picks the scroller when a touch starts, so the example stops
   // before any touch.
@@ -293,10 +287,10 @@ test("inline previews pass touch scrolling to the page until tapped", async ({
   // A swipe on the card outside the example makes it inactive again. Focus
   // stays in the example, so only the click of a tap activates it again. The
   // example scrolled to its end, so the next swipes move the finger down.
-  const email = viewport.getByRole("textbox", { name: "Email", exact: true });
+  const email = viewport.getByRole("textbox", { name: "Email" });
   await email.tap();
   await expect(email).toBeFocused();
-  const cardTitle = card.getByRole("heading", { name: "Slots", exact: true });
+  const cardTitle = card.getByRole("heading", { name: "Slots" });
   await cardTitle.scrollIntoViewIfNeeded();
   const cardScroll = await getPageScroll(page);
   await swipe({ page, from: await getCenter(cardTitle), distance: 100 });
@@ -364,7 +358,7 @@ test("preview card frames scroll vertically after a horizontal swipe", async ({
 test("inline previews scroll vertically after a horizontal swipe", async ({
   page,
 }) => {
-  const card = page.getByRole("region", { name: "Slots", exact: true });
+  const card = page.getByRole("region", { name: "Slots" });
   const viewport = await getSlotsViewport(page, card);
   await widenExample(viewport);
   await expect
@@ -423,7 +417,7 @@ test("preview card frames become active after a horizontal flick", async ({
 test("inline previews become active after a horizontal flick", async ({
   page,
 }) => {
-  const card = page.getByRole("region", { name: "Slots", exact: true });
+  const card = page.getByRole("region", { name: "Slots" });
   const viewport = await getSlotsViewport(page, card);
   await widenExample(viewport);
   await expect
@@ -453,7 +447,7 @@ test("inline previews stay inactive after a tap that stops the page", async ({
     process.platform === "darwin",
     "Chromium on macOS clicks on a tap that stops a fling",
   );
-  const card = page.getByRole("region", { name: "Slots", exact: true });
+  const card = page.getByRole("region", { name: "Slots" });
   const viewport = await getSlotsViewport(page, card);
   const header = await page.getByRole("banner").boundingBox();
   const pageSize = page.viewportSize();
@@ -489,7 +483,7 @@ test("inline previews stop their scroll containers before they overflow", async 
   // The Slots example fits its card in this portrait viewport, and overflows it
   // once the viewport rotates, without a DOM change.
   await page.setViewportSize({ width: 393, height: 851 });
-  const card = page.getByRole("region", { name: "Slots", exact: true });
+  const card = page.getByRole("region", { name: "Slots" });
   const viewport = await findSlotsViewport(page, card);
   expect(await isOverflowing(viewport)).toBe(false);
   await expect(viewport).toHaveCSS("overflow-y", "hidden");

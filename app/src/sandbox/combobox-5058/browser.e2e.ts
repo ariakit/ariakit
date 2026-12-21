@@ -5,13 +5,11 @@ withFramework(import.meta.dirname, async ({ test }) => {
   test("preserves the input label metadata after hydration", async ({
     page,
   }) => {
-    await page
-      .getByRole("combobox", { name: "Favorite fruits", exact: true })
-      .click();
-    await page.getByRole("option", { name: "Apple", exact: true }).click();
+    await page.getByRole("combobox", { name: "Favorite fruits" }).click();
+    await page.getByRole("option", { name: "Apple" }).click();
 
     const labels = await page
-      .getByRole("combobox", { name: "Favorite fruits", exact: true })
+      .getByRole("combobox", { name: "Favorite fruits" })
       .evaluate((element) => {
         const input = element as HTMLInputElement;
         return Array.from(input.labels ?? [], (label) =>

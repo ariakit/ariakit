@@ -6,23 +6,18 @@ const itemCount = 400;
 const updateCount = 20;
 
 async function mountComposite(page: Page) {
-  const mountButton = page.getByRole("button", {
-    name: "Mount composite",
-    exact: true,
-  });
+  const mountButton = page.getByRole("button", { name: "Mount composite" });
   await mountButton.click();
 }
 
 async function verifyCompositeMounted(page: Page) {
   await expect(
-    page.getByRole("button", { name: `Item ${itemCount}`, exact: true }),
+    page.getByRole("button", { name: `Item ${itemCount}` }),
   ).toBeVisible();
 }
 
 async function setupComposite(page: Page) {
-  await page
-    .getByRole("button", { name: "Mount composite", exact: true })
-    .click();
+  await page.getByRole("button", { name: "Mount composite" }).click();
   const firstItem = page.getByRole("button", { name: "Item 1", exact: true });
   await expect(firstItem).toBeVisible();
   await firstItem.focus();
@@ -37,33 +32,30 @@ async function moveAcrossItems(page: Page) {
 
 async function verifyMovedAcrossItems(page: Page) {
   await expect(
-    page.getByRole("button", { name: `Item ${itemCount}`, exact: true }),
+    page.getByRole("button", { name: `Item ${itemCount}` }),
   ).toBeFocused();
 }
 
 async function setupControlledComposite(page: Page) {
   await page
-    .getByRole("button", { name: "Mount controlled composite", exact: true })
+    .getByRole("button", { name: "Mount controlled composite" })
     .click();
   await expect(
-    page.getByRole("button", { name: `Item ${itemCount}`, exact: true }),
+    page.getByRole("button", { name: `Item ${itemCount}` }),
   ).toBeVisible();
 }
 
 async function updateControlledItems(page: Page) {
-  const updateButton = page.getByRole("button", {
-    name: "Update items",
-    exact: true,
-  });
+  const updateButton = page.getByRole("button", { name: "Update items" });
   for (let i = 0; i < updateCount; i++) {
     await updateButton.click();
   }
 }
 
 async function verifyControlledItemsUpdated(page: Page) {
-  await expect(
-    page.getByRole("status", { name: "Updates", exact: true }),
-  ).toHaveText(String(updateCount));
+  await expect(page.getByRole("status", { name: "Updates" })).toHaveText(
+    String(updateCount),
+  );
 }
 
 withFramework(import.meta.dirname, async ({ test }) => {
@@ -101,10 +93,7 @@ withFramework(import.meta.dirname, async ({ test }) => {
     await perf.measure(
       (page) =>
         page
-          .getByRole("button", {
-            name: "Mount controlled composite",
-            exact: true,
-          })
+          .getByRole("button", { name: "Mount controlled composite" })
           .click(),
       {
         verify: verifyCompositeMounted,

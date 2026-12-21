@@ -9,13 +9,12 @@ test("preview cards hide the resize handle on touch screens", async ({
   const { height, width } = page.viewportSize()!;
   await page.setViewportSize({ width: height, height: width });
   await gotoAndSettle(page, "/react/recipes/skeleton/");
-  const card = page.getByRole("region", { name: "Animations", exact: true });
+  const card = page.getByRole("region", { name: "Animations" });
   await card.scrollIntoViewIfNeeded();
   // The card hydrates when it scrolls into view, and then measures the width
   // that the handle can resize to.
   const handle = card.getByRole("separator", {
     name: "Resize preview",
-    exact: true,
     includeHidden: true,
   });
   await handle.and(page.locator("[data-enabled]")).waitFor({

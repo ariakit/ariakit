@@ -63,7 +63,7 @@ withCaptures(import.meta.dirname, async ({ test }) => {
           "Reference highlight",
         ],
       ] as const) {
-        const box = page.getByRole("article", { name: title, exact: true });
+        const box = page.getByRole("article", { name: title });
         await box.evaluate((node) => {
           node.scrollIntoView({ block: "center" });
         });
@@ -73,13 +73,8 @@ withCaptures(import.meta.dirname, async ({ test }) => {
         await flushFrames(page);
         // A click clears the default active option. The hover then gives the
         // option the pointer highlight instead of the keyboard focus style.
-        await box
-          .getByRole("combobox", { name: inputName, exact: true })
-          .click();
-        const option = box.getByRole("option", {
-          name: optionName,
-          exact: true,
-        });
+        await box.getByRole("combobox", { name: inputName }).click();
+        const option = box.getByRole("option", { name: optionName });
         await hoverOver(option);
         await test.expect(option).toHaveAttribute("data-focus", "true");
         await test.expect(option).not.toHaveAttribute("data-focus-visible");
@@ -119,8 +114,8 @@ withCaptures(import.meta.dirname, async ({ test }) => {
         ["suggestion", "Long suggestion"],
         ["selection", "Long selection"],
       ] as const) {
-        await page.getByRole("combobox", { name, exact: true }).click();
-        const list = page.getByRole("listbox", { name, exact: true });
+        await page.getByRole("combobox", { name }).click();
+        const list = page.getByRole("listbox", { name });
         await test.expect(list).toBeVisible();
         await visual(
           getCapture(list, colorScheme, {
@@ -141,18 +136,12 @@ withCaptures(import.meta.dirname, async ({ test }) => {
     visual,
   }) => {
     await forEachColorScheme(page, async (colorScheme) => {
-      const select = page.getByRole("combobox", {
-        name: "Notifications",
-        exact: true,
-      });
+      const select = page.getByRole("combobox", { name: "Notifications" });
       await select.click();
-      const list = page.getByRole("listbox", {
-        name: "Notifications",
-        exact: true,
-      });
+      const list = page.getByRole("listbox", { name: "Notifications" });
       await test.expect(list).toBeVisible();
-      const email = list.getByRole("option", { name: "Email", exact: true });
-      const sms = list.getByRole("option", { name: "SMS", exact: true });
+      const email = list.getByRole("option", { name: "Email" });
+      const sms = list.getByRole("option", { name: "SMS" });
       for (const option of [email, sms]) {
         await test
           .expect(option.locator(":scope > :first-child"))
@@ -183,23 +172,16 @@ withCaptures(import.meta.dirname, async ({ test }) => {
     visual,
   }) => {
     await forEachColorSchemeOf(page, ["Status select"], async (colorScheme) => {
-      const select = page.getByRole("combobox", {
-        name: "Review status",
-        exact: true,
-      });
+      const select = page.getByRole("combobox", { name: "Review status" });
       await select.click();
-      await page
-        .getByRole("option", { name: "Published", exact: true })
-        .click();
+      await page.getByRole("option", { name: "Published" }).click();
       await test.expect(select).toHaveText("Published");
       await test
-        .expect(
-          page.getByRole("listbox", { name: "Review status", exact: true }),
-        )
+        .expect(page.getByRole("listbox", { name: "Review status" }))
         .toBeHidden();
       await captureInView({
         visual,
-        box: page.getByRole("article", { name: "Status select", exact: true }),
+        box: page.getByRole("article", { name: "Status select" }),
         colorScheme,
         item: "ariakit-ui-combobox/status-select",
       });
@@ -212,13 +194,9 @@ withCaptures(import.meta.dirname, async ({ test }) => {
     visual,
   }) => {
     await forEachColorScheme(page, async (colorScheme) => {
-      await scrollToTop(
-        page.getByRole("region", { name: "Project editor", exact: true }),
-      );
-      await page
-        .getByRole("combobox", { name: "Assignee", exact: true })
-        .click();
-      const list = page.getByRole("listbox", { name: "Assignee", exact: true });
+      await scrollToTop(page.getByRole("region", { name: "Project editor" }));
+      await page.getByRole("combobox", { name: "Assignee" }).click();
+      const list = page.getByRole("listbox", { name: "Assignee" });
       await test.expect(list).toBeVisible();
       await visual(
         getCapture(list, colorScheme, {
@@ -235,11 +213,9 @@ withCaptures(import.meta.dirname, async ({ test }) => {
     visual,
   }) => {
     await forEachColorScheme(page, async (colorScheme) => {
-      await scrollToTop(
-        page.getByRole("region", { name: "Project editor", exact: true }),
-      );
+      await scrollToTop(page.getByRole("region", { name: "Project editor" }));
       await page.getByRole("combobox", { name: "Status", exact: true }).click();
-      const list = page.getByRole("listbox", { name: "Status", exact: true });
+      const list = page.getByRole("listbox", { name: "Status" });
       await test.expect(list).toBeVisible();
       await visual(
         getCapture(list, colorScheme, {

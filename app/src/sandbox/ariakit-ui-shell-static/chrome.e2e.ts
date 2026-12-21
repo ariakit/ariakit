@@ -9,35 +9,22 @@ withFramework(import.meta.dirname, async ({ test }) => {
     page,
   }) => {
     const sidebar = page.locator("#sidebar");
-    const toggle = page.getByRole("button", {
-      name: "Toggle sidebar",
-      exact: true,
-    });
+    const toggle = page.getByRole("button", { name: "Toggle sidebar" });
     await expect(page.locator("astro-island")).toHaveCount(0);
     await expect(
-      page.getByRole("navigation", { name: "Documentation", exact: true }),
+      page.getByRole("navigation", { name: "Documentation" }),
     ).toHaveCount(0);
     await expect(
-      sidebar.getByRole("link", {
-        name: "Sidebars",
-        exact: true,
-        includeHidden: true,
-      }),
+      sidebar.getByRole("link", { name: "Sidebars", includeHidden: true }),
     ).toBeHidden();
     await expect(toggle).toHaveAttribute("aria-controls", "sidebar");
     await expect(toggle).toHaveAttribute("aria-expanded", "false");
     await toggle.click();
-    await expect(
-      sidebar.getByRole("link", { name: "Sidebars", exact: true }),
-    ).toBeVisible();
+    await expect(sidebar.getByRole("link", { name: "Sidebars" })).toBeVisible();
     await expect(toggle).toHaveAttribute("aria-expanded", "true");
     await toggle.click();
     await expect(
-      sidebar.getByRole("link", {
-        name: "Sidebars",
-        exact: true,
-        includeHidden: true,
-      }),
+      sidebar.getByRole("link", { name: "Sidebars", includeHidden: true }),
     ).toBeHidden();
     await expect(toggle).toHaveAttribute("aria-expanded", "false");
   });
@@ -46,10 +33,7 @@ withFramework(import.meta.dirname, async ({ test }) => {
   test("restores the saved sidebar state without component JavaScript", async ({
     page,
   }) => {
-    const toggle = page.getByRole("button", {
-      name: "Toggle sidebar",
-      exact: true,
-    });
+    const toggle = page.getByRole("button", { name: "Toggle sidebar" });
     const sidebar = page.locator("#sidebar");
     await toggle.click();
     await page.reload();
@@ -73,14 +57,12 @@ withFramework(import.meta.dirname, async ({ test }) => {
     }) => {
       await expect(page.locator("astro-island")).toHaveCount(0);
       await expect(
-        page.getByRole("navigation", { name: "Documentation", exact: true }),
+        page.getByRole("navigation", { name: "Documentation" }),
       ).toHaveCount(0);
       const sidebar = page.locator("#sidebar");
       await expect(sidebar).toBeHidden();
       await expect(page.locator(".ui-shell-sidebar")).toHaveCSS("width", "0px");
-      await page
-        .getByRole("button", { name: "Toggle sidebar", exact: true })
-        .focus();
+      await page.getByRole("button", { name: "Toggle sidebar" }).focus();
       await page.keyboard.press("Tab");
       expect(
         await sidebar.evaluate((node) => node.contains(document.activeElement)),

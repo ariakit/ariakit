@@ -3,22 +3,14 @@ import { expect } from "@playwright/test";
 
 /** Switches the sandbox to one of its scenarios through the header select. */
 export async function selectScenario(page: Page, scenario: string) {
-  await page
-    .getByRole("combobox", { name: "Scenario", exact: true })
-    .selectOption(scenario);
+  await page.getByRole("combobox", { name: "Scenario" }).selectOption(scenario);
 }
 
 /** The panel of a sidebar: the landmark with the sidebar's name. */
 export function getPanel(page: Page, name: string) {
   return page
-    .getByRole("navigation", { name, exact: true, includeHidden: true })
-    .or(
-      page.getByRole("complementary", {
-        name,
-        exact: true,
-        includeHidden: true,
-      }),
-    );
+    .getByRole("navigation", { name, includeHidden: true })
+    .or(page.getByRole("complementary", { name, includeHidden: true }));
 }
 
 /** The column of the sidebar whose landmark has the given name. */

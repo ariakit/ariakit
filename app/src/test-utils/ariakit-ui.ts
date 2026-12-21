@@ -260,7 +260,7 @@ export async function tabTo(page: Page, element: Locator) {
  * before the example, so a Tab from it moves to the example's first stop.
  */
 export async function tabInto(page: Page, box: Locator) {
-  await box.getByRole("button", { name: "More info", exact: true }).focus();
+  await box.getByRole("button", { name: "More info" }).focus();
   await page.keyboard.press("Tab");
 }
 

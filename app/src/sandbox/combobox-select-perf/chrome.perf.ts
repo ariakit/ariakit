@@ -10,11 +10,11 @@ const lastCountry = "Zimbabwe";
 const searchQuery = "United";
 
 function getTrigger(page: Page) {
-  return page.getByRole("combobox", { name: "Country", exact: true });
+  return page.getByRole("combobox", { name: "Country" });
 }
 
 function getSearchInput(page: Page) {
-  return page.getByRole("combobox", { name: "Search countries", exact: true });
+  return page.getByRole("combobox", { name: "Search countries" });
 }
 
 async function openComboboxSelect(page: Page) {
@@ -27,10 +27,10 @@ async function verifyComboboxSelectOpen(page: Page) {
   await expect(getSearchInput(page)).toBeFocused();
   await expect(page.getByRole("option")).toHaveCount(countryCount);
   await expect(
-    page.getByRole("option", { name: defaultCountry, exact: true }),
+    page.getByRole("option", { name: defaultCountry }),
   ).toHaveAttribute("aria-selected", "true");
   await expect(
-    page.getByRole("option", { name: defaultCountry, exact: true }),
+    page.getByRole("option", { name: defaultCountry }),
   ).toHaveAttribute("data-active-item");
 }
 
@@ -60,9 +60,9 @@ async function moveAcrossItems(page: Page) {
 
 async function verifyMovedAcrossItems(page: Page) {
   await expect(getSearchInput(page)).toBeFocused();
-  await expect(
-    page.getByRole("option", { name: lastCountry, exact: true }),
-  ).toHaveAttribute("data-active-item");
+  await expect(page.getByRole("option", { name: lastCountry })).toHaveAttribute(
+    "data-active-item",
+  );
 }
 
 async function setupFilteredItems(page: Page) {
@@ -72,11 +72,9 @@ async function setupFilteredItems(page: Page) {
   await expect(input).toHaveValue(searchQuery);
   await expect(page.getByRole("option")).toHaveCount(filteredCountryCount);
   await expect(
-    page.getByRole("option", { name: firstFilteredCountry, exact: true }),
+    page.getByRole("option", { name: firstFilteredCountry }),
   ).toHaveAttribute("data-active-item");
-  await expect(
-    page.getByRole("option", { name: lastCountry, exact: true }),
-  ).toHaveCount(0);
+  await expect(page.getByRole("option", { name: lastCountry })).toHaveCount(0);
   await input.selectText();
 }
 
@@ -91,11 +89,11 @@ async function verifyFilteredItemsRestored(page: Page) {
   await expect(getSearchInput(page)).toBeFocused();
   await expect(page.getByRole("option")).toHaveCount(countryCount);
   await expect(
-    page.getByRole("option", { name: defaultCountry, exact: true }),
+    page.getByRole("option", { name: defaultCountry }),
   ).toHaveAttribute("aria-selected", "true");
-  await expect(
-    page.getByRole("option", { name: lastCountry, exact: true }),
-  ).toHaveAttribute("data-restore-sentinel");
+  await expect(page.getByRole("option", { name: lastCountry })).toHaveAttribute(
+    "data-restore-sentinel",
+  );
 }
 
 // Keep this file path, the fixture data, and these test names stable when the

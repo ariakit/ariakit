@@ -24,7 +24,7 @@ withCaptures(import.meta.dirname, async ({ test }) => {
       ] as const) {
         await captureInView({
           visual,
-          box: page.getByRole("article", { name: title, exact: true }),
+          box: page.getByRole("article", { name: title }),
           colorScheme,
           item: `ariakit-ui-checkbox/forced-colors/${key}`,
         });
@@ -76,7 +76,7 @@ withCaptures(import.meta.dirname, async ({ test }) => {
         ] as const) {
           await captureInView({
             visual,
-            box: page.getByRole("article", { name: title, exact: true }),
+            box: page.getByRole("article", { name: title }),
             colorScheme,
             item: `ariakit-ui-checkbox/forced-colors/${key}`,
           });
@@ -102,7 +102,6 @@ withCaptures(import.meta.dirname, async ({ test }) => {
           visual,
           box: page.getByRole("article", {
             name: "Disabled choices in colored text",
-            exact: true,
           }),
           colorScheme,
           item: "ariakit-ui-checkbox/forced-colors/disabled-colored-text",

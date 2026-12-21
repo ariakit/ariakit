@@ -3,9 +3,7 @@ import { withFramework } from "#app/test-utils/preview.ts";
 
 async function openPopout(context: BrowserContext, page: Page) {
   const popupPromise = context.waitForEvent("page");
-  await page
-    .getByRole("button", { name: "Open popout window", exact: true })
-    .click();
+  await page.getByRole("button", { name: "Open popout window" }).click();
   const popup = await popupPromise;
   await popup.waitForLoadState();
   return popup;
@@ -16,10 +14,7 @@ withFramework(import.meta.dirname, async ({ test }) => {
   test("menu in popup window closes on Escape", async ({ context, page }) => {
     const popup = await openPopout(context, page);
 
-    const menuButton = popup.getByRole("button", {
-      name: "Actions",
-      exact: true,
-    });
+    const menuButton = popup.getByRole("button", { name: "Actions" });
     await menuButton.click();
     await test.expect(popup.getByRole("menu")).toBeVisible();
 
@@ -34,10 +29,7 @@ withFramework(import.meta.dirname, async ({ test }) => {
   }) => {
     const popup = await openPopout(context, page);
 
-    const menuButton = popup.getByRole("button", {
-      name: "Actions",
-      exact: true,
-    });
+    const menuButton = popup.getByRole("button", { name: "Actions" });
     await menuButton.click();
     await test.expect(popup.getByRole("menu")).toBeVisible();
 
@@ -53,14 +45,11 @@ withFramework(import.meta.dirname, async ({ test }) => {
   }) => {
     const popup = await openPopout(context, page);
 
-    const menuButton = popup.getByRole("button", {
-      name: "Actions",
-      exact: true,
-    });
+    const menuButton = popup.getByRole("button", { name: "Actions" });
     await menuButton.click();
     await test.expect(popup.getByRole("menu")).toBeVisible();
 
-    await popup.getByRole("menuitem", { name: "Edit", exact: true }).click();
+    await popup.getByRole("menuitem", { name: "Edit" }).click();
     await test.expect(popup.getByRole("menu")).not.toBeVisible();
     await test.expect(menuButton).toBeFocused();
   });
@@ -71,22 +60,19 @@ withFramework(import.meta.dirname, async ({ test }) => {
   }) => {
     const popup = await openPopout(context, page);
 
-    const button = popup.getByRole("button", {
-      name: "Open settings",
-      exact: true,
-    });
+    const button = popup.getByRole("button", { name: "Open settings" });
     // On the second open, the dialog knows the button that the first open
     // captured. It's in the popup window, so the portal still uses its
     // placeholder to find the document.
     for (let i = 0; i < 2; i++) {
       await button.click();
       await test
-        .expect(popup.getByRole("dialog", { name: "Settings", exact: true }))
+        .expect(popup.getByRole("dialog", { name: "Settings" }))
         .toBeVisible();
 
       await popup.keyboard.press("Escape");
       await test
-        .expect(popup.getByRole("dialog", { name: "Settings", exact: true }))
+        .expect(popup.getByRole("dialog", { name: "Settings" }))
         .not.toBeVisible();
       await test.expect(button).toBeFocused();
     }

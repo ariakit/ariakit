@@ -25,19 +25,16 @@ const noTooltips = {
 } satisfies ToolbarCase;
 
 function getToolbar(page: Page, toolbarCase: ToolbarCase) {
-  return page.getByRole("toolbar", { name: toolbarCase.label, exact: true });
+  return page.getByRole("toolbar", { name: toolbarCase.label });
 }
 
 function getItem(page: Page, toolbarCase: ToolbarCase, name: string) {
   const toolbar = getToolbar(page, toolbarCase);
-  return toolbar.getByRole("button", { name, exact: true });
+  return toolbar.getByRole("button", { name });
 }
 
 function getTooltip(page: Page, toolbarCase: ToolbarCase, item: string) {
-  return page.getByRole("tooltip", {
-    name: `${toolbarCase.label}: ${item}`,
-    exact: true,
-  });
+  return page.getByRole("tooltip", { name: `${toolbarCase.label}: ${item}` });
 }
 
 async function setupToolbar(page: Page, toolbarCase: ToolbarCase) {

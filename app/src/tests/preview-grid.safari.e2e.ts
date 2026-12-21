@@ -83,11 +83,8 @@ test("changes the gallery values that resolve a whole subtree in WebKit only on 
 }) => {
   await page.setViewportSize({ width: 1700, height: 900 });
   await gotoAndSettle(page, "/react/recipes/navigation/");
-  const toggle = page.getByRole("button", {
-    name: "Toggle navigation",
-    exact: true,
-  });
-  const sidebar = page.getByRole("navigation", { name: "Site", exact: true });
+  const toggle = page.getByRole("button", { name: "Toggle navigation" });
+  const sidebar = page.getByRole("navigation", { name: "Site" });
   await expect(sidebar).toBeVisible();
   const getOtherKeys = (keys: string[]) =>
     keys.filter((key) => !key.startsWith(mapItemLabel));

@@ -27,18 +27,13 @@ withFramework(import.meta.dirname, async ({ test }) => {
 
     // The alwaysVisible menu is shown even though its store is closed, so its
     // items must still register. This also confirms the island hydrated.
-    const registered = page.getByRole("list", {
-      name: "Registered items",
-      exact: true,
-    });
+    const registered = page.getByRole("list", { name: "Registered items" });
     await test.expect(registered.getByRole("listitem")).toHaveCount(3);
 
     // A closed menu still registers and renders its items once it's opened.
-    await page
-      .getByRole("button", { name: "Row 0 actions", exact: true })
-      .click();
+    await page.getByRole("button", { name: "Row 0 actions" }).click();
     await test
-      .expect(page.getByRole("menuitem", { name: "Edit", exact: true }))
+      .expect(page.getByRole("menuitem", { name: "Edit" }))
       .toBeVisible();
 
     test.expect(depthErrors).toEqual([]);

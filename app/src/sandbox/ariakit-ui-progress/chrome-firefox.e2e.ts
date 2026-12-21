@@ -21,16 +21,13 @@ withCaptures(import.meta.dirname, async ({ test }) => {
         await expectMedia(page, "(forced-colors: active)");
         await captureInView({
           visual,
-          box: page.getByRole("article", { name: "Default", exact: true }),
+          box: page.getByRole("article", { name: "Default" }),
           colorScheme,
           item: "ariakit-ui-progress/forced-colors/bar",
         });
         await captureInView({
           visual,
-          box: page.getByRole("article", {
-            name: "Ring with label",
-            exact: true,
-          }),
+          box: page.getByRole("article", { name: "Ring with label" }),
           colorScheme,
           item: "ariakit-ui-progress/forced-colors/ring",
         });

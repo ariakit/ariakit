@@ -26,10 +26,7 @@ withCaptures(import.meta.dirname, async ({ test }) => {
         await expectMedia(page, "(forced-colors: active)");
         await captureInView({
           visual,
-          box: page.getByRole("article", {
-            name: "Text color modifiers",
-            exact: true,
-          }),
+          box: page.getByRole("article", { name: "Text color modifiers" }),
           colorScheme,
           item: "ariakit-ui-layer/forced-colors/text-color-modifiers",
         });

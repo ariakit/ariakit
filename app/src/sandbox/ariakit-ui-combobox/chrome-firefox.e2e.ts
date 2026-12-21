@@ -12,10 +12,7 @@ withCaptures(import.meta.dirname, async ({ test }) => {
   }) => {
     await page.emulateMedia({ forcedColors: "active" });
     await forEachColorSchemeOf(page, ["Empty state"], async (colorScheme) => {
-      const box = page.getByRole("article", {
-        name: "Empty state",
-        exact: true,
-      });
+      const box = page.getByRole("article", { name: "Empty state" });
       await captureInView({
         visual,
         box,

@@ -36,10 +36,7 @@ withFramework(import.meta.dirname, async ({ test }) => {
       );
       await test
         .expect(
-          page.getByRole("navigation", {
-            name: "Documentation sections",
-            exact: true,
-          }),
+          page.getByRole("navigation", { name: "Documentation sections" }),
         )
         .toBeVisible();
       test.expect(count).toBeLessThan((await page.locator("*").count()) / 2);
@@ -58,14 +55,9 @@ withFramework(import.meta.dirname, async ({ test }) => {
     });
     // The probe stylesheet must finish its own invalidation before the click.
     await flushFrames(page);
-    const nav = page.getByRole("navigation", {
-      name: "Bar on the guide line",
-      exact: true,
-    });
+    const nav = page.getByRole("navigation", { name: "Bar on the guide line" });
     // Quickstart is the last link, in the second section.
-    const link = nav
-      .getByRole("link", { name: "Quickstart", exact: true })
-      .last();
+    const link = nav.getByRole("link", { name: "Quickstart" }).last();
     await link.click();
     await test.expect(link).toHaveAttribute("aria-current", "page");
     await test.expect(nav).toHaveAttribute("data-bar-traveling");

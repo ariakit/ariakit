@@ -11,7 +11,7 @@ withFramework(import.meta.dirname, async ({ test }) => {
   test("restyles only the options that change their class", async ({
     page,
   }) => {
-    const list = page.getByRole("listbox", { name: "Commands", exact: true });
+    const list = page.getByRole("listbox", { name: "Commands" });
     const options = list.getByRole("option");
     const limit = (await options.count()) / 10;
     await list.focus();

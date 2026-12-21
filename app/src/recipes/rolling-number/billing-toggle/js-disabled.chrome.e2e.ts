@@ -16,10 +16,7 @@ withFramework(import.meta.dirname, async ({ test }) => {
     test.expect(await getShownDigits(team)).toBe("35");
     // The badge covers the middle of the segment, so the click goes near its
     // start, on the text.
-    const yearly = page.getByRole("radio", {
-      name: "Yearly Save 20%",
-      exact: true,
-    });
+    const yearly = page.getByRole("radio", { name: "Yearly Save 20%" });
     const box = await yearly.boundingBox();
     await yearly.click({ position: { x: 16, y: (box?.height ?? 0) / 2 } });
     await test

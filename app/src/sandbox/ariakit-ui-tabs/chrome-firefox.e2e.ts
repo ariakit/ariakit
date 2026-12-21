@@ -36,9 +36,9 @@ withCaptures(import.meta.dirname, async ({ test }) => {
     await forEachColorSchemeOf(page, titles, async (colorScheme) => {
       for (const [key, title, tab = "Usage"] of forcedColorsCaptures) {
         const box = page.getByRole("article", { name: title, exact: true });
-        const selected = box.getByRole("tab", { name: tab, exact: true });
+        const selected = box.getByRole("tab", { name: tab });
         await selected.click();
-        await box.getByRole("heading", { name: title, exact: true }).click();
+        await box.getByRole("heading", { name: title }).click();
         await test.expect(selected).toHaveAttribute("aria-selected", "true");
         await captureInView({
           visual,
@@ -63,13 +63,9 @@ withCaptures(import.meta.dirname, async ({ test }) => {
       page,
       ["Sticky tab row"],
       async (colorScheme) => {
-        const box = page.getByRole("article", {
-          name: "Sticky tab row",
-          exact: true,
-        });
+        const box = page.getByRole("article", { name: "Sticky tab row" });
         const area = box.getByRole("group", {
           name: "Sticky tab row scroll area",
-          exact: true,
         });
         await area.evaluate((node) => {
           node.scrollTo({ top: 90, behavior: "instant" });

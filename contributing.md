@@ -576,12 +576,12 @@ withFramework(import.meta.dirname, async ({ test }) => {
   test.use({ javaScriptEnabled: false });
 
   test("renders the label on the server", async ({ page }) => {
-    await test
-      .expect(page.getByText("My component", { exact: true }))
-      .toBeVisible();
+    await test.expect(page.getByText("My component")).toBeVisible();
   });
 });
 ```
+
+Use `exact: true` when you need to check the full text or accessible name, or when a substring would match another element. For example, `page.getByRole("option", { name: "Item 1", exact: true })` excludes `Item 10`.
 
 Playwright Test files end with `.e2e.ts`. As in Vitest file names, the browsers come before it, and a topic can come first. Use `mobile.e2e.ts`, `ios.e2e.ts`, or `android.e2e.ts` for mobile devices.
 

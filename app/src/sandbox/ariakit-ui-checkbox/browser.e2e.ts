@@ -27,10 +27,8 @@ withCaptures(import.meta.dirname, async ({ test }) => {
   // the darker fill apart from the surface.
   test("shows hover on a checked box @visual", async ({ page, visual }) => {
     await forEachColorSchemeOf(page, ["Default"], async (colorScheme) => {
-      const box = page.getByRole("article", { name: "Default", exact: true });
-      await hoverOver(
-        box.getByRole("checkbox", { name: "Select row", exact: true }),
-      );
+      const box = page.getByRole("article", { name: "Default" });
+      await hoverOver(box.getByRole("checkbox", { name: "Select row" }));
       await visual(
         getCapture(box, colorScheme, {
           item: "ariakit-ui-checkbox/checked-hover",
@@ -47,10 +45,8 @@ withCaptures(import.meta.dirname, async ({ test }) => {
     await page.emulateMedia({ contrast: "more" });
     await forEachColorSchemeOf(page, ["Default"], async (colorScheme) => {
       await expectMedia(page, "(prefers-contrast: more)");
-      const box = page.getByRole("article", { name: "Default", exact: true });
-      await hoverOver(
-        box.getByRole("checkbox", { name: "Select row", exact: true }),
-      );
+      const box = page.getByRole("article", { name: "Default" });
+      await hoverOver(box.getByRole("checkbox", { name: "Select row" }));
       await visual(
         getCapture(box, colorScheme, {
           item: "ariakit-ui-checkbox/checked-hover",
@@ -65,10 +61,7 @@ withCaptures(import.meta.dirname, async ({ test }) => {
     visual,
   }) => {
     await forEachColorSchemeOf(page, ["Switch mark"], async (colorScheme) => {
-      const box = page.getByRole("article", {
-        name: "Switch mark",
-        exact: true,
-      });
+      const box = page.getByRole("article", { name: "Switch mark" });
       await test
         .expect(box.getByRole("switch", { name: "On", exact: true }))
         .toBeChecked();
@@ -89,14 +82,8 @@ withCaptures(import.meta.dirname, async ({ test }) => {
       page,
       ["Checkbox field"],
       async (colorScheme) => {
-        const box = page.getByRole("article", {
-          name: "Checkbox field",
-          exact: true,
-        });
-        const input = box.getByRole("checkbox", {
-          name: "Remember me",
-          exact: true,
-        });
+        const box = page.getByRole("article", { name: "Checkbox field" });
+        const input = box.getByRole("checkbox", { name: "Remember me" });
         await tabTo(page, input);
         await expectFocusVisible(input);
         await captureInView({
@@ -121,9 +108,8 @@ withCaptures(import.meta.dirname, async ({ test }) => {
       async (colorScheme) => {
         const box = page.getByRole("article", {
           name: "Centered filter chips",
-          exact: true,
         });
-        const docs = box.getByRole("checkbox", { name: "Docs", exact: true });
+        const docs = box.getByRole("checkbox", { name: "Docs" });
         await test.expect(docs).not.toBeChecked();
         await tabTo(page, docs);
         await expectFocusVisible(docs);
@@ -164,14 +150,8 @@ withCaptures(import.meta.dirname, async ({ test }) => {
       page,
       ["Joined segmented cards"],
       async (colorScheme) => {
-        const group = page.getByRole("group", {
-          name: "Text style",
-          exact: true,
-        });
-        const italic = group.getByRole("checkbox", {
-          name: "Italic",
-          exact: true,
-        });
+        const group = page.getByRole("group", { name: "Text style" });
+        const italic = group.getByRole("checkbox", { name: "Italic" });
         await tabTo(page, italic);
         await expectFocusVisible(italic);
         await hoverOver(italic);

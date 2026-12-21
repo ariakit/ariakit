@@ -14,10 +14,7 @@ withCaptures(import.meta.dirname, async ({ id, test }) => {
     visual,
   }) => {
     await forEachColorScheme(page, async (colorScheme) => {
-      const code = page.getByRole("region", {
-        name: "format-price.ts",
-        exact: true,
-      });
+      const code = page.getByRole("region", { name: "format-price.ts" });
       await tabTo(page, code);
       await expectFocusVisible(code);
       await captureInView({

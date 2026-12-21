@@ -8,12 +8,10 @@ withFramework(import.meta.dirname, async ({ test }) => {
       if (request.resourceType() !== "script") return;
       scripts.push(request.url());
     });
-    const preview = page.getByRole("region", { name: "Preview", exact: true });
-    await test
-      .expect(preview.getByText("Greeting", { exact: true }))
-      .toBeVisible();
+    const preview = page.getByRole("region", { name: "Preview" });
+    await test.expect(preview.getByText("Greeting")).toBeVisible();
     test.expect(scripts).toEqual([]);
-    const textbox = page.getByRole("textbox", { name: "Code", exact: true });
+    const textbox = page.getByRole("textbox", { name: "Code" });
     await textbox.focus();
     await textbox.press("ControlOrMeta+End");
     await textbox.pressSequentially("\nconst answer = 42;");
@@ -39,8 +37,8 @@ withFramework(import.meta.dirname, async ({ test }) => {
       }
       held.push(route);
     });
-    const preview = page.getByRole("region", { name: "Preview", exact: true });
-    const textbox = page.getByRole("textbox", { name: "Code", exact: true });
+    const preview = page.getByRole("region", { name: "Preview" });
+    const textbox = page.getByRole("textbox", { name: "Code" });
     await textbox.focus();
     await textbox.press("ControlOrMeta+End");
     await textbox.pressSequentially("\nconst answer = 42;");

@@ -5,9 +5,7 @@ withFramework(import.meta.dirname, async ({ test }) => {
   test("renders a portal inside fullscreen when defaultView is named", async ({
     page,
   }) => {
-    await page
-      .getByRole("button", { name: "Enter portal fullscreen", exact: true })
-      .click();
+    await page.getByRole("button", { name: "Enter portal fullscreen" }).click();
 
     // Playwright's text locator reads the document's shadowed defaultView.
     await test.expect

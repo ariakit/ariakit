@@ -36,12 +36,12 @@ withFramework(import.meta.dirname, async ({ test }) => {
   }) => {
     const limit = (await page.locator("*").count()) / 10;
     const count = await largestStyleRecalculation(page, () =>
-      page.getByRole("tab", { name: "Onboarding", exact: true }).hover(),
+      page.getByRole("tab", { name: "Onboarding" }).hover(),
     );
     await test
       .expect(
         page
-          .getByRole("tab", { name: "Onboarding", exact: true })
+          .getByRole("tab", { name: "Onboarding" })
           .locator("xpath=preceding-sibling::*[1]"),
       )
       .toHaveCSS("opacity", "0");
@@ -78,10 +78,7 @@ withFramework(import.meta.dirname, async ({ test }) => {
     });
     // The probe stylesheet must finish its own invalidation before tracing.
     await flushFrames(page);
-    const checkbox = page.getByRole("checkbox", {
-      name: "Has probe",
-      exact: true,
-    });
+    const checkbox = page.getByRole("checkbox", { name: "Has probe" });
     const count = await largestStyleRecalculation(page, async () => {
       await checkbox.click();
       await test.expect(checkbox).toBeChecked();
@@ -99,12 +96,12 @@ withFramework(import.meta.dirname, async ({ test }) => {
   }) => {
     const limit = ((await page.locator("*").count()) * 2) / 3;
     const count = await totalStyleRecalculation(page, async () => {
-      await page.getByRole("tab", { name: "Sales", exact: true }).click();
+      await page.getByRole("tab", { name: "Sales" }).click();
       await test
-        .expect(page.getByRole("tabpanel", { name: "Sales", exact: true }))
+        .expect(page.getByRole("tabpanel", { name: "Sales" }))
         .toBeVisible();
       await test
-        .expect(page.getByRole("tabpanel", { name: "Support", exact: true }))
+        .expect(page.getByRole("tabpanel", { name: "Support" }))
         .toBeHidden();
       await test.expect.poll(() => countRunningAnimations(page)).toBe(0);
     });

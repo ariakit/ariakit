@@ -21,10 +21,7 @@ withCaptures(import.meta.dirname, async ({ test }) => {
       async (colorScheme) => {
         await captureInView({
           visual,
-          box: page.getByRole("article", {
-            name: "Control surfaces",
-            exact: true,
-          }),
+          box: page.getByRole("article", { name: "Control surfaces" }),
           colorScheme,
           item: "ariakit-ui-button/forced-colors/control-surfaces",
         });
@@ -54,7 +51,6 @@ withCaptures(import.meta.dirname, async ({ test }) => {
           visual,
           box: page.getByRole("article", {
             name: "Disabled badges in box slots",
-            exact: true,
           }),
           colorScheme,
           item: "ariakit-ui-button/forced-colors/disabled-badges-in-box-slots",
@@ -75,10 +71,7 @@ withCaptures(import.meta.dirname, async ({ test }) => {
       async (colorScheme) => {
         await captureInView({
           visual,
-          box: page.getByRole("article", {
-            name: "Joined selection",
-            exact: true,
-          }),
+          box: page.getByRole("article", { name: "Joined selection" }),
           colorScheme,
           item: "ariakit-ui-button/forced-colors/joined-selection",
         });
@@ -100,10 +93,7 @@ withCaptures(import.meta.dirname, async ({ test }) => {
         await expectMedia(page, "(forced-colors: active)");
         await captureInView({
           visual,
-          box: page.getByRole("article", {
-            name: "Layer disabled",
-            exact: true,
-          }),
+          box: page.getByRole("article", { name: "Layer disabled" }),
           colorScheme,
           item: "ariakit-ui-button/forced-colors/disabled-layer",
         });
@@ -166,11 +156,8 @@ withCaptures(import.meta.dirname, async ({ test }) => {
           item: `ariakit-ui-button/forced-colors/${key}`,
         });
       }
-      const box = page.getByRole("article", {
-        name: "Thick focus ring",
-        exact: true,
-      });
-      const button = box.getByRole("button", { name: "Move", exact: true });
+      const box = page.getByRole("article", { name: "Thick focus ring" });
+      const button = box.getByRole("button", { name: "Move" });
       await tabTo(page, button);
       await expectFocusVisible(button);
       await captureInView({
@@ -192,7 +179,7 @@ withCaptures(import.meta.dirname, async ({ test }) => {
     await forEachColorSchemeOf(page, ["Ring borders"], async (colorScheme) => {
       await captureInView({
         visual,
-        box: page.getByRole("article", { name: "Ring borders", exact: true }),
+        box: page.getByRole("article", { name: "Ring borders" }),
         colorScheme,
         item: "ariakit-ui-button/forced-colors/ring-borders",
       });
@@ -212,10 +199,7 @@ withCaptures(import.meta.dirname, async ({ test }) => {
       async (colorScheme) => {
         await captureInView({
           visual,
-          box: page.getByRole("article", {
-            name: "Pressed toggles",
-            exact: true,
-          }),
+          box: page.getByRole("article", { name: "Pressed toggles" }),
           colorScheme,
           item: "ariakit-ui-button/forced-colors/pressed-toggles",
         });

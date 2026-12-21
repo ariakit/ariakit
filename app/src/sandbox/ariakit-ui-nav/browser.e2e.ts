@@ -46,11 +46,8 @@ withCaptures(import.meta.dirname, async ({ test }) => {
       page,
       ["Nested disclosures"],
       async (colorScheme) => {
-        const box = page.getByRole("article", {
-          name: "Nested disclosures",
-          exact: true,
-        });
-        await hoverOver(box.getByRole("link", { name: "Radio", exact: true }));
+        const box = page.getByRole("article", { name: "Nested disclosures" });
+        await hoverOver(box.getByRole("link", { name: "Radio" }));
         await visual(
           getCapture(box, colorScheme, {
             item: "ariakit-ui-nav/nested-section-hover",
@@ -65,14 +62,12 @@ withCaptures(import.meta.dirname, async ({ test }) => {
     visual,
   }) => {
     await forEachColorSchemeOf(page, ["Sidebar"], async (colorScheme) => {
-      const box = page.getByRole("article", { name: "Sidebar", exact: true });
-      const quickstart = box
-        .getByRole("link", { name: "Quickstart", exact: true })
-        .first();
+      const box = page.getByRole("article", { name: "Sidebar" });
+      const quickstart = box.getByRole("link", { name: "Quickstart" }).first();
       await quickstart.click();
       await test.expect(quickstart).toHaveAttribute("aria-current", "page");
       const introduction = box
-        .getByRole("link", { name: "Introduction", exact: true })
+        .getByRole("link", { name: "Introduction" })
         .nth(1);
       await tabTo(page, introduction);
       await expectFocusVisible(introduction);

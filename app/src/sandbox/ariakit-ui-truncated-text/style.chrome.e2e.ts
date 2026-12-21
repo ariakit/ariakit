@@ -10,11 +10,8 @@ withFramework(import.meta.dirname, async ({ test }) => {
   test("doesn't restyle on each frame while a marquee without a fade moves the text", async ({
     page,
   }) => {
-    const button = page.getByRole("button", {
-      name: CONTRACTS_NAME,
-      exact: true,
-    });
-    const text = button.getByText(CONTRACTS_NAME, { exact: true });
+    const button = page.getByRole("button", { name: CONTRACTS_NAME });
+    const text = button.getByText(CONTRACTS_NAME);
     // Another label has an animation that never ends and restyles on frames
     // that have nothing to do with this text.
     await page.evaluate(() => {

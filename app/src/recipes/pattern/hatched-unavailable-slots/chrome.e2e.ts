@@ -15,13 +15,8 @@ withCaptures(import.meta.dirname, async ({ id, test }) => {
     await page.emulateMedia({ forcedColors: "active" });
     await forEachColorScheme(page, async (colorScheme) => {
       await expectMedia(page, "(forced-colors: active)");
-      const slots = page.getByRole("region", {
-        name: "Thursday, May 14",
-        exact: true,
-      });
-      await test
-        .expect(page.getByText("Unavailable", { exact: true }))
-        .toHaveCount(3);
+      const slots = page.getByRole("region", { name: "Thursday, May 14" });
+      await test.expect(page.getByText("Unavailable")).toHaveCount(3);
       await visual(
         getCapture(slots, colorScheme, { item: `${id}/forced-colors` }),
       );

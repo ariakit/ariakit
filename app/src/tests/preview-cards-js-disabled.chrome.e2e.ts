@@ -14,11 +14,10 @@ test("Next.js preview cards hide the code label without scripts", async ({
   await gotoAndSettle(page, "/react/recipes/tabs/");
   const card = page.getByRole("region", {
     name: "Tabs with the Next.js App Router",
-    exact: true,
   });
   const label = card
-    .getByRole("button", { name: "Get code", exact: true })
-    .getByText("Get code", { exact: true });
+    .getByRole("button", { name: "Get code" })
+    .getByText("Get code");
   const getLabelWidth = async () => (await label.boundingBox())?.width;
   await expect.poll(getLabelWidth).toBeLessThanOrEqual(1);
 });

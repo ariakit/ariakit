@@ -22,10 +22,8 @@ withDeferredVisualLoad(import.meta.dirname, async ({ id, test }) => {
       await page.emulateMedia({ forcedColors: "active" });
       await forEachColorScheme(page, async (colorScheme) => {
         await expectMedia(page, "(forced-colors: active)");
-        await hoverOver(
-          page.getByRole("button", { name: button, exact: true }),
-        );
-        const tooltip = page.getByRole("tooltip", { name: text, exact: true });
+        await hoverOver(page.getByRole("button", { name: button }));
+        const tooltip = page.getByRole("tooltip", { name: text });
         await test.expect(tooltip).toBeVisible();
         await visual(
           getCapture(tooltip, colorScheme, {

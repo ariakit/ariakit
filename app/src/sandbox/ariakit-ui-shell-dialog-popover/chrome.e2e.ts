@@ -14,13 +14,9 @@ withFramework(import.meta.dirname, async ({ test }) => {
     // area once. If the dialog marked the page again while it opens, each style
     // read in between would restyle the main area again.
     const restyled = await totalStyleRecalculation(page, async () => {
-      await page
-        .getByRole("button", { name: "Invite people", exact: true })
-        .click();
+      await page.getByRole("button", { name: "Invite people" }).click();
       await test
-        .expect(
-          page.getByRole("dialog", { name: "Invite people", exact: true }),
-        )
+        .expect(page.getByRole("dialog", { name: "Invite people" }))
         .toBeVisible();
     });
     test.expect(restyled).toBeLessThan(updateCount * 2);
@@ -30,9 +26,9 @@ withFramework(import.meta.dirname, async ({ test }) => {
     page,
   }) => {
     const restyled = await largestStyleRecalculation(page, async () => {
-      await page.getByRole("button", { name: "Filters", exact: true }).click();
+      await page.getByRole("button", { name: "Filters" }).click();
       await test
-        .expect(page.getByRole("dialog", { name: "Filters", exact: true }))
+        .expect(page.getByRole("dialog", { name: "Filters" }))
         .toBeVisible();
     });
     test.expect(restyled).toBeLessThan(updateCount);

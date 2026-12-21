@@ -42,27 +42,21 @@ test("names the header buttons with tooltips on hover and focus", async ({
     name: "Toggle navigation",
     exact: true,
   });
-  await hoverUntilTooltip(
-    page,
-    toggle,
-    page.getByRole("tooltip", { name: "Toggle navigation", exact: true }),
-  );
+  const tooltip = page.getByRole("tooltip", {
+    name: "Toggle navigation",
+    exact: true,
+  });
+  await hoverUntilTooltip(page, toggle, tooltip);
   await page.mouse.move(0, 0);
-  await expect(
-    page.getByRole("tooltip", { name: "Toggle navigation", exact: true }),
-  ).toBeHidden();
+  await expect(tooltip).toBeHidden();
   // A Tab press makes the focus visible, which shows the tooltip.
   await toggle.focus();
   await page.keyboard.press("Shift+Tab");
   await page.keyboard.press("Tab");
   await expect(toggle).toBeFocused();
-  await expect(
-    page.getByRole("tooltip", { name: "Toggle navigation", exact: true }),
-  ).toBeVisible();
+  await expect(tooltip).toBeVisible();
   await page.keyboard.press("Escape");
-  await expect(
-    page.getByRole("tooltip", { name: "Toggle navigation", exact: true }),
-  ).toBeHidden();
+  await expect(tooltip).toBeHidden();
 });
 
 test("keeps the layout script wiring on the tooltip buttons", async ({
@@ -71,25 +65,20 @@ test("keeps the layout script wiring on the tooltip buttons", async ({
   await page.setViewportSize({ width: 1280, height: 800 });
   await gotoAndSettle(page, recipePath);
   // The layout script added the click listener before the island hydrated.
-  const toggle = page.getByRole("button", {
-    name: "Toggle navigation",
-    exact: true,
-  });
+  const toggle = page.getByRole("button", { name: "Toggle navigation" });
   await hoverUntilTooltip(
     page,
     toggle,
-    page.getByRole("tooltip", { name: "Toggle navigation", exact: true }),
+    page.getByRole("tooltip", { name: "Toggle navigation" }),
   );
   await toggle.click();
   await expect(toggle).toHaveAttribute("aria-expanded", "false");
   await expect(
-    page.getByRole("navigation", { name: "Site", exact: true }),
+    page.getByRole("navigation", { name: "Site" }),
   ).not.toBeVisible();
   await toggle.click();
   await expect(toggle).toHaveAttribute("aria-expanded", "true");
-  await expect(
-    page.getByRole("navigation", { name: "Site", exact: true }),
-  ).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "Site" })).toBeVisible();
 });
 
 test("renders the theme buttons without tooltips", async ({ page }) => {
@@ -99,19 +88,19 @@ test("renders the theme buttons without tooltips", async ({ page }) => {
   // would show on hover after this one shows.
   await hoverUntilTooltip(
     page,
-    page.getByRole("button", { name: "Toggle navigation", exact: true }),
-    page.getByRole("tooltip", { name: "Toggle navigation", exact: true }),
+    page.getByRole("button", { name: "Toggle navigation" }),
+    page.getByRole("tooltip", { name: "Toggle navigation" }),
   );
-  const theme = page.getByRole("button", { name: "Theme", exact: true });
+  const theme = page.getByRole("button", { name: "Theme" });
   await hoverPastShowTimeout(page, theme);
   await expect(page.getByRole("tooltip")).toHaveCount(0);
   await theme.click();
   await expect(
-    page.getByRole("complementary", { name: "Theme", exact: true }),
+    page.getByRole("complementary", { name: "Theme" }),
   ).toBeVisible();
   await hoverPastShowTimeout(
     page,
-    page.getByRole("button", { name: "Close theme", exact: true }),
+    page.getByRole("button", { name: "Close theme" }),
   );
   await expect(page.getByRole("tooltip")).toHaveCount(0);
 });
@@ -124,7 +113,7 @@ test("keeps the header controls at the start of the header", async ({
   // The Open menu button is hidden at this width. Its island must not leave an
   // empty flex item and a gap before the Toggle navigation button.
   const offset = await page
-    .getByRole("button", { name: "Toggle navigation", exact: true })
+    .getByRole("button", { name: "Toggle navigation" })
     .evaluate((element) => {
       const start = element.closest(".ui-shell-start");
       if (!start) return null;

@@ -25,13 +25,9 @@ withCaptures(import.meta.dirname, async ({ test }) => {
       page,
       ["Sticky tab row"],
       async (colorScheme) => {
-        const box = page.getByRole("article", {
-          name: "Sticky tab row",
-          exact: true,
-        });
+        const box = page.getByRole("article", { name: "Sticky tab row" });
         const area = box.getByRole("group", {
           name: "Sticky tab row scroll area",
-          exact: true,
         });
         const firstLine = area.getByText("Preview line 1", { exact: true });
         await area.hover();
@@ -54,13 +50,9 @@ withCaptures(import.meta.dirname, async ({ test }) => {
     const title = "Transparent tabs over a pattern";
     await forEachColorSchemeOf(page, [title], (colorScheme) =>
       visual(
-        getCapture(
-          page.getByRole("article", { name: title, exact: true }),
-          colorScheme,
-          {
-            item: "ariakit-ui-tabs/transparent-pattern",
-          },
-        ),
+        getCapture(page.getByRole("article", { name: title }), colorScheme, {
+          item: "ariakit-ui-tabs/transparent-pattern",
+        }),
       ),
     );
   });
@@ -76,16 +68,12 @@ withCaptures(import.meta.dirname, async ({ test }) => {
         async (colorScheme) => {
           const distance = page.getByRole("combobox", {
             name: "Tab bar distance",
-            exact: true,
           });
           await distance.selectOption("-3px");
           await test.expect(distance).toHaveValue("-3px");
           await captureInView({
             visual,
-            box: page.getByRole("article", {
-              name: "Bar placement",
-              exact: true,
-            }),
+            box: page.getByRole("article", { name: "Bar placement" }),
             colorScheme,
             item: "ariakit-ui-tabs/bar-over-tab",
           });
@@ -99,15 +87,12 @@ withCaptures(import.meta.dirname, async ({ test }) => {
     visual,
   }) => {
     await forEachColorSchemeOf(page, ["Folder tabs"], async (colorScheme) => {
-      const box = page.getByRole("article", {
-        name: "Folder tabs",
-        exact: true,
-      });
+      const box = page.getByRole("article", { name: "Folder tabs" });
       // A synthesized pointer move that scrolls the strip into view does not
       // apply :hover in WebKit until the pointer enters another element, so the
       // pointer passes over Usage on its way to Preview.
-      await box.getByRole("tab", { name: "Usage", exact: true }).hover();
-      await hoverOver(box.getByRole("tab", { name: "Preview", exact: true }));
+      await box.getByRole("tab", { name: "Usage" }).hover();
+      await hoverOver(box.getByRole("tab", { name: "Preview" }));
       await visual(
         getCapture(box, colorScheme, { item: "ariakit-ui-tabs/hovered-tab" }),
       );
@@ -119,14 +104,11 @@ withCaptures(import.meta.dirname, async ({ test }) => {
     visual,
   }) => {
     await forEachColorSchemeOf(page, ["Folder tabs"], async (colorScheme) => {
-      const box = page.getByRole("article", {
-        name: "Folder tabs",
-        exact: true,
-      });
-      const usage = box.getByRole("tab", { name: "Usage", exact: true });
+      const box = page.getByRole("article", { name: "Folder tabs" });
+      const usage = box.getByRole("tab", { name: "Usage" });
       // Firefox leaves the modality of a click in place when an arrow key moves
       // focus, so the strip is reached with the keyboard.
-      await tabTo(page, box.getByRole("tab", { name: "Code", exact: true }));
+      await tabTo(page, box.getByRole("tab", { name: "Code" }));
       await page.keyboard.press("ArrowRight");
       await expectFocusVisible(usage);
       await test.expect(usage).toHaveAttribute("aria-selected", "false");
@@ -147,11 +129,8 @@ withCaptures(import.meta.dirname, async ({ test }) => {
     visual,
   }) => {
     await forEachColorSchemeOf(page, ["With padding"], async (colorScheme) => {
-      const box = page.getByRole("article", {
-        name: "With padding",
-        exact: true,
-      });
-      const preview = box.getByRole("tab", { name: "Preview", exact: true });
+      const box = page.getByRole("article", { name: "With padding" });
+      const preview = box.getByRole("tab", { name: "Preview" });
       await tabTo(page, preview);
       await expectFocusVisible(preview);
       await test.expect(preview).toHaveAttribute("aria-selected", "true");
@@ -172,15 +151,10 @@ withCaptures(import.meta.dirname, async ({ test }) => {
     visual,
   }) => {
     await forEachColorSchemeOf(page, ["Folder tabs"], async (colorScheme) => {
-      const box = page.getByRole("article", {
-        name: "Folder tabs",
-        exact: true,
-      });
-      await tabTo(page, box.getByRole("tab", { name: "Code", exact: true }));
+      const box = page.getByRole("article", { name: "Folder tabs" });
+      await tabTo(page, box.getByRole("tab", { name: "Code" }));
       await page.keyboard.press("Tab");
-      await expectFocusVisible(
-        box.getByRole("tabpanel", { name: "Code", exact: true }),
-      );
+      await expectFocusVisible(box.getByRole("tabpanel", { name: "Code" }));
       await captureInView({
         visual,
         box,
@@ -202,12 +176,8 @@ withCaptures(import.meta.dirname, async ({ test }) => {
       async (colorScheme) => {
         const box = page.getByRole("article", {
           name: "Static folder over a scrollable panel",
-          exact: true,
         });
-        const panel = box.getByRole("region", {
-          name: "notes.md",
-          exact: true,
-        });
+        const panel = box.getByRole("region", { name: "notes.md" });
         await tabTo(page, panel);
         await expectFocusVisible(panel);
         await captureInView({
@@ -233,12 +203,8 @@ withCaptures(import.meta.dirname, async ({ test }) => {
       async (colorScheme) => {
         const box = page.getByRole("article", {
           name: "Tab panel with the ring of its field",
-          exact: true,
         });
-        const field = box.getByRole("textbox", {
-          name: "Monday note",
-          exact: true,
-        });
+        const field = box.getByRole("textbox", { name: "Monday note" });
         await tabTo(page, field);
         await expectFocusVisible(field);
         await captureInView({
@@ -263,14 +229,8 @@ withCaptures(import.meta.dirname, async ({ test }) => {
       page,
       ["Bar placement", "Flat tabs"],
       async (colorScheme) => {
-        const placement = page.getByRole("article", {
-          name: "Bar placement",
-          exact: true,
-        });
-        const pushed = placement.getByRole("tab", {
-          name: "Preview",
-          exact: true,
-        });
+        const placement = page.getByRole("article", { name: "Bar placement" });
+        const pushed = placement.getByRole("tab", { name: "Preview" });
         // Firefox makes this overflowing strip a tab stop, and focusing it
         // clears the active tab, so the Tab back from it would skip the tabs.
         // Arrow keys reach the tab with the keyboard.
@@ -285,11 +245,8 @@ withCaptures(import.meta.dirname, async ({ test }) => {
           colorScheme,
           item: "ariakit-ui-tabs/focused-pushed-tab",
         });
-        const box = page.getByRole("article", {
-          name: "Flat tabs",
-          exact: true,
-        });
-        const code = box.getByRole("tab", { name: "Code", exact: true });
+        const box = page.getByRole("article", { name: "Flat tabs" });
+        const code = box.getByRole("tab", { name: "Code" });
         await tabTo(page, code);
         await expectFocusVisible(code);
         await test.expect(code).toHaveAttribute("aria-selected", "true");
@@ -322,11 +279,10 @@ withCaptures(import.meta.dirname, async ({ test }) => {
       async (colorScheme) => {
         const box = page.getByRole("article", {
           name: "Flat tabs without select on move",
-          exact: true,
         });
-        const usage = box.getByRole("tab", { name: "Usage", exact: true });
+        const usage = box.getByRole("tab", { name: "Usage" });
         await hoverOver(usage);
-        await tabTo(page, box.getByRole("tab", { name: "Code", exact: true }));
+        await tabTo(page, box.getByRole("tab", { name: "Code" }));
         await page.keyboard.press("ArrowRight");
         await expectFocusVisible(usage);
         await test.expect(usage).toHaveAttribute("aria-selected", "false");

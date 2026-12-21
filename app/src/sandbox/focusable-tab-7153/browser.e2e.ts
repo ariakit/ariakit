@@ -54,7 +54,7 @@ async function expectNoNavigation(locator: Locator) {
 withFramework(import.meta.dirname, async ({ test }) => {
   test("middle click opens an enabled link", async ({ page }) => {
     await expectNavigation(
-      page.getByRole("link", { name: "Enabled link", exact: true }),
+      page.getByRole("link", { name: "Enabled link" }),
       /\?link=enabled$/,
     );
   });
@@ -63,7 +63,7 @@ withFramework(import.meta.dirname, async ({ test }) => {
     page,
   }) => {
     await expectNavigation(
-      page.getByRole("tab", { name: "Overview", exact: true }),
+      page.getByRole("tab", { name: "Overview" }),
       /\?tab=overview$/,
     );
   });
@@ -82,10 +82,7 @@ withFramework(import.meta.dirname, async ({ test }) => {
   test("middle click does not open an accessible disabled link", async ({
     page,
   }) => {
-    const link = page.getByRole("link", {
-      name: "Accessible disabled link",
-      exact: true,
-    });
+    const link = page.getByRole("link", { name: "Accessible disabled link" });
     // Forcing the click skips Playwright's hit-target check, so hover first to
     // keep it. Without that pin, a later fixture change could move the gesture
     // off this link and leave the test passing for the wrong reason.
@@ -97,7 +94,7 @@ withFramework(import.meta.dirname, async ({ test }) => {
   test("middle click does not open a disabled tab rendered as a link", async ({
     page,
   }) => {
-    const tab = page.getByRole("tab", { name: "Billing", exact: true });
+    const tab = page.getByRole("tab", { name: "Billing" });
     // Same hit-target pin as above.
     await tab.hover();
     await expectNoNavigation(tab);

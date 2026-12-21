@@ -7,13 +7,8 @@ withFramework(import.meta.dirname, async ({ test }) => {
     page,
   }) => {
     await selectScenario(page, "bar");
-    const nav = page.getByRole("navigation", {
-      name: "Footer pages",
-      exact: true,
-    });
-    const bar = nav
-      .getByRole("link", { name: "Home", exact: true })
-      .locator(".ui-bar");
+    const nav = page.getByRole("navigation", { name: "Footer pages" });
+    const bar = nav.getByRole("link", { name: "Home" }).locator(".ui-bar");
     const session = await page.context().newCDPSession(page);
     // A larger safe area lets the row outgrow the footer's content box.
     for (const inset of [34, 10, 0]) {

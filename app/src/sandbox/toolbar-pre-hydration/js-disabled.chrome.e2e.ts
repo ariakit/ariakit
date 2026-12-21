@@ -7,23 +7,19 @@ withFramework(import.meta.dirname, async ({ test }) => {
     page,
   }) => {
     await page.keyboard.press("Tab");
+    await test.expect(page.getByRole("button", { name: "Undo" })).toBeFocused();
+
+    await page.keyboard.press("Tab");
+    await test.expect(page.getByRole("button", { name: "Bold" })).toBeFocused();
+
+    await page.keyboard.press("Tab");
     await test
-      .expect(page.getByRole("button", { name: "Undo", exact: true }))
+      .expect(page.getByRole("button", { name: "Italic" }))
       .toBeFocused();
 
     await page.keyboard.press("Tab");
     await test
-      .expect(page.getByRole("button", { name: "Bold", exact: true }))
-      .toBeFocused();
-
-    await page.keyboard.press("Tab");
-    await test
-      .expect(page.getByRole("button", { name: "Italic", exact: true }))
-      .toBeFocused();
-
-    await page.keyboard.press("Tab");
-    await test
-      .expect(page.getByRole("button", { name: "Underline", exact: true }))
+      .expect(page.getByRole("button", { name: "Underline" }))
       .toBeFocused();
   });
 });

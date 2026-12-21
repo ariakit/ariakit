@@ -6,14 +6,8 @@ withFramework(import.meta.dirname, async ({ test }) => {
   test("hideOnClick blocks the hovercard after a click with no mouse move before it", async ({
     page,
   }) => {
-    const anchor = page.getByRole("link", {
-      name: "Ariakit docs",
-      exact: true,
-    });
-    const hovercard = page.getByRole("dialog", {
-      name: "Docs preview",
-      exact: true,
-    });
+    const anchor = page.getByRole("link", { name: "Ariakit docs" });
+    const hovercard = page.getByRole("dialog", { name: "Docs preview" });
     const box = await anchor.boundingBox();
     test.expect(box).not.toBeNull();
     if (!box) return;

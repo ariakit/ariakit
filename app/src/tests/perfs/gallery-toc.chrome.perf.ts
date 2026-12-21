@@ -29,7 +29,7 @@ const steps = [
 ];
 
 function getNav(page: Page) {
-  return page.getByRole("navigation", { name: "On this page", exact: true });
+  return page.getByRole("navigation", { name: "On this page" });
 }
 
 // https://github.com/ariakit/ariakit/issues/8141
@@ -42,10 +42,7 @@ test("scroll through the gallery of a recipe page", async ({ page, perf }) => {
         await page.evaluate((id) => {
           document.getElementById(id)?.scrollIntoView({ block: "start" });
         }, step.id);
-        const link = getNav(page).getByRole("link", {
-          name: step.link,
-          exact: true,
-        });
+        const link = getNav(page).getByRole("link", { name: step.link });
         await expect(link).toHaveAttribute("aria-current", "location");
         await expectTocBarStill(page, getNav(page));
       }
@@ -59,10 +56,7 @@ test("scroll through the gallery of a recipe page", async ({ page, perf }) => {
         await expectTocBarStill(page, getNav(page));
       },
       verify: async (page) => {
-        const link = getNav(page).getByRole("link", {
-          name: "Overview",
-          exact: true,
-        });
+        const link = getNav(page).getByRole("link", { name: "Overview" });
         await expect(link).toHaveAttribute("aria-current", "location");
       },
     },

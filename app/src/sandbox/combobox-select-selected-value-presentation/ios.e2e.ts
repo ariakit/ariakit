@@ -7,7 +7,6 @@ withFramework(import.meta.dirname, async ({ test }) => {
   }) => {
     const select = page.getByRole("combobox", {
       name: "Touch filterable fruit",
-      exact: true,
     });
     await select.click();
     await page.keyboard.press("Escape");
@@ -18,14 +17,11 @@ withFramework(import.meta.dirname, async ({ test }) => {
 
     await test
       .expect(
-        page.getByRole("combobox", {
-          name: "Search Touch filterable fruit",
-          exact: true,
-        }),
+        page.getByRole("combobox", { name: "Search Touch filterable fruit" }),
       )
       .toBeFocused();
     await test
-      .expect(page.getByRole("option", { name: "Watermelon", exact: true }))
+      .expect(page.getByRole("option", { name: "Watermelon" }))
       .toBeInViewport();
     test.expect(await page.evaluate(() => window.scrollY)).toBe(100);
   });

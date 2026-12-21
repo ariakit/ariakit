@@ -8,7 +8,7 @@ withFramework(import.meta.dirname, async ({ test }) => {
     page,
   }) => {
     const radio = page
-      .getByRole("article", { name: "Descriptions", exact: true })
+      .getByRole("article", { name: "Descriptions" })
       .getByRole("radio", { name: "Hobby", exact: true });
     await test
       .expect(radio)

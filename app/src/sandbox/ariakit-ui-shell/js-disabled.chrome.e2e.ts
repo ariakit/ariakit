@@ -13,10 +13,10 @@ withFramework(import.meta.dirname, async ({ test }) => {
     const sidebar = getSidebar(page, "Documentation");
     await expect(sidebar).not.toHaveCSS("width", "0px");
     await expect(
-      page.getByRole("navigation", { name: "Documentation", exact: true }),
+      page.getByRole("navigation", { name: "Documentation" }),
     ).toBeVisible();
     await expect(
-      page.getByRole("navigation", { name: "On this page", exact: true }),
+      page.getByRole("navigation", { name: "On this page" }),
     ).toBeHidden();
   });
 });

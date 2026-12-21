@@ -5,13 +5,11 @@ import { withFramework } from "#app/test-utils/preview.ts";
 const itemCount = 200;
 
 async function openMenu(page: Page) {
-  await page.getByRole("button", { name: "Actions", exact: true }).click();
+  await page.getByRole("button", { name: "Actions" }).click();
 }
 
 async function verifyMenuOpen(page: Page) {
-  await expect(
-    page.getByRole("menu", { name: "Actions", exact: true }),
-  ).toBeVisible();
+  await expect(page.getByRole("menu", { name: "Actions" })).toBeVisible();
 }
 
 async function setupMenu(page: Page) {
@@ -24,9 +22,7 @@ async function closeMenu(page: Page) {
 }
 
 async function verifyMenuClosed(page: Page) {
-  await expect(
-    page.getByRole("menu", { name: "Actions", exact: true }),
-  ).not.toBeVisible();
+  await expect(page.getByRole("menu", { name: "Actions" })).not.toBeVisible();
 }
 
 async function setupMenuMove(page: Page) {
@@ -45,7 +41,7 @@ async function moveAcrossItems(page: Page) {
 
 async function verifyMovedAcrossItems(page: Page) {
   await expect(
-    page.getByRole("menuitem", { name: `Item ${itemCount}`, exact: true }),
+    page.getByRole("menuitem", { name: `Item ${itemCount}` }),
   ).toHaveAttribute("data-active-item");
 }
 

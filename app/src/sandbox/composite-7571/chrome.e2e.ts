@@ -12,9 +12,7 @@ withFramework(import.meta.dirname, async ({ test }) => {
     });
     await gotoAndSettle(page, page.url());
     await page.waitForFunction(isPreviewHydrated);
-    await page
-      .getByRole("button", { name: "Focus italic", exact: true })
-      .click();
+    await page.getByRole("button", { name: "Focus italic" }).click();
     await test
       .expect(page.getByRole("button", { name: "Italic", exact: true }))
       .toBeFocused();

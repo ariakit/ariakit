@@ -15,7 +15,6 @@ withCaptures(import.meta.dirname, async ({ test }) => {
         visual,
         box: page.getByRole("article", {
           name: "Numbers in a right-to-left page",
-          exact: true,
         }),
         colorScheme,
         item: "ariakit-ui-rolling-number/forced-colors",
@@ -31,7 +30,6 @@ withCaptures(import.meta.dirname, async ({ test }) => {
     await forEachColorScheme(page, async (colorScheme) => {
       const box = page.getByRole("article", {
         name: "Numbers in a right-to-left page",
-        exact: true,
       });
       await box.locator("dl").selectText();
       await captureInView({

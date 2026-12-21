@@ -5,30 +5,26 @@ import { flushFrames, withFramework } from "#app/test-utils/preview.ts";
 async function configure(page: Page, count: number) {
   await page.setViewportSize({ width: 1280, height: 1000 });
   await page
-    .getByRole("combobox", { name: "Item count", exact: true })
+    .getByRole("combobox", { name: "Item count" })
     .selectOption(String(count));
 }
 
 async function mount(page: Page) {
-  await page
-    .getByRole("button", { name: "Mount collection", exact: true })
-    .click();
-  await expect(
-    page.getByRole("listitem", { name: "Item 6", exact: true }),
-  ).toBeInViewport({
+  await page.getByRole("button", { name: "Mount collection" }).click();
+  await expect(page.getByRole("listitem", { name: "Item 6" })).toBeInViewport({
     ratio: 0.99,
   });
 }
 
 async function scrollWindow(page: Page, far: boolean) {
   await page
-    .getByRole("region", { name: "Measured viewport", exact: true })
+    .getByRole("region", { name: "Measured viewport" })
     .evaluate((element, distant) => {
       element.scrollTop = distant ? element.scrollHeight * 0.8 : 0;
     }, far);
-  await expect(
-    page.getByRole("listitem", { name: "Item 1", exact: true }),
-  ).toHaveCount(far ? 0 : 1);
+  await expect(page.getByRole("listitem", { name: "Item 1" })).toHaveCount(
+    far ? 0 : 1,
+  );
   // The scroll task renders a new window, then ResizeObserver measures its
   // rows. Check visibility after those frames, including any new estimates.
   await flushFrames(page);
@@ -68,12 +64,9 @@ withFramework(import.meta.dirname, async ({ test }) => {
             for (let index = 0; index < 10; index += 1) {
               const large = index % 2 === 0;
               await page
-                .getByRole("checkbox", { name: "Larger viewport", exact: true })
+                .getByRole("checkbox", { name: "Larger viewport" })
                 .setChecked(large);
-              const item = page.getByRole("listitem", {
-                name: "Item 12",
-                exact: true,
-              });
+              const item = page.getByRole("listitem", { name: "Item 12" });
               if (large) {
                 await expect(item).toBeInViewport({ ratio: 0.99 });
               } else {
@@ -88,15 +81,12 @@ withFramework(import.meta.dirname, async ({ test }) => {
       test("resize measured items", async ({ perf }) => {
         await perf.measure(
           async (page) => {
-            const item = page.getByRole("listitem", {
-              name: "Item 2",
-              exact: true,
-            });
+            const item = page.getByRole("listitem", { name: "Item 2" });
             for (let index = 0; index < 10; index += 1) {
               const large = index % 2 === 0;
               const top = await item.evaluate((element) => element.style.top);
               await page
-                .getByRole("checkbox", { name: "Taller items", exact: true })
+                .getByRole("checkbox", { name: "Taller items" })
                 .setChecked(large);
               // The second row's offset changes only after the renderer has
               // measured the first row's new height and committed new

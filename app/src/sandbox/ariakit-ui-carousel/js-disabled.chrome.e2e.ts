@@ -9,14 +9,13 @@ withFramework(import.meta.dirname, async ({ test }) => {
   test("shows the fades and buttons of a row with no script", async ({
     page,
   }) => {
-    const box = page.getByRole("article", { name: "Filter row", exact: true });
-    const row = box.getByRole("toolbar", { name: "Filters", exact: true });
+    const box = page.getByRole("article", { name: "Filter row" });
+    const row = box.getByRole("toolbar", { name: "Filters" });
     await test.expect(row).toBeVisible();
     await test
       .expect(
         box.getByRole("button", {
           name: "Scroll forward",
-          exact: true,
           includeHidden: true,
         }),
       )
@@ -25,7 +24,6 @@ withFramework(import.meta.dirname, async ({ test }) => {
       .expect(
         box.getByRole("button", {
           name: "Scroll backward",
-          exact: true,
           includeHidden: true,
         }),
       )
@@ -46,13 +44,13 @@ withFramework(import.meta.dirname, async ({ test }) => {
   // nothing moves when script runs.
   test("renders the slide tabs with no script", async ({ page }) => {
     const box = page.getByRole("article", { name: "Slides", exact: true });
-    const tabs = box.getByRole("tablist", { name: "Slides", exact: true });
+    const tabs = box.getByRole("tablist", { name: "Slides" });
     await test.expect(tabs.getByRole("tab")).toHaveCount(7);
     await test
-      .expect(tabs.getByRole("tab", { name: "Slide 1", exact: true }))
+      .expect(tabs.getByRole("tab", { name: "Slide 1" }))
       .toHaveAttribute("aria-selected", "true");
     await test
-      .expect(tabs.getByRole("tab", { name: "Slide 2", exact: true }))
+      .expect(tabs.getByRole("tab", { name: "Slide 2" }))
       .toHaveAttribute("aria-selected", "false");
   });
 });

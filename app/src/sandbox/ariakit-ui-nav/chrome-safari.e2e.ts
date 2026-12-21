@@ -20,23 +20,16 @@ withCaptures(import.meta.dirname, async ({ test }) => {
       page,
       ["Horizontal navigation"],
       async (colorScheme) => {
-        const nav = page.getByRole("navigation", {
-          name: "Project pages",
-          exact: true,
-        });
+        const nav = page.getByRole("navigation", { name: "Project pages" });
         const root = nav.locator("..");
         await nav.evaluate((node) => {
           node.scrollTo({ left: 60, behavior: "instant" });
         });
         await test
-          .expect(
-            root.getByRole("button", { name: "Scroll backward", exact: true }),
-          )
+          .expect(root.getByRole("button", { name: "Scroll backward" }))
           .toBeVisible();
         await test
-          .expect(
-            root.getByRole("button", { name: "Scroll forward", exact: true }),
-          )
+          .expect(root.getByRole("button", { name: "Scroll forward" }))
           .toBeVisible();
         await captureInView({
           visual,

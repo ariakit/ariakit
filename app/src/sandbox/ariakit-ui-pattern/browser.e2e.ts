@@ -33,10 +33,7 @@ withCaptures(import.meta.dirname, async ({ test }) => {
         });
         await captureInView({
           visual,
-          box: page.getByRole("article", {
-            name: "Cells at the start",
-            exact: true,
-          }),
+          box: page.getByRole("article", { name: "Cells at the start" }),
           colorScheme,
           item: "ariakit-ui-pattern/rtl/cells-at-the-start",
         });
@@ -59,10 +56,7 @@ withCaptures(import.meta.dirname, async ({ test }) => {
         });
         await captureInView({
           visual,
-          box: page.getByRole("article", {
-            name: "Cells from the start edge",
-            exact: true,
-          }),
+          box: page.getByRole("article", { name: "Cells from the start edge" }),
           colorScheme,
           item: "ariakit-ui-pattern/rtl/cells-from-the-start-edge",
         });

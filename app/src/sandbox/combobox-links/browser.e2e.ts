@@ -20,11 +20,9 @@ withFramework(import.meta.dirname, async ({ test }) => {
   });
 
   test("click on link with mouse", async ({ page }) => {
-    await page.getByRole("combobox", { name: "Links", exact: true }).click();
+    await page.getByRole("combobox", { name: "Links" }).click();
     await expect(page.getByRole("listbox")).toBeVisible();
-    await page
-      .getByRole("option", { name: "Ariakit.com", exact: true })
-      .click();
+    await page.getByRole("option", { name: "Ariakit.com" }).click();
     await expect(page).toHaveURL(/https:\/\/ariakit\.com/);
   });
 
@@ -33,45 +31,41 @@ withFramework(import.meta.dirname, async ({ test }) => {
     context,
     browserName,
   }) => {
-    await page.getByRole("combobox", { name: "Links", exact: true }).click();
+    await page.getByRole("combobox", { name: "Links" }).click();
     await expect(page.getByRole("listbox")).toBeVisible();
-    await expect(
-      page.getByRole("combobox", { name: "Links", exact: true }),
-    ).toHaveValue("");
+    await expect(page.getByRole("combobox", { name: "Links" })).toHaveValue("");
     if (browserName === "webkit") {
       await page
-        .getByRole("option", { name: "Ariakit.com", exact: true })
+        .getByRole("option", { name: "Ariakit.com" })
         .click({ button: "middle" });
       await expect(page).toHaveURL(/https:\/\/ariakit\.com/);
     } else {
       const [newPage] = await Promise.all([
         context.waitForEvent("page"),
         page
-          .getByRole("option", { name: "Ariakit.com", exact: true })
+          .getByRole("option", { name: "Ariakit.com" })
           .click({ button: "middle" }),
       ]);
       await expect(page.getByRole("listbox")).toBeVisible();
-      await expect(
-        page.getByRole("combobox", { name: "Links", exact: true }),
-      ).toHaveValue("");
+      await expect(page.getByRole("combobox", { name: "Links" })).toHaveValue(
+        "",
+      );
       await expect(newPage).toHaveURL(/https:\/\/ariakit\.com/);
     }
   });
 
   test("click on link with cmd/ctrl", async ({ page, context }) => {
-    await page.getByRole("combobox", { name: "Links", exact: true }).click();
+    await page.getByRole("combobox", { name: "Links" }).click();
     await expect(page.getByRole("listbox")).toBeVisible();
     const modifier = await getClickModifier(page);
     const [newPage] = await Promise.all([
       context.waitForEvent("page"),
       page
-        .getByRole("option", { name: "Ariakit.com", exact: true })
+        .getByRole("option", { name: "Ariakit.com" })
         .click({ modifiers: [modifier] }),
     ]);
     await expect(page.getByRole("listbox")).toBeVisible();
-    await expect(
-      page.getByRole("combobox", { name: "Links", exact: true }),
-    ).toHaveValue("");
+    await expect(page.getByRole("combobox", { name: "Links" })).toHaveValue("");
     await expect(newPage).toHaveURL(/https:\/\/ariakit\.com/);
   });
 
@@ -83,7 +77,7 @@ withFramework(import.meta.dirname, async ({ test }) => {
     // Chrome and Firefox can take a while to materialize the modifier+Enter tab
     // under CI load.
     test.slow();
-    const combobox = page.getByRole("combobox", { name: "Links", exact: true });
+    const combobox = page.getByRole("combobox", { name: "Links" });
     await combobox.click();
     await expect(page.getByRole("listbox")).toBeVisible();
     const modifier = await getClickModifier(page);
@@ -91,7 +85,7 @@ withFramework(import.meta.dirname, async ({ test }) => {
     await expect(combobox).toBeFocused();
     await page.keyboard.press("ArrowUp");
     await expect(
-      page.getByRole("option", { name: "Ariakit.com", exact: true }),
+      page.getByRole("option", { name: "Ariakit.com" }),
     ).toHaveAttribute("data-active-item");
     if (browserName === "webkit") {
       // Safari doesn't support Cmd+Enter to open a link in a new tab
@@ -122,9 +116,9 @@ withFramework(import.meta.dirname, async ({ test }) => {
       }
       const newPage = await newPagePromise;
       await expect(page.getByRole("listbox")).toBeVisible();
-      await expect(
-        page.getByRole("combobox", { name: "Links", exact: true }),
-      ).toHaveValue("");
+      await expect(page.getByRole("combobox", { name: "Links" })).toHaveValue(
+        "",
+      );
       await expect(newPage).toHaveURL(/https:\/\/ariakit\.com/);
     }
   });
@@ -136,36 +130,26 @@ withFramework(import.meta.dirname, async ({ test }) => {
       (route) => route.fulfill({ body: "" }),
       { times: 1 },
     );
-    await page.getByRole("combobox", { name: "Links", exact: true }).click();
+    await page.getByRole("combobox", { name: "Links" }).click();
     await expect(page.getByRole("listbox")).toBeVisible();
-    await expect(
-      page.getByRole("combobox", { name: "Links", exact: true }),
-    ).toHaveValue("");
+    await expect(page.getByRole("combobox", { name: "Links" })).toHaveValue("");
     const [newPage] = await Promise.all([
       context.waitForEvent("page"),
-      page
-        .getByRole("option", { name: "Bluesky Opens in New Tab", exact: true })
-        .click(),
+      page.getByRole("option", { name: "Bluesky Opens in New Tab" }).click(),
     ]);
     await expect(page.getByRole("listbox")).not.toBeVisible();
-    await expect(
-      page.getByRole("combobox", { name: "Links", exact: true }),
-    ).toHaveValue("");
+    await expect(page.getByRole("combobox", { name: "Links" })).toHaveValue("");
     await expect(newPage).toHaveURL("https://bsky.app/profile/ariakit.com");
   });
 
   test("https://github.com/ariakit/ariakit/issues/2056", async ({ page }) => {
-    await page.getByRole("combobox", { name: "Links", exact: true }).click();
+    await page.getByRole("combobox", { name: "Links" }).click();
     await expect(page.getByRole("listbox")).toBeVisible();
     // Hover here is important to reproduce the issue.
-    await page
-      .getByRole("option", { name: "Ariakit.com", exact: true })
-      .hover();
+    await page.getByRole("option", { name: "Ariakit.com" }).hover();
     // Position the page so that the link is not fully visible.
     await page.evaluate(() => window.scrollTo({ top: 440 }));
-    await page
-      .getByRole("option", { name: "Ariakit.com", exact: true })
-      .click();
+    await page.getByRole("option", { name: "Ariakit.com" }).click();
     await expect(page).toHaveURL(/https:\/\/ariakit\.com/);
   });
 });

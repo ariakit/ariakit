@@ -39,10 +39,7 @@ withCaptures(import.meta.dirname, async ({ test }) => {
       ["Disclosure steps"],
       async (colorScheme) => {
         await expectMedia(page, "(forced-colors: active)");
-        const box = page.getByRole("article", {
-          name: "Disclosure steps",
-          exact: true,
-        });
+        const box = page.getByRole("article", { name: "Disclosure steps" });
         const button = box.getByRole("button", {
           name: /Connect the repository/,
         });

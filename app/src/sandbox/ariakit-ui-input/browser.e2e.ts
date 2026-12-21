@@ -35,12 +35,9 @@ withCaptures(import.meta.dirname, async ({ test }) => {
     await forEachColorScheme(page, async (colorScheme) => {
       const box = page.getByRole("article", {
         name: "Field with leading reset button",
-        exact: true,
       });
       await tabInto(page, box);
-      await expectFocusVisible(
-        page.getByRole("button", { name: "Clear", exact: true }),
-      );
+      await expectFocusVisible(page.getByRole("button", { name: "Clear" }));
       await captureInView({
         visual,
         box,
@@ -49,7 +46,7 @@ withCaptures(import.meta.dirname, async ({ test }) => {
       });
       await page.keyboard.press("Tab");
       await expectFocusVisible(
-        page.getByRole("textbox", { name: "Draft message", exact: true }),
+        page.getByRole("textbox", { name: "Draft message" }),
       );
       await captureInView({
         visual,
@@ -60,13 +57,13 @@ withCaptures(import.meta.dirname, async ({ test }) => {
       for (const [fieldName, field] of [
         [
           "delivery-notes",
-          page.getByRole("textbox", { name: "Delivery notes", exact: true }),
+          page.getByRole("textbox", { name: "Delivery notes" }),
         ],
         [
           "delivery-speed",
-          page.getByRole("combobox", { name: "Delivery speed", exact: true }),
+          page.getByRole("combobox", { name: "Delivery speed" }),
         ],
-        ["handle", page.getByRole("textbox", { name: "Handle", exact: true })],
+        ["handle", page.getByRole("textbox", { name: "Handle" })],
       ] as const) {
         await tabTo(page, field);
         await expectFocusVisible(field);
@@ -90,12 +87,8 @@ withCaptures(import.meta.dirname, async ({ test }) => {
       async (colorScheme) => {
         const box = page.getByRole("article", {
           name: "Field with leading icon",
-          exact: true,
         });
-        const input = box.getByRole("textbox", {
-          name: "Filter components",
-          exact: true,
-        });
+        const input = box.getByRole("textbox", { name: "Filter components" });
         await input.click();
         await test.expect(input).toBeFocused();
         // The click leaves the pointer over the input, and this capture shows
@@ -124,12 +117,8 @@ withCaptures(import.meta.dirname, async ({ test }) => {
       async (colorScheme) => {
         const box = page.getByRole("article", {
           name: "Field with leading icon",
-          exact: true,
         });
-        const input = box.getByRole("textbox", {
-          name: "Filter components",
-          exact: true,
-        });
+        const input = box.getByRole("textbox", { name: "Filter components" });
         await setDisabled(input);
         await test.expect(input).toBeDisabled();
         await hoverOver(input.locator("xpath=.."), { x: 4, y: 4 });
@@ -154,12 +143,8 @@ withCaptures(import.meta.dirname, async ({ test }) => {
       async (colorScheme) => {
         const box = page.getByRole("article", {
           name: "Field with leading icon",
-          exact: true,
         });
-        const input = box.getByRole("textbox", {
-          name: "Filter components",
-          exact: true,
-        });
+        const input = box.getByRole("textbox", { name: "Filter components" });
         await setDisabled(input, "aria-disabled");
         await test.expect(input).toHaveAttribute("aria-disabled", "true");
         await hoverOver(input.locator("xpath=.."), { x: 4, y: 4 });
@@ -184,12 +169,11 @@ withCaptures(import.meta.dirname, async ({ test }) => {
       async (colorScheme) => {
         const box = page.getByRole("article", {
           name: "Share link with copy button",
-          exact: true,
         });
-        const button = box.getByRole("button", { name: "Copy", exact: true });
+        const button = box.getByRole("button", { name: "Copy" });
         await setDisabled(button);
         await test.expect(button).toBeDisabled();
-        await hoverOver(box.getByText("https://", { exact: true }));
+        await hoverOver(box.getByText("https://"));
         await visual(
           getCapture(box, colorScheme, {
             item: "ariakit-ui-input/disabled-button-hover",
@@ -211,21 +195,18 @@ withCaptures(import.meta.dirname, async ({ test }) => {
       async (colorScheme) => {
         const box = page.getByRole("article", {
           name: "Share link with copy button",
-          exact: true,
         });
-        await box
-          .getByRole("button", { name: "Copy", exact: true })
-          .evaluate((node) => {
-            const submit = document.createElement("input");
-            submit.type = "submit";
-            submit.value = "Send";
-            submit.disabled = true;
-            node.after(submit);
-          });
+        await box.getByRole("button", { name: "Copy" }).evaluate((node) => {
+          const submit = document.createElement("input");
+          submit.type = "submit";
+          submit.value = "Send";
+          submit.disabled = true;
+          node.after(submit);
+        });
         await test
-          .expect(box.getByRole("button", { name: "Send", exact: true }))
+          .expect(box.getByRole("button", { name: "Send" }))
           .toBeDisabled();
-        await hoverOver(box.getByText("https://", { exact: true }));
+        await hoverOver(box.getByText("https://"));
         await visual(
           getCapture(box, colorScheme, {
             item: "ariakit-ui-input/disabled-submit-hover",
@@ -247,21 +228,18 @@ withCaptures(import.meta.dirname, async ({ test }) => {
       async (colorScheme) => {
         const box = page.getByRole("article", {
           name: "Share link with copy button",
-          exact: true,
         });
-        await box
-          .getByRole("button", { name: "Copy", exact: true })
-          .evaluate((node) => {
-            const select = document.createElement("select");
-            select.setAttribute("aria-label", "Expiry");
-            select.disabled = true;
-            select.append(new Option("7 days"));
-            node.before(select);
-          });
+        await box.getByRole("button", { name: "Copy" }).evaluate((node) => {
+          const select = document.createElement("select");
+          select.setAttribute("aria-label", "Expiry");
+          select.disabled = true;
+          select.append(new Option("7 days"));
+          node.before(select);
+        });
         await test
-          .expect(box.getByRole("combobox", { name: "Expiry", exact: true }))
+          .expect(box.getByRole("combobox", { name: "Expiry" }))
           .toBeDisabled();
-        await hoverOver(box.getByText("https://", { exact: true }));
+        await hoverOver(box.getByText("https://"));
         await visual(
           getCapture(box, colorScheme, {
             item: "ariakit-ui-input/disabled-select-hover",

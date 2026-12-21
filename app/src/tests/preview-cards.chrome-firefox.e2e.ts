@@ -47,7 +47,6 @@ test("Escape keeps preview card frames active while it clears a search field", a
   const search = frame.getByRole("searchbox", { name: "Search", exact: true });
   const readOnlySearch = frame.getByRole("searchbox", {
     name: "Read-only search",
-    exact: true,
   });
 
   await search.click();
@@ -77,7 +76,6 @@ test("Escape keeps inline previews active while it clears a search field", async
   await gotoAndSettle(page, "/react/recipes/breadcrumb/");
   const article = page.getByRole("region", {
     name: "Whole-Step Select for Switching Neighbors",
-    exact: true,
   });
   // The card hydrates as it comes near the viewport. Astro removes the ssr
   // attribute of the island once it hydrates.
@@ -94,7 +92,6 @@ test("Escape keeps inline previews active while it clears a search field", async
   });
   const readOnlySearch = article.getByRole("searchbox", {
     name: "Read-only search",
-    exact: true,
   });
 
   await search.click();

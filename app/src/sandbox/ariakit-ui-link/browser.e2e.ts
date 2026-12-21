@@ -21,11 +21,8 @@ withCaptures(import.meta.dirname, async ({ test }) => {
     visual,
   }) => {
     await forEachColorSchemeOf(page, ["Default"], async (colorScheme) => {
-      const box = page.getByRole("article", { name: "Default", exact: true });
-      const link = box.getByRole("link", {
-        name: "styling guide",
-        exact: true,
-      });
+      const box = page.getByRole("article", { name: "Default" });
+      const link = box.getByRole("link", { name: "styling guide" });
       await tabTo(page, link);
       await expectFocusVisible(link);
       await captureInView({
@@ -45,11 +42,8 @@ withCaptures(import.meta.dirname, async ({ test }) => {
       page,
       ["Offset focus ring"],
       async (colorScheme) => {
-        const box = page.getByRole("article", {
-          name: "Offset focus ring",
-          exact: true,
-        });
-        const link = box.getByRole("link", { name: "View all", exact: true });
+        const box = page.getByRole("article", { name: "Offset focus ring" });
+        const link = box.getByRole("link", { name: "View all" });
         await tabTo(page, link);
         await expectFocusVisible(link);
         await captureInView({

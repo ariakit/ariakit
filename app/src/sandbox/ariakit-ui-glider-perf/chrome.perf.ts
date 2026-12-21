@@ -4,21 +4,20 @@ import { withFramework } from "#app/test-utils/preview.ts";
 
 async function setup(page: Page) {
   await page.setViewportSize({ width: 1440, height: 900 });
-  await expect(
-    page.getByRole("tab", { name: "Support", exact: true }),
-  ).toHaveAttribute("aria-selected", "true");
-  await expect(
-    page.getByRole("tabpanel", { name: "Support", exact: true }),
-  ).toBeVisible();
-}
-
-async function selectTab(page: Page, name: string) {
-  await page.getByRole("tab", { name, exact: true }).click();
-  await expect(page.getByRole("tab", { name, exact: true })).toHaveAttribute(
+  await expect(page.getByRole("tab", { name: "Support" })).toHaveAttribute(
     "aria-selected",
     "true",
   );
-  await expect(page.getByRole("tabpanel", { name, exact: true })).toBeVisible();
+  await expect(page.getByRole("tabpanel", { name: "Support" })).toBeVisible();
+}
+
+async function selectTab(page: Page, name: string) {
+  await page.getByRole("tab", { name }).click();
+  await expect(page.getByRole("tab", { name })).toHaveAttribute(
+    "aria-selected",
+    "true",
+  );
+  await expect(page.getByRole("tabpanel", { name })).toBeVisible();
 }
 
 withFramework(import.meta.dirname, async ({ test }) => {
@@ -27,13 +26,11 @@ withFramework(import.meta.dirname, async ({ test }) => {
   test("hover a tab", async ({ perf }) => {
     await perf.measure(
       async (page) => {
-        await page
-          .getByRole("tab", { name: "Onboarding", exact: true })
-          .hover();
+        await page.getByRole("tab", { name: "Onboarding" }).hover();
         // The separator before a hovered tab hides.
         await expect(
           page
-            .getByRole("tab", { name: "Onboarding", exact: true })
+            .getByRole("tab", { name: "Onboarding" })
             .locator("xpath=preceding-sibling::*[1]"),
         ).toHaveCSS("opacity", "0");
       },
@@ -45,9 +42,7 @@ withFramework(import.meta.dirname, async ({ test }) => {
     await perf.measure((page) => selectTab(page, "Sales"), {
       setup,
       verify: (page) =>
-        expect(
-          page.getByRole("tabpanel", { name: "Support", exact: true }),
-        ).toBeHidden(),
+        expect(page.getByRole("tabpanel", { name: "Support" })).toBeHidden(),
     });
   });
 
@@ -57,9 +52,7 @@ withFramework(import.meta.dirname, async ({ test }) => {
     await perf.measure((page) => selectTab(page, "Recruiting"), {
       setup,
       verify: (page) =>
-        expect(
-          page.getByRole("tabpanel", { name: "Support", exact: true }),
-        ).toBeHidden(),
+        expect(page.getByRole("tabpanel", { name: "Support" })).toBeHidden(),
     });
   });
 });

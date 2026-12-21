@@ -5,9 +5,7 @@ import { withFramework } from "#app/test-utils/preview.ts";
 const itemCount = 200;
 
 async function openCombobox(page: Page) {
-  await page
-    .getByRole("combobox", { name: "Search items", exact: true })
-    .click();
+  await page.getByRole("combobox", { name: "Search items" }).click();
 }
 
 async function verifyComboboxOpen(page: Page) {
@@ -43,7 +41,7 @@ async function moveAcrossItems(page: Page) {
 
 async function verifyMovedAcrossItems(page: Page) {
   await expect(
-    page.getByRole("option", { name: `Item ${itemCount}`, exact: true }),
+    page.getByRole("option", { name: `Item ${itemCount}` }),
   ).toHaveAttribute("data-active-item");
 }
 

@@ -45,12 +45,10 @@ withCaptures(import.meta.dirname, async ({ test }) => {
     test(`opens the ${name} dialog @visual`, async ({ page, visual }) => {
       await forEachColorScheme(page, async (colorScheme) => {
         await page
-          .getByRole("article", { name: box, exact: true })
-          .getByRole("button", { name: disclosure, exact: true })
+          .getByRole("article", { name: box })
+          .getByRole("button", { name: disclosure })
           .click();
-        await test
-          .expect(page.getByRole("dialog", { name, exact: true }))
-          .toBeVisible();
+        await test.expect(page.getByRole("dialog", { name })).toBeVisible();
         await visual(
           getViewportCapture(
             page,
@@ -67,17 +65,13 @@ withCaptures(import.meta.dirname, async ({ test }) => {
     visual,
   }) => {
     await forEachColorScheme(page, async (colorScheme) => {
+      await page.getByRole("button", { name: "Project settings" }).click();
       await page
-        .getByRole("button", { name: "Project settings", exact: true })
-        .click();
-      await page
-        .getByRole("dialog", { name: "Project settings", exact: true })
-        .getByRole("button", { name: "Delete project", exact: true })
+        .getByRole("dialog", { name: "Project settings" })
+        .getByRole("button", { name: "Delete project" })
         .click();
       await test
-        .expect(
-          page.getByRole("dialog", { name: "Delete project?", exact: true }),
-        )
+        .expect(page.getByRole("dialog", { name: "Delete project?" }))
         .toBeVisible();
       await visual(
         getViewportCapture(
@@ -94,22 +88,16 @@ withCaptures(import.meta.dirname, async ({ test }) => {
   // opening ended, the dialog would move to the nearest pixel, as Chrome does
   // on a 1x display.
   test("keeps the dialog in place when its opening ends", async ({ page }) => {
-    const dialog = page.getByRole("dialog", {
-      name: "Rename project",
-      exact: true,
-    });
-    const field = dialog.getByRole("textbox", {
-      name: "Project name",
-      exact: true,
-    });
+    const dialog = page.getByRole("dialog", { name: "Rename project" });
+    const field = dialog.getByRole("textbox", { name: "Project name" });
     // Each pixel of window height moves the centered dialog by half a pixel, so
     // two heights put it at both fractions of a pixel that its height allows.
     for (const height of [800, 801]) {
       await page.setViewportSize({ width: 1280, height });
       const { beforeEnd, afterEnd } = await captureOpeningEnd(page, field, () =>
         page
-          .getByRole("article", { name: "Form", exact: true })
-          .getByRole("button", { name: "Rename project", exact: true })
+          .getByRole("article", { name: "Form" })
+          .getByRole("button", { name: "Rename project" })
           .click(),
       );
       test

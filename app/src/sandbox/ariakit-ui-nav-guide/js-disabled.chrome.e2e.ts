@@ -7,13 +7,8 @@ withFramework(import.meta.dirname, async ({ test }) => {
   test("shows the bar of the current link on the guide before hydration", async ({
     page,
   }) => {
-    const nav = page.getByRole("navigation", {
-      name: "Bar on the guide",
-      exact: true,
-    });
-    await test
-      .expect(nav.getByRole("link", { name: "Guides", exact: true }))
-      .toBeVisible();
+    const nav = page.getByRole("navigation", { name: "Bar on the guide" });
+    await test.expect(nav.getByRole("link", { name: "Guides" })).toBeVisible();
     // CSS sets the range of the bar in the current link, and no other link has
     // one.
     const ranges = await nav.evaluate((element) => {

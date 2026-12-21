@@ -15,32 +15,28 @@ withFramework(import.meta.dirname, async ({ test }) => {
     // errors.
     await gotoAndSettle(page, page.url());
 
-    await page.getByRole("tab", { name: "Activity", exact: true }).click();
+    await page.getByRole("tab", { name: "Activity" }).click();
     await test
-      .expect(page.getByRole("tabpanel", { name: "Activity", exact: true }))
+      .expect(page.getByRole("tabpanel", { name: "Activity" }))
       .toHaveText("Recent changes");
-    await page.getByRole("tab", { name: "Details", exact: true }).click();
+    await page.getByRole("tab", { name: "Details" }).click();
     await test
-      .expect(page.getByRole("tabpanel", { name: "Details", exact: true }))
+      .expect(page.getByRole("tabpanel", { name: "Details" }))
       .toHaveText("Report details");
-    await page.getByRole("button", { name: "Bold", exact: true }).click();
+    await page.getByRole("button", { name: "Bold" }).click();
+    await test.expect(page.getByRole("button", { name: "Bold" })).toBeFocused();
+    await page.getByRole("button", { name: "Actions" }).click();
     await test
-      .expect(page.getByRole("button", { name: "Bold", exact: true }))
-      .toBeFocused();
-    await page.getByRole("button", { name: "Actions", exact: true }).click();
-    await test
-      .expect(page.getByRole("menuitem", { name: "Rename", exact: true }))
+      .expect(page.getByRole("menuitem", { name: "Rename" }))
       .toBeVisible();
     await page.keyboard.press("Escape");
-    await page.getByRole("menuitem", { name: "File", exact: true }).click();
+    await page.getByRole("menuitem", { name: "File" }).click();
     await test
-      .expect(page.getByRole("menuitem", { name: "New file", exact: true }))
+      .expect(page.getByRole("menuitem", { name: "New file" }))
       .toBeVisible();
     await page.keyboard.press("Escape");
-    await page.getByRole("button", { name: "List", exact: true }).click();
-    await test
-      .expect(page.getByRole("button", { name: "List", exact: true }))
-      .toBeFocused();
+    await page.getByRole("button", { name: "List" }).click();
+    await test.expect(page.getByRole("button", { name: "List" })).toBeFocused();
     await test
       .expect(
         page.getByText("Workspace store: workspace-store", { exact: true }),
@@ -58,7 +54,7 @@ withFramework(import.meta.dirname, async ({ test }) => {
     // https://github.com/ariakit/ariakit/issues/7986
     test("prerenders the IDs of synchronized stores", async ({ page }) => {
       await test
-        .expect(page.getByRole("tabpanel", { name: "Overview", exact: true }))
+        .expect(page.getByRole("tabpanel", { name: "Overview" }))
         .toHaveText("Project details");
       await test
         .expect(

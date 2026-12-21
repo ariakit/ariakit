@@ -5,33 +5,31 @@ withFramework(import.meta.dirname, async ({ test }) => {
   test("Escape closes only the Combobox popover in a Dialog", async ({
     page,
   }) => {
-    await page.getByRole("button", { name: "Open order", exact: true }).click();
+    await page.getByRole("button", { name: "Open order" }).click();
     await test
-      .expect(page.getByRole("dialog", { name: "Order", exact: true }))
+      .expect(page.getByRole("dialog", { name: "Order" }))
       .toBeVisible();
-    await page.getByRole("combobox", { name: "Topping", exact: true }).focus();
+    await page.getByRole("combobox", { name: "Topping" }).focus();
     await page.keyboard.press("ArrowDown");
     await page.keyboard.press("ArrowDown");
     await test
-      .expect(page.getByRole("option", { name: "Apple", exact: true }))
+      .expect(page.getByRole("option", { name: "Apple" }))
       .toHaveAttribute("data-active-item");
     await page.keyboard.press("Escape");
     await test
-      .expect(page.getByRole("listbox", { name: "Topping", exact: true }))
+      .expect(page.getByRole("listbox", { name: "Topping" }))
       .toBeHidden();
     await test
-      .expect(page.getByRole("dialog", { name: "Order", exact: true }))
+      .expect(page.getByRole("dialog", { name: "Order" }))
       .toBeVisible();
     await test
-      .expect(page.getByRole("combobox", { name: "Topping", exact: true }))
+      .expect(page.getByRole("combobox", { name: "Topping" }))
       .toBeFocused();
     // The dialog is the topmost popup again, so the next Escape closes it.
     await page.keyboard.press("Escape");
+    await test.expect(page.getByRole("dialog", { name: "Order" })).toBeHidden();
     await test
-      .expect(page.getByRole("dialog", { name: "Order", exact: true }))
-      .toBeHidden();
-    await test
-      .expect(page.getByRole("button", { name: "Open order", exact: true }))
+      .expect(page.getByRole("button", { name: "Open order" }))
       .toBeFocused();
   });
 
@@ -39,33 +37,33 @@ withFramework(import.meta.dirname, async ({ test }) => {
   test("Escape closes only the Combobox popover in a Popover", async ({
     page,
   }) => {
-    await page.getByRole("button", { name: "Filters", exact: true }).click();
+    await page.getByRole("button", { name: "Filters" }).click();
     await test
-      .expect(page.getByRole("dialog", { name: "Filters", exact: true }))
+      .expect(page.getByRole("dialog", { name: "Filters" }))
       .toBeVisible();
-    await page.getByRole("combobox", { name: "Fruit", exact: true }).focus();
+    await page.getByRole("combobox", { name: "Fruit" }).focus();
     await page.keyboard.press("ArrowDown");
     await page.keyboard.press("ArrowDown");
     await test
-      .expect(page.getByRole("option", { name: "Apple", exact: true }))
+      .expect(page.getByRole("option", { name: "Apple" }))
       .toHaveAttribute("data-active-item");
     await page.keyboard.press("Escape");
     await test
-      .expect(page.getByRole("listbox", { name: "Fruit", exact: true }))
+      .expect(page.getByRole("listbox", { name: "Fruit" }))
       .toBeHidden();
     await test
-      .expect(page.getByRole("dialog", { name: "Filters", exact: true }))
+      .expect(page.getByRole("dialog", { name: "Filters" }))
       .toBeVisible();
     await test
-      .expect(page.getByRole("combobox", { name: "Fruit", exact: true }))
+      .expect(page.getByRole("combobox", { name: "Fruit" }))
       .toBeFocused();
     // The popover is the topmost popup again, so the next Escape closes it.
     await page.keyboard.press("Escape");
     await test
-      .expect(page.getByRole("dialog", { name: "Filters", exact: true }))
+      .expect(page.getByRole("dialog", { name: "Filters" }))
       .toBeHidden();
     await test
-      .expect(page.getByRole("button", { name: "Filters", exact: true }))
+      .expect(page.getByRole("button", { name: "Filters" }))
       .toBeFocused();
   });
 
@@ -73,32 +71,30 @@ withFramework(import.meta.dirname, async ({ test }) => {
   test("Escape closes only the Combobox popover next to an open Dialog", async ({
     page,
   }) => {
-    await page
-      .getByRole("button", { name: "Show notice", exact: true })
-      .click();
+    await page.getByRole("button", { name: "Show notice" }).click();
     await test
-      .expect(page.getByRole("dialog", { name: "Notice", exact: true }))
+      .expect(page.getByRole("dialog", { name: "Notice" }))
       .toBeVisible();
-    await page.getByRole("combobox", { name: "Snack", exact: true }).focus();
+    await page.getByRole("combobox", { name: "Snack" }).focus();
     await page.keyboard.press("ArrowDown");
     await page.keyboard.press("ArrowDown");
     await test
-      .expect(page.getByRole("option", { name: "Apple", exact: true }))
+      .expect(page.getByRole("option", { name: "Apple" }))
       .toHaveAttribute("data-active-item");
     await page.keyboard.press("Escape");
     await test
-      .expect(page.getByRole("listbox", { name: "Snack", exact: true }))
+      .expect(page.getByRole("listbox", { name: "Snack" }))
       .toBeHidden();
     await test
-      .expect(page.getByRole("dialog", { name: "Notice", exact: true }))
+      .expect(page.getByRole("dialog", { name: "Notice" }))
       .toBeVisible();
     await test
-      .expect(page.getByRole("combobox", { name: "Snack", exact: true }))
+      .expect(page.getByRole("combobox", { name: "Snack" }))
       .toBeFocused();
     // The dialog is the topmost popup again, so the next Escape closes it.
     await page.keyboard.press("Escape");
     await test
-      .expect(page.getByRole("dialog", { name: "Notice", exact: true }))
+      .expect(page.getByRole("dialog", { name: "Notice" }))
       .toBeHidden();
   });
 
@@ -106,32 +102,30 @@ withFramework(import.meta.dirname, async ({ test }) => {
   test("Escape closes the Combobox popover that was in the DOM before a Dialog outside its tree opened", async ({
     page,
   }) => {
-    await page
-      .getByRole("button", { name: "Show notice", exact: true })
-      .click();
+    await page.getByRole("button", { name: "Show notice" }).click();
     await test
-      .expect(page.getByRole("dialog", { name: "Notice", exact: true }))
+      .expect(page.getByRole("dialog", { name: "Notice" }))
       .toBeVisible();
-    await page.getByRole("combobox", { name: "Drink", exact: true }).focus();
+    await page.getByRole("combobox", { name: "Drink" }).focus();
     await page.keyboard.press("ArrowDown");
     await page.keyboard.press("ArrowDown");
     await test
-      .expect(page.getByRole("option", { name: "Apple", exact: true }))
+      .expect(page.getByRole("option", { name: "Apple" }))
       .toHaveAttribute("data-active-item");
     await page.keyboard.press("Escape");
     await test
-      .expect(page.getByRole("listbox", { name: "Drink", exact: true }))
+      .expect(page.getByRole("listbox", { name: "Drink" }))
       .toBeHidden();
     await test
-      .expect(page.getByRole("dialog", { name: "Notice", exact: true }))
+      .expect(page.getByRole("dialog", { name: "Notice" }))
       .toBeVisible();
     await test
-      .expect(page.getByRole("combobox", { name: "Drink", exact: true }))
+      .expect(page.getByRole("combobox", { name: "Drink" }))
       .toBeFocused();
     // The dialog is the topmost popup again, so the next Escape closes it.
     await page.keyboard.press("Escape");
     await test
-      .expect(page.getByRole("dialog", { name: "Notice", exact: true }))
+      .expect(page.getByRole("dialog", { name: "Notice" }))
       .toBeHidden();
   });
 });

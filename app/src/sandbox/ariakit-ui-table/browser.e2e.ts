@@ -21,21 +21,17 @@ withCaptures(import.meta.dirname, async ({ test }) => {
       page,
       ["Cell edge override"],
       async (colorScheme) => {
-        const box = page.getByRole("article", {
-          name: "Cell edge override",
-          exact: true,
-        });
+        const box = page.getByRole("article", { name: "Cell edge override" });
 
         const checkbox = box.getByRole("checkbox", {
           name: "Show all borders on Failed cells",
-          exact: true,
         });
         await checkbox.check();
         for (const name of ["Plain cell edges", "Colored cell edges"]) {
           await hoverOver(
             box
-              .getByRole("table", { name, exact: true })
-              .getByRole("cell", { name: "Failed", exact: true }),
+              .getByRole("table", { name })
+              .getByRole("cell", { name: "Failed" }),
           );
         }
         await visual(
@@ -47,8 +43,8 @@ withCaptures(import.meta.dirname, async ({ test }) => {
         await page.keyboard.press("Tab");
         await expectFocusVisible(
           box
-            .getByRole("table", { name: "Plain cell edges", exact: true })
-            .getByRole("cell", { name: "Failed", exact: true }),
+            .getByRole("table", { name: "Plain cell edges" })
+            .getByRole("cell", { name: "Failed" }),
         );
         await visual(
           getCapture(box, colorScheme, {
@@ -67,24 +63,15 @@ withCaptures(import.meta.dirname, async ({ test }) => {
       page,
       ["Row edge override"],
       async (colorScheme) => {
-        const box = page.getByRole("article", {
-          name: "Row edge override",
-          exact: true,
-        });
+        const box = page.getByRole("article", { name: "Row edge override" });
 
         const checkbox = box.getByRole("checkbox", {
           name: "Show all borders on Failed row",
-          exact: true,
         });
-        const row = box.getByRole("row", {
-          name: "Failed Needs review",
-          exact: true,
-        });
+        const row = box.getByRole("row", { name: "Failed Needs review" });
         await checkbox.check();
         await hoverOver(row);
-        await box
-          .getByRole("checkbox", { name: "Select Failed row", exact: true })
-          .check();
+        await box.getByRole("checkbox", { name: "Select Failed row" }).check();
         await test.expect(row).toHaveAttribute("aria-selected", "true");
         await visual(
           getCapture(box, colorScheme, {
@@ -114,14 +101,9 @@ withCaptures(import.meta.dirname, async ({ test }) => {
       page,
       ["Row edge override"],
       async (colorScheme) => {
-        const box = page.getByRole("article", {
-          name: "Row edge override",
-          exact: true,
-        });
+        const box = page.getByRole("article", { name: "Row edge override" });
 
-        await box
-          .getByRole("checkbox", { name: "Scroll row borders", exact: true })
-          .check();
+        await box.getByRole("checkbox", { name: "Scroll row borders" }).check();
         const scroller = box.getByRole("grid").locator("xpath=..");
         const cases = [
           {
@@ -141,15 +123,12 @@ withCaptures(import.meta.dirname, async ({ test }) => {
           },
         ];
         for (const { key, name, focus } of cases) {
-          const row = box.getByRole("row", { name, exact: true });
+          const row = box.getByRole("row", { name });
           await scroller.evaluate((node) => {
             node.scrollLeft = 0;
           });
           await box
-            .getByRole("checkbox", {
-              name: "Show all borders on Failed row",
-              exact: true,
-            })
+            .getByRole("checkbox", { name: "Show all borders on Failed row" })
             .focus();
           if (focus) {
             await page.keyboard.press("Tab");
@@ -157,10 +136,7 @@ withCaptures(import.meta.dirname, async ({ test }) => {
             await expectFocusVisible(row);
           }
           await hoverOver(
-            box.getByRole("checkbox", {
-              name: "Scroll row borders",
-              exact: true,
-            }),
+            box.getByRole("checkbox", { name: "Scroll row borders" }),
           );
           await scroller.evaluate((node) => {
             node.scrollLeft = (node.scrollWidth - node.clientWidth) / 2;
@@ -206,20 +182,13 @@ withCaptures(import.meta.dirname, async ({ test }) => {
     visual,
   }) => {
     await forEachColorSchemeOf(page, ["Selected rows"], async (colorScheme) => {
-      const box = page.getByRole("article", {
-        name: "Selected rows",
-        exact: true,
-      });
+      const box = page.getByRole("article", { name: "Selected rows" });
 
-      await box
-        .getByRole("checkbox", { name: "Select all rows", exact: true })
-        .focus();
+      await box.getByRole("checkbox", { name: "Select all rows" }).focus();
       await page.keyboard.press("ArrowDown");
       await page.keyboard.press("ArrowDown");
       await page.keyboard.press("ArrowRight");
-      await expectFocusVisible(
-        box.getByRole("rowheader", { name: "Glider", exact: true }),
-      );
+      await expectFocusVisible(box.getByRole("rowheader", { name: "Glider" }));
       await captureInView({
         visual,
         box,
@@ -239,10 +208,7 @@ withCaptures(import.meta.dirname, async ({ test }) => {
       page,
       ["Focusable rows"],
       async (colorScheme) => {
-        const box = page.getByRole("article", {
-          name: "Focusable rows",
-          exact: true,
-        });
+        const box = page.getByRole("article", { name: "Focusable rows" });
         await box.getByRole("row", { name: /^Button / }).focus();
         await page.keyboard.press("End");
         await expectFocusVisible(box.getByRole("row", { name: /^Table / }));
@@ -265,12 +231,9 @@ withCaptures(import.meta.dirname, async ({ test }) => {
       page,
       ["Table cell layer"],
       async (colorScheme) => {
-        const box = page.getByRole("article", {
-          name: "Table cell layer",
-          exact: true,
-        });
+        const box = page.getByRole("article", { name: "Table cell layer" });
         await scrollCellsUnderPinnedCell(box.getByRole("grid"));
-        await hoverOver(box.getByText("Disabled surface", { exact: true }));
+        await hoverOver(box.getByText("Disabled surface"));
         await visual(
           getCapture(box, colorScheme, {
             item: "ariakit-ui-table/hovered-row-through-cells",
@@ -289,14 +252,9 @@ withCaptures(import.meta.dirname, async ({ test }) => {
       page,
       ["Table cell layer"],
       async (colorScheme) => {
-        const box = page.getByRole("article", {
-          name: "Table cell layer",
-          exact: true,
-        });
+        const box = page.getByRole("article", { name: "Table cell layer" });
         await scrollCellsUnderPinnedCell(box.getByRole("grid"));
-        await box
-          .getByRole("checkbox", { name: "Select row", exact: true })
-          .check();
+        await box.getByRole("checkbox", { name: "Select row" }).check();
         await test
           .expect(box.getByRole("row"))
           .toHaveAttribute("aria-selected", "true");
@@ -318,12 +276,9 @@ withCaptures(import.meta.dirname, async ({ test }) => {
     visual,
   }) => {
     await forEachColorSchemeOf(page, ["Table rows"], async (colorScheme) => {
-      const box = page.getByRole("article", {
-        name: "Table rows",
-        exact: true,
-      });
+      const box = page.getByRole("article", { name: "Table rows" });
       await scrollCellsUnderPinnedCell(
-        box.getByRole("table", { name: "Team hours", exact: true }),
+        box.getByRole("table", { name: "Team hours" }),
       );
       await captureInView({
         visual,
@@ -340,18 +295,12 @@ withCaptures(import.meta.dirname, async ({ test }) => {
     visual,
   }) => {
     await forEachColorSchemeOf(page, ["Table rows"], async (colorScheme) => {
-      const box = page.getByRole("article", {
-        name: "Table rows",
-        exact: true,
-      });
-      const pin = box.getByRole("checkbox", {
-        name: "Pin contributor names",
-        exact: true,
-      });
+      const box = page.getByRole("article", { name: "Table rows" });
+      const pin = box.getByRole("checkbox", { name: "Pin contributor names" });
       await pin.uncheck();
       await test.expect(pin).not.toBeChecked();
       await scrollCellsUnderPinnedCell(
-        box.getByRole("table", { name: "Team hours", exact: true }),
+        box.getByRole("table", { name: "Team hours" }),
       );
       await captureInView({
         visual,
@@ -368,10 +317,7 @@ withCaptures(import.meta.dirname, async ({ test }) => {
   test("keeps the size of an example on the isolated page", async ({
     page,
   }) => {
-    const box = page.getByRole("article", {
-      name: "Row edge override",
-      exact: true,
-    });
+    const box = page.getByRole("article", { name: "Row edge override" });
     const getSize = () =>
       box.evaluate((node) => {
         const { width, height } = node.getBoundingClientRect();

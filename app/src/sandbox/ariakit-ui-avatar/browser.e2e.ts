@@ -42,7 +42,7 @@ withCaptures(import.meta.dirname, async ({ test }) => {
         for (const [key, title] of examples) {
           await captureInView({
             visual,
-            box: page.getByRole("article", { name: title, exact: true }),
+            box: page.getByRole("article", { name: title }),
             colorScheme,
             item: `ariakit-ui-avatar/high-contrast/${key}`,
           });
@@ -56,11 +56,8 @@ withCaptures(import.meta.dirname, async ({ test }) => {
     visual,
   }) => {
     await forEachColorScheme(page, async (colorScheme) => {
-      const box = page.getByRole("article", {
-        name: "Group of links",
-        exact: true,
-      });
-      const link = box.getByRole("link", { name: "Tom Becker", exact: true });
+      const box = page.getByRole("article", { name: "Group of links" });
+      const link = box.getByRole("link", { name: "Tom Becker" });
       await tabTo(page, link);
       await expectFocusVisible(link);
       await captureInView({

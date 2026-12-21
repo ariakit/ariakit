@@ -10,7 +10,7 @@ withCaptures(import.meta.dirname, async ({ id, test }) => {
   test("shows the file tabs @visual", async ({ page, visual }) => {
     await forEachColorScheme(page, async (colorScheme) => {
       await test
-        .expect(page.getByRole("tab", { name: "toggle.tsx", exact: true }))
+        .expect(page.getByRole("tab", { name: "toggle.tsx" }))
         .toHaveAttribute("aria-selected", "true");
       await visual(
         getCapture(page.locator(".ui-code-block"), colorScheme, {

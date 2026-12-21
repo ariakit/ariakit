@@ -16,11 +16,11 @@ import { gotoAndSettle } from "#app/test-utils/preview.ts";
 const recipePath = "/react/recipes/tabs/";
 
 function getThemePanel(page: Page) {
-  return page.getByRole("complementary", { name: "Theme", exact: true });
+  return page.getByRole("complementary", { name: "Theme" });
 }
 
 function getToc(page: Page) {
-  return page.getByRole("navigation", { name: "On this page", exact: true });
+  return page.getByRole("navigation", { name: "On this page" });
 }
 
 // At 1440px, the open theme panel leaves no room for the table of contents. The
@@ -36,7 +36,7 @@ test("open the theme panel on a page with a browser preview card", async ({
   await gotoAndSettle(page, recipePath);
   await perf.measure(
     async (page) => {
-      await page.getByRole("button", { name: "Theme", exact: true }).click();
+      await page.getByRole("button", { name: "Theme" }).click();
       // The panel column reaches its width, and the table of contents leaves
       // the accessibility tree, when the folds end.
       await expect(getThemePanel(page).locator("..")).toHaveCSS(
@@ -53,10 +53,9 @@ test("open the theme panel on a page with a browser preview card", async ({
         await gotoAndSettle(page, recipePath);
         const card = page.getByRole("region", {
           name: "Tabs with the Next.js App Router",
-          exact: true,
         });
         await expect(
-          card.getByRole("textbox", { name: "Address", exact: true }),
+          card.getByRole("textbox", { name: "Address" }),
         ).toBeAttached();
         await expect(getToc(page)).toBeVisible();
       },

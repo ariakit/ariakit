@@ -11,52 +11,48 @@ withFramework(import.meta.dirname, async ({ test }) => {
   test("keeps items tabbable before hydration", async ({ page }) => {
     await page.keyboard.press("Tab");
     await test
-      .expect(page.getByRole("option", { name: "Starred", exact: true }))
+      .expect(page.getByRole("option", { name: "Starred" }))
       .toBeFocused();
 
     await page.keyboard.press("Tab");
     await test
-      .expect(page.getByRole("option", { name: "Snoozed", exact: true }))
+      .expect(page.getByRole("option", { name: "Snoozed" }))
       .toBeFocused();
 
     await page.keyboard.press("Tab");
     await test
-      .expect(page.getByRole("option", { name: "Inbox", exact: true }))
+      .expect(page.getByRole("option", { name: "Inbox" }))
       .toBeFocused();
 
     await page.keyboard.press("Tab");
     await test
-      .expect(page.getByRole("option", { name: "Archive", exact: true }))
+      .expect(page.getByRole("option", { name: "Archive" }))
       .toBeFocused();
 
     await page.keyboard.press("Tab");
     await test
-      .expect(page.getByRole("option", { name: "Primary", exact: true }))
+      .expect(page.getByRole("option", { name: "Primary" }))
       .toBeFocused();
 
     await page.keyboard.press("Tab");
     await test
-      .expect(page.getByRole("option", { name: "Social", exact: true }))
+      .expect(page.getByRole("option", { name: "Social" }))
       .toBeFocused();
 
     await page.keyboard.press("Tab");
     await test
-      .expect(page.getByRole("option", { name: "Updates", exact: true }))
+      .expect(page.getByRole("option", { name: "Updates" }))
       .toBeFocused();
 
     await page.keyboard.press("Tab");
     await test
-      .expect(page.getByRole("option", { name: "Drafts", exact: true }))
+      .expect(page.getByRole("option", { name: "Drafts" }))
       .toBeFocused();
 
     await page.keyboard.press("Tab");
-    await test
-      .expect(page.getByRole("option", { name: "Sent", exact: true }))
-      .toBeFocused();
+    await test.expect(page.getByRole("option", { name: "Sent" })).toBeFocused();
 
     await page.keyboard.press("Tab");
-    await test
-      .expect(page.getByRole("option", { name: "Spam", exact: true }))
-      .toBeFocused();
+    await test.expect(page.getByRole("option", { name: "Spam" })).toBeFocused();
   });
 });

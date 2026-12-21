@@ -36,11 +36,8 @@ withCaptures(import.meta.dirname, async ({ test }) => {
       page,
       ["Thick focus ring"],
       async (colorScheme) => {
-        const box = page.getByRole("article", {
-          name: "Thick focus ring",
-          exact: true,
-        });
-        const button = box.getByRole("button", { name: "Move", exact: true });
+        const box = page.getByRole("article", { name: "Thick focus ring" });
+        const button = box.getByRole("button", { name: "Move" });
         await tabTo(page, button);
         await expectFocusVisible(button);
         await captureInView({
@@ -61,13 +58,10 @@ withCaptures(import.meta.dirname, async ({ test }) => {
       page,
       ["Segmented control"],
       async (colorScheme) => {
-        const box = page.getByRole("article", {
-          name: "Segmented control",
-          exact: true,
-        });
+        const box = page.getByRole("article", { name: "Segmented control" });
         const grid = box
-          .getByRole("radiogroup", { name: "View", exact: true })
-          .getByRole("radio", { name: "Grid", exact: true });
+          .getByRole("radiogroup", { name: "View" })
+          .getByRole("radio", { name: "Grid" });
         await grid.click();
         await test.expect(grid).toBeChecked();
         await captureInView({
@@ -92,10 +86,8 @@ withCaptures(import.meta.dirname, async ({ test }) => {
       visual,
     }) => {
       await forEachColorScheme(page, async (colorScheme) => {
-        const group = page.getByRole("group", { name: title, exact: true });
-        await hoverOver(
-          group.getByRole("button", { name: "Week", exact: true }),
-        );
+        const group = page.getByRole("group", { name: title });
+        await hoverOver(group.getByRole("button", { name: "Week" }));
         await visual(
           getCapture(group, colorScheme, {
             item: `ariakit-ui-button/shared-edge-hover/${key}`,
@@ -115,13 +107,8 @@ withCaptures(import.meta.dirname, async ({ test }) => {
       page,
       ["Joined selection"],
       async (colorScheme) => {
-        const group = page.getByRole("group", {
-          name: "Joined selection",
-          exact: true,
-        });
-        await hoverOver(
-          group.getByRole("button", { name: "Month", exact: true }),
-        );
+        const group = page.getByRole("group", { name: "Joined selection" });
+        await hoverOver(group.getByRole("button", { name: "Month" }));
         await visual(
           getCapture(group, colorScheme, {
             item: "ariakit-ui-button/joined-selection/neighbor-hover",
@@ -142,11 +129,8 @@ withCaptures(import.meta.dirname, async ({ test }) => {
       page,
       ["Joined selection"],
       async (colorScheme) => {
-        const group = page.getByRole("group", {
-          name: "Joined selection",
-          exact: true,
-        });
-        const day = group.getByRole("button", { name: "Day", exact: true });
+        const group = page.getByRole("group", { name: "Joined selection" });
+        const day = group.getByRole("button", { name: "Day" });
         await tabTo(page, day);
         await expectFocusVisible(day);
         await hoverOver(day);

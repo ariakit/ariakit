@@ -68,15 +68,11 @@ test("preview card frames fit their content and follow its changes", async ({
   expect(await getHeight(iframe)).toBe(await getContentHeight(iframe));
   const height = await getHeight(iframe);
 
-  await preview
-    .getByRole("button", { name: "Toggle details", exact: true })
-    .click();
+  await preview.getByRole("button", { name: "Toggle details" }).click();
   await expect.poll(() => getHeight(iframe)).toBeGreaterThan(height + 300);
   expect(await getHeight(iframe)).toBe(await getContentHeight(iframe));
 
-  await preview
-    .getByRole("button", { name: "Toggle details", exact: true })
-    .click();
+  await preview.getByRole("button", { name: "Toggle details" }).click();
   await expect.poll(() => getHeight(iframe)).toBe(height);
 });
 
@@ -90,9 +86,7 @@ test("preview card frames follow content that grows with an animation", async ({
 
   // The content grows on each frame, including right after the frame takes the
   // height that the page reported.
-  await preview
-    .getByRole("button", { name: "Animate details", exact: true })
-    .click();
+  await preview.getByRole("button", { name: "Animate details" }).click();
   await expect.poll(() => getHeight(iframe)).toBe(height + 300);
   expect(await getHeight(iframe)).toBe(await getContentHeight(iframe));
 });
@@ -105,21 +99,13 @@ test("preview card frames follow content that wraps in a narrower card", async (
     "/react/previews/preview-card-size-nextjs/",
   );
   const frame = iframe.contentFrame();
-  await expect(
-    frame.getByRole("link", { name: "Long route", exact: true }),
-  ).toBeVisible();
+  await expect(frame.getByRole("link", { name: "Long route" })).toBeVisible();
   const getOverflow = async () => {
     return (await getContentBottom(frame)) - (await getHeight(iframe));
   };
   await expect.poll(getOverflow).toBe(0);
-  const card = page.getByRole("region", {
-    name: "Combobox Group",
-    exact: true,
-  });
-  const handle = card.getByRole("separator", {
-    name: "Resize preview",
-    exact: true,
-  });
+  const card = page.getByRole("region", { name: "Combobox Group" });
+  const handle = card.getByRole("separator", { name: "Resize preview" });
   // Below the sm breakpoint, so the footer margin stays the same below.
   await handle.press("Shift+ArrowLeft");
   await expect(frame.locator("footer")).toHaveCSS("margin-bottom", "16px");
@@ -145,20 +131,14 @@ test("preview card frames follow a margin that changes at a breakpoint", async (
     "/react/previews/preview-card-size-nextjs/",
   );
   const frame = iframe.contentFrame();
-  await expect(frame.getByText("Footer", { exact: true })).toBeVisible();
+  await expect(frame.getByText("Footer")).toBeVisible();
   const getOverflow = async () => {
     return (await getContentBottom(frame)) - (await getHeight(iframe));
   };
   await expect.poll(getOverflow).toBe(0);
   const height = await getHeight(iframe);
-  const card = page.getByRole("region", {
-    name: "Combobox Group",
-    exact: true,
-  });
-  const handle = card.getByRole("separator", {
-    name: "Resize preview",
-    exact: true,
-  });
+  const card = page.getByRole("region", { name: "Combobox Group" });
+  const handle = card.getByRole("separator", { name: "Resize preview" });
 
   // The frame gets narrower than the sm breakpoint, which shrinks the bottom
   // margin of the footer from 4rem to 1rem. The main element keeps its maximum
@@ -180,10 +160,7 @@ test("preview card frames grow to fit an open popup", async ({ page }) => {
   const preview = iframe.contentFrame();
   await expect.poll(() => getHeight(iframe)).toBeLessThan(FALLBACK_HEIGHT);
   const height = await getHeight(iframe);
-  const trigger = preview.getByRole("button", {
-    name: "Open popover",
-    exact: true,
-  });
+  const trigger = preview.getByRole("button", { name: "Open popover" });
   const triggerTop = await trigger.evaluate((element) => {
     return element.getBoundingClientRect().top;
   });
@@ -205,10 +182,7 @@ test("preview card frames grow to fit an open popup", async ({ page }) => {
   });
 
   await trigger.click();
-  const popover = preview.getByRole("dialog", {
-    name: "Tall popover",
-    exact: true,
-  });
+  const popover = preview.getByRole("dialog", { name: "Tall popover" });
   await expect(popover).toBeVisible();
   await expect.poll(() => getHeight(iframe)).toBeGreaterThan(480);
   const getOverflow = async () => {
@@ -248,10 +222,7 @@ test("preview card frames keep a centered Next.js example in place while a popup
     )
     .toBe(0);
   const height = await getHeight(iframe);
-  const trigger = frame.getByRole("button", {
-    name: "Open popover",
-    exact: true,
-  });
+  const trigger = frame.getByRole("button", { name: "Open popover" });
   const getTriggerPosition = () => {
     return trigger.evaluate((element) => {
       const { left, top } = element.getBoundingClientRect();
@@ -264,7 +235,7 @@ test("preview card frames keep a centered Next.js example in place while a popup
   // it from moving on both axes while the frame grows below it.
   await trigger.click();
   await expect(
-    frame.getByRole("dialog", { name: "Tall popover", exact: true }),
+    frame.getByRole("dialog", { name: "Tall popover" }),
   ).toBeVisible();
   await expect.poll(() => getHeight(iframe)).toBeGreaterThan(height);
   const pinnedPosition = await getTriggerPosition();
@@ -282,26 +253,20 @@ test("preview card frames give a popup that scrolls its content the fallback hei
 
   // The popup limits its height to the room in the frame, so it fits the short
   // frame with only a few items in view.
-  const trigger = preview.getByRole("button", {
-    name: "Open list",
-    exact: true,
-  });
+  const trigger = preview.getByRole("button", { name: "Open list" });
   const getTriggerTop = () => {
     return trigger.evaluate((element) => element.getBoundingClientRect().top);
   };
   const triggerTop = await getTriggerTop();
   await trigger.click();
-  const popover = preview.getByRole("dialog", {
-    name: "List popover",
-    exact: true,
-  });
+  const popover = preview.getByRole("dialog", { name: "List popover" });
   await expect(popover).toBeVisible();
   await expect.poll(() => getHeight(iframe)).toBe(FALLBACK_HEIGHT);
   // The example stays in place, so the popup opens in the room below it.
   expect(await getTriggerTop()).toBe(triggerTop);
   // The grown frame can extend past the docs page viewport.
   await iframe.scrollIntoViewIfNeeded();
-  await expect(preview.getByText("Item 5", { exact: true })).toBeInViewport();
+  await expect(preview.getByText("Item 5")).toBeInViewport();
 
   await page.keyboard.press("Escape");
   await expect(popover).not.toBeVisible();
@@ -322,9 +287,7 @@ async function expectCardToStopAt(
   const card = getCard(iframe);
   const preview = iframe.contentFrame();
   // Each height that the page reports makes the content taller again.
-  await preview
-    .getByRole("button", { name: "Fill the viewport", exact: true })
-    .click();
+  await preview.getByRole("button", { name: "Fill the viewport" }).click();
   await expect.poll(() => getHeight(card)).toBeCloseTo(maxHeight, 0);
   // A card without a maximum height would keep growing on the following frames,
   // since each report reaches the card in a message task and the resized frame
@@ -434,22 +397,20 @@ test("preview card frames follow the routes of a Next.js preview", async ({
   );
   const frame = iframe.contentFrame();
 
-  await expect(
-    frame.getByRole("link", { name: "Long route", exact: true }),
-  ).toBeVisible();
+  await expect(frame.getByRole("link", { name: "Long route" })).toBeVisible();
   const getOverflow = async () => {
     return (await getContentBottom(frame)) - (await getHeight(iframe));
   };
   await expect.poll(getOverflow).toBe(0);
   const shortHeight = await getHeight(iframe);
 
-  await frame.getByRole("link", { name: "Long route", exact: true }).click();
-  await expect(frame.getByText("Long content", { exact: true })).toBeVisible();
+  await frame.getByRole("link", { name: "Long route" }).click();
+  await expect(frame.getByText("Long content")).toBeVisible();
   await expect.poll(() => getHeight(iframe)).toBeGreaterThan(shortHeight + 300);
   await expect.poll(getOverflow).toBe(0);
 
-  await frame.getByRole("link", { name: "Short route", exact: true }).click();
-  await expect(frame.getByText("Short content", { exact: true })).toBeVisible();
+  await frame.getByRole("link", { name: "Short route" }).click();
+  await expect(frame.getByText("Short content")).toBeVisible();
   await expect.poll(() => getHeight(iframe)).toBe(shortHeight);
 });
 
@@ -515,9 +476,7 @@ test("fullscreen preview card frames ignore the height that a Next.js page repor
   // The Next.js root layout marks a wrapper around every route, so the page
   // reports the height of its content to any card.
   await loadInFrame(iframe, "/react/previews/preview-card-size-nextjs/");
-  await expect(
-    iframe.contentFrame().getByText("Short content", { exact: true }),
-  ).toBeVisible();
+  await expect(iframe.contentFrame().getByText("Short content")).toBeVisible();
   // The page reports its height on DOMContentLoaded, before the load that
   // loadInFrame waits for, but the report reaches the card in a message task.
   // No state shows a report that the card ignored.

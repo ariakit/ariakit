@@ -7,7 +7,7 @@ withFramework(import.meta.dirname, async ({ test }) => {
   }) => {
     await page.keyboard.press("Tab");
     await test
-      .expect(page.getByRole("option", { name: "Starred", exact: true }))
+      .expect(page.getByRole("option", { name: "Starred" }))
       .toBeFocused();
 
     // The containerless store never gets a composite element, so its items must
@@ -21,12 +21,10 @@ withFramework(import.meta.dirname, async ({ test }) => {
     // the only stop until the roving item at the end.
     await page.keyboard.press("Tab");
     await test
-      .expect(page.getByRole("listbox", { name: "Seeded", exact: true }))
+      .expect(page.getByRole("listbox", { name: "Seeded" }))
       .toBeFocused();
 
     await page.keyboard.press("Tab");
-    await test
-      .expect(page.getByRole("option", { name: "Spam", exact: true }))
-      .toBeFocused();
+    await test.expect(page.getByRole("option", { name: "Spam" })).toBeFocused();
   });
 });

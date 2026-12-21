@@ -16,12 +16,10 @@ withCaptures(import.meta.dirname, async ({ test }) => {
 
   test("lights an enabled card on hover @visual", async ({ page, visual }) => {
     await forEachColorSchemeOf(page, ["Cards"], async (colorScheme) => {
-      const box = page.getByRole("article", { name: "Cards", exact: true });
+      const box = page.getByRole("article", { name: "Cards" });
       // The card is the label around the hidden input.
       await hoverOver(
-        box
-          .getByRole("radio", { name: "Hobby", exact: true })
-          .locator("xpath=.."),
+        box.getByRole("radio", { name: "Hobby" }).locator("xpath=.."),
       );
       await visual(
         getCapture(box, colorScheme, {
@@ -38,8 +36,8 @@ withCaptures(import.meta.dirname, async ({ test }) => {
     visual,
   }) => {
     await forEachColorSchemeOf(page, ["Group"], async (colorScheme) => {
-      const box = page.getByRole("article", { name: "Group", exact: true });
-      await hoverOver(box.getByText("Pro", { exact: true }));
+      const box = page.getByRole("article", { name: "Group" });
+      await hoverOver(box.getByText("Pro"));
       await visual(
         getCapture(box, colorScheme, {
           item: "ariakit-ui-radio/checked-field-hover",
@@ -54,11 +52,8 @@ withCaptures(import.meta.dirname, async ({ test }) => {
     visual,
   }) => {
     await forEachColorSchemeOf(page, ["Inline radios"], async (colorScheme) => {
-      const box = page.getByRole("article", {
-        name: "Inline radios",
-        exact: true,
-      });
-      await hoverOver(box.getByRole("radio", { name: "Office", exact: true }));
+      const box = page.getByRole("article", { name: "Inline radios" });
+      await hoverOver(box.getByRole("radio", { name: "Office" }));
       await visual(
         getCapture(box, colorScheme, {
           item: "ariakit-ui-radio/checked-inline-hover",
@@ -72,11 +67,9 @@ withCaptures(import.meta.dirname, async ({ test }) => {
     visual,
   }) => {
     await forEachColorSchemeOf(page, ["Cards"], async (colorScheme) => {
-      const box = page.getByRole("article", { name: "Cards", exact: true });
+      const box = page.getByRole("article", { name: "Cards" });
       await hoverOver(
-        box
-          .getByRole("radio", { name: "Pro", exact: true })
-          .locator("xpath=.."),
+        box.getByRole("radio", { name: "Pro" }).locator("xpath=.."),
       );
       await visual(
         getCapture(box, colorScheme, {
@@ -94,14 +87,9 @@ withCaptures(import.meta.dirname, async ({ test }) => {
       page,
       ["Disabled card grid"],
       async (colorScheme) => {
-        const box = page.getByRole("article", {
-          name: "Disabled card grid",
-          exact: true,
-        });
+        const box = page.getByRole("article", { name: "Disabled card grid" });
         await hoverOver(
-          box
-            .getByRole("radio", { name: "Hobby", exact: true })
-            .locator("xpath=.."),
+          box.getByRole("radio", { name: "Hobby" }).locator("xpath=.."),
         );
         await visual(
           getCapture(box, colorScheme, {

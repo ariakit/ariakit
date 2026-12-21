@@ -17,7 +17,7 @@ withCaptures(import.meta.dirname, async ({ test }) => {
       await expectMedia(page, "(forced-colors: active)");
       await captureInView({
         visual,
-        box: page.getByRole("article", { name: "Disabled", exact: true }),
+        box: page.getByRole("article", { name: "Disabled" }),
         colorScheme,
         item: "ariakit-ui-input/forced-colors/disabled",
       });
@@ -39,12 +39,8 @@ withCaptures(import.meta.dirname, async ({ test }) => {
         await expectMedia(page, "(forced-colors: active)");
         const box = page.getByRole("article", {
           name: "Field with leading icon",
-          exact: true,
         });
-        const input = box.getByRole("textbox", {
-          name: "Filter components",
-          exact: true,
-        });
+        const input = box.getByRole("textbox", { name: "Filter components" });
         await input.evaluate((node) => node.setAttribute("disabled", ""));
         await test.expect(input).toBeDisabled();
         await captureInView({
@@ -82,12 +78,12 @@ withCaptures(import.meta.dirname, async ({ test }) => {
           button: "Clear",
         },
       ]) {
-        const box = page.getByRole("article", { name: title, exact: true });
-        const input = box.getByRole("textbox", { name: field, exact: true });
+        const box = page.getByRole("article", { name: title });
+        const input = box.getByRole("textbox", { name: field });
         await input.evaluate((node) => node.setAttribute("disabled", ""));
         await test.expect(input).toBeDisabled();
         await test
-          .expect(box.getByRole("button", { name: button, exact: true }))
+          .expect(box.getByRole("button", { name: button }))
           .toBeEnabled();
         await captureInView({
           visual,

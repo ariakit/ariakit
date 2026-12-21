@@ -53,7 +53,7 @@ withCaptures(import.meta.dirname, async ({ id, test }) => {
           exact: true,
         });
         await test
-          .expect(nav.getByRole("link", { name: "With pnpm", exact: true }))
+          .expect(nav.getByRole("link", { name: "With pnpm" }))
           .toHaveAttribute("aria-current", "location");
         // The tables of contents wrap below the viewport. The headings scroll
         // in their own box, so the window scroll that centers each capture
@@ -76,12 +76,9 @@ withCaptures(import.meta.dirname, async ({ id, test }) => {
   }) => {
     await forEachColorScheme(page, async (colorScheme) => {
       await scrollToHeading(page, "chapter-10");
-      const nav = page.getByRole("navigation", {
-        name: "Twelve chapters",
-        exact: true,
-      });
+      const nav = page.getByRole("navigation", { name: "Twelve chapters" });
       await test
-        .expect(nav.getByRole("link", { name: "Chapter 10", exact: true }))
+        .expect(nav.getByRole("link", { name: "Chapter 10" }))
         .toHaveAttribute("aria-current", "location");
       await captureInView({
         visual,
@@ -92,10 +89,9 @@ withCaptures(import.meta.dirname, async ({ id, test }) => {
       // Without a highlight, the markers sit over the bar.
       const plain = page.getByRole("navigation", {
         name: "Numbers over the bar",
-        exact: true,
       });
       await test
-        .expect(plain.getByRole("link", { name: "Chapter 10", exact: true }))
+        .expect(plain.getByRole("link", { name: "Chapter 10" }))
         .toHaveAttribute("aria-current", "location");
       await captureInView({
         visual,
@@ -104,12 +100,9 @@ withCaptures(import.meta.dirname, async ({ id, test }) => {
         item: `${id}/numbers-over-bar`,
       });
       // With a ring, the bar runs through the marker.
-      const ringed = page.getByRole("navigation", {
-        name: "Ringed chapters",
-        exact: true,
-      });
+      const ringed = page.getByRole("navigation", { name: "Ringed chapters" });
       await test
-        .expect(ringed.getByRole("link", { name: "Chapter 10", exact: true }))
+        .expect(ringed.getByRole("link", { name: "Chapter 10" }))
         .toHaveAttribute("aria-current", "location");
       await captureInView({
         visual,
@@ -119,12 +112,9 @@ withCaptures(import.meta.dirname, async ({ id, test }) => {
       });
       // The ring takes the width of a bar wider than the marker gap, which
       // widens the gap to keep the ring off the number.
-      const wide = page.getByRole("navigation", {
-        name: "Wide bar chapters",
-        exact: true,
-      });
+      const wide = page.getByRole("navigation", { name: "Wide bar chapters" });
       await test
-        .expect(wide.getByRole("link", { name: "Chapter 10", exact: true }))
+        .expect(wide.getByRole("link", { name: "Chapter 10" }))
         .toHaveAttribute("aria-current", "location");
       await captureInView({
         visual,
@@ -149,7 +139,7 @@ withCaptures(import.meta.dirname, async ({ id, test }) => {
         exact: true,
       });
       await test
-        .expect(nav.getByRole("link", { name: "الاستخدام", exact: true }))
+        .expect(nav.getByRole("link", { name: "الاستخدام" }))
         .toHaveAttribute("aria-current", "location");
       await captureInView({
         visual,
@@ -158,12 +148,9 @@ withCaptures(import.meta.dirname, async ({ id, test }) => {
         item: `${id}/right-to-left-forced-colors`,
       });
       await scrollToHeading(page, "chapter-10");
-      const ringed = page.getByRole("navigation", {
-        name: "Ringed chapters",
-        exact: true,
-      });
+      const ringed = page.getByRole("navigation", { name: "Ringed chapters" });
       await test
-        .expect(ringed.getByRole("link", { name: "Chapter 10", exact: true }))
+        .expect(ringed.getByRole("link", { name: "Chapter 10" }))
         .toHaveAttribute("aria-current", "location");
       await captureInView({
         visual,

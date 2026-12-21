@@ -21,8 +21,8 @@ const recipePath = "/react/recipes/navigation/";
 // layer.
 function getCurrentLink(page: Page) {
   return page
-    .getByRole("navigation", { name: "Site", exact: true })
-    .getByRole("link", { name: "Navigation", exact: true });
+    .getByRole("navigation", { name: "Site" })
+    .getByRole("link", { name: "Navigation" });
 }
 
 test("load the navigation recipe page", async ({ page, perf }) => {

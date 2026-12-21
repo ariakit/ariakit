@@ -22,7 +22,7 @@ withCaptures(import.meta.dirname, async ({ id, test }) => {
   }) => {
     await forEachColorScheme(page, async (colorScheme) => {
       await scrollSideways(
-        page.getByRole("region", { name: "fetch-users.ts", exact: true }),
+        page.getByRole("region", { name: "fetch-users.ts" }),
       );
       await visual(
         getCapture(page.locator(".ui-code-block"), colorScheme, {
@@ -42,7 +42,7 @@ withCaptures(import.meta.dirname, async ({ id, test }) => {
     await forEachColorScheme(page, async (colorScheme) => {
       await expectMedia(page, "(prefers-contrast: more)");
       await scrollSideways(
-        page.getByRole("region", { name: "fetch-users.ts", exact: true }),
+        page.getByRole("region", { name: "fetch-users.ts" }),
       );
       await visual(
         getCapture(page.locator(".ui-code-block"), colorScheme, {

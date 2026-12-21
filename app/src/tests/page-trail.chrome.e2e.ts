@@ -13,9 +13,7 @@ import { test } from "#app/test-utils/fixtures.ts";
 import { gotoAndSettle } from "#app/test-utils/preview.ts";
 
 function getTrail(page: Page) {
-  return page
-    .locator("main")
-    .getByRole("navigation", { name: "Breadcrumb", exact: true });
+  return page.locator("main").getByRole("navigation", { name: "Breadcrumb" });
 }
 
 // Schema names are the contract with search engines, so the data stays raw
@@ -89,13 +87,10 @@ for (const { name, path, steps, current } of pages) {
         ).toHaveAttribute("href", href);
         continue;
       }
-      await expect(trail.getByText(label, { exact: true })).toBeVisible();
-      await expect(trail.getByText(label, { exact: true })).not.toHaveAttribute(
-        "aria-current",
-      );
-      await expect(
-        trail.getByRole("link", { name: label, exact: true }),
-      ).toHaveCount(0);
+      const step = trail.getByText(label, { exact: true });
+      await expect(step).toBeVisible();
+      await expect(step).not.toHaveAttribute("aria-current");
+      await expect(trail.getByRole("link", { name: label })).toHaveCount(0);
     }
     await expect(trail.getByText(current, { exact: true })).toHaveAttribute(
       "aria-current",
@@ -125,7 +120,7 @@ for (const { name, path, steps, current } of pages) {
 test("lines up the home icon with the title", async ({ page }) => {
   await gotoAndSettle(page, "/react/recipes/navigation/");
   const offset = await getTrail(page)
-    .getByRole("link", { name: "Home", exact: true })
+    .getByRole("link", { name: "Home" })
     .evaluate((link) => {
       const icon = link.querySelector("svg")?.getBoundingClientRect().left ?? 0;
       const title = link.ownerDocument.querySelector("h1");

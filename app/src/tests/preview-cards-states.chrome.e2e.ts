@@ -12,21 +12,13 @@ test("preview cards reload the page in their frame", async ({ page }) => {
   await gotoAndSettle(page, COMBOBOX_GROUP_GUIDE);
   const iframe = page.locator('iframe[title="Combobox Group"]');
   const preview = await waitForFrameHydration(iframe);
-  const combobox = preview.getByRole("combobox", {
-    name: "Find records",
-    exact: true,
-  });
+  const combobox = preview.getByRole("combobox", { name: "Find records" });
   await combobox.fill("annual");
   await preview.getByRole("option", { name: /annual_report\.pdf/ }).click();
   await expect(combobox).toHaveValue("annual_report.pdf");
 
-  const card = page.getByRole("region", {
-    name: "Combobox Group",
-    exact: true,
-  });
-  await card
-    .getByRole("button", { name: "Reload preview", exact: true })
-    .click();
+  const card = page.getByRole("region", { name: "Combobox Group" });
+  await card.getByRole("button", { name: "Reload preview" }).click();
   // The locator follows the new document, which starts the example from its
   // initial state.
   await expect(combobox).toHaveValue("");
@@ -66,7 +58,7 @@ test("preview cards show a static example that opens its popup", async ({
   const iframe = await waitForShownFrame(page, "Combobox Group");
   const toggle = iframe
     .contentFrame()
-    .getByRole("button", { name: "Toggle sidebar", exact: true });
+    .getByRole("button", { name: "Toggle sidebar" });
   await expect(toggle).toHaveAttribute("aria-expanded", "true");
 });
 
@@ -79,13 +71,9 @@ test("preview card frames fill their tiles like inline previews", async ({
   // on wider screens, so it hides its handle, which still names the viewport it
   // resizes. At this width, each tile has a row of its own, as tall as the
   // other.
-  const card = page.getByRole("region", {
-    name: "Keyboard Shortcuts",
-    exact: true,
-  });
+  const card = page.getByRole("region", { name: "Keyboard Shortcuts" });
   const handle = card.getByRole("separator", {
     name: "Resize preview",
-    exact: true,
     includeHidden: true,
   });
   const viewportId = await handle.getAttribute("aria-controls");
@@ -123,7 +111,7 @@ for (const width of [1600, 700]) {
       ["Animations", true],
       ["Timing", false],
     ] as const) {
-      const card = page.getByRole("region", { name: title, exact: true });
+      const card = page.getByRole("region", { name: title });
       await card.scrollIntoViewIfNeeded();
       // The card hydrates when it scrolls into view, and then measures the
       // width that the handle can resize to. On a slow runner, the cards on
@@ -133,7 +121,6 @@ for (const width of [1600, 700]) {
       // https://github.com/ariakit/ariakit/issues/8001
       const handle = card.getByRole("separator", {
         name: "Resize preview",
-        exact: true,
         includeHidden: true,
       });
       await handle
@@ -151,12 +138,11 @@ for (const framework of ["react", "solid"]) {
     await gotoAndSettle(page, `/${framework}/components/separator/`);
     // The site navigation also links to the Separator page, so the preview link
     // is queried within the preview card region.
-    const card = page.getByRole("region", { name: "Separator", exact: true });
+    const card = page.getByRole("region", { name: "Separator" });
     // The card's resize handle is also a separator, so the example's separator
     // is queried within the viewport that the handle controls.
     const handle = card.getByRole("separator", {
       name: "Resize preview",
-      exact: true,
       includeHidden: true,
     });
     const viewportId = await handle.getAttribute("aria-controls");
@@ -164,13 +150,10 @@ for (const framework of ["react", "solid"]) {
       page.locator(`[id="${viewportId}"]`).getByRole("separator"),
     ).toBeVisible();
     await expect(
-      card.getByRole("link", {
-        name: "Open preview in a new tab",
-        exact: true,
-      }),
+      card.getByRole("link", { name: "Open preview in a new tab" }),
     ).toHaveAttribute("href", `/${framework}/previews/components/separator/`);
     // The code of the tile shows in its row of the code sidebar.
-    await card.getByRole("button", { name: "Get code", exact: true }).click();
+    await card.getByRole("button", { name: "Get code" }).click();
     await expect(card.getByRole("tabpanel")).toContainText(
       `@ariakit/${framework}`,
     );

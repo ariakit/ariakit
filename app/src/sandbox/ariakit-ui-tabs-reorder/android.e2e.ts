@@ -21,9 +21,9 @@ async function openTouchscreen(page: Page) {
 
 withFramework(import.meta.dirname, async ({ test }) => {
   test("scrolls the strip with a swipe and moves no tab", async ({ page }) => {
-    const list = page.getByRole("tablist", { name: "Files", exact: true });
+    const list = page.getByRole("tablist", { name: "Files" });
     const { x, y } = await getCenter(
-      page.getByRole("tab", { name: "utils.ts", exact: true }),
+      page.getByRole("tab", { name: "utils.ts" }),
     );
     await using touchscreen = await openTouchscreen(page);
     await touchscreen.send("touchStart", [{ x, y }]);
@@ -36,28 +36,25 @@ withFramework(import.meta.dirname, async ({ test }) => {
       .toBeGreaterThan(50);
     await test.expect(page.getByText(/^Files: 0 moves\./)).toBeVisible();
     await test
-      .expect(page.getByRole("tab", { name: "index.ts", exact: true }))
+      .expect(page.getByRole("tab", { name: "index.ts" }))
       .toHaveAttribute("aria-selected", "true");
   });
 
   test("picks a tab up with a long press and moves it with the finger", async ({
     page,
   }) => {
-    const list = page.getByRole("tablist", { name: "Files", exact: true });
-    const tab = page.getByRole("tab", { name: "index.ts", exact: true });
-    const next = page.getByRole("tab", {
-      name: "tabs.ariakit.react.tsx",
-      exact: true,
-    });
+    const list = page.getByRole("tablist", { name: "Files" });
+    const tab = page.getByRole("tab", { name: "index.ts" });
+    const next = page.getByRole("tab", { name: "tabs.ariakit.react.tsx" });
     const { x, y } = await getCenter(tab);
     const distance = (await getCenter(next)).x - x;
     const scrollLeft = await list.evaluate((strip) => strip.scrollLeft);
     await test
-      .expect(page.getByRole("tab", { name: "utils.ts", exact: true }))
+      .expect(page.getByRole("tab", { name: "utils.ts" }))
       .toHaveAttribute("aria-selected", "false");
     await using touchscreen = await openTouchscreen(page);
     const { x: nextX, y: nextY } = await getCenter(
-      page.getByRole("tab", { name: "utils.ts", exact: true }),
+      page.getByRole("tab", { name: "utils.ts" }),
     );
     await touchscreen.send("touchStart", [{ x: nextX, y: nextY }]);
     await touchscreen.send("touchEnd", []);

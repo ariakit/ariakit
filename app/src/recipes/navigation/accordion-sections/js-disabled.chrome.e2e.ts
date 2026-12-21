@@ -7,7 +7,7 @@ withFramework(import.meta.dirname, async ({ test }) => {
   test("names a link by its label and describes it by its count before hydration", async ({
     page,
   }) => {
-    const nav = page.getByRole("navigation", { name: "Site", exact: true });
+    const nav = page.getByRole("navigation", { name: "Site" });
     const link = nav.getByRole("link", { name: /^Combobox/ });
     await test.expect(link).toHaveAccessibleName("Combobox");
     await test.expect(link).toHaveAccessibleDescription("12 examples");

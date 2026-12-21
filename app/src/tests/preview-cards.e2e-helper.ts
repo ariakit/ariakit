@@ -145,7 +145,6 @@ export async function routeExampleModules(
 export async function getPreviewViewport(article: Locator) {
   const handle = article.getByRole("separator", {
     name: "Resize preview",
-    exact: true,
     includeHidden: true,
   });
   const viewportId = await handle.getAttribute("aria-controls");

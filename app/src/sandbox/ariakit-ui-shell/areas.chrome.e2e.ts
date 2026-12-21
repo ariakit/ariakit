@@ -27,7 +27,7 @@ withFramework(import.meta.dirname, async ({ test }) => {
         });
         await selectScenario(page, "areas");
         await page
-          .getByRole("checkbox", { name: "Right to left", exact: true })
+          .getByRole("checkbox", { name: "Right to left" })
           .setChecked(rtl);
         const header = page.locator(".ui-shell-header");
         await expect(header).toHaveCSS(
@@ -40,7 +40,7 @@ withFramework(import.meta.dirname, async ({ test }) => {
         );
         await expectAligned(
           page.getByRole("group", { name: "Header area", exact: true }),
-          page.getByRole("group", { name: "Body band", exact: true }),
+          page.getByRole("group", { name: "Body band" }),
         );
       });
     }

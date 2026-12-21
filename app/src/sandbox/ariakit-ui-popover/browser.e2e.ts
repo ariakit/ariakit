@@ -23,13 +23,8 @@ withCaptures(import.meta.dirname, async ({ test }) => {
     visual,
   }) => {
     await forEachColorScheme(page, async (colorScheme) => {
-      await page
-        .getByRole("button", { name: "Event details", exact: true })
-        .click();
-      const popover = page.getByRole("dialog", {
-        name: "Design review",
-        exact: true,
-      });
+      await page.getByRole("button", { name: "Event details" }).click();
+      const popover = page.getByRole("dialog", { name: "Design review" });
       await test.expect(popover).toBeVisible();
       await visual(
         getCapture(popover, colorScheme, {

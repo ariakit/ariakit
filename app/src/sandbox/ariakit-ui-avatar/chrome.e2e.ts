@@ -16,12 +16,10 @@ withFramework(import.meta.dirname, async ({ test }) => {
       // The fallback comes before the image.
       ["Acme", "A"],
     ] as const) {
-      const avatar = box.getByRole("img", { name, exact: true });
+      const avatar = box.getByRole("img", { name });
       // The photo is decorative, so it has no role to query.
       await test.expect(avatar.locator("img")).toHaveAttribute("data-loaded");
-      await test
-        .expect(avatar.getByText(initials, { exact: true }))
-        .toBeHidden();
+      await test.expect(avatar.getByText(initials)).toBeHidden();
     }
   });
 
@@ -46,16 +44,14 @@ withFramework(import.meta.dirname, async ({ test }) => {
       name: "Photo source",
       exact: true,
     });
-    const avatar = box.getByRole("img", { name: "Maya Rivera", exact: true });
+    const avatar = box.getByRole("img", { name: "Maya Rivera" });
     // The photo is decorative, so it has no role to query.
     const photo = avatar.locator("img");
-    const fallback = avatar.getByText("MR", { exact: true });
+    const fallback = avatar.getByText("MR");
     await test.expect(photo).toHaveCount(1);
     await test.expect(photo).not.toHaveAttribute("data-loaded");
     await test.expect(fallback).toBeVisible();
-    await test
-      .expect(box.getByText("Not loaded", { exact: true }))
-      .toBeVisible();
+    await test.expect(box.getByText("Not loaded")).toBeVisible();
     release();
     await test.expect(photo).toHaveAttribute("data-loaded");
     await test.expect(fallback).toBeHidden();
@@ -70,21 +66,15 @@ withFramework(import.meta.dirname, async ({ test }) => {
       name: "Photo source",
       exact: true,
     });
-    const avatar = box.getByRole("img", { name: "Maya Rivera", exact: true });
+    const avatar = box.getByRole("img", { name: "Maya Rivera" });
     // This avatar renders a new image element for each source.
-    const keyedAvatar = box.getByRole("img", {
-      name: "Noah Patel",
-      exact: true,
-    });
-    const working = box.getByRole("button", {
-      name: "Working photo",
-      exact: true,
-    });
+    const keyedAvatar = box.getByRole("img", { name: "Noah Patel" });
+    const working = box.getByRole("button", { name: "Working photo" });
     // The photo is decorative, so it has no role to query.
     const photo = avatar.locator("img");
     const keyedPhoto = keyedAvatar.locator("img");
-    const fallback = avatar.getByText("MR", { exact: true });
-    const keyedFallback = keyedAvatar.getByText("NP", { exact: true });
+    const fallback = avatar.getByText("MR");
+    const keyedFallback = keyedAvatar.getByText("NP");
     await working.click();
     await test.expect(photo).toHaveAttribute("data-loaded");
     await test.expect(keyedPhoto).toHaveAttribute("data-loaded");
@@ -124,33 +114,23 @@ withFramework(import.meta.dirname, async ({ test }) => {
   test("keeps the fallback when the photo fails before hydration", async ({
     page,
   }) => {
-    const box = page.getByRole("article", {
-      name: "Failed photo",
-      exact: true,
-    });
+    const box = page.getByRole("article", { name: "Failed photo" });
     for (const name of ["Noah Patel", "Acme"]) {
-      const avatar = box.getByRole("img", { name, exact: true });
+      const avatar = box.getByRole("img", { name });
       // The photo is decorative, so it has no role to query.
       await test.expect(avatar.locator("img")).toHaveCount(0);
     }
     await test
-      .expect(
-        box
-          .getByRole("img", { name: "Noah Patel", exact: true })
-          .getByText("NP", { exact: true }),
-      )
+      .expect(box.getByRole("img", { name: "Noah Patel" }).getByText("NP"))
       .toBeVisible();
   });
 
   test("tries a failed photo again when its source comes back", async ({
     page,
   }) => {
-    const box = page.getByRole("article", { name: "Photo retry", exact: true });
-    const avatar = box.getByRole("img", { name: "Rosa Delgado", exact: true });
-    const button = box.getByRole("button", {
-      name: "Other photo",
-      exact: true,
-    });
+    const box = page.getByRole("article", { name: "Photo retry" });
+    const avatar = box.getByRole("img", { name: "Rosa Delgado" });
+    const button = box.getByRole("button", { name: "Other photo" });
     // The photo is decorative, so it has no role to query.
     const photo = avatar.locator("img");
     await test.expect(photo).toHaveCount(0);

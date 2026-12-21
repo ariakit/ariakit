@@ -14,7 +14,7 @@ import { gotoAndSettle } from "#app/test-utils/preview.ts";
 
 test("the main navigation lists Styles after Components", async ({ page }) => {
   await gotoAndSettle(page, "/tailwind/styles/ak-layer/");
-  const main = page.getByRole("navigation", { name: "Main", exact: true });
+  const main = page.getByRole("navigation", { name: "Main" });
   const labels = await main.getByRole("link").allTextContents();
   expect(labels.map((label) => label.trim())).toEqual([
     "Components",
@@ -22,39 +22,33 @@ test("the main navigation lists Styles after Components", async ({ page }) => {
     "Recipes",
   ]);
   // The section has no page of its own, so it links to its first guide.
-  await expect(
-    main.getByRole("link", { name: "Styles", exact: true }),
-  ).toHaveAttribute("href", "/tailwind/styles/getting-started/");
-  await expect(
-    main.getByRole("link", { name: "Styles", exact: true }),
-  ).toHaveAttribute("aria-current", "page");
+  await expect(main.getByRole("link", { name: "Styles" })).toHaveAttribute(
+    "href",
+    "/tailwind/styles/getting-started/",
+  );
+  await expect(main.getByRole("link", { name: "Styles" })).toHaveAttribute(
+    "aria-current",
+    "page",
+  );
 });
 
 test("the site navigation shows the Styles groups without disclosures", async ({
   page,
 }) => {
   await gotoAndSettle(page, "/tailwind/styles/getting-started/");
-  const navigation = page.getByRole("navigation", {
-    name: "Site",
-    exact: true,
-  });
+  const navigation = page.getByRole("navigation", { name: "Site" });
   await expect(navigation.getByRole("button")).toHaveCount(0);
-  const guides = navigation.getByRole("group", { name: "Guides", exact: true });
-  const utilities = navigation.getByRole("group", {
-    name: "Utilities",
-    exact: true,
-  });
+  const guides = navigation.getByRole("group", { name: "Guides" });
+  const utilities = navigation.getByRole("group", { name: "Utilities" });
   await expect(
-    guides.getByRole("link", { name: "Getting started", exact: true }),
+    guides.getByRole("link", { name: "Getting started" }),
   ).toHaveAttribute("aria-current", "page");
-  await expect(
-    utilities.getByRole("link", { name: "ak-layer", exact: true }),
-  ).toBeVisible();
+  await expect(utilities.getByRole("link", { name: "ak-layer" })).toBeVisible();
   const sidebar = await page
-    .getByRole("navigation", { name: "Site", exact: true })
+    .getByRole("navigation", { name: "Site" })
     .boundingBox();
   const link = await utilities
-    .getByRole("link", { name: "ak-layer", exact: true })
+    .getByRole("link", { name: "ak-layer" })
     .boundingBox();
   expect(sidebar).not.toBeNull();
   expect(link).not.toBeNull();
@@ -64,13 +58,13 @@ test("the site navigation shows the Styles groups without disclosures", async ({
   const startSpace = link.x - sidebar.x;
   const endSpace = sidebar.x + sidebar.width - (link.x + link.width);
   expect(endSpace).toBeCloseTo(startSpace, -1);
-  await utilities.getByRole("link", { name: "ak-layer", exact: true }).click();
+  await utilities.getByRole("link", { name: "ak-layer" }).click();
   await expect(page).toHaveURL(/\/tailwind\/styles\/ak-layer\/$/);
   await expect(
-    utilities.getByRole("link", { name: "ak-layer", exact: true }),
+    utilities.getByRole("link", { name: "ak-layer" }),
   ).toHaveAttribute("aria-current", "page");
   await expect(
-    guides.getByRole("link", { name: "Getting started", exact: true }),
+    guides.getByRole("link", { name: "Getting started" }),
   ).not.toHaveAttribute("aria-current");
 });
 
@@ -79,22 +73,20 @@ test("the phone menu shows the Styles groups without disclosures", async ({
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await gotoAndSettle(page, "/tailwind/styles/ak-layer/");
-  await page.getByRole("button", { name: "Open menu", exact: true }).click();
-  const menu = page.getByRole("navigation", { name: "Menu", exact: true });
+  await page.getByRole("button", { name: "Open menu" }).click();
+  const menu = page.getByRole("navigation", { name: "Menu" });
   // The only button in the menu closes it.
   await expect(menu.getByRole("button")).toHaveCount(1);
-  await expect(
-    menu.getByRole("button", { name: "Close menu", exact: true }),
-  ).toBeVisible();
+  await expect(menu.getByRole("button", { name: "Close menu" })).toBeVisible();
   await expect(
     menu
-      .getByRole("group", { name: "Guides", exact: true })
-      .getByRole("link", { name: "Getting started", exact: true }),
+      .getByRole("group", { name: "Guides" })
+      .getByRole("link", { name: "Getting started" }),
   ).toBeInViewport();
   await expect(
     menu
-      .getByRole("group", { name: "Utilities", exact: true })
-      .getByRole("link", { name: "ak-layer", exact: true }),
+      .getByRole("group", { name: "Utilities" })
+      .getByRole("link", { name: "ak-layer" }),
   ).toHaveAttribute("aria-current", "page");
 });
 
@@ -104,7 +96,7 @@ test("an html preview fence renders its markup with its code", async ({
   await gotoAndSettle(page, "/tailwind/styles/ak-layer/");
   const card = page.locator("[data-example-card]").first();
   const stage = card.locator("[data-example-stage]");
-  const live = stage.getByText("Border from ak-layer", { exact: true });
+  const live = stage.getByText("Border from ak-layer");
   await expect(live).toBeVisible();
   // Preflight gives every element a solid zero-width border, so only the width
   // shows that Tailwind generated the ak-frame-border class of the fence.
@@ -112,15 +104,13 @@ test("an html preview fence renders its markup with its code", async ({
   // Tailwind scans the markup of the fence in a generated source, not the text
   // of the page. Only the fence names the ring utility of its second element,
   // and this file must not name it, because Tailwind scans this file too.
-  const ring = stage.getByText("Ring from ak-layer", { exact: true });
+  const ring = stage.getByText("Ring from ak-layer");
   await expect(ring).not.toHaveCSS("box-shadow", "none");
   // The fence keeps its code, which renders as a code block in the card.
   await expect(card.locator("pre")).toContainText(
     '<div class="ak-layer ak-frame ak-frame-border">Border from ak-layer</div>',
   );
-  await expect(
-    card.getByRole("button", { name: "Copy code", exact: true }),
-  ).toBeVisible();
+  await expect(card.getByRole("button", { name: "Copy code" })).toBeVisible();
 });
 
 test("an example card puts its code under the example, as wide as a fence", async ({
@@ -154,10 +144,7 @@ test("a wide table scrolls inside its own scroller with its column headers", asy
   await page.setViewportSize({ width: 375, height: 812 });
   await gotoAndSettle(page, "/tailwind/styles/theming/");
   const table = page.getByRole("table").filter({
-    has: page.getByRole("columnheader", {
-      name: "Token family",
-      exact: true,
-    }),
+    has: page.getByRole("columnheader", { name: "Token family" }),
   });
   await expect(table).toBeVisible();
   await expect(table.getByRole("columnheader")).toHaveText([
@@ -176,10 +163,7 @@ test("a wide table scrolls inside its own scroller with its column headers", asy
   // Docs tables are static, so the head row doesn't tint like a data row on
   // hover. The tint has no transition, and reading the computed style applies
   // the hover state, so no wait is needed.
-  const header = table.getByRole("columnheader", {
-    name: "Token family",
-    exact: true,
-  });
+  const header = table.getByRole("columnheader", { name: "Token family" });
   const getBackground = () =>
     header.evaluate((element) => {
       const row = element.closest("tr");
@@ -208,9 +192,7 @@ test("the code blocks in the setup steps have the corners of the setup prompt", 
         radius: getComputedStyle(block).borderBottomLeftRadius,
       };
     });
-  const prompt = await getBlock(
-    page.getByText("Prompt for your agent", { exact: true }),
-  );
+  const prompt = await getBlock(page.getByText("Prompt for your agent"));
   expect(prompt.inList).toBe(false);
   expect(prompt.radius).not.toBe("0px");
   const steps = await page.getByRole("region", { name: / code$/ }).all();
@@ -227,13 +209,8 @@ test("the setup prompt copies its text", async ({ context, page }) => {
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
   await gotoAndSettle(page, "/tailwind/styles/getting-started/");
   const prompt = "Set up Ariakit Tailwind in this project.";
-  const copy = page.getByRole("button", {
-    name: "Copy Prompt for your agent",
-    exact: true,
-  });
-  await expect(
-    page.getByText("Prompt for your agent", { exact: true }),
-  ).toBeVisible();
+  const copy = page.getByRole("button", { name: "Copy Prompt for your agent" });
+  await expect(page.getByText("Prompt for your agent")).toBeVisible();
   // The code block hydrates when it scrolls into view, and Astro removes the
   // ssr attribute of its island then. The page shows no other sign that the
   // button can copy.
@@ -242,9 +219,7 @@ test("the setup prompt copies its text", async ({ context, page }) => {
     page.locator("astro-island:not([ssr])").filter({ hasText: prompt }),
   ).toHaveCount(1);
   await copy.click();
-  await expect(
-    page.getByRole("button", { name: "Copied", exact: true }),
-  ).toBeVisible();
+  await expect(page.getByRole("button", { name: "Copied" })).toBeVisible();
   const copied = await page.evaluate(() => navigator.clipboard.readText());
   expect(copied.startsWith(`${prompt}\n`)).toBe(true);
   // The copied text keeps the indentation of the prompt source.

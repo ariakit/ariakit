@@ -20,15 +20,15 @@ test("theme panel returns focus to the Theme button when Close theme is clicked"
   page,
 }) => {
   await gotoAndSettle(page, recipePath);
-  const themeButton = page.getByRole("button", { name: "Theme", exact: true });
+  const themeButton = page.getByRole("button", { name: "Theme" });
   const closeButton = page
-    .getByRole("complementary", { name: "Theme", exact: true })
-    .getByRole("button", { name: "Close theme", exact: true });
+    .getByRole("complementary", { name: "Theme" })
+    .getByRole("button", { name: "Close theme" });
   await themeButton.click();
   await expect(closeButton).toBeFocused();
   await closeButton.click();
   await expect(
-    page.getByRole("complementary", { name: "Theme", exact: true }),
+    page.getByRole("complementary", { name: "Theme" }),
   ).not.toBeVisible();
   await expect(themeButton).toBeFocused();
 });

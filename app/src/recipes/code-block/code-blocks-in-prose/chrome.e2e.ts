@@ -7,15 +7,11 @@ withFramework(import.meta.dirname, async ({ test }) => {
     page,
   }) => {
     await context.grantPermissions(["clipboard-read", "clipboard-write"]);
-    const [first] = await page
-      .getByRole("tab", { name: "yarn", exact: true })
-      .all();
+    const [first] = await page.getByRole("tab", { name: "yarn" }).all();
     await first?.click();
     await gotoAndSettle(page, page.url());
     await page.waitForFunction(isPreviewHydrated);
-    for (const tab of await page
-      .getByRole("tab", { name: "yarn", exact: true })
-      .all()) {
+    for (const tab of await page.getByRole("tab", { name: "yarn" }).all()) {
       await test.expect(tab).toHaveAttribute("aria-selected", "true");
     }
     // Only the panel of the saved choice shows after the page loads again.
@@ -24,13 +20,10 @@ withFramework(import.meta.dirname, async ({ test }) => {
     await test.expect(panels.first()).toHaveText("yarn add react react-dom");
     await test.expect(panels.last()).toHaveText("yarn add @ariakit/react");
     await page
-      .getByRole("button", {
-        name: "Copy yarn add @ariakit/react",
-        exact: true,
-      })
+      .getByRole("button", { name: "Copy yarn add @ariakit/react" })
       .click();
     await test
-      .expect(page.getByRole("button", { name: "Copied", exact: true }))
+      .expect(page.getByRole("button", { name: "Copied" }))
       .toBeVisible();
     const copied = await page.evaluate(() => navigator.clipboard.readText());
     test.expect(copied).toBe("yarn add @ariakit/react");

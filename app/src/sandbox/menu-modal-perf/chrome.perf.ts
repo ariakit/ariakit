@@ -16,9 +16,7 @@ const filterTargets = new WeakMap<Page, FilterTarget[]>();
 
 async function setupFilters(page: Page, label: string) {
   await page.getByRole("button", { name: label, exact: true }).click();
-  await expect(
-    page.getByRole("menu", { name: label, exact: true }),
-  ).toBeVisible();
+  await expect(page.getByRole("menu", { name: label })).toBeVisible();
   const targets: FilterTarget[] = [];
   for (let i = 1; i <= filterCount; i++) {
     const filter = page.getByRole("menuitem", {
@@ -65,13 +63,11 @@ async function hoverAcrossFilters(page: Page) {
 
 async function verifyHoveredAcrossFilters(page: Page, label: string) {
   await expect(
-    page.getByRole("menu", { name: `Filter ${filterCount}`, exact: true }),
+    page.getByRole("menu", { name: `Filter ${filterCount}` }),
   ).toBeVisible();
   // The root menu and the last submenu.
   await expect(page.getByRole("menu")).toHaveCount(2);
-  await expect(
-    page.getByRole("menu", { name: label, exact: true }),
-  ).toBeVisible();
+  await expect(page.getByRole("menu", { name: label })).toBeVisible();
 }
 
 // https://github.com/ariakit/ariakit/issues/7697

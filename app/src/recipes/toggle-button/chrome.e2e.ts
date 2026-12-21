@@ -15,16 +15,12 @@ withCaptures(import.meta.dirname, async ({ id, test }) => {
     await forEachColorScheme(page, async (colorScheme) => {
       await expectMedia(page, "(forced-colors: active)");
       await test
-        .expect(page.getByRole("button", { name: "Shuffle", exact: true }))
+        .expect(page.getByRole("button", { name: "Shuffle" }))
         .toHaveAttribute("aria-pressed", "true");
       await visual(
-        getCapture(
-          page.getByRole("group", { name: "Playback", exact: true }),
-          colorScheme,
-          {
-            item: `${id}/forced-colors`,
-          },
-        ),
+        getCapture(page.getByRole("group", { name: "Playback" }), colorScheme, {
+          item: `${id}/forced-colors`,
+        }),
       );
     });
   });

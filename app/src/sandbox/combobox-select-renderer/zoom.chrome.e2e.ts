@@ -18,23 +18,19 @@ withFramework(import.meta.dirname, async ({ test }) => {
       await page.addStyleTag({
         content: `.mixed-size-popover { max-height: ${height}px; }`,
       });
-      await page
-        .getByRole("combobox", { name: "Zoomed country", exact: true })
-        .click();
+      await page.getByRole("combobox", { name: "Zoomed country" }).click();
       await test
-        .expect(
-          page.getByRole("listbox", { name: "Zoomed country", exact: true }),
-        )
+        .expect(page.getByRole("listbox", { name: "Zoomed country" }))
         .not.toHaveAttribute("data-placing");
       // Placement ends before the renderer measures the initial window. Let
       // those measurements establish the estimate for the far move.
       await flushFrames(page);
 
       await page.keyboard.press("u");
-      const uganda = page.getByRole("option", { name: "Uganda", exact: true });
+      const uganda = page.getByRole("option", { name: "Uganda" });
       await test.expect(uganda).toHaveAttribute("data-active-item");
       await test
-        .expect(page.getByRole("option", { name: "Australia", exact: true }))
+        .expect(page.getByRole("option", { name: "Australia" }))
         .toHaveCount(0);
       // The first window is gone, but the new window must be measured and its
       // changed offsets processed before visibility can be checked.
@@ -76,14 +72,8 @@ withFramework(import.meta.dirname, async ({ test }) => {
       await page.addStyleTag({
         content: "#zoomed-row-1 { max-height: 40.5px; }",
       });
-      const scroller = page.getByRole("region", {
-        name: "Zoomed rows",
-        exact: true,
-      });
-      const row = page.getByRole("option", {
-        name: "Zoomed row 11",
-        exact: true,
-      });
+      const scroller = page.getByRole("region", { name: "Zoomed rows" });
+      const row = page.getByRole("option", { name: "Zoomed row 11" });
       await test.expect(row).toHaveAttribute("data-active-item");
       await scroller.scrollIntoViewIfNeeded();
       await test.expect(row).toHaveCSS("top", "400px");
@@ -105,10 +95,7 @@ withFramework(import.meta.dirname, async ({ test }) => {
         (element) => getComputedStyle(element).top,
       );
       await page
-        .getByRole("button", {
-          name: "Expand the first zoomed row",
-          exact: true,
-        })
+        .getByRole("button", { name: "Expand the first zoomed row" })
         .click();
       await test.expect(row).not.toHaveCSS("top", top);
       test
