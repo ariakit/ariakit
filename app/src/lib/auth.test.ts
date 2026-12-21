@@ -7,17 +7,14 @@
  *
  * SPDX-License-Identifier: UNLICENSED
  */
-import { readdirSync, readFileSync } from "node:fs";
-import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import { drizzle } from "drizzle-orm/sqlite-proxy";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import type { EmailMessage } from "./auth.ts";
 import { createAuth, handleAuthRequest } from "./auth.ts";
 import { BOT_CHECK_HEADER } from "./bot-check.ts";
+import { createDatabase } from "./database.test-helper.ts";
 
 const origin = "https://next.ariakit.com";
-const migrations = join(import.meta.dirname, "../../migrations");
 const email = "ada@example.com";
 const password = "a long password for ada";
 const leakedPassword = "a password from a leak";
@@ -82,10 +79,6 @@ interface Overlap {
 
 function createClient() {
   const client = new DatabaseSync(":memory:");
-  for (const file of readdirSync(migrations).sort()) {
-    if (!file.endsWith(".sql")) continue;
-    client.exec(readFileSync(join(migrations, file), "utf8"));
-  }
   let overlap: Overlap | null = null;
   const runOverlap = async (time: Overlap["time"], sql: string) => {
     if (overlap?.time !== time) return;
@@ -94,16 +87,7 @@ function createClient() {
     overlap = null;
     await action();
   };
-  const database = drizzle(async (sql, params, method) => {
-    await runOverlap("before", sql);
-    const statement = client.prepare(sql);
-    statement.setReturnArrays(true);
-    const rows = statement.all(...params);
-    await runOverlap("after", sql);
-    return {
-      rows: method === "get" ? (rows[0] as unknown as unknown[]) : rows,
-    };
-  });
+  const database = createDatabase(client, runOverlap);
 
   const emails: EmailMessage[] = [];
   const pending: Promise<unknown>[] = [];

@@ -7,33 +7,13 @@
  *
  * SPDX-License-Identifier: UNLICENSED
  */
-import { readdirSync, readFileSync } from "node:fs";
-import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { eq } from "drizzle-orm";
-import { drizzle } from "drizzle-orm/sqlite-proxy";
 import { expect, test } from "vitest";
 import { user } from "./auth-schema.ts";
+import { createDatabase } from "./database.test-helper.ts";
 import { purchase } from "./db-schema.ts";
 import { hasPlus } from "./plus.ts";
-
-const migrations = join(import.meta.dirname, "../../migrations");
-
-/** Runs the migrations on the client, and returns it as a Drizzle database. */
-function createDatabase(client: DatabaseSync) {
-  for (const file of readdirSync(migrations).sort()) {
-    if (!file.endsWith(".sql")) continue;
-    client.exec(readFileSync(join(migrations, file), "utf8"));
-  }
-  return drizzle(async (sql, params, method) => {
-    const statement = client.prepare(sql);
-    statement.setReturnArrays(true);
-    const rows = statement.all(...params);
-    return {
-      rows: method === "get" ? (rows[0] as unknown as unknown[]) : rows,
-    };
-  });
-}
 
 function refusal(message: string) {
   return { cause: { message: expect.stringContaining(message) } };
