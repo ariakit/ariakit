@@ -3,7 +3,7 @@ import type { Locator, Page } from "@playwright/test";
 import { expect } from "@playwright/test";
 import { test } from "#app/test-utils/fixtures.ts";
 import { flushFrames, gotoAndSettle } from "#app/test-utils/preview.ts";
-import { widenExample } from "./preview-cards-helpers.ts";
+import { widenExample } from "./preview-cards.e2e-helper.ts";
 
 interface Point {
   x: number;

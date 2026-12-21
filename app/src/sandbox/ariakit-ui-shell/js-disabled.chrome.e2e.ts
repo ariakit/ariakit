@@ -1,6 +1,6 @@
 import { expect } from "@playwright/test";
 import { withFramework } from "#app/test-utils/preview.ts";
-import { getSidebar } from "./test-helpers.ts";
+import { getSidebar } from "./shell.e2e-helper.ts";
 
 // The persisted sidebar state must work before the page hydrates.
 withFramework(import.meta.dirname, async ({ test }) => {

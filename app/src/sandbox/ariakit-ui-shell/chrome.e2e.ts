@@ -1,6 +1,6 @@
 import { expect } from "@playwright/test";
 import { withFramework } from "#app/test-utils/preview.ts";
-import { selectScenario } from "./test-helpers.ts";
+import { selectScenario } from "./shell.e2e-helper.ts";
 
 withFramework(import.meta.dirname, async ({ test, query }) => {
   test("keeps a footer navigation bar on the navigation edge above a bottom safe area", async ({

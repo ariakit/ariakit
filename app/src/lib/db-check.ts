@@ -15,6 +15,7 @@ import {
   generateSQLiteMigration,
 } from "drizzle-kit/api";
 import * as authSchema from "./auth-schema.ts";
+import * as dbSchema from "./db-schema.ts";
 
 /**
  * Runs the migrations that `cf d1 migrations apply` finds, in its order. It
@@ -117,5 +118,5 @@ export async function checkMigrations(
 }
 
 if (import.meta.main) {
-  await checkMigrations("migrations", authSchema);
+  await checkMigrations("migrations", { ...authSchema, ...dbSchema });
 }

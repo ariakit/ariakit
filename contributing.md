@@ -275,7 +275,7 @@ export default function Example() {
 
 Put the test in the same folder as the example. Vitest mounts a new instance before each test. If the folder has both `index.react.tsx` and `index.solid.tsx`, Vitest runs the same test for each framework.
 
-`app/src/sandbox/my-component/test.ts`
+`app/src/sandbox/my-component/chrome.test.ts`
 
 ```ts
 import { expect, test } from "vitest";
@@ -292,12 +292,14 @@ The file name selects the browsers.
 
 | File                     | Browsers                      |
 | ------------------------ | ----------------------------- |
-| `test.ts`                | Chromium                      |
+| `chrome.test.ts`         | Chromium                      |
 | `chrome-firefox.test.ts` | Chromium and Firefox          |
 | `safari.test.ts`         | WebKit                        |
 | `browser.test.ts`        | Chromium, Firefox, and WebKit |
 
-Use `react.test.ts` or `solid.test.ts` for behavior specific to one framework. These files run in Chromium. To run a test again when a file changes, use watch mode.
+To test behavior of one framework, put the framework before the browsers, as in `react.chrome.test.ts`. To split the tests of one folder, put a topic first, as in `layout.browser.test.ts`. A name that does not follow this pattern fails the `test-files.test.ts` check.
+
+To run a test again when a file changes, use watch mode.
 
 ```bash
 pnpm test watch my-component
@@ -566,7 +568,7 @@ Use [Vitest Browser Mode](#testing-the-example) for component behavior. Use [Pla
 
 For example, check that the server sends the label when JavaScript is disabled.
 
-`app/src/sandbox/my-component/test-chrome-js-disabled.ts`
+`app/src/sandbox/my-component/js-disabled.chrome.e2e.ts`
 
 ```ts
 import { withFramework } from "#app/test-utils/preview.ts";
@@ -579,6 +581,8 @@ withFramework(import.meta.dirname, async ({ test }) => {
   });
 });
 ```
+
+Playwright Test files end with `.e2e.ts`. As in Vitest file names, the browsers come before it, and a topic can come first. Use `mobile.e2e.ts`, `ios.e2e.ts`, or `android.e2e.ts` for mobile devices.
 
 Build the app, then run `pnpm test-e2e` for all Playwright projects or select a browser. This example runs the Chrome project. Replace `my-component` with the name of your sandbox. Omit it to run all end-to-end tests for Chrome.
 
@@ -621,7 +625,7 @@ Start with a local test. Before you add it to CI, identify a regression that the
 
 Keep one case per distinct behavior in CI. For example, use the 10,000-item list to measure scrolling. Keep the 1,000-item list for local comparisons of how the cost grows. Include both sizes if they exercise different algorithms. Keep control cases and profiles for local investigations.
 
-For Chrome, put `perf-chrome.ts` next to the preview. Use `app/src/tests/perfs/*-chrome.ts` for full pages. Add `{ tag: "@ci" }` to each test that meets the criteria. Keep the tag out of the title because CI uses the title to match results across revisions. Explain which regression the test can detect.
+For Chrome, put `chrome.perf.ts` next to the preview. Use `app/src/tests/perfs/*.chrome.perf.ts` for full pages. Add `{ tag: "@ci" }` to each test that meets the criteria. Keep the tag out of the title because CI uses the title to match results across revisions. Explain which regression the test can detect.
 
 ```ts
 // Closing the dialog can restyle its content again after the exit transition.
@@ -636,7 +640,7 @@ test("close the settings dialog", { tag: "@ci" }, async ({ perf }) => {
 });
 ```
 
-Keep setup outside the measurement. Wait for the interaction to finish inside `perf.measure`. See the [complete dialog test](app/src/recipes/dialog/settings/perf-chrome.ts).
+Keep setup outside the measurement. Wait for the interaction to finish inside `perf.measure`. See the [complete dialog test](app/src/recipes/dialog/settings/chrome.perf.ts).
 
 Build both apps with `pnpm build-app`. From the repository root, run a file locally or list its CI cases with Playwright.
 

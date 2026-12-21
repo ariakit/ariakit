@@ -30,7 +30,7 @@ test("ends the bends on the edges of the lines they join", () => {
   // A display rounds each edge to a device pixel, so edges that differ by a
   // fraction can land on different pixels. The rows have half pixels at this
   // scale, where a difference shows. Fractional scales also snap the borders,
-  // which this geometry can't show, so test-scale-chrome.ts reads their pixels.
+  // which this geometry can't show, so scale.chrome.e2e.ts reads their pixels.
   expect(edges.bendIn).toBeGreaterThan(0);
   expect(edges.bendOut).toBeGreaterThan(0);
   expect(edges.bendIn).toBe(edges.lineAfterBendIn);

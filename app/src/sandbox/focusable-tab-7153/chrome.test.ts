@@ -23,7 +23,7 @@ async function middleClickActivates(locator: Locator) {
   return auxClicks.every((event) => !event.defaultPrevented);
 }
 
-// The navigation test in test-browser.ts covers the disabled link. Its
+// The navigation test in browser.e2e.ts covers the disabled link. Its
 // `pointer-events: none` prevents `auxclick` from reaching the link.
 
 test("middle click activates an enabled link", async () => {

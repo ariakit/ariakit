@@ -13,7 +13,7 @@ import {
   waitForFrameHydration,
   waitForShownFrame,
   widenExample,
-} from "./preview-cards-helpers.ts";
+} from "./preview-cards.e2e-helper.ts";
 
 // The brand token and the computed edge write the same color in different
 // formats, so an element with the brand color resolves the token as the browser
@@ -218,8 +218,8 @@ test("preview card frames scroll vertically after a horizontal scroll", async ({
   // A vertical scroll still scrolls the docs page, even when the gesture drifts
   // sideways. The drift stays under the 10 pixels that make a gesture
   // horizontal, so the preview stays inactive whether or not it comes within
-  // 200ms of the vertical event. Tests in preview-cards-chrome.ts set the event
-  // times to cover a larger drift within the gesture.
+  // 200ms of the vertical event. Tests in preview-cards.chrome.e2e.ts set the
+  // event times to cover a larger drift within the gesture.
   const inactiveScroll = await getPageScroll();
   await page.mouse.wheel(0, 100);
   await page.mouse.wheel(8, 0);
@@ -967,8 +967,8 @@ test("inline previews scroll vertically after a horizontal scroll", async ({
   // A vertical scroll still scrolls the docs page, even when the gesture drifts
   // sideways. The drift stays under the 10 pixels that make a gesture
   // horizontal, so the preview stays inactive whether or not it comes within
-  // 200ms of the vertical event. Tests in preview-cards-chrome.ts set the event
-  // times to cover a larger drift within the gesture.
+  // 200ms of the vertical event. Tests in preview-cards.chrome.e2e.ts set the
+  // event times to cover a larger drift within the gesture.
   const inactiveScroll = await getPageScroll();
   await page.mouse.wheel(0, 100);
   await page.mouse.wheel(8, 0);

@@ -283,8 +283,8 @@ export const useCombobox = createHook<TagName, ComboboxOptions>(
       let cleanup = noop;
       // For some reason, this setSelectionRange may run before the value is
       // updated in the DOM. We're using a microtask to make sure it runs after
-      // the value is updated so we don't lose the selection. See combobox-group
-      // test-browser file.
+      // the value is updated so we don't lose the selection. See
+      // app/src/recipes/combobox-group/chrome.test.ts.
       queueMicrotask(() => {
         const element = ref.current;
         if (!element) return;
@@ -416,7 +416,7 @@ export const useCombobox = createHook<TagName, ComboboxOptions>(
       // so the move doesn't present an item inside a popup that is still at its
       // pre-placement origin. Read live, because the render snapshot in the
       // dependencies below still holds the previous commit's value on the
-      // commit that opens the popup. See combobox-group test-browser file.
+      // commit that opens the popup.
       if (state.unstable_placing) return;
       const activeValue = store.item(activeId)?.value;
       const activeValueSelected =

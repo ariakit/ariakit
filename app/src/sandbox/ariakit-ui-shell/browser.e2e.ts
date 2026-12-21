@@ -5,7 +5,7 @@ import {
   getViewportCapture,
 } from "#app/test-utils/ariakit-ui.ts";
 import { withDeferredVisualLoad } from "#app/test-utils/preview.ts";
-import { selectScenario } from "./test-helpers.ts";
+import { selectScenario } from "./shell.e2e-helper.ts";
 
 withDeferredVisualLoad(import.meta.dirname, async ({ test }) => {
   test.describe("captures", () => {

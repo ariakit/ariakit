@@ -401,7 +401,7 @@ export function formatPerfTitlePath(titlePath: string[]): string {
       sandboxIndex >= 0 ? pathParts.slice(sandboxIndex + 1) : pathParts;
     for (const part of visibleParts) {
       if (!part) continue;
-      if (part === "perf-chrome.ts") continue;
+      if (part === "chrome.perf.ts") continue;
       titleParts.push(part);
     }
   }

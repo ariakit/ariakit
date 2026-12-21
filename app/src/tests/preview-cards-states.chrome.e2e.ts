@@ -7,7 +7,7 @@ import {
   routeExampleModules,
   waitForFrameHydration,
   waitForShownFrame,
-} from "./preview-cards-helpers.ts";
+} from "./preview-cards.e2e-helper.ts";
 
 test("preview cards reload the page in their frame", async ({ page, q }) => {
   await gotoAndSettle(page, COMBOBOX_GROUP_GUIDE);

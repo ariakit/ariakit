@@ -12,8 +12,9 @@
     "src/tests",
     "**/*test.ts",
     "**/*.test-helper.ts",
-    "**/test-*.ts",
-    "**/perf-*.ts",
+    "**/*.e2e.ts",
+    "**/*.e2e-helper.ts",
+    "**/*.perf.ts",
     "**/*.react.ts",
     "dist",
     "worker-configuration.d.ts"

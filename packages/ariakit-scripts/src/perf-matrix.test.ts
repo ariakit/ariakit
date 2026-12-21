@@ -61,24 +61,24 @@ test("runs the same tagged titles against an untagged baseline", () => {
 
 test("sorts jobs by file and disambiguates page workloads", () => {
   const matrix = getChromePerfMatrix([
-    perfTest("tests/perfs/nav-chrome.ts", ["load"], ["@ci"]),
-    perfTest("tests/perfs/card-chrome.ts", ["open"], ["@ci"]),
-    perfTest("recipes/dialog/settings/perf-chrome.ts", ["open"], ["@ci"]),
+    perfTest("tests/perfs/nav.chrome.perf.ts", ["load"], ["@ci"]),
+    perfTest("tests/perfs/card.chrome.perf.ts", ["open"], ["@ci"]),
+    perfTest("recipes/dialog/settings/chrome.perf.ts", ["open"], ["@ci"]),
   ]);
   expect(matrix.map(({ index, title }) => [index, title])).toEqual([
     [1, "settings"],
-    [2, "perfs-card-chrome"],
-    [3, "perfs-nav-chrome"],
+    [2, "perfs-card.chrome.perf"],
+    [3, "perfs-nav.chrome.perf"],
   ]);
 });
 
 test("omits files with only local tests", () => {
-  const file = "sandbox/list/perf-chrome.ts";
+  const file = "sandbox/list/chrome.perf.ts";
   expect(getChromePerfMatrix([perfTest(file, ["scroll"])])).toEqual([]);
 });
 
 test("rejects a selected title that also names a local suite", () => {
-  const file = "sandbox/menu/perf-chrome.ts";
+  const file = "sandbox/menu/chrome.perf.ts";
   const tests = [
     perfTest(file, ["react", "open menu"], ["@ci"]),
     perfTest(file, ["react", "open menu", "script profile"]),
@@ -88,7 +88,7 @@ test("rejects a selected title that also names a local suite", () => {
 
 test("rejects titles that Playwright would split into multiple parts", () => {
   const test = perfTest(
-    "tests/perfs/nav-chrome.ts",
+    "tests/perfs/nav.chrome.perf.ts",
     ["menu › submenu"],
     ["@ci"],
   );
