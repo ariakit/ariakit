@@ -41,13 +41,8 @@ async function applyEvent(stripe: Stripe, event: Stripe.Event) {
       chargeId,
     });
     if (!result) return;
+    // `settleRefunds` warns staff about a purchase that is active again.
     logger.info(event.type, event.id, result.change, result.purchaseId);
-    if (result.change === "restored" && result.ownerless) {
-      logger.warn(
-        "A refund failed, and the team of its purchase has no owner. Pass it on in the dashboard.",
-        result.purchaseId,
-      );
-    }
   };
   switch (event.type) {
     // A payment that takes days, such as a bank transfer, completes the session

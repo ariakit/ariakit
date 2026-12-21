@@ -9,7 +9,7 @@
  */
 import { DatabaseSync } from "node:sqlite";
 import { eq } from "drizzle-orm";
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
 import { user } from "./auth-schema.ts";
 import { createDatabase } from "./database.test-helper.ts";
 import { promotion, purchase, seat, team } from "./db-schema.ts";
@@ -347,11 +347,14 @@ test("a full refund that fails later makes the purchase active again", async () 
   // The bank returns the refund, so the payment is not refunded anymore.
   state.refunded = false;
   state.refunds = ["failed"];
-  expect(await settle()).toEqual({
-    change: "restored",
-    purchaseId: "order",
-    ownerless: false,
-  });
+  const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+  expect(await settle()).toEqual({ change: "restored", purchaseId: "order" });
+  // Staff check the refund, because the buyer got no money back.
+  expect(warn).toHaveBeenCalledWith(
+    expect.stringContaining("purchase is active again"),
+    "order",
+  );
+  warn.mockRestore();
   expect(await settle()).toBe(null);
   expect(await getStatus(database, "order")).toBe("active");
   expect(await getStatus(database, "personal")).toBe("upgraded");
@@ -394,6 +397,8 @@ test("an event that read an older state reads Stripe again after its change", as
   ).toEqual({ change: "ended", purchaseId: "order" });
   expect(await getStatus(database, "order")).toBe("refunded");
   expect(await hasPlus(database, "ada")).toBe(false);
+  // The purchase did not stay active, so staff get no warning, which the test
+  // setup would report.
 });
 
 test("a team that is active again after its owner left has no owner", async () => {
@@ -432,12 +437,14 @@ test("a team that is active again after its owner left has no owner", async () =
   await database.delete(user).where(eq(user.id, "ada"));
   state.refunded = false;
   state.refunds = ["failed"];
+  const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
 
-  expect(await settle()).toEqual({
-    change: "restored",
-    purchaseId: "order",
-    ownerless: true,
-  });
+  expect(await settle()).toEqual({ change: "restored", purchaseId: "order" });
+  expect(warn).toHaveBeenCalledWith(
+    expect.stringContaining("team has no owner"),
+    "order",
+  );
+  warn.mockRestore();
   expect(await hasPlus(database, "bob")).toBe(true);
 });
 
@@ -482,7 +489,9 @@ test("a full refund of an upgraded personal license that fails stays upgraded", 
   expect(await getStatus(database, "personal")).toBe("refunded");
   state.refunded = false;
   state.refunds = ["failed"];
+  const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
   await settle();
+  warn.mockRestore();
   // Its amount still counts toward the active team.
   expect(await getStatus(database, "personal")).toBe("upgraded");
   expect(await getStatus(database, "order")).toBe("active");
@@ -631,6 +640,43 @@ test("a partial refund before the checkout keeps the new purchase", async () => 
     status: "fulfilled",
   });
   expect(await hasPlus(database, "ada")).toBe(true);
+});
+
+test("a checkout replay that makes a team active again warns staff", async () => {
+  using client = new DatabaseSync(":memory:");
+  const database = createDatabase(client);
+  await addPeople(database);
+  // A full refund ended the team, its owner left, and the bank returned the
+  // second half of the refund. The checkout event comes again before the event
+  // of the failed refund.
+  await database.insert(purchase).values({
+    id: "order",
+    stripeAccount: "fz-llc",
+    stripePaymentId: "pi_1",
+    license: "team",
+    status: "refunded",
+  });
+  await database.insert(team).values({
+    id: "team",
+    name: "Ada's team",
+    purchaseId: "order",
+  });
+  const session = await getSession({
+    metadata: { user_id: "ada", license: "team" },
+  });
+  const { stripe } = createPaymentAccount({ refunded: 13350, disputes: [] });
+  const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+
+  expect(await fulfillAndSettle({ database, stripe, session })).toMatchObject({
+    status: "fulfilled",
+    purchaseId: "order",
+  });
+  expect(await getStatus(database, "order")).toBe("active");
+  expect(warn).toHaveBeenCalledWith(
+    expect.stringContaining("team has no owner"),
+    "order",
+  );
+  warn.mockRestore();
 });
 
 test("a free checkout has no payment to settle", async () => {

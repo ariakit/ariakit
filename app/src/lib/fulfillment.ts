@@ -191,7 +191,7 @@ function findPaymentPurchase(database: Database, paymentIntentId: string) {
 
 export type SettleResult =
   | { change: "ended"; purchaseId: string }
-  | { change: "restored"; purchaseId: string; ownerless: boolean };
+  | { change: "restored"; purchaseId: string };
 
 export interface SettleRefundsParams {
   database: Database;
@@ -215,9 +215,8 @@ const MAX_SETTLE_PASSES = 3;
  * at the same moment can see two states, so after each change this reads Stripe
  * again, and the event that writes last also checks the newest state.
  *
- * Returns the last change, so the webhook can log it. A team that is active
- * again can have no owner, when the owner deleted the account after the end,
- * and staff then passes it on in the dashboard.
+ * Returns the last change, so the webhook can log it. A purchase that this
+ * leaves active again warns staff, as `warnRestored` describes.
  */
 export async function settleRefunds(
   params: SettleRefundsParams,
@@ -228,7 +227,30 @@ export async function settleRefunds(
     if (!change) break;
     last = change;
   }
+  if (last?.change === "restored") {
+    await warnRestored(params.database, last.purchaseId);
+  }
   return last;
+}
+
+/**
+ * Tells staff about a purchase that a failed refund made active again, because
+ * the buyer asked for money and did not get it, and can have bought another
+ * license since. Its team can also have no owner, when the owner deleted the
+ * account after the end, and staff then passes it on in the dashboard.
+ */
+async function warnRestored(database: Database, purchaseId: string) {
+  const ownerless = await database
+    .select({ id: team.id })
+    .from(team)
+    .where(and(eq(team.purchaseId, purchaseId), isNull(team.ownerId)))
+    .get();
+  console.warn(
+    ownerless
+      ? "A refund failed, so its purchase is active again, and its team has no owner. Check the refund, and pass the team on in the dashboard."
+      : "A refund failed, so its purchase is active again. Check the refund in the dashboard.",
+    purchaseId,
+  );
 }
 
 async function settleRefundsOnce({
@@ -264,12 +286,7 @@ async function settleRefundsOnce({
   }
   if (charge.refunded || found.status !== "refunded") return null;
   await database.batch(getRestorePurchaseQueries(database, found.id));
-  const ownerless = await database
-    .select({ id: team.id })
-    .from(team)
-    .where(and(eq(team.purchaseId, found.id), isNull(team.ownerId)))
-    .get();
-  return { change: "restored", purchaseId: found.id, ownerless: !!ownerless };
+  return { change: "restored", purchaseId: found.id };
 }
 
 /** Ends the purchase of a payment whose dispute the seller lost. */
@@ -294,10 +311,12 @@ export interface SettlePaymentParams {
 }
 
 /**
- * Makes a purchase follow the refunds and the lost disputes of its payment, as
- * Stripe has them now. Stripe can send a refund or a dispute before the event
+ * Makes a purchase follow the lost disputes and the refunds of its payment, as
+ * `settleRefunds` does. Stripe can send a refund or a dispute before the event
  * that completes the checkout, and the webhook then has no purchase to end, so
- * each fulfillment calls this after it saves the purchase.
+ * each fulfillment calls this after it saves the purchase. A payment with no
+ * money back skips the refunds, so a purchase whose only refund failed waits
+ * for the refund event that makes it active again.
  */
 export async function settlePayment({
   database,
