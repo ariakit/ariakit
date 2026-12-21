@@ -16,7 +16,7 @@ import { resolve as resolveImportMeta } from "import-meta-resolve";
 import { format } from "oxfmt";
 import type { FormatConfig } from "oxfmt";
 import { readPackageUpSync } from "read-package-up";
-import ts from "typescript";
+import { ts } from "ts-morph";
 import type { HookHandler, Plugin } from "vite";
 import type { VitestPluginContext } from "vitest/node";
 import {

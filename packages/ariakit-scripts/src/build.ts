@@ -350,8 +350,10 @@ async function buildDist(rootPath: string, publicFiles: PublicFile[]) {
     checks: { bundlerTimings: false },
     plugins: [
       dts({
-        emitDtsOnly: true,
-        tsc: { build: true, incremental: false },
+        dtsOnly: true,
+        generator: "tsgo",
+        // The native compiler also needs declarationMap in each package's
+        // tsconfig and its referenced projects. See tsconfig.declarations.json.
         sourcemap: true,
       }),
     ],

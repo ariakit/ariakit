@@ -84,7 +84,9 @@ function loadTurnstile() {
       if (!window.turnstile) return fail();
       resolve(window.turnstile);
     };
-    document.head.append(element);
+    // Use appendChild here and below. Astro checks this file with Cloudflare's
+    // HTMLRewriter types, where Element.append rejects DOM nodes.
+    document.head.appendChild(element);
   });
   return script;
 }
@@ -104,7 +106,7 @@ async function runCheck({
   const turnstile = await loadTurnstile();
   signal.throwIfAborted();
   const element = document.createElement("div");
-  container.append(element);
+  container.appendChild(element);
   let widgetId = "";
   try {
     return await new Promise<string>((resolve, reject) => {

@@ -1,5 +1,5 @@
 {
-  "extends": "../../tsconfig.react.json",
+  "extends": ["../../tsconfig.react.json", "../../tsconfig.declarations.json"],
   "include": ["src"],
   "exclude": []
 }

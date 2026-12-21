@@ -118,7 +118,7 @@
     },
     {
       "matchPackageNames": [
-        "@astrojs/check",
+        "@astrojs/ts-content-mapper",
         "@wordpress/components",
         "axe-core",
         "cross-env",
@@ -140,9 +140,7 @@
         "pnpm",
         "textarea-caret",
         "tsup",
-        "@typescript/typescript6",
         "typescript",
-        "typescript-7",
         "playwright",
         "zod",
         "/^@playwright//",

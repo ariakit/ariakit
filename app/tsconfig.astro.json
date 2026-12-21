@@ -1,5 +1,8 @@
 {
   "extends": "./tsconfig.workerd.json",
+  "contentMappers": [
+    { "package": "@astrojs/ts-content-mapper", "extensions": [".astro"] }
+  ],
   "include": [
     ".astro/types.d.ts",
     ".cloudflare/types/index.d.ts",

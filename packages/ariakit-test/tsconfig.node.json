@@ -1,5 +1,5 @@
 {
-  "extends": "../../tsconfig.node.json",
+  "extends": ["../../tsconfig.node.json", "../../tsconfig.declarations.json"],
   "include": ["src"],
   "exclude": ["src/react.tsx", "**/*test.ts", "**/*react.test.tsx"]
 }
