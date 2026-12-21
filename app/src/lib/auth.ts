@@ -21,7 +21,7 @@ import { hashPassword, verifyPassword } from "better-auth/crypto";
 import { captcha } from "better-auth/plugins/captcha";
 import { emailOTP } from "better-auth/plugins/email-otp";
 import { haveIBeenPwned } from "better-auth/plugins/haveibeenpwned";
-import { and, eq } from "drizzle-orm";
+import { and, eq, notExists } from "drizzle-orm";
 import type { BaseSQLiteDatabase } from "drizzle-orm/sqlite-core";
 import type { EmailContent } from "#app/components/auth-emails.react.tsx";
 import { createCodeEmail } from "#app/components/auth-emails.react.tsx";
@@ -254,21 +254,29 @@ export function createAuth({
     user: {
       deleteUser: {
         enabled: true,
-        // Only this check keeps the manager of an active team. The database
-        // sets the owner to null instead of refusing, because Better Auth
-        // deletes the ways to sign in before the user. An ended team gives Plus
-        // to nobody, so it does not stop the deletion.
-        async beforeDelete(user) {
-          const owned = await database
+        // Only this keeps the manager of an active team. The database sets the
+        // owner to null instead of refusing, because Better Auth deletes the
+        // ways to sign in before the user. An ended team gives Plus to nobody,
+        // so it does not stop the deletion.
+        async beforeDelete({ id }) {
+          const { user } = authSchema;
+          const owned = database
             .select({ id: team.id })
             .from(team)
             .innerJoin(purchase, eq(purchase.id, team.purchaseId))
-            .where(
-              and(eq(team.ownerId, user.id), eq(purchase.status, "active")),
-            )
-            .limit(1)
+            .where(and(eq(team.ownerId, id), eq(purchase.status, "active")));
+          // This also deletes the account, and the library then finds nothing
+          // more to delete. Another person can pass a team to this one at the
+          // same time, so a check before the deletion could miss that team.
+          await database
+            .delete(user)
+            .where(and(eq(user.id, id), notExists(owned)));
+          const kept = await database
+            .select({ id: user.id })
+            .from(user)
+            .where(eq(user.id, id))
             .get();
-          if (!owned) return;
+          if (!kept) return;
           throw new APIError("BAD_REQUEST", {
             message: "Pass each active team to another person first",
             code: "TEAM_OWNER",

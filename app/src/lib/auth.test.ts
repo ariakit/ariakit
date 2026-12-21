@@ -13,6 +13,7 @@ import type { EmailMessage } from "./auth.ts";
 import { createAuth, handleAuthRequest } from "./auth.ts";
 import { BOT_CHECK_HEADER } from "./bot-check.ts";
 import { createDatabase } from "./database.test-helper.ts";
+import { passTeam } from "./teams.ts";
 
 const origin = "https://next.ariakit.com";
 const email = "ada@example.com";
@@ -180,6 +181,7 @@ function createClient() {
   };
 
   return {
+    database,
     emails,
     execute: (sql: string) => client.exec(sql),
     query: (sql: string) => client.prepare(sql).all(),
@@ -547,6 +549,65 @@ test("only the owner of an active team must pass it on before deleting the accou
   expect(client.query("SELECT owner_id FROM team")).toEqual([
     { owner_id: null },
   ]);
+});
+
+// Bob owns a team, and Ada has a seat in it and deletes her account.
+async function createTeamMember() {
+  const client = createClient();
+  const session = await client.signInWithGitHub();
+  const { id } = await client.getUser(session);
+  const cookie = client.getCookie(session);
+  client.execute(`
+    INSERT INTO user (id, name, email) VALUES ('bob', '', 'bob@example.com');
+    INSERT INTO purchase (id, user_id, grant_reason, license)
+      VALUES ('order', 'bob', 'A gift', 'team');
+    INSERT INTO team (id, name, owner_id, purchase_id)
+      VALUES ('team', 'A team', 'bob', 'order');
+    INSERT INTO seat (id, team_id, user_id) VALUES ('seat', 'team', '${id}');
+  `);
+  return {
+    client,
+    id,
+    getOwner: () => client.query("SELECT owner_id FROM team"),
+    deleteUser: () => client.request("/delete-user", {}, { cookie }),
+    passTeam: () =>
+      passTeam(client.database, {
+        teamId: "team",
+        ownerId: "bob",
+        newOwnerId: id,
+      }),
+  };
+}
+
+test("a person who gets a team during the deletion of the account keeps both", async () => {
+  const { client, id, ...member } = await createTeamMember();
+  let passed = false;
+  client.runBefore('delete from "user"', async () => {
+    passed = await member.passTeam();
+  });
+  const refused = await member.deleteUser();
+  expect(passed).toBe(true);
+  expect(refused.status).toBe(400);
+  expect(await refused.json()).toMatchObject({ code: "TEAM_OWNER" });
+  expect(member.getOwner()).toEqual([{ owner_id: id }]);
+  expect(await client.getUser(await client.signInWithGitHub())).toMatchObject({
+    id,
+  });
+});
+
+test("a team stays with its owner when the next owner deletes the account", async () => {
+  const { client, ...member } = await createTeamMember();
+  let passed = true;
+  client.runAfter('delete from "user"', async () => {
+    passed = await member.passTeam();
+  });
+  expect((await member.deleteUser()).status).toBe(200);
+  expect(passed).toBe(false);
+  expect(member.getOwner()).toEqual([{ owner_id: "bob" }]);
+  // The database deleted everything of the account with it.
+  for (const table of ["session", "account", "seat"]) {
+    expect(client.query(`SELECT * FROM ${table}`)).toEqual([]);
+  }
 });
 
 test("log each failure without personal data", async () => {
