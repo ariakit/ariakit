@@ -319,7 +319,7 @@ export async function grantLicense(
   if (!(await accountExists(database, userId))) {
     return { ok: false, error: "account" };
   }
-  await saveChange(
+  const changed = await saveChange(
     database,
     database
       .insert(purchase)
@@ -327,6 +327,16 @@ export async function grantLicense(
       .onConflictDoNothing(),
     { action: "grant", staffEmail, reason: text, userId, purchaseId: grantId },
   );
+  if (changed) return { ok: true };
+  // A purchase has this id already. Only the same form sent again counts as
+  // done, not a form with another account or another reason.
+  const existing = await database
+    .select({ userId: purchase.userId, grantReason: purchase.grantReason })
+    .from(purchase)
+    .where(eq(purchase.id, grantId))
+    .get();
+  if (existing?.userId !== userId) return { ok: false, error: "unchanged" };
+  if (existing.grantReason !== text) return { ok: false, error: "unchanged" };
   return { ok: true };
 }
 

@@ -38,6 +38,12 @@ test("a grant gives Plus once, and logs who did it and why", async () => {
   expect(await grant("ada")).toEqual({ ok: true });
   // A second send of the same form adds nothing.
   expect(await grant("ada")).toEqual({ ok: true });
+  // The same id with another reason or account saved nothing of them.
+  expect(await grant("ada", "Another reason.")).toEqual({
+    ok: false,
+    error: "unchanged",
+  });
+  expect(await grant("grace")).toEqual({ ok: false, error: "unchanged" });
   expect(await readPurchases(database)).toEqual([
     expect.objectContaining({
       id: grantId,
