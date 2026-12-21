@@ -38,8 +38,24 @@ export interface CheckoutMetadata {
   promotion_id?: string;
   /** The personal purchase in D1 that lowered the price of the team. */
   credit_purchase_id?: string;
+  /** What it took off the price, as `Credit` describes. */
+  credit_amount?: string;
   /** The code in the link of the buyer, who keeps it to try again. */
   code?: string;
+}
+
+/** What a personal license takes off the price of a team. */
+export interface Credit {
+  /** The personal purchase that counts toward the team. */
+  purchaseId: string;
+  /** Without tax, in the smallest unit of the currency of the price. */
+  amount: number;
+}
+
+function readCredit(metadata: Stripe.Metadata): Credit | null {
+  const purchaseId = metadata.credit_purchase_id;
+  if (!purchaseId) return null;
+  return { purchaseId, amount: Number(metadata.credit_amount) };
 }
 
 function readMetadata(metadata: Stripe.Metadata | null) {
@@ -51,7 +67,7 @@ function readMetadata(metadata: Stripe.Metadata | null) {
     userId,
     license,
     promotionId: metadata.promotion_id || null,
-    creditPurchaseId: metadata.credit_purchase_id || null,
+    credit: readCredit(metadata),
   };
 }
 
@@ -66,6 +82,30 @@ export function getPaidAmount(session: Stripe.Checkout.Session) {
   const discount = session.total_details?.amount_discount ?? 0;
   const subtotal = session.amount_subtotal ?? 0;
   return { amount: subtotal - discount, currency: session.currency };
+}
+
+export interface GetAmountLeftParams {
+  /** What the buyer paid, without tax. A grant has none. */
+  amount: number | null;
+  stripePaymentId: string | null;
+}
+
+/**
+ * How much of the amount of a purchase Stripe did not refund. The charge has
+ * the tax and the amount does not, so a refund takes the same share of both.
+ */
+export async function getAmountLeft(
+  stripe: Stripe,
+  { amount, stripePaymentId }: GetAmountLeftParams,
+) {
+  if (!amount || !stripePaymentId) return 0;
+  const paymentIntent = await stripe.paymentIntents.retrieve(stripePaymentId, {
+    expand: ["latest_charge"],
+  });
+  const charge = paymentIntent.latest_charge;
+  if (!charge || typeof charge === "string") return 0;
+  const left = charge.amount - charge.amount_refunded;
+  return Math.floor((amount * left) / charge.amount);
 }
 
 /**
@@ -92,39 +132,6 @@ function getTeamName(email: string) {
   return `${name}'s team`;
 }
 
-interface WarnUnusedCreditParams {
-  /** The new purchase of a team. */
-  purchaseId: string;
-  /** The personal purchase that lowered the price of the team. */
-  creditPurchaseId: string;
-}
-
-/**
- * Tells staff about a team that cost less for a personal license that it did
- * not end, because after the checkout started, a refund or another team ended
- * the license, or it left the account of the buyer. The buyer paid, so the team
- * stays.
- */
-async function warnUnusedCredit(
-  database: Database,
-  { purchaseId, creditPurchaseId }: WarnUnusedCreditParams,
-) {
-  const used = await database
-    .select({ id: purchase.id })
-    .from(purchase)
-    .innerJoin(team, eq(team.creditPurchaseId, purchase.id))
-    .where(
-      and(eq(team.purchaseId, purchaseId), eq(purchase.status, "upgraded")),
-    )
-    .get();
-  if (used) return;
-  console.warn(
-    "A personal license lowered the price of a team, but it ended or left the account of the buyer before the payment. Check both purchases in the dashboard.",
-    purchaseId,
-    creditPurchaseId,
-  );
-}
-
 /**
  * Gives the license of a paid Checkout Session to its buyer. The return page
  * and the webhook both call this, also at the same time, and a session gives
@@ -143,7 +150,7 @@ export async function fulfillCheckout(
   // A free checkout is `paid` too. `no_payment_required` would be one also.
   if (session.payment_status === "unpaid") return { status: "processing" };
 
-  const { userId, license, promotionId, creditPurchaseId } = metadata;
+  const { userId, license, promotionId, credit } = metadata;
   const paymentId = getPaymentId(session);
   const findPurchase = () =>
     database
@@ -189,6 +196,7 @@ export async function fulfillCheckout(
     const teamId = crypto.randomUUID();
     const email = session.customer_details?.email ?? "";
     const now = Date.now();
+    const creditPurchaseId = credit?.purchaseId ?? null;
     if (creditPurchaseId) {
       // A team that ended gave the personal license back, so the license can
       // count toward this one. It counts toward one team at a time.
@@ -259,9 +267,6 @@ export async function fulfillCheckout(
   await database.batch(statements);
   const saved = await findPurchase();
   if (!saved) throw new Error(`No purchase for the payment ${paymentId}`);
-  if (creditPurchaseId && saved.id === purchaseId) {
-    await warnUnusedCredit(database, { purchaseId, creditPurchaseId });
-  }
   return { status: "fulfilled", purchaseId: saved.id, license };
 }
 
@@ -444,6 +449,51 @@ export async function settlePayment({
   });
 }
 
+interface WarnLostCreditParams {
+  database: Database;
+  stripe: Stripe;
+  /** The purchase of the team. */
+  purchaseId: string;
+  /** What the checkout took off the price of the team. */
+  credit: Credit;
+}
+
+/**
+ * Tells staff about a team that cost less for a personal license that was worth
+ * less at the payment. After the checkout started, a refund or another team
+ * ended the license, a partial refund took a part of it, or it left the account
+ * of the buyer. The buyer paid, so the team stays.
+ *
+ * This runs again for each fulfillment of the payment, so a warning can repeat,
+ * and an answer that gets lost does not lose the warning.
+ */
+async function warnLostCredit({
+  database,
+  stripe,
+  purchaseId,
+  credit,
+}: WarnLostCreditParams) {
+  const counted = await database
+    .select({
+      status: purchase.status,
+      amount: purchase.amount,
+      stripePaymentId: purchase.stripePaymentId,
+    })
+    .from(purchase)
+    .innerJoin(team, eq(team.creditPurchaseId, purchase.id))
+    .where(eq(team.purchaseId, purchaseId))
+    .get();
+  if (counted?.status === "upgraded") {
+    const left = await getAmountLeft(stripe, counted);
+    if (left >= credit.amount) return;
+  }
+  console.warn(
+    "A personal license took more off the price of a team than what is left of it. Check both purchases in the dashboard.",
+    purchaseId,
+    credit.purchaseId,
+  );
+}
+
 export interface FulfillAndSettleParams {
   database: Database;
   stripe: Stripe;
@@ -454,7 +504,8 @@ export interface FulfillAndSettleParams {
  * Gives the license of a paid Checkout Session, and then ends it if Stripe
  * already refunded the payment in full or the seller lost a dispute of it. The
  * return page and the webhook both use this. An error leaves the purchase
- * saved, and a retry of the webhook settles it again.
+ * saved, and a retry of the webhook settles it again, and warns staff about a
+ * lost credit again.
  */
 export async function fulfillAndSettle({
   database,
@@ -475,6 +526,11 @@ export async function fulfillAndSettle({
     .get();
   if (row?.status === "refunded" || row?.status === "dispute_lost") {
     return { status: "ended", purchaseId: result.purchaseId };
+  }
+  const credit = session.metadata && readCredit(session.metadata);
+  if (credit) {
+    const { purchaseId } = result;
+    await warnLostCredit({ database, stripe, purchaseId, credit });
   }
   return result;
 }

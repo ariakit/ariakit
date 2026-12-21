@@ -12,8 +12,8 @@ import type { BaseSQLiteDatabase } from "drizzle-orm/sqlite-core";
 // oxlint-disable-next-line no-named-as-default
 import Stripe from "stripe";
 import { customer, purchase, seat, team } from "./db-schema.ts";
-import type { CheckoutMetadata } from "./fulfillment.ts";
-import { getPaymentId } from "./fulfillment.ts";
+import type { CheckoutMetadata, Credit } from "./fulfillment.ts";
+import { getAmountLeft, getPaymentId } from "./fulfillment.ts";
 import type { License } from "./license.ts";
 import type { Offer } from "./offer.ts";
 import { getPrice, getPromotion } from "./offer.ts";
@@ -142,31 +142,6 @@ interface GetCreditParams {
   price: { amount: number; currency: string };
 }
 
-interface Credit {
-  /** The personal purchase that counts toward the team. */
-  purchaseId: string;
-  /** What it takes off the price of the team, without tax. */
-  amount: number;
-}
-
-/**
- * How much of the amount of a purchase Stripe did not refund. The charge has
- * the tax and the amount does not, so a refund takes the same share of both.
- */
-async function getAmountLeft(
-  stripe: Stripe,
-  amount: number,
-  paymentIntentId: string,
-) {
-  const paymentIntent = await stripe.paymentIntents.retrieve(paymentIntentId, {
-    expand: ["latest_charge"],
-  });
-  const charge = paymentIntent.latest_charge;
-  if (!charge || typeof charge === "string") return 0;
-  const left = charge.amount - charge.amount_refunded;
-  return Math.floor((amount * left) / charge.amount);
-}
-
 /**
  * What the personal license of a buyer takes off the price of a team, or `null`
  * without one: the amount that the buyer paid in the same currency. The amount
@@ -188,7 +163,7 @@ async function getCredit({
     .select({
       id: purchase.id,
       amount: purchase.amount,
-      paymentIntentId: purchase.stripePaymentId,
+      stripePaymentId: purchase.stripePaymentId,
     })
     .from(purchase)
     .where(
@@ -201,9 +176,8 @@ async function getCredit({
       ),
     );
   let credit: Credit | null = null;
-  for (const { id, amount, paymentIntentId } of purchases) {
-    if (!amount || !paymentIntentId) continue;
-    const left = await getAmountLeft(stripe, amount, paymentIntentId);
+  for (const { id, ...payment } of purchases) {
+    const left = await getAmountLeft(stripe, payment);
     if (left <= (credit?.amount ?? 0)) continue;
     credit = { purchaseId: id, amount: left };
   }
@@ -454,13 +428,16 @@ export async function startCheckout({
     return { ok: false, error: "stripe" };
   }
 
-  const create = (withPromotion: boolean) => {
-    const applied = withPromotion ? promotion : null;
+  let applied = promotion;
+  const create = () => {
     const metadata: CheckoutMetadata = {
       user_id: user.id,
       license,
       ...(applied && { promotion_id: applied.id }),
-      ...(credit && { credit_purchase_id: credit.purchaseId }),
+      ...(credit && {
+        credit_purchase_id: credit.purchaseId,
+        credit_amount: String(credit.amount),
+      }),
       // The other license can use a code that this one cannot. Stripe refuses a
       // value over 500 characters, and no promotion has a code that long.
       ...(code && { code: code.slice(0, 500) }),
@@ -501,10 +478,9 @@ export async function startCheckout({
   };
 
   let session: Stripe.Checkout.Session;
-  let applied = !!promotion;
   try {
     try {
-      session = await create(applied);
+      session = await create();
     } catch (error) {
       // Stripe refuses a promotion that ended or reached its limit there, such
       // as one that staff turned off in Stripe's dashboard. That error names no
@@ -514,9 +490,9 @@ export async function startCheckout({
       const refused = error instanceof Stripe.errors.StripeInvalidRequestError;
       if (!applied || !refused) throw error;
       // Staff can then end the promotion in the dashboard too.
-      console.warn("Stripe refused a promotion", promotion?.id, error);
-      applied = false;
-      session = await create(false);
+      console.warn("Stripe refused a promotion", applied.id, error);
+      applied = null;
+      session = await create();
     }
   } catch (error) {
     console.error("Stripe refused a Checkout Session", error);
@@ -579,8 +555,7 @@ export async function startCheckout({
       credit: creditAmount,
       total:
         (session.amount_subtotal ?? found.amount - creditAmount) - discount,
-      promotion:
-        applied && promotion ? { percentOff: promotion.percentOff } : null,
+      promotion: applied && { percentOff: applied.percentOff },
     },
   };
 }

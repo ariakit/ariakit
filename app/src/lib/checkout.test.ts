@@ -356,13 +356,17 @@ async function addPersonalPurchase(
   });
 }
 
-/**
- * A Stripe account that also has the personal payments of Ada. `refunded` is
- * for the first one.
- */
+interface CreditAccountParams {
+  /** What Stripe gave back of `pi_personal`, with tax. */
+  refunded?: number;
+  /** Runs while Stripe creates a session. */
+  onSession?: () => Promise<void>;
+}
+
+/** A Stripe account that also has the personal payments of Ada. */
 function createCreditAccount(
   sessions: FakeSession[] = [],
-  { refunded = 0, onSession = async () => {} } = {},
+  { refunded = 0, onSession = async () => {} }: CreditAccountParams = {},
 ) {
   return createCheckoutAccount(sessions, async (request) => {
     const { method, path } = request;
@@ -423,6 +427,7 @@ test("a personal license lowers the price of a team, before a promotion", async 
     "line_items[0][quantity]": "1",
     "discounts[0][promotion_code]": "promo_sale",
     "metadata[credit_purchase_id]": "personal",
+    "metadata[credit_amount]": "26700",
     "payment_intent_data[metadata][credit_purchase_id]": "personal",
   });
   expect(body).not.toHaveProperty("line_items[0][price]");
