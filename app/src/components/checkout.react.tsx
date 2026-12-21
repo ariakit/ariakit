@@ -90,7 +90,10 @@ export function Checkout() {
     window.history.replaceState(null, "", url);
   };
 
-  if (error) {
+  // The session is read again each time the buyer comes back to the page. When
+  // that fails, the last answer stays, and so must the payment form, because
+  // the buyer can be in the middle of a payment.
+  if (error && !data) {
     return (
       <div className="grid justify-items-start gap-4">
         <p role="alert">We could not load your account.</p>
