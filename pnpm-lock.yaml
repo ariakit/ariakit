@@ -374,9 +374,9 @@ importers:
       '@ariakit/tailwind':
         specifier: workspace:*
         version: link:../packages/ariakit-tailwind
-      '@astrojs/check':
-        specifier: 0.9.12
-        version: 0.9.12(@typescript/typescript6@6.0.2)(prettier@3.8.1)
+      '@astrojs/ts-content-mapper':
+        specifier: 0.2.1
+        version: 0.2.1
       '@cloudflare/vitest-plugin':
         specifier: 1.13.0
         version: 1.13.0(@types/node@24.19.5)(vitest@5.1.2)
@@ -399,8 +399,8 @@ importers:
         specifier: 4.3.5
         version: 4.3.5
       typescript:
-        specifier: npm:@typescript/typescript6@6.0.2
-        version: '@typescript/typescript6@6.0.2'
+        specifier: 7.1.2
+        version: 7.1.2
       vite:
         specifier: 8.4.4
         version: 8.4.4(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)(tsx@4.23.16)(yaml@2.9.1)
