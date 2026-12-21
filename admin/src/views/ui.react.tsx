@@ -121,8 +121,8 @@ export function ReasonField({ placeholder }: ReasonFieldProps) {
         placeholder={placeholder}
       />
       <InputDescription id={hintId}>
-        Saved in the log with your name. Do not write the email address of the
-        person: the log keeps it after the account is deleted.
+        Saved in the log. Do not write the email address of the person: the log
+        keeps it after the account is deleted.
       </InputDescription>
     </InputField>
   );

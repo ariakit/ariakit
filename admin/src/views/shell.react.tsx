@@ -165,9 +165,11 @@ export function AdminShell({
               {environment.id === "preview" && (
                 <Callout $layer="warning">
                   <p>
-                    <strong>Preview.</strong> This database holds test people
-                    only. It serves preview.ariakit.com and the previews of pull
-                    requests.
+                    <strong>Preview.</strong> This database holds test data
+                    only. preview.ariakit.com and the previews of pull requests
+                    use it, and they can change it, the log included. So a
+                    change here saves the label “Staff” in place of your
+                    address.
                   </p>
                 </Callout>
               )}

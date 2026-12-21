@@ -6,7 +6,7 @@ The internal dashboard of Ariakit, at https://admin.ariakit.com. Staff use it to
 
 - One Cloudflare Worker, `ariakit-admin`, with [Astro](https://astro.build). Each page in `src/pages/[...env]` loads its data and renders a React view from `src/views` with the components and style recipes of Ariakit UI. The pages render on the server only, so they run no scripts, and each change is a form.
 - Cloudflare Access, application "Ariakit Admin", lets in only the people of its policy. The Worker also checks the header that Access signs (`src/access.ts`), so a request that skips Access gets `403`.
-- The Worker reads both D1 databases of the site: production at `/`, and preview at `/preview/`. The `env` parameter of the routes picks the database, and `src/middleware.ts` refuses any other start of the address. Preview is the database of preview.ariakit.com and the previews of pull requests, and holds test people only.
+- The Worker reads both D1 databases of the site: production at `/`, and preview at `/preview/`. The `env` parameter of the routes picks the database, and `src/middleware.ts` refuses any other start of the address. Preview is the database of preview.ariakit.com and the previews of pull requests, and holds test data only. Those previews run code that nobody has reviewed yet and can read the database, so a change in preview saves the label "Staff" in place of the staff address.
 - Astro refuses a form that another site sends, and `src/worker.ts` adds the security headers to the response of each page and endpoint.
 - Each change and its log entry are saved in one batch (`src/data.ts`), so one is never saved without the other.
 

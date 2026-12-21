@@ -10,18 +10,26 @@
 import { env } from "cloudflare:workers";
 import { expect, test } from "vitest";
 import type { ChangeContext } from "../src/changes.ts";
-import { handleChange } from "../src/changes.ts";
+import { PREVIEW_STAFF, handleChange } from "../src/changes.ts";
 import { grantLicense } from "../src/data.ts";
 import { environments } from "../src/environments.ts";
-import { createTestDatabase, readPurchases, staffEmail } from "./helpers.ts";
+import {
+  createTestDatabase,
+  readLog,
+  readPurchases,
+  staffEmail,
+} from "./helpers.ts";
 
-function getContext(id: string, fields: Record<string, string>): ChangeContext {
-  const environment = environments.preview;
+function getContext(
+  id: string,
+  fields: Record<string, string>,
+  environment = environments.preview,
+): ChangeContext {
   return {
     locals: { staffEmail, environment },
     params: { id },
     request: new Request(
-      `https://admin.ariakit.com/preview/accounts/${id}/grant`,
+      `https://admin.ariakit.com${environment.basePath}/accounts/${id}/grant`,
       {
         method: "POST",
         body: new URLSearchParams(fields),
@@ -63,6 +71,23 @@ test("a change saves to its environment and shows the account again", async () =
     expect.objectContaining({ userId: "ada", grantReason: "Old subscriber." }),
   ]);
   expect(await readPurchases(production)).toEqual([]);
+  // Previews of pull requests can read the preview database.
+  expect(await readLog(preview)).toEqual([
+    expect.objectContaining({ action: "grant", staffEmail: PREVIEW_STAFF }),
+  ]);
+  // Production keeps the address that Access confirmed.
+  const productionFields = {
+    reason: "Old subscriber.",
+    grantId: crypto.randomUUID(),
+  };
+  await handleChange(
+    getContext("ada", productionFields, environments.production),
+    grant,
+    "grant",
+  );
+  expect(await readLog(production)).toEqual([
+    expect.objectContaining({ action: "grant", staffEmail }),
+  ]);
 
   const empty = await handleChange(
     getContext("ada", { reason: "" }),

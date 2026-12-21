@@ -22,6 +22,11 @@ export interface ChangeContext extends Pick<
   locals: Pick<App.Locals, "environment" | "staffEmail">;
 }
 
+// The previews of pull requests run code that nobody has reviewed yet, and they
+// can read and change the preview database. So a change there saves this label
+// in place of the address of the staff person.
+export const PREVIEW_STAFF = "Staff";
+
 export interface ChangeInput {
   database: Database;
   staffEmail: string;
@@ -51,7 +56,7 @@ export async function handleChange(
   };
   const result = await run({
     database: getDatabase(environment.id, env),
-    staffEmail,
+    staffEmail: environment.id === "preview" ? PREVIEW_STAFF : staffEmail,
     userId,
     purchaseId: context.params.purchaseId ?? "",
     read,
