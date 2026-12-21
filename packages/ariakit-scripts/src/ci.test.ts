@@ -147,7 +147,22 @@ test("selects CI from reviewed root dependency updates", () => {
     ],
   });
 
-  expectSelectedWorkflows(plan, ["main", "perf", "docs"]);
+  expectSelectedWorkflows(plan, ["main", "app", "perf", "docs"]);
+});
+
+test("keeps browser previews for updates to their console assertions", () => {
+  const plan = createCIPlan(["package.json", "pnpm-lock.yaml"], {
+    changedLockfileImporters: ["."],
+    packageJSONChanges: [
+      getPackageJSONChange(
+        "package.json",
+        { devDependencies: { "vitest-fail-on-console": "0.10.0" } },
+        { devDependencies: { "vitest-fail-on-console": "0.10.1" } },
+      ),
+    ],
+  });
+
+  expectSelectedWorkflows(plan, ["main", "app"]);
 });
 
 test("runs Docs for reviewed root type dependencies", () => {
@@ -534,6 +549,36 @@ test("does not run performance checks for package tests", () => {
   expect(plan.workflows.perf).toBe(false);
 });
 
+test("runs the consumers of private UI source", () => {
+  const plan = createCIPlan([
+    "packages/ariakit-ui/src/styles/control.css",
+    "packages/ariakit-ui/src/components/button.ariakit.react.tsx",
+  ]);
+
+  expectSelectedWorkflows(plan, ["main", "app", "perf", "og_images"]);
+});
+
+test("keeps checks required by other files alongside private UI source", () => {
+  const source = "packages/ariakit-ui/src/styles/control.ts";
+  const plan = createCIPlan([source, ".changeset/example.md"]);
+
+  expectSelectedWorkflows(plan, [
+    "main",
+    "app",
+    "perf",
+    "release_preview",
+    "og_images",
+  ]);
+  expectSelectedWorkflows(
+    createCIPlan([source, "packages/ariakit-react/src/index.ts"]),
+    ciWorkflowNames,
+  );
+  expectSelectedWorkflows(
+    createCIPlan([source, "packages/ariakit-ui/package.json"]),
+    ciWorkflowNames,
+  );
+});
+
 test("runs app tests without treating them as performance inputs", () => {
   const plan = createCIPlan(["app/src/lib/og-image-key.test.ts"]);
 
@@ -656,13 +701,55 @@ packages:
   expect(parseLockfileImporterChanges("invalid", head)).toBeUndefined();
 });
 
-test("parses the repository lockfile", () => {
+test("finds the root workspace in the repository lockfile", () => {
   const lockfile = readFileSync(
     join(import.meta.dirname, "../../../pnpm-lock.yaml"),
     "utf-8",
   );
 
   expect(parseLockfileImporterChanges(lockfile, lockfile)).toEqual([]);
+  const updated = lockfile.replace(
+    /\n  \.:\r?\n    devDependencies:/,
+    "$&\n      another-tool:\n        specifier: 1.0.0\n        version: 1.0.0",
+  );
+  expect(parseLockfileImporterChanges(lockfile, updated)).toEqual(["."]);
+});
+
+test("scopes dependency updates to the workspace document", () => {
+  const manager = `---
+lockfileVersion: '9.0'
+importers:
+  .:
+    packageManagerDependencies:
+      pnpm:
+        version: 12.30.0
+packages: {}
+`;
+  const workspace = `---
+lockfileVersion: '9.0'
+settings:
+  autoInstallPeers: true
+importers:
+  .: {}
+  app:
+    dependencies:
+      astro:
+        version: 7.0.0
+packages: {}
+`;
+  const base = manager + workspace;
+  const head = base.replace("7.0.0", "7.0.1");
+
+  expect(parseLockfileImporterChanges(base, head)).toEqual(["app"]);
+  for (const ambiguous of [
+    head.replace("12.30.0", "12.30.1"),
+    head.replace("autoInstallPeers: true", "autoInstallPeers: false"),
+    head.replace(manager, ""),
+    head + workspace,
+    head + "importers:\n  app: {}\n",
+  ]) {
+    expect(parseLockfileImporterChanges(base, ambiguous)).toBeUndefined();
+  }
 });
 
 test("rejects importer membership changes", () => {
