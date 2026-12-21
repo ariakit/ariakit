@@ -95,9 +95,13 @@ async function isDeletedCustomer(stripe: Stripe, customerId: string) {
 
 /**
  * Returns the Stripe customer of an account, and creates it before the first
- * checkout. Two first checkouts at the same time send the same idempotency key,
- * so Stripe gives both the same customer. A customer that Stripe deleted gets a
- * new one in the same way.
+ * checkout, or after Stripe deleted the last one. Two checkouts that create one
+ * at the same time both use the one that D1 saved first, and the other one
+ * stays in Stripe with no payments.
+ *
+ * This sends no idempotency key of its own, because Stripe repeats the first
+ * answer to a key for a day, also a failure. One failure would then stop each
+ * checkout of the account for a day.
  */
 async function getOrCreateCustomerId({
   database,
@@ -106,17 +110,13 @@ async function getOrCreateCustomerId({
 }: GetCustomerParams) {
   const saved = await getCustomerId(database, user.id);
   if (saved && !(await isDeletedCustomer(stripe, saved))) return saved;
-  // Stripe answers a key with the same customer for a day, so the key of a new
-  // customer names the deleted one.
-  const key = saved ? `customer-${user.id}-${saved}` : `customer-${user.id}`;
-  const created = await stripe.customers.create(
-    { email: user.email, metadata: { user_id: user.id } },
-    { idempotencyKey: key },
-  );
+  const created = await stripe.customers.create({
+    email: user.email,
+    metadata: { user_id: user.id },
+  });
   if (saved) {
-    // The row stays, so another checkout never reads no customer and makes the
-    // first one again. Only the deleted one changes, so a new customer that
-    // another checkout saved in the same moment stays.
+    // Only the deleted one changes, so a new customer that another checkout
+    // saved in the same moment stays.
     await database
       .update(customer)
       .set({ stripeCustomerId: created.id })

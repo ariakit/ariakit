@@ -207,7 +207,6 @@ test("a checkout pays the price of the country in Stripe's form", async () => {
   // The first checkout of an account makes its customer, once.
   expect(requests[0]).toMatchObject({
     body: { email: "ada@example.com", "metadata[user_id]": "ada" },
-    idempotencyKey: "customer-ada",
   });
   expect(await getCustomerId(database, "ada")).toBe("cus_new");
   expect(requests[1]?.body).toEqual({
@@ -593,16 +592,62 @@ test.each([
 
   expect(await start(database, stripe)).toMatchObject({ ok: true });
   expect(await getCustomerId(database, "ada")).toBe("cus_new");
-  // The first key gives the deleted customer for a day.
-  expect(
-    requests.find((request) => request.path === "/v1/customers"),
-  ).toMatchObject({ idempotencyKey: "customer-ada-cus_gone" });
   expect(
     requests.find(
       (request) =>
         request.method === "POST" && request.path === "/v1/checkout/sessions",
     )?.body,
   ).toMatchObject({ customer: "cus_new" });
+});
+
+test("two first checkouts at the same time use one customer", async () => {
+  using client = new DatabaseSync(":memory:");
+  const database = createDatabase(client);
+  await addPrices(database);
+  const { stripe, requests } = createCheckoutAccount([], async (request) => {
+    if (request.path !== "/v1/customers") return;
+    // Another checkout saves its customer while Stripe creates this one.
+    await database
+      .insert(customer)
+      .values({ userId: "ada", stripeCustomerId: "cus_first" });
+  });
+
+  expect(await start(database, stripe)).toMatchObject({ ok: true });
+  expect(await getCustomerId(database, "ada")).toBe("cus_first");
+  expect(
+    requests.find(
+      (request) =>
+        request.method === "POST" && request.path === "/v1/checkout/sessions",
+    )?.body,
+  ).toMatchObject({ customer: "cus_first" });
+});
+
+test("a customer that Stripe fails to create can be created again", async () => {
+  using client = new DatabaseSync(":memory:");
+  const database = createDatabase(client);
+  await addPrices(database);
+  // Stripe answers a key again with its first answer for a day, also when that
+  // was an error.
+  const answers = new Map<string, () => unknown>();
+  let failing = true;
+  const { stripe } = createCheckoutAccount([], (request) => {
+    if (request.path !== "/v1/customers") return;
+    const answer = failing
+      ? () => Response.json({ error: { type: "api_error" } }, { status: 500 })
+      : () => ({ id: "cus_new", object: "customer" });
+    const key = request.idempotencyKey;
+    if (!key) return answer();
+    const first = answers.get(key) ?? answer;
+    answers.set(key, first);
+    return first();
+  });
+  const log = vi.spyOn(console, "error").mockImplementation(() => {});
+
+  expect(await start(database, stripe)).toEqual({ ok: false, error: "stripe" });
+  failing = false;
+  expect(await start(database, stripe)).toMatchObject({ ok: true });
+  expect(await getCustomerId(database, "ada")).toBe("cus_new");
+  log.mockRestore();
 });
 
 test("a buyer who did not pay goes back to the same license and code", async () => {
