@@ -96,22 +96,31 @@ async function verifyMovedAcrossItems(q: Query, toolbarCase: ToolbarCase) {
 
 // https://github.com/ariakit/ariakit/issues/4428
 withFramework(import.meta.dirname, async ({ test }) => {
-  test("move across items with independent tooltips", async ({ perf }) => {
-    await perf.measure(({ page }) => moveAcrossItems(page), {
-      scriptProfile: true,
-      profileLimit: 20,
-      setup: ({ page, q }) => setupToolbar(page, q, independentTooltips),
-      verify: ({ q }) => verifyMovedAcrossItems(q, independentTooltips),
-    });
-  });
+  test(
+    "move across items with independent tooltips",
+    { tag: "@ci" },
+    async ({ perf }) => {
+      await perf.measure(({ page }) => moveAcrossItems(page), {
+        scriptProfile: true,
+        profileLimit: 20,
+        setup: ({ page, q }) => setupToolbar(page, q, independentTooltips),
+        verify: ({ q }) => verifyMovedAcrossItems(q, independentTooltips),
+      });
+    },
+  );
 
-  test("move across items with a shared tooltip", async ({ perf }) => {
-    await perf.measure(({ page }) => moveAcrossItems(page), {
-      setup: ({ page, q }) => setupToolbar(page, q, sharedTooltip),
-      verify: ({ q }) => verifyMovedAcrossItems(q, sharedTooltip),
-    });
-  });
+  test(
+    "move across items with a shared tooltip",
+    { tag: "@ci" },
+    async ({ perf }) => {
+      await perf.measure(({ page }) => moveAcrossItems(page), {
+        setup: ({ page, q }) => setupToolbar(page, q, sharedTooltip),
+        verify: ({ q }) => verifyMovedAcrossItems(q, sharedTooltip),
+      });
+    },
+  );
 
+  // The plain toolbar isolates the cost of moving focus during local profiling.
   test("move across items without tooltips", async ({ perf }) => {
     await perf.measure(({ page }) => moveAcrossItems(page), {
       setup: ({ page, q }) => setupToolbar(page, q, noTooltips),

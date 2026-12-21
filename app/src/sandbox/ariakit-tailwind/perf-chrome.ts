@@ -1,11 +1,12 @@
 import { withFramework } from "#app/test-utils/preview.ts";
 
+// Toggle many utility variants together to expose the cost of shared rules.
 withFramework(import.meta.dirname, async ({ test }) => {
-  test("page load", async ({ perf }) => {
+  test("page load", { tag: "@ci" }, async ({ perf }) => {
     await perf.measurePageLoad();
   });
 
-  test("toggle layer and text classes", async ({ perf }) => {
+  test("toggle layer and text classes", { tag: "@ci" }, async ({ perf }) => {
     await perf.measure(({ page }) =>
       page.evaluate(() => {
         const sections = document.querySelectorAll<HTMLElement>(

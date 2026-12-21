@@ -450,8 +450,12 @@ export function getPerfProfileMode({
     selectorProfileOption == null &&
     (isTruthyEnv("PERF_SELECTOR_PROFILE") ||
       isTruthyEnv("PERF_CSS_SELECTOR_PROFILE"));
-  const scriptProfile = scriptProfileOption ?? envScriptProfile;
-  const selectorProfile = selectorProfileOption ?? envSelectorProfile;
+  // CI needs the timing samples but can skip the extra diagnostic iterations.
+  const timingsOnly = isTruthyEnv("PERF_TIMINGS_ONLY");
+  const scriptProfile =
+    !timingsOnly && (scriptProfileOption ?? envScriptProfile);
+  const selectorProfile =
+    !timingsOnly && (selectorProfileOption ?? envSelectorProfile);
   const profileOnly = isPerfProfileLabel(label);
   const timingScriptProfile =
     scriptProfile && (profileOnly || envScriptProfile);

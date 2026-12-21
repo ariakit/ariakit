@@ -69,14 +69,18 @@ async function verifyHoveredAcrossFilters(q: Query, label: string) {
 
 // https://github.com/ariakit/ariakit/issues/7697
 withFramework(import.meta.dirname, async ({ test }) => {
-  test("hover across submenus in a modal menu", async ({ perf }) => {
-    await perf.measure(({ page }) => hoverAcrossFilters(page), {
-      scriptProfile: true,
-      profileLimit: 20,
-      setup: ({ page, q }) => setupFilters(page, q, "Modal filters"),
-      verify: ({ q }) => verifyHoveredAcrossFilters(q, "Modal filters"),
-    });
-  });
+  test(
+    "hover across submenus in a modal menu",
+    { tag: "@ci" },
+    async ({ perf }) => {
+      await perf.measure(({ page }) => hoverAcrossFilters(page), {
+        scriptProfile: true,
+        profileLimit: 20,
+        setup: ({ page, q }) => setupFilters(page, q, "Modal filters"),
+        verify: ({ q }) => verifyHoveredAcrossFilters(q, "Modal filters"),
+      });
+    },
+  );
 
   // Control: a nonmodal root menu does not disable the tree outside.
   test("hover across submenus in a nonmodal menu", async ({ perf }) => {

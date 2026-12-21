@@ -45,30 +45,29 @@ async function verifyMovedAcrossItems(q: Query) {
   );
 }
 
+// A long list makes the cost of updating options on each key press visible.
 withFramework(import.meta.dirname, async ({ test }) => {
-  test("open combobox", async ({ perf }) => {
+  test("open combobox", { tag: "@ci" }, async ({ perf }) => {
     await perf.measure(({ q }) => openCombobox(q), {
       verify: ({ q }) => verifyComboboxOpen(q),
     });
   });
 
-  test("close combobox", async ({ perf }) => {
+  test("close combobox", { tag: "@ci" }, async ({ perf }) => {
     await perf.measure(({ page }) => closeCombobox(page), {
       setup: ({ q }) => setupCombobox(q),
       verify: ({ q }) => verifyComboboxClosed(q),
     });
   });
 
-  test("move across items", async ({ perf }) => {
+  test("move across items", { tag: "@ci" }, async ({ perf }) => {
     await perf.measure(({ page }) => moveAcrossItems(page), {
       setup: ({ page, q }) => setupComboboxMove(page, q),
       verify: ({ q }) => verifyMovedAcrossItems(q),
     });
   });
 
-  // Same interaction as "open combobox", but with the script profiler enabled
-  // so the PR comment shows where the scripting time goes. Profiling adds
-  // overhead, so the unprofiled test above is the one to read for timings.
+  // Run locally to attribute scripting costs without profiling the timing test.
   test("open combobox (script profile)", async ({ perf }) => {
     await perf.measure(({ q }) => openCombobox(q), {
       scriptProfile: true,

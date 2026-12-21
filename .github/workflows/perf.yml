@@ -14,6 +14,8 @@ jobs:
   build:
     name: Build app
     runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.matrix.outputs.include }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
@@ -24,6 +26,12 @@ jobs:
         uses: ./.github/workflows/setup
         with:
           filters: app...
+
+      - name: Create Chrome perf matrix
+        id: matrix
+        run: |
+          pnpm -F app run test-perf --list \
+            --reporter=../packages/ariakit-scripts/src/perf-matrix.ts
 
       - name: Build app
         env:
@@ -245,92 +253,10 @@ jobs:
           path: ${{ runner.temp }}/perf-node-baseline-build.tar.gz
           retention-days: 7
 
-  chrome-matrix:
-    name: Prepare Chrome matrix
-    runs-on: ubuntu-latest
-    outputs:
-      include: ${{ steps.matrix.outputs.include }}
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v7
-        with:
-          persist-credentials: false
-
-      - name: Set up Node
-        uses: actions/setup-node@v7
-        with:
-          node-version-file: package.json
-
-      - name: Create Chrome perf matrix
-        id: matrix
-        run: |
-          # Keep this find pattern a superset of the perf `testMatch` in
-          # app/playwright.config.ts; a file it misses would never get a job.
-          perf_files="$(
-            cd app && find src -type f \
-              \( -path '*perf*-chrome.ts' -o -path '*perf*-chrome.tsx' \) \
-              | sort
-          )"
-          include="$(
-            PERF_FILES="$perf_files" node --input-type=module <<'NODE'
-          import path from "node:path";
-
-          function getChromePerfTitle(file) {
-            const parts = file.split("/");
-            const sandboxIndex = parts.indexOf("sandbox");
-            if (sandboxIndex >= 0) {
-              const sandboxName = parts.at(sandboxIndex + 1);
-              if (sandboxName) return sandboxName;
-            }
-
-            const directory = path.basename(path.dirname(file));
-            if (directory && directory !== ".") return directory;
-
-            return path.basename(file, path.extname(file));
-          }
-
-          const files = (process.env.PERF_FILES ?? "")
-            .split("\n")
-            .filter(Boolean);
-          const titles = files.map((file) => getChromePerfTitle(file));
-          const titleCounts = new Map();
-          for (const title of titles) {
-            titleCounts.set(title, (titleCounts.get(title) ?? 0) + 1);
-          }
-          const include = files.map((file, index) => {
-            const title = titles[index];
-            const uniqueTitle = titleCounts.get(title) === 1;
-            return {
-              index: index + 1,
-              file,
-              title: uniqueTitle
-                ? title
-                : `${title}-${path.basename(file, path.extname(file))}`,
-            };
-          });
-          if (include.length === 0) {
-            include.push({ index: 1, file: "", title: "no-perf-files" });
-          }
-          console.log(JSON.stringify(include));
-          NODE
-          )"
-          if [ -n "$perf_files" ]; then
-            echo "Chrome perf files:"
-            printf '%s\n' "$perf_files"
-          else
-            echo "Chrome perf files: <none>"
-          fi
-          echo "Chrome perf matrix: $include"
-          {
-            echo "include<<EOF"
-            echo "$include"
-            echo "EOF"
-          } >> "$GITHUB_OUTPUT"
-
   chrome:
     name: Chrome (${{ matrix.title }})
-    needs:
-      [baseline-commit, build, build-nextjs, chrome-baseline, chrome-matrix]
+    needs: [baseline-commit, build, build-nextjs, chrome-baseline]
+    if: needs.build.outputs.matrix != '[]'
     runs-on: ubuntu-latest
     strategy:
       # Let all jobs finish even if one fails, so each job's logs and uploaded
@@ -338,7 +264,7 @@ jobs:
       # inconclusive when any job fails.
       fail-fast: false
       matrix:
-        include: ${{ fromJSON(needs.chrome-matrix.outputs.include) }}
+        include: ${{ fromJSON(needs.build.outputs.matrix) }}
     permissions:
       actions: read
       contents: read
@@ -354,6 +280,7 @@ jobs:
       # enough signal for noisy results.
       PERF_ITERATIONS: 5
       PERF_WARMUP: 1
+      PERF_TIMINGS_ONLY: true
       PERF_SOURCE_BASE_URL: ${{ github.server_url }}/${{ github.repository }}/blob/${{ github.event.pull_request.head.sha }}
       # Each matrix job benchmarks one perf test file and runs its own
       # interleaved baseline-vs-current rounds on this one runner, so the paired
@@ -429,6 +356,8 @@ jobs:
           path: nextjs/.open-next
 
       - name: Run interleaved perf tests
+        env:
+          PERF_TEST_LIST: ${{ matrix.tests }}
         run: |
           rm -rf app/.perf-results "$BASELINE_DIR/app/.perf-results"
           mkdir -p app/.perf-results
@@ -478,23 +407,25 @@ jobs:
           # https://github.com/ariakit/ariakit/pull/6651
           PLAYWRIGHT_TEST_TIMEOUT=180000
 
+          # Use the same titles on both sides, even if the base predates the
+          # tag. Each checkout still runs its own benchmark definitions.
+          test_list="$RUNNER_TEMP/perf-tests.txt"
+          printf '%s\n' "$PERF_TEST_LIST" > "$test_list"
+
           baseline_perf_attempt() {
             local i="$1"
-            shift
             (
               cd "$BASELINE_DIR" || exit 1
               PERF_RESULTS_FILE=baseline-$i-j$PERF_JOB_INDEX.json \
               PERF_ITERATIONS="$PERF_ITERATIONS" \
               PERF_WARMUP="$PERF_WARMUP" \
               xvfb-run -a pnpm -F app run test-perf --pass-with-no-tests \
-                --timeout="$PLAYWRIGHT_TEST_TIMEOUT" "$@"
+                --timeout="$PLAYWRIGHT_TEST_TIMEOUT" --test-list "$test_list"
             )
           }
 
           run_baseline_perf_round() {
             local i="$1"
-            shift
-            local perf_files=("$@")
 
             echo "::group::Round $i - baseline"
             # A perf invocation can fail for infra reasons unrelated to the
@@ -503,10 +434,10 @@ jobs:
             # invocation once with fresh servers and browsers, removing the
             # failed attempt's partial result files first so the retry cannot
             # double-count.
-            if ! baseline_perf_attempt "$i" "${perf_files[@]}"; then
+            if ! baseline_perf_attempt "$i"; then
               echo "::warning::Baseline perf run failed for round $i; retrying once."
               rm -f "$BASELINE_DIR"/app/.perf-results/baseline-"$i"*.json
-              if ! baseline_perf_attempt "$i" "${perf_files[@]}"; then
+              if ! baseline_perf_attempt "$i"; then
                 # The post job discards every job's rounds when any job fails,
                 # so fail fast instead of benchmarking output that is
                 # guaranteed to be thrown away.
@@ -535,26 +466,23 @@ jobs:
 
           current_perf_attempt() {
             local i="$1"
-            shift
             PERF_RESULTS_FILE=current-$i-j$PERF_JOB_INDEX.json \
             PERF_ITERATIONS="$PERF_ITERATIONS" \
             PERF_WARMUP="$PERF_WARMUP" \
             xvfb-run -a pnpm -F app run test-perf --pass-with-no-tests \
-              --timeout="$PLAYWRIGHT_TEST_TIMEOUT" "$@"
+              --timeout="$PLAYWRIGHT_TEST_TIMEOUT" --test-list "$test_list"
           }
 
           run_current_perf_round() {
             local i="$1"
-            shift
-            local perf_files=("$@")
 
             echo "::group::Round $i - current"
             # See run_baseline_perf_round for why failed invocations get one
             # retry with fresh servers and browsers.
-            if ! current_perf_attempt "$i" "${perf_files[@]}"; then
+            if ! current_perf_attempt "$i"; then
               echo "::warning::Current perf run failed for round $i; retrying once."
               rm -f app/.perf-results/current-"$i"*.json
-              if ! current_perf_attempt "$i" "${perf_files[@]}"; then
+              if ! current_perf_attempt "$i"; then
                 manifest_status=failed
                 manifest_message="Current perf run failed for round $i."
                 exit 1
@@ -575,31 +503,22 @@ jobs:
 
           run_perf_round() {
             local i="$1"
-            shift
-            local perf_files=("$@")
 
             # Alternate sides first so same-runner drift cannot consistently
             # favor the baseline or current run across every paired round.
             if [ "$(( i % 2 ))" -eq 1 ]; then
               echo "Round $i order: baseline -> current"
-              run_baseline_perf_round "$i" "${perf_files[@]}"
-              run_current_perf_round "$i" "${perf_files[@]}"
+              run_baseline_perf_round "$i"
+              run_current_perf_round "$i"
             else
               echo "Round $i order: current -> baseline"
-              run_current_perf_round "$i" "${perf_files[@]}"
-              run_baseline_perf_round "$i" "${perf_files[@]}"
+              run_current_perf_round "$i"
+              run_baseline_perf_round "$i"
             fi
           }
 
-          if [ -z "$PERF_FILE" ]; then
-            echo "No perf file assigned to this job; nothing to benchmark."
-            manifest_status=skipped
-            manifest_message="No perf file assigned to this job."
-            exit 0
-          fi
-
           for i in $(seq 1 "$PERF_INITIAL_ROUNDS"); do
-            run_perf_round "$i" "$PERF_FILE"
+            run_perf_round "$i"
           done
 
           # These per-file comparisons only decide whether this job needs
@@ -623,7 +542,7 @@ jobs:
             start_round=$((PERF_INITIAL_ROUNDS + 1))
             end_round=$((PERF_INITIAL_ROUNDS + PERF_CONFIRMATION_ROUNDS))
             for i in $(seq "$start_round" "$end_round"); do
-              run_perf_round "$i" "$PERF_FILE"
+              run_perf_round "$i"
               # Noise that triggered confirmation usually dies after one
               # extra round, so re-compare between rounds and stop early once
               # the report is clean. The last round needs no re-comparison
@@ -734,7 +653,7 @@ jobs:
             local baseline_failed=0
             if ! (
               cd "$BASELINE_DIR" || exit 1
-              pnpm exec vitest bench \
+              pnpm exec vitest bench --tagsFilter '@ci' \
                 "${bench_args[@]}" \
                 --config vitest.bench.config.ts \
                 --reporter=json --outputFile "$output_file"
@@ -764,7 +683,7 @@ jobs:
             local output_file=".perf-results/current-$i$suffix.json"
 
             echo "::group::Round $i - current"
-            pnpm exec vitest bench \
+            pnpm exec vitest bench --tagsFilter '@ci' \
               "${bench_args[@]}" \
               --config vitest.bench.config.ts \
               --reporter=json --outputFile "$output_file"
@@ -880,7 +799,7 @@ jobs:
     # Chrome jobs upload raw `perf-chrome-rounds-*` artifacts that this job
     # compares into a Chrome section; the Node job uploads a pre-computed
     # `perf-results-node` artifact. Future perf jobs can do either.
-    needs: [chrome, chrome-matrix, node]
+    needs: [build, chrome, node]
     if: >
       always() &&
       github.event.pull_request.head.repo.full_name == github.repository
@@ -913,6 +832,7 @@ jobs:
           path: ${{ runner.temp }}/perf-results/perf-results-node
 
       - name: Download Chrome round results
+        if: needs.build.outputs.matrix != '[]'
         continue-on-error: true
         uses: actions/download-artifact@v8
         with:
@@ -921,12 +841,13 @@ jobs:
           merge-multiple: true
 
       - name: Compare Chrome perf results
+        if: needs.build.outputs.matrix != '[]'
         # Never let a Chrome comparison failure abort the job before the Node
         # section is posted; on failure the Chrome section is marked
         # inconclusive instead.
         continue-on-error: true
         env:
-          PERF_CHROME_MATRIX: ${{ needs.chrome-matrix.outputs.include }}
+          PERF_CHROME_MATRIX: ${{ needs.build.outputs.matrix }}
           PERF_CHROME_RESULT: ${{ needs.chrome.result }}
           PERF_RESULTS_DIR: ${{ runner.temp }}/perf-results
           PERF_SOURCE_BASE_URL: ${{ github.server_url }}/${{ github.repository }}/blob/${{ github.event.pull_request.head.sha }}

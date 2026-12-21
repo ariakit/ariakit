@@ -8,8 +8,9 @@ function getSidebar(q: Query) {
   return q.navigation("Documentation");
 }
 
+// A fold in the nested shell also changes the layout of the page box.
 withFramework(import.meta.dirname, async ({ test }) => {
-  test("close a sidebar", async ({ perf }) => {
+  test("close a sidebar", { tag: "@ci" }, async ({ perf }) => {
     await perf.measure(
       async ({ q }) => {
         await q.button("Toggle sidebar").click();
@@ -26,7 +27,7 @@ withFramework(import.meta.dirname, async ({ test }) => {
     );
   });
 
-  test("open a sidebar", async ({ perf }) => {
+  test("open a sidebar", { tag: "@ci" }, async ({ perf }) => {
     await perf.measure(
       async ({ q }) => {
         await q.button("Toggle sidebar").click();

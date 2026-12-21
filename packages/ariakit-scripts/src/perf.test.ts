@@ -23,6 +23,7 @@ import type { PerfResult } from "./perf.ts";
 const envName = "PERF_ITERATIONS";
 const envNames = [
   envName,
+  "PERF_TIMINGS_ONLY",
   "PERF_WARMUP",
   "PERF_SCRIPT_PROFILE",
   "PERF_SCRIPT_PROFILE_ITERATIONS",
@@ -273,6 +274,23 @@ test("resolves explicit profile options as diagnostic iterations", () => {
     selectorProfile: true,
     timingSelectorProfile: false,
     diagnosticSelectorProfile: true,
+  });
+});
+
+test("keeps CI timing samples and skips diagnostic profiles", () => {
+  process.env.PERF_TIMINGS_ONLY = "true";
+  expect(
+    getPerfProfileMode({
+      label: "open dialog",
+      scriptProfile: true,
+      selectorProfile: true,
+    }),
+  ).toMatchObject({
+    profileOnly: false,
+    timingScriptProfile: false,
+    timingSelectorProfile: false,
+    diagnosticScriptProfile: false,
+    diagnosticSelectorProfile: false,
   });
 });
 

@@ -21,7 +21,7 @@ function getKeyword(q: Query, title: string) {
 withFramework(import.meta.dirname, async ({ test }) => {
   // Every token adapts its theme color to the layer of its line, so a layer
   // switch restyles every token of the block.
-  test("switch the layer of a code block", async ({ perf }) => {
+  test("switch the layer of a code block", { tag: "@ci" }, async ({ perf }) => {
     await perf.measure(
       async ({ q }) => {
         await q.button("Light layer").click();
@@ -47,25 +47,29 @@ withFramework(import.meta.dirname, async ({ test }) => {
 
   // A file that loads on demand, or a tab panel that renders when selected,
   // styles all its tokens at once.
-  test("insert a code block with 1,000 tokens", async ({ perf }) => {
-    await perf.measure(
-      async ({ q }) => {
-        await q.button("Insert a file").click();
-        await expect(q.region("inserted.ts")).toBeVisible();
-        await expect
-          .poll(() => getLightness(getKeyword(q, "inserted.ts")))
-          .toBeGreaterThan(50);
-      },
-      {
-        setup: async ({ page, q }) => {
-          await page.setViewportSize({ width: 1280, height: 800 });
-          await expect(q.region("format-price.ts")).toBeVisible();
+  test(
+    "insert a code block with 1,000 tokens",
+    { tag: "@ci" },
+    async ({ perf }) => {
+      await perf.measure(
+        async ({ q }) => {
+          await q.button("Insert a file").click();
+          await expect(q.region("inserted.ts")).toBeVisible();
+          await expect
+            .poll(() => getLightness(getKeyword(q, "inserted.ts")))
+            .toBeGreaterThan(50);
         },
-        verify: ({ q }) =>
-          expect(
-            query(q.region("inserted.ts")).text("formatPrice29"),
-          ).toBeAttached(),
-      },
-    );
-  });
+        {
+          setup: async ({ page, q }) => {
+            await page.setViewportSize({ width: 1280, height: 800 });
+            await expect(q.region("format-price.ts")).toBeVisible();
+          },
+          verify: ({ q }) =>
+            expect(
+              query(q.region("inserted.ts")).text("formatPrice29"),
+            ).toBeAttached(),
+        },
+      );
+    },
+  );
 });

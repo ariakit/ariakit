@@ -30,8 +30,9 @@ This guide covers more advanced topics. Pick the topics based on your needs.
 
 16. [Versioning](#versioning)
 17. [Writing end-to-end tests](#writing-end-to-end-tests)
-18. [Reviewing visual changes](#reviewing-visual-changes)
-19. [Linting and formatting](#linting-and-formatting)
+18. [Writing performance tests](#writing-performance-tests)
+19. [Reviewing visual changes](#reviewing-visual-changes)
+20. [Linting and formatting](#linting-and-formatting)
 
 <br>
 
@@ -603,6 +604,48 @@ Or in debug mode:
 ```bash
 pnpm test-e2e --project=chrome --debug my-component
 ```
+
+<div align="right">
+    <a href="#advanced-tutorial">&uarr; back to top</a></b>
+</div>
+
+## Writing performance tests
+
+Start with a local test. Before you add it to CI, identify a regression that the existing tests could miss. Add the test to CI only if you can answer yes to all five questions.
+
+1. Does it measure a realistic use case or a known performance problem?
+2. Can it detect a regression that the other CI tests would miss?
+3. Can a meaningful change exceed the [comparison thresholds](packages/ariakit-scripts/src/perf-compare.ts)?
+4. Can repeated runs distinguish that change from normal variation?
+5. Would the result cause a reviewer to investigate or reconsider a change?
+
+Keep one case per distinct behavior in CI. For example, use the 10,000-item list to measure scrolling. Keep the 1,000-item list for local comparisons of how the cost grows. Include both sizes if they exercise different algorithms. Keep control cases and profiles for local investigations.
+
+For Chrome, put `perf-chrome.ts` next to the preview. Use `app/src/tests/perfs/*-chrome.ts` for full pages. Add `{ tag: "@ci" }` to each test that meets the criteria. Keep the tag out of the title because CI uses the title to match results across revisions. Explain which regression the test can detect.
+
+```ts
+// Closing the dialog can restyle its content again after the exit transition.
+test("close the settings dialog", { tag: "@ci" }, async ({ perf }) => {
+  await perf.measure(
+    async ({ q }) => {
+      await q.button("Dismiss popup").click();
+      await expect(q.dialog("Settings")).toBeHidden();
+    },
+    { setup: openSettings },
+  );
+});
+```
+
+Keep setup outside the measurement. Wait for the interaction to finish inside `perf.measure`. See the [complete dialog test](app/src/recipes/dialog/settings/perf-chrome.ts).
+
+Build both apps with `pnpm build-app`. From the repository root, run a file locally or list its CI cases with Playwright.
+
+```sh
+pnpm -F app run test-perf src/sandbox/collection-renderer-measured-perf
+pnpm -F app run test-perf src/sandbox/collection-renderer-measured-perf --list --grep '@ci'
+```
+
+For Node, put the benchmark in `packages/<package>/benchmark/*.bench.ts`. Vitest uses `{ tags: "@ci" }`. Run `pnpm bench` locally or `pnpm bench --tagsFilter '@ci'` for the CI selection.
 
 <div align="right">
     <a href="#advanced-tutorial">&uarr; back to top</a></b>
