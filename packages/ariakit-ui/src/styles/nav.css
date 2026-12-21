@@ -428,6 +428,11 @@
 
   .ui-nav-item > & {
     display: grid;
+    /* With an automatic width, WebKit can take minutes to size five levels
+       of nested grids. Stretch each list to the width of its grid area. */
+    @variant ui-base {
+      width: stretch;
+    }
     grid-template-columns: minmax(0, 1fr);
     align-content: flex-start;
     gap: var(--list-gap);
