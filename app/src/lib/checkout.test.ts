@@ -90,8 +90,8 @@ function createCheckoutAccount(
   answer?: (request: StripeRequest) => unknown,
 ) {
   let next = sessions.length + 1;
-  return createFakeStripe((request) => {
-    const answered = answer?.(request);
+  return createFakeStripe(async (request) => {
+    const answered = await answer?.(request);
     if (answered !== undefined) return answered;
     const { method, path } = request;
     if (method === "POST" && path === "/v1/customers") {
@@ -191,9 +191,9 @@ test("a checkout pays the price of the country in Stripe's form", async () => {
   });
   expect(getPaths(requests)).toEqual([
     "POST /v1/customers",
-    "GET /v1/checkout/sessions complete",
     "POST /v1/checkout/sessions",
     "GET /v1/checkout/sessions open",
+    "GET /v1/checkout/sessions complete",
   ]);
   // The first checkout of an account makes its customer, once.
   expect(requests[0]).toMatchObject({
@@ -201,7 +201,7 @@ test("a checkout pays the price of the country in Stripe's form", async () => {
     idempotencyKey: "customer-ada",
   });
   expect(await getCustomerId(database, "ada")).toBe("cus_new");
-  expect(requests[2]?.body).toEqual({
+  expect(requests[1]?.body).toEqual({
     ui_mode: "form",
     mode: "payment",
     "line_items[0][price]": "price_personal",
@@ -462,6 +462,77 @@ test("a personal session that the buyer pays on another page stops this one", as
   expect(log).toHaveBeenCalledWith(
     "Stripe did not expire a session",
     "cs_old",
+    expect.anything(),
+  );
+  log.mockRestore();
+});
+
+test.each([
+  ["before its purchase is saved", "processing", false],
+  ["after its purchase is saved", "owned", true],
+] as const)(
+  "a personal session that completes while another starts stops it, %s",
+  async (_, error, saved) => {
+    using client = new DatabaseSync(":memory:");
+    const database = createDatabase(client);
+    await addPrices(database);
+    await database
+      .insert(customer)
+      .values({ userId: "ada", stripeCustomerId: "cus_ada" });
+    const first: FakeSession = {
+      id: "cs_first",
+      license: "personal",
+      status: "open",
+      created: NOW - 60,
+    };
+    const sessions = [first];
+    const { stripe } = createCheckoutAccount(sessions, async (request) => {
+      if (request.method !== "POST") return;
+      if (request.path !== "/v1/checkout/sessions") return;
+      // The buyer pays on the first page while this one starts, so the list of
+      // open sessions does not have it anymore.
+      first.status = "complete";
+      first.paymentStatus = "paid";
+      first.paymentIntent = "succeeded";
+      if (saved) {
+        await database.insert(purchase).values({
+          userId: "ada",
+          stripeAccount: "fz-llc",
+          stripePaymentId: "pi_cs_first",
+        });
+      }
+    });
+
+    expect(await start(database, stripe)).toEqual({ ok: false, error });
+    expect(sessions.map(({ id, status }) => [id, status])).toEqual([
+      ["cs_first", "complete"],
+      ["cs_2", "expired"],
+    ]);
+  },
+);
+
+test("a personal session whose checks Stripe refuses expires", async () => {
+  using client = new DatabaseSync(":memory:");
+  const database = createDatabase(client);
+  await addPrices(database);
+  await database
+    .insert(customer)
+    .values({ userId: "ada", stripeCustomerId: "cus_ada" });
+  const sessions: FakeSession[] = [];
+  const { stripe } = createCheckoutAccount(sessions, (request) => {
+    if (request.method !== "GET") return;
+    if (request.path !== "/v1/checkout/sessions") return;
+    return stripeError({ code: "rate_limit" });
+  });
+  const log = vi.spyOn(console, "error").mockImplementation(() => {});
+
+  expect(await start(database, stripe)).toEqual({ ok: false, error: "stripe" });
+  // The page never shows it, so it must not stay open either.
+  expect(sessions.map(({ id, status }) => [id, status])).toEqual([
+    ["cs_1", "expired"],
+  ]);
+  expect(log).toHaveBeenCalledWith(
+    "Stripe could not list the sessions of a checkout",
     expect.anything(),
   );
   log.mockRestore();

@@ -235,6 +235,47 @@ async function keepNewestPersonalSession(stripe: Stripe, customerId: string) {
   return newest?.id ?? null;
 }
 
+type PersonalConflict = "owned" | "processing" | "replaced";
+
+interface GetPersonalConflictParams {
+  database: AnyDatabase;
+  stripe: Stripe;
+  userId: string;
+  customerId: string;
+  /** The new session, which must not take a payment when this finds one. */
+  sessionId: string;
+}
+
+/**
+ * Why a new personal session must not take a payment, so that the buyer has at
+ * most one personal session that can, as the lists of Stripe show them. The
+ * checks of complete sessions and of the license run after the other open
+ * sessions expire. A session that completes before that step is then in the
+ * list of complete sessions, and one that is still open expires. Staff refund
+ * by hand a second payment that gets past this.
+ */
+async function getPersonalConflict({
+  database,
+  stripe,
+  userId,
+  customerId,
+  sessionId,
+}: GetPersonalConflictParams): Promise<PersonalConflict | null> {
+  const kept = await keepNewestPersonalSession(stripe, customerId);
+  // Another page started a checkout in the same moment, and that one stays, or
+  // an older session did not expire, such as one that the buyer paid.
+  if (kept !== sessionId) return "replaced";
+  const waiting = await hasPersonalPaymentOnItsWay(
+    database,
+    stripe,
+    customerId,
+  );
+  if (waiting) return "processing";
+  // The return page or the webhook saved a payment of another page.
+  if (await hasPersonalLicense(database, userId)) return "owned";
+  return null;
+}
+
 export interface StartCheckoutParams {
   database: AnyDatabase;
   stripe: Stripe;
@@ -281,10 +322,6 @@ export async function startCheckout({
   let customerId: string;
   try {
     customerId = await getOrCreateCustomerId({ database, stripe, user });
-    const waiting =
-      personal &&
-      (await hasPersonalPaymentOnItsWay(database, stripe, customerId));
-    if (waiting) return { ok: false, error: "processing" };
   } catch (error) {
     console.error("Stripe refused the customer of a checkout", error);
     return { ok: false, error: "stripe" };
@@ -344,20 +381,24 @@ export async function startCheckout({
     return { ok: false, error: "stripe" };
   }
   if (personal) {
+    let conflict: PersonalConflict | "stripe" | null;
     try {
-      const kept = await keepNewestPersonalSession(stripe, customerId);
-      // An older session that did not expire can still take a payment, so this
-      // one must not. Each checkout expires only its own session here, because
-      // another one can still show the newest.
-      if (!kept) {
-        await expireSession(stripe, session.id);
-      }
-      // Another page started a checkout in the same moment, and that one stays,
-      // or the buyer paid on another page.
-      if (kept !== session.id) return { ok: false, error: "replaced" };
+      conflict = await getPersonalConflict({
+        database,
+        stripe,
+        userId: user.id,
+        customerId,
+        sessionId: session.id,
+      });
     } catch (error) {
       console.error("Stripe could not list the sessions of a checkout", error);
-      return { ok: false, error: "stripe" };
+      conflict = "stripe";
+    }
+    if (conflict) {
+      // Each checkout expires only its own session here, because another one
+      // can still show the newest.
+      await expireSession(stripe, session.id);
+      return { ok: false, error: conflict };
     }
   }
 
