@@ -1,6 +1,8 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
   "extends": ["config:recommended", "helpers:pinGitHubActionDigests"],
+  "prConcurrentLimit": 3,
+  "commitHourlyLimit": 1,
   "minimumReleaseAge": "3 days",
   "semanticCommits": "disabled",
   "postUpdateOptions": ["pnpmDedupe"],
