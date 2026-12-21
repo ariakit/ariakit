@@ -11,11 +11,13 @@ import { expect, test } from "vitest";
 import {
   findAccounts,
   getAccount,
+  getOverview,
   grantLicense,
   linkPurchase,
   revokeGrant,
   unlinkPurchase,
 } from "../src/data.ts";
+import { seat, team, user } from "../src/schema.ts";
 import {
   addPurchase,
   createTestDatabase,
@@ -149,4 +151,44 @@ test("a revoked grant ends Plus, and the same payment in two accounts needs the 
     linkPurchase(database, { userId: "grace", reference, staffEmail, reason });
   expect(await link("pi_2")).toEqual({ ok: false, error: "ambiguous" });
   expect(await link("b")).toEqual({ ok: true });
+});
+
+test("a seat in a team with an active purchase gives Plus", async () => {
+  const database = await createTestDatabase();
+  await addPurchase(database, {
+    id: "order",
+    userId: "ada",
+    grantReason: "A gift",
+    license: "team",
+  });
+  await database.insert(team).values({
+    id: "team",
+    name: "A team",
+    ownerId: "ada",
+    purchaseId: "order",
+  });
+  await database
+    .insert(user)
+    .values({ id: "linus", name: "", email: "linus@example.com" });
+  await database.insert(seat).values([
+    { teamId: "team", userId: "grace" },
+    { teamId: "team", userId: "linus" },
+  ]);
+
+  // Ada bought the team, but has no seat in it.
+  expect(await getOverview(database)).toMatchObject({ withPlus: 2 });
+  const accounts = await findAccounts(database);
+  expect(accounts).toHaveLength(3);
+  expect(accounts).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({ id: "ada", hasPlus: false }),
+      expect.objectContaining({ id: "grace", hasPlus: true }),
+      expect.objectContaining({ id: "linus", hasPlus: true }),
+    ]),
+  );
+  expect(await getAccount(database, "ada")).toMatchObject({ hasPlus: false });
+  expect(await getAccount(database, "grace")).toMatchObject({
+    hasPlus: true,
+    purchases: [],
+  });
 });

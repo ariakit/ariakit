@@ -21,11 +21,13 @@ import { hashPassword, verifyPassword } from "better-auth/crypto";
 import { captcha } from "better-auth/plugins/captcha";
 import { emailOTP } from "better-auth/plugins/email-otp";
 import { haveIBeenPwned } from "better-auth/plugins/haveibeenpwned";
-import { DrizzleQueryError } from "drizzle-orm";
+import { DrizzleQueryError, eq } from "drizzle-orm";
+import type { BaseSQLiteDatabase } from "drizzle-orm/sqlite-core";
 import type { EmailContent } from "#app/components/auth-emails.react.tsx";
 import { createCodeEmail } from "#app/components/auth-emails.react.tsx";
 import * as authSchema from "./auth-schema.ts";
 import { botCheckedPaths } from "./bot-check.ts";
+import { team } from "./db-schema.ts";
 
 const MINUTE = 60;
 const DAY = 24 * 60 * MINUTE;
@@ -52,7 +54,7 @@ export interface CreateAuthParams {
   turnstileSecretKey: string;
   github: ProviderKeys;
   google: ProviderKeys;
-  database: Parameters<typeof drizzleAdapter>[0];
+  database: BaseSQLiteDatabase<"async", unknown>;
   sendEmail: (message: EmailMessage) => Promise<void>;
   /**
    * Keeps work such as an email going after the response.
@@ -261,7 +263,25 @@ export function createAuth({
       },
     },
     user: {
-      deleteUser: { enabled: true },
+      deleteUser: {
+        enabled: true,
+        // The database refuses to delete the owner of a team, so the team keeps
+        // a manager. That refusal comes after the library deleted the ways to
+        // sign in, so this one comes first.
+        async beforeDelete(user) {
+          const owned = await database
+            .select({ id: team.id })
+            .from(team)
+            .where(eq(team.ownerId, user.id))
+            .limit(1)
+            .get();
+          if (!owned) return;
+          throw new APIError("BAD_REQUEST", {
+            message: "Pass each team to another person first",
+            code: "TEAM_OWNER",
+          });
+        },
+      },
       // Anyone can add the address of another person at GitHub. An account with
       // it would open later for both of them. The library gives the same answer
       // when the address already has an account here.

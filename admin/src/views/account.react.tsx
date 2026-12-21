@@ -38,6 +38,7 @@ const statusBadges = {
   refunded: { layer: undefined, label: "Refunded" },
   dispute_lost: { layer: "danger", label: "Dispute lost" },
   revoked: { layer: undefined, label: "Revoked" },
+  upgraded: { layer: undefined, label: "Upgraded to a team" },
 } as const satisfies Record<
   Purchase["status"],
   { layer: "success" | "danger" | undefined; label: string }
