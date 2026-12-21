@@ -2,15 +2,20 @@
   "extends": "../tsconfig.base.json",
   "compilerOptions": {
     "target": "ES2024",
-    "lib": ["ES2024"],
+    "lib": ["ES2024", "DOM", "DOM.Iterable"],
     "module": "preserve",
     "moduleResolution": "bundler",
-    "types": ["@cloudflare/vitest-plugin/types", "vite/client", "node"],
+    "types": ["@cloudflare/vitest-plugin/types", "node"],
     "jsx": "react-jsx",
-    "jsxImportSource": "hono/jsx",
     "allowJs": false,
     "checkJs": false
   },
-  "include": ["**/*.ts", "**/*.tsx", ".cloudflare/types"],
-  "exclude": ["node_modules", ".cloudflare/output"]
+  "include": [
+    "**/*.ts",
+    "**/*.tsx",
+    "**/*.astro",
+    ".astro/types.d.ts",
+    ".cloudflare/types"
+  ],
+  "exclude": ["node_modules", "dist", ".cloudflare/output"]
 }

@@ -45,7 +45,7 @@ export async function getStaffEmail(
   env: AccessEnv,
   keys = getRemoteKeys(env.ACCESS_TEAM_DOMAIN),
 ) {
-  // Only `cf dev` builds keep this branch, and only its config has the address.
+  // Only `astro dev` keeps this branch, and only its config has the address.
   if (import.meta.env.DEV && env.DEV_STAFF_EMAIL) {
     return env.DEV_STAFF_EMAIL;
   }

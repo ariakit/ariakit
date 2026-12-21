@@ -4,9 +4,10 @@ The internal dashboard of Ariakit, at https://admin.ariakit.com. Staff use it to
 
 ## How it works
 
-- One Cloudflare Worker, `ariakit-admin`, with [Hono](https://hono.dev). The pages render on the server and need no scripts. The styles use Tailwind CSS and Ariakit Tailwind from this repository.
+- One Cloudflare Worker, `ariakit-admin`, with [Astro](https://astro.build). Each page in `src/pages/[...env]` loads its data and renders a React view from `src/views` with the components and style recipes of Ariakit UI. The pages render on the server only, so they run no scripts, and each change is a form.
 - Cloudflare Access, application "Ariakit Admin", lets in only the people of its policy. The Worker also checks the header that Access signs (`src/access.ts`), so a request that skips Access gets `403`.
-- The Worker reads both D1 databases of the site: production at `/`, and preview at `/preview/`. Preview is the database of preview.ariakit.com and the previews of pull requests, and holds test people only.
+- The Worker reads both D1 databases of the site: production at `/`, and preview at `/preview/`. The `env` parameter of the routes picks the database, and `src/middleware.ts` refuses any other start of the address. Preview is the database of preview.ariakit.com and the previews of pull requests, and holds test people only.
+- Astro refuses a form that another site sends, and `src/worker.ts` adds the security headers to the response of each page and endpoint.
 - Each change and its log entry are saved in one batch (`src/data.ts`), so one is never saved without the other.
 
 ## The tables
@@ -25,7 +26,7 @@ pnpm -F admin dev
 
 A local server has no Access in front of it, so it signs everyone in as `dev@localhost`. Only development builds have this, and CI checks that the production build does not.
 
-The tests run in the Workers runtime with `pnpm -F admin test`, so the root `pnpm test` leaves them out. `pnpm lint` and `pnpm tsc` cover the dashboard.
+The tests run in the Workers runtime with `pnpm -F admin test`, so the root `pnpm test` leaves them out. They render the views to HTML with the data of local databases. `pnpm lint` and `pnpm tsc` cover the dashboard.
 
 ## Deploy
 

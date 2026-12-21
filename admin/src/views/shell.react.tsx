@@ -1,0 +1,181 @@
+/**
+ * @license
+ * Copyright 2025-present Ariakit FZ-LLC. All Rights Reserved.
+ *
+ * This software is proprietary. See the license.md file in the root of this
+ * package for licensing terms.
+ *
+ * SPDX-License-Identifier: UNLICENSED
+ */
+import { Callout } from "@ariakit/ui/components/callout.ariakit.react";
+import {
+  Nav,
+  NavLink,
+  NavSlot,
+} from "@ariakit/ui/components/nav.ariakit.react";
+import {
+  Shell,
+  ShellEnd,
+  ShellHeader,
+  ShellMain,
+  ShellMainBody,
+  ShellMainIntro,
+  ShellSidebar,
+  ShellSidebarBody,
+  ShellSidebarHeader,
+  ShellStart,
+} from "@ariakit/ui/components/shell.ariakit.react";
+import { button, buttonGroup } from "@ariakit/ui/styles/button";
+import type { LucideIcon } from "lucide-react";
+import { ReceiptTextIcon, ScrollTextIcon, UsersIcon } from "lucide-react";
+import type { ReactNode } from "react";
+import type { EnvironmentId } from "../environments.ts";
+import {
+  environmentIds,
+  environments,
+  switchEnvironment,
+} from "../environments.ts";
+
+export type Section = "accounts" | "purchases" | "log";
+
+/** What the middleware tells each page about the request. */
+export type PageLocals = Pick<
+  App.Locals,
+  "staffEmail" | "environment" | "path"
+>;
+
+const sections = [
+  { id: "accounts", label: "Accounts", path: "/", Icon: UsersIcon },
+  {
+    id: "purchases",
+    label: "Purchases",
+    path: "/purchases",
+    Icon: ReceiptTextIcon,
+  },
+  { id: "log", label: "Log", path: "/log", Icon: ScrollTextIcon },
+] satisfies Array<{
+  id: Section;
+  label: string;
+  path: string;
+  Icon: LucideIcon;
+}>;
+
+// Each environment has its own color in the switch and in the line at the top,
+// so a glance tells which database a page changes.
+const environmentClasses = {
+  production: "ak-layer ak-layer-danger",
+  preview: "ak-layer ak-layer-warning",
+} satisfies Record<EnvironmentId, string>;
+
+export interface AdminShellProps {
+  locals: PageLocals;
+  section: Section;
+  /** The heading of the page, with its description and badges. */
+  intro: ReactNode;
+  children: ReactNode;
+}
+
+/** The frame of each page: the sections, the environments, and the page. */
+export function AdminShell({
+  locals,
+  section,
+  intro,
+  children,
+}: AdminShellProps) {
+  const { environment, path, staffEmail } = locals;
+  const base = environment.basePath;
+  return (
+    <>
+      <div
+        aria-hidden
+        className={`h-1 ${environmentClasses[environment.id]}`}
+      />
+      <Shell>
+        <ShellSidebar
+          open
+          $show
+          $width="sm"
+          landmark="nav"
+          aria-label="Sections"
+        >
+          <ShellSidebarHeader>
+            <a href={`${base}/`} className="px-2 py-1 font-semibold">
+              Ariakit <span className="ak-ink-60 font-normal">Admin</span>
+            </a>
+          </ShellSidebarHeader>
+          <ShellSidebarBody>
+            <Nav $cover>
+              {sections.map((item) => (
+                <NavLink
+                  key={item.id}
+                  href={`${base}${item.path}`}
+                  // The current section, which can be another page of it, such
+                  // as an account.
+                  aria-current={item.id === section ? "true" : undefined}
+                >
+                  <NavSlot>
+                    <item.Icon strokeWidth={1.5} />
+                  </NavSlot>
+                  {item.label}
+                </NavLink>
+              ))}
+            </Nav>
+          </ShellSidebarBody>
+        </ShellSidebar>
+        <Shell>
+          <ShellHeader>
+            <ShellStart>
+              <nav aria-label="Environment">
+                <div {...buttonGroup.jsx({ $kind: "segmented" })}>
+                  {environmentIds.map((id) => {
+                    const target = environments[id];
+                    return (
+                      <a
+                        key={id}
+                        href={switchEnvironment(path, environment, target)}
+                        // The current environment, which links to the start of
+                        // its section, not to this page.
+                        aria-current={
+                          id === environment.id ? "true" : undefined
+                        }
+                        {...button.jsx({ $kind: "segmented" })}
+                      >
+                        <span className="flex items-center gap-2">
+                          <span
+                            aria-hidden
+                            className={`size-2 rounded-full ${environmentClasses[id]}`}
+                          />
+                          {target.label}
+                        </span>
+                      </a>
+                    );
+                  })}
+                </div>
+              </nav>
+            </ShellStart>
+            <ShellEnd>
+              <span className="ak-ink-70 hidden text-sm md:inline">
+                {staffEmail}
+              </span>
+            </ShellEnd>
+          </ShellHeader>
+          <ShellMain $maxWidth="72rem">
+            <ShellMainIntro>{intro}</ShellMainIntro>
+            <ShellMainBody>
+              {environment.id === "preview" && (
+                <Callout $layer="warning">
+                  <p>
+                    <strong>Preview.</strong> This database holds test people
+                    only. It serves preview.ariakit.com and the previews of pull
+                    requests.
+                  </p>
+                </Callout>
+              )}
+              {children}
+            </ShellMainBody>
+          </ShellMain>
+        </Shell>
+      </Shell>
+    </>
+  );
+}

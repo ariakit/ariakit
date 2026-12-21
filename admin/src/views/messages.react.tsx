@@ -7,9 +7,13 @@
  *
  * SPDX-License-Identifier: UNLICENSED
  */
+import {
+  Callout,
+  CalloutTitle,
+} from "@ariakit/ui/components/callout.ariakit.react";
+import { CircleCheckIcon } from "lucide-react";
 import type { ChangeError } from "../data.ts";
 import { MAX_REASON_LENGTH } from "../data.ts";
-import { Notice } from "./ui.tsx";
 
 // A change redirects to its page with one of these codes, so a reload does not
 // send the form again. The page can open again after later changes, so each
@@ -32,30 +36,47 @@ export const errorMessages: Record<ChangeError, string> = {
   unchanged: "Nothing changed. Reload the page to see the current state.",
 };
 
-export function isDoneCode(code: string | undefined): code is DoneCode {
+/** The result of the last change in a few words, for the title of the page. */
+export function getResultTitle(done: string | null, error: string | null) {
+  if (isErrorCode(error)) return "Nothing was saved";
+  if (isDoneCode(done)) return doneMessages[done];
+  return null;
+}
+
+export function isDoneCode(code: string | null): code is DoneCode {
   return !!code && Object.hasOwn(doneMessages, code);
 }
 
-export function isErrorCode(code: string | undefined): code is ChangeError {
+export function isErrorCode(code: string | null): code is ChangeError {
   return !!code && Object.hasOwn(errorMessages, code);
 }
 
-interface MessagesProps {
-  done?: string;
-  error?: string;
+export interface MessagesProps {
+  done: string | null;
+  error: string | null;
 }
 
-/** The result of the last change, from the address of the page. */
+/**
+ * The result of the last change, from the address of the page. The page opens
+ * after the form with the notice already in it, so its title also names the
+ * result: screen readers say the title, but not always a status that was there
+ * from the start.
+ */
 export function Messages({ done, error }: MessagesProps) {
   if (isErrorCode(error)) {
     return (
-      <Notice tone="danger" title="Nothing was saved">
-        {errorMessages[error]}
-      </Notice>
+      <Callout type="caution" role="alert">
+        <CalloutTitle>Nothing was saved</CalloutTitle>
+        <p>{errorMessages[error]}</p>
+      </Callout>
     );
   }
   if (isDoneCode(done)) {
-    return <Notice tone="success">{doneMessages[done]}</Notice>;
+    return (
+      <Callout $layer="success" icon={<CircleCheckIcon />} role="status">
+        <p>{doneMessages[done]}</p>
+      </Callout>
+    );
   }
   return null;
 }

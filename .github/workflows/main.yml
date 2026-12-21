@@ -99,7 +99,7 @@ jobs:
         working-directory: admin
         run: |
           grep_status=0
-          grep -r -q --include='*.js' --include='*.json' DEV_STAFF_EMAIL .cloudflare/output || grep_status=$?
+          grep -r -q --include='*.js' --include='*.mjs' --include='*.json' DEV_STAFF_EMAIL .cloudflare/output || grep_status=$?
           if [[ "$grep_status" != 1 ]]; then
             echo "The production build reads DEV_STAFF_EMAIL, or it is not in .cloudflare/output (grep status $grep_status)." >&2
             exit 1

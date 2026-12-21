@@ -15,16 +15,23 @@ import { bindings, defineConfig } from "cf/config";
 export const PRODUCTION_DATABASE_ID = "da88ee9e-44fc-47dc-9c66-b98473a619c1";
 export const PREVIEW_DATABASE_ID = "68c6e93b-a6ea-4331-ab1d-d7fbaa5b6c84";
 
-// `cf dev` uses the development mode, and `cf build` and `cf deploy` use the
-// production mode.
+// The date of the site. The runtime of `astro dev` and of the tests cannot run
+// a date later than its own release.
+export const COMPATIBILITY_DATE = "2026-12-08";
+
+// The team and the application "Ariakit Admin" in Cloudflare Access. Neither is
+// a secret: Access signs the header with keys that only Cloudflare holds.
+export const ACCESS_TEAM_DOMAIN = "ariakit-pages.cloudflareaccess.com";
+export const ACCESS_AUDIENCE =
+  "d3f0987e88737e21482846259718b32838bc3112a2be90e28b257a94e420a2d5";
+
+// `astro dev` uses the development mode, and `astro build` the production mode.
 export default defineConfig(({ mode }) => ({
   worker: {
     name: "ariakit-admin",
-    // The date of the site. The runtime of `cf dev` and of the tests cannot run
-    // a date later than its own release.
-    compatibilityDate: "2026-12-08",
+    compatibilityDate: COMPATIBILITY_DATE,
     compatibilityFlags: ["nodejs_compat"],
-    entrypoint: "./src/index.tsx",
+    entrypoint: "./src/worker.ts",
     // Each page waits for several queries in a row, so the Worker runs near the
     // databases, as the Worker of the site does.
     placement: { mode: "smart" },
@@ -37,13 +44,8 @@ export default defineConfig(({ mode }) => ({
     env: {
       DB: bindings.d1({ id: PRODUCTION_DATABASE_ID }),
       PREVIEW_DB: bindings.d1({ id: PREVIEW_DATABASE_ID }),
-      // The team and the application "Ariakit Admin" in Cloudflare Access.
-      // Neither is a secret: Access signs the header with keys that only
-      // Cloudflare holds.
-      ACCESS_TEAM_DOMAIN: bindings.text("ariakit-pages.cloudflareaccess.com"),
-      ACCESS_AUDIENCE: bindings.text(
-        "d3f0987e88737e21482846259718b32838bc3112a2be90e28b257a94e420a2d5",
-      ),
+      ACCESS_TEAM_DOMAIN: bindings.text(ACCESS_TEAM_DOMAIN),
+      ACCESS_AUDIENCE: bindings.text(ACCESS_AUDIENCE),
       // A local server has no Access in front of it, so it signs in everyone as
       // this address. src/access.ts reads it only in development builds.
       ...(mode === "development" && {

@@ -7,7 +7,7 @@
  *
  * SPDX-License-Identifier: UNLICENSED
  */
-// Prepares the local copies of both databases for `cf dev`. It always passes
+// Prepares the local copies of both databases for `astro dev`. It always passes
 // `--local`: the deploys of the site own the real tables.
 //
 // - `pnpm db-migrate-local` applies app/migrations to both local databases.
