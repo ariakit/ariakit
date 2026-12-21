@@ -6,15 +6,19 @@ import {
   createRender,
   isRenderable,
 } from "../react-utils/create-render.react.ts";
+import type { edge } from "../styles/edge.ts";
+import type { layer } from "../styles/layer.ts";
 import {
   pattern,
   patternCell,
   patternCellContent,
+  patternCellBoundingBox,
   patternCells,
   patternCellSurface,
   patternHalo,
   patternRow,
 } from "../styles/pattern.ts";
+import { BoundingBox } from "./bounding-box.ariakit.react.tsx";
 
 export interface PatternOwnProps {
   /**
@@ -104,26 +108,61 @@ export function PatternCells(props: PatternCellsProps) {
   return <ak.Role.div {...patternCells.jsx(variantProps)} {...rest} />;
 }
 
+// The variants of edge without the layer variants that it extends. The bounding
+// box takes only its edge from the cell, because a layer would paint over the
+// cell.
+type PatternCellBoundingBoxEdgeKey = Exclude<
+  keyof VariantProps<typeof edge>,
+  keyof VariantProps<typeof layer>
+>;
+
 export interface PatternCellProps
-  extends ak.RoleProps<"div">, VariantProps<typeof patternCell> {}
+  extends
+    ak.RoleProps<"div">,
+    VariantProps<typeof patternCell>,
+    Pick<
+      VariantProps<typeof patternCellBoundingBox>,
+      PatternCellBoundingBoxEdgeKey
+    > {
+  /**
+   * Renders a `BoundingBox` around the cell: a thin outline in the gutter
+   * around it and a small square on each corner, like the bounding box of a
+   * design tool. Cells one gutter apart share the line between them. The edge
+   * variants, such as `$edge` and `$edgeRaw`, set its color, and a bounding box
+   * with an edge color paints over the ones around it.
+   */
+  $corners?: boolean;
+}
 
 /**
  * Renders a box in a `Pattern` with `cells` that rounds its width and height up
  * to whole modules and covers the lines with the surface of the pattern. The
  * content keeps some room at the sides and stays centered, unless `$align` or
  * `$justify` moves it. Put related content, such as a heading and its
- * description, in cells next to each other, or in one cell. The cell copies the
- * surface of the pattern, so don't render it as a positioned element.
+ * description, in cells next to each other, or in one cell. `$corners` outlines
+ * the cell. The cell copies the surface of the pattern, so don't render it as a
+ * positioned element.
  * @example
  * <PatternCell $space={1} $align="start">
  *   <Text render={<p />}>Ships in two days.</Text>
  * </PatternCell>
+ * @example
+ * <PatternCell $corners $edge="brand" $edgeRaw $justify="start">
+ *   <Heading>Release notes</Heading>
+ * </PatternCell>
  */
 export function PatternCell({ children, ...props }: PatternCellProps) {
-  const [variantProps, rest] = splitProps(props, patternCell);
+  const [variantProps, boxProps, rest] = splitProps(
+    props,
+    patternCell,
+    patternCellBoundingBox,
+  );
   return (
     <ak.Role.div {...patternCell.jsx(variantProps)} {...rest}>
       <span aria-hidden {...patternCellSurface.jsx()} />
+      {boxProps.$corners && (
+        <BoundingBox recipe={patternCellBoundingBox} {...boxProps} />
+      )}
       <span {...patternCellContent.jsx()}>{children}</span>
     </ak.Role.div>
   );

@@ -136,6 +136,8 @@ Astro.locals.galleryTiles = galleryTiles;
 // A gallery of tiles fills main, and the table of contents becomes a tile
 // beside it.
 const tileGallery = galleryTiles.size > 0;
+// The tiles of a recipe gallery have bounding boxes. See gallery.css.
+const tileBoundingBoxes = tileGallery && !!Astro.locals.galleryBoundingBoxes;
 const GalleryBand = tileGallery ? ShellFull : ShellWide;
 // The "Get code" button of a tile opens the code sidebar beside the gallery.
 // See preview-code-sidebar.react.ts.
@@ -739,7 +741,10 @@ const hasSidebar = sidebar && navigation.length > 0;
               <slot name="intro" />
             </ShellMainIntro>
           )}
-          <ShellMainBody className="gap-y-8 pb-16">
+          <ShellMainBody
+            data-tile-bounding-boxes={tileBoundingBoxes || undefined}
+            className="gap-y-8 pb-16"
+          >
             {/* The examples heading is out of the flow, so it doesn't add a
                 gap. It sits a little above the gallery, where the table of
                 contents scrolls, so it reaches the top of the page before the

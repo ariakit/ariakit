@@ -23,8 +23,8 @@ interface Props {
   /** The trail above the title. */
   trail?: AppTrail;
   /**
-   * Puts the trail, the title, and the description in cells on graph paper
-   * that fills the intro from its start and top edges.
+   * Puts the trail, the title, and the description in framed cells on dots
+   * that fill the intro from its start and top edges.
    */
   pattern?: boolean;
 }
@@ -39,9 +39,12 @@ const { title, trail, pattern } = Astro.props;
   // start and the top of the intro, which clips it. A percentage fade would
   // follow that padding, so the fade size is a length from the bottom and
   // end edges. Print doesn't clip the intro, so there the pattern hides and
-  // the box ends inside the intro.
+  // the box ends inside the intro. The cells are one gutter apart, so their
+  // frames share the lines between them, and the brand frame of the title
+  // paints over the others. On a narrow screen, the cells start at the edge
+  // of the screen, and the squares there stick to it.
   <Pattern
-    $kind="graph"
+    $kind="dots"
     $center={false}
     $fade="bottom-end"
     $fadeSize={40}
@@ -49,14 +52,14 @@ const { title, trail, pattern } = Astro.props;
     className="-ms-[calc(100vw+--spacing(4))] -me-4 -mt-[100vh] ps-[100vw] pt-[100vh] pb-8 print:me-0 print:before:hidden"
   >
     {trail && (
-      <PatternCell $justify="start">
+      <PatternCell $corners $justify="start">
         <AppBreadcrumb {trail} />
       </PatternCell>
     )}
-    <PatternCell $justify="start" $py={2}>
+    <PatternCell $corners $edge="brand" $edgeRaw $justify="start" $py={2}>
       <Heading>{title}</Heading>
     </PatternCell>
-    <PatternCell $justify="stretch" $py={2}>
+    <PatternCell $corners $justify="stretch" $py={2}>
       <Prose>
         <slot />
       </Prose>

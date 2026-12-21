@@ -1,7 +1,9 @@
-/* The CSS of the pattern style recipe in pattern.ts. Import this file after
-   ui.css in the CSS file that imports Tailwind CSS:
+/* The CSS of the pattern style recipe in pattern.ts. Import this file in the
+   CSS file that imports Tailwind CSS, after ui.css and the CSS file of the
+   style recipe that pattern.ts imports:
 
    @import "./ui.css";
+   @import "./bounding-box.css";
    @import "./pattern.css"; */
 
 /* Register the module size so em resolves on the pattern even for cells with
@@ -701,6 +703,17 @@
     inset: 0;
     background: var(--pattern-surface);
   }
+}
+
+/**
+ * Places the bounding box of a cell in the box of the cell. Its outline fills
+ * the gutter around the cell, where the lines of the pattern run.
+ */
+@utility ui-pattern-cell-bounding-box {
+  /* Beside the surface and the content. The bounding box is positioned, but it
+     isn't an ancestor of the surface, which still copies the pattern. */
+  grid-area: 1 / 1;
+  --bounding-box-line: var(--pattern-gutter);
 }
 
 @utility ui-pattern-cell-content {
