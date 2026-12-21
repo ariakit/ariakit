@@ -20,6 +20,7 @@ import { ProviderSignIn } from "#app/components/provider-sign-in.react.tsx";
 import {
   authClient,
   getAuthErrorText,
+  getAuthPath,
   getProviderErrorText,
   openAccount,
 } from "#app/lib/auth-client.react.ts";
@@ -59,10 +60,11 @@ export function SignInForm() {
       </AuthForm>
       <div className="grid gap-2 text-sm">
         <p>
-          <Link href="/reset-password/">Forgot password?</Link>
+          <Link href={getAuthPath("/reset-password/")}>Forgot password?</Link>
         </p>
         <p>
-          New here? <Link href="/sign-up/">Create an account</Link>
+          New here?{" "}
+          <Link href={getAuthPath("/sign-up/")}>Create an account</Link>
         </p>
       </div>
     </div>

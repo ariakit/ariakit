@@ -160,8 +160,8 @@ export async function refundPurchase(
           payment_intent: paymentIntent,
           // Without an amount, Stripe refunds all that remains.
           ...(amount && { amount }),
-          // The id of the log entry, so a later event of this refund, such as a
-          // failure, can find it.
+          // The id of the log entry, so a form sent again finds this refund in
+          // the list above.
           metadata: { purchase_id: purchaseId, log_id: refundId },
           // The charge after this refund, to tell whether any money remains.
           expand: ["charge"],

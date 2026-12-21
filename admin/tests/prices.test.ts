@@ -39,7 +39,7 @@ function createStripeAccount() {
 
 const reason = "The prices of this year.";
 
-test("a new amount is a new Stripe price that takes the lookup key", async () => {
+test("a new amount is a new Stripe price, and the old one stops selling", async () => {
   const database = await createTestDatabase();
   const { stripe, requests } = createStripeAccount();
   const first = crypto.randomUUID();
@@ -71,8 +71,6 @@ test("a new amount is a new Stripe price that takes the lookup key", async () =>
         currency: "usd",
         unit_amount: "29700",
         tax_behavior: "exclusive",
-        lookup_key: "ariakit-plus-usd",
-        transfer_lookup_key: "true",
       },
       idempotencyKey: `${first}-new`,
     },
@@ -92,7 +90,6 @@ test("a new amount is a new Stripe price that takes the lookup key", async () =>
       path: "/v1/prices",
       body: expect.objectContaining({
         unit_amount: "27950",
-        lookup_key: "ariakit-plus-usd",
       }),
       idempotencyKey: `${second}-price_1`,
     }),
@@ -135,7 +132,7 @@ test("a new amount is a new Stripe price that takes the lookup key", async () =>
 
 test("a country has its own price beside the price of its currency", async () => {
   const database = await createTestDatabase();
-  const { stripe, requests } = createStripeAccount();
+  const { stripe } = createStripeAccount();
   for (const [country, amount] of [
     ["", "267"],
     ["us", "297"],
@@ -150,11 +147,6 @@ test("a country has its own price beside the price of its currency", async () =>
       reason,
     });
   }
-  expect(
-    requests
-      .filter((request) => request.path === "/v1/prices")
-      .map((request) => request.body.lookup_key),
-  ).toEqual(["ariakit-plus-team-usd", "ariakit-plus-team-usd-us"]);
   expect(await listPrices(database)).toEqual([
     expect.objectContaining({ country: null, amount: 26700 }),
     expect.objectContaining({ country: "US", amount: 29700 }),

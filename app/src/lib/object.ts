@@ -7,7 +7,9 @@
  *
  * SPDX-License-Identifier: UNLICENSED
  */
-export function objectId(object: string | { id: string }) {
+/** The id of a Stripe field that holds an id, or the object when expanded. */
+export function objectId(object: string | { id: string } | null | undefined) {
+  if (!object) return null;
   return typeof object === "string" ? object : object.id;
 }
 

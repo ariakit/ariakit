@@ -101,3 +101,49 @@ export function getEndPurchaseQueries<TSchema extends Record<string, unknown>>(
       ),
   ] as const;
 }
+
+/**
+ * The statements that make a purchase active again after Stripe marks its full
+ * refund as failed, so that the buyer got no money back. Run them in this order
+ * in one batch. A repeat changes nothing.
+ *
+ * This undoes `getEndPurchaseQueries`. A personal purchase whose amount counts
+ * toward an active team goes back to `upgraded`, and the personal license that
+ * an ended team gave back goes back to `upgraded` when the team is active
+ * again. Seats stay through the refund, so a team gives Plus to its seats
+ * again.
+ */
+export function getRestorePurchaseQueries<
+  TSchema extends Record<string, unknown>,
+>(database: BaseSQLiteDatabase<"async", unknown, TSchema>, purchaseId: string) {
+  // The purchase counts toward an active team.
+  const creditOfActiveTeam = sql`exists (
+    select 1 from "team"
+    join "purchase" as "teamPurchase" on "teamPurchase"."id" = "team"."purchase_id"
+    where "team"."credit_purchase_id" = ${purchase.id}
+    and "teamPurchase"."status" = 'active'
+  )`;
+  return [
+    database
+      .update(purchase)
+      .set({
+        status: sql`case when ${creditOfActiveTeam} then 'upgraded' else 'active' end`,
+      })
+      .where(and(eq(purchase.id, purchaseId), eq(purchase.status, "refunded"))),
+    database
+      .update(purchase)
+      .set({ status: "upgraded" })
+      .where(
+        and(
+          eq(purchase.status, "active"),
+          // The credit of the team of this purchase, once it is active again.
+          sql`${purchase.id} in (
+            select "team"."credit_purchase_id" from "team"
+            join "purchase" as "restored" on "restored"."id" = "team"."purchase_id"
+            where "team"."purchase_id" = ${purchaseId}
+            and "restored"."status" = 'active'
+          )`,
+        ),
+      ),
+  ] as const;
+}

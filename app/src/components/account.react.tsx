@@ -39,6 +39,8 @@ import {
   getAuthErrorText,
   SIGN_IN_PATH,
 } from "#app/lib/auth-client.react.ts";
+import type { PlusAccount } from "#app/lib/checkout.ts";
+import { CHECKOUT_PATH } from "#app/lib/paths.ts";
 
 // Each action ends the session, so a second try can fail.
 const ACTION_ERROR_TEXT =
@@ -135,6 +137,7 @@ function AccountDetails({ email, onDelete }: AccountDetailsProps) {
           </p>
         </AccountSection>
         <AccountSection title="Ariakit Plus">
+          <PlusDetails />
           <p>
             Purchases from ariakit.com do not show here yet. To use them, sign
             in on <Link href="https://ariakit.com/plus">ariakit.com</Link>.
@@ -149,6 +152,120 @@ function AccountDetails({ email, onDelete }: AccountDetailsProps) {
         </AccountSection>
       </div>
     </HeadingLevel>
+  );
+}
+
+// The return page of the checkout sends the buyer here with one of these.
+const checkoutText: Record<string, string> = {
+  complete: "Thank you. Your purchase is complete.",
+  processing:
+    "Your payment is on its way. The license shows here when Stripe confirms it.",
+  pending: "We are confirming your payment. Reload this page in a minute.",
+};
+
+const billingText: Record<string, string> = {
+  unavailable: "We could not open the billing page. Try again later.",
+};
+
+type PlusState =
+  | { type: "loading" }
+  | { type: "error" }
+  | { type: "ready"; account: PlusAccount };
+
+function isPlusAccount(value: unknown): value is PlusAccount {
+  if (!value || typeof value !== "object") return false;
+  return "personal" in value && "teams" in value && "billing" in value;
+}
+
+/** The licenses and teams of the person, read fresh on each visit. */
+function PlusDetails() {
+  const [search] = useState(
+    () => new URLSearchParams(globalThis.location?.search),
+  );
+  // Each try is a new component, which starts in its loading state.
+  const [attempt, setAttempt] = useState(0);
+  const checkout = checkoutText[search.get("checkout") ?? ""];
+  const billing = billingText[search.get("billing") ?? ""];
+  return (
+    <>
+      {checkout && <p role="status">{checkout}</p>}
+      {billing && <p role="alert">{billing}</p>}
+      <PlusAttempt
+        key={attempt}
+        onRetry={() => setAttempt((value) => value + 1)}
+      />
+    </>
+  );
+}
+
+function PlusAttempt({ onRetry }: { onRetry: () => void }) {
+  const [state, setState] = useState<PlusState>({ type: "loading" });
+
+  useEffect(() => {
+    const controller = new AbortController();
+    fetch("/api/plus/account", { signal: controller.signal })
+      .then((response) => (response.ok ? response.json() : null))
+      .then((body: unknown) => {
+        setState(
+          isPlusAccount(body)
+            ? { type: "ready", account: body }
+            : { type: "error" },
+        );
+      })
+      .catch(() => {
+        if (controller.signal.aborted) return;
+        setState({ type: "error" });
+      });
+    return () => controller.abort();
+  }, []);
+
+  if (state.type === "loading") {
+    return <p role="status">Loading your licenses…</p>;
+  }
+  if (state.type === "error") {
+    return (
+      <>
+        <p role="alert">We could not load your licenses.</p>
+        <Button onClick={onRetry}>Try again</Button>
+      </>
+    );
+  }
+  return <PlusLicenses account={state.account} />;
+}
+
+function PlusLicenses({ account }: { account: PlusAccount }) {
+  const { personal, teams, billing } = account;
+  return (
+    <>
+      {personal && <p>You have Ariakit Plus with a personal license.</p>}
+      {teams.map((team) => (
+        <p key={team.id}>
+          {team.seat
+            ? `You have Ariakit Plus through the team “${team.name}”.`
+            : `You manage the team “${team.name}”.`}
+          {team.seat && team.owner && " You manage it."}
+        </p>
+      ))}
+      {!personal && !teams.length && <p>You do not have Ariakit Plus yet.</p>}
+      <div className="flex flex-wrap gap-2">
+        {!personal && (
+          <Button render={<a href={CHECKOUT_PATH} />}>Buy Ariakit Plus</Button>
+        )}
+        <Button
+          $kind={personal ? undefined : "flat"}
+          render={<a href={`${CHECKOUT_PATH}?license=team`} />}
+        >
+          Buy a team license
+        </Button>
+        {billing && (
+          <form method="post" action="/api/plus/billing">
+            <Button type="submit" $kind="flat">
+              Invoices and billing
+            </Button>
+          </form>
+        )}
+      </div>
+    </>
   );
 }
 

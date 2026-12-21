@@ -55,6 +55,7 @@ jobs:
           GOOGLE_CLIENT_SECRET: ${{ secrets.APP_GOOGLE_CLIENT_SECRET }}
           STRIPE_SECRET_KEY: ${{ secrets.APP_STRIPE_SECRET_KEY }}
           STRIPE_WEBHOOK_SECRET: ${{ secrets.APP_STRIPE_WEBHOOK_SECRET }}
+          STRIPE_PUBLISHABLE_KEY: ${{ secrets.APP_STRIPE_PUBLISHABLE_KEY }}
         run: |
           secrets_file="$RUNNER_TEMP/app-secrets.json"
           jq '.env | with_entries(

@@ -14,8 +14,6 @@ import { createLogger } from "./logger.ts";
 
 const logger = createLogger("stripe");
 
-const SALE_PROMO_TYPE = "ariakit-plus-sale";
-
 function createHttpClient(enabled: boolean) {
   if (!enabled) return;
   return Stripe.createFetchHttpClient(
@@ -52,16 +50,4 @@ const stripe = key
 
 export function getStripeClient() {
   return stripe;
-}
-
-export function isSalePromo(coupon: Stripe.Coupon | Stripe.DeletedCoupon) {
-  if (coupon.deleted) return false;
-  return coupon.metadata?.type === SALE_PROMO_TYPE;
-}
-
-export function getPromotionCoupon(promo: Stripe.PromotionCode) {
-  const coupon = promo.promotion.coupon;
-  if (!coupon) return null;
-  if (typeof coupon === "string") return null;
-  return coupon;
 }

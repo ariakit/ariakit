@@ -11,6 +11,7 @@ import { emailOTPClient } from "better-auth/client/plugins";
 import { createAuthClient } from "better-auth/react";
 import { getBotCheckToken } from "#app/components/bot-check.react.tsx";
 import { BOT_CHECK_HEADER, botCheckedPaths } from "#app/lib/bot-check.ts";
+import { ACCOUNT_PATH, getLocalPath, NEXT_PARAM, withNext } from "./paths.ts";
 
 const BOT_CHECK_FAILED = "VERIFICATION_FAILED";
 
@@ -167,13 +168,32 @@ export function savePassword({ email, code, password }: SavePasswordParams) {
   return authClient.emailOtp.resetPassword({ email, otp, password });
 }
 
-export const ACCOUNT_PATH = "/plus/";
-export const SIGN_IN_PATH = "/sign-in/";
+export { ACCOUNT_PATH, SIGN_IN_PATH } from "./paths.ts";
 
 /**
- * Opens the account after a sign-in. A new document makes the browser offer to
- * save the password, and Back does not return to the form.
+ * The page that asked for the sign-in, such as the checkout, from the `next`
+ * parameter of this page. Only a page of this site counts.
+ */
+export function getNextPath() {
+  const { location } = globalThis;
+  if (!location) return null;
+  const next = new URLSearchParams(location.search).get(NEXT_PARAM);
+  return getLocalPath(next, location.origin);
+}
+
+/**
+ * Returns the address of another page of the sign-in, which keeps the page that
+ * a sign-in returns to.
+ */
+export function getAuthPath(path: string) {
+  return withNext(path, getNextPath());
+}
+
+/**
+ * Opens the page that asked for the sign-in, or else the account. A new
+ * document makes the browser offer to save the password, and Back does not
+ * return to the form.
  */
 export function openAccount() {
-  window.location.replace(ACCOUNT_PATH);
+  window.location.replace(getNextPath() ?? ACCOUNT_PATH);
 }

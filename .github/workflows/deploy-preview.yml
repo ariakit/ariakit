@@ -154,6 +154,10 @@ jobs:
           TURNSTILE_SECRET_KEY: ${{ secrets.APP_TURNSTILE_SECRET_KEY }}
           GITHUB_CLIENT_SECRET: ${{ secrets.APP_GITHUB_CLIENT_SECRET }}
           GOOGLE_CLIENT_SECRET: ${{ secrets.APP_GOOGLE_CLIENT_SECRET }}
+          # The test keys of the Stripe account of Ariakit FZ-LLC.
+          STRIPE_SECRET_KEY: ${{ secrets.APP_STRIPE_SECRET_KEY }}
+          STRIPE_WEBHOOK_SECRET: ${{ secrets.APP_STRIPE_WEBHOOK_SECRET }}
+          STRIPE_PUBLISHABLE_KEY: ${{ secrets.APP_STRIPE_PUBLISHABLE_KEY }}
           NEXTJS_URL: ${{ steps.nextjs-preview.outputs.deployment-url }}
         run: |
           jq '[(.env | to_entries[] | select(.value.type == "secret") | .key), "NEXTJS_URL"]

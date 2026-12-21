@@ -10,7 +10,6 @@
 import { z } from "zod";
 import { frameworks } from "./framework.ts";
 import { keys } from "./object.ts";
-import { parsePlusPriceKey } from "./price-key.ts";
 import { recipeCategories } from "./recipe-categories.ts";
 
 export const FRAMEWORKS = keys(frameworks);
@@ -18,42 +17,6 @@ export const FrameworkSchema = z.enum(FRAMEWORKS);
 export type Framework = z.infer<typeof FrameworkSchema>;
 
 export const RECIPE_CATEGORIES = keys(recipeCategories);
-
-export const PLUS_TYPES = ["personal", "team"] as const;
-export const PlusTypeSchema = z.enum(PLUS_TYPES);
-export type PlusType = z.infer<typeof PlusTypeSchema>;
-
-export const PriceKeySchema = z.string().refine((key) => {
-  const { type, currency } = parsePlusPriceKey(key);
-  return !!type || !!currency;
-});
-
-export const PriceDataSchema = z.object({
-  id: z.string(),
-  type: PlusTypeSchema,
-  key: PriceKeySchema,
-  product: z.string(),
-  amount: z.number(),
-  currency: z.string(),
-  // Stripe types `tax_behavior` as an open union so new API values don't break
-  // the build. Nothing matches it against literals: it's only compared with the
-  // live Stripe value in stripe.ts and passed back, so it's carried as-is.
-  // https://github.com/stripe/stripe-node/blob/v22.6.0/src/resources/Prices.ts#L611-L615
-  taxBehavior: z.string(),
-});
-export type PriceData = z.infer<typeof PriceDataSchema>;
-
-export const PromoDataSchema = z.object({
-  id: z.string(),
-  type: z.enum(["sale", "customer"]),
-  user: z.string().nullable(),
-  products: z.array(z.string()),
-  expiresAt: z.number().nullable(),
-  percentOff: z.number(),
-  timesRedeemed: z.number(),
-  maxRedemptions: z.number().nullable(),
-});
-export type PromoData = z.infer<typeof PromoDataSchema>;
 
 const ReferenceExampleSchema = z.object({
   description: z.string(),

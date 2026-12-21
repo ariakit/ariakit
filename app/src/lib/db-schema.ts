@@ -19,6 +19,7 @@ import {
   uniqueIndex,
 } from "drizzle-orm/sqlite-core";
 import { user } from "./auth-schema.ts";
+import { licenses } from "./license.ts";
 
 function id() {
   return text("id")
@@ -34,8 +35,7 @@ function timestamp(name: string) {
     .notNull();
 }
 
-/** The two licenses of Ariakit Plus. A team license is for up to 10 people. */
-export const licenses = ["personal", "team"] as const;
+export { licenses } from "./license.ts";
 
 /**
  * A purchase of Ariakit Plus, or a license that a person got by hand. An active

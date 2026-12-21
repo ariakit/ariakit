@@ -13,6 +13,8 @@ import { Icon } from "#app/icons/icon.react.tsx";
 import {
   ACCOUNT_PATH,
   authClient,
+  getAuthPath,
+  getNextPath,
   SIGN_IN_PATH,
 } from "#app/lib/auth-client.react.ts";
 
@@ -37,8 +39,8 @@ export function ProviderSignIn() {
               // This opens the page of the provider.
               authClient.signIn.social({
                 provider: id,
-                callbackURL: ACCOUNT_PATH,
-                errorCallbackURL: SIGN_IN_PATH,
+                callbackURL: getNextPath() ?? ACCOUNT_PATH,
+                errorCallbackURL: getAuthPath(SIGN_IN_PATH),
               })
             }
           >

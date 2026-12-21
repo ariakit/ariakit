@@ -1,0 +1,469 @@
+/**
+ * @license
+ * Copyright 2025-present Ariakit FZ-LLC. All Rights Reserved.
+ *
+ * This software is proprietary. See the license.md file in the root of this
+ * package for licensing terms.
+ *
+ * SPDX-License-Identifier: UNLICENSED
+ */
+import { DatabaseSync } from "node:sqlite";
+import { eq } from "drizzle-orm";
+import { expect, test } from "vitest";
+import { user } from "./auth-schema.ts";
+import { createDatabase } from "./database.test-helper.ts";
+import { promotion, purchase, seat, team } from "./db-schema.ts";
+import {
+  endDisputedPurchase,
+  fulfillCheckout,
+  getPaidAmount,
+  settleRefunds,
+} from "./fulfillment.ts";
+import { hasPlus } from "./plus.ts";
+import { createFakeStripe } from "./stripe.test-helper.ts";
+
+type Database = ReturnType<typeof createDatabase>;
+
+async function addPeople(database: Database) {
+  await database.insert(user).values([
+    { id: "ada", name: "", email: "ada@example.com" },
+    { id: "bob", name: "", email: "bob@example.com" },
+  ]);
+}
+
+/**
+ * A Checkout Session as Stripe sends it, read through the real SDK, so its
+ * fields have the types of the SDK.
+ */
+async function getSession(fields: Record<string, unknown> = {}) {
+  const { stripe } = createFakeStripe(() => ({
+    id: "cs_1",
+    object: "checkout.session",
+    status: "complete",
+    payment_status: "paid",
+    payment_intent: "pi_1",
+    customer: "cus_1",
+    customer_details: { email: "ada@example.com" },
+    currency: "usd",
+    amount_subtotal: 26700,
+    amount_total: 26700,
+    total_details: { amount_discount: 0, amount_shipping: 0, amount_tax: 0 },
+    currency_conversion: null,
+    metadata: { user_id: "ada", license: "personal" },
+    ...fields,
+  }));
+  return stripe.checkout.sessions.retrieve("cs_1");
+}
+
+test("a paid session gives a personal license once", async () => {
+  using client = new DatabaseSync(":memory:");
+  const database = createDatabase(client);
+  await addPeople(database);
+  const session = await getSession();
+
+  const first = await fulfillCheckout(database, session);
+  const second = await fulfillCheckout(database, session);
+
+  expect(first).toEqual({
+    status: "fulfilled",
+    purchaseId: expect.any(String),
+    license: "personal",
+  });
+  expect(second).toEqual(first);
+  expect(await database.select().from(purchase)).toEqual([
+    expect.objectContaining({
+      userId: "ada",
+      stripeAccount: "fz-llc",
+      stripePaymentId: "pi_1",
+      stripeCustomerId: "cus_1",
+      license: "personal",
+      amount: 26700,
+      currency: "usd",
+      status: "active",
+    }),
+  ]);
+  expect(await hasPlus(database, "ada")).toBe(true);
+});
+
+test("a session that is not paid or not ours gives nothing", async () => {
+  using client = new DatabaseSync(":memory:");
+  const database = createDatabase(client);
+  await addPeople(database);
+  const cases = [
+    [{ payment_status: "unpaid" }, "processing"],
+    [{ status: "open", payment_status: "unpaid" }, "open"],
+    [{ status: "expired", payment_status: "unpaid" }, "open"],
+    // A payment link has no metadata.
+    [{ metadata: {} }, "ignored"],
+    [{ metadata: { user_id: "ada", license: "company" } }, "ignored"],
+  ] as const;
+  for (const [fields, status] of cases) {
+    const session = await getSession(fields);
+    expect(await fulfillCheckout(database, session)).toEqual({ status });
+  }
+  expect(await database.select().from(purchase)).toEqual([]);
+});
+
+test("a free session uses its own id as the payment", async () => {
+  using client = new DatabaseSync(":memory:");
+  const database = createDatabase(client);
+  await addPeople(database);
+  const session = await getSession({
+    payment_intent: null,
+    amount_total: 0,
+    total_details: {
+      amount_discount: 26700,
+      amount_shipping: 0,
+      amount_tax: 0,
+    },
+  });
+  await fulfillCheckout(database, session);
+  expect(await database.select().from(purchase)).toEqual([
+    expect.objectContaining({ stripePaymentId: "cs_1", amount: 0 }),
+  ]);
+});
+
+test("the paid amount is without tax and in the currency of the price", async () => {
+  const plain = await getSession({
+    amount_subtotal: 26700,
+    amount_total: 26700,
+    total_details: {
+      amount_discount: 5340,
+      amount_shipping: 0,
+      amount_tax: 4485,
+    },
+  });
+  expect(getPaidAmount(plain)).toEqual({ amount: 21360, currency: "usd" });
+
+  // Stripe showed the dollar price in reais, with 20% off.
+  const converted = await getSession({
+    currency: "brl",
+    amount_subtotal: 157736,
+    amount_total: 126189,
+    total_details: {
+      amount_discount: 31547,
+      amount_shipping: 0,
+      amount_tax: 0,
+    },
+    currency_conversion: {
+      amount_subtotal: 26700,
+      amount_total: 21360,
+      fx_rate: "5.9077",
+      source_currency: "usd",
+    },
+  });
+  expect(getPaidAmount(converted)).toEqual({ amount: 21360, currency: "usd" });
+});
+
+test("a promotion counts the purchase once", async () => {
+  using client = new DatabaseSync(":memory:");
+  const database = createDatabase(client);
+  await addPeople(database);
+  await database
+    .insert(promotion)
+    .values({ id: "sale", percentOff: 20, stripePromotionCodeId: "promo_1" });
+  const session = await getSession({
+    metadata: { user_id: "ada", license: "personal", promotion_id: "sale" },
+  });
+  // At the same time, so that both calls reach their batch.
+  await Promise.all([
+    fulfillCheckout(database, session),
+    fulfillCheckout(database, session),
+  ]);
+  await fulfillCheckout(database, session);
+  expect(await database.select().from(promotion)).toEqual([
+    expect.objectContaining({ id: "sale", redemptions: 1 }),
+  ]);
+});
+
+test("the return page and the webhook make one team at the same time", async () => {
+  using client = new DatabaseSync(":memory:");
+  const database = createDatabase(client);
+  await addPeople(database);
+  const session = await getSession({
+    metadata: { user_id: "ada", license: "team" },
+  });
+
+  const results = await Promise.all([
+    fulfillCheckout(database, session),
+    fulfillCheckout(database, session),
+  ]);
+
+  const [teamPurchase] = await database.select().from(purchase);
+  expect(results).toEqual([
+    { status: "fulfilled", purchaseId: teamPurchase?.id, license: "team" },
+    { status: "fulfilled", purchaseId: teamPurchase?.id, license: "team" },
+  ]);
+  expect(await database.select().from(team)).toEqual([
+    expect.objectContaining({
+      name: "ada's team",
+      ownerId: "ada",
+      purchaseId: teamPurchase?.id,
+      creditPurchaseId: null,
+    }),
+  ]);
+  expect(await database.select().from(seat)).toEqual([
+    expect.objectContaining({ userId: "ada" }),
+  ]);
+  expect(await hasPlus(database, "ada")).toBe(true);
+  expect(await hasPlus(database, "bob")).toBe(false);
+});
+
+test("a purchase of a deleted account waits for staff", async () => {
+  using client = new DatabaseSync(":memory:");
+  const database = createDatabase(client);
+  const session = await getSession({
+    metadata: { user_id: "gone", license: "team" },
+  });
+  await fulfillCheckout(database, session);
+  expect(await database.select().from(purchase)).toEqual([
+    expect.objectContaining({ userId: null, license: "team" }),
+  ]);
+  expect(await database.select().from(team)).toEqual([
+    expect.objectContaining({ ownerId: null }),
+  ]);
+  expect(await database.select().from(seat)).toEqual([]);
+});
+
+interface RefundState {
+  /** Whether Stripe marks the charge as all refunded. */
+  refunded: boolean;
+  /** The status of each refund of the charge. */
+  refunds: string[];
+}
+
+function createRefundAccount(state: RefundState) {
+  return createFakeStripe((request) => {
+    if (request.path === "/v1/charges/ch_1") {
+      return { id: "ch_1", object: "charge", refunded: state.refunded };
+    }
+    if (request.path === "/v1/refunds") {
+      return {
+        object: "list",
+        has_more: false,
+        data: state.refunds.map((status, index) => ({
+          id: `re_${index}`,
+          object: "refund",
+          status,
+        })),
+      };
+    }
+    return new Response("Not found", { status: 404 });
+  });
+}
+
+async function getStatus(database: Database, id: string) {
+  const row = await database
+    .select({ status: purchase.status })
+    .from(purchase)
+    .where(eq(purchase.id, id))
+    .get();
+  return row?.status;
+}
+
+test("a full refund ends a purchase only when no refund waits", async () => {
+  using client = new DatabaseSync(":memory:");
+  const database = createDatabase(client);
+  await addPeople(database);
+  await database.insert(purchase).values({
+    id: "order",
+    userId: "ada",
+    stripeAccount: "fz-llc",
+    stripePaymentId: "pi_1",
+  });
+  const state: RefundState = { refunded: true, refunds: ["succeeded"] };
+  const { stripe, requests } = createRefundAccount(state);
+  const settle = (paymentIntentId = "pi_1") =>
+    settleRefunds({ database, stripe, paymentIntentId, chargeId: "ch_1" });
+
+  // A payment of another account, or of the live site, has no purchase here,
+  // and Stripe is not asked.
+  expect(await settle("pi_other")).toBe(null);
+  expect(requests).toEqual([]);
+  expect(await getStatus(database, "order")).toBe("active");
+
+  // A partial refund keeps the access.
+  state.refunded = false;
+  expect(await settle()).toBe(null);
+  expect(await getStatus(database, "order")).toBe("active");
+
+  // Stripe marks the charge as refunded while the second refund waits.
+  state.refunded = true;
+  state.refunds.push("pending");
+  expect(await settle()).toBe(null);
+  expect(await getStatus(database, "order")).toBe("active");
+
+  state.refunds[1] = "succeeded";
+  expect(await settle()).toEqual({ change: "ended", purchaseId: "order" });
+  expect(await getStatus(database, "order")).toBe("refunded");
+  expect(await hasPlus(database, "ada")).toBe(false);
+  // A second event changes nothing more.
+  expect(await settle()).toBe(null);
+});
+
+test("a full refund that fails later makes the purchase active again", async () => {
+  using client = new DatabaseSync(":memory:");
+  const database = createDatabase(client);
+  await addPeople(database);
+  // Ada had a personal license, and its amount counted toward a team.
+  await database.insert(purchase).values([
+    {
+      id: "personal",
+      userId: "ada",
+      stripeAccount: "fz-llc",
+      stripePaymentId: "pi_0",
+      status: "upgraded",
+    },
+    {
+      id: "order",
+      userId: "ada",
+      stripeAccount: "fz-llc",
+      stripePaymentId: "pi_1",
+      license: "team",
+    },
+  ]);
+  await database.insert(team).values({
+    id: "team",
+    name: "Ada's team",
+    ownerId: "ada",
+    purchaseId: "order",
+    creditPurchaseId: "personal",
+  });
+  await database.insert(seat).values({ teamId: "team", userId: "bob" });
+  const state: RefundState = { refunded: true, refunds: ["succeeded"] };
+  const { stripe } = createRefundAccount(state);
+  const settle = () =>
+    settleRefunds({
+      database,
+      stripe,
+      paymentIntentId: "pi_1",
+      chargeId: "ch_1",
+    });
+
+  // The full refund ends the team and gives back the personal license.
+  await settle();
+  expect(await getStatus(database, "order")).toBe("refunded");
+  expect(await getStatus(database, "personal")).toBe("active");
+  expect(await hasPlus(database, "bob")).toBe(false);
+
+  // The bank returns the refund, so the payment is not refunded anymore.
+  state.refunded = false;
+  state.refunds = ["failed"];
+  expect(await settle()).toEqual({
+    change: "restored",
+    purchaseId: "order",
+    ownerless: false,
+  });
+  expect(await settle()).toBe(null);
+  expect(await getStatus(database, "order")).toBe("active");
+  expect(await getStatus(database, "personal")).toBe("upgraded");
+  expect(await hasPlus(database, "bob")).toBe(true);
+});
+
+test("a team that is active again after its owner left has no owner", async () => {
+  using client = new DatabaseSync(":memory:");
+  const database = createDatabase(client);
+  await addPeople(database);
+  await database.insert(purchase).values({
+    id: "order",
+    userId: "ada",
+    stripeAccount: "fz-llc",
+    stripePaymentId: "pi_1",
+    license: "team",
+  });
+  await database.insert(team).values({
+    id: "team",
+    name: "Ada's team",
+    ownerId: "ada",
+    purchaseId: "order",
+  });
+  await database.insert(seat).values([
+    { teamId: "team", userId: "ada" },
+    { teamId: "team", userId: "bob" },
+  ]);
+  const state: RefundState = { refunded: true, refunds: ["succeeded"] };
+  const { stripe } = createRefundAccount(state);
+  const settle = () =>
+    settleRefunds({
+      database,
+      stripe,
+      paymentIntentId: "pi_1",
+      chargeId: "ch_1",
+    });
+
+  await settle();
+  // The team ended, so Ada can delete the account.
+  await database.delete(user).where(eq(user.id, "ada"));
+  state.refunded = false;
+  state.refunds = ["failed"];
+
+  expect(await settle()).toEqual({
+    change: "restored",
+    purchaseId: "order",
+    ownerless: true,
+  });
+  expect(await hasPlus(database, "bob")).toBe(true);
+});
+
+test("a full refund of an upgraded personal license that fails stays upgraded", async () => {
+  using client = new DatabaseSync(":memory:");
+  const database = createDatabase(client);
+  await addPeople(database);
+  await database.insert(purchase).values([
+    {
+      id: "personal",
+      userId: "ada",
+      stripeAccount: "fz-llc",
+      stripePaymentId: "pi_0",
+      status: "upgraded",
+    },
+    {
+      id: "order",
+      userId: "ada",
+      stripeAccount: "fz-llc",
+      stripePaymentId: "pi_1",
+      license: "team",
+    },
+  ]);
+  await database.insert(team).values({
+    id: "team",
+    name: "Ada's team",
+    ownerId: "ada",
+    purchaseId: "order",
+    creditPurchaseId: "personal",
+  });
+  const state: RefundState = { refunded: true, refunds: ["succeeded"] };
+  const { stripe } = createRefundAccount(state);
+  const settle = () =>
+    settleRefunds({
+      database,
+      stripe,
+      paymentIntentId: "pi_0",
+      chargeId: "ch_1",
+    });
+
+  await settle();
+  expect(await getStatus(database, "personal")).toBe("refunded");
+  state.refunded = false;
+  state.refunds = ["failed"];
+  await settle();
+  // Its amount still counts toward the active team.
+  expect(await getStatus(database, "personal")).toBe("upgraded");
+  expect(await getStatus(database, "order")).toBe("active");
+});
+
+test("a lost dispute ends the purchase", async () => {
+  using client = new DatabaseSync(":memory:");
+  const database = createDatabase(client);
+  await addPeople(database);
+  await database.insert(purchase).values({
+    id: "order",
+    userId: "ada",
+    stripeAccount: "fz-llc",
+    stripePaymentId: "pi_1",
+  });
+  await endDisputedPurchase(database, "pi_2");
+  expect(await getStatus(database, "order")).toBe("active");
+  await endDisputedPurchase(database, "pi_1");
+  expect(await getStatus(database, "order")).toBe("dispute_lost");
+});
