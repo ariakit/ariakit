@@ -47,10 +47,11 @@ async function readCode(email: string) {
 }
 
 /**
- * Gives a team license to an account, as a payment does. Stripe takes the
- * payment on its own page, so this writes to the database of the local server.
+ * Gives a team license to an account, as a payment does, and seats to it and
+ * the other accounts. Stripe takes the payment on its own page, so this writes
+ * to the database of the local server.
  */
-function addTeam(email: string, name: string) {
+function addTeam(name: string, [email, ...members]: [string, ...string[]]) {
   for (const path of globSync(join(databases, "*/*.sqlite"))) {
     // This file has no tables of the site.
     if (path.endsWith("metadata.sqlite")) continue;
@@ -71,9 +72,13 @@ function addTeam(email: string, name: string) {
         "insert into team (id, name, owner_id, purchase_id) values (?, ?, ?, ?)",
       )
       .run(id, name, userId, id);
-    client
-      .prepare("insert into seat (id, team_id, user_id) values (?, ?, ?)")
-      .run(id, id, userId);
+    for (const address of [email, ...members]) {
+      client
+        .prepare(
+          "insert into seat (id, team_id, user_id) select ?, ?, id from user where email = ?",
+        )
+        .run(crypto.randomUUID(), id, address);
+    }
     return;
   }
   throw new Error("The account is in no local database");
@@ -290,13 +295,26 @@ test("a payment stays on the page when the session cannot be read again", async 
   await expect.poll(() => licenses).toEqual(["team", "personal"]);
 });
 
-test("the owner of a team invites a person and passes the team to them", async ({
+/** Creates two accounts at the same time, because each one takes seconds. */
+async function signUpTwo(page: Page, otherPage: Page) {
+  const signUpNew = async (page: Page) => {
+    const email = await createVisitor(page);
+    await signUp(page, email);
+    return email;
+  };
+  return Promise.all([signUpNew(page), signUpNew(otherPage)]);
+}
+
+test("a person joins a team with the invitation of its owner", async ({
   page,
   browser,
 }) => {
-  const ownerEmail = await createVisitor(page);
-  await signUp(page, ownerEmail);
-  addTeam(ownerEmail, "The first team");
+  // Two accounts and many pages take long on CI.
+  test.slow();
+  await using context = await browser.newContext();
+  const memberPage = await context.newPage();
+  const [ownerEmail, memberEmail] = await signUpTwo(page, memberPage);
+  addTeam("The first team", [ownerEmail]);
   await page.reload();
   await page
     .getByRole("link", { name: "Manage the team “The first team”" })
@@ -308,10 +326,6 @@ test("the owner of a team invites a person and passes the team to them", async (
   await emailField.fill(ownerEmail);
   await send.click();
   await expect(page.getByText("This person already has a seat.")).toBeVisible();
-
-  await using context = await browser.newContext();
-  const memberPage = await context.newPage();
-  const memberEmail = await createVisitor(memberPage);
   await emailField.fill(memberEmail);
   await send.click();
   await expect(
@@ -323,7 +337,10 @@ test("the owner of a team invites a person and passes the team to them", async (
   expect(invitation).toContain(memberEmail);
   expect(invitation).toContain(new URL("/plus/", page.url()).href);
 
-  await signUp(memberPage, memberEmail);
+  const oldPage = await page.context().newPage();
+  await oldPage.goto(page.url());
+  await expect(oldPage.getByText("2 of 10 places are taken.")).toBeVisible();
+  await memberPage.reload();
   await memberPage
     .getByRole("button", { name: "Accept (“The first team”)" })
     .click();
@@ -340,26 +357,58 @@ test("the owner of a team invites a person and passes the team to them", async (
     memberPage.getByText(/^You do not manage this team/),
   ).toBeVisible();
 
+  // The pages of the owner still show the invitation.
+  await oldPage
+    .getByRole("button", { name: `Send again (${memberEmail})` })
+    .click();
+  await expect(
+    oldPage.getByText("This person already has a seat."),
+  ).toBeFocused();
+  await expect(
+    oldPage.getByRole("button", { name: `Remove… (${memberEmail})` }),
+  ).toBeVisible();
+  await page
+    .getByRole("button", { name: `Cancel invitation (${memberEmail})` })
+    .click();
+  await expect(
+    page.getByText("This invitation is not open anymore."),
+  ).toBeFocused();
+  await expect(
+    page.getByRole("button", { name: `Remove… (${memberEmail})` }),
+  ).toBeVisible();
+});
+
+test("the owner of a team passes it to a member and leaves", async ({
+  page,
+  browser,
+}) => {
+  // Two accounts and many pages take long on CI.
+  test.slow();
+  await using context = await browser.newContext();
+  const memberPage = await context.newPage();
+  const [ownerEmail, memberEmail] = await signUpTwo(page, memberPage);
+  addTeam("The first team", [ownerEmail, memberEmail]);
   await page.reload();
+  await page.getByRole("link", { name: /^Manage the team/ }).click();
+  const makeOwner = `Make owner… (${memberEmail})`;
+  await expect(page.getByRole("button", { name: makeOwner })).toBeVisible();
   const oldPage = await page.context().newPage();
   await oldPage.goto(page.url());
+  await expect(oldPage.getByRole("button", { name: makeOwner })).toBeVisible();
   const passTeam = async (page: Page) => {
-    const name = `Make owner… (${memberEmail})`;
-    await page.getByRole("button", { name }).click();
+    await page.getByRole("button", { name: makeOwner }).click();
     const dialog = page.getByRole("dialog");
     await dialog.getByRole("button", { name: "Make owner" }).click();
   };
-  await expect(
-    oldPage.getByRole("button", { name: /^Make owner/ }),
-  ).toBeVisible();
   await passTeam(page);
   await expect(page.getByText("The team has a new owner.")).toBeVisible();
   await passTeam(oldPage);
   await expect(oldPage.getByText(/^You do not manage this team/)).toBeVisible();
   await expect(oldPage.getByText(memberEmail)).toBeHidden();
+
   await memberPage.reload();
   await expect(
-    memberPage.getByText("You manage the team The first team."),
+    memberPage.getByRole("link", { name: /^Manage the team/ }),
   ).toBeVisible();
   await page.getByRole("button", { name: /^Leave the team/ }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Leave" }).click();
