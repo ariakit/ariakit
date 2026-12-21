@@ -11,11 +11,13 @@ withCaptures(import.meta.dirname, async ({ id, test }) => {
   // panel. The focused panel goes up to it, so the ring crosses the title.
   test("paints the focus ring of the code across the title @visual", async ({
     page,
-    q,
     visual,
   }) => {
     await forEachColorScheme(page, async (colorScheme) => {
-      const code = q.region("format-price.ts");
+      const code = page.getByRole("region", {
+        name: "format-price.ts",
+        exact: true,
+      });
       await tabTo(page, code);
       await expectFocusVisible(code);
       await captureInView({

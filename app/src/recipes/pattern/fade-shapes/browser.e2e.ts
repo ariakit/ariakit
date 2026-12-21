@@ -9,14 +9,15 @@ withCaptures(import.meta.dirname, async ({ id, test }) => {
   // fade clears the left edge, and the corner fades mirror the same way.
   test("mirrors the start and end fades on a right-to-left page @visual", async ({
     page,
-    q,
     visual,
   }) => {
     await forEachColorScheme(page, async (colorScheme) => {
       await page.evaluate(() => {
         document.documentElement.dir = "rtl";
       });
-      await visual(getCapture(q.list(), colorScheme, { item: `${id}/rtl` }));
+      await visual(
+        getCapture(page.getByRole("list"), colorScheme, { item: `${id}/rtl` }),
+      );
     });
   });
 });

@@ -8,35 +8,55 @@ withFramework(import.meta.dirname, async ({ test }) => {
   // focus items, whose composite element is not published yet either.
   // https://github.com/ariakit/ariakit/pull/2601
   // https://github.com/ariakit/ariakit/pull/6832
-  test("keeps items tabbable before hydration", async ({ page, q }) => {
+  test("keeps items tabbable before hydration", async ({ page }) => {
     await page.keyboard.press("Tab");
-    await test.expect(q.option("Starred")).toBeFocused();
+    await test
+      .expect(page.getByRole("option", { name: "Starred", exact: true }))
+      .toBeFocused();
 
     await page.keyboard.press("Tab");
-    await test.expect(q.option("Snoozed")).toBeFocused();
+    await test
+      .expect(page.getByRole("option", { name: "Snoozed", exact: true }))
+      .toBeFocused();
 
     await page.keyboard.press("Tab");
-    await test.expect(q.option("Inbox")).toBeFocused();
+    await test
+      .expect(page.getByRole("option", { name: "Inbox", exact: true }))
+      .toBeFocused();
 
     await page.keyboard.press("Tab");
-    await test.expect(q.option("Archive")).toBeFocused();
+    await test
+      .expect(page.getByRole("option", { name: "Archive", exact: true }))
+      .toBeFocused();
 
     await page.keyboard.press("Tab");
-    await test.expect(q.option("Primary")).toBeFocused();
+    await test
+      .expect(page.getByRole("option", { name: "Primary", exact: true }))
+      .toBeFocused();
 
     await page.keyboard.press("Tab");
-    await test.expect(q.option("Social")).toBeFocused();
+    await test
+      .expect(page.getByRole("option", { name: "Social", exact: true }))
+      .toBeFocused();
 
     await page.keyboard.press("Tab");
-    await test.expect(q.option("Updates")).toBeFocused();
+    await test
+      .expect(page.getByRole("option", { name: "Updates", exact: true }))
+      .toBeFocused();
 
     await page.keyboard.press("Tab");
-    await test.expect(q.option("Drafts")).toBeFocused();
+    await test
+      .expect(page.getByRole("option", { name: "Drafts", exact: true }))
+      .toBeFocused();
 
     await page.keyboard.press("Tab");
-    await test.expect(q.option("Sent")).toBeFocused();
+    await test
+      .expect(page.getByRole("option", { name: "Sent", exact: true }))
+      .toBeFocused();
 
     await page.keyboard.press("Tab");
-    await test.expect(q.option("Spam")).toBeFocused();
+    await test
+      .expect(page.getByRole("option", { name: "Spam", exact: true }))
+      .toBeFocused();
   });
 });

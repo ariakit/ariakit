@@ -1,17 +1,23 @@
 import { expect } from "@playwright/test";
-import type { PerfHelpers } from "#app/test-utils/fixtures.ts";
+import type { Page } from "@playwright/test";
 import { flushFrames, withFramework } from "#app/test-utils/preview.ts";
 
 const itemCount = 10000;
 
-async function configure({ q }: PerfHelpers, mode: string) {
-  await q.combobox("Item count").selectOption(String(itemCount));
-  await q.combobox("Layout").selectOption(mode);
-  await expect(q.combobox("Choice")).toHaveText("Item 1");
+async function configure(page: Page, mode: string) {
+  await page
+    .getByRole("combobox", { name: "Item count", exact: true })
+    .selectOption(String(itemCount));
+  await page
+    .getByRole("combobox", { name: "Layout", exact: true })
+    .selectOption(mode);
+  await expect(
+    page.getByRole("combobox", { name: "Choice", exact: true }),
+  ).toHaveText("Item 1");
 }
 
-async function expectActiveInView({ page, q }: PerfHelpers, value: string) {
-  const option = q.option(value, { exact: true });
+async function expectActiveInView(page: Page, value: string) {
+  const option = page.getByRole("option", { name: value, exact: true });
   await expect(option).toHaveAttribute("data-active-item");
   // An estimated offset can show the active item before measurements move it
   // again. Cross the scroll-task frame and the following measurement frame.
@@ -19,40 +25,46 @@ async function expectActiveInView({ page, q }: PerfHelpers, value: string) {
   await expect(option).toBeInViewport({ ratio: 0.99 });
 }
 
-async function open(helpers: PerfHelpers, value = "Item 1") {
-  await helpers.q.combobox("Choice").click();
-  await expect(helpers.q.listbox("Choices")).toBeVisible();
-  await expectActiveInView(helpers, value);
+async function open(page: Page, value = "Item 1") {
+  await page.getByRole("combobox", { name: "Choice", exact: true }).click();
+  await expect(
+    page.getByRole("listbox", { name: "Choices", exact: true }),
+  ).toBeVisible();
+  await expectActiveInView(page, value);
 }
 
 withFramework(import.meta.dirname, async ({ test }) => {
   for (const mode of ["fixed", "measured", "grouped"]) {
     test.describe(`${itemCount} items, ${mode}`, () => {
-      const setup = async (helpers: PerfHelpers) => {
-        await configure(helpers, mode);
-        await open(helpers);
+      const setup = async (page: Page) => {
+        await configure(page, mode);
+        await open(page);
       };
 
       test("open at a far selected item", async ({ perf }) => {
         const target = `Target ${itemCount * 0.8}`;
-        await perf.measure((helpers) => open(helpers, target), {
-          setup: async (helpers) => {
-            await configure(helpers, mode);
-            await helpers.q.combobox("Choice").focus();
-            await helpers.page.keyboard.press("t");
-            await expect(helpers.q.combobox("Choice")).toHaveText(target);
+        await perf.measure((page) => open(page, target), {
+          setup: async (page) => {
+            await configure(page, mode);
+            await page
+              .getByRole("combobox", { name: "Choice", exact: true })
+              .focus();
+            await page.keyboard.press("t");
+            await expect(
+              page.getByRole("combobox", { name: "Choice", exact: true }),
+            ).toHaveText(target);
           },
         });
       });
 
       test("move to far items", async ({ perf }) => {
         await perf.measure(
-          async (helpers) => {
+          async (page) => {
             for (let index = 0; index < 6; index += 1) {
               const far = index % 2 === 0;
-              await helpers.page.keyboard.press(far ? "t" : "Home");
+              await page.keyboard.press(far ? "t" : "Home");
               await expectActiveInView(
-                helpers,
+                page,
                 far ? `Target ${itemCount * 0.8}` : "Item 1",
               );
             }
@@ -63,22 +75,34 @@ withFramework(import.meta.dirname, async ({ test }) => {
 
       test("filter and restore items", async ({ perf }) => {
         await perf.measure(
-          async (helpers) => {
-            const input = helpers.q.combobox("Search items");
+          async (page) => {
+            const input = page.getByRole("combobox", {
+              name: "Search items",
+              exact: true,
+            });
             await input.fill(`Item ${itemCount}`);
-            await expect(helpers.q.status("Matching items")).toHaveText("1");
-            await expectActiveInView(helpers, `Item ${itemCount}`);
+            await expect(
+              page.getByRole("status", { name: "Matching items", exact: true }),
+            ).toHaveText("1");
+            await expectActiveInView(page, `Item ${itemCount}`);
             await input.fill("");
-            await expect(helpers.q.status("Matching items")).toHaveText(
-              String(itemCount),
-            );
-            await expectActiveInView(helpers, "Item 1");
+            await expect(
+              page.getByRole("status", { name: "Matching items", exact: true }),
+            ).toHaveText(String(itemCount));
+            await expectActiveInView(page, "Item 1");
           },
           {
-            setup: async (helpers) => {
-              await helpers.q.checkbox("Searchable").check();
-              await setup(helpers);
-              await expect(helpers.q.combobox("Search items")).toBeFocused();
+            setup: async (page) => {
+              await page
+                .getByRole("checkbox", { name: "Searchable", exact: true })
+                .check();
+              await setup(page);
+              await expect(
+                page.getByRole("combobox", {
+                  name: "Search items",
+                  exact: true,
+                }),
+              ).toBeFocused();
             },
           },
         );

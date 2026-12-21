@@ -35,22 +35,25 @@ async function scrollToHeading(page: Page, id: string) {
   }, id);
 }
 
-withCaptures(import.meta.dirname, async ({ id, test, query }) => {
+withCaptures(import.meta.dirname, async ({ id, test }) => {
   // A change to the look of the tables of contents also misses the previous
   // captures. Safari then takes up to about 16 seconds for each capture, and a
   // test in this file takes up to 12 captures.
   test.describe.configure({ timeout: 240_000 });
 
   for (const [title, tocs] of Object.entries(restingTocs)) {
-    test(`${title} @visual`, async ({ page, q, visual }) => {
+    test(`${title} @visual`, async ({ page, visual }) => {
       await forEachColorScheme(page, async (colorScheme) => {
         // A row deeper than the third level is current, so its parents are
         // marked, chapter rows have no visible section, and the right to left
         // rows end the article.
         await scrollToHeading(page, "deep-pnpm");
-        const nav = query(q.navigation("Five levels"));
+        const nav = page.getByRole("navigation", {
+          name: "Five levels",
+          exact: true,
+        });
         await test
-          .expect(nav.link("With pnpm"))
+          .expect(nav.getByRole("link", { name: "With pnpm", exact: true }))
           .toHaveAttribute("aria-current", "location");
         // The tables of contents wrap below the viewport. The headings scroll
         // in their own box, so the window scroll that centers each capture
@@ -58,7 +61,7 @@ withCaptures(import.meta.dirname, async ({ id, test, query }) => {
         for (const [item, name] of Object.entries(tocs)) {
           await captureInView({
             visual,
-            box: q.navigation(name),
+            box: page.getByRole("navigation", { name, exact: true }),
             colorScheme,
             item: `${id}/${item}`,
           });
@@ -69,14 +72,16 @@ withCaptures(import.meta.dirname, async ({ id, test, query }) => {
 
   test("highlights a two-digit marker unless highlights are off @visual", async ({
     page,
-    q,
     visual,
   }) => {
     await forEachColorScheme(page, async (colorScheme) => {
       await scrollToHeading(page, "chapter-10");
-      const nav = q.navigation("Twelve chapters");
+      const nav = page.getByRole("navigation", {
+        name: "Twelve chapters",
+        exact: true,
+      });
       await test
-        .expect(query(nav).link("Chapter 10"))
+        .expect(nav.getByRole("link", { name: "Chapter 10", exact: true }))
         .toHaveAttribute("aria-current", "location");
       await captureInView({
         visual,
@@ -85,9 +90,12 @@ withCaptures(import.meta.dirname, async ({ id, test, query }) => {
         item: `${id}/twelve-chapters-lit`,
       });
       // Without a highlight, the markers sit over the bar.
-      const plain = q.navigation("Numbers over the bar");
+      const plain = page.getByRole("navigation", {
+        name: "Numbers over the bar",
+        exact: true,
+      });
       await test
-        .expect(query(plain).link("Chapter 10"))
+        .expect(plain.getByRole("link", { name: "Chapter 10", exact: true }))
         .toHaveAttribute("aria-current", "location");
       await captureInView({
         visual,
@@ -96,9 +104,12 @@ withCaptures(import.meta.dirname, async ({ id, test, query }) => {
         item: `${id}/numbers-over-bar`,
       });
       // With a ring, the bar runs through the marker.
-      const ringed = q.navigation("Ringed chapters");
+      const ringed = page.getByRole("navigation", {
+        name: "Ringed chapters",
+        exact: true,
+      });
       await test
-        .expect(query(ringed).link("Chapter 10"))
+        .expect(ringed.getByRole("link", { name: "Chapter 10", exact: true }))
         .toHaveAttribute("aria-current", "location");
       await captureInView({
         visual,
@@ -108,9 +119,12 @@ withCaptures(import.meta.dirname, async ({ id, test, query }) => {
       });
       // The ring takes the width of a bar wider than the marker gap, which
       // widens the gap to keep the ring off the number.
-      const wide = q.navigation("Wide bar chapters");
+      const wide = page.getByRole("navigation", {
+        name: "Wide bar chapters",
+        exact: true,
+      });
       await test
-        .expect(query(wide).link("Chapter 10"))
+        .expect(wide.getByRole("link", { name: "Chapter 10", exact: true }))
         .toHaveAttribute("aria-current", "location");
       await captureInView({
         visual,
@@ -123,7 +137,6 @@ withCaptures(import.meta.dirname, async ({ id, test, query }) => {
 
   test("keeps the guide, the bar, the rings, and the current row in forced colors @visual", async ({
     page,
-    q,
     visual,
   }) => {
     // The emulation lasts across the reloads of each color scheme.
@@ -131,9 +144,12 @@ withCaptures(import.meta.dirname, async ({ id, test, query }) => {
     await forEachColorScheme(page, async (colorScheme) => {
       await expectMedia(page, "(forced-colors: active)");
       await scrollToHeading(page, "rtl-usage");
-      const nav = q.navigation("Right to left");
+      const nav = page.getByRole("navigation", {
+        name: "Right to left",
+        exact: true,
+      });
       await test
-        .expect(query(nav).link("الاستخدام"))
+        .expect(nav.getByRole("link", { name: "الاستخدام", exact: true }))
         .toHaveAttribute("aria-current", "location");
       await captureInView({
         visual,
@@ -142,9 +158,12 @@ withCaptures(import.meta.dirname, async ({ id, test, query }) => {
         item: `${id}/right-to-left-forced-colors`,
       });
       await scrollToHeading(page, "chapter-10");
-      const ringed = q.navigation("Ringed chapters");
+      const ringed = page.getByRole("navigation", {
+        name: "Ringed chapters",
+        exact: true,
+      });
       await test
-        .expect(query(ringed).link("Chapter 10"))
+        .expect(ringed.getByRole("link", { name: "Chapter 10", exact: true }))
         .toHaveAttribute("aria-current", "location");
       await captureInView({
         visual,

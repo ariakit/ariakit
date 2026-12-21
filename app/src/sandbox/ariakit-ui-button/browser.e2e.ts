@@ -10,7 +10,7 @@ import {
   withCaptures,
 } from "#app/test-utils/ariakit-ui.ts";
 
-withCaptures(import.meta.dirname, async ({ query, test }) => {
+withCaptures(import.meta.dirname, async ({ test }) => {
   // The page capture also keeps the static states of the button group fixture
   // under visual regression: joined borders, kept corners and the selected
   // surface.
@@ -30,15 +30,17 @@ withCaptures(import.meta.dirname, async ({ query, test }) => {
 
   test("shows the thick focus ring on keyboard focus @visual", async ({
     page,
-    q,
     visual,
   }) => {
     await forEachColorSchemeOf(
       page,
       ["Thick focus ring"],
       async (colorScheme) => {
-        const box = q.article("Thick focus ring");
-        const button = query(box).button("Move");
+        const box = page.getByRole("article", {
+          name: "Thick focus ring",
+          exact: true,
+        });
+        const button = box.getByRole("button", { name: "Move", exact: true });
         await tabTo(page, button);
         await expectFocusVisible(button);
         await captureInView({
@@ -53,15 +55,19 @@ withCaptures(import.meta.dirname, async ({ query, test }) => {
 
   test("moves the segmented control selection to the clicked radio @visual", async ({
     page,
-    q,
     visual,
   }) => {
     await forEachColorSchemeOf(
       page,
       ["Segmented control"],
       async (colorScheme) => {
-        const box = q.article("Segmented control");
-        const grid = query(query(box).radiogroup("View")).radio("Grid");
+        const box = page.getByRole("article", {
+          name: "Segmented control",
+          exact: true,
+        });
+        const grid = box
+          .getByRole("radiogroup", { name: "View", exact: true })
+          .getByRole("radio", { name: "Grid", exact: true });
         await grid.click();
         await test.expect(grid).toBeChecked();
         await captureInView({
@@ -83,12 +89,13 @@ withCaptures(import.meta.dirname, async ({ query, test }) => {
   ] as const) {
     test(`tints both shared edges of the hovered middle control in ${title} @visual`, async ({
       page,
-      q,
       visual,
     }) => {
       await forEachColorScheme(page, async (colorScheme) => {
-        const group = q.group(title);
-        await hoverOver(query(group).button("Week"));
+        const group = page.getByRole("group", { name: title, exact: true });
+        await hoverOver(
+          group.getByRole("button", { name: "Week", exact: true }),
+        );
         await visual(
           getCapture(group, colorScheme, {
             item: `ariakit-ui-button/shared-edge-hover/${key}`,
@@ -102,15 +109,19 @@ withCaptures(import.meta.dirname, async ({ query, test }) => {
   // that it shares with the current Week.
   test("keeps the shared edges of the current control while a neighbor is hovered @visual", async ({
     page,
-    q,
     visual,
   }) => {
     await forEachColorSchemeOf(
       page,
       ["Joined selection"],
       async (colorScheme) => {
-        const group = q.group("Joined selection");
-        await hoverOver(query(group).button("Month"));
+        const group = page.getByRole("group", {
+          name: "Joined selection",
+          exact: true,
+        });
+        await hoverOver(
+          group.getByRole("button", { name: "Month", exact: true }),
+        );
         await visual(
           getCapture(group, colorScheme, {
             item: "ariakit-ui-button/joined-selection/neighbor-hover",
@@ -125,15 +136,17 @@ withCaptures(import.meta.dirname, async ({ query, test }) => {
   // lower it below the current Week.
   test("shows the whole focus ring of a hovered control beside the current control @visual", async ({
     page,
-    q,
     visual,
   }) => {
     await forEachColorSchemeOf(
       page,
       ["Joined selection"],
       async (colorScheme) => {
-        const group = q.group("Joined selection");
-        const day = query(group).button("Day");
+        const group = page.getByRole("group", {
+          name: "Joined selection",
+          exact: true,
+        });
+        const day = group.getByRole("button", { name: "Day", exact: true });
         await tabTo(page, day);
         await expectFocusVisible(day);
         await hoverOver(day);

@@ -7,7 +7,7 @@ import {
   withCaptures,
 } from "#app/test-utils/ariakit-ui.ts";
 
-withCaptures(import.meta.dirname, async ({ query, test }) => {
+withCaptures(import.meta.dirname, async ({ test }) => {
   test("page @visual", async ({ page, visual }) => {
     await forEachColorScheme(page, (colorScheme) =>
       capturePage({
@@ -20,10 +20,13 @@ withCaptures(import.meta.dirname, async ({ query, test }) => {
   });
 
   // https://github.com/ariakit/ariakit/issues/7478
-  test("default shape on hover @visual", async ({ page, q, visual }) => {
+  test("default shape on hover @visual", async ({ page, visual }) => {
     await forEachColorSchemeOf(page, ["Default"], async (colorScheme) => {
-      const box = q.article("Default");
-      const button = query(box).button("What is Ariakit?");
+      const box = page.getByRole("article", { name: "Default", exact: true });
+      const button = box.getByRole("button", {
+        name: "What is Ariakit?",
+        exact: true,
+      });
       await button.click();
       await test.expect(button).toHaveAttribute("aria-expanded", "false");
       // Center before hovering so the capture does not move the button away

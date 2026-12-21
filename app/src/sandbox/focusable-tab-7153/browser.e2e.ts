@@ -1,5 +1,5 @@
-import type { Locator } from "@ariakit/test/playwright";
-import { errors, expect } from "@ariakit/test/playwright";
+import type { Locator } from "@playwright/test";
+import { errors, expect } from "@playwright/test";
 import { withFramework } from "#app/test-utils/preview.ts";
 
 // Playwright's actionability check treats `aria-disabled` as not enabled and
@@ -52,29 +52,40 @@ async function expectNoNavigation(locator: Locator) {
 }
 
 withFramework(import.meta.dirname, async ({ test }) => {
-  test("middle click opens an enabled link", async ({ q }) => {
-    await expectNavigation(q.link("Enabled link"), /\?link=enabled$/);
+  test("middle click opens an enabled link", async ({ page }) => {
+    await expectNavigation(
+      page.getByRole("link", { name: "Enabled link", exact: true }),
+      /\?link=enabled$/,
+    );
   });
 
   test("middle click opens an enabled tab rendered as a link", async ({
-    q,
+    page,
   }) => {
-    await expectNavigation(q.tab("Overview"), /\?tab=overview$/);
+    await expectNavigation(
+      page.getByRole("tab", { name: "Overview", exact: true }),
+      /\?tab=overview$/,
+    );
   });
 
   // Truly disabled elements get `pointer-events: none`, so the pointer lands on
   // the wrapper and never reaches this link. That also makes the link
   // impossible to hover, which is why this case alone has no hit-target pin.
   // https://github.com/ariakit/ariakit/issues/7153
-  test("middle click does not open a disabled link", async ({ q }) => {
-    await expectNoNavigation(q.link("Disabled link"));
+  test("middle click does not open a disabled link", async ({ page }) => {
+    await expectNoNavigation(
+      page.getByRole("link", { name: "Disabled link", exact: true }),
+    );
   });
 
   // https://github.com/ariakit/ariakit/issues/7153
   test("middle click does not open an accessible disabled link", async ({
-    q,
+    page,
   }) => {
-    const link = q.link("Accessible disabled link");
+    const link = page.getByRole("link", {
+      name: "Accessible disabled link",
+      exact: true,
+    });
     // Forcing the click skips Playwright's hit-target check, so hover first to
     // keep it. Without that pin, a later fixture change could move the gesture
     // off this link and leave the test passing for the wrong reason.
@@ -84,9 +95,9 @@ withFramework(import.meta.dirname, async ({ test }) => {
 
   // https://github.com/ariakit/ariakit/issues/7153
   test("middle click does not open a disabled tab rendered as a link", async ({
-    q,
+    page,
   }) => {
-    const tab = q.tab("Billing");
+    const tab = page.getByRole("tab", { name: "Billing", exact: true });
     // Same hit-target pin as above.
     await tab.hover();
     await expectNoNavigation(tab);

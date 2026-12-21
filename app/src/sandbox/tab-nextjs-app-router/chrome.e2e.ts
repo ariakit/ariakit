@@ -5,74 +5,126 @@ function getNextjsUrl(pageUrl: string, path: string) {
 }
 
 withFramework(import.meta.dirname, async ({ id, test }) => {
-  test("navigates through links and tabs", async ({ page, q }) => {
-    await test.expect(q.tabpanel("Hot")).toBeVisible();
-    await q.link("latest posts").click();
+  test("navigates through links and tabs", async ({ page }) => {
+    await test
+      .expect(page.getByRole("tabpanel", { name: "Hot", exact: true }))
+      .toBeVisible();
+    await page.getByRole("link", { name: "latest posts", exact: true }).click();
     await test.expect(page).toHaveURL(new RegExp(`/${id}/new$`));
-    await test.expect(q.tabpanel("New")).toBeVisible();
-    await q.link("trending posts").click();
+    await test
+      .expect(page.getByRole("tabpanel", { name: "New", exact: true }))
+      .toBeVisible();
+    await page
+      .getByRole("link", { name: "trending posts", exact: true })
+      .click();
     await test.expect(page).toHaveURL(new RegExp(`/${id}$`));
-    await test.expect(q.tabpanel("Hot")).toBeVisible();
+    await test
+      .expect(page.getByRole("tabpanel", { name: "Hot", exact: true }))
+      .toBeVisible();
 
-    await q.tab("New").click();
+    await page.getByRole("tab", { name: "New", exact: true }).click();
     await test.expect(page).toHaveURL(new RegExp(`/${id}/new$`));
-    await test.expect(q.tabpanel("New")).toBeVisible();
-    await test.expect(q.tab("New")).toBeFocused();
-    await q.tab("Hot").click();
-    await test.expect(q.tabpanel("Hot")).toBeVisible();
-    await test.expect(q.tab("Hot")).toBeFocused();
+    await test
+      .expect(page.getByRole("tabpanel", { name: "New", exact: true }))
+      .toBeVisible();
+    await test
+      .expect(page.getByRole("tab", { name: "New", exact: true }))
+      .toBeFocused();
+    await page.getByRole("tab", { name: "Hot", exact: true }).click();
+    await test
+      .expect(page.getByRole("tabpanel", { name: "Hot", exact: true }))
+      .toBeVisible();
+    await test
+      .expect(page.getByRole("tab", { name: "Hot", exact: true }))
+      .toBeFocused();
   });
 
-  test("selects route-backed tabs manually with Enter", async ({ page, q }) => {
-    await q.checkbox("Manual activation").click();
-    await q.tab("Hot").press("ArrowRight");
-    await test.expect(q.tab("New")).toBeFocused();
+  test("selects route-backed tabs manually with Enter", async ({ page }) => {
+    await page
+      .getByRole("checkbox", { name: "Manual activation", exact: true })
+      .click();
+    await page
+      .getByRole("tab", { name: "Hot", exact: true })
+      .press("ArrowRight");
+    await test
+      .expect(page.getByRole("tab", { name: "New", exact: true }))
+      .toBeFocused();
     await test.expect(page).toHaveURL(new RegExp(`/${id}$`));
-    await test.expect(q.tabpanel("Hot")).toBeVisible();
+    await test
+      .expect(page.getByRole("tabpanel", { name: "Hot", exact: true }))
+      .toBeVisible();
     await page.keyboard.press("Enter");
     await test.expect(page).toHaveURL(new RegExp(`/${id}/new$`));
-    await test.expect(q.tabpanel("New")).toBeVisible();
+    await test
+      .expect(page.getByRole("tabpanel", { name: "New", exact: true }))
+      .toBeVisible();
   });
 
-  test("selects route-backed tabs manually with Space", async ({ page, q }) => {
+  test("selects route-backed tabs manually with Space", async ({ page }) => {
     await page.goto(getNextjsUrl(page.url(), `/${id}/new`));
-    await q.checkbox("Manual activation").click();
-    await q.tab("New").press("ArrowLeft");
-    await test.expect(q.tab("Hot")).toBeFocused();
+    await page
+      .getByRole("checkbox", { name: "Manual activation", exact: true })
+      .click();
+    await page
+      .getByRole("tab", { name: "New", exact: true })
+      .press("ArrowLeft");
+    await test
+      .expect(page.getByRole("tab", { name: "Hot", exact: true }))
+      .toBeFocused();
     await test.expect(page).toHaveURL(new RegExp(`/${id}/new$`));
-    await test.expect(q.tabpanel("New")).toBeVisible();
+    await test
+      .expect(page.getByRole("tabpanel", { name: "New", exact: true }))
+      .toBeVisible();
     await page.keyboard.press("Space");
     await test.expect(page).toHaveURL(new RegExp(`/${id}$`));
-    await test.expect(q.tabpanel("Hot")).toBeVisible();
+    await test
+      .expect(page.getByRole("tabpanel", { name: "Hot", exact: true }))
+      .toBeVisible();
   });
 
   test("selects route-backed tabs automatically with the keyboard", async ({
     page,
-    q,
   }) => {
-    await q.tab("Hot").press("ArrowRight");
-    await test.expect(q.tab("New")).toBeFocused();
+    await page
+      .getByRole("tab", { name: "Hot", exact: true })
+      .press("ArrowRight");
+    await test
+      .expect(page.getByRole("tab", { name: "New", exact: true }))
+      .toBeFocused();
     await test.expect(page).toHaveURL(new RegExp(`/${id}/new$`));
-    await test.expect(q.tabpanel("New")).toBeVisible();
+    await test
+      .expect(page.getByRole("tabpanel", { name: "New", exact: true }))
+      .toBeVisible();
     await page.keyboard.press("ArrowLeft");
-    await test.expect(q.tab("Hot")).toBeFocused();
+    await test
+      .expect(page.getByRole("tab", { name: "Hot", exact: true }))
+      .toBeFocused();
     await test.expect(page).toHaveURL(new RegExp(`/${id}$`));
-    await test.expect(q.tabpanel("Hot")).toBeVisible();
+    await test
+      .expect(page.getByRole("tabpanel", { name: "Hot", exact: true }))
+      .toBeVisible();
   });
 
-  test("restores route-backed tabs with browser history", async ({
-    page,
-    q,
-  }) => {
+  test("restores route-backed tabs with browser history", async ({ page }) => {
     await page.goto(getNextjsUrl(page.url(), `/${id}/new`));
-    await test.expect(q.tabpanel("New")).toBeVisible();
+    await test
+      .expect(page.getByRole("tabpanel", { name: "New", exact: true }))
+      .toBeVisible();
     await page.reload();
-    await test.expect(q.tabpanel("New")).toBeVisible();
+    await test
+      .expect(page.getByRole("tabpanel", { name: "New", exact: true }))
+      .toBeVisible();
     await page.goto(getNextjsUrl(page.url(), `/${id}`));
-    await test.expect(q.tabpanel("Hot")).toBeVisible();
+    await test
+      .expect(page.getByRole("tabpanel", { name: "Hot", exact: true }))
+      .toBeVisible();
     await page.goBack();
-    await test.expect(q.tabpanel("New")).toBeVisible();
+    await test
+      .expect(page.getByRole("tabpanel", { name: "New", exact: true }))
+      .toBeVisible();
     await page.goForward();
-    await test.expect(q.tabpanel("Hot")).toBeVisible();
+    await test
+      .expect(page.getByRole("tabpanel", { name: "Hot", exact: true }))
+      .toBeVisible();
   });
 });

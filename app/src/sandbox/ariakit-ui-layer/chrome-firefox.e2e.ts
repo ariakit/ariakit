@@ -16,7 +16,6 @@ withCaptures(import.meta.dirname, async ({ test }) => {
   // https://github.com/ariakit/ariakit/pull/7876#discussion_r4258247930
   test("uses system colors on colored text and icons in forced colors @visual", async ({
     page,
-    q,
     visual,
   }) => {
     await page.emulateMedia({ forcedColors: "active" });
@@ -27,7 +26,10 @@ withCaptures(import.meta.dirname, async ({ test }) => {
         await expectMedia(page, "(forced-colors: active)");
         await captureInView({
           visual,
-          box: q.article("Text color modifiers"),
+          box: page.getByRole("article", {
+            name: "Text color modifiers",
+            exact: true,
+          }),
           colorScheme,
           item: "ariakit-ui-layer/forced-colors/text-color-modifiers",
         });

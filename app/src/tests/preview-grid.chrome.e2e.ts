@@ -1,4 +1,3 @@
-import { query } from "@ariakit/test/playwright";
 import type { Locator, Page } from "@playwright/test";
 import { expect } from "@playwright/test";
 import { PREVIEW_FRAME_MARGIN } from "#app/lib/preview-frames.ts";
@@ -12,15 +11,16 @@ const getBox = (locator: Locator) =>
     return { left, top, width, height };
   });
 
-test("gallery tiles in a row share its height", async ({ page, q }) => {
+test("gallery tiles in a row share its height", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 1400 });
   await gotoAndSettle(page, "/react/recipes/skeleton/");
   // An example can name its own region like its tile, and the tile region comes
   // first.
-  const getTile = (title: string) => q.region(title, { exact: true }).first();
+  const getTile = (title: string) =>
+    page.getByRole("region", { name: title, exact: true }).first();
   const article = getTile("Paragraph Lines");
   await article.scrollIntoViewIfNeeded();
-  await expect(query(article).status()).toHaveText("Article loaded");
+  await expect(article.getByRole("status")).toHaveText("Article loaded");
   // Each pair shares a row, and the shorter example doesn't make its tile
   // shorter.
   for (const [first, second] of [
@@ -40,12 +40,17 @@ test("gallery tiles in a row share its height", async ({ page, q }) => {
 
 test("a gallery browser tile fills its tile below the bar", async ({
   page,
-  q,
 }) => {
   await page.setViewportSize({ width: 1440, height: 1400 });
   await gotoAndSettle(page, "/react/recipes/tabs/");
-  const nextjs = q.region("Tabs with the Next.js App Router", { exact: true });
-  const router = q.region("Tabs with React Router", { exact: true });
+  const nextjs = page.getByRole("region", {
+    name: "Tabs with the Next.js App Router",
+    exact: true,
+  });
+  const router = page.getByRole("region", {
+    name: "Tabs with React Router",
+    exact: true,
+  });
   await nextjs.scrollIntoViewIfNeeded();
   const nextjsBox = await getBox(nextjs);
   const routerBox = await getBox(router);
@@ -90,13 +95,16 @@ for (const [width, navigation] of [
 ] as const) {
   test(`the tile map copies the gallery grid at ${width}px with the navigation ${navigation ? "open" : "closed"}`, async ({
     page,
-    q,
   }) => {
     await page.setViewportSize({ width, height: 1000 });
     await gotoAndSettle(page, "/react/recipes/navigation/");
     if (!navigation) {
-      await q.button("Toggle navigation").click();
-      await expect(q.navigation("Site")).toBeHidden();
+      await page
+        .getByRole("button", { name: "Toggle navigation", exact: true })
+        .click();
+      await expect(
+        page.getByRole("navigation", { name: "Site", exact: true }),
+      ).toBeHidden();
     }
     const tiles = await getPlaces(page, ".preview-grid > section");
     const cells = await getPlaces(page, "[data-tile-map] > li > a");
@@ -112,11 +120,12 @@ for (const [width, navigation] of [
 // open, the gallery has 3 columns at 1900px and 4 at 2400px.
 test("the tile map follows the gallery grid when the window resizes", async ({
   page,
-  q,
 }) => {
   await page.setViewportSize({ width: 1900, height: 1000 });
   await gotoAndSettle(page, "/react/recipes/navigation/");
-  await expect(q.navigation("Site")).toBeVisible();
+  await expect(
+    page.getByRole("navigation", { name: "Site", exact: true }),
+  ).toBeVisible();
   const getColumns = async (selector: string) => {
     const places = await getPlaces(page, selector);
     return new Set(places.map((place) => place.start)).size;
@@ -138,16 +147,18 @@ async function getSurface(page: Page, title: string) {
     .evaluate((element) => getComputedStyle(element).backgroundColor);
 }
 
-test("the tile map lights the row of the current tile", async ({ page, q }) => {
+test("the tile map lights the row of the current tile", async ({ page }) => {
   await page.setViewportSize({ width: 1600, height: 1000 });
   await gotoAndSettle(page, "/react/recipes/navigation/");
-  const toc = query(q.navigation("On this page"));
+  const toc = page.getByRole("navigation", {
+    name: "On this page",
+    exact: true,
+  });
   // The link scrolls to the tile, which shares its row with the next one.
-  await toc.link(/^\d+ Progress Tracking$/).click();
-  await expect(toc.link(/^\d+ Progress Tracking$/)).toHaveAttribute(
-    "aria-current",
-    "location",
-  );
+  await toc.getByRole("link", { name: /^\d+ Progress Tracking$/ }).click();
+  await expect(
+    toc.getByRole("link", { name: /^\d+ Progress Tracking$/ }),
+  ).toHaveAttribute("aria-current", "location");
   const current = await getSurface(page, "Progress Tracking");
   expect(await getSurface(page, "Shortcut Hints")).toBe(current);
   expect(await getSurface(page, "Accordion Sections")).not.toBe(current);
@@ -159,7 +170,6 @@ test("the tile map lights the row of the current tile", async ({ page, q }) => {
 // opens or closes.
 test("keeps the table of contents styles cached when the site navigation closes and opens", async ({
   page,
-  q,
 }) => {
   await page.setViewportSize({ width: 1512, height: 900 });
   await gotoAndSettle(page, "/react/recipes/navigation/");
@@ -167,9 +177,15 @@ test("keeps the table of contents styles cached when the site navigation closes 
   // page loads, which restyles the page. The trace must have only the work of
   // the toggle.
   await expect.poll(() => countLoadingNearViewport(page)).toBe(0);
-  const toggle = q.button("Toggle navigation");
-  const sidebar = q.navigation("Site");
-  const limit = await q.navigation("On this page").locator("*").count();
+  const toggle = page.getByRole("button", {
+    name: "Toggle navigation",
+    exact: true,
+  });
+  const sidebar = page.getByRole("navigation", { name: "Site", exact: true });
+  const limit = await page
+    .getByRole("navigation", { name: "On this page", exact: true })
+    .locator("*")
+    .count();
   // The panel hides when its fold ends, so the action waits for it, and the
   // trace has every frame of the fold.
   const closing = await largestStyleRecalculation(page, async () => {
@@ -226,14 +242,16 @@ function countLoadingNearViewport(page: Page) {
 // it. So the guide and the tile map read classes and attributes there.
 test("keeps the table of contents styles cached when the current link moves", async ({
   page,
-  q,
 }) => {
   await page.setViewportSize({ width: 1600, height: 1000 });
   await gotoAndSettle(page, "/react/recipes/tooltip/");
   // The bar of the table of contents glides to the new rows on each frame,
   // which would add its pieces to the restyle of the current link.
   await page.emulateMedia({ reducedMotion: "reduce" });
-  const toc = q.navigation("On this page");
+  const toc = page.getByRole("navigation", {
+    name: "On this page",
+    exact: true,
+  });
   // The table of contents is an island, which marks a current link once it
   // hydrates.
   const current = toc.locator("[aria-current]");
@@ -251,10 +269,9 @@ test("keeps the table of contents styles cached when the current link moves", as
   for (const step of tocSteps) {
     const count = await largestStyleRecalculation(page, async () => {
       await scrollToSection(page, step.id);
-      await expect(query(toc).link(step.link)).toHaveAttribute(
-        "aria-current",
-        "location",
-      );
+      await expect(
+        toc.getByRole("link", { name: step.link, exact: true }),
+      ).toHaveAttribute("aria-current", "location");
     });
     expect(count).toBeLessThan(limit);
   }

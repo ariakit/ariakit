@@ -11,7 +11,6 @@ withCaptures(import.meta.dirname, async ({ test }) => {
   // without a mark draws a border one pixel wider than its own.
   test("shows the checked state of cards in forced colors @visual", async ({
     page,
-    q,
     visual,
   }) => {
     await page.emulateMedia({ forcedColors: "active" });
@@ -25,7 +24,7 @@ withCaptures(import.meta.dirname, async ({ test }) => {
       ] as const) {
         await captureInView({
           visual,
-          box: q.article(title),
+          box: page.getByRole("article", { name: title, exact: true }),
           colorScheme,
           item: `ariakit-ui-radio/forced-colors/${key}`,
         });

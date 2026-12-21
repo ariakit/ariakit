@@ -2,30 +2,45 @@ import { withFramework } from "#app/test-utils/preview.ts";
 
 // A phone has no fine pointer. Rows scroll by touch, and a classic carousel
 // keeps its controls, as the carousel pattern needs on every device.
-withFramework(import.meta.dirname, async ({ test, query }) => {
-  test("hides the row buttons without a fine pointer", async ({ q }) => {
-    const box = query(q.article("Filter row"));
-    const row = box.toolbar("Filters");
+withFramework(import.meta.dirname, async ({ test }) => {
+  test("hides the row buttons without a fine pointer", async ({ page }) => {
+    const box = page.getByRole("article", { name: "Filter row", exact: true });
+    const row = box.getByRole("toolbar", { name: "Filters", exact: true });
     // The row overflows, so only the pointer keeps the buttons hidden.
     await test.expect
       .poll(() => row.evaluate((node) => node.scrollWidth > node.clientWidth))
       .toBe(true);
     await test
-      .expect(box.button("Scroll forward", { includeHidden: true }))
+      .expect(
+        box.getByRole("button", {
+          name: "Scroll forward",
+          exact: true,
+          includeHidden: true,
+        }),
+      )
       .toBeHidden();
     await test
-      .expect(box.button("Scroll backward", { includeHidden: true }))
+      .expect(
+        box.getByRole("button", {
+          name: "Scroll backward",
+          exact: true,
+          includeHidden: true,
+        }),
+      )
       .toBeHidden();
   });
 
   // A tap sends its mousedown after the finger lifts, before the focus, and a
   // text field that a tap focuses matches :focus-visible.
   test("focuses a field with a tap without scrolling the row", async ({
-    q,
+    page,
   }) => {
-    const box = query(q.article("Row with fields"));
-    const viewport = box.group("Fields");
-    const field = box.textbox("Company");
+    const box = page.getByRole("article", {
+      name: "Row with fields",
+      exact: true,
+    });
+    const viewport = box.getByRole("group", { name: "Fields", exact: true });
+    const field = box.getByRole("textbox", { name: "Company", exact: true });
     const getScrollLeft = () => viewport.evaluate((node) => node.scrollLeft);
     // A phone shows only the first fields, so the row scrolls, as a swipe
     // would, until the start of the field shows just before the end fade.
@@ -46,9 +61,13 @@ withFramework(import.meta.dirname, async ({ test, query }) => {
     test.expect(await getScrollLeft()).toBe(scrollLeft);
   });
 
-  test("shows the slide buttons on every device", async ({ q }) => {
-    const box = query(q.article("Slides"));
-    await test.expect(box.button("Previous slide")).toBeVisible();
-    await test.expect(box.button("Next slide")).toBeVisible();
+  test("shows the slide buttons on every device", async ({ page }) => {
+    const box = page.getByRole("article", { name: "Slides", exact: true });
+    await test
+      .expect(box.getByRole("button", { name: "Previous slide", exact: true }))
+      .toBeVisible();
+    await test
+      .expect(box.getByRole("button", { name: "Next slide", exact: true }))
+      .toBeVisible();
   });
 });

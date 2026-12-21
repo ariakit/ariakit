@@ -1,20 +1,24 @@
-import type { query } from "@ariakit/test/playwright";
 import { expect } from "@playwright/test";
 import type { Page } from "@playwright/test";
 import { withFramework } from "#app/test-utils/preview.ts";
 
-type Query = ReturnType<typeof query>;
-
-async function setup(page: Page, q: Query) {
+async function setup(page: Page) {
   await page.setViewportSize({ width: 1440, height: 900 });
-  await expect(q.tab("Support")).toHaveAttribute("aria-selected", "true");
-  await expect(q.tabpanel("Support")).toBeVisible();
+  await expect(
+    page.getByRole("tab", { name: "Support", exact: true }),
+  ).toHaveAttribute("aria-selected", "true");
+  await expect(
+    page.getByRole("tabpanel", { name: "Support", exact: true }),
+  ).toBeVisible();
 }
 
-async function selectTab(q: Query, name: string) {
-  await q.tab(name).click();
-  await expect(q.tab(name)).toHaveAttribute("aria-selected", "true");
-  await expect(q.tabpanel(name)).toBeVisible();
+async function selectTab(page: Page, name: string) {
+  await page.getByRole("tab", { name, exact: true }).click();
+  await expect(page.getByRole("tab", { name, exact: true })).toHaveAttribute(
+    "aria-selected",
+    "true",
+  );
+  await expect(page.getByRole("tabpanel", { name, exact: true })).toBeVisible();
 }
 
 withFramework(import.meta.dirname, async ({ test }) => {
@@ -22,30 +26,40 @@ withFramework(import.meta.dirname, async ({ test }) => {
   // pays this cost.
   test("hover a tab", async ({ perf }) => {
     await perf.measure(
-      async ({ q }) => {
-        await q.tab("Onboarding").hover();
+      async (page) => {
+        await page
+          .getByRole("tab", { name: "Onboarding", exact: true })
+          .hover();
         // The separator before a hovered tab hides.
         await expect(
-          q.tab("Onboarding").locator("xpath=preceding-sibling::*[1]"),
+          page
+            .getByRole("tab", { name: "Onboarding", exact: true })
+            .locator("xpath=preceding-sibling::*[1]"),
         ).toHaveCSS("opacity", "0");
       },
-      { setup: ({ page, q }) => setup(page, q) },
+      { setup },
     );
   });
 
   test("select the next tab", async ({ perf }) => {
-    await perf.measure(({ q }) => selectTab(q, "Sales"), {
-      setup: ({ page, q }) => setup(page, q),
-      verify: ({ q }) => expect(q.tabpanel("Support")).toBeHidden(),
+    await perf.measure((page) => selectTab(page, "Sales"), {
+      setup,
+      verify: (page) =>
+        expect(
+          page.getByRole("tabpanel", { name: "Support", exact: true }),
+        ).toBeHidden(),
     });
   });
 
   // The selected box travels over every tab, so its window shows a copy of each
   // one.
   test("select the last tab", async ({ perf }) => {
-    await perf.measure(({ q }) => selectTab(q, "Recruiting"), {
-      setup: ({ page, q }) => setup(page, q),
-      verify: ({ q }) => expect(q.tabpanel("Support")).toBeHidden(),
+    await perf.measure((page) => selectTab(page, "Recruiting"), {
+      setup,
+      verify: (page) =>
+        expect(
+          page.getByRole("tabpanel", { name: "Support", exact: true }),
+        ).toBeHidden(),
     });
   });
 });

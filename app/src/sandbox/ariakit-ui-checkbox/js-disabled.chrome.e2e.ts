@@ -1,13 +1,15 @@
 import { withFramework } from "#app/test-utils/preview.ts";
 
 // Without JavaScript, the page keeps the server markup.
-withFramework(import.meta.dirname, async ({ test, query }) => {
+withFramework(import.meta.dirname, async ({ test }) => {
   test.use({ javaScriptEnabled: false });
 
   test("names a field by its label and describes it by its description before hydration", async ({
-    q,
+    page,
   }) => {
-    const checkbox = query(q.article("Field with description")).checkbox();
+    const checkbox = page
+      .getByRole("article", { name: "Field with description", exact: true })
+      .getByRole("checkbox");
     await test.expect(checkbox).toHaveAccessibleName("Product updates");
     await test
       .expect(checkbox)
@@ -15,9 +17,11 @@ withFramework(import.meta.dirname, async ({ test, query }) => {
   });
 
   test("names a card by its label and describes it by its description before hydration", async ({
-    q,
+    page,
   }) => {
-    const checkbox = query(q.article("Card with description")).checkbox();
+    const checkbox = page
+      .getByRole("article", { name: "Card with description", exact: true })
+      .getByRole("checkbox");
     await test.expect(checkbox).toHaveAccessibleName("Analytics");
     await test
       .expect(checkbox)

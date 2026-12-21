@@ -1,36 +1,48 @@
-import type { query } from "@ariakit/test/playwright";
 import { expect } from "@playwright/test";
 import type { Page } from "@playwright/test";
 import { withFramework } from "#app/test-utils/preview.ts";
 
 const tabCount = 200;
-type Query = ReturnType<typeof query>;
 
-async function mountTabs(q: Query) {
-  await q.button("Mount tabs").click();
-  await expect(q.tab(`Tab ${tabCount}`)).toBeVisible();
+async function mountTabs(page: Page) {
+  await page.getByRole("button", { name: "Mount tabs", exact: true }).click();
+  await expect(
+    page.getByRole("tab", { name: `Tab ${tabCount}`, exact: true }),
+  ).toBeVisible();
 }
 
-async function verifyTabControlsPanel(q: Query, label: string) {
-  const panelId = await q.tabpanel(label).getAttribute("id");
+async function verifyTabControlsPanel(page: Page, label: string) {
+  const panelId = await page
+    .getByRole("tabpanel", { name: label, exact: true })
+    .getAttribute("id");
   if (!panelId) {
     throw new Error(`${label} panel must have an id`);
   }
-  await expect(q.tab(label)).toHaveAttribute("aria-controls", panelId);
+  await expect(
+    page.getByRole("tab", { name: label, exact: true }),
+  ).toHaveAttribute("aria-controls", panelId);
 }
 
-async function verifyTabsMounted(q: Query) {
-  await expect(q.tab(`Tab ${tabCount}`)).toBeVisible();
-  await expect(q.tab("Tab 1")).toHaveAttribute("aria-selected", "true");
-  await expect(q.tab("Tab 1")).toHaveAttribute("type", "button");
-  await expect(q.tabpanel("Tab 1")).toBeVisible();
-  await verifyTabControlsPanel(q, "Tab 1");
+async function verifyTabsMounted(page: Page) {
+  await expect(
+    page.getByRole("tab", { name: `Tab ${tabCount}`, exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("tab", { name: "Tab 1", exact: true }),
+  ).toHaveAttribute("aria-selected", "true");
+  await expect(
+    page.getByRole("tab", { name: "Tab 1", exact: true }),
+  ).toHaveAttribute("type", "button");
+  await expect(
+    page.getByRole("tabpanel", { name: "Tab 1", exact: true }),
+  ).toBeVisible();
+  await verifyTabControlsPanel(page, "Tab 1");
 }
 
-async function setupTabs(q: Query) {
-  await mountTabs(q);
-  await verifyTabsMounted(q);
-  const firstTab = q.tab("Tab 1");
+async function setupTabs(page: Page) {
+  await mountTabs(page);
+  await verifyTabsMounted(page);
+  const firstTab = page.getByRole("tab", { name: "Tab 1", exact: true });
   await firstTab.focus();
   await expect(firstTab).toBeFocused();
 }
@@ -41,27 +53,32 @@ async function moveAcrossTabs(page: Page) {
   }
 }
 
-async function verifyMovedAcrossTabs(q: Query) {
-  const lastTab = q.tab(`Tab ${tabCount}`);
+async function verifyMovedAcrossTabs(page: Page) {
+  const lastTab = page.getByRole("tab", {
+    name: `Tab ${tabCount}`,
+    exact: true,
+  });
   await expect(lastTab).toBeFocused();
   await expect(lastTab).toHaveAttribute("aria-selected", "true");
-  await expect(q.tabpanel(`Tab ${tabCount}`)).toBeVisible();
-  await verifyTabControlsPanel(q, `Tab ${tabCount}`);
+  await expect(
+    page.getByRole("tabpanel", { name: `Tab ${tabCount}`, exact: true }),
+  ).toBeVisible();
+  await verifyTabControlsPanel(page, `Tab ${tabCount}`);
 }
 
 withFramework(import.meta.dirname, async ({ test }) => {
   test("mount tabs", async ({ perf }) => {
-    await perf.measure(({ q }) => mountTabs(q), {
+    await perf.measure(mountTabs, {
       scriptProfile: true,
-      verify: ({ q }) => verifyTabsMounted(q),
+      verify: verifyTabsMounted,
     });
   });
 
   test("move across tabs", async ({ perf }) => {
-    await perf.measure(({ page }) => moveAcrossTabs(page), {
+    await perf.measure(moveAcrossTabs, {
       scriptProfile: true,
-      setup: ({ q }) => setupTabs(q),
-      verify: ({ q }) => verifyMovedAcrossTabs(q),
+      setup: setupTabs,
+      verify: verifyMovedAcrossTabs,
     });
   });
 });

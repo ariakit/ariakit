@@ -2,7 +2,7 @@ import { expect } from "@playwright/test";
 import { withFramework } from "#app/test-utils/preview.ts";
 
 withFramework(import.meta.dirname, async ({ test }) => {
-  test("show before JavaScript enhancement", async ({ page, q }) => {
+  test("show before JavaScript enhancement", async ({ page }) => {
     await page.addInitScript(() => {
       window.addEventListener("load", () => {
         const details = document.querySelector<HTMLDetailsElement>("details");
@@ -12,7 +12,11 @@ withFramework(import.meta.dirname, async ({ test }) => {
       });
     });
     await page.reload();
-    await expect(q.dialog("Success")).toBeVisible();
-    await expect(q.button("OK")).toBeFocused();
+    await expect(
+      page.getByRole("dialog", { name: "Success", exact: true }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole("button", { name: "OK", exact: true }),
+    ).toBeFocused();
   });
 });

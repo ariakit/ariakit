@@ -1,24 +1,29 @@
-import type { query } from "@ariakit/test/playwright";
-import type { Locator } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 import { expect } from "@playwright/test";
 
-export type Query = ReturnType<typeof query>;
-
 /** Switches the sandbox to one of its scenarios through the header select. */
-export async function selectScenario(q: Query, scenario: string) {
-  await q.combobox("Scenario").selectOption(scenario);
+export async function selectScenario(page: Page, scenario: string) {
+  await page
+    .getByRole("combobox", { name: "Scenario", exact: true })
+    .selectOption(scenario);
 }
 
 /** The panel of a sidebar: the landmark with the sidebar's name. */
-export function getPanel(q: Query, name: string) {
-  return q
-    .navigation(name, { includeHidden: true })
-    .or(q.complementary(name, { includeHidden: true }));
+export function getPanel(page: Page, name: string) {
+  return page
+    .getByRole("navigation", { name, exact: true, includeHidden: true })
+    .or(
+      page.getByRole("complementary", {
+        name,
+        exact: true,
+        includeHidden: true,
+      }),
+    );
 }
 
 /** The column of the sidebar whose landmark has the given name. */
-export function getSidebar(q: Query, name: string) {
-  return getPanel(q, name).locator(
+export function getSidebar(page: Page, name: string) {
+  return getPanel(page, name).locator(
     "xpath=ancestor::*[contains(concat(' ', normalize-space(@class), ' '), ' ui-shell-sidebar ')][1]",
   );
 }

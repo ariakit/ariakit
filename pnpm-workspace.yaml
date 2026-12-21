@@ -35,7 +35,6 @@ overrides:
   "@ariakit/solid-utils": "workspace:*"
   "@ariakit/store": "workspace:*"
   "@ariakit/tailwind": "workspace:*"
-  "@ariakit/test": "workspace:*"
   "@ariakit/utils": "workspace:*"
 
 packageExtensions:

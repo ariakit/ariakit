@@ -7,7 +7,7 @@ import {
   withCaptures,
 } from "#app/test-utils/ariakit-ui.ts";
 
-withCaptures(import.meta.dirname, async ({ query, test }) => {
+withCaptures(import.meta.dirname, async ({ test }) => {
   test("page @visual", async ({ page, visual }) => {
     await forEachColorScheme(page, (colorScheme) =>
       capturePage({
@@ -24,7 +24,6 @@ withCaptures(import.meta.dirname, async ({ query, test }) => {
   // edge shows: in high contrast.
   test("draws the track edge only on a bordered track in high contrast @visual", async ({
     page,
-    q,
     visual,
   }) => {
     await page.emulateMedia({ contrast: "more" });
@@ -35,13 +34,16 @@ withCaptures(import.meta.dirname, async ({ query, test }) => {
         await expectMedia(page, "(prefers-contrast: more)");
         await captureInView({
           visual,
-          box: q.article("Default"),
+          box: page.getByRole("article", { name: "Default", exact: true }),
           colorScheme,
           item: "ariakit-ui-progress/high-contrast/bordered-track",
         });
         await captureInView({
           visual,
-          box: q.article("Borderless track"),
+          box: page.getByRole("article", {
+            name: "Borderless track",
+            exact: true,
+          }),
           colorScheme,
           item: "ariakit-ui-progress/high-contrast/borderless-track",
         });
@@ -53,15 +55,19 @@ withCaptures(import.meta.dirname, async ({ query, test }) => {
   // so it shows where the bar and the ring settle.
   test("moves the bar and the ring to a new value @visual", async ({
     page,
-    q,
     visual,
   }) => {
     await forEachColorSchemeOf(page, ["Value change"], async (colorScheme) => {
-      const box = q.article("Value change");
-      const scope = query(box);
-      await scope.button("Advance").click();
+      const box = page.getByRole("article", {
+        name: "Value change",
+        exact: true,
+      });
+
+      await box.getByRole("button", { name: "Advance", exact: true }).click();
       await test
-        .expect(scope.progressbar("Build bar"))
+        .expect(
+          box.getByRole("progressbar", { name: "Build bar", exact: true }),
+        )
         .toHaveAttribute("aria-valuenow", "0.5");
       await captureInView({
         visual,

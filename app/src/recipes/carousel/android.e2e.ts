@@ -1,9 +1,9 @@
 import { withFramework } from "#app/test-utils/preview.ts";
 
-withFramework(import.meta.dirname, async ({ test, query }) => {
-  test("stops a fast swipe at the next slide", async ({ page, q }) => {
-    const carousel = q.region("Tips");
-    const viewport = query(carousel).group().first().locator("xpath=..");
+withFramework(import.meta.dirname, async ({ test }) => {
+  test("stops a fast swipe at the next slide", async ({ page }) => {
+    const carousel = page.getByRole("region", { name: "Tips", exact: true });
+    const viewport = carousel.getByRole("group").first().locator("xpath=..");
     const box = await viewport.boundingBox();
     test.expect(box).not.toBeNull();
     if (!box) return;
@@ -56,7 +56,7 @@ withFramework(import.meta.dirname, async ({ test, query }) => {
       .toBeGreaterThan(0);
     await scrollEnd.evaluate(({ ended }) => ended);
     await test
-      .expect(query(carousel).tab("Slide 2"))
+      .expect(carousel.getByRole("tab", { name: "Slide 2", exact: true }))
       .toHaveAttribute("aria-selected", "true");
   });
 });

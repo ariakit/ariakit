@@ -1,10 +1,8 @@
-import { query } from "@ariakit/test/playwright";
 import { expect } from "@playwright/test";
 import type { Page } from "@playwright/test";
 import { withFramework } from "#app/test-utils/preview.ts";
 
 const moveCount = 121;
-type Query = ReturnType<typeof query>;
 
 interface ToolbarCase {
   label: string;
@@ -26,31 +24,34 @@ const noTooltips = {
   hasTooltip: false,
 } satisfies ToolbarCase;
 
-function getToolbar(q: Query, toolbarCase: ToolbarCase) {
-  return q.toolbar(toolbarCase.label);
+function getToolbar(page: Page, toolbarCase: ToolbarCase) {
+  return page.getByRole("toolbar", { name: toolbarCase.label, exact: true });
 }
 
-function getItem(q: Query, toolbarCase: ToolbarCase, name: string) {
-  const toolbar = getToolbar(q, toolbarCase);
-  return query(toolbar).button(name);
+function getItem(page: Page, toolbarCase: ToolbarCase, name: string) {
+  const toolbar = getToolbar(page, toolbarCase);
+  return toolbar.getByRole("button", { name, exact: true });
 }
 
-function getTooltip(q: Query, toolbarCase: ToolbarCase, item: string) {
-  return q.tooltip(`${toolbarCase.label}: ${item}`);
+function getTooltip(page: Page, toolbarCase: ToolbarCase, item: string) {
+  return page.getByRole("tooltip", {
+    name: `${toolbarCase.label}: ${item}`,
+    exact: true,
+  });
 }
 
-async function setupToolbar(page: Page, q: Query, toolbarCase: ToolbarCase) {
-  const toolbar = getToolbar(q, toolbarCase);
-  const firstItem = getItem(q, toolbarCase, "Tool 1");
+async function setupToolbar(page: Page, toolbarCase: ToolbarCase) {
+  const toolbar = getToolbar(page, toolbarCase);
+  const firstItem = getItem(page, toolbarCase, "Tool 1");
   await firstItem.focus();
   await page.keyboard.press("ArrowRight");
-  await expect(getItem(q, toolbarCase, "Tool 2")).toBeFocused();
+  await expect(getItem(page, toolbarCase, "Tool 2")).toBeFocused();
   await page.keyboard.press("ArrowRight");
-  await expect(getItem(q, toolbarCase, "Tool 3")).toBeFocused();
+  await expect(getItem(page, toolbarCase, "Tool 3")).toBeFocused();
   await page.keyboard.press("ArrowRight");
   await expect(firstItem).toBeFocused();
   if (toolbarCase.hasTooltip) {
-    await expect(getTooltip(q, toolbarCase, "Tool 1")).toBeVisible();
+    await expect(getTooltip(page, toolbarCase, "Tool 1")).toBeVisible();
   }
   await toolbar.evaluate((element, expectedMoveCount) => {
     const items = Array.from(element.querySelectorAll("button"));
@@ -84,38 +85,40 @@ async function moveAcrossItems(page: Page) {
   }
 }
 
-async function verifyMovedAcrossItems(q: Query, toolbarCase: ToolbarCase) {
-  const toolbar = getToolbar(q, toolbarCase);
+async function verifyMovedAcrossItems(page: Page, toolbarCase: ToolbarCase) {
+  const toolbar = getToolbar(page, toolbarCase);
   await expect(toolbar).toHaveAttribute("data-move-count", String(moveCount));
-  await expect(getItem(q, toolbarCase, "Tool 2")).toBeFocused();
+  await expect(getItem(page, toolbarCase, "Tool 2")).toBeFocused();
   if (toolbarCase.hasTooltip) {
-    await expect(getTooltip(q, toolbarCase, "Tool 2")).toBeVisible();
+    await expect(getTooltip(page, toolbarCase, "Tool 2")).toBeVisible();
   }
-  await expect(q.tooltip()).toHaveCount(toolbarCase.hasTooltip ? 1 : 0);
+  await expect(page.getByRole("tooltip")).toHaveCount(
+    toolbarCase.hasTooltip ? 1 : 0,
+  );
 }
 
 // https://github.com/ariakit/ariakit/issues/4428
 withFramework(import.meta.dirname, async ({ test }) => {
   test("move across items with independent tooltips", async ({ perf }) => {
-    await perf.measure(({ page }) => moveAcrossItems(page), {
+    await perf.measure(moveAcrossItems, {
       scriptProfile: true,
       profileLimit: 20,
-      setup: ({ page, q }) => setupToolbar(page, q, independentTooltips),
-      verify: ({ q }) => verifyMovedAcrossItems(q, independentTooltips),
+      setup: (page) => setupToolbar(page, independentTooltips),
+      verify: (page) => verifyMovedAcrossItems(page, independentTooltips),
     });
   });
 
   test("move across items with a shared tooltip", async ({ perf }) => {
-    await perf.measure(({ page }) => moveAcrossItems(page), {
-      setup: ({ page, q }) => setupToolbar(page, q, sharedTooltip),
-      verify: ({ q }) => verifyMovedAcrossItems(q, sharedTooltip),
+    await perf.measure(moveAcrossItems, {
+      setup: (page) => setupToolbar(page, sharedTooltip),
+      verify: (page) => verifyMovedAcrossItems(page, sharedTooltip),
     });
   });
 
   test("move across items without tooltips", async ({ perf }) => {
-    await perf.measure(({ page }) => moveAcrossItems(page), {
-      setup: ({ page, q }) => setupToolbar(page, q, noTooltips),
-      verify: ({ q }) => verifyMovedAcrossItems(q, noTooltips),
+    await perf.measure(moveAcrossItems, {
+      setup: (page) => setupToolbar(page, noTooltips),
+      verify: (page) => verifyMovedAcrossItems(page, noTooltips),
     });
   });
 });

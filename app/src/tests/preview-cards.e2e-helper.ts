@@ -1,4 +1,3 @@
-import { query } from "@ariakit/test/playwright";
 import type { Locator, Page, Route } from "@playwright/test";
 import { gotoAndSettle } from "#app/test-utils/preview.ts";
 
@@ -94,7 +93,7 @@ export async function widenExample(scroller: Locator) {
 // https://github.com/ariakit/ariakit/issues/8006
 export async function waitForArticle(article: Locator) {
   await article.scrollIntoViewIfNeeded();
-  const status = query(article).status();
+  const status = article.getByRole("status");
   await status.filter({ hasText: "Article loaded" }).waitFor();
 }
 
@@ -144,7 +143,9 @@ export async function routeExampleModules(
 // The resize handle of a card names the viewport that it resizes, even while
 // the handle is hidden.
 export async function getPreviewViewport(article: Locator) {
-  const handle = query(article).separator("Resize preview", {
+  const handle = article.getByRole("separator", {
+    name: "Resize preview",
+    exact: true,
     includeHidden: true,
   });
   const viewportId = await handle.getAttribute("aria-controls");

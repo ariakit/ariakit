@@ -1,14 +1,19 @@
 import { withFramework } from "#app/test-utils/preview.ts";
 
 // Without JavaScript, the page keeps the server markup.
-withFramework(import.meta.dirname, async ({ test, query }) => {
+withFramework(import.meta.dirname, async ({ test }) => {
   test.use({ javaScriptEnabled: false });
 
   test("shows the links and the guide with no current link before hydration", async ({
-    q,
+    page,
   }) => {
-    const nav = q.navigation("On this page");
-    await test.expect(query(nav).link("Basic example")).toBeVisible();
+    const nav = page.getByRole("navigation", {
+      name: "On this page",
+      exact: true,
+    });
+    await test
+      .expect(nav.getByRole("link", { name: "Basic example", exact: true }))
+      .toBeVisible();
     await test.expect(nav.locator("[aria-current]")).toHaveCount(0);
     // CSS draws the guide from the list structure. The bar range stays empty
     // until the script measures the visible rows.

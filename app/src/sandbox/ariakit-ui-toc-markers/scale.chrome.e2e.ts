@@ -14,7 +14,6 @@ withFramework(import.meta.dirname, async ({ test }) => {
   // https://github.com/ariakit/ariakit/issues/8234
   test("keeps the guide on one device pixel column at scale 1.5", async ({
     page,
-    q,
   }) => {
     await page.addStyleTag({
       content: `
@@ -27,7 +26,7 @@ withFramework(import.meta.dirname, async ({ test }) => {
     test.expect(await page.evaluate(() => devicePixelRatio)).toBe(1.5);
     const names = ["Numbered steps", "Dot steps", "Right to left, dot steps"];
     for (const name of names) {
-      const nav = q.navigation(name);
+      const nav = page.getByRole("navigation", { name, exact: true });
       await nav.scrollIntoViewIfNeeded();
       // The position of a table of contents decides which edges snap apart.
       for (const offset of [0, 0.2, 0.4, 0.6, 0.8]) {

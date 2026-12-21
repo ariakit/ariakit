@@ -20,12 +20,16 @@ withCaptures(import.meta.dirname, async ({ test }) => {
 
   test("floats the live popover away from its disclosure @visual", async ({
     page,
-    q,
     visual,
   }) => {
     await forEachColorScheme(page, async (colorScheme) => {
-      await q.button("Event details").click();
-      const popover = q.dialog("Design review");
+      await page
+        .getByRole("button", { name: "Event details", exact: true })
+        .click();
+      const popover = page.getByRole("dialog", {
+        name: "Design review",
+        exact: true,
+      });
       await test.expect(popover).toBeVisible();
       await visual(
         getCapture(popover, colorScheme, {

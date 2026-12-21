@@ -7,7 +7,6 @@
  *
  * SPDX-License-Identifier: UNLICENSED
  */
-import { query } from "@ariakit/test/playwright";
 import { expect } from "@playwright/test";
 import { test } from "#app/test-utils/fixtures.ts";
 import { gotoAndSettle } from "#app/test-utils/preview.ts";
@@ -19,14 +18,17 @@ const recipePath = "/react/recipes/app-shell/";
 // when focus is still inside the panel as it closes.
 test("theme panel returns focus to the Theme button when Close theme is clicked", async ({
   page,
-  q,
 }) => {
   await gotoAndSettle(page, recipePath);
-  const themeButton = q.button("Theme", { exact: true });
-  const closeButton = query(q.complementary("Theme")).button("Close theme");
+  const themeButton = page.getByRole("button", { name: "Theme", exact: true });
+  const closeButton = page
+    .getByRole("complementary", { name: "Theme", exact: true })
+    .getByRole("button", { name: "Close theme", exact: true });
   await themeButton.click();
   await expect(closeButton).toBeFocused();
   await closeButton.click();
-  await expect(q.complementary("Theme")).not.toBeVisible();
+  await expect(
+    page.getByRole("complementary", { name: "Theme", exact: true }),
+  ).not.toBeVisible();
   await expect(themeButton).toBeFocused();
 });

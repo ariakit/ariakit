@@ -7,12 +7,10 @@
  *
  * SPDX-License-Identifier: UNLICENSED
  */
-import { query } from "@ariakit/test/playwright";
+import type { Page } from "@playwright/test";
 import { expect } from "@playwright/test";
 import { test } from "#app/test-utils/fixtures.ts";
 import { gotoAndSettle } from "#app/test-utils/preview.ts";
-
-type Query = ReturnType<typeof query>;
 
 // Of the navigation, tabs, and app-shell recipe pages, this one takes the most
 // style time, with over 300 layers in its gallery and the site shell. A change
@@ -21,8 +19,10 @@ const recipePath = "/react/recipes/navigation/";
 
 // The site navigation marks the link of this page as current, and the link is a
 // layer.
-function getCurrentLink(q: Query) {
-  return query(q.navigation("Site")).link("Navigation");
+function getCurrentLink(page: Page) {
+  return page
+    .getByRole("navigation", { name: "Site", exact: true })
+    .getByRole("link", { name: "Navigation", exact: true });
 }
 
 test("load the navigation recipe page", async ({ page, perf }) => {
@@ -33,20 +33,20 @@ test("load the navigation recipe page", async ({ page, perf }) => {
 test("restyle the navigation recipe page", async ({ page, perf }) => {
   await gotoAndSettle(page, recipePath);
   await perf.measure(
-    async ({ page, q }) => {
+    async (page) => {
       // No rule reads this property, but it inherits, so Chrome computes the
       // style of every rendered element again and nothing on the page changes.
       // A color scheme change would also start transitions on the page.
       await page.evaluate(() => {
         document.documentElement.style.setProperty("--perf-restyle", "1");
       });
-      await expect(getCurrentLink(q)).toHaveCSS("--perf-restyle", "1");
+      await expect(getCurrentLink(page)).toHaveCSS("--perf-restyle", "1");
     },
     {
       // The harness lets the page settle after setup, so late work from the
       // load stays out of the measurement.
-      setup: ({ q }) =>
-        expect(getCurrentLink(q)).toHaveAttribute("aria-current", "page"),
+      setup: (page) =>
+        expect(getCurrentLink(page)).toHaveAttribute("aria-current", "page"),
     },
   );
 });

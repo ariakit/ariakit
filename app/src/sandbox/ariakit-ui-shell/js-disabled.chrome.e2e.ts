@@ -8,11 +8,15 @@ withFramework(import.meta.dirname, async ({ test }) => {
 
   // https://github.com/ariakit/ariakit/issues/7532
   test("renders the persisted sidebar state without JavaScript", async ({
-    q,
+    page,
   }) => {
-    const sidebar = getSidebar(q, "Documentation");
+    const sidebar = getSidebar(page, "Documentation");
     await expect(sidebar).not.toHaveCSS("width", "0px");
-    await expect(q.navigation("Documentation")).toBeVisible();
-    await expect(q.navigation("On this page")).toBeHidden();
+    await expect(
+      page.getByRole("navigation", { name: "Documentation", exact: true }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole("navigation", { name: "On this page", exact: true }),
+    ).toBeHidden();
   });
 });

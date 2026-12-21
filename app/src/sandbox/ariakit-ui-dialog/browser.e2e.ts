@@ -6,7 +6,7 @@ import {
 } from "#app/test-utils/ariakit-ui.ts";
 import { captureOpeningEnd } from "#app/test-utils/popover.ts";
 
-withCaptures(import.meta.dirname, async ({ query, test }) => {
+withCaptures(import.meta.dirname, async ({ test }) => {
   const dialogs = [
     {
       key: "success",
@@ -42,10 +42,15 @@ withCaptures(import.meta.dirname, async ({ query, test }) => {
   // A dialog covers the viewport with its backdrop, which washes the page
   // behind it, so these capture the viewport.
   for (const { key, box, disclosure, name } of dialogs) {
-    test(`opens the ${name} dialog @visual`, async ({ page, q, visual }) => {
+    test(`opens the ${name} dialog @visual`, async ({ page, visual }) => {
       await forEachColorScheme(page, async (colorScheme) => {
-        await query(q.article(box)).button(disclosure).click();
-        await test.expect(q.dialog(name)).toBeVisible();
+        await page
+          .getByRole("article", { name: box, exact: true })
+          .getByRole("button", { name: disclosure, exact: true })
+          .click();
+        await test
+          .expect(page.getByRole("dialog", { name, exact: true }))
+          .toBeVisible();
         await visual(
           getViewportCapture(
             page,
@@ -59,15 +64,21 @@ withCaptures(import.meta.dirname, async ({ query, test }) => {
 
   test("opens a nested dialog over the dialog that opened it @visual", async ({
     page,
-    q,
     visual,
   }) => {
     await forEachColorScheme(page, async (colorScheme) => {
-      await q.button("Project settings").click();
-      await query(q.dialog("Project settings"))
-        .button("Delete project")
+      await page
+        .getByRole("button", { name: "Project settings", exact: true })
         .click();
-      await test.expect(q.dialog("Delete project?")).toBeVisible();
+      await page
+        .getByRole("dialog", { name: "Project settings", exact: true })
+        .getByRole("button", { name: "Delete project", exact: true })
+        .click();
+      await test
+        .expect(
+          page.getByRole("dialog", { name: "Delete project?", exact: true }),
+        )
+        .toBeVisible();
       await visual(
         getViewportCapture(
           page,
@@ -82,18 +93,24 @@ withCaptures(import.meta.dirname, async ({ query, test }) => {
   // a layer of its own while it opens, and if the layer went away when the
   // opening ended, the dialog would move to the nearest pixel, as Chrome does
   // on a 1x display.
-  test("keeps the dialog in place when its opening ends", async ({
-    page,
-    q,
-  }) => {
-    const dialog = q.dialog("Rename project");
-    const field = query(dialog).textbox("Project name");
+  test("keeps the dialog in place when its opening ends", async ({ page }) => {
+    const dialog = page.getByRole("dialog", {
+      name: "Rename project",
+      exact: true,
+    });
+    const field = dialog.getByRole("textbox", {
+      name: "Project name",
+      exact: true,
+    });
     // Each pixel of window height moves the centered dialog by half a pixel, so
     // two heights put it at both fractions of a pixel that its height allows.
     for (const height of [800, 801]) {
       await page.setViewportSize({ width: 1280, height });
       const { beforeEnd, afterEnd } = await captureOpeningEnd(page, field, () =>
-        query(q.article("Form")).button("Rename project").click(),
+        page
+          .getByRole("article", { name: "Form", exact: true })
+          .getByRole("button", { name: "Rename project", exact: true })
+          .click(),
       );
       test
         .expect(afterEnd.equals(beforeEnd), `window height ${height}px`)

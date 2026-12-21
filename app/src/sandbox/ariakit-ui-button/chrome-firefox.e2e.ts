@@ -8,11 +8,10 @@ import {
   withCaptures,
 } from "#app/test-utils/ariakit-ui.ts";
 
-withCaptures(import.meta.dirname, async ({ query, test }) => {
+withCaptures(import.meta.dirname, async ({ test }) => {
   // https://github.com/ariakit/ariakit/pull/7500#discussion_r4000661269
   test("keeps a filled control boundary in forced colors @visual", async ({
     page,
-    q,
     visual,
   }) => {
     await page.emulateMedia({ forcedColors: "active" });
@@ -22,7 +21,10 @@ withCaptures(import.meta.dirname, async ({ query, test }) => {
       async (colorScheme) => {
         await captureInView({
           visual,
-          box: q.article("Control surfaces"),
+          box: page.getByRole("article", {
+            name: "Control surfaces",
+            exact: true,
+          }),
           colorScheme,
           item: "ariakit-ui-button/forced-colors/control-surfaces",
         });
@@ -32,7 +34,6 @@ withCaptures(import.meta.dirname, async ({ query, test }) => {
 
   test("keeps the boundary of badges in box slots in forced colors @visual", async ({
     page,
-    q,
     visual,
   }) => {
     await page.emulateMedia({ forcedColors: "active" });
@@ -42,13 +43,19 @@ withCaptures(import.meta.dirname, async ({ query, test }) => {
       async (colorScheme) => {
         await captureInView({
           visual,
-          box: q.article("Badges in box slots"),
+          box: page.getByRole("article", {
+            name: "Badges in box slots",
+            exact: true,
+          }),
           colorScheme,
           item: "ariakit-ui-button/forced-colors/badges-in-box-slots",
         });
         await captureInView({
           visual,
-          box: q.article("Disabled badges in box slots"),
+          box: page.getByRole("article", {
+            name: "Disabled badges in box slots",
+            exact: true,
+          }),
           colorScheme,
           item: "ariakit-ui-button/forced-colors/disabled-badges-in-box-slots",
         });
@@ -59,7 +66,6 @@ withCaptures(import.meta.dirname, async ({ query, test }) => {
   // https://github.com/ariakit/ariakit/pull/7500#discussion_r4000661269
   test("keeps joined selection boundaries and inherited widths in forced colors @visual", async ({
     page,
-    q,
     visual,
   }) => {
     await page.emulateMedia({ forcedColors: "active" });
@@ -69,7 +75,10 @@ withCaptures(import.meta.dirname, async ({ query, test }) => {
       async (colorScheme) => {
         await captureInView({
           visual,
-          box: q.article("Joined selection"),
+          box: page.getByRole("article", {
+            name: "Joined selection",
+            exact: true,
+          }),
           colorScheme,
           item: "ariakit-ui-button/forced-colors/joined-selection",
         });
@@ -81,7 +90,6 @@ withCaptures(import.meta.dirname, async ({ query, test }) => {
   // https://github.com/ariakit/ariakit/pull/7500#discussion_r3995296714
   test("keeps disabled layers borderless and preserves bevels in forced colors @visual", async ({
     page,
-    q,
     visual,
   }) => {
     await page.emulateMedia({ forcedColors: "active" });
@@ -92,7 +100,10 @@ withCaptures(import.meta.dirname, async ({ query, test }) => {
         await expectMedia(page, "(forced-colors: active)");
         await captureInView({
           visual,
-          box: q.article("Layer disabled"),
+          box: page.getByRole("article", {
+            name: "Layer disabled",
+            exact: true,
+          }),
           colorScheme,
           item: "ariakit-ui-button/forced-colors/disabled-layer",
         });
@@ -105,7 +116,6 @@ withCaptures(import.meta.dirname, async ({ query, test }) => {
   // https://github.com/ariakit/ariakit/issues/7871
   test("uses the system disabled color in forced colors @visual", async ({
     page,
-    q,
     visual,
   }) => {
     await page.emulateMedia({ forcedColors: "active" });
@@ -120,7 +130,7 @@ withCaptures(import.meta.dirname, async ({ query, test }) => {
       ] as const) {
         await captureInView({
           visual,
-          box: q.article(title),
+          box: page.getByRole("article", { name: title, exact: true }),
           colorScheme,
           item: `ariakit-ui-button/forced-colors/${key}`,
         });
@@ -132,7 +142,6 @@ withCaptures(import.meta.dirname, async ({ query, test }) => {
   // https://github.com/ariakit/ariakit/issues/7591
   test("keeps filled and bevel button boundaries in forced colors @visual", async ({
     page,
-    q,
     visual,
   }) => {
     await page.emulateMedia({ forcedColors: "active" });
@@ -152,13 +161,16 @@ withCaptures(import.meta.dirname, async ({ query, test }) => {
       ] as const) {
         await captureInView({
           visual,
-          box: q.article(title),
+          box: page.getByRole("article", { name: title, exact: true }),
           colorScheme,
           item: `ariakit-ui-button/forced-colors/${key}`,
         });
       }
-      const box = q.article("Thick focus ring");
-      const button = query(box).button("Move");
+      const box = page.getByRole("article", {
+        name: "Thick focus ring",
+        exact: true,
+      });
+      const button = box.getByRole("button", { name: "Move", exact: true });
       await tabTo(page, button);
       await expectFocusVisible(button);
       await captureInView({
@@ -174,14 +186,13 @@ withCaptures(import.meta.dirname, async ({ query, test }) => {
   // https://github.com/ariakit/ariakit/pull/7500#discussion_r3996535606
   test("preserves explicit ring and inset button edges in forced colors @visual", async ({
     page,
-    q,
     visual,
   }) => {
     await page.emulateMedia({ forcedColors: "active" });
     await forEachColorSchemeOf(page, ["Ring borders"], async (colorScheme) => {
       await captureInView({
         visual,
-        box: q.article("Ring borders"),
+        box: page.getByRole("article", { name: "Ring borders", exact: true }),
         colorScheme,
         item: "ariakit-ui-button/forced-colors/ring-borders",
       });
@@ -192,7 +203,6 @@ withCaptures(import.meta.dirname, async ({ query, test }) => {
   // system highlight colors mark a pressed toggle.
   test("paints pressed toggles with the highlight colors in forced colors @visual", async ({
     page,
-    q,
     visual,
   }) => {
     await page.emulateMedia({ forcedColors: "active" });
@@ -202,7 +212,10 @@ withCaptures(import.meta.dirname, async ({ query, test }) => {
       async (colorScheme) => {
         await captureInView({
           visual,
-          box: q.article("Pressed toggles"),
+          box: page.getByRole("article", {
+            name: "Pressed toggles",
+            exact: true,
+          }),
           colorScheme,
           item: "ariakit-ui-button/forced-colors/pressed-toggles",
         });

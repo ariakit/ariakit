@@ -575,8 +575,10 @@ import { withFramework } from "#app/test-utils/preview.ts";
 withFramework(import.meta.dirname, async ({ test }) => {
   test.use({ javaScriptEnabled: false });
 
-  test("renders the label on the server", async ({ q }) => {
-    await test.expect(q.text("My component")).toBeVisible();
+  test("renders the label on the server", async ({ page }) => {
+    await test
+      .expect(page.getByText("My component", { exact: true }))
+      .toBeVisible();
   });
 });
 ```

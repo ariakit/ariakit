@@ -11,7 +11,7 @@ import {
   withCaptures,
 } from "#app/test-utils/ariakit-ui.ts";
 
-withCaptures(import.meta.dirname, async ({ query, test }) => {
+withCaptures(import.meta.dirname, async ({ test }) => {
   // The page capture also keeps the custom navigation label styles of the nav
   // fixtures under visual regression.
   // https://github.com/ariakit/ariakit/pull/5240#discussion_r3972223730
@@ -40,15 +40,17 @@ withCaptures(import.meta.dirname, async ({ query, test }) => {
   // current and hovered rows.
   test("shows the current surface and a hovered row of a nested section @visual", async ({
     page,
-    q,
     visual,
   }) => {
     await forEachColorSchemeOf(
       page,
       ["Nested disclosures"],
       async (colorScheme) => {
-        const box = q.article("Nested disclosures");
-        await hoverOver(query(box).link("Radio"));
+        const box = page.getByRole("article", {
+          name: "Nested disclosures",
+          exact: true,
+        });
+        await hoverOver(box.getByRole("link", { name: "Radio", exact: true }));
         await visual(
           getCapture(box, colorScheme, {
             item: "ariakit-ui-nav/nested-section-hover",
@@ -60,15 +62,18 @@ withCaptures(import.meta.dirname, async ({ query, test }) => {
 
   test("moves the sidebar current surface on click and shows keyboard focus on a row @visual", async ({
     page,
-    q,
     visual,
   }) => {
     await forEachColorSchemeOf(page, ["Sidebar"], async (colorScheme) => {
-      const box = q.article("Sidebar");
-      const quickstart = query(box).link("Quickstart").first();
+      const box = page.getByRole("article", { name: "Sidebar", exact: true });
+      const quickstart = box
+        .getByRole("link", { name: "Quickstart", exact: true })
+        .first();
       await quickstart.click();
       await test.expect(quickstart).toHaveAttribute("aria-current", "page");
-      const introduction = query(box).link("Introduction").nth(1);
+      const introduction = box
+        .getByRole("link", { name: "Introduction", exact: true })
+        .nth(1);
       await tabTo(page, introduction);
       await expectFocusVisible(introduction);
       await test.expect(introduction).toHaveCSS("outline-style", "solid");

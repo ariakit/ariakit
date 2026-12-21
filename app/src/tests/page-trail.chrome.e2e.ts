@@ -7,14 +7,15 @@
  *
  * SPDX-License-Identifier: UNLICENSED
  */
-import { query } from "@ariakit/test/playwright";
 import type { Page } from "@playwright/test";
 import { expect } from "@playwright/test";
 import { test } from "#app/test-utils/fixtures.ts";
 import { gotoAndSettle } from "#app/test-utils/preview.ts";
 
 function getTrail(page: Page) {
-  return query(page.locator("main")).navigation("Breadcrumb");
+  return page
+    .locator("main")
+    .getByRole("navigation", { name: "Breadcrumb", exact: true });
 }
 
 // Schema names are the contract with search engines, so the data stays raw
@@ -80,18 +81,27 @@ for (const { name, path, steps, current } of pages) {
     page,
   }) => {
     await gotoAndSettle(page, path);
-    const trail = query(getTrail(page));
+    const trail = getTrail(page);
     for (const [label, href] of steps) {
       if (href) {
-        await expect(trail.link(label)).toHaveAttribute("href", href);
+        await expect(
+          trail.getByRole("link", { name: label, exact: true }),
+        ).toHaveAttribute("href", href);
         continue;
       }
-      await expect(trail.text(label)).toBeVisible();
-      await expect(trail.text(label)).not.toHaveAttribute("aria-current");
-      await expect(trail.link(label)).toHaveCount(0);
+      await expect(trail.getByText(label, { exact: true })).toBeVisible();
+      await expect(trail.getByText(label, { exact: true })).not.toHaveAttribute(
+        "aria-current",
+      );
+      await expect(
+        trail.getByRole("link", { name: label, exact: true }),
+      ).toHaveCount(0);
     }
-    await expect(trail.text(current)).toHaveAttribute("aria-current", "page");
-    await expect(trail.listitem()).toHaveCount(steps.length + 1);
+    await expect(trail.getByText(current, { exact: true })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+    await expect(trail.getByRole("listitem")).toHaveCount(steps.length + 1);
     const linkSteps = steps.filter(([, href]) => href);
     const data = await getStructuredData(page);
     expect(data["@type"]).toBe("BreadcrumbList");
@@ -114,8 +124,8 @@ for (const { name, path, steps, current } of pages) {
 
 test("lines up the home icon with the title", async ({ page }) => {
   await gotoAndSettle(page, "/react/recipes/navigation/");
-  const offset = await query(getTrail(page))
-    .link("Home")
+  const offset = await getTrail(page)
+    .getByRole("link", { name: "Home", exact: true })
     .evaluate((link) => {
       const icon = link.querySelector("svg")?.getBoundingClientRect().left ?? 0;
       const title = link.ownerDocument.querySelector("h1");

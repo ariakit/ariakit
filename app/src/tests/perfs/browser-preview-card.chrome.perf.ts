@@ -7,22 +7,20 @@
  *
  * SPDX-License-Identifier: UNLICENSED
  */
-import { query } from "@ariakit/test/playwright";
+import type { Page } from "@playwright/test";
 import { expect } from "@playwright/test";
 import { test } from "#app/test-utils/fixtures.ts";
 import { gotoAndSettle } from "#app/test-utils/preview.ts";
 
-type Query = ReturnType<typeof query>;
-
 // The tabs gallery has a Next.js example, whose card shows browser chrome.
 const recipePath = "/react/recipes/tabs/";
 
-function getThemePanel(q: Query) {
-  return q.complementary("Theme");
+function getThemePanel(page: Page) {
+  return page.getByRole("complementary", { name: "Theme", exact: true });
 }
 
-function getToc(q: Query) {
-  return q.navigation("On this page");
+function getToc(page: Page) {
+  return page.getByRole("navigation", { name: "On this page", exact: true });
 }
 
 // At 1440px, the open theme panel leaves no room for the table of contents. The
@@ -37,25 +35,33 @@ test("open the theme panel on a page with a browser preview card", async ({
   await page.setViewportSize({ width: 1440, height: 900 });
   await gotoAndSettle(page, recipePath);
   await perf.measure(
-    async ({ q }) => {
-      await q.button("Theme").click();
+    async (page) => {
+      await page.getByRole("button", { name: "Theme", exact: true }).click();
       // The panel column reaches its width, and the table of contents leaves
       // the accessibility tree, when the folds end.
-      await expect(getThemePanel(q).locator("..")).toHaveCSS("width", "320px");
-      await expect(getToc(q)).toBeHidden();
+      await expect(getThemePanel(page).locator("..")).toHaveCSS(
+        "width",
+        "320px",
+      );
+      await expect(getToc(page)).toBeHidden();
     },
     {
-      setup: async ({ page, q }) => {
+      setup: async (page) => {
         // Iteration pages load at the viewport of the perf project, and preview
         // frames keep their width through a resize, so the page loads again.
         await page.setViewportSize({ width: 1440, height: 900 });
         await gotoAndSettle(page, recipePath);
-        const card = query(q.region("Tabs with the Next.js App Router"));
-        await expect(card.textbox("Address")).toBeAttached();
-        await expect(getToc(q)).toBeVisible();
+        const card = page.getByRole("region", {
+          name: "Tabs with the Next.js App Router",
+          exact: true,
+        });
+        await expect(
+          card.getByRole("textbox", { name: "Address", exact: true }),
+        ).toBeAttached();
+        await expect(getToc(page)).toBeVisible();
       },
-      verify: async ({ q }) => {
-        const toggle = q.button("Theme");
+      verify: async (page) => {
+        const toggle = page.getByRole("button", { name: "Theme", exact: true });
         await expect(toggle).toHaveAttribute("aria-expanded", "true");
       },
     },

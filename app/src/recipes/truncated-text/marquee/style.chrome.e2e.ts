@@ -5,18 +5,20 @@ import { totalStyleRecalculation } from "#app/test-utils/style.ts";
 const LONG_TITLE = "Everything We Left Behind in the Summer House by the Lake";
 const LONG_ARTIST = "Lantern Coast and the Evening Choir";
 
-withFramework(import.meta.dirname, async ({ query, test }) => {
+withFramework(import.meta.dirname, async ({ test }) => {
   // The compositor moves the texts, and their fades restyle them on each frame.
   // Most of the way, both fades of a long title have their full width, so only
   // the first and the last part of its move may restyle it.
   test("restyles a long title and a short artist only while their fades change", async ({
     page,
-    q,
   }) => {
-    const queue = query(q.region("Up next"));
-    const title = queue.text(LONG_TITLE);
-    const artist = queue.text(LONG_ARTIST);
-    const button = q.button(new RegExp(`^${LONG_TITLE}`));
+    const queue = page.getByRole("region", { name: "Up next", exact: true });
+    const title = queue.getByText(LONG_TITLE, { exact: true });
+    const artist = queue.getByText(LONG_ARTIST, { exact: true });
+    const button = page.getByRole("button", {
+      name: new RegExp(`^${LONG_TITLE}`),
+      exact: true,
+    });
     // Ariakit resets hover intent on scroll, so the anchor must be in view
     // before the pointer moves over it.
     await button.scrollIntoViewIfNeeded();

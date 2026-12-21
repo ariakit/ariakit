@@ -193,7 +193,6 @@ overrides:
   '@ariakit/solid-utils': workspace:*
   '@ariakit/store': workspace:*
   '@ariakit/tailwind': workspace:*
-  '@ariakit/test': workspace:*
   '@ariakit/utils': workspace:*
 
 packageExtensionsChecksum: sha256-QRbB427jafr2uug/EWFsqEu7c3tQtQOSJcLU8vaXoEA=
@@ -210,9 +209,6 @@ importers:
       '@ariakit/scripts':
         specifier: workspace:*
         version: link:packages/ariakit-scripts
-      '@ariakit/test':
-        specifier: workspace:*
-        version: link:packages/ariakit-test
       '@changesets/apply-release-plan':
         specifier: 8.2.0
         version: 8.2.0(patch_hash=c487e25d22cbc0bccc1e448bb4b78d376e0ac7f747e4f84d9f4dc273d5d02257)
@@ -523,9 +519,6 @@ importers:
       '@ariakit/scripts':
         specifier: workspace:*
         version: link:../packages/ariakit-scripts
-      '@ariakit/test':
-        specifier: workspace:*
-        version: link:../packages/ariakit-test
       '@playwright/test':
         specifier: 1.66.0
         version: 1.66.0
@@ -940,34 +933,6 @@ importers:
         specifier: 4.3.5
         version: 4.3.5
 
-  packages/ariakit-test:
-    dependencies:
-      '@ariakit/utils':
-        specifier: workspace:*
-        version: link:../ariakit-utils
-      '@testing-library/dom':
-        specifier: ^8.0.0 || ^9.0.0 || ^10.0.0
-        version: 10.4.1
-    devDependencies:
-      '@ariakit/scripts':
-        specifier: workspace:*
-        version: link:../ariakit-scripts
-      '@playwright/test':
-        specifier: 1.66.0
-        version: 1.66.0
-      '@testing-library/react':
-        specifier: 16.3.3
-        version: 16.3.3(@testing-library/dom@10.4.1)(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      react:
-        specifier: 19.3.1
-        version: 19.3.1
-      react-dom:
-        specifier: 19.3.1
-        version: 19.3.1(react@19.3.1)
-      vitest:
-        specifier: 5.1.2
-        version: 5.1.2(@types/node@24.19.5)(@vitest/browser-playwright@5.1.2)(@vitest/coverage-v8@5.1.2)(@vitest/ui@5.1.2)(happy-dom@21.0.4)(jsdom@31.3.0(@noble/hashes@2.5.1))(vite@8.4.4(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)(tsx@4.23.16)(yaml@2.9.1))
-
   packages/ariakit-ui:
     dependencies:
       '@ariakit/react':
@@ -1056,9 +1021,6 @@ importers:
         specifier: 19.3.1
         version: 19.3.1(react@19.3.1)
     devDependencies:
-      '@ariakit/test':
-        specifier: workspace:*
-        version: link:../../packages/ariakit-test
       '@tailwindcss/vite':
         specifier: 4.3.5
         version: 4.3.5(vite@8.4.4(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)(tsx@4.23.16)(yaml@2.9.1))
@@ -5545,21 +5507,6 @@ packages:
       vitest: '>=5 <6'
     peerDependenciesMeta:
       vitest:
-        optional: true
-
-  '@testing-library/react@16.3.3':
-    resolution: {integrity: sha512-Uo193NgQbPMz6lrrhtRQQFcMC6Re/ELLFbbuVL30WDlZxlpZf9/lMHTAVxPRLw1q1iu9OJmR1c2BLiENRstdBg==}
-    engines: {node: '>=18'}
-    peerDependencies:
-      '@testing-library/dom': ^10.0.0
-      '@types/react': ^18.0.0 || ^19.0.0
-      '@types/react-dom': ^18.0.0 || ^19.0.0
-      react: ^18.0.0 || ^19.0.0
-      react-dom: ^18.0.0 || ^19.0.0
-    peerDependenciesMeta:
-      '@types/react':
-        optional: true
-      '@types/react-dom':
         optional: true
 
   '@tokenizer/inflate@0.4.1':
@@ -15389,16 +15336,6 @@ snapshots:
       redent: 3.0.0
     optionalDependencies:
       vitest: 5.1.2(@types/node@24.19.5)(@vitest/browser-playwright@5.1.2)(@vitest/coverage-v8@5.1.2)(@vitest/ui@5.1.2)(happy-dom@21.0.4)(jsdom@31.3.0(@noble/hashes@2.5.1))(vite@8.4.4(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)(tsx@4.23.16)(yaml@2.9.1))
-
-  '@testing-library/react@16.3.3(@testing-library/dom@10.4.1)(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
-    dependencies:
-      '@babel/runtime': 7.29.7
-      '@testing-library/dom': 10.4.1
-      react: 19.3.1
-      react-dom: 19.3.1(react@19.3.1)
-    optionalDependencies:
-      '@types/react': 19.3.4
-      '@types/react-dom': 19.3.0(@types/react@19.3.4)
 
   '@tokenizer/inflate@0.4.1(supports-color@10.2.2)':
     dependencies:

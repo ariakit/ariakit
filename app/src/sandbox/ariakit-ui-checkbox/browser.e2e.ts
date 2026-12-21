@@ -11,7 +11,7 @@ import {
   withCaptures,
 } from "#app/test-utils/ariakit-ui.ts";
 
-withCaptures(import.meta.dirname, async ({ query, test }) => {
+withCaptures(import.meta.dirname, async ({ test }) => {
   test("page @visual", async ({ page, visual }) => {
     await forEachColorScheme(page, (colorScheme) =>
       capturePage({
@@ -25,10 +25,12 @@ withCaptures(import.meta.dirname, async ({ query, test }) => {
 
   // Hover darkens the selected fill. On dark surfaces, the neutral edge keeps
   // the darker fill apart from the surface.
-  test("shows hover on a checked box @visual", async ({ page, q, visual }) => {
+  test("shows hover on a checked box @visual", async ({ page, visual }) => {
     await forEachColorSchemeOf(page, ["Default"], async (colorScheme) => {
-      const box = q.article("Default");
-      await hoverOver(query(box).checkbox("Select row"));
+      const box = page.getByRole("article", { name: "Default", exact: true });
+      await hoverOver(
+        box.getByRole("checkbox", { name: "Select row", exact: true }),
+      );
       await visual(
         getCapture(box, colorScheme, {
           item: "ariakit-ui-checkbox/checked-hover",
@@ -40,14 +42,15 @@ withCaptures(import.meta.dirname, async ({ query, test }) => {
   // High contrast raises the edge floor, and hover still darkens the fill.
   test("shows hover on a checked box in high contrast @visual", async ({
     page,
-    q,
     visual,
   }) => {
     await page.emulateMedia({ contrast: "more" });
     await forEachColorSchemeOf(page, ["Default"], async (colorScheme) => {
       await expectMedia(page, "(prefers-contrast: more)");
-      const box = q.article("Default");
-      await hoverOver(query(box).checkbox("Select row"));
+      const box = page.getByRole("article", { name: "Default", exact: true });
+      await hoverOver(
+        box.getByRole("checkbox", { name: "Select row", exact: true }),
+      );
       await visual(
         getCapture(box, colorScheme, {
           item: "ariakit-ui-checkbox/checked-hover",
@@ -59,13 +62,17 @@ withCaptures(import.meta.dirname, async ({ query, test }) => {
   // A field row has its own hover rule, so it needs the same result.
   test("shows hover on a checked switch from its row @visual", async ({
     page,
-    q,
     visual,
   }) => {
     await forEachColorSchemeOf(page, ["Switch mark"], async (colorScheme) => {
-      const box = q.article("Switch mark");
-      await test.expect(query(box).switch("On")).toBeChecked();
-      await hoverOver(query(box).text("On"));
+      const box = page.getByRole("article", {
+        name: "Switch mark",
+        exact: true,
+      });
+      await test
+        .expect(box.getByRole("switch", { name: "On", exact: true }))
+        .toBeChecked();
+      await hoverOver(box.getByText("On", { exact: true }));
       await visual(
         getCapture(box, colorScheme, {
           item: "ariakit-ui-checkbox/checked-switch-hover",
@@ -76,15 +83,20 @@ withCaptures(import.meta.dirname, async ({ query, test }) => {
 
   test("draws the ring of a focused field on its box @visual", async ({
     page,
-    q,
     visual,
   }) => {
     await forEachColorSchemeOf(
       page,
       ["Checkbox field"],
       async (colorScheme) => {
-        const box = q.article("Checkbox field");
-        const input = query(box).checkbox("Remember me");
+        const box = page.getByRole("article", {
+          name: "Checkbox field",
+          exact: true,
+        });
+        const input = box.getByRole("checkbox", {
+          name: "Remember me",
+          exact: true,
+        });
         await tabTo(page, input);
         await expectFocusVisible(input);
         await captureInView({
@@ -101,15 +113,17 @@ withCaptures(import.meta.dirname, async ({ query, test }) => {
   // shows the focus of its input.
   test("draws the ring of a focused chip whose check is hidden @visual", async ({
     page,
-    q,
     visual,
   }) => {
     await forEachColorSchemeOf(
       page,
       ["Centered filter chips"],
       async (colorScheme) => {
-        const box = q.article("Centered filter chips");
-        const docs = query(box).checkbox("Docs");
+        const box = page.getByRole("article", {
+          name: "Centered filter chips",
+          exact: true,
+        });
+        const docs = box.getByRole("checkbox", { name: "Docs", exact: true });
         await test.expect(docs).not.toBeChecked();
         await tabTo(page, docs);
         await expectFocusVisible(docs);
@@ -144,15 +158,20 @@ withCaptures(import.meta.dirname, async ({ query, test }) => {
   // pointer, and Bold doesn't cover the ring.
   test("keeps the ring of a focused joined card above a checked neighbor @visual", async ({
     page,
-    q,
     visual,
   }) => {
     await forEachColorSchemeOf(
       page,
       ["Joined segmented cards"],
       async (colorScheme) => {
-        const group = q.group("Text style");
-        const italic = query(group).checkbox("Italic");
+        const group = page.getByRole("group", {
+          name: "Text style",
+          exact: true,
+        });
+        const italic = group.getByRole("checkbox", {
+          name: "Italic",
+          exact: true,
+        });
         await tabTo(page, italic);
         await expectFocusVisible(italic);
         await hoverOver(italic);

@@ -13,7 +13,7 @@ import {
 import type { ColorScheme } from "#app/test-utils/ariakit-ui.ts";
 import { flushFrames } from "#app/test-utils/preview.ts";
 
-withCaptures(import.meta.dirname, async ({ query, test }) => {
+withCaptures(import.meta.dirname, async ({ test }) => {
   // The fixture section sits at the end of the sandbox, so it is scrolled to
   // the top of the viewport first: the lists then have room to open below their
   // anchors instead of flipping above them.
@@ -50,7 +50,6 @@ withCaptures(import.meta.dirname, async ({ query, test }) => {
   // https://github.com/ariakit/ariakit/issues/7875
   test("highlights the option with current focus @visual", async ({
     page,
-    q,
     visual,
   }) => {
     const capture = async (colorScheme: ColorScheme) => {
@@ -64,7 +63,7 @@ withCaptures(import.meta.dirname, async ({ query, test }) => {
           "Reference highlight",
         ],
       ] as const) {
-        const box = q.article(title);
+        const box = page.getByRole("article", { name: title, exact: true });
         await box.evaluate((node) => {
           node.scrollIntoView({ block: "center" });
         });
@@ -74,8 +73,13 @@ withCaptures(import.meta.dirname, async ({ query, test }) => {
         await flushFrames(page);
         // A click clears the default active option. The hover then gives the
         // option the pointer highlight instead of the keyboard focus style.
-        await query(box).combobox(inputName).click();
-        const option = query(box).option(optionName);
+        await box
+          .getByRole("combobox", { name: inputName, exact: true })
+          .click();
+        const option = box.getByRole("option", {
+          name: optionName,
+          exact: true,
+        });
         await hoverOver(option);
         await test.expect(option).toHaveAttribute("data-focus", "true");
         await test.expect(option).not.toHaveAttribute("data-focus-visible");
@@ -106,7 +110,6 @@ withCaptures(import.meta.dirname, async ({ query, test }) => {
   // https://github.com/ariakit/ariakit/issues/7473
   test("keeps long options inside a narrow viewport @visual", async ({
     page,
-    q,
     visual,
   }) => {
     const viewport = { width: 400, height: 800 };
@@ -116,8 +119,8 @@ withCaptures(import.meta.dirname, async ({ query, test }) => {
         ["suggestion", "Long suggestion"],
         ["selection", "Long selection"],
       ] as const) {
-        await q.combobox(name).click();
-        const list = q.listbox(name);
+        await page.getByRole("combobox", { name, exact: true }).click();
+        const list = page.getByRole("listbox", { name, exact: true });
         await test.expect(list).toBeVisible();
         await visual(
           getCapture(list, colorScheme, {
@@ -135,16 +138,21 @@ withCaptures(import.meta.dirname, async ({ query, test }) => {
   // https://github.com/ariakit/ariakit/pull/7492#discussion_r3995167094
   test("aligns custom icons and selected options @visual", async ({
     page,
-    q,
     visual,
   }) => {
     await forEachColorScheme(page, async (colorScheme) => {
-      const select = q.combobox("Notifications");
+      const select = page.getByRole("combobox", {
+        name: "Notifications",
+        exact: true,
+      });
       await select.click();
-      const list = q.listbox("Notifications");
+      const list = page.getByRole("listbox", {
+        name: "Notifications",
+        exact: true,
+      });
       await test.expect(list).toBeVisible();
-      const email = query(list).option("Email");
-      const sms = query(list).option("SMS");
+      const email = list.getByRole("option", { name: "Email", exact: true });
+      const sms = list.getByRole("option", { name: "SMS", exact: true });
       for (const option of [email, sms]) {
         await test
           .expect(option.locator(":scope > :first-child"))
@@ -172,18 +180,26 @@ withCaptures(import.meta.dirname, async ({ query, test }) => {
 
   test("colors the status select with the chosen status @visual", async ({
     page,
-    q,
     visual,
   }) => {
     await forEachColorSchemeOf(page, ["Status select"], async (colorScheme) => {
-      const select = q.combobox("Review status");
+      const select = page.getByRole("combobox", {
+        name: "Review status",
+        exact: true,
+      });
       await select.click();
-      await q.option("Published").click();
+      await page
+        .getByRole("option", { name: "Published", exact: true })
+        .click();
       await test.expect(select).toHaveText("Published");
-      await test.expect(q.listbox("Review status")).toBeHidden();
+      await test
+        .expect(
+          page.getByRole("listbox", { name: "Review status", exact: true }),
+        )
+        .toBeHidden();
       await captureInView({
         visual,
-        box: q.article("Status select"),
+        box: page.getByRole("article", { name: "Status select", exact: true }),
         colorScheme,
         item: "ariakit-ui-combobox/status-select",
       });
@@ -193,13 +209,16 @@ withCaptures(import.meta.dirname, async ({ query, test }) => {
   // https://github.com/ariakit/ariakit/pull/5240#discussion_r3972224343
   test("keeps the combobox list spacing with optional position props @visual", async ({
     page,
-    q,
     visual,
   }) => {
     await forEachColorScheme(page, async (colorScheme) => {
-      await scrollToTop(q.region("Project editor"));
-      await q.combobox("Assignee").click();
-      const list = q.listbox("Assignee");
+      await scrollToTop(
+        page.getByRole("region", { name: "Project editor", exact: true }),
+      );
+      await page
+        .getByRole("combobox", { name: "Assignee", exact: true })
+        .click();
+      const list = page.getByRole("listbox", { name: "Assignee", exact: true });
       await test.expect(list).toBeVisible();
       await visual(
         getCapture(list, colorScheme, {
@@ -213,13 +232,14 @@ withCaptures(import.meta.dirname, async ({ query, test }) => {
   // https://github.com/ariakit/ariakit/pull/5240#discussion_r3972224343
   test("keeps the select list spacing with optional position props @visual", async ({
     page,
-    q,
     visual,
   }) => {
     await forEachColorScheme(page, async (colorScheme) => {
-      await scrollToTop(q.region("Project editor"));
-      await q.combobox("Status").click();
-      const list = q.listbox("Status");
+      await scrollToTop(
+        page.getByRole("region", { name: "Project editor", exact: true }),
+      );
+      await page.getByRole("combobox", { name: "Status", exact: true }).click();
+      const list = page.getByRole("listbox", { name: "Status", exact: true });
       await test.expect(list).toBeVisible();
       await visual(
         getCapture(list, colorScheme, {

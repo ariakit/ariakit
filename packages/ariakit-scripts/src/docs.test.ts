@@ -935,38 +935,13 @@ test("injects into a named marker block and leaves others untouched", () => {
   );
 });
 
-interface DocsTarget {
-  entry?: string;
-  marker?: string;
-  heading?: string;
-  exclude?: string[];
-}
-
-const docsPackages: Array<{ dir: string; targets: DocsTarget[] }> = [
-  { dir: "ariakit-utils", targets: [{}] },
-  { dir: "ariakit-react-utils", targets: [{}] },
-  { dir: "ariakit-store", targets: [{}] },
-  { dir: "ariakit-react-store", targets: [{ entry: "src/index.tsx" }] },
-  { dir: "ariakit-solid-utils", targets: [{}] },
-  { dir: "ariakit-solid-store", targets: [{}] },
-  {
-    dir: "ariakit-test",
-    targets: [
-      {},
-      {
-        entry: "src/react.tsx",
-        marker: "react",
-        heading: "React API reference",
-        exclude: ["src/index.ts"],
-      },
-      {
-        entry: "src/playwright.ts",
-        marker: "playwright",
-        heading: "Playwright API reference",
-        exclude: ["@playwright/test"],
-      },
-    ],
-  },
+const docsPackages = [
+  { dir: "ariakit-utils" },
+  { dir: "ariakit-react-utils" },
+  { dir: "ariakit-store" },
+  { dir: "ariakit-react-store", entry: "src/index.tsx" },
+  { dir: "ariakit-solid-utils" },
+  { dir: "ariakit-solid-store" },
 ];
 
 // Generated React signatures depend on the installed React types (e.g.
@@ -980,26 +955,24 @@ const reactMajor = Number.parseInt(
 
 test.skipIf(reactMajor < 19).each(docsPackages)(
   "$dir readme docs are up to date",
-  ({ dir, targets }) => {
+  ({ dir, entry }) => {
     const root = join(process.cwd(), "packages", dir);
     const readme = readFileSync(join(root, "readme.md"), "utf-8");
 
-    for (const target of targets) {
-      const { start, end } = getDocsMarkers(target.marker);
-      const startIndex = readme.indexOf(start);
-      const endIndex = readme.indexOf(end);
-      const markdown = generateDocsMarkdown({
-        rootPath: root,
-        ...target,
-        precedingHeadings: getPrecedingHeadings(readme, start),
-      }).trimEnd();
-      const readmeMarkdown = readme
-        .slice(startIndex + start.length, endIndex)
-        .trim();
+    const { start, end } = getDocsMarkers();
+    const startIndex = readme.indexOf(start);
+    const endIndex = readme.indexOf(end);
+    const markdown = generateDocsMarkdown({
+      rootPath: root,
+      entry,
+      precedingHeadings: getPrecedingHeadings(readme, start),
+    }).trimEnd();
+    const readmeMarkdown = readme
+      .slice(startIndex + start.length, endIndex)
+      .trim();
 
-      expect(startIndex).toBeGreaterThanOrEqual(0);
-      expect(endIndex).toBeGreaterThan(startIndex);
-      expect(readmeMarkdown).toBe(markdown);
-    }
+    expect(startIndex).toBeGreaterThanOrEqual(0);
+    expect(endIndex).toBeGreaterThan(startIndex);
+    expect(readmeMarkdown).toBe(markdown);
   },
 );

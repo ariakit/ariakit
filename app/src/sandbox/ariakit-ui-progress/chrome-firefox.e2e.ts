@@ -10,7 +10,6 @@ withCaptures(import.meta.dirname, async ({ test }) => {
   // box-shadows and gradients, which used to leave nothing of a bar or a ring.
   test("keeps bars and rings visible in forced colors @visual", async ({
     page,
-    q,
     visual,
   }) => {
     // The emulation lasts across the reloads of each color scheme.
@@ -22,13 +21,16 @@ withCaptures(import.meta.dirname, async ({ test }) => {
         await expectMedia(page, "(forced-colors: active)");
         await captureInView({
           visual,
-          box: q.article("Default"),
+          box: page.getByRole("article", { name: "Default", exact: true }),
           colorScheme,
           item: "ariakit-ui-progress/forced-colors/bar",
         });
         await captureInView({
           visual,
-          box: q.article("Ring with label"),
+          box: page.getByRole("article", {
+            name: "Ring with label",
+            exact: true,
+          }),
           colorScheme,
           item: "ariakit-ui-progress/forced-colors/ring",
         });

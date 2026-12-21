@@ -11,7 +11,6 @@ withFramework(import.meta.dirname, async ({ test }) => {
   for (const rtl of [false, true]) {
     test(`lines up an area in the inner header with a wide safe area in ${rtl ? "RTL" : "LTR"}`, async ({
       page,
-      q,
     }) => {
       const session = await page.context().newCDPSession(page);
       await session.send("Emulation.setSafeAreaInsetsOverride", {
@@ -22,10 +21,17 @@ withFramework(import.meta.dirname, async ({ test }) => {
           .querySelector('meta[name="viewport"]')
           ?.setAttribute("content", "width=device-width,viewport-fit=cover");
       });
-      await selectScenario(q, "page");
-      await q.checkbox("Right to left").setChecked(rtl);
-      await q.checkbox("Inner header").check();
-      await expectAligned(q.group("Inner header area"), q.group("Body column"));
+      await selectScenario(page, "page");
+      await page
+        .getByRole("checkbox", { name: "Right to left", exact: true })
+        .setChecked(rtl);
+      await page
+        .getByRole("checkbox", { name: "Inner header", exact: true })
+        .check();
+      await expectAligned(
+        page.getByRole("group", { name: "Inner header area", exact: true }),
+        page.getByRole("group", { name: "Body column", exact: true }),
+      );
     });
   }
 });

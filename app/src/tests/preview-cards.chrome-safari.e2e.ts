@@ -1,4 +1,3 @@
-import { query } from "@ariakit/test/playwright";
 import { expect } from "@playwright/test";
 import { test } from "#app/test-utils/fixtures.ts";
 import { gotoAndSettle } from "#app/test-utils/preview.ts";
@@ -12,11 +11,13 @@ import {
 // no history entries for frames, so the frame keeps its own entries.
 test("Next.js preview cards follow routes in their browser chrome", async ({
   page,
-  q,
 }) => {
   await gotoAndSettle(page, "/react/recipes/tabs/");
-  const card = query(q.region("Tabs with the Next.js App Router"));
-  const address = card.textbox("Address");
+  const card = page.getByRole("region", {
+    name: "Tabs with the Next.js App Router",
+    exact: true,
+  });
+  const address = card.getByRole("textbox", { name: "Address", exact: true });
   const iframe = page.locator(
     'iframe[title="Tabs with the Next.js App Router"]',
   );
@@ -26,28 +27,39 @@ test("Next.js preview cards follow routes in their browser chrome", async ({
   // frame after its load event, which in practice comes after hydration.
   // https://github.com/ariakit/ariakit/issues/8330
   await waitForShownFrame(page, "Tabs with the Next.js App Router");
-  const preview = query(iframe.contentFrame());
+  const preview = iframe.contentFrame();
 
   await expect(address).toHaveValue("/tabs/nextjs");
-  await expect(card.button("Back")).toBeDisabled();
-  await expect(card.button("Forward")).toBeDisabled();
+  await expect(
+    card.getByRole("button", { name: "Back", exact: true }),
+  ).toBeDisabled();
+  await expect(
+    card.getByRole("button", { name: "Forward", exact: true }),
+  ).toBeDisabled();
 
-  await preview.tab("Sent").click();
+  await preview.getByRole("tab", { name: "Sent", exact: true }).click();
   await expect(address).toHaveValue("/tabs/nextjs/sent");
-  await expect(card.link("Open preview in a new tab")).toHaveAttribute(
-    "href",
-    /\/tabs\/nextjs\/sent$/,
-  );
+  await expect(
+    card.getByRole("link", { name: "Open preview in a new tab", exact: true }),
+  ).toHaveAttribute("href", /\/tabs\/nextjs\/sent$/);
 
-  await card.button("Back").click();
+  await card.getByRole("button", { name: "Back", exact: true }).click();
   await expect(address).toHaveValue("/tabs/nextjs");
-  await expect(preview.tabpanel("Inbox")).toBeVisible();
-  await expect(card.button("Back")).toBeDisabled();
+  await expect(
+    preview.getByRole("tabpanel", { name: "Inbox", exact: true }),
+  ).toBeVisible();
+  await expect(
+    card.getByRole("button", { name: "Back", exact: true }),
+  ).toBeDisabled();
 
-  await card.button("Forward").click();
+  await card.getByRole("button", { name: "Forward", exact: true }).click();
   await expect(address).toHaveValue("/tabs/nextjs/sent");
-  await expect(preview.tabpanel("Sent")).toBeVisible();
-  await expect(card.button("Forward")).toBeDisabled();
+  await expect(
+    preview.getByRole("tabpanel", { name: "Sent", exact: true }),
+  ).toBeVisible();
+  await expect(
+    card.getByRole("button", { name: "Forward", exact: true }),
+  ).toBeDisabled();
   // The frame history stays inside the frame.
   await expect(page).toHaveURL(/\/react\/recipes\/tabs\/$/);
 });
@@ -87,10 +99,12 @@ test("Next.js preview cards apply the site theme to their frames", async ({
 
 test("Next.js preview cards show the loading state while their frame reloads", async ({
   page,
-  q,
 }) => {
   await gotoAndSettle(page, "/react/recipes/tabs/");
-  const card = query(q.region("Tabs with the Next.js App Router"));
+  const card = page.getByRole("region", {
+    name: "Tabs with the Next.js App Router",
+    exact: true,
+  });
   const iframe = page.locator(
     'iframe[title="Tabs with the Next.js App Router"]',
   );
@@ -113,7 +127,7 @@ test("Next.js preview cards show the loading state while their frame reloads", a
     }
     await route.continue();
   });
-  await card.button("Reload").click();
+  await card.getByRole("button", { name: "Reload", exact: true }).click();
   await expect(viewport).toHaveAttribute("aria-busy", "true");
 
   release(undefined);
@@ -124,11 +138,15 @@ test("Next.js preview cards show the loading state while their frame reloads", a
 // room of the code label in a narrow card.
 test("Next.js preview cards hide the code label in narrow browser chrome", async ({
   page,
-  q,
 }) => {
   await gotoAndSettle(page, "/react/recipes/tabs/");
-  const card = query(q.region("Tabs with the Next.js App Router"));
-  const label = query(card.button("Get code")).text("Get code");
+  const card = page.getByRole("region", {
+    name: "Tabs with the Next.js App Router",
+    exact: true,
+  });
+  const label = card
+    .getByRole("button", { name: "Get code", exact: true })
+    .getByText("Get code", { exact: true });
   const getLabelWidth = async () => (await label.boundingBox())?.width;
   await expect.poll(getLabelWidth).toBeGreaterThan(1);
   // A small phone viewport makes the bar of the tile narrower than 24rem.
@@ -143,12 +161,11 @@ test("Next.js preview cards hide the code label in narrow browser chrome", async
 // test clicked into it, so the test runs in Chrome and Safari only.
 test("preview card frames take focus from another frame after a horizontal scroll", async ({
   page,
-  q,
 }) => {
   // The gallery has two frames, one next to the other.
   await gotoAndSettle(page, "/react/recipes/combobox-group/");
-  const card = q
-    .region("Combobox Group", { exact: true })
+  const card = page
+    .getByRole("region", { name: "Combobox Group", exact: true })
     .locator("[data-preview-card]");
   const iframe = page.locator('iframe[title="Combobox Group"]');
   const frame = await waitForFrameHydration(iframe);
@@ -163,7 +180,10 @@ test("preview card frames take focus from another frame after a horizontal scrol
     .toBe(true);
 
   // The person works in the other frame first.
-  const otherCombobox = query(otherFrame).combobox("Find records");
+  const otherCombobox = otherFrame.getByRole("combobox", {
+    name: "Find records",
+    exact: true,
+  });
   await otherCombobox.click();
   await expect(otherCombobox).toBeFocused();
   await iframe.scrollIntoViewIfNeeded();

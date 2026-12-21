@@ -1,9 +1,6 @@
-import { query } from "@ariakit/test/playwright";
 import { expect } from "@playwright/test";
-import type { Locator } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 import { withFramework } from "#app/test-utils/preview.ts";
-
-type Query = ReturnType<typeof query>;
 
 // The lightness of a computed lch() or oklch() color, from 0 to 100.
 function getLightness(locator: Locator) {
@@ -14,8 +11,11 @@ function getLightness(locator: Locator) {
   });
 }
 
-function getKeyword(q: Query, title: string) {
-  return query(q.region(title)).text("export").first();
+function getKeyword(page: Page, title: string) {
+  return page
+    .getByRole("region", { name: title, exact: true })
+    .getByText("export", { exact: true })
+    .first();
 }
 
 withFramework(import.meta.dirname, async ({ test }) => {
@@ -23,22 +23,23 @@ withFramework(import.meta.dirname, async ({ test }) => {
   // switch restyles every token of the block.
   test("switch the layer of a code block", async ({ perf }) => {
     await perf.measure(
-      async ({ q }) => {
-        await q.button("Light layer").click();
-        await expect(q.button("Light layer")).toHaveAttribute(
-          "aria-pressed",
-          "true",
-        );
+      async (page) => {
+        await page
+          .getByRole("button", { name: "Light layer", exact: true })
+          .click();
+        await expect(
+          page.getByRole("button", { name: "Light layer", exact: true }),
+        ).toHaveAttribute("aria-pressed", "true");
         // Tokens on a light layer get dark colors.
         await expect
-          .poll(() => getLightness(getKeyword(q, "format-price.ts")))
+          .poll(() => getLightness(getKeyword(page, "format-price.ts")))
           .toBeLessThan(50);
       },
       {
-        setup: async ({ page, q }) => {
+        setup: async (page) => {
           await page.setViewportSize({ width: 1280, height: 800 });
           await expect
-            .poll(() => getLightness(getKeyword(q, "format-price.ts")))
+            .poll(() => getLightness(getKeyword(page, "format-price.ts")))
             .toBeGreaterThan(50);
         },
       },
@@ -49,21 +50,29 @@ withFramework(import.meta.dirname, async ({ test }) => {
   // styles all its tokens at once.
   test("insert a code block with 1,000 tokens", async ({ perf }) => {
     await perf.measure(
-      async ({ q }) => {
-        await q.button("Insert a file").click();
-        await expect(q.region("inserted.ts")).toBeVisible();
+      async (page) => {
+        await page
+          .getByRole("button", { name: "Insert a file", exact: true })
+          .click();
+        await expect(
+          page.getByRole("region", { name: "inserted.ts", exact: true }),
+        ).toBeVisible();
         await expect
-          .poll(() => getLightness(getKeyword(q, "inserted.ts")))
+          .poll(() => getLightness(getKeyword(page, "inserted.ts")))
           .toBeGreaterThan(50);
       },
       {
-        setup: async ({ page, q }) => {
+        setup: async (page) => {
           await page.setViewportSize({ width: 1280, height: 800 });
-          await expect(q.region("format-price.ts")).toBeVisible();
+          await expect(
+            page.getByRole("region", { name: "format-price.ts", exact: true }),
+          ).toBeVisible();
         },
-        verify: ({ q }) =>
+        verify: (page) =>
           expect(
-            query(q.region("inserted.ts")).text("formatPrice29"),
+            page
+              .getByRole("region", { name: "inserted.ts", exact: true })
+              .getByText("formatPrice29", { exact: true }),
           ).toBeAttached(),
       },
     );

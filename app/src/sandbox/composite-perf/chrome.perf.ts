@@ -1,24 +1,29 @@
-import type { query } from "@ariakit/test/playwright";
 import { expect } from "@playwright/test";
 import type { Page } from "@playwright/test";
 import { withFramework } from "#app/test-utils/preview.ts";
 
 const itemCount = 400;
 const updateCount = 20;
-type Query = ReturnType<typeof query>;
 
-async function mountComposite(q: Query) {
-  const mountButton = q.button("Mount composite");
+async function mountComposite(page: Page) {
+  const mountButton = page.getByRole("button", {
+    name: "Mount composite",
+    exact: true,
+  });
   await mountButton.click();
 }
 
-async function verifyCompositeMounted(q: Query) {
-  await expect(q.button(`Item ${itemCount}`)).toBeVisible();
+async function verifyCompositeMounted(page: Page) {
+  await expect(
+    page.getByRole("button", { name: `Item ${itemCount}`, exact: true }),
+  ).toBeVisible();
 }
 
-async function setupComposite(q: Query) {
-  await q.button("Mount composite").click();
-  const firstItem = q.button("Item 1");
+async function setupComposite(page: Page) {
+  await page
+    .getByRole("button", { name: "Mount composite", exact: true })
+    .click();
+  const firstItem = page.getByRole("button", { name: "Item 1", exact: true });
   await expect(firstItem).toBeVisible();
   await firstItem.focus();
   await expect(firstItem).toBeFocused();
@@ -30,70 +35,87 @@ async function moveAcrossItems(page: Page) {
   }
 }
 
-async function verifyMovedAcrossItems(q: Query) {
-  await expect(q.button(`Item ${itemCount}`)).toBeFocused();
+async function verifyMovedAcrossItems(page: Page) {
+  await expect(
+    page.getByRole("button", { name: `Item ${itemCount}`, exact: true }),
+  ).toBeFocused();
 }
 
-async function setupControlledComposite(q: Query) {
-  await q.button("Mount controlled composite").click();
-  await expect(q.button(`Item ${itemCount}`)).toBeVisible();
+async function setupControlledComposite(page: Page) {
+  await page
+    .getByRole("button", { name: "Mount controlled composite", exact: true })
+    .click();
+  await expect(
+    page.getByRole("button", { name: `Item ${itemCount}`, exact: true }),
+  ).toBeVisible();
 }
 
-async function updateControlledItems(q: Query) {
-  const updateButton = q.button("Update items");
+async function updateControlledItems(page: Page) {
+  const updateButton = page.getByRole("button", {
+    name: "Update items",
+    exact: true,
+  });
   for (let i = 0; i < updateCount; i++) {
     await updateButton.click();
   }
 }
 
-async function verifyControlledItemsUpdated(q: Query) {
-  await expect(q.status("Updates")).toHaveText(String(updateCount));
+async function verifyControlledItemsUpdated(page: Page) {
+  await expect(
+    page.getByRole("status", { name: "Updates", exact: true }),
+  ).toHaveText(String(updateCount));
 }
 
 withFramework(import.meta.dirname, async ({ test }) => {
   test("mount composite", async ({ perf }) => {
-    await perf.measure(({ q }) => mountComposite(q), {
-      verify: ({ q }) => verifyCompositeMounted(q),
+    await perf.measure(mountComposite, {
+      verify: verifyCompositeMounted,
     });
   });
 
   test("mount composite (script profile)", async ({ perf }) => {
-    await perf.measure(({ q }) => mountComposite(q), {
+    await perf.measure(mountComposite, {
       scriptProfile: true,
       profileLimit: 20,
-      verify: ({ q }) => verifyCompositeMounted(q),
+      verify: verifyCompositeMounted,
     });
   });
 
   test("move across items", async ({ perf }) => {
-    await perf.measure(({ page }) => moveAcrossItems(page), {
-      setup: ({ q }) => setupComposite(q),
-      verify: ({ q }) => verifyMovedAcrossItems(q),
+    await perf.measure(moveAcrossItems, {
+      setup: setupComposite,
+      verify: verifyMovedAcrossItems,
     });
   });
 
   test("move across items (script profile)", async ({ perf }) => {
-    await perf.measure(({ page }) => moveAcrossItems(page), {
+    await perf.measure(moveAcrossItems, {
       scriptProfile: true,
       profileLimit: 20,
-      setup: ({ q }) => setupComposite(q),
-      verify: ({ q }) => verifyMovedAcrossItems(q),
+      setup: setupComposite,
+      verify: verifyMovedAcrossItems,
     });
   });
 
   test("mount controlled composite", async ({ perf }) => {
     await perf.measure(
-      ({ q }) => q.button("Mount controlled composite").click(),
+      (page) =>
+        page
+          .getByRole("button", {
+            name: "Mount controlled composite",
+            exact: true,
+          })
+          .click(),
       {
-        verify: ({ q }) => verifyCompositeMounted(q),
+        verify: verifyCompositeMounted,
       },
     );
   });
 
   test("update controlled items", async ({ perf }) => {
-    await perf.measure(({ q }) => updateControlledItems(q), {
-      setup: ({ q }) => setupControlledComposite(q),
-      verify: ({ q }) => verifyControlledItemsUpdated(q),
+    await perf.measure(updateControlledItems, {
+      setup: setupControlledComposite,
+      verify: verifyControlledItemsUpdated,
     });
   });
 });

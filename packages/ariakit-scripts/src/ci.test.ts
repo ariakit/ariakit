@@ -258,11 +258,11 @@ test("selects consumer CI for public package runtime dependencies", () => {
 
 test("keeps public peer dependency metadata changes on full CI", () => {
   const plan = createCIPlan(
-    ["packages/ariakit-test/package.json", "pnpm-lock.yaml"],
+    ["packages/ariakit-react-utils/package.json", "pnpm-lock.yaml"],
     {
       packageJSONChanges: [
         getPackageJSONChange(
-          "packages/ariakit-test/package.json",
+          "packages/ariakit-react-utils/package.json",
           {
             peerDependencies: { react: ">=18" },
             peerDependenciesMeta: { react: { optional: true } },
@@ -280,7 +280,7 @@ test("keeps public peer dependency metadata changes on full CI", () => {
 });
 
 test("keeps metadata for undeclared peers on full CI", () => {
-  const file = "packages/ariakit-test/package.json";
+  const file = "packages/ariakit-react-utils/package.json";
   const plan = createCIPlan([file, "pnpm-lock.yaml"], {
     packageJSONChanges: [
       getPackageJSONChange(
@@ -413,7 +413,7 @@ test("does not scope lockfile changes without a dependency update", () => {
 });
 
 test("does not scope lockfile changes with empty peer metadata", () => {
-  const file = "packages/ariakit-test/package.json";
+  const file = "packages/ariakit-react-utils/package.json";
   const plan = createCIPlan([file, "pnpm-lock.yaml"], {
     packageJSONChanges: [
       getPackageJSONChange(file, {}, { peerDependenciesMeta: {} }),

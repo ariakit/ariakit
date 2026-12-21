@@ -4,26 +4,28 @@ import { withFramework } from "#app/test-utils/preview.ts";
 const retrySvg =
   "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'><rect width='40' height='40' fill='green'/></svg>";
 
-withFramework(import.meta.dirname, async ({ query, test }) => {
+withFramework(import.meta.dirname, async ({ test }) => {
   // The photos are in the server HTML and usually load before the page
   // hydrates, so no load event reaches the image.
   test("hides the fallback once the photo loads, in any order", async ({
-    q,
+    page,
   }) => {
-    const box = query(q.article("Photo"));
+    const box = page.getByRole("article", { name: "Photo", exact: true });
     for (const [name, initials] of [
       ["Maya Rivera", "MR"],
       // The fallback comes before the image.
       ["Acme", "A"],
     ] as const) {
-      const avatar = box.img(name);
+      const avatar = box.getByRole("img", { name, exact: true });
       // The photo is decorative, so it has no role to query.
       await test.expect(avatar.locator("img")).toHaveAttribute("data-loaded");
-      await test.expect(query(avatar).text(initials)).toBeHidden();
+      await test
+        .expect(avatar.getByText(initials, { exact: true }))
+        .toBeHidden();
     }
   });
 
-  test("shows the fallback while the photo loads", async ({ page, q }) => {
+  test("shows the fallback while the photo loads", async ({ page }) => {
     const { promise: held, resolve: release } = Promise.withResolvers<void>();
     // Serve the first source of the Photo source example late, as a slow server
     // would.
@@ -40,36 +42,49 @@ withFramework(import.meta.dirname, async ({ query, test }) => {
     // event waits for the photo, so wait for hydration instead.
     await page.goto(page.url(), { waitUntil: "domcontentloaded" });
     await page.waitForFunction(isPreviewHydrated);
-    const box = query(q.article("Photo source"));
-    const avatar = box.img("Maya Rivera");
+    const box = page.getByRole("article", {
+      name: "Photo source",
+      exact: true,
+    });
+    const avatar = box.getByRole("img", { name: "Maya Rivera", exact: true });
     // The photo is decorative, so it has no role to query.
     const photo = avatar.locator("img");
-    const fallback = query(avatar).text("MR");
+    const fallback = avatar.getByText("MR", { exact: true });
     await test.expect(photo).toHaveCount(1);
     await test.expect(photo).not.toHaveAttribute("data-loaded");
     await test.expect(fallback).toBeVisible();
-    await test.expect(box.text("Not loaded")).toBeVisible();
+    await test
+      .expect(box.getByText("Not loaded", { exact: true }))
+      .toBeVisible();
     release();
     await test.expect(photo).toHaveAttribute("data-loaded");
     await test.expect(fallback).toBeHidden();
     // The example shows when the onLoad of the caller runs.
-    await test.expect(box.text("Loaded")).toBeVisible();
+    await test.expect(box.getByText("Loaded", { exact: true })).toBeVisible();
   });
 
   test("keeps the fallback hidden while the next photo loads", async ({
     page,
-    q,
   }) => {
-    const box = query(q.article("Photo source"));
-    const avatar = box.img("Maya Rivera");
+    const box = page.getByRole("article", {
+      name: "Photo source",
+      exact: true,
+    });
+    const avatar = box.getByRole("img", { name: "Maya Rivera", exact: true });
     // This avatar renders a new image element for each source.
-    const keyedAvatar = box.img("Noah Patel");
-    const working = box.button("Working photo");
+    const keyedAvatar = box.getByRole("img", {
+      name: "Noah Patel",
+      exact: true,
+    });
+    const working = box.getByRole("button", {
+      name: "Working photo",
+      exact: true,
+    });
     // The photo is decorative, so it has no role to query.
     const photo = avatar.locator("img");
     const keyedPhoto = keyedAvatar.locator("img");
-    const fallback = query(avatar).text("MR");
-    const keyedFallback = query(keyedAvatar).text("NP");
+    const fallback = avatar.getByText("MR", { exact: true });
+    const keyedFallback = keyedAvatar.getByText("NP", { exact: true });
     await working.click();
     await test.expect(photo).toHaveAttribute("data-loaded");
     await test.expect(keyedPhoto).toHaveAttribute("data-loaded");
@@ -107,24 +122,35 @@ withFramework(import.meta.dirname, async ({ query, test }) => {
   // The photo is in the server HTML and fails before the page hydrates, so no
   // error event reaches the image.
   test("keeps the fallback when the photo fails before hydration", async ({
-    q,
+    page,
   }) => {
-    const box = query(q.article("Failed photo"));
+    const box = page.getByRole("article", {
+      name: "Failed photo",
+      exact: true,
+    });
     for (const name of ["Noah Patel", "Acme"]) {
-      const avatar = box.img(name);
+      const avatar = box.getByRole("img", { name, exact: true });
       // The photo is decorative, so it has no role to query.
       await test.expect(avatar.locator("img")).toHaveCount(0);
     }
-    await test.expect(query(box.img("Noah Patel")).text("NP")).toBeVisible();
+    await test
+      .expect(
+        box
+          .getByRole("img", { name: "Noah Patel", exact: true })
+          .getByText("NP", { exact: true }),
+      )
+      .toBeVisible();
   });
 
   test("tries a failed photo again when its source comes back", async ({
     page,
-    q,
   }) => {
-    const box = query(q.article("Photo retry"));
-    const avatar = box.img("Rosa Delgado");
-    const button = box.button("Other photo");
+    const box = page.getByRole("article", { name: "Photo retry", exact: true });
+    const avatar = box.getByRole("img", { name: "Rosa Delgado", exact: true });
+    const button = box.getByRole("button", {
+      name: "Other photo",
+      exact: true,
+    });
     // The photo is decorative, so it has no role to query.
     const photo = avatar.locator("img");
     await test.expect(photo).toHaveCount(0);

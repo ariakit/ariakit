@@ -4,7 +4,7 @@ import { getShownDigits, pauseRolls } from "#app/test-utils/rolling-number.ts";
 withFramework(import.meta.dirname, async ({ test }) => {
   test.use({ javaScriptEnabled: false });
 
-  test("rolls the prices before the page hydrates", async ({ page, q }) => {
+  test("rolls the prices before the page hydrates", async ({ page }) => {
     const prices = page.locator(".ui-rolling-number");
     const [starter, team] = await prices.all();
     if (!starter || !team) throw new Error("The example has two prices");
@@ -16,7 +16,10 @@ withFramework(import.meta.dirname, async ({ test }) => {
     test.expect(await getShownDigits(team)).toBe("35");
     // The badge covers the middle of the segment, so the click goes near its
     // start, on the text.
-    const yearly = q.radio("Yearly Save 20%");
+    const yearly = page.getByRole("radio", {
+      name: "Yearly Save 20%",
+      exact: true,
+    });
     const box = await yearly.boundingBox();
     await yearly.click({ position: { x: 16, y: (box?.height ?? 0) / 2 } });
     await test

@@ -33,14 +33,17 @@ withFramework(import.meta.dirname, async ({ test }) => {
   // stylesheet makes it the whole subtree, panels included.
   test("keeps the panel styles cached when a tab is hovered", async ({
     page,
-    q,
   }) => {
     const limit = (await page.locator("*").count()) / 10;
     const count = await largestStyleRecalculation(page, () =>
-      q.tab("Onboarding").hover(),
+      page.getByRole("tab", { name: "Onboarding", exact: true }).hover(),
     );
     await test
-      .expect(q.tab("Onboarding").locator("xpath=preceding-sibling::*[1]"))
+      .expect(
+        page
+          .getByRole("tab", { name: "Onboarding", exact: true })
+          .locator("xpath=preceding-sibling::*[1]"),
+      )
       .toHaveCSS("opacity", "0");
     test.expect(count).toBeLessThan(limit);
   });
@@ -53,7 +56,6 @@ withFramework(import.meta.dirname, async ({ test }) => {
   // rule reads, so only such a rule restyles them.
   test("restyles only what a :has() rule reads when its anchor changes", async ({
     page,
-    q,
   }) => {
     const children = 200;
     await page.evaluate((count) => {
@@ -76,7 +78,10 @@ withFramework(import.meta.dirname, async ({ test }) => {
     });
     // The probe stylesheet must finish its own invalidation before tracing.
     await flushFrames(page);
-    const checkbox = q.checkbox("Has probe");
+    const checkbox = page.getByRole("checkbox", {
+      name: "Has probe",
+      exact: true,
+    });
     const count = await largestStyleRecalculation(page, async () => {
       await checkbox.click();
       await test.expect(checkbox).toBeChecked();
@@ -91,13 +96,16 @@ withFramework(import.meta.dirname, async ({ test }) => {
   // about two fifths of the page.
   test("keeps unrelated styles cached when a tab is selected", async ({
     page,
-    q,
   }) => {
     const limit = ((await page.locator("*").count()) * 2) / 3;
     const count = await totalStyleRecalculation(page, async () => {
-      await q.tab("Sales").click();
-      await test.expect(q.tabpanel("Sales")).toBeVisible();
-      await test.expect(q.tabpanel("Support")).toBeHidden();
+      await page.getByRole("tab", { name: "Sales", exact: true }).click();
+      await test
+        .expect(page.getByRole("tabpanel", { name: "Sales", exact: true }))
+        .toBeVisible();
+      await test
+        .expect(page.getByRole("tabpanel", { name: "Support", exact: true }))
+        .toBeHidden();
       await test.expect.poll(() => countRunningAnimations(page)).toBe(0);
     });
     test.expect(count).toBeLessThan(limit);

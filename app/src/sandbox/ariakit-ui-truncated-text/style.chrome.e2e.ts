@@ -4,15 +4,17 @@ import { totalStyleRecalculation } from "#app/test-utils/style.ts";
 
 const CONTRACTS_NAME = "Signed contracts waiting for approval";
 
-withFramework(import.meta.dirname, async ({ query, test }) => {
+withFramework(import.meta.dirname, async ({ test }) => {
   // The compositor moves the text. An animation of a property that it can't
   // animate, such as a custom property, restyles the label on each frame.
   test("doesn't restyle on each frame while a marquee without a fade moves the text", async ({
     page,
-    q,
   }) => {
-    const button = q.button(CONTRACTS_NAME);
-    const text = query(button).text(CONTRACTS_NAME);
+    const button = page.getByRole("button", {
+      name: CONTRACTS_NAME,
+      exact: true,
+    });
+    const text = button.getByText(CONTRACTS_NAME, { exact: true });
     // Another label has an animation that never ends and restyles on frames
     // that have nothing to do with this text.
     await page.evaluate(() => {

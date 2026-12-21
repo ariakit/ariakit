@@ -1,4 +1,3 @@
-import { query } from "@ariakit/test/playwright";
 import type { Locator } from "@playwright/test";
 import { expect } from "@playwright/test";
 import { test } from "#app/test-utils/fixtures.ts";
@@ -33,7 +32,7 @@ test("Escape keeps preview card frames active while it clears a search field", a
   const iframe = page.locator('iframe[title="Combobox Group"]');
   const frame = await waitForFrameHydration(iframe);
   const root = frame.locator("html");
-  const preview = query(frame);
+
   await expect(iframe.locator("xpath=..")).toHaveAttribute(
     "aria-busy",
     "false",
@@ -43,10 +42,13 @@ test("Escape keeps preview card frames active while it clears a search field", a
   const frameBox = await iframe.boundingBox();
   if (!frameBox) throw new Error("The frame has no box");
   await iframe.click({ position: { x: 8, y: frameBox.height - 8 } });
-  await expect(preview.listbox()).not.toBeVisible();
+  await expect(frame.getByRole("listbox")).not.toBeVisible();
   await addSearchFields(frame.locator("body"));
-  const search = preview.searchbox("Search");
-  const readOnlySearch = preview.searchbox("Read-only search");
+  const search = frame.getByRole("searchbox", { name: "Search", exact: true });
+  const readOnlySearch = frame.getByRole("searchbox", {
+    name: "Read-only search",
+    exact: true,
+  });
 
   await search.click();
   await expect(root).toHaveAttribute("data-preview-active", "");
@@ -71,10 +73,12 @@ test("Escape keeps preview card frames active while it clears a search field", a
 
 test("Escape keeps inline previews active while it clears a search field", async ({
   page,
-  q,
 }) => {
   await gotoAndSettle(page, "/react/recipes/breadcrumb/");
-  const article = q.region("Whole-Step Select for Switching Neighbors");
+  const article = page.getByRole("region", {
+    name: "Whole-Step Select for Switching Neighbors",
+    exact: true,
+  });
   // The card hydrates as it comes near the viewport. Astro removes the ssr
   // attribute of the island once it hydrates.
   await article.scrollIntoViewIfNeeded();
@@ -84,8 +88,14 @@ test("Escape keeps inline previews active while it clears a search field", async
   const viewport = await getPreviewViewport(article);
   const inactiveEdge = await getViewportEdge(viewport);
   await addSearchFields(viewport);
-  const search = query(article).searchbox("Search");
-  const readOnlySearch = query(article).searchbox("Read-only search");
+  const search = article.getByRole("searchbox", {
+    name: "Search",
+    exact: true,
+  });
+  const readOnlySearch = article.getByRole("searchbox", {
+    name: "Read-only search",
+    exact: true,
+  });
 
   await search.click();
   await expect.poll(() => getViewportEdge(viewport)).not.toBe(inactiveEdge);

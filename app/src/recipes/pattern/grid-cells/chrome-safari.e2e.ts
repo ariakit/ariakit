@@ -206,12 +206,16 @@ withFramework(import.meta.dirname, async ({ test }) => {
   for (const width of [1100, 701, 390]) {
     test(`places every block on whole modules at ${width}px`, async ({
       page,
-      q,
     }) => {
       await page.setViewportSize({ width, height: 900 });
-      const section = q.region("Build on a steady grid");
-      await test.expect(q.button("Get started")).toBeVisible();
-      await test.expect(q.listitem()).toHaveCount(3);
+      const section = page.getByRole("region", {
+        name: "Build on a steady grid",
+        exact: true,
+      });
+      await test
+        .expect(page.getByRole("button", { name: "Get started", exact: true }))
+        .toBeVisible();
+      await test.expect(page.getByRole("listitem")).toHaveCount(3);
       const cells = await expectWholeModules(section);
       // The heading, the text, the buttons, and three stats.
       test.expect(cells).toHaveLength(6);
@@ -221,14 +225,16 @@ withFramework(import.meta.dirname, async ({ test }) => {
 
   test("keeps the blocks on whole modules on a right-to-left page", async ({
     page,
-    q,
   }) => {
     await page.setViewportSize({ width: 701, height: 900 });
     await page.evaluate(() => {
       document.documentElement.dir = "rtl";
     });
-    const section = q.region("Build on a steady grid");
-    const stats = q.listitem();
+    const section = page.getByRole("region", {
+      name: "Build on a steady grid",
+      exact: true,
+    });
+    const stats = page.getByRole("listitem");
     await test.expect(stats).toHaveCount(3);
     await expectWholeModules(section);
     // The grid keeps its columns, so the lines stay in its gutters.

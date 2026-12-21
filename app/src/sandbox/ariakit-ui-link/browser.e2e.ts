@@ -8,7 +8,7 @@ import {
   withCaptures,
 } from "#app/test-utils/ariakit-ui.ts";
 
-withCaptures(import.meta.dirname, async ({ query, test }) => {
+withCaptures(import.meta.dirname, async ({ test }) => {
   test("page @visual", async ({ page, visual }) => {
     await forEachColorScheme(page, (colorScheme) =>
       capturePage({ page, visual, colorScheme, item: "ariakit-ui-link/page" }),
@@ -18,12 +18,14 @@ withCaptures(import.meta.dirname, async ({ query, test }) => {
   // https://github.com/ariakit/ariakit/issues/7483
   test("keeps the focus ring against an inline link @visual", async ({
     page,
-    q,
     visual,
   }) => {
     await forEachColorSchemeOf(page, ["Default"], async (colorScheme) => {
-      const box = q.article("Default");
-      const link = query(box).link("styling guide");
+      const box = page.getByRole("article", { name: "Default", exact: true });
+      const link = box.getByRole("link", {
+        name: "styling guide",
+        exact: true,
+      });
       await tabTo(page, link);
       await expectFocusVisible(link);
       await captureInView({
@@ -37,15 +39,17 @@ withCaptures(import.meta.dirname, async ({ query, test }) => {
 
   test("offsets the focus ring of a standalone link @visual", async ({
     page,
-    q,
     visual,
   }) => {
     await forEachColorSchemeOf(
       page,
       ["Offset focus ring"],
       async (colorScheme) => {
-        const box = q.article("Offset focus ring");
-        const link = query(box).link("View all");
+        const box = page.getByRole("article", {
+          name: "Offset focus ring",
+          exact: true,
+        });
+        const link = box.getByRole("link", { name: "View all", exact: true });
         await tabTo(page, link);
         await expectFocusVisible(link);
         await captureInView({

@@ -34,89 +34,117 @@ function getNextjsUrl(pageUrl: string, path: string) {
   return new URL(path, pageUrl).href;
 }
 
-withFramework(import.meta.dirname, async ({ id, query, test }) => {
-  test("uses the default filters", async ({ q }) => {
-    await test.expect(q.combobox("Language")).toHaveText("English");
-    await test.expect(q.combobox("Status")).toHaveText("Any");
+withFramework(import.meta.dirname, async ({ id, test }) => {
+  test("uses the default filters", async ({ page }) => {
+    await test
+      .expect(page.getByRole("combobox", { name: "Language", exact: true }))
+      .toHaveText("English");
+    await test
+      .expect(page.getByRole("combobox", { name: "Status", exact: true }))
+      .toHaveText("Any");
   });
 
-  test("selects a language with the mouse and keyboard", async ({
-    page,
-    q,
-  }) => {
-    await q.combobox("Language").click();
-    await q.option("French").click();
+  test("selects a language with the mouse and keyboard", async ({ page }) => {
+    await page.getByRole("combobox", { name: "Language", exact: true }).click();
+    await page.getByRole("option", { name: "French", exact: true }).click();
     await page.waitForURL(hasSearchParam("lang", "fr"));
-    await test.expect(q.combobox("Language")).toHaveText("French");
+    await test
+      .expect(page.getByRole("combobox", { name: "Language", exact: true }))
+      .toHaveText("French");
 
-    await q.combobox("Language").click();
+    await page.getByRole("combobox", { name: "Language", exact: true }).click();
     await page.keyboard.press("PageDown");
-    await test.expect(q.option("German")).toHaveAttribute("data-active-item");
+    await test
+      .expect(page.getByRole("option", { name: "German", exact: true }))
+      .toHaveAttribute("data-active-item");
     await page.keyboard.press("Space");
     await page.waitForURL(hasSearchParam("lang", "de"));
-    await test.expect(q.combobox("Language")).toHaveText("German");
+    await test
+      .expect(page.getByRole("combobox", { name: "Language", exact: true }))
+      .toHaveText("German");
   });
 
-  test("reads filters from the URL and browser history", async ({
-    page,
-    q,
-  }) => {
+  test("reads filters from the URL and browser history", async ({ page }) => {
     await page.goto(getNextjsUrl(page.url(), `/${id}?lang=fr`));
-    await test.expect(q.combobox("Language")).toHaveText("French");
-    await q.combobox("Language").click();
-    await q.option("German").click();
+    await test
+      .expect(page.getByRole("combobox", { name: "Language", exact: true }))
+      .toHaveText("French");
+    await page.getByRole("combobox", { name: "Language", exact: true }).click();
+    await page.getByRole("option", { name: "German", exact: true }).click();
     await page.waitForURL(hasSearchParam("lang", "de"));
     await page.goBack();
     await page.waitForURL(hasSearchParam("lang", "fr"));
-    await test.expect(q.combobox("Language")).toHaveText("French");
+    await test
+      .expect(page.getByRole("combobox", { name: "Language", exact: true }))
+      .toHaveText("French");
     await page.goForward();
-    await test.expect(q.combobox("Language")).toHaveText("German");
+    await test
+      .expect(page.getByRole("combobox", { name: "Language", exact: true }))
+      .toHaveText("German");
   });
 
-  test("opens a single-value option in a new tab", async ({ page, q }) => {
+  test("opens a single-value option in a new tab", async ({ page }) => {
     // Opening a new tab may cold-start the preview worker under CI load.
     test.slow();
-    const language = q.combobox("Language");
+    const language = page.getByRole("combobox", {
+      name: "Language",
+      exact: true,
+    });
     await language.click();
     const modifier = await getNewTabModifier(page);
     const newPage = await openNewTab(page, () =>
-      q.option("French").click({ modifiers: [modifier] }),
+      page
+        .getByRole("option", { name: "French", exact: true })
+        .click({ modifiers: [modifier] }),
     );
 
     await newPage.waitForURL(hasSearchParam("lang", "fr"));
-    const newLanguage = query(newPage).combobox("Language");
+    const newLanguage = newPage.getByRole("combobox", {
+      name: "Language",
+      exact: true,
+    });
     await newLanguage.filter({ hasText: "French" }).waitFor();
     await test.expect(newLanguage).toHaveText("French");
-    await test.expect(q.combobox("Language")).toHaveText("English");
+    await test
+      .expect(page.getByRole("combobox", { name: "Language", exact: true }))
+      .toHaveText("English");
   });
 
-  test("selects multiple statuses", async ({ page, q }) => {
-    await q.combobox("Status").click();
-    await q.option("Published").click();
+  test("selects multiple statuses", async ({ page }) => {
+    await page.getByRole("combobox", { name: "Status", exact: true }).click();
+    await page.getByRole("option", { name: "Published", exact: true }).click();
     await page.waitForURL(hasSearchParam("status", "published"));
-    await test.expect(q.combobox("Status")).toHaveText("Published");
+    await test
+      .expect(page.getByRole("combobox", { name: "Status", exact: true }))
+      .toHaveText("Published");
 
-    await q.option("Draft").click();
+    await page.getByRole("option", { name: "Draft", exact: true }).click();
     await page.waitForURL(hasSearchParam("status", ["draft", "published"]));
-    await test.expect(q.combobox("Status")).toHaveText("2 selected");
+    await test
+      .expect(page.getByRole("combobox", { name: "Status", exact: true }))
+      .toHaveText("2 selected");
 
-    await q.option("Archived").click();
+    await page.getByRole("option", { name: "Archived", exact: true }).click();
     await page.waitForURL(
       hasSearchParam("status", ["draft", "published", "archived"]),
     );
-    await test.expect(q.combobox("Status")).toHaveText("3 selected");
+    await test
+      .expect(page.getByRole("combobox", { name: "Status", exact: true }))
+      .toHaveText("3 selected");
 
-    await q.option("Published").click();
+    await page.getByRole("option", { name: "Published", exact: true }).click();
     await page.waitForURL(hasSearchParam("status", ["draft", "archived"]));
     await page.reload();
-    await test.expect(q.combobox("Status")).toHaveText("2 selected");
+    await test
+      .expect(page.getByRole("combobox", { name: "Status", exact: true }))
+      .toHaveText("2 selected");
   });
 
-  test("opens a multi-value option in a new tab", async ({ page, q }) => {
+  test("opens a multi-value option in a new tab", async ({ page }) => {
     // Opening a new tab may cold-start the preview worker under CI load.
     test.slow();
     const modifier = await getNewTabModifier(page);
-    const status = q.combobox("Status");
+    const status = page.getByRole("combobox", { name: "Status", exact: true });
     await status.click();
     await test.expect(status).toHaveAttribute("aria-expanded", "true");
     await page.mouse.move(0, 0);
@@ -127,7 +155,9 @@ withFramework(import.meta.dirname, async ({ id, query, test }) => {
     await test.expect(status).toHaveAttribute("aria-expanded", "true");
     await test.expect(status).toBeFocused();
     await page.keyboard.press("PageDown");
-    await test.expect(q.option("Archived")).toHaveAttribute("data-active-item");
+    await test
+      .expect(page.getByRole("option", { name: "Archived", exact: true }))
+      .toHaveAttribute("data-active-item");
     await test.expect(status).toBeFocused();
 
     const newPage = await openNewTab(page, async () => {
@@ -140,29 +170,35 @@ withFramework(import.meta.dirname, async ({ id, query, test }) => {
     });
 
     await newPage.waitForURL(hasSearchParam("status", ["draft", "archived"]));
-    const newStatus = query(newPage).combobox("Status");
+    const newStatus = newPage.getByRole("combobox", {
+      name: "Status",
+      exact: true,
+    });
     await newStatus.filter({ hasText: "2 selected" }).waitFor();
     await test.expect(newStatus).toHaveText("2 selected");
   });
 
   test("hydrates language and multiple statuses from the URL", async ({
     page,
-    q,
   }) => {
     await page.goto(
       getNextjsUrl(page.url(), `/${id}?lang=fr&status=published&status=draft`),
     );
-    await test.expect(q.combobox("Language")).toHaveText("French");
-    await test.expect(q.combobox("Status")).toHaveText("2 selected");
-    await q.combobox("Status").click();
     await test
-      .expect(q.option("Draft"))
+      .expect(page.getByRole("combobox", { name: "Language", exact: true }))
+      .toHaveText("French");
+    await test
+      .expect(page.getByRole("combobox", { name: "Status", exact: true }))
+      .toHaveText("2 selected");
+    await page.getByRole("combobox", { name: "Status", exact: true }).click();
+    await test
+      .expect(page.getByRole("option", { name: "Draft", exact: true }))
       .toHaveAttribute("aria-selected", "true");
     await test
-      .expect(q.option("Published"))
+      .expect(page.getByRole("option", { name: "Published", exact: true }))
       .toHaveAttribute("aria-selected", "true");
     await test
-      .expect(q.option("Archived"))
+      .expect(page.getByRole("option", { name: "Archived", exact: true }))
       .toHaveAttribute("aria-selected", "false");
   });
 });

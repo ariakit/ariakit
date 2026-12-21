@@ -26,11 +26,10 @@ withDeferredVisualLoad(import.meta.dirname, async ({ test }) => {
       // https://github.com/ariakit/ariakit/issues/7532
       test(`${scenario} at wide and narrow widths @visual`, async ({
         page,
-        q,
         visual,
       }) => {
         await forEachColorScheme(page, async (colorScheme) => {
-          await selectScenario(q, scenario);
+          await selectScenario(page, scenario);
           await visual({
             ...getViewportCapture(
               page,
@@ -48,12 +47,13 @@ withDeferredVisualLoad(import.meta.dirname, async ({ test }) => {
 
     test("reading size at wide and narrow widths @visual", async ({
       page,
-      q,
       visual,
     }) => {
       await forEachColorScheme(page, async (colorScheme) => {
-        await selectScenario(q, "reading");
-        await q.combobox("Main size").selectOption("lg");
+        await selectScenario(page, "reading");
+        await page
+          .getByRole("combobox", { name: "Main size", exact: true })
+          .selectOption("lg");
         await visual({
           ...getViewportCapture(
             page,
@@ -71,14 +71,12 @@ withDeferredVisualLoad(import.meta.dirname, async ({ test }) => {
     });
 
     // https://github.com/ariakit/ariakit/issues/7532
-    test("flush band at the shell edge @visual", async ({
-      page,
-      q,
-      visual,
-    }) => {
+    test("flush band at the shell edge @visual", async ({ page, visual }) => {
       await forEachColorScheme(page, async (colorScheme) => {
-        await selectScenario(q, "geometry");
-        await q.checkbox("Flush gutter").check();
+        await selectScenario(page, "geometry");
+        await page
+          .getByRole("checkbox", { name: "Flush gutter", exact: true })
+          .check();
         const frame = page.locator('[aria-label="Flush frame"]');
         await visual({
           ...getCapture(frame, colorScheme, {
@@ -93,12 +91,17 @@ withDeferredVisualLoad(import.meta.dirname, async ({ test }) => {
       });
     });
 
-    test("docs site @visual", async ({ page, q, visual }) => {
+    test("docs site @visual", async ({ page, visual }) => {
       await page.setViewportSize({ width: 1440, height: 900 });
       await forEachColorScheme(page, async (colorScheme) => {
-        const toggle = q.button("Toggle table of contents");
+        const toggle = page.getByRole("button", {
+          name: "Toggle table of contents",
+          exact: true,
+        });
         await toggle.click();
-        await expect(q.navigation("On this page")).toBeVisible();
+        await expect(
+          page.getByRole("navigation", { name: "On this page", exact: true }),
+        ).toBeVisible();
         await visual(
           getViewportCapture(page, colorScheme, "ariakit-ui-shell/docs-site"),
         );
@@ -110,21 +113,24 @@ withDeferredVisualLoad(import.meta.dirname, async ({ test }) => {
 
     test("sidebar combinations and right-to-left layout @visual", async ({
       page,
-      q,
       visual,
     }) => {
       const viewport = { width: 1440, height: 900 };
       await page.setViewportSize(viewport);
       await forEachColorScheme(page, async (colorScheme) => {
         for (const direction of ["ltr", "rtl"]) {
-          await q.checkbox("Right to left").setChecked(direction === "rtl");
+          await page
+            .getByRole("checkbox", { name: "Right to left", exact: true })
+            .setChecked(direction === "rtl");
           for (const [state, sidebar] of [
             ["sidebar-closed", "Toggle sidebar"],
             ["toc-closed", "Toggle table of contents"],
             ["sidebar-open", "Toggle sidebar"],
             ["toc-open", "Toggle table of contents"],
           ] as const) {
-            await q.button(sidebar).click();
+            await page
+              .getByRole("button", { name: sidebar, exact: true })
+              .click();
             await visual({
               ...getViewportCapture(
                 page,
@@ -140,7 +146,6 @@ withDeferredVisualLoad(import.meta.dirname, async ({ test }) => {
 
     test("sticky sidebar above the footer @visual", async ({
       page,
-      q,
       visual,
     }) => {
       await page.setViewportSize({ width: 1280, height: 800 });
@@ -148,7 +153,9 @@ withDeferredVisualLoad(import.meta.dirname, async ({ test }) => {
         await page.evaluate(() =>
           window.scrollTo(0, document.documentElement.scrollHeight),
         );
-        await expect(q.contentinfo()).toBeInViewport({ ratio: 1 });
+        await expect(page.getByRole("contentinfo")).toBeInViewport({
+          ratio: 1,
+        });
         await visual(
           getViewportCapture(
             page,
@@ -159,20 +166,16 @@ withDeferredVisualLoad(import.meta.dirname, async ({ test }) => {
       });
     });
 
-    test("bar sizing at a narrow width @visual", async ({
-      page,
-      q,
-      visual,
-    }) => {
+    test("bar sizing at a narrow width @visual", async ({ page, visual }) => {
       const viewport = { width: 560, height: 400 };
       await page.setViewportSize(viewport);
       await forEachColorScheme(page, async (colorScheme) => {
-        await selectScenario(q, "bar");
+        await selectScenario(page, "bar");
         for (const [key, sizing] of [
           ["shrink-sides", "Shrink the sides"],
           ["grow-center", "Grow the center"],
         ] as const) {
-          await q.radio(sizing).check();
+          await page.getByRole("radio", { name: sizing, exact: true }).check();
           await visual({
             ...getViewportCapture(
               page,
@@ -182,7 +185,7 @@ withDeferredVisualLoad(import.meta.dirname, async ({ test }) => {
             viewports: { narrow: viewport },
           });
         }
-        await selectScenario(q, "marketing");
+        await selectScenario(page, "marketing");
         await visual({
           ...getViewportCapture(
             page,
@@ -196,7 +199,6 @@ withDeferredVisualLoad(import.meta.dirname, async ({ test }) => {
 
     test("content areas at a wide and a narrow width @visual", async ({
       page,
-      q,
       visual,
     }) => {
       const viewports = {
@@ -204,7 +206,7 @@ withDeferredVisualLoad(import.meta.dirname, async ({ test }) => {
         narrow: { width: 560, height: 400 },
       };
       await forEachColorScheme(page, async (colorScheme) => {
-        await selectScenario(q, "areas");
+        await selectScenario(page, "areas");
         await visual({
           ...getViewportCapture(
             page,
@@ -239,11 +241,13 @@ withDeferredVisualLoad(import.meta.dirname, async ({ test }) => {
     // sidebar paint over the gradient and the ring of the panel in main.
     const scenarios = ["chat", "marketing", "settings", "bar", "transparent"];
     for (const scenario of scenarios) {
-      test(`${scenario} @visual`, async ({ page, q, visual }) => {
+      test(`${scenario} @visual`, async ({ page, visual }) => {
         await page.setViewportSize({ width: 1280, height: 800 });
         await forEachColorScheme(page, async (colorScheme) => {
-          await selectScenario(q, scenario);
-          await expect(q.combobox("Scenario")).toHaveValue(scenario);
+          await selectScenario(page, scenario);
+          await expect(
+            page.getByRole("combobox", { name: "Scenario", exact: true }),
+          ).toHaveValue(scenario);
           await visual(
             getViewportCapture(
               page,

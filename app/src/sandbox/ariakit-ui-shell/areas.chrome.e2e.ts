@@ -15,7 +15,6 @@ withFramework(import.meta.dirname, async ({ test }) => {
     for (const rtl of [false, true]) {
       test(`aligns areas with unequal safe areas of ${left}px and ${right}px in ${rtl ? "RTL" : "LTR"}`, async ({
         page,
-        q,
       }) => {
         const session = await page.context().newCDPSession(page);
         await session.send("Emulation.setSafeAreaInsetsOverride", {
@@ -26,8 +25,10 @@ withFramework(import.meta.dirname, async ({ test }) => {
             .querySelector('meta[name="viewport"]')
             ?.setAttribute("content", "width=device-width,viewport-fit=cover");
         });
-        await selectScenario(q, "areas");
-        await q.checkbox("Right to left").setChecked(rtl);
+        await selectScenario(page, "areas");
+        await page
+          .getByRole("checkbox", { name: "Right to left", exact: true })
+          .setChecked(rtl);
         const header = page.locator(".ui-shell-header");
         await expect(header).toHaveCSS(
           "padding-left",
@@ -37,7 +38,10 @@ withFramework(import.meta.dirname, async ({ test }) => {
           "padding-right",
           `${Math.max(right, 11)}px`,
         );
-        await expectAligned(q.group("Header area"), q.group("Body band"));
+        await expectAligned(
+          page.getByRole("group", { name: "Header area", exact: true }),
+          page.getByRole("group", { name: "Body band", exact: true }),
+        );
       });
     }
   }

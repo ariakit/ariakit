@@ -6,11 +6,10 @@ import {
   withCaptures,
 } from "#app/test-utils/ariakit-ui.ts";
 
-withCaptures(import.meta.dirname, async ({ query, test }) => {
+withCaptures(import.meta.dirname, async ({ test }) => {
   // https://github.com/ariakit/ariakit/issues/7871
   test("uses the system disabled color in forced colors @visual", async ({
     page,
-    q,
     visual,
   }) => {
     await page.emulateMedia({ forcedColors: "active" });
@@ -18,7 +17,7 @@ withCaptures(import.meta.dirname, async ({ query, test }) => {
       await expectMedia(page, "(forced-colors: active)");
       await captureInView({
         visual,
-        box: q.article("Disabled"),
+        box: page.getByRole("article", { name: "Disabled", exact: true }),
         colorScheme,
         item: "ariakit-ui-input/forced-colors/disabled",
       });
@@ -30,7 +29,6 @@ withCaptures(import.meta.dirname, async ({ query, test }) => {
   // https://github.com/ariakit/ariakit/issues/7871
   test("uses the system disabled color on the wrapper of a disabled input in forced colors @visual", async ({
     page,
-    q,
     visual,
   }) => {
     await page.emulateMedia({ forcedColors: "active" });
@@ -39,8 +37,14 @@ withCaptures(import.meta.dirname, async ({ query, test }) => {
       ["Field with leading icon"],
       async (colorScheme) => {
         await expectMedia(page, "(forced-colors: active)");
-        const box = q.article("Field with leading icon");
-        const input = query(box).textbox("Filter components");
+        const box = page.getByRole("article", {
+          name: "Field with leading icon",
+          exact: true,
+        });
+        const input = box.getByRole("textbox", {
+          name: "Filter components",
+          exact: true,
+        });
         await input.evaluate((node) => node.setAttribute("disabled", ""));
         await test.expect(input).toBeDisabled();
         await captureInView({
@@ -59,7 +63,6 @@ withCaptures(import.meta.dirname, async ({ query, test }) => {
   // https://github.com/ariakit/ariakit/pull/7874#discussion_r4257613255
   test("keeps an enabled button in a disabled field in its own color in forced colors @visual", async ({
     page,
-    q,
     visual,
   }) => {
     await page.emulateMedia({ forcedColors: "active" });
@@ -79,11 +82,13 @@ withCaptures(import.meta.dirname, async ({ query, test }) => {
           button: "Clear",
         },
       ]) {
-        const box = q.article(title);
-        const input = query(box).textbox(field);
+        const box = page.getByRole("article", { name: title, exact: true });
+        const input = box.getByRole("textbox", { name: field, exact: true });
         await input.evaluate((node) => node.setAttribute("disabled", ""));
         await test.expect(input).toBeDisabled();
-        await test.expect(query(box).button(button)).toBeEnabled();
+        await test
+          .expect(box.getByRole("button", { name: button, exact: true }))
+          .toBeEnabled();
         await captureInView({
           visual,
           box,
@@ -100,7 +105,6 @@ withCaptures(import.meta.dirname, async ({ query, test }) => {
   // https://github.com/ariakit/ariakit/issues/8053
   test("paints the error icon in the system text color in forced colors @visual", async ({
     page,
-    q,
     visual,
   }) => {
     await page.emulateMedia({ forcedColors: "active" });
@@ -113,7 +117,7 @@ withCaptures(import.meta.dirname, async ({ query, test }) => {
       ] as const) {
         await captureInView({
           visual,
-          box: q.article(title),
+          box: page.getByRole("article", { name: title, exact: true }),
           colorScheme,
           item: `ariakit-ui-input/forced-colors/${key}`,
         });

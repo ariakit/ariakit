@@ -6,18 +6,21 @@ withFramework(import.meta.dirname, async ({ test }) => {
   test.use({ javaScriptEnabled: false });
 
   test("names the code with a title that has an id of its own before hydration", async ({
-    q,
+    page,
   }) => {
-    await test.expect(q.region("config.ts")).toBeVisible();
-    await test.expect(q.button("Copy config.ts")).toBeVisible();
+    await test
+      .expect(page.getByRole("region", { name: "config.ts", exact: true }))
+      .toBeVisible();
+    await test
+      .expect(page.getByRole("button", { name: "Copy config.ts", exact: true }))
+      .toBeVisible();
   });
 
   test("doesn't refer to a missing title before hydration", async ({
     page,
-    q,
   }) => {
     // Only the block with a title part is a region.
-    await test.expect(q.region()).toHaveCount(1);
+    await test.expect(page.getByRole("region")).toHaveCount(1);
     const missing = await page.evaluate(() =>
       [...document.querySelectorAll("[aria-labelledby]")].flatMap((element) =>
         (element.getAttribute("aria-labelledby") ?? "")
