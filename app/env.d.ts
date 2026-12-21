@@ -35,6 +35,11 @@ declare namespace App {
      */
     galleryTiles?: Map<string, import("./src/lib/app.ts").AppGalleryTile>;
     /**
+     * Whether the tiles of the page gallery have bounding boxes: a square on
+     * each outer corner, on the lines of the grid. Recipe pages set it.
+     */
+    galleryBoundingBoxes?: boolean;
+    /**
      * Whether an inline preview card of the page has rendered the script that
      * the inline cards after it call. See `previewInlineWidthScript`.
      */

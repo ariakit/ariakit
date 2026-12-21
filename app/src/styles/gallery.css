@@ -159,6 +159,74 @@
 }
 
 /* -------------------------------------------------------------------------- */
+/* Bounding boxes                                                             */
+/* -------------------------------------------------------------------------- */
+
+/* A tile of a recipe gallery has a square on each of its four outer corners,
+   centered on the lines of the grid, which are its outline. The bounding box
+   covers the whole tile, so it stays in place as the preview resizes. At the
+   start and the end of main, the line of a sidebar beside main is the outline,
+   and the squares center on it, in the clip margin of main below. At the edge
+   of the screen, the squares stick to it and show whole. */
+[data-preview-tile] > [data-tile-bounding-box] {
+  position: absolute;
+  inset: 0;
+}
+
+/* The squares at the start and the end of main reach half a square and half a
+   line past it, which main lets show. Chrome takes a clip margin only when
+   both axes clip. Nothing in main passes its top or its bottom, where it has
+   room below its content. The sidebars are above main, but before it in the
+   shell, so the grid comes up to their layer to paint the squares over their
+   lines. A sidebar is a column of the shell beside main, so nothing else of
+   the grid reaches it. */
+[data-tile-bounding-boxes] .ui-shell-main-body {
+  overflow: clip;
+  overflow-clip-margin: 4px;
+}
+
+/* Where main reaches the edge of the screen, the squares stick inside it, but
+   they take their place past it first, which would let the page scroll
+   sideways. The shell clips them there. */
+.ui-shell[data-tile-bounding-boxes] {
+  overflow-x: clip;
+}
+
+[data-tile-bounding-boxes] .preview-grid {
+  z-index: 2;
+}
+
+/* The bounding box of an active tile is selected: its outline and its squares
+   take the brand edge on the lines of the grid, in place of the ring inside
+   the tile. The tile paints above the tiles around it, whose squares share its
+   corners and reach into it. */
+.preview-grid [data-preview-tile][data-preview-active] {
+  z-index: 1;
+}
+
+[data-tile-bounding-boxes] [data-preview-ring] {
+  visibility: hidden;
+}
+
+/* With the code sidebar open, and while it moves, the tiles are rows that
+   draw their own lines, so the bounding boxes hide, and the ring marks an
+   active tile again. They keep their boxes, so the tiles don't lay out again.
+   The grid then isn't a stacking context, as the code sidebar requires. See
+   code-sidebar.css. */
+[data-code-open] [data-code-gallery] [data-tile-bounding-box],
+:root[data-code-motion] [data-tile-bounding-box] {
+  visibility: hidden;
+}
+
+[data-code-open] [data-code-gallery] [data-preview-ring] {
+  visibility: visible;
+}
+
+[data-code-open] [data-code-gallery] .preview-grid {
+  z-index: auto;
+}
+
+/* -------------------------------------------------------------------------- */
 /* Scroll fades                                                               */
 /* -------------------------------------------------------------------------- */
 
@@ -524,6 +592,58 @@
       var(--tile-column-3, 1) * max(0, 1 - (var(--tile-count) - 3) * (var(--tile-count) - 3)) +
       var(--tile-column-4, 1) * max(0, 1 - (var(--tile-count) - 4) * (var(--tile-count) - 4))
   );
+}
+
+/* A browser without a clip margin clips the squares at the start and the end
+   of main, so there they move into the tile and show whole. A section tells
+   its bounding box whether the tile starts or ends its row for the current
+   count. The flags don't inherit, so the parts of the tile around its bounding
+   box pass them down, and a new count restyles only them. */
+@property --tile-bounding-box-start {
+  syntax: "<integer>";
+  inherits: false;
+  initial-value: 0;
+}
+
+@property --tile-bounding-box-end {
+  syntax: "<integer>";
+  inherits: false;
+  initial-value: 0;
+}
+
+@supports not (overflow-clip-margin: 1px) {
+  [data-tile-bounding-boxes] .preview-grid > section {
+    --tile-column: calc(
+      max(0, 1 - (var(--tile-count) - 1) * (var(--tile-count) - 1)) +
+        var(--tile-column-2, 1) * max(0, 1 - (var(--tile-count) - 2) * (var(--tile-count) - 2)) +
+        var(--tile-column-3, 1) * max(0, 1 - (var(--tile-count) - 3) * (var(--tile-count) - 3)) +
+        var(--tile-column-4, 1) * max(0, 1 - (var(--tile-count) - 4) * (var(--tile-count) - 4))
+    );
+    --tile-bounding-box-start: max(
+      0,
+      1 - (var(--tile-column) - 1) * (var(--tile-column) - 1)
+    );
+    --tile-bounding-box-end: max(
+      0,
+      1 - (var(--tile-count) - var(--tile-column) - var(--tile-span) + 1) *
+        (var(--tile-count) - var(--tile-column) - var(--tile-span) + 1)
+    );
+
+    & > [data-tile-card],
+    & > [data-tile-card] > astro-island,
+    & [data-preview-tile-root],
+    & [data-preview-tile] {
+      --tile-bounding-box-start: inherit;
+      --tile-bounding-box-end: inherit;
+    }
+  }
+
+  [data-preview-tile] > [data-tile-bounding-box] {
+    --tile-bounding-box-start: inherit;
+    --tile-bounding-box-end: inherit;
+    --bounding-box-room-start: calc((1 - var(--tile-bounding-box-start)) * 4px);
+    --bounding-box-room-end: calc((1 - var(--tile-bounding-box-end)) * 4px);
+  }
 }
 
 /* The cells of the tile map in the row of the current cell light up with it.

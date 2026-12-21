@@ -136,6 +136,8 @@ Astro.locals.galleryTiles = galleryTiles;
 // A gallery of tiles fills main, and the table of contents becomes a tile
 // beside it.
 const tileGallery = galleryTiles.size > 0;
+// The tiles of a recipe gallery have bounding boxes. See gallery.css.
+const tileBoundingBoxes = tileGallery && !!Astro.locals.galleryBoundingBoxes;
 const GalleryBand = tileGallery ? ShellFull : ShellWide;
 // The "Get code" button of a tile opens the code sidebar beside the gallery.
 // See preview-code-sidebar.react.ts.
@@ -453,7 +455,10 @@ const hasSidebar = sidebar && navigation.length > 0;
       {/* The table of contents comes before the main content, but it starts
           below the intro. It shows once the main body starts, after the intro,
           instead of moving down when the intro arrives. */}
-      <Shell className="[&>.ui-shell-sidebar--side-end:not(:has(~.ui-shell-main>.ui-shell-main-body))]:invisible">
+      <Shell
+        data-tile-bounding-boxes={tileBoundingBoxes || undefined}
+        className="[&>.ui-shell-sidebar--side-end:not(:has(~.ui-shell-main>.ui-shell-main-body))]:invisible"
+      >
         {/* The navigation island takes the place of the center part, so the
             header keeps the tracks that center it. */}
         <ShellHeader
