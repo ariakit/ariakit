@@ -11,9 +11,11 @@ for (const width of [390, 1100]) {
   }) => {
     await page.setViewportSize({ width, height: 800 });
     await gotoAndSettle(page, "/react/recipes/pattern/");
-    const scrollWidth = await page.evaluate(
-      () => document.scrollingElement?.scrollWidth,
-    );
-    expect(scrollWidth).toBe(width);
+    // The client width leaves out a vertical scrollbar that takes room, so the
+    // page scrolls sideways only when its content is wider than that.
+    const overflow = await page
+      .locator("html")
+      .evaluate((element) => element.scrollWidth - element.clientWidth);
+    expect(overflow).toBe(0);
   });
 }
