@@ -10,6 +10,10 @@
 import * as ak from "@ariakit/react";
 import { Button } from "@ariakit/ui/components/button.ariakit.react";
 import {
+  Callout,
+  CalloutTitle,
+} from "@ariakit/ui/components/callout.ariakit.react";
+import {
   Dialog,
   DialogClose,
   DialogDescription,
@@ -35,6 +39,7 @@ import {
   AuthSubmit,
 } from "#app/components/auth-form.react.tsx";
 import {
+  ACCOUNT_PATH,
   authClient,
   getAuthErrorText,
   SIGN_IN_PATH,
@@ -65,10 +70,13 @@ export function Account() {
   }
   if (data) {
     return (
-      <AccountDetails
-        email={data.user.email}
-        onDelete={() => setDeleted(true)}
-      />
+      <div className="grid gap-10">
+        {data.session.impersonatedBy && <SupportView email={data.user.email} />}
+        <AccountDetails
+          email={data.user.email}
+          onDelete={() => setDeleted(true)}
+        />
+      </div>
     );
   }
   if (error) {
@@ -80,6 +88,36 @@ export function Account() {
     );
   }
   return <p role="status">Loading your account…</p>;
+}
+
+interface SupportViewProps {
+  email: string;
+}
+
+// Staff opened the site as this person from the dashboard. Everything on the
+// page works as it does for the person, also the deletion of the account.
+function SupportView({ email }: SupportViewProps) {
+  return (
+    <Callout type="warning">
+      <CalloutTitle>Support view</CalloutTitle>
+      <p>
+        You see the site as <strong>{email}</strong>. What you change here
+        changes the account of this person. This view ends after one hour, and
+        then you sign in again with your own account.
+      </p>
+      <div className="flex">
+        <AuthAction
+          action={() => authClient.admin.stopImpersonating()}
+          // Also when the own session of the staff person ended meanwhile.
+          serverErrorText="We could not return to your account. Sign out, then sign in with your own account."
+          // The own account of the staff person.
+          onSuccess={() => window.location.replace(ACCOUNT_PATH)}
+        >
+          Stop
+        </AuthAction>
+      </div>
+    </Callout>
+  );
 }
 
 function AccountDeleted() {

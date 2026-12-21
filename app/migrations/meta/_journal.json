@@ -29,6 +29,13 @@
       "when": 1797810055338,
       "tag": "0003_purchase",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "6",
+      "when": 1797815537433,
+      "tag": "0004_dashboard",
+      "breakpoints": true
     }
   ]
 }
