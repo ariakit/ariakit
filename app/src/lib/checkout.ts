@@ -209,9 +209,10 @@ export async function getPlusAccount(
       .where(
         and(
           eq(purchase.status, "active"),
-          sql`(${team.ownerId} = ${userId} or exists (
-            select 1 from ${seat}
-            where ${seat.teamId} = ${team.id} and ${seat.userId} = ${userId}
+          // Each side reads an index, so this reads the teams of the person
+          // and not all of them.
+          sql`(${team.ownerId} = ${userId} or ${team.id} in (
+            select ${seat.teamId} from ${seat} where ${seat.userId} = ${userId}
           ))`,
         ),
       )
