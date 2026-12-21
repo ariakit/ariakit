@@ -34,7 +34,9 @@ export const GET: APIRoute = async ({ request }) => {
   if (code) {
     key.searchParams.set("code", code);
   }
-  const cache = caches.default;
+  // A named cache, because the DOM types of the root type check have no
+  // `caches.default`, and Workers keeps both in each data center.
+  const cache = await caches.open("plus-offer");
   const cached = await cache.match(key);
   if (cached) return cached;
 
