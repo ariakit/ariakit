@@ -150,21 +150,11 @@ function createClient() {
   const signIn = (password: string, address = email) =>
     request("/sign-in/email", { email: address, password });
 
-  // As a browser does, keeps the last value of each cookie, without the ones
-  // that the answer deletes.
-  const getCookie = (response: Response) => {
-    const cookies = new Map<string, string>();
-    for (const value of response.headers.getSetCookie()) {
-      const [pair = "", ...attributes] = value.split(";");
-      const [name = ""] = pair.split("=");
-      if (attributes.some((attribute) => attribute.trim() === "Max-Age=0")) {
-        cookies.delete(name);
-        continue;
-      }
-      cookies.set(name, pair);
-    }
-    return [...cookies.values()].join("; ");
-  };
+  const getCookie = (response: Response) =>
+    response.headers
+      .getSetCookie()
+      .map((value) => value.split(";")[0])
+      .join("; ");
 
   // Goes to GitHub and comes back. The code stands for the answer of GitHub.
   const signInWithGitHub = async (
@@ -584,47 +574,4 @@ test("limit the tries of a visitor who fakes another address", async () => {
   }
   expect(await tryToSignIn("192.0.2.1", "198.51.100.4")).toBe(429);
   expect(await tryToSignIn("192.0.2.2", "198.51.100.1")).toBe(401);
-});
-
-test("support staff open the site as a customer, and do nothing else", async () => {
-  const client = createClient();
-  // The GitHub stub makes the length of each address its account id there.
-  const staffEmail = "staff@ariakit.org";
-  const customer = await client.signInWithGitHub();
-  const staff = await client.signInWithGitHub(staffEmail);
-  const otherStaff = await client.signInWithGitHub("other.staff@ariakit.org");
-  const [customerUser, staffUser, otherStaffUser] = await Promise.all(
-    [customer, staff, otherStaff].map(client.getUser),
-  );
-  // The dashboard gives the role.
-  client.execute(
-    "update user set role = 'support' where email like '%@ariakit.org'",
-  );
-  const send = (
-    response: Response,
-    path: string,
-    body?: Record<string, unknown>,
-  ) => client.request(path, body, { cookie: client.getCookie(response) });
-  const open = (response: Response, userId: string) =>
-    send(response, "/admin/impersonate-user", { userId });
-
-  expect((await open(customer, staffUser.id)).status).toBe(403);
-  expect((await open(staff, otherStaffUser.id)).status).toBe(403);
-  // The other routes of the plugin are closed.
-  expect((await send(staff, "/admin/list-users")).status).toBe(404);
-  const setRole = { userId: customerUser.id, role: "support" };
-  expect((await send(staff, "/admin/set-role", setRole)).status).toBe(404);
-
-  const opened = await open(staff, customerUser.id);
-  const session = await (await send(opened, "/get-session")).json();
-  expect(session).toMatchObject({
-    user: { email },
-    session: { impersonatedBy: staffUser.id },
-  });
-  const timeLeft = Date.parse(session.session.expiresAt) - Date.now();
-  expect(timeLeft).toBeGreaterThan(59 * 60 * 1000);
-  expect(timeLeft).toBeLessThanOrEqual(60 * 60 * 1000);
-  // Stop gives staff their own session back.
-  const stopped = await send(opened, "/admin/stop-impersonating", {});
-  expect(await client.getUser(stopped)).toMatchObject({ email: staffEmail });
 });

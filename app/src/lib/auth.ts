@@ -18,8 +18,6 @@ import {
 } from "better-auth/api";
 import { setSessionCookie } from "better-auth/cookies";
 import { hashPassword, verifyPassword } from "better-auth/crypto";
-import { admin } from "better-auth/plugins/admin";
-import { defaultAc, userAc } from "better-auth/plugins/admin/access";
 import { captcha } from "better-auth/plugins/captcha";
 import { emailOTP } from "better-auth/plugins/email-otp";
 import { haveIBeenPwned } from "better-auth/plugins/haveibeenpwned";
@@ -117,12 +115,6 @@ const sameAnswers: BetterAuthPlugin = {
   },
 };
 
-// Staff open the site as a customer to see what the customer sees, and the role
-// allows nothing else of the plugin. The dashboard at admin.ariakit.com gives
-// the role. The library counts it as an admin role, so staff cannot open the
-// account of other staff.
-const supportRole = defaultAc.newRole({ user: ["impersonate"] });
-
 // Nothing here uses the name and the picture that GitHub and Google send.
 const mapProfileToUser = () => ({ name: "", image: undefined });
 
@@ -179,21 +171,6 @@ export function createAuth({
       "/get-access-token",
       "/refresh-token",
       "/account-info",
-      // The admin plugin is only for the support view. The dashboard at
-      // admin.ariakit.com changes accounts in the database itself.
-      "/admin/ban-user",
-      "/admin/create-user",
-      "/admin/get-user",
-      "/admin/has-permission",
-      "/admin/list-user-sessions",
-      "/admin/list-users",
-      "/admin/remove-user",
-      "/admin/revoke-user-session",
-      "/admin/revoke-user-sessions",
-      "/admin/set-role",
-      "/admin/set-user-password",
-      "/admin/unban-user",
-      "/admin/update-user",
     ],
     hooks: {
       // The library deletes an account without a password when the session is
@@ -347,12 +324,6 @@ export function createAuth({
       }),
       sameAnswers,
       haveIBeenPwned(),
-      // The session of a customer that staff open ends after one hour, the
-      // default of the library.
-      admin({
-        roles: { user: userAc, support: supportRole },
-        adminRoles: ["support"],
-      }),
     ],
   });
 }

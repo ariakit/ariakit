@@ -8,8 +8,8 @@
  * SPDX-License-Identifier: UNLICENSED
  */
 // Better Auth's command-line tool wrote this file (`auth generate` 1.7.31, with
-// passwords, email codes, GitHub, Google, limits in the database, and the admin
-// plugin). Do not edit it by hand, because the next run replaces it.
+// passwords, email codes, GitHub, Google, and limits in the database). Do not
+// edit it by hand, because the next run replaces it.
 //
 // The unique index comes from a plugin with this schema:
 // { account: { fields: {}, indexes: [
@@ -39,10 +39,6 @@ export const user = sqliteTable("user", {
     .default(sql`(cast(unixepoch('subsecond') * 1000 as integer))`)
     .$onUpdate(() => /* @__PURE__ */ new Date())
     .notNull(),
-  role: text("role"),
-  banned: integer("banned", { mode: "boolean" }).default(false),
-  banReason: text("ban_reason"),
-  banExpires: integer("ban_expires", { mode: "timestamp_ms" }),
 });
 
 export const session = sqliteTable(
@@ -62,7 +58,6 @@ export const session = sqliteTable(
     userId: text("user_id")
       .notNull()
       .references(() => user.id, { onDelete: "cascade" }),
-    impersonatedBy: text("impersonated_by"),
   },
   (table) => [index("session_userId_idx").on(table.userId)],
 );

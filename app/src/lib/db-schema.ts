@@ -90,14 +90,14 @@ export const auditLog = sqliteTable(
     staffEmail: text("staff_email").notNull(),
     // Only TypeScript limits this value, as the comment of `status` explains.
     action: text("action", {
-      enum: ["link", "unlink", "grant", "revoke", "set_role"],
+      enum: ["link", "unlink", "grant", "revoke"],
     }).notNull(),
     // No foreign keys, so the log keeps these ids after a person deletes the
     // account. An id alone names nobody.
     userId: text("user_id"),
     purchaseId: text("purchase_id"),
-    // The new role of a `set_role` change.
-    role: text("role"),
+    // Free text from staff. It also stays after a person deletes the account,
+    // so it must not name the person, such as with an email address.
     reason: text("reason").notNull(),
     createdAt: integer("created_at", { mode: "timestamp_ms" })
       .default(sql`(cast(unixepoch('subsecond') * 1000 as integer))`)

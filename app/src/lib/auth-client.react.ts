@@ -7,7 +7,7 @@
  *
  * SPDX-License-Identifier: UNLICENSED
  */
-import { adminClient, emailOTPClient } from "better-auth/client/plugins";
+import { emailOTPClient } from "better-auth/client/plugins";
 import { createAuthClient } from "better-auth/react";
 import { getBotCheckToken } from "#app/components/bot-check.react.tsx";
 import { BOT_CHECK_HEADER, botCheckedPaths } from "#app/lib/bot-check.ts";
@@ -48,7 +48,7 @@ async function fetchAuth(input: RequestInfo | URL, init?: RequestInit) {
 }
 
 export const authClient = createAuthClient({
-  plugins: [emailOTPClient(), adminClient()],
+  plugins: [emailOTPClient()],
   fetchOptions: { customFetchImpl: fetchAuth },
 });
 
@@ -81,15 +81,6 @@ const errorTexts = new Map([
     "INVALID_OTP",
     "This code is not correct or does not work anymore. Check it, or send another email.",
   ],
-  [
-    "YOU_ARE_NOT_ALLOWED_TO_IMPERSONATE_USERS",
-    "Only support staff can open the site as another person.",
-  ],
-  [
-    "YOU_CANNOT_IMPERSONATE_ADMINS",
-    "Support staff cannot open the account of other staff.",
-  ],
-  ["USER_NOT_FOUND", "This account does not exist anymore."],
   [
     BOT_CHECK_FAILED,
     "We could not check that you are not a bot. Try again. If that does not help, turn off content blockers for this page and reload it.",
