@@ -64,7 +64,7 @@ afterEach(() => {
 
 test("prunes an earlier attempt's results when a retried test records", () => {
   const makeResult = (testTitle: string): PerfResult => ({
-    testFile: "src/sandbox/combobox-select-perf/perf-chrome.ts",
+    testFile: "src/sandbox/combobox-select-perf/chrome.perf.ts",
     testTitle,
     label: testTitle,
     metrics: { scripting: 1, rendering: 1, inp: 0, total: 2 },
@@ -227,14 +227,14 @@ test("resolves duplicate perf labels with exact label counts", () => {
 test("formats perf title paths", () => {
   expect(
     formatPerfTitlePath([
-      "sandbox/dialog-perf/perf-chrome.ts",
+      "sandbox/dialog-perf/chrome.perf.ts",
       "react",
       "open dialog",
     ]),
   ).toBe("dialog-perf > react > open dialog");
   expect(
     formatPerfTitlePath([
-      "app/src/sandbox/dialog-perf/perf-chrome.ts",
+      "app/src/sandbox/dialog-perf/chrome.perf.ts",
       "react",
       "open dialog",
     ]),

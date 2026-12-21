@@ -6,7 +6,7 @@ import {
   OVERLAY_CLIP_MARGIN,
 } from "#app/test-utils/ariakit-ui.ts";
 import { withDeferredVisualLoad } from "#app/test-utils/preview.ts";
-import { tooltips } from "./test-helpers.ts";
+import { tooltips } from "./tooltips.test-helper.ts";
 
 // Forced colors paint each surface in the system colors, so the captures show
 // the boundaries of the tooltips that differ only in color.

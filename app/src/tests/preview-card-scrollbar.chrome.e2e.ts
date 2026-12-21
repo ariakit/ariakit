@@ -1,7 +1,7 @@
 import type { FrameLocator, Locator } from "@playwright/test";
 import { expect } from "@playwright/test";
 import { test } from "#app/test-utils/fixtures.ts";
-import { gotoPreviewInCard } from "./preview-cards-helpers.ts";
+import { gotoPreviewInCard } from "./preview-cards.e2e-helper.ts";
 
 // Headless Chrome hides scrollbars, and macOS shows overlay scrollbars, which
 // take no room. Without the flag, a styled scrollbar takes room on any system,

@@ -17,14 +17,18 @@ import {
   resolvePreviewRoots,
 } from "./app/src/lib/preview-discovery.ts";
 import { sourcePlugin } from "./app/src/lib/source.ts";
+import {
+  frameworks,
+  getVitestFrameworkExclude,
+  getVitestInclude,
+} from "./app/src/test-utils/test-files.ts";
+import type { Framework } from "./app/src/test-utils/test-files.ts";
 
 const rootDir = process.cwd();
 const srcDir = join(rootDir, "app/src");
 const previewRoots = resolvePreviewRoots({ ...previewConfig, srcDir });
 const previewDirs = previewConfig.roots.map(({ dir }) => dir);
 const previews = `app/src/{${previewDirs.join(",")}}/**`;
-const frameworks = ["react", "solid"] as const;
-type Framework = (typeof frameworks)[number];
 const isReact18 = reactVersion.startsWith("18.");
 
 const react19Tests = [
@@ -37,7 +41,7 @@ const react19Tests = [
   "app/src/sandbox/button-ref-cleanup/**",
   // React 18 paints the previous active item after filtering and stalls
   // while rendering the virtualized version of this regression.
-  "app/src/sandbox/combobox-active-id-3914/test.ts",
+  "app/src/sandbox/combobox-active-id-3914/chrome.test.ts",
 ];
 
 function frameworkPlugins(framework: Framework) {
@@ -68,22 +72,13 @@ const engines = [
 ] as const;
 
 // Only collect a shared test for frameworks with an entry in the same folder.
-// test.ts runs in Chrome. browser.test.ts runs in all desktop engines. A suffix
-// like chrome-firefox.test.ts selects those engines.
+// The file name selects the engines, as in chrome.test.ts, browser.test.ts, or
+// layout.chrome-firefox.test.ts. See app/src/test-utils/test-files.ts.
 function browserInstances(framework: Framework) {
   const dirs = globSync(`${previews}/index.${framework}.tsx`).map(dirname);
   return engines.map(({ name, browser, retry }) => {
-    const targets = ["browser", name, `*-${name}`, `${name}-*`];
-    const patterns = targets.flatMap((target) => [
-      `${target}.test`,
-      `*.${target}.test`,
-    ]);
-    if (name === "chrome") {
-      patterns.push("test", `${framework}.test`);
-    }
-    const include = dirs.map(
-      (dir) => `${dir}/{${patterns.join(",")}}.{ts,tsx}`,
-    );
+    const pattern = getVitestInclude(name);
+    const include = dirs.map((dir) => `${dir}/${pattern}`);
     return {
       name: `${framework}-${name}`,
       browser,
@@ -111,7 +106,7 @@ function packageTests(framework: Framework) {
   return [
     `packages/ariakit-${framework}*/src/**/{test,!(*.dom).test}.{ts,tsx}`,
     `packages/*/src/**/*${framework}.test.{ts,tsx}`,
-    `${previews}/${framework}.jsdom.test.ts`,
+    `${previews}/{${framework},*.${framework}}.jsdom.test.{ts,tsx}`,
   ];
 }
 
@@ -135,7 +130,7 @@ export default defineConfig({
         testsToRun(file) {
           const dir = dirname(file);
           if (!getPreviewIdFromDir(previewRoots, dir)) return;
-          const tests = globSync("{test,*.test}.{ts,tsx}", {
+          const tests = globSync("*.test.{ts,tsx}", {
             cwd: dir,
             absolute: true,
           });
@@ -221,7 +216,10 @@ export default defineConfig({
           expect: { poll: { timeout: 5_000 } },
           include: [],
           setupFiles: [`./vitest.setup.${framework}.tsx`],
-          exclude: isReact18 ? react19Tests : [],
+          exclude: [
+            `${previews}/${getVitestFrameworkExclude(framework)}`,
+            ...(isReact18 ? react19Tests : []),
+          ],
           browser: {
             enabled: true,
             headless: true,

@@ -11,7 +11,7 @@ import {
   waitForFrameHydration,
   waitForShownFrame,
   widenExample,
-} from "./preview-cards-helpers.ts";
+} from "./preview-cards.e2e-helper.ts";
 
 // Frames without the Navigation API, such as WebKit frames, keep their own
 // entries. Removing the API in Chrome frames runs the same code while Chrome

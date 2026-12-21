@@ -1,7 +1,7 @@
 import type { Page } from "@playwright/test";
 import { withFramework } from "#app/test-utils/preview.ts";
-import { getCenter, getLeft } from "./test-helpers.ts";
-import type { Point } from "./test-helpers.ts";
+import { getCenter, getLeft } from "./position.e2e-helper.ts";
+import type { Point } from "./position.e2e-helper.ts";
 
 // Playwright can tap, but it cannot hold a finger down or drag it, so the tests
 // send touches through the Chrome DevTools Protocol. Chrome then scrolls, or

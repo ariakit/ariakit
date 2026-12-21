@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { expectActiveDescendant } from "#app/test-utils/browser.ts";
-import "../combobox-multiple/test.ts";
+import "../combobox-multiple/chrome.test.ts";
 
 // https://github.com/ariakit/ariakit/issues/6848
 test("click on listbox then move through items with keyboard", async () => {

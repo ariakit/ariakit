@@ -2,6 +2,7 @@ import path from "node:path";
 import { defineConfig, devices } from "@playwright/test";
 import type { ComparisonOptions } from "@visonaut/playwright";
 import { measureEnvironment } from "@visonaut/playwright/environment";
+import { getPlaywrightTestMatch } from "./src/test-utils/test-files.ts";
 
 if (process.argv.includes("--headed")) {
   process.env.PWHEADED = "true";
@@ -58,13 +59,6 @@ const visualMetadata = captureEnvironment
 function inspectorPortArg(port: number) {
   if (!port) return "";
   return ` --inspector-port ${port}`;
-}
-
-function testMatchersFor(...kinds: string[]): RegExp[] {
-  return kinds.flatMap((kind) => [
-    new RegExp(`\\/test[^/]*-${kind}`),
-    new RegExp(`\\/tests\\/[^/]*-${kind}`),
-  ]);
 }
 
 export default defineConfig({
@@ -146,7 +140,7 @@ export default defineConfig({
     ? [
         {
           name: "perf",
-          testMatch: [/\/perf[^/]*-chrome/, /\/perfs\/[^/]*-chrome/],
+          testMatch: getPlaywrightTestMatch("chrome", "perf"),
           use: {
             ...devices["Desktop Chrome"],
             launchOptions: {
@@ -177,7 +171,7 @@ export default defineConfig({
           name: "chrome",
           expect: { toHaveScreenshot: comparisonDefaults },
           metadata: visualMetadata,
-          testMatch: testMatchersFor("chrome", "browser"),
+          testMatch: getPlaywrightTestMatch("chrome", "e2e"),
           use: {
             ...devices["Desktop Chrome"],
             // Headless Shell can complete a browser-created new-tab navigation
@@ -189,7 +183,7 @@ export default defineConfig({
           name: "firefox",
           expect: { toHaveScreenshot: comparisonDefaults },
           metadata: visualMetadata,
-          testMatch: testMatchersFor("firefox", "browser"),
+          testMatch: getPlaywrightTestMatch("firefox", "e2e"),
           retries: CI ? 2 : 1,
           use: devices["Desktop Firefox"],
         },
@@ -197,7 +191,7 @@ export default defineConfig({
           name: "safari",
           expect: { toHaveScreenshot: comparisonDefaults },
           metadata: visualMetadata,
-          testMatch: testMatchersFor("safari", "browser"),
+          testMatch: getPlaywrightTestMatch("safari", "e2e"),
           use: {
             ...devices["Desktop Safari"],
             launchOptions: {
@@ -212,12 +206,12 @@ export default defineConfig({
         },
         {
           name: "ios",
-          testMatch: testMatchersFor("ios", "mobile"),
+          testMatch: getPlaywrightTestMatch("ios", "e2e"),
           use: devices["iPhone 13 Pro Max"],
         },
         {
           name: "android",
-          testMatch: testMatchersFor("android", "mobile"),
+          testMatch: getPlaywrightTestMatch("android", "e2e"),
           use: devices["Pixel 5"],
         },
       ].filter((project) => !visualProject || project.name === visualProject),

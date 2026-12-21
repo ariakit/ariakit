@@ -274,7 +274,7 @@ export default function Example() {
 
 Put the test in the same folder as the example. Vitest mounts a new instance before each test. If the folder has both `index.react.tsx` and `index.solid.tsx`, Vitest runs the same test for each framework.
 
-`app/src/sandbox/my-component/test.ts`
+`app/src/sandbox/my-component/chrome.test.ts`
 
 ```ts
 import { expect, test } from "vitest";
@@ -291,12 +291,14 @@ The file name selects the browsers.
 
 | File                     | Browsers                      |
 | ------------------------ | ----------------------------- |
-| `test.ts`                | Chromium                      |
+| `chrome.test.ts`         | Chromium                      |
 | `chrome-firefox.test.ts` | Chromium and Firefox          |
 | `safari.test.ts`         | WebKit                        |
 | `browser.test.ts`        | Chromium, Firefox, and WebKit |
 
-Use `react.test.ts` or `solid.test.ts` for behavior specific to one framework. These files run in Chromium. To run a test again when a file changes, use watch mode.
+To test behavior of one framework, put the framework before the browsers, as in `react.chrome.test.ts`. To split the tests of one folder, put a topic first, as in `layout.browser.test.ts`. A name that does not follow this pattern fails the `test-files.test.ts` check.
+
+To run a test again when a file changes, use watch mode.
 
 ```bash
 pnpm test watch my-component
@@ -565,7 +567,7 @@ Use [Vitest Browser Mode](#testing-the-example) for component behavior. Use [Pla
 
 For example, check that the server sends the label when JavaScript is disabled.
 
-`app/src/sandbox/my-component/test-chrome-js-disabled.ts`
+`app/src/sandbox/my-component/js-disabled.chrome.e2e.ts`
 
 ```ts
 import { withFramework } from "#app/test-utils/preview.ts";
@@ -578,6 +580,8 @@ withFramework(import.meta.dirname, async ({ test }) => {
   });
 });
 ```
+
+Playwright Test files end with `.e2e.ts`. As in Vitest file names, the browsers come before it, and a topic can come first. Use `mobile.e2e.ts`, `ios.e2e.ts`, or `android.e2e.ts` for mobile devices.
 
 Build the app, then run `pnpm test-e2e` for all Playwright projects or select a browser. This example runs the Chrome project. Replace `my-component` with the name of your sandbox. Omit it to run all end-to-end tests for Chrome.
 
