@@ -48,28 +48,25 @@ test("shows the bar at once when the popover opens again", async () => {
 test("measures the rows at the full size of the open popover", async () => {
   const nav = page.getByRole("navigation", { name: "On this page" });
   await page.getByRole("button", { name: "On this page" }).click();
-  await expect.element(nav).toBeVisible();
-  // The popover opens from a smaller scale, which doesn't resize the rows. Once
-  // it ends, each piece of the bar sits where its row is.
-  await expect
-    .poll(
-      () =>
-        page
-          .getByRole("dialog", { name: "Table of contents" })
-          .element()
-          .getAnimations().length,
-    )
-    .toBe(0);
+  const popover = page.getByRole("dialog", { name: "Table of contents" });
+  // The popover opens from a smaller scale, which doesn't resize the rows. The
+  // transition starts with data-enter, a few frames after the popover shows.
+  await expect.element(popover).toHaveAttribute("data-enter");
+  await expect.poll(() => popover.element().getAnimations().length).toBe(0);
   const element = nav.element();
-  const top = element.getBoundingClientRect().top + element.clientTop;
   const bars = element.querySelectorAll<HTMLElement>(".ui-toc-link-bar");
-  const offsets = [...bars].map((bar) => {
-    const piece = bar.style.getPropertyValue("--nav-bar-top");
-    const offset = bar.getBoundingClientRect().top - top;
-    return Math.abs(Number.parseFloat(piece) - offset);
-  });
-  expect(offsets).toHaveLength(6);
-  for (const offset of offsets) {
-    expect(offset).toBeLessThan(0.5);
-  }
+  expect(bars).toHaveLength(6);
+  // Once the transition ends, the pieces are measured again, and each one sits
+  // where its row is.
+  await expect
+    .poll(() => {
+      const top = element.getBoundingClientRect().top + element.clientTop;
+      const offsets = [...bars].map((bar) => {
+        const piece = bar.style.getPropertyValue("--nav-bar-top");
+        const offset = bar.getBoundingClientRect().top - top;
+        return Math.abs(Number.parseFloat(piece) - offset);
+      });
+      return Math.max(...offsets);
+    })
+    .toBeLessThan(0.5);
 });

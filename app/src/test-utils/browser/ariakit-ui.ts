@@ -1,6 +1,7 @@
 import { expect } from "vitest";
 import { userEvent } from "vitest/browser";
 import type { Locator } from "vitest/browser";
+import { scrollBeforeHover } from "../browser.ts";
 
 export function getBox(locator: Locator) {
   const element = locator.element();
@@ -18,8 +19,7 @@ export async function hoverOver(
   element: Locator,
   position?: { x: number; y: number },
 ) {
-  // A scroll after the pointer move resets Ariakit's hover intent.
-  element.element().scrollIntoView({ block: "nearest", inline: "nearest" });
+  await scrollBeforeHover(element.element());
   await element.hover({ position });
   await expectHovered(element);
 }
@@ -75,7 +75,7 @@ export async function moveToGap({
   second,
   position = 0.5,
 }: MoveToGapParams) {
-  second.element().scrollIntoView({ block: "nearest", inline: "nearest" });
+  await scrollBeforeHover(second.element());
   const a = first.element().getBoundingClientRect();
   const b = second.element().getBoundingClientRect();
   const columnGap = Math.max(b.top - a.bottom, a.top - b.bottom);

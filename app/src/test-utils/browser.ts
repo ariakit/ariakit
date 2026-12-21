@@ -47,6 +47,18 @@ export async function expectActiveDescendant(item: Locator) {
     .toBe(true);
 }
 
+/**
+ * Scrolls an element into view before the pointer moves over it. Ariakit resets
+ * its hover intent on scroll, and the browser sends the scroll event on a later
+ * frame, so a pointer that moves right after the scroll could lose the hover.
+ */
+export async function scrollBeforeHover(element: Element) {
+  element.scrollIntoView({ block: "nearest", inline: "nearest" });
+  // No state tracks the scroll event. It comes with the next frame, before its
+  // callbacks.
+  await flushFrames();
+}
+
 export async function setChecked(locator: Locator, checked: boolean) {
   const element = locator.element();
   if (element.matches(':checked, [aria-checked="true"]') !== checked) {

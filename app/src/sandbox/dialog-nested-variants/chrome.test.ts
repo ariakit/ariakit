@@ -1,5 +1,6 @@
 import { expect, test } from "vitest";
 import { page, userEvent } from "vitest/browser";
+import { flushFrames } from "#app/test-utils/browser.ts";
 import {
   expectActive,
   expectInactive,
@@ -68,12 +69,26 @@ async function checkReverseTab(name: string) {
   // A modal lets Tab reach browser chrome. Shift+Tab can focus the browser
   // before it re-enters the dialog, but never a control behind the modal.
   const dialog = page.getByRole("dialog", { name }).element();
+  const expectNoFocusBehind = () => {
+    const active = document.activeElement;
+    expect(active === document.body || dialog.contains(active)).toBe(true);
+  };
   await userEvent.tab({ shift: true });
-  const active = document.activeElement;
-  expect(active === document.body || dialog.contains(active)).toBe(true);
+  expectNoFocusBehind();
   await userEvent.tab();
-  // The tester iframe can be a separate stop when focus re-enters the page.
-  if (document.activeElement === document.body) await userEvent.tab();
+  // The tester iframe can be a separate stop when focus re-enters the page. The
+  // browser can also move focus after the key press ends, so let that focus
+  // land before each check, and press Tab again only while the page has no
+  // focus.
+  await expect
+    .poll(async () => {
+      await flushFrames();
+      expectNoFocusBehind();
+      if (document.activeElement !== document.body) return true;
+      await userEvent.tab();
+      return false;
+    })
+    .toBe(true);
   await expectCloseFocus(name);
 }
 
