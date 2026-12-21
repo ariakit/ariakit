@@ -31,7 +31,6 @@ const zeroDecimalCurrencies = new Set([
   "mga",
   "pyg",
   "rwf",
-  "ugx",
   "vnd",
   "vuv",
   "xaf",
@@ -39,8 +38,19 @@ const zeroDecimalCurrencies = new Set([
   "xpf",
 ]);
 
+// These have no fractions, but Stripe still counts them in hundredths, so 5 UGX
+// is 500. Stripe cannot charge a fraction of them.
+// https://docs.stripe.com/currencies#special-cases
+const wholeHundredthCurrencies = new Set(["isk", "ugx"]);
+
 function getDecimals(currency: string) {
   return zeroDecimalCurrencies.has(currency.toLowerCase()) ? 0 : 2;
+}
+
+/** The decimals that people write, which Stripe can count in more. */
+function getShownDecimals(currency: string) {
+  if (wholeHundredthCurrencies.has(currency.toLowerCase())) return 0;
+  return getDecimals(currency);
 }
 
 /**
@@ -56,7 +66,7 @@ export function parseAmount(text: string, currency: string) {
   const whole = (match[1] ?? "").replaceAll(",", "");
   const fraction = match[2] ?? "";
   if (whole.length > 9) return null;
-  if (fraction.length > decimals) return null;
+  if (fraction.length > getShownDecimals(currency)) return null;
   const amount =
     Number(whole) * 10 ** decimals + Number(fraction.padEnd(decimals, "0"));
   return amount > 0 ? amount : null;
@@ -67,20 +77,20 @@ export function parseAmount(text: string, currency: string) {
  * form, such as `9,700.00`.
  */
 export function formatNumber(amount: number, currency: string) {
-  const decimals = getDecimals(currency);
+  const shown = getShownDecimals(currency);
   return new Intl.NumberFormat("en-US", {
-    minimumFractionDigits: decimals,
-    maximumFractionDigits: decimals,
-  }).format(amount / 10 ** decimals);
+    minimumFractionDigits: shown,
+    maximumFractionDigits: shown,
+  }).format(amount / 10 ** getDecimals(currency));
 }
 
 /** An amount in the smallest unit of its currency, such as `€699.00`. */
 export function formatAmount(amount: number, currency: string) {
-  const decimals = getDecimals(currency);
+  const shown = getShownDecimals(currency);
   return new Intl.NumberFormat("en-US", {
     style: "currency",
     currency: currency.toUpperCase(),
-    minimumFractionDigits: decimals,
-    maximumFractionDigits: decimals,
-  }).format(amount / 10 ** decimals);
+    minimumFractionDigits: shown,
+    maximumFractionDigits: shown,
+  }).format(amount / 10 ** getDecimals(currency));
 }
