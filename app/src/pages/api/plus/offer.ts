@@ -18,6 +18,16 @@ export const prerender = false;
 const MAX_AGE = 60;
 
 /**
+ * The browser asks at the same address in each country, so it must not keep an
+ * answer, which can be for the country of an earlier visit.
+ */
+function noStore(response: Response) {
+  const copy = new Response(response.body, response);
+  copy.headers.set("cache-control", "no-store");
+  return copy;
+}
+
+/**
  * The price of each license and its best public promotion, for the country of
  * the visitor. A code in the link adds the promotion of that code. The answer
  * is the same for everyone in a country, so each data center keeps it for a
@@ -38,16 +48,17 @@ export const GET: APIRoute = async ({ request }) => {
   // `caches.default`, and Workers keeps both in each data center.
   const cache = await caches.open("plus-offer");
   const cached = await cache.match(key);
-  if (cached) return cached;
+  if (cached) return noStore(cached);
 
   const database = getDatabase();
   const offers = await Promise.all(
     licenses.map((license) => getOffer(database, { license, country, code })),
   );
+  // The cache of the data center reads this header to keep the answer.
   const response = Response.json(
     { offers: offers.filter((offer) => offer !== null) },
     { headers: { "cache-control": `public, max-age=${MAX_AGE}` } },
   );
   waitUntil(cache.put(key, response.clone()));
-  return response;
+  return noStore(response);
 };
