@@ -243,7 +243,7 @@ test.each(["missing", "outdated"])(
   },
 );
 
-test("loads component aliases as distinct references", async () => {
+const testReact = test.extend("entries", { scope: "file" }, async () => {
   const { context, entries } = getLoaderContext();
   const loader = jsdoc({
     corePath: join(process.cwd(), "packages/ariakit-react-components"),
@@ -252,7 +252,10 @@ test("loads component aliases as distinct references", async () => {
   });
 
   await loader.load(context);
+  return entries;
+});
 
+testReact("loads component aliases as distinct references", ({ entries }) => {
   const combobox = getReference(entries, "react/combobox/combobox");
   const comboboxInput = getReference(entries, "react/combobox/combobox-input");
 
@@ -265,16 +268,7 @@ test("loads component aliases as distinct references", async () => {
   expect(comboboxInput.params[0]?.props).toEqual(combobox.params[0]?.props);
 });
 
-test("preserves inherited prop descriptions through mapped options", async () => {
-  const { context, entries } = getLoaderContext();
-  const loader = jsdoc({
-    corePath: join(process.cwd(), "packages/ariakit-react-components"),
-    framework: "react",
-    packagePath: join(process.cwd(), "packages/ariakit-react"),
-  });
-
-  await loader.load(context);
-
+testReact("keeps inherited descriptions on mapped props", ({ entries }) => {
   const cases = [
     ["react/toolbar/toolbar", "orientation", '"horizontal"'],
     ["react/toolbar/toolbar", "focusLoop", "true"],
@@ -292,15 +286,7 @@ test("preserves inherited prop descriptions through mapped options", async () =>
   }
 });
 
-test("matches IntelliSense for inherited prop documentation", async () => {
-  const { context, entries } = getLoaderContext();
-  const loader = jsdoc({
-    corePath: join(process.cwd(), "packages/ariakit-react-components"),
-    framework: "react",
-    packagePath: join(process.cwd(), "packages/ariakit-react"),
-  });
-  await loader.load(context);
-
+testReact("matches IntelliSense for inherited props", ({ entries }) => {
   const project = new Project({
     tsConfigFilePath: join(process.cwd(), "app/tsconfig.react.json"),
     skipAddingFilesFromTsConfig: true,
@@ -398,15 +384,7 @@ disclosure.animated;
   }
 });
 
-test("preserves hideTimeout live examples in local descriptions", async () => {
-  const { context, entries } = getLoaderContext();
-  const loader = jsdoc({
-    corePath: join(process.cwd(), "packages/ariakit-react-components"),
-    framework: "react",
-    packagePath: join(process.cwd(), "packages/ariakit-react"),
-  });
-  await loader.load(context);
-
+testReact("keeps live examples for local hideTimeout docs", ({ entries }) => {
   for (const [component, example] of [
     ["menu", "https://ariakit.com/examples/menubar-navigation"],
     ["tooltip", "https://ariakit.com/examples/tooltip-framer-motion"],
@@ -430,16 +408,7 @@ test("preserves hideTimeout live examples in local descriptions", async () => {
   }
 });
 
-test("loads Combobox Select prop metadata", async () => {
-  const { context, entries } = getLoaderContext();
-  const loader = jsdoc({
-    corePath: join(process.cwd(), "packages/ariakit-react-components"),
-    framework: "react",
-    packagePath: join(process.cwd(), "packages/ariakit-react"),
-  });
-
-  await loader.load(context);
-
+testReact("loads Combobox Select prop metadata", ({ entries }) => {
   const provider = getReference(entries, "react/combobox/combobox-provider");
   const defaultSelectedValue = getParamProp(provider, "defaultSelectedValue");
   expect(defaultSelectedValue.defaultValue).toBeUndefined();
@@ -475,16 +444,7 @@ test("loads Combobox Select prop metadata", async () => {
   }
 });
 
-test("loads Combobox input value metadata", async () => {
-  const { context, entries } = getLoaderContext();
-  const loader = jsdoc({
-    corePath: join(process.cwd(), "packages/ariakit-react-components"),
-    framework: "react",
-    packagePath: join(process.cwd(), "packages/ariakit-react"),
-  });
-
-  await loader.load(context);
-
+testReact("loads Combobox input value metadata", ({ entries }) => {
   const provider = getReference(entries, "react/combobox/combobox-provider");
   getParamProp(provider, "inputValue");
   getParamProp(provider, "defaultInputValue");
@@ -516,16 +476,7 @@ test("loads Combobox input value metadata", async () => {
   );
 });
 
-test("loads Composite element alias metadata", async () => {
-  const { context, entries } = getLoaderContext();
-  const loader = jsdoc({
-    corePath: join(process.cwd(), "packages/ariakit-react-components"),
-    framework: "react",
-    packagePath: join(process.cwd(), "packages/ariakit-react"),
-  });
-
-  await loader.load(context);
-
+testReact("loads Composite element alias metadata", ({ entries }) => {
   const provider = getReference(entries, "react/composite/composite-provider");
   const includesBaseElement = getParamProp(provider, "includesBaseElement");
   expect(includesBaseElement.deprecated).toEqual(
@@ -549,16 +500,7 @@ test("loads Composite element alias metadata", async () => {
   );
 });
 
-test("loads Select deprecation metadata", async () => {
-  const { context, entries } = getLoaderContext();
-  const loader = jsdoc({
-    corePath: join(process.cwd(), "packages/ariakit-react-components"),
-    framework: "react",
-    packagePath: join(process.cwd(), "packages/ariakit-react"),
-  });
-
-  await loader.load(context);
-
+testReact("loads Select deprecation metadata", ({ entries }) => {
   const replacements = {
     select: "ComboboxSelect",
     "select-anchor": "ComboboxAnchor",

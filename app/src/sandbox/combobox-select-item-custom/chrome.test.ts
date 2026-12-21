@@ -4,10 +4,6 @@ import { expectActiveDescendant } from "#app/test-utils/browser.ts";
 
 const select = page.getByRole("combobox", { name: "Account" });
 
-test("default value", async () => {
-  await expect.element(select).toMatchTextContent(/John Doe/);
-});
-
 test("set value on move", async () => {
   await select.click();
   await expectActiveDescendant(page.getByRole("option", { name: /John Doe/ }));
@@ -27,7 +23,7 @@ test("set value on move", async () => {
   await expect.element(select).toMatchTextContent(/Jane Doe/);
 });
 
-test("typeahead", async () => {
+test("typeahead starts from the default value", async () => {
   await expect.element(select).toMatchTextContent(/John Doe/);
   await userEvent.tab();
   await userEvent.keyboard("jjj");
