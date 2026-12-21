@@ -8,7 +8,10 @@
  * SPDX-License-Identifier: UNLICENSED
  */
 
-/** The two licenses of Ariakit Plus. A team license is for up to 10 people. */
+/** The seats and pending invitations that a team can have together. */
+export const TEAM_SIZE = 10;
+
+/** The two licenses of Ariakit Plus. A team license is for a whole team. */
 export const licenses = ["personal", "team"] as const;
 
 export type License = (typeof licenses)[number];

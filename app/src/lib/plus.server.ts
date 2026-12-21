@@ -37,10 +37,3 @@ export function isSameOrigin(request: Request) {
   const origin = request.headers.get("origin");
   return origin === new URL(request.url).origin;
 }
-
-/** A JSON answer that only this person may see. */
-export function privateJson(data: unknown, init: ResponseInit = {}) {
-  const headers = new Headers(init.headers);
-  headers.set("cache-control", "private, no-store");
-  return Response.json(data, { ...init, headers });
-}

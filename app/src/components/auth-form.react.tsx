@@ -25,6 +25,7 @@ import {
 import { Eye, EyeOff } from "lucide-react";
 import type { ReactNode } from "react";
 import { useEffect, useState } from "react";
+import { ActionButton } from "#app/components/action-button.react.tsx";
 import { BotCheck } from "#app/components/bot-check.react.tsx";
 import type { AuthError, Credentials } from "#app/lib/auth-client.react.ts";
 import {
@@ -158,39 +159,23 @@ export interface AuthActionProps {
   onSuccess?: () => void;
 }
 
-/** A button that sends one request, and shows its error. */
+/** A button that sends one request of the sign-in, and shows its error. */
 export function AuthAction({
   action,
   serverErrorText,
   onSuccess,
   ...props
 }: AuthActionProps) {
-  const [pending, setPending] = useState(false);
-  const [error, setError] = useState("");
   return (
-    <div className="grid gap-2">
-      <Button
-        $kind="bevel"
-        disabled={pending}
-        accessibleWhenDisabled
-        onClick={async () => {
-          setPending(true);
-          setError("");
-          const result = await action();
-          // Also after a success, because Back can show this page again.
-          setPending(false);
-          if (result.error) {
-            setError(getAuthErrorText(result.error, serverErrorText));
-          } else {
-            onSuccess?.();
-          }
-        }}
-        {...props}
-      />
-      <p role="alert" className="text-sm empty:hidden">
-        {error}
-      </p>
-    </div>
+    <ActionButton
+      action={async () => {
+        const { error } = await action();
+        if (error) return getAuthErrorText(error, serverErrorText);
+        onSuccess?.();
+        return null;
+      }}
+      {...props}
+    />
   );
 }
 

@@ -29,7 +29,7 @@ import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { subscribeAppTheme } from "#app/lib/app-theme.ts";
 import { authClient } from "#app/lib/auth-client.react.ts";
 import type { License } from "#app/lib/license.ts";
-import { isLicense } from "#app/lib/license.ts";
+import { isLicense, TEAM_SIZE } from "#app/lib/license.ts";
 import { formatAmount } from "#app/lib/money.ts";
 import { getOwn } from "#app/lib/object.ts";
 import type { Offer } from "#app/lib/offer.ts";
@@ -44,7 +44,7 @@ const LICENSE_URL = "https://ariakit.com/plus/license";
 
 const licenseText: Record<License, { label: string; description: string }> = {
   personal: { label: "Personal", description: "For you alone." },
-  team: { label: "Team", description: "For up to 10 people." },
+  team: { label: "Team", description: `For up to ${TEAM_SIZE} people.` },
 };
 
 // The return page sends the buyer back here with one of these.
