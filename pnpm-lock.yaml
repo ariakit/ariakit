@@ -747,8 +747,8 @@ importers:
         version: 19.3.1(react@19.3.1)
     devDependencies:
       '@opennextjs/cloudflare':
-        specifier: 1.21.1
-        version: 1.21.1(patch_hash=527a3978341b20c15babfdaa00d7c8c70cc8e9000dde5b559744187243049c6d)(diff@9.0.0)(next@16.5.3(@babel/core@7.29.0(supports-color@10.2.2))(@playwright/test@1.66.1)(@types/node@24.19.5)(babel-plugin-react-compiler@1.0.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(supports-color@10.2.2)(wrangler@4.176.0(@types/node@24.19.5)(encoding@0.1.13)(vitest@5.1.2))
+        specifier: 1.21.2
+        version: 1.21.2(patch_hash=527a3978341b20c15babfdaa00d7c8c70cc8e9000dde5b559744187243049c6d)(diff@9.0.0)(next@16.5.3(@babel/core@7.29.0(supports-color@10.2.2))(@playwright/test@1.66.1)(@types/node@24.19.5)(babel-plugin-react-compiler@1.0.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(supports-color@10.2.2)(wrangler@4.176.0(@types/node@24.19.5)(encoding@0.1.13)(vitest@5.1.2))
       '@tailwindcss/postcss':
         specifier: 4.3.5
         version: 4.3.5
@@ -4057,8 +4057,8 @@ packages:
       diff:
         optional: true
 
-  '@opennextjs/cloudflare@1.21.1':
-    resolution: {integrity: sha512-EWsx5Kq6jO0gvdgsHAXg32/WN9xJS1pzexrJPvptKrMXXF1j3Ab3OzJUxhKvM57BWp8PoZW0odr0zvJ3NjTzvQ==}
+  '@opennextjs/cloudflare@1.21.2':
+    resolution: {integrity: sha512-JcXuXdEVzLln5Yh0sJfdQ6FNV73knXV/hLu2FKtrxeZvn3hvelQsMiDdSLyqjw7uLqd+RyY9pP6x1JXh+XLiSg==}
     hasBin: true
     peerDependencies:
       next: '>=15.5.31 <16 || >=16.5.2'
@@ -14048,7 +14048,7 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  '@opennextjs/cloudflare@1.21.1(patch_hash=527a3978341b20c15babfdaa00d7c8c70cc8e9000dde5b559744187243049c6d)(diff@9.0.0)(next@16.5.3(@babel/core@7.29.0(supports-color@10.2.2))(@playwright/test@1.66.1)(@types/node@24.19.5)(babel-plugin-react-compiler@1.0.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(supports-color@10.2.2)(wrangler@4.176.0(@types/node@24.19.5)(encoding@0.1.13)(vitest@5.1.2))':
+  '@opennextjs/cloudflare@1.21.2(patch_hash=527a3978341b20c15babfdaa00d7c8c70cc8e9000dde5b559744187243049c6d)(diff@9.0.0)(next@16.5.3(@babel/core@7.29.0(supports-color@10.2.2))(@playwright/test@1.66.1)(@types/node@24.19.5)(babel-plugin-react-compiler@1.0.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(supports-color@10.2.2)(wrangler@4.176.0(@types/node@24.19.5)(encoding@0.1.13)(vitest@5.1.2))':
     dependencies:
       '@ast-grep/napi': 0.45.3
       '@dotenvx/dotenvx': 2.34.2
