@@ -167,6 +167,7 @@ test("runs Docs for reviewed root type dependencies", () => {
 
 test("keeps unreviewed root dependency updates on full CI", () => {
   const plan = createCIPlan(["package.json", "pnpm-lock.yaml"], {
+    changedLockfileImporters: ["."],
     packageJSONChanges: [
       getPackageJSONChange(
         "package.json",
@@ -257,31 +258,29 @@ test("selects consumer CI for public package runtime dependencies", () => {
 });
 
 test("keeps public peer dependency metadata changes on full CI", () => {
-  const plan = createCIPlan(
-    ["packages/ariakit-react-utils/package.json", "pnpm-lock.yaml"],
-    {
-      packageJSONChanges: [
-        getPackageJSONChange(
-          "packages/ariakit-react-utils/package.json",
-          {
-            peerDependencies: { react: ">=18" },
-            peerDependenciesMeta: { react: { optional: true } },
-          },
-          {
-            peerDependencies: { react: ">=18" },
-            peerDependenciesMeta: { react: { optional: false } },
-          },
-        ),
-      ],
-    },
-  );
+  const file = "packages/ariakit-react-utils/package.json";
+  const plan = createCIPlan([file], {
+    packageJSONChanges: [
+      getPackageJSONChange(
+        file,
+        {
+          peerDependencies: { react: ">=18" },
+          peerDependenciesMeta: { react: { optional: true } },
+        },
+        {
+          peerDependencies: { react: ">=18" },
+          peerDependenciesMeta: { react: { optional: false } },
+        },
+      ),
+    ],
+  });
 
   expect(Object.values(plan.workflows).every(Boolean)).toBe(true);
 });
 
 test("keeps metadata for undeclared peers on full CI", () => {
   const file = "packages/ariakit-react-utils/package.json";
-  const plan = createCIPlan([file, "pnpm-lock.yaml"], {
+  const plan = createCIPlan([file], {
     packageJSONChanges: [
       getPackageJSONChange(
         file,
@@ -331,21 +330,16 @@ test("runs Docs for public package type dependencies", () => {
   expectSelectedWorkflows(plan, ["main", "docs"]);
 });
 
-test("keeps private package dependency updates on full CI", () => {
+test("keeps private package development dependency updates on full CI", () => {
   const plan = createCIPlan(
     ["packages/ariakit-scripts/package.json", "pnpm-lock.yaml"],
     {
+      changedLockfileImporters: ["packages/ariakit-scripts"],
       packageJSONChanges: [
         getPackageJSONChange(
           "packages/ariakit-scripts/package.json",
-          {
-            private: true,
-            dependencies: { "rolldown-plugin-dts": "0.27.12" },
-          },
-          {
-            private: true,
-            dependencies: { "rolldown-plugin-dts": "0.27.13" },
-          },
+          { private: true, devDependencies: { react: "19.2.7" } },
+          { private: true, devDependencies: { react: "19.2.8" } },
         ),
       ],
     },
@@ -389,7 +383,7 @@ test("fails closed when the lockfile changes an unrelated importer", () => {
 });
 
 test("falls back to full CI for package metadata changes", () => {
-  const plan = createCIPlan(["app/package.json", "pnpm-lock.yaml"], {
+  const plan = createCIPlan(["app/package.json"], {
     packageJSONChanges: [
       getPackageJSONChange(
         "app/package.json",
@@ -404,6 +398,7 @@ test("falls back to full CI for package metadata changes", () => {
 
 test("does not scope lockfile changes without a dependency update", () => {
   const plan = createCIPlan(["app/package.json", "pnpm-lock.yaml"], {
+    changedLockfileImporters: ["app"],
     packageJSONChanges: [
       getPackageJSONChange("app/package.json", {}, { devDependencies: {} }),
     ],
@@ -412,9 +407,9 @@ test("does not scope lockfile changes without a dependency update", () => {
   expect(Object.values(plan.workflows).every(Boolean)).toBe(true);
 });
 
-test("does not scope lockfile changes with empty peer metadata", () => {
+test("keeps empty peer dependency metadata on full CI", () => {
   const file = "packages/ariakit-react-utils/package.json";
-  const plan = createCIPlan([file, "pnpm-lock.yaml"], {
+  const plan = createCIPlan([file], {
     packageJSONChanges: [
       getPackageJSONChange(file, {}, { peerDependenciesMeta: {} }),
     ],
@@ -427,6 +422,7 @@ test("does not use package versions to scope lockfile changes", () => {
   const plan = createCIPlan(
     ["packages/ariakit-react/package.json", "pnpm-lock.yaml"],
     {
+      changedLockfileImporters: ["packages/ariakit-react"],
       packageJSONChanges: [
         getPackageJSONChange(
           "packages/ariakit-react/package.json",
@@ -448,6 +444,7 @@ test("requires every changed manifest to scope the lockfile", () => {
       "pnpm-lock.yaml",
     ],
     {
+      changedLockfileImporters: ["app", "packages/ariakit-react"],
       packageJSONChanges: [
         getPackageJSONChange(
           "app/package.json",
@@ -470,6 +467,7 @@ test("rejects empty dependency metadata in grouped lockfile updates", () => {
   const plan = createCIPlan(
     ["app/package.json", "examples/package.json", "pnpm-lock.yaml"],
     {
+      changedLockfileImporters: ["app", "examples"],
       packageJSONChanges: [
         getPackageJSONChange(
           "app/package.json",

@@ -5,9 +5,11 @@ function activeFieldName() {
   return document.activeElement?.getAttribute("name") ?? null;
 }
 
-// Reproduces https://github.com/ariakit/ariakit/issues/6293
+// https://github.com/ariakit/ariakit/issues/6219
+// https://github.com/ariakit/ariakit/issues/6293
 test("FormPush focuses the field it creates after an existing item", async () => {
   await page.getByRole("button", { name: "Add tag" }).click();
+  // The sibling array `tags2` shares the `tags` prefix.
   await expect.poll(activeFieldName).toBe("tags.2");
   await expect
     .element(page.getByRole("status"))
@@ -28,15 +30,7 @@ test("FormPush keeps auto-focusing fields in an initially empty array", async ()
     .toHaveTextContent("Focused field: emails.1");
 });
 
-// Reproduces https://github.com/ariakit/ariakit/issues/6219
-test("FormPush keeps focus within the target array, not a sibling sharing the name prefix", async () => {
-  // `tags` and `tags2` are separate arrays, and `tags` is a prefix of `tags2`.
-  await page.getByRole("button", { name: "Add tag" }).click();
-  // Auto-focus must stay on a `tags` field and never leak into the `tags2`
-  // sibling, whose name shares the `tags` prefix.
-  await expect.poll(activeFieldName).toMatch(/^tags\.\d+$/);
-});
-
+// https://github.com/ariakit/ariakit/issues/6219
 test("FormRemove keeps focus within the target array, not a sibling sharing the name prefix", async () => {
   // Removing from `tags` must move focus to another `tags` field and never leak
   // into the `tags2` sibling, whose name shares the `tags` prefix.
