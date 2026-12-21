@@ -9,7 +9,6 @@ withCaptures(import.meta.dirname, async ({ test }) => {
   // https://github.com/ariakit/ariakit/pull/7500#discussion_r3997271869
   test("keeps badge boundaries in forced colors @visual", async ({
     page,
-    q,
     visual,
   }) => {
     await page.emulateMedia({ forcedColors: "active" });
@@ -18,7 +17,7 @@ withCaptures(import.meta.dirname, async ({ test }) => {
         ["default", "Default"],
         ["brand", "Brand"],
       ] as const) {
-        const box = q.article(title);
+        const box = page.getByRole("article", { name: title, exact: true });
         await captureInView({
           visual,
           box,

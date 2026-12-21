@@ -8,26 +8,29 @@ import {
 // Firefox build of Playwright supports only from version 159, so the captures
 // of scrolled strips run only in Chrome and Safari, where they started.
 
-withCaptures(import.meta.dirname, async ({ query, test }) => {
+withCaptures(import.meta.dirname, async ({ test }) => {
   // A scrolled strip fades its tabs behind both scroll buttons, and the panel
   // keeps its round corners, which the fades keep clear. The start corner,
   // square under the selected first tab at rest, opens as that tab fades out.
   test("fades a scrolled strip behind its buttons @visual", async ({
     page,
-    q,
     visual,
   }) => {
     await forEachColorSchemeOf(
       page,
       ["Overflowing strip"],
       async (colorScheme) => {
-        const box = q.article("Overflowing strip");
-        const list = query(box).tablist("Overflowing strip");
+        const box = page.getByRole("article", { name: "Overflowing strip" });
+        const list = box.getByRole("tablist", { name: "Overflowing strip" });
         await list.evaluate((node) => {
           node.scrollTo({ left: 120, behavior: "instant" });
         });
-        await test.expect(query(box).button("Previous tabs")).toBeVisible();
-        await test.expect(query(box).button("Next tabs")).toBeVisible();
+        await test
+          .expect(box.getByRole("button", { name: "Previous tabs" }))
+          .toBeVisible();
+        await test
+          .expect(box.getByRole("button", { name: "Next tabs" }))
+          .toBeVisible();
         await captureInView({
           visual,
           box,
@@ -43,14 +46,15 @@ withCaptures(import.meta.dirname, async ({ query, test }) => {
   // before it reaches the corner.
   test("keeps a strip without buttons clear of the panel corners @visual", async ({
     page,
-    q,
     visual,
   }) => {
     const title = "Overflowing strip without buttons";
     await forEachColorSchemeOf(page, [title], async (colorScheme) => {
-      const box = q.article(title);
-      const list = query(box).tablist(title);
-      await test.expect(query(box).button("Previous tabs")).toHaveCount(0);
+      const box = page.getByRole("article", { name: title });
+      const list = box.getByRole("tablist", { name: title });
+      await test
+        .expect(box.getByRole("button", { name: "Previous tabs" }))
+        .toHaveCount(0);
       // Scroll the start of the selected tab just past the start of the strip,
       // over the panel corner.
       await list.evaluate((node) => {

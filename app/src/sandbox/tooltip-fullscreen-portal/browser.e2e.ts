@@ -26,24 +26,27 @@ function isPortalParentBody(tooltip: Locator) {
   });
 }
 
-withFramework(import.meta.dirname, async ({ test, query }) => {
+withFramework(import.meta.dirname, async ({ test }) => {
   test("keeps one portal container while moving in and out of fullscreen", async ({
     page,
-    q,
   }) => {
     await test
-      .expect(q.status("Portal containers"))
+      .expect(page.getByRole("status", { name: "Portal containers" }))
       .toHaveText("Portal containers: 0");
-    await q.button("Unmount tooltip").click();
+    await page.getByRole("button", { name: "Unmount tooltip" }).click();
     await test
-      .expect(q.status("Portal containers"))
+      .expect(page.getByRole("status", { name: "Portal containers" }))
       .toHaveText("Portal containers: 0");
 
-    await q.button("Pin tooltip").click();
-    await q.button("Enter fullscreen").click();
+    await page.getByRole("button", { name: "Pin tooltip" }).click();
+    await page.getByRole("button", { name: "Enter fullscreen" }).click();
     await page.waitForFunction(() => document.fullscreenElement != null);
-    await q.button("Mount tooltip").click();
-    await test.expect(q.tooltip("Tooltip content")).toBeVisible();
+    await page
+      .getByRole("button", { name: "Mount tooltip", exact: true })
+      .click();
+    await test
+      .expect(page.getByRole("tooltip", { name: "Tooltip content" }))
+      .toBeVisible();
 
     await test.expect
       .poll(() => getPortalState(page))
@@ -52,7 +55,7 @@ withFramework(import.meta.dirname, async ({ test, query }) => {
         parentIsFullscreen: true,
       });
 
-    await q.button("Exit fullscreen").click();
+    await page.getByRole("button", { name: "Exit fullscreen" }).click();
     await page.waitForFunction(() => document.fullscreenElement == null);
 
     await test.expect
@@ -62,7 +65,7 @@ withFramework(import.meta.dirname, async ({ test, query }) => {
         parentIsBody: true,
       });
 
-    await q.button("Enter fullscreen").click();
+    await page.getByRole("button", { name: "Enter fullscreen" }).click();
     await page.waitForFunction(() => document.fullscreenElement != null);
 
     await test.expect
@@ -72,9 +75,9 @@ withFramework(import.meta.dirname, async ({ test, query }) => {
         parentIsFullscreen: true,
       });
 
-    await q.button("Unmount tooltip").click();
+    await page.getByRole("button", { name: "Unmount tooltip" }).click();
     await test
-      .expect(q.status("Portal containers"))
+      .expect(page.getByRole("status", { name: "Portal containers" }))
       .toHaveText("Portal containers: 0");
 
     const state = await getPortalState(page);
@@ -83,17 +86,18 @@ withFramework(import.meta.dirname, async ({ test, query }) => {
 
   test("moves the portal to body when the fullscreen host is removed", async ({
     page,
-    q,
   }) => {
     await test
-      .expect(q.status("Portal containers"))
+      .expect(page.getByRole("status", { name: "Portal containers" }))
       .toHaveText("Portal containers: 0");
 
-    await q.button("Pin tooltip").click();
-    await q.button("Enter fullscreen").click();
+    await page.getByRole("button", { name: "Pin tooltip" }).click();
+    await page.getByRole("button", { name: "Enter fullscreen" }).click();
     await page.waitForFunction(() => document.fullscreenElement != null);
 
-    await test.expect(q.tooltip("Tooltip content")).toBeVisible();
+    await test
+      .expect(page.getByRole("tooltip", { name: "Tooltip content" }))
+      .toBeVisible();
     await test.expect
       .poll(() => getPortalState(page))
       .toMatchObject({
@@ -101,10 +105,12 @@ withFramework(import.meta.dirname, async ({ test, query }) => {
         parentIsFullscreen: true,
       });
 
-    await q.button("Unmount fullscreen host").click();
+    await page.getByRole("button", { name: "Unmount fullscreen host" }).click();
     await page.waitForFunction(() => document.fullscreenElement == null);
 
-    await test.expect(q.tooltip("Tooltip content")).toBeVisible();
+    await test
+      .expect(page.getByRole("tooltip", { name: "Tooltip content" }))
+      .toBeVisible();
     await test.expect
       .poll(() => getPortalState(page))
       .toMatchObject({
@@ -116,12 +122,13 @@ withFramework(import.meta.dirname, async ({ test, query }) => {
   // See https://github.com/ariakit/ariakit/issues/865
   test("tooltip renders inside fullscreen element and moves back to body after exiting", async ({
     page,
-    q,
   }) => {
-    await q.button("Enter fullscreen").click();
+    await page.getByRole("button", { name: "Enter fullscreen" }).click();
     await page.waitForFunction(() => document.fullscreenElement != null);
-    await q.button("Hover me").hover();
-    const fullscreenTooltip = q.tooltip("Fullscreen tooltip");
+    await page.getByRole("button", { name: "Hover me" }).hover();
+    const fullscreenTooltip = page.getByRole("tooltip", {
+      name: "Fullscreen tooltip",
+    });
     await test.expect(fullscreenTooltip).toBeVisible();
     const isInsideFullscreen = await fullscreenTooltip.evaluate((element) => {
       const fullscreenElement = document.fullscreenElement;
@@ -130,10 +137,10 @@ withFramework(import.meta.dirname, async ({ test, query }) => {
     });
     test.expect(isInsideFullscreen).toBe(true);
 
-    await q.button("Exit fullscreen").click();
+    await page.getByRole("button", { name: "Exit fullscreen" }).click();
     await page.waitForFunction(() => document.fullscreenElement == null);
-    await q.button("Hover me").hover();
-    const tooltip = q.tooltip("Fullscreen tooltip");
+    await page.getByRole("button", { name: "Hover me" }).hover();
+    const tooltip = page.getByRole("tooltip", { name: "Fullscreen tooltip" });
     await test.expect(tooltip).toBeVisible();
 
     test.expect(await isPortalParentBody(tooltip)).toBe(true);
@@ -142,14 +149,15 @@ withFramework(import.meta.dirname, async ({ test, query }) => {
   // https://github.com/ariakit/ariakit/issues/7750
   test("keeps a portal element of the app and its nested portal in place across fullscreen changes", async ({
     page,
-    q,
   }) => {
-    const slot = query(q.region("Portal leak repro")).group("Slot");
-    await test.expect(query(slot).text("Slot content")).toBeVisible();
-    await test.expect(query(slot).text("Nested content")).toBeVisible();
+    const slot = page
+      .getByRole("region", { name: "Portal leak repro" })
+      .getByRole("group", { name: "Slot" });
+    await test.expect(slot.getByText("Slot content")).toBeVisible();
+    await test.expect(slot.getByText("Nested content")).toBeVisible();
 
-    await q.button("Pin tooltip").click();
-    await q.button("Enter fullscreen").click();
+    await page.getByRole("button", { name: "Pin tooltip" }).click();
+    await page.getByRole("button", { name: "Enter fullscreen" }).click();
     await page.waitForFunction(() => document.fullscreenElement != null);
     // The default portal node of the pinned tooltip moves on the same
     // fullscreenchange event that must not move the slot, so its new place
@@ -162,10 +170,10 @@ withFramework(import.meta.dirname, async ({ test, query }) => {
       });
     // The fullscreen element is outside the slot, so the portal node nested in
     // the slot must not follow it.
-    await test.expect(query(slot).text("Slot content")).toBeVisible();
-    await test.expect(query(slot).text("Nested content")).toBeVisible();
+    await test.expect(slot.getByText("Slot content")).toBeVisible();
+    await test.expect(slot.getByText("Nested content")).toBeVisible();
 
-    await q.button("Exit fullscreen").click();
+    await page.getByRole("button", { name: "Exit fullscreen" }).click();
     await page.waitForFunction(() => document.fullscreenElement == null);
     await test.expect
       .poll(() => getPortalState(page))
@@ -174,45 +182,45 @@ withFramework(import.meta.dirname, async ({ test, query }) => {
         parentIsBody: true,
       });
 
-    await test.expect(query(slot).text("Slot content")).toBeVisible();
-    await test.expect(query(slot).text("Nested content")).toBeVisible();
+    await test.expect(slot.getByText("Slot content")).toBeVisible();
+    await test.expect(slot.getByText("Nested content")).toBeVisible();
   });
 
   // https://github.com/ariakit/ariakit/issues/7758
   test("does not throw when an element inside a dialog enters fullscreen", async ({
     page,
-    q,
   }) => {
     const errors: string[] = [];
     page.on("pageerror", (error) => errors.push(error.message));
 
-    await q.button("Open video").click();
-    const dialog = q.dialog("Video");
+    await page.getByRole("button", { name: "Open video" }).click();
+    const dialog = page.getByRole("dialog", { name: "Video" });
     await test.expect(dialog).toBeVisible();
 
-    await q.button("Player fullscreen").click();
+    await page
+      .getByRole("button", { name: "Player fullscreen", exact: true })
+      .click();
     await page.waitForFunction(() => document.fullscreenElement != null);
     await test.expect(dialog).toBeVisible();
 
     // The click needs the player to be reachable while it is in fullscreen.
-    await q.button("Exit player fullscreen").click();
+    await page.getByRole("button", { name: "Exit player fullscreen" }).click();
     await page.waitForFunction(() => document.fullscreenElement == null);
     // The browser dispatches the fullscreenchange event of the entry before the
     // exit button can be clicked, so the page already reported an error from
     // that event.
     test.expect(errors).toEqual([]);
 
-    await q.button("Close video").click();
+    await page.getByRole("button", { name: "Close video" }).click();
     await test.expect(dialog).not.toBeVisible();
   });
 
   // https://github.com/ariakit/ariakit/issues/7763
   test("keeps the portal in body while the page is in fullscreen", async ({
     page,
-    q,
   }) => {
-    await q.button("Pin tooltip").click();
-    const tooltip = q.tooltip("Tooltip content");
+    await page.getByRole("button", { name: "Pin tooltip" }).click();
+    const tooltip = page.getByRole("tooltip", { name: "Tooltip content" });
     await test.expect(tooltip).toBeVisible();
     await test.expect
       .poll(() => getPortalState(page))
@@ -221,7 +229,7 @@ withFramework(import.meta.dirname, async ({ test, query }) => {
         parentIsBody: true,
       });
 
-    await q.button("Enter page fullscreen").click();
+    await page.getByRole("button", { name: "Enter page fullscreen" }).click();
     await page.waitForFunction(() => document.fullscreenElement != null);
     // The portal node must keep its place, so no state shows that the page
     // handled the fullscreenchange event. The browser dispatches that event on
@@ -234,7 +242,7 @@ withFramework(import.meta.dirname, async ({ test, query }) => {
     });
     await test.expect(tooltip).toBeVisible();
 
-    await q.button("Exit fullscreen").click();
+    await page.getByRole("button", { name: "Exit fullscreen" }).click();
     await page.waitForFunction(() => document.fullscreenElement == null);
     // The same applies to the fullscreenchange event of the exit.
     await flushFrames(page);
@@ -248,19 +256,18 @@ withFramework(import.meta.dirname, async ({ test, query }) => {
   // https://github.com/ariakit/ariakit/issues/7763
   test("keeps a portal that mounts in page fullscreen in body", async ({
     page,
-    q,
   }) => {
-    await q.button("Enter page fullscreen").click();
+    await page.getByRole("button", { name: "Enter page fullscreen" }).click();
     await page.waitForFunction(() => document.fullscreenElement != null);
-    await q.button("Show second tooltip").click();
-    await q.button("Second anchor").hover();
-    const tooltip = q.tooltip("Second tooltip");
+    await page.getByRole("button", { name: "Show second tooltip" }).click();
+    await page.getByRole("button", { name: "Second anchor" }).hover();
+    const tooltip = page.getByRole("tooltip", { name: "Second tooltip" });
     await test.expect(tooltip).toBeVisible();
     test.expect(await isPortalParentBody(tooltip)).toBe(true);
 
-    await q.button("Exit fullscreen").click();
+    await page.getByRole("button", { name: "Exit fullscreen" }).click();
     await page.waitForFunction(() => document.fullscreenElement == null);
-    await q.button("Second anchor").hover();
+    await page.getByRole("button", { name: "Second anchor" }).hover();
     await test.expect(tooltip).toBeVisible();
     test.expect(await isPortalParentBody(tooltip)).toBe(true);
   });
@@ -268,113 +275,136 @@ withFramework(import.meta.dirname, async ({ test, query }) => {
   // https://github.com/ariakit/ariakit/issues/7761
   test("keeps a popup of a fullscreen player inside a dialog reachable", async ({
     page,
-    q,
   }) => {
-    await q.button("Open movie").click();
-    const player = q.group("Movie player");
-    const playback = q.status("Playback");
+    await page.getByRole("button", { name: "Open movie" }).click();
+    const player = page.getByRole("group", { name: "Movie player" });
+    const playback = page.getByRole("status", { name: "Playback" });
 
-    await q.button("Movie fullscreen").click();
+    await page
+      .getByRole("button", { name: "Movie fullscreen", exact: true })
+      .click();
     await page.waitForFunction(() => document.fullscreenElement != null);
 
-    await q.button("Quality").click();
+    await page.getByRole("button", { name: "Quality" }).click();
     // The browser shows only the fullscreen player and its descendants.
-    await test.expect(query(player).dialog("Quality")).toBeVisible();
+    await test
+      .expect(player.getByRole("dialog", { name: "Quality" }))
+      .toBeVisible();
     // The click needs the popup to be reachable while the player is in
     // fullscreen.
-    await q.button("High").click();
+    await page.getByRole("button", { name: "High" }).click();
     await test.expect(playback).toContainText("Quality: High");
 
-    await q.button("Exit movie fullscreen").click();
+    await page.getByRole("button", { name: "Exit movie fullscreen" }).click();
     await page.waitForFunction(() => document.fullscreenElement == null);
 
-    await q.button("Quality").click();
-    await q.button("Low").click();
+    await page.getByRole("button", { name: "Quality" }).click();
+    await page.getByRole("button", { name: "Low" }).click();
     await test.expect(playback).toContainText("Quality: Low");
   });
 
   // https://github.com/ariakit/ariakit/issues/7761
   test("keeps a popup that mounts in a fullscreen player inside a dialog reachable", async ({
     page,
-    q,
   }) => {
-    await q.button("Open movie").click();
-    const player = q.group("Movie player");
-    const playback = q.status("Playback");
+    await page.getByRole("button", { name: "Open movie" }).click();
+    const player = page.getByRole("group", { name: "Movie player" });
+    const playback = page.getByRole("status", { name: "Playback" });
 
-    await q.button("Movie fullscreen").click();
+    await page
+      .getByRole("button", { name: "Movie fullscreen", exact: true })
+      .click();
     await page.waitForFunction(() => document.fullscreenElement != null);
 
-    await q.button("Captions").click();
+    await page.getByRole("button", { name: "Captions" }).click();
     // The browser shows only the fullscreen player and its descendants.
-    await test.expect(query(player).dialog("Captions")).toBeVisible();
+    await test
+      .expect(player.getByRole("dialog", { name: "Captions" }))
+      .toBeVisible();
     // The click needs the popup to be reachable while the player is in
     // fullscreen.
-    await q.button("English").click();
+    await page.getByRole("button", { name: "English" }).click();
     await test.expect(playback).toContainText("Captions: English");
 
-    await q.button("Exit movie fullscreen").click();
+    await page.getByRole("button", { name: "Exit movie fullscreen" }).click();
     await page.waitForFunction(() => document.fullscreenElement == null);
 
-    await q.button("Captions").click();
-    await q.button("Spanish").click();
+    await page.getByRole("button", { name: "Captions" }).click();
+    await page.getByRole("button", { name: "Spanish" }).click();
     await test.expect(playback).toContainText("Captions: Spanish");
   });
 
   // https://github.com/ariakit/ariakit/issues/7761
   test("moves the portal of a popup back to the dialog when the player exits fullscreen", async ({
     page,
-    q,
   }) => {
-    await q.button("Open movie").click();
-    const player = q.group("Movie player");
+    await page.getByRole("button", { name: "Open movie" }).click();
+    const player = page.getByRole("group", { name: "Movie player" });
 
-    await q.button("Movie fullscreen").click();
+    await page
+      .getByRole("button", { name: "Movie fullscreen", exact: true })
+      .click();
     await page.waitForFunction(() => document.fullscreenElement != null);
-    await q.button("Quality").click();
-    await test.expect(query(player).dialog("Quality")).toBeVisible();
+    await page.getByRole("button", { name: "Quality" }).click();
+    await test
+      .expect(player.getByRole("dialog", { name: "Quality" }))
+      .toBeVisible();
 
     // The click outside the popup hides it.
-    await q.button("Exit movie fullscreen").click();
+    await page.getByRole("button", { name: "Exit movie fullscreen" }).click();
     await page.waitForFunction(() => document.fullscreenElement == null);
 
-    await q.button("Quality").click();
-    await test.expect(q.dialog("Quality")).toBeVisible();
-    await test.expect(query(player).dialog("Quality")).toHaveCount(0);
+    await page.getByRole("button", { name: "Quality" }).click();
+    await test
+      .expect(page.getByRole("dialog", { name: "Quality" }))
+      .toBeVisible();
+    await test
+      .expect(player.getByRole("dialog", { name: "Quality" }))
+      .toHaveCount(0);
   });
 
   // https://github.com/ariakit/ariakit/issues/7761
   test("keeps the portal of a nested dialog in place when an element inside it enters fullscreen", async ({
     page,
-    q,
   }) => {
     const errors: string[] = [];
     page.on("pageerror", (error) => errors.push(error.message));
 
-    await q.button("Open library").click();
-    await query(q.dialog("Library")).button("Open movie").click();
-    const player = q.group("Movie player");
-    const playback = q.status("Playback");
+    await page.getByRole("button", { name: "Open library" }).click();
+    await page
+      .getByRole("dialog", { name: "Library" })
+      .getByRole("button", { name: "Open movie" })
+      .click();
+    const player = page.getByRole("group", { name: "Movie player" });
+    const playback = page.getByRole("status", { name: "Playback" });
 
-    await q.button("Movie fullscreen").click();
+    await page
+      .getByRole("button", { name: "Movie fullscreen", exact: true })
+      .click();
     await page.waitForFunction(() => document.fullscreenElement != null);
 
     // The popup follows the player, and the portal of the movie dialog, which
     // contains the player, doesn't.
-    await q.button("Quality").click();
-    await test.expect(query(player).dialog("Quality")).toBeVisible();
-    await q.button("High").click();
+    await page.getByRole("button", { name: "Quality" }).click();
+    await test
+      .expect(player.getByRole("dialog", { name: "Quality" }))
+      .toBeVisible();
+    await page.getByRole("button", { name: "High" }).click();
     await test.expect(playback).toContainText("Quality: High");
 
-    await q.button("Exit movie fullscreen").click();
+    await page.getByRole("button", { name: "Exit movie fullscreen" }).click();
     await page.waitForFunction(() => document.fullscreenElement == null);
     // The browser dispatches the fullscreenchange event of the entry before the
     // exit button can be clicked, so the page already reported an error from
     // that event.
     test.expect(errors).toEqual([]);
 
-    await q.button("Close movie").click();
-    await test.expect(q.dialog("Movie")).not.toBeVisible();
-    await test.expect(q.dialog("Library")).toBeVisible();
+    await page.getByRole("button", { name: "Close movie" }).click();
+    await test
+      .expect(page.getByRole("dialog", { name: "Movie" }))
+      .not.toBeVisible();
+    await test
+      .expect(page.getByRole("dialog", { name: "Library" }))
+      .toBeVisible();
   });
 });

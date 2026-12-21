@@ -1,7 +1,7 @@
 import { expect } from "@playwright/test";
 import { withFramework } from "#app/test-utils/preview.ts";
 
-withFramework(import.meta.dirname, async ({ test, query }) => {
+withFramework(import.meta.dirname, async ({ test }) => {
   // Hover the middle item to check both shared edges.
   for (const [key, title, colorScheme, contrast] of [
     ["applied-light", "Applied", "light", "no-preference"],
@@ -20,16 +20,18 @@ withFramework(import.meta.dirname, async ({ test, query }) => {
 
       // https://github.com/ariakit/ariakit/issues/7466
       test(`${title} joins edges through hover (${colorScheme}, ${contrast}) @visual`, async ({
-        q,
+        page,
         visual,
       }) => {
-        const week = query(q.group(title)).button("Week");
+        const week = page
+          .getByRole("group", { name: title })
+          .getByRole("button", { name: "Week" });
         await week.scrollIntoViewIfNeeded();
         await week.hover();
         await expect(week).toHaveCSS("z-index", "1");
         await visual({
           item: `ariakit-tailwind-7466/${key}-week-hover`,
-          element: q.group(title),
+          element: page.getByRole("group", { name: title }),
           styles: {},
         });
       });
@@ -38,12 +40,12 @@ withFramework(import.meta.dirname, async ({ test, query }) => {
 
   // https://github.com/ariakit/ariakit/issues/7466
   test("later active items own boundaries shared by two active items @visual", async ({
-    q,
+    page,
     visual,
   }) => {
-    const group = query(q.group("Border 2"));
-    const day = group.button("Day");
-    const week = group.button("Week");
+    const group = page.getByRole("group", { name: "Border 2" });
+    const day = group.getByRole("button", { name: "Day" });
+    const week = group.getByRole("button", { name: "Week" });
     await day.click();
     await week.click();
     await expect(day).toHaveAttribute("aria-pressed", "true");
@@ -53,7 +55,7 @@ withFramework(import.meta.dirname, async ({ test, query }) => {
     await expect(week).toHaveCSS("z-index", "1");
     await visual({
       item: "ariakit-tailwind-7466/selected-active-edges",
-      element: q.group("Border 2"),
+      element: page.getByRole("group", { name: "Border 2" }),
       styles: {},
     });
     await week.click();
@@ -64,12 +66,11 @@ withFramework(import.meta.dirname, async ({ test, query }) => {
   // https://github.com/ariakit/ariakit/issues/7466
   test("allows explicit focus stacking above an active neighbor @visual", async ({
     page,
-    q,
     visual,
   }) => {
-    const group = query(q.group("Focus priority"));
-    const week = group.button("Week");
-    const month = group.button("Month");
+    const group = page.getByRole("group", { name: "Focus priority" });
+    const week = group.getByRole("button", { name: "Week" });
+    const month = group.getByRole("button", { name: "Month" });
     await page.keyboard.press("Tab");
     await week.focus();
     await expect(week).toBeFocused();
@@ -77,7 +78,7 @@ withFramework(import.meta.dirname, async ({ test, query }) => {
     await expect(month).toHaveCSS("z-index", "1");
     await visual({
       item: "ariakit-tailwind-7466/focus-priority",
-      element: q.group("Focus priority"),
+      element: page.getByRole("group", { name: "Focus priority" }),
       styles: {},
     });
   });
@@ -85,19 +86,19 @@ withFramework(import.meta.dirname, async ({ test, query }) => {
   // A pressed item of level 2 keeps the edge that it shares with a hovered
   // neighbor of level 1, which would win a tie as the later item.
   test("keeps the edges of a higher level next to a hovered neighbor @visual", async ({
-    q,
+    page,
     visual,
   }) => {
-    const group = query(q.group("Active levels"));
-    const week = group.button("Week");
-    const month = group.button("Month");
+    const group = page.getByRole("group", { name: "Active levels" });
+    const week = group.getByRole("button", { name: "Week" });
+    const month = group.getByRole("button", { name: "Month" });
     await month.scrollIntoViewIfNeeded();
     await month.hover();
     await expect(month).toHaveCSS("z-index", "1");
     await expect(week).toHaveCSS("z-index", "2");
     await visual({
       item: "ariakit-tailwind-7466/active-levels",
-      element: q.group("Active levels"),
+      element: page.getByRole("group", { name: "Active levels" }),
       styles: {},
     });
   });

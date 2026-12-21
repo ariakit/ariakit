@@ -7,7 +7,6 @@
  *
  * SPDX-License-Identifier: UNLICENSED
  */
-import { query } from "@ariakit/test/playwright";
 import type { Locator } from "@playwright/test";
 import { expect } from "@playwright/test";
 import { test } from "#app/test-utils/fixtures.ts";
@@ -28,11 +27,10 @@ function expectNextPage(heading: Locator) {
 
 test("site navigation stays across pages and marks the next page", async ({
   page,
-  q,
 }) => {
   await gotoAndSettle(page, recipePath);
   // The landmark belongs to the page, and the island in it stays.
-  const navigation = q.navigation("Site");
+  const navigation = page.getByRole("navigation", { name: "Site" });
   const island = navigation.locator("astro-island");
   await expect(island).not.toHaveAttribute("ssr");
   // A property on the elements stays only while the page doesn't load again and
@@ -43,17 +41,16 @@ test("site navigation stays across pages and marks the next page", async ({
   await island.evaluate((element) => {
     Object.assign(element, { appTestElement: true });
   });
-  await query(navigation)
-    .link(/^Breadcrumb/)
-    .click();
-  await expectNextPage(q.heading("Breadcrumb", { level: 1 }));
-  await expect(query(navigation).link(/^Breadcrumb/)).toHaveAttribute(
-    "aria-current",
-    "page",
+  await navigation.getByRole("link", { name: /^Breadcrumb/ }).click();
+  await expectNextPage(
+    page.getByRole("heading", { name: "Breadcrumb", level: 1 }),
   );
-  await expect(query(navigation).link(/^Avatar/)).not.toHaveAttribute(
-    "aria-current",
-  );
+  await expect(
+    navigation.getByRole("link", { name: /^Breadcrumb/ }),
+  ).toHaveAttribute("aria-current", "page");
+  await expect(
+    navigation.getByRole("link", { name: /^Avatar/ }),
+  ).not.toHaveAttribute("aria-current");
   expect(await page.evaluate(() => "appTestPage" in window)).toBe(true);
   expect(await island.evaluate((element) => "appTestElement" in element)).toBe(
     true,
@@ -62,35 +59,38 @@ test("site navigation stays across pages and marks the next page", async ({
 
 test("Back after a link to a place on the page shows that page", async ({
   page,
-  q,
 }) => {
   // The test loads a page and makes two client navigations that fetch a page,
   // which can take the whole default budget on a slow runner, so it gets twice
   // the budget.
   test.setTimeout(test.info().timeout * 2);
   await gotoAndSettle(page, recipePath);
-  const toc = q.navigation("On this page");
+  const toc = page.getByRole("navigation", { name: "On this page" });
   await expect(toc.locator("astro-island")).not.toHaveAttribute("ssr");
-  await query(toc)
-    .link(/^\d+ Photo with Initials Fallback$/)
+  await toc
+    .getByRole("link", { name: /^\d+ Photo with Initials Fallback$/ })
     .click();
   await expect(page).toHaveURL(/\/react\/recipes\/avatar\/#.+$/);
   const hashURL = page.url();
-  await query(q.navigation("Site"))
-    .link(/^Breadcrumb/)
+  await page
+    .getByRole("navigation", { name: "Site" })
+    .getByRole("link", { name: /^Breadcrumb/ })
     .click();
-  await expectNextPage(q.heading("Breadcrumb", { level: 1 }));
+  await expectNextPage(
+    page.getByRole("heading", { name: "Breadcrumb", level: 1 }),
+  );
   await page.goBack();
   await expect(page).toHaveURL(hashURL);
-  await expectNextPage(q.heading("Avatar", { level: 1 }));
+  await expectNextPage(page.getByRole("heading", { name: "Avatar", level: 1 }));
   await page.goBack();
   await expect(page).toHaveURL(/\/react\/recipes\/avatar\/$/);
-  await expect(q.heading("Avatar", { level: 1 })).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Avatar", level: 1 }),
+  ).toBeVisible();
 });
 
 test("saved panel states apply before the next page shows", async ({
   page,
-  q,
 }) => {
   // A saved state that applies after the next page shows would animate the
   // panel and move the content on each navigation. So the state must be in
@@ -116,14 +116,20 @@ test("saved panel states apply before the next page shows", async ({
     });
   });
   await gotoAndSettle(page, recipePath);
-  await query(q.navigation("Main")).link("Components").click();
-  await expectNextPage(q.heading("Separator", { level: 1 }));
-  await expect(q.button("Toggle navigation")).toHaveAttribute(
-    "aria-expanded",
-    "false",
+  await page
+    .getByRole("navigation", { name: "Main" })
+    .getByRole("link", { name: "Components" })
+    .click();
+  await expectNextPage(
+    page.getByRole("heading", { name: "Separator", level: 1 }),
   );
-  await expect(q.navigation("Site")).not.toBeVisible();
-  await expect(q.button("Close theme")).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Toggle navigation" }),
+  ).toHaveAttribute("aria-expanded", "false");
+  await expect(
+    page.getByRole("navigation", { name: "Site" }),
+  ).not.toBeVisible();
+  await expect(page.getByRole("button", { name: "Close theme" })).toBeVisible();
   await expect(page.locator("html")).toHaveAttribute(
     "data-swap-panel-states",
     JSON.stringify({

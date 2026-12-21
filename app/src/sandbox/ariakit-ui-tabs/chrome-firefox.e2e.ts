@@ -17,7 +17,7 @@ const forcedColorsCaptures = [
   ["darkened-strip-without-outer-edge", "Darkened strip without outer edge"],
 ] as const;
 
-withCaptures(import.meta.dirname, async ({ query, test }) => {
+withCaptures(import.meta.dirname, async ({ test }) => {
   // https://github.com/ariakit/ariakit/pull/7500#discussion_r3997273277
   // https://github.com/ariakit/ariakit/pull/7500#discussion_r4000461790
   // https://github.com/ariakit/ariakit/pull/7500#discussion_r4000913151
@@ -26,7 +26,6 @@ withCaptures(import.meta.dirname, async ({ query, test }) => {
   // in the text color.
   test("keeps unselected tabs and hidden outer edges borderless in forced colors @visual", async ({
     page,
-    q,
     visual,
   }) => {
     const titles = forcedColorsCaptures.map(([, title]) => title);
@@ -36,10 +35,10 @@ withCaptures(import.meta.dirname, async ({ query, test }) => {
     // https://github.com/ariakit/ariakit/issues/8430
     await forEachColorSchemeOf(page, titles, async (colorScheme) => {
       for (const [key, title, tab = "Usage"] of forcedColorsCaptures) {
-        const box = q.article(title);
-        const selected = query(box).tab(tab);
+        const box = page.getByRole("article", { name: title, exact: true });
+        const selected = box.getByRole("tab", { name: tab });
         await selected.click();
-        await query(box).heading(title).click();
+        await box.getByRole("heading", { name: title }).click();
         await test.expect(selected).toHaveAttribute("aria-selected", "true");
         await captureInView({
           visual,
@@ -57,7 +56,6 @@ withCaptures(import.meta.dirname, async ({ query, test }) => {
   // https://github.com/ariakit/ariakit/pull/8553#discussion_r4656810061
   test("keeps the cover of a sticky frame in forced colors @visual", async ({
     page,
-    q,
     visual,
   }) => {
     await page.emulateMedia({ forcedColors: "active" });
@@ -65,14 +63,18 @@ withCaptures(import.meta.dirname, async ({ query, test }) => {
       page,
       ["Sticky tab row"],
       async (colorScheme) => {
-        const box = q.article("Sticky tab row");
-        const area = query(box).group("Sticky tab row scroll area");
+        const box = page.getByRole("article", { name: "Sticky tab row" });
+        const area = box.getByRole("group", {
+          name: "Sticky tab row scroll area",
+        });
         await area.evaluate((node) => {
           node.scrollTo({ top: 90, behavior: "instant" });
         });
         // The first line leaves the scroll area, so the scroll took effect.
         await test
-          .expect(query(area).checkbox("Preview line 1"))
+          .expect(
+            area.getByRole("checkbox", { name: "Preview line 1", exact: true }),
+          )
           .not.toBeInViewport({ ratio: 1 });
         await visual(
           getCapture(box, colorScheme, {

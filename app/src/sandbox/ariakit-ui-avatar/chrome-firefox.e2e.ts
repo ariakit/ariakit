@@ -10,7 +10,6 @@ withCaptures(import.meta.dirname, async ({ test }) => {
   // avatar draws a border.
   test("keeps avatar boundaries in forced colors @visual", async ({
     page,
-    q,
     visual,
   }) => {
     await page.emulateMedia({ forcedColors: "active" });
@@ -23,7 +22,7 @@ withCaptures(import.meta.dirname, async ({ test }) => {
       ] as const) {
         await captureInView({
           visual,
-          box: q.article(title),
+          box: page.getByRole("article", { name: title, exact: true }),
           colorScheme,
           item: `ariakit-ui-avatar/forced-colors/${key}`,
         });

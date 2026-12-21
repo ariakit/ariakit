@@ -9,7 +9,7 @@ import {
   withCaptures,
 } from "#app/test-utils/ariakit-ui.ts";
 
-withCaptures(import.meta.dirname, async ({ query, test }) => {
+withCaptures(import.meta.dirname, async ({ test }) => {
   test("page @visual", async ({ page, visual }) => {
     await forEachColorScheme(page, (colorScheme) =>
       capturePage({
@@ -26,7 +26,6 @@ withCaptures(import.meta.dirname, async ({ query, test }) => {
   // of its border shows, as in forced colors.
   test("keeps avatar boundaries in high contrast @visual", async ({
     page,
-    q,
     visual,
   }) => {
     await page.emulateMedia({ contrast: "more" });
@@ -43,7 +42,7 @@ withCaptures(import.meta.dirname, async ({ query, test }) => {
         for (const [key, title] of examples) {
           await captureInView({
             visual,
-            box: q.article(title),
+            box: page.getByRole("article", { name: title }),
             colorScheme,
             item: `ariakit-ui-avatar/high-contrast/${key}`,
           });
@@ -54,12 +53,11 @@ withCaptures(import.meta.dirname, async ({ query, test }) => {
 
   test("draws the focus ring of a link avatar over the next avatar @visual", async ({
     page,
-    q,
     visual,
   }) => {
     await forEachColorScheme(page, async (colorScheme) => {
-      const box = q.article("Group of links");
-      const link = query(box).link("Tom Becker");
+      const box = page.getByRole("article", { name: "Group of links" });
+      const link = box.getByRole("link", { name: "Tom Becker" });
       await tabTo(page, link);
       await expectFocusVisible(link);
       await captureInView({

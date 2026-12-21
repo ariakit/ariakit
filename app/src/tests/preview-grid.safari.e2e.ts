@@ -80,12 +80,11 @@ function getChangedKeys(
 // https://github.com/WebKit/WebKit/blob/3c5ae449825e18dafbb23316dcbea13e19e6cb2b/Source/WebCore/style/StyleTreeResolver.cpp#L316-L328
 test("changes the gallery values that resolve a whole subtree in WebKit only on the items of the tile map when the site navigation toggles", async ({
   page,
-  q,
 }) => {
   await page.setViewportSize({ width: 1700, height: 900 });
   await gotoAndSettle(page, "/react/recipes/navigation/");
-  const toggle = q.button("Toggle navigation");
-  const sidebar = q.navigation("Site");
+  const toggle = page.getByRole("button", { name: "Toggle navigation" });
+  const sidebar = page.getByRole("navigation", { name: "Site" });
   await expect(sidebar).toBeVisible();
   const getOtherKeys = (keys: string[]) =>
     keys.filter((key) => !key.startsWith(mapItemLabel));

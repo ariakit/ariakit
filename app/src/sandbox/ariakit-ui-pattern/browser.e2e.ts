@@ -22,7 +22,6 @@ withCaptures(import.meta.dirname, async ({ test }) => {
   // content shares the right edge.
   test("keeps cells at the start on one edge on a right-to-left page @visual", async ({
     page,
-    q,
     visual,
   }) => {
     await forEachColorSchemeOf(
@@ -34,7 +33,7 @@ withCaptures(import.meta.dirname, async ({ test }) => {
         });
         await captureInView({
           visual,
-          box: q.article("Cells at the start"),
+          box: page.getByRole("article", { name: "Cells at the start" }),
           colorScheme,
           item: "ariakit-ui-pattern/rtl/cells-at-the-start",
         });
@@ -46,7 +45,6 @@ withCaptures(import.meta.dirname, async ({ test }) => {
   // edge, and a stretched cell still fills its row.
   test("starts the grid of cells at the right edge on a right-to-left page @visual", async ({
     page,
-    q,
     visual,
   }) => {
     await forEachColorSchemeOf(
@@ -58,7 +56,7 @@ withCaptures(import.meta.dirname, async ({ test }) => {
         });
         await captureInView({
           visual,
-          box: q.article("Cells from the start edge"),
+          box: page.getByRole("article", { name: "Cells from the start edge" }),
           colorScheme,
           item: "ariakit-ui-pattern/rtl/cells-from-the-start-edge",
         });

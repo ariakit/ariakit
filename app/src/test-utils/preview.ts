@@ -1,5 +1,4 @@
 import { resolve } from "node:path";
-import { query } from "@ariakit/test/playwright";
 import { invariant } from "@ariakit/utils";
 import type { Locator, Page } from "@playwright/test";
 import { errors, expect } from "@playwright/test";
@@ -98,7 +97,6 @@ interface WithFrameworkCallbackParams {
   id: string;
   test: typeof test;
   framework: Framework;
-  query: typeof query;
 }
 
 interface WithFrameworkOptions {
@@ -122,7 +120,9 @@ const EXAMPLE_ANNOTATION = "example";
  * tagged `@visual` in `withDeferredVisualLoad` ignore these details and pass
  * their titles to `forEachColorSchemeOf` instead.
  * @example
- * test("selects a tab", examples("Folder tabs"), async ({ q }) => {});
+ * test("selects a tab", examples("Folder tabs"), async ({ page }) => {
+ *   await page.getByRole("tab", { name: "Inbox" }).click();
+ * });
  */
 export function examples(...titles: string[]) {
   return {
@@ -203,10 +203,12 @@ export function withFramework(
         // that finds nothing in that box, such as a loop over its tabs, could
         // pass with no checks.
         for (const title of titles) {
-          await test.expect(query(page).article(title)).toHaveCount(1);
+          await test
+            .expect(page.getByRole("article", { name: title, exact: true }))
+            .toHaveCount(1);
         }
       });
-      return callback({ id, framework, query, test });
+      return callback({ id, framework, test });
     });
   }
 }

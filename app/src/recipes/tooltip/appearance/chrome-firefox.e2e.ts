@@ -17,14 +17,13 @@ withDeferredVisualLoad(import.meta.dirname, async ({ id, test }) => {
     if (!colorItems.has(item)) continue;
     test(`keeps a boundary on the ${item} tooltip in forced colors @visual`, async ({
       page,
-      q,
       visual,
     }) => {
       await page.emulateMedia({ forcedColors: "active" });
       await forEachColorScheme(page, async (colorScheme) => {
         await expectMedia(page, "(forced-colors: active)");
-        await hoverOver(q.button(button));
-        const tooltip = q.tooltip(text);
+        await hoverOver(page.getByRole("button", { name: button }));
+        const tooltip = page.getByRole("tooltip", { name: text });
         await test.expect(tooltip).toBeVisible();
         await visual(
           getCapture(tooltip, colorScheme, {

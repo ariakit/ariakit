@@ -1,46 +1,53 @@
 // @vitest-environment jsdom
 
-import { focus, press, q } from "@ariakit/test";
-import { render } from "@ariakit/test/react";
-import { createElement } from "react";
-import { beforeEach, expect, test } from "vitest";
+import { act, createElement, StrictMode } from "react";
+import { createRoot } from "react-dom/client";
+import { assert, expect, onTestFinished, test, vi } from "vitest";
 import Example from "./index.react.tsx";
 
-beforeEach(async () => {
-  const { unmount } = await render(createElement(Example), {
-    strictMode: true,
-  });
-  return unmount;
-});
-
-const NO_POINTER_CLICK =
-  'PointerEvent, own window, pointerId -1, pointerType ""';
-
-function getClickEvents() {
-  return q
-    .within(q.list("Document click events"))
-    .listitem.all()
-    .map((item) => item.textContent);
-}
-
 // https://github.com/ariakit/ariakit/issues/7395
-test("Enter activation works in Vitest's non-VM jsdom environment", async () => {
-  expect(document.defaultView).toBe(window);
-  expect(window).not.toBeInstanceOf(Window);
+test.each([
+  { code: "Enter", key: "Enter" },
+  { code: "Space", key: " " },
+])(
+  "$code activation works in Vitest's non-VM jsdom environment",
+  async ({ code, key }) => {
+    expect(document.defaultView).toBe(window);
+    expect(window).not.toBeInstanceOf(Window);
 
-  await focus(q.button("Report click"));
-  await press.Enter();
+    vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+    onTestFinished(() => {
+      vi.unstubAllGlobals();
+    });
+    const container = document.body.appendChild(document.createElement("div"));
+    onTestFinished(() => container.remove());
+    const root = createRoot(container);
+    onTestFinished(async () => {
+      await act(async () => root.unmount());
+    });
 
-  expect(getClickEvents()).toEqual([NO_POINTER_CLICK]);
-});
+    await act(async () => {
+      root.render(createElement(StrictMode, null, createElement(Example)));
+    });
 
-// https://github.com/ariakit/ariakit/issues/7395
-test("Space activation works in Vitest's non-VM jsdom environment", async () => {
-  expect(document.defaultView).toBe(window);
-  expect(window).not.toBeInstanceOf(Window);
+    const button = container.querySelector<HTMLElement>('[role="button"]');
+    assert.isNotNull(button);
+    expect(button).toHaveTextContent("Report click");
 
-  await focus(q.button("Report click"));
-  await press.Space();
+    await act(async () => button.focus());
+    const init = { code, key, bubbles: true, cancelable: true };
+    // Command queues each synthesized click in a microtask.
+    for (const type of ["keydown", "keyup"]) {
+      await act(async () => {
+        button.dispatchEvent(new KeyboardEvent(type, init));
+      });
+    }
 
-  expect(getClickEvents()).toEqual([NO_POINTER_CLICK]);
-});
+    const items = container.querySelectorAll(
+      '[aria-labelledby="document-click-events"] li',
+    );
+    expect(Array.from(items, (item) => item.textContent)).toEqual([
+      'PointerEvent, own window, pointerId -1, pointerType ""',
+    ]);
+  },
+);

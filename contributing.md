@@ -576,11 +576,13 @@ import { withFramework } from "#app/test-utils/preview.ts";
 withFramework(import.meta.dirname, async ({ test }) => {
   test.use({ javaScriptEnabled: false });
 
-  test("renders the label on the server", async ({ q }) => {
-    await test.expect(q.text("My component")).toBeVisible();
+  test("renders the label on the server", async ({ page }) => {
+    await test.expect(page.getByText("My component")).toBeVisible();
   });
 });
 ```
+
+Use `exact: true` when you need to check the full text or accessible name, or when a substring would match another element. For example, `page.getByRole("option", { name: "Item 1", exact: true })` excludes `Item 10`.
 
 Playwright Test files end with `.e2e.ts`. As in Vitest file names, the browsers come before it, and a topic can come first. Use `mobile.e2e.ts`, `ios.e2e.ts`, or `android.e2e.ts` for mobile devices.
 
@@ -631,9 +633,10 @@ For Chrome, put `chrome.perf.ts` next to the preview. Use `app/src/tests/perfs/*
 // Closing the dialog can restyle its content again after the exit transition.
 test("close the settings dialog", { tag: "@ci" }, async ({ perf }) => {
   await perf.measure(
-    async ({ q }) => {
-      await q.button("Dismiss popup").click();
-      await expect(q.dialog("Settings")).toBeHidden();
+    async (page) => {
+      const dialog = page.getByRole("dialog", { name: "Settings" });
+      await dialog.getByRole("button", { name: "Dismiss popup" }).click();
+      await expect(dialog).toBeHidden();
     },
     { setup: openSettings },
   );

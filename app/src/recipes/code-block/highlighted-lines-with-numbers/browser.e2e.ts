@@ -18,11 +18,12 @@ withCaptures(import.meta.dirname, async ({ id, test }) => {
   // The gutter keeps the bar of each marked line.
   test("shows the marks under the line numbers @visual", async ({
     page,
-    q,
     visual,
   }) => {
     await forEachColorScheme(page, async (colorScheme) => {
-      await scrollSideways(q.region("fetch-users.ts"));
+      await scrollSideways(
+        page.getByRole("region", { name: "fetch-users.ts" }),
+      );
       await visual(
         getCapture(page.locator(".ui-code-block"), colorScheme, {
           item: `${id}/scrolled`,
@@ -35,13 +36,14 @@ withCaptures(import.meta.dirname, async ({ id, test }) => {
   // marked lines, over the gutter too.
   test("shows the edges of marked runs in high contrast @visual", async ({
     page,
-    q,
     visual,
   }) => {
     await page.emulateMedia({ contrast: "more" });
     await forEachColorScheme(page, async (colorScheme) => {
       await expectMedia(page, "(prefers-contrast: more)");
-      await scrollSideways(q.region("fetch-users.ts"));
+      await scrollSideways(
+        page.getByRole("region", { name: "fetch-users.ts" }),
+      );
       await visual(
         getCapture(page.locator(".ui-code-block"), colorScheme, {
           item: `${id}/scrolled`,

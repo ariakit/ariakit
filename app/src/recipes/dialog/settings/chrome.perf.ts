@@ -1,42 +1,45 @@
-import type { query } from "@ariakit/test/playwright";
+import type { Page } from "@playwright/test";
 import { expect } from "@playwright/test";
 import { countAnimations } from "#app/test-utils/ariakit-ui.ts";
 import { withFramework } from "#app/test-utils/preview.ts";
 
-type Query = ReturnType<typeof query>;
-
-function getDialog(q: Query) {
-  return q.dialog("Settings");
+function getDialog(page: Page) {
+  return page.getByRole("dialog", { name: "Settings" });
 }
 
-withFramework(import.meta.dirname, async ({ test, query }) => {
+withFramework(import.meta.dirname, async ({ test }) => {
   test("open the settings dialog", { tag: "@ci" }, async ({ perf }) => {
     await perf.measure(
-      async ({ q }) => {
-        await q.button("Open settings").click();
+      async (page) => {
+        await page.getByRole("button", { name: "Open settings" }).click();
         // The dialog scales in, so the open ends with its animations.
-        await expect.poll(() => countAnimations(getDialog(q))).toBe(0);
+        await expect.poll(() => countAnimations(getDialog(page))).toBe(0);
       },
       {
-        verify: ({ q }) => expect(getDialog(q)).toBeVisible(),
+        verify: (page) => expect(getDialog(page)).toBeVisible(),
       },
     );
   });
 
   test("close the settings dialog", { tag: "@ci" }, async ({ perf }) => {
     await perf.measure(
-      async ({ q }) => {
-        await query(getDialog(q)).button("Dismiss popup").click();
+      async (page) => {
+        await getDialog(page)
+          .getByRole("button", { name: "Dismiss popup" })
+          .click();
         // The close ends when the dialog leaves the page, after its exit
         // transitions. A closed dialog stays in the DOM, hidden.
-        await expect(getDialog(q)).toBeHidden();
+        await expect(getDialog(page)).toBeHidden();
       },
       {
-        setup: async ({ q }) => {
-          await q.button("Open settings").click();
-          await expect.poll(() => countAnimations(getDialog(q))).toBe(0);
+        setup: async (page) => {
+          await page.getByRole("button", { name: "Open settings" }).click();
+          await expect.poll(() => countAnimations(getDialog(page))).toBe(0);
         },
-        verify: ({ q }) => expect(q.button("Open settings")).toBeFocused(),
+        verify: (page) =>
+          expect(
+            page.getByRole("button", { name: "Open settings" }),
+          ).toBeFocused(),
       },
     );
   });

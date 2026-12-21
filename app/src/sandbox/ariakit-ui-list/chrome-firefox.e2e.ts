@@ -7,7 +7,7 @@ import {
   withCaptures,
 } from "#app/test-utils/ariakit-ui.ts";
 
-withCaptures(import.meta.dirname, async ({ query, test }) => {
+withCaptures(import.meta.dirname, async ({ test }) => {
   // https://github.com/ariakit/ariakit/issues/7476
   test("keeps marker shapes and guides in forced colors @visual", async ({
     page,
@@ -31,7 +31,6 @@ withCaptures(import.meta.dirname, async ({ query, test }) => {
   // https://github.com/ariakit/ariakit/issues/7871
   test("keeps the check of a disabled step readable in forced colors @visual", async ({
     page,
-    q,
     visual,
   }) => {
     await page.emulateMedia({ forcedColors: "active" });
@@ -40,8 +39,10 @@ withCaptures(import.meta.dirname, async ({ query, test }) => {
       ["Disclosure steps"],
       async (colorScheme) => {
         await expectMedia(page, "(forced-colors: active)");
-        const box = q.article("Disclosure steps");
-        const button = query(box).button(/Connect the repository/);
+        const box = page.getByRole("article", { name: "Disclosure steps" });
+        const button = box.getByRole("button", {
+          name: /Connect the repository/,
+        });
         await button.evaluate((node) => node.setAttribute("disabled", ""));
         await test.expect(button).toBeDisabled();
         await captureInView({

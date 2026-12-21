@@ -3,8 +3,8 @@ import { withFramework } from "#app/test-utils/preview.ts";
 withFramework(import.meta.dirname, async ({ test }) => {
   test.use({ javaScriptEnabled: false });
 
-  test("shows the placeholders in the server HTML", async ({ page, q }) => {
-    await test.expect(q.status()).toHaveText("Loading profile");
+  test("shows the placeholders in the server HTML", async ({ page }) => {
+    await test.expect(page.getByRole("status")).toHaveText("Loading profile");
     // The placeholders are hidden from assistive technologies, and only the
     // pending marker tells whether they are painted.
     const parts = page.locator("[aria-busy='true'] [aria-hidden='true']");

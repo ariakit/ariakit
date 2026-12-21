@@ -4,9 +4,8 @@ withFramework(import.meta.dirname, async ({ test }) => {
   // https://github.com/ariakit/ariakit/issues/7218
   test("renders a portal inside fullscreen when defaultView is named", async ({
     page,
-    q,
   }) => {
-    await q.button("Enter portal fullscreen").click();
+    await page.getByRole("button", { name: "Enter portal fullscreen" }).click();
 
     // Playwright's text locator reads the document's shadowed defaultView.
     await test.expect

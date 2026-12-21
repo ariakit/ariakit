@@ -6,10 +6,9 @@ import { gotoAndSettle, withFramework } from "#app/test-utils/preview.ts";
 const updateDepthError =
   /maximum update depth exceeded|react\.dev\/errors\/185/i;
 
-withFramework(import.meta.dirname, async ({ test, query }) => {
+withFramework(import.meta.dirname, async ({ test }) => {
   test("renders many menus without exceeding React's update depth", async ({
     page,
-    q,
   }) => {
     const depthErrors: string[] = [];
     const collect = (text: string) => {
@@ -28,12 +27,14 @@ withFramework(import.meta.dirname, async ({ test, query }) => {
 
     // The alwaysVisible menu is shown even though its store is closed, so its
     // items must still register. This also confirms the island hydrated.
-    const registered = q.list("Registered items");
-    await test.expect(query(registered).listitem()).toHaveCount(3);
+    const registered = page.getByRole("list", { name: "Registered items" });
+    await test.expect(registered.getByRole("listitem")).toHaveCount(3);
 
     // A closed menu still registers and renders its items once it's opened.
-    await q.button("Row 0 actions").click();
-    await test.expect(q.menuitem("Edit")).toBeVisible();
+    await page.getByRole("button", { name: "Row 0 actions" }).click();
+    await test
+      .expect(page.getByRole("menuitem", { name: "Edit" }))
+      .toBeVisible();
 
     test.expect(depthErrors).toEqual([]);
   });

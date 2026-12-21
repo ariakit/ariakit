@@ -1,4 +1,3 @@
-import { query } from "@ariakit/test/playwright";
 import type { Locator } from "@playwright/test";
 import { expect } from "@playwright/test";
 import { test } from "#app/test-utils/fixtures.ts";
@@ -18,7 +17,6 @@ async function waitForCardHydration(card: Locator) {
 
 test("preview card code opens in the code sidebar with a tab for each file", async ({
   page,
-  q,
 }) => {
   const requests: string[] = [];
   page.on("request", (request) => {
@@ -26,7 +24,7 @@ test("preview card code opens in the code sidebar with a tab for each file", asy
     requests.push(request.url());
   });
   await gotoAndSettle(page, "/react/recipes/code-block/");
-  const card = q.region("File Tabs");
+  const card = page.getByRole("region", { name: "File Tabs", exact: true });
   await waitForCardHydration(card);
   // A row renders no code until the pointer moves over a button that opens the
   // code, so the card loads no file before that. No state shows a request that
@@ -36,129 +34,136 @@ test("preview card code opens in the code sidebar with a tab for each file", asy
   expect(requests).toEqual([]);
 
   // The code of a gallery tile shows in its own row of the code sidebar.
-  const row = query(card);
-  const getCode = row.button("Get code");
+  const getCode = card.getByRole("button", { name: "Get code" });
   await getCode.click();
   await expect(getCode).toHaveAttribute("aria-pressed", "true");
-  await expect(row.tab("index.tsx")).toHaveAttribute("aria-selected", "true");
-  await expect(row.tabpanel("index.tsx")).toContainText(
+  await expect(card.getByRole("tab", { name: "index.tsx" })).toHaveAttribute(
+    "aria-selected",
+    "true",
+  );
+  await expect(card.getByRole("tabpanel", { name: "index.tsx" })).toContainText(
     "export default function Example",
   );
-  await expect(row.button("Copy index.tsx")).toBeVisible();
+  await expect(
+    card.getByRole("button", { name: "Copy index.tsx" }),
+  ).toBeVisible();
 
   // A pointer over another tab starts to load its file before the click.
-  await row.tab("index.server.ts").hover();
+  await card.getByRole("tab", { name: "index.server.ts" }).hover();
   await expect
     .poll(() => requests.some((url) => url.includes("/index.server.ts/")))
     .toBe(true);
   // Another file loads from its partial page when its tab is selected.
-  await row.tab("index.server.ts").click();
-  await expect(row.tabpanel("index.server.ts")).toContainText(
-    'import { highlight } from "./highlight.server.ts";',
-  );
-  await expect(row.button("Copy index.server.ts")).toBeVisible();
+  await card.getByRole("tab", { name: "index.server.ts" }).click();
+  await expect(
+    card.getByRole("tabpanel", { name: "index.server.ts" }),
+  ).toContainText('import { highlight } from "./highlight.server.ts";');
+  await expect(
+    card.getByRole("button", { name: "Copy index.server.ts" }),
+  ).toBeVisible();
   // Collapsed code renders only the lines that show, and the rest renders when
   // it expands.
-  await expect(row.tabpanel("index.server.ts")).not.toContainText(
-    "export function load",
-  );
-  await row.button("Show all 54 lines").click();
-  await expect(row.tabpanel("index.server.ts")).toContainText(
-    "export function load",
-  );
+  await expect(
+    card.getByRole("tabpanel", { name: "index.server.ts" }),
+  ).not.toContainText("export function load");
+  await card.getByRole("button", { name: "Show all 54 lines" }).click();
+  await expect(
+    card.getByRole("tabpanel", { name: "index.server.ts" }),
+  ).toContainText("export function load");
 
   // The code hides with the sidebar, and the focus in it moves to the button
   // that opens it again.
   await page.keyboard.press("Escape");
   await expect(getCode).toHaveAttribute("aria-pressed", "false");
-  await expect(row.tab("index.server.ts")).not.toBeVisible();
+  await expect(
+    card.getByRole("tab", { name: "index.server.ts" }),
+  ).not.toBeVisible();
   await expect(getCode).toBeFocused();
 
   // The sidebar opens again on the file that was selected.
   await getCode.click();
-  await expect(row.tab("index.server.ts")).toHaveAttribute(
-    "aria-selected",
-    "true",
-  );
+  await expect(
+    card.getByRole("tab", { name: "index.server.ts" }),
+  ).toHaveAttribute("aria-selected", "true");
 });
 
 test("preview card code shows the @ariakit/ui files that the example uses", async ({
   page,
-  q,
 }) => {
   await gotoAndSettle(page, "/react/recipes/code-block/");
-  const card = q.region("File Tabs");
+  const card = page.getByRole("region", { name: "File Tabs", exact: true });
   await waitForCardHydration(card);
-  const row = query(card);
-  await row.button("Get code").click();
+
+  await card.getByRole("button", { name: "Get code" }).click();
   // The example imports the style component from a shown file, not from a
   // private package.
-  await expect(row.tabpanel("index.tsx")).toContainText(
+  await expect(card.getByRole("tabpanel", { name: "index.tsx" })).toContainText(
     'from "./code-block.tsx";',
   );
   // The style recipes go at the top of the style component file.
-  await row.tab("code-block.tsx").click();
-  await expect(row.tabpanel("code-block.tsx")).toContainText(
-    'from "./button.tsx";',
-  );
-  await row.button(/^Show all \d+ lines$/).click();
-  await expect(row.tabpanel("code-block.tsx")).toContainText(
-    "export const codeBlock = cv(",
-  );
-  await expect(row.tabpanel("code-block.tsx")).toContainText(
-    "export function CodeBlock(",
-  );
+  await card.getByRole("tab", { name: "code-block.tsx" }).click();
+  await expect(
+    card.getByRole("tabpanel", { name: "code-block.tsx" }),
+  ).toContainText('from "./button.tsx";');
+  await card.getByRole("button", { name: /^Show all \d+ lines$/ }).click();
+  await expect(
+    card.getByRole("tabpanel", { name: "code-block.tsx" }),
+  ).toContainText("export const codeBlock = cv(");
+  await expect(
+    card.getByRole("tabpanel", { name: "code-block.tsx" }),
+  ).toContainText("export function CodeBlock(");
   // One CSS file imports Tailwind CSS and the CSS files of the style recipes.
-  await row.tab("index.css").click();
-  await expect(row.tabpanel("index.css")).toContainText(
+  await card.getByRole("tab", { name: "index.css" }).click();
+  await expect(card.getByRole("tabpanel", { name: "index.css" })).toContainText(
     '@import "tailwindcss";',
   );
-  await expect(row.tabpanel("index.css")).toContainText(
+  await expect(card.getByRole("tabpanel", { name: "index.css" })).toContainText(
     '@import "./code-block.css";',
   );
 });
 
 test("preview card code opens in a dialog outside a gallery", async ({
   page,
-  q,
 }) => {
   await gotoAndSettle(page, "/react/components/getting-started/");
-  const card = q.region("Combobox Group");
+  const card = page.getByRole("region", { name: "Combobox Group" });
   await waitForCardHydration(card);
-  const getCode = query(card).button("Get code");
+  const getCode = card.getByRole("button", { name: "Get code" });
   await getCode.click();
-  const dialog = query(q.dialog("Combobox Group"));
-  await expect(dialog.tab("index.tsx")).toHaveAttribute(
+  const dialog = page.getByRole("dialog", { name: "Combobox Group" });
+  await expect(dialog.getByRole("tab", { name: "index.tsx" })).toHaveAttribute(
     "aria-selected",
     "true",
   );
-  await expect(dialog.tabpanel("index.tsx")).toContainText(
-    "export default function Example",
-  );
+  await expect(
+    dialog.getByRole("tabpanel", { name: "index.tsx" }),
+  ).toContainText("export default function Example");
   await page.keyboard.press("Escape");
-  await expect(q.dialog("Combobox Group")).not.toBeVisible();
+  await expect(
+    page.getByRole("dialog", { name: "Combobox Group" }),
+  ).not.toBeVisible();
   await expect(getCode).toBeFocused();
 });
 
 test("preview card code shows the files of a Next.js example", async ({
   page,
-  q,
 }) => {
   await gotoAndSettle(page, "/react/recipes/tabs/");
-  const card = q.region("Tabs with the Next.js App Router");
+  const card = page.getByRole("region", {
+    name: "Tabs with the Next.js App Router",
+  });
   await waitForCardHydration(card);
-  const row = query(card);
-  await row.button("Get code").click();
+
+  await card.getByRole("button", { name: "Get code" }).click();
   // A nested route keeps its folder in the name of its file.
-  await row.tab("sent/page.tsx").click();
-  await expect(row.tabpanel("sent/page.tsx")).toContainText(
-    "export default function",
-  );
+  await card.getByRole("tab", { name: "sent/page.tsx" }).click();
+  await expect(
+    card.getByRole("tabpanel", { name: "sent/page.tsx" }),
+  ).toContainText("export default function");
 });
 
 test("preview card code keeps the focus in the code when the file arrives", async ({
   page,
-  q,
 }) => {
   // The requests wait until the test lets them go, so the code can take the
   // focus while the file loads.
@@ -174,13 +179,13 @@ test("preview card code keeps the focus in the code when the file arrives", asyn
     },
   );
   await gotoAndSettle(page, "/react/recipes/code-block/");
-  const card = q.region("Code Block");
+  const card = page.getByRole("region", { name: "Code Block", exact: true });
   await waitForCardHydration(card);
-  const row = query(card);
-  await row.button("Get code").click();
-  const panel = row.tabpanel("index.tsx");
+
+  await card.getByRole("button", { name: "Get code" }).click();
+  const panel = card.getByRole("tabpanel", { name: "index.tsx" });
   await expect(panel).toHaveAttribute("aria-busy", "true");
-  const code = row.region("index.tsx");
+  const code = card.getByRole("region", { name: "index.tsx" });
   await code.focus();
   release();
   await expect(panel).not.toHaveAttribute("aria-busy");
@@ -190,7 +195,6 @@ test("preview card code keeps the focus in the code when the file arrives", asyn
 
 test("preview card code tries a file again after a failed request", async ({
   page,
-  q,
 }) => {
   // The requests fail until the test tries again, as the panel can try once
   // more on its own when the request that the hover started fails first.
@@ -205,24 +209,23 @@ test("preview card code tries a file again after a failed request", async ({
   // The examples on this page don't open popups or take the focus, which could
   // close the sidebar or move the card under the pointer while they load.
   await gotoAndSettle(page, "/react/recipes/code-block/");
-  const card = q.region("Code Block");
+  const card = page.getByRole("region", { name: "Code Block", exact: true });
   await waitForCardHydration(card);
-  const row = query(card);
-  await row.button("Get code").click();
+
+  await card.getByRole("button", { name: "Get code" }).click();
   // An alert takes no name from its content.
-  await expect(row.alert()).toHaveText("Couldn't load index.tsx.");
+  await expect(card.getByRole("alert")).toHaveText("Couldn't load index.tsx.");
   failing = false;
-  await row.button("Try again").click();
-  await expect(row.tabpanel("index.tsx")).toContainText(
+  await card.getByRole("button", { name: "Try again" }).click();
+  await expect(card.getByRole("tabpanel", { name: "index.tsx" })).toContainText(
     "export default function Example",
   );
   // The button leaves with the failure, and the focus stays in the code.
-  await expect(row.tab("index.tsx")).toBeFocused();
+  await expect(card.getByRole("tab", { name: "index.tsx" })).toBeFocused();
 });
 
 test("preview card code shows when its module loads after a failed request", async ({
   page,
-  q,
 }) => {
   // The code is a module of its own, in dev and in the build. Its request waits
   // until the test lets it fail, so the test sees the sidebar open first.
@@ -237,21 +240,23 @@ test("preview card code shows when its module loads after a failed request", asy
     return route.abort();
   });
   await gotoAndSettle(page, "/react/recipes/code-block/");
-  const card = q.region("Code Block");
+  const card = page.getByRole("region", { name: "Code Block", exact: true });
   await waitForCardHydration(card);
-  const row = query(card);
-  const getCode = row.button("Get code");
+
+  const getCode = card.getByRole("button", { name: "Get code" });
   await getCode.click();
   await expect(getCode).toHaveAttribute("aria-pressed", "true");
   fail();
   // The card and its example stay.
-  await expect(row.button("Reload preview")).toBeVisible();
+  await expect(
+    card.getByRole("button", { name: "Reload preview" }),
+  ).toBeVisible();
   failing = false;
   // The next sign of intent loads the module again, and the row shows its code.
   await page.keyboard.press("Escape");
   await expect(getCode).toHaveAttribute("aria-pressed", "false");
   await getCode.click();
-  await expect(row.tabpanel("index.tsx")).toContainText(
+  await expect(card.getByRole("tabpanel", { name: "index.tsx" })).toContainText(
     "export default function Example",
   );
 });
@@ -259,7 +264,6 @@ test("preview card code shows when its module loads after a failed request", asy
 test("preview card code doesn't load a failed file again on its own", async ({
   context,
   page,
-  q,
 }) => {
   let requests = 0;
   await page.route(
@@ -270,11 +274,11 @@ test("preview card code doesn't load a failed file again on its own", async ({
     },
   );
   await gotoAndSettle(page, "/react/recipes/code-block/");
-  const card = q.region("Code Block");
+  const card = page.getByRole("region", { name: "Code Block", exact: true });
   await waitForCardHydration(card);
-  const row = query(card);
-  await row.button("Get code").click();
-  const tryAgain = row.button("Try again");
+
+  await card.getByRole("button", { name: "Get code" }).click();
+  const tryAgain = card.getByRole("button", { name: "Try again" });
   await tryAgain.focus();
   const failedRequests = requests;
   // The visitor leaves the browser tab and comes back to it. A headless browser
@@ -294,7 +298,7 @@ test("preview card code doesn't load a failed file again on its own", async ({
   await context.setOffline(true);
   await context.setOffline(false);
   // The pointer moves over the tab of the file, which would prefetch it.
-  await row.tab("index.tsx").hover();
+  await card.getByRole("tab", { name: "index.tsx" }).hover();
   // No state shows a request that didn't start. A refetch would start its
   // request right after the event, and TanStack Query would replace the button
   // on a zero-delay timer. The frames let both happen, and let the route
@@ -310,16 +314,15 @@ test("preview card code doesn't load a failed file again on its own", async ({
 // elements on this page, which took about 90ms before the first frame.
 test("preview card code opens without styling the examples again", async ({
   page,
-  q,
 }) => {
   await gotoAndSettle(page, "/react/recipes/navigation/");
   // The site navigation closes first, so the open styles only main and the
   // table of contents.
-  await q.button("Toggle navigation").click();
-  await expect(q.navigation("Site")).toBeHidden();
-  const card = q.region("Progress Tracking");
+  await page.getByRole("button", { name: "Toggle navigation" }).click();
+  await expect(page.getByRole("navigation", { name: "Site" })).toBeHidden();
+  const card = page.getByRole("region", { name: "Progress Tracking" });
   await waitForCardHydration(card);
-  const getCode = query(card).button("Get code");
+  const getCode = card.getByRole("button", { name: "Get code" });
   const count = await largestStyleRecalculation(page, async () => {
     await getCode.click();
     await expect(getCode).toHaveAttribute("aria-pressed", "true");
@@ -333,11 +336,10 @@ test("preview card code opens without styling the examples again", async ({
 // elements in about 57ms before the first frame, against 94 without it.
 test("the theme panel opens without styling the examples again", async ({
   page,
-  q,
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await gotoAndSettle(page, "/react/recipes/tabs/");
-  const theme = q.button("Theme", { exact: true });
+  const theme = page.getByRole("button", { name: "Theme", exact: true });
   const count = await largestStyleRecalculation(page, async () => {
     await theme.click();
     await expect(theme).toHaveAttribute("aria-expanded", "true");
@@ -352,20 +354,19 @@ test("the theme panel opens without styling the examples again", async ({
 // elements on a page.
 test("preview card code renders hidden only near the button, without styles", async ({
   page,
-  q,
 }) => {
   await gotoAndSettle(page, "/react/recipes/code-block/");
-  const card = q.region("File Tabs");
+  const card = page.getByRole("region", { name: "File Tabs", exact: true });
   await waitForCardHydration(card);
-  const row = query(card);
-  const getCode = row.button("Get code");
+
+  const getCode = card.getByRole("button", { name: "Get code" });
   const cellsWithCode = page.locator("[data-code-cell]:has([data-code-panel])");
   const root = page.locator("html");
-  await q.button("Theme", { exact: true }).click();
-  await waitForIslands(q.complementary("Theme"));
-  const mode = query(q.radiogroup("Mode"));
+  await page.getByRole("button", { name: "Theme" }).click();
+  await waitForIslands(page.getByRole("complementary", { name: "Theme" }));
+  const mode = page.getByRole("radiogroup", { name: "Mode" });
   const setMode = async (name: string) => {
-    await mode.radio(name).click();
+    await mode.getByRole("radio", { name }).click();
     await expect(root).toHaveAttribute("data-theme", name.toLowerCase());
   };
   await setMode("Light");
@@ -386,7 +387,7 @@ test("preview card code renders hidden only near the button, without styles", as
   );
   expect(restyledWithCode).toBeLessThanOrEqual(restyled);
   await getCode.click();
-  await expect(row.tabpanel("index.tsx")).toContainText(
+  await expect(card.getByRole("tabpanel", { name: "index.tsx" })).toContainText(
     "export default function Example",
   );
   // The code goes as the sidebar closes. A pointer that rests over a Get code

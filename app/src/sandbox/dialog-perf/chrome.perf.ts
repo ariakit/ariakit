@@ -4,19 +4,31 @@ import { withFramework } from "#app/test-utils/preview.ts";
 // Opening and closing make the large tree outside the dialog inert and active.
 withFramework(import.meta.dirname, async ({ test }) => {
   test("open dialog", { tag: "@ci" }, async ({ perf }) => {
-    await perf.measure(({ q }) => q.button("Open dialog").click(), {
-      scriptProfile: true,
-      verify: ({ q }) => expect(q.dialog("Settings")).toBeVisible(),
-    });
+    await perf.measure(
+      (page) => page.getByRole("button", { name: "Open dialog" }).click(),
+      {
+        scriptProfile: true,
+        verify: (page) =>
+          expect(page.getByRole("dialog", { name: "Settings" })).toBeVisible(),
+      },
+    );
   });
 
   test("close dialog", { tag: "@ci" }, async ({ perf }) => {
-    await perf.measure(({ q }) => q.button("Cancel").click(), {
-      setup: async ({ q }) => {
-        await q.button("Open dialog").click();
-        await expect(q.dialog("Settings")).toBeVisible();
+    await perf.measure(
+      (page) => page.getByRole("button", { name: "Cancel" }).click(),
+      {
+        setup: async (page) => {
+          await page.getByRole("button", { name: "Open dialog" }).click();
+          await expect(
+            page.getByRole("dialog", { name: "Settings" }),
+          ).toBeVisible();
+        },
+        verify: (page) =>
+          expect(
+            page.getByRole("dialog", { name: "Settings" }),
+          ).not.toBeVisible(),
       },
-      verify: ({ q }) => expect(q.dialog("Settings")).not.toBeVisible(),
-    });
+    );
   });
 });

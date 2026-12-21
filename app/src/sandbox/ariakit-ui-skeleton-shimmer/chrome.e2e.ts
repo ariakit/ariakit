@@ -2,11 +2,8 @@ import { withFramework } from "#app/test-utils/preview.ts";
 
 withFramework(import.meta.dirname, async ({ test }) => {
   // https://github.com/ariakit/ariakit/issues/8015
-  test("runs the shimmer without main-thread style work", async ({
-    page,
-    q,
-  }) => {
-    const people = q.region("People");
+  test("runs the shimmer without main-thread style work", async ({ page }) => {
+    const people = page.getByRole("region", { name: "People" });
     // The session is ready before the reload, so the placeholders stay for the
     // whole measurement window.
     const cdp = await page.context().newCDPSession(page);
@@ -17,11 +14,13 @@ withFramework(import.meta.dirname, async ({ test }) => {
       return metric?.value ?? 0;
     };
 
-    await test.expect(q.text("Person 1")).toBeVisible();
+    await test
+      .expect(page.getByText("Person 1", { exact: true }))
+      .toBeVisible();
     // Hold the simulated request open throughout the measurement.
     // https://github.com/ariakit/ariakit/issues/8022
-    await q.checkbox("Keep loading").check();
-    await q.button("Reload").click();
+    await page.getByRole("checkbox", { name: "Keep loading" }).check();
+    await page.getByRole("button", { name: "Reload" }).click();
     await test.expect(people).toHaveAttribute("aria-busy", "true");
     await test.expect
       .poll(() =>

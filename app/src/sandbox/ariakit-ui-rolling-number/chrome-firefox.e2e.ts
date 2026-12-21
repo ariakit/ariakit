@@ -7,14 +7,15 @@ import {
 withCaptures(import.meta.dirname, async ({ test }) => {
   test("shows the digits in forced colors @visual", async ({
     page,
-    q,
     visual,
   }) => {
     await page.emulateMedia({ forcedColors: "active" });
     await forEachColorScheme(page, (colorScheme) =>
       captureInView({
         visual,
-        box: q.article("Numbers in a right-to-left page"),
+        box: page.getByRole("article", {
+          name: "Numbers in a right-to-left page",
+        }),
         colorScheme,
         item: "ariakit-ui-rolling-number/forced-colors",
       }),
@@ -23,12 +24,13 @@ withCaptures(import.meta.dirname, async ({ test }) => {
 
   test("shows a selected number in the system colors in forced colors @visual", async ({
     page,
-    q,
     visual,
   }) => {
     await page.emulateMedia({ forcedColors: "active" });
     await forEachColorScheme(page, async (colorScheme) => {
-      const box = q.article("Numbers in a right-to-left page");
+      const box = page.getByRole("article", {
+        name: "Numbers in a right-to-left page",
+      });
       await box.locator("dl").selectText();
       await captureInView({
         visual,

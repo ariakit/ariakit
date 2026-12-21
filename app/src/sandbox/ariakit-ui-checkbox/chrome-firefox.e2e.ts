@@ -12,7 +12,6 @@ withCaptures(import.meta.dirname, async ({ test }) => {
   // https://github.com/ariakit/ariakit/issues/7871
   test("uses the system disabled color in forced colors @visual", async ({
     page,
-    q,
     visual,
   }) => {
     await page.emulateMedia({ forcedColors: "active" });
@@ -25,7 +24,7 @@ withCaptures(import.meta.dirname, async ({ test }) => {
       ] as const) {
         await captureInView({
           visual,
-          box: q.article(title),
+          box: page.getByRole("article", { name: title }),
           colorScheme,
           item: `ariakit-ui-checkbox/forced-colors/${key}`,
         });
@@ -38,7 +37,6 @@ withCaptures(import.meta.dirname, async ({ test }) => {
   // draws a thicker border.
   test("shows the checked state of cards in forced colors @visual", async ({
     page,
-    q,
     visual,
   }) => {
     await page.emulateMedia({ forcedColors: "active" });
@@ -51,7 +49,7 @@ withCaptures(import.meta.dirname, async ({ test }) => {
       ] as const) {
         await captureInView({
           visual,
-          box: q.article(title),
+          box: page.getByRole("article", { name: title, exact: true }),
           colorScheme,
           item: `ariakit-ui-checkbox/forced-colors/${key}`,
         });
@@ -64,7 +62,6 @@ withCaptures(import.meta.dirname, async ({ test }) => {
   // the state.
   test("draws the switch mark in forced colors @visual", async ({
     page,
-    q,
     visual,
   }) => {
     await page.emulateMedia({ forcedColors: "active" });
@@ -79,7 +76,7 @@ withCaptures(import.meta.dirname, async ({ test }) => {
         ] as const) {
           await captureInView({
             visual,
-            box: q.article(title),
+            box: page.getByRole("article", { name: title }),
             colorScheme,
             item: `ariakit-ui-checkbox/forced-colors/${key}`,
           });
@@ -93,7 +90,6 @@ withCaptures(import.meta.dirname, async ({ test }) => {
   // https://github.com/ariakit/ariakit/issues/7869
   test("uses the system disabled color in colored text in forced colors @visual", async ({
     page,
-    q,
     visual,
   }) => {
     await page.emulateMedia({ forcedColors: "active" });
@@ -104,7 +100,9 @@ withCaptures(import.meta.dirname, async ({ test }) => {
         await expectMedia(page, "(forced-colors: active)");
         await captureInView({
           visual,
-          box: q.article("Disabled choices in colored text"),
+          box: page.getByRole("article", {
+            name: "Disabled choices in colored text",
+          }),
           colorScheme,
           item: "ariakit-ui-checkbox/forced-colors/disabled-colored-text",
         });

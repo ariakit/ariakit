@@ -1,4 +1,3 @@
-import { query } from "@ariakit/test/playwright";
 import type { Locator, Page } from "@playwright/test";
 import { expect } from "@playwright/test";
 import { test } from "#app/test-utils/fixtures.ts";
@@ -102,36 +101,42 @@ async function addNativePopups(container: Locator) {
   return { dialog, popover, showDialog, showPopover };
 }
 
-test("combobox preview cards work in their iframes", async ({ page, q }) => {
+test("combobox preview cards work in their iframes", async ({ page }) => {
   await gotoAndSettle(page, "/react/recipes/combobox-group/");
 
   for (const title of ["Combobox Group", "Custom Items"]) {
     const iframe = page.locator(`iframe[title="${title}"]`);
-    const preview = query(await waitForFrameHydration(iframe));
-    await preview.combobox("Find records").fill("annual");
-    await expect(preview.option(/annual_report\.pdf/)).toBeVisible();
-    await expect(preview.group("Files")).toBeVisible();
+    const preview = await waitForFrameHydration(iframe);
+    await preview
+      .getByRole("combobox", { name: "Find records" })
+      .fill("annual");
+    await expect(
+      preview.getByRole("option", { name: /annual_report\.pdf/ }),
+    ).toBeVisible();
+    await expect(preview.getByRole("group", { name: "Files" })).toBeVisible();
     if (title === "Custom Items") {
-      await expect(preview.option(/annual_report\.pdf/)).toContainText(
-        "Documents",
-      );
+      await expect(
+        preview.getByRole("option", { name: /annual_report\.pdf/ }),
+      ).toContainText("Documents");
     }
-    await preview.option(/annual_report\.pdf/).click();
-    await expect(preview.combobox("Find records")).toHaveValue(
-      "annual_report.pdf",
-    );
-    await expect(preview.listbox()).not.toBeVisible();
-    await preview.combobox("Find records").fill("No matching record");
-    await expect(preview.text("No results found")).toBeVisible();
-    await expect(preview.option()).toHaveCount(0);
+    await preview.getByRole("option", { name: /annual_report\.pdf/ }).click();
+    await expect(
+      preview.getByRole("combobox", { name: "Find records" }),
+    ).toHaveValue("annual_report.pdf");
+    await expect(preview.getByRole("listbox")).not.toBeVisible();
+    await preview
+      .getByRole("combobox", { name: "Find records" })
+      .fill("No matching record");
+    await expect(preview.getByText("No results found")).toBeVisible();
+    await expect(preview.getByRole("option")).toHaveCount(0);
   }
 
   // The code of a gallery tile shows in its row of the code sidebar.
-  const card = query(q.region("Combobox Group"));
-  const getCode = card.button("Get code");
+  const card = page.getByRole("region", { name: "Combobox Group" });
+  const getCode = card.getByRole("button", { name: "Get code" });
   await getCode.click();
   await expect(getCode).toHaveAttribute("aria-pressed", "true");
-  const panel = card.tabpanel("index.tsx");
+  const panel = card.getByRole("tabpanel", { name: "index.tsx" });
   // The panel is busy until its file shows. Before that, Firefox renders the
   // code in a long task and the highlighted lines in another, which a slow
   // runner can stretch past the assertion timeout, so the wait uses the test
@@ -146,7 +151,7 @@ test("preview card frames do not scroll or take focus until activated", async ({
   await gotoAndSettle(page, "/react/recipes/combobox-group/");
   const iframe = page.locator('iframe[title="Combobox Group"]');
   const frame = await waitForFrameHydration(iframe);
-  const combobox = query(frame).combobox("Find records");
+  const combobox = frame.getByRole("combobox", { name: "Find records" });
   const getPageScroll = () => page.evaluate(() => window.scrollY);
   const getFrameScroll = () =>
     frame.locator("html").evaluate((html) => html.scrollTop);
@@ -158,7 +163,7 @@ test("preview card frames do not scroll or take focus until activated", async ({
   const frameScroll = await getFrameScroll();
   // Only touch screens stop the scroll containers of an inactive frame. Here,
   // the frame passes the wheel to the card.
-  await expect(query(frame).listbox()).toHaveCSS("overflow-y", "auto");
+  await expect(frame.getByRole("listbox")).toHaveCSS("overflow-y", "auto");
 
   // Some components move focus on hover. The inactive frame ignores these calls
   // so the docs page keeps focus.
@@ -190,17 +195,17 @@ test("preview card frames do not scroll or take focus until activated", async ({
 
 test("preview card frames scroll vertically after a horizontal scroll", async ({
   page,
-  q,
 }) => {
   await gotoAndSettle(page, "/react/recipes/combobox-group/");
-  const region = q.region("Combobox Group", { exact: true });
+  const region = page.getByRole("region", { name: "Combobox Group" });
   const iframe = page.locator('iframe[title="Combobox Group"]');
   const frame = await waitForFrameHydration(iframe);
   // The card activates the frame for the page, so it waits for the card to
   // hydrate too, which can come after the frame.
   await waitForShownFrame(page, "Combobox Group");
   // The handle names the viewport it resizes.
-  const handle = query(region).separator("Resize preview", {
+  const handle = region.getByRole("separator", {
+    name: "Resize preview",
     includeHidden: true,
   });
   const viewportId = await handle.getAttribute("aria-controls");
@@ -273,7 +278,7 @@ test("preview card frames pass the wheel to the page over contained scroll areas
   // The card passes the wheel from the frame to the page, so it waits for the
   // card to hydrate too, which can come after the frame.
   await waitForShownFrame(page, "Accordion Sections");
-  const link = query(frame).link(/Combobox/);
+  const link = frame.getByRole("link", { name: /Combobox/ });
   await expect(link).toBeVisible();
   // Contain the overscroll of the open section, as an app could, so it keeps
   // the wheel from the page even though its links fit.
@@ -294,7 +299,6 @@ test("preview card frames pass the wheel to the page over contained scroll areas
 
 test("preview card frames scroll after a resize with the handle", async ({
   page,
-  q,
 }) => {
   // The frame reloads twice below, and WebKit revalidates every module of the
   // example on each reload, which takes several seconds on a slow runner.
@@ -309,9 +313,9 @@ test("preview card frames scroll after a resize with the handle", async ({
   await waitForShownFrame(page, "Combobox Group");
   const getPageScroll = () => page.evaluate(() => window.scrollY);
   const getFrameScroll = () => root.evaluate((html) => html.scrollTop);
-  const handle = query(q.region("Combobox Group", { exact: true })).separator(
-    "Resize preview",
-  );
+  const handle = page
+    .getByRole("region", { name: "Combobox Group" })
+    .getByRole("separator", { name: "Resize preview" });
 
   const handleBox = await handle.boundingBox();
   expect(handleBox).not.toBeNull();
@@ -343,7 +347,7 @@ test("preview card frames scroll after a resize with the handle", async ({
   expect(await getPageScroll()).toBe(pageScroll);
 
   // A click on the docs page makes the frame inactive again.
-  await q.heading("Combobox Group", { level: 1 }).click();
+  await page.getByRole("heading", { name: "Combobox Group", level: 1 }).click();
   await expect(root).not.toHaveAttribute("data-preview-active", "");
 
   // A key on the handle also counts as a resize.
@@ -386,10 +390,9 @@ test("preview card frames scroll after a resize with the handle", async ({
 
 test("preview card frames scroll after a click on the card", async ({
   page,
-  q,
 }) => {
   await gotoAndSettle(page, "/react/recipes/combobox-group/");
-  const region = q.region("Combobox Group", { exact: true });
+  const region = page.getByRole("region", { name: "Combobox Group" });
   const card = region.locator("[data-preview-card]");
   const iframe = page.locator('iframe[title="Combobox Group"]');
   const frame = await waitForFrameHydration(iframe);
@@ -400,7 +403,8 @@ test("preview card frames scroll after a click on the card", async ({
     "false",
   );
   // The handle names the viewport it resizes.
-  const handle = query(region).separator("Resize preview", {
+  const handle = region.getByRole("separator", {
+    name: "Resize preview",
     includeHidden: true,
   });
   const viewportId = await handle.getAttribute("aria-controls");
@@ -416,7 +420,7 @@ test("preview card frames scroll after a click on the card", async ({
 
   // A click on the title in the top bar moves focus to the card, which lets the
   // frame scroll and gives the viewport a brand border.
-  await query(region).heading("Combobox Group").click();
+  await region.getByRole("heading", { name: "Combobox Group" }).click();
   await expect(card).toBeFocused();
   await expect(root).toHaveAttribute("data-preview-active", "");
   await expect.poll(() => hasBrandEdge(viewport)).toBe(true);
@@ -438,7 +442,7 @@ test("preview card frames scroll after a click on the card", async ({
   expect(await getPageScroll()).toBe(pageScroll);
 
   // A click on the docs page makes the frame inactive again.
-  await q.heading("Combobox Group", { level: 1 }).click();
+  await page.getByRole("heading", { name: "Combobox Group", level: 1 }).click();
   await expect(root).not.toHaveAttribute("data-preview-active", "");
   await expect.poll(() => getViewportEdge(viewport)).toBe(inactiveEdge);
 
@@ -452,7 +456,7 @@ test("preview card frames scroll after a click on the card", async ({
 
   // A click in another preview frame sends no event to the docs page, but the
   // card loses its brand border, even after a click on its top bar.
-  await query(region).heading("Combobox Group").click();
+  await region.getByRole("heading", { name: "Combobox Group" }).click();
   await iframe.click({ position: { x: 8, y: 8 } });
   await expect(root).toHaveAttribute("data-preview-active", "");
   const otherFrame = page.locator('iframe[title="Custom Items"]');
@@ -463,15 +467,14 @@ test("preview card frames scroll after a click on the card", async ({
 
 test("Escape makes preview card frames inactive once their example closes its popup", async ({
   page,
-  q,
 }) => {
   await gotoAndSettle(page, "/react/recipes/combobox-group/");
-  const region = q.region("Combobox Group", { exact: true });
+  const region = page.getByRole("region", { name: "Combobox Group" });
   const iframe = page.locator('iframe[title="Combobox Group"]');
   const frame = await waitForFrameHydration(iframe);
   const root = frame.locator("html");
-  const preview = query(frame);
-  const combobox = preview.combobox("Find records");
+
+  const combobox = frame.getByRole("combobox", { name: "Find records" });
   // The frame scrolls to the popup that it opens before the card shows it.
   await expect(iframe.locator("xpath=..")).toHaveAttribute(
     "aria-busy",
@@ -481,14 +484,14 @@ test("Escape makes preview card frames inactive once their example closes its po
   const inactiveEdge = await getViewportEdge(viewport);
 
   await combobox.click();
-  await expect(preview.listbox()).toBeVisible();
+  await expect(frame.getByRole("listbox")).toBeVisible();
   await expect(root).toHaveAttribute("data-preview-active", "");
   await expect.poll(() => hasBrandEdge(viewport)).toBe(true);
 
   // The example handles the Escape that closes its popup, so the frame stays
   // active.
   await page.keyboard.press("Escape");
-  await expect(preview.listbox()).not.toBeVisible();
+  await expect(frame.getByRole("listbox")).not.toBeVisible();
   // An Escape that the example doesn't handle makes the frame inactive with a
   // message to the card and one back, which take a task each.
   await flushFrames(page);
@@ -508,7 +511,7 @@ test("Escape makes preview card frames inactive once their example closes its po
 
   // The same goes for the card outside the frame. A click on the title in the
   // top bar moves focus to the card.
-  await query(region).heading("Combobox Group").click();
+  await region.getByRole("heading", { name: "Combobox Group" }).click();
   await expect(region.locator("[data-preview-card]")).toBeFocused();
   await expect(root).toHaveAttribute("data-preview-active", "");
   await page.keyboard.press("Escape");
@@ -526,7 +529,7 @@ test("Escape keeps preview card frames active while it closes a native dialog or
   const iframe = page.locator('iframe[title="Combobox Group"]');
   const frame = await waitForFrameHydration(iframe);
   const root = frame.locator("html");
-  const preview = query(frame);
+
   await expect(iframe.locator("xpath=..")).toHaveAttribute(
     "aria-busy",
     "false",
@@ -536,7 +539,7 @@ test("Escape keeps preview card frames active while it closes a native dialog or
   const frameBox = await iframe.boundingBox();
   if (!frameBox) throw new Error("The frame has no box");
   await iframe.click({ position: { x: 8, y: frameBox.height - 8 } });
-  await expect(preview.listbox()).not.toBeVisible();
+  await expect(frame.getByRole("listbox")).not.toBeVisible();
   await expect(root).toHaveAttribute("data-preview-active", "");
   const { dialog, popover, showDialog, showPopover } = await addNativePopups(
     frame.locator("body"),
@@ -564,10 +567,7 @@ test("Escape keeps preview card frames active while it closes a native dialog or
   await expect(root).not.toHaveAttribute("data-preview-active", "");
 });
 
-test("preview cards show the popup of their example open", async ({
-  page,
-  q,
-}) => {
+test("preview cards show the popup of their example open", async ({ page }) => {
   await page.goto("/react/recipes/combobox-group/", { waitUntil: "commit" });
   const revealed = await getRevealedComboboxState(page);
   // The card waits for the example to hydrate before it shows the frame, so a
@@ -586,16 +586,16 @@ test("preview cards show the popup of their example open", async ({
   );
 
   await iframe.scrollIntoViewIfNeeded();
-  const preview = query(iframe.contentFrame());
-  const combobox = preview.combobox("Find records");
-  const listbox = preview.listbox();
+  const preview = iframe.contentFrame();
+  const combobox = preview.getByRole("combobox", { name: "Find records" });
+  const listbox = preview.getByRole("listbox");
   await expect(listbox).toBeVisible();
   // The frame stays inactive, so the popup does not take focus from the page.
   await expect(combobox).not.toBeFocused();
 
   // The frame scrolls so the popup opens below the combobox and its label.
   const frameBox = await iframe.boundingBox();
-  const labelBox = await preview.text("Find records").boundingBox();
+  const labelBox = await preview.getByText("Find records").boundingBox();
   const comboboxBox = await combobox.boundingBox();
   const listboxBox = await listbox.boundingBox();
   expect(frameBox).not.toBeNull();
@@ -610,7 +610,9 @@ test("preview cards show the popup of their example open", async ({
 
   // Interactions on the docs page do not close the popup in the frame. The code
   // sidebar opens beside the card, and its frame gets narrower.
-  const getCode = query(q.region("Combobox Group")).button("Get code");
+  const getCode = page
+    .getByRole("region", { name: "Combobox Group" })
+    .getByRole("button", { name: "Get code" });
   const getFrameWidth = () => html.evaluate((element) => element.clientWidth);
   const tileWidth = await getFrameWidth();
   await getCode.click();
@@ -736,11 +738,15 @@ test("preview cards hover the trigger of an example that opens on hover", async 
   await page.goto("/react/recipes/tooltip/", { waitUntil: "commit" });
   const iframe = await waitForShownFrame(page, "Tooltip");
   await iframe.scrollIntoViewIfNeeded();
-  const preview = query(iframe.contentFrame());
+  const preview = iframe.contentFrame();
   // The tooltip shows after its own delay, which the card does not wait for.
-  await expect(preview.tooltip("Notifications")).toBeVisible();
+  await expect(
+    preview.getByRole("tooltip", { name: "Notifications" }),
+  ).toBeVisible();
   // The frame stays inactive, so the hover does not move focus into it.
-  await expect(preview.button("Notifications")).not.toBeFocused();
+  await expect(
+    preview.getByRole("button", { name: "Notifications" }),
+  ).not.toBeFocused();
   // The pointer over the docs page does not reach the frame, so the tooltip
   // stays open. A move in the frame would hide it in a 0ms timer, and the
   // tooltip would stay displayed for its 250ms exit transition and its 250ms
@@ -749,22 +755,25 @@ test("preview cards hover the trigger of an example that opens on hover", async 
   await flushFrames(page);
   await page.waitForTimeout(500);
   // A retrying assertion would also pass if the tooltip hid and showed again.
-  expect(await preview.tooltip("Notifications").isVisible()).toBe(true);
+  expect(
+    await preview.getByRole("tooltip", { name: "Notifications" }).isVisible(),
+  ).toBe(true);
 });
 
 test("preview cards resize their viewport from the end edge", async ({
   page,
-  q,
 }) => {
   // The card starts wider than the shell breakpoint that folds the sidebar.
   await page.setViewportSize({ width: 1600, height: 900 });
   await gotoAndSettle(page, "/react/recipes/app-shell/");
   const iframe = page.locator('iframe[title="App Shell"]');
-  const preview = query(await waitForFrameHydration(iframe));
-  const handle = query(q.region("App Shell", { exact: true })).separator(
-    "Resize preview",
-  );
-  await expect(preview.navigation("Guides")).toBeVisible();
+  const preview = await waitForFrameHydration(iframe);
+  const handle = page
+    .getByRole("region", { name: "App Shell" })
+    .getByRole("separator", { name: "Resize preview" });
+  await expect(
+    preview.getByRole("navigation", { name: "Guides" }),
+  ).toBeVisible();
   // The server renders the handle with an empty range, and the card measures
   // its width once it hydrates, which can happen after the frame hydrates.
   await expect(handle).not.toHaveAttribute("aria-valuemax", "0");
@@ -792,11 +801,15 @@ test("preview cards resize their viewport from the end edge", async ({
   await page.mouse.up();
   await expect(handle).toHaveAttribute("aria-valuenow", "480");
   await expect.poll(getViewportWidth).toBe(480);
-  await expect(preview.navigation("Guides")).not.toBeVisible();
+  await expect(
+    preview.getByRole("navigation", { name: "Guides" }),
+  ).not.toBeVisible();
 
   await handle.press("End");
   await expect(handle).toHaveAttribute("aria-valuenow", fullWidth);
-  await expect(preview.navigation("Guides")).toBeVisible();
+  await expect(
+    preview.getByRole("navigation", { name: "Guides" }),
+  ).toBeVisible();
   await handle.press("Home");
   await expect(handle).toHaveAttribute("aria-valuenow", "320");
   await expect.poll(getViewportWidth).toBe(320);
@@ -808,12 +821,12 @@ test("preview cards resize their viewport from the end edge", async ({
   await expect(handle).toHaveAttribute("aria-valuenow", fullWidth);
 });
 
-test("gallery tiles fill their row and scroll with it", async ({ page, q }) => {
+test("gallery tiles fill their row and scroll with it", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 700 });
   await gotoAndSettle(page, "/react/recipes/skeleton/");
   // Each tile region stretches to its grid row, and the card inside it fills
   // the tile. The card comes before the cell of the code of the tile.
-  const getRow = (title: string) => q.region(title, { exact: true });
+  const getRow = (title: string) => page.getByRole("region", { name: title });
   const getCard = (title: string) =>
     getRow(title).locator(":scope > :first-child");
   const getRect = (locator: Locator) =>
@@ -821,7 +834,7 @@ test("gallery tiles fill their row and scroll with it", async ({ page, q }) => {
       const { top, bottom, width, height } = element.getBoundingClientRect();
       return { top, bottom, width, height };
     });
-  const article = q.region("Paragraph Lines", { exact: true });
+  const article = page.getByRole("region", { name: "Paragraph Lines" });
   await waitForArticle(article);
   const viewport = await getPreviewViewport(article);
   // The status reports the load before the text replaces the placeholders row
@@ -862,13 +875,13 @@ test("gallery tiles fill their row and scroll with it", async ({ page, q }) => {
 // its cards without a grid, keeps the window corners.
 test("preview card viewports follow the theme radius, not the page text size", async ({
   page,
-  q,
 }) => {
   await gotoAndSettle(page, COMBOBOX_GROUP_GUIDE);
-  const region = q.region("Combobox Group", { exact: true });
+  const region = page.getByRole("region", { name: "Combobox Group" });
   const card = region.locator("[data-preview-card]");
   // The handle names the viewport it resizes.
-  const handle = query(region).separator("Resize preview", {
+  const handle = region.getByRole("separator", {
+    name: "Resize preview",
     includeHidden: true,
   });
   const viewportId = await handle.getAttribute("aria-controls");
@@ -899,14 +912,14 @@ test("preview card viewports follow the theme radius, not the page text size", a
 
 test("inline previews scroll only after focus moves into them", async ({
   page,
-  q,
 }) => {
   await page.setViewportSize({ width: 1440, height: 700 });
   await gotoAndSettle(page, "/react/recipes/skeleton/");
-  const article = q.region("Paragraph Lines", { exact: true });
+  const article = page.getByRole("region", { name: "Paragraph Lines" });
   await waitForArticle(article);
   // The handle names the viewport it resizes.
-  const handle = query(article).separator("Resize preview", {
+  const handle = article.getByRole("separator", {
+    name: "Resize preview",
     includeHidden: true,
   });
   const viewportId = await handle.getAttribute("aria-controls");
@@ -940,13 +953,13 @@ test("inline previews scroll only after focus moves into them", async ({
 
 test("inline previews scroll vertically after a horizontal scroll", async ({
   page,
-  q,
 }) => {
   await page.setViewportSize({ width: 1440, height: 700 });
   await gotoAndSettle(page, "/react/recipes/skeleton/");
-  const article = q.region("Paragraph Lines", { exact: true });
+  const article = page.getByRole("region", { name: "Paragraph Lines" });
   await waitForArticle(article);
-  const handle = query(article).separator("Resize preview", {
+  const handle = article.getByRole("separator", {
+    name: "Resize preview",
     includeHidden: true,
   });
   const viewportId = await handle.getAttribute("aria-controls");
@@ -1008,13 +1021,13 @@ test("inline previews scroll vertically after a horizontal scroll", async ({
 
 test("inline previews scroll a trail that starts at its end horizontally", async ({
   page,
-  q,
 }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await gotoAndSettle(page, "/react/recipes/breadcrumb/");
-  const article = q.region("Scrolling Trail", { exact: true });
+  const article = page.getByRole("region", { name: "Scrolling Trail" });
   await article.scrollIntoViewIfNeeded();
-  const handle = query(article).separator("Resize preview", {
+  const handle = article.getByRole("separator", {
+    name: "Resize preview",
     includeHidden: true,
   });
   // The card hydrates when it scrolls into view, and then measures the width
@@ -1026,7 +1039,7 @@ test("inline previews scroll a trail that starts at its end horizontally", async
   const viewport = page.locator(`[id="${viewportId}"]`);
   // The trail scrolls in a reversed row, so it starts at a scroll position of
   // zero and scrolls toward its start with negative positions.
-  const trail = query(viewport).navigation("Breadcrumb");
+  const trail = viewport.getByRole("navigation", { name: "Breadcrumb" });
   await expect
     .poll(() => trail.evaluate((el) => el.scrollWidth > el.clientWidth))
     .toBe(true);
@@ -1041,16 +1054,14 @@ test("inline previews scroll a trail that starts at its end horizontally", async
   await expect.poll(() => hasBrandEdge(viewport)).toBe(true);
 });
 
-test("inline previews scroll after a click on their card", async ({
-  page,
-  q,
-}) => {
+test("inline previews scroll after a click on their card", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 700 });
   await gotoAndSettle(page, "/react/recipes/skeleton/");
-  const article = q.region("Paragraph Lines", { exact: true });
+  const article = page.getByRole("region", { name: "Paragraph Lines" });
   await waitForArticle(article);
   const card = article.locator("[data-preview-card]");
-  const handle = query(article).separator("Resize preview", {
+  const handle = article.getByRole("separator", {
+    name: "Resize preview",
     includeHidden: true,
   });
   const viewportId = await handle.getAttribute("aria-controls");
@@ -1066,7 +1077,7 @@ test("inline previews scroll after a click on their card", async ({
   // A click on the title in the top bar moves focus to the card, which lets the
   // example scroll and gives the viewport a brand border. The title links to
   // the card, so the URL points to the card after the click.
-  const titleLink = query(article).link("Paragraph Lines");
+  const titleLink = article.getByRole("link", { name: "Paragraph Lines" });
   await titleLink.click();
   await expect(page).toHaveURL(/#paragraph-lines$/);
   await expect(card).toBeFocused();
@@ -1082,7 +1093,7 @@ test("inline previews scroll after a click on their card", async ({
   await expect.poll(getViewportScroll).toBeGreaterThan(0);
 
   // A click on the docs page makes the example inactive again.
-  await q.heading("Skeleton", { level: 1 }).click();
+  await page.getByRole("heading", { name: "Skeleton", level: 1 }).click();
   await expect.poll(() => getViewportEdge(viewport)).toBe(inactiveEdge);
 
   // A link to the card moves focus to it again, even when the URL already
@@ -1094,10 +1105,11 @@ test("inline previews scroll after a click on their card", async ({
 
 test("Escape makes inline previews inactive once their example closes its popups", async ({
   page,
-  q,
 }) => {
   await gotoAndSettle(page, "/react/recipes/breadcrumb/");
-  const article = q.region("Whole-Step Select for Switching Neighbors");
+  const article = page.getByRole("region", {
+    name: "Whole-Step Select for Switching Neighbors",
+  });
   // The card hydrates as it comes near the viewport. Astro removes the ssr
   // attribute of the island once it hydrates.
   await article.scrollIntoViewIfNeeded();
@@ -1105,17 +1117,17 @@ test("Escape makes inline previews inactive once their example closes its popups
     "ssr",
   );
   const viewport = await getPreviewViewport(article);
-  const select = query(article).combobox("Switch section");
+  const select = article.getByRole("combobox", { name: "Switch section" });
   const inactiveEdge = await getViewportEdge(viewport);
 
   await select.click();
-  await expect(q.listbox()).toBeVisible();
+  await expect(page.getByRole("listbox")).toBeVisible();
   await expect.poll(() => hasBrandEdge(viewport)).toBe(true);
 
   // The example handles the Escape that closes its popup, so the preview stays
   // active.
   await page.keyboard.press("Escape");
-  await expect(q.listbox()).not.toBeVisible();
+  await expect(page.getByRole("listbox")).not.toBeVisible();
   // The card updates its border on the next frame after an Escape that the
   // example doesn't handle.
   await flushFrames(page);
@@ -1150,12 +1162,13 @@ test("Escape makes inline previews inactive once their example closes its popups
 
 test("inline previews keep their padding around an example taller than the card", async ({
   page,
-  q,
 }) => {
   // The window is too short for the Slots example, so it scrolls in its card.
   await page.setViewportSize({ width: 1440, height: 600 });
   await gotoAndSettle(page, "/react/recipes/text-field/");
-  const viewport = await getPreviewViewport(q.region("Slots", { exact: true }));
+  const viewport = await getPreviewViewport(
+    page.getByRole("region", { name: "Slots" }),
+  );
   await viewport.scrollIntoViewIfNeeded();
   const { clientHeight, padding } = await viewport.evaluate((element) => ({
     clientHeight: element.clientHeight,
@@ -1183,11 +1196,12 @@ test("inline previews keep their padding around an example taller than the card"
 // frame callback, so they need another report to be checked.
 test("inline previews keep widths in pixels only for size containers", async ({
   page,
-  q,
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await gotoAndSettle(page, "/react/recipes/rolling-number/");
-  await expect(q.region("Billing Toggle Without JavaScript")).toBeVisible();
+  await expect(
+    page.getByRole("region", { name: "Billing Toggle Without JavaScript" }),
+  ).toBeVisible();
   const getStyledStages = () =>
     page.evaluate(() => {
       const stages = document.querySelectorAll<HTMLElement>(
@@ -1202,18 +1216,20 @@ test("inline previews keep widths in pixels only for size containers", async ({
 
 test("inline previews stay active when focus falls back to the page", async ({
   page,
-  q,
 }) => {
   await page.setViewportSize({ width: 1440, height: 700 });
   await gotoAndSettle(page, "/react/recipes/skeleton/");
-  const card = query(q.region("Load More", { exact: true }));
-  const handle = card.separator("Resize preview", { includeHidden: true });
+  const card = page.getByRole("region", { name: "Load More" });
+  const handle = card.getByRole("separator", {
+    name: "Resize preview",
+    includeHidden: true,
+  });
   const viewportId = await handle.getAttribute("aria-controls");
   const viewport = page.locator(`[id="${viewportId}"]`);
   const getViewportScroll = () =>
     viewport.evaluate((element) => element.scrollTop);
   await viewport.evaluate((element) => element.scrollIntoView());
-  const loadMore = card.button("Load more");
+  const loadMore = card.getByRole("button", { name: "Load more" });
   // The card hydrates when it scrolls into view, and the example enables the
   // button after its first posts load. On a slow runner, this can take longer
   // than the assertion timeout, so the wait uses the test budget, like
@@ -1233,16 +1249,15 @@ test("inline previews stay active when focus falls back to the page", async ({
 // https://github.com/ariakit/ariakit/issues/8153
 test("preview card links clicked while the page loads move focus to the card", async ({
   page,
-  q,
 }) => {
   // The test loads the page twice and waits for each load, which waits for
   // every example script and preview frame of the page. In Safari on CI, that
   // can take most of the default budget.
   test.setTimeout(test.info().timeout * 2);
   await page.setViewportSize({ width: 1600, height: 1000 });
-  const toc = query(q.navigation("On this page"));
+  const toc = page.getByRole("navigation", { name: "On this page" });
   const getCard = (title: string) =>
-    q.region(title, { exact: true }).locator("[data-preview-card]");
+    page.getByRole("region", { name: title }).locator("[data-preview-card]");
 
   // A deep link scrolls to the card without moving focus to it.
   await gotoAndSettle(page, "/react/recipes/tooltip/#shortcuts");
@@ -1266,13 +1281,15 @@ test("preview card links clicked while the page loads move focus to the card", a
     await route.fulfill({ contentType: "text/javascript", body: "" });
   });
   await page.goto("/react/recipes/tooltip/", { waitUntil: "commit" });
-  await toc.link(/^\d+ Keyboard Shortcuts$/).click();
+  await toc.getByRole("link", { name: /^\d+ Keyboard Shortcuts$/ }).click();
   await expect(page).toHaveURL(/#shortcuts$/);
   // The card of the last link clicked takes the focus, even when its section
   // arrives after the click.
-  await toc.link(/^\d+ Truncated Text$/).click();
+  await toc.getByRole("link", { name: /^\d+ Truncated Text$/ }).click();
   await expect(page).toHaveURL(/#truncated$/);
-  await expect(q.region("Truncated Text", { exact: true })).toHaveCount(0);
+  await expect(
+    page.getByRole("region", { name: "Truncated Text" }),
+  ).toHaveCount(0);
   release(undefined);
   // The card takes focus once the page loads, which waits for resources such as
   // the example scripts and preview frames. On a slow runner, that can take
@@ -1288,12 +1305,15 @@ test("preview cards keep the docs page in place when a link in the frame scrolls
   await gotoAndSettle(page, "/react/recipes/table-of-contents/");
   const iframe = page.locator('iframe[title="Table of Contents"]');
   const frame = await waitForFrameHydration(iframe);
-  const toc = query(query(frame).navigation("On this page"));
+  const toc = frame.getByRole("navigation", { name: "On this page" });
   const pageScroll = await page.evaluate(() => window.scrollY);
   // The link scrolls every box around its heading into view, including the docs
   // page, which would move the card away.
-  await toc.link("Styling").click();
-  await expect(toc.link("Styling")).toHaveAttribute("aria-current", "location");
+  await toc.getByRole("link", { name: "Styling" }).click();
+  await expect(toc.getByRole("link", { name: "Styling" })).toHaveAttribute(
+    "aria-current",
+    "location",
+  );
   await expect(frame.locator("html")).not.toHaveJSProperty("scrollTop", 0);
   expect(await page.evaluate(() => window.scrollY)).toBe(pageScroll);
   await expect(iframe).toBeInViewport({ ratio: 0.9 });
@@ -1301,9 +1321,14 @@ test("preview cards keep the docs page in place when a link in the frame scrolls
   await frame.locator("html").evaluate((element) => {
     element.scrollTop = 0;
   });
-  await expect(toc.link("Styling")).not.toHaveAttribute("aria-current");
-  await toc.link("Styling").click();
-  await expect(toc.link("Styling")).toHaveAttribute("aria-current", "location");
+  await expect(toc.getByRole("link", { name: "Styling" })).not.toHaveAttribute(
+    "aria-current",
+  );
+  await toc.getByRole("link", { name: "Styling" }).click();
+  await expect(toc.getByRole("link", { name: "Styling" })).toHaveAttribute(
+    "aria-current",
+    "location",
+  );
   await expect(frame.locator("html")).not.toHaveJSProperty("scrollTop", 0);
   expect(await page.evaluate(() => window.scrollY)).toBe(pageScroll);
 });

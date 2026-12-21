@@ -23,15 +23,17 @@ async function getRedRows(page: Page, clip: Clip) {
   );
 }
 
-withFramework(import.meta.dirname, async ({ query, test }) => {
+withFramework(import.meta.dirname, async ({ test }) => {
   test(
     "leaves no line above a selected folder on a hidden root edge",
     examples("Adaptive root edge"),
-    async ({ page, q }) => {
+    async ({ page }) => {
       // Light surfaces draw the root edge as a ring. Without padding, the top
       // border of the selected folder lies on that ring, outside the root.
       await page.emulateMedia({ colorScheme: "light" });
-      const tab = query(q.article("Adaptive root edge")).tab("Code");
+      const tab = page
+        .getByRole("article", { name: "Adaptive root edge" })
+        .getByRole("tab", { name: "Code" });
       await test.expect(tab).toHaveAttribute("aria-selected", "true");
       await tab.scrollIntoViewIfNeeded();
       const box = await tab.boundingBox();
@@ -60,14 +62,14 @@ withFramework(import.meta.dirname, async ({ query, test }) => {
   test(
     "keeps one edge color where a folder curve meets the straight edges on a hidden root edge",
     examples("Adaptive root edge with padding"),
-    async ({ page, q }) => {
+    async ({ page }) => {
       // A root edge hidden by its weight shows with more contrast. The bottom
       // curve of the selected folder overlaps its side border and the panel's
       // top border.
       await page.emulateMedia({ colorScheme: "light", contrast: "more" });
-      const tab = query(q.article("Adaptive root edge with padding")).tab(
-        "Code",
-      );
+      const tab = page
+        .getByRole("article", { name: "Adaptive root edge with padding" })
+        .getByRole("tab", { name: "Code" });
       await test.expect(tab).toHaveAttribute("aria-selected", "true");
       await tab.scrollIntoViewIfNeeded();
       const box = await tab.boundingBox();

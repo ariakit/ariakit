@@ -15,10 +15,9 @@ async function scrollTo(viewport: Locator, left: number) {
   }, left);
 }
 
-withCaptures(import.meta.dirname, async ({ test, query }) => {
+withCaptures(import.meta.dirname, async ({ test }) => {
   test("fades both ends of a scrolled row behind its buttons @visual", async ({
     page,
-    q,
     visual,
   }) => {
     await forEachColorSchemeOf(
@@ -26,15 +25,17 @@ withCaptures(import.meta.dirname, async ({ test, query }) => {
       ["Filter row", "Right to left row"],
       async (colorScheme) => {
         for (const name of ["Filter row", "Right to left row"]) {
-          const box = q.article(name);
-          const viewport = query(box).toolbar();
+          const box = page.getByRole("article", { name });
+          const viewport = box.getByRole("toolbar");
           await scrollTo(viewport, 150 * (name === "Filter row" ? 1 : -1));
-          await test.expect(query(box).button("Scroll backward")).toBeVisible();
+          await test
+            .expect(box.getByRole("button", { name: "Scroll backward" }))
+            .toBeVisible();
         }
         for (const name of ["Filter row", "Right to left row"]) {
           await captureInView({
             visual,
-            box: q.article(name),
+            box: page.getByRole("article", { name }),
             colorScheme,
             item: `ariakit-ui-carousel/scrolled-${name === "Filter row" ? "row" : "rtl-row"}`,
           });

@@ -7,7 +7,7 @@ withFramework(import.meta.dirname, async ({ test }) => {
   });
 
   test("toggle layer and text classes", { tag: "@ci" }, async ({ perf }) => {
-    await perf.measure(({ page }) =>
+    await perf.measure((page) =>
       page.evaluate(() => {
         const sections = document.querySelectorAll<HTMLElement>(
           "section[aria-labelledby]",

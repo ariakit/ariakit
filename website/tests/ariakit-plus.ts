@@ -8,20 +8,6 @@ const DEFAULT_PASSWORD = "password";
 
 dotenv.config({ path: new URL("../.env.local", import.meta.url) });
 
-function query(locator: Pick<Page, "getByRole" | "getByText">) {
-  return {
-    text: (name: string | RegExp) => locator.getByText(name),
-    combobox: (name: string | RegExp) =>
-      locator.getByRole("combobox", { name }),
-    button: (name: string | RegExp) => locator.getByRole("button", { name }),
-    link: (name: string | RegExp) => locator.getByRole("link", { name }),
-    textbox: (name: string | RegExp, exact = false) =>
-      locator.getByRole("textbox", { name, exact }),
-    menuitem: (name: string | RegExp) =>
-      locator.getByRole("menuitem", { name }),
-  };
-}
-
 function getClerkClient() {
   return createClerkClient({ secretKey: process.env.CLERK_SECRET_KEY });
 }
@@ -63,11 +49,12 @@ interface AuthOptions {
 }
 
 async function fillAuth(page: Page, options: AuthOptions = {}) {
-  const q = query(page);
   await page
     .getByLabel("Email address", { exact: true })
     .fill(options.email || generateUserEmail());
-  await q.textbox("Password").fill(options.password || DEFAULT_PASSWORD);
+  await page
+    .getByRole("textbox", { name: "Password" })
+    .fill(options.password || DEFAULT_PASSWORD);
   await page.keyboard.press("Enter");
 }
 
@@ -78,9 +65,8 @@ async function fillSignIn(page: Page, options: AuthOptions = {}) {
 }
 
 async function fillSignUp(page: Page, options: AuthOptions = {}) {
-  const q = query(page);
   await fillAuth(page, options);
-  await q.textbox("Verification code").click();
+  await page.getByRole("textbox", { name: "Verification code" }).click();
   await page.keyboard.type("424242424242424242424242", { delay: 250 });
   await page.waitForURL(options.redirectUrl || "/");
   return addCurrentUser(page);
@@ -213,9 +199,8 @@ async function createCustomerWithSubscription(
 }
 
 async function getDisplayedPrice(page: Page | Locator | FrameLocator) {
-  const q = query(page);
-  const priceText = (await q
-    .text(/^(US)?\$\d+(\.\d*)?$/)
+  const priceText = (await page
+    .getByText(/^(US)?\$\d+(\.\d*)?$/)
     .first()
     .textContent())!;
   return Math.ceil(Number.parseFloat(priceText.replace(/[^\d.]/g, "")));
@@ -228,21 +213,25 @@ function frameLocator(page: Page) {
 
 async function fillCheckout(page: Page, assertEmail?: string) {
   const frame = frameLocator(page);
-  const q = query(frame);
+
   if (assertEmail) {
     await expect(frame.getByText(assertEmail)).toBeVisible();
   }
-  const cardNumber = q.textbox("Card number");
-  const payButton = q.button(/^Pay$/);
+  const cardNumber = frame.getByRole("textbox", { name: "Card number" });
+  const payButton = frame.getByRole("button", { name: /^Pay$/ });
   // Stripe can clear the card number while the checkout is still loading, so
   // fill the form again until Stripe considers it complete.
   await expect(async () => {
     await cardNumber.clear();
     await cardNumber.pressSequentially("4242424242424242", { delay: 50 });
-    await q.textbox("Expiration").fill("12/40");
-    await q.textbox("CVC").fill("123");
-    await q.textbox("Cardholder name").fill("John Doe");
-    await q.combobox("Country or region").selectOption("Spain");
+    await frame.getByRole("textbox", { name: "Expiration" }).fill("12/40");
+    await frame.getByRole("textbox", { name: "CVC" }).fill("123");
+    await frame
+      .getByRole("textbox", { name: "Cardholder name" })
+      .fill("John Doe");
+    await frame
+      .getByRole("combobox", { name: "Country or region" })
+      .selectOption("Spain");
     await expect(payButton).toHaveClass(/SubmitButton--complete/);
   }).toPass({ timeout: 30_000 });
   await payButton.hover();
@@ -268,13 +257,12 @@ async function getStripeCustomerId(email: string) {
 }
 
 async function expectBillingPortalAndPaidInvoice(page: Page, email: string) {
-  const q = query(page);
   const stripeId = await getStripeCustomerId(email);
-  await q.button("Plus").click();
+  await page.getByRole("button", { name: "Plus" }).click();
   const pagePromise = page.context().waitForEvent("page");
-  await q.menuitem("Billing").click();
+  await page.getByRole("menuitem", { name: "Billing" }).click();
   const portalPage = await pagePromise;
-  await expect(query(portalPage).text(email)).toBeVisible();
+  await expect(portalPage.getByText(email)).toBeVisible();
   // Since December 2026, the Stripe billing portal shows no invoice history
   // after a one-time Checkout payment, so check the paid invoice with the API.
   const stripe = getStripeClient();
@@ -322,31 +310,33 @@ for (const plan of ["month", "year"] as const) {
   test(`${plan}ly subscriber still has access to Plus`, async ({ page }) => {
     test.setTimeout(60_000);
 
-    const q = query(page);
     await page.goto("/sign-in", { waitUntil: "networkidle" });
 
     const email = generateUserEmail();
     await createCustomerWithSubscription(plan, { email });
     await fillSignIn(page, { email, redirectUrl: "/" });
 
-    await q.button("Plus").click();
-    await expect(q.menuitem("Benefits")).toBeVisible();
-    await expect(q.menuitem("Billing")).toBeVisible();
+    await page.getByRole("button", { name: "Plus" }).click();
+    await expect(
+      page.getByRole("menuitem", { name: "Benefits" }),
+    ).toBeVisible();
+    await expect(page.getByRole("menuitem", { name: "Billing" })).toBeVisible();
   });
 
   test(`${plan}ly subscriber purchasing Plus`, async ({ page }) => {
     test.setTimeout(60_000);
 
-    const q = query(page);
     await page.goto("/components", { waitUntil: "networkidle" });
 
-    await q.link("Unlock Ariakit Plus").click();
+    await page.getByRole("link", { name: "Unlock Ariakit Plus" }).click();
     await page.waitForURL("/plus");
     const price = await getDisplayedPrice(page);
 
-    await q.link("Buy now").click();
-    await q.textbox("Email address", true).click();
-    await q.link("Sign in").first().click();
+    await page.getByRole("link", { name: "Buy now" }).click();
+    await page
+      .getByRole("textbox", { name: "Email address", exact: true })
+      .click();
+    await page.getByRole("link", { name: "Sign in" }).first().click();
 
     const email = generateUserEmail();
     const customer = await createCustomerWithSubscription(plan, { email });
@@ -356,13 +346,13 @@ for (const plan of ["month", "year"] as const) {
     expect(nextPrice).toBeLessThan(price);
 
     const frame = frameLocator(page);
-    const fq = query(frame);
+
     const checkoutPrice = await getDisplayedPrice(frame);
     expect(checkoutPrice).toBe(nextPrice);
 
     await fillCheckout(page, getStripeCustomerEmail(email));
-    await fq.button(/^Pay$/).click();
-    await expect(q.text("Purchased")).toBeVisible({ timeout: 10000 });
+    await frame.getByRole("button", { name: /^Pay$/ }).click();
+    await expect(page.getByText("Purchased")).toBeVisible({ timeout: 10000 });
 
     const stripe = getStripeClient();
     // Wait for stripe
@@ -373,19 +363,18 @@ for (const plan of ["month", "year"] as const) {
     }).toPass({ intervals: [2000, 5000, 10000] });
 
     await expect(async () => {
-      await q.button("Back to page").click();
+      await page.getByRole("button", { name: "Back to page" }).click();
       await page.waitForURL("/components", { timeout: 2000 });
     }).toPass({ intervals: [2000, 5000, 10000] });
 
-    await q.button("Plus").click();
-    await expect(q.menuitem("Billing")).toBeVisible();
+    await page.getByRole("button", { name: "Plus" }).click();
+    await expect(page.getByRole("menuitem", { name: "Billing" })).toBeVisible();
   });
 }
 
 test("old one-time purchaser still has access to Plus", async ({ page }) => {
   test.setTimeout(60_000);
 
-  const q = query(page);
   await page.goto("/sign-in", { waitUntil: "networkidle" });
 
   const email = generateUserEmail();
@@ -394,9 +383,9 @@ test("old one-time purchaser still has access to Plus", async ({ page }) => {
   });
   await fillSignIn(page, { email, redirectUrl: "/" });
 
-  await q.button("Plus").click();
-  await q.menuitem("Benefits").click();
-  await expect(q.text("Purchased")).toBeVisible();
+  await page.getByRole("button", { name: "Plus" }).click();
+  await page.getByRole("menuitem", { name: "Benefits" }).click();
+  await expect(page.getByText("Purchased")).toBeVisible();
 });
 
 test("purchase Plus from /plus, sign out, sign in again, and access the billing page", async ({
@@ -404,33 +393,31 @@ test("purchase Plus from /plus, sign out, sign in again, and access the billing 
 }) => {
   test.setTimeout(80_000);
 
-  const q = query(page);
   await page.goto("/plus");
 
-  await q.link("Buy now").click();
+  await page.getByRole("link", { name: "Buy now" }).click();
   const email = generateUserEmail();
   await fillSignUp(page, { email, redirectUrl: /\/plus/ });
 
   const frame = await fillCheckout(page, email);
-  const fq = query(frame);
 
-  await fq.button(/^Pay$/).click();
-  await expect(q.text("Purchased")).toBeVisible({ timeout: 10000 });
+  await frame.getByRole("button", { name: /^Pay$/ }).click();
+  await expect(page.getByText("Purchased")).toBeVisible({ timeout: 10000 });
 
   await page.goto("/", { waitUntil: "networkidle" });
 
-  await q.button("Plus").click();
-  await q.menuitem("Benefits").click();
+  await page.getByRole("button", { name: "Plus" }).click();
+  await page.getByRole("menuitem", { name: "Benefits" }).click();
   await page.waitForURL("/plus");
-  await expect(q.text("Purchased")).toBeVisible();
+  await expect(page.getByText("Purchased")).toBeVisible();
 
   await page.keyboard.press("Escape");
   await page.waitForURL("/");
-  await q.button("Plus").click();
-  await q.menuitem("Sign out").click();
+  await page.getByRole("button", { name: "Plus" }).click();
+  await page.getByRole("menuitem", { name: "Sign out" }).click();
 
-  await q.link("Unlock Ariakit Plus").click();
-  await q.link("Sign in").click();
+  await page.getByRole("link", { name: "Unlock Ariakit Plus" }).click();
+  await page.getByRole("link", { name: "Sign in" }).click();
   await page.waitForURL(/\/sign-in/);
   await fillSignIn(page, { email, redirectUrl: "/" });
 
@@ -442,38 +429,36 @@ test("purchase Plus from /components, sign out, sign in again, and access the bi
 }) => {
   test.setTimeout(80_000);
 
-  const q = query(page);
   await page.goto("/components", { waitUntil: "networkidle" });
 
-  await q.link("Unlock Ariakit Plus").click();
+  await page.getByRole("link", { name: "Unlock Ariakit Plus" }).click();
   await page.waitForURL("/plus");
 
-  await q.link("Buy now").click();
+  await page.getByRole("link", { name: "Buy now" }).click();
   const email = generateUserEmail();
   await fillSignUp(page, { email, redirectUrl: /\/plus/ });
 
   const frame = await fillCheckout(page, email);
-  const fq = query(frame);
 
-  await fq.button(/^Pay$/).click();
-  await expect(q.text("Purchased")).toBeVisible({ timeout: 10000 });
+  await frame.getByRole("button", { name: /^Pay$/ }).click();
+  await expect(page.getByText("Purchased")).toBeVisible({ timeout: 10000 });
 
   await expect(async () => {
-    await q.button("Back to page").click();
+    await page.getByRole("button", { name: "Back to page" }).click();
     await page.waitForURL("/components", { timeout: 2000 });
   }).toPass({ intervals: [2000, 5000, 10000] });
 
-  await q.button("Plus").click();
-  await q.menuitem("Benefits").click();
+  await page.getByRole("button", { name: "Plus" }).click();
+  await page.getByRole("menuitem", { name: "Benefits" }).click();
   await page.waitForURL("/plus");
-  await expect(q.text("Purchased")).toBeVisible();
+  await expect(page.getByText("Purchased")).toBeVisible();
 
   await page.keyboard.press("Escape");
-  await q.button("Plus").click();
-  await q.menuitem("Sign out").click();
+  await page.getByRole("button", { name: "Plus" }).click();
+  await page.getByRole("menuitem", { name: "Sign out" }).click();
 
-  await q.link("Unlock Ariakit Plus").click();
-  await q.link("Sign in").click();
+  await page.getByRole("link", { name: "Unlock Ariakit Plus" }).click();
+  await page.getByRole("link", { name: "Sign in" }).click();
   await page.waitForURL(/\/sign-in/);
   await fillSignIn(page, { email, redirectUrl: "/components" });
 
@@ -504,7 +489,6 @@ test.describe("with coupon", () => {
   test("ensure sale discount is applied", async ({ page }) => {
     test.setTimeout(60_000);
 
-    const q = query(page);
     const stripe = getStripeClient();
     const email = generateUserEmail();
     await createCustomer({ email });
@@ -527,7 +511,7 @@ test.describe("with coupon", () => {
     const price = await getDisplayedPrice(page);
     expect(price).toBe(0);
 
-    await q.link("Buy now").click();
+    await page.getByRole("link", { name: "Buy now" }).click();
     const frame = frameLocator(page);
     const checkoutPrice = await getDisplayedPrice(frame);
     expect(checkoutPrice).toBe(price);
@@ -538,7 +522,6 @@ test.describe("with coupon", () => {
   }) => {
     test.setTimeout(60_000);
 
-    const q = query(page);
     const stripe = getStripeClient();
 
     const emailWithoutDiscount = generateUserEmail();
@@ -565,14 +548,14 @@ test.describe("with coupon", () => {
     const price = await getDisplayedPrice(page);
     expect(price).toBeGreaterThan(0);
 
-    await q.link("Buy now").click();
+    await page.getByRole("link", { name: "Buy now" }).click();
     const frame = frameLocator(page);
     const checkoutPrice = await getDisplayedPrice(frame);
     expect(checkoutPrice).toBe(price);
 
     // Sign out
-    await q.button("Plus").click();
-    await q.menuitem("Sign out").click();
+    await page.getByRole("button", { name: "Plus" }).click();
+    await page.getByRole("menuitem", { name: "Sign out" }).click();
 
     // Check price with authenticated user with discount
     await page.goto("/sign-in", { waitUntil: "networkidle" });
@@ -581,7 +564,7 @@ test.describe("with coupon", () => {
     const nextPrice = await getDisplayedPrice(page);
     expect(nextPrice).toBe(0);
 
-    await q.link("Buy now").click();
+    await page.getByRole("link", { name: "Buy now" }).click();
     const nextFrame = frameLocator(page);
     const nextCheckoutPrice = await getDisplayedPrice(nextFrame);
     expect(nextCheckoutPrice).toBe(0);

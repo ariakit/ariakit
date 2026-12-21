@@ -7,7 +7,7 @@ import {
   withCaptures,
 } from "#app/test-utils/ariakit-ui.ts";
 
-withCaptures(import.meta.dirname, async ({ query, test }) => {
+withCaptures(import.meta.dirname, async ({ test }) => {
   test("page @visual", async ({ page, visual }) => {
     await forEachColorScheme(page, (colorScheme) =>
       capturePage({
@@ -19,14 +19,10 @@ withCaptures(import.meta.dirname, async ({ query, test }) => {
     );
   });
 
-  test("underlines a permalink on hover @visual", async ({
-    page,
-    q,
-    visual,
-  }) => {
+  test("underlines a permalink on hover @visual", async ({ page, visual }) => {
     await forEachColorSchemeOf(page, ["Permalink"], async (colorScheme) => {
-      const box = q.article("Permalink");
-      await hoverOver(query(box).link("Anchored heading"));
+      const box = page.getByRole("article", { name: "Permalink" });
+      await hoverOver(box.getByRole("link", { name: "Anchored heading" }));
       await visual(
         getCapture(box, colorScheme, {
           item: "ariakit-ui-heading/permalink-hover",

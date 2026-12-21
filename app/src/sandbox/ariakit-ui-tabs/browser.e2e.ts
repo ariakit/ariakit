@@ -10,7 +10,7 @@ import {
   withCaptures,
 } from "#app/test-utils/ariakit-ui.ts";
 
-withCaptures(import.meta.dirname, async ({ query, test }) => {
+withCaptures(import.meta.dirname, async ({ test }) => {
   test("page @visual", async ({ page, visual }) => {
     await forEachColorScheme(page, (colorScheme) =>
       capturePage({ page, visual, colorScheme, item: "ariakit-ui-tabs/page" }),
@@ -19,16 +19,17 @@ withCaptures(import.meta.dirname, async ({ query, test }) => {
 
   test("keeps the frame of the panel around the content that scrolls under a sticky row @visual", async ({
     page,
-    q,
     visual,
   }) => {
     await forEachColorSchemeOf(
       page,
       ["Sticky tab row"],
       async (colorScheme) => {
-        const box = q.article("Sticky tab row");
-        const area = query(box).group("Sticky tab row scroll area");
-        const firstLine = query(area).text("Preview line 1", { exact: true });
+        const box = page.getByRole("article", { name: "Sticky tab row" });
+        const area = box.getByRole("group", {
+          name: "Sticky tab row scroll area",
+        });
+        const firstLine = area.getByText("Preview line 1", { exact: true });
         await area.hover();
         await page.mouse.wheel(0, 90);
         // The first line leaves the scroll area, so the scroll took effect.
@@ -44,13 +45,12 @@ withCaptures(import.meta.dirname, async ({ query, test }) => {
 
   test("shows what is under the strip of a transparent root @visual", async ({
     page,
-    q,
     visual,
   }) => {
     const title = "Transparent tabs over a pattern";
     await forEachColorSchemeOf(page, [title], (colorScheme) =>
       visual(
-        getCapture(q.article(title), colorScheme, {
+        getCapture(page.getByRole("article", { name: title }), colorScheme, {
           item: "ariakit-ui-tabs/transparent-pattern",
         }),
       ),
@@ -59,19 +59,21 @@ withCaptures(import.meta.dirname, async ({ query, test }) => {
 
   // A negative distance puts the bar over its tab, so the bar inverts from the
   // tab instead of the tab list.
-  test("paints a bar over its tab @visual", async ({ page, q, visual }) => {
+  test("paints a bar over its tab @visual", async ({ page, visual }) => {
     for (const contrast of ["no-preference", "more"] as const) {
       await page.emulateMedia({ contrast });
       await forEachColorSchemeOf(
         page,
         ["Bar placement"],
         async (colorScheme) => {
-          const distance = q.combobox("Tab bar distance");
+          const distance = page.getByRole("combobox", {
+            name: "Tab bar distance",
+          });
           await distance.selectOption("-3px");
           await test.expect(distance).toHaveValue("-3px");
           await captureInView({
             visual,
-            box: q.article("Bar placement"),
+            box: page.getByRole("article", { name: "Bar placement" }),
             colorScheme,
             item: "ariakit-ui-tabs/bar-over-tab",
           });
@@ -82,16 +84,15 @@ withCaptures(import.meta.dirname, async ({ query, test }) => {
 
   test("paints the hover pill on a hovered tab @visual", async ({
     page,
-    q,
     visual,
   }) => {
     await forEachColorSchemeOf(page, ["Folder tabs"], async (colorScheme) => {
-      const box = q.article("Folder tabs");
+      const box = page.getByRole("article", { name: "Folder tabs" });
       // A synthesized pointer move that scrolls the strip into view does not
       // apply :hover in WebKit until the pointer enters another element, so the
       // pointer passes over Usage on its way to Preview.
-      await query(box).tab("Usage").hover();
-      await hoverOver(query(box).tab("Preview"));
+      await box.getByRole("tab", { name: "Usage" }).hover();
+      await hoverOver(box.getByRole("tab", { name: "Preview" }));
       await visual(
         getCapture(box, colorScheme, { item: "ariakit-ui-tabs/hovered-tab" }),
       );
@@ -100,15 +101,14 @@ withCaptures(import.meta.dirname, async ({ query, test }) => {
 
   test("paints the focus pill on a tab without selecting it @visual", async ({
     page,
-    q,
     visual,
   }) => {
     await forEachColorSchemeOf(page, ["Folder tabs"], async (colorScheme) => {
-      const box = q.article("Folder tabs");
-      const usage = query(box).tab("Usage");
+      const box = page.getByRole("article", { name: "Folder tabs" });
+      const usage = box.getByRole("tab", { name: "Usage" });
       // Firefox leaves the modality of a click in place when an arrow key moves
       // focus, so the strip is reached with the keyboard.
-      await tabTo(page, query(box).tab("Code"));
+      await tabTo(page, box.getByRole("tab", { name: "Code" }));
       await page.keyboard.press("ArrowRight");
       await expectFocusVisible(usage);
       await test.expect(usage).toHaveAttribute("aria-selected", "false");
@@ -126,12 +126,11 @@ withCaptures(import.meta.dirname, async ({ query, test }) => {
   // with them.
   test("paints the focus edge along a cut folder curve @visual", async ({
     page,
-    q,
     visual,
   }) => {
     await forEachColorSchemeOf(page, ["With padding"], async (colorScheme) => {
-      const box = q.article("With padding");
-      const preview = query(box).tab("Preview");
+      const box = page.getByRole("article", { name: "With padding" });
+      const preview = box.getByRole("tab", { name: "Preview" });
       await tabTo(page, preview);
       await expectFocusVisible(preview);
       await test.expect(preview).toHaveAttribute("aria-selected", "true");
@@ -149,14 +148,13 @@ withCaptures(import.meta.dirname, async ({ query, test }) => {
   // browser ring around the text of the panel.
   test("paints the focus ring of a panel on the edge of the panels @visual", async ({
     page,
-    q,
     visual,
   }) => {
     await forEachColorSchemeOf(page, ["Folder tabs"], async (colorScheme) => {
-      const box = q.article("Folder tabs");
-      await tabTo(page, query(box).tab("Code"));
+      const box = page.getByRole("article", { name: "Folder tabs" });
+      await tabTo(page, box.getByRole("tab", { name: "Code" }));
       await page.keyboard.press("Tab");
-      await expectFocusVisible(query(box).tabpanel("Code"));
+      await expectFocusVisible(box.getByRole("tabpanel", { name: "Code" }));
       await captureInView({
         visual,
         box,
@@ -170,15 +168,16 @@ withCaptures(import.meta.dirname, async ({ query, test }) => {
   // panels, which go up to it with focus. The ring crosses the folder.
   test("paints the focus ring of a scrollable panel across a static folder @visual", async ({
     page,
-    q,
     visual,
   }) => {
     await forEachColorSchemeOf(
       page,
       ["Static folder over a scrollable panel"],
       async (colorScheme) => {
-        const box = q.article("Static folder over a scrollable panel");
-        const panel = query(box).region("notes.md");
+        const box = page.getByRole("article", {
+          name: "Static folder over a scrollable panel",
+        });
+        const panel = box.getByRole("region", { name: "notes.md" });
         await tabTo(page, panel);
         await expectFocusVisible(panel);
         await captureInView({
@@ -196,15 +195,16 @@ withCaptures(import.meta.dirname, async ({ query, test }) => {
   // https://github.com/ariakit/ariakit/pull/8610#discussion_r4715147068
   test("keeps the ring that a tab panel draws for a field in it @visual", async ({
     page,
-    q,
     visual,
   }) => {
     await forEachColorSchemeOf(
       page,
       ["Tab panel with the ring of its field"],
       async (colorScheme) => {
-        const box = q.article("Tab panel with the ring of its field");
-        const field = query(box).textbox("Monday note");
+        const box = page.getByRole("article", {
+          name: "Tab panel with the ring of its field",
+        });
+        const field = box.getByRole("textbox", { name: "Monday note" });
         await tabTo(page, field);
         await expectFocusVisible(field);
         await captureInView({
@@ -223,15 +223,14 @@ withCaptures(import.meta.dirname, async ({ query, test }) => {
   // https://github.com/ariakit/ariakit/issues/8101
   test("removes the selected lift from a focused tab @visual", async ({
     page,
-    q,
     visual,
   }) => {
     await forEachColorSchemeOf(
       page,
       ["Bar placement", "Flat tabs"],
       async (colorScheme) => {
-        const placement = q.article("Bar placement");
-        const pushed = query(placement).tab("Preview");
+        const placement = page.getByRole("article", { name: "Bar placement" });
+        const pushed = placement.getByRole("tab", { name: "Preview" });
         // Firefox makes this overflowing strip a tab stop, and focusing it
         // clears the active tab, so the Tab back from it would skip the tabs.
         // Arrow keys reach the tab with the keyboard.
@@ -246,8 +245,8 @@ withCaptures(import.meta.dirname, async ({ query, test }) => {
           colorScheme,
           item: "ariakit-ui-tabs/focused-pushed-tab",
         });
-        const box = q.article("Flat tabs");
-        const code = query(box).tab("Code");
+        const box = page.getByRole("article", { name: "Flat tabs" });
+        const code = box.getByRole("tab", { name: "Code" });
         await tabTo(page, code);
         await expectFocusVisible(code);
         await test.expect(code).toHaveAttribute("aria-selected", "true");
@@ -272,17 +271,18 @@ withCaptures(import.meta.dirname, async ({ query, test }) => {
   // https://github.com/ariakit/ariakit/issues/8111
   test("keeps the focus fill of a hovered unselected tab @visual", async ({
     page,
-    q,
     visual,
   }) => {
     await forEachColorSchemeOf(
       page,
       ["Flat tabs without select on move"],
       async (colorScheme) => {
-        const box = q.article("Flat tabs without select on move");
-        const usage = query(box).tab("Usage");
+        const box = page.getByRole("article", {
+          name: "Flat tabs without select on move",
+        });
+        const usage = box.getByRole("tab", { name: "Usage" });
         await hoverOver(usage);
-        await tabTo(page, query(box).tab("Code"));
+        await tabTo(page, box.getByRole("tab", { name: "Code" }));
         await page.keyboard.press("ArrowRight");
         await expectFocusVisible(usage);
         await test.expect(usage).toHaveAttribute("aria-selected", "false");

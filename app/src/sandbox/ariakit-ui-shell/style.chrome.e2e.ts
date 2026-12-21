@@ -31,11 +31,10 @@ withFramework(import.meta.dirname, async ({ test }) => {
   // https://issues.chromium.org/issues/577199085
   test("keeps main content styles cached when a sidebar closes and opens many times", async ({
     page,
-    q,
   }) => {
-    const toggle = q.button("Toggle sidebar");
-    const sidebar = q.navigation("Documentation");
-    const limit = await q.main().locator("*").count();
+    const toggle = page.getByRole("button", { name: "Toggle sidebar" });
+    const sidebar = page.getByRole("navigation", { name: "Documentation" });
+    const limit = await page.getByRole("main").locator("*").count();
     const countAnimations = () =>
       page.evaluate(() => document.getAnimations().length);
     for (let i = 1; i <= 20; i++) {
@@ -57,13 +56,16 @@ withFramework(import.meta.dirname, async ({ test }) => {
 
   test("keeps content area styles cached when a sidebar closes and opens", async ({
     page,
-    q,
   }) => {
-    const toggle = q.checkbox("Start sidebar");
-    const sidebar = q.navigation("Start sidebar");
+    const toggle = page.getByRole("checkbox", { name: "Start sidebar" });
+    const sidebar = page.getByRole("navigation", { name: "Start sidebar" });
     const readAreaValues = (name: string) =>
-      readCustomProperties(q.group(name).locator("> div"));
-    await q.combobox("Scenario").selectOption("areas");
+      readCustomProperties(
+        page.getByRole("group", { name, exact: true }).locator("> div"),
+      );
+    await page
+      .getByRole("combobox", { name: "Scenario" })
+      .selectOption("areas");
     // Below either area's count. The trace can miss a value that only inherits
     // into a bar, so the checks below compare the values themselves.
     const limit = Math.min(
@@ -90,17 +92,21 @@ withFramework(import.meta.dirname, async ({ test }) => {
     const place = direct ? "directly inside the outer shell" : "in a panel";
     test(`keeps the chat styles cached when a window sidebar closes and opens with the chat ${place}`, async ({
       page,
-      q,
     }) => {
-      await q.combobox("Scenario").selectOption("center");
+      await page
+        .getByRole("combobox", { name: "Scenario" })
+        .selectOption("center");
       if (direct) {
-        await q.checkbox("Directly inside").check();
+        await page.getByRole("checkbox", { name: "Directly inside" }).check();
       }
-      const toggle = q.checkbox("Start sidebar");
-      const sidebar = q.navigation("Start sidebar");
+      const toggle = page.getByRole("checkbox", { name: "Start sidebar" });
+      const sidebar = page.getByRole("navigation", { name: "Start sidebar" });
       // The chat follows the window sidebars, so its shell and parts restyle,
       // but not the messages.
-      const limit = await q.group("Conversation").locator("*").count();
+      const limit = await page
+        .getByRole("group", { name: "Conversation" })
+        .locator("*")
+        .count();
       const closing = await largestStyleRecalculation(page, () =>
         toggle.uncheck(),
       );
@@ -116,14 +122,18 @@ withFramework(import.meta.dirname, async ({ test }) => {
 
   test("keeps the note styles cached when a window sidebar closes and opens with the body in a panel", async ({
     page,
-    q,
   }) => {
-    await q.combobox("Scenario").selectOption("reveal");
+    await page
+      .getByRole("combobox", { name: "Scenario" })
+      .selectOption("reveal");
     // The end sidebar has few links, so its own restyles stay below the limit.
-    const toggle = q.checkbox("End sidebar");
-    const sidebar = q.complementary("End sidebar");
+    const toggle = page.getByRole("checkbox", { name: "End sidebar" });
+    const sidebar = page.getByRole("complementary", { name: "End sidebar" });
     // The body follows the window sidebars, so it restyles, but not the note.
-    const limit = await q.group("Note").locator("*").count();
+    const limit = await page
+      .getByRole("group", { name: "Note" })
+      .locator("*")
+      .count();
     const closing = await largestStyleRecalculation(page, () =>
       toggle.uncheck(),
     );
@@ -136,10 +146,12 @@ withFramework(import.meta.dirname, async ({ test }) => {
 
   test("keeps the sidebar link styles cached when a sidebar closes", async ({
     page,
-    q,
   }) => {
-    const toggle = q.button("Toggle sidebar");
-    const panel = q.navigation("Documentation", { includeHidden: true });
+    const toggle = page.getByRole("button", { name: "Toggle sidebar" });
+    const panel = page.getByRole("navigation", {
+      name: "Documentation",
+      includeHidden: true,
+    });
     // The panel stays in place while its column folds, and hides when the fold
     // ends. Neither restyles its links.
     const limit = await panel.locator("*").count();
@@ -154,11 +166,15 @@ withFramework(import.meta.dirname, async ({ test }) => {
 
   test("keeps the sidebar link styles cached while a zoom sidebar opens and closes", async ({
     page,
-    q,
   }) => {
-    await q.combobox("Scenario").selectOption("reveal");
-    const toggle = q.checkbox("Start sidebar");
-    const panel = q.navigation("Start sidebar", { includeHidden: true });
+    await page
+      .getByRole("combobox", { name: "Scenario" })
+      .selectOption("reveal");
+    const toggle = page.getByRole("checkbox", { name: "Start sidebar" });
+    const panel = page.getByRole("navigation", {
+      name: "Start sidebar",
+      includeHidden: true,
+    });
     const getOpacity = () =>
       panel.evaluate((element) => getComputedStyle(element).opacity);
     // The panel fades on each frame of the fold, but the links don't restyle.
@@ -179,14 +195,17 @@ withFramework(import.meta.dirname, async ({ test }) => {
 
   test("keeps the header area styles cached when a sidebar in the page box closes and opens", async ({
     page,
-    q,
   }) => {
     await page.setViewportSize({ width: 1600, height: 900 });
-    const toggle = q.checkbox("Start sidebar");
-    const sidebar = q.navigation("Start sidebar");
-    const readCenterValues = () => readCustomProperties(q.group("Area center"));
-    await q.combobox("Scenario").selectOption("page");
-    const limit = await q.group("Header area").locator("*").count();
+    const toggle = page.getByRole("checkbox", { name: "Start sidebar" });
+    const sidebar = page.getByRole("navigation", { name: "Start sidebar" });
+    const readCenterValues = () =>
+      readCustomProperties(page.getByRole("group", { name: "Area center" }));
+    await page.getByRole("combobox", { name: "Scenario" }).selectOption("page");
+    const limit = await page
+      .getByRole("group", { name: "Header area" })
+      .locator("*")
+      .count();
     const values = await readCenterValues();
     const closing = await largestStyleRecalculation(page, () =>
       toggle.uncheck(),
@@ -201,17 +220,17 @@ withFramework(import.meta.dirname, async ({ test }) => {
 
   test("keeps main content styles cached when an outer sidebar narrows a shell past a breakpoint", async ({
     page,
-    q,
   }) => {
     // At 900px, the app sidebar of the outer shell takes the nested shell below
     // 48rem, where the default `$show` folds its sidebars.
     await page.setViewportSize({ width: 900, height: 900 });
-    await q.combobox("Scenario").selectOption("page");
-    const sidebar = q.navigation("Start sidebar");
-    const readBodyValues = () => readCustomProperties(q.group("Body column"));
+    await page.getByRole("combobox", { name: "Scenario" }).selectOption("page");
+    const sidebar = page.getByRole("navigation", { name: "Start sidebar" });
+    const readBodyValues = () =>
+      readCustomProperties(page.getByRole("group", { name: "Body column" }));
     await test.expect(sidebar).toBeVisible();
     const values = await readBodyValues();
-    await q.checkbox("App sidebar").check();
+    await page.getByRole("checkbox", { name: "App sidebar" }).check();
     await test.expect(sidebar).toBeHidden();
     // Chrome restyles for a container query inside layout, where the trace
     // doesn't count elements. A value that changes in the content restyles all
@@ -254,11 +273,10 @@ withFramework(import.meta.dirname, async ({ test }) => {
 
   test("keeps main content styles cached when the footer arrives after the content", async ({
     page,
-    q,
   }) => {
-    const limit = await q.main().locator("*").count();
-    const arriving = await measureArrival(page, q.contentinfo());
-    await test.expect(q.contentinfo()).toBeVisible();
+    const limit = await page.getByRole("main").locator("*").count();
+    const arriving = await measureArrival(page, page.getByRole("contentinfo"));
+    await test.expect(page.getByRole("contentinfo")).toBeVisible();
     test.expect(arriving).toBeLessThan(limit);
   });
 
@@ -284,12 +302,11 @@ withFramework(import.meta.dirname, async ({ test }) => {
   for (const { name, kind, width, afterMain } of sidebarArrivals) {
     test(`keeps the header styles cached when ${kind} arrives before main at ${width}px`, async ({
       page,
-      q,
     }) => {
       await page.setViewportSize({ width, height: 800 });
-      const limit = await q.banner().locator("*").count();
-      const firstMissing = afterMain ? q.main() : undefined;
-      const arriving = await measureArrival(page, getSidebar(q, name), {
+      const limit = await page.getByRole("banner").locator("*").count();
+      const firstMissing = afterMain ? page.getByRole("main") : undefined;
+      const arriving = await measureArrival(page, getSidebar(page, name), {
         firstMissing,
       });
       test.expect(arriving).toBeLessThan(limit);
@@ -307,15 +324,24 @@ withFramework(import.meta.dirname, async ({ test }) => {
   for (const { visibility, kind } of mainHeaderVisibilities) {
     test(`keeps the sidebar styles cached when a static main header ${kind} arrives`, async ({
       page,
-      q,
     }) => {
-      await q.combobox("Scenario").selectOption("parts");
-      await q.checkbox("Sticky main header").uncheck();
+      await page
+        .getByRole("combobox", { name: "Scenario" })
+        .selectOption("parts");
+      await page
+        .getByRole("checkbox", { name: "Sticky main header" })
+        .uncheck();
       // Sets `$p` on the main header. The fixture always sets `$border`.
-      await q.checkbox("Compact local headers").check();
-      await q.combobox("Main header visibility").selectOption(visibility);
-      const panel = getPanel(q, "Part navigation");
-      const header = q.main().locator(":scope > .ui-shell-main-header");
+      await page
+        .getByRole("checkbox", { name: "Compact local headers" })
+        .check();
+      await page
+        .getByRole("combobox", { name: "Main header visibility" })
+        .selectOption(visibility);
+      const panel = getPanel(page, "Part navigation");
+      const header = page
+        .getByRole("main")
+        .locator(":scope > .ui-shell-main-header");
       const limit = await panel.locator("*").count();
       let values: Record<string, string> = {};
       const arriving = await measureArrival(page, header, {

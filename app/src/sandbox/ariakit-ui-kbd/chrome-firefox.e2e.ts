@@ -7,7 +7,6 @@ import {
 withCaptures(import.meta.dirname, async ({ test }) => {
   test("keeps flat key boundaries in forced colors @visual", async ({
     page,
-    q,
     visual,
   }) => {
     await page.emulateMedia({ forcedColors: "active" });
@@ -16,7 +15,7 @@ withCaptures(import.meta.dirname, async ({ test }) => {
         ["flat-keys", "Flat keys"],
         ["shortcut-slots", "Keys in shortcut slots"],
       ] as const) {
-        const box = q.article(title);
+        const box = page.getByRole("article", { name: title, exact: true });
         await captureInView({
           visual,
           box,

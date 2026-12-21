@@ -7,13 +7,11 @@
  *
  * SPDX-License-Identifier: UNLICENSED
  */
-import { query } from "@ariakit/test/playwright";
+import type { Page } from "@playwright/test";
 import { expect } from "@playwright/test";
 import { test } from "#app/test-utils/fixtures.ts";
 import { gotoAndSettle } from "#app/test-utils/preview.ts";
 import { expectTocBarStill } from "#app/test-utils/toc.ts";
-
-type Query = ReturnType<typeof query>;
 
 const recipePath = "/react/recipes/tooltip/";
 
@@ -30,8 +28,8 @@ const steps = [
   { id: "overview", link: "Overview" },
 ];
 
-function getNav(q: Query) {
-  return q.navigation("On this page");
+function getNav(page: Page) {
+  return page.getByRole("navigation", { name: "On this page" });
 }
 
 // https://github.com/ariakit/ariakit/issues/8141
@@ -42,26 +40,26 @@ test(
     await page.setViewportSize({ width: 1600, height: 1000 });
     await gotoAndSettle(page, recipePath);
     await perf.measure(
-      async ({ page, q }) => {
+      async (page) => {
         for (const step of steps) {
           await page.evaluate((id) => {
             document.getElementById(id)?.scrollIntoView({ block: "start" });
           }, step.id);
-          const link = query(getNav(q)).link(step.link);
+          const link = getNav(page).getByRole("link", { name: step.link });
           await expect(link).toHaveAttribute("aria-current", "location");
-          await expectTocBarStill(page, getNav(q));
+          await expectTocBarStill(page, getNav(page));
         }
       },
       {
-        setup: async ({ page, q }) => {
+        setup: async (page) => {
           await page.setViewportSize({ width: 1600, height: 1000 });
           // The table of contents is an island, which marks a current link once
           // it hydrates.
-          await expect(getNav(q).locator("[aria-current]")).toHaveCount(1);
-          await expectTocBarStill(page, getNav(q));
+          await expect(getNav(page).locator("[aria-current]")).toHaveCount(1);
+          await expectTocBarStill(page, getNav(page));
         },
-        verify: async ({ q }) => {
-          const link = query(getNav(q)).link("Overview");
+        verify: async (page) => {
+          const link = getNav(page).getByRole("link", { name: "Overview" });
           await expect(link).toHaveAttribute("aria-current", "location");
         },
       },

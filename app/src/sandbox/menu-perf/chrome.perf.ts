@@ -1,36 +1,36 @@
-import type { query } from "@ariakit/test/playwright";
 import { expect } from "@playwright/test";
 import type { Page } from "@playwright/test";
 import { withFramework } from "#app/test-utils/preview.ts";
 
 const itemCount = 200;
-type Query = ReturnType<typeof query>;
 
-async function openMenu(q: Query) {
-  await q.button("Actions").click();
+async function openMenu(page: Page) {
+  await page.getByRole("button", { name: "Actions" }).click();
 }
 
-async function verifyMenuOpen(q: Query) {
-  await expect(q.menu("Actions")).toBeVisible();
+async function verifyMenuOpen(page: Page) {
+  await expect(page.getByRole("menu", { name: "Actions" })).toBeVisible();
 }
 
-async function setupMenu(q: Query) {
-  await openMenu(q);
-  await verifyMenuOpen(q);
+async function setupMenu(page: Page) {
+  await openMenu(page);
+  await verifyMenuOpen(page);
 }
 
 async function closeMenu(page: Page) {
   await page.keyboard.press("Escape");
 }
 
-async function verifyMenuClosed(q: Query) {
-  await expect(q.menu("Actions")).not.toBeVisible();
+async function verifyMenuClosed(page: Page) {
+  await expect(page.getByRole("menu", { name: "Actions" })).not.toBeVisible();
 }
 
-async function setupMenuMove(page: Page, q: Query) {
-  await setupMenu(q);
+async function setupMenuMove(page: Page) {
+  await setupMenu(page);
   await page.keyboard.press("Home");
-  await expect(q.menuitem("Item 1")).toHaveAttribute("data-active-item");
+  await expect(
+    page.getByRole("menuitem", { name: "Item 1", exact: true }),
+  ).toHaveAttribute("data-active-item");
 }
 
 async function moveAcrossItems(page: Page) {
@@ -39,40 +39,40 @@ async function moveAcrossItems(page: Page) {
   }
 }
 
-async function verifyMovedAcrossItems(q: Query) {
-  await expect(q.menuitem(`Item ${itemCount}`)).toHaveAttribute(
-    "data-active-item",
-  );
+async function verifyMovedAcrossItems(page: Page) {
+  await expect(
+    page.getByRole("menuitem", { name: `Item ${itemCount}` }),
+  ).toHaveAttribute("data-active-item");
 }
 
 // A long menu exercises item registration and focus changes across 200 items.
 withFramework(import.meta.dirname, async ({ test }) => {
   test("open menu", { tag: "@ci" }, async ({ perf }) => {
-    await perf.measure(({ q }) => openMenu(q), {
-      verify: ({ q }) => verifyMenuOpen(q),
+    await perf.measure(openMenu, {
+      verify: verifyMenuOpen,
     });
   });
 
   test("close menu", { tag: "@ci" }, async ({ perf }) => {
-    await perf.measure(({ page }) => closeMenu(page), {
-      setup: ({ q }) => setupMenu(q),
-      verify: ({ q }) => verifyMenuClosed(q),
+    await perf.measure(closeMenu, {
+      setup: setupMenu,
+      verify: verifyMenuClosed,
     });
   });
 
   test("move across items", { tag: "@ci" }, async ({ perf }) => {
-    await perf.measure(({ page }) => moveAcrossItems(page), {
-      setup: ({ page, q }) => setupMenuMove(page, q),
-      verify: ({ q }) => verifyMovedAcrossItems(q),
+    await perf.measure(moveAcrossItems, {
+      setup: setupMenuMove,
+      verify: verifyMovedAcrossItems,
     });
   });
 
   // Run locally to attribute scripting costs without profiling the timing test.
   test("open menu (script profile)", async ({ perf }) => {
-    await perf.measure(({ q }) => openMenu(q), {
+    await perf.measure(openMenu, {
       scriptProfile: true,
       profileLimit: 20,
-      verify: ({ q }) => verifyMenuOpen(q),
+      verify: verifyMenuOpen,
     });
   });
 });

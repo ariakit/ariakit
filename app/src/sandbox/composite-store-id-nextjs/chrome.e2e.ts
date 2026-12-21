@@ -2,10 +2,7 @@ import { gotoAndSettle, withFramework } from "#app/test-utils/preview.ts";
 
 withFramework(import.meta.dirname, async ({ test }) => {
   // https://github.com/ariakit/ariakit/issues/7986
-  test("prerenders and hydrates composite-derived stores", async ({
-    page,
-    q,
-  }) => {
+  test("prerenders and hydrates composite-derived stores", async ({ page }) => {
     const errors: string[] = [];
     page.on("console", (message) => {
       if (message.type() === "error") {
@@ -18,22 +15,36 @@ withFramework(import.meta.dirname, async ({ test }) => {
     // errors.
     await gotoAndSettle(page, page.url());
 
-    await q.tab("Activity").click();
-    await test.expect(q.tabpanel("Activity")).toHaveText("Recent changes");
-    await q.tab("Details").click();
-    await test.expect(q.tabpanel("Details")).toHaveText("Report details");
-    await q.button("Bold").click();
-    await test.expect(q.button("Bold")).toBeFocused();
-    await q.button("Actions").click();
-    await test.expect(q.menuitem("Rename")).toBeVisible();
+    await page.getByRole("tab", { name: "Activity" }).click();
+    await test
+      .expect(page.getByRole("tabpanel", { name: "Activity" }))
+      .toHaveText("Recent changes");
+    await page.getByRole("tab", { name: "Details" }).click();
+    await test
+      .expect(page.getByRole("tabpanel", { name: "Details" }))
+      .toHaveText("Report details");
+    await page.getByRole("button", { name: "Bold" }).click();
+    await test.expect(page.getByRole("button", { name: "Bold" })).toBeFocused();
+    await page.getByRole("button", { name: "Actions" }).click();
+    await test
+      .expect(page.getByRole("menuitem", { name: "Rename" }))
+      .toBeVisible();
     await page.keyboard.press("Escape");
-    await q.menuitem("File").click();
-    await test.expect(q.menuitem("New file")).toBeVisible();
+    await page.getByRole("menuitem", { name: "File" }).click();
+    await test
+      .expect(page.getByRole("menuitem", { name: "New file" }))
+      .toBeVisible();
     await page.keyboard.press("Escape");
-    await q.button("List").click();
-    await test.expect(q.button("List")).toBeFocused();
-    await test.expect(q.text("Workspace store: workspace-store")).toBeVisible();
-    await test.expect(q.text("Command store: command-store")).toBeVisible();
+    await page.getByRole("button", { name: "List" }).click();
+    await test.expect(page.getByRole("button", { name: "List" })).toBeFocused();
+    await test
+      .expect(
+        page.getByText("Workspace store: workspace-store", { exact: true }),
+      )
+      .toBeVisible();
+    await test
+      .expect(page.getByText("Command store: command-store", { exact: true }))
+      .toBeVisible();
     test.expect(errors).toEqual([]);
   });
 
@@ -41,12 +52,18 @@ withFramework(import.meta.dirname, async ({ test }) => {
     test.use({ javaScriptEnabled: false });
 
     // https://github.com/ariakit/ariakit/issues/7986
-    test("prerenders the IDs of synchronized stores", async ({ q }) => {
-      await test.expect(q.tabpanel("Overview")).toHaveText("Project details");
+    test("prerenders the IDs of synchronized stores", async ({ page }) => {
       await test
-        .expect(q.text("Workspace store: workspace-store"))
+        .expect(page.getByRole("tabpanel", { name: "Overview" }))
+        .toHaveText("Project details");
+      await test
+        .expect(
+          page.getByText("Workspace store: workspace-store", { exact: true }),
+        )
         .toBeVisible();
-      await test.expect(q.text("Command store: command-store")).toBeVisible();
+      await test
+        .expect(page.getByText("Command store: command-store", { exact: true }))
+        .toBeVisible();
     });
   });
 });

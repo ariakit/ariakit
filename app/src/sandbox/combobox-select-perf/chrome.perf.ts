@@ -1,4 +1,3 @@
-import type { query } from "@ariakit/test/playwright";
 import { expect } from "@playwright/test";
 import type { Page } from "@playwright/test";
 import { withFramework } from "#app/test-utils/preview.ts";
@@ -9,47 +8,45 @@ const defaultCountry = "Afghanistan";
 const firstFilteredCountry = "Tanzania, United Republic of";
 const lastCountry = "Zimbabwe";
 const searchQuery = "United";
-type Query = ReturnType<typeof query>;
 
-function getTrigger(q: Query) {
-  return q.combobox("Country");
+function getTrigger(page: Page) {
+  return page.getByRole("combobox", { name: "Country" });
 }
 
-function getSearchInput(q: Query) {
-  return q.combobox("Search countries");
+function getSearchInput(page: Page) {
+  return page.getByRole("combobox", { name: "Search countries" });
 }
 
-async function openComboboxSelect(q: Query) {
-  await getTrigger(q).click();
-  await q.listbox().waitFor({ state: "visible" });
+async function openComboboxSelect(page: Page) {
+  await getTrigger(page).click();
+  await page.getByRole("listbox").waitFor({ state: "visible" });
 }
 
-async function verifyComboboxSelectOpen(q: Query) {
-  await expect(q.listbox()).toBeVisible();
-  await expect(getSearchInput(q)).toBeFocused();
-  await expect(q.option()).toHaveCount(countryCount);
-  await expect(q.option(defaultCountry, { exact: true })).toHaveAttribute(
-    "aria-selected",
-    "true",
-  );
-  await expect(q.option(defaultCountry, { exact: true })).toHaveAttribute(
-    "data-active-item",
-  );
+async function verifyComboboxSelectOpen(page: Page) {
+  await expect(page.getByRole("listbox")).toBeVisible();
+  await expect(getSearchInput(page)).toBeFocused();
+  await expect(page.getByRole("option")).toHaveCount(countryCount);
+  await expect(
+    page.getByRole("option", { name: defaultCountry }),
+  ).toHaveAttribute("aria-selected", "true");
+  await expect(
+    page.getByRole("option", { name: defaultCountry }),
+  ).toHaveAttribute("data-active-item");
 }
 
-async function closeComboboxSelect(page: Page, q: Query) {
+async function closeComboboxSelect(page: Page) {
   await page.keyboard.press("Escape");
-  await q.listbox().waitFor({ state: "hidden" });
+  await page.getByRole("listbox").waitFor({ state: "hidden" });
 }
 
-async function verifyComboboxSelectClosed(q: Query) {
-  await expect(q.option()).toHaveCount(0);
-  await expect(getTrigger(q)).toBeFocused();
+async function verifyComboboxSelectClosed(page: Page) {
+  await expect(page.getByRole("option")).toHaveCount(0);
+  await expect(getTrigger(page)).toBeFocused();
 }
 
-async function setupItemMovement(q: Query) {
-  await openComboboxSelect(q);
-  await verifyComboboxSelectOpen(q);
+async function setupItemMovement(page: Page) {
+  await openComboboxSelect(page);
+  await verifyComboboxSelectOpen(page);
 }
 
 async function moveAcrossItems(page: Page) {
@@ -61,23 +58,23 @@ async function moveAcrossItems(page: Page) {
     .waitFor({ state: "attached" });
 }
 
-async function verifyMovedAcrossItems(q: Query) {
-  await expect(getSearchInput(q)).toBeFocused();
-  await expect(q.option(lastCountry, { exact: true })).toHaveAttribute(
+async function verifyMovedAcrossItems(page: Page) {
+  await expect(getSearchInput(page)).toBeFocused();
+  await expect(page.getByRole("option", { name: lastCountry })).toHaveAttribute(
     "data-active-item",
   );
 }
 
-async function setupFilteredItems(q: Query) {
-  await openComboboxSelect(q);
-  const input = getSearchInput(q);
+async function setupFilteredItems(page: Page) {
+  await openComboboxSelect(page);
+  const input = getSearchInput(page);
   await input.fill(searchQuery);
   await expect(input).toHaveValue(searchQuery);
-  await expect(q.option()).toHaveCount(filteredCountryCount);
-  await expect(q.option(firstFilteredCountry, { exact: true })).toHaveAttribute(
-    "data-active-item",
-  );
-  await expect(q.option(lastCountry, { exact: true })).toHaveCount(0);
+  await expect(page.getByRole("option")).toHaveCount(filteredCountryCount);
+  await expect(
+    page.getByRole("option", { name: firstFilteredCountry }),
+  ).toHaveAttribute("data-active-item");
+  await expect(page.getByRole("option", { name: lastCountry })).toHaveCount(0);
   await input.selectText();
 }
 
@@ -86,16 +83,15 @@ async function restoreFilteredItems(page: Page) {
   await page.locator("[data-restore-sentinel]").waitFor({ state: "attached" });
 }
 
-async function verifyFilteredItemsRestored(q: Query) {
-  await expect(q.listbox()).toBeVisible();
-  await expect(getSearchInput(q)).toHaveValue("");
-  await expect(getSearchInput(q)).toBeFocused();
-  await expect(q.option()).toHaveCount(countryCount);
-  await expect(q.option(defaultCountry, { exact: true })).toHaveAttribute(
-    "aria-selected",
-    "true",
-  );
-  await expect(q.option(lastCountry, { exact: true })).toHaveAttribute(
+async function verifyFilteredItemsRestored(page: Page) {
+  await expect(page.getByRole("listbox")).toBeVisible();
+  await expect(getSearchInput(page)).toHaveValue("");
+  await expect(getSearchInput(page)).toBeFocused();
+  await expect(page.getByRole("option")).toHaveCount(countryCount);
+  await expect(
+    page.getByRole("option", { name: defaultCountry }),
+  ).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByRole("option", { name: lastCountry })).toHaveAttribute(
     "data-restore-sentinel",
   );
 }
@@ -104,31 +100,31 @@ async function verifyFilteredItemsRestored(q: Query) {
 // composed controls are replaced with ComboboxSelect so perf CI can pair them.
 withFramework(import.meta.dirname, async ({ test }) => {
   test("open combobox select", { tag: "@ci" }, async ({ perf }) => {
-    await perf.measure(({ q }) => openComboboxSelect(q), {
-      verify: ({ q }) => verifyComboboxSelectOpen(q),
+    await perf.measure(openComboboxSelect, {
+      verify: verifyComboboxSelectOpen,
     });
   });
 
   test("close combobox select", { tag: "@ci" }, async ({ perf }) => {
-    await perf.measure(({ page, q }) => closeComboboxSelect(page, q), {
-      setup: ({ q }) => openComboboxSelect(q),
-      verify: ({ q }) => verifyComboboxSelectClosed(q),
+    await perf.measure(closeComboboxSelect, {
+      setup: openComboboxSelect,
+      verify: verifyComboboxSelectClosed,
     });
   });
 
   test("move across items", { tag: "@ci" }, async ({ perf }) => {
-    await perf.measure(({ page }) => moveAcrossItems(page), {
-      setup: ({ q }) => setupItemMovement(q),
-      verify: ({ q }) => verifyMovedAcrossItems(q),
+    await perf.measure(moveAcrossItems, {
+      setup: setupItemMovement,
+      verify: verifyMovedAcrossItems,
     });
   });
 
   test("restore filtered items", { tag: "@ci" }, async ({ perf }) => {
-    await perf.measure(({ page }) => restoreFilteredItems(page), {
+    await perf.measure(restoreFilteredItems, {
       scriptProfile: true,
       profileLimit: 20,
-      setup: ({ q }) => setupFilteredItems(q),
-      verify: ({ q }) => verifyFilteredItemsRestored(q),
+      setup: setupFilteredItems,
+      verify: verifyFilteredItemsRestored,
     });
   });
 });

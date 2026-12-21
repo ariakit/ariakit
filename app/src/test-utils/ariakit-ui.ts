@@ -1,4 +1,3 @@
-import { query } from "@ariakit/test/playwright";
 import type { Locator, Page } from "@playwright/test";
 import { expect, test } from "@playwright/test";
 import { isPreviewHydrated } from "#app/lib/preview-hydration.ts";
@@ -146,7 +145,7 @@ export async function capturePage({
   colorScheme,
   item,
 }: CapturePageParams) {
-  const main = query(page).main();
+  const main = page.getByRole("main");
   const boxes = main.locator(":scope > article");
   // One round trip reads the title and height of every card.
   const cards = await boxes.evaluateAll((nodes) =>
@@ -261,7 +260,7 @@ export async function tabTo(page: Page, element: Locator) {
  * before the example, so a Tab from it moves to the example's first stop.
  */
 export async function tabInto(page: Page, box: Locator) {
-  await query(box).button("More info").focus();
+  await box.getByRole("button", { name: "More info" }).focus();
   await page.keyboard.press("Tab");
 }
 

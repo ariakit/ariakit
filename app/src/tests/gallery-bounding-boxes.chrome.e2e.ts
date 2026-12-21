@@ -1,4 +1,3 @@
-import { query } from "@ariakit/test/playwright";
 import type { Locator, Page } from "@playwright/test";
 import { expect } from "@playwright/test";
 import { test } from "#app/test-utils/fixtures.ts";
@@ -101,11 +100,10 @@ test("keeps the outer squares of the tiles on a narrow screen", async ({
 
 test("selects the bounding box of an active tile in place of the ring", async ({
   page,
-  q,
 }) => {
   await page.setViewportSize({ width: 1440, height: 1000 });
   await gotoAndSettle(page, "/react/recipes/pattern/");
-  const tile = q.region("Hatched Unavailable Slots", { exact: true }).first();
+  const tile = page.getByRole("region", { name: "Hatched Unavailable Slots" });
   await tile.scrollIntoViewIfNeeded();
   await expect
     .poll(() => getEdges(tile))
@@ -138,20 +136,20 @@ test("selects the bounding box of an active tile in place of the ring", async ({
 
 test("hides the bounding boxes while the code sidebar is open", async ({
   page,
-  q,
 }) => {
   await page.setViewportSize({ width: 1440, height: 1000 });
   await gotoAndSettle(page, "/react/recipes/pattern/");
-  const tile = q.region("Pattern", { exact: true }).first();
+  const tile = page.getByRole("region", { name: "Pattern", exact: true });
   const boundingBox = tile.locator("[data-tile-bounding-box]");
+  const getCode = tile.getByRole("button", { name: "Get code" });
   await expect(boundingBox).toHaveAttribute("aria-hidden", "true");
   await expect(boundingBox).toHaveCSS("visibility", "visible");
-  await query(tile).button("Get code").click();
+  await getCode.click();
   await expect(boundingBox).toHaveCSS("visibility", "hidden");
   // The rows draw their own lines, and the grid isn't a stacking context, as
   // the code sidebar requires.
   await expect(page.locator(".preview-grid")).toHaveCSS("z-index", "auto");
-  await query(tile).button("Get code").click();
+  await getCode.click();
   await expect(boundingBox).toHaveCSS("visibility", "visible");
 });
 
@@ -176,11 +174,10 @@ for (const [path, title, divider] of [
 ] as const) {
   test(`keeps the line under the bar of the ${title} tile: ${divider}`, async ({
     page,
-    q,
   }) => {
     await page.setViewportSize({ width: 1440, height: 1000 });
     await gotoAndSettle(page, path);
-    const tile = q.region(title, { exact: true }).first();
+    const tile = page.getByRole("region", { name: title, exact: true });
     const bar = tile.locator("[data-tile-bar]");
     const shadow = await bar.evaluate(
       (element) => getComputedStyle(element).boxShadow,

@@ -23,7 +23,6 @@ withFramework(import.meta.dirname, async ({ framework, id, test }) => {
     // https://github.com/ariakit/ariakit/issues/7996
     test(`shows the ${preview} placeholders while loading @visual`, async ({
       page,
-      q,
       visual,
     }) => {
       // The paused clock keeps the request pending, so the capture always shows
@@ -33,7 +32,7 @@ withFramework(import.meta.dirname, async ({ framework, id, test }) => {
       await page.clock.pauseAt(Date.now() + 1000);
       await page.goto(`/${framework}/previews/${preview}/`);
       await page.waitForFunction(isPreviewHydrated);
-      await test.expect(q.status()).toHaveText(/^Loading /);
+      await test.expect(page.getByRole("status")).toHaveText(/^Loading /);
       // The placeholders are hidden from assistive technologies, and only the
       // pending marker tells whether they are painted.
       const pending = page.locator("[data-pending]");
@@ -44,7 +43,7 @@ withFramework(import.meta.dirname, async ({ framework, id, test }) => {
       // The paused clock has not run any timer in the other previews, so their
       // placeholders must already show on the first render.
       await test.expect(pending).toHaveCount(0);
-      await test.expect(q.status()).toHaveText(/^Loading /);
+      await test.expect(page.getByRole("status")).toHaveText(/^Loading /);
       await visual({ item: `${preview}/loading`, framework });
     });
   }

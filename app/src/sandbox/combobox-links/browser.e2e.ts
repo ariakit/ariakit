@@ -1,5 +1,5 @@
-import type { Page } from "@ariakit/test/playwright";
-import { expect } from "@ariakit/test/playwright";
+import type { Page } from "@playwright/test";
+import { expect } from "@playwright/test";
 import { withFramework } from "#app/test-utils/preview.ts";
 
 withFramework(import.meta.dirname, async ({ test }) => {
@@ -19,66 +19,74 @@ withFramework(import.meta.dirname, async ({ test }) => {
     );
   });
 
-  test("click on link with mouse", async ({ page, q }) => {
-    await q.combobox("Links").click();
-    await expect(q.listbox()).toBeVisible();
-    await q.option("Ariakit.com").click();
+  test("click on link with mouse", async ({ page }) => {
+    await page.getByRole("combobox", { name: "Links" }).click();
+    await expect(page.getByRole("listbox")).toBeVisible();
+    await page.getByRole("option", { name: "Ariakit.com" }).click();
     await expect(page).toHaveURL(/https:\/\/ariakit\.com/);
   });
 
   test("click on link with middle button", async ({
     page,
-    q,
     context,
     browserName,
   }) => {
-    await q.combobox("Links").click();
-    await expect(q.listbox()).toBeVisible();
-    await expect(q.combobox("Links")).toHaveValue("");
+    await page.getByRole("combobox", { name: "Links" }).click();
+    await expect(page.getByRole("listbox")).toBeVisible();
+    await expect(page.getByRole("combobox", { name: "Links" })).toHaveValue("");
     if (browserName === "webkit") {
-      await q.option("Ariakit.com").click({ button: "middle" });
+      await page
+        .getByRole("option", { name: "Ariakit.com" })
+        .click({ button: "middle" });
       await expect(page).toHaveURL(/https:\/\/ariakit\.com/);
     } else {
       const [newPage] = await Promise.all([
         context.waitForEvent("page"),
-        q.option("Ariakit.com").click({ button: "middle" }),
+        page
+          .getByRole("option", { name: "Ariakit.com" })
+          .click({ button: "middle" }),
       ]);
-      await expect(q.listbox()).toBeVisible();
-      await expect(q.combobox("Links")).toHaveValue("");
+      await expect(page.getByRole("listbox")).toBeVisible();
+      await expect(page.getByRole("combobox", { name: "Links" })).toHaveValue(
+        "",
+      );
       await expect(newPage).toHaveURL(/https:\/\/ariakit\.com/);
     }
   });
 
-  test("click on link with cmd/ctrl", async ({ page, q, context }) => {
-    await q.combobox("Links").click();
-    await expect(q.listbox()).toBeVisible();
+  test("click on link with cmd/ctrl", async ({ page, context }) => {
+    await page.getByRole("combobox", { name: "Links" }).click();
+    await expect(page.getByRole("listbox")).toBeVisible();
     const modifier = await getClickModifier(page);
     const [newPage] = await Promise.all([
       context.waitForEvent("page"),
-      q.option("Ariakit.com").click({ modifiers: [modifier] }),
+      page
+        .getByRole("option", { name: "Ariakit.com" })
+        .click({ modifiers: [modifier] }),
     ]);
-    await expect(q.listbox()).toBeVisible();
-    await expect(q.combobox("Links")).toHaveValue("");
+    await expect(page.getByRole("listbox")).toBeVisible();
+    await expect(page.getByRole("combobox", { name: "Links" })).toHaveValue("");
     await expect(newPage).toHaveURL(/https:\/\/ariakit\.com/);
   });
 
   test("click on link with cmd/ctrl + enter", async ({
     page,
-    q,
     context,
     browserName,
   }) => {
     // Chrome and Firefox can take a while to materialize the modifier+Enter tab
     // under CI load.
     test.slow();
-    const combobox = q.combobox("Links");
+    const combobox = page.getByRole("combobox", { name: "Links" });
     await combobox.click();
-    await expect(q.listbox()).toBeVisible();
+    await expect(page.getByRole("listbox")).toBeVisible();
     const modifier = await getClickModifier(page);
     await page.mouse.move(0, 0);
     await expect(combobox).toBeFocused();
     await page.keyboard.press("ArrowUp");
-    await expect(q.option("Ariakit.com")).toHaveAttribute("data-active-item");
+    await expect(
+      page.getByRole("option", { name: "Ariakit.com" }),
+    ).toHaveAttribute("data-active-item");
     if (browserName === "webkit") {
       // Safari doesn't support Cmd+Enter to open a link in a new tab
       // programmatically, so the link navigates this page. WebKit commits that
@@ -107,42 +115,41 @@ withFramework(import.meta.dirname, async ({ test }) => {
         await page.keyboard.up(modifier);
       }
       const newPage = await newPagePromise;
-      await expect(q.listbox()).toBeVisible();
-      await expect(q.combobox("Links")).toHaveValue("");
+      await expect(page.getByRole("listbox")).toBeVisible();
+      await expect(page.getByRole("combobox", { name: "Links" })).toHaveValue(
+        "",
+      );
       await expect(newPage).toHaveURL(/https:\/\/ariakit\.com/);
     }
   });
 
-  test("click on target blank link", async ({ q, context }) => {
+  test("click on target blank link", async ({ page, context }) => {
     // Keep popup creation independent of the external site's availability.
     await context.route(
       "https://bsky.app/profile/ariakit.com",
       (route) => route.fulfill({ body: "" }),
       { times: 1 },
     );
-    await q.combobox("Links").click();
-    await expect(q.listbox()).toBeVisible();
-    await expect(q.combobox("Links")).toHaveValue("");
+    await page.getByRole("combobox", { name: "Links" }).click();
+    await expect(page.getByRole("listbox")).toBeVisible();
+    await expect(page.getByRole("combobox", { name: "Links" })).toHaveValue("");
     const [newPage] = await Promise.all([
       context.waitForEvent("page"),
-      q.option("Bluesky Opens in New Tab").click(),
+      page.getByRole("option", { name: "Bluesky Opens in New Tab" }).click(),
     ]);
-    await expect(q.listbox()).not.toBeVisible();
-    await expect(q.combobox("Links")).toHaveValue("");
+    await expect(page.getByRole("listbox")).not.toBeVisible();
+    await expect(page.getByRole("combobox", { name: "Links" })).toHaveValue("");
     await expect(newPage).toHaveURL("https://bsky.app/profile/ariakit.com");
   });
 
-  test("https://github.com/ariakit/ariakit/issues/2056", async ({
-    page,
-    q,
-  }) => {
-    await q.combobox("Links").click();
-    await expect(q.listbox()).toBeVisible();
+  test("https://github.com/ariakit/ariakit/issues/2056", async ({ page }) => {
+    await page.getByRole("combobox", { name: "Links" }).click();
+    await expect(page.getByRole("listbox")).toBeVisible();
     // Hover here is important to reproduce the issue.
-    await q.option("Ariakit.com").hover();
+    await page.getByRole("option", { name: "Ariakit.com" }).hover();
     // Position the page so that the link is not fully visible.
     await page.evaluate(() => window.scrollTo({ top: 440 }));
-    await q.option("Ariakit.com").click();
+    await page.getByRole("option", { name: "Ariakit.com" }).click();
     await expect(page).toHaveURL(/https:\/\/ariakit\.com/);
   });
 });

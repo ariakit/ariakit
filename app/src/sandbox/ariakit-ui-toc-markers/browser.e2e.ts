@@ -38,16 +38,19 @@ async function scrollToHeading(page: Page, id: string) {
   }, id);
 }
 
-withCaptures(import.meta.dirname, async ({ id, test, query }) => {
+withCaptures(import.meta.dirname, async ({ id, test }) => {
   for (const [title, tocs] of Object.entries(restingTocs)) {
-    test(`${title} @visual`, async ({ page, q, visual }) => {
+    test(`${title} @visual`, async ({ page, visual }) => {
       await forEachColorScheme(page, async (colorScheme) => {
         // The numbered steps start the article, so their first row is current
         // and the other tables of contents have no visible section.
         await scrollToHeading(page, "numbered-overview");
-        const nav = query(q.navigation("Numbered steps"));
+        const nav = page.getByRole("navigation", {
+          name: "Numbered steps",
+          exact: true,
+        });
         await test
-          .expect(nav.link("Overview"))
+          .expect(nav.getByRole("link", { name: "Overview" }))
           .toHaveAttribute("aria-current", "location");
         // The tables of contents wrap below the viewport. The headings scroll
         // in their own box, so the window scroll that centers each capture
@@ -55,7 +58,7 @@ withCaptures(import.meta.dirname, async ({ id, test, query }) => {
         for (const [item, name] of Object.entries(tocs)) {
           await captureInView({
             visual,
-            box: q.navigation(name),
+            box: page.getByRole("navigation", { name, exact: true }),
             colorScheme,
             item: `${id}/${item}`,
           });
@@ -66,14 +69,16 @@ withCaptures(import.meta.dirname, async ({ id, test, query }) => {
 
   test("fills the dots that the bar covers @visual", async ({
     page,
-    q,
     visual,
   }) => {
     await forEachColorScheme(page, async (colorScheme) => {
       await scrollToHeading(page, "dot-install");
-      const nav = q.navigation("Dot steps");
+      const nav = page.getByRole("navigation", {
+        name: "Dot steps",
+        exact: true,
+      });
       await test
-        .expect(query(nav).link("Install"))
+        .expect(nav.getByRole("link", { name: "Install" }))
         .toHaveAttribute("aria-current", "location");
       await captureInView({
         visual,
@@ -81,16 +86,18 @@ withCaptures(import.meta.dirname, async ({ id, test, query }) => {
         colorScheme,
         item: `${id}/dot-steps-lit`,
       });
-      const rightToLeft = q.navigation("Right to left, dot steps");
+      const rightToLeft = page.getByRole("navigation", {
+        name: "Right to left, dot steps",
+      });
       await captureInView({
         visual,
         box: rightToLeft,
         colorScheme,
         item: `${id}/right-to-left-dot-steps-lit`,
       });
-      const circles = q.navigation("Circle steps");
+      const circles = page.getByRole("navigation", { name: "Circle steps" });
       await test
-        .expect(query(circles).link("Install"))
+        .expect(circles.getByRole("link", { name: "Install" }))
         .toHaveAttribute("aria-current", "location");
       await captureInView({
         visual,
@@ -103,7 +110,6 @@ withCaptures(import.meta.dirname, async ({ id, test, query }) => {
 
   test("keeps the dots and their fill in forced colors @visual", async ({
     page,
-    q,
     visual,
   }) => {
     // The emulation lasts across the reloads of each color scheme.
@@ -111,9 +117,12 @@ withCaptures(import.meta.dirname, async ({ id, test, query }) => {
     await forEachColorScheme(page, async (colorScheme) => {
       await expectMedia(page, "(forced-colors: active)");
       await scrollToHeading(page, "dot-install");
-      const nav = q.navigation("Dot steps");
+      const nav = page.getByRole("navigation", {
+        name: "Dot steps",
+        exact: true,
+      });
       await test
-        .expect(query(nav).link("Install"))
+        .expect(nav.getByRole("link", { name: "Install" }))
         .toHaveAttribute("aria-current", "location");
       await captureInView({
         visual,
@@ -121,9 +130,9 @@ withCaptures(import.meta.dirname, async ({ id, test, query }) => {
         colorScheme,
         item: `${id}/dot-steps-forced-colors`,
       });
-      const circles = q.navigation("Circle steps");
+      const circles = page.getByRole("navigation", { name: "Circle steps" });
       await test
-        .expect(query(circles).link("Install"))
+        .expect(circles.getByRole("link", { name: "Install" }))
         .toHaveAttribute("aria-current", "location");
       await captureInView({
         visual,

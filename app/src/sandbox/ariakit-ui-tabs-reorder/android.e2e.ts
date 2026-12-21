@@ -20,12 +20,11 @@ async function openTouchscreen(page: Page) {
 }
 
 withFramework(import.meta.dirname, async ({ test }) => {
-  test("scrolls the strip with a swipe and moves no tab", async ({
-    page,
-    q,
-  }) => {
-    const list = q.tablist("Files");
-    const { x, y } = await getCenter(q.tab("utils.ts"));
+  test("scrolls the strip with a swipe and moves no tab", async ({ page }) => {
+    const list = page.getByRole("tablist", { name: "Files" });
+    const { x, y } = await getCenter(
+      page.getByRole("tab", { name: "utils.ts" }),
+    );
     await using touchscreen = await openTouchscreen(page);
     await touchscreen.send("touchStart", [{ x, y }]);
     for (let step = 1; step <= 10; step++) {
@@ -35,27 +34,28 @@ withFramework(import.meta.dirname, async ({ test }) => {
     await test.expect
       .poll(() => list.evaluate((strip) => strip.scrollLeft))
       .toBeGreaterThan(50);
-    await test.expect(q.text(/^Files: 0 moves\./)).toBeVisible();
+    await test.expect(page.getByText(/^Files: 0 moves\./)).toBeVisible();
     await test
-      .expect(q.tab("index.ts"))
+      .expect(page.getByRole("tab", { name: "index.ts" }))
       .toHaveAttribute("aria-selected", "true");
   });
 
   test("picks a tab up with a long press and moves it with the finger", async ({
     page,
-    q,
   }) => {
-    const list = q.tablist("Files");
-    const tab = q.tab("index.ts");
-    const next = q.tab("tabs.ariakit.react.tsx");
+    const list = page.getByRole("tablist", { name: "Files" });
+    const tab = page.getByRole("tab", { name: "index.ts" });
+    const next = page.getByRole("tab", { name: "tabs.ariakit.react.tsx" });
     const { x, y } = await getCenter(tab);
     const distance = (await getCenter(next)).x - x;
     const scrollLeft = await list.evaluate((strip) => strip.scrollLeft);
     await test
-      .expect(q.tab("utils.ts"))
+      .expect(page.getByRole("tab", { name: "utils.ts" }))
       .toHaveAttribute("aria-selected", "false");
     await using touchscreen = await openTouchscreen(page);
-    const { x: nextX, y: nextY } = await getCenter(q.tab("utils.ts"));
+    const { x: nextX, y: nextY } = await getCenter(
+      page.getByRole("tab", { name: "utils.ts" }),
+    );
     await touchscreen.send("touchStart", [{ x: nextX, y: nextY }]);
     await touchscreen.send("touchEnd", []);
     await touchscreen.send("touchStart", [{ x, y }]);
@@ -71,7 +71,7 @@ withFramework(import.meta.dirname, async ({ test }) => {
     await touchscreen.send("touchEnd", []);
     await test
       .expect(
-        q.text(
+        page.getByText(
           /^Files: 1 move\. tabs\.ariakit\.react\.tsx, index\.ts, utils\.ts,/,
         ),
       )

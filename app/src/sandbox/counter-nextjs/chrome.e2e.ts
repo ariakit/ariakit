@@ -1,14 +1,18 @@
 import { withFramework } from "#app/test-utils/preview.ts";
 
 withFramework(import.meta.dirname, async ({ test }) => {
-  test("increment count", async ({ q }) => {
-    await q.button("Count: 0").click();
-    await test.expect(q.button("Count: 1")).toBeVisible();
+  test("increment count", async ({ page }) => {
+    await page.getByRole("button", { name: "Count: 0" }).click();
+    await test
+      .expect(page.getByRole("button", { name: "Count: 1", exact: true }))
+      .toBeVisible();
   });
 
   // https://github.com/ariakit/ariakit/issues/8743
-  test("renders text in the Inter web font", async ({ page, q }) => {
-    await test.expect(q.button("Count: 0")).toBeVisible();
+  test("renders text in the Inter web font", async ({ page }) => {
+    await test
+      .expect(page.getByRole("button", { name: "Count: 0" }))
+      .toBeVisible();
     // Only CDP tells which font face actually draws the text. The computed font
     // family lists the whole stack, even when it falls back to system-ui.
     const session = await page.context().newCDPSession(page);

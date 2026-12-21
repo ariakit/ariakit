@@ -8,9 +8,11 @@ import {
 withCaptures(import.meta.dirname, async ({ id, test }) => {
   // The copy button and the expand button stand on the code, so they lighten
   // from the page like the code, not from a darker strip color.
-  test("shows the collapsed code @visual", async ({ page, q, visual }) => {
+  test("shows the collapsed code @visual", async ({ page, visual }) => {
     await forEachColorScheme(page, async (colorScheme) => {
-      await test.expect(q.button("Show all 36 lines")).toBeVisible();
+      await test
+        .expect(page.getByRole("button", { name: "Show all 36 lines" }))
+        .toBeVisible();
       await visual(
         getCapture(page.locator(".ui-code-block"), colorScheme, {
           item: `${id}/collapsed`,
@@ -37,16 +39,15 @@ withCaptures(import.meta.dirname, async ({ id, test }) => {
 
   test("shows the collapse button under the expanded code @visual", async ({
     page,
-    q,
     visual,
   }) => {
     await forEachColorScheme(page, async (colorScheme) => {
       // The expanded block scrolls into view smoothly, and the capture would
       // start during the scroll.
       await page.emulateMedia({ reducedMotion: "reduce" });
-      await q.button("Show all 36 lines").click();
+      await page.getByRole("button", { name: "Show all 36 lines" }).click();
       await test
-        .expect(q.button("Show fewer lines"))
+        .expect(page.getByRole("button", { name: "Show fewer lines" }))
         .toBeInViewport({ ratio: 1 });
       await visual(
         getCapture(page.locator(".ui-code-block"), colorScheme, {

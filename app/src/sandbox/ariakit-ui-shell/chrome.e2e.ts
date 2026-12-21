@@ -2,14 +2,13 @@ import { expect } from "@playwright/test";
 import { withFramework } from "#app/test-utils/preview.ts";
 import { selectScenario } from "./shell.e2e-helper.ts";
 
-withFramework(import.meta.dirname, async ({ test, query }) => {
+withFramework(import.meta.dirname, async ({ test }) => {
   test("keeps a footer navigation bar on the navigation edge above a bottom safe area", async ({
     page,
-    q,
   }) => {
-    await selectScenario(q, "bar");
-    const nav = q.navigation("Footer pages");
-    const bar = query(nav).link("Home").locator(".ui-bar");
+    await selectScenario(page, "bar");
+    const nav = page.getByRole("navigation", { name: "Footer pages" });
+    const bar = nav.getByRole("link", { name: "Home" }).locator(".ui-bar");
     const session = await page.context().newCDPSession(page);
     // A larger safe area lets the row outgrow the footer's content box.
     for (const inset of [34, 10, 0]) {

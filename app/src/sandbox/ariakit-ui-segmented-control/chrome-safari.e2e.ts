@@ -1,4 +1,4 @@
-import type { query as getQuery } from "@ariakit/test/playwright";
+import type { Page } from "@playwright/test";
 import { slugify } from "#app/lib/string.ts";
 import {
   captureInView,
@@ -10,34 +10,34 @@ import {
 // build of Playwright supports only from version 159, so the captures of the
 // buttons run only in Chrome and Safari, like those of the other carousels.
 
-type Query = ReturnType<typeof getQuery>;
-
 const examples = [
   {
     title: "Narrow",
-    getGroup: (q: Query) => q.radiogroup("Narrow"),
+    getGroup: (page: Page) => page.getByRole("radiogroup", { name: "Narrow" }),
     buttons: ["Scroll backward", "Scroll forward"],
   },
   {
     title: "Narrow tabs",
-    getGroup: (q: Query) => q.tablist("Narrow period"),
+    getGroup: (page: Page) =>
+      page.getByRole("tablist", { name: "Narrow period" }),
     buttons: ["Previous tabs", "Next tabs"],
   },
   {
     title: "Narrow buttons",
-    getGroup: (q: Query) => q.group("Narrow pages"),
+    getGroup: (page: Page) => page.getByRole("group", { name: "Narrow pages" }),
     buttons: ["Scroll backward", "Scroll forward"],
   },
   {
     title: "Narrow navigation",
-    getGroup: (q: Query) => q.navigation("Narrow range"),
+    getGroup: (page: Page) =>
+      page.getByRole("navigation", { name: "Narrow range" }),
     buttons: ["Scroll backward", "Scroll forward"],
   },
 ];
 
 const titles = examples.map((example) => example.title);
 
-withCaptures(import.meta.dirname, async ({ query, test }) => {
+withCaptures(import.meta.dirname, async ({ test }) => {
   // The root paints the surface of each group, so the surface stays whole while
   // the segments fade behind both scroll buttons.
   // https://github.com/ariakit/ariakit/issues/8325
@@ -45,23 +45,24 @@ withCaptures(import.meta.dirname, async ({ query, test }) => {
   // https://github.com/ariakit/ariakit/issues/8327
   test("fades scrolled groups behind their buttons @visual", async ({
     page,
-    q,
     visual,
   }) => {
     await forEachColorSchemeOf(page, titles, async (colorScheme) => {
       for (const { title, getGroup, buttons } of examples) {
-        const box = query(q.article(title));
-        await getGroup(q).evaluate((node) => {
+        const box = page.getByRole("article", { name: title, exact: true });
+        await getGroup(page).evaluate((node) => {
           node.scrollTo({ left: 24, behavior: "instant" });
         });
         for (const button of buttons) {
-          await test.expect(box.button(button)).toBeVisible();
+          await test
+            .expect(box.getByRole("button", { name: button }))
+            .toBeVisible();
         }
       }
       for (const title of titles) {
         await captureInView({
           visual,
-          box: q.article(title),
+          box: page.getByRole("article", { name: title, exact: true }),
           colorScheme,
           item: `ariakit-ui-segmented-control/scrolled-${slugify(title)}`,
         });

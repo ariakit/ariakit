@@ -1,14 +1,14 @@
 import { withFramework } from "#app/test-utils/preview.ts";
 
 // Without JavaScript, the page keeps the server markup.
-withFramework(import.meta.dirname, async ({ test, query }) => {
+withFramework(import.meta.dirname, async ({ test }) => {
   test.use({ javaScriptEnabled: false });
 
   test("shows the bar of the current link on the guide before hydration", async ({
-    q,
+    page,
   }) => {
-    const nav = q.navigation("Bar on the guide");
-    await test.expect(query(nav).link("Guides")).toBeVisible();
+    const nav = page.getByRole("navigation", { name: "Bar on the guide" });
+    await test.expect(nav.getByRole("link", { name: "Guides" })).toBeVisible();
     // CSS sets the range of the bar in the current link, and no other link has
     // one.
     const ranges = await nav.evaluate((element) => {

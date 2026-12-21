@@ -1,4 +1,0 @@
-{
-  "extends": ["../../tsconfig.react.json", "../../tsconfig.declarations.json"],
-  "files": ["src/react.tsx"]
-}

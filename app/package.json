@@ -104,7 +104,6 @@
   },
   "devDependencies": {
     "@ariakit/scripts": "workspace:*",
-    "@ariakit/test": "workspace:*",
     "@astrojs/ts-content-mapper": "0.2.1",
     "@playwright/test": "1.66.0",
     "@types/hast": "3.0.5",
