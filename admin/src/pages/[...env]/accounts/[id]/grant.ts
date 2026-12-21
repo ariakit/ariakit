@@ -8,18 +8,18 @@
  * SPDX-License-Identifier: UNLICENSED
  */
 import type { APIRoute } from "astro";
-import { handleChange } from "#admin/changes.ts";
+import { getAccountPage, handleChange } from "#admin/changes.ts";
 import { grantLicense } from "#admin/data.ts";
 
 export const POST: APIRoute = (context) =>
-  handleChange(
-    context,
-    ({ database, staffEmail, userId, read }) =>
+  handleChange(context, {
+    run: ({ database, staffEmail, params, read }) =>
       grantLicense(database, {
-        userId,
+        userId: params.id ?? "",
         grantId: read("grantId"),
         staffEmail,
         reason: read("reason"),
       }),
-    "grant",
-  );
+    done: "grant",
+    page: getAccountPage(context.params.id ?? ""),
+  });

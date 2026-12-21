@@ -10,9 +10,10 @@
  */
 import { env } from "cloudflare:workers";
 import { getLog, parseLogCursor } from "#admin/data.ts";
-import { getDatabase } from "#admin/environments.ts";
+import { getDatabase } from "#admin/database.ts";
 import Layout from "#admin/layouts/layout.astro";
 import { LogPage } from "#admin/views/log.react.tsx";
+import { getPageLocals } from "#admin/views/shell.react.tsx";
 
 const database = getDatabase(Astro.locals.environment.id, env);
 const before = parseLogCursor(Astro.url.searchParams.get("before") ?? "");
@@ -20,5 +21,10 @@ const { rows, older } = await getLog(database, before);
 ---
 
 <Layout title="Log">
-  <LogPage locals={Astro.locals} rows={rows} older={older} />
+  <LogPage
+    client:load
+    locals={getPageLocals(Astro.locals)}
+    rows={rows}
+    older={older}
+  />
 </Layout>

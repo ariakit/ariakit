@@ -10,11 +10,13 @@
  */
 import { env } from "cloudflare:workers";
 import { getAccount } from "#admin/data.ts";
-import { getDatabase } from "#admin/environments.ts";
+import { getDatabase } from "#admin/database.ts";
 import Layout from "#admin/layouts/layout.astro";
+import { getStripe } from "#admin/stripe.ts";
 import { AccountPage } from "#admin/views/account.react.tsx";
 import { getResultTitle } from "#admin/views/messages.react.tsx";
-import { MissingAccountPage } from "#admin/views/missing.react.tsx";
+import { MissingPage } from "#admin/views/missing.react.tsx";
+import { getPageLocals } from "#admin/views/shell.react.tsx";
 
 const database = getDatabase(Astro.locals.environment.id, env);
 const account = await getAccount(database, Astro.params.id ?? "");
@@ -29,15 +31,22 @@ const result = getResultTitle(done, error);
 {account ? (
   <Layout title={result ? `${result} · ${account.email}` : account.email}>
     <AccountPage
-      locals={Astro.locals}
+      client:load
+      locals={getPageLocals(Astro.locals)}
       account={account}
       grantId={crypto.randomUUID()}
+      promotionId={crypto.randomUUID()}
+      canChangeStripe={!!getStripe(Astro.locals.environment.id, env)}
       done={done}
       error={error}
     />
   </Layout>
 ) : (
   <Layout title="No account">
-    <MissingAccountPage locals={Astro.locals} />
+    <MissingPage
+      client:load
+      locals={getPageLocals(Astro.locals)}
+      kind="account"
+    />
   </Layout>
 )}

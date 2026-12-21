@@ -43,6 +43,13 @@
       "when": 1797841334778,
       "tag": "0005_checkout",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "6",
+      "when": 1797844011985,
+      "tag": "0006_dashboard_money",
+      "breakpoints": true
     }
   ]
 }

@@ -8,18 +8,18 @@
  * SPDX-License-Identifier: UNLICENSED
  */
 import type { APIRoute } from "astro";
-import { handleChange } from "#admin/changes.ts";
+import { getAccountPage, handleChange } from "#admin/changes.ts";
 import { linkPurchase } from "#admin/data.ts";
 
 export const POST: APIRoute = (context) =>
-  handleChange(
-    context,
-    ({ database, staffEmail, userId, read }) =>
+  handleChange(context, {
+    run: ({ database, staffEmail, params, read }) =>
       linkPurchase(database, {
-        userId,
+        userId: params.id ?? "",
         reference: read("reference"),
         staffEmail,
         reason: read("reason"),
       }),
-    "link",
-  );
+    done: "link",
+    page: getAccountPage(context.params.id ?? ""),
+  });

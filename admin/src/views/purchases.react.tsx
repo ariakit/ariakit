@@ -8,6 +8,7 @@
  * SPDX-License-Identifier: UNLICENSED
  */
 import { Badge, BadgeLabel } from "@ariakit/ui/components/badge.ariakit.react";
+import { ButtonGroup } from "@ariakit/ui/components/button-group.ariakit.react";
 import { Button } from "@ariakit/ui/components/button.ariakit.react";
 import {
   Heading,
@@ -22,14 +23,13 @@ import {
   TableRow,
   TableRowGroup,
 } from "@ariakit/ui/components/table.ariakit.react";
-import { button, buttonGroup } from "@ariakit/ui/styles/button";
 import type { Purchase } from "../data.ts";
+import { formatDay } from "./format.ts";
 import {
   licenseLabels,
   PurchaseStatus,
   stripeAccountLabels,
-} from "./account.react.tsx";
-import { formatDay } from "./format.ts";
+} from "./records.react.tsx";
 import type { PageLocals } from "./shell.react.tsx";
 import { AdminShell } from "./shell.react.tsx";
 import { Card, EmptyState, Id } from "./ui.react.tsx";
@@ -79,17 +79,19 @@ export function PurchasesPage({
               : "Newest purchases"
         }
         actions={
-          <nav aria-label="Filter" {...buttonGroup.jsx({ $kind: "segmented" })}>
-            {filters.map((filter) => (
-              <a
-                key={filter.label}
-                href={filter.href}
-                aria-current={filter.current ? "page" : undefined}
-                {...button.jsx({ $kind: "segmented" })}
-              >
-                {filter.label}
-              </a>
-            ))}
+          <nav aria-label="Filter">
+            <ButtonGroup $kind="segmented">
+              {filters.map((filter) => (
+                <Button
+                  key={filter.label}
+                  $kind="segmented"
+                  aria-current={filter.current ? "page" : undefined}
+                  render={<a href={filter.href} />}
+                >
+                  {filter.label}
+                </Button>
+              ))}
+            </ButtonGroup>
           </nav>
         }
       >

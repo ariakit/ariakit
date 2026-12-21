@@ -366,6 +366,9 @@ importers:
       react-dom:
         specifier: 19.3.1
         version: 19.3.1(react@19.3.1)
+      stripe:
+        specifier: 23.4.0
+        version: 23.4.0(@types/node@24.19.5)
     devDependencies:
       '@ariakit/tailwind':
         specifier: workspace:*

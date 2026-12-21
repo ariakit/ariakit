@@ -11,7 +11,8 @@
 // `--local`: the deploys of the site own the real tables.
 //
 // - `pnpm db-migrate-local` applies app/migrations to both local databases.
-// - `pnpm db-seed-local` adds sample people, purchases, and changes.
+// - `pnpm db-seed-local` adds sample people, purchases, teams, prices,
+//   promotions, and changes.
 import { spawnSync } from "node:child_process";
 import {
   PREVIEW_DATABASE_ID,
@@ -170,6 +171,126 @@ function getSeed(prefix: string) {
         status: "refunded",
         created_at: daysAgo(20),
       },
+      // Ada had a personal license, then upgraded it to a team.
+      {
+        id: `${prefix}-p5`,
+        user_id: `${prefix}-ada`,
+        stripe_account: "fz-llc",
+        stripe_payment_id: `pi_${prefix}_personal`,
+        stripe_customer_id: `cus_${prefix}_ada`,
+        grant_reason: null,
+        license: "personal",
+        amount: 29_700,
+        currency: "usd",
+        status: "upgraded",
+        created_at: daysAgo(35),
+      },
+      {
+        id: `${prefix}-p6`,
+        user_id: `${prefix}-ada`,
+        stripe_account: "fz-llc",
+        stripe_payment_id: `pi_${prefix}_team`,
+        stripe_customer_id: `cus_${prefix}_ada`,
+        grant_reason: null,
+        license: "team",
+        amount: 58_200,
+        currency: "usd",
+        status: "active",
+        created_at: daysAgo(5),
+      },
+    ]),
+    insert("team", [
+      {
+        id: `${prefix}-t1`,
+        name: "Ada's Team",
+        owner_id: `${prefix}-ada`,
+        purchase_id: `${prefix}-p6`,
+        credit_purchase_id: `${prefix}-p5`,
+        created_at: daysAgo(5),
+      },
+    ]),
+    insert("seat", [
+      {
+        id: `${prefix}-s1`,
+        team_id: `${prefix}-t1`,
+        user_id: `${prefix}-ada`,
+        created_at: daysAgo(5),
+      },
+      {
+        id: `${prefix}-s2`,
+        team_id: `${prefix}-t1`,
+        user_id: `${prefix}-alan`,
+        created_at: daysAgo(4),
+      },
+    ]),
+    insert("invitation", [
+      {
+        id: `${prefix}-i1`,
+        team_id: `${prefix}-t1`,
+        email: `linus@${prefix}.example.com`,
+        expires_at: daysAgo(-2),
+        created_at: daysAgo(5),
+      },
+    ]),
+    insert(
+      "price",
+      (
+        [
+          ["personal", "usd", "US", 29_700],
+          ["personal", "usd", null, 26_700],
+          ["personal", "eur", null, 23_700],
+          ["team", "usd", "US", 87_900],
+          ["team", "usd", null, 78_900],
+        ] as const
+      ).map(([license, currency, country, amount], index) => ({
+        id: `${prefix}-price${index + 1}`,
+        license,
+        currency,
+        country,
+        amount,
+        stripe_price_id: `price_${prefix}_${index + 1}`,
+        stripe_product_id:
+          license === "team" ? "ariakit-plus-team" : "ariakit-plus",
+        updated_at: daysAgo(8),
+      })),
+    ),
+    insert("promotion", [
+      {
+        id: `${prefix}-promo1`,
+        user_id: null,
+        code: null,
+        license: null,
+        percent_off: 20,
+        expires_at: daysAgo(-10),
+        max_redemptions: null,
+        redemptions: 3,
+        stripe_promotion_code_id: `promo_${prefix}_sale`,
+        created_at: daysAgo(2),
+      },
+      {
+        id: `${prefix}-promo2`,
+        user_id: `${prefix}-grace`,
+        code: null,
+        license: "team",
+        percent_off: 30,
+        expires_at: null,
+        max_redemptions: 1,
+        redemptions: 0,
+        stripe_promotion_code_id: `promo_${prefix}_grace`,
+        created_at: daysAgo(6),
+      },
+      {
+        id: `${prefix}-promo3`,
+        user_id: null,
+        code: "LAUNCH",
+        license: null,
+        percent_off: 15,
+        expires_at: daysAgo(1),
+        max_redemptions: 100,
+        redemptions: 42,
+        stripe_promotion_code_id: `promo_${prefix}_launch`,
+        created_at: daysAgo(30),
+      },
     ]),
     insert("audit_log", [
       {
@@ -180,6 +301,27 @@ function getSeed(prefix: string) {
         purchase_id: `${prefix}-p3`,
         reason: "Old subscriber, moved to a lifetime license.",
         created_at: daysAgo(10),
+      },
+      {
+        id: `${prefix}-l2`,
+        staff_email: "dev@localhost",
+        action: "price",
+        price_id: `${prefix}-price1`,
+        amount: 29_700,
+        currency: "usd",
+        reason: "The prices of this year.",
+        created_at: daysAgo(8),
+      },
+      {
+        id: `${prefix}-l3`,
+        staff_email: "dev@localhost",
+        action: "full_refund",
+        user_id: `${prefix}-grace`,
+        purchase_id: `${prefix}-p4`,
+        amount: 28_836,
+        currency: "usd",
+        reason: "The buyer asked for a refund.",
+        created_at: daysAgo(3),
       },
     ]),
   ].join("\n");

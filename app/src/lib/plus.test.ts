@@ -13,7 +13,7 @@ import { expect, test } from "vitest";
 import { user } from "./auth-schema.ts";
 import { createDatabase } from "./database.test-helper.ts";
 import { purchase, seat, team } from "./db-schema.ts";
-import { hasPlus } from "./plus.ts";
+import { getEndPurchaseQueries, hasPlus } from "./plus.ts";
 
 function refusal(message: string) {
   return { cause: { message: expect.stringContaining(message) } };
@@ -209,4 +209,91 @@ test("a deleted account frees its seat and leaves its teams without an owner", a
   await database.delete(user).where(eq(user.id, "ada"));
   const teams = await database.select({ ownerId: team.ownerId }).from(team);
   expect(teams).toEqual([{ ownerId: null }]);
+});
+
+test("an ended team gives back the personal license that counted toward it", async () => {
+  using client = new DatabaseSync(":memory:");
+  const database = createDatabase(client);
+  await addTeam(database);
+  await database.insert(purchase).values([
+    {
+      id: "personal",
+      userId: "ada",
+      grantReason: "A gift",
+      status: "upgraded",
+    },
+    { id: "other", userId: "bob", grantReason: "A gift", status: "upgraded" },
+  ]);
+  await database
+    .update(team)
+    .set({ creditPurchaseId: "personal" })
+    .where(eq(team.id, "team"));
+  const end = async (purchaseId: string) => {
+    for (const query of getEndPurchaseQueries(database, {
+      purchaseId,
+      status: "refunded",
+    })) {
+      await query;
+    }
+  };
+  const readStatus = async () => {
+    const rows = await database
+      .select({ id: purchase.id, status: purchase.status })
+      .from(purchase)
+      .orderBy(purchase.id);
+    return Object.fromEntries(rows.map((row) => [row.id, row.status]));
+  };
+
+  await end("order");
+  expect(await readStatus()).toEqual({
+    order: "refunded",
+    other: "upgraded",
+    personal: "active",
+  });
+  // Ada keeps Plus through the personal license, and Bob loses the seat.
+  expect(await hasPlus(database, "ada")).toBe(true);
+  expect(await hasPlus(database, "bob")).toBe(false);
+
+  // A repeat changes nothing, also after the personal license ended.
+  await end("personal");
+  await end("order");
+  expect(await readStatus()).toEqual({
+    order: "refunded",
+    other: "upgraded",
+    personal: "refunded",
+  });
+});
+
+test("a personal license that ended after the upgrade stays ended with its team", async () => {
+  using client = new DatabaseSync(":memory:");
+  const database = createDatabase(client);
+  await addTeam(database);
+  await database.insert(purchase).values({
+    id: "personal",
+    userId: "ada",
+    stripeAccount: "fz-llc",
+    stripePaymentId: "pi_2",
+    status: "upgraded",
+  });
+  await database
+    .update(team)
+    .set({ creditPurchaseId: "personal" })
+    .where(eq(team.id, "team"));
+  for (const id of ["personal", "order"]) {
+    for (const query of getEndPurchaseQueries(database, {
+      purchaseId: id,
+      status: id === "order" ? "dispute_lost" : "refunded",
+    })) {
+      await query;
+    }
+  }
+  const rows = await database
+    .select({ id: purchase.id, status: purchase.status })
+    .from(purchase)
+    .orderBy(purchase.id);
+  expect(rows).toEqual([
+    { id: "order", status: "dispute_lost" },
+    { id: "personal", status: "refunded" },
+  ]);
+  expect(await hasPlus(database, "ada")).toBe(false);
 });

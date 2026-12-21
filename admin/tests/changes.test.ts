@@ -9,10 +9,13 @@
  */
 import { env } from "cloudflare:workers";
 import { expect, test } from "vitest";
+import type { ChangeResult } from "../src/change-log.ts";
 import type { ChangeContext } from "../src/changes.ts";
-import { PREVIEW_STAFF, handleChange } from "../src/changes.ts";
-import { MAX_REASON_LENGTH, grantLicense } from "../src/data.ts";
+import { PREVIEW_STAFF, getAccountPage, handleChange } from "../src/changes.ts";
+import type { ChangeInput } from "../src/changes.ts";
+import { grantLicense } from "../src/data.ts";
 import { environments } from "../src/environments.ts";
+import { MAX_REASON_LENGTH } from "../src/rules.ts";
 import {
   createTestDatabase,
   readLog,
@@ -40,14 +43,15 @@ function getContext(
   };
 }
 
-const grant: Parameters<typeof handleChange>[1] = ({
+// The run of the grant form, as its endpoint has it.
+const grant: (input: ChangeInput) => Promise<ChangeResult> = ({
   database,
   staffEmail,
-  userId,
+  params,
   read,
 }) =>
   grantLicense(database, {
-    userId,
+    userId: params.id ?? "",
     grantId: read("grantId"),
     staffEmail,
     reason: read("reason"),
@@ -58,11 +62,11 @@ test("a change saves to its environment and shows the account again", async () =
   const preview = await createTestDatabase(env.PREVIEW_DB);
   const fields = { reason: "Old subscriber.", grantId: crypto.randomUUID() };
 
-  const response = await handleChange(
-    getContext("ada", fields),
-    grant,
-    "grant",
-  );
+  const response = await handleChange(getContext("ada", fields), {
+    run: grant,
+    done: "grant",
+    page: getAccountPage("ada"),
+  });
   expect(response.status).toBe(303);
   expect(response.headers.get("location")).toBe(
     "/preview/accounts/ada?done=grant",
@@ -82,18 +86,21 @@ test("a change saves to its environment and shows the account again", async () =
   };
   await handleChange(
     getContext("ada", productionFields, environments.production),
-    grant,
-    "grant",
+    {
+      run: grant,
+      done: "grant",
+      page: getAccountPage("ada"),
+    },
   );
   expect(await readLog(production)).toEqual([
     expect.objectContaining({ action: "grant", staffEmail }),
   ]);
 
-  const empty = await handleChange(
-    getContext("ada", { reason: "" }),
-    grant,
-    "grant",
-  );
+  const empty = await handleChange(getContext("ada", { reason: "" }), {
+    run: grant,
+    done: "grant",
+    page: getAccountPage("ada"),
+  });
   expect(empty.headers.get("location")).toBe(
     "/preview/accounts/ada?error=reason",
   );
@@ -107,11 +114,11 @@ test("a line break in a reason counts as one character", async () => {
     reason: `${"a".repeat(MAX_REASON_LENGTH - 2)}\r\nb`,
     grantId: crypto.randomUUID(),
   };
-  const response = await handleChange(
-    getContext("ada", fields),
-    grant,
-    "grant",
-  );
+  const response = await handleChange(getContext("ada", fields), {
+    run: grant,
+    done: "grant",
+    page: getAccountPage("ada"),
+  });
   expect(response.headers.get("location")).toBe(
     "/preview/accounts/ada?done=grant",
   );
@@ -126,10 +133,22 @@ test("a line break in a reason counts as one character", async () => {
       reason: "a".repeat(MAX_REASON_LENGTH + 1),
       grantId: crypto.randomUUID(),
     }),
-    grant,
-    "grant",
+    { run: grant, done: "grant", page: getAccountPage("ada") },
   );
   expect(tooLong.headers.get("location")).toBe(
     "/preview/accounts/ada?error=reason",
   );
+});
+
+test("a change can name its result from what it did, and return to any page", async () => {
+  const run = async () => ({ ok: true as const, full: true });
+  const response = await handleChange(
+    getContext("ada", {}, environments.production),
+    {
+      run,
+      done: (result) => (result.full ? "full_refund" : "refund"),
+      page: "/teams/team",
+    },
+  );
+  expect(response.headers.get("location")).toBe("/teams/team?done=full_refund");
 });

@@ -8,18 +8,18 @@
  * SPDX-License-Identifier: UNLICENSED
  */
 import type { APIRoute } from "astro";
-import { handleChange } from "#admin/changes.ts";
+import { getAccountPage, handleChange } from "#admin/changes.ts";
 import { unlinkPurchase } from "#admin/data.ts";
 
 export const POST: APIRoute = (context) =>
-  handleChange(
-    context,
-    ({ database, staffEmail, userId, purchaseId, read }) =>
+  handleChange(context, {
+    run: ({ database, staffEmail, params, read }) =>
       unlinkPurchase(database, {
-        userId,
-        purchaseId,
+        userId: params.id ?? "",
+        purchaseId: params.purchaseId ?? "",
         staffEmail,
         reason: read("reason"),
       }),
-    "unlink",
-  );
+    done: "unlink",
+    page: getAccountPage(context.params.id ?? ""),
+  });

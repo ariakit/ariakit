@@ -10,9 +10,10 @@
  */
 import { env } from "cloudflare:workers";
 import { findAccounts, getOverview } from "#admin/data.ts";
-import { getDatabase } from "#admin/environments.ts";
+import { getDatabase } from "#admin/database.ts";
 import Layout from "#admin/layouts/layout.astro";
 import { AccountsPage } from "#admin/views/accounts.react.tsx";
+import { getPageLocals } from "#admin/views/shell.react.tsx";
 
 const database = getDatabase(Astro.locals.environment.id, env);
 const query = Astro.url.searchParams.get("q") ?? "";
@@ -24,7 +25,8 @@ const [overview, accounts] = await Promise.all([
 
 <Layout title="Accounts">
   <AccountsPage
-    locals={Astro.locals}
+    client:load
+    locals={getPageLocals(Astro.locals)}
     query={query}
     accounts={accounts}
     overview={overview}

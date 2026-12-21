@@ -7,9 +7,10 @@
  *
  * SPDX-License-Identifier: UNLICENSED
  */
-import { eq, sql } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
 import type { BaseSQLiteDatabase } from "drizzle-orm/sqlite-core";
 import { user } from "./auth-schema.ts";
+import { purchase } from "./db-schema.ts";
 
 /**
  * The ids of the people with Ariakit Plus, as a subquery with one `user_id`
@@ -52,4 +53,51 @@ export async function hasPlus<TSchema extends Record<string, unknown>>(
     .where(eq(user.id, userId))
     .get();
   return row?.value ?? false;
+}
+
+export interface EndPurchaseParams {
+  purchaseId: string;
+  /** A full refund, or a lost dispute. */
+  status: "refunded" | "dispute_lost";
+}
+
+/**
+ * The statements that end a purchase after a full refund or a lost dispute. Run
+ * them in this order in one batch, which D1 runs as one transaction. A repeat
+ * changes nothing.
+ *
+ * An ended team purchase ends Plus for each seat of its team. If the team took
+ * the credit of a personal purchase, that personal license is active again,
+ * unless it ended in another way since the upgrade.
+ */
+export function getEndPurchaseQueries<TSchema extends Record<string, unknown>>(
+  database: BaseSQLiteDatabase<"async", unknown, TSchema>,
+  { purchaseId, status }: EndPurchaseParams,
+) {
+  return [
+    database
+      .update(purchase)
+      .set({ status })
+      .where(
+        and(
+          eq(purchase.id, purchaseId),
+          inArray(purchase.status, ["active", "upgraded"]),
+        ),
+      ),
+    database
+      .update(purchase)
+      .set({ status: "active" })
+      .where(
+        and(
+          eq(purchase.status, "upgraded"),
+          // The credit of the team of this purchase, once the purchase ended.
+          sql`${purchase.id} in (
+            select "team"."credit_purchase_id" from "team"
+            join "purchase" as "ended" on "ended"."id" = "team"."purchase_id"
+            where "team"."purchase_id" = ${purchaseId}
+            and "ended"."status" in ('refunded', 'dispute_lost')
+          )`,
+        ),
+      ),
+  ] as const;
 }

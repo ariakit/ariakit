@@ -10,9 +10,10 @@
  */
 import { env } from "cloudflare:workers";
 import { findPurchases } from "#admin/data.ts";
-import { getDatabase } from "#admin/environments.ts";
+import { getDatabase } from "#admin/database.ts";
 import Layout from "#admin/layouts/layout.astro";
 import { PurchasesPage } from "#admin/views/purchases.react.tsx";
+import { getPageLocals } from "#admin/views/shell.react.tsx";
 
 const database = getDatabase(Astro.locals.environment.id, env);
 const query = Astro.url.searchParams.get("q") ?? "";
@@ -22,7 +23,8 @@ const rows = await findPurchases(database, { query, unlinkedOnly });
 
 <Layout title="Purchases">
   <PurchasesPage
-    locals={Astro.locals}
+    client:load
+    locals={getPageLocals(Astro.locals)}
     query={query}
     unlinkedOnly={unlinkedOnly}
     rows={rows}
