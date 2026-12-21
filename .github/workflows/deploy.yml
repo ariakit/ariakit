@@ -102,8 +102,9 @@ jobs:
 
       # The dashboard at admin.ariakit.com reads and changes both databases,
       # so it deploys after the migrations. This step only reads: it stops the
-      # deploy when the preview database lacks a migration, which the deploy of
-      # preview.ariakit.com applies on each push to main.
+      # deploy when production differs from app/migrations, and only warns for
+      # the preview database, which the previews of pull requests can change and
+      # each push to main migrates.
       - name: Check the dashboard's database migrations
         working-directory: admin
         env:

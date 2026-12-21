@@ -30,7 +30,7 @@ The tests run in the Workers runtime with `pnpm -F admin test`, so the root `pnp
 
 ## Deploy
 
-The "deploy" workflow deploys the dashboard after the site, in the same run and with the same approval. Before the dashboard, it checks that both databases have exactly the migrations of `app/migrations`. The deploy of preview.ariakit.com applies them to the preview database on each push to `main`.
+The "deploy" workflow deploys the dashboard after the site, in the same run and with the same approval. Before the dashboard, it checks that production has exactly the migrations of `app/migrations`, and only warns for the preview database, which the previews of pull requests can change. The deploy of preview.ariakit.com applies the migrations to it on each push to `main`.
 
 The `Production` environment holds `ADMIN_CLOUDFLARE_API_TOKEN`, the token of the dashboard, which can also attach admin.ariakit.com.
 
