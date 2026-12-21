@@ -3,6 +3,7 @@ import { useSafeLayoutEffect } from "@ariakit/react-utils";
 import { createStore } from "@ariakit/store";
 import { addGlobalEventListener } from "@ariakit/utils";
 import { useEffect, useRef } from "react";
+import type { FormStore } from "./form-store.ts";
 
 // A native drag and a context menu can take the mouseup event. A click or a key
 // press recovers from any other release that the page didn't receive.
@@ -18,7 +19,7 @@ const pressStore = createStore({ pressing: false });
 let hasInstalledGlobalEventListeners = false;
 
 /**
- * Returns the value, but keeps the rendered one during a mouse press.
+ * Returns a field's value, but keeps the rendered one during a mouse press.
  *
  * Use it for content that can change on blur. A press moves focus before the
  * click, so that content could move the pressed element away from the pointer.
@@ -28,8 +29,8 @@ let hasInstalledGlobalEventListeners = false;
  * Hold only what is rendered, not the state. Validators, event handlers, and
  * disabled buttons may read the state during the press.
  */
-export function useHeldDuringPress<T>(value: T) {
-  const renderedValueRef = useRef(value);
+export function useHeldDuringPress<T>(value: T, form: FormStore, name: string) {
+  const renderedRef = useRef({ value, form, name });
 
   useEffect(() => {
     if (hasInstalledGlobalEventListeners) return;
@@ -43,13 +44,19 @@ export function useHeldDuringPress<T>(value: T) {
     }
   }, []);
 
-  const renderedValue = useStoreState(pressStore, (state) =>
-    state.pressing ? renderedValueRef.current : value,
-  );
+  const renderedValue = useStoreState(pressStore, (state) => {
+    if (!state.pressing) return value;
+    // The press can also change the field, for example when one element shows
+    // the error of the focused field. Then the rendered value is outdated.
+    const rendered = renderedRef.current;
+    if (rendered.form !== form) return value;
+    if (rendered.name !== name) return value;
+    return rendered.value;
+  });
 
   useSafeLayoutEffect(() => {
-    renderedValueRef.current = renderedValue;
-  }, [renderedValue]);
+    renderedRef.current = { value: renderedValue, form, name };
+  }, [renderedValue, form, name]);
 
   return renderedValue;
 }

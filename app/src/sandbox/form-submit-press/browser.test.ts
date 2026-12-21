@@ -1,4 +1,4 @@
-import { expect, test } from "vitest";
+import { expect, onTestFinished, test } from "vitest";
 import { page, userEvent } from "vitest/browser";
 
 // A real press takes time. Without the delay, Firefox releases the button
@@ -57,4 +57,29 @@ test("the error appears when the press ends with a native drag", async () => {
 
   await userEvent.dragAndDrop(terms, result);
   await expect.element(error).toMatchTextContent("Enter your work email");
+});
+
+// https://github.com/ariakit/ariakit/pull/8990#discussion_r5009149136
+test("a shared error shows the message of the newly focused field during the press", async () => {
+  const form = page.getByRole("form", { name: "Profile" });
+  const error = form.getByRole("alert");
+  await form.getByRole("button", { name: "Save" }).click();
+  await expect.element(error).toHaveTextContent("Enter your name.");
+
+  let released = false;
+  const onMouseUp = () => {
+    released = true;
+  };
+  window.addEventListener("mouseup", onMouseUp, true);
+  onTestFinished(() => window.removeEventListener("mouseup", onMouseUp, true));
+
+  const expectErrorDuringPress = async () => {
+    await expect.element(error).toHaveTextContent("Enter your username.");
+    expect(released).toBe(false);
+  };
+  // The press is long enough to check the message before the release.
+  await Promise.all([
+    form.getByRole("textbox", { name: "Username" }).click({ delay: 1000 }),
+    expectErrorDuringPress(),
+  ]);
 });

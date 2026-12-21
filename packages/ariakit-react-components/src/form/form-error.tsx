@@ -68,7 +68,7 @@ export const useFormError = createHook<TagName, FormErrorOptions>(
       if (!form.getFieldTouched(name)) return;
       return error;
     });
-    const children = useHeldDuringPress(message);
+    const children = useHeldDuringPress(message, form, name);
 
     props = {
       role: "alert",
