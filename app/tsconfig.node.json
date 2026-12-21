@@ -4,8 +4,9 @@
     "playwright.config.ts",
     "src/test-utils/**/*.ts",
     "src/tests/**/*.ts",
-    "**/test-*.ts",
-    "**/perf-*.ts"
+    "**/*.e2e.ts",
+    "**/*.e2e-helper.ts",
+    "**/*.perf.ts"
   ],
   "exclude": ["dist"]
 }

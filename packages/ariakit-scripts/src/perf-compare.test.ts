@@ -94,7 +94,7 @@ function medianValue(values: number[]): number {
 function createResult(total: number): PerfResult {
   const metrics = createMetrics(total);
   return {
-    testFile: "sandbox/example/perf-chrome.ts",
+    testFile: "sandbox/example/chrome.perf.ts",
     testTitle: "example > react > example",
     label: "example > react > example",
     metrics,
@@ -420,7 +420,7 @@ test("pairs legacy generated labels with normalized labels", () => {
   const dir = createTempDir();
   writeJson(dir, "baseline-worker0.json", [
     createResultWithLabel(
-      "sandbox/example/perf-chrome.ts > react > example",
+      "sandbox/example/chrome.perf.ts > react > example",
       100,
     ),
   ]);
@@ -1050,34 +1050,34 @@ test("lists confirmation files for significant and candidate changes", () => {
   for (const round of [1, 2]) {
     writeJson(dir, `baseline-${round}-worker0.json`, [
       createFileResultWithRaw(
-        "sandbox/a/perf-chrome.ts",
+        "sandbox/a/chrome.perf.ts",
         "significant",
         [80, 90, 100, 110, 120],
       ),
       createFileResultWithRaw(
-        "sandbox/b/perf-chrome.ts",
+        "sandbox/b/chrome.perf.ts",
         "candidate",
         [80, 100, 120, 140, 160],
       ),
       createFileResultWithRaw(
-        "sandbox/c/perf-chrome.ts",
+        "sandbox/c/chrome.perf.ts",
         "stable",
         [100, 100, 100, 100, 100],
       ),
     ]);
     writeJson(dir, `current-${round}-worker0.json`, [
       createFileResultWithRaw(
-        "sandbox/a/perf-chrome.ts",
+        "sandbox/a/chrome.perf.ts",
         "significant",
         [140, 150, 160, 170, 180],
       ),
       createFileResultWithRaw(
-        "sandbox/b/perf-chrome.ts",
+        "sandbox/b/chrome.perf.ts",
         "candidate",
         [100, 120, 140, 160, 180],
       ),
       createFileResultWithRaw(
-        "sandbox/c/perf-chrome.ts",
+        "sandbox/c/chrome.perf.ts",
         "stable",
         [100, 100, 100, 100, 100],
       ),
@@ -1090,13 +1090,13 @@ test("lists confirmation files for significant and candidate changes", () => {
   expect(summary.hasSignificantChanges).toBe(true);
   expect(summary.hasCandidateChanges).toBe(true);
   expect(summary.confirmationFiles).toEqual([
-    "sandbox/a/perf-chrome.ts",
-    "sandbox/b/perf-chrome.ts",
+    "sandbox/a/chrome.perf.ts",
+    "sandbox/b/chrome.perf.ts",
   ]);
   // The perf workflow consumes the flagged files as a plain-text list, one per
   // line.
   expect(readConfirmationFilesList(dir)).toBe(
-    "sandbox/a/perf-chrome.ts\nsandbox/b/perf-chrome.ts\n",
+    "sandbox/a/chrome.perf.ts\nsandbox/b/chrome.perf.ts\n",
   );
   // Significant and unconfirmed changes are reported side by side, without
   // icons on the unconfirmed rows.
@@ -1625,21 +1625,21 @@ test("escapes and disambiguates script profile anchors", () => {
   };
   writeJson(dir, "baseline-worker0.json", [
     createFileResultWithTitle(
-      "sandbox/first/perf-chrome.ts",
+      "sandbox/first/chrome.perf.ts",
       "same [title] | test",
       "same [title] | test",
       createMetrics(100),
       profiles,
     ),
     createFileResultWithTitle(
-      "sandbox/second/perf-chrome.ts",
+      "sandbox/second/chrome.perf.ts",
       "same title test",
       "same title test",
       createMetrics(100),
       profiles,
     ),
     createFileResultWithTitle(
-      "sandbox/third/perf-chrome.ts",
+      "sandbox/third/chrome.perf.ts",
       "same title test 2",
       "same title test 2",
       createMetrics(100),
@@ -1648,21 +1648,21 @@ test("escapes and disambiguates script profile anchors", () => {
   ]);
   writeJson(dir, "current-worker0.json", [
     createFileResultWithTitle(
-      "sandbox/first/perf-chrome.ts",
+      "sandbox/first/chrome.perf.ts",
       "same [title] | test",
       "same [title] | test",
       createMetrics(130),
       profiles,
     ),
     createFileResultWithTitle(
-      "sandbox/second/perf-chrome.ts",
+      "sandbox/second/chrome.perf.ts",
       "same title test",
       "same title test",
       createMetrics(130),
       profiles,
     ),
     createFileResultWithTitle(
-      "sandbox/third/perf-chrome.ts",
+      "sandbox/third/chrome.perf.ts",
       "same title test 2",
       "same title test 2",
       createMetrics(130),

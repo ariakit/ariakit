@@ -9,7 +9,7 @@ import {
   loadInFrame,
   waitForFrameHydration,
   waitForShownFrame,
-} from "./preview-cards-helpers.ts";
+} from "./preview-cards.e2e-helper.ts";
 
 const SIZE_PREVIEW = "/react/previews/popover-preview-card-size/";
 // The height of a frame whose page reports no height, outside a preview grid.

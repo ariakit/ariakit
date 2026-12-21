@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { hoverOver } from "#app/test-utils/browser/ariakit-ui.ts";
-import { tooltips } from "./test-helpers.ts";
+import { tooltips } from "./tooltips.test-helper.ts";
 
 test("shows a tooltip for each button", async () => {
   for (const { button, text } of tooltips) {

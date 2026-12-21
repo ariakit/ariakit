@@ -7,7 +7,7 @@ import {
   getPreviewViewport,
   getViewportEdge,
   waitForFrameHydration,
-} from "./preview-cards-helpers.ts";
+} from "./preview-cards.e2e-helper.ts";
 
 // Chrome and Firefox clear a search field with an Escape that the page doesn't
 // prevent, after the keydown event. A read-only field keeps its value. WebKit

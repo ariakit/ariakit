@@ -1,5 +1,5 @@
 import { withFramework } from "#app/test-utils/preview.ts";
-import { expectAligned, selectScenario } from "./test-helpers.ts";
+import { expectAligned, selectScenario } from "./shell.e2e-helper.ts";
 
 withFramework(import.meta.dirname, async ({ test }) => {
   test.use({ viewport: { width: 1600, height: 900 } });

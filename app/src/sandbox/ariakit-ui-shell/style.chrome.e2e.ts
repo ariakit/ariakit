@@ -1,7 +1,7 @@
 import type { Locator, Page } from "@playwright/test";
 import { withFramework } from "#app/test-utils/preview.ts";
 import { largestStyleRecalculation } from "#app/test-utils/style.ts";
-import { getPanel, getSidebar } from "./test-helpers.ts";
+import { getPanel, getSidebar } from "./shell.e2e-helper.ts";
 
 interface ArrivalOptions {
   /** The first element that is missing, the part or an earlier sibling. */

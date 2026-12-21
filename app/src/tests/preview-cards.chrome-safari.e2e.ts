@@ -6,7 +6,7 @@ import {
   waitForFrameHydration,
   waitForShownFrame,
   widenExample,
-} from "./preview-cards-helpers.ts";
+} from "./preview-cards.e2e-helper.ts";
 
 // Chrome moves through the frame history with the Navigation API. WebKit adds
 // no history entries for frames, so the frame keeps its own entries.

@@ -4,5 +4,5 @@
     "jsx": "preserve",
     "jsxImportSource": "react"
   },
-  "include": ["**/*react.test.tsx"]
+  "include": ["**/*react.test.tsx", "**/*react.*.test.tsx"]
 }

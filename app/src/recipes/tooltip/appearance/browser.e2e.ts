@@ -5,7 +5,7 @@ import {
   OVERLAY_CLIP_MARGIN,
 } from "#app/test-utils/ariakit-ui.ts";
 import { withDeferredVisualLoad } from "#app/test-utils/preview.ts";
-import { tooltips } from "./test-helpers.ts";
+import { tooltips } from "./tooltips.test-helper.ts";
 
 withDeferredVisualLoad(import.meta.dirname, async ({ id, test }) => {
   for (const { button, text, item } of tooltips) {

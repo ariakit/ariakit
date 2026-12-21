@@ -268,7 +268,7 @@ jobs:
           # app/playwright.config.ts; a file it misses would never get a job.
           perf_files="$(
             cd app && find src -type f \
-              \( -path '*perf*-chrome.ts' -o -path '*perf*-chrome.tsx' \) \
+              \( -name '*.perf.ts' -o -name '*.perf.tsx' \) \
               | sort
           )"
           include="$(
