@@ -34,7 +34,7 @@ const stops = Array.from({ length: 64 }, () => {
 let nextId = lastId;
 let sink: unknown;
 
-test("render 200 new tab items", async ({ bench, task }) => {
+test("render 200 new tab items", { tags: "@ci" }, async ({ bench, task }) => {
   await bench(task.name, () => {
     const store = createTabStore();
     for (const item of items) {
@@ -44,16 +44,20 @@ test("render 200 new tab items", async ({ bench, task }) => {
   }).run(options);
 });
 
-test("move when selected tab follows active tab", async ({ bench, task }) => {
-  await bench(task.name, async () => {
-    for (const { store } of stops) {
-      store.move(nextId);
-    }
-    await Promise.resolve();
-    nextId = nextId === lastId ? previousId : lastId;
-    sink = stops[0]?.store.getState().selectedId;
-  }).run(options);
-});
+test(
+  "move when selected tab follows active tab",
+  { tags: "@ci" },
+  async ({ bench, task }) => {
+    await bench(task.name, async () => {
+      for (const { store } of stops) {
+        store.move(nextId);
+      }
+      await Promise.resolve();
+      nextId = nextId === lastId ? previousId : lastId;
+      sink = stops[0]?.store.getState().selectedId;
+    }).run(options);
+  },
+);
 
 afterAll(() => {
   for (const { stop } of stops) {

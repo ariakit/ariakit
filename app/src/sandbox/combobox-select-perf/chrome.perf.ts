@@ -103,27 +103,27 @@ async function verifyFilteredItemsRestored(q: Query) {
 // Keep this file path, the fixture data, and these test names stable when the
 // composed controls are replaced with ComboboxSelect so perf CI can pair them.
 withFramework(import.meta.dirname, async ({ test }) => {
-  test("open combobox select", async ({ perf }) => {
+  test("open combobox select", { tag: "@ci" }, async ({ perf }) => {
     await perf.measure(({ q }) => openComboboxSelect(q), {
       verify: ({ q }) => verifyComboboxSelectOpen(q),
     });
   });
 
-  test("close combobox select", async ({ perf }) => {
+  test("close combobox select", { tag: "@ci" }, async ({ perf }) => {
     await perf.measure(({ page, q }) => closeComboboxSelect(page, q), {
       setup: ({ q }) => openComboboxSelect(q),
       verify: ({ q }) => verifyComboboxSelectClosed(q),
     });
   });
 
-  test("move across items", async ({ perf }) => {
+  test("move across items", { tag: "@ci" }, async ({ perf }) => {
     await perf.measure(({ page }) => moveAcrossItems(page), {
       setup: ({ q }) => setupItemMovement(q),
       verify: ({ q }) => verifyMovedAcrossItems(q),
     });
   });
 
-  test("restore filtered items", async ({ perf }) => {
+  test("restore filtered items", { tag: "@ci" }, async ({ perf }) => {
     await perf.measure(({ page }) => restoreFilteredItems(page), {
       scriptProfile: true,
       profileLimit: 20,

@@ -10,7 +10,7 @@ function getDialog(q: Query) {
 }
 
 withFramework(import.meta.dirname, async ({ test, query }) => {
-  test("open the settings dialog", async ({ perf }) => {
+  test("open the settings dialog", { tag: "@ci" }, async ({ perf }) => {
     await perf.measure(
       async ({ q }) => {
         await q.button("Open settings").click();
@@ -23,7 +23,7 @@ withFramework(import.meta.dirname, async ({ test, query }) => {
     );
   });
 
-  test("close the settings dialog", async ({ perf }) => {
+  test("close the settings dialog", { tag: "@ci" }, async ({ perf }) => {
     await perf.measure(
       async ({ q }) => {
         await query(getDialog(q)).button("Dismiss popup").click();

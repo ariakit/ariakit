@@ -12,7 +12,7 @@ const options = {
 
 let sink: unknown;
 
-test("create disclosure store", async ({ bench, task }) => {
+test("create disclosure store", { tags: "@ci" }, async ({ bench, task }) => {
   await bench(task.name, () => {
     const store = createDisclosureStore();
     sink = store.getState();

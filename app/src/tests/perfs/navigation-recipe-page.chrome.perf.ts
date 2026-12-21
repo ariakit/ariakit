@@ -25,28 +25,37 @@ function getCurrentLink(q: Query) {
   return query(q.navigation("Site")).link("Navigation");
 }
 
-test("load the navigation recipe page", async ({ page, perf }) => {
-  await gotoAndSettle(page, recipePath);
-  await perf.measurePageLoad();
-});
+test(
+  "load the navigation recipe page",
+  { tag: "@ci" },
+  async ({ page, perf }) => {
+    await gotoAndSettle(page, recipePath);
+    await perf.measurePageLoad();
+  },
+);
 
-test("restyle the navigation recipe page", async ({ page, perf }) => {
-  await gotoAndSettle(page, recipePath);
-  await perf.measure(
-    async ({ page, q }) => {
-      // No rule reads this property, but it inherits, so Chrome computes the
-      // style of every rendered element again and nothing on the page changes.
-      // A color scheme change would also start transitions on the page.
-      await page.evaluate(() => {
-        document.documentElement.style.setProperty("--perf-restyle", "1");
-      });
-      await expect(getCurrentLink(q)).toHaveCSS("--perf-restyle", "1");
-    },
-    {
-      // The harness lets the page settle after setup, so late work from the
-      // load stays out of the measurement.
-      setup: ({ q }) =>
-        expect(getCurrentLink(q)).toHaveAttribute("aria-current", "page"),
-    },
-  );
-});
+test(
+  "restyle the navigation recipe page",
+  { tag: "@ci" },
+  async ({ page, perf }) => {
+    await gotoAndSettle(page, recipePath);
+    await perf.measure(
+      async ({ page, q }) => {
+        // No rule reads this property, but it inherits, so Chrome computes the
+        // style of every rendered element again and nothing on the page
+        // changes. A color scheme change would also start transitions on the
+        // page.
+        await page.evaluate(() => {
+          document.documentElement.style.setProperty("--perf-restyle", "1");
+        });
+        await expect(getCurrentLink(q)).toHaveCSS("--perf-restyle", "1");
+      },
+      {
+        // The harness lets the page settle after setup, so late work from the
+        // load stays out of the measurement.
+        setup: ({ q }) =>
+          expect(getCurrentLink(q)).toHaveAttribute("aria-current", "page"),
+      },
+    );
+  },
+);

@@ -18,47 +18,57 @@ const largeStore = createCollectionStore({ defaultItems: largeItems });
 
 let sink: unknown;
 
-test("render 200 new collection items", async ({ bench, task }) => {
-  await bench(task.name, () => {
-    const store = createCollectionStore();
-    for (const item of largeItems) {
-      store.renderItem(item);
-    }
-    sink = store.item("item-200");
-  }).run(options);
-});
+test(
+  "render 200 new collection items",
+  { tags: "@ci" },
+  async ({ bench, task }) => {
+    await bench(task.name, () => {
+      const store = createCollectionStore();
+      for (const item of largeItems) {
+        store.renderItem(item);
+      }
+      sink = store.item("item-200");
+    }).run(options);
+  },
+);
 
-test("render 8 new collection items", async ({ bench, task }) => {
-  await bench(task.name, () => {
-    const store = createCollectionStore();
-    for (const item of smallItems) {
-      store.renderItem(item);
-    }
-    sink = store.item("item-8");
-  }).run(options);
-});
+test(
+  "render 8 new collection items",
+  { tags: "@ci" },
+  async ({ bench, task }) => {
+    await bench(task.name, () => {
+      const store = createCollectionStore();
+      for (const item of smallItems) {
+        store.renderItem(item);
+      }
+      sink = store.item("item-8");
+    }).run(options);
+  },
+);
 
-test("register an existing item in a 200-item collection", async ({
-  bench,
-  task,
-}) => {
-  await bench(task.name, () => {
-    const restore = largeStore.registerItem({ id: "item-100" });
-    sink = largeStore.item("item-100");
-    restore();
-  }).run(options);
-});
+test(
+  "register an existing item in a 200-item collection",
+  { tags: "@ci" },
+  async ({ bench, task }) => {
+    await bench(task.name, () => {
+      const restore = largeStore.registerItem({ id: "item-100" });
+      sink = largeStore.item("item-100");
+      restore();
+    }).run(options);
+  },
+);
 
-test("register an existing item in a new 200-item collection", async ({
-  bench,
-  task,
-}) => {
-  await bench(task.name, () => {
-    const store = createCollectionStore({ defaultItems: largeItems });
-    const restore = store.registerItem({ id: "item-100" });
-    sink = store.item("item-100");
-    restore();
-  }).run(options);
-});
+test(
+  "register an existing item in a new 200-item collection",
+  { tags: "@ci" },
+  async ({ bench, task }) => {
+    await bench(task.name, () => {
+      const store = createCollectionStore({ defaultItems: largeItems });
+      const restore = store.registerItem({ id: "item-100" });
+      sink = store.item("item-100");
+      restore();
+    }).run(options);
+  },
+);
 
 export { sink };
