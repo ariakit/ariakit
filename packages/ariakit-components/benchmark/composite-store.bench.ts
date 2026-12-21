@@ -30,32 +30,41 @@ clonedStore.setState(
 
 let sink: unknown;
 
-test("move through composite items", async ({ bench, task }) => {
-  await bench(task.name, () => {
-    for (const activeId of activeIds) {
-      sink = store.next({ activeId });
-    }
-  }).run(options);
-});
+test(
+  "move through composite items",
+  { tags: "@ci" },
+  async ({ bench, task }) => {
+    await bench(task.name, () => {
+      for (const activeId of activeIds) {
+        sink = store.next({ activeId });
+      }
+    }).run(options);
+  },
+);
 
-test("move through cloned composite items", async ({ bench, task }) => {
-  await bench(task.name, () => {
-    for (const activeId of activeIds) {
-      sink = clonedStore.next({ activeId });
-    }
-  }).run(options);
-});
+test(
+  "move through cloned composite items",
+  { tags: "@ci" },
+  async ({ bench, task }) => {
+    await bench(task.name, () => {
+      for (const activeId of activeIds) {
+        sink = clonedStore.next({ activeId });
+      }
+    }).run(options);
+  },
+);
 
-test("repeatedly find the last enabled composite item", async ({
-  bench,
-  task,
-}) => {
-  await bench(task.name, () => {
-    for (let i = 0; i < itemCount; i += 1) {
-      sink = store.last();
-    }
-  }).run(options);
-});
+test(
+  "repeatedly find the last enabled composite item",
+  { tags: "@ci" },
+  async ({ bench, task }) => {
+    await bench(task.name, () => {
+      for (let i = 0; i < itemCount; i += 1) {
+        sink = store.last();
+      }
+    }).run(options);
+  },
+);
 
 for (const rowCount of [1, 4, 10, 200]) {
   const gridItems = Array.from({ length: itemCount }, (_, index) => ({
@@ -66,16 +75,17 @@ for (const rowCount of [1, 4, 10, 200]) {
         : `row-${Math.floor((index * rowCount) / itemCount) + 1}`,
   }));
   const rowLabel = rowCount === 1 ? "row" : "rows";
-  test(`group 200 composite items into ${rowCount} ${rowLabel}`, async ({
-    bench,
-    task,
-  }) => {
-    await bench(task.name, () => {
-      for (let i = 0; i < 50; i += 1) {
-        sink = groupItemsByRows(gridItems);
-      }
-    }).run(options);
-  });
+  test(
+    `group 200 composite items into ${rowCount} ${rowLabel}`,
+    { tags: "@ci" },
+    async ({ bench, task }) => {
+      await bench(task.name, () => {
+        for (let i = 0; i < 50; i += 1) {
+          sink = groupItemsByRows(gridItems);
+        }
+      }).run(options);
+    },
+  );
 }
 
 const smallGridItems = Array.from({ length: 8 }, (_, index) => ({
@@ -83,28 +93,33 @@ const smallGridItems = Array.from({ length: 8 }, (_, index) => ({
   rowId: `row-${Math.floor(index / 2) + 1}`,
 }));
 // Guard the small-item linear path against regressions.
-test("group 8 composite items into 4 rows", async ({ bench, task }) => {
-  await bench(task.name, () => {
-    for (let i = 0; i < 50; i += 1) {
-      sink = groupItemsByRows(smallGridItems);
-    }
-  }).run(options);
-});
+test(
+  "group 8 composite items into 4 rows",
+  { tags: "@ci" },
+  async ({ bench, task }) => {
+    await bench(task.name, () => {
+      for (let i = 0; i < 50; i += 1) {
+        sink = groupItemsByRows(smallGridItems);
+      }
+    }).run(options);
+  },
+);
 
 const thresholdGridItems = Array.from({ length: 48 }, (_, index) => ({
   id: `threshold-grid-item-${index + 1}`,
   rowId: `row-${(index % 2) + 1}`,
 }));
 // Guard the threshold large-path, few-row case against regressions.
-test("group 48 interleaved composite items into 2 rows", async ({
-  bench,
-  task,
-}) => {
-  await bench(task.name, () => {
-    for (let i = 0; i < 50; i += 1) {
-      sink = groupItemsByRows(thresholdGridItems);
-    }
-  }).run(options);
-});
+test(
+  "group 48 interleaved composite items into 2 rows",
+  { tags: "@ci" },
+  async ({ bench, task }) => {
+    await bench(task.name, () => {
+      for (let i = 0; i < 50; i += 1) {
+        sink = groupItemsByRows(thresholdGridItems);
+      }
+    }).run(options);
+  },
+);
 
 export { sink };

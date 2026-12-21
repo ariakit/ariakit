@@ -50,8 +50,9 @@ async function verifyControlledItemsUpdated(q: Query) {
   await expect(q.status("Updates")).toHaveText(String(updateCount));
 }
 
+// Controlled items also exercise updates that replace the item collection.
 withFramework(import.meta.dirname, async ({ test }) => {
-  test("mount composite", async ({ perf }) => {
+  test("mount composite", { tag: "@ci" }, async ({ perf }) => {
     await perf.measure(({ q }) => mountComposite(q), {
       verify: ({ q }) => verifyCompositeMounted(q),
     });
@@ -65,7 +66,7 @@ withFramework(import.meta.dirname, async ({ test }) => {
     });
   });
 
-  test("move across items", async ({ perf }) => {
+  test("move across items", { tag: "@ci" }, async ({ perf }) => {
     await perf.measure(({ page }) => moveAcrossItems(page), {
       setup: ({ q }) => setupComposite(q),
       verify: ({ q }) => verifyMovedAcrossItems(q),
@@ -81,7 +82,7 @@ withFramework(import.meta.dirname, async ({ test }) => {
     });
   });
 
-  test("mount controlled composite", async ({ perf }) => {
+  test("mount controlled composite", { tag: "@ci" }, async ({ perf }) => {
     await perf.measure(
       ({ q }) => q.button("Mount controlled composite").click(),
       {
@@ -90,7 +91,7 @@ withFramework(import.meta.dirname, async ({ test }) => {
     );
   });
 
-  test("update controlled items", async ({ perf }) => {
+  test("update controlled items", { tag: "@ci" }, async ({ perf }) => {
     await perf.measure(({ q }) => updateControlledItems(q), {
       setup: ({ q }) => setupControlledComposite(q),
       verify: ({ q }) => verifyControlledItemsUpdated(q),

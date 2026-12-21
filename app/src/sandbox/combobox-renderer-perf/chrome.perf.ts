@@ -25,6 +25,8 @@ async function open(helpers: PerfHelpers, value = "Item 1") {
   await expectActiveInView(helpers, value);
 }
 
+// Fixed rows, measured rows and nested groups resolve distant items
+// differently.
 withFramework(import.meta.dirname, async ({ test }) => {
   for (const mode of ["fixed", "measured", "grouped"]) {
     test.describe(`${itemCount} items, ${mode}`, () => {
@@ -33,7 +35,7 @@ withFramework(import.meta.dirname, async ({ test }) => {
         await open(helpers);
       };
 
-      test("open at a far selected item", async ({ perf }) => {
+      test("open at a far selected item", { tag: "@ci" }, async ({ perf }) => {
         const target = `Target ${itemCount * 0.8}`;
         await perf.measure((helpers) => open(helpers, target), {
           setup: async (helpers) => {
@@ -45,7 +47,7 @@ withFramework(import.meta.dirname, async ({ test }) => {
         });
       });
 
-      test("move to far items", async ({ perf }) => {
+      test("move to far items", { tag: "@ci" }, async ({ perf }) => {
         await perf.measure(
           async (helpers) => {
             for (let index = 0; index < 6; index += 1) {
@@ -61,7 +63,7 @@ withFramework(import.meta.dirname, async ({ test }) => {
         );
       });
 
-      test("filter and restore items", async ({ perf }) => {
+      test("filter and restore items", { tag: "@ci" }, async ({ perf }) => {
         await perf.measure(
           async (helpers) => {
             const input = helpers.q.combobox("Search items");
