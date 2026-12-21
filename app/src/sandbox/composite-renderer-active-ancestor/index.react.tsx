@@ -30,7 +30,7 @@ function Fixture({ activeId, baseId, items, label }: FixtureProps) {
 
   return (
     <section aria-label={label}>
-      <CompositeRenderer
+      <CompositeRenderer<CompositeRendererItem>
         id={baseId}
         store={store}
         items={items}
