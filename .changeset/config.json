@@ -9,6 +9,7 @@
   "updateInternalDependencies": "patch",
   "ignore": [
     "website",
+    "admin",
     "app",
     "guide",
     "examples",

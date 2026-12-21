@@ -3,6 +3,7 @@
   "include": ["**/*", ".changeset/*.ts"],
   "exclude": [
     "website",
+    "admin",
     "app",
     "examples",
     "guide",
