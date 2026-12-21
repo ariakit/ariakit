@@ -90,17 +90,17 @@ interface OwnerParams {
  * because the seats and invitations have the addresses of other people.
  */
 export async function getOwnedTeam(
-  database: AnyDatabase,
+  database: Database,
   { teamId, ownerId }: OwnerParams,
   now = Date.now(),
 ): Promise<TeamDetails | null> {
-  const found = await database
-    .select({ id: team.id, name: team.name })
-    .from(team)
-    .where(and(eq(team.id, teamId), ownsActiveTeam(teamId, ownerId)))
-    .get();
-  if (!found) return null;
-  const [seats, invitations] = await Promise.all([
+  // One batch, so that a person who accepts at the same time is in one of the
+  // two lists.
+  const [[found], seats, invitations] = await database.batch([
+    database
+      .select({ id: team.id, name: team.name })
+      .from(team)
+      .where(and(eq(team.id, teamId), ownsActiveTeam(teamId, ownerId))),
     database
       .select({ userId: seat.userId, email: user.email })
       .from(seat)
@@ -117,6 +117,7 @@ export async function getOwnedTeam(
       .where(eq(invitation.teamId, teamId))
       .orderBy(asc(invitation.createdAt)),
   ]);
+  if (!found) return null;
   return {
     ...found,
     seats,
@@ -169,23 +170,31 @@ export async function inviteToTeam(
     })
     .returning({ id: invitation.id });
   if (saved) return { ok: true, email };
-  // Only for the text of the error. The statement above already decided.
-  const owned = await getOwnedTeam(database, { teamId, ownerId });
-  if (!owned) return { ok: false, error: "team" };
-  const hasMember = owned.seats.some((member) => member.email === email);
-  return { ok: false, error: hasMember ? "member" : "full" };
+  // Only for the text of the error. The statement above already decided. The
+  // template around `isMember` keeps the names of its tables, which Drizzle
+  // drops from the columns of a query on one table.
+  const found = await database
+    .select({ member: sql<boolean>`${isMember}`.mapWith(Boolean) })
+    .from(team)
+    .where(and(eq(team.id, teamId), ownsActiveTeam(teamId, ownerId)))
+    .get();
+  if (!found) return { ok: false, error: "team" };
+  return { ok: false, error: found.member ? "member" : "full" };
 }
 
 export interface CancelInvitationParams extends OwnerParams {
   invitationId: string;
 }
 
-/** Cancels an invitation, which frees its place at once. */
+/**
+ * Cancels an invitation, which frees its place at once. Returns whether the
+ * invitation was still there.
+ */
 export async function cancelInvitation(
   database: AnyDatabase,
   { teamId, ownerId, invitationId }: CancelInvitationParams,
 ) {
-  await database
+  const canceled = await database
     .delete(invitation)
     .where(
       and(
@@ -193,14 +202,19 @@ export async function cancelInvitation(
         eq(invitation.teamId, teamId),
         ownsActiveTeam(teamId, ownerId),
       ),
-    );
+    )
+    .returning({ id: invitation.id });
+  return canceled.length > 0;
 }
 
+/**
+ * What a person sees about an invitation. It leaves out the address of the
+ * owner, because the team can have another owner since the invitation. The
+ * email names the one who sent it.
+ */
 export interface UserInvitation {
   id: string;
   team: string;
-  /** The address of the owner, or `null` after the owner left. */
-  owner: string | null;
 }
 
 /**
@@ -214,11 +228,10 @@ export async function getUserInvitations(
 ): Promise<UserInvitation[]> {
   if (!emailVerified) return [];
   return database
-    .select({ id: invitation.id, team: team.name, owner: user.email })
+    .select({ id: invitation.id, team: team.name })
     .from(invitation)
     .innerJoin(team, eq(team.id, invitation.teamId))
     .innerJoin(purchase, eq(purchase.id, team.purchaseId))
-    .leftJoin(user, eq(user.id, team.ownerId))
     .where(
       and(
         eq(invitation.email, email),
@@ -296,31 +309,31 @@ export interface RemoveSeatParams {
 }
 
 /**
- * Frees a seat at once. A person can leave a team, and the owner can remove
- * anyone. An owner who frees their own seat still manages the team.
+ * Frees a seat at once, and returns whether the person had one. A person can
+ * always leave a team, and the owner of an active team can remove anyone. After
+ * a refund the seats stay, because the team comes back when the refund fails.
+ * An owner who frees their own seat still manages the team.
  */
 export async function removeSeat(
   database: AnyDatabase,
   { teamId, userId, actorId }: RemoveSeatParams,
 ) {
-  await database.delete(seat).where(
-    and(
-      eq(seat.teamId, teamId),
-      eq(seat.userId, userId),
-      or(
-        eq(seat.userId, actorId),
-        sql`exists (
-          select 1 from ${team}
-          where ${team.id} = ${teamId} and ${team.ownerId} = ${actorId}
-        )`,
+  const removed = await database
+    .delete(seat)
+    .where(
+      and(
+        eq(seat.teamId, teamId),
+        eq(seat.userId, userId),
+        or(eq(seat.userId, actorId), ownsActiveTeam(teamId, actorId)),
       ),
-    ),
-  );
+    )
+    .returning({ id: seat.id });
+  return removed.length > 0;
 }
 
 /**
  * Gives the owner of a team a seat in it, such as after they freed their own.
- * Returns whether the owner has a seat now.
+ * Returns whether the owner has a seat now, and `false` for anyone else.
  */
 export async function takeOwnerSeat(
   database: Database,
@@ -350,7 +363,13 @@ export async function takeOwnerSeat(
     database
       .select({ id: seat.id })
       .from(seat)
-      .where(and(eq(seat.teamId, teamId), eq(seat.userId, ownerId))),
+      .where(
+        and(
+          eq(seat.teamId, teamId),
+          eq(seat.userId, ownerId),
+          ownsActiveTeam(teamId, ownerId),
+        ),
+      ),
   ]);
   return !!saved;
 }
@@ -429,6 +448,9 @@ export type TeamError =
   /** The new owner has no seat in the team. */
   | "owner"
   | "name"
+  /** The person answered the invitation, or the owner canceled it before. */
+  | "answered"
+  /** The invitation of the person expired, or the owner canceled it. */
   | "invitation";
 
 export interface RunTeamActionParams {
@@ -448,8 +470,12 @@ export async function runTeamAction({
   sendInvitation,
 }: RunTeamActionParams): Promise<TeamError | null> {
   // The page of a former owner, or of a team that ended, can still be open.
-  const getReason = async (teamId: string, error: TeamError) => {
-    const owned = await getOwnedTeam(database, { teamId, ownerId: user.id });
+  const getReason = async (teamId: string, error: TeamError | null) => {
+    const owned = await database
+      .select({ id: team.id })
+      .from(team)
+      .where(and(eq(team.id, teamId), ownsActiveTeam(teamId, user.id)))
+      .get();
     return owned ? error : "team";
   };
   switch (action.action) {
@@ -471,13 +497,16 @@ export async function runTeamAction({
     case "cancel": {
       const { teamId, invitationId } = action;
       const params = { teamId, ownerId: user.id, invitationId };
-      await cancelInvitation(database, params);
-      return null;
+      const canceled = await cancelInvitation(database, params);
+      return canceled ? null : getReason(teamId, "answered");
     }
     case "remove": {
       const { teamId, userId } = action;
-      await removeSeat(database, { teamId, userId, actorId: user.id });
-      return null;
+      const params = { teamId, userId, actorId: user.id };
+      if (await removeSeat(database, params)) return null;
+      if (userId === user.id) return null;
+      // The person can have left before, which the owner wants too.
+      return getReason(teamId, null);
     }
     case "takeSeat": {
       const { teamId } = action;

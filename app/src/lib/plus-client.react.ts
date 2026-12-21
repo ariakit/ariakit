@@ -9,7 +9,6 @@
  */
 import { useCallback, useEffect, useRef, useState } from "react";
 import { TEAM_SIZE } from "./license.ts";
-import { getOwn } from "./object.ts";
 import type { TeamAction, TeamError } from "./teams.ts";
 
 export type AnswerState<T> =
@@ -84,6 +83,7 @@ const teamErrorText: Record<TeamError, string> = {
   send: "The invitation is saved, but we could not send the email. Send it again from the list.",
   owner: "This person does not have a seat anymore.",
   name: "Enter a name of up to 60 characters.",
+  answered: "This invitation is not open anymore.",
   invitation: "This invitation does not work anymore. Ask for a new one.",
 };
 
@@ -91,15 +91,17 @@ const teamErrorText: Record<TeamError, string> = {
 const UNKNOWN_ERROR_TEXT =
   "We do not know if this worked. Reload the page to check.";
 
-export interface TeamFailure {
-  error: string;
+interface TeamFailure {
+  error: TeamError | "unknown";
   text: string;
 }
 
+function isTeamError(value: unknown): value is TeamError {
+  return typeof value === "string" && Object.hasOwn(teamErrorText, value);
+}
+
 /** Sends an action of a team, and returns what went wrong, if anything. */
-export async function sendTeamAction(
-  action: TeamAction,
-): Promise<TeamFailure | null> {
+async function sendTeamAction(action: TeamAction): Promise<TeamFailure | null> {
   try {
     const response = await fetch("/api/plus/team", {
       method: "POST",
@@ -108,13 +110,9 @@ export async function sendTeamAction(
     });
     if (response.ok) return null;
     const body: unknown = await response.json();
-    if (body && typeof body === "object" && "error" in body) {
-      const error = String(body.error);
-      return {
-        error,
-        text: getOwn(teamErrorText, error) ?? UNKNOWN_ERROR_TEXT,
-      };
-    }
+    const error =
+      body && typeof body === "object" && "error" in body ? body.error : null;
+    if (isTeamError(error)) return { error, text: teamErrorText[error] };
   } catch {
     // The text below is for this too.
   }
@@ -128,21 +126,45 @@ export interface Notice {
 
 // The page must show these changes, although the action has an error: the new
 // invitation in the list, and a team that ended or has another owner.
-const changingErrors = ["send", "team"];
+const changingErrors: TeamFailure["error"][] = ["send", "team"];
 
-/** Runs actions, and reads the data of the page again after each change. */
-export function useTeamAction(onChange: () => Promise<void>) {
+// Another person changed the list before. The row with the button is gone from
+// the new list, so the result shows the text of the error.
+const goneErrors: TeamFailure["error"][] = ["owner", "answered", "invitation"];
+
+/**
+ * Runs actions, and reads the data of the page again after each change. Pass
+ * the other errors after which the row with the button is gone.
+ */
+export function useTeamAction(
+  onChange: () => Promise<void>,
+  otherGoneErrors: TeamFailure["error"][] = [],
+) {
   const [notice, setNotice] = useState<Notice | null>(null);
 
-  /** Returns the text of an error, or shows the text as the result. */
-  const run = async (action: TeamAction, text: string) => {
+  /**
+   * Returns the text of an error. After a success, it shows the text of the
+   * result, or calls the function, such as to open another page.
+   */
+  const run = async (action: TeamAction, result: string | (() => void)) => {
     // So that a screen reader also reads the same result again.
     setNotice(null);
     const failure = await sendTeamAction(action);
-    if (!failure || changingErrors.includes(failure.error)) {
+    if (!failure) {
+      if (typeof result === "function") {
+        result();
+        return null;
+      }
+      await onChange();
+      setNotice({ text: result });
+      return null;
+    }
+    const { error, text } = failure;
+    const gone = goneErrors.includes(error) || otherGoneErrors.includes(error);
+    if (gone || changingErrors.includes(error)) {
       await onChange();
     }
-    if (failure) return failure.text;
+    if (!gone) return text;
     setNotice({ text });
     return null;
   };

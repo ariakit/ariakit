@@ -28,11 +28,7 @@ import {
 } from "#app/components/auth-form.react.tsx";
 import { TEAM_SIZE } from "#app/lib/license.ts";
 import { ACCOUNT_PATH, TEAM_PATH } from "#app/lib/paths.ts";
-import {
-  sendTeamAction,
-  useAnswer,
-  useTeamAction,
-} from "#app/lib/plus-client.react.ts";
+import { useAnswer, useTeamAction } from "#app/lib/plus-client.react.ts";
 import type { TeamDetails } from "#app/lib/teams.ts";
 
 /** The page where the owner of a team manages its seats. */
@@ -97,7 +93,8 @@ interface TeamManagerProps {
 }
 
 function TeamManager({ team, userId, onChange }: TeamManagerProps) {
-  const { notice, run } = useTeamAction(onChange);
+  // The owner sends an invitation again after the person accepted it.
+  const { notice, run } = useTeamAction(onChange, ["member"]);
   const { id: teamId, seats, invitations } = team;
   const hasSeat = seats.some((seat) => seat.userId === userId);
   const places =
@@ -143,22 +140,11 @@ function TeamManager({ team, userId, onChange }: TeamManagerProps) {
                         : "They manage the team from now on. You do not have a seat, so you lose access to the team."
                     }
                     confirm="Make owner"
-                    action={async () => {
-                      const failure = await sendTeamAction({
-                        action: "pass",
-                        teamId,
-                        userId: seat.userId,
-                      });
-                      if (!failure) {
-                        window.location.assign(`${ACCOUNT_PATH}?team=passed`);
-                        return null;
-                      }
-                      // Another tab passed the team before.
-                      if (failure.error === "team") {
-                        await onChange();
-                      }
-                      return failure.text;
-                    }}
+                    action={() =>
+                      run({ action: "pass", teamId, userId: seat.userId }, () =>
+                        window.location.assign(`${ACCOUNT_PATH}?team=passed`),
+                      )
+                    }
                   >
                     Make owner…
                     <span className="sr-only"> ({seat.email})</span>

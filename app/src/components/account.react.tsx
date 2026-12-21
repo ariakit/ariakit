@@ -208,13 +208,9 @@ function PlusLicenses({ userId, account, onChange }: PlusLicensesProps) {
   return (
     <>
       <StatusNotice notice={notice} />
-      {invitations.map(({ id, team, owner }) => (
+      {invitations.map(({ id, team }) => (
         <div key={id} className="grid gap-4">
-          <p>
-            {owner
-              ? `${owner} invites you to the team “${team}”.`
-              : `You have an invitation to the team “${team}”.`}
-          </p>
+          <p>You have an invitation to the team “{team}”.</p>
           <div className="flex flex-wrap gap-2">
             <ActionButton
               $layer="brand"

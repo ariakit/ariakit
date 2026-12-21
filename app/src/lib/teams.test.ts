@@ -117,9 +117,7 @@ test("a person with the invited address joins the team", async () => {
 
   const invitations = await getUserInvitations(database, person("bob"));
   const id = invitations[0]?.id ?? "";
-  expect(invitations).toEqual([
-    { id, team: "ada's team", owner: "ada@example.com" },
-  ]);
+  expect(invitations).toEqual([{ id, team: "ada's team" }]);
   expect(await acceptInvitation(database, person("cid"), id)).toBe(false);
   expect(await acceptInvitation(database, stranger, id)).toBe(false);
   expect(await hasPlus(database, "bob")).toBe(false);
@@ -164,7 +162,9 @@ test("only the owner of an active team sees it and changes it", async () => {
   await expectRefusals({ teamId: "another", ownerId: "ada" });
   const taken = { teamId: "team", owner: person("cid") };
   expect(await takeOwnerSeat(database, taken)).toBe(false);
-  await removeSeat(database, { teamId: "team", userId: "ada", actorId: "bob" });
+  const remove = (userId: string, actorId: string) =>
+    removeSeat(database, { teamId: "team", userId, actorId });
+  expect(await remove("ada", "bob")).toBe(false);
   expect(await getOwnedTeam(database, owner)).toEqual(before);
 
   await endTeam(database);
@@ -173,8 +173,11 @@ test("only the owner of an active team sees it and changes it", async () => {
   expect(await acceptInvitation(database, person("cid"), invitationId)).toBe(
     false,
   );
+  // The team comes back with these when the refund fails.
+  expect(await remove("bob", "ada")).toBe(false);
   expect(await database.$count(seat)).toBe(2);
   expect(await database.$count(invitation)).toBe(1);
+  expect(await remove("bob", "bob")).toBe(true);
 });
 
 test("an invitation needs an email address", async () => {
@@ -252,7 +255,7 @@ test("a full team refuses an invitation that lost its place", async () => {
 
 test("an invitation that the owner cancels during the answer gives no seat", async () => {
   using client = new DatabaseSync(":memory:");
-  let cancel: (() => Promise<void>) | null = null;
+  let cancel: (() => Promise<unknown>) | null = null;
   const database = await createTeam(client, async (time, sql) => {
     if (time !== "before") return;
     if (!sql.startsWith('insert into "seat"')) return;
@@ -267,6 +270,29 @@ test("an invitation that the owner cancels during the answer gives no seat", asy
   );
   expect(cancel).toBe(null);
   expect(await hasPlus(database, "bob")).toBe(false);
+});
+
+test("nobody can accept an invitation between the lists of a team", async () => {
+  using client = new DatabaseSync(":memory:");
+  let accept: (() => Promise<unknown>) | null = null;
+  const database = await createTeam(client, async (time, sql) => {
+    // If each list had its own query, the seats would be read by now.
+    if (time !== "before") return;
+    if (!/^select .* from "invitation"/.test(sql)) return;
+    const run = accept;
+    accept = null;
+    await run?.();
+  });
+  const id = await invite(database, "bob");
+  accept = () => acceptInvitation(database, person("bob"), id);
+  const found = await getOwnedTeam(database, owner);
+  // One batch leaves no moment between the lists for the acceptance.
+  expect(accept).not.toBe(null);
+  const people = [...(found?.seats ?? []), ...(found?.invitations ?? [])];
+  expect(people.map(({ email }) => email)).toEqual([
+    "ada@example.com",
+    "bob@example.com",
+  ]);
 });
 
 test("a person accepts an invitation twice and gets one seat", async () => {
@@ -380,23 +406,28 @@ test("an action of a request has the rights of the person who sends it", async (
   expect(sent).toEqual(["bob@example.com"]);
 
   let invitationId = await getInvitationId();
-  await run("bob", { action: "cancel", teamId, invitationId });
+  expect(await run("bob", { action: "cancel", teamId, invitationId })).toBe(
+    "team",
+  );
   expect(await run("cid", { action: "accept", invitationId })).toBe(
     "invitation",
   );
   await run("bob", { action: "decline", invitationId });
   expect(await database.$count(invitation)).toBe(0);
   await run("ada", invite);
-  await run("ada", {
-    action: "cancel",
-    teamId,
-    invitationId: await getInvitationId(),
-  });
-  expect(await database.$count(invitation)).toBe(0);
+  invitationId = await getInvitationId();
+  const cancel: TeamAction = { action: "cancel", teamId, invitationId };
+  expect(await run("ada", cancel)).toBe(null);
+  expect(await run("ada", cancel)).toBe("answered");
   await run("ada", invite);
   invitationId = await getInvitationId();
   expect(await run("bob", { action: "accept", invitationId })).toBe(null);
   expect(await run("ada", invite)).toBe("member");
+  // Ada still sees the invitation on an old page. Bob keeps the seat.
+  expect(await run("ada", { action: "cancel", teamId, invitationId })).toBe(
+    "answered",
+  );
+  expect(await hasPlus(database, "bob")).toBe(true);
 
   expect(await run("bob", { action: "rename", teamId, name: "B" })).toBe(
     "team",
@@ -405,10 +436,14 @@ test("an action of a request has the rights of the person who sends it", async (
     "name",
   );
   expect(await run("ada", { action: "rename", teamId, name: "A" })).toBe(null);
-  await run("bob", { action: "remove", teamId, userId: "ada" });
+  const removeAda: TeamAction = { action: "remove", teamId, userId: "ada" };
+  expect(await run("bob", removeAda)).toBe("team");
   expect(await hasPlus(database, "ada")).toBe(true);
-  await run("ada", { action: "remove", teamId, userId: "ada" });
+  expect(await run("ada", removeAda)).toBe(null);
   expect(await hasPlus(database, "ada")).toBe(false);
+  // A second tab can send it again, and a person can leave before that.
+  expect(await run("ada", removeAda)).toBe(null);
+  expect(await run("ada", { ...removeAda, userId: "cid" })).toBe(null);
   expect(await run("ada", { action: "takeSeat", teamId })).toBe(null);
   expect(await hasPlus(database, "ada")).toBe(true);
 
@@ -419,6 +454,8 @@ test("an action of a request has the rights of the person who sends it", async (
     "team",
   );
   expect(await run("cid", { action: "takeSeat", teamId })).toBe("team");
+  // Bob has a seat, but only the owner takes one here.
+  expect(await run("bob", { action: "takeSeat", teamId })).toBe("team");
   expect(await run("ada", { action: "pass", teamId, userId: "bob" })).toBe(
     null,
   );
