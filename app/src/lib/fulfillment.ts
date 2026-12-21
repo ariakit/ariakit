@@ -36,6 +36,8 @@ export interface CheckoutMetadata {
   license: License;
   /** The promotion in D1 that the session applied. */
   promotion_id?: string;
+  /** The personal purchase in D1 that lowered the price of the team. */
+  credit_purchase_id?: string;
   /** The code in the link of the buyer, who keeps it to try again. */
   code?: string;
 }
@@ -45,7 +47,12 @@ function readMetadata(metadata: Stripe.Metadata | null) {
   const license = metadata?.license;
   if (!userId) return null;
   if (!isLicense(license)) return null;
-  return { userId, license, promotionId: metadata.promotion_id || null };
+  return {
+    userId,
+    license,
+    promotionId: metadata.promotion_id || null,
+    creditPurchaseId: metadata.credit_purchase_id || null,
+  };
 }
 
 /**
@@ -53,7 +60,7 @@ function readMetadata(metadata: Stripe.Metadata | null) {
  * the price. When Stripe shows the price in the local currency of the buyer,
  * the session keeps the amounts in the currency of the price, and only
  * `presentment_details` has the local amount. An upgrade credit must be in the
- * currency of the price.
+ * currency of the price. For a team with a credit, this is the difference.
  */
 export function getPaidAmount(session: Stripe.Checkout.Session) {
   const discount = session.total_details?.amount_discount ?? 0;
@@ -85,12 +92,45 @@ function getTeamName(email: string) {
   return `${name}'s team`;
 }
 
+interface WarnUnusedCreditParams {
+  /** The new purchase of a team. */
+  purchaseId: string;
+  /** The personal purchase that lowered the price of the team. */
+  creditPurchaseId: string;
+}
+
+/**
+ * Tells staff about a team that cost less for a personal license that it did
+ * not end, because a refund or another team ended the license after the
+ * checkout started. The buyer paid, so the team stays.
+ */
+async function warnUnusedCredit(
+  database: Database,
+  { purchaseId, creditPurchaseId }: WarnUnusedCreditParams,
+) {
+  const used = await database
+    .select({ id: purchase.id })
+    .from(purchase)
+    .innerJoin(team, eq(team.creditPurchaseId, purchase.id))
+    .where(
+      and(eq(team.purchaseId, purchaseId), eq(purchase.status, "upgraded")),
+    )
+    .get();
+  if (used) return;
+  console.warn(
+    "A personal license lowered the price of a team, but it ended before the payment. Check both purchases in the dashboard.",
+    purchaseId,
+    creditPurchaseId,
+  );
+}
+
 /**
  * Gives the license of a paid Checkout Session to its buyer. The return page
  * and the webhook both call this, also at the same time, and a session gives
  * one purchase only: one batch writes the purchase with its team, the first
- * seat, and the use of the promotion, and the unique payment id of the purchase
- * stops a second one.
+ * seat, the end of the personal license that counted toward the team, and the
+ * use of the promotion, and the unique payment id of the purchase stops a
+ * second one.
  */
 export async function fulfillCheckout(
   database: Database,
@@ -102,7 +142,7 @@ export async function fulfillCheckout(
   // A free checkout is `paid` too. `no_payment_required` would be one also.
   if (session.payment_status === "unpaid") return { status: "processing" };
 
-  const { userId, license, promotionId } = metadata;
+  const { userId, license, promotionId, creditPurchaseId } = metadata;
   const paymentId = getPaymentId(session);
   const findPurchase = () =>
     database
@@ -148,17 +188,59 @@ export async function fulfillCheckout(
     const teamId = crypto.randomUUID();
     const email = session.customer_details?.email ?? "";
     const now = Date.now();
+    if (creditPurchaseId) {
+      // A team that ended gave the personal license back, so the license can
+      // count toward this one. It counts toward one team at a time.
+      statements.push(
+        database
+          .update(team)
+          .set({ creditPurchaseId: null })
+          .where(
+            and(
+              eq(team.creditPurchaseId, creditPurchaseId),
+              sql`exists (${inserted})`,
+              sql`not exists (
+                select 1 from ${purchase}
+                where ${purchase.id} = ${team.purchaseId}
+                and ${purchase.status} = 'active'
+              )`,
+            ),
+          ),
+      );
+    }
+    // Empty when another active team has it. The unique index would refuse the
+    // whole batch, but the buyer paid for this team too.
+    const freeCreditId = sql`(
+      select ${purchase.id} from ${purchase}
+      where ${purchase.id} = ${creditPurchaseId}
+      and not exists (
+        select 1 from ${team} where ${team.creditPurchaseId} = ${purchase.id}
+      )
+    )`;
     statements.push(
       // The buyer owns the team and takes its first seat.
       database.insert(team).select(
         sql`select ${teamId}, ${getTeamName(email)}, ${existingUserId},
-            ${purchaseId}, null, ${now} where exists (${inserted})`,
+            ${purchaseId}, ${freeCreditId}, ${now} where exists (${inserted})`,
       ),
       database.insert(seat).select(
         sql`select ${crypto.randomUUID()}, ${teamId}, ${user.id}, ${now}
             from ${user} where ${user.id} = ${userId}
             and exists (select 1 from ${team} where ${team.id} = ${teamId})`,
       ),
+      // The seat replaces the personal license that counted toward the team.
+      database
+        .update(purchase)
+        .set({ status: "upgraded" })
+        .where(
+          and(
+            eq(purchase.status, "active"),
+            sql`${purchase.id} = (
+              select ${team.creditPurchaseId} from ${team}
+              where ${team.id} = ${teamId}
+            )`,
+          ),
+        ),
     );
   }
 
@@ -174,6 +256,9 @@ export async function fulfillCheckout(
   await database.batch(statements);
   const saved = await findPurchase();
   if (!saved) throw new Error(`No purchase for the payment ${paymentId}`);
+  if (creditPurchaseId && saved.id === purchaseId) {
+    await warnUnusedCredit(database, { purchaseId, creditPurchaseId });
+  }
   return { status: "fulfilled", purchaseId: saved.id, license };
 }
 

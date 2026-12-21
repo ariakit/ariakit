@@ -7,7 +7,7 @@
  *
  * SPDX-License-Identifier: UNLICENSED
  */
-import { and, eq, sql } from "drizzle-orm";
+import { and, desc, eq, sql } from "drizzle-orm";
 import type { BaseSQLiteDatabase } from "drizzle-orm/sqlite-core";
 // oxlint-disable-next-line no-named-as-default
 import Stripe from "stripe";
@@ -134,8 +134,78 @@ async function getOrCreateCustomerId({
   return (await getCustomerId(database, user.id)) ?? created.id;
 }
 
-function isPersonalSession(session: Stripe.Checkout.Session) {
-  return session.metadata?.license === "personal";
+interface GetCreditParams {
+  database: AnyDatabase;
+  stripe: Stripe;
+  userId: string;
+  /** The price of the team. */
+  price: { amount: number; currency: string };
+}
+
+interface Credit {
+  /** The personal purchase that counts toward the team. */
+  purchaseId: string;
+  /** What it takes off the price of the team, without tax. */
+  amount: number;
+}
+
+/**
+ * What the personal license of a buyer takes off the price of a team, or `null`
+ * without one: the amount that the buyer paid in the same currency. The amount
+ * of a purchase stays the same after a partial refund, so this asks Stripe how
+ * much of the payment is left. A license that staff gave, or that was free, has
+ * no amount.
+ *
+ * A purchase of the legacy account does not count yet, because this account
+ * cannot read its refunds.
+ */
+async function getCredit({
+  database,
+  stripe,
+  userId,
+  price,
+}: GetCreditParams): Promise<Credit | null> {
+  const found = await database
+    .select({
+      id: purchase.id,
+      amount: purchase.amount,
+      paymentIntentId: purchase.stripePaymentId,
+    })
+    .from(purchase)
+    .where(
+      and(
+        eq(purchase.userId, userId),
+        eq(purchase.license, "personal"),
+        eq(purchase.status, "active"),
+        eq(purchase.stripeAccount, "fz-llc"),
+        eq(purchase.currency, price.currency),
+      ),
+    )
+    .orderBy(desc(purchase.amount))
+    .limit(1)
+    .get();
+  if (!found?.amount || !found.paymentIntentId) return null;
+  const paymentIntent = await stripe.paymentIntents.retrieve(
+    found.paymentIntentId,
+    { expand: ["latest_charge"] },
+  );
+  const charge = paymentIntent.latest_charge;
+  if (!charge || typeof charge === "string") return null;
+  // The charge has the tax and the purchase does not, so a refund takes the
+  // same share of both.
+  const left = charge.amount - charge.amount_refunded;
+  const amount = Math.floor((found.amount * left) / charge.amount);
+  if (amount <= 0) return null;
+  return { purchaseId: found.id, amount: Math.min(amount, price.amount) };
+}
+
+async function isActivePurchase(database: AnyDatabase, purchaseId: string) {
+  const row = await database
+    .select({ id: purchase.id })
+    .from(purchase)
+    .where(and(eq(purchase.id, purchaseId), eq(purchase.status, "active")))
+    .get();
+  return !!row;
 }
 
 /** Whether a paid session has its purchase, also one that a refund ended. */
@@ -163,23 +233,44 @@ const waitingStatuses = new Set<Stripe.PaymentIntent.Status>([
   "requires_action",
 ]);
 
+type CheckoutConflict = "owned" | "processing" | "replaced";
+
 /**
- * Whether a personal payment of a customer is on its way, so the buyer must not
- * pay a second time. An unpaid session can wait for its money, and a paid one
- * waits for the return page or the webhook to give its license.
+ * The sessions of a customer that must take one payment together: those for a
+ * personal license, or those that count the same personal license toward a
+ * team.
  */
-async function hasPersonalPaymentOnItsWay(
-  database: AnyDatabase,
-  stripe: Stripe,
-  customerId: string,
-) {
+interface SessionGroup {
+  includes: (session: Stripe.Checkout.Session) => boolean;
+  /** Why the group must take no payment, from what D1 has now. */
+  getConflict: () => Promise<CheckoutConflict | null>;
+}
+
+interface GroupParams {
+  database: AnyDatabase;
+  stripe: Stripe;
+  customerId: string;
+  group: SessionGroup;
+}
+
+/**
+ * Whether a payment of a group is on its way, so the buyer must not pay a
+ * second time. An unpaid session can wait for its money, and a paid one waits
+ * for the return page or the webhook to give its license.
+ */
+async function hasPaymentOnItsWay({
+  database,
+  stripe,
+  customerId,
+  group,
+}: GroupParams) {
   for await (const session of stripe.checkout.sessions.list({
     customer: customerId,
     status: "complete",
     limit: 100,
     expand: ["data.payment_intent"],
   })) {
-    if (!isPersonalSession(session)) continue;
+    if (!group.includes(session)) continue;
     if (session.payment_status !== "unpaid") {
       if (await hasSessionPurchase(database, session)) continue;
       return true;
@@ -209,20 +300,19 @@ async function expireSession(stripe: Stripe, sessionId: string) {
 }
 
 /**
- * Expires each open personal session of a customer but the newest, so that a
- * buyer with the checkout on two pages pays once. Two checkouts that start at
- * the same time both keep the same session. Returns the id of that session, or
- * `null` when an older session did not expire, such as one that the buyer paid
- * a moment ago.
+ * Expires each open session of a group but the newest, so that a buyer with the
+ * checkout on two pages pays once. Two checkouts that start at the same time
+ * both keep the same session. Returns the id of that session, or `null` when an
+ * older session did not expire, such as one that the buyer paid a moment ago.
  */
-async function keepNewestPersonalSession(stripe: Stripe, customerId: string) {
+async function keepNewestSession({ stripe, customerId, group }: GroupParams) {
   const open: Stripe.Checkout.Session[] = [];
   for await (const session of stripe.checkout.sessions.list({
     customer: customerId,
     status: "open",
     limit: 100,
   })) {
-    if (isPersonalSession(session)) {
+    if (group.includes(session)) {
       open.push(session);
     }
   }
@@ -237,45 +327,30 @@ async function keepNewestPersonalSession(stripe: Stripe, customerId: string) {
   return newest?.id ?? null;
 }
 
-type PersonalConflict = "owned" | "processing" | "replaced";
-
-interface GetPersonalConflictParams {
-  database: AnyDatabase;
-  stripe: Stripe;
-  userId: string;
-  customerId: string;
+interface GetCheckoutConflictParams extends GroupParams {
   /** The new session, which must not take a payment when this finds one. */
   sessionId: string;
 }
 
 /**
- * Why a new personal session must not take a payment, so that the buyer has at
- * most one personal session that can, as the lists of Stripe show them. The
- * checks of complete sessions and of the license run after the other open
- * sessions expire. A session that completes before that step is then in the
- * list of complete sessions, and one that is still open expires. Staff refund
- * by hand a second payment that gets past this.
+ * Why a new session must not take a payment, so that a group has at most one
+ * session that can, as the lists of Stripe show them. The checks of complete
+ * sessions and of D1 run after the other open sessions expire. A session that
+ * completes before that step is then in the list of complete sessions, and one
+ * that is still open expires. Staff refund by hand a second payment that gets
+ * past this.
  */
-async function getPersonalConflict({
-  database,
-  stripe,
-  userId,
-  customerId,
+async function getCheckoutConflict({
   sessionId,
-}: GetPersonalConflictParams): Promise<PersonalConflict | null> {
-  const kept = await keepNewestPersonalSession(stripe, customerId);
+  ...params
+}: GetCheckoutConflictParams): Promise<CheckoutConflict | null> {
+  const kept = await keepNewestSession(params);
   // Another page started a checkout in the same moment, and that one stays, or
   // an older session did not expire, such as one that the buyer paid.
   if (kept !== sessionId) return "replaced";
-  const waiting = await hasPersonalPaymentOnItsWay(
-    database,
-    stripe,
-    customerId,
-  );
-  if (waiting) return "processing";
+  if (await hasPaymentOnItsWay(params)) return "processing";
   // The return page or the webhook saved a payment of another page.
-  if (await hasPersonalLicense(database, userId)) return "owned";
-  return null;
+  return params.group.getConflict();
 }
 
 /**
@@ -310,13 +385,15 @@ export type StartCheckoutResult =
   | { ok: true; clientSecret: string; offer: Offer }
   | {
       ok: false;
-      error: "owned" | "processing" | "replaced" | "unavailable" | "stripe";
+      error: CheckoutConflict | "unavailable" | "stripe";
     };
 
 /**
  * Starts a Checkout Session for a license, with its price for the country of
- * the buyer and the best promotion that the buyer can use. Stripe adds the tax,
- * and the buyer pays in the form of `ui_mode: "form"` on our page.
+ * the buyer and the best promotion that the buyer can use. A personal license
+ * of the buyer first lowers the price of a team, as `getCredit` describes.
+ * Stripe adds the tax, and the buyer pays in the form of `ui_mode: "form"` on
+ * our page.
  */
 export async function startCheckout({
   database,
@@ -338,10 +415,17 @@ export async function startCheckout({
   if (!found) return { ok: false, error: "unavailable" };
   const personal = license === "personal";
   let customerId: string;
+  let credit: Credit | null;
   try {
-    customerId = await getOrCreateCustomerId({ database, stripe, user });
+    [customerId, credit] = await Promise.all([
+      getOrCreateCustomerId({ database, stripe, user }),
+      personal
+        ? null
+        : getCredit({ database, stripe, userId: user.id, price: found }),
+    ]);
   } catch (error) {
-    console.error("Stripe refused the customer of a checkout", error);
+    // Without an answer about the credit, the buyer must not pay the price.
+    console.error("Stripe refused the customer or the credit", error);
     return { ok: false, error: "stripe" };
   }
 
@@ -351,6 +435,7 @@ export async function startCheckout({
       user_id: user.id,
       license,
       ...(applied && { promotion_id: applied.id }),
+      ...(credit && { credit_purchase_id: credit.purchaseId }),
       // The other license can use a code that this one cannot. Stripe refuses a
       // value over 500 characters, and no promotion has a code that long.
       ...(code && { code: code.slice(0, 500) }),
@@ -358,7 +443,22 @@ export async function startCheckout({
     return stripe.checkout.sessions.create({
       ui_mode: "form",
       mode: "payment",
-      line_items: [{ price: found.stripePriceId, quantity: 1 }],
+      line_items: [
+        credit
+          ? {
+              // A session takes one discount only, which is for the promotion,
+              // so the credit lowers the price itself.
+              price_data: {
+                product: found.stripeProductId,
+                currency: found.currency,
+                unit_amount: found.amount - credit.amount,
+                // As the prices of the dashboard, which are without tax.
+                tax_behavior: "exclusive",
+              },
+              quantity: 1,
+            }
+          : { price: found.stripePriceId, quantity: 1 },
+      ],
       ...(applied && {
         discounts: [{ promotion_code: applied.stripePromotionCodeId }],
       }),
@@ -401,14 +501,31 @@ export async function startCheckout({
     console.error("A Checkout Session has no client secret", session.id);
     return { ok: false, error: "stripe" };
   }
+  let group: SessionGroup | null = null;
   if (personal) {
-    let conflict: PersonalConflict | "stripe" | null;
+    group = {
+      includes: (item) => item.metadata?.license === "personal",
+      getConflict: async () =>
+        (await hasPersonalLicense(database, user.id)) ? "owned" : null,
+    };
+  } else if (credit) {
+    const { purchaseId } = credit;
+    group = {
+      includes: (item) => item.metadata?.credit_purchase_id === purchaseId,
+      // The license counted toward a team of another page, or it ended. The
+      // next try starts with the price of that moment.
+      getConflict: async () =>
+        (await isActivePurchase(database, purchaseId)) ? null : "replaced",
+    };
+  }
+  if (group) {
+    let conflict: CheckoutConflict | "stripe" | null;
     try {
-      conflict = await getPersonalConflict({
+      conflict = await getCheckoutConflict({
         database,
         stripe,
-        userId: user.id,
         customerId,
+        group,
         sessionId: session.id,
       });
     } catch (error) {
@@ -424,6 +541,7 @@ export async function startCheckout({
   }
 
   const discount = session.total_details?.amount_discount ?? 0;
+  const creditAmount = credit?.amount ?? 0;
   return {
     ok: true,
     clientSecret: session.client_secret,
@@ -431,7 +549,9 @@ export async function startCheckout({
       license,
       currency: found.currency,
       amount: found.amount,
-      total: (session.amount_subtotal ?? found.amount) - discount,
+      credit: creditAmount,
+      total:
+        (session.amount_subtotal ?? found.amount - creditAmount) - discount,
       promotion:
         applied && promotion ? { percentOff: promotion.percentOff } : null,
     },

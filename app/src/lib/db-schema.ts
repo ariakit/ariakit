@@ -64,8 +64,9 @@ export const purchase = sqliteTable(
     // Only TypeScript limits this value, as the comment of `status` explains.
     license: text("license", { enum: licenses }).default("personal").notNull(),
     // What the buyer paid for the license, without tax, in the smallest unit of
-    // the currency, such as cents. An upgrade to a team subtracts it from the
-    // team price in the same currency. A grant has neither.
+    // the currency, such as cents. A partial refund does not change it. An
+    // upgrade to a team subtracts what is left of it from the team price in the
+    // same currency. A grant has neither.
     amount: integer("amount"),
     // In lowercase, as Stripe writes it, such as `usd`.
     currency: text("currency"),
@@ -170,7 +171,8 @@ export const team = sqliteTable(
       .notNull()
       .references(() => purchase.id),
     // The personal purchase that the buyer had. Its amount counted toward the
-    // team, and it ended when the team started.
+    // team, and it ended when the team started. After this team ends, a new
+    // team of the buyer can take it.
     creditPurchaseId: text("credit_purchase_id").references(() => purchase.id),
     createdAt: timestamp("created_at"),
   },

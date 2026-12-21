@@ -311,6 +311,48 @@ async function mockSession(page: Page) {
   return user;
 }
 
+test("the checkout shows what a personal license takes off a team", async ({
+  page,
+}) => {
+  await mockSession(page);
+  // This stands in for Stripe, and the test does not load its form.
+  await page.route("https://js.stripe.com/**", (route) => route.abort());
+  await page.route("**/api/plus/checkout", (route) => {
+    const team = route.request().postDataJSON().license === "team";
+    const credit = team ? 26700 : 0;
+    return route.fulfill({
+      json: {
+        clientSecret: "cs_test_secret",
+        publishableKey: "pk_test_fake",
+        offer: {
+          license: team ? "team" : "personal",
+          currency: "usd",
+          amount: team ? 78900 : 26700,
+          credit,
+          total: team ? 41760 : 21360,
+          promotion: { percentOff: 20 },
+        },
+      },
+    });
+  });
+  // Each value of the summary follows its name.
+  const summary = page.getByRole("definition");
+  const upgrade = page.getByText(/^Your personal license counts toward/);
+
+  await page.goto("/plus/checkout/?license=team");
+  await expect(summary).toHaveText([
+    "$789.00",
+    "−$267.00",
+    "−$104.40",
+    "$417.60",
+  ]);
+  await expect(upgrade).toBeVisible();
+
+  await page.getByText("Personal", { exact: true }).click();
+  await expect(summary).toHaveText(["$267.00", "−$53.40", "$213.60"]);
+  await expect(upgrade).toBeHidden();
+});
+
 /** Creates two accounts at the same time, because each one takes seconds. */
 async function signUpTwo(page: Page, otherPage: Page) {
   const signUpNew = async (page: Page) => {
