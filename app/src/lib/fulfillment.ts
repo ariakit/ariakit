@@ -63,7 +63,7 @@ export function getPaidAmount(session: Stripe.Checkout.Session) {
  * The payment id of a purchase, as the comment of `stripePaymentId` describes:
  * the payment intent, or the checkout session when nothing was charged.
  */
-function getPaymentId(session: Stripe.Checkout.Session) {
+export function getPaymentId(session: Stripe.Checkout.Session) {
   return objectId(session.payment_intent) ?? session.id;
 }
 

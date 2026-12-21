@@ -8,7 +8,7 @@
  * SPDX-License-Identifier: UNLICENSED
  */
 import type { APIRoute } from "astro";
-import { getCustomerId } from "#app/lib/checkout.ts";
+import { getBillingCustomerId } from "#app/lib/checkout.ts";
 import { ACCOUNT_PATH } from "#app/lib/paths.ts";
 import {
   getDatabase,
@@ -37,7 +37,7 @@ export const POST: APIRoute = async ({ request }) => {
   const { user, headers } = await getRequestUser(request);
   if (!user) return redirect(account, headers);
   const stripe = getStripeClient();
-  const customerId = await getCustomerId(getDatabase(), user.id);
+  const customerId = await getBillingCustomerId(getDatabase(), user.id);
   if (!stripe || !customerId) {
     return redirect(`${account}?billing=unavailable`, headers);
   }

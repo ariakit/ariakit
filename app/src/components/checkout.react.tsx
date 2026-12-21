@@ -55,6 +55,10 @@ const returnText: Record<string, string> = {
 
 const errorText: Record<string, string> = {
   owned: "You already have Ariakit Plus with a personal license.",
+  processing:
+    "Your payment for a personal license is on its way. The license shows in your account when Stripe confirms it.",
+  replaced:
+    "You started this checkout on another page. Pay there, or try again here.",
   unavailable: "Ariakit Plus is not on sale here yet.",
 };
 

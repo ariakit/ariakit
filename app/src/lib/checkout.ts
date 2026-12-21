@@ -7,12 +7,13 @@
  *
  * SPDX-License-Identifier: UNLICENSED
  */
-import { and, desc, eq, isNotNull, sql } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import type { BaseSQLiteDatabase } from "drizzle-orm/sqlite-core";
 // oxlint-disable-next-line no-named-as-default
 import Stripe from "stripe";
-import { purchase, seat, team } from "./db-schema.ts";
+import { customer, purchase, seat, team } from "./db-schema.ts";
 import type { CheckoutMetadata } from "./fulfillment.ts";
+import { getPaymentId } from "./fulfillment.ts";
 import type { License } from "./license.ts";
 import type { Offer } from "./offer.ts";
 import { getPrice, getPromotion } from "./offer.ts";
@@ -35,24 +36,203 @@ async function hasPersonalLicense(database: AnyDatabase, userId: string) {
   return !!row;
 }
 
-/**
- * The Stripe customer of the last purchase of a person, so that the invoices
- * and the billing page of a person are in one place.
- */
+/** The Stripe customer of an account, or `null` before its first checkout. */
 export async function getCustomerId(database: AnyDatabase, userId: string) {
   const row = await database
-    .select({ id: purchase.stripeCustomerId })
+    .select({ id: customer.stripeCustomerId })
+    .from(customer)
+    .where(eq(customer.userId, userId))
+    .get();
+  return row?.id ?? null;
+}
+
+/**
+ * The Stripe customer of an account once a payment of it made a purchase, so
+ * that its billing page has an invoice.
+ */
+export async function getBillingCustomerId(
+  database: AnyDatabase,
+  userId: string,
+) {
+  const row = await database
+    .select({ id: customer.stripeCustomerId })
+    .from(customer)
+    .where(
+      and(
+        eq(customer.userId, userId),
+        sql`exists (
+          select 1 from ${purchase}
+          where ${purchase.stripeAccount} = 'fz-llc'
+          and ${purchase.stripeCustomerId} = ${customer.stripeCustomerId}
+        )`,
+      ),
+    )
+    .get();
+  return row?.id ?? null;
+}
+
+interface GetCustomerParams {
+  database: AnyDatabase;
+  stripe: Stripe;
+  user: { id: string; email: string };
+}
+
+/** Whether Stripe deleted a customer, such as when staff deleted it there. */
+async function isDeletedCustomer(stripe: Stripe, customerId: string) {
+  try {
+    const found = await stripe.customers.retrieve(customerId);
+    return found.deleted === true;
+  } catch (error) {
+    // Stripe keeps no trace of a customer when all the data of a test account
+    // is deleted.
+    const missing =
+      error instanceof Stripe.errors.StripeInvalidRequestError &&
+      error.code === "resource_missing";
+    if (missing) return true;
+    throw error;
+  }
+}
+
+/**
+ * Returns the Stripe customer of an account, and creates it before the first
+ * checkout. Two first checkouts at the same time send the same idempotency key,
+ * so Stripe gives both the same customer. A customer that Stripe deleted gets a
+ * new one in the same way.
+ */
+async function getOrCreateCustomerId({
+  database,
+  stripe,
+  user,
+}: GetCustomerParams) {
+  const saved = await getCustomerId(database, user.id);
+  if (saved && !(await isDeletedCustomer(stripe, saved))) return saved;
+  // Stripe answers a key with the same customer for a day, so the key of a new
+  // customer names the deleted one.
+  const key = saved ? `customer-${user.id}-${saved}` : `customer-${user.id}`;
+  const created = await stripe.customers.create(
+    { email: user.email, metadata: { user_id: user.id } },
+    { idempotencyKey: key },
+  );
+  if (saved) {
+    // The row stays, so another checkout never reads no customer and makes the
+    // first one again. Only the deleted one changes, so a new customer that
+    // another checkout saved in the same moment stays.
+    await database
+      .update(customer)
+      .set({ stripeCustomerId: created.id })
+      .where(
+        and(eq(customer.userId, user.id), eq(customer.stripeCustomerId, saved)),
+      );
+  } else {
+    await database
+      .insert(customer)
+      .values({ userId: user.id, stripeCustomerId: created.id })
+      .onConflictDoNothing();
+  }
+  return (await getCustomerId(database, user.id)) ?? created.id;
+}
+
+function isPersonalSession(session: Stripe.Checkout.Session) {
+  return session.metadata?.license === "personal";
+}
+
+/** Whether a paid session has its purchase, also one that a refund ended. */
+async function hasSessionPurchase(
+  database: AnyDatabase,
+  session: Stripe.Checkout.Session,
+) {
+  const row = await database
+    .select({ id: purchase.id })
     .from(purchase)
     .where(
       and(
-        eq(purchase.userId, userId),
         eq(purchase.stripeAccount, "fz-llc"),
-        isNotNull(purchase.stripeCustomerId),
+        eq(purchase.stripePaymentId, getPaymentId(session)),
       ),
     )
-    .orderBy(desc(purchase.createdAt))
     .get();
-  return row?.id ?? null;
+  return !!row;
+}
+
+// A bank transfer or a voucher waits for the buyer to send the money, and a
+// debit takes days.
+const waitingStatuses = new Set<Stripe.PaymentIntent.Status>([
+  "processing",
+  "requires_action",
+]);
+
+/**
+ * Whether a personal payment of a customer is on its way, so the buyer must not
+ * pay a second time. An unpaid session can wait for its money, and a paid one
+ * waits for the return page or the webhook to give its license.
+ */
+async function hasPersonalPaymentOnItsWay(
+  database: AnyDatabase,
+  stripe: Stripe,
+  customerId: string,
+) {
+  for await (const session of stripe.checkout.sessions.list({
+    customer: customerId,
+    status: "complete",
+    limit: 100,
+    expand: ["data.payment_intent"],
+  })) {
+    if (!isPersonalSession(session)) continue;
+    if (session.payment_status !== "unpaid") {
+      if (await hasSessionPurchase(database, session)) continue;
+      return true;
+    }
+    const paymentIntent = session.payment_intent;
+    if (typeof paymentIntent !== "object" || !paymentIntent) continue;
+    if (waitingStatuses.has(paymentIntent.status)) return true;
+  }
+  return false;
+}
+
+/** Expires an open session, and returns whether it is expired now. */
+async function expireSession(stripe: Stripe, sessionId: string) {
+  try {
+    await stripe.checkout.sessions.expire(sessionId);
+    return true;
+  } catch (error) {
+    // Another checkout of the buyer can expire it first, or the buyer can pay
+    // it in the same moment.
+    const session = await stripe.checkout.sessions
+      .retrieve(sessionId)
+      .catch(() => null);
+    if (session?.status === "expired") return true;
+    console.warn("Stripe did not expire a session", sessionId, error);
+    return false;
+  }
+}
+
+/**
+ * Expires each open personal session of a customer but the newest, so that a
+ * buyer with the checkout on two pages pays once. Two checkouts that start at
+ * the same time both keep the same session. Returns the id of that session, or
+ * `null` when an older session did not expire, such as one that the buyer paid
+ * a moment ago.
+ */
+async function keepNewestPersonalSession(stripe: Stripe, customerId: string) {
+  const open: Stripe.Checkout.Session[] = [];
+  for await (const session of stripe.checkout.sessions.list({
+    customer: customerId,
+    status: "open",
+    limit: 100,
+  })) {
+    if (isPersonalSession(session)) {
+      open.push(session);
+    }
+  }
+  // Stripe writes `created` in seconds, so the id decides between two sessions
+  // of the same second.
+  open.sort((a, b) => b.created - a.created || (b.id > a.id ? 1 : -1));
+  const [newest, ...older] = open;
+  const expired = await Promise.all(
+    older.map((session) => expireSession(stripe, session.id)),
+  );
+  if (!expired.every(Boolean)) return null;
+  return newest?.id ?? null;
 }
 
 export interface StartCheckoutParams {
@@ -69,7 +249,10 @@ export interface StartCheckoutParams {
 
 export type StartCheckoutResult =
   | { ok: true; clientSecret: string; offer: Offer }
-  | { ok: false; error: "owned" | "unavailable" | "stripe" };
+  | {
+      ok: false;
+      error: "owned" | "processing" | "replaced" | "unavailable" | "stripe";
+    };
 
 /**
  * Starts a Checkout Session for a license, with its price for the country of
@@ -89,12 +272,23 @@ export async function startCheckout({
   if (license === "personal" && (await hasPersonalLicense(database, user.id))) {
     return { ok: false, error: "owned" };
   }
-  const [found, promotion, customerId] = await Promise.all([
+  const [found, promotion] = await Promise.all([
     getPrice(database, { license, country }),
     getPromotion(database, { license, userId: user.id, code }),
-    getCustomerId(database, user.id),
   ]);
   if (!found) return { ok: false, error: "unavailable" };
+  const personal = license === "personal";
+  let customerId: string;
+  try {
+    customerId = await getOrCreateCustomerId({ database, stripe, user });
+    const waiting =
+      personal &&
+      (await hasPersonalPaymentOnItsWay(database, stripe, customerId));
+    if (waiting) return { ok: false, error: "processing" };
+  } catch (error) {
+    console.error("Stripe refused the customer of a checkout", error);
+    return { ok: false, error: "stripe" };
+  }
 
   const create = (withPromotion: boolean) => {
     const applied = withPromotion ? promotion : null;
@@ -113,12 +307,8 @@ export async function startCheckout({
       automatic_tax: { enabled: true },
       tax_id_collection: { enabled: true },
       invoice_creation: { enabled: true },
-      ...(customerId
-        ? {
-            customer: customerId,
-            customer_update: { name: "auto", address: "auto" },
-          }
-        : { customer_creation: "always", customer_email: user.email }),
+      customer: customerId,
+      customer_update: { name: "auto", address: "auto" },
       metadata: { ...metadata },
       payment_intent_data: { metadata: { ...metadata } },
       // Stripe writes the id of the session in place of the braces, so this is
@@ -152,6 +342,23 @@ export async function startCheckout({
   if (!session.client_secret) {
     console.error("A Checkout Session has no client secret", session.id);
     return { ok: false, error: "stripe" };
+  }
+  if (personal) {
+    try {
+      const kept = await keepNewestPersonalSession(stripe, customerId);
+      // An older session that did not expire can still take a payment, so this
+      // one must not. Each checkout expires only its own session here, because
+      // another one can still show the newest.
+      if (!kept) {
+        await expireSession(stripe, session.id);
+      }
+      // Another page started a checkout in the same moment, and that one stays,
+      // or the buyer paid on another page.
+      if (kept !== session.id) return { ok: false, error: "replaced" };
+    } catch (error) {
+      console.error("Stripe could not list the sessions of a checkout", error);
+      return { ok: false, error: "stripe" };
+    }
   }
 
   const discount = session.total_details?.amount_discount ?? 0;
@@ -217,7 +424,7 @@ export async function getPlusAccount(
         ),
       )
       .orderBy(team.createdAt),
-    getCustomerId(database, userId),
+    getBillingCustomerId(database, userId),
   ]);
   return { personal, teams, billing: !!customerId };
 }

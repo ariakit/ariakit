@@ -18,6 +18,8 @@ export interface StripeRequest {
   query: Record<string, string>;
   /** The form fields of the body, such as `line_items[0][price]`. */
   body: Record<string, string>;
+  /** The idempotency key, when the client sent one. */
+  idempotencyKey?: string;
 }
 
 export interface StripeErrorParams {
@@ -55,11 +57,13 @@ export function createFakeStripe(
   const fetchFunction: typeof fetch = async (input, init) => {
     const url = new URL(input instanceof Request ? input.url : String(input));
     const body = typeof init?.body === "string" ? init.body : "";
+    const idempotencyKey = new Headers(init?.headers).get("idempotency-key");
     const request: StripeRequest = {
       method: init?.method ?? "GET",
       path: url.pathname,
       query: Object.fromEntries(url.searchParams),
       body: Object.fromEntries(new URLSearchParams(body)),
+      ...(idempotencyKey && { idempotencyKey }),
     };
     requests.push(request);
     const result = await answer(request);

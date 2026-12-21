@@ -50,6 +50,13 @@
       "when": 1797844011985,
       "tag": "0006_dashboard_money",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "6",
+      "when": 1797861896077,
+      "tag": "0007_customer",
+      "breakpoints": true
     }
   ]
 }

@@ -90,6 +90,8 @@ export const purchase = sqliteTable(
       table.stripePaymentId,
     ),
     index("purchase_userId_idx").on(table.userId),
+    // The billing page of an account opens once its customer has a purchase.
+    index("purchase_stripeCustomerId_idx").on(table.stripeCustomerId),
     // Each row has a payment in one Stripe account, or a reason for the grant.
     check(
       "purchase_origin_check",
@@ -180,6 +182,23 @@ export const team = sqliteTable(
     index("team_ownerId_idx").on(table.ownerId),
   ],
 );
+
+/**
+ * The Stripe customer of Ariakit FZ-LLC of an account. The checkout creates it
+ * before the first payment, so that each payment of the account, and its
+ * invoice, has this customer, and the billing page of the account shows them
+ * all. A purchase that staff link to another account keeps the customer of its
+ * buyer, so that account cannot open the billing page of the buyer.
+ */
+export const customer = sqliteTable("customer", {
+  // The Stripe customer stays after the account goes, because its invoices
+  // must.
+  userId: text("user_id")
+    .primaryKey()
+    .references(() => user.id, { onDelete: "cascade" }),
+  stripeCustomerId: text("stripe_customer_id").notNull().unique(),
+  createdAt: timestamp("created_at"),
+});
 
 /**
  * A place in a team, which gives Plus while the purchase of the team is active.
