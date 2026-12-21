@@ -22,6 +22,7 @@ import {
 } from "../src/data.ts";
 import type { Environment } from "../src/environments.ts";
 import { environments } from "../src/environments.ts";
+import { purchase } from "../src/schema.ts";
 import { AccountPage } from "../src/views/account.react.tsx";
 import { LogPage } from "../src/views/log.react.tsx";
 import { PurchasesPage } from "../src/views/purchases.react.tsx";
@@ -148,4 +149,25 @@ test("the log links to older changes", async () => {
   // With exactly one page of changes, no link leads to an empty page.
   await database.run(sql`delete from audit_log where id = 'entry-001'`);
   expect(await renderLog()).not.toContain("before=");
+});
+
+test("a team purchase says that it gives Plus to seats, and that unlinking moves only the payment", async () => {
+  const database = await createTestDatabase();
+  await addPurchase(database, {
+    userId: "ada",
+    stripeAccount: "fz-llc",
+    stripePaymentId: "pi_team",
+    license: "team",
+  });
+  const page = await renderAccount(database);
+  expect(page).toContain("Team license");
+  // Ada bought the team, but has no seat in it.
+  expect(page).toContain("No Plus");
+  expect(page).toContain("gives Plus to each person with a seat in its team");
+  expect(page).toContain("This changes only who paid.");
+
+  await database.update(purchase).set({ license: "personal" });
+  const personal = await renderAccount(database);
+  expect(personal).toContain("Personal license");
+  expect(personal).not.toContain("This changes only who paid.");
 });
