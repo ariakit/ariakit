@@ -18,7 +18,7 @@
     "db-migrate-local:preview": "cf d1 migrations apply 68c6e93b-a6ea-4331-ab1d-d7fbaa5b6c84 --local",
     "db-check": "node src/lib/db-check.ts",
     "sync": "cross-env APP_VITE_CACHE_DIR=node_modules/.vite-sync astro sync",
-    "check": "cross-env APP_VITE_CACHE_DIR=node_modules/.vite-check astro check --tsconfig tsconfig.astro.json",
+    "check": "cross-env APP_VITE_CACHE_DIR=node_modules/.vite-check astro sync && tsc --runExternalCode -p tsconfig.astro.json",
     "build": "astro build",
     "preview": "pnpm run db-migrate-local && cross-env ASTRO_PREVIEW_BACKGROUND=0 BETTER_AUTH_SECRET=local-preview-servers-only-not-a-secret TURNSTILE_SECRET_KEY=1x0000000000000000000000000000000AA astro preview",
     "preview-stripe": "pnpm run '/^(preview|listen-.*)$/'",
@@ -57,7 +57,6 @@
     "@ariakit/tailwind": "workspace:*",
     "@ariakit/ui": "workspace:*",
     "@ariakit/utils": "workspace:*",
-    "@astrojs/check": "0.9.12",
     "@astrojs/cloudflare": "15.0.0",
     "@astrojs/markdown-remark": "7.4.0",
     "@astrojs/mdx": "8.2.0",
@@ -98,7 +97,6 @@
     "tailwindcss": "4.3.5",
     "textarea-caret": "3.1.0",
     "ts-morph": "28.0.0",
-    "typescript": "npm:@typescript/typescript6@6.0.2",
     "unified": "11.0.5",
     "unist-util-visit": "5.2.0",
     "use-local-storage-state": "20.0.0",
@@ -107,6 +105,7 @@
   "devDependencies": {
     "@ariakit/scripts": "workspace:*",
     "@ariakit/test": "workspace:*",
+    "@astrojs/ts-content-mapper": "0.2.1",
     "@playwright/test": "1.66.0",
     "@types/hast": "3.0.5",
     "@types/lodash-es": "4.17.12",
@@ -126,6 +125,7 @@
     "pixelmatch": "8.0.0",
     "pngjs": "7.0.0",
     "rimraf": "6.1.5",
+    "typescript": "7.1.2",
     "vite": "8.4.4",
     "vitest": "5.1.2"
   }

@@ -12,7 +12,7 @@ import fs from "node:fs";
 import { basename, dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import { resolve as resolveImportMeta } from "import-meta-resolve";
-import ts from "typescript";
+import { ts } from "ts-morph";
 import { isInDirectory } from "./path.ts";
 
 // The code panel shows the files of this private package as files of the
