@@ -94,9 +94,22 @@ export interface GetAmountLeftParams {
   stripePaymentId: string | null;
 }
 
+/** Whether the seller lost a dispute of a charge. It is not a refund. */
+async function hasLostDispute(stripe: Stripe, charge: Stripe.Charge) {
+  if (!charge.disputed) return false;
+  for await (const dispute of stripe.disputes.list({
+    charge: charge.id,
+    limit: 100,
+  })) {
+    if (dispute.status === "lost") return true;
+  }
+  return false;
+}
+
 /**
- * How much of the amount of a purchase Stripe did not refund. The charge has
- * the tax and the amount does not, so a refund takes the same share of both.
+ * How much of the amount of a purchase is left after refunds and lost disputes.
+ * The charge has the tax and the amount does not, so a refund takes the same
+ * share of both.
  */
 export async function getAmountLeft(
   stripe: Stripe,
@@ -108,6 +121,7 @@ export async function getAmountLeft(
   });
   const charge = paymentIntent.latest_charge;
   if (!charge || typeof charge === "string") return 0;
+  if (await hasLostDispute(stripe, charge)) return 0;
   const left = charge.amount - charge.amount_refunded;
   return Math.floor((amount * left) / charge.amount);
 }
@@ -411,15 +425,9 @@ export async function settlePayment({
   });
   const charge = paymentIntent.latest_charge;
   if (!charge || typeof charge === "string") return;
-  if (charge.disputed) {
-    for await (const dispute of stripe.disputes.list({
-      charge: charge.id,
-      limit: 100,
-    })) {
-      if (dispute.status !== "lost") continue;
-      await endDisputedPurchase(database, paymentIntentId);
-      return;
-    }
+  if (await hasLostDispute(stripe, charge)) {
+    await endDisputedPurchase(database, paymentIntentId);
+    return;
   }
   if (!charge.amount_refunded) return;
   await settleRefunds({
@@ -441,9 +449,9 @@ interface WarnLostCreditParams {
 
 /**
  * Tells staff about a team that cost less for a personal license that was worth
- * less at the payment. After the checkout started, a refund or another team
- * ended the license, a partial refund took a part of it, or it left the account
- * of the buyer. The buyer paid, so the team stays.
+ * less at the payment. After the checkout started, a refund, a lost dispute, or
+ * another team ended the license, a partial refund took a part of it, or it
+ * left the account of the buyer. The buyer paid, so the team stays.
  *
  * This runs again for each fulfillment of the payment, so a warning can repeat,
  * and an answer that gets lost does not lose the warning.

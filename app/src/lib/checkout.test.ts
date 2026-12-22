@@ -360,6 +360,8 @@ async function addPersonalPurchase(
 interface CreditAccountParams {
   /** What Stripe gave back of `pi_personal`, with tax. */
   refunded?: number;
+  /** The status of each dispute of `pi_personal`. */
+  disputes?: string[];
   /** A promotion code that ended in Stripe. */
   refusedPromotion?: string;
   /** Runs while Stripe creates a session. */
@@ -371,6 +373,7 @@ function createCreditAccount(
   sessions: FakeSession[] = [],
   {
     refunded = 0,
+    disputes = [],
     refusedPromotion = "",
     onSession = async () => {},
   }: CreditAccountParams = {},
@@ -387,8 +390,17 @@ function createCreditAccount(
           object: "charge",
           amount: 32307,
           amount_refunded: payment === "personal" ? refunded : 0,
+          disputed: payment === "personal" && disputes.length > 0,
         },
       };
+    }
+    if (path === "/v1/disputes") {
+      const data = disputes.map((status, index) => ({
+        id: `dp_${index}`,
+        object: "dispute",
+        status,
+      }));
+      return { object: "list", has_more: false, data };
     }
     if (method === "POST" && path === "/v1/checkout/sessions") {
       await onSession();
@@ -449,8 +461,12 @@ test("only what is left of the personal payment counts", async () => {
   const database = createDatabase(client);
   await addPrices(database);
   await addPersonalPurchase(database);
-  // A third of the $323.07 with tax, so two thirds of the $267 are left.
-  const { stripe } = createCreditAccount([], { refunded: 10769 });
+  // A third of the $323.07 with tax, so two thirds of the $267 are left. A
+  // dispute takes nothing while it is open or after the seller won it.
+  const { stripe } = createCreditAccount([], {
+    refunded: 10769,
+    disputes: ["under_review", "won"],
+  });
   expect(await start(database, stripe, { license: "team" })).toMatchObject({
     ok: true,
     offer: { amount: 78900, credit: 17800, total: 61100 },
@@ -575,7 +591,9 @@ test("a personal license that cost more than the team makes it free", async () =
   });
 });
 
-test.each<[string, Partial<typeof purchase.$inferInsert>, number?]>([
+test.each<
+  [string, Partial<typeof purchase.$inferInsert>, CreditAccountParams?]
+>([
   [
     "that staff gave",
     {
@@ -592,14 +610,16 @@ test.each<[string, Partial<typeof purchase.$inferInsert>, number?]>([
   ["that ended", { status: "refunded" }],
   ["of another person", { userId: null }],
   // The purchase stays active until Stripe sends the money.
-  ["whose full refund waits", {}, 32307],
+  ["whose full refund waits", {}, { refunded: 32307 }],
+  // The purchase stays active until the event of Stripe arrives.
+  ["whose dispute was lost", {}, { disputes: ["won", "lost"] }],
 ])("a personal license %s does not lower the price", async (...params) => {
-  const [, fields, refunded] = params;
+  const [, fields, account] = params;
   using client = new DatabaseSync(":memory:");
   const database = createDatabase(client);
   await addPrices(database);
   await addPersonalPurchase(database, fields);
-  const { stripe, requests } = createCreditAccount([], { refunded });
+  const { stripe, requests } = createCreditAccount([], account);
 
   expect(await start(database, stripe, { license: "team" })).toMatchObject({
     ok: true,

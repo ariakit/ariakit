@@ -464,6 +464,8 @@ test("a personal license that staff move during the payment stays with its perso
 interface CreditCase {
   /** What Stripe gave back of the personal payment of 26700 cents. */
   refunded?: number;
+  /** The status of each dispute of the personal payment. */
+  disputes?: string[];
   /** What the checkout took off the price. */
   amount?: number;
   /** What happens to the personal license after the checkout starts. */
@@ -476,6 +478,13 @@ test.each<[string, number, CreditCase]>([
   ["nothing about a smaller credit", 0, { refunded: 8900, amount: 17800 }],
   ["about a partial refund", 1, { refunded: 8900 }],
   ["about a full refund that waits", 1, { refunded: 26700 }],
+  [
+    "nothing about a dispute that is open or won",
+    0,
+    { disputes: ["under_review", "won"] },
+  ],
+  // The event of the dispute did not arrive, so the license is still active.
+  ["about a lost dispute", 1, { disputes: ["won", "lost"] }],
   [
     "about a license that ended",
     1,
@@ -498,11 +507,15 @@ test.each<[string, number, CreditCase]>([
     },
   ],
 ])("the payment of a team tells staff %s", async (...params) => {
-  const [, warnings, { refunded = 0, amount, change }] = params;
+  const [, warnings, { refunded = 0, disputes = [], amount, change }] = params;
   using client = new DatabaseSync(":memory:");
   const database = createDatabase(client);
   await addPersonalPurchase(database);
   const { stripe } = createFakeStripe(({ path }) => {
+    if (path === "/v1/disputes") {
+      const data = disputes.map((status) => ({ object: "dispute", status }));
+      return { object: "list", has_more: false, data };
+    }
     const id = path.split("/").at(-1);
     const personal = id === "pi_personal";
     return {
@@ -513,6 +526,7 @@ test.each<[string, number, CreditCase]>([
         object: "charge",
         amount: 26700,
         amount_refunded: personal ? refunded : 0,
+        disputed: personal && disputes.length > 0,
       },
     };
   });
