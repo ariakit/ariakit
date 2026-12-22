@@ -1,4 +1,9 @@
-import { afterPaint, getWindow, supportsInert } from "@ariakit/utils";
+import {
+  afterPaint,
+  getWindow,
+  setProperty,
+  supportsInert,
+} from "@ariakit/utils";
 import { afterEach, expect, onTestFinished, test } from "vitest";
 import {
   addOpenDialog,
@@ -24,6 +29,8 @@ import {
   createWalkTreeSnapshot,
   walkTreeOutside,
 } from "./walk-tree-outside.ts";
+
+const generalMark = "__ariakit-dialog-outside" as keyof Element;
 
 afterEach(async () => {
   document.body.innerHTML = "";
@@ -360,6 +367,57 @@ test("markElement keeps the marks of other dialogs when a cleanup runs twice", (
 
   restoreTwo();
 
+  expect(isElementMarked(outside)).toBe(false);
+});
+
+test("createWalkTreeSnapshot keeps another snapshot when a restore runs twice", () => {
+  document.body.innerHTML = `
+    <div id="dialog" data-dialog></div>
+    <section id="outside"></section>
+  `;
+  const dialog = getElement("dialog");
+  const outside = getElement("outside");
+  const restoreOne = createWalkTreeSnapshot("dialog", [dialog]);
+  onTestFinished(createWalkTreeSnapshot("dialog", [dialog]));
+
+  restoreOne();
+  restoreOne();
+
+  // The page adds this element after the second snapshot, so the walk must
+  // still tell it apart from the outside element.
+  const added = document.createElement("div");
+  document.body.append(added);
+  const visited: Element[] = [];
+  walkTreeOutside("dialog", [dialog], (element) => visited.push(element));
+  expect(visited).toEqual([outside]);
+});
+
+// Another version of Ariakit on the page marks elements with the same property.
+test("markElement keeps its marks when another copy of the module writes the same mark", () => {
+  const outside = document.createElement("div");
+  const restoreOne = markElement(outside, "one");
+  const restoreTwo = markElement(outside, "two");
+  const restoreOther = setProperty(outside, generalMark, true);
+
+  restoreOne();
+  expect(isElementMarked(outside)).toBe(true);
+
+  restoreOther();
+  expect(isElementMarked(outside)).toBe(true);
+
+  restoreTwo();
+  expect(isElementMarked(outside)).toBe(false);
+});
+
+test("markElement keeps the mark that another copy of the module had already added", () => {
+  const outside = document.createElement("div");
+  const restoreOther = setProperty(outside, generalMark, true);
+  const restoreMark = markElement(outside, "one");
+
+  restoreMark();
+  expect(isElementMarked(outside)).toBe(true);
+
+  restoreOther();
   expect(isElementMarked(outside)).toBe(false);
 });
 

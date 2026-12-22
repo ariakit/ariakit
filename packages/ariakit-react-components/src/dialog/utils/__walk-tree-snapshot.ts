@@ -33,11 +33,14 @@ export function addAncestorsToWalkTreeSnapshot(
 }
 
 function setSnapshotProperty(propertyName: keyof Element, elements: Element[]) {
-  for (const element of elements) {
+  const markedElements = [...elements];
+  for (const element of markedElements) {
     addElementMark(element, propertyName);
   }
   return () => {
-    for (const element of elements) {
+    // Empties the list, so that a second call doesn't remove the marks of
+    // another snapshot with the same id.
+    for (const element of markedElements.splice(0)) {
       removeElementMark(element, propertyName);
     }
   };
