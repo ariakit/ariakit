@@ -108,7 +108,10 @@ test("renders custom providers in place", () => {
   }
 
   function BaseStore() {
-    return base.useContext() === store ? "store" : "custom store";
+    const value = base.useContext();
+    if (value === store) return "store";
+    if (value === customStore) return "custom store";
+    return "no store";
   }
 
   const context = createStoreContext(
