@@ -94,6 +94,16 @@ async function verifyMovedAcrossItems(page: Page, toolbarCase: ToolbarCase) {
   );
 }
 
+async function showFiles(page: Page) {
+  await page.getByRole("button", { name: "Show files" }).click();
+}
+
+async function verifyFiles(page: Page) {
+  const list = page.getByRole("list", { name: "Files" });
+  await expect(list.getByRole("button")).toHaveCount(200);
+  await expect(page.getByRole("tooltip")).toHaveCount(0);
+}
+
 // https://github.com/ariakit/ariakit/issues/4428
 withFramework(import.meta.dirname, async ({ test }) => {
   test(
@@ -117,6 +127,16 @@ withFramework(import.meta.dirname, async ({ test }) => {
         setup: (page) => setupToolbar(page, sharedTooltip),
         verify: (page) => verifyMovedAcrossItems(page, sharedTooltip),
       });
+    },
+  );
+
+  // Most tooltips on a page never show, so work that each closed tooltip does
+  // when it renders, such as creating a portal, adds up here.
+  test(
+    "show a list with a tooltip for each button",
+    { tag: "@ci" },
+    async ({ perf }) => {
+      await perf.measure(showFiles, { verify: verifyFiles });
     },
   );
 
