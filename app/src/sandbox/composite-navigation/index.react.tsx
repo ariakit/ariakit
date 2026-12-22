@@ -123,20 +123,25 @@ function ConnectedStoresGrid() {
   const cells = Ariakit.useCompositeStore({ store: grid });
   // The second row gets another object with the same core store as the cells.
   const extendedCells = useMemo(() => ({ ...cells }), [cells]);
-  const [extraSeat, setExtraSeat] = useState(false);
+  const [extraSeats, setExtraSeats] = useState(false);
+  const seatsPerRow = extraSeats ? 3 : 2;
   return (
     <section>
-      <Ariakit.Button onClick={() => setExtraSeat(true)}>
-        Add seat
+      <Ariakit.Button onClick={() => setExtraSeats(true)}>
+        Add seats
       </Ariakit.Button>
       <Ariakit.Composite store={cells} role="grid" aria-label="Seats">
-        <Row store={grid} aria-setsize={4} aria-posinset={1}>
-          {extraSeat && <GridCell>Extra seat</GridCell>}
+        <Row store={grid} aria-setsize={seatsPerRow * 2} aria-posinset={1}>
+          {extraSeats && <GridCell>Extra seat</GridCell>}
           <GridCell>Seat 1</GridCell>
           <GridCell>Seat 2</GridCell>
         </Row>
-        <Row store={extendedCells} aria-setsize={4} aria-posinset={3}>
-          {extraSeat && <GridCell>Another seat</GridCell>}
+        <Row
+          store={extendedCells}
+          aria-setsize={seatsPerRow * 2}
+          aria-posinset={seatsPerRow + 1}
+        >
+          {extraSeats && <GridCell>Another seat</GridCell>}
           <GridCell>Seat 3</GridCell>
           <GridCell>Seat 4</GridCell>
         </Row>

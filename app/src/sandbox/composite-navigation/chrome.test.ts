@@ -200,17 +200,18 @@ test("navigates a grid whose rows and cells use connected stores", async () => {
   }
 
   // The new cells change the position of the cells after them in each row.
-  await page.getByRole("button", { name: "Add seat" }).click();
+  await page.getByRole("button", { name: "Add seats" }).click();
   for (const [name, position] of [
     ["Extra seat", "1"],
     ["Seat 1", "2"],
     ["Seat 2", "3"],
-    ["Another seat", "3"],
-    ["Seat 3", "4"],
+    ["Another seat", "4"],
+    ["Seat 3", "5"],
+    ["Seat 4", "6"],
   ] as const) {
-    await expect
-      .element(page.getByRole("gridcell", { name }))
-      .toHaveAttribute("aria-posinset", position);
+    const seat = page.getByRole("gridcell", { name });
+    await expect.element(seat).toHaveAttribute("aria-setsize", "6");
+    await expect.element(seat).toHaveAttribute("aria-posinset", position);
   }
 });
 
