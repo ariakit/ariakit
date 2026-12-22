@@ -516,7 +516,7 @@ export const useFocusable = createHook<TagName, FocusableOptions>(
           element.tagName === "INPUT" &&
           (type === "checkbox" || type === "radio");
         setSafariTabIndex(isButton(element) || isNativeCheckboxOrRadio);
-      }, [focusable]);
+      }, [focusable, renderType]);
     }
 
     const tabIndexProp = props.tabIndex;

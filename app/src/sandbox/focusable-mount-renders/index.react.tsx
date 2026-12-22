@@ -71,6 +71,9 @@ export default function Example() {
       <Ariakit.Focusable render={link ? <a href="#link" /> : <Card />}>
         Changes its tag
       </Ariakit.Focusable>
+      <Ariakit.Focusable render={link ? <div /> : <button type="button" />}>
+        Becomes a button
+      </Ariakit.Focusable>
       <Ariakit.ComboboxProvider>
         <Ariakit.Combobox aria-label="Search" />
         <Ariakit.ComboboxCancel hideWhenEmpty render={<div />} />
