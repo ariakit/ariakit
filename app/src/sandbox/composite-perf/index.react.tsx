@@ -36,6 +36,38 @@ function CompositeFixture() {
   );
 }
 
+const rows = Array.from({ length: itemCount / 10 }, (_, index) =>
+  items.slice(index * 10, index * 10 + 10),
+);
+
+function GridFixture() {
+  return (
+    <Ariakit.CompositeProvider>
+      <Ariakit.Composite role="grid" aria-label="Composite grid">
+        {rows.map((row, index) => (
+          <Ariakit.CompositeRow
+            key={index}
+            role="row"
+            aria-setsize={itemCount}
+            aria-posinset={index * 10 + 1}
+            className="row"
+          >
+            {row.map((item) => (
+              <Ariakit.CompositeItem
+                key={item}
+                role="gridcell"
+                className="item"
+              >
+                {item}
+              </Ariakit.CompositeItem>
+            ))}
+          </Ariakit.CompositeRow>
+        ))}
+      </Ariakit.Composite>
+    </Ariakit.CompositeProvider>
+  );
+}
+
 function ControlledCompositeFixture() {
   const [items, setItems] = useState(controlledItems);
   const [updates, setUpdates] = useState(0);
@@ -75,10 +107,25 @@ function ControlledCompositeFixture() {
 export default function Example() {
   const [mounted, setMounted] = useState(false);
   const [controlledMounted, setControlledMounted] = useState(false);
+  const [gridMounted, setGridMounted] = useState(false);
+
+  // Unmount outside the click. In the Chromium build that CI uses, the
+  // scripting time leaves out most of the work inside input events, and this
+  // work is too short for INP to compare.
+  const unmountLater = () => {
+    setTimeout(() => setMounted(false));
+  };
+
   return (
     <div className="root">
       <Ariakit.Button className="button" onClick={() => setMounted(true)}>
         Mount composite
+      </Ariakit.Button>
+      <Ariakit.Button className="button" onClick={unmountLater}>
+        Unmount composite
+      </Ariakit.Button>
+      <Ariakit.Button className="button" onClick={() => setGridMounted(true)}>
+        Mount grid
       </Ariakit.Button>
       <Ariakit.Button
         className="button"
@@ -87,6 +134,7 @@ export default function Example() {
         Mount controlled composite
       </Ariakit.Button>
       {mounted ? <CompositeFixture /> : null}
+      {gridMounted ? <GridFixture /> : null}
       {controlledMounted ? <ControlledCompositeFixture /> : null}
     </div>
   );

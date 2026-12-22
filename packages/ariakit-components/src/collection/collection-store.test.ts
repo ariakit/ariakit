@@ -1,4 +1,4 @@
-import { createStore, init, omit, pick, sync } from "@ariakit/store";
+import { createStore, init, omit, pick, subscribe, sync } from "@ariakit/store";
 import { afterEach, expect, test } from "vitest";
 import { createCompositeStore } from "../composite/composite-store.ts";
 import { createCollectionStore } from "./collection-store.ts";
@@ -87,6 +87,81 @@ test("restores layered registrations in a large collection", async () => {
     restoreOne();
 
     await expect.poll(() => store.getState().items[32]?.value).toBe("original");
+  } finally {
+    stop();
+  }
+});
+
+test("merges the same item registered through composed stores in a large collection", async () => {
+  const parent = createCollectionStore<{ id: string; value?: string }>();
+  const child = createCollectionStore({ store: parent });
+  const stop = init(child);
+
+  try {
+    // Every registration below happens before the first one is published, so
+    // both stores change the same list.
+    for (let i = 0; i < 65; i += 1) {
+      child.registerItem({ id: `item-${i}` });
+    }
+    const unregisterParentItem = parent.registerItem({ id: "parent-item" });
+    child.registerItem({ id: "shared-item", value: "child" });
+    parent.registerItem({ id: "shared-item", value: "parent" });
+    unregisterParentItem();
+    child.registerItem({ id: "parent-item", value: "child" });
+
+    await expect.poll(() => child.getState().items).toHaveLength(67);
+    expect(child.getState().items.slice(65)).toEqual([
+      { id: "shared-item", value: "parent" },
+      { id: "parent-item", value: "child" },
+    ]);
+    expect(parent.getState().items).toEqual(child.getState().items);
+  } finally {
+    stop();
+  }
+});
+
+test("publishes items registered after others that registered while the store started", async () => {
+  const parent = createCollectionStore();
+  const child = createCollectionStore({ store: parent });
+  parent.registerItem({ id: "first" });
+  const unsubscribe = subscribe(parent, ["items"], () => {
+    unsubscribe();
+    child.registerItem({ id: "second" });
+  });
+  const stop = init(parent);
+
+  try {
+    child.registerItem({ id: "third" });
+
+    await expect
+      .poll(() => parent.getState().items.map((item) => item.id))
+      .toContain("third");
+  } finally {
+    stop();
+  }
+});
+
+test("keeps published items unchanged when items register and unregister", async () => {
+  const store = createCollectionStore<{ id: string; value?: string }>();
+  const stop = init(store);
+
+  try {
+    const unregisterFirst = store.renderItem({ id: "first" });
+    store.renderItem({ id: "second" });
+
+    await expect.poll(() => store.getState().renderedItems).toHaveLength(2);
+    const { items, renderedItems } = store.getState();
+
+    unregisterFirst();
+    store.renderItem({ id: "second", value: "updated" });
+    store.renderItem({ id: "third" });
+
+    await expect
+      .poll(() => store.getState().renderedItems)
+      .toEqual([{ id: "second", value: "updated" }, { id: "third" }]);
+    expect(store.getState().items).toEqual(store.getState().renderedItems);
+    expect(items).toEqual([{ id: "first" }, { id: "second" }]);
+    expect(renderedItems).toEqual([{ id: "first" }, { id: "second" }]);
   } finally {
     stop();
   }

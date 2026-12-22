@@ -169,6 +169,85 @@ test("updates focus order through the deprecated prop", async () => {
     .toHaveFocus();
 });
 
+test("doesn't make the items of a nested composite part of the row", async () => {
+  const cell = page.getByRole("gridcell", { name: "Yesterday" });
+  await expect.element(cell).toHaveAttribute("aria-setsize", "2");
+  await expect.element(cell).toHaveAttribute("aria-posinset", "2");
+
+  for (const name of ["Share", "Export"]) {
+    const item = page.getByRole("button", { name });
+    await expect.element(item).not.toHaveAttribute("aria-setsize");
+    await expect.element(item).not.toHaveAttribute("aria-posinset");
+  }
+});
+
+test("navigates a grid whose rows and cells use connected stores", async () => {
+  for (const position of [1, 2, 3, 4]) {
+    const seat = page.getByRole("gridcell", { name: `Seat ${position}` });
+    await expect.element(seat).toHaveAttribute("aria-setsize", "4");
+    await expect
+      .element(seat)
+      .toHaveAttribute("aria-posinset", String(position));
+  }
+  await page.getByRole("gridcell", { name: "Seat 2" }).click();
+  for (const [key, name] of [
+    ["ArrowDown", "Seat 4"],
+    ["ArrowLeft", "Seat 3"],
+    ["ArrowUp", "Seat 1"],
+  ] as const) {
+    await userEvent.keyboard(`{${key}}`);
+    await expect.element(page.getByRole("gridcell", { name })).toHaveFocus();
+  }
+
+  // The new cells change the position of the cells after them in each row.
+  await page.getByRole("button", { name: "Add seat" }).click();
+  for (const [name, position] of [
+    ["Extra seat", "1"],
+    ["Seat 1", "2"],
+    ["Seat 2", "3"],
+    ["Another seat", "3"],
+    ["Seat 3", "4"],
+  ] as const) {
+    await expect
+      .element(page.getByRole("gridcell", { name }))
+      .toHaveAttribute("aria-posinset", position);
+  }
+});
+
+test("keeps a single active item when a move skips to another one", async () => {
+  const coupon = page.getByRole("button", { name: "Coupon" });
+  const payment = page.getByRole("button", { name: "Payment" });
+  await expect.element(coupon).toHaveAttribute("tabindex", "-1");
+
+  // Focusing the item would render it again for its focus styles, so move
+  // without focus.
+  await page.getByRole("button", { name: "Next step" }).click();
+
+  await expect.element(payment).toHaveAttribute("data-active-item");
+  await expect.element(payment).not.toHaveAttribute("tabindex", "-1");
+  await expect.element(coupon).not.toHaveAttribute("data-active-item");
+  await expect.element(coupon).toHaveAttribute("tabindex", "-1");
+});
+
+test("keeps a single tab stop when the active item is replaced", async () => {
+  const draft = page.getByRole("button", { name: /^Draft/ });
+  const review = page.getByRole("button", { name: /^Review/ });
+  const publish = page.getByRole("button", { name: /^Publish/ });
+  // The other items render before the new active item registers, so the active
+  // item must be the last one.
+  await publish.click();
+  await expect.element(publish).toHaveAttribute("data-active-item");
+  await expect.element(draft).toHaveAttribute("tabindex", "-1");
+
+  await page.getByRole("button", { name: "Refresh tasks" }).click();
+
+  await expect.element(publish).toHaveTextContent("Publish (updated)");
+  await expect.element(publish).toHaveAttribute("data-active-item");
+  await expect.element(publish).not.toHaveAttribute("tabindex", "-1");
+  await expect.element(draft).toHaveAttribute("tabindex", "-1");
+  await expect.element(review).toHaveAttribute("tabindex", "-1");
+});
+
 // Composite items are focused with `preventScroll`, so the item is only
 // revealed because the composite scrolls it into view afterwards. Without that,
 // keyboard navigation would silently move focus off screen.

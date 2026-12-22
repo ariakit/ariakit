@@ -271,40 +271,6 @@ function getItemSize(
   return 0;
 }
 
-function getAverageSize<T extends Item>(props: {
-  baseId: string;
-  data: Data;
-  items: Items<T>;
-  elements: Map<string, HTMLElement>;
-  estimatedItemSize: number;
-  horizontal: boolean;
-}) {
-  const length = getItemsLength(props.items);
-  let currentIndex = 0;
-  let averageSize = props.estimatedItemSize;
-
-  const setAverageSize = (size: number) => {
-    const prevIndex = currentIndex;
-    currentIndex = currentIndex + 1;
-    averageSize = (averageSize * prevIndex + size) / currentIndex;
-  };
-
-  for (let index = 0; index < length; index += 1) {
-    const item = getItem(props.items, index);
-    const itemId = getItemId(item, index, props.baseId);
-    const itemData = props.data.get(itemId);
-    const fallbackElement = props.elements.get(itemId);
-    const size = getItemSize(item, props.horizontal, fallbackElement);
-    if (size) {
-      setAverageSize(size);
-    } else if (itemData?.rendered) {
-      setAverageSize(itemData.size);
-    }
-  }
-
-  return averageSize;
-}
-
 function getScrollOffset(scroller: Element | Window, horizontal: boolean) {
   if ("scrollX" in scroller) {
     return horizontal ? scroller.scrollX : scroller.scrollY;
@@ -640,48 +606,64 @@ function getData<T extends Item>(props: {
   estimatedItemSize: number;
 }) {
   const length = getItemsLength(props.items);
-  let nextData: Data | undefined;
-  let start = props.paddingStart;
-  const avgSize = getAverageSize(props);
+  const ids: string[] = [];
+  // The known size of each item, or undefined if it has no size yet.
+  const sizes: Array<number | undefined> = [];
+  let sizesCount = 0;
+  let averageSize = props.estimatedItemSize;
 
+  // Items without a size get the average of the known sizes, so read all sizes
+  // before setting positions. Reading the size of an element is expensive, so
+  // read each one only once.
   for (let index = 0; index < length; index += 1) {
     const item = getItem(props.items, index);
     const itemId = getItemId(item, index, props.baseId);
-    const itemData = props.data.get(itemId);
-    const prevRendered = itemData?.rendered ?? false;
-
-    const setSize = (size: number, rendered = prevRendered) => {
-      if (index > 0) {
-        start += props.gap;
-      }
-      const end = start + size;
-      const nextItemData = { index, rendered, start, end, size };
-      if (!shallowEqual(itemData, nextItemData)) {
-        if (!nextData) {
-          nextData = new Map(props.data);
-        }
-        nextData.set(itemId, { index, rendered, start, end, size });
-      }
-      start = end;
-    };
-
-    const size = getItemSize(
+    let size: number | undefined = getItemSize(
       item,
       props.horizontal,
       props.elements.get(itemId),
     );
-
-    if (size) {
-      setSize(size, true);
-    } else if (itemData?.rendered) {
+    if (!size) {
       // Reuse the measured size of an item that has no element now. The
       // difference `end - start` can have a rounding error, which would change
       // the average size and the offsets again on each pass.
       // https://github.com/ariakit/ariakit/issues/7792
-      setSize(itemData.size, true);
-    } else {
-      setSize(avgSize);
+      const itemData = props.data.get(itemId);
+      size = itemData?.rendered ? itemData.size : undefined;
     }
+    if (size !== undefined) {
+      averageSize = (averageSize * sizesCount + size) / (sizesCount + 1);
+      sizesCount += 1;
+    }
+    ids.push(itemId);
+    sizes.push(size);
+  }
+
+  let nextData: Data | undefined;
+  let start = props.paddingStart;
+
+  for (let index = 0; index < length; index += 1) {
+    const itemId = ids[index];
+    if (itemId === undefined) continue;
+    const knownSize = sizes[index];
+    const rendered = knownSize !== undefined;
+    const size = knownSize ?? averageSize;
+    if (index > 0) {
+      start += props.gap;
+    }
+    const end = start + size;
+    const itemData = props.data.get(itemId);
+    const isSame =
+      itemData?.index === index &&
+      itemData.rendered === rendered &&
+      itemData.start === start &&
+      itemData.end === end &&
+      itemData.size === size;
+    if (!isSame) {
+      nextData ??= new Map(props.data);
+      nextData.set(itemId, { index, rendered, start, end, size });
+    }
+    start = end;
   }
 
   return nextData;
@@ -974,11 +956,16 @@ export function useCollectionRenderer<T extends Item = any>({
     };
   }, [itemSize, anchorId, scroller]);
 
+  // Only the effect below sets the data, and measuring again from its own
+  // result changes nothing. Read the data without a dependency on it, which
+  // would add a pass over all items after each measurement.
+  const getMeasuredData = useEvent(() => data);
+
   useEffect(() => {
     if (itemSize != null) return;
     if (!baseId) return;
     if (!items) return;
-    const nextData = computeData(data, baseId, items);
+    const nextData = computeData(getMeasuredData(), baseId, items);
     if (!nextData) return;
     // Record where the anchor is before the new sizes move it, so the layout
     // effect below can tell if it was in view. A nested renderer measures its
@@ -1004,8 +991,8 @@ export function useCollectionRenderer<T extends Item = any>({
     itemSize,
     baseId,
     items,
-    data,
     computeData,
+    getMeasuredData,
     getAnchorElement,
     scrollerRef,
     horizontal,

@@ -37,6 +37,7 @@ import { useEffect, useMemo, useRef } from "react";
 import { getTreeActiveElement } from "../focusable/__utils.ts";
 import type { FocusableOptions } from "../focusable/focusable.tsx";
 import { useFocusable } from "../focusable/focusable.tsx";
+import { PendingCompositeElementContext } from "./__item-state.ts";
 import { fireProxiedKeyboardEvent } from "./__keyboard-event-proxy.ts";
 import { getMoveRequest } from "./__move-request.ts";
 import {
@@ -353,9 +354,23 @@ export const useComposite = createHook<TagName, CompositeOptions>(
       };
     }, [store, composite]);
 
-    const [, setCompositeElement] = useTransactionState(
+    const [compositeElement, setCompositeElement] = useTransactionState(
       composite ? store.setCompositeElement : null,
     );
+
+    const pendingElement = useMemo(
+      () => (composite ? { store, pending: true } : null),
+      [composite, store],
+    );
+
+    // This effect must be after the one that publishes the element. From then
+    // on, rows follow the element in the store.
+    useSafeLayoutEffect(() => {
+      if (!compositeElement) return;
+      if (!pendingElement) return;
+      // Rows read it while they render, before the store has the element.
+      pendingElement.pending = false;
+    }, [compositeElement, pendingElement]);
 
     const virtualFocus = useStoreState(store, "virtualFocus");
     // Only track the activeId state when composite and virtual focus are
@@ -656,7 +671,9 @@ export const useComposite = createHook<TagName, CompositeOptions>(
       props,
       (element) => (
         <CompositeScopedContextProvider value={store}>
-          {element}
+          <PendingCompositeElementContext.Provider value={pendingElement}>
+            {element}
+          </PendingCompositeElementContext.Provider>
           {composite && (
             <CompositeFocusOnMove
               store={store}
@@ -668,7 +685,7 @@ export const useComposite = createHook<TagName, CompositeOptions>(
           )}
         </CompositeScopedContextProvider>
       ),
-      [store, composite, focusOnMove, present],
+      [store, composite, focusOnMove, present, pendingElement],
     );
 
     const activeDescendant = useStoreState(

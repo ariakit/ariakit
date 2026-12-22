@@ -1,6 +1,7 @@
 import * as Ariakit from "@ariakit/react";
 import type { ElementRef } from "react";
-import { forwardRef, useState } from "react";
+import { forwardRef, useMemo, useState } from "react";
+import { flushSync } from "react-dom";
 
 interface GridProps extends Ariakit.CompositeProps {
   focusShift?: boolean;
@@ -98,6 +99,114 @@ function LegacyFocusOrderComposite() {
   );
 }
 
+/** A row that wraps another composite, which has its own store. */
+function GridWithToolbar() {
+  return (
+    <Grid aria-label="Files">
+      <Row aria-setsize={2} aria-posinset={1}>
+        <GridCell>Report</GridCell>
+        <GridCell>Yesterday</GridCell>
+        <Ariakit.CompositeProvider>
+          <Ariakit.Composite role="toolbar" aria-label="Report actions">
+            <Ariakit.CompositeItem>Share</Ariakit.CompositeItem>
+            <Ariakit.CompositeItem>Export</Ariakit.CompositeItem>
+          </Ariakit.Composite>
+        </Ariakit.CompositeProvider>
+      </Row>
+    </Grid>
+  );
+}
+
+/** Rows and cells of the same grid that use different connected stores. */
+function ConnectedStoresGrid() {
+  const grid = Ariakit.useCompositeStore();
+  const cells = Ariakit.useCompositeStore({ store: grid });
+  // The second row gets another object with the same core store as the cells.
+  const extendedCells = useMemo(() => ({ ...cells }), [cells]);
+  const [extraSeat, setExtraSeat] = useState(false);
+  return (
+    <section>
+      <Ariakit.Button onClick={() => setExtraSeat(true)}>
+        Add seat
+      </Ariakit.Button>
+      <Ariakit.Composite store={cells} role="grid" aria-label="Seats">
+        <Row store={grid} aria-setsize={4} aria-posinset={1}>
+          {extraSeat && <GridCell>Extra seat</GridCell>}
+          <GridCell>Seat 1</GridCell>
+          <GridCell>Seat 2</GridCell>
+        </Row>
+        <Row store={extendedCells} aria-setsize={4} aria-posinset={3}>
+          {extraSeat && <GridCell>Another seat</GridCell>}
+          <GridCell>Seat 3</GridCell>
+          <GridCell>Seat 4</GridCell>
+        </Row>
+      </Ariakit.Composite>
+    </section>
+  );
+}
+
+const steps = ["Address", "Coupon", "Payment"];
+
+/** Skips a step right after it becomes active and the page shows it. */
+function SkippableComposite() {
+  const [skipped, setSkipped] = useState(0);
+  const store = Ariakit.useCompositeStore({
+    defaultActiveId: "step-Address",
+    setActiveId(id) {
+      if (id !== "step-Coupon") return;
+      flushSync(() => setSkipped((count) => count + 1));
+      store.setActiveId("step-Payment");
+    },
+  });
+  return (
+    <section>
+      <Ariakit.Button onClick={() => store.setActiveId("step-Coupon")}>
+        Next step
+      </Ariakit.Button>
+      <Ariakit.Composite store={store} role="toolbar" aria-label="Steps">
+        {steps.map((step) => (
+          <Ariakit.CompositeItem
+            key={step}
+            id={`step-${step}`}
+            data-skipped={skipped}
+          >
+            {step}
+          </Ariakit.CompositeItem>
+        ))}
+      </Ariakit.Composite>
+    </section>
+  );
+}
+
+const tasks = ["Draft", "Review", "Publish"];
+
+/** Replaces the last item and updates the others before the next microtask. */
+function RefreshableComposite() {
+  const [names, setNames] = useState(tasks);
+  const [updated, setUpdated] = useState(false);
+  const refresh = () => {
+    flushSync(() => setNames(tasks.slice(0, -1)));
+    flushSync(() => {
+      setNames(tasks);
+      setUpdated(true);
+    });
+  };
+  return (
+    <section>
+      <Ariakit.Button onClick={refresh}>Refresh tasks</Ariakit.Button>
+      <Ariakit.CompositeProvider>
+        <Ariakit.Composite role="toolbar" aria-label="Tasks">
+          {names.map((name) => (
+            <Ariakit.CompositeItem key={name} id={`task-${name}`}>
+              {updated ? `${name} (updated)` : name}
+            </Ariakit.CompositeItem>
+          ))}
+        </Ariakit.Composite>
+      </Ariakit.CompositeProvider>
+    </section>
+  );
+}
+
 /**
  * Items far enough apart that reaching one with the keyboard can only be seen
  * by the page scrolling to reveal it.
@@ -122,6 +231,10 @@ export default function Example() {
       <FocusShiftGrid prefix="0" />
       <FocusShiftGrid prefix="1" focusShift />
       <LegacyFocusOrderComposite />
+      <GridWithToolbar />
+      <ConnectedStoresGrid />
+      <SkippableComposite />
+      <RefreshableComposite />
       {/* Kept last so the first tab stop on the page stays in the basic
       composite, which the existing navigation tests rely on. */}
       <DistantComposite />
