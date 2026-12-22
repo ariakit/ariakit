@@ -6,9 +6,11 @@ test("backdrop carries the hidden attribute along with the dialog", async () => 
   await expect
     .element(page.getByRole("dialog", { includeHidden: true }))
     .toHaveAttribute("hidden");
+  // The dialog renders the backdrop when it first opens, and keeps it after
+  // that.
   await expect
     .element(page.getByRole("presentation", { includeHidden: true }))
-    .toHaveAttribute("hidden");
+    .not.toBeInTheDocument();
 
   await page.getByRole("button", { name: "Show dialog" }).click();
   await expect.element(page.getByRole("dialog")).not.toHaveAttribute("hidden");

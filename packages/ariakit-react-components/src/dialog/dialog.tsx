@@ -1131,6 +1131,17 @@ export const useDialog = createHook<TagName, DialogOptions>(function useDialog({
     [needsHiddenDismiss, id, store],
   );
 
+  // A dialog that stays in the DOM while it's closed renders its backdrop when
+  // it shows for the first time, and keeps it after that. Before that, nobody
+  // can see the backdrop, and it has its own store, effects, and element.
+  const backdropShownRef = useRef(false);
+  const rendersBackdrop = !!backdrop && (!hidden || backdropShownRef.current);
+
+  useSafeLayoutEffect(() => {
+    if (!rendersBackdrop) return;
+    backdropShownRef.current = true;
+  }, [rendersBackdrop]);
+
   // Wraps the dialog with a backdrop element if the backdrop prop is truthy.
   props = useWrapElement(
     props,
@@ -1140,7 +1151,7 @@ export const useDialog = createHook<TagName, DialogOptions>(function useDialog({
     // https://github.com/ariakit/ariakit/issues/7335
     (element) => (
       <>
-        {!!backdrop && (
+        {rendersBackdrop && (
           <DialogBackdrop
             store={store}
             backdrop={backdrop}
@@ -1153,7 +1164,14 @@ export const useDialog = createHook<TagName, DialogOptions>(function useDialog({
         {element}
       </>
     ),
-    [store, backdrop, onBackdropElementChange, hiddenProp, alwaysVisible],
+    [
+      store,
+      rendersBackdrop,
+      backdrop,
+      onBackdropElementChange,
+      hiddenProp,
+      alwaysVisible,
+    ],
   );
 
   const [headingId, setHeadingId] = useState<string>();
@@ -1366,6 +1384,9 @@ export interface DialogOptions<T extends ElementType = TagName>
    * Determines whether there will be a backdrop behind the dialog. On modal
    * dialogs, this is `true` by default. Besides a `boolean`, this prop can also
    * be a React component or JSX element that will be rendered as the backdrop.
+   *
+   * The backdrop is rendered when the dialog is visible for the first time. If
+   * the dialog isn't unmounted when it's hidden, the backdrop isn't either.
    *
    * **Note**: If a custom component is used, it must [accept ref and spread all
    * props to its underlying DOM

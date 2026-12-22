@@ -39,7 +39,7 @@ export default function Example() {
       >
         <Ariakit.DialogHeading>Success</Ariakit.DialogHeading>
         <p>
-          While this dialog is closed, the backdrop must carry the{" "}
+          After this dialog closes, the backdrop must carry the{" "}
           <code>hidden</code> attribute, like the dialog itself.
         </p>
         <Ariakit.DialogDismiss>Close</Ariakit.DialogDismiss>
