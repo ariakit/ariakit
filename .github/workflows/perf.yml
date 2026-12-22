@@ -323,9 +323,12 @@ jobs:
           git fetch --depth=1 origin "$BASE_SHA" || git fetch origin "$BASE_REF"
           git worktree add --detach "$BASELINE_DIR" "$BASE_SHA"
 
-      # Temporary: see "Copy new benchmark to baseline" in chrome-baseline.
+      # Temporary: see "Copy new benchmark to baseline" in chrome-baseline. The
+      # copied perf.ts makes both sides count the script inside input events.
       - name: Copy new benchmark to baseline worktree
-        run: cp -R app/src/sandbox/menu-checkbox-perf "$BASELINE_DIR/app/src/sandbox/"
+        run: |
+          cp -R app/src/sandbox/menu-checkbox-perf "$BASELINE_DIR/app/src/sandbox/"
+          cp packages/ariakit-scripts/src/perf.ts "$BASELINE_DIR/packages/ariakit-scripts/src/perf.ts"
 
       - name: Install dependencies (baseline)
         working-directory: ${{ runner.temp }}/perf-baseline
