@@ -211,6 +211,32 @@ function hasFastPathPassedListener<S>(
   return false;
 }
 
+// Returns, in one pass, the listeners for which hasFastPathPassedListener is
+// true and that aren't in notifiedListeners yet. Listeners can unsubscribe in
+// each dispatch to hundreds of listeners, so checking them one by one is slow.
+function getFastPathPassedListeners<S>(frame: FastPathFrame<S>) {
+  const { currentListener, group } = frame;
+  const passedListeners = new Set<Listener<S>>();
+  if (!currentListener) return passedListeners;
+  if (!group.listeners.has(currentListener)) return passedListeners;
+  for (const listener of group.listeners.keys()) {
+    if (listener === currentListener) break;
+    if (frame.notifiedListeners?.has(listener)) continue;
+    passedListeners.add(listener);
+  }
+  // This is the usual case from the second removal of a dispatch, because the
+  // first one records all the passed listeners.
+  if (!passedListeners.size) return passedListeners;
+  let foundCurrentListener = false;
+  for (const listener of frame.keyedListeners) {
+    if (foundCurrentListener) {
+      passedListeners.delete(listener);
+    }
+    foundCurrentListener ||= listener === currentListener;
+  }
+  return passedListeners;
+}
+
 function preserveFastPathFrames<S>(
   fastPathFrames: Array<FastPathFrame<S>>,
   group: ListenerGroup<S>,
@@ -221,10 +247,8 @@ function preserveFastPathFrames<S>(
     if (frame.recovering) continue;
     if (listener && !frame.keyedListeners.has(listener)) continue;
     preserveFastPathNotifiedListeners(frame);
-    for (const currentListener of frame.group.listeners.keys()) {
-      if (currentListener === frame.currentListener) break;
-      if (!hasFastPathPassedListener(frame, currentListener)) continue;
-      frame.notifiedListeners?.add(currentListener);
+    for (const passedListener of getFastPathPassedListeners(frame)) {
+      frame.notifiedListeners?.add(passedListener);
     }
   }
 }
