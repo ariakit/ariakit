@@ -181,6 +181,26 @@ test("glides only the pieces that the bar passes", async () => {
   expect([...gliding].sort()).toEqual(["Guides", "Install"]);
 });
 
+// https://github.com/ariakit/ariakit/pull/8998#discussion_r5013148624
+test("lights up the dot of a link with its bar off the guide as the bar passes", async () => {
+  const nav = page.getByRole("navigation", {
+    name: "Bar off the guide between dots",
+  });
+  await expect.poll(() => getShown(getBars(nav))).toEqual(["Overview"]);
+  const lit = new Set<string>();
+  const record = (event: Event) => {
+    if (!(event.target instanceof HTMLElement)) return;
+    if (!event.target.matches(".ui-nav-link-marker")) return;
+    lit.add(event.target.closest("a")?.textContent ?? "");
+  };
+  const element = nav.element();
+  element.addEventListener("transitionrun", record);
+  onTestFinished(() => element.removeEventListener("transitionrun", record));
+  await nav.getByRole("link", { name: "Support" }).click();
+  await expect.poll(() => getShown(getBars(nav))).toEqual(["Support"]);
+  expect([...lit].sort()).toEqual(["Guides", "Overview", "Support"]);
+});
+
 test("keeps the pieces together when the bar turns during a glide", async () => {
   const nav = page.getByRole("navigation", { name: "Bar on the guide" });
   await expect.poll(() => getShown(getBars(nav))).toEqual(["Guides"]);

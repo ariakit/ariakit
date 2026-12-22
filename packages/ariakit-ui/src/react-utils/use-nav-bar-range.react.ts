@@ -241,6 +241,9 @@ export function useNavBarRange({
         };
         if (marker && markerRow) {
           markers.push({ ...markerRow, element: marker });
+          // The bar also passes the marker of a link with its bar off the
+          // guide.
+          extents.set(id, markerRow);
         }
         if (!link) continue;
         if (!bar) continue;

@@ -111,6 +111,21 @@ function OffGuideBarNav(props: NavProps) {
 }
 
 /**
+ * Links with dots on a guide, where the link in the middle keeps its bar at the
+ * end side. The bar on the guide still passes the dot of that link.
+ */
+function OffGuideBarDotsNav(props: NavProps) {
+  const getProps = useCurrentLink("Overview");
+  return (
+    <Nav $marker="bullet" $guide="smooth" bar className="w-full" {...props}>
+      <NavLink {...getProps("Overview")} />
+      <NavLink {...getProps("Guides")} bar={{ $side: "end" }} />
+      <NavLink {...getProps("Support")} />
+    </Nav>
+  );
+}
+
+/**
  * Links on a guide whose nested list gets dots from a button. A link renders a
  * marker only in a list with a marker, so the dots come later, and the bar of
  * the current link moves to stop at its dot.
@@ -589,6 +604,20 @@ export default function NavGuideExamples() {
         `}
       >
         <OffGuideBarNav aria-label="Bar off the guide on one link" />
+      </Example>
+
+      <Example
+        title="Bar off the guide between dots"
+        description="The dot of a link whose bar is off the guide lights up while the bar on the guide passes it."
+        code={`
+          <Nav $marker="bullet" $guide="smooth" bar>
+            <NavLink aria-current="page">Overview</NavLink>
+            <NavLink bar={{ $side: "end" }}>Guides</NavLink>
+            <NavLink>Support</NavLink>
+          </Nav>
+        `}
+      >
+        <OffGuideBarDotsNav aria-label="Bar off the guide between dots" />
       </Example>
 
       <Example
