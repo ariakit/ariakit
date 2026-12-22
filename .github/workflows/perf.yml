@@ -274,9 +274,8 @@ jobs:
       # failure cannot be promoted; a fifth round created only noise in
       # practice.
       # https://github.com/ariakit/ariakit/pull/6657
-      # TEMPORARY: always measure four rounds, not only for flagged rows.
-      PERF_INITIAL_ROUNDS: 4
-      PERF_CONFIRMATION_ROUNDS: 0
+      PERF_INITIAL_ROUNDS: 2
+      PERF_CONFIRMATION_ROUNDS: 2
       # Keep per-round samples modest; paired rounds and confirmation preserve
       # enough signal for noisy results.
       PERF_ITERATIONS: 5
@@ -316,11 +315,6 @@ jobs:
           echo "BASELINE_DIR=$BASELINE_DIR" >> "$GITHUB_ENV"
           git fetch --depth=1 origin "$BASE_SHA" || git fetch origin "$BASE_REF"
           git worktree add --detach "$BASELINE_DIR" "$BASE_SHA"
-
-      # TEMPORARY: measure both sides with the metric of this branch, which also
-      # counts the script that runs inside input events.
-      - name: Copy the metric to the baseline worktree
-        run: cp packages/ariakit-scripts/src/perf.ts "$BASELINE_DIR/packages/ariakit-scripts/src/perf.ts"
 
       - name: Install dependencies (baseline)
         working-directory: ${{ runner.temp }}/perf-baseline

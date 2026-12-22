@@ -37,8 +37,6 @@ const initializedResultFiles = new Set<string>();
 
 // CDP metric names (values are in seconds).
 const SCRIPT_DURATION = "ScriptDuration";
-const TASK_DURATION = "TaskDuration";
-const DEVTOOLS_DURATION = "DevToolsCommandDuration";
 const LAYOUT_DURATION = "LayoutDuration";
 const RECALC_STYLE_DURATION = "RecalcStyleDuration";
 
@@ -1231,25 +1229,18 @@ async function measureOnce(
     throw error;
   }
 
-  const taskBefore = getMetricValue(before.metrics, TASK_DURATION);
-  const taskAfter = getMetricValue(after.metrics, TASK_DURATION);
-  const devToolsBefore = getMetricValue(before.metrics, DEVTOOLS_DURATION);
-  const devToolsAfter = getMetricValue(after.metrics, DEVTOOLS_DURATION);
+  const scriptBefore = getMetricValue(before.metrics, SCRIPT_DURATION);
+  const scriptAfter = getMetricValue(after.metrics, SCRIPT_DURATION);
   const layoutBefore = getMetricValue(before.metrics, LAYOUT_DURATION);
   const layoutAfter = getMetricValue(after.metrics, LAYOUT_DURATION);
   const styleBefore = getMetricValue(before.metrics, RECALC_STYLE_DURATION);
   const styleAfter = getMetricValue(after.metrics, RECALC_STYLE_DURATION);
 
   // CDP values are in seconds; convert to milliseconds.
+  const scripting = (scriptAfter - scriptBefore) * 1000;
   const layout = (layoutAfter - layoutBefore) * 1000;
   const styleRecalc = (styleAfter - styleBefore) * 1000;
   const rendering = layout + styleRecalc;
-  const devTools = (devToolsAfter - devToolsBefore) * 1000;
-  // ScriptDuration misses most of the script that runs inside an input event
-  // since the Chromium of Playwright 1.66.1. Count the main-thread task time
-  // instead, without layout, style, and the commands that Playwright runs in
-  // the page. It also includes paint.
-  const scripting = (taskAfter - taskBefore) * 1000 - rendering - devTools;
   const inp = inpValues.length > 0 ? Math.max(...inpValues) : 0;
   const total = scripting + rendering;
 
