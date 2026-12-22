@@ -171,16 +171,16 @@ export const team = sqliteTable(
       .notNull()
       .references(() => purchase.id),
     // The personal purchase that the buyer had. Its amount counted toward the
-    // team, and it ended when the team started. After this team ends, a new
-    // team of the buyer can take it.
+    // team, and it ended when the team started. It stays here after the team
+    // ends, and a new team of the buyer can have it too. The rule in plus.ts
+    // decides toward which team it counts.
     creditPurchaseId: text("credit_purchase_id").references(() => purchase.id),
     createdAt: timestamp("created_at"),
   },
   (table) => [
-    // A payment event that comes twice cannot make a second team, and a
-    // personal purchase counts toward one team only.
+    // A payment event that comes twice cannot make a second team.
     uniqueIndex("team_purchaseId_uidx").on(table.purchaseId),
-    uniqueIndex("team_creditPurchaseId_uidx").on(table.creditPurchaseId),
+    index("team_creditPurchaseId_idx").on(table.creditPurchaseId),
     index("team_ownerId_idx").on(table.ownerId),
   ],
 );

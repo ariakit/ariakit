@@ -16,7 +16,11 @@ import { promotion, purchase, seat, team } from "./db-schema.ts";
 import type { License } from "./license.ts";
 import { isLicense } from "./license.ts";
 import { objectId } from "./object.ts";
-import { getEndPurchaseQueries, getRestorePurchaseQueries } from "./plus.ts";
+import {
+  countsTowardActiveTeam,
+  getEndPurchaseQueries,
+  getRestorePurchaseQueries,
+} from "./plus.ts";
 
 /** A Drizzle database that runs a batch as one transaction, as D1 does. */
 export interface Database extends BaseSQLiteDatabase<"async", unknown> {
@@ -197,42 +201,19 @@ export async function fulfillCheckout(
     const email = session.customer_details?.email ?? "";
     const now = Date.now();
     const creditPurchaseId = credit?.purchaseId ?? null;
-    if (creditPurchaseId) {
-      // A team that ended gave the personal license back, so the license can
-      // count toward this one. It counts toward one team at a time.
-      statements.push(
-        database
-          .update(team)
-          .set({ creditPurchaseId: null })
-          .where(
-            and(
-              eq(team.creditPurchaseId, creditPurchaseId),
-              sql`exists (${inserted})`,
-              sql`not exists (
-                select 1 from ${purchase}
-                where ${purchase.id} = ${team.purchaseId}
-                and ${purchase.status} = 'active'
-              )`,
-            ),
-          ),
-      );
-    }
-    // Empty when staff moved the license to another person, who must keep it.
-    // Also empty when another active team has it. The unique index would refuse
-    // the whole batch, but the buyer paid for this team too.
-    const freeCreditId = sql`(
+    // Empty when the license left the account of the buyer, who paid for the
+    // team, or when it already counts toward another active team.
+    const ownCreditId = sql`(
       select ${purchase.id} from ${purchase}
       where ${purchase.id} = ${creditPurchaseId}
       and ${purchase.userId} = ${userId}
-      and not exists (
-        select 1 from ${team} where ${team.creditPurchaseId} = ${purchase.id}
-      )
+      and not ${countsTowardActiveTeam}
     )`;
     statements.push(
       // The buyer owns the team and takes its first seat.
       database.insert(team).select(
         sql`select ${teamId}, ${getTeamName(email)}, ${existingUserId},
-            ${purchaseId}, ${freeCreditId}, ${now} where exists (${inserted})`,
+            ${purchaseId}, ${ownCreditId}, ${now} where exists (${inserted})`,
       ),
       database.insert(seat).select(
         sql`select ${crypto.randomUUID()}, ${teamId}, ${user.id}, ${now}

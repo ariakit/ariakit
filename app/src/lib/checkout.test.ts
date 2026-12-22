@@ -683,6 +683,32 @@ test("a team payment on its way keeps the personal license that it counts", asyn
   expect(sessions[1]).toMatchObject({ id: "cs_2", status: "expired" });
 });
 
+test("a personal license that counts toward an active team does not count twice", async () => {
+  using client = new DatabaseSync(":memory:");
+  const database = createDatabase(client);
+  await addPrices(database);
+  // Staff moved the license away while the refund of the team failed, and then
+  // back to Ada, so the license is active.
+  await addPersonalPurchase(database);
+  await database.insert(purchase).values({
+    id: "order",
+    userId: "ada",
+    license: "team",
+    stripeAccount: "fz-llc",
+    stripePaymentId: "pi_order",
+  });
+  await database.insert(team).values({
+    name: "Ada's team",
+    purchaseId: "order",
+    creditPurchaseId: "personal",
+  });
+  const { stripe } = createCreditAccount();
+  expect(await start(database, stripe, { license: "team" })).toMatchObject({
+    ok: true,
+    offer: { credit: 0, total: 78900 },
+  });
+});
+
 test.each<[string, Partial<typeof purchase.$inferInsert>]>([
   // Another page of the buyer pays for a team that counts it.
   ["ends", { status: "upgraded" }],

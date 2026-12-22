@@ -7,7 +7,7 @@
  *
  * SPDX-License-Identifier: UNLICENSED
  */
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, not, sql } from "drizzle-orm";
 import type { BaseSQLiteDatabase } from "drizzle-orm/sqlite-core";
 // oxlint-disable-next-line no-named-as-default
 import Stripe from "stripe";
@@ -18,6 +18,7 @@ import type { License } from "./license.ts";
 import type { Offer } from "./offer.ts";
 import { getPrice, getPromotion } from "./offer.ts";
 import { CHECKOUT_PATH, CHECKOUT_RETURN_PATH } from "./paths.ts";
+import { countsTowardActiveTeam } from "./plus.ts";
 import type { TeamUser, UserInvitation } from "./teams.ts";
 import { getUserInvitations } from "./teams.ts";
 
@@ -134,6 +135,13 @@ async function getOrCreateCustomerId({
   return (await getCustomerId(database, user.id)) ?? created.id;
 }
 
+// A license that staff moved away and back can be active although a team counts
+// it.
+const canCountTowardTeam = and(
+  eq(purchase.status, "active"),
+  not(countsTowardActiveTeam),
+);
+
 interface GetCreditParams {
   database: AnyDatabase;
   stripe: Stripe;
@@ -170,7 +178,7 @@ async function getCredit({
       and(
         eq(purchase.userId, userId),
         eq(purchase.license, "personal"),
-        eq(purchase.status, "active"),
+        canCountTowardTeam,
         eq(purchase.stripeAccount, "fz-llc"),
         eq(purchase.currency, price.currency),
       ),
@@ -184,14 +192,15 @@ async function getCredit({
   return credit && { ...credit, amount: Math.min(credit.amount, price.amount) };
 }
 
-interface HasActivePurchaseParams {
+interface IsCreditFreeParams {
   userId: string;
   purchaseId: string;
 }
 
-async function hasActivePurchase(
+/** Whether a license of a buyer can still count toward a team. */
+async function isCreditFree(
   database: AnyDatabase,
-  { userId, purchaseId }: HasActivePurchaseParams,
+  { userId, purchaseId }: IsCreditFreeParams,
 ) {
   const row = await database
     .select({ id: purchase.id })
@@ -200,7 +209,7 @@ async function hasActivePurchase(
       and(
         eq(purchase.id, purchaseId),
         eq(purchase.userId, userId),
-        eq(purchase.status, "active"),
+        canCountTowardTeam,
       ),
     )
     .get();
@@ -522,7 +531,7 @@ export async function startCheckout({
       // moved it. The next try starts with the price of that moment.
       getConflict: async () => {
         const params = { userId: user.id, purchaseId };
-        return (await hasActivePurchase(database, params)) ? null : "replaced";
+        return (await isCreditFree(database, params)) ? null : "replaced";
       },
     };
   }

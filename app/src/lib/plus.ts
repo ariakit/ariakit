@@ -7,10 +7,10 @@
  *
  * SPDX-License-Identifier: UNLICENSED
  */
-import { and, eq, inArray, sql } from "drizzle-orm";
+import { and, eq, inArray, not, or, sql } from "drizzle-orm";
 import type { BaseSQLiteDatabase } from "drizzle-orm/sqlite-core";
 import { user } from "./auth-schema.ts";
-import { purchase, team } from "./db-schema.ts";
+import { purchase } from "./db-schema.ts";
 
 /**
  * The ids of the people with Ariakit Plus, as a subquery with one `user_id`
@@ -62,13 +62,41 @@ export interface EndPurchaseParams {
 }
 
 /**
+ * Whether a personal purchase counts toward an active team: the team has it as
+ * its credit, and the two purchases have the same account. A team keeps its
+ * credit after it ended, because its refund can fail later, so more than one
+ * team can have the same credit, and only an active one counts. Staff can move
+ * a purchase to another account, and the license of one person must not end for
+ * the team of another. This is for a query on `purchase`.
+ */
+// `is` also compares the empty accounts after a deletion.
+export const countsTowardActiveTeam = sql`exists (
+  select 1 from "team"
+  join "purchase" as "teamPurchase" on "teamPurchase"."id" = "team"."purchase_id"
+  where "team"."credit_purchase_id" = ${purchase.id}
+  and "teamPurchase"."status" = 'active'
+  and "teamPurchase"."user_id" is ${purchase.userId}
+)`;
+
+/**
+ * Whether a personal purchase is the credit of the team of another purchase.
+ */
+function isCreditOf(purchaseId: string) {
+  return sql`${purchase.id} in (
+    select "team"."credit_purchase_id" from "team"
+    where "team"."purchase_id" = ${purchaseId}
+  )`;
+}
+
+/**
  * The statements that end a purchase after a full refund or a lost dispute. Run
  * them in this order in one batch, which D1 runs as one transaction. A repeat
  * changes nothing.
  *
  * An ended team purchase ends Plus for each seat of its team. If the team took
  * the credit of a personal purchase, that personal license is active again,
- * unless it ended in another way since the upgrade.
+ * unless it ended in another way since the upgrade, or counts toward another
+ * active team.
  *
  * A lost dispute also replaces a full refund, because a refund that fails later
  * makes only a refunded purchase active again.
@@ -94,13 +122,8 @@ export function getEndPurchaseQueries<TSchema extends Record<string, unknown>>(
       .where(
         and(
           eq(purchase.status, "upgraded"),
-          // The credit of the team of this purchase, once the purchase ended.
-          sql`${purchase.id} in (
-            select "team"."credit_purchase_id" from "team"
-            join "purchase" as "ended" on "ended"."id" = "team"."purchase_id"
-            where "team"."purchase_id" = ${purchaseId}
-            and "ended"."status" in ('refunded', 'dispute_lost')
-          )`,
+          isCreditOf(purchaseId),
+          not(countsTowardActiveTeam),
         ),
       ),
   ] as const;
@@ -111,60 +134,27 @@ export function getEndPurchaseQueries<TSchema extends Record<string, unknown>>(
  * refund as failed, so that the buyer got no money back. Run them in this order
  * in one batch. A repeat changes nothing.
  *
- * This undoes `getEndPurchaseQueries`. A personal purchase whose amount counts
- * toward an active team goes back to `upgraded`, and the personal license that
- * an ended team gave back goes back to `upgraded` when the team is active
- * again. When that license and the team purchase have different accounts now,
- * because staff moved one of them, the license stays as it is and does not
- * count toward the team anymore. Seats stay through the refund, so a team gives
- * Plus to its seats again.
+ * This undoes `getEndPurchaseQueries`. The purchase can be a personal one that
+ * counts toward an active team, or the purchase of a team that gave a personal
+ * license back. In both cases, the personal purchase goes back to `upgraded`.
+ * Seats stay through the refund, so a team gives Plus to its seats again.
  */
 export function getRestorePurchaseQueries<
   TSchema extends Record<string, unknown>,
 >(database: BaseSQLiteDatabase<"async", unknown, TSchema>, purchaseId: string) {
-  // The purchase counts toward an active team.
-  const creditOfActiveTeam = sql`exists (
-    select 1 from "team"
-    join "purchase" as "teamPurchase" on "teamPurchase"."id" = "team"."purchase_id"
-    where "team"."credit_purchase_id" = ${purchase.id}
-    and "teamPurchase"."status" = 'active'
-  )`;
   return [
     database
       .update(purchase)
-      .set({
-        status: sql`case when ${creditOfActiveTeam} then 'upgraded' else 'active' end`,
-      })
+      .set({ status: "active" })
       .where(and(eq(purchase.id, purchaseId), eq(purchase.status, "refunded"))),
-    // `is not` also compares the empty accounts after a deletion.
-    database
-      .update(team)
-      .set({ creditPurchaseId: null })
-      .where(
-        and(
-          eq(team.purchaseId, purchaseId),
-          sql`(
-            select ${purchase.userId} from ${purchase}
-            where ${purchase.id} = ${team.creditPurchaseId}
-          ) is not (
-            select ${purchase.userId} from ${purchase}
-            where ${purchase.id} = ${team.purchaseId}
-          )`,
-        ),
-      ),
     database
       .update(purchase)
       .set({ status: "upgraded" })
       .where(
         and(
           eq(purchase.status, "active"),
-          // The credit of the team of this purchase, once it is active again.
-          sql`${purchase.id} in (
-            select "team"."credit_purchase_id" from "team"
-            join "purchase" as "restored" on "restored"."id" = "team"."purchase_id"
-            where "team"."purchase_id" = ${purchaseId}
-            and "restored"."status" = 'active'
-          )`,
+          or(eq(purchase.id, purchaseId), isCreditOf(purchaseId)),
+          countsTowardActiveTeam,
         ),
       ),
   ] as const;
