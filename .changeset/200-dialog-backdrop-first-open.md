@@ -5,7 +5,7 @@
 
 `Dialog` renders its backdrop when it first opens
 
-A [`Dialog`](https://ariakit.com/reference/dialog) that stays in the DOM while it's closed no longer renders its [`backdrop`](https://ariakit.com/reference/dialog#backdrop) until it opens for the first time. After that, the backdrop stays in the DOM, hidden while the dialog is closed, as before. Pages with many closed modal dialogs now mount faster.
+A [`Dialog`](https://ariakit.com/reference/dialog) that stays in the DOM while it's closed no longer renders its [`backdrop`](https://ariakit.com/reference/dialog#backdrop) until it opens for the first time. After that, the backdrop stays in the DOM, hidden while the dialog is closed, as before. Pages with many closed modal dialogs now mount faster. In a benchmark that shows 100 rows with a closed dialog and a closed popover each, the browser does 21% less rendering and follow-up script work, about 10 ms of an interaction that takes about 280 ms. This doesn't count the script that runs during the click itself.
 
 CSS transitions and animations of the backdrop work as before. Because the backdrop now mounts at the first open, a few things are different:
 
