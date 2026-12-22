@@ -122,13 +122,7 @@ jobs:
         with:
           path: .perf-workflow
           persist-credentials: false
-          sparse-checkout: |
-            .github/workflows/setup
-            app/src/sandbox/form-perf
-
-      # Temporary: the benchmark is new, so the baseline has no copy of it.
-      - name: Copy the Form benchmark to the baseline
-        run: cp -R .perf-workflow/app/src/sandbox/form-perf app/src/sandbox/
+          sparse-checkout: .github/workflows/setup
 
       - name: Find base app artifact
         id: find-base-artifact
@@ -321,8 +315,6 @@ jobs:
           echo "BASELINE_DIR=$BASELINE_DIR" >> "$GITHUB_ENV"
           git fetch --depth=1 origin "$BASE_SHA" || git fetch origin "$BASE_REF"
           git worktree add --detach "$BASELINE_DIR" "$BASE_SHA"
-          # Temporary: the benchmark is new, so the baseline has no copy of it.
-          cp -R app/src/sandbox/form-perf "$BASELINE_DIR/app/src/sandbox/"
 
       - name: Install dependencies (baseline)
         working-directory: ${{ runner.temp }}/perf-baseline
