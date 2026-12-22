@@ -326,6 +326,9 @@ jobs:
           # Temporary: the benchmark in this pull request isn't on the base branch.
           rm -rf "$BASELINE_DIR/app/src/sandbox/composite-perf"
           cp -R app/src/sandbox/composite-perf "$BASELINE_DIR/app/src/sandbox/"
+          # Temporary: measure both sides with the metric of the perf.ts in this pull
+          # request.
+          cp packages/ariakit-scripts/src/perf.ts "$BASELINE_DIR/packages/ariakit-scripts/src/perf.ts"
 
       - name: Install dependencies (baseline)
         working-directory: ${{ runner.temp }}/perf-baseline
