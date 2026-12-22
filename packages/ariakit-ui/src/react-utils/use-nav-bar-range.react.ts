@@ -84,9 +84,12 @@ function isVisible(element: Element) {
   return element.getClientRects().length > 0;
 }
 
+// A piece with this inline duration takes a new range at once.
+const INSTANT_DURATION = "0s";
+
 /**
- * Reads the bar's current range from a visible piece. During a glide, the bar
- * can still be on its way to the target range.
+ * Reads the bar's current range from a visible piece that glides. During a
+ * glide, the bar can still be on its way to the target range.
  */
 function updateShownRange(
   entries: Map<string, NavBarRangeEntry>,
@@ -96,6 +99,7 @@ function updateShownRange(
   for (const [, entry] of entries) {
     const bar = entry.bar.current;
     if (!bar?.isConnected) continue;
+    if (bar.style.transitionDuration === INSTANT_DURATION) continue;
     // Newly registered pieces without a measured range still rely on their
     // local CSS range.
     if (!bar.style.getPropertyValue("--nav-bar-start")) continue;
@@ -202,10 +206,15 @@ export function useNavBarRange({
     // Keep each piece's top with its range because the CSS fallback uses local
     // coordinates.
     let barTops = new Map<HTMLElement, number>();
+    // The space that the pieces of each link can draw in.
+    let extents = new Map<string, NavBarRow>();
     let firstRow: NavBarRow | null = null;
     let ready = false;
     let lastRange = shownRangeRef.current;
     let glideFrame = 0;
+    // Whether the links changed during a glide, which every piece then
+    // finishes, so the new pieces show the same range as the others.
+    let resumesGlide = false;
 
     // Measure from the root's content origin so page and root scrolling don't
     // change positions.
@@ -219,6 +228,7 @@ export function useNavBarRange({
       rows = new Map();
       markers = [];
       barTops = new Map();
+      extents = new Map();
       firstRow = null;
       for (const [id, entry] of entries) {
         const link = entry.link.current;
@@ -238,6 +248,10 @@ export function useNavBarRange({
         const linkRect = link.getBoundingClientRect();
         const barRect = bar.getBoundingClientRect();
         barTops.set(bar, getOffset(barRect.top));
+        extents.set(id, {
+          top: getOffset(Math.min(linkRect.top, barRect.top)),
+          bottom: getOffset(Math.max(linkRect.bottom, barRect.bottom)),
+        });
         // Use the same inset at both ends of a row to cover the line along the
         // links and the bends between them.
         const joint = linkRect.bottom - barRect.bottom;
@@ -271,13 +285,63 @@ export function useNavBarRange({
       return [...bars, ...elements].filter((piece) => piece != null);
     };
 
+    // Applies the range of pieces without a transition. The marker highlight
+    // inherits duration but animates on its own pseudo-element, which needs a
+    // separate read.
+    const flushRange = (pieces: HTMLElement[]) => {
+      for (const piece of pieces) {
+        win.getComputedStyle(piece).getPropertyValue("--nav-bar-start");
+        const highlight = win.getComputedStyle(piece, "::after");
+        highlight.getPropertyValue("--nav-bar-start");
+      }
+    };
+
+    // Lets only the pieces that the bar passes on its way to the next range
+    // animate, because each frame of a glide restyles every piece that does.
+    const prepareGlide = (next: NavBarShownRange) => {
+      const last = shownRangeRef.current;
+      if (!last) return;
+      if (last.start === next.start && last.end === next.end) return;
+      updateShownRange(entriesRef.current, shownRangeRef);
+      const current = shownRangeRef.current ?? last;
+      const values = [current.start, current.end, next.start, next.end];
+      const positions = values.map((value) => Number.parseFloat(value));
+      const top = Math.min(...positions);
+      const bottom = Math.max(...positions);
+      const moving = current.start !== last.start || current.end !== last.end;
+      const joining: HTMLElement[] = [];
+      for (const [id, entry] of entries) {
+        const extent = extents.get(id);
+        const passes = !!extent && extent.bottom > top && extent.top < bottom;
+        for (const piece of [entry.bar.current, entry.marker.current]) {
+          if (!piece) continue;
+          if (!passes) {
+            piece.style.transitionDuration = INSTANT_DURATION;
+            continue;
+          }
+          if (piece.style.transitionDuration !== INSTANT_DURATION) continue;
+          if (moving) {
+            piece.style.setProperty("--nav-bar-start", current.start);
+            piece.style.setProperty("--nav-bar-end", current.end);
+          }
+          joining.push(piece);
+        }
+      }
+      if (moving) {
+        flushRange(joining);
+      }
+      for (const piece of joining) {
+        piece.style.transitionDuration = "";
+      }
+    };
+
     // Revert to each piece's local CSS range. Disable transitions until the
     // next measurement so bends don't flash between unrelated ranges.
     const clear = () => {
       lastRange = null;
       shownRangeRef.current = null;
       for (const piece of getPieces()) {
-        piece.style.transitionDuration = "0s";
+        piece.style.transitionDuration = INSTANT_DURATION;
         piece.style.removeProperty("--nav-bar-start");
         piece.style.removeProperty("--nav-bar-end");
         piece.style.removeProperty("--nav-bar-top");
@@ -336,29 +400,28 @@ export function useNavBarRange({
       if (ready) {
         // The bar waits at the last range until its glide starts.
         if (glideFrame) return;
+        if (!resumesGlide) {
+          prepareGlide({ start, end });
+        }
+        resumesGlide = false;
         setRange({ start, end });
         return;
       }
       ready = true;
-      // Flush the range before restoring transitions. The marker highlight
-      // inherits duration but animates on its own pseudo-element, which needs a
-      // separate read.
+      // Flush the range before restoring transitions.
       for (const piece of pieces) {
-        piece.style.transitionDuration = "0s";
+        piece.style.transitionDuration = INSTANT_DURATION;
       }
       // Start new pieces at the last visible range.
       const startRange = lastRange;
       lastRange = null;
       setRange(startRange ?? { start, end });
-      for (const piece of pieces) {
-        win.getComputedStyle(piece).getPropertyValue("--nav-bar-start");
-        const highlight = win.getComputedStyle(piece, "::after");
-        highlight.getPropertyValue("--nav-bar-start");
-      }
+      flushRange(pieces);
       for (const piece of pieces) {
         piece.style.transitionDuration = "";
       }
       if (!startRange) return;
+      resumesGlide = startRange.start !== start || startRange.end !== end;
       // Paint the starting position before moving so a slow first frame doesn't
       // consume the start of the glide.
       glideFrame = win.requestAnimationFrame(() => {
