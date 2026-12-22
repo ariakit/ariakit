@@ -1170,15 +1170,6 @@ test("inline previews keep their padding around an example taller than the card"
     page.getByRole("region", { name: "Slots" }),
   );
   await viewport.scrollIntoViewIfNeeded();
-  // Chrome and Firefox skip an example away from the screen, which then has an
-  // estimated height. See gallery.css.
-  await expect
-    .poll(() =>
-      viewport.evaluate((element) =>
-        element.checkVisibility({ contentVisibilityAuto: true }),
-      ),
-    )
-    .toBe(true);
   const { clientHeight, padding } = await viewport.evaluate((element) => ({
     clientHeight: element.clientHeight,
     padding: Number.parseFloat(getComputedStyle(element).paddingBottom),

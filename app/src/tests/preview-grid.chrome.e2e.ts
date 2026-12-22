@@ -1,12 +1,9 @@
 import type { Locator, Page } from "@playwright/test";
 import { expect } from "@playwright/test";
+import { PREVIEW_FRAME_MARGIN } from "#app/lib/preview-frames.ts";
 import { test } from "#app/test-utils/fixtures.ts";
 import { gotoAndSettle } from "#app/test-utils/preview.ts";
-import {
-  largestStyleRecalculation,
-  totalStyleRecalculation,
-} from "#app/test-utils/style.ts";
-import { countLoadingNearViewport } from "./preview-grid.e2e-helper.ts";
+import { largestStyleRecalculation } from "#app/test-utils/style.ts";
 
 const getBox = (locator: Locator) =>
   locator.evaluate((element) => {
@@ -167,51 +164,22 @@ test("keeps the table of contents styles cached when the site navigation closes 
   // page loads, which restyles the page. The trace must have only the work of
   // the toggle.
   await expect.poll(() => countLoadingNearViewport(page)).toBe(0);
+  const toggle = page.getByRole("button", { name: "Toggle navigation" });
   const sidebar = page.getByRole("navigation", { name: "Site" });
   const limit = await page
     .getByRole("navigation", { name: "On this page" })
     .locator("*")
     .count();
-  // A query by role reads the styles of all elements, which makes the browser
-  // style the skipped examples, so the trace has only elements found before it.
-  await using toggleElement = await page
-    .getByRole("button", { name: "Toggle navigation" })
-    .elementHandle();
-  await using sidebarElement = await sidebar.elementHandle();
   // The panel hides when its fold ends, so the action waits for it, and the
   // trace has every frame of the fold.
   const closing = await largestStyleRecalculation(page, async () => {
-    await toggleElement.click();
-    await sidebarElement.waitForElementState("hidden");
+    await toggle.click();
+    await expect(sidebar).toBeHidden();
   });
-  const opening = await largestStyleRecalculation(page, () =>
-    toggleElement.click(),
-  );
+  const opening = await largestStyleRecalculation(page, () => toggle.click());
   await expect(sidebar).toBeVisible();
   expect(closing).toBeLessThan(limit);
   expect(opening).toBeLessThan(limit);
-});
-
-// The browser skips the examples away from the screen. A script that reads
-// their styles, as the one that keeps the widths of inline examples can, makes
-// the browser style them again: about 3900 elements, against 2300 without it.
-test("loads a page without styling the examples away from the screen", async ({
-  page,
-}) => {
-  await page.setViewportSize({ width: 1440, height: 900 });
-  const count = await totalStyleRecalculation(page, () =>
-    gotoAndSettle(page, "/react/recipes/navigation/"),
-  );
-  expect(count).toBeLessThan(3000);
-  const example = page.locator("[data-preview-inline]").last();
-  const isSkipped = () =>
-    example.evaluate(
-      (element) => !element.checkVisibility({ contentVisibilityAuto: true }),
-    );
-  expect(await isSkipped()).toBe(true);
-  // The example renders once it comes near the screen.
-  await example.scrollIntoViewIfNeeded();
-  await expect.poll(isSkipped).toBe(false);
 });
 
 // The first example of each gallery row at 1600px, and then the first section
@@ -230,6 +198,27 @@ function scrollToSection(page: Page, id: string) {
   return page.evaluate((id) => {
     document.getElementById(id)?.scrollIntoView({ block: "start" });
   }, id);
+}
+
+// Counts the islands and preview frames near the viewport that still load.
+// Preview cards hydrate and load their frames within PREVIEW_FRAME_MARGIN of
+// the viewport, which restyles the page.
+function countLoadingNearViewport(page: Page) {
+  return page.evaluate((margin) => {
+    const islands = document.querySelectorAll("astro-island[ssr]");
+    const frames = document.querySelectorAll(
+      '[data-preview-card] [aria-busy="true"]',
+    );
+    const elements = [
+      ...Array.from(islands, (island) => island.firstElementChild ?? island),
+      ...Array.from(frames),
+    ];
+    return elements.filter((element) => {
+      const rect = element.getBoundingClientRect();
+      if (rect.bottom < -margin) return false;
+      return rect.top < window.innerHeight + margin;
+    }).length;
+  }, Number.parseFloat(PREVIEW_FRAME_MARGIN));
 }
 
 // When aria-current moves, Chrome restyles each item around the link that

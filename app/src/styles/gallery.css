@@ -159,43 +159,6 @@
 }
 
 /* -------------------------------------------------------------------------- */
-/* Tiles away from the screen                                                 */
-/* -------------------------------------------------------------------------- */
-
-/* Most tiles of a page start below the screen, so the browser skips the styles
-   and the layout of their bars and inline examples until they come near it,
-   which is most of the rendering work of a page load. The tile itself always
-   renders: it would clip the squares of its bounding box, which pass its edges.
-   A preview page in a frame does too, so the browser still loads it well before
-   it shows. A skipped stage has the least height of its example. A scroll
-   position depends on the height of all the tiles above it, so a page skips
-   tiles only until it scrolls, and a page that opens at a scroll position skips
-   none. See _layout.astro. Safari skips none, because its
-   versions before 27 don't anchor the scroll position, and this isn't tested
-   with the anchoring of later ones. */
-@supports not (font: -apple-system-body) {
-  :root:not([data-renders-tiles])
-    [data-tile-card]:not([data-tile-rendered])
-    [data-preview-tile]
-    > :is([data-tile-bar], [data-preview-stage="inline"]) {
-    content-visibility: auto;
-  }
-
-  [data-preview-tile] > [data-preview-stage="inline"] {
-    contain-intrinsic-height: auto var(--preview-card-min-height, 0px);
-  }
-
-  /* The browser anchors the scroll position to the first element on the screen,
-     which would be a sidebar, or the lines of the grid. They are as tall as the
-     page and the gallery, so their tops don't move when a tile above the screen
-     grows after a jump, but the content does. */
-  :root:not([data-renders-tiles]) .ui-shell-sidebar,
-  :root:not([data-renders-tiles]) .preview-grid::before {
-    overflow-anchor: none;
-  }
-}
-
-/* -------------------------------------------------------------------------- */
 /* Bounding boxes                                                             */
 /* -------------------------------------------------------------------------- */
 

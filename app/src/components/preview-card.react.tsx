@@ -1284,12 +1284,7 @@ function PreviewCardInline({
   const activate = useInactiveScroll(viewportRef, onActiveChange);
   useScrollportHeight(viewportRef);
   return (
-    <PreviewCardStage
-      onResize={activate}
-      inline
-      tile={tile}
-      resizable={resizable}
-    >
+    <PreviewCardStage onResize={activate} tile={tile} resizable={resizable}>
       {({ viewportId }) => (
         // The card text matches the font size of the preview page. It also makes
         // the em-based padding reach the 1rem frame cap, so the example keeps
@@ -1348,8 +1343,6 @@ interface PreviewCardStageProps {
    * Called when the person starts a drag or presses a key on the resize handle.
    */
   onResize?: () => void;
-  /** Whether the stage holds an inline example, not a frame. */
-  inline?: boolean;
   /** Whether the card is a tile of a gallery grid. */
   tile?: boolean;
   /**
@@ -1368,7 +1361,6 @@ function PreviewCardStage({
   children,
   measuring = true,
   onResize,
-  inline,
   tile,
   resizable = true,
 }: PreviewCardStageProps) {
@@ -1391,7 +1383,7 @@ function PreviewCardStage({
       // each layout of the page shell. The script sets it while the page
       // parses, before the card hydrates, so hydration ignores that difference.
       // See preview-inline-widths.ts.
-      data-preview-stage={inline ? "inline" : true}
+      data-preview-stage
       suppressHydrationWarning
       // The rows pass a limited window height down to the viewport.
       className="relative grid grid-cols-1 grid-rows-[minmax(0,1fr)]"
