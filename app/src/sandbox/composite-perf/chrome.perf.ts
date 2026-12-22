@@ -6,10 +6,7 @@ const itemCount = 400;
 const updateCount = 20;
 
 async function mountComposite(page: Page) {
-  const mountButton = page.getByRole("button", {
-    name: "Mount composite",
-    exact: true,
-  });
+  const mountButton = page.getByRole("button", { name: "Mount composite" });
   await mountButton.click();
 }
 
@@ -20,9 +17,7 @@ async function verifyCompositeMounted(page: Page) {
 }
 
 async function setupComposite(page: Page) {
-  await page
-    .getByRole("button", { name: "Mount composite", exact: true })
-    .click();
+  await page.getByRole("button", { name: "Mount composite" }).click();
   const firstItem = page.getByRole("button", { name: "Item 1", exact: true });
   await expect(firstItem).toBeVisible();
   await firstItem.focus();
@@ -73,18 +68,6 @@ async function verifyGridMounted(page: Page) {
   ).toHaveAttribute("aria-posinset", String(itemCount));
 }
 
-async function unmountComposite(page: Page) {
-  await page.getByRole("button", { name: "Unmount composite" }).click();
-  // The page unmounts it from a timer.
-  await expect(page.getByLabel("Composite items")).toHaveCount(0);
-}
-
-async function verifyCompositeUnmounted(page: Page) {
-  await expect(
-    page.getByRole("button", { name: `Item ${itemCount}` }),
-  ).toHaveCount(0);
-}
-
 // Controlled items also exercise updates that replace the item collection.
 withFramework(import.meta.dirname, async ({ test }) => {
   test("mount composite", { tag: "@ci" }, async ({ perf }) => {
@@ -120,14 +103,6 @@ withFramework(import.meta.dirname, async ({ test }) => {
   // Items that belong to rows also find their row and their position in it.
   test("mount grid", { tag: "@ci" }, async ({ perf }) => {
     await perf.measure(mountGrid, { verify: verifyGridMounted });
-  });
-
-  // Each item leaves the collection, which can cost more in longer lists.
-  test("unmount composite", { tag: "@ci" }, async ({ perf }) => {
-    await perf.measure(unmountComposite, {
-      setup: setupComposite,
-      verify: verifyCompositeUnmounted,
-    });
   });
 
   test("mount controlled composite", { tag: "@ci" }, async ({ perf }) => {

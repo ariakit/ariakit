@@ -956,16 +956,11 @@ export function useCollectionRenderer<T extends Item = any>({
     };
   }, [itemSize, anchorId, scroller]);
 
-  // Only the effect below sets the data, and measuring again from its own
-  // result changes nothing. Read the data without a dependency on it, which
-  // would add a pass over all items after each measurement.
-  const getMeasuredData = useEvent(() => data);
-
   useEffect(() => {
     if (itemSize != null) return;
     if (!baseId) return;
     if (!items) return;
-    const nextData = computeData(getMeasuredData(), baseId, items);
+    const nextData = computeData(data, baseId, items);
     if (!nextData) return;
     // Record where the anchor is before the new sizes move it, so the layout
     // effect below can tell if it was in view. A nested renderer measures its
@@ -991,8 +986,8 @@ export function useCollectionRenderer<T extends Item = any>({
     itemSize,
     baseId,
     items,
+    data,
     computeData,
-    getMeasuredData,
     getAnchorElement,
     scrollerRef,
     horizontal,

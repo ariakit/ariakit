@@ -109,20 +109,10 @@ export default function Example() {
   const [controlledMounted, setControlledMounted] = useState(false);
   const [gridMounted, setGridMounted] = useState(false);
 
-  // Unmount outside the click. In the Chromium build that CI uses, the
-  // scripting time leaves out most of the work inside input events, and this
-  // work is too short for INP to compare.
-  const unmountLater = () => {
-    setTimeout(() => setMounted(false));
-  };
-
   return (
     <div className="root">
       <Ariakit.Button className="button" onClick={() => setMounted(true)}>
         Mount composite
-      </Ariakit.Button>
-      <Ariakit.Button className="button" onClick={unmountLater}>
-        Unmount composite
       </Ariakit.Button>
       <Ariakit.Button className="button" onClick={() => setGridMounted(true)}>
         Mount grid
