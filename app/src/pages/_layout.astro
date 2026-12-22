@@ -395,6 +395,11 @@ const hasSidebar = sidebar && navigation.length > 0;
         document.addEventListener(
           "click",
           (event) => {
+            // Modifier keys open the link elsewhere, such as in a new tab.
+            if (event.metaKey) return;
+            if (event.ctrlKey) return;
+            if (event.shiftKey) return;
+            if (event.altKey) return;
             if (!(event.target instanceof Element)) return;
             const link = event.target.closest("a[href*='#']");
             if (!(link instanceof HTMLAnchorElement)) return;

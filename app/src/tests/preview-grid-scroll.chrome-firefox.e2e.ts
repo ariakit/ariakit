@@ -43,6 +43,24 @@ function clickElement(element: Element) {
   element.click();
 }
 
+// https://github.com/ariakit/ariakit/pull/8998#discussion_r5013148613
+test("keeps skipping the examples when a section link opens in a new tab", async ({
+  page,
+  context,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await gotoAndSettle(page, "/react/recipes/navigation/");
+  const skipped = await countSkippedExamples(page);
+  expect(skipped).toBeGreaterThan(0);
+  const toc = page.getByRole("navigation", { name: "On this page" });
+  const newPage = context.waitForEvent("page");
+  await toc
+    .getByRole("link", { name: "Overview" })
+    .click({ modifiers: ["ControlOrMeta"] });
+  await newPage;
+  expect(await countSkippedExamples(page)).toBe(skipped);
+});
+
 for (const width of [390, 1440]) {
   test(`opens the section below the gallery at its place at ${width}px`, async ({
     page,
