@@ -152,7 +152,6 @@ const files = Object.entries(source.files).map(([name, file]) => {
   import { setupPreviewCardBars } from "#app/lib/preview-card-bars.ts";
   import { setupPreviewCardLinks } from "#app/lib/preview-card-links.ts";
   import { setupPreviewFrames } from "#app/lib/preview-frames.ts";
-  import { setupPreviewTiles } from "#app/lib/preview-tiles.ts";
 
   // The client router runs this script once, so the cards of each next page
   // need their own setup. The observers of the previous page stop first, so
@@ -161,11 +160,9 @@ const files = Object.entries(source.files).map(([name, file]) => {
   function setupCards() {
     const stopFrames = setupPreviewFrames();
     const stopBars = setupPreviewCardBars();
-    const stopTiles = setupPreviewTiles();
     return () => {
       stopFrames();
       stopBars();
-      stopTiles();
     };
   }
   let stopCards = setupCards();

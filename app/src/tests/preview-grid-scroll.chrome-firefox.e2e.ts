@@ -18,15 +18,18 @@ function getOverviewOffset(page: Page) {
   });
 }
 
+async function expectSettled(page: Page) {
+  await expect.poll(() => countLoadingNearViewport(page)).toBe(0);
+  // A late height would move the page in the layout of the next frame.
+  await flushFrames(page);
+}
+
 // An example gets its real height once it renders, which moves the sections
 // below it.
 async function expectOverviewInPlace(page: Page) {
   // The heights of the examples can add up to a fraction of a pixel more.
   await expect.poll(() => getOverviewOffset(page)).toBeLessThanOrEqual(1);
-  await expect.poll(() => countLoadingNearViewport(page)).toBe(0);
-  // The heading was in place above. A late height would move it in the layout
-  // of the next frame.
-  await flushFrames(page);
+  await expectSettled(page);
   expect(await getOverviewOffset(page)).toBeLessThanOrEqual(1);
 }
 
@@ -36,6 +39,16 @@ function countSkippedExamples(page: Page) {
       !element.checkVisibility({ contentVisibilityAuto: true });
     return elements.filter(isSkipped).length;
   });
+}
+
+// Waits until the page skips no tiles. In Firefox, a retrying assertion on the
+// root element slows down the page that it waits for.
+async function expectTilesRendered(page: Page) {
+  const rendersTiles = () =>
+    page.evaluate(() =>
+      document.documentElement.hasAttribute("data-renders-tiles"),
+    );
+  await expect.poll(rendersTiles).toBe(true);
 }
 
 function clickElement(element: Element) {
@@ -114,3 +127,99 @@ for (const width of [390, 1440]) {
     await expectOverviewInPlace(page);
   });
 }
+
+// Chrome saves the element that anchors the scroll position, and goes to it
+// first on a reload. An element of the content moves while the page loads. The
+// second page has no tiles.
+// https://github.com/ariakit/ariakit/pull/8998#discussion_r5013270055
+for (const { path, width, section } of [
+  { path: "/react/recipes/navigation/", width: 390, section: "Overview" },
+  { path: "/react/components/styling/", width: 1440, section: "CSS variables" },
+]) {
+  test(`goes to no other place on a slow reload of ${path}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await gotoAndSettle(page, path);
+    const getPosition = () => page.evaluate(() => scrollY);
+    const heading = page.getByRole("heading", { name: section, level: 2 });
+    await heading.evaluate((element) => element.scrollIntoView());
+    await expectTilesRendered(page);
+    // The page has its final height now.
+    await heading.evaluate((element) => element.scrollIntoView());
+    await flushFrames(page);
+    const position = await getPosition();
+    // The content starts lower at first, as before late styles load, and the
+    // page keeps the furthest place that it shows.
+    const slowHead = `
+      <style>main { padding-top: 300px !important; }</style>
+      <script>
+        let furthest = 0;
+        const update = () => {
+          furthest = Math.max(furthest, scrollY);
+          document.documentElement.dataset.furthestScroll = furthest;
+          requestAnimationFrame(update);
+        };
+        update();
+      </script>
+    `;
+    await page.route(`**${path}`, async (route) => {
+      const response = await route.fetch();
+      const html = await response.text();
+      const body = html.replace("</head>", `${slowHead}</head>`);
+      await route.fulfill({ response, body });
+    });
+    await page.reload();
+    // A fraction of a pixel can round either way.
+    await expect.poll(getPosition).toBeCloseTo(position, 0);
+    const furthest = await page.evaluate(() =>
+      Number(document.documentElement.dataset.furthestScroll),
+    );
+    expect(furthest).toBeCloseTo(position, 0);
+  });
+}
+
+test("keeps the place of a jump before the scripts load", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 900 });
+  let release = () => {};
+  const released = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route(/\.js$/, async (route) => {
+    await released;
+    await route.continue();
+  });
+  await page.goto("/react/recipes/navigation/", { waitUntil: "commit" });
+  const heading = page.getByRole("heading", { name: "Overview", level: 2 });
+  await heading.evaluate((element) => element.scrollIntoView());
+  await expectTilesRendered(page);
+  await page.unrouteAll({ behavior: "ignoreErrors" });
+  release();
+  await expect.poll(() => countSkippedExamples(page)).toBe(0);
+  const getTop = () =>
+    heading.evaluate((element) => element.getBoundingClientRect().top);
+  await expectSettled(page);
+  const top = await getTop();
+  await page.reload();
+  await expect.poll(getTop).toBeCloseTo(top, 0);
+});
+
+test("skips the examples of a page opened from a scrolled page", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await gotoAndSettle(page, "/react/recipes/tabs/");
+  await page.evaluate(() => scrollTo(0, 1500));
+  await expectTilesRendered(page);
+  // The client router opens this page and scrolls it to its top.
+  await page
+    .getByRole("navigation", { name: "Site" })
+    .getByRole("link", { name: "Navigation", exact: true })
+    .click();
+  await expect(
+    page.getByRole("heading", { name: "Navigation", level: 1 }),
+  ).toBeVisible();
+  await expect.poll(() => page.evaluate(() => scrollY)).toBe(0);
+  await expectSettled(page);
+  expect(await countSkippedExamples(page)).toBeGreaterThan(0);
+});

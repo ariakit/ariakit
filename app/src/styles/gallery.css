@@ -167,15 +167,15 @@
    which is most of the rendering work of a page load. The tile itself always
    renders: it would clip the squares of its bounding box, which pass its edges.
    A preview page in a frame does too, so the browser still loads it well before
-   it shows. A skipped stage has the least height of its example, and keeps the
-   height it had once it shows. A scroll position depends on the height of all
-   the tiles above it, so a page that opens at one skips no tile, and no page
-   skips the tiles that it scrolled to or past. See _layout.astro and
-   preview-tiles.ts. Safari doesn't anchor the scroll position, so a stage above
-   the screen that grows to its example would move the page there. */
+   it shows. A skipped stage has the least height of its example. A scroll
+   position depends on the height of all the tiles above it, so a page skips
+   tiles only until it scrolls, and a page that opens at a scroll position skips
+   none. See _layout.astro. Safari doesn't
+   anchor the scroll position, so a stage above the screen that grows to its
+   example would move the page there. */
 @supports (overflow-anchor: auto) {
-  :root:not([data-opens-scrolled])
-    [data-tile-card]:not([data-tile-reached])
+  :root:not([data-renders-tiles])
+    [data-tile-card]:not([data-tile-rendered])
     [data-preview-tile]
     > :is([data-tile-bar], [data-preview-stage="inline"]) {
     content-visibility: auto;
@@ -188,11 +188,9 @@
   /* The browser anchors the scroll position to the first element on the screen,
      which would be a sidebar, or the lines of the grid. They are as tall as the
      page and the gallery, so their tops don't move when a tile above the screen
-     grows, but the content does. A page that opens at a scroll position has no
-     skipped tiles to grow. There, Firefox would also correct the position for
-     the layouts of a page that is still loading, after Back restored it. */
-  :root:not([data-opens-scrolled]) .ui-shell-sidebar,
-  :root:not([data-opens-scrolled]) .preview-grid::before {
+     grows after a jump, but the content does. */
+  :root:not([data-renders-tiles]) .ui-shell-sidebar,
+  :root:not([data-renders-tiles]) .preview-grid::before {
     overflow-anchor: none;
   }
 }
