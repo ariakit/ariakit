@@ -38,16 +38,19 @@ type StoreOmit<
   S = State,
   K extends ReadonlyArray<keyof S> = ReadonlyArray<keyof S>,
 > = (keys: K) => Store<Omit<S, K[number]>>;
-type ListenerMap<S> = Map<keyof S, Set<Listener<S>>>;
+// Most keys have a single listener, usually the one that syncs a child store.
+// Store it directly so that a page with many stores doesn't create a Set for
+// each key of each store.
+type ListenerMap<S> = Map<keyof S, Listener<S> | Set<Listener<S>>>;
 type UpdatedKey<S> = keyof S | Set<keyof S>;
 
 interface ListenerGroup<S> {
-  listeners: Set<Listener<S>>;
+  // Listeners in registration order with their keys, or null for all keys.
+  listeners: Map<Listener<S>, Array<keyof S> | null>;
   listenersByKey?: ListenerMap<S>;
   allKeysListeners?: Set<Listener<S>>;
   suspendCounts?: Map<Listener<S>, number>;
-  disposables: Map<Listener<S>, () => void>;
-  listenerKeys: WeakMap<Listener<S>, Array<keyof S> | null>;
+  disposables?: Map<Listener<S>, () => void>;
 }
 
 interface FastPathFrame<S> {
@@ -123,13 +126,21 @@ function addKeyedListener<S>(
 ) {
   if (!keys) return;
   for (const key of keys) {
-    let listeners = map.get(key);
+    const listeners = map.get(key);
     if (!listeners) {
-      listeners = new Set();
-      map.set(key, listeners);
+      map.set(key, listener);
+    } else if (listeners !== listener) {
+      getKeyedListeners(map, key)?.add(listener);
     }
-    listeners.add(listener);
   }
+}
+
+function getKeyedListeners<S>(map: ListenerMap<S> | undefined, key: keyof S) {
+  const listeners = map?.get(key);
+  if (typeof listeners !== "function") return listeners;
+  const listenerSet = new Set([listeners]);
+  map?.set(key, listenerSet);
+  return listenerSet;
 }
 
 function deleteKeyedListener<S>(
@@ -142,6 +153,12 @@ function deleteKeyedListener<S>(
   for (const key of keys) {
     const listeners = map.get(key);
     if (!listeners) continue;
+    if (typeof listeners === "function") {
+      if (listeners === listener) {
+        map.delete(key);
+      }
+      continue;
+    }
     listeners.delete(listener);
     if (!listeners.size) {
       map.delete(key);
@@ -185,7 +202,7 @@ function hasFastPathPassedListener<S>(
     if (currentListener === listener) return false;
   }
   let foundListener = false;
-  for (const currentListener of frame.group.listeners) {
+  for (const currentListener of frame.group.listeners.keys()) {
     if (currentListener === frame.currentListener) return foundListener;
     if (currentListener === listener) {
       foundListener = true;
@@ -204,7 +221,7 @@ function preserveFastPathFrames<S>(
     if (frame.recovering) continue;
     if (listener && !frame.keyedListeners.has(listener)) continue;
     preserveFastPathNotifiedListeners(frame);
-    for (const currentListener of frame.group.listeners) {
+    for (const currentListener of frame.group.listeners.keys()) {
       if (currentListener === frame.currentListener) break;
       if (!hasFastPathPassedListener(frame, currentListener)) continue;
       frame.notifiedListeners?.add(currentListener);
@@ -287,10 +304,9 @@ function addFastPathKeyedListener<S>({
 }
 
 function runPendingCleanup<S>(group: ListenerGroup<S>, listener: Listener<S>) {
-  if (!group.disposables.size) return;
-  const cleanup = group.disposables.get(listener);
+  const cleanup = group.disposables?.get(listener);
   if (!cleanup) return;
-  group.disposables.delete(listener);
+  group.disposables?.delete(listener);
   cleanup();
 }
 
@@ -299,6 +315,7 @@ function setListenerCleanup<S>(
   listener: Listener<S>,
   cleanup: () => void,
 ) {
+  group.disposables ??= new Map();
   const currentCleanup = group.disposables.get(listener);
   if (!currentCleanup) {
     group.disposables.set(listener, cleanup);
@@ -322,9 +339,9 @@ function notifyStoreListener<S extends State>(
   const { disposables } = group;
   // Skip the cleanup lookup when no listener has registered a cleanup. The
   // `.size` gate keeps an empty disposables map off this hot path.
-  const cleanup = disposables.size ? disposables.get(listener) : undefined;
+  const cleanup = disposables?.size ? disposables.get(listener) : undefined;
   if (cleanup) {
-    disposables.delete(listener);
+    disposables?.delete(listener);
     const stateBeforeCleanup = state;
     cleanup();
     state = getState?.() ?? state;
@@ -356,10 +373,10 @@ function runLiveListeners<S extends State>({
   notifiedListeners,
 }: RunLiveListenersParams<S>) {
   const allKeysListeners = group.allKeysListeners;
-  for (const listener of group.listeners) {
+  for (const listener of group.listeners.keys()) {
     if (notifiedListeners?.has(listener)) continue;
     if (!allKeysListeners?.has(listener)) {
-      const keys = group.listenerKeys.get(listener);
+      const keys = group.listeners.get(listener);
       if (!hasUpdatedKey(keys, updatedKey)) continue;
     }
     notifiedListeners?.add(listener);
@@ -388,24 +405,17 @@ export function createStore<S extends State>(
   let destroy = noop;
   let batchPending = false;
   let inDispatch = false;
-  let updatedKeys = new Set<keyof S>();
-  const instances = new Set<symbol>();
+  let updatedKeys: Set<keyof S> | undefined;
+  let instances = 0;
 
-  const setups = new Set<() => void | (() => void)>();
-  const syncListenerGroup: ListenerGroup<S> = {
-    listeners: new Set(),
-    disposables: new Map(),
-    listenerKeys: new WeakMap(),
-  };
-  const batchListenerGroup: ListenerGroup<S> = {
-    listeners: new Set(),
-    disposables: new Map(),
-    listenerKeys: new WeakMap(),
-  };
+  let setups: Set<() => void | (() => void)> | undefined;
+  const syncListenerGroup: ListenerGroup<S> = { listeners: new Map() };
+  const batchListenerGroup: ListenerGroup<S> = { listeners: new Map() };
 
   const storeSetup: StoreSetup = (callback) => {
+    setups ??= new Set();
     setups.add(callback);
-    return () => setups.delete(callback);
+    return () => setups?.delete(callback);
   };
 
   const storeInit: StoreInit = () => {
@@ -413,13 +423,15 @@ export function createStore<S extends State>(
     // other stores. However, the store can't be destroyed until all instances
     // are unmounted. See https://github.com/ariakit/ariakit/issues/3147. See
     // select-default-open-controlled tests.
-    const initializedInstances = instances.size;
-    const instance = Symbol();
-    instances.add(instance);
+    const initializedInstances = instances;
+    let active = true;
+    instances += 1;
 
     const maybeDestroy = () => {
-      if (!instances.delete(instance)) return;
-      if (instances.size) return;
+      if (!active) return;
+      active = false;
+      instances -= 1;
+      if (instances) return;
       destroy();
     };
 
@@ -482,8 +494,10 @@ export function createStore<S extends State>(
     }
 
     const teardowns: Array<void | (() => void)> = [];
-    for (const setup of setups) {
-      teardowns.push(setup());
+    if (setups) {
+      for (const setup of setups) {
+        teardowns.push(setup());
+      }
     }
 
     const cleanups = stores.map(init);
@@ -544,9 +558,9 @@ export function createStore<S extends State>(
     }
     if (wasRegistered) {
       preserveFastPathFrames(fastPathFrames, group, listener);
-      deleteListenerIndexes(group, listener, group.listenerKeys.get(listener));
+      deleteListenerIndexes(group, listener, group.listeners.get(listener));
     }
-    group.listeners.add(listener);
+    group.listeners.set(listener, listenerKeysValue);
     if (listenerKeysValue) {
       group.listenersByKey ??= new Map();
       addKeyedListener(group.listenersByKey, listenerKeysValue, listener);
@@ -560,17 +574,15 @@ export function createStore<S extends State>(
       group.allKeysListeners ??= new Set();
       group.allKeysListeners.add(listener);
     }
-    group.listenerKeys.set(listener, listenerKeysValue);
     return () => {
-      const cleanup = group.disposables.get(listener);
-      group.disposables.delete(listener);
+      const cleanup = group.disposables?.get(listener);
+      group.disposables?.delete(listener);
       preserveFastPathFrames(fastPathFrames, group, listener);
-      const currentKeys = group.listenerKeys.get(listener);
+      const currentKeys = group.listeners.get(listener);
       deleteListenerIndexes(group, listener, listenerKeysValue);
       if (currentKeys !== listenerKeysValue) {
         deleteListenerIndexes(group, listener, currentKeys);
       }
-      group.listenerKeys.delete(listener);
       group.listeners.delete(listener);
       cleanup?.();
     };
@@ -658,7 +670,10 @@ export function createStore<S extends State>(
     updatedKey: UpdatedKey<S>,
   ) => {
     if (!(updatedKey instanceof Set) && !group.allKeysListeners?.size) {
-      const keyedListeners = group.listenersByKey?.get(updatedKey);
+      const keyedListeners = getKeyedListeners(
+        group.listenersByKey,
+        updatedKey,
+      );
       if (!keyedListeners) return;
       const frame: FastPathFrame<S> = {
         group,
@@ -789,6 +804,7 @@ export function createStore<S extends State>(
       return;
     }
 
+    updatedKeys ??= new Set();
     updatedKeys.add(key);
 
     // Coalesce multiple setStates in the same microtask via a pending flag. Any
@@ -803,7 +819,8 @@ export function createStore<S extends State>(
       // microtask.
       const snapshot = state;
       const updatedKeysSnapshot = updatedKeys;
-      updatedKeys = new Set();
+      if (!updatedKeysSnapshot) return;
+      updatedKeys = undefined;
       const prevStateBatchBefore = prevStateBatch;
       runListeners(
         batchListenerGroup,
