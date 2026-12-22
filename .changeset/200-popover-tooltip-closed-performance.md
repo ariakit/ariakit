@@ -5,7 +5,7 @@
 
 Faster popovers and tooltips
 
-A page with many closed popovers and tooltips now takes less time to render and to respond to the pointer.
+A page with many closed popovers and tooltips now takes less time to render and to respond to the pointer. In a benchmark with a table of 200 rows, each with a closed popover and three tooltip anchors, showing the table has a 9% to 11% lower Interaction to Next Paint (INP).
 
 - **Moving the pointer.** [`TooltipAnchor`](https://ariakit.com/reference/tooltip-anchor), [`HovercardAnchor`](https://ariakit.com/reference/hovercard-anchor), and [`MenuButton`](https://ariakit.com/reference/menu-button) no longer add work each time the pointer leaves an element on the page.
 
