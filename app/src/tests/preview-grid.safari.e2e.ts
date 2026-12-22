@@ -101,3 +101,17 @@ test("changes the gallery values that resolve a whole subtree in WebKit only on 
   const reopened = await readTileValues(page);
   expect(getOtherKeys(getChangedKeys(closed, reopened))).toEqual([]);
 });
+
+// https://github.com/ariakit/ariakit/pull/8998
+test("skips no examples away from the screen in Safari", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await gotoAndSettle(page, "/react/recipes/navigation/");
+  const skipped = await page
+    .locator("[data-preview-stage]")
+    .evaluateAll((elements) => {
+      const isSkippable = (element: Element) =>
+        getComputedStyle(element).contentVisibility === "auto";
+      return elements.filter(isSkippable).length;
+    });
+  expect(skipped).toBe(0);
+});

@@ -170,10 +170,10 @@
    it shows. A skipped stage has the least height of its example. A scroll
    position depends on the height of all the tiles above it, so a page skips
    tiles only until it scrolls, and a page that opens at a scroll position skips
-   none. See _layout.astro. Safari doesn't
-   anchor the scroll position, so a stage above the screen that grows to its
-   example would move the page there. */
-@supports (overflow-anchor: auto) {
+   none. See _layout.astro. Safari skips none, because its
+   versions before 27 don't anchor the scroll position, and this isn't tested
+   with the anchoring of later ones. */
+@supports not (font: -apple-system-body) {
   :root:not([data-renders-tiles])
     [data-tile-card]:not([data-tile-rendered])
     [data-preview-tile]
