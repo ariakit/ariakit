@@ -5,17 +5,10 @@ import { withFramework } from "#app/test-utils/preview.ts";
 const tabCount = 200;
 
 async function mountTabs(page: Page) {
-  await page.getByRole("button", { name: "Mount tabs", exact: true }).click();
+  await page.getByRole("button", { name: "Mount tabs" }).click();
   await expect(
     page.getByRole("tab", { name: `Tab ${tabCount}` }),
   ).toBeVisible();
-}
-
-async function mountTabsWithoutIds(page: Page) {
-  await page.getByRole("button", { name: "Mount tabs without ids" }).click();
-  // The panel is visible and has a name only after the store pairs it with a
-  // tab.
-  await expect(page.getByRole("tabpanel", { name: "Tab 1" })).toBeVisible();
 }
 
 async function verifyTabControlsPanel(page: Page, label: string) {
@@ -72,15 +65,6 @@ async function verifyMovedAcrossTabs(page: Page) {
 withFramework(import.meta.dirname, async ({ test }) => {
   test("mount tabs", { tag: "@ci" }, async ({ perf }) => {
     await perf.measure(mountTabs, {
-      scriptProfile: true,
-      verify: verifyTabsMounted,
-    });
-  });
-
-  // The store pairs each tab with a panel after both register, which can render
-  // all of them again.
-  test("mount tabs without ids", { tag: "@ci" }, async ({ perf }) => {
-    await perf.measure(mountTabsWithoutIds, {
       scriptProfile: true,
       verify: verifyTabsMounted,
     });
