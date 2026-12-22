@@ -17,7 +17,7 @@ import {
   invariant,
 } from "@ariakit/utils";
 import type { BooleanOrCallback } from "@ariakit/utils";
-import { useContext } from "react";
+import { useCallback, useContext } from "react";
 import type { ElementType, MouseEvent } from "react";
 import type { CompositeHoverOptions } from "../composite/composite-hover.tsx";
 import { useCompositeHover } from "../composite/composite-hover.tsx";
@@ -25,6 +25,7 @@ import type { CompositeItemOptions } from "../composite/composite-item.tsx";
 import { useCompositeItem } from "../composite/composite-item.tsx";
 import { useMenubarScopedContext } from "../menubar/menubar-context.tsx";
 import type { MenubarStore } from "../menubar/menubar-store.ts";
+import { MenuListShowCountContext } from "./__menu-list-context.ts";
 import {
   MenuListHiddenContext,
   useMenuScopedContext,
@@ -115,9 +116,20 @@ export const useMenuItem = createHook<TagName, MenuItemOptions>(
       "contentElement" in state ? state.contentElement : null,
     );
 
-    // Whether the enclosing menu list is currently hidden (provided by
-    // `MenuList`; see `MenuListHiddenContext`).
+    // Whether the enclosing menu list is hidden and its items must not register
+    // (provided by `MenuList`; see `MenuListHiddenContext`).
     const menuListHidden = useContext(MenuListHiddenContext);
+    const menuListShowCount = useContext(MenuListShowCountContext);
+
+    const getItemProp = props.getItem;
+
+    // A new function registers the item again. The rendered element, or its
+    // disabled state, can change while the menu list is hidden.
+    const getItem = useCallback<NonNullable<CompositeItemOptions["getItem"]>>(
+      (item) => (getItemProp ? getItemProp(item) : item),
+      // oxlint-disable-next-line exhaustive-deps -- registration signal
+      [getItemProp, menuListShowCount],
+    );
 
     const role = getPopupItemRole(contentElement, "menuitem");
 
@@ -131,9 +143,10 @@ export const useMenuItem = createHook<TagName, MenuItemOptions>(
       store,
       preventScrollOnKeyDown,
       ...props,
-      // Hidden menus do not need registered items, and registering many can
-      // cause recursive mount updates. Use actual visibility so `alwaysVisible`
-      // and `hidden={false}` menus remain registered.
+      getItem,
+      // Menus that were never shown do not need registered items, and
+      // registering many can cause recursive mount updates. Use actual
+      // visibility so `alwaysVisible` and `hidden={false}` menus register.
       // https://github.com/ariakit/ariakit/issues/3214
       shouldRegisterItem: menuListHidden ? false : props.shouldRegisterItem,
     });

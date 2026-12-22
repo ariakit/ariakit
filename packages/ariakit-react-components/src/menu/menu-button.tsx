@@ -59,6 +59,16 @@ function hasActiveItem(
   });
 }
 
+// A closed menu keeps its items registered once it was shown. A list can also
+// be visible while the store is closed, so check the items.
+function hasOnlyHiddenItems({ mounted, renderedItems }: MenuStoreState) {
+  if (mounted) return false;
+  if (!renderedItems.length) return false;
+  return !renderedItems.some(
+    ({ element }) => element?.isConnected && !element.closest("[hidden]"),
+  );
+}
+
 /**
  * Returns props to create a `MenuButton` component.
  * @see https://ariakit.com/components/menu
@@ -285,13 +295,25 @@ export const useMenuButton = createHook<TagName, MenuButtonOptions>(
       ...props,
     });
 
+    const { onKeyDownCapture: onKeyDownCaptureProp, ...typeaheadProps } = props;
+
     props = useCompositeTypeahead<TagName>({
       store,
       typeahead: parentIsMenubar,
-      ...props,
+      ...typeaheadProps,
     });
 
-    return props;
+    const onTypeahead = props.onKeyDownCapture;
+
+    const onKeyDownCapture = useEvent((event: KeyboardEvent<HTMLType>) => {
+      onKeyDownCaptureProp?.(event as any);
+      if (event.defaultPrevented) return;
+      // Typing on the button of a closed menu must not make an item active.
+      if (store && hasOnlyHiddenItems(store.getState())) return;
+      onTypeahead?.(event as any);
+    });
+
+    return { ...props, onKeyDownCapture };
   },
 );
 

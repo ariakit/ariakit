@@ -76,9 +76,10 @@ export const MenuItemCheckedContext = createContext<boolean | undefined>(
 );
 
 /**
- * Whether the enclosing menu list is currently hidden (e.g. a closed menu
- * rendered without `unmountOnHide`). `MenuItem` uses it to skip registering
- * items that aren't shown yet. Defaults to `false` so items without a menu list
- * ancestor (such as menubar items) keep registering.
+ * Whether the enclosing menu list is hidden and `MenuItem` must not register
+ * its items. This is `true` before the list is shown for the first time (e.g. a
+ * menu without `unmountOnHide` before it opens), and when the list is hidden
+ * for a reason other than the menu closing. Defaults to `false` so items
+ * without a menu list ancestor (such as menubar items) keep registering.
  */
 export const MenuListHiddenContext = createContext(false);

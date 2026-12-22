@@ -26,6 +26,7 @@ import { isItem } from "../composite/utils.ts";
 import type { DisclosureContentOptions } from "../disclosure/disclosure-content.tsx";
 import { isHidden } from "../disclosure/disclosure-content.tsx";
 import { getBasePlacement } from "../popover/__utils.ts";
+import { MenuListShowCountContext } from "./__menu-list-context.ts";
 import {
   MenuListHiddenContext,
   MenuScopedContextProvider,
@@ -173,18 +174,43 @@ export const useMenuList = createHook<TagName, MenuListOptions>(
     const hidden = isHidden(mounted, props.hidden, alwaysVisible);
     const style = hidden ? { ...props.style, display: "none" } : props.style;
 
-    // Expose the list's actual hidden state so MenuItem can avoid registering
-    // items while they're not shown. This accounts for `alwaysVisible` and
-    // `hidden={false}`, where the list is visible even though the store is
-    // closed. See https://github.com/ariakit/ariakit/issues/3214.
+    // MenuItem doesn't register items in a list that was never shown, because a
+    // page can have many closed menus. Use the actual hidden state to account
+    // for `alwaysVisible` and `hidden={false}`, where the list is visible even
+    // though the store is closed. When the menu closes, items stay registered,
+    // so they don't all render again. They register again each time the list is
+    // shown. See https://github.com/ariakit/ariakit/issues/3214.
+    const [prev, setPrev] = useState({
+      hidden,
+      mounted,
+      showCount: hidden ? 0 : 1,
+    });
+    let showCount = prev.showCount;
+    if (!hidden) {
+      showCount += prev.hidden ? 1 : 0;
+    } else if (mounted || props.hidden || !(prev.hidden || prev.mounted)) {
+      // The list isn't hidden because the menu closed, so another list of the
+      // same store can be the visible one. The user must not move to the hidden
+      // items.
+      showCount = 0;
+    }
+    if (
+      prev.hidden !== hidden ||
+      prev.mounted !== mounted ||
+      prev.showCount !== showCount
+    ) {
+      setPrev({ hidden, mounted, showCount });
+    }
     props = useWrapElement(
       props,
       (element) => (
-        <MenuListHiddenContext.Provider value={hidden}>
-          {element}
+        <MenuListHiddenContext.Provider value={!showCount}>
+          <MenuListShowCountContext.Provider value={showCount}>
+            {element}
+          </MenuListShowCountContext.Provider>
         </MenuListHiddenContext.Provider>
       ),
-      [hidden],
+      [showCount],
     );
 
     props = {

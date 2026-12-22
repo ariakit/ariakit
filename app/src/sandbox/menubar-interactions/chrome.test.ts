@@ -1,5 +1,6 @@
 import { expect, test } from "vitest";
 import { page, userEvent } from "vitest/browser";
+import { flushFrames } from "#app/test-utils/browser.ts";
 
 test("show/hide on click", async () => {
   const menu = page.getByRole("menu", { name: "File" });
@@ -150,6 +151,28 @@ test("typeahead from menu button continues after focus moves to menu", async () 
   await expect
     .element(page.getByRole("menuitem", { name: "Share" }))
     .toHaveFocus();
+});
+
+test("typeahead on the button of a closed menu doesn't activate its items", async () => {
+  const button = page.getByRole("menuitem", { name: "Document", exact: true });
+  const menu = page.getByRole("menu", { name: "Document" });
+  await button.click();
+  await expect.element(menu).toBeVisible();
+  await userEvent.keyboard("{Escape}");
+  await expect.element(menu).not.toBeInTheDocument();
+  await expect.element(button).toHaveFocus();
+  await userEvent.keyboard("d");
+  // Nothing on the page tells that the key press had no effect, so wait for the
+  // frames in which an item would become active.
+  await flushFrames();
+  await expect
+    .element(
+      page.getByRole("menuitem", {
+        name: "Document settings",
+        includeHidden: true,
+      }),
+    )
+    .not.toHaveAttribute("data-active-item");
 });
 
 test("show/hide on hover", async () => {
