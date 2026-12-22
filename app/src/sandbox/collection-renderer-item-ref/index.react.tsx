@@ -12,6 +12,9 @@ const messages = Array.from({ length: 100 }, (_, index) => ({
 // rows visible, and the browser can report a ResizeObserver error for these.
 const rowSize = 32;
 
+// The button can also focus the third message after it scrolls out of view.
+const persistentIndices = [2];
+
 /**
  * The renderer measures the rows, and each row also shares its element with the
  * app through an inline ref, which is a new function in each render.
@@ -37,6 +40,7 @@ export default function Example() {
           id="messages"
           items={messages}
           estimatedItemSize={rowSize}
+          persistentIndices={persistentIndices}
           role="list"
         >
           {(item) => (
