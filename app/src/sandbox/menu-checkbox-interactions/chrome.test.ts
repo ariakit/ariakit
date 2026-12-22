@@ -72,3 +72,45 @@ test("typeahead", async () => {
     .element(page.getByRole("menuitemcheckbox", { name: "Discussions" }))
     .toHaveFocus();
 });
+
+test("keep the group values that an item sets in onChange", async () => {
+  await page.getByRole("button", { name: "Channels", exact: true }).click();
+  await page.getByRole("menuitemcheckbox", { name: "All channels" }).click();
+  for (const name of ["All channels", "Email", "Slack", "Push"]) {
+    await expect
+      .element(page.getByRole("menuitemcheckbox", { name }))
+      .toHaveAttribute("aria-checked", "true");
+  }
+});
+
+test("uncheck the group when its value is removed and check items again", async () => {
+  const button = page.getByRole("button", { name: "Channels", exact: true });
+  const email = page.getByRole("menuitemcheckbox", { name: "Email" });
+  const slack = page.getByRole("menuitemcheckbox", { name: "Slack" });
+  await button.click();
+  await email.click();
+  await expect.element(email).toHaveAttribute("aria-checked", "true");
+  await page.getByRole("button", { name: "Clear channels" }).click();
+  await button.click();
+  await expect.element(email).toHaveAttribute("aria-checked", "false");
+  await email.click();
+  await slack.click();
+  await expect.element(email).toHaveAttribute("aria-checked", "true");
+  await expect.element(slack).toHaveAttribute("aria-checked", "true");
+});
+
+test("check and uncheck items of a group with a single value", async () => {
+  const list = page.getByRole("menuitemcheckbox", { name: "List" });
+  const board = page.getByRole("menuitemcheckbox", { name: "Board" });
+  const split = page.getByRole("menuitemcheckbox", { name: "Split" });
+  await page.getByRole("button", { name: "View" }).click();
+  await expect.element(board).toHaveAttribute("aria-checked", "true");
+  await list.click();
+  await expect.element(list).toHaveAttribute("aria-checked", "true");
+  await expect.element(board).toHaveAttribute("aria-checked", "false");
+  await split.click();
+  await expect.element(split).toHaveAttribute("aria-checked", "true");
+  await expect.element(list).toHaveAttribute("aria-checked", "false");
+  await split.click();
+  await expect.element(split).toHaveAttribute("aria-checked", "false");
+});

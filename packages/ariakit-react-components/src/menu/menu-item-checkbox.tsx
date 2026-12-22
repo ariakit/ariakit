@@ -7,7 +7,7 @@ import {
   memo,
 } from "@ariakit/react-utils";
 import type { Props } from "@ariakit/react-utils";
-import { invariant, shallowEqual } from "@ariakit/utils";
+import { invariant } from "@ariakit/utils";
 import type { ElementType } from "react";
 import { useEffect } from "react";
 import { getPrimitiveValue } from "../checkbox/__utils.ts";
@@ -23,12 +23,26 @@ const TagName = "div" satisfies ElementType;
 type TagName = typeof TagName;
 type ValueState = MenuStoreValues[string];
 
+function getDefaultValue(value?: MenuItemCheckboxOptions["value"]): ValueState {
+  return value == null ? false : [];
+}
+
+function isValueChecked(
+  storeValue: ValueState | undefined,
+  value?: MenuItemCheckboxOptions["value"],
+) {
+  if (value == null) return storeValue === true;
+  const primitiveValue = getPrimitiveValue(value);
+  if (!Array.isArray(storeValue)) return storeValue === primitiveValue;
+  return storeValue.includes(primitiveValue);
+}
+
 function getValue(
   storeValue: ValueState,
   value?: MenuItemCheckboxOptions["value"],
   checked?: MenuItemCheckboxOptions["checked"],
 ) {
-  if (value === undefined) {
+  if (value == null) {
     if (Array.isArray(storeValue)) return storeValue;
     return !!checked;
   }
@@ -68,6 +82,7 @@ export const useMenuItemCheckbox = createHook<TagName, MenuItemCheckboxOptions>(
     value,
     checked,
     defaultChecked: defaultCheckedProp,
+    onChange: onChangeProp,
     hideOnClick = false,
     ...props
   }) {
@@ -84,7 +99,7 @@ export const useMenuItemCheckbox = createHook<TagName, MenuItemCheckboxOptions>(
 
     // Sets defaultChecked in store
     useEffect(() => {
-      store?.setValue(name, (prevValue = value !== undefined ? [] : false) => {
+      store?.setValue(name, (prevValue = getDefaultValue(value)) => {
         if (!defaultChecked) return prevValue;
         return getValue(prevValue, value, true);
       });
@@ -98,19 +113,17 @@ export const useMenuItemCheckbox = createHook<TagName, MenuItemCheckboxOptions>(
       });
     }, [store, name, value, checked]);
 
-    const checkboxStore = useCheckboxStore({
-      value: useStoreState(store, ["values"], (state) => state.values[name]),
-      setValue(internalValue) {
-        store?.setValue(name, () => {
-          if (checked === undefined) return internalValue;
-          const nextValue = getValue(internalValue, value, checked);
-          if (!Array.isArray(nextValue)) return nextValue;
-          if (!Array.isArray(internalValue)) return nextValue;
-          if (shallowEqual(internalValue, nextValue)) return internalValue;
-          return nextValue;
-        });
-      },
-    });
+    // Select the checked state instead of the value, so the other items of the
+    // group don't render again when one of them changes.
+    const isChecked = useStoreState(
+      store,
+      ["values"],
+      (state) => checked ?? isValueChecked(state.values[name], value),
+    );
+
+    // The menu store has the checked state. Without its own store, the checkbox
+    // would use the store of a CheckboxProvider outside the menu.
+    const checkboxStore = useCheckboxStore();
 
     props = {
       role: "menuitemcheckbox",
@@ -121,7 +134,15 @@ export const useMenuItemCheckbox = createHook<TagName, MenuItemCheckboxOptions>(
       store: checkboxStore,
       name,
       value,
-      checked,
+      checked: isChecked,
+      onChange(event) {
+        onChangeProp?.(event);
+        if (event.defaultPrevented) return;
+        const element = event.currentTarget;
+        store?.setValue(name, (prevValue = getDefaultValue(value)) => {
+          return getValue(prevValue, value, checked ?? element.checked);
+        });
+      },
       ...props,
     });
     props = useMenuItem({ store, hideOnClick, ...props });
