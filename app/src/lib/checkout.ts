@@ -422,14 +422,19 @@ export async function startCheckout({
   ]);
   if (!found) return { ok: false, error: "unavailable" };
   const personal = license === "personal";
+  const findCredit = async () => {
+    if (personal) return null;
+    return getCredit({ database, stripe, userId: user.id, price: found });
+  };
+  // When the promotion or the credit makes the team free, the other has nothing
+  // to take off, so it must not end or count as used.
+  const free = promotion?.percentOff === 100;
   let customerId: string;
-  let personalCredit: Credit | null;
+  let credit: Credit | null;
   try {
-    [customerId, personalCredit] = await Promise.all([
+    [customerId, credit] = await Promise.all([
       getOrCreateCustomerId({ database, stripe, user }),
-      personal
-        ? null
-        : getCredit({ database, stripe, userId: user.id, price: found }),
+      free ? null : findCredit(),
     ]);
   } catch (error) {
     // Without an answer about the credit, the buyer must not pay the price.
@@ -437,9 +442,6 @@ export async function startCheckout({
     return { ok: false, error: "stripe" };
   }
 
-  // One that makes the team free leaves nothing for the other to take off, so
-  // the other must not end or count as used.
-  let credit = promotion?.percentOff === 100 ? null : personalCredit;
   let applied = credit?.amount === found.amount ? null : promotion;
 
   const create = () => {
@@ -505,7 +507,9 @@ export async function startCheckout({
       // Staff can then end the promotion in the dashboard too.
       console.warn("Stripe refused a promotion", applied.id, error);
       applied = null;
-      credit = personalCredit;
+      if (free) {
+        credit = await findCredit();
+      }
       session = await create();
     }
   } catch (error) {

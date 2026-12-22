@@ -362,6 +362,8 @@ interface CreditAccountParams {
   refunded?: number;
   /** The status of each dispute of `pi_personal`. */
   disputes?: string[];
+  /** Whether Stripe fails to read a payment. */
+  failing?: boolean;
   /** A promotion code that ended in Stripe. */
   refusedPromotion?: string;
   /** Runs while Stripe creates a session. */
@@ -374,6 +376,7 @@ function createCreditAccount(
   {
     refunded = 0,
     disputes = [],
+    failing = false,
     refusedPromotion = "",
     onSession = async () => {},
   }: CreditAccountParams = {},
@@ -382,6 +385,7 @@ function createCreditAccount(
     const { method, path } = request;
     const payment = /^\/v1\/payment_intents\/pi_(\w+)$/.exec(path)?.[1];
     if (payment) {
+      if (failing) return stripeError({ code: "rate_limit" });
       return {
         id: `pi_${payment}`,
         object: "payment_intent",
@@ -517,7 +521,8 @@ test("a promotion that makes a team free keeps the personal license", async () =
   await addPrices(database);
   await addPersonalPurchase(database);
   await addTeamPromotion(database, 100);
-  const { stripe, requests } = createCreditAccount();
+  // The free team does not need the personal payment.
+  const { stripe, requests } = createCreditAccount([], { failing: true });
 
   expect(await start(database, stripe, { license: "team" })).toMatchObject({
     ok: true,
@@ -554,6 +559,19 @@ test("a personal license counts when Stripe refuses a promotion that makes a tea
     offer: { credit: 26700, total: 52200, promotion: null },
   });
   expect(sessions).toMatchObject([{ credit: "personal", status: "open" }]);
+
+  // The buyer must not pay the price without the credit.
+  const failing = createCreditAccount(sessions, {
+    refusedPromotion: "promo_free",
+    failing: true,
+  });
+  const errorLog = vi.spyOn(console, "error").mockImplementation(() => {});
+  expect(await start(database, failing.stripe, { license: "team" })).toEqual({
+    ok: false,
+    error: "stripe",
+  });
+  expect(sessions).toHaveLength(1);
+  errorLog.mockRestore();
   log.mockRestore();
 });
 
@@ -635,11 +653,7 @@ test("a checkout does not start when Stripe cannot read the personal payment", a
   const database = createDatabase(client);
   await addPrices(database);
   await addPersonalPurchase(database);
-  const { stripe, requests } = createCheckoutAccount([], (request) =>
-    request.path === "/v1/payment_intents/pi_personal"
-      ? stripeError({ code: "rate_limit" })
-      : undefined,
-  );
+  const { stripe, requests } = createCreditAccount([], { failing: true });
   const log = vi.spyOn(console, "error").mockImplementation(() => {});
   expect(await start(database, stripe, { license: "team" })).toEqual({
     ok: false,
