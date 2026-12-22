@@ -28,8 +28,9 @@ function getEmailBindings(sender: string) {
 }
 
 // The keys of the Stripe account of Ariakit FZ-LLC: live in production, and
-// test everywhere else. The publishable key goes to the checkout page, but it
-// names the account, so it stays out of this public file too.
+// test everywhere else. `getStripeClient` lists the permissions of the secret
+// key. The publishable key goes to the checkout page, but it names the account,
+// so it stays out of this public file too.
 function getStripeBindings() {
   return {
     STRIPE_SECRET_KEY: bindings.secret(),

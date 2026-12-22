@@ -315,11 +315,9 @@ test("a promotion that Stripe refuses leaves the price as it is", async () => {
   expect(created).toHaveLength(2);
   expect(created[1]?.body).not.toHaveProperty("metadata[promotion_id]");
   // The log names the promotion, so staff can end it.
-  expect(log).toHaveBeenCalledWith(
-    "Stripe refused a promotion",
-    "sale",
-    expect.anything(),
-  );
+  expect(log.mock.calls).toEqual([
+    ["Stripe refused the promotion sale: promotion_code_inactive"],
+  ]);
   log.mockRestore();
 });
 
@@ -661,6 +659,9 @@ test("a checkout does not start when Stripe cannot read the personal payment", a
   });
   // The buyer must not pay the price without the credit.
   expect(getCreatedSession(requests)).toBe(undefined);
+  expect(log.mock.calls).toEqual([
+    ["Stripe refused the customer or the credit: rate_limit"],
+  ]);
   log.mockRestore();
 });
 
@@ -917,11 +918,11 @@ test("a personal session that the buyer pays on another page stops this one", as
     ["cs_old", "complete"],
     ["cs_2", "expired"],
   ]);
-  expect(log).toHaveBeenCalledWith(
-    "Stripe did not expire a session",
-    "cs_old",
-    expect.anything(),
-  );
+  expect(log.mock.calls).toEqual([
+    [
+      "Stripe did not expire the session cs_old: checkout_session_already_completed",
+    ],
+  ]);
   log.mockRestore();
 });
 
@@ -989,10 +990,9 @@ test("a personal session whose checks Stripe refuses expires", async () => {
   expect(sessions.map(({ id, status }) => [id, status])).toEqual([
     ["cs_1", "expired"],
   ]);
-  expect(log).toHaveBeenCalledWith(
-    "Stripe could not list the sessions of a checkout",
-    expect.anything(),
-  );
+  expect(log.mock.calls).toEqual([
+    ["Stripe could not list the sessions of a checkout: rate_limit"],
+  ]);
   log.mockRestore();
 });
 
@@ -1157,10 +1157,9 @@ test("a checkout that Stripe refuses answers with the error of Stripe", async ()
       : undefined,
   );
   expect(await start(database, stripe)).toEqual({ ok: false, error: "stripe" });
-  expect(log).toHaveBeenCalledWith(
-    "Stripe refused a Checkout Session",
-    expect.anything(),
-  );
+  expect(log.mock.calls).toEqual([
+    ["Stripe refused a Checkout Session: line_items"],
+  ]);
   log.mockRestore();
 });
 

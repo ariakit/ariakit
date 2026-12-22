@@ -15,6 +15,7 @@ import {
   fulfillAndSettle,
   settleRefunds,
 } from "#app/lib/fulfillment.ts";
+import { logError } from "#app/lib/log-error.ts";
 import { createLogger } from "#app/lib/logger.ts";
 import { objectId } from "#app/lib/object.ts";
 import { getDatabase } from "#app/lib/plus.server.ts";
@@ -111,14 +112,14 @@ export const POST: APIRoute = async ({ request }) => {
     // `constructEvent` always throws here.
     event = await stripe.webhooks.constructEventAsync(body, signature, secret);
   } catch (error) {
-    logger.error("Webhook error:", error);
+    logError("The signature of a Stripe event is not valid:", error);
     return badRequest();
   }
 
   try {
     await applyEvent(stripe, event);
   } catch (error) {
-    logger.error("Event failed", event.id, event.type, error);
+    logError(`The Stripe event ${event.id} (${event.type}) failed:`, error);
     return internalServerError();
   }
   return ok();

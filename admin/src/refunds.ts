@@ -14,6 +14,7 @@ import { getEndPurchaseQueries } from "../../app/src/lib/plus.ts";
 import type { ChangeParams, ChangeResult } from "./change-log.ts";
 import { UUID, cleanReason, saveEntry, wasSent } from "./change-log.ts";
 import type { Database } from "./database.ts";
+import { logError } from "./log-error.ts";
 import { parseAmount } from "./money.ts";
 import { canRefund, hasRefundablePayment } from "./rules.ts";
 import { purchase, team, user } from "./schema.ts";
@@ -206,7 +207,7 @@ export async function refundPurchase(
         { idempotencyKey: refundId },
       ));
   } catch (error) {
-    console.error("Stripe refused a refund", error);
+    logError("Stripe refused a refund:", error);
     return { ok: false, error: "stripe" };
   }
 
@@ -246,7 +247,7 @@ export async function refundPurchase(
     );
   } catch (error) {
     // Stripe already refunded, so the page must not suggest a second refund.
-    console.error("Saving refund", refund.id, error);
+    logError(`Saving refund ${refund.id}:`, error);
     return { ok: false, error: "refundSaved" };
   }
   // The log now has the refund that this form made before, with its own amount

@@ -15,6 +15,7 @@ import { customer, purchase, seat, team } from "./db-schema.ts";
 import type { CheckoutMetadata, Credit } from "./fulfillment.ts";
 import { getAmountLeft, getPaymentId } from "./fulfillment.ts";
 import type { License } from "./license.ts";
+import { logError, logWarning } from "./log-error.ts";
 import type { Offer } from "./offer.ts";
 import { getPrice, getPromotion } from "./offer.ts";
 import { CHECKOUT_PATH, CHECKOUT_RETURN_PATH } from "./paths.ts";
@@ -302,7 +303,7 @@ async function expireSession(stripe: Stripe, sessionId: string) {
       .retrieve(sessionId)
       .catch(() => null);
     if (session?.status === "expired") return true;
-    console.warn("Stripe did not expire a session", sessionId, error);
+    logWarning(`Stripe did not expire the session ${sessionId}:`, error);
     return false;
   }
 }
@@ -438,7 +439,7 @@ export async function startCheckout({
     ]);
   } catch (error) {
     // Without an answer about the credit, the buyer must not pay the price.
-    console.error("Stripe refused the customer or the credit", error);
+    logError("Stripe refused the customer or the credit:", error);
     return { ok: false, error: "stripe" };
   }
 
@@ -505,7 +506,7 @@ export async function startCheckout({
       const refused = error instanceof Stripe.errors.StripeInvalidRequestError;
       if (!applied || !refused) throw error;
       // Staff can then end the promotion in the dashboard too.
-      console.warn("Stripe refused a promotion", applied.id, error);
+      logWarning(`Stripe refused the promotion ${applied.id}:`, error);
       applied = null;
       if (free) {
         credit = await findCredit();
@@ -513,7 +514,7 @@ export async function startCheckout({
       session = await create();
     }
   } catch (error) {
-    console.error("Stripe refused a Checkout Session", error);
+    logError("Stripe refused a Checkout Session:", error);
     return { ok: false, error: "stripe" };
   }
   if (!session.client_secret) {
@@ -550,7 +551,7 @@ export async function startCheckout({
         sessionId: session.id,
       });
     } catch (error) {
-      console.error("Stripe could not list the sessions of a checkout", error);
+      logError("Stripe could not list the sessions of a checkout:", error);
       conflict = "stripe";
     }
     if (conflict) {
