@@ -15,6 +15,7 @@ import {
 import type { Props } from "@ariakit/react-utils";
 import { sync } from "@ariakit/store";
 import {
+  canUseDOM,
   chain,
   contains,
   getActiveElement,
@@ -38,7 +39,7 @@ import type {
   RefObject,
   SyntheticEvent,
 } from "react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { getKeyboardEventSource } from "../composite/__keyboard-event-proxy.ts";
 import type { DisclosureContentOptions } from "../disclosure/disclosure-content.tsx";
 import {
@@ -49,6 +50,7 @@ import { useFocusableContainer } from "../focusable/focusable-container.tsx";
 import type { FocusableOptions } from "../focusable/focusable.tsx";
 import { useFocusable } from "../focusable/focusable.tsx";
 import { HeadingLevel } from "../heading/heading-level.tsx";
+import { isPortalPlaceholder } from "../portal/__is-portal-placeholder.ts";
 import type { PortalOptions } from "../portal/portal.tsx";
 import { usePortal } from "../portal/portal.tsx";
 import { getVisuallyHiddenStyle } from "../visually-hidden/visually-hidden.tsx";
@@ -143,6 +145,14 @@ function hasOwnDismiss(dialog: Element) {
     if (dismiss.closest("[data-dialog]") === dialog) return true;
   }
   return false;
+}
+
+function getViewportHeight(win: Window) {
+  return win.visualViewport?.height ?? win.innerHeight;
+}
+
+function setViewportHeight(dialog: HTMLElement, height: number) {
+  dialog.style.setProperty("--dialog-viewport-height", `${height}px`);
 }
 
 function getElementFromProp(
@@ -308,8 +318,48 @@ export const useDialog = createHook<TagName, DialogOptions>(function useDialog({
   const id = useId(props.id);
   const open = useStoreState(store, "open");
   const mounted = useStoreState(store, "mounted");
-  const contentElement = useStoreState(store, "contentElement");
   const hidden = isHidden(mounted, props.hidden, props.alwaysVisible);
+  const visibleWhenUnmounted = !isHidden(
+    false,
+    props.hidden,
+    props.alwaysVisible,
+  );
+  // Nothing below needs the element while the dialog is unmounted and hidden,
+  // so a closed dialog doesn't render again when the element is set. The
+  // placeholder of the portal isn't the dialog element, so the effects below
+  // wait for the element that replaces it.
+  const contentElement = useStoreState(
+    store,
+    ["mounted", "contentElement"],
+    (state) => {
+      if (!state.mounted && !visibleWhenUnmounted) return null;
+      if (isPortalPlaceholder(state.contentElement)) return null;
+      return state.contentElement;
+    },
+  );
+
+  // The browser updates the layout to read the height of the viewport. Setting
+  // --dialog-viewport-height after that restyles the whole content, as custom
+  // properties are inherited. So the height is first read while rendering,
+  // before the dialog changes the page, and set before the effects below read
+  // the layout, such as the one that locks the page scroll. The effect that
+  // follows the size of the viewport reads it again.
+  const initialViewportHeight = useMemo(() => {
+    if (!mounted) return;
+    if (!canUseDOM) return;
+    return getViewportHeight(window);
+  }, [mounted]);
+
+  useSafeLayoutEffect(() => {
+    if (initialViewportHeight == null) return;
+    if (!domReady) return;
+    const dialog = ref.current;
+    if (!dialog) return;
+    // The height is the one of this window, and the dialog can be in another
+    // one, such as an iframe.
+    if (getWindow(dialog) !== window) return;
+    setViewportHeight(dialog, initialViewportHeight);
+  }, [initialViewportHeight, domReady]);
 
   usePreventBodyScroll(contentElement, id, preventBodyScroll && !hidden);
 
@@ -423,14 +473,13 @@ export const useDialog = createHook<TagName, DialogOptions>(function useDialog({
     if (!dialog) return;
     const win = getWindow(dialog);
     const viewport = win.visualViewport || win;
-    const setViewportHeight = () => {
-      const height = win.visualViewport?.height ?? win.innerHeight;
-      dialog.style.setProperty("--dialog-viewport-height", `${height}px`);
+    const updateViewportHeight = () => {
+      setViewportHeight(dialog, getViewportHeight(win));
     };
-    setViewportHeight();
-    viewport.addEventListener("resize", setViewportHeight);
+    updateViewportHeight();
+    viewport.addEventListener("resize", updateViewportHeight);
     return () => {
-      viewport.removeEventListener("resize", setViewportHeight);
+      viewport.removeEventListener("resize", updateViewportHeight);
     };
   }, [mounted, domReady]);
 
@@ -446,20 +495,27 @@ export const useDialog = createHook<TagName, DialogOptions>(function useDialog({
     // to stop being exposed on its own. This covers the mounted state too,
     // which stays true through the exit animation.
     const exposed = modal && open && domReady;
-    if (!exposed || !contentElement) {
-      setNeedsHiddenDismiss(false);
-      return;
-    }
-    const update = () => {
-      setNeedsHiddenDismiss(!hasOwnDismiss(contentElement));
+    if (!exposed) return;
+    if (!contentElement) return;
+    // Only set the state when it changes. React can render the dialog again
+    // even when the state is set to the same value.
+    let needsDismiss = false;
+    const setNeedsDismiss = (value: boolean) => {
+      if (value === needsDismiss) return;
+      needsDismiss = value;
+      setNeedsHiddenDismiss(value);
     };
+    const update = () => setNeedsDismiss(!hasOwnDismiss(contentElement));
     update();
     // A dismiss button can mount or unmount while the dialog stays open. The
     // fallback renders next to the dialog, so adding it can't retrigger this.
     const { MutationObserver } = getWindow(contentElement);
     const observer = new MutationObserver(update);
     observer.observe(contentElement, { childList: true, subtree: true });
-    return () => observer.disconnect();
+    return () => {
+      observer.disconnect();
+      setNeedsDismiss(false);
+    };
   }, [modal, open, domReady, contentElement]);
 
   const canTakeTreeSnapshot = open && domReady;

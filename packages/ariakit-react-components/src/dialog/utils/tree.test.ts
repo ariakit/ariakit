@@ -1,5 +1,5 @@
 import { afterPaint, getWindow, supportsInert } from "@ariakit/utils";
-import { afterEach, expect, test } from "vitest";
+import { afterEach, expect, onTestFinished, test } from "vitest";
 import {
   addOpenDialog,
   getEarlierOpenDialogElements,
@@ -15,6 +15,7 @@ import { markAndDisableTreeOutside } from "./disable-tree.ts";
 import {
   isElementInside,
   isElementMarked,
+  markElement,
   markTreeInside,
   markTreeOutside,
 } from "./mark-tree-outside.ts";
@@ -343,6 +344,45 @@ test("markTreeOutside restores previous marks after nested cleanup", () => {
 
   expect(isElementMarked(outside, "one")).toBe(false);
   expect(isElementMarked(outside, "two")).toBe(false);
+});
+
+test("markElement keeps the marks of other dialogs when a cleanup runs twice", () => {
+  const outside = document.createElement("div");
+  const restoreOne = markElement(outside, "one");
+  const restoreTwo = markElement(outside, "two");
+
+  restoreOne();
+  restoreOne();
+
+  expect(isElementMarked(outside)).toBe(true);
+  expect(isElementMarked(outside, "one")).toBe(false);
+  expect(isElementMarked(outside, "two")).toBe(true);
+
+  restoreTwo();
+
+  expect(isElementMarked(outside)).toBe(false);
+});
+
+test("markTreeOutside skips the body when the dialog is next to it", () => {
+  const portal = document.createElement("div");
+  const sibling = document.createElement("div");
+  const dialog = document.createElement("div");
+  portal.append(dialog);
+  document.documentElement.append(portal, sibling);
+
+  const restoreSnapshot = createWalkTreeSnapshot("dialog", [dialog]);
+  const marks = markTreeOutside("dialog", [dialog]);
+  // These elements aren't in the body, so the cleanup of the tests above
+  // doesn't remove them.
+  onTestFinished(() => {
+    restoreCleanups(marks);
+    restoreSnapshot();
+    portal.remove();
+    sibling.remove();
+  });
+
+  expect(isElementMarked(document.body, "dialog")).toBe(false);
+  expect(isElementMarked(sibling, "dialog")).toBe(true);
 });
 
 test("markAndDisableTreeOutside skips focus traps and restores disabled elements", async () => {

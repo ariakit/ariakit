@@ -448,6 +448,7 @@ export const usePortal = createHook<TagName, PortalOptions>(function usePortal({
           <span
             ref={refProp}
             id={props.id}
+            data-portal-placeholder=""
             style={{ position: "fixed" }}
             hidden
           />

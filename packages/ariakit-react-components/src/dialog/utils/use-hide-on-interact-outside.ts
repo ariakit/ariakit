@@ -9,6 +9,7 @@ import {
 } from "@ariakit/utils";
 import type { MutableRefObject } from "react";
 import { useEffect, useRef } from "react";
+import { isPortalPlaceholder } from "../../portal/__is-portal-placeholder.ts";
 import type { DialogStore } from "../dialog-store.ts";
 import type { DialogOptions } from "../dialog.tsx";
 import { isHiddenDismiss } from "./__is-hidden-dismiss.ts";
@@ -180,7 +181,17 @@ export function useHideOnInteractOutside({
   focusedStoreRef,
 }: UseHideOnInteractOutsideOptions) {
   const open = useStoreState(store, "open");
-  const contentElement = useStoreState(store, "contentElement");
+  // The element only matters while the dialog is open. The placeholder of the
+  // portal isn't the dialog element, and it's replaced right after it's set.
+  const contentElement = useStoreState(
+    store,
+    ["open", "contentElement"],
+    (state) => {
+      if (!state.open) return null;
+      if (isPortalPlaceholder(state.contentElement)) return null;
+      return state.contentElement;
+    },
+  );
   const eventWindow = contentElement
     ? getHighestReadableWindow(contentElement)
     : undefined;

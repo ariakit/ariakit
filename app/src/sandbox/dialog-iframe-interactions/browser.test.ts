@@ -40,6 +40,30 @@ test("toggles an iframe popover from its parent disclosure", async () => {
     .not.toBeInTheDocument();
 });
 
+test("sets the viewport height of the iframe on the popover in it", async () => {
+  const iframe = page.getByCss("iframe[title='Embedded combobox']");
+  const popover = page
+    .frameLocator(iframe)
+    .getByRole("dialog", { name: "Iframe popover" });
+  await page.getByRole("button", { name: "Toggle iframe popover" }).click();
+  await expect.element(popover).toBeVisible();
+  const frame = iframe.element();
+  if (!(frame instanceof HTMLIFrameElement)) {
+    throw new Error("Expected an iframe");
+  }
+  const getFrameHeight = () => frame.contentWindow?.visualViewport?.height;
+  expect(getFrameHeight()).not.toBe(window.visualViewport?.height);
+  // The popover can add a scrollbar to the iframe, which changes the height, so
+  // read both values each time.
+  await expect
+    .poll(() => {
+      const style = getComputedStyle(popover.element());
+      const height = style.getPropertyValue("--dialog-viewport-height");
+      return height === `${getFrameHeight()}px`;
+    })
+    .toBe(true);
+});
+
 test("keeps the iframe popover open when dragging from its parent disclosure", async () => {
   const frame = page.frameLocator(
     page.getByCss("iframe[title='Embedded combobox']"),
