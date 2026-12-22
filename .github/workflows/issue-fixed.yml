@@ -152,10 +152,16 @@ jobs:
             echo ""
             echo "If you'd like to try it now, you can install the canary version:"
             echo ""
+            # npm 12 blocks packages from URLs by default. The value "root" isn't
+            # enough, because a preview depends on other previews by URL. Older
+            # npm versions allow these packages by default.
             while IFS= read -r cmd; do
-              printf '    %s\n' "$cmd"
+              printf '    %s --allow-remote=all\n' "$cmd"
               echo
             done <<< "$NPM_COMMANDS"
+            echo 'npm 12 blocks packages from URLs by default. The `--allow-remote=all` flag allows them for that command only. With pnpm 11 or later, use `pnpm add --config.blockExoticSubdeps=false <url>`.'
+            echo ""
+            echo "While the canary version is installed, other commands can need the same option. Uninstall it before you install a release."
           } > body.md
 
           while IFS= read -r issue_number; do
