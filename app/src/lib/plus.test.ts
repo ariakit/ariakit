@@ -176,24 +176,6 @@ test("a purchase makes one team, and a person has one seat in a team", async () 
   ).rejects.toMatchObject(
     refusal("UNIQUE constraint failed: seat.team_id, seat.user_id"),
   );
-  // A personal purchase counts toward one team only.
-  await database.insert(purchase).values([
-    { id: "personal", userId: "ada", grantReason: "A gift" },
-    { id: "second", userId: "ada", grantReason: "A gift", license: "team" },
-  ]);
-  await database
-    .update(team)
-    .set({ creditPurchaseId: "personal" })
-    .where(eq(team.id, "team"));
-  await expect(
-    database.insert(team).values({
-      ...sameTeam,
-      purchaseId: "second",
-      creditPurchaseId: "personal",
-    }),
-  ).rejects.toMatchObject(
-    refusal("UNIQUE constraint failed: team.credit_purchase_id"),
-  );
 });
 
 test("a deleted account frees its seat and leaves its teams without an owner", async () => {

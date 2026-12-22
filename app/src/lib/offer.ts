@@ -165,7 +165,9 @@ export interface Offer {
   currency: string;
   /** The price without tax, in the smallest unit of the currency. */
   amount: number;
-  /** The amount after the promotion, without tax. */
+  /** What a personal license of the buyer takes off the price of a team. */
+  credit: number;
+  /** The amount after the credit and then the promotion, without tax. */
   total: number;
   promotion: { percentOff: number } | null;
 }
@@ -176,7 +178,7 @@ export interface GetOfferParams extends GetPromotionParams {
 
 /**
  * Returns what a buyer pays for a license, or `null` when the license has no
- * price yet.
+ * price yet. Only the checkout knows the credit of a buyer, so this has none.
  */
 export async function getOffer<TSchema extends Record<string, unknown>>(
   database: BaseSQLiteDatabase<"async", unknown, TSchema>,
@@ -191,6 +193,7 @@ export async function getOffer<TSchema extends Record<string, unknown>>(
     license: params.license,
     currency: found.currency,
     amount: found.amount,
+    credit: 0,
     total: best ? applyPercentOff(found.amount, best.percentOff) : found.amount,
     promotion: best && { percentOff: best.percentOff },
   };
