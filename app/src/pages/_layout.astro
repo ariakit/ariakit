@@ -368,6 +368,52 @@ const hasSidebar = sidebar && navigation.length > 0;
       })();
     </script>
     <script is:inline>
+      // The tiles that the browser skips only have an estimated height, so a
+      // scroll to a place below them would show other content once they render.
+      // See gallery.css and preview-tiles.ts.
+      (() => {
+        /** @param {Document} doc */
+        const renderTiles = (doc) => {
+          doc.documentElement.setAttribute("data-opens-scrolled", "");
+        };
+        // A reload, Back, and Forward restore a scroll position, and a hash
+        // opens the page at a section. These pages skip no tiles.
+        const [navigation] = performance.getEntriesByType("navigation");
+        const type = navigation?.toJSON().type;
+        if (location.hash || type === "reload" || type === "back_forward") {
+          renderTiles(document);
+        }
+        // The client router replaces the attributes of the root element, so
+        // the next page skips its tiles again.
+        document.addEventListener("astro:before-swap", (event) => {
+          if (event.to.hash || event.navigationType === "traverse") {
+            renderTiles(event.newDocument);
+          }
+        });
+        // A link to a section on this page renders the tiles before it, and
+        // then the browser scrolls.
+        document.addEventListener(
+          "click",
+          (event) => {
+            if (!(event.target instanceof Element)) return;
+            const link = event.target.closest("a[href*='#']");
+            if (!(link instanceof HTMLAnchorElement)) return;
+            if (link.origin !== location.origin) return;
+            if (link.pathname !== location.pathname) return;
+            const section = document.getElementById(link.hash.slice(1));
+            if (!section) return;
+            const { DOCUMENT_POSITION_FOLLOWING } = Node;
+            for (const tile of document.querySelectorAll("[data-tile-card]")) {
+              const position = tile.compareDocumentPosition(section);
+              if (!(position & DOCUMENT_POSITION_FOLLOWING)) continue;
+              tile.setAttribute("data-tile-reached", "");
+            }
+          },
+          { capture: true },
+        );
+      })();
+    </script>
+    <script is:inline>
       // The client router moves the elements that stay to the next page. The
       // move can reset their scroll positions, and always does in Safari, so
       // the scroll positions go back after the move.

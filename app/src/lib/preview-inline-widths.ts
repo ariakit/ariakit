@@ -48,16 +48,18 @@ interface PreviewInlineWidths {
  * and the read is slow while the stage hides. Other stages show at once, before
  * a layout, as most examples have no size container.
  *
- * After a layout, the observer checks the style of each example once. An
- * example without a size container follows its card in CSS, at the same width,
- * from the next frame. One with a size container that no rule showed, such as
- * from a style attribute that a script sets, gets the width of its card then,
- * after its first layout. The observer keeps the widths. It runs before the
- * paint, so the example follows its card in the same frame, but each frame in
- * which the card resizes takes a second layout. An element that an example adds
- * later, such as one that shows after a click, isn't checked. The width goes on
- * the stage, whose style is cheap to update, and not on the viewport, whose
- * layer and frame values Chrome would compute again on each frame.
+ * After a layout, the observer checks the style of each example once. The
+ * browser skips the examples away from the screen, and the check would make it
+ * style them, so theirs waits until they come near the screen. An example
+ * without a size container follows its card in CSS, at the same width, from the
+ * next frame. One with a size container that no rule showed, such as from a
+ * style attribute that a script sets, gets the width of its card then, after
+ * its first layout. The observer keeps the widths. It runs before the paint, so
+ * the example follows its card in the same frame, but each frame in which the
+ * card resizes takes a second layout. An element that an example adds later,
+ * such as one that shows after a click, isn't checked. The width goes on the
+ * stage, whose style is cheap to update, and not on the viewport, whose layer
+ * and frame values Chrome would compute again on each frame.
  *
  * A new width can change the height of the card in the same frame. The observer
  * then gets that size on the next frame, and the browser reports a
@@ -83,6 +85,8 @@ export function observePreviewInlineWidth(
     const pending = new Set<Element>();
     // The cards whose examples the observer hasn't checked yet.
     const unchecked = new Set<Element>();
+    // The unchecked cards whose examples the browser skips, by example.
+    const skipped = new Map<Element, Element>();
     // The cards whose examples have no size container, which follow their cards
     // in CSS from the next frame.
     const unsized = new Set<Element>();
@@ -221,13 +225,43 @@ export function observePreviewInlineWidth(
       });
     };
 
+    // Returns the example of the stage if the browser skips it because it's
+    // away from the screen. See content-visibility in gallery.css.
+    const getSkippedExample = (stage: HTMLElement) => {
+      const viewport = stage.querySelector("[data-preview-inline]");
+      if (!viewport) return;
+      if (typeof viewport.checkVisibility !== "function") return;
+      if (viewport.checkVisibility({ contentVisibilityAuto: true })) return;
+      // The stage can hide in another way. Without the option, the check of the
+      // example would style it, but the stage always has its styles.
+      if (!stage.checkVisibility()) return;
+      return viewport;
+    };
+
     const observer = new ResizeObserver((entries) => {
+      // The observer reports a skipped example only once it renders. Its card
+      // then reports again, for the check.
+      for (const { target: example } of entries) {
+        const card = skipped.get(example);
+        if (!card) continue;
+        skipped.delete(example);
+        observer.unobserve(example);
+        observer.unobserve(card);
+        observer.observe(card);
+      }
       // The observer runs after a layout, so these style reads take none, as
       // they come before the first write.
       for (const { target: card } of entries) {
         if (pending.has(card)) continue;
-        if (!unchecked.delete(card)) continue;
+        if (!unchecked.has(card)) continue;
         const stage = stages.get(card);
+        const skippedExample = stage && getSkippedExample(stage);
+        if (skippedExample) {
+          skipped.set(skippedExample, card);
+          observer.observe(skippedExample);
+          continue;
+        }
+        unchecked.delete(card);
         if (stage && hasSizeContainer(stage)) continue;
         unsized.add(card);
         schedule();
@@ -249,6 +283,12 @@ export function observePreviewInlineWidth(
           // a new observation reports it after the next layout.
           observer.unobserve(card);
           observer.observe(card);
+          continue;
+        }
+        // No rule makes a size container in this skipped example, so it follows
+        // its card in CSS until the check.
+        if (unchecked.has(card) && !stage.style.width) {
+          observer.unobserve(card);
           continue;
         }
         // A hidden card has no width, and its stage fills it again.
