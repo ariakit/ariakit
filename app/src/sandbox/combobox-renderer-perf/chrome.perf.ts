@@ -29,6 +29,25 @@ async function open(page: Page, value = "Item 1") {
   await expectActiveInView(page, value);
 }
 
+// Dispatch the keys from the page. In the Chromium build that CI uses, the
+// scripting time leaves out most of the work inside input events.
+async function moveBetweenVisibleItems(page: Page) {
+  await page.evaluate(async () => {
+    // Go back and forth between the first eight items, which stay in view.
+    for (let index = 0; index < 63; index += 1) {
+      const isForward = Math.floor(index / 7) % 2 === 0;
+      document.activeElement?.dispatchEvent(
+        new KeyboardEvent("keydown", {
+          key: isForward ? "ArrowDown" : "ArrowUp",
+          bubbles: true,
+          cancelable: true,
+        }),
+      );
+      await new Promise(requestAnimationFrame);
+    }
+  });
+}
+
 // Fixed rows, measured rows and nested groups resolve distant items
 // differently.
 withFramework(import.meta.dirname, async ({ test }) => {
@@ -68,6 +87,17 @@ withFramework(import.meta.dirname, async ({ test }) => {
           { setup },
         );
       });
+
+      // The renderer renders again after each move, even when no item changes.
+      // The other moves here go to far items, which always render new ones.
+      if (mode === "measured") {
+        test("move between visible items", { tag: "@ci" }, async ({ perf }) => {
+          await perf.measure(moveBetweenVisibleItems, {
+            setup,
+            verify: (page) => expectActiveInView(page, "Item 8"),
+          });
+        });
+      }
 
       test("filter and restore items", { tag: "@ci" }, async ({ perf }) => {
         await perf.measure(

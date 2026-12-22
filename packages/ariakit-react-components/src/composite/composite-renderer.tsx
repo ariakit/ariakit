@@ -2,7 +2,7 @@ import { useStoreState } from "@ariakit/react-store";
 import { useId, createElement, forwardRef } from "@ariakit/react-utils";
 import type { Props } from "@ariakit/react-utils";
 import type { ElementType, ReactNode } from "react";
-import { useMemo } from "react";
+import { useCallback, useMemo } from "react";
 import type {
   CollectionRendererBaseItemProps,
   CollectionRendererItem,
@@ -205,6 +205,19 @@ export function useCompositeRenderer<T extends Item = any>({
     return indices;
   }, [firstIndex, activeIndex, lastIndex, persistentIndicesProp]);
 
+  const renderCompositeItem = useCallback<
+    NonNullable<CollectionRendererOptions<T>["children"]>
+  >(
+    (item) => {
+      const nextItem = Object.assign({}, item, {
+        "aria-setsize": setSize,
+        "aria-posinset": ariaPosInSet + (itemsCount[item.index - 1] ?? 0),
+      });
+      return renderItem?.(nextItem as ItemProps<T>);
+    },
+    [setSize, ariaPosInSet, itemsCount, renderItem],
+  );
+
   return useCollectionRenderer({
     id,
     store,
@@ -212,13 +225,7 @@ export function useCompositeRenderer<T extends Item = any>({
     persistentIndices,
     unstable_anchorId: activeId,
     ...props,
-    children: (item) => {
-      const nextItem = Object.assign({}, item, {
-        "aria-setsize": setSize,
-        "aria-posinset": ariaPosInSet + (itemsCount[item.index - 1] ?? 0),
-      });
-      return renderItem?.(nextItem as ItemProps<T>);
-    },
+    children: renderCompositeItem,
   });
 }
 
