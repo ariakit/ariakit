@@ -13,7 +13,7 @@ export default function Example() {
   const [selected, setSelected] = useState<string[]>([]);
 
   const toggleAll = () => {
-    setSelected((selected) => (selected.length ? [] : files));
+    setSelected((selected) => (selected.length === files.length ? [] : files));
   };
 
   const toggle = (file: string) => {

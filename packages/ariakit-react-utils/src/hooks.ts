@@ -110,8 +110,10 @@ function createEventHandler() {
  */
 export function useEvent<T extends AnyFunction>(callback?: T) {
   // Keep the latest callback and the handler in one hook. Components call
-  // useEvent many times, and each React hook adds to the cost of a render.
-  const event = useMemo(() => createEventHandler(), []);
+  // useEvent many times, and each React hook adds to the cost of a render. It
+  // must be state because React can discard a memo, and code that keeps the old
+  // handler would then call an old callback.
+  const [event] = useState(createEventHandler);
   useEventUpdate(() => event.update(callback));
   return event.handler as T;
 }
