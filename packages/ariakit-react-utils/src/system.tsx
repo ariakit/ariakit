@@ -45,14 +45,49 @@ export function memo<T extends React.FC<any>>(
 }
 
 /**
+ * Key for a function that a component hook can add to its props. When
+ * `createElement` knows the tag that it renders, it calls the function with the
+ * tag and the current props, and adds the props that the function returns. A
+ * hook can only see the tag after the element mounts, so this saves a render
+ * for the props that depend on it.
+ * @private
+ */
+export const tagNamePropsSymbol = Symbol("tagNameProps");
+
+/**
+ * Props of a component hook that uses `tagNamePropsSymbol`.
+ * @private
+ */
+export interface TagNameProps {
+  [tagNamePropsSymbol]?: (
+    tagName: string,
+    props: AnyObject,
+  ) => AnyObject | undefined;
+}
+
+/**
  * Creates a React element that supports the `render` and `wrapElement` props.
  */
 export function createElement(
   Type: React.ElementType,
   props: Props<React.ElementType, Options>,
 ) {
-  const { wrapElement, render, ...rest } = props;
+  const {
+    wrapElement,
+    render,
+    [tagNamePropsSymbol]: getTagNameProps,
+    ...rest
+  } = props as typeof props & TagNameProps;
   const mergedRef = useMergeRefs(props.ref, getRefProperty(render));
+
+  if (getTagNameProps) {
+    const tagName = React.isValidElement(render)
+      ? render.type
+      : !render && Type;
+    if (typeof tagName === "string") {
+      Object.assign(rest, getTagNameProps(tagName, rest));
+    }
+  }
 
   let element: React.ReactElement;
 

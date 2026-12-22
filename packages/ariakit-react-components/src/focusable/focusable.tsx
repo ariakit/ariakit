@@ -6,8 +6,9 @@ import {
   createElement,
   createHook,
   forwardRef,
+  tagNamePropsSymbol,
 } from "@ariakit/react-utils";
-import type { Options, Props } from "@ariakit/react-utils";
+import type { Options, Props, TagNameProps } from "@ariakit/react-utils";
 import {
   addGlobalEventListener,
   isButton,
@@ -17,6 +18,7 @@ import {
   queueBeforeEvent,
   hasFocus,
   isFocusable,
+  noop,
   disabledFromProps,
   removeUndefinedValues,
   isSafari,
@@ -29,7 +31,15 @@ import type {
   KeyboardEvent as ReactKeyboardEvent,
   SyntheticEvent,
 } from "react";
-import { useContext, useEffect, useMemo, useRef, useState } from "react";
+import * as React from "react";
+import {
+  isValidElement,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import {
   accessibleWhenDisabledSymbol,
   hasTreeFocus,
@@ -112,6 +122,33 @@ function getElementCapabilities(tagName?: string) {
   }
   return capabilities;
 }
+
+interface ReactWithSyncExternalStore {
+  useSyncExternalStore?: <T>(
+    subscribe: (onStoreChange: () => void) => () => void,
+    getSnapshot: () => T,
+    getServerSnapshot?: () => T,
+  ) => T;
+}
+
+// See https://github.com/webpack/webpack/issues/14814
+const _React: ReactWithSyncExternalStore = { ...React };
+const useReactSyncExternalStore = _React.useSyncExternalStore;
+
+function subscribeToNothing() {
+  return noop;
+}
+
+// Calls the function while React renders on the server or hydrates, because
+// React only reads the server snapshot then. The snapshot never changes, so
+// this doesn't add a render after hydration. React 17 can't tell a hydration
+// render apart, so every render counts as one.
+const useServerRender: (onServerRender: () => void) => void =
+  useReactSyncExternalStore
+    ? (onServerRender) => {
+        useReactSyncExternalStore(subscribeToNothing, noop, onServerRender);
+      }
+    : (onServerRender) => onServerRender();
 
 interface GetTabIndexParams {
   focusable: boolean;
@@ -433,24 +470,36 @@ export const useFocusable = createHook<TagName, FocusableOptions>(
       });
     });
 
-    // Track only the element capabilities that affect the returned props so
-    // resolving the default native element doesn't require another render.
+    // createElement usually knows the tag, and gets the props for it from the
+    // function below. We detect the tag from the element when a component in
+    // the render prop chooses it, and when the HTML comes from the server. That
+    // HTML must keep the native tab order, because composite items don't know
+    // yet which one is active. Track only the element capabilities that affect
+    // the returned props so resolving the default native element doesn't
+    // require another render.
     const [elementCapabilities, setElementCapabilities] = useState(
       defaultElementCapabilities,
     );
+    const tagNameRef = useRef<"pending" | "known" | "detect">("pending");
+    tagNameRef.current = "pending";
+    useServerRender(() => {
+      tagNameRef.current = "detect";
+    });
+    const renderType = isValidElement(props.render)
+      ? props.render.type
+      : typeof props.render;
+
     useSafeLayoutEffect(() => {
+      if (tagNameRef.current === "known") return;
       const element = ref.current;
       if (!element) return;
       const nextCapabilities = getElementCapabilities(
         element.tagName.toLowerCase(),
       );
-      if (nextCapabilities === defaultElementCapabilities) return;
+      if (nextCapabilities === elementCapabilities) return;
       setElementCapabilities(nextCapabilities);
-    }, []);
-    const nativeTabbable =
-      focusable && !!(elementCapabilities & nativeTabbableMask);
-    const supportsDisabled =
-      focusable && !!(elementCapabilities & supportsDisabledMask);
+      // oxlint-disable-next-line exhaustive-deps -- detect only for a new type
+    }, [renderType]);
 
     // On Safari, buttons and button-like inputs don't receive focus on
     // mousedown. We detect this from the DOM element (not props) so it works
@@ -470,6 +519,27 @@ export const useFocusable = createHook<TagName, FocusableOptions>(
       }, [focusable]);
     }
 
+    const tabIndexProp = props.tabIndex;
+
+    const getCapabilityProps = (capabilities: number) => {
+      const nativeTabbable = focusable && !!(capabilities & nativeTabbableMask);
+      const supportsDisabled =
+        focusable && !!(capabilities & supportsDisabledMask);
+      return {
+        tabIndex: getTabIndex({
+          focusable,
+          trulyDisabled,
+          nativeTabbable,
+          supportsDisabled,
+          safariTabIndex,
+          tabIndexProp,
+        }),
+        disabled: supportsDisabled && trulyDisabled ? true : undefined,
+      };
+    };
+
+    const capabilityProps = getCapabilityProps(elementCapabilities);
+
     const styleProp = props.style;
     const style = useMemo(() => {
       if (trulyDisabled) {
@@ -486,15 +556,7 @@ export const useFocusable = createHook<TagName, FocusableOptions>(
       ...metadataProps,
       ref: useMergeRefs(ref, autoFocusRef, props.ref),
       style,
-      tabIndex: getTabIndex({
-        focusable,
-        trulyDisabled,
-        nativeTabbable,
-        supportsDisabled,
-        safariTabIndex,
-        tabIndexProp: props.tabIndex,
-      }),
-      disabled: supportsDisabled && trulyDisabled ? true : undefined,
+      ...capabilityProps,
       // Placed after the spread so the innermost active Focusable writes its
       // exact result. An inactive layer removes outer values so CompositeItem
       // can fall back to its own disabled state.
@@ -512,7 +574,25 @@ export const useFocusable = createHook<TagName, FocusableOptions>(
 
     // Higher-level hooks such as useMenu compute defaults after useDialog has
     // called this hook. Keep direct hook composition protected too.
-    return removeUndefinedValues(props);
+    const htmlProps: typeof props & TagNameProps = removeUndefinedValues(props);
+
+    htmlProps[tagNamePropsSymbol] = (tagName, currentProps) => {
+      if (tagNameRef.current === "detect") return;
+      tagNameRef.current = "known";
+      const capabilities = getElementCapabilities(tagName);
+      if (capabilities === elementCapabilities) return;
+      const nextProps = getCapabilityProps(capabilities);
+      // A hook that runs after this one can replace these props.
+      if (currentProps.tabIndex !== capabilityProps.tabIndex) {
+        nextProps.tabIndex = currentProps.tabIndex;
+      }
+      if (currentProps.disabled !== capabilityProps.disabled) {
+        nextProps.disabled = currentProps.disabled;
+      }
+      return nextProps;
+    };
+
+    return htmlProps;
   },
 );
 
