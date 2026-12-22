@@ -2781,10 +2781,10 @@
           "ak-layer-contrast-<number>": {
             "class": "bg-[oklch(0_0.0091_264.28)] text-[oklch(1_0_0)] border-[1px] border-[oklch(1_0.0091_264.28_/_0.1834)] p-[4px] mr-[-5px] ml-[-5px]",
             "children": {
-              "0": "bg-[oklch(0.4076_0.245_262.88)] text-[oklch(1_0_0)] rounded-[10px] border-[1px] border-[oklch(1_0.245_262.88_/_0.1834)] p-[4px]",
-              "10": "bg-[oklch(0.4076_0.245_262.88)] text-[oklch(1_0_0)] rounded-[10px] border-[1px] border-[oklch(1_0.245_262.88_/_0.1834)] p-[4px]",
-              "20": "bg-[oklch(0.4076_0.245_262.88)] text-[oklch(1_0_0)] rounded-[10px] border-[1px] border-[oklch(1_0.245_262.88_/_0.1834)] p-[4px]",
-              "30": "bg-[oklch(0.4076_0.245_262.88)] text-[oklch(1_0_0)] rounded-[10px] border-[1px] border-[oklch(1_0.245_262.88_/_0.1834)] p-[4px]",
+              "0": "bg-[oklch(0.4076_0.245_262.881)] text-[oklch(1_0_0)] rounded-[10px] border-[1px] border-[oklch(1_0.245_262.881_/_0.1834)] p-[4px]",
+              "10": "bg-[oklch(0.4076_0.245_262.881)] text-[oklch(1_0_0)] rounded-[10px] border-[1px] border-[oklch(1_0.245_262.881_/_0.1834)] p-[4px]",
+              "20": "bg-[oklch(0.4076_0.245_262.881)] text-[oklch(1_0_0)] rounded-[10px] border-[1px] border-[oklch(1_0.245_262.881_/_0.1834)] p-[4px]",
+              "30": "bg-[oklch(0.4076_0.245_262.881)] text-[oklch(1_0_0)] rounded-[10px] border-[1px] border-[oklch(1_0.245_262.881_/_0.1834)] p-[4px]",
               "40": "bg-[oklch(0.7962_0.245_262.881)] text-[oklch(0_0_0)] *:text-[lch(11.0412_40_280.551)] rounded-[10px] border-[1px] border-[oklch(1_0.245_262.881_/_0.1834)] p-[4px]",
               "50": "bg-[oklch(0.9168_0.245_262.881)] text-[oklch(0_0_0)] rounded-[10px] border-[1px] border-[oklch(1_0.245_262.881_/_0.1834)] p-[4px]",
               "60": "bg-[oklch(1_0.245_262.88)] text-[oklch(0_0_0)] rounded-[10px] border-[1px] border-[oklch(1_0.245_262.88_/_0.1834)] p-[4px]",
@@ -2996,9 +2996,9 @@
           "ak-layer-contrast-<number>": {
             "class": "bg-[oklch(0.1467_0.0091_264.28)] text-[oklch(1_0_0)] border-[1px] border-[oklch(1_0.0091_264.28_/_0.1834)] p-[4px] mr-[-5px] ml-[-5px]",
             "children": {
-              "0": "bg-[oklch(0.4076_0.245_262.882)] text-[oklch(1_0_0)] rounded-[10px] border-[1px] border-[oklch(1_0.245_262.882_/_0.1834)] p-[4px]",
-              "10": "bg-[oklch(0.4076_0.245_262.882)] text-[oklch(1_0_0)] rounded-[10px] border-[1px] border-[oklch(1_0.245_262.882_/_0.1834)] p-[4px]",
-              "20": "bg-[oklch(0.4076_0.245_262.882)] text-[oklch(1_0_0)] rounded-[10px] border-[1px] border-[oklch(1_0.245_262.882_/_0.1834)] p-[4px]",
+              "0": "bg-[oklch(0.4076_0.245_262.88)] text-[oklch(1_0_0)] rounded-[10px] border-[1px] border-[oklch(1_0.245_262.88_/_0.1834)] p-[4px]",
+              "10": "bg-[oklch(0.4076_0.245_262.88)] text-[oklch(1_0_0)] rounded-[10px] border-[1px] border-[oklch(1_0.245_262.88_/_0.1834)] p-[4px]",
+              "20": "bg-[oklch(0.4076_0.245_262.88)] text-[oklch(1_0_0)] rounded-[10px] border-[1px] border-[oklch(1_0.245_262.88_/_0.1834)] p-[4px]",
               "30": "bg-[oklch(0.7962_0.245_262.881)] text-[oklch(0_0_0)] rounded-[10px] border-[1px] border-[oklch(1_0.245_262.881_/_0.1834)] p-[4px]",
               "40": "bg-[oklch(0.8584_0.245_262.881)] text-[oklch(0_0_0)] *:text-[lch(14.225_40_279.247)] rounded-[10px] border-[1px] border-[oklch(1_0.245_262.881_/_0.1834)] p-[4px]",
               "50": "bg-[oklch(1_0.245_262.88)] text-[oklch(0_0_0)] rounded-[10px] border-[1px] border-[oklch(1_0.245_262.88_/_0.1834)] p-[4px]",
@@ -3211,8 +3211,8 @@
           "ak-layer-contrast-<number>": {
             "class": "bg-[oklch(0.2467_0.0091_264.28)] text-[oklch(1_0_0)] border-[1px] border-[oklch(1_0.0091_264.28_/_0.1834)] p-[4px] mr-[-5px] ml-[-5px]",
             "children": {
-              "0": "bg-[oklch(0.4076_0.245_262.882)] text-[oklch(1_0_0)] rounded-[10px] border-[1px] border-[oklch(1_0.245_262.882_/_0.1834)] p-[4px]",
-              "10": "bg-[oklch(0.4076_0.245_262.882)] text-[oklch(1_0_0)] rounded-[10px] border-[1px] border-[oklch(1_0.245_262.882_/_0.1834)] p-[4px]",
+              "0": "bg-[oklch(0.4076_0.245_262.881)] text-[oklch(1_0_0)] rounded-[10px] border-[1px] border-[oklch(1_0.245_262.881_/_0.1834)] p-[4px]",
+              "10": "bg-[oklch(0.4076_0.245_262.881)] text-[oklch(1_0_0)] rounded-[10px] border-[1px] border-[oklch(1_0.245_262.881_/_0.1834)] p-[4px]",
               "20": "bg-[oklch(0.7962_0.245_262.881)] text-[oklch(0_0_0)] rounded-[10px] border-[1px] border-[oklch(1_0.245_262.881_/_0.1834)] p-[4px]",
               "30": "bg-[oklch(0.8001_0.245_262.881)] text-[oklch(0_0_0)] rounded-[10px] border-[1px] border-[oklch(1_0.245_262.881_/_0.1834)] p-[4px]",
               "40": "bg-[oklch(0.9834_0.245_262.881)] text-[oklch(0_0_0)] *:text-[lch(25.2896_80_277.135)] rounded-[10px] border-[1px] border-[oklch(1_0.245_262.881_/_0.1834)] p-[4px]",

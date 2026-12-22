@@ -7,3 +7,5 @@ tsconfig.build.json
 src/input.ts
 src/lib.ts
 src/build.ts
+src/minify.ts
+src/minify.test.ts

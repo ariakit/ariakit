@@ -72,3 +72,29 @@ test("keeps the state channel when an offset is unset", () => {
   layer.element().style.removeProperty("--offset");
   expect(getBackgroundColor(layer)).toBe(color);
 });
+
+// At the limit, float noise could put the color inside the forbidden range,
+// which then moved it to the other end.
+test("keeps an offset that ends at the limit of the forbidden range", () => {
+  const getLightness = (layer: Locator) => {
+    const [lightness = ""] = getBackgroundColor(layer).match(/[\d.]+/) ?? [];
+    return Number.parseFloat(lightness);
+  };
+  const blue = getLightness(page.getByRole("region", { name: "Blue layer" }));
+  const layerBack = getLightness(page.getByText("Layer offsets back"));
+  const stateBack = getLightness(page.getByText("State offset back"));
+  expect(layerBack).toBeCloseTo(blue, 3);
+  expect(stateBack).toBeCloseTo(blue, 3);
+  expect(getLightness(page.getByText("Offset to the limit"))).toBeCloseTo(
+    0.55,
+    3,
+  );
+  expect(getLightness(page.getByText("Push to the limit"))).toBeCloseTo(
+    0.725,
+    3,
+  );
+  expect(getLightness(page.getByText("Offset from below"))).toBeCloseTo(
+    0.55,
+    3,
+  );
+});

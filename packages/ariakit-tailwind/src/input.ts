@@ -38,11 +38,16 @@ const AUTO_CHROMA_COEFFICIENT = roundToDecimals(
   9,
 );
 
-const LA_BASE = 0.55;
-const LB_BASE = 0.725;
-const L_SPREAD_RATIO = 0.15;
-const FORBIDDEN_RANGE_LA_MIN = 0.2;
-const FORBIDDEN_RANGE_LB_MAX = 0.9;
+// Text on a layer between these two lightnesses can't reach the WCAG contrast,
+// so layers keep out of that range. The safe span is the room above it, and the
+// room below it is twice as large, so formulas derive both boundaries from one
+// value. Chroma and the contrast preference shrink the span, and the minimum
+// stops them.
+const SAFE_SPAN_BASE = 0.275;
+const SAFE_SPAN_MIN = 0.1;
+const LA_BASE = roundToDecimals(2 * SAFE_SPAN_BASE, 4);
+const LB_BASE = roundToDecimals(1 - SAFE_SPAN_BASE, 4);
+const SAFE_SPAN_CHROMA_RATIO = 0.15;
 
 const DARK_HIGH_MAX_L = roundToDecimals(LA_BASE / 2, 4);
 const LIGHT_LOW_MAX_L = roundToDecimals((LB_BASE + 0.99) / 2, 4);
@@ -170,29 +175,17 @@ const TEXT_FOREGROUND_CONTRAST_L = fn.inflate(
 const DARK_L = fn.clamp01(TEXT_CONTRAST_L);
 const LIGHT_L = fn.clamp01(fn.invert(TEXT_CONTRAST_L));
 
-const LA_SPREAD = L_SPREAD_RATIO * LA_BASE;
-const LB_SPREAD = L_SPREAD_RATIO * (1 - LB_BASE);
-// Calibrate contrast so `contrastT=1` reaches the configured hard bounds.
-const LA_SPREAD_CONTRAST_SCALE = roundToDecimals(
-  (LA_BASE - FORBIDDEN_RANGE_LA_MIN) / LA_SPREAD,
+// How much the span shrinks for each unit of chroma, and at the highest
+// contrast preference, which reaches the minimum. The production CSS build
+// keeps six significant digits, so round here to avoid dev/prod drift.
+const SAFE_SPAN_CHROMA_SCALE = roundToDecimals(
+  (SAFE_SPAN_CHROMA_RATIO * SAFE_SPAN_BASE) / CHROMA_MAX,
+  6,
+);
+const SAFE_SPAN_CONTRAST_SCALE = roundToDecimals(
+  SAFE_SPAN_BASE - SAFE_SPAN_MIN,
   4,
 );
-const LB_SPREAD_CONTRAST_SCALE = roundToDecimals(
-  (FORBIDDEN_RANGE_LB_MAX - LB_BASE) / LB_SPREAD,
-  4,
-);
-const LA_CONTRAST_SPREAD = roundToDecimals(
-  LA_SPREAD * LA_SPREAD_CONTRAST_SCALE,
-  4,
-);
-const LB_CONTRAST_SPREAD = roundToDecimals(
-  LB_SPREAD * LB_SPREAD_CONTRAST_SCALE,
-  4,
-);
-// Build-time CSS transforms round these coefficients, so keep them explicit in
-// source to avoid dev/prod drift around forbidden-range branch points.
-const LA_CHROMA_SPREAD = roundToDecimals(LA_SPREAD / CHROMA_MAX, 6);
-const LB_CHROMA_SPREAD = roundToDecimals(LB_SPREAD / CHROMA_MAX, 6);
 
 const CHROMA_TOKEN_OPTIONS = { max: 40 };
 const HUE_TOKEN_OPTIONS = { max: 360, step: 15 };
@@ -244,15 +237,6 @@ const IDLE_CHANNEL_UTILITIES = new Set([
   "layer-h-*",
 ]);
 
-// Layer utilities that unconditionally run the idle offset/clamp stage.
-// `layer-*`, `layer-offset-*`, `layer-max-*`, and `layer-min-*` emit it only
-// for their numeric/lightness tokens.
-const IDLE_OFFSET_UTILITIES = new Set([
-  "layer-push-*",
-  "layer-max-l-*",
-  "layer-min-l-*",
-]);
-
 // State utilities that adjust state channels before safe lightness and offset.
 const STATE_CHANNEL_UTILITIES = new Set([
   "state-lighten-*",
@@ -276,24 +260,6 @@ const OUTLINE_CHANNEL_UTILITIES = new Set([
   "outline-c-*",
   "outline-h-*",
 ]);
-
-// Layer utilities that modify the source color, lightness bounds, or push
-// before/during the idle offset stage, disabling the parent-relative offset
-// fast path. `layer-*` (color/chroma/hue) and `layer-min-*`/`layer-max-*`
-// (lightness) set the same flag gated by their tokens.
-const OFFSET_CUSTOM_UTILITIES = new Set([
-  ...IDLE_CHANNEL_UTILITIES,
-  ...IDLE_OFFSET_UTILITIES,
-  "layer-color-*",
-  "layer-mix",
-  "layer-mix-*",
-  "outset",
-]);
-
-// Layer/state utilities that modify the color after the idle offset stage,
-// meaning the final stage cannot skip getSafeLightness() on the fast offset
-// path.
-const AFTER_OFFSET_MOD_UTILITIES = new Set(["layer-fade-*", "layer-contrast"]);
 
 /**
  * Registers an `ak` utility and stores it for the exported input list.
@@ -324,31 +290,10 @@ function utility(...args: Parameters<typeof ak.utility>) {
       ? [set(vars.edgeFull, edge)]
       : [];
   const idleChannelStage = IDLE_CHANNEL_UTILITIES.has(name)
-    ? [
-        set(vars.layerIdleBaseValue, layerIdleBase),
-        set(vars.layerIdleBase, vars.layerIdleBaseValue),
-      ]
+    ? [set(vars.layerIdleBase, layerIdleBase)]
     : [];
-  const idleOffsetStage = IDLE_OFFSET_UTILITIES.has(name)
-    ? [
-        set(vars.layerOffsetFullMode, 0),
-        set(vars.layerIdleClamp, layerIdleClamp),
-      ]
-    : [];
-  const offsetCustomFlag = OFFSET_CUSTOM_UTILITIES.has(name)
-    ? [set(vars.layerOffsetCustom, 1)]
-    : [];
-  const afterOffsetModFlag =
-    name.startsWith("state-") || AFTER_OFFSET_MOD_UTILITIES.has(name)
-      ? [set(vars.layerAfterOffsetMod, 1)]
-      : [];
   const stateChannelStage = STATE_CHANNEL_UTILITIES.has(name)
-    ? [
-        set(vars.layerStateChannelsValue, layerStateChannelsColor),
-        set(vars.layerStateChannels, vars.layerStateChannelsValue),
-        set(vars.layerBaseValue, layerState),
-        set(vars.layerBase, vars.layerBaseValue),
-      ]
+    ? [set(vars.layerStateChannels, layerStateChannels)]
     : [];
   const outlineChannelStage = OUTLINE_CHANNEL_UTILITIES.has(name)
     ? [set(vars.outlineAdjusted, outlineColorAdjusted)]
@@ -361,9 +306,6 @@ function utility(...args: Parameters<typeof ak.utility>) {
     ...edgeCompute,
     ...edgeModifier,
     ...idleChannelStage,
-    ...idleOffsetStage,
-    ...offsetCustomFlag,
-    ...afterOffsetModFlag,
     ...stateChannelStage,
     ...outlineChannelStage,
   );
@@ -438,18 +380,8 @@ function getNegatedDeclarations(utilityRule: ReturnType<typeof utility>) {
     vars.edgeComputeFlag.ident,
     vars.layerChildContrast.ident,
     vars.edgeFull.ident,
-    vars.layerIdleBaseValue.ident,
     vars.layerIdleBase.ident,
-    vars.layerIdleOffsetValue.ident,
-    vars.layerIdleOffset.ident,
-    vars.layerIdleClamp.ident,
-    vars.layerOffsetCustom.ident,
-    vars.layerOffsetFullMode.ident,
-    vars.layerAfterOffsetMod.ident,
-    vars.layerStateChannelsValue.ident,
     vars.layerStateChannels.ident,
-    vars.layerBaseValue.ident,
-    vars.layerBase.ident,
     vars.outlineAdjusted.ident,
   ]);
   return utilityRule.children
@@ -502,95 +434,6 @@ function getWcagLightnessTarget(parentLightness: number, isDark: boolean) {
   return roundToDecimals(
     getLchLightnessFromRelativeLuminance(clampNumber(targetLuminance, 0, 1)),
     4,
-  );
-}
-
-/**
- * Returns whether `l` is inside the forbidden lightness interval. The value is
- * 0 outside `[la, lb]` and approaches 1 inside it.
- */
-function getForbiddenRangeMask(
-  currentLightness: Value,
-  lowerBoundary: Value,
-  upperBoundary: Value,
-) {
-  return fn.binary(
-    fn.min(
-      fn.sub(currentLightness, lowerBoundary),
-      fn.sub(upperBoundary, currentLightness),
-    ),
-  );
-}
-
-/**
- * Keeps lightness outside the forbidden interval. When `l` enters it, the value
- * moves to `la` below the middle of the interval and to `lb` from the middle.
- *
- * The boundaries are macros that the browser expands at each reference, and its
- * style cost grows with the expanded length, so each boundary appears only
- * twice. The value is clamped between `min(l, la)` and `max(l, lb)`. Outside
- * the interval, the end on the side of `l` is `l`, and the distance from the
- * middle, scaled past any lightness, reaches it. Inside the interval, the ends
- * are `la` and `lb`, and the sign of that distance picks one.
- */
-function getSafeLightness(
-  currentLightness: Value,
-  lowerBoundary: Value,
-  upperBoundary: Value,
-) {
-  const middle = fn.half(fn.add(lowerBoundary, upperBoundary));
-  const distanceFromMiddle = fn.mul(fn.sub(currentLightness, middle), 1e9);
-  return fn.clamp(
-    fn.min(currentLightness, lowerBoundary),
-    distanceFromMiddle,
-    fn.max(currentLightness, upperBoundary),
-  );
-}
-
-/**
- * Resolves the offset lightness `nextLightness`, which an offset of `amount`
- * moves from `l`, out of the forbidden interval. An `amount` of 0 keeps it.
- *
- * Callers pass `alpha` as the next lightness, which a nested color computes
- * once. Rearranging the blend to `flipped + (1 - shouldFlip) * (entry -
- * flipped)` and factoring `lod` out of the distance comparison cuts repeated
- * expansions of `entryBoundary`, the forbidden bounds, and `lod` while
- * preserving the same algebraic result.
- */
-function getLayerOffsetL(nextLightness: Value, amount: Value) {
-  const entryBoundary = fn.add(
-    forbiddenLb,
-    fn.mul(offsetDirectionToLight, fn.sub(forbiddenLa, forbiddenLb)),
-  );
-  const inForbidden = getForbiddenRangeMask(
-    nextLightness,
-    forbiddenLa,
-    forbiddenLb,
-  );
-  const unclampedFlippedL = fn.sub(fn.double(l), nextLightness);
-  // Clamp the flipped candidate before comparing its distance from the source.
-  const flippedL = fn.clamp01(unclampedFlippedL);
-  // Only flip if it produces more distance from the original lightness.
-  const shouldFlip = fn.binary(
-    fn.mul(
-      fn.sub(fn.double(l), flippedL, entryBoundary),
-      vars.lightnessOffsetDirection,
-    ),
-  );
-  // Write the forbidden blend with the short `unclampedFlippedL` twice instead
-  // of repeating the expanded `entryBoundary`.
-  const forbiddenL = fn.add(
-    unclampedFlippedL,
-    fn.mul(fn.invert(shouldFlip), fn.sub(entryBoundary, unclampedFlippedL)),
-  );
-  // The direction is 0 in the middle of its ramp at the dark threshold, where a
-  // nonzero amount must still leave the lightness alone.
-  const offsetEnabled = fn.binary(
-    fn.abs(fn.mul(amount, vars.lightnessOffsetDirection)),
-  );
-  return fn.add(
-    nextLightness,
-    fn.mul(offsetEnabled, inForbidden, fn.sub(forbiddenL, nextLightness)),
   );
 }
 
@@ -718,15 +561,6 @@ const textMinAlphaOnDarkLayerExpr = fn.add(
   ),
 );
 
-const forbiddenLaBase = fn.sub(
-  LA_BASE,
-  fn.mul(fn.min(c, CHROMA_MAX), LA_CHROMA_SPREAD),
-);
-const forbiddenLbBase = fn.add(
-  LB_BASE,
-  fn.mul(fn.min(c, CHROMA_MAX), LB_CHROMA_SPREAD),
-);
-
 // Constants registered once as @property initial values. They only depend on
 // color channels or fixed numeric constants.
 const constantMathVars = {
@@ -746,14 +580,6 @@ const constantMathVars = {
       fn.mul(DARK_L, textMinAlphaOnDarkLayerExpr),
       fn.mul(c, 0.135),
     ),
-  }),
-  // Keep the min/max at normal contrast, even though the chroma cap limits the
-  // range. Removing them changes how Chromium rounds the color math.
-  forbiddenLaNormal: _ak.prop("flan", {
-    initial: fn.exp`max(${FORBIDDEN_RANGE_LA_MIN}, ${forbiddenLaBase})`,
-  }),
-  forbiddenLbNormal: _ak.prop("flbn", {
-    initial: fn.exp`min(${FORBIDDEN_RANGE_LB_MAX}, ${forbiddenLbBase})`,
   }),
   // `2 * DARK_L - 1`, written with one clamp. Offset utilities expand it many
   // times, so its length counts. Doubling is exact in floating point, so the
@@ -795,55 +621,94 @@ const disabledVars = {
   }),
 };
 
+const contrastT = _ak.prop.zero("ct", { inherits: true });
+const layerModified = _ak.prop.zero("lm");
+
+// The lightness between the upper boundary of the forbidden range and white.
+// The browser expands this expression at each reference, and the style cost of
+// an element grows with the expanded text, so each formula below reads it once.
+const safeSpan = fn.max(
+  SAFE_SPAN_MIN,
+  fn.sub(
+    SAFE_SPAN_BASE,
+    fn.mul(contrastT, SAFE_SPAN_CONTRAST_SCALE),
+    fn.mul(fn.min(c, CHROMA_MAX), SAFE_SPAN_CHROMA_SCALE),
+  ),
+);
+
+/**
+ * Returns the upper boundary of the forbidden range where `isUpper` is 1, and
+ * the lower boundary, which is twice the span, where it is 0.
+ */
+function getForbiddenBoundary(isUpper: Value) {
+  return fn.add(isUpper, fn.mul(safeSpan, fn.sub(2, fn.mul(3, isUpper))));
+}
+
+/**
+ * Returns 1 where the lightness is inside the forbidden range and 0 elsewhere.
+ * Inside, the span is smaller than both half the lightness and the distance to
+ * white. Layers often have the lightness of a boundary, so the mask leaves out
+ * the last digits next to it. Float noise would pick the side there, and so
+ * would the chroma that Chrome gives white, which moves the boundary by a few
+ * millionths. The factor makes the step sharper than both, because a fraction
+ * would leave the color inside the range. An `enabled` value of 0 turns the
+ * mask off, and one of 1 or more keeps it.
+ */
+function getForbiddenRangeMask(lightness: Value, enabled?: Value) {
+  const largestSpan = fn.exp`min(${fn.join([
+    fn.half(lightness),
+    fn.sub(1, lightness),
+    enabled,
+  ])})`;
+  return fn.clamp01(fn.mul(fn.sub(largestSpan, safeSpan, 0.00002), 1e9));
+}
+
+/**
+ * Returns a color with the safe span of its chroma in the alpha, where
+ * `safeLightness` reads it.
+ */
+function getColorWithSafeSpan(sourceColor: string) {
+  return fn.oklch(sourceColor, { a: safeSpan });
+}
+
+// Moves `l` out of the forbidden range to the closest boundary. Outside the
+// range, the end of the clamp on the side of `l` is `l`, and the distance from
+// the middle of the range, scaled past any lightness, reaches it. Inside the
+// range, the ends are the boundaries, and the sign of that distance picks one.
+const safeLightness = fn.clamp(
+  fn.min(l, fn.double(alpha)),
+  fn.mul(fn.sub(fn.double(l), 1, alpha), 1e9),
+  fn.max(l, fn.sub(1, alpha)),
+);
+
+function getSafeColor(sourceColor: string) {
+  return fn.oklch(getColorWithSafeSpan(sourceColor), {
+    l: safeLightness,
+    a: 1,
+  });
+}
+
 // Utility-assigned math values. These depend on other vars and are resolved by
 // layer/state pipeline utilities.
 const layerMathVars = {
-  contrastT: _ak.prop.zero("ct", { inherits: true }),
-  layerContrastOn: _ak.prop("lco"),
-  forbiddenLa: _ak.prop("fla", constantMathVars.forbiddenLaNormal),
-  forbiddenLb: _ak.prop("flb", constantMathVars.forbiddenLbNormal),
-  // Registered <number> constants used as var(--_ak-c*, <token>) so Tailwind
-  // token-gates utility rules without evaluating the token at runtime.
+  contrastT,
+  // Stands for the default limit in a declaration that also holds a utility
+  // token, so that Tailwind drops the declaration with the token.
   constNumberOne: _ak.prop.number("c1", { initial: 1 }),
   constNumberZero: _ak.prop.zero("c0"),
-  constNumberNegOne: _ak.prop.number("cn1", { initial: -1 }),
-  constSafeLightHigh: _ak.prop.number("cslh", { initial: 0.088 }),
-  constSafeLightMax: _ak.prop.number("cslm", { initial: 0.165 }),
-  constSafeDarkHigh: _ak.prop.number("csdh", { initial: 0.19 }),
-  layerIdlePushValue: _ak.prop.zero("lipv"),
   layerIdlePushEnabled: _ak.prop.zero("lipe"),
-  layerModified: _ak.prop.zero("lm"),
-  layerContrastBiasMask: _ak.prop.number("lcbm", { initial: 1 }),
-  layerIdlePushResolvedL: _ak.prop("liprl"),
-  // The idle color with the next lightness of ak-layer-push or a lightness
-  // offset in its alpha. See layerIdleOffset.
-  layerIdlePushNext: _ak.prop("lipn"),
-  layerIdleOffsetNext: _ak.prop("lion"),
-  // The state offset and the final stage each read the next lightness from the
-  // alpha of a relative color. See layerState and layer.
-  layerStateOffsetNextL: _ak.prop("lsonl"),
+  layerModified,
+  // Set only on the outermost layers, which always apply the contrast bias. A
+  // nested layer applies it only when a modifier changes its color.
+  layerContrastBiasMask: _ak.prop("lcbm", layerModified),
   layerPushNext: _ak.prop("lpn"),
-  layerPushValue: _ak.prop.zero("lpv"),
   // Optional overrides for the final stage lightness: ak-layer-max-c-auto sets
-  // layerFinalL to `l`, guaranteed-safe offsets set layerOffsetFinalL to `l`,
-  // and ak-state-push-* sets layerPushFinalL to the safe pushed lightness.
+  // layerFinalL to `l`, and ak-state-push-* sets layerPushFinalL to the pushed
+  // lightness, which are already out of the forbidden range.
   layerFinalL: _ak.prop("lfl"),
-  layerOffsetFinalL: _ak.prop("lofl"),
   layerPushFinalL: _ak.prop("lpfl"),
-  // Parent-relative offset fast-path state. Offset utilities read parent
-  // direction (-1 light, +1 dark) and safe max offset at contrastT = 0, then
-  // encode the active branch into layerIdleOffsetMode (-1 fast light, 1 fast
-  // dark, 2 zero-skip safe, 12 zero-skip unsafe, 0 full).
-  layerParentDirection: _ak.prop.zero("lpd"),
-  layerParentSafeMax: _ak.prop.zero("lpm"),
-  layerIdleOffsetMode: _ak.prop.zero("lios"),
-  layerOffsetCustom: _ak.prop.zero("lioc"),
-  // Set by utilities that require layerIdleOffset even when offset amount is 0
-  // (layer-push-*, layer-min-l-*, layer-max-l-*, and lightness
-  // layer-min/max-*).
-  layerOffsetFullMode: _ak.prop("liof"),
-  layerAfterOffsetMod: _ak.prop.zero("laom"),
-  edgePushDirection: _ak.var("epd", -1),
+  // Set only inside a dark layer.
+  edgePushDirection: _ak.prop("epd", -1),
   // Set only by non-default edge utilities, so layers without them evaluate
   // only the compact default edge.
   edgeFull: _ak.prop("edf"),
@@ -855,10 +720,9 @@ const layerMathVars = {
   // layers that can't reuse their parent's color. See layerComputeGate.
   layerComputeFlag: _ak.prop("lcf"),
   layerContextComputeFlag: _ak.prop("lccf"),
-  // The contrast, P3 chroma cap, and edge push direction of the parent layer,
-  // routed through layerContext.
+  // The contrast, P3 chroma cap, and edge push direction that a layer passes to
+  // its children, routed through layerContext.
   layerContrastContext: _ak.var("lctc"),
-  layerParentContrast: _ak.prop("lpct"),
   // Replaces the contrast signature that a layer passes to its children. See
   // layerChromaBoundDeclarations.
   layerChildContrast: _ak.prop("lchc"),
@@ -874,21 +738,20 @@ const themeTokenVars = {
   hueCool: hue.var("cool", 220),
 };
 
-// Color pipeline stages and exported visual tokens. Optional stage values use a
-// registered `<color>` property paired with a non-inheriting `*` pointer (no
-// initial value) set only by the utilities that activate that stage, so
-// elements without those utilities neither evaluate nor scan those stages. The
-// pointers must not inherit, or a stage would leak into child layers.
+// Color pipeline stages and exported visual tokens. Each optional stage is a
+// non-inheriting `*` property without an initial value, set only by the
+// utilities that activate it, so elements without those utilities neither
+// evaluate nor scan it. The stages must not inherit, or they would leak into
+// child layers. A stage whose value reads an unset custom property is missing,
+// so the next stage applies. The one consumer of a stage resolves its color,
+// because a registered `<color>` for each stage costs more than nesting them.
 const layerColorVars = {
-  layerIdleBaseValue: _ak.prop.canvas("libv"),
   layerIdleBase: _ak.prop("lib"),
-  layerIdleOffsetValue: _ak.prop.canvas("liov"),
   layerIdleOffset: _ak.prop("lio"),
+  layerIdlePush: _ak.prop("lip"),
   layerIdleClamp: _ak.prop("lic"),
   layerIdle: _ak.prop("li"),
-  layerStateChannelsValue: _ak.prop.canvas("lscv"),
   layerStateChannels: _ak.prop("lsc"),
-  layerAutoSafeValue: _ak.prop.canvas("lasv"),
   layerAutoSafe: _ak.prop("las"),
   layerL: _ak.prop.canvas("ll", { inherits: true }),
   // Layers and outlines set it only where if() doesn't work, for the container
@@ -957,7 +820,6 @@ const layerColorVars = {
   // provides an actual scheme color.
   layerScheme: _ak.prop.color("ls", { inherits: true, initial: "transparent" }),
   layerBand: _ak.prop.black("lbd", { inherits: true }),
-  layerBaseValue: _ak.prop.canvas("lbv"),
   layerBase: _ak.prop("lb"),
   layer: ak.prop.canvas("layer", { inherits: true }),
   layerParentContext: _ak.var("lpc"),
@@ -1102,19 +964,8 @@ const inputs = {
   layerIdleRelativeL: _ak.prop("layer-idle-relative-lightness", 0),
   layerIdleRelativeC: _ak.prop("layer-idle-relative-chroma", 0),
   layerIdleRelativeH: _ak.prop("layer-idle-relative-hue", 0),
-  layerIdleLOffset: _ak.prop("layer-idle-lightness-offset", { initial: 0 }),
-  // The arbitrary value of an offset utility, which is missing when its custom
-  // property is unset, and the same value with 0 in place of a missing one. See
-  // getLayerOffsetDeclarations.
-  layerIdleLOffsetRaw: _ak.prop("lior"),
-  layerIdleLOffsetOrZero: _ak.prop("lioz"),
-  // Registered <number> mirror of the offset amount for if() fast paths. Uses
-  // -999 as sentinel initial value so arbitrary relative-channel expressions
-  // like `ak-layer-[calc(l+0.1)]` (invalid as <number> outside oklch()) never
-  // match `0` or the safe range and fall back to the general offset formula.
-  layerIdleLOffsetAmount: _ak.prop.number("lioa", { initial: -999 }),
-  layerIdleLOffsetL: _ak.prop("layer-idle-lightness-offset-resolved"),
-  layerIdlePushL: _ak.prop("layer-idle-push-lightness", { initial: 0 }),
+  layerIdleLOffset: _ak.prop("layer-idle-lightness-offset", 0),
+  layerIdlePushL: _ak.prop("layer-idle-push-lightness", 0),
   // An unset custom property, as in `ak-layer-contrast-(--x)`, makes the amount
   // missing, not initial, so the default also applies where the amount is read.
   layerIdleContrastL: _ak.prop(
@@ -1134,9 +985,7 @@ const inputs = {
   layerRelativeL: _ak.prop("layer-relative-lightness", 0),
   layerRelativeC: _ak.prop("layer-relative-chroma", 0),
   layerRelativeH: _ak.prop("layer-relative-hue", 0),
-  layerLOffsetDelta: _ak.prop("layer-lightness-offset-delta", { initial: 0 }),
-  layerLOffsetL: _ak.prop("layer-lightness-offset-resolved"),
-  layerPushL: _ak.prop("layer-push-lightness", { initial: 0 }),
+  layerPushL: _ak.prop("layer-push-lightness", 0),
   layerMix: _ak.prop("layer-mix"),
   layerFade: _ak.prop("layer-fade"),
   layerFadeAmount: _ak.prop("layer-fade-amount", "50%"),
@@ -1467,36 +1316,19 @@ function getPushValue(value: Value) {
 
 /**
  * Moves push values out of the forbidden band only when the target lightness
- * lands inside it. Targets already outside the band stay untouched. An
- * `enabled` mask of 0 turns the jump off.
+ * lands inside it. Targets already outside the band stay untouched, also when
+ * they crossed it. An `enabled` mask of 0 turns the jump off.
  */
 function getPushL(
   baseLightness: Value,
   directionToLight: Value,
-  enabled: Value = 1,
+  enabled?: Value,
 ) {
-  const lowerBoundary = forbiddenLa;
-  const upperBoundary = forbiddenLb;
-  // Only values that land inside the forbidden range need a jump. Values that
-  // are already outside the range may have crossed through it, but they are
-  // already safe and should not be moved again.
-  const baseLightnessInForbidden = getForbiddenRangeMask(
+  return fn.add(
     baseLightness,
-    lowerBoundary,
-    upperBoundary,
-  );
-  const escapeBoundary = fn.add(
-    lowerBoundary,
-    fn.mul(directionToLight, forbiddenBandWidth),
-  );
-  return fn.clamp01(
-    fn.add(
-      baseLightness,
-      fn.mul(
-        enabled,
-        baseLightnessInForbidden,
-        fn.sub(escapeBoundary, baseLightness),
-      ),
+    fn.mul(
+      getForbiddenRangeMask(baseLightness, enabled),
+      fn.sub(getForbiddenBoundary(directionToLight), baseLightness),
     ),
   );
 }
@@ -1525,15 +1357,61 @@ function getLayerL(
     : fallbackLightness;
 }
 
-function getLimitedLayerL(
-  relativeLightness: Value,
-  absoluteLightness?: VarProperty,
+/**
+ * Moves the lightness of a color by an amount away from its extreme, lighter on
+ * dark colors and darker on light ones. The result keeps the source lightness
+ * in `l` and has the next lightness in `alpha`, so the formulas that take it
+ * out of the forbidden range read it many times but compute it once.
+ */
+function getLayerColorWithNextL(
+  sourceColor: string,
+  amount: Value,
+  getLimitedL: (nextLightness: Value) => Value = (value) => value,
 ) {
-  return fn.clamp(
-    inputs.layerLMin,
-    getLayerL(relativeLightness, absoluteLightness),
-    inputs.layerLMax,
+  // Only a positive amount raises the source to the floor.
+  const flooredLightness = fn.max(
+    l,
+    fn.min(LAYER_L_FLOOR, fn.add(l, fn.inflate(amount))),
   );
+  const nextLightness = fn.add(
+    flooredLightness,
+    fn.mul(amount, vars.lightnessOffsetDirection),
+  );
+  return fn.oklch(sourceColor, { a: getLimitedL(nextLightness) });
+}
+
+function getLimitedLayerL(lightness: Value) {
+  return fn.clamp(inputs.layerLMin, lightness, inputs.layerLMax);
+}
+
+/**
+ * Offsets the lightness of a color by an amount. An offset that lands in the
+ * forbidden range goes the other way instead. Where that way has less room, it
+ * stops at the first boundary of the range.
+ */
+function getLayerOffsetColor(
+  sourceColor: string,
+  amount: Value,
+  getLimitedL?: (nextLightness: Value) => Value,
+) {
+  // Inside the range, the other way has less room only when the source is close
+  // to black or white, where rounding it gives the side of its first boundary.
+  const isFlipShorter = fn.binary(
+    fn.sub(safeSpan, fn.min(l, fn.sub(2, fn.double(l)))),
+  );
+  const firstBoundary = getForbiddenBoundary(fn.round(l));
+  const flippedLightness = fn.sub(fn.double(l), alpha);
+  const movement = fn.add(
+    fn.double(fn.sub(l, alpha)),
+    fn.mul(isFlipShorter, fn.sub(firstBoundary, flippedLightness)),
+  );
+  // The lightness bounds can move a color without an offset into the range, and
+  // the final stage then moves it to the closest boundary.
+  const enabled = fn.inflate(fn.mul(amount, amount));
+  return fn.oklch(getLayerColorWithNextL(sourceColor, amount, getLimitedL), {
+    l: fn.add(alpha, fn.mul(getForbiddenRangeMask(alpha, enabled), movement)),
+    a: 1,
+  });
 }
 
 /**
@@ -1701,27 +1579,8 @@ const stateLayerChannels = {
   h: getLayerH(inputs.layerRelativeH),
 };
 
-const forbiddenLaWithContrast = fn.max(
-  FORBIDDEN_RANGE_LA_MIN,
-  fn.sub(forbiddenLaBase, fn.mul(vars.contrastT, LA_CONTRAST_SPREAD)),
-);
-
-const forbiddenLbWithContrast = fn.min(
-  FORBIDDEN_RANGE_LB_MAX,
-  fn.add(forbiddenLbBase, fn.mul(vars.contrastT, LB_CONTRAST_SPREAD)),
-);
-
 const edgeContrastValue = fn.mul(vars.contrastT, CONTRAST_SCALE);
-const { forbiddenLa, forbiddenLb } = vars;
 
-// These values depend on the color channels, so they are macros that each
-// reference expands. The style cost of an element grows with the expanded
-// length of each custom property that it sets, unregistered ones included.
-// Utilities write them inline where they read them instead of in variables that
-// each ak-layer element would set and pay for: only modifier utilities read the
-// first two, and the idle stage reads the contrast bias once.
-const offsetDirectionToLight = fn.clamp01(vars.lightnessOffsetDirection);
-const forbiddenBandWidth = fn.sub(forbiddenLb, forbiddenLa);
 const layerContrastBias = fn.mul(
   fn.neg(vars.contrastT),
   CONTRAST_SCALE,
@@ -1733,21 +1592,12 @@ const layerIdleBase = fn.oklch(layerBaseColor, idleLayerChannels);
 const layerIdleAfterBase = fn.var(vars.layerIdleBase, layerBaseColor);
 const layerIdleMixed = fn.var(inputs.layerMix, layerIdleAfterBase);
 
-/**
- * Offset utilities already apply the push and bounds. Read their color first so
- * the clamp does not expand the push expression a second time.
- */
-function getLayerIdleClamp(minL: VarProperty, maxL: VarProperty) {
-  return fn.var(
-    vars.layerIdleOffset,
-    fn.oklch(fn.var(vars.layerIdlePushNext, layerIdleMixed), {
-      l: fn.var(vars.layerIdlePushResolvedL, fn.clamp(minL, l, maxL)),
-      a: 1,
-    }),
-  );
-}
-
-const layerIdleClamp = getLayerIdleClamp(inputs.layerLMin, inputs.layerLMax);
+// The idle color inside the lightness bounds. An offset and a push apply the
+// bounds before they leave the forbidden range, so they come before this stage.
+const layerIdleClamp = fn.oklch(layerIdleMixed, {
+  l: getLimitedLayerL(l),
+  a: 1,
+});
 
 // The fade stage follows the lightness offset, push, and bounds, so it fades
 // the color that they produce. The mix comes before them and can't fade a push
@@ -1756,6 +1606,7 @@ const layerIdleClamp = getLayerIdleClamp(inputs.layerLMin, inputs.layerLMax);
 // https://github.com/ariakit/ariakit/issues/8154
 const layerIdleFaded = fn.var(
   inputs.layerFade,
+  vars.layerIdlePush,
   vars.layerIdleOffset,
   vars.layerIdleClamp,
   layerIdleMixed,
@@ -1796,9 +1647,10 @@ const layerContrastIdle = fn.oklch(layerIdleFaded, {
   ),
 });
 
-// Without ak-layer-contrast, the contrast direction is 0, which keeps `l` and
-// the whole contrast bias, so the idle stage skips their terms.
-const layerIdle = fn.oklch(layerIdleFaded, {
+// The idle color with the contrast bias. Without ak-layer-contrast, the
+// contrast direction is 0, which keeps `l` and the whole bias, so this skips
+// their terms.
+const layerIdleBiased = fn.oklch(layerIdleFaded, {
   l: fn.add(
     l,
     fn.mul(
@@ -1809,56 +1661,39 @@ const layerIdle = fn.oklch(layerIdleFaded, {
   ),
 });
 
-// Reads ak-layer-contrast's floor first, then the contrast-biased idle color
-// when contrastT != 0, falling through directly to layerIdleFaded at normal
-// contrast.
+// Reads ak-layer-contrast's floor first, then the contrast-biased idle color at
+// nonzero contrast. Browsers without if() read it from a variable, which always
+// applies the bias.
 const layerIdleFinal = fn.var(
   vars.layerIdleFloor,
   vars.layerIdle,
-  layerIdleFaded,
+  fn.if([[fn.style(vars.contrastT, 0), layerIdleFaded]], layerIdleBiased),
 );
+
+const layerStateChannels = fn.oklch(layerIdleFinal, stateLayerChannels);
 
 // Only state channel utilities (lighten/darken/saturate/desaturate/h-rotate)
-// emit layerStateChannels; state offset and state push skip this relative color
-// and read layerIdleFinal directly.
-const layerStateChannelsColor = fn.oklch(layerIdleFinal, stateLayerChannels);
+// set the channel stage. State offset and state push skip it.
+const layerStateColor = fn.var(vars.layerStateChannels, layerIdleFinal);
 
-// The state color outside the forbidden interval, which the state offset moves.
-const layerStateSafe = fn.oklch(
-  fn.var(vars.layerStateChannels, layerIdleFinal),
-  { l: getSafeLightness(l, forbiddenLa, forbiddenLb) },
-);
-
-// Store only the next lightness so the browser expands the inner color once.
-// The offset reads the lightness from the alpha channel and restores opacity. A
-// channel modifier without an offset keeps its safe lightness.
-const layerStateOffsetNext = fn.oklch(layerStateSafe, {
-  a: fn.var(vars.layerStateOffsetNextL, 1),
-});
-const layerState = fn.oklch(layerStateOffsetNext, {
-  l: fn.var(inputs.layerLOffsetL, l),
-  a: 1,
-});
+// The color that the final stage moves out of the forbidden range. A state
+// offset reads the color after that move, so it sets a stage of its own.
+const layerBaseFinal = fn.var(vars.layerBase, layerStateColor);
+const layerStateSafe = getSafeColor(layerStateColor);
 
 // The final stage folds push and auto-chroma safe lightness directly:
 // ak-layer-max-c-auto sets layerAutoSafe (already safe) and layerFinalL to `l`,
-// and ak-state-push-* sets layerPushNext (with pushed lightness in `alpha`) and
-// layerPushFinalL to `getSafeLightness(alpha, ...)`. Adding 0 to `h` turns a
-// missing hue (`none`) into a number without an extra relative color stage.
+// and ak-state-push-* sets layerPushNext (with the pushed lightness in `alpha`)
+// and layerPushFinalL to `alpha`. Adding 0 to `h` turns a missing hue (`none`)
+// into a number without an extra relative color stage.
 const layer = fn.oklch(
   fn.var(
     vars.layerPushNext,
     vars.layerAutoSafe,
-    vars.layerBase,
-    layerIdleFinal,
+    getColorWithSafeSpan(layerBaseFinal),
   ),
   {
-    l: fn.var(
-      vars.layerPushFinalL,
-      vars.layerFinalL,
-      vars.layerOffsetFinalL,
-      getSafeLightness(l, forbiddenLa, forbiddenLb),
-    ),
+    l: fn.var(vars.layerPushFinalL, vars.layerFinalL, safeLightness),
     c: fn.clamp(inputs.layerCMin, c, inputs.layerCMax),
     // Raw calc, because fn.add() drops the 0.
     h: fn.calc`${h} + 0`,
@@ -1918,13 +1753,15 @@ const layerChildContrastSignature = fn.var(
 // its parent layer passes. WebKit gives an if() without a matching branch an
 // empty value instead of a missing one, so the else branch reads a missing
 // variable. Browsers without if() always compute.
-const layerContextComputeFlagIf = fn.var(
-  vars.layerComputeFlag,
-  fn.if(
-    [[`not ${fn.style(vars.layerParentContrast, layerContrastSignature)}`, ""]],
-    vars.unset,
-  ),
-);
+function getLayerContextComputeFlag(parentContrast: VarProperty) {
+  return fn.var(
+    vars.layerComputeFlag,
+    fn.if(
+      [[`not ${fn.style(parentContrast, layerContrastSignature)}`, ""]],
+      vars.unset,
+    ),
+  );
+}
 
 const edgeComputeGate = fn.var(
   vars.layerContextComputeFlag,
@@ -1950,13 +1787,6 @@ const layerChromaBoundDeclarations = set(vars.layerChildContrast, "none");
 const layerChromaTokenBoundDeclarations = set(
   vars.layerChildContrast,
   fn.exp`none ${fn.value(chroma)}`,
-);
-
-// The idle color and the two lightness bounds only need the contrast terms
-// where a layer computes its own color at nonzero contrast.
-const layerContrastOnIf = fn.if(
-  [[`not ${fn.style(vars.contrastT, 0)}`, layerComputeGate]],
-  vars.unset,
 );
 
 const edgeBaseColor = fn.var(inputs.edgeColor, vars.layer);
@@ -2325,33 +2155,13 @@ function getEdgeContrastDeclarations(lighter: boolean) {
  * boundary in the direction of ak-layer-contrast. The closer boundary that the
  * state stage would pick can be the one toward the parent layer.
  */
-function getLayerContrastSafeLightness(
-  currentLightness: Value,
-  boundary?: Value,
-) {
-  const lowerBoundary = forbiddenLa;
-  const upperBoundary = forbiddenLb;
-  const forbiddenRangeMask = fn.binary(
-    fn.sub(
-      fn.min(
-        fn.sub(currentLightness, lowerBoundary),
-        fn.sub(upperBoundary, currentLightness),
-      ),
-      LAYER_CONTRAST_FORBIDDEN_MARGIN,
-    ),
-  );
-  const forbiddenBoundary =
-    boundary ??
-    fn.add(
-      lowerBoundary,
-      fn.mul(
-        fn.relu(vars.layerContrastDirection),
-        fn.sub(upperBoundary, lowerBoundary),
-      ),
-    );
+function getLayerContrastSafeLightness(isUpper: Value) {
+  const margin = LAYER_CONTRAST_FORBIDDEN_MARGIN / 2;
+  const largestSpan = fn.sub(fn.min(fn.half(l), fn.sub(1 - margin, l)), margin);
+  const forbiddenRangeMask = fn.binary(fn.sub(largestSpan, safeSpan));
   return fn.add(
-    currentLightness,
-    fn.mul(forbiddenRangeMask, fn.sub(forbiddenBoundary, currentLightness)),
+    l,
+    fn.mul(forbiddenRangeMask, fn.sub(getForbiddenBoundary(isUpper), l)),
   );
 }
 
@@ -2370,11 +2180,7 @@ function getLayerContrastFloorBranch(lighter: boolean) {
   const idle = fn.oklch(layerIdleFaded, {
     l: lighter ? fn.max(l, targetParentL) : fn.min(l, targetParentL),
   });
-  const pack = getContrastPack(
-    fn.oklch(idle, {
-      l: getSafeLightness(l, forbiddenLa, forbiddenLb),
-    }),
-  );
+  const pack = getContrastPack(getSafeColor(idle));
   const target = fn.sub(
     lighter
       ? fn.mul(vars.packedFlaredReference, vars.layerContrastRatio)
@@ -2405,7 +2211,7 @@ function getLayerContrastFloorBranch(lighter: boolean) {
   const floor = fn.oklch(
     fn.exp`color(from ${unpacked} srgb-linear ${getChannel(r)} ${getChannel(g)} ${getChannel(b)} / 1)`,
     {
-      l: getLayerContrastSafeLightness(l, lighter ? forbiddenLb : forbiddenLa),
+      l: getLayerContrastSafeLightness(lighter ? 1 : 0),
     },
   );
   return { pack, colored, movedColor, floor };
@@ -2460,9 +2266,7 @@ function getLayerContrastFloorDeclarations() {
   const lighterBranch = getLayerContrastFloorBranch(true);
   const isDarker = fn.style(direction, -1);
   const isLighter = fn.style(direction, 1);
-  const noParentFloor = fn.oklch(layerContrastIdle, {
-    l: getSafeLightness(l, forbiddenLa, forbiddenLb),
-  });
+  const noParentFloor = getSafeColor(layerContrastIdle);
   return [
     set(vars.contrastReference, contrastReference),
     set(
@@ -2543,7 +2347,11 @@ function getLayerContrastFloorDeclarations() {
         vars.layerIdleFloor,
         fn.oklch(
           fn.exp`color(from ${unpacked} srgb-linear ${getChannel(r)} ${getChannel(g)} ${getChannel(b)} / 1)`,
-          { l: getLayerContrastSafeLightness(l) },
+          {
+            l: getLayerContrastSafeLightness(
+              fn.relu(vars.layerContrastDirection),
+            ),
+          },
         ),
       ),
     ),
@@ -2728,19 +2536,6 @@ utility(
     // Set contrastT explicitly so references inside this body resolve to the
     // cached value instead of re-evaluating var(--contrast) / contrast-scale.
     set(vars.contrastT, fn.mul(globalContrastT, disabledVars.contrastScale)),
-    // A bare nested layer inherits its colors and default edge instead of
-    // computing them. See layerComputeGate.
-    set(vars.layerContextComputeFlag, layerContextComputeFlagIf),
-    set(vars.layerContrastOn, layerContrastOnIf),
-    set(
-      forbiddenLa,
-      fn.exp`${vars.layerContrastOn} ${forbiddenLaWithContrast}`,
-    ),
-    set(
-      forbiddenLb,
-      fn.exp`${vars.layerContrastOn} ${forbiddenLbWithContrast}`,
-    ),
-    set(vars.layerIdle, fn.exp`${vars.layerContrastOn} ${layerIdle}`),
     set(vars.layer, gateLayerValue(layer)),
     set(vars.text, vars.layerScheme),
     // ak-edge-contrast sets edgeFloor and non-default edge utilities set
@@ -2756,8 +2551,7 @@ utility(
     // Fallbacks for browsers without if(), grouped in one @supports not block.
     at.supports.not(
       IF_SUPPORTS_CONDITION,
-      set(vars.layerContextComputeFlag, ""),
-      set(vars.layerContrastOn, ""),
+      set(vars.layerIdle, layerIdleBiased),
       set(vars.layerTextL, gateLayerValue(getLayerTextL(vars.layer))),
     ),
     // The ink amount inherits, so a layer under dimmed text dims its own text
@@ -2770,24 +2564,23 @@ utility(
       set(vars.text, inkTextDimmedIf),
       at.supports.not(IF_SUPPORTS_CONDITION, set(vars.text, inkText)),
     ),
-    at.variant(light, set(vars.edgePushDirection, -1)),
     at.variant(dark, set(vars.edgePushDirection, 1)),
-    // Top-level layers always apply the contrast bias. A nested layer applies
-    // it only when a modifier changes its color.
-    at.container(
-      layerContext.provided,
-      set(vars.layerContrastBiasMask, vars.layerModified),
-    ),
     // The color around the outermost layers is the canvas. They have no layer
     // to inherit its lightness, scheme, and band from, so they compute them.
     at.container.not(
       layerContext.provided,
+      set(vars.layerContrastBiasMask, 1),
       ...getOuterLayerDeclarations(layerContext.outermost),
     ),
-    layerContext(({ provide, inherit }) => [
+    layerContext(({ provide, inherit, parityVar }) => [
       set(provide(vars.layerParentContext), vars.layer),
       set(provide(vars.layerContrastContext), layerChildContrastSignature),
-      set(vars.layerParentContrast, inherit(vars.layerContrastContext)),
+      // A bare nested layer inherits its colors and default edge instead of
+      // computing them. See layerComputeGate.
+      set(
+        vars.layerContextComputeFlag,
+        getLayerContextComputeFlag(parityVar(vars.layerContrastContext)),
+      ),
       set(
         vars.layerParentValue,
         // The fallback computes the canvas in the color scheme of an outermost
@@ -2799,6 +2592,7 @@ utility(
       set(provide(vars.layerBandContext), vars.layerBand),
       at.supports.not(
         IF_SUPPORTS_CONDITION,
+        set(vars.layerContextComputeFlag, ""),
         set(provide(vars.layerTextLContext), vars.layerTextL),
       ),
     ]),
@@ -2821,159 +2615,20 @@ utility(
 );
 
 function getLayerOffsetDeclarations(arbitraryPattern = "[*]") {
-  const bareValue = getBarePercentTokenValue();
-  const arbitraryValue = fn.value(arbitraryPattern);
-  // Each declaration holds the utility token, in the amount or in a fallback
-  // that never applies, so it only applies to matching tokens.
-  const getDeclarations = (token: string, amount = token) => {
-    const delta = fn.mul(amount, vars.lightnessOffsetDirection);
-    const offsetNextGeneral = fn.oklch(layerIdleMixed, {
-      a: getLimitedLayerL(delta),
-    });
-    const offsetLGeneral = getLayerOffsetL(alpha, amount);
-    const fastLightColor = fn.oklch(vars.layerParent, {
-      l: fn.sub(l, fn.var(inputs.layerIdleLOffsetAmount, token)),
-      a: 1,
-    });
-    const fastDarkColor = fn.oklch(vars.layerParent, {
-      l: fn.add(
-        fn.max(l, LAYER_L_FLOOR),
-        fn.var(inputs.layerIdleLOffsetAmount, token),
-      ),
-      a: 1,
-    });
-    // Zero-offset matches both an explicit numeric 0 and an unset custom
-    // property, while leaving arbitrary relative-channel expressions like
-    // `ak-layer-[calc(l+0.1)]` on the general path.
-    const isZeroOffset = fn.style(inputs.layerIdleLOffsetAmount, 0);
-    // Mode encoding into one registered <number> so downstream if() checks
-    // evaluate 1-3 style() queries instead of repeating every condition:
-    //   -1 = fast light (already safe), 1 = fast dark (already safe),
-    //    2 = zero skip (already safe), 12 = zero skip (not proven safe), 0 =
-    //    general path, including every push or bound.
-    const zeroModeValue = fn.add(
-      2,
-      fn.mul(
-        fn.binary(
-          fn.add(
-            vars.layerOffsetCustom,
-            fn.mul(vars.contrastT, 1e6),
-            fn.sub(1, fn.abs(vars.layerParentDirection)),
-          ),
-        ),
-        10,
-      ),
-    );
-    const nonZeroModeValue = fn.mul(
-      fn.binary(fn.sub(1, vars.layerOffsetCustom, fn.mul(vars.contrastT, 1e6))),
-      fn.binary(
-        fn.min(
-          fn.sub(fn.var(inputs.layerIdleLOffsetAmount, token), 0.001),
-          fn.sub(vars.layerParentSafeMax, inputs.layerIdleLOffsetAmount),
-        ),
-      ),
-      vars.layerParentDirection,
-    );
-    const modeSkipStage = `${fn.style(vars.layerIdleOffsetMode, 2)} or ${fn.style(vars.layerIdleOffsetMode, 12)}`;
-    const modeAlreadySafe = `${fn.style(vars.layerAfterOffsetMod, 0)} and (${fn.style(vars.layerIdleOffsetMode, -1)} or ${fn.style(vars.layerIdleOffsetMode, 1)} or ${fn.style(vars.layerIdleOffsetMode, 2)})`;
-    const offsetFallbackValue = fn.oklch(
-      fn.var(vars.layerIdlePushNext, offsetNextGeneral),
-      {
-        l: fn.var(vars.layerIdlePushResolvedL, offsetLGeneral),
-        a: 1,
-      },
-    );
-    return [
-      set(inputs.layerIdleLOffset, delta),
-      set(inputs.layerIdleLOffsetAmount, amount),
-      set(
-        vars.layerIdleOffsetMode,
-        fn.var(
-          vars.layerOffsetFullMode,
-          fn.if([[isZeroOffset, zeroModeValue]], nonZeroModeValue),
-        ),
-      ),
-      set(
-        vars.layerIdleOffsetValue,
-        fn.if(
-          [
-            [fn.style(vars.layerIdleOffsetMode, -1), fastLightColor],
-            [fn.style(vars.layerIdleOffsetMode, 1), fastDarkColor],
-            [modeSkipStage, "canvas"],
-          ],
-          offsetFallbackValue,
-        ),
-      ),
-      set(
-        vars.layerIdleOffset,
-        fn.if(
-          [[modeSkipStage, fn.exp`${fn.var(vars.unset)} ${token}`]],
-          fn.var(vars.layerIdleOffsetValue, token),
-        ),
-      ),
-      set(
-        vars.layerOffsetFinalL,
-        fn.if([[modeAlreadySafe, l]], fn.exp`${fn.var(vars.unset)} ${token}`),
-      ),
-      // Publish parent direction and safe max offset only on offset utilities
-      // (token-gated via registered numeric constants so color tokens omit
-      // these rules and non-offset layers pay zero @container matching).
-      at.container(
-        `${fn.style(vars.layerScheme, "oklch(0 0 0)")} and ${fn.style(vars.layerBand, fn.oklch({ l: BAND_LEVEL_LIGHT_HIGH }))}`,
-        set(vars.layerParentDirection, fn.var(vars.constNumberNegOne, token)),
-        set(vars.layerParentSafeMax, fn.var(vars.constSafeLightHigh, token)),
-      ),
-      at.container(
-        `${fn.style(vars.layerScheme, "oklch(0 0 0)")} and ${fn.style(vars.layerL, fn.oklch({ l: 1 }))}`,
-        set(vars.layerParentDirection, fn.var(vars.constNumberNegOne, token)),
-        set(vars.layerParentSafeMax, fn.var(vars.constSafeLightMax, token)),
-      ),
-      at.container(
-        `${fn.style(vars.layerScheme, "oklch(1 0 0)")} and ${fn.style(vars.layerBand, fn.oklch({ l: BAND_LEVEL_DARK_HIGH }))}`,
-        set(vars.layerParentDirection, fn.var(vars.constNumberOne, token)),
-        set(vars.layerParentSafeMax, fn.var(vars.constSafeDarkHigh, token)),
-      ),
-      at.supports.not(
-        IF_SUPPORTS_CONDITION,
-        // The next lightness goes in the alpha of the source of
-        // layerIdleOffset, which the resolved lightness reads.
-        set(vars.layerIdleOffsetNext, offsetNextGeneral),
-        set(inputs.layerIdleLOffsetL, offsetLGeneral),
-        set(
-          vars.layerIdleOffsetValue,
-          fn.oklch(fn.var(vars.layerIdlePushNext, vars.layerIdleOffsetNext), {
-            l: fn.var(
-              vars.layerIdlePushResolvedL,
-              fn.var(inputs.layerIdleLOffsetL, token),
-            ),
-            a: 1,
-          }),
-        ),
-        set(vars.layerIdleOffset, fn.var(vars.layerIdleOffsetValue, token)),
-        // --_ak-lofl has `*` syntax, so it must be reset to IACVT where if() is
-        // unsupported so the final stage falls back to getSafeLightness().
-        set(vars.layerOffsetFinalL, fn.exp`${fn.var(vars.unset)} ${token}`),
-      ),
-    ];
-  };
-  return [
-    ...getDeclarations(bareValue),
-    // An unset custom property must count as a zero offset. Without the zero, it
-    // makes the color stages invalid, and they take their registered initial
-    // value, which paints the layer with the canvas color.
-    // https://github.com/ariakit/ariakit/issues/8925
-    set(inputs.layerIdleLOffsetRaw, arbitraryValue),
+  // Each declaration holds the utility token, so it only applies to matching
+  // tokens. An unset custom property makes the stage missing, which counts as a
+  // zero offset.
+  // https://github.com/ariakit/ariakit/issues/8925
+  const getDeclarations = (amount: string) => [
+    set(inputs.layerIdleLOffset, amount),
     set(
-      inputs.layerIdleLOffsetOrZero,
-      fn.var(
-        inputs.layerIdleLOffsetRaw,
-        fn.var(vars.constNumberZero, arbitraryValue),
-      ),
+      vars.layerIdleOffset,
+      getLayerOffsetColor(layerIdleMixed, amount, getLimitedLayerL),
     ),
-    ...getDeclarations(
-      arbitraryValue,
-      fn.var(inputs.layerIdleLOffsetOrZero, arbitraryValue),
-    ),
+  ];
+  return [
+    ...getDeclarations(getBarePercentTokenValue()),
+    ...getDeclarations(fn.value(arbitraryPattern)),
   ];
 }
 
@@ -2984,15 +2639,13 @@ function getLayerIdleBaseForToken(
 ) {
   return [
     set(input, value),
-    set(vars.layerOffsetCustom, fn.var(vars.constNumberOne, value)),
     set(
-      vars.layerIdleBaseValue,
+      vars.layerIdleBase,
       fn.oklch(layerBaseColor, {
         ...idleLayerChannels,
         [channel]: fn.var(input, value),
       }),
     ),
-    set(vars.layerIdleBase, fn.var(vars.layerIdleBaseValue, value)),
   ];
 }
 
@@ -3001,10 +2654,6 @@ utility(
   ...getLayerIdleBaseForToken("c", inputs.layerC, fn.value(chroma)),
   ...getLayerIdleBaseForToken("h", inputs.layerH, fn.value(hue)),
   set(inputs.layerColor, fn.value(color, "[color]")),
-  set(
-    vars.layerOffsetCustom,
-    fn.var(vars.constNumberOne, fn.value(color, "[color]")),
-  ),
   getLayerOffsetDeclarations("[number]"),
 );
 
@@ -3058,6 +2707,7 @@ function getLayerFadeDeclaration() {
   const faded = fn.colorMix(
     "oklab",
     fn.var(
+      vars.layerIdlePush,
       vars.layerIdleOffset,
       vars.layerIdleClamp,
       fn.oklch(layerIdleMixed, { a: 1 }),
@@ -3138,23 +2788,20 @@ utility(
   "layer-push-*",
   getRawPercentDeclarations(inputs.layerIdlePushL),
   set(vars.layerIdlePushEnabled, 1),
-  set(vars.layerIdlePushValue, getPushValue(inputs.layerIdlePushL)),
-  // The base lightness goes in the alpha of the source of layerIdleOffset, and
-  // the pushed lightness reads it from there.
+  // The push includes the offset of the same element, so it replaces its stage.
   set(
-    vars.layerIdlePushNext,
-    fn.oklch(layerIdleMixed, {
-      a: getLimitedLayerL(
-        fn.add(
-          inputs.layerIdleLOffset,
-          fn.mul(vars.layerIdlePushValue, vars.lightnessOffsetDirection),
-        ),
+    vars.layerIdlePush,
+    fn.oklch(
+      getLayerColorWithNextL(
+        layerIdleMixed,
+        fn.add(inputs.layerIdleLOffset, getPushValue(inputs.layerIdlePushL)),
+        getLimitedLayerL,
       ),
-    }),
-  ),
-  set(
-    vars.layerIdlePushResolvedL,
-    fn.add(getPushL(alpha, offsetDirectionToLight), layerIdleContrastBias),
+      {
+        l: fn.add(fn.clamp01(getPushL(alpha, DARK_L)), layerIdleContrastBias),
+        a: 1,
+      },
+    ),
   ),
 );
 
@@ -3190,14 +2837,20 @@ function getLayerLightnessLimitDeclarations(bound: "min" | "max") {
   const getDeclarations = (value: string) => {
     // The token only drops the clamp for the tokens that don't match. An unset
     // custom property makes the input missing, and the default then applies.
-    const tokenInput = createVar(input.ident, fn.var(defaultLimit, value));
-    const minL = bound === "min" ? tokenInput : inputs.layerLMin;
-    const maxL = bound === "max" ? tokenInput : inputs.layerLMax;
+    const tokenInput = fn.var(input, fn.var(defaultLimit, value));
     return [
       set(input, value),
-      set(vars.layerOffsetCustom, fn.var(vars.constNumberOne, value)),
-      set(vars.layerOffsetFullMode, fn.var(vars.constNumberZero, value)),
-      set(vars.layerIdleClamp, getLayerIdleClamp(minL, maxL)),
+      set(
+        vars.layerIdleClamp,
+        fn.oklch(layerIdleMixed, {
+          l: fn.clamp(
+            bound === "min" ? tokenInput : inputs.layerLMin,
+            l,
+            bound === "max" ? tokenInput : inputs.layerLMax,
+          ),
+          a: 1,
+        }),
+      ),
     ];
   };
   return [
@@ -3220,9 +2873,17 @@ utility(
   layerChromaTokenBoundDeclarations,
 );
 
-utility("layer-max-l-*", getRawPercentDeclarations(inputs.layerLMax));
+utility(
+  "layer-max-l-*",
+  getRawPercentDeclarations(inputs.layerLMax),
+  set(vars.layerIdleClamp, layerIdleClamp),
+);
 
-utility("layer-min-l-*", getRawPercentDeclarations(inputs.layerLMin));
+utility(
+  "layer-min-l-*",
+  getRawPercentDeclarations(inputs.layerLMin),
+  set(vars.layerIdleClamp, layerIdleClamp),
+);
 
 utility(
   "layer-max-c-*",
@@ -3238,41 +2899,17 @@ utility(
   layerChromaBoundDeclarations,
 );
 
-const layerAutoSafeColor = fn.oklch(fn.var(vars.layerBase, layerIdleFinal), {
-  l: getSafeLightness(l, forbiddenLa, forbiddenLb),
-});
-
 utility(
   "layer-max-c-auto",
-  // Keep chroma near zero at lightness extremes. Pre-compute the safe color
-  // once into layerAutoSafe so both the final lightness (layerFinalL: l) and
-  // the auto chroma curve read the safe lightness without running
-  // getSafeLightness() twice. When an offset utility already proved the color
-  // safe (`--_ak-lofl: l`), skip layerAutoSafe completely with 1 style() check.
+  // Keep chroma near zero at lightness extremes. The chroma curve needs the
+  // safe lightness, so a stage of its own moves the color out of the forbidden
+  // range, and the final stage keeps its lightness.
   // https://github.com/ariakit/ariakit/issues/8851
-  set(
-    vars.layerAutoSafeValue,
-    fn.if(
-      [[fn.style(vars.layerOffsetFinalL, l), "canvas"]],
-      layerAutoSafeColor,
-    ),
-  ),
-  set(
-    vars.layerAutoSafe,
-    fn.if(
-      [[fn.style(vars.layerOffsetFinalL, l), vars.unset]],
-      vars.layerAutoSafeValue,
-    ),
-  ),
+  set(vars.layerAutoSafe, getSafeColor(layerBaseFinal)),
   set(vars.layerFinalL, l),
   set(
     inputs.layerCMax,
     fn.min(fn.mul(AUTO_CHROMA_COEFFICIENT, l, fn.sub(1, l)), vars.chromaP3Max),
-  ),
-  at.supports.not(
-    IF_SUPPORTS_CONDITION,
-    set(vars.layerAutoSafeValue, layerAutoSafeColor),
-    set(vars.layerAutoSafe, vars.layerAutoSafeValue),
   ),
 );
 
@@ -3310,60 +2947,36 @@ utility(
 );
 
 function getStateOffsetDeclarations() {
-  const bareValue = getBarePercentTokenValue();
-  const arbitraryValue = fn.value("[*]");
   // The amount holds the utility token, so each declaration only applies to
-  // matching tokens.
-  const getDeclarations = (amount: string) => [
-    set(
-      inputs.layerLOffsetDelta,
-      fn.mul(amount, vars.lightnessOffsetDirection),
-    ),
-    set(inputs.layerLOffsetL, getLayerOffsetL(alpha, amount)),
-  ];
-  return [
-    ...getDeclarations(bareValue),
-    ...getDeclarations(arbitraryValue),
-    set(vars.layerStateOffsetNextL, getLayerL(inputs.layerLOffsetDelta)),
-    // An unset custom property makes both inputs above missing, and layerState
-    // then keeps the color without the offset.
-    // https://github.com/ariakit/ariakit/issues/8925
-    set(vars.layerBaseValue, layerState),
-    set(vars.layerBase, vars.layerBaseValue),
-  ];
+  // matching tokens. An unset custom property makes the stage missing, and the
+  // state color then stays without the offset.
+  // https://github.com/ariakit/ariakit/issues/8925
+  return [getBarePercentTokenValue(), fn.value("[*]")].map((amount) =>
+    set(vars.layerBase, getLayerOffsetColor(layerStateSafe, amount)),
+  );
 }
 
 utility("state-*", getStateOffsetDeclarations());
 
 utility("state-offset-*", getStateOffsetDeclarations());
 
-const statePushDelta = fn.mul(
-  vars.layerPushValue,
-  vars.lightnessOffsetDirection,
-);
-
 utility(
   "state-push-*",
   getRawPercentDeclarations(inputs.layerPushL),
-  set(vars.layerPushValue, getPushValue(inputs.layerPushL)),
-  // The final stage reads the pushed lightness three times, so it reads it from
-  // the alpha of its source. The pushed lightness reads the next lightness four
-  // times, so a nested color computes that once in its own alpha. Keeping
-  // layerAutoSafe/layerStateSafe as source preserves the pre-push safe
-  // lightness in `l` for ak-layer-max-c-auto and moves forbidden idle colors
-  // out of the forbidden range before pushing.
+  // The pushed lightness stays in `alpha`, so `l` keeps the lightness before
+  // the push for ak-layer-max-c-auto. The push starts from a color outside the
+  // forbidden range.
   set(
     vars.layerPushNext,
     fn.oklch(
-      fn.oklch(fn.var(vars.layerAutoSafe, vars.layerBase, layerStateSafe), {
-        a: getLayerL(statePushDelta),
-      }),
-      {
-        a: getPushL(alpha, offsetDirectionToLight),
-      },
+      getLayerColorWithNextL(
+        fn.var(vars.layerAutoSafe, vars.layerBase, layerStateSafe),
+        getPushValue(inputs.layerPushL),
+      ),
+      { a: getPushL(alpha, DARK_L) },
     ),
   ),
-  set(vars.layerPushFinalL, getSafeLightness(alpha, forbiddenLa, forbiddenLb)),
+  set(vars.layerPushFinalL, alpha),
 );
 
 const stateSaturate = utility(

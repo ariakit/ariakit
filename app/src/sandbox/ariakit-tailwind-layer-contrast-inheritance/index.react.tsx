@@ -13,6 +13,7 @@ export default function Example() {
       <InheritedContrast />
       <ContrastChange />
       <LayerOffsets />
+      <LimitOffsets />
       <ChromaBounds />
     </>
   );
@@ -186,5 +187,33 @@ function LayerOffsets() {
         Darker state with optional offset
       </div>
     </section>
+  );
+}
+
+// Blue 600 moves down to the lower limit of the forbidden range. The layers on
+// white end at a limit too. They keep the chroma of white, which isn't exactly
+// 0 in Chrome and moves the limits by a few millionths.
+function LimitOffsets() {
+  return (
+    <>
+      <section
+        aria-label="Blue layer"
+        className="ak-layer ak-layer-blue-600 p-4"
+      >
+        <div className="ak-layer ak-layer-30 p-4">
+          <div className="ak-layer ak-layer-30 p-4">Layer offsets back</div>
+          <div className="ak-layer ak-state-30 p-4">State offset back</div>
+        </div>
+      </section>
+      <section className="ak-layer ak-layer-white p-4">
+        <div className="ak-layer ak-layer-45 p-4">Offset to the limit</div>
+        <div className="ak-layer ak-layer-l-82.5 ak-state-push-10 p-4">
+          Push to the limit
+        </div>
+        <div className="ak-layer ak-layer-l-50 p-4">
+          <div className="ak-layer ak-layer-5 p-4">Offset from below</div>
+        </div>
+      </section>
+    </>
   );
 }

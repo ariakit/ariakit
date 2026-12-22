@@ -249,6 +249,10 @@ export interface WithContextParams {
   opposite: (property: VarProperty) => VarProperty;
   provide: (property: VarProperty) => VarProperty;
   inherit: typeof fn.var;
+  /**
+   * The parity var that `inherit` reads, for a style query.
+   */
+  parityVar: (property: VarProperty) => VarProperty;
 }
 
 interface WithContextReadParams {
@@ -346,6 +350,7 @@ export function createContext(reset?: boolean): Context {
         const inheritedVar = getParityVar(property, parity);
         return fn.var(inheritedVar, ...fallbacks);
       },
+      parityVar: (property) => getParityVar(property, parity),
     }).filter((child) => child != null);
     return [set(id, nextParity), ...contextChildren];
   };
