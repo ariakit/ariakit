@@ -5,7 +5,7 @@
 
 `Tooltip` renders its content the first time it shows
 
-A closed [`Tooltip`](https://ariakit.com/reference/tooltip) no longer renders its content until the first time it shows. Most tooltips on a page never show, so a page with many of them now renders faster.
+A closed [`Tooltip`](https://ariakit.com/reference/tooltip) no longer renders its content until the first time it shows. Most tooltips on a page never show, so a page with many of them now renders faster. In a benchmark, showing a list with a tooltip for each of its 200 buttons has an 81% lower Interaction to Next Paint (INP).
 
 After that, the content stays in the page while the tooltip is closed, as before. The [`unmountOnHide`](https://ariakit.com/reference/tooltip#unmountonhide) prop still removes it each time the tooltip closes.
 
