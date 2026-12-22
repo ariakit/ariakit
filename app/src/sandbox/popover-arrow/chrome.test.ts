@@ -31,6 +31,19 @@ test("arrow takes the new theme colors when the popover opens after a theme swit
   await expect.element(arrow).toHaveStyle("stroke-width: 4px");
 });
 
+test("arrow takes the popover colors when a closed popover becomes always visible", async () => {
+  const dialog = page.getByRole("dialog", { name: "Shortcuts" });
+  await expect.element(dialog).not.toBeInTheDocument();
+  await setChecked(page.getByRole("checkbox", { name: "Pin shortcuts" }), true);
+
+  await expect.element(dialog).toBeVisible();
+  await expect.element(dialog).not.toHaveAttribute("data-open");
+  const arrow = dialog.getByCss(".arrow");
+  await expect.element(arrow).toHaveStyle("fill: rgb(15, 23, 42)");
+  await expect.element(arrow).toHaveStyle("stroke: rgb(250, 204, 21)");
+  await expect.element(arrow).toHaveStyle("stroke-width: 4px");
+});
+
 // See https://github.com/ariakit/ariakit/issues/8090
 test("arrow follows the new corner radius when the tooltip opens after a shape change", async () => {
   await setChecked(page.getByRole("radio", { name: "Square" }), true);

@@ -2,6 +2,7 @@ import { expect, test } from "vitest";
 import { page, userEvent } from "vitest/browser";
 
 const midwayToShowTimeout = 250;
+const pastShowTimeout = 600;
 
 // In Safari, the click and Shift+Tab route below doesn't move focus to the Bold
 // anchor, so this keyboard test only runs in Chrome.
@@ -35,6 +36,22 @@ test("unmarks a leaving tooltip that reopens on keyboard focus", async () => {
   await expect.element(bold).toHaveFocus();
   await expect.element(boldTooltip).toHaveAttribute("data-open");
   await expect.element(boldTooltip).not.toHaveAttribute("data-instant");
+});
+
+test("doesn't show when the pointer leaves the anchor before the show timeout", async () => {
+  const anchor = page.getByRole("button", { name: "First anchor" });
+  const tooltip = page.getByRole("tooltip", { name: "First tooltip" });
+  await userEvent.pointer({ coords: { x: 0, y: 0 } });
+  await anchor.hover();
+  await userEvent.pointer({ coords: { x: 0, y: 0 } });
+  // The tooltip is closed all along, so no state shows that the show timeout of
+  // 500ms, which the sandbox sets, passed.
+  await new Promise((resolve) => setTimeout(resolve, pastShowTimeout));
+  await expect.element(tooltip).not.toBeInTheDocument();
+
+  // The timeout starts again when the pointer comes back.
+  await anchor.hover();
+  await expect.element(tooltip).toBeVisible();
 });
 
 test("shows another tooltip immediately while one is active", async () => {

@@ -37,7 +37,7 @@ import { isElementInside } from "../dialog/utils/tree-cleanup.ts";
 import { isHidden } from "../disclosure/disclosure-content.tsx";
 import { getTreeActiveElement } from "../focusable/__utils.ts";
 import type { Placement } from "./__utils.ts";
-import { getBasePlacement } from "./__utils.ts";
+import { getBasePlacement, PopoverHiddenContext } from "./__utils.ts";
 import {
   PopoverScopedContextProvider,
   usePopoverProviderContext,
@@ -828,10 +828,12 @@ export const usePopover = createHook<TagName, PopoverOptions>(
       props,
       (element) => (
         <PopoverScopedContextProvider value={store}>
-          {element}
+          <PopoverHiddenContext.Provider value={hiddenWhileUnmounted}>
+            {element}
+          </PopoverHiddenContext.Provider>
         </PopoverScopedContextProvider>
       ),
-      [store],
+      [store, hiddenWhileUnmounted],
     );
 
     props = {
