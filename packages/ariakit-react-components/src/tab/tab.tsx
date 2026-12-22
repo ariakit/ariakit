@@ -77,9 +77,11 @@ export const useTab = createHook<TagName, TabOptions>(function useTab({
     store?.setSelectedId(id);
   });
 
+  // The store pairs tabs and panels by order when the rendered panels change.
+  // Read the pair in that update, so that it doesn't need another render.
   const panelId = useStoreState(
     store.panels,
-    ["items"],
+    ["items", "renderedItems"],
     () => store.panel(id)?.id,
   );
   const shouldRegisterItem = defaultId ? props.shouldRegisterItem : false;

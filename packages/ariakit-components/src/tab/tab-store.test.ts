@@ -1,4 +1,4 @@
-import { init } from "@ariakit/store";
+import { init, subscribe } from "@ariakit/store";
 import { expect, test } from "vitest";
 import { createComboboxStore } from "../combobox/combobox-store.ts";
 import { createSelectStore } from "../select/select-store.ts";
@@ -101,6 +101,38 @@ test("tracks renderItem updates used by orphan panel assignment", async () => {
 
     expect(store.panel("tab-1")).toBeNull();
   } finally {
+    stop();
+  }
+});
+
+// Components read the pair when the rendered panels change. A later update
+// would render all the tabs and panels again.
+test("pairs panels without a tab id in the update that publishes them", async () => {
+  const store = createTabStore();
+  const stop = init(store);
+  const stopPanels = init(store.panels);
+  const panelIds: Array<string | undefined> = [];
+  const unsubscribe = subscribe(store.panels, ["renderedItems"], () => {
+    panelIds.push(store.panel("tab-2")?.id);
+  });
+
+  try {
+    store.renderItem({ id: "tab-1" });
+    store.renderItem({ id: "tab-2" });
+    store.panels.renderItem({ id: "panel-1" });
+    store.panels.renderItem({ id: "panel-2" });
+    await flushBatch();
+
+    expect(panelIds[0]).toBe("panel-2");
+    expect(store.panels.item("panel-2")).toMatchObject({ tabId: "tab-2" });
+
+    await flushBatch();
+
+    expect(store.panel("tab-1")?.id).toBe("panel-1");
+    expect(store.panel("tab-2")?.id).toBe("panel-2");
+  } finally {
+    unsubscribe();
+    stopPanels();
     stop();
   }
 });

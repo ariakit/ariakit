@@ -65,9 +65,11 @@ export const useTabPanel = createHook<TagName, TabPanelOptions>(
     const ref = useRef<HTMLType>(null);
     const id = useId(props.id);
 
+    // The store pairs this panel with a tab when the rendered panels change.
+    // Read the pair in that update, so that it doesn't need another render.
     const tabId = useStoreState(
       tabIdProp ? undefined : store.panels,
-      ["items"],
+      ["items", "renderedItems"],
       () => tabIdProp || store?.panels.item(id)?.tabId,
     );
     const open = useStoreState(

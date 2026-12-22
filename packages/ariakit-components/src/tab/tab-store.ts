@@ -61,13 +61,27 @@ function createPanelsStore() {
     }
   });
 
-  return {
-    panels,
-    panel: (tabId) => {
-      if (tabId == null) return null;
-      return panelsByTabId.get(tabId) || null;
-    },
-  } satisfies Pick<TabStoreFunctions, "panels" | "panel">;
+  // Pairs the panels that have no tabId with tabs by index.
+  const pairPanels = (tabs: TabStoreItem[]) => {
+    panels.getState().renderedItems.forEach((panel, index) => {
+      if (panel.tabId) return;
+      const tabItem = tabs[index];
+      if (!tabItem) return;
+      const pairedPanel = { ...panel, tabId: tabItem.id };
+      panels.renderItem(pairedPanel);
+      // The collection publishes this item in its next batch. Index it now, so
+      // the components that render for the current change already get the pair.
+      if (panelsByTabId.has(tabItem.id)) return;
+      panelsByTabId.set(tabItem.id, pairedPanel);
+    });
+  };
+
+  const panel: TabStoreFunctions["panel"] = (tabId) => {
+    if (tabId == null) return null;
+    return panelsByTabId.get(tabId) || null;
+  };
+
+  return { panels, panel, pairPanels };
 }
 
 export function createTabStore({
@@ -121,7 +135,7 @@ export function createTabStore({
     focusLoop: defaultValue(props.focusLoop, syncState?.focusLoop, true),
   });
 
-  const { panels, panel } = createPanelsStore();
+  const { panels, panel, pairPanels } = createPanelsStore();
 
   const initialState: TabStoreState = {
     ...composite.getState(),
@@ -203,24 +217,16 @@ export function createTabStore({
     }),
   );
 
-  // Pair orphan panels with tabs by index.
-  setup(tab, () =>
-    sync(tab, ["renderedItems"], (state) => {
-      const tabs = state.renderedItems;
-      if (!tabs.length) return;
-      return sync(panels, ["renderedItems"], (state) => {
-        const items = state.renderedItems;
-        const hasOrphanPanels = items.some((panel) => !panel.tabId);
-        if (!hasOrphanPanels) return;
-        items.forEach((panel, i) => {
-          if (panel.tabId) return;
-          const tabItem = tabs[i];
-          if (!tabItem) return;
-          panels.renderItem({ ...panel, tabId: tabItem.id });
-        });
-      });
-    }),
-  );
+  // Pair orphan panels with tabs by index. Listen to the panels from the start,
+  // before any component subscribes to them, so that the components already get
+  // the pairs in the same update.
+  setup(tab, () => {
+    const pairOrphanPanels = () => pairPanels(tab.getState().renderedItems);
+    return chain(
+      sync(tab, ["renderedItems"], pairOrphanPanels),
+      sync(panels, ["renderedItems"], pairOrphanPanels),
+    );
+  });
 
   // Preserve the selected tab when a select or combobox value is selected
   // within the tab panel.
