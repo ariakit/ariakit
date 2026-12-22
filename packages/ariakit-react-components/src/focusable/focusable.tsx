@@ -29,7 +29,14 @@ import type {
   KeyboardEvent as ReactKeyboardEvent,
   SyntheticEvent,
 } from "react";
-import { useContext, useEffect, useMemo, useRef, useState } from "react";
+import {
+  isValidElement,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import {
   accessibleWhenDisabledSymbol,
   hasTreeFocus,
@@ -253,15 +260,27 @@ export const useFocusable = createHook<TagName, FocusableOptions>(
 
     const disabled = focusable && disabledFromProps(props);
     const trulyDisabled = disabled && !accessibleWhenDisabled;
+    // The data-focus-visible attribute is set directly on the element. This
+    // state only passes it as a prop to a component in the render prop, so
+    // other elements don't use it. Otherwise, each focus move would render the
+    // previous and the next element again without changing them.
     const [focusVisible, setFocusVisible] = useState(false);
-    const focusVisibleRef = useRef(false);
-    const nativeSubmitObserverCleanupRef = useRef<(() => void) | null>(null);
+    const hasRenderComponent =
+      !!props.render &&
+      !(isValidElement(props.render) && typeof props.render.type === "string");
+    // Tells whether the element is focus-visible, and if the state knows it.
+    const focusVisibleRef = useRef<"element" | "state" | null>(null);
+    const observerCleanupRef = useRef<(() => void) | null>(null);
     const cleanupFocusVisible = useEvent((element: HTMLElement | null) => {
-      nativeSubmitObserverCleanupRef.current?.();
-      nativeSubmitObserverCleanupRef.current = null;
-      focusVisibleRef.current = false;
+      observerCleanupRef.current?.();
+      observerCleanupRef.current = null;
+      focusVisibleRef.current = null;
       element?.removeAttribute("data-focus-visible");
     });
+
+    // The handlers below apply focus-visible from a queued callback, which can
+    // run after these props change.
+    const canBeFocusVisible = useEvent(() => focusable && !trulyDisabled);
 
     // When the focusable element is disabled, it doesn't trigger a blur event,
     // and turning focusable off disables the blur handler below. Clear the
@@ -286,7 +305,7 @@ export const useFocusable = createHook<TagName, FocusableOptions>(
       if (typeof IntersectionObserver === "undefined") return;
       const observer = new IntersectionObserver(() => {
         if (!isFocusable(element)) {
-          focusVisibleRef.current = false;
+          focusVisibleRef.current = null;
           setFocusVisible(false);
         }
       });
@@ -295,7 +314,7 @@ export const useFocusable = createHook<TagName, FocusableOptions>(
     }, [focusable, focusVisible]);
 
     useEffect(() => {
-      return () => nativeSubmitObserverCleanupRef.current?.();
+      return () => observerCleanupRef.current?.();
     }, []);
 
     // Disable events when the element is disabled.
@@ -332,26 +351,28 @@ export const useFocusable = createHook<TagName, FocusableOptions>(
       if (!hasTreeFocus(element)) return;
       onFocusVisible?.(event);
       if (event.defaultPrevented) return;
+      if (!canBeFocusVisible()) return;
       // Make sure data-focus-visible is applied visually at the same time as
       // other data attributes like data-active-item. See
       // https://github.com/ariakit/ariakit/issues/4083
       element.dataset.focusVisible = "true";
-      focusVisibleRef.current = true;
+      focusVisibleRef.current = "element";
       // React 19's useFormStatus may lose the pending state when local
       // component state changes while a native submit control is pending.
-      if (isNativeSubmitControl(element)) {
-        nativeSubmitObserverCleanupRef.current?.();
-        nativeSubmitObserverCleanupRef.current = null;
+      if (!hasRenderComponent || isNativeSubmitControl(element)) {
+        observerCleanupRef.current?.();
+        observerCleanupRef.current = null;
         if (typeof IntersectionObserver !== "undefined") {
           const observer = new IntersectionObserver(() => {
             if (isFocusable(element)) return;
             cleanupFocusVisible(element);
           });
           observer.observe(element);
-          nativeSubmitObserverCleanupRef.current = () => observer.disconnect();
+          observerCleanupRef.current = () => observer.disconnect();
         }
         return;
       }
+      focusVisibleRef.current = "state";
       setFocusVisible(true);
     };
 
@@ -375,6 +396,13 @@ export const useFocusable = createHook<TagName, FocusableOptions>(
       queueBeforeEvent(element, "focusout", applyFocusVisible);
     });
 
+    const hideFocusVisible = (element: HTMLElement) => {
+      if (focusVisibleRef.current) {
+        cleanupFocusVisible(element);
+      }
+      setFocusVisible(false);
+    };
+
     const onFocusCaptureProp = props.onFocusCapture;
 
     const onFocusCapture = useEvent((event: FocusEvent<HTMLType>) => {
@@ -382,7 +410,7 @@ export const useFocusable = createHook<TagName, FocusableOptions>(
       if (event.defaultPrevented) return;
       if (!focusable) return;
       if (!isSelfTarget(event)) {
-        setFocusVisible(false);
+        hideFocusVisible(event.currentTarget);
         return;
       }
       const element = event.currentTarget;
@@ -390,7 +418,7 @@ export const useFocusable = createHook<TagName, FocusableOptions>(
       if (isKeyboardModality || isAlwaysFocusVisible(event.target)) {
         queueBeforeEvent(event.target, "focusout", applyFocusVisible);
       } else {
-        setFocusVisible(false);
+        hideFocusVisible(element);
       }
     });
 
@@ -405,8 +433,13 @@ export const useFocusable = createHook<TagName, FocusableOptions>(
       // Since we set the data-focus-visible attribute on the element in the
       // handleFocusVisible function, we remove it directly here. Otherwise, the
       // attribute might not be removed on lower-end devices.
+      const hasState = focusVisible || focusVisibleRef.current === "state";
       cleanupFocusVisible(event.currentTarget);
-      setFocusVisible(false);
+      // React can render again even if the state is already false, and each
+      // arrow key in a list blurs an item.
+      if (hasState) {
+        setFocusVisible(false);
+      }
     });
 
     const autoFocusOnShow = useContext(FocusableContext);
