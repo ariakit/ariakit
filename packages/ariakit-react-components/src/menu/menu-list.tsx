@@ -17,7 +17,6 @@ import {
   invariant,
 } from "@ariakit/utils";
 import type { ElementType, KeyboardEvent } from "react";
-import { useEffect, useState } from "react";
 import type { CompositeTypeaheadOptions } from "../composite/composite-typeahead.tsx";
 import { useCompositeTypeahead } from "../composite/composite-typeahead.tsx";
 import type { CompositeOptions } from "../composite/composite.tsx";
@@ -38,23 +37,20 @@ type TagName = typeof TagName;
 type HTMLType = HTMLElementTagNameMap[TagName];
 
 function useAriaLabelledBy({ store, ...props }: MenuListProps) {
-  const [id, setId] = useState<string | undefined>(undefined);
   const label = props["aria-label"];
-
-  const disclosureElement = useStoreState(store, "disclosureElement");
-  const contentElement = useStoreState(store, "contentElement");
-
-  useEffect(() => {
-    const menu = contentElement;
-    if (!menu) return;
-    const menuLabel = label || menu.hasAttribute("aria-label");
-    const nextId = menuLabel ? undefined : disclosureElement?.id || undefined;
-    // The label depends on attributes of the rendered menu and disclosure.
-    // oxlint-disable-next-line react/set-state-in-effect
-    setId(nextId);
-  }, [label, disclosureElement, contentElement]);
-
-  return id;
+  // Select the id instead of setting it from an effect, which would render the
+  // whole menu again after it mounts.
+  return useStoreState(
+    store,
+    ["disclosureElement", "contentElement"],
+    (state) => {
+      if (label) return;
+      if (!state?.contentElement) return;
+      // The label can also come from the render prop.
+      if (state.contentElement.hasAttribute("aria-label")) return;
+      return state.disclosureElement?.id || undefined;
+    },
+  );
 }
 
 /**
