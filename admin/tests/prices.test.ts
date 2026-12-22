@@ -7,7 +7,7 @@
  *
  * SPDX-License-Identifier: UNLICENSED
  */
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
 import { listPrices, setPrice } from "../src/prices.ts";
 import { price } from "../src/schema.ts";
 import { createTestDatabase, readLog, staffEmail } from "./helpers.ts";
@@ -169,10 +169,14 @@ test("a price that Stripe refuses or that the form gets wrong saves nothing", as
     staffEmail,
     reason,
   };
+  using log = vi.spyOn(console, "error").mockImplementation(() => {});
   expect(await setPrice(database, refusing.stripe, params)).toEqual({
     ok: false,
     error: "stripe",
   });
+  expect(log.mock.calls).toEqual([
+    ["Stripe refused a price: parameter_invalid_integer"],
+  ]);
   expect(await setPrice(database, null, params)).toEqual({
     ok: false,
     error: "stripeKey",

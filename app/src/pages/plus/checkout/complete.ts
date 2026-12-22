@@ -10,6 +10,7 @@
 import type { APIRoute } from "astro";
 import { getRetryPath } from "#app/lib/checkout.ts";
 import { fulfillAndSettle } from "#app/lib/fulfillment.ts";
+import { logError } from "#app/lib/log-error.ts";
 import { ACCOUNT_PATH, CHECKOUT_PATH } from "#app/lib/paths.ts";
 import { getDatabase } from "#app/lib/plus.server.ts";
 import { getStripeClient } from "#app/lib/stripe.ts";
@@ -47,7 +48,7 @@ export const GET: APIRoute = async ({ request }) => {
     return go(CHECKOUT_PATH, "error");
   } catch (error) {
     // The webhook gives the license too, so the account can show it soon.
-    console.error("The return page could not fulfill a checkout", error);
+    logError("The return page could not fulfill a checkout:", error);
     return go(ACCOUNT_PATH, "pending");
   }
 };

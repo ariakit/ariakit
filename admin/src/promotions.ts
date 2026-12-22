@@ -18,6 +18,7 @@ import {
   wasSent,
 } from "./change-log.ts";
 import type { Database } from "./database.ts";
+import { logError } from "./log-error.ts";
 import { isLicense } from "./prices.ts";
 import { getPromotionState } from "./rules.ts";
 import { promotion, user } from "./schema.ts";
@@ -192,7 +193,7 @@ export async function createPromotion(
       { idempotencyKey: `${changeId}-code` },
     );
   } catch (error) {
-    console.error("Stripe refused a promotion", error);
+    logError("Stripe refused a promotion:", error);
     return { ok: false, error: "stripe" };
   }
 
@@ -228,7 +229,7 @@ export async function createPromotion(
   await stripe.promotionCodes
     .update(created.id, { active: false })
     .catch((error: unknown) => {
-      console.error("Stripe kept a promotion code active", error);
+      logError("Stripe kept a promotion code active:", error);
     });
   return { ok: false, error: "codeTaken" };
 }
@@ -260,7 +261,7 @@ export async function endPromotion(
       active: false,
     });
   } catch (error) {
-    console.error("Stripe refused to end a promotion", error);
+    logError("Stripe refused to end a promotion:", error);
     return { ok: false, error: "stripe" };
   }
   const now = new Date();

@@ -9,6 +9,7 @@
  */
 import type { APIRoute } from "astro";
 import { getBillingCustomerId } from "#app/lib/checkout.ts";
+import { logError } from "#app/lib/log-error.ts";
 import { ACCOUNT_PATH } from "#app/lib/paths.ts";
 import {
   getDatabase,
@@ -48,7 +49,7 @@ export const POST: APIRoute = async ({ request }) => {
     });
     return redirect(session.url, headers);
   } catch (error) {
-    console.error("Stripe refused a billing session", error);
+    logError("Stripe refused a billing session:", error);
     return redirect(`${account}?billing=unavailable`, headers);
   }
 };

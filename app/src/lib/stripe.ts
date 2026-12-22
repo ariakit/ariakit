@@ -48,6 +48,22 @@ const stripe = key
     })
   : null;
 
+/**
+ * The Stripe client of the site, or `null` without a key.
+ *
+ * The live and the test key are restricted keys with the permissions below, by
+ * their names in Stripe's dashboard. Stripe refuses a call that needs another
+ * one, so add it to both keys and to this list before you deploy the call. Keep
+ * the two keys equal, so that staging fails before production does.
+ *
+ * - Charges and Refunds: read
+ * - Checkout Sessions: write
+ * - Coupons: read
+ * - Customer Portal: write
+ * - Customers: write
+ * - Payment Disputes: read
+ * - Payment Intents: read
+ */
 export function getStripeClient() {
   return stripe;
 }
