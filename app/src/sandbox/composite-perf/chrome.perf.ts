@@ -58,6 +58,31 @@ async function verifyControlledItemsUpdated(page: Page) {
   );
 }
 
+async function setupScrollableComposite(page: Page) {
+  await page
+    .getByRole("button", { name: "Mount scrollable composite" })
+    .click();
+  await expect(
+    page.getByRole("option", { name: "Item 1", exact: true }),
+  ).toBeInViewport();
+}
+
+// Scroll like a wheel gesture, a short distance in each frame.
+async function scrollItems(page: Page) {
+  await page.getByRole("listbox").evaluate(async (element) => {
+    for (let i = 0; i < 120; i++) {
+      element.scrollTop += 60;
+      await new Promise(requestAnimationFrame);
+    }
+  });
+}
+
+async function verifyItemsScrolled(page: Page) {
+  await expect(
+    page.getByRole("option", { name: "Item 1", exact: true }),
+  ).not.toBeInViewport();
+}
+
 // Controlled items also exercise updates that replace the item collection.
 withFramework(import.meta.dirname, async ({ test }) => {
   test("mount composite", { tag: "@ci" }, async ({ perf }) => {
@@ -100,6 +125,15 @@ withFramework(import.meta.dirname, async ({ test }) => {
         verify: verifyCompositeMounted,
       },
     );
+  });
+
+  // The other scroll benchmarks of collections render only the items in view.
+  // Here the store tracks all the items while they scroll.
+  test("scroll across items", { tag: "@ci" }, async ({ perf }) => {
+    await perf.measure(scrollItems, {
+      setup: setupScrollableComposite,
+      verify: verifyItemsScrolled,
+    });
   });
 
   test("update controlled items", { tag: "@ci" }, async ({ perf }) => {
