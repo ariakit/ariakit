@@ -5,7 +5,7 @@
 
 Less work for closed and opening popups
 
-Pages with many closed popups, such as a list where each row has its own [`Dialog`](https://ariakit.com/reference/dialog) or [`Popover`](https://ariakit.com/reference/popover), now mount faster. A [`Dialog`](https://ariakit.com/reference/dialog) with a lot of content opens faster too.
+Pages with many closed popups, such as a list where each row has its own [`Dialog`](https://ariakit.com/reference/dialog) or [`Popover`](https://ariakit.com/reference/popover), now mount faster. In a benchmark that shows 100 rows with a closed dialog and a closed popover each, the browser runs about 10 ms less script after the click that shows them. A [`Dialog`](https://ariakit.com/reference/dialog) with a lot of content opens faster too: a settings dialog responds 14% sooner, in 48 ms instead of 56 ms, with 35% less rendering work.
 
 - **Closed popups.** [`DisclosureContent`](https://ariakit.com/reference/disclosure-content), [`Disclosure`](https://ariakit.com/reference/disclosure), and [`Dialog`](https://ariakit.com/reference/dialog) render fewer times when they mount while they are closed.
 

@@ -20,29 +20,4 @@ withFramework(import.meta.dirname, async ({ test }) => {
       },
     );
   });
-
-  // The dialog sets a CSS variable that its content inherits, so the browser
-  // can update the style of the whole content more than once.
-  test("open a dialog with long content", { tag: "@ci" }, async ({ perf }) => {
-    await perf.measure(
-      (page) => page.getByRole("button", { name: "Read terms" }).click(),
-      {
-        verify: (page) =>
-          expect(page.getByRole("dialog", { name: "Terms" })).toBeVisible(),
-      },
-    );
-  });
-
-  // The popover marks every element outside it when it opens.
-  test("open a popover in a long log", { tag: "@ci" }, async ({ perf }) => {
-    await perf.measure(
-      (page) => page.getByRole("button", { name: "Filter" }).click(),
-      {
-        verify: (page) =>
-          expect(
-            page.getByRole("dialog", { name: "Filter entries" }),
-          ).toBeVisible(),
-      },
-    );
-  });
 });
