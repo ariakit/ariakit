@@ -112,7 +112,7 @@ export const POST: APIRoute = async ({ request }) => {
     // `constructEvent` always throws here.
     event = await stripe.webhooks.constructEventAsync(body, signature, secret);
   } catch (error) {
-    logError("The signature of a Stripe event is not valid:", error);
+    logError("Could not read the Stripe event:", error);
     return badRequest();
   }
 
