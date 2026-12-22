@@ -1,5 +1,5 @@
 import type { StringLike } from "@ariakit/components/form/types";
-import { useStoreStateObject } from "@ariakit/react-store";
+import { useStoreState, useStoreStateObject } from "@ariakit/react-store";
 import {
   useBooleanEvent,
   useEvent,
@@ -13,11 +13,10 @@ import type { Props } from "@ariakit/react-utils";
 import { getDocument, cx } from "@ariakit/utils";
 import type { BooleanOrCallback } from "@ariakit/utils";
 import type { ElementType, FocusEvent, RefObject } from "react";
-import { useMemo } from "react";
+import { useEffect, useMemo } from "react";
 import type { CollectionItemOptions } from "../collection/collection-item.tsx";
 import { useCollectionItem } from "../collection/collection-item.tsx";
 import { useFormItem } from "./form-context.tsx";
-import { useFormValidate } from "./form-store.ts";
 import type { FormStore, FormStoreState } from "./form-store.ts";
 
 const TagName = "input" satisfies ElementType;
@@ -68,6 +67,32 @@ function getControlItemIds(items: FormStoreState["items"], name: string) {
   }
 
   return ids;
+}
+
+/**
+ * Same as `useFormValidate`, but the form can read the error without calling
+ * the callback, so it sets the errors of adjacent controls in one update.
+ */
+function useFieldValidate(
+  store: FormStore,
+  name: string,
+  getError: () => string | undefined,
+) {
+  const getFieldError = useEvent(() => ({ name, error: getError() }));
+  const items = useStoreState(store, "items");
+  useEffect(() => {
+    const callback = async () => {
+      // Flush microtasks to make sure the validity state is up to date
+      await Promise.resolve();
+      const { name, error } = getFieldError();
+      if (error == null) return;
+      store.setError(name, error);
+    };
+    // Stores that don't know this private property call the callback.
+    callback.__unstableGetFieldError = getFieldError;
+    return store.onValidate(callback);
+    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- callback order invalidation
+  }, [store, items, getFieldError]);
 }
 
 function useControlState(form: FormStore, name: string) {
@@ -140,14 +165,12 @@ export const useFormControl = createHook<TagName, FormControlOptions>(
       component: "FormControl",
     });
 
-    useFormValidate(form, async () => {
+    useFieldValidate(form, name, () => {
       const element = getNamedElement(ref, name);
       if (!element) return;
-      // Flush microtasks to make sure the validity state is up to date
-      await Promise.resolve();
-      if ("validity" in element && !element.validity.valid) {
-        form.setError(name, element.validationMessage);
-      }
+      if (!("validity" in element)) return;
+      if (element.validity.valid) return;
+      return element.validationMessage;
     });
 
     const onBlurProp = props.onBlur;
