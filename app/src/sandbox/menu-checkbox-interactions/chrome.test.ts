@@ -114,3 +114,27 @@ test("check and uncheck items of a group with a single value", async () => {
   await split.click();
   await expect.element(split).toHaveAttribute("aria-checked", "false");
 });
+
+test("keep values and a controlled item in sync when onChange renders at once", async () => {
+  const item = page.getByRole("menuitemcheckbox", { name: "Status" });
+  const columns = page.getByRole("status", { name: "Visible columns" });
+  await page.getByRole("button", { name: "Columns" }).click();
+  await item.click();
+  await expect.element(item).toHaveAttribute("aria-checked", "true");
+  await expect.element(columns).toHaveTextContent("Title, Status");
+  await item.click();
+  await expect.element(item).toHaveAttribute("aria-checked", "false");
+  await expect.element(columns).toHaveTextContent("Title");
+});
+
+test("check an uncontrolled item when onChange renders at once", async () => {
+  const board = page.getByRole("menuitemcheckbox", { name: "Board" });
+  await page.getByRole("button", { name: "View" }).click();
+  await page.getByRole("menuitemcheckbox", { name: "List" }).click();
+  await expect.element(board).toHaveAttribute("aria-checked", "false");
+  await board.click();
+  await expect
+    .element(page.getByRole("status", { name: "Board changes" }))
+    .toHaveTextContent("1");
+  await expect.element(board).toHaveAttribute("aria-checked", "true");
+});

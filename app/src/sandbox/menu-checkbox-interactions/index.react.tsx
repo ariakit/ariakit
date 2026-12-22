@@ -1,5 +1,6 @@
 import * as Ariakit from "@ariakit/react";
 import { useState } from "react";
+import { flushSync } from "react-dom";
 import { Menu, MenuItemCheckbox } from "./menu.react.tsx";
 
 function WatchMenu() {
@@ -68,8 +69,10 @@ function ChannelsMenu() {
 }
 
 // The group has a single value instead of an array. The first item sets its own
-// value from its change event, and the last one has a value made of two.
+// value from its change event, the second one renders the page at once, and the
+// last one has a value made of two.
 function ViewMenu() {
+  const [boardChanges, setBoardChanges] = useState(0);
   const menu = Ariakit.useMenuStore({ defaultValues: { view: "Board" } });
   return (
     <>
@@ -84,13 +87,50 @@ function ViewMenu() {
         >
           List
         </MenuItemCheckbox>
-        <MenuItemCheckbox name="view" value="Board">
+        <MenuItemCheckbox
+          name="view"
+          value="Board"
+          onChange={() => flushSync(() => setBoardChanges((n) => n + 1))}
+        >
           Board
         </MenuItemCheckbox>
         <MenuItemCheckbox name="view" value={["List", "Board"]}>
           Split
         </MenuItemCheckbox>
       </Ariakit.Menu>
+      <output aria-label="Board changes">{boardChanges}</output>
+    </>
+  );
+}
+
+// The checked state is controlled, and the change event renders it at once. The
+// output shows the values of the menu, which must match the checked state.
+function ColumnsMenu() {
+  const [showStatus, setShowStatus] = useState(false);
+  const menu = Ariakit.useMenuStore({ defaultValues: { columns: ["Title"] } });
+  const values = Ariakit.useStoreState(menu, "values");
+  return (
+    <>
+      <Ariakit.MenuButton store={menu} className="button">
+        Columns
+      </Ariakit.MenuButton>
+      <Ariakit.Menu store={menu} className="menu">
+        <MenuItemCheckbox name="columns" value="Title">
+          Title
+        </MenuItemCheckbox>
+        <MenuItemCheckbox
+          name="columns"
+          value="Status"
+          checked={showStatus}
+          onChange={(event) => {
+            const { checked } = event.target;
+            flushSync(() => setShowStatus(checked));
+          }}
+        >
+          Status
+        </MenuItemCheckbox>
+      </Ariakit.Menu>
+      <output aria-label="Visible columns">{values.columns.join(", ")}</output>
     </>
   );
 }
@@ -101,6 +141,7 @@ export default function Example() {
       <WatchMenu />
       <ChannelsMenu />
       <ViewMenu />
+      <ColumnsMenu />
     </>
   );
 }

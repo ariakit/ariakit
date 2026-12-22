@@ -1,5 +1,6 @@
 import { useStoreState } from "@ariakit/react-store";
 import {
+  useEvent,
   useInitialValue,
   createElement,
   createHook,
@@ -121,6 +122,14 @@ export const useMenuItemCheckbox = createHook<TagName, MenuItemCheckboxOptions>(
       (state) => checked ?? isValueChecked(state.values[name], value),
     );
 
+    // The onChange prop can render the item before the value changes, such as
+    // with flushSync. An event function reads the props of that render.
+    const updateValue = useEvent((elementChecked: boolean) => {
+      store?.setValue(name, (prevValue = getDefaultValue(value)) => {
+        return getValue(prevValue, value, checked ?? elementChecked);
+      });
+    });
+
     // The menu store has the checked state. Without its own store, the checkbox
     // would use the store of a CheckboxProvider outside the menu.
     const checkboxStore = useCheckboxStore();
@@ -136,12 +145,12 @@ export const useMenuItemCheckbox = createHook<TagName, MenuItemCheckboxOptions>(
       value,
       checked: isChecked,
       onChange(event) {
+        // Read the element first, because a render in the onChange prop resets
+        // it to the current state.
+        const elementChecked = event.currentTarget.checked;
         onChangeProp?.(event);
         if (event.defaultPrevented) return;
-        const element = event.currentTarget;
-        store?.setValue(name, (prevValue = getDefaultValue(value)) => {
-          return getValue(prevValue, value, checked ?? element.checked);
-        });
+        updateValue(elementChecked);
       },
       ...props,
     });
