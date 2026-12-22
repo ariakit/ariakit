@@ -508,6 +508,32 @@ test.each(["finishes", "keeps waiting", "throws"] as const)(
   },
 );
 
+// https://github.com/ariakit/ariakit/issues/8900
+test("submit keeps its rejection when an older validation unsets the error right after it", async () => {
+  const store = createFormStore({ defaultValues: { email: "a@b.c" } });
+  const replies: Array<() => void> = [];
+  store.onValidate(async ({ values }) => {
+    await new Promise<void>((resolve) => replies.push(resolve));
+    const valid = values.email.includes("@");
+    store.setError("email", valid ? undefined : "Invalid");
+  });
+  let submitted = false;
+  store.onSubmit(() => {
+    submitted = true;
+  });
+  const validation = store.validate();
+  store.setValue("email", "invalid");
+  const submission = store.submit();
+  replies[1]?.();
+  // One microtask separates the replies, so the submission has to read its
+  // error as soon as its last callback finishes.
+  await Promise.resolve();
+  replies[0]?.();
+  expect(await submission).toBe(false);
+  await validation;
+  expect(submitted).toBe(false);
+});
+
 test.each(["starts", "is pending", "that cleared them starts again"] as const)(
   "submit ignores older errors that the app restores while another validation %s",
   async (state) => {

@@ -351,7 +351,9 @@ export function createFormStore(props: FormStoreProps = {}): FormStore {
     }),
   );
 
-  const setFieldErrors = (fieldErrorGetters: GetFieldError[]) => {
+  const validateFields = async (fieldErrorGetters: GetFieldError[]) => {
+    // Flush microtasks to make sure the validity state is up to date
+    await Promise.resolve();
     form.setState("errors", (errors) => {
       for (const getFieldError of fieldErrorGetters) {
         const { name, error } = getFieldError();
@@ -361,33 +363,6 @@ export function createFormStore(props: FormStoreProps = {}): FormStore {
       }
       return errors;
     });
-  };
-
-  // Run all the validation callbacks sequentially so they run in a predictable
-  // order. See https://github.com/ariakit/ariakit/issues/2282
-  const runValidateCallbacks = async () => {
-    let fieldErrorGetters: GetFieldError[] = [];
-
-    const validateFields = async () => {
-      if (!fieldErrorGetters.length) return;
-      // Flush microtasks to make sure the validity state is up to date
-      await Promise.resolve();
-      setFieldErrors(fieldErrorGetters);
-      fieldErrorGetters = [];
-    };
-
-    const validateCallbacks: FieldValidateCallback[] =
-      callbacks.getState().validate;
-    for (const callback of validateCallbacks) {
-      if (callback.__unstableGetFieldError) {
-        fieldErrorGetters.push(callback.__unstableGetFieldError);
-        continue;
-      }
-      // This callback can read the errors of the controls before it.
-      await validateFields();
-      await callback(form.getState());
-    }
-    await validateFields();
   };
 
   const validate = async () => {
@@ -400,7 +375,27 @@ export function createFormStore(props: FormStoreProps = {}): FormStore {
       }
       const { clearedErrors } = pending;
       form.setState("errors", {});
-      await runValidateCallbacks();
+      const validateCallbacks: FieldValidateCallback[] =
+        callbacks.getState().validate;
+      let fieldErrorGetters: GetFieldError[] = [];
+      // Run all the validation callbacks sequentially so they run in a
+      // predictable order. See https://github.com/ariakit/ariakit/issues/2282
+      for (const callback of validateCallbacks) {
+        if (callback.__unstableGetFieldError) {
+          fieldErrorGetters.push(callback.__unstableGetFieldError);
+          continue;
+        }
+        // This callback can read the errors of the controls before it. Without
+        // controls, don't wait. Overlapping validations depend on this timing.
+        if (fieldErrorGetters.length) {
+          await validateFields(fieldErrorGetters);
+          fieldErrorGetters = [];
+        }
+        await callback(form.getState());
+      }
+      if (fieldErrorGetters.length) {
+        await validateFields(fieldErrorGetters);
+      }
       const { errors } = form.getState();
       // A controlled `errors` prop can put the cleared errors back into the
       // store until the app renders, so they are not a result of this call.
