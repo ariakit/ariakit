@@ -22,4 +22,4 @@ The browser now does less work to compute the styles of `ak-layer`, `ak-text`, a
 
 - **Layer lightness.** In three Chromium benchmark runs, toggling layer and text classes on the `@ariakit/tailwind` performance page took about 2% to 6% less time. None of the runs met the benchmark's threshold for a significant change.
 
-- **Contrast-safe lightness.** Layers and their layer and state modifiers use shorter color math to keep the layer lightness out of the range where text can't reach its contrast. The rendering time is 16% lower at page load and 24% lower after layer and text class changes. The CSS that Tailwind compiles for the Ariakit site is also about 5% smaller, or about 2% smaller with brotli.
+- **Contrast-safe lightness.** Layers and their layer and state modifiers use shorter color math to keep the layer lightness out of the range where text can't reach its contrast. The rendering time is 15% to 16% lower at page load and 17% to 24% lower after layer and text class changes. The CSS that Tailwind compiles for the Ariakit site is also about 5% smaller, or about 2% smaller with brotli.
