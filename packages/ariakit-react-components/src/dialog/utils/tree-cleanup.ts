@@ -1,4 +1,4 @@
-import { addElementMark, removeElementMark } from "./__element-mark.ts";
+import { chain, setProperty } from "@ariakit/utils";
 import { isBackdrop } from "./is-backdrop.ts";
 
 export type Elements = Array<Element | null>;
@@ -40,28 +40,18 @@ function getPropertyName(id = "", kind: MarkKind = "outside") {
   return `__ariakit-dialog-${kind}${id ? `-${id}` : ""}` as keyof Element;
 }
 
-function addMarks(element: Element, id: string, kind: MarkKind) {
-  // The first name is the mark of any dialog, and the second one is the mark of
-  // this dialog.
-  const name = getPropertyName("", kind);
-  const idName = getPropertyName(id, kind);
-  addElementMark(element, name);
-  addElementMark(element, idName);
-  let marked = true;
-  return () => {
-    if (!marked) return;
-    marked = false;
-    removeElementMark(element, name);
-    removeElementMark(element, idName);
-  };
-}
-
 export function markElement(element: Element, id = "") {
-  return addMarks(element, id, "outside");
+  return chain(
+    setProperty(element, getPropertyName(), true),
+    setProperty(element, getPropertyName(id), true),
+  );
 }
 
 export function markAncestor(element: Element, id = "") {
-  return addMarks(element, id, "ancestor");
+  return chain(
+    setProperty(element, getPropertyName("", "ancestor"), true),
+    setProperty(element, getPropertyName(id, "ancestor"), true),
+  );
 }
 
 /**

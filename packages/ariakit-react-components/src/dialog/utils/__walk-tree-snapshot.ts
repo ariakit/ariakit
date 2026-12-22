@@ -1,4 +1,4 @@
-import { addElementMark, removeElementMark } from "./__element-mark.ts";
+import { setProperty } from "@ariakit/utils";
 
 export function getSnapshotPropertyName(id: string) {
   return `__ariakit-dialog-snapshot-${id}` as keyof Element;
@@ -33,15 +33,15 @@ export function addAncestorsToWalkTreeSnapshot(
 }
 
 function setSnapshotProperty(propertyName: keyof Element, elements: Element[]) {
-  const markedElements = [...elements];
-  for (const element of markedElements) {
-    addElementMark(element, propertyName);
+  const cleanups: Array<() => void> = [];
+  for (const element of elements) {
+    cleanups.push(setProperty(element, propertyName, true));
   }
+  // The list can have more items than the engines accept as call arguments, so
+  // the cleanups can't go through `chain(...cleanups)`.
   return () => {
-    // Empties the list, so that a second call doesn't remove the marks of
-    // another snapshot with the same id.
-    for (const element of markedElements.splice(0)) {
-      removeElementMark(element, propertyName);
+    for (const cleanup of cleanups) {
+      cleanup();
     }
   };
 }
