@@ -1,5 +1,5 @@
-import { createStore, init, omit, pick, sync } from "@ariakit/store";
-import { afterEach, expect, test } from "vitest";
+import { createStore, init, omit, pick, subscribe, sync } from "@ariakit/store";
+import { afterEach, expect, test, vi } from "vitest";
 import { createCompositeStore } from "../composite/composite-store.ts";
 import { createCollectionStore } from "./collection-store.ts";
 
@@ -844,6 +844,293 @@ test("reorders rendered items when their elements move", async () => {
     await expect
       .poll(() => store.getState().renderedItems.map((item) => item.id))
       .toEqual(["first", "third", "second"]);
+  } finally {
+    stop();
+  }
+});
+
+test("reorders rendered items when an element moves again outside of their parent", async () => {
+  const store = createCollectionStore();
+  const stop = init(store);
+  const pinned = document.createElement("div");
+  const list = document.createElement("div");
+  const done = document.createElement("div");
+  const first = document.createElement("button");
+  const second = document.createElement("button");
+  list.append(first, second);
+  document.body.append(pinned, list, done);
+
+  try {
+    store.renderItem({ id: "first", element: first });
+    store.renderItem({ id: "second", element: second });
+
+    await expect
+      .poll(() => store.getState().renderedItems.map((item) => item.id))
+      .toEqual(["first", "second"]);
+
+    // This move keeps the order. Let the store observe it before the next one.
+    done.append(second);
+    await new Promise((resolve) => setTimeout(resolve));
+    pinned.append(second);
+
+    await expect
+      .poll(() => store.getState().renderedItems.map((item) => item.id))
+      .toEqual(["second", "first"]);
+  } finally {
+    stop();
+  }
+});
+
+test("reorders rendered items when elements move again before the store updates", async () => {
+  const store = createCollectionStore();
+  const stop = init(store);
+  const list = document.createElement("div");
+  const first = document.createElement("button");
+  const second = document.createElement("button");
+  const third = document.createElement("button");
+  list.append(first, second, third);
+  document.body.append(list);
+
+  try {
+    store.renderItem({ id: "first", element: first });
+    store.renderItem({ id: "second", element: second });
+    store.renderItem({ id: "third", element: third });
+
+    await expect
+      .poll(() => store.getState().renderedItems.map((item) => item.id))
+      .toEqual(["first", "second", "third"]);
+
+    // An app can undo an optimistic reorder in the next microtask.
+    list.prepend(third);
+    queueMicrotask(() => list.append(third));
+
+    // Wait for the observers. The order is already the expected one before.
+    await new Promise((resolve) => setTimeout(resolve));
+    expect(store.getState().renderedItems.map((item) => item.id)).toEqual([
+      "first",
+      "second",
+      "third",
+    ]);
+  } finally {
+    stop();
+  }
+});
+
+test("reorders rendered items in a shadow root when an element leaves and returns", async () => {
+  const store = createCollectionStore();
+  const stop = init(store);
+  const host = document.createElement("div");
+  const list = document.createElement("div");
+  const first = document.createElement("button");
+  const second = document.createElement("button");
+  const third = document.createElement("button");
+  host.attachShadow({ mode: "open" }).append(list);
+  list.append(first, second, third);
+  document.body.append(host);
+
+  try {
+    store.renderItem({ id: "first", element: first });
+    store.renderItem({ id: "second", element: second });
+    store.renderItem({ id: "third", element: third });
+
+    await expect
+      .poll(() => store.getState().renderedItems.map((item) => item.id))
+      .toEqual(["first", "second", "third"]);
+
+    // Some drag and drop code removes the element until the user drops it. The
+    // order of the other items can change in the meantime.
+    first.remove();
+    list.append(second);
+    await new Promise((resolve) => setTimeout(resolve));
+    list.append(first);
+
+    await expect
+      .poll(() => store.getState().renderedItems.map((item) => item.id))
+      .toEqual(["third", "second", "first"]);
+  } finally {
+    stop();
+  }
+});
+
+test("reorders rendered items when another item is in a shadow root", async () => {
+  const store = createCollectionStore();
+  const stop = init(store);
+  const list = document.createElement("div");
+  const host = document.createElement("div");
+  const first = document.createElement("button");
+  const second = document.createElement("button");
+  const third = document.createElement("button");
+  list.append(first, second);
+  host.attachShadow({ mode: "open" }).append(third);
+  document.body.append(list, host);
+  const getListedIds = () =>
+    store
+      .getState()
+      .renderedItems.map((item) => item.id)
+      .filter((id) => id !== "third");
+
+  try {
+    store.renderItem({ id: "first", element: first });
+    store.renderItem({ id: "second", element: second });
+    store.renderItem({ id: "third", element: third });
+
+    await expect.poll(getListedIds).toEqual(["first", "second"]);
+
+    list.prepend(second);
+
+    await expect.poll(getListedIds).toEqual(["second", "first"]);
+  } finally {
+    stop();
+  }
+});
+
+test("does not observe the document when all items are replaced", async () => {
+  const store = createCollectionStore();
+  const stop = init(store);
+  const observe = vi.spyOn(MutationObserver.prototype, "observe");
+  const list = document.createElement("div");
+  const createItem = (id: string) => {
+    const element = document.createElement("button");
+    element.id = id;
+    return element;
+  };
+  const previousElements = [createItem("first"), createItem("second")];
+  const nextElements = [createItem("third"), createItem("fourth")];
+  list.append(...previousElements);
+  document.body.append(list);
+
+  try {
+    const cleanups = previousElements.map((element) =>
+      store.renderItem({ id: element.id, element }),
+    );
+
+    await expect
+      .poll(() => store.getState().renderedItems.map((item) => item.id))
+      .toEqual(["first", "second"]);
+
+    // React replaces the elements before the new items register.
+    list.replaceChildren(...nextElements);
+    await new Promise((resolve) => setTimeout(resolve));
+    for (const cleanup of cleanups) {
+      cleanup();
+    }
+    for (const element of nextElements) {
+      store.renderItem({ id: element.id, element });
+    }
+
+    await expect
+      .poll(() => store.getState().renderedItems.map((item) => item.id))
+      .toEqual(["third", "fourth"]);
+
+    list.append(...nextElements.toReversed());
+
+    await expect
+      .poll(() => store.getState().renderedItems.map((item) => item.id))
+      .toEqual(["fourth", "third"]);
+
+    // Observing the whole document would sort the items after each unrelated
+    // change.
+    const observedNodes = new Set(observe.mock.calls.map(([node]) => node));
+    expect([...observedNodes]).toEqual([list]);
+  } finally {
+    observe.mockRestore();
+    stop();
+  }
+});
+
+test("stops reordering rendered items when a listener stops the store", async () => {
+  const store = createCollectionStore();
+  const stop = init(store);
+  const list = document.createElement("div");
+  const first = document.createElement("button");
+  const second = document.createElement("button");
+  list.append(first, second);
+  document.body.append(list);
+
+  try {
+    store.renderItem({ id: "first", element: first });
+    store.renderItem({ id: "second", element: second });
+
+    await expect
+      .poll(() => store.getState().renderedItems.map((item) => item.id))
+      .toEqual(["first", "second"]);
+
+    subscribe(store, ["renderedItems"], stop);
+    list.prepend(second);
+
+    await expect
+      .poll(() => store.getState().renderedItems.map((item) => item.id))
+      .toEqual(["second", "first"]);
+
+    list.prepend(first);
+    await new Promise((resolve) => setTimeout(resolve));
+    expect(store.getState().renderedItems.map((item) => item.id)).toEqual([
+      "second",
+      "first",
+    ]);
+  } finally {
+    stop();
+  }
+});
+
+test("reorders rendered items after they leave a window that closes", async () => {
+  const store = createCollectionStore();
+  const stop = init(store);
+  const iframe = document.createElement("iframe");
+  const list = document.createElement("div");
+  const first = document.createElement("button");
+  const second = document.createElement("button");
+  list.append(first, second);
+  document.body.append(iframe);
+
+  try {
+    iframe.contentDocument?.body.append(list);
+    expect(list.isConnected).toBe(true);
+    store.renderItem({ id: "first", element: first });
+    store.renderItem({ id: "second", element: second });
+
+    await expect
+      .poll(() => store.getState().renderedItems.map((item) => item.id))
+      .toEqual(["first", "second"]);
+
+    // A panel that opened in another window can return to the page without
+    // registering its items again.
+    document.body.append(list);
+    iframe.remove();
+    await new Promise((resolve) => setTimeout(resolve));
+    list.prepend(second);
+
+    await expect
+      .poll(() => store.getState().renderedItems.map((item) => item.id))
+      .toEqual(["second", "first"]);
+  } finally {
+    stop();
+  }
+});
+
+test("reorders rendered items that are direct children of a shadow root", async () => {
+  const store = createCollectionStore();
+  const stop = init(store);
+  const host = document.createElement("div");
+  const shadowRoot = host.attachShadow({ mode: "open" });
+  const first = document.createElement("button");
+  const second = document.createElement("button");
+  shadowRoot.append(first, second);
+  document.body.append(host);
+
+  try {
+    store.renderItem({ id: "first", element: first });
+    store.renderItem({ id: "second", element: second });
+
+    await expect
+      .poll(() => store.getState().renderedItems.map((item) => item.id))
+      .toEqual(["first", "second"]);
+
+    shadowRoot.prepend(second);
+
+    await expect
+      .poll(() => store.getState().renderedItems.map((item) => item.id))
+      .toEqual(["second", "first"]);
   } finally {
     stop();
   }

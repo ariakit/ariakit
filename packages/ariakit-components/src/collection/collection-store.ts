@@ -9,8 +9,6 @@ import {
 import type { Store, StoreOptions, StoreProps } from "@ariakit/store";
 import {
   applyState,
-  getDocument,
-  getWindow,
   isElement,
   sortBasedOnDOMPosition,
   chain,
@@ -18,40 +16,28 @@ import {
 } from "@ariakit/utils";
 import type { BivariantCallback } from "@ariakit/utils";
 
-function getCommonParent(items: CollectionStoreItem[]) {
-  const firstItem = items.find((item) => !!item.element);
-  const lastElement = [...items]
-    .reverse()
-    .find((item) => !!item.element)?.element;
-  let parentElement = firstItem?.element?.parentElement;
-  if (!lastElement) {
-    return getDocument(parentElement).body;
-  }
-  while (parentElement) {
-    const parent = parentElement;
-    if (parent.contains(lastElement)) {
-      return parentElement;
+// Items can be in several trees, such as a shadow root or another document. A
+// detached element is a tree of its own and has no parent.
+function getCommonParents(items: CollectionStoreItem[]) {
+  const parents = new Map<Node, Node | null>();
+  for (const { element } of items) {
+    if (!element) continue;
+    const root = element.getRootNode();
+    let parent = parents.get(root) ?? element.parentNode;
+    while (parent && !parent.contains(element)) {
+      parent = parent.parentNode;
     }
-    parentElement = parentElement.parentElement;
+    parents.set(root, parent);
   }
-  return getDocument(parentElement).body;
+  return parents.values();
 }
 
-// Keyed items can move in the DOM without registering again or changing their
-// visibility, so neither registration nor IntersectionObserver sees the move.
-// https://github.com/ariakit/ariakit/issues/7896
-function observeMovedElements(root: Element, onMove: () => void) {
-  const { MutationObserver } = getWindow(root);
-  if (typeof MutationObserver !== "function") return;
-  const observer = new MutationObserver((records) => {
-    const hasAddedElements = records.some((record) =>
-      Array.from(record.addedNodes).some(isElement),
-    );
-    if (!hasAddedElements) return;
-    onMove();
-  });
-  observer.observe(root, { childList: true, subtree: true });
-  return () => observer.disconnect();
+function hasMovedElement({ addedNodes, removedNodes }: MutationRecord) {
+  if (Array.from(addedNodes).some(isElement)) return true;
+  // A removed element that is still connected moved out of the parent.
+  return Array.from(removedNodes).some(
+    (node) => isElement(node) && node.isConnected,
+  );
 }
 
 interface CollectionLookup<T extends CollectionStoreItem> {
@@ -229,7 +215,36 @@ export function createCollectionStore<
   }
 
   setup(privateStore, () => {
-    return batch(privateStore, ["renderedItems"], (state) => {
+    let observer: MutationObserver | undefined;
+
+    // Parents that the items had before stay observed. Replacing the observer
+    // could lose a move that it hasn't reported yet.
+    const observeCommonParents = () => {
+      const { renderedItems } = privateStore.getState();
+      for (const parent of getCommonParents(renderedItems)) {
+        if (!parent) continue;
+        observer?.observe(parent, { childList: true, subtree: true });
+      }
+    };
+
+    // Keyed items can move in the DOM without registering again, so
+    // registration doesn't see the move.
+    // https://github.com/ariakit/ariakit/issues/7896
+    //
+    // Items can also move to another window, so the observer doesn't belong to
+    // theirs. It would stop reporting when that window closes.
+    if (typeof MutationObserver === "function") {
+      observer = new MutationObserver((records) => {
+        if (!records.some(hasMovedElement)) return;
+        // Items mounted with the moved elements can register before the store
+        // publishes them, so sort the latest items.
+        sortItems(privateStore.getState().renderedItems);
+        // An item can leave the common parent without changing the order.
+        observeCommonParents();
+      });
+    }
+
+    const stop = batch(privateStore, ["renderedItems"], (state) => {
       // Publish before the next paint. Waiting for an animation frame used to
       // let the browser paint the new items next to state derived from the
       // previous ones, such as the Combobox auto-selected item.
@@ -240,51 +255,21 @@ export function createCollectionStore<
       if (state.renderedItems !== collection.getState().renderedItems) {
         sortItems(state.renderedItems);
       }
-
-      // Items without elements can't move or intersect.
-      if (!state.renderedItems.some((item) => item.element)) return;
-
-      const root = getCommonParent(state.renderedItems);
-      // Items mounted with the moved elements can register before this listener
-      // runs again, so sort the latest items rather than this snapshot.
-      const stopObservingMoves = observeMovedElements(root, () => {
-        sortItems(privateStore.getState().renderedItems);
-      });
-
-      if (typeof IntersectionObserver !== "function") {
-        return stopObservingMoves;
+      // Items without elements can't move.
+      if (!state.renderedItems.some((item) => item.element)) {
+        observer?.disconnect();
+        return;
       }
-
-      // Scrolling fires this observer constantly, so its re-sort keeps the
-      // animation frame that the publish above no longer needs.
-      // https://github.com/ariakit/ariakit/issues/3285
-      let firstRun = true;
-      let raf = 0;
-
-      const ioCallback: IntersectionObserverCallback = () => {
-        if (firstRun) {
-          // The IntersectionObserver callback is called synchronously the first
-          // time. We just ignore it.
-          firstRun = false;
-          return;
-        }
-        cancelAnimationFrame(raf);
-        raf = requestAnimationFrame(() => sortItems(state.renderedItems));
-      };
-
-      const observer = new IntersectionObserver(ioCallback, { root });
-
-      for (const item of state.renderedItems) {
-        if (!item.element) continue;
-        observer.observe(item.element);
-      }
-
-      return () => {
-        cancelAnimationFrame(raf);
-        observer.disconnect();
-        stopObservingMoves?.();
-      };
+      observeCommonParents();
     });
+
+    return () => {
+      stop();
+      observer?.disconnect();
+      // The store can stop while the observer above sorts the items, which
+      // would observe them again.
+      observer = undefined;
+    };
   });
 
   const createMergeItem = (
