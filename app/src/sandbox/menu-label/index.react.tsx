@@ -8,13 +8,15 @@ import { useState } from "react";
 // button and the menu stay in the page.
 function TaskMenu() {
   const [task, setTask] = useState(1);
+  // TODO: Remove when https://github.com/ariakit/ariakit/issues/9022 is fixed.
+  const id = `task-${task}-status`;
   return (
     <div className="flex gap-2">
       <ak.MenuProvider>
-        <ak.MenuButton id={`task-${task}-status`} {...popoverDisclosure.jsx()}>
+        <ak.MenuButton id={id} {...popoverDisclosure.jsx()}>
           Status
         </ak.MenuButton>
-        <ak.Menu gutter={4} {...popover.jsx()}>
+        <ak.Menu aria-labelledby={id} gutter={4} {...popover.jsx()}>
           <ak.MenuItem {...option.jsx()}>Open</ak.MenuItem>
           <ak.MenuItem {...option.jsx()}>Closed</ak.MenuItem>
         </ak.Menu>
@@ -26,31 +28,25 @@ function TaskMenu() {
   );
 }
 
-function InvoiceMenuButton() {
-  const [saved, setSaved] = useState(false);
-  return (
-    <>
-      <ak.MenuButton
-        id={saved ? "invoice-1-actions" : "invoice-draft-actions"}
-        {...popoverDisclosure.jsx()}
-      >
-        Invoice actions
-      </ak.MenuButton>
-      <ak.Button {...button.jsx()} onClick={() => setSaved(true)}>
-        Save invoice
-      </ak.Button>
-    </>
-  );
-}
-
-// Only the component with the menu button renders again when the invoice gets
-// its id.
 function InvoiceMenu() {
+  const [saved, setSaved] = useState(false);
+  // TODO: Remove when https://github.com/ariakit/ariakit/issues/9022 is fixed.
+  const id = saved ? "invoice-1-actions" : "invoice-draft-actions";
   return (
     <div className="flex gap-2">
       <ak.MenuProvider>
-        <InvoiceMenuButton />
-        <ak.Menu gutter={4} hideOnInteractOutside={false} {...popover.jsx()}>
+        <ak.MenuButton id={id} {...popoverDisclosure.jsx()}>
+          Invoice actions
+        </ak.MenuButton>
+        <ak.Button {...button.jsx()} onClick={() => setSaved(true)}>
+          Save invoice
+        </ak.Button>
+        <ak.Menu
+          aria-labelledby={id}
+          gutter={4}
+          hideOnInteractOutside={false}
+          {...popover.jsx()}
+        >
           <ak.MenuItem {...option.jsx()}>Send</ak.MenuItem>
           <ak.MenuItem {...option.jsx()}>Print</ak.MenuItem>
         </ak.Menu>
