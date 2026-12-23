@@ -98,7 +98,7 @@ function clipsContent(style: CSSStyleDeclaration) {
 }
 
 /** Returns the ancestors that can hide a part of the element. */
-export function getClippingAncestors(element: Element) {
+function getClippingAncestors(element: Element) {
   const ancestors: Element[] = [];
   const win = getWindow(element);
   let { position } = win.getComputedStyle(element);
@@ -371,8 +371,6 @@ export interface ReadLayoutParams {
   popover: HTMLElement;
   /** The space to the edges of the visible area, in client pixels. */
   padding: Insets;
-  /** The clipping ancestors of the popover, if the caller knows them. */
-  clippingAncestors?: Element[];
 }
 
 /**
@@ -384,7 +382,6 @@ export function readLayout({
   anchor,
   popover,
   padding,
-  clippingAncestors = getClippingAncestors(popover),
 }: ReadLayoutParams): Layout {
   const style = getWindow(popover).getComputedStyle(popover);
   const fixed = style.position === "fixed";
@@ -397,7 +394,7 @@ export function readLayout({
     width: rect.width / scale.x,
     height: rect.height / scale.y,
   });
-  const clip = clippingAncestors
+  const clip = getClippingAncestors(popover)
     .map(getInnerRect)
     .reduce(intersect, getViewport(popover));
   const anchorRect = fromFrames(
@@ -527,14 +524,11 @@ function watchMove(element: Element, onMove: () => void) {
   };
 }
 
-/** A scroll event, or anything else that can have changed the layout. */
-export type LayoutChangeReason = "scroll" | "layout";
-
 export interface WatchLayoutParams {
   anchor: PositionAnchor;
   popover: HTMLElement;
   /** Runs when the layout can have changed. */
-  onChange: (reason: LayoutChangeReason) => void;
+  onChange: () => void;
 }
 
 /**
@@ -555,8 +549,6 @@ export function watchLayout({ anchor, popover, onChange }: WatchLayoutParams) {
   const controller = new AbortController();
   const { signal } = controller;
 
-  const onLayout = () => onChange("layout");
-  const onAfterScroll = () => onChange("scroll");
   const onScroll = ({ target }: Event) => {
     // The window listener below reports the scroll events of the page.
     if (!isElement(target)) return;
@@ -568,7 +560,7 @@ export function watchLayout({ anchor, popover, onChange }: WatchLayoutParams) {
     if (!moves) return;
     // The page can also change the layout in its scroll listeners. A listener
     // that is added now runs after them, in the same event.
-    target.addEventListener("scroll", onAfterScroll, { once: true, signal });
+    target.addEventListener("scroll", onChange, { once: true, signal });
   };
 
   // Scroll events don't cross frames and shadow roots.
@@ -582,15 +574,15 @@ export function watchLayout({ anchor, popover, onChange }: WatchLayoutParams) {
   }
   for (const treeWindow of new Set(Array.from(trees, getWindow))) {
     const { visualViewport } = treeWindow;
-    treeWindow.addEventListener("scroll", onAfterScroll, {
+    treeWindow.addEventListener("scroll", onChange, {
       passive: true,
       signal,
     });
-    treeWindow.addEventListener("resize", onLayout, { signal });
-    visualViewport?.addEventListener("resize", onLayout, { signal });
-    visualViewport?.addEventListener("scroll", onLayout, { signal });
+    treeWindow.addEventListener("resize", onChange, { signal });
+    visualViewport?.addEventListener("resize", onChange, { signal });
+    visualViewport?.addEventListener("scroll", onChange, { signal });
   }
-  const stopWatchingMove = anchorElement && watchMove(anchorElement, onLayout);
+  const stopWatchingMove = anchorElement && watchMove(anchorElement, onChange);
 
   let popoverSize: Size | undefined;
   let frame = 0;
@@ -623,7 +615,7 @@ export function watchLayout({ anchor, popover, onChange }: WatchLayoutParams) {
           frame = win.requestAnimationFrame(() => {
             resizeObserver?.observe(popover);
           });
-          onLayout();
+          onChange();
         })
       : null;
   for (const element of elements) {

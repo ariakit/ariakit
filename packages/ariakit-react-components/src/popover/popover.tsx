@@ -26,13 +26,8 @@ import { createDialogComponent, useDialog } from "../dialog/dialog.tsx";
 import { isElementInside } from "../dialog/utils/tree-cleanup.ts";
 import { isHidden } from "../disclosure/disclosure-content.tsx";
 import { getTreeActiveElement } from "../focusable/__utils.ts";
-import type {
-  Layout,
-  LayoutChangeReason,
-  PositionAnchor,
-} from "./__position-dom.ts";
+import type { Layout, PositionAnchor } from "./__position-dom.ts";
 import {
-  getClippingAncestors,
   getSize,
   isAnchorHidden,
   readLayout,
@@ -598,9 +593,6 @@ export const usePopover = createHook<TagName, PopoverOptions>(
         store.hide();
       };
 
-      let clippingAncestors: Element[] | undefined;
-      let lastInput: string | undefined;
-
       const setPosition = (layout: Layout, arrowSize: Size) => {
         const anchorWidth = Math.round(layout.anchor.width);
         let popoverSize = layout.popover;
@@ -675,24 +667,17 @@ export const usePopover = createHook<TagName, PopoverOptions>(
         });
       };
 
-      const updatePosition = (reason?: LayoutChangeReason) => {
+      const updatePosition = () => {
         if (shouldCancelUpdate()) return;
         if (!mounted) return;
         // The transform moves the popover from the start of its containing
         // block.
         setStyle(popoverElement, "top", "0px");
         setStyle(popoverElement, "left", "0px");
-        // Scroll events come in each frame, and they rarely change what clips
-        // the popover. A move of the anchor also reports a layout change.
-        if (reason !== "scroll") {
-          clippingAncestors = undefined;
-        }
-        clippingAncestors ??= getClippingAncestors(popoverElement);
         const layout = readLayout({
           anchor,
           popover: popoverElement,
           padding: positioningPadding,
-          clippingAncestors,
         });
         const arrowSize = {
           width: arrowElement?.clientWidth ?? 0,
@@ -702,15 +687,7 @@ export const usePopover = createHook<TagName, PopoverOptions>(
         // layout once.
         const anchorHidden =
           hideWhenAnchorHidden && isAnchorHidden(anchor, popoverElement);
-        // The page often reports a change more than once. This has the size of
-        // the popover before its styles change. If they resize it, another
-        // placement can be the best one, so the next update must compute the
-        // position again.
-        const input = JSON.stringify([layout, arrowSize]);
-        if (!reason || input !== lastInput) {
-          setPosition(layout, arrowSize);
-        }
-        lastInput = input;
+        setPosition(layout, arrowSize);
         if (hideWhenAnchorHidden) {
           hideIfAnchorHidden(anchorHidden);
         }
@@ -739,8 +716,7 @@ export const usePopover = createHook<TagName, PopoverOptions>(
           await updatePositionProp({
             // The callback may change styles right after this call, without
             // `await`, so read the layout later.
-            updatePosition: () =>
-              Promise.resolve().then(() => updatePosition()),
+            updatePosition: () => Promise.resolve().then(updatePosition),
           });
         } catch (error) {
           // A failed positioning pass releases waiters if it wrote a position;
@@ -757,12 +733,12 @@ export const usePopover = createHook<TagName, PopoverOptions>(
         await releaseWaiters();
       };
 
-      const update = (reason?: LayoutChangeReason) => {
+      const update = () => {
         if (hasCustomUpdatePosition) {
           void updateCustomPosition();
           return;
         }
-        updatePosition(reason);
+        updatePosition();
         void releaseWaiters();
       };
 

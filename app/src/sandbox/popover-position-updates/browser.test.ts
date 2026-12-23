@@ -94,6 +94,16 @@ test("follows an anchor that the page moves in a scroll listener", async () => {
   expect(getPosition()).toEqual([360, 188]);
 });
 
+// https://github.com/ariakit/ariakit/pull/9048#discussion_r5032077015
+test("stays inside a panel that starts to clip in a scroll listener", async () => {
+  await showScenario("Scroll-aware panel");
+  await anchor.click();
+  // The popover ends below the panel, which ends at y 450.
+  await expectPopoverAt(450, 408);
+  await scrollFrame(window, 200);
+  expect(getPosition()).toEqual([450, 212]);
+});
+
 test("uses the space of a panel that grows right after it opens", async () => {
   await showScenario("Growing panel");
   await anchor.click();
@@ -173,10 +183,22 @@ test("makes room for a larger arrow on the next update", async () => {
   // Half of the arrow is between the anchor and the popover.
   await expectPopoverAt(360, 298);
   await page.getByRole("button", { name: "Larger arrow" }).click();
-  // Nothing else changed, so only the arrow tells that this isn't a repeated
-  // update.
+  // Nothing reports the new size of the arrow, so the page sends an event.
   window.dispatchEvent(new Event("resize"));
   await expectPopoverAt(360, 308);
+});
+
+// https://github.com/ariakit/ariakit/pull/9048#discussion_r5032077022
+test("keeps its arrow off corners that get rounder in a small window", async () => {
+  onTestFinished(() => page.viewport(1280, 720));
+  await showScenario("Round corners");
+  await anchor.click();
+  // The arrow is 20px wide, starts 4px after the edge of the popover, and
+  // points to the center of the anchor at x 512.
+  await expectPopoverAt(498, 298);
+  await page.viewport(1100, 720);
+  // Now the arrow starts after the corner of 40px.
+  await expectPopoverAt(462, 298);
 });
 
 test("keeps its distance to the edges of a zoomed canvas on the next update", async () => {

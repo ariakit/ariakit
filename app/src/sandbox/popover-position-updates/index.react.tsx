@@ -223,6 +223,48 @@ function ScrollAwareToolbar() {
   );
 }
 
+function ScrollAwarePanel() {
+  const [compact, setCompact] = useState(false);
+
+  useEffect(() => {
+    const onScroll = () => {
+      // Without this, React would change the panel after the event.
+      flushSync(() => setCompact(window.scrollY > 0));
+    };
+    window.addEventListener("scroll", onScroll);
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
+
+  return (
+    <>
+      <div className="absolute top-0 left-0" style={{ height: 2400 }}>
+        Article
+      </div>
+      <ak.PopoverProvider placement="bottom">
+        <div
+          role="region"
+          aria-label="Summary"
+          className="fixed"
+          style={{
+            left: 400,
+            top: 200,
+            width: 300,
+            height: 250,
+            paddingLeft: 90,
+            paddingTop: 120,
+            overflow: compact ? "hidden" : undefined,
+          }}
+        >
+          <ak.PopoverDisclosure {...getAnchorProps()}>
+            Anchor
+          </ak.PopoverDisclosure>
+          <DetailsPopover />
+        </div>
+      </ak.PopoverProvider>
+    </>
+  );
+}
+
 function GrowingPanel() {
   const [open, setOpen] = useState(false);
   const [large, setLarge] = useState(false);
@@ -417,6 +459,44 @@ function ArrowSize() {
   );
 }
 
+function RoundCorners() {
+  return (
+    <ak.PopoverProvider placement="bottom-start">
+      {/* The size of the window doesn't change the space in this element. */}
+      <div
+        className="absolute overflow-hidden"
+        style={{ left: 400, top: 200, width: 400, height: 300 }}
+      >
+        <ak.PopoverDisclosure
+          {...getAnchorProps({
+            position: "absolute",
+            left: 100,
+            top: 0,
+            width: 24,
+            padding: 0,
+          })}
+          aria-label="Anchor"
+        >
+          ?
+        </ak.PopoverDisclosure>
+        <ak.Popover
+          aria-label="Details"
+          gutter={8}
+          autoFocusOnShow={false}
+          hideOnInteractOutside={false}
+          {...popover.jsx({
+            className: "transition-none max-[1200px]:rounded-[40px]!",
+            style: { ...popoverSize, borderWidth: 0, borderRadius: 0 },
+          })}
+        >
+          <ak.PopoverArrow size={20} />
+          Details
+        </ak.Popover>
+      </div>
+    </ak.PopoverProvider>
+  );
+}
+
 function ZoomedCanvas() {
   const [zoom, setZoom] = useState(1);
   return (
@@ -504,6 +584,7 @@ const scenarios = {
   "Right-to-left board": RightToLeftBoard,
   "Animated section": AnimatedSection,
   "Scroll-aware toolbar": ScrollAwareToolbar,
+  "Scroll-aware panel": ScrollAwarePanel,
   "Growing panel": GrowingPanel,
   "Search form": SearchForm,
   Bookmarks,
@@ -511,6 +592,7 @@ const scenarios = {
   "Entry animation": EntryAnimation,
   "Panned map": PannedMap,
   "Arrow size": ArrowSize,
+  "Round corners": RoundCorners,
   "Zoomed canvas": ZoomedCanvas,
   "Resize report": ResizeReport,
 };
