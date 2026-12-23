@@ -6,7 +6,7 @@ import type { CollectionRendererItemProps } from "@ariakit/react-components/coll
 import { createElement } from "@ariakit/react-utils";
 import { Button } from "@ariakit/ui/components/button.ariakit.react";
 import { Frame } from "@ariakit/ui/components/frame.ariakit.react";
-import { useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 
 const messages = Array.from({ length: 100 }, (_, index) => ({
   id: `message-${index + 1}`,
@@ -87,26 +87,47 @@ interface NotificationListProps {
   onElementChange: (id: string, element: HTMLElement | null) => void;
 }
 
+interface NotificationRowProps extends NotificationListProps {
+  item: NotificationItem;
+}
+
+function NotificationRow({ item, onElementChange }: NotificationRowProps) {
+  const { id, ref: itemRef } = item;
+  // TODO: Use an inline ref when this issue is fixed. The renderer updates each
+  // time it receives an element, so the ref must not change in each render.
+  // https://github.com/ariakit/ariakit/issues/9023
+  const ref = useCallback(
+    (element: HTMLElement | null) => {
+      itemRef(element);
+      onElementChange(id, element);
+    },
+    [id, itemRef, onElementChange],
+  );
+  return (
+    <div
+      id={id}
+      role="listitem"
+      tabIndex={-1}
+      ref={ref}
+      className="w-full leading-8"
+      style={item.style}
+    >
+      {item.label}
+    </div>
+  );
+}
+
 /**
  * This component calls the hook itself, so it renders again each time that the
  * renderer updates, and the function that renders the rows is also new then.
  */
 function NotificationList({ onElementChange }: NotificationListProps) {
   const renderItem = (item: NotificationItem) => (
-    <div
+    <NotificationRow
       key={item.id}
-      id={item.id}
-      role="listitem"
-      tabIndex={-1}
-      ref={(element) => {
-        item.ref(element);
-        onElementChange(item.id, element);
-      }}
-      className="w-full leading-8"
-      style={item.style}
-    >
-      {item.label}
-    </div>
+      item={item}
+      onElementChange={onElementChange}
+    />
   );
   const htmlProps = useCollectionRenderer({
     id: "notifications",
