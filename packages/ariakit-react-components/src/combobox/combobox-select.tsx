@@ -37,6 +37,7 @@ import { usePopoverDisclosure } from "../popover/popover-disclosure.tsx";
 import { getVisuallyHiddenStyle } from "../visually-hidden/visually-hidden.tsx";
 import {
   getScrollItemIntoView,
+  syncNativeSelectDefault,
   useTrackComboboxSelectPresentation,
 } from "./__utils.ts";
 import {
@@ -177,6 +178,7 @@ export const useComboboxSelect = createHook<TagName, ComboboxSelectOptions>(
     );
 
     const [autofill, setAutofill] = useState(false);
+    const nativeSelectRef = useRef<HTMLSelectElement>(null);
     const nativeSelectChangedRef = useRef(false);
 
     // Resets the autofilled state when the selected value changes, but only if
@@ -202,6 +204,11 @@ export const useComboboxSelect = createHook<TagName, ComboboxSelectOptions>(
       return [...new Set(itemValues)];
     }, [items]);
 
+    useSafeLayoutEffect(() => {
+      if (!nativeSelectRef.current) return;
+      syncNativeSelectDefault(nativeSelectRef.current, selectedValue);
+    }, [name, selectedValue, values]);
+
     // Mirror the custom select with a native control so browser autofill can
     // update the combobox store.
     props = useWrapElement(
@@ -214,6 +221,7 @@ export const useComboboxSelect = createHook<TagName, ComboboxSelectOptions>(
         <>
           {!!name && (
             <select
+              ref={nativeSelectRef}
               style={getVisuallyHiddenStyle()}
               tabIndex={-1}
               aria-hidden

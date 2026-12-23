@@ -305,11 +305,47 @@ function SidePopover() {
   );
 }
 
+// PopoverArrow doesn't read the popover colors while the popover is closed and
+// hidden. The alwaysVisible prop can show a popover that never opened, without
+// a change of its open state, and the arrow must take the colors then.
+function PinnedPopover() {
+  const [pinned, setPinned] = useState(false);
+  return (
+    <div>
+      <label>
+        <input
+          type="checkbox"
+          checked={pinned}
+          onChange={(event) => setPinned(event.target.checked)}
+        />
+        Pin shortcuts
+      </label>
+      <Ariakit.PopoverProvider>
+        <Ariakit.PopoverDisclosure>Shortcuts</Ariakit.PopoverDisclosure>
+        <Ariakit.Popover
+          alwaysVisible={pinned}
+          style={{
+            padding: 16,
+            background: "rgb(15, 23, 42)",
+            color: "rgb(248, 250, 252)",
+            border: "2px solid rgb(250, 204, 21)",
+          }}
+        >
+          <Ariakit.PopoverArrow className="arrow" />
+          <Ariakit.PopoverHeading>Shortcuts</Ariakit.PopoverHeading>
+          <p>Press K to search.</p>
+        </Ariakit.Popover>
+      </Ariakit.PopoverProvider>
+    </div>
+  );
+}
+
 export default function Example() {
   return (
     <>
       <RtlPlacementPopover />
       <ThemeSwitchPopover />
+      <PinnedPopover />
       <div style={{ display: "flex", gap: 16, padding: 64 }}>
         <RingPopover label="Thin ring" boxShadow={`0 0 0 1px ${ringColor}`} />
         <RingPopover label="Thick ring" boxShadow={`0 0 0 10px ${ringColor}`} />

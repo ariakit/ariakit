@@ -552,10 +552,10 @@ function createStoreContext<T extends Store>(
   useScopedContext: (onlyScoped?: boolean) => T | undefined;
   useProviderContext: () => T | undefined;
   ContextProvider: (
-    props: React.ComponentPropsWithoutRef<React.Provider<T | undefined>>,
+    props: React.ProviderProps<T | undefined>,
   ) => React.JSX.Element;
   ScopedContextProvider: (
-    props: React.ComponentPropsWithoutRef<React.Provider<T | undefined>>,
+    props: React.ProviderProps<T | undefined>,
   ) => React.JSX.Element;
 };
 ```

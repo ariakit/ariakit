@@ -131,6 +131,50 @@ type StoreProvider<T extends Store> = React.ComponentType<{
   children?: React.ReactNode;
 }>;
 
+// The providers that each provider component from createStoreContext renders.
+// They all receive the same value, so a component that extends several of these
+// components renders the provider of each context only once.
+const contextProviders = new WeakMap<
+  StoreProvider<any>,
+  readonly StoreProvider<any>[]
+>();
+
+function flattenProviders(providers: readonly StoreProvider<any>[]) {
+  const flatProviders: StoreProvider<any>[] = [];
+  const currentProviders = new Set<StoreProvider<any>>();
+  for (const Provider of providers) {
+    for (const FlatProvider of contextProviders.get(Provider) ?? [Provider]) {
+      if (currentProviders.has(FlatProvider)) continue;
+      if (contextProviders.has(FlatProvider)) {
+        currentProviders.add(FlatProvider);
+      } else {
+        // A custom provider can read or replace the contexts around it.
+        currentProviders.clear();
+      }
+      flatProviders.push(FlatProvider);
+    }
+  }
+  return flatProviders;
+}
+
+function createContextProvider<T extends Store>(
+  Provider: React.Provider<T | undefined>,
+  providers: readonly StoreProvider<any>[],
+) {
+  contextProviders.set(Provider, [Provider]);
+  const flatProviders = flattenProviders(providers);
+  const ContextProvider = (
+    props: React.ComponentPropsWithoutRef<typeof Provider>,
+  ) => {
+    return flatProviders.reduceRight(
+      (children, Provider) => <Provider {...props}>{children}</Provider>,
+      <Provider {...props} />,
+    );
+  };
+  contextProviders.set(ContextProvider, [...flatProviders, Provider]);
+  return ContextProvider;
+}
+
 /**
  * Creates an Ariakit store context with hooks and provider components.
  */
@@ -157,29 +201,12 @@ export function createStoreContext<T extends Store>(
     return store;
   };
 
-  const ContextProvider = (
-    props: React.ComponentPropsWithoutRef<typeof context.Provider>,
-  ) => {
-    return providers.reduceRight(
-      (children, Provider) => <Provider {...props}>{children}</Provider>,
-      <context.Provider {...props} />,
-    );
-  };
+  const ContextProvider = createContextProvider(context.Provider, providers);
 
-  const ScopedContextProvider = (
-    props: React.ComponentPropsWithoutRef<typeof scopedContext.Provider>,
-  ) => {
-    return (
-      <ContextProvider {...props}>
-        {scopedProviders.reduceRight(
-          (children, Provider) => (
-            <Provider {...props}>{children}</Provider>
-          ),
-          <scopedContext.Provider {...props} />,
-        )}
-      </ContextProvider>
-    );
-  };
+  const ScopedContextProvider = createContextProvider(scopedContext.Provider, [
+    ContextProvider,
+    ...scopedProviders,
+  ]);
 
   return {
     context,

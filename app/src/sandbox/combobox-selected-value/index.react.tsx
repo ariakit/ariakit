@@ -1,4 +1,6 @@
 import * as Ariakit from "@ariakit/react";
+import { useState } from "react";
+import { flushSync } from "react-dom";
 
 const values = ["Apple", "Banana"];
 
@@ -131,6 +133,31 @@ function MenuSelectionExample() {
   );
 }
 
+const maxToppings = 2;
+
+function LimitedSelectionExample() {
+  const [toppings, setToppings] = useState<readonly string[]>([]);
+  return (
+    <Ariakit.ComboboxProvider
+      selectedValue={toppings}
+      setSelectedValue={(value: readonly string[]) => {
+        flushSync(() => setToppings(value));
+      }}
+    >
+      <Ariakit.ComboboxSelect aria-label="Two toppings" />
+      <Ariakit.ComboboxPopover aria-label="Toppings">
+        {["Basil", "Olives", "Onions"].map((value) => (
+          <Ariakit.ComboboxItem
+            key={value}
+            value={value}
+            hideOnClick={toppings.length >= maxToppings}
+          />
+        ))}
+      </Ariakit.ComboboxPopover>
+    </Ariakit.ComboboxProvider>
+  );
+}
+
 export default function Example() {
   return (
     <>
@@ -141,6 +168,7 @@ export default function Example() {
       <PersistentSelectFilterExample />
       <PlainSelectionExample />
       <MenuSelectionExample />
+      <LimitedSelectionExample />
     </>
   );
 }

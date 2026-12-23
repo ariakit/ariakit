@@ -178,6 +178,7 @@ const updateStore = createBenchmarkStore();
 const selectedSubscribersStore = createBenchmarkStore();
 const unrelatedSubscribersStore = createBenchmarkStore();
 const reactSubscribersStore = createBenchmarkStore();
+const cancelDuringUpdateStore = createBenchmarkStore();
 const batchStore = createBenchmarkStore();
 const cascadingStore = createBenchmarkStore();
 const parentStore = createBenchmarkStore();
@@ -195,6 +196,18 @@ for (let i = 0; i < 200; i += 1) {
     consume(counter);
   });
 }
+
+// A composite item can add a listener and remove it in the same update when it
+// scrolls into view, while every item of the list listens to the same key.
+for (let i = 0; i < 200; i += 1) {
+  subscribe(cancelDuringUpdateStore, ["activeId", "items"], (state) => {
+    consume(state.activeId);
+  });
+}
+subscribe(cancelDuringUpdateStore, ["activeId"], () => {
+  const unsubscribe = subscribe(cancelDuringUpdateStore, ["activeId"], consume);
+  unsubscribe();
+});
 
 batch(batchStore, ["count", "value"], (state) => {
   consume(state.count);
@@ -281,6 +294,20 @@ test(
   async ({ bench, task }) => {
     await bench(task.name, async () => {
       reactSubscribersStore.setState("count", nextValue());
+      await flushBatch();
+    }).run(options);
+  },
+);
+
+test(
+  "remove a listener during an update",
+  { tags: "@ci" },
+  async ({ bench, task }) => {
+    await bench(task.name, async () => {
+      cancelDuringUpdateStore.setState(
+        "activeId",
+        itemIds[nextValue() % itemIds.length] ?? null,
+      );
       await flushBatch();
     }).run(options);
   },

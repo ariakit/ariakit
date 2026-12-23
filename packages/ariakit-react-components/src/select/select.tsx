@@ -4,6 +4,7 @@ import {
   useBooleanEvent,
   useEvent,
   useMergeRefs,
+  useSafeLayoutEffect,
   useWrapElement,
   createElement,
   createHook,
@@ -26,6 +27,7 @@ import type {
 } from "react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { withDefaultButtonType } from "../button/utils.ts";
+import { syncNativeSelectDefault } from "../combobox/__utils.ts";
 import type { CompositeTypeaheadOptions } from "../composite/composite-typeahead.tsx";
 import { useCompositeTypeahead } from "../composite/composite-typeahead.tsx";
 import { getBasePlacement } from "../popover/__utils.ts";
@@ -166,6 +168,7 @@ export const useSelect = createHook<TagName, SelectOptions>(function useSelect({
   );
 
   const [autofill, setAutofill] = useState(false);
+  const nativeSelectRef = useRef<HTMLSelectElement>(null);
   const nativeSelectChangedRef = useRef(false);
 
   // Resets the autofilled state when the select value changes, but only if the
@@ -193,6 +196,11 @@ export const useSelect = createHook<TagName, SelectOptions>(function useSelect({
     return [...new Set(itemValues)];
   }, [items]);
 
+  useSafeLayoutEffect(() => {
+    if (!nativeSelectRef.current) return;
+    syncNativeSelectDefault(nativeSelectRef.current, value);
+  }, [name, value, values]);
+
   // Renders a native select element with the same value as the select so we
   // support browser autofill. When the native select value changes, the
   // onChange event is triggered and we set the autofill state to true.
@@ -206,6 +214,7 @@ export const useSelect = createHook<TagName, SelectOptions>(function useSelect({
       <>
         {!!name && (
           <select
+            ref={nativeSelectRef}
             style={getVisuallyHiddenStyle()}
             tabIndex={-1}
             aria-hidden
