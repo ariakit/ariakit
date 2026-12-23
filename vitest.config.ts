@@ -40,6 +40,7 @@ const react19Tests = [
   "app/src/recipes/tabs/react-router/**",
   "app/src/sandbox/button-form-status-4540/**",
   "app/src/sandbox/button-ref-cleanup/**",
+  "app/src/sandbox/combobox-select-9024/action.browser.test.ts",
   // React 18 paints the previous active item after filtering and stalls
   // while rendering the virtualized version of this regression.
   "app/src/sandbox/combobox-active-id-3914/chrome.test.ts",

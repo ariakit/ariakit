@@ -1,6 +1,6 @@
 import { useSafeLayoutEffect } from "@ariakit/react-utils";
 import { sync } from "@ariakit/store";
-import { getWindow } from "@ariakit/utils";
+import { getWindow, toArray } from "@ariakit/utils";
 import type { RefObject } from "react";
 import { autoFocusSelector } from "../dialog/utils/__auto-focus-selector.ts";
 import type { ComboboxStore } from "./combobox-store.ts";
@@ -91,6 +91,25 @@ function centerItemInScrollport(element: HTMLElement, scrollport: HTMLElement) {
     (scrollport.clientTop + scrollport.clientHeight / 2) * scaleY;
   const top = (elementCenter - scrollportCenter) / scaleY;
   scrollport.scrollBy({ left, top });
+}
+
+/**
+ * Makes the selected value the default selection of a hidden native select, so
+ * a form reset doesn't change the value that it submits. React doesn't do this
+ * for a controlled `value`, so the browser would select the first option. The
+ * value must come from the store. After an action, React resets the form right
+ * before the layout effects, so the select can already hold the wrong value.
+ * https://github.com/ariakit/ariakit/issues/9024
+ * https://github.com/facebook/react/pull/35168
+ */
+export function syncNativeSelectDefault(
+  select: HTMLSelectElement,
+  value: string | readonly string[],
+) {
+  const values = new Set(toArray(value));
+  for (const option of select.options) {
+    option.defaultSelected = values.has(option.value);
+  }
 }
 
 export function useTrackComboboxSelectPresentation(store?: ComboboxStore) {
