@@ -599,6 +599,11 @@ function getItemsEnd<T extends Item>(props: {
   return end + totalGap + totalPadding;
 }
 
+// Browsers round the padding, the position, and the available space of an item
+// to layout units, such as 1/64 of a pixel. These errors add up to less than
+// three units, which is 3/16 of a CSS pixel when the browser zoom is 25%.
+const layoutRoundingTolerance = 0.25;
+
 function getData<T extends Item>(props: {
   baseId: string;
   items: Items<T>;
@@ -634,6 +639,17 @@ function getData<T extends Item>(props: {
       // https://github.com/ariakit/ariakit/issues/7792
       const itemData = props.data.get(itemId);
       size = itemData?.rendered ? itemData.size : undefined;
+    } else if (props.horizontal && index === length - 1) {
+      // This item can only take the space that its previous size gave to the
+      // list. With rounding errors, it would get, and take, a little more on
+      // each pass. The other items also have the space of the items after them.
+      // https://github.com/ariakit/ariakit/issues/9045
+      const prevSize = props.data.get(itemId)?.size;
+      const isRoundingError =
+        prevSize != null && Math.abs(size - prevSize) < layoutRoundingTolerance;
+      if (isRoundingError) {
+        size = prevSize;
+      }
     }
     if (size !== undefined) {
       averageSize = (averageSize * sizesCount + size) / (sizesCount + 1);
