@@ -6,7 +6,6 @@ import { hoverOver } from "#app/test-utils/browser/ariakit-ui.ts";
 import {
   getHiddenText,
   measureHiddenText,
-  recordHiddenText,
 } from "#app/test-utils/browser/marquee.ts";
 import { hoverPastShowTimeout } from "#app/test-utils/browser/tooltip.ts";
 
@@ -36,6 +35,26 @@ function waitForFrame(condition: () => boolean) {
     };
     let frame = requestAnimationFrame(check);
     onTestFinished(() => cancelAnimationFrame(frame));
+  });
+}
+
+/**
+ * Reads a value in the next event that ends this animation of the text, after
+ * the text itself gets the event.
+ */
+function readOnAnimationEnd<T>(
+  element: Element,
+  animationName: string,
+  read: () => T,
+) {
+  return new Promise<T>((resolve) => {
+    const onAnimationEnd = (event: Event) => {
+      if (!("animationName" in event)) return;
+      if (event.animationName !== animationName) return;
+      element.removeEventListener("animationend", onAnimationEnd);
+      resolve(read());
+    };
+    element.addEventListener("animationend", onAnimationEnd);
   });
 }
 
@@ -355,27 +374,38 @@ test("goes back and forth when the tooltip closes and opens as each animation of
   const text = button.getByText(PRICING_NAME);
   const distance = (await getHiddenText(text)).end;
   expect(distance).toBeGreaterThan(40);
+  const element = text.element();
+  const getStart = () => measureHiddenText(element).start;
+  // The text goes back in 200 milliseconds, which a busy browser can skip
+  // between two frames. So the page reads the text in the events instead, and
+  // seeks the return to see the text on its way.
+  const goesBack = readOnAnimationEnd(element, "ui-truncated-text-move", () => {
+    const atEnd = getStart();
+    for (const animation of element.getAnimations()) {
+      animation.currentTime = 100;
+    }
+    const onTheWay = getStart();
+    for (const animation of element.getAnimations()) {
+      animation.currentTime = 0;
+    }
+    return { atEnd, onTheWay };
+  });
+  const isBack = readOnAnimationEnd(
+    element,
+    "ui-truncated-text-return",
+    getStart,
+  );
   await hoverOver(button);
-  // Wait for the second half of the move before recording its return.
-  await expect
-    .poll(async () => (await getHiddenText(text)).start, { timeout: 5000 })
-    .toBeGreaterThan(distance / 2);
-  // The rest of the move, the 200 milliseconds that the text takes to go back,
-  // and a part of the next move, at 75 pixels per second.
-  const duration = (distance / 2 / 75) * 1000 + 200 + 800;
-  const frames = await recordHiddenText([text], duration);
-  const starts = frames.map((frame) => frame.texts[0]?.start ?? 0);
-  const atEnd = starts.findIndex((start) => start > distance - 1);
-  expect(atEnd).toBeGreaterThanOrEqual(0);
-  const back = starts.slice(atEnd);
-  const atStart = back.findIndex((start) => start < 10);
-  expect(atStart).toBeGreaterThan(0);
+  const { atEnd, onTheWay } = await goesBack;
+  expect(atEnd).toBeGreaterThan(distance - 1);
   // The text goes back from its end and doesn't jump to its start.
-  const between = back
-    .slice(0, atStart)
-    .filter((start) => start < distance - 10);
-  expect(between.length).toBeGreaterThan(0);
-  expect(back.at(-1)).toBeGreaterThan(20);
+  expect(onTheWay).toBeGreaterThan(10);
+  expect(onTheWay).toBeLessThan(distance - 10);
+  // The next move goes from the start and doesn't jump to the end.
+  expect(await isBack).toBeLessThan(1);
+  await expect
+    .poll(async () => (await getHiddenText(text)).start)
+    .toBeGreaterThan(20);
 });
 
 test("fades the text while it moves beside an animation and a transition of the label", async () => {

@@ -445,6 +445,8 @@ test("keeps a disabled tab in its place", async () => {
 
 test("keeps the tabs of a list without onReorder in their places", async () => {
   const tab = page.getByRole("tab", { name: "One" });
+  // This tab list starts below the viewport, where the press doesn't reach it.
+  tab.element().scrollIntoView({ block: "nearest", inline: "nearest" });
   const left = getLeft(tab);
   await pressAndMove(tab, 100);
   // See the test of the disabled tab.
