@@ -329,9 +329,10 @@ function getArrowGeometry({
   const container = arrowElement.offsetParent ?? popover;
   return {
     ...getSize(arrowElement),
+    // Inline elements have no client size.
     container: () => ({
-      width: container.clientWidth,
-      height: container.clientHeight,
+      width: container.clientWidth || popover.clientWidth,
+      height: container.clientHeight || popover.clientHeight,
     }),
     padding: (placement) => {
       if (arrowPadding == null && cornerElement) {

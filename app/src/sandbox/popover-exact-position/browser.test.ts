@@ -359,6 +359,20 @@ test("keeps the gap for the arrow when the size of the popover is limited", asyn
   });
 });
 
+// An inline element has no client size, so it doesn't tell how much space the
+// arrow has. The center of the anchor is at x 460.
+test("centers the arrow of a popover that renders as an inline element", async () => {
+  await showLayout("Inline popover");
+  await getAnchor("Anchor").click();
+  const arrow = getPopover("Anchor").getByCss(".arrow");
+  await expect
+    .poll(() => {
+      const { x, width } = getBox(arrow);
+      return x + width / 2;
+    })
+    .toBe(460);
+});
+
 // The anchor covers x 900 to 1020. With its 400px, the popover fits only on the
 // left side, but with the width of its anchor, it also fits below it.
 test("uses its placement when it fits with the width of its anchor", async () => {

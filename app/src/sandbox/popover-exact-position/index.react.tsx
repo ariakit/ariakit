@@ -427,6 +427,29 @@ function LimitedSize() {
   );
 }
 
+function InlinePopover() {
+  return (
+    <ak.PopoverProvider placement="bottom">
+      <ak.PopoverDisclosure
+        {...button.jsx({
+          $border: true,
+          $active: false,
+          className: "absolute",
+          style: { ...anchorSize, left: 400, top: 300 },
+        })}
+      >
+        Anchor
+      </ak.PopoverDisclosure>
+      <ak.Popover render={<span />} aria-label="Anchor details" gutter={gutter}>
+        <ak.PopoverArrow size={20} className="arrow" />
+        <span className="inline-block" style={popoverSize}>
+          Details
+        </span>
+      </ak.Popover>
+    </ak.PopoverProvider>
+  );
+}
+
 function MovedWrapper() {
   return (
     <PositionedPopover
@@ -540,6 +563,7 @@ const layouts = {
   Frame,
   "Growing content": GrowingContent,
   "Limited size": LimitedSize,
+  "Inline popover": InlinePopover,
   "Moved wrapper": MovedWrapper,
   "Zoomed page": ZoomedPage,
   Containers,
