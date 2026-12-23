@@ -90,10 +90,11 @@ export const useMenuItemRadio = createHook<TagName, MenuItemRadioOptions>(
     );
 
     // The onChange prop can render the item before the value changes, such as
-    // with flushSync. An event function reads the props of that render.
-    const syncCheckedProp = useEvent(() => {
+    // with flushSync. An event function reads the props of that render. Without
+    // the checked prop, use true, because a change event always checks a radio.
+    const updateValue = useEvent(() => {
       store?.setValue(name, (prevValue) => {
-        return getValue(prevValue, value, checked);
+        return getValue(prevValue, value, checked ?? true);
       });
     });
 
@@ -119,13 +120,7 @@ export const useMenuItemRadio = createHook<TagName, MenuItemRadioOptions>(
       onChange(event) {
         onChangeProp?.(event);
         if (event.defaultPrevented) return;
-        if (checked != null) {
-          syncCheckedProp();
-          return;
-        }
-        // Without the checked prop, set the picked value, even if the onChange
-        // prop has already rendered this item with other props.
-        store?.setValue(name, value);
+        updateValue();
       },
       ...props,
     });

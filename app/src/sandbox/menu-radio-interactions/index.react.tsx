@@ -121,54 +121,12 @@ function LayoutMenu() {
   );
 }
 
-const recentOptions = [
-  { name: "view", value: "Chart" },
-  { name: "theme", value: "Light" },
-  { name: "view", value: "Table" },
-  { name: "theme", value: "Dark" },
-];
-
-// The app controls the view, and the menu keeps the theme. The change event
-// moves the picked option to the top at once. The items are keyed by position,
-// so the picked item gets the props of another option before the values change.
-function OptionsMenu() {
-  const [options, setOptions] = useState(recentOptions);
-  const [view, setView] = useState("Table");
-  const pickOption = (option: (typeof options)[number]) => {
-    if (option.name === "view") {
-      setView(option.value);
-    }
-    setOptions([option, ...options.filter((item) => item !== option)]);
-  };
-  return (
-    <Ariakit.MenuProvider defaultValues={{ theme: "Light" }}>
-      <Ariakit.MenuButton className="button">Options</Ariakit.MenuButton>
-      <Ariakit.Menu className="menu">
-        {options.map((option, index) => (
-          <Ariakit.MenuItemRadio
-            key={index}
-            name={option.name}
-            value={option.value}
-            checked={option.name === "view" ? option.value === view : undefined}
-            onChange={() => flushSync(() => pickOption(option))}
-            className="menu-item"
-          >
-            <Ariakit.MenuItemCheck />
-            {option.value}
-          </Ariakit.MenuItemRadio>
-        ))}
-      </Ariakit.Menu>
-    </Ariakit.MenuProvider>
-  );
-}
-
 export default function Example() {
   return (
     <>
       <SortMenu />
       <FilesMenu />
       <LayoutMenu />
-      <OptionsMenu />
     </>
   );
 }
