@@ -5,6 +5,7 @@ import { flushFrames } from "#app/test-utils/browser.ts";
 import { hoverOver } from "#app/test-utils/browser/ariakit-ui.ts";
 import {
   getHiddenText,
+  measureHiddenText,
   recordHiddenText,
 } from "#app/test-utils/browser/marquee.ts";
 import { hoverPastShowTimeout } from "#app/test-utils/browser/tooltip.ts";
@@ -463,4 +464,22 @@ test("fades the end of the text again after the label leaves the document while 
   const fade = Math.min(fadesAtRest.left, frame.hiddenEnd);
   const fades = parseFades(frame.mask);
   expect(Math.abs((fades?.left ?? 0) - fade)).toBeLessThan(4);
+});
+
+test("moves the text again after the label hides and shows again at once", async () => {
+  const button = page.getByRole("button", { name: FILE_PATH });
+  const text = button.getByText(FILE_PATH);
+  const label = getLine(text);
+  const getHiddenEnd = () => measureHiddenText(text.element()).end;
+  const atRest = getHiddenEnd();
+  await hoverOver(button);
+  await expect.poll(getHiddenEnd).toBeLessThan(atRest - 20);
+  label.classList.add("hidden");
+  // The marquee stops in a microtask. The label then shows again before React
+  // renders without it.
+  await Promise.resolve();
+  expect(label.hasAttribute("data-marquee")).toBe(false);
+  label.classList.remove("hidden");
+  expect(getHiddenEnd()).toBeCloseTo(atRest, 0);
+  await expect.poll(getHiddenEnd).toBeLessThan(atRest - 20);
 });
