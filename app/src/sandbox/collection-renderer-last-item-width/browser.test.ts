@@ -1,4 +1,4 @@
-import { expect, test } from "vitest";
+import { expect, onTestFinished, test } from "vitest";
 import { page } from "vitest/browser";
 import type { Locator } from "vitest/browser";
 import { flushFrames } from "#app/test-utils/browser.ts";
@@ -34,3 +34,32 @@ test.each(["Up next", "Zoomed out"])(
     expect(offsetWidth).toBe(200);
   },
 );
+
+// https://github.com/ariakit/ariakit/issues/9050
+test("shows the full width of the last item after a few updates", async () => {
+  const section = page.getByRole("region", { name: "Playlist" });
+  const list = section.getByRole("list");
+  const items = section.getByRole("listitem");
+  const last = items.last();
+  let updates = 0;
+  const observer = new MutationObserver((records) => {
+    const element = list.query();
+    updates += records.filter((record) => record.target === element).length;
+  });
+  observer.observe(section.element(), {
+    subtree: true,
+    attributeFilter: ["style"],
+  });
+  onTestFinished(() => observer.disconnect());
+  await section.getByRole("button", { name: "Show episodes" }).click();
+  await expect.element(last).toMatchTextContent("The long search");
+  // The last item has its full width from the start, so wait for the list.
+  await expect.poll(() => getWidths(list)).toHaveLength(1);
+  // The list changes its width when measured sizes replace estimated ones. An
+  // item without a width of its own adds a change for each 8 pixels that it
+  // grows.
+  expect(updates).toBeLessThan(10);
+  // The text is on one line, as the text of the first item.
+  expect(getBox(last).height).toBe(getBox(items.first()).height);
+  expect(getBox(list).right - getBox(last).right).toBeCloseTo(8, 0);
+});
