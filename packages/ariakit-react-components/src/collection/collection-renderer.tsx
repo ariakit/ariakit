@@ -193,6 +193,10 @@ function getItem<T extends Item = any>(
   return { value: item } as unknown as RawItemProps<T>;
 }
 
+// Observe the same box that getElementSize measures. The default content box
+// misses changes of the padding and the border.
+const elementObserverOptions: ResizeObserverOptions = { box: "border-box" };
+
 /**
  * Returns the border-box layout size without CSS transforms or integer
  * rounding.
@@ -721,6 +725,7 @@ export function useCollectionRenderer<T extends Item = any>({
   const baseId = useId(props.id);
   const horizontal = orientation === "horizontal";
   const elements = useMemo(() => new Map<string, HTMLElement>(), []);
+  const elementIds = useMemo(() => new WeakMap<HTMLElement, string>(), []);
   const [elementsUpdated, updateElements] = useForceUpdate();
   const computeData = useCallback(
     (currentData: Data, currentBaseId: string, currentItems: Items<T>) => {
@@ -1265,7 +1270,7 @@ export function useCollectionRenderer<T extends Item = any>({
   // re-run the item ref callbacks.
   useEffect(() => {
     for (const element of elements.values()) {
-      elementObserver?.observe(element);
+      elementObserver?.observe(element, elementObserverOptions);
     }
     return () => elementObserver?.disconnect();
   }, [elementObserver, elements]);
@@ -1274,19 +1279,34 @@ export function useCollectionRenderer<T extends Item = any>({
     (element) => {
       if (!element) return;
       if (itemSize) return;
+      const { id } = element;
+      const prevElement = elements.get(id);
+      // An inline ref in `children` runs again after each render. An update for
+      // an element that is already registered would render again without end.
+      // https://github.com/ariakit/ariakit/issues/9023
+      if (prevElement === element) return;
       // If an id is reassigned to a different node, stop observing the previous
       // node so its detached element isn't retained.
-      const prevElement = elements.get(element.id);
-      if (prevElement && prevElement !== element) {
+      if (prevElement) {
         elementObserver?.unobserve(prevElement);
       }
+      // A node that is reused for another item, such as when the key is the
+      // index, gives up its previous id. Otherwise, the next node that gets
+      // that id would stop the observation of this one.
+      const prevId = elementIds.get(element);
+      if (prevId != null && elements.get(prevId) === element) {
+        // Item refs are an imperative DOM registry coordinated by
+        // updateElements.
+        // oxlint-disable-next-line react/immutability
+        elements.delete(prevId);
+      }
       updateElements();
-      // Item refs are an imperative DOM registry coordinated by updateElements.
+      elements.set(id, element);
       // oxlint-disable-next-line react/immutability
-      elements.set(element.id, element);
-      elementObserver?.observe(element);
+      elementIds.set(element, id);
+      elementObserver?.observe(element, elementObserverOptions);
     },
-    [itemSize, elements, updateElements, elementObserver],
+    [itemSize, elements, elementIds, updateElements, elementObserver],
   );
 
   const getItemProps = useCallback(
