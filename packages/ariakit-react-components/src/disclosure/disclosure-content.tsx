@@ -158,17 +158,35 @@ export const useDisclosureContent = createHook<
   const ref = useRef<HTMLType>(null);
   const id = useId(props.id);
   const [transition, setTransition] = useState<TransitionState>(null);
+  // Content that hasn't been visible yet ignores its element and its animated
+  // state, which are set right after it mounts. They only matter once it's
+  // visible, so closed content doesn't render again for them.
+  const shownRef = useRef(false);
   const { open, mounted, animated, contentElement } = useStoreStateObject(
     store,
+    ["mounted", "animated", "contentElement"],
     {
       open: "open",
       mounted: "mounted",
-      animated: "animated",
-      contentElement: "contentElement",
+      animated: (state) =>
+        (state.mounted || shownRef.current) && state.animated,
+      contentElement: (state) =>
+        state.mounted || shownRef.current ? state.contentElement : null,
     },
   );
-  const otherElement = useStoreState(store.disclosure, "contentElement");
+  const otherElement = useStoreState(
+    store.disclosure,
+    ["mounted", "contentElement"],
+    (state) => (state?.mounted ? state.contentElement : null),
+  );
   const hasClosedRef = useRef(false);
+
+  const hidden = isHidden(mounted, props.hidden, alwaysVisible);
+
+  useSafeLayoutEffect(() => {
+    if (hidden) return;
+    shownRef.current = true;
+  }, [hidden]);
 
   // This is a workaround to avoid the content element from being reset to null
   // on fast refresh.
@@ -337,7 +355,6 @@ export const useDisclosureContent = createHook<
     [store],
   );
 
-  const hidden = isHidden(mounted, props.hidden, alwaysVisible);
   const styleProp = props.style;
   const style = useMemo(() => {
     if (!hidden) {

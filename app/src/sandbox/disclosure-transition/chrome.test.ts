@@ -147,3 +147,26 @@ test("makes the closing content inert at a key press, or a pointer press on it, 
     await expect.element(wrapper).not.toBeVisible();
   }
 });
+
+// Ariakit hides the content at once, so a display transition of the page must
+// not keep it there. This also applies to content that was visible without ever
+// being open.
+test("takes closed content with a display transition off the page when it stops being always visible", async () => {
+  const content = page.getByText(
+    "Fruits are the parts of plants that hold the seeds.",
+  );
+  await expect.element(content).toBeVisible();
+  // Reads the display when the hidden attribute arrives, before a display
+  // transition could end.
+  const element = content.element();
+  const displayWhenHidden = new Promise<string>((resolve) => {
+    const observer = new MutationObserver(() => {
+      if (!element.hasAttribute("hidden")) return;
+      observer.disconnect();
+      resolve(getComputedStyle(element).display);
+    });
+    observer.observe(element, { attributeFilter: ["hidden"] });
+  });
+  await page.getByRole("button", { name: "Hide closed answers" }).click();
+  expect(await displayWhenHidden).toBe("none");
+});
