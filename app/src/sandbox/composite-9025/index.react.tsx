@@ -16,18 +16,17 @@ interface Task {
 }
 
 interface CreateTaskItemProps {
+  store: ak.ComboboxStore;
   onCreate: (title: string) => void;
 }
 
-// Reads what the user typed from the store of the provider, so it registers in
-// the same store as the other items. TODO: Pass the store of the page to the
-// item again once this is fixed.
-// https://github.com/ariakit/ariakit/issues/9025
-function CreateTaskItem({ onCreate }: CreateTaskItemProps) {
-  const combobox = ak.useComboboxContext();
-  const title = ak.useStoreState(combobox, "value") || "Untitled";
+// Reads what the user typed, so it receives the store that the page creates.
+// The other items use the store of the provider, which extends it.
+function CreateTaskItem({ store, onCreate }: CreateTaskItemProps) {
+  const title = ak.useStoreState(store, "value") || "Untitled";
   return (
     <ak.ComboboxItem
+      store={store}
       hideOnClick
       focusOnHover
       onClick={() => onCreate(title)}
@@ -79,7 +78,7 @@ function CommandMenu() {
             {...comboboxInput.jsx()}
           />
           <ak.ComboboxList {...comboboxList.jsx()}>
-            <CreateTaskItem onCreate={createTask} />
+            <CreateTaskItem store={combobox} onCreate={createTask} />
             {matches.map((name) => (
               <ak.ComboboxItem
                 key={name}
@@ -98,7 +97,7 @@ function CommandMenu() {
   );
 }
 
-/** A toolbar that the page can hide. */
+/** A toolbar that the page can hide, with one item that receives the store. */
 function HideableToolbar() {
   const toolbar = ak.useToolbarStore();
   const [visible, setVisible] = useState(true);
@@ -113,9 +112,9 @@ function HideableToolbar() {
           aria-label="Formatting"
           className="flex gap-2"
         >
-          {/* TODO: Pass the store to only this item again once this is fixed.
-          https://github.com/ariakit/ariakit/issues/9025 */}
-          <ak.ToolbarItem {...button.jsx()}>Bold</ak.ToolbarItem>
+          <ak.ToolbarItem store={toolbar} {...button.jsx()}>
+            Bold
+          </ak.ToolbarItem>
           <ak.ToolbarItem {...button.jsx()}>Italic</ak.ToolbarItem>
         </ak.Toolbar>
       )}
@@ -133,9 +132,11 @@ function CollapsibleToolbar() {
         Clear history
       </ak.Button>
       <ak.Toolbar store={toolbar} aria-label="History" className="flex gap-2">
-        {/* TODO: Pass the store to only this item again once this is fixed.
-        https://github.com/ariakit/ariakit/issues/9025 */}
-        {canUndo && <ak.ToolbarItem {...button.jsx()}>Undo</ak.ToolbarItem>}
+        {canUndo && (
+          <ak.ToolbarItem store={toolbar} {...button.jsx()}>
+            Undo
+          </ak.ToolbarItem>
+        )}
         <ak.ToolbarItem {...button.jsx()}>Save</ak.ToolbarItem>
         <ak.ToolbarItem {...button.jsx()}>Share</ak.ToolbarItem>
       </ak.Toolbar>
@@ -157,8 +158,9 @@ function HistorySection() {
   );
 }
 
-// Reproduces https://github.com/ariakit/ariakit/issues/9025: the page keeps the
-// store of a composite while its items unmount.
+// Reproduces https://github.com/ariakit/ariakit/issues/9025: some items of a
+// composite receive the store of the page, and the others use the store of the
+// provider or toolbar, which extends it.
 export default function Example() {
   return (
     <main className="grid gap-6 p-8">

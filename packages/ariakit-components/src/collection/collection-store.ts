@@ -47,10 +47,9 @@ interface CollectionLookup<T extends CollectionStoreItem> {
   registeredItems: Map<string, T>;
   controlledItemsSource: T[];
   propagatedItems: T[];
-  // Lists that no public store has received yet, with the private store that
-  // created each one. Only this store can change the list in place.
-  unpublishedItems: WeakMap<T[], CollectionPrivateStore<T>>;
-  // Composed stores can hold the same list, so they also share the ID caches.
+  // Lists that no public store has received yet, so they can change in place.
+  unpublishedItems: WeakSet<T[]>;
+  // Composed stores change the same lists, so they also share the ID caches.
   // Otherwise, a change in place by one store would leave the others stale.
   itemIdCaches: { items: ItemIdCache<T>; renderedItems: ItemIdCache<T> };
 }
@@ -59,7 +58,6 @@ interface CollectionPrivateStore<T extends CollectionStoreItem> extends Store<
   CollectionStoreState<T>
 > {
   __unstableCollectionLookup: CollectionLookup<T>;
-  __unstableHasItems: (key: ItemsKey, items: T[]) => boolean;
 }
 
 function getPrivateStore<T extends CollectionStoreItem>(
@@ -151,7 +149,7 @@ export function createCollectionStore<
       registeredItems: new Map(),
       controlledItemsSource: items,
       propagatedItems: items,
-      unpublishedItems: new WeakMap(),
+      unpublishedItems: new WeakSet(),
       // These arrays are replaced independently, so each needs its own cache.
       itemIdCaches: { items: {}, renderedItems: {} },
     };
@@ -165,25 +163,17 @@ export function createCollectionStore<
 
   const collection = createStore(initialState, props.store);
 
-  const corePrivateStore = createStore(
-    { items, renderedItems: initialState.renderedItems },
-    syncPrivateStore,
-  );
-
-  // Whether this store and all the stores that it extends have this list.
-  // Stores that aren't running can have different ones.
-  const hasItems = (key: ItemsKey, items: T[]) => {
-    if (corePrivateStore.getState()[key] !== items) return false;
-    return syncPrivateStore?.__unstableHasItems(key, items) ?? true;
-  };
-
-  const privateStore: CollectionPrivateStore<T> = Object.assign(
-    corePrivateStore,
-    {
-      __unstableCollectionLookup: collectionLookup,
-      __unstableHasItems: hasItems,
-    },
-  );
+  // Composed stores share the private store of the root. A store stops
+  // following the others when it isn't running, such as when React unmounts a
+  // provider before its items. With lists of its own, it could then bring back
+  // items that other stores have removed.
+  // https://github.com/ariakit/ariakit/issues/9025
+  const privateStore: CollectionPrivateStore<T> =
+    syncPrivateStore ??
+    Object.assign(
+      createStore({ items, renderedItems: initialState.renderedItems }),
+      { __unstableCollectionLookup: collectionLookup },
+    );
 
   const sortItems = (renderedItems: T[]) => {
     unpublishedItems.delete(renderedItems);
@@ -217,16 +207,6 @@ export function createCollectionStore<
 
   setup(collection, () => init(privateStore));
 
-  // Makes the next registration copy the current lists again.
-  const releaseItems = () => {
-    const { items, renderedItems } = privateStore.getState();
-    unpublishedItems.delete(items);
-    unpublishedItems.delete(renderedItems);
-  };
-
-  // A stopped store keeps its last lists, so other stores can't change them.
-  setup(privateStore, () => releaseItems);
-
   if (!syncPrivateStore) {
     // Returned Collection setters pre-index the shared lookup. Only the root
     // can receive items from a parent that doesn't share the lookup.
@@ -246,78 +226,76 @@ export function createCollectionStore<
         collection.setState("items", items);
       });
       // The first call can register items before the store listens to changes.
-      // Nothing publishes these lists, so they can't change in place.
-      releaseItems();
+      // Nothing publishes this list, so it can't change in place.
+      unpublishedItems.delete(privateStore.getState().items);
       return stop;
+    });
+
+    setup(privateStore, () => {
+      let observer: MutationObserver | undefined;
+
+      // Parents that the items had before stay observed. Replacing the observer
+      // could lose a move that it hasn't reported yet.
+      const observeCommonParents = () => {
+        const { renderedItems } = privateStore.getState();
+        for (const parent of getCommonParents(renderedItems)) {
+          if (!parent) continue;
+          observer?.observe(parent, { childList: true, subtree: true });
+        }
+      };
+
+      // Keyed items can move in the DOM without registering again, so
+      // registration doesn't see the move.
+      // https://github.com/ariakit/ariakit/issues/7896
+      //
+      // Items can also move to another window, so the observer doesn't belong
+      // to theirs. It would stop reporting when that window closes.
+      if (typeof MutationObserver === "function") {
+        observer = new MutationObserver((records) => {
+          if (!records.some(hasMovedElement)) return;
+          // Items mounted with the moved elements can register before the store
+          // publishes them, so sort the latest items.
+          sortItems(privateStore.getState().renderedItems);
+          // An item can leave the common parent without changing the order.
+          observeCommonParents();
+        });
+      }
+
+      const stop = batch(privateStore, ["renderedItems"], (state) => {
+        // Publish before the next paint. Waiting for an animation frame used to
+        // let the browser paint the new items next to state derived from the
+        // previous ones, such as the Combobox auto-selected item.
+        // https://github.com/ariakit/ariakit/issues/3914
+        //
+        // sortItems writes back into this store, which can re-enter this
+        // listener on the next microtask, so skip the array already published.
+        if (state.renderedItems !== collection.getState().renderedItems) {
+          sortItems(state.renderedItems);
+        }
+        // Items without elements can't move.
+        if (!state.renderedItems.some((item) => item.element)) {
+          observer?.disconnect();
+          return;
+        }
+        observeCommonParents();
+      });
+
+      return () => {
+        stop();
+        observer?.disconnect();
+        // The store can stop while the observer above sorts the items, which
+        // would observe them again.
+        observer = undefined;
+      };
     });
   }
 
-  setup(privateStore, () => {
-    let observer: MutationObserver | undefined;
-
-    // Parents that the items had before stay observed. Replacing the observer
-    // could lose a move that it hasn't reported yet.
-    const observeCommonParents = () => {
-      const { renderedItems } = privateStore.getState();
-      for (const parent of getCommonParents(renderedItems)) {
-        if (!parent) continue;
-        observer?.observe(parent, { childList: true, subtree: true });
-      }
-    };
-
-    // Keyed items can move in the DOM without registering again, so
-    // registration doesn't see the move.
-    // https://github.com/ariakit/ariakit/issues/7896
-    //
-    // Items can also move to another window, so the observer doesn't belong to
-    // theirs. It would stop reporting when that window closes.
-    if (typeof MutationObserver === "function") {
-      observer = new MutationObserver((records) => {
-        if (!records.some(hasMovedElement)) return;
-        // Items mounted with the moved elements can register before the store
-        // publishes them, so sort the latest items.
-        sortItems(privateStore.getState().renderedItems);
-        // An item can leave the common parent without changing the order.
-        observeCommonParents();
-      });
-    }
-
-    const stop = batch(privateStore, ["renderedItems"], (state) => {
-      // Publish before the next paint. Waiting for an animation frame used to
-      // let the browser paint the new items next to state derived from the
-      // previous ones, such as the Combobox auto-selected item.
-      // https://github.com/ariakit/ariakit/issues/3914
-      //
-      // sortItems writes back into this store, which can re-enter this listener
-      // on the next microtask, so skip the array already published.
-      if (state.renderedItems !== collection.getState().renderedItems) {
-        sortItems(state.renderedItems);
-      }
-      // Items without elements can't move.
-      if (!state.renderedItems.some((item) => item.element)) {
-        observer?.disconnect();
-        return;
-      }
-      observeCommonParents();
-    });
-
-    return () => {
-      stop();
-      observer?.disconnect();
-      // The store can stop while the observer above sorts the items, which
-      // would observe them again.
-      observer = undefined;
-    };
-  });
-
   // Copies a published list only once per batch, so registering or
   // unregistering many items together doesn't copy it for each one.
-  const getWritableItems = (key: ItemsKey, items: T[]) => {
-    const canWrite =
-      unpublishedItems.get(items) === privateStore && hasItems(key, items);
-    if (canWrite) return items;
+  const getWritableItems = (items: T[]) => {
+    if (unpublishedItems.has(items)) return items;
     const writableItems = items.slice();
-    unpublishedItems.set(writableItems, privateStore);
+    unpublishedItems.add(writableItems);
     return writableItems;
   };
 
@@ -338,7 +316,7 @@ export function createCollectionStore<
           ids && !ids.has(item.id)
             ? -1
             : items.findIndex(({ id }) => id === item.id);
-        const nextItems = getWritableItems(key, items);
+        const nextItems = getWritableItems(items);
         if (index !== -1) {
           prevItem = items[index];
           const nextItem = { ...prevItem, ...item };
@@ -374,7 +352,7 @@ export function createCollectionStore<
           if (prevItem && index === -1) {
             return items;
           }
-          const nextItems = getWritableItems(key, items);
+          const nextItems = getWritableItems(items);
           if (prevItem) {
             nextItems[index] = prevItem;
           } else if (index !== -1) {

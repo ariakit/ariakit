@@ -866,6 +866,117 @@ test("preserves controlled items when a composed store initializes late", async 
   }
 });
 
+// https://github.com/ariakit/ariakit/issues/9025
+test("removes items that unregister after a composed store stops", async () => {
+  const parent = createCollectionStore();
+  const child = createCollectionStore({ store: parent });
+  const stopParent = init(parent);
+  const stopChild = init(child);
+
+  try {
+    const unregisterFirst = parent.renderItem({ id: "first" });
+    const unregisterSecond = child.renderItem({ id: "second" });
+    parent.renderItem({ id: "third" });
+
+    await expect.poll(() => parent.getState().renderedItems).toHaveLength(3);
+
+    // React stops the store of a provider before it unregisters the items.
+    stopChild();
+    unregisterFirst();
+    unregisterSecond();
+
+    await expect
+      .poll(() => parent.getState().renderedItems)
+      .toEqual([{ id: "third" }]);
+    expect(parent.getState().items).toEqual([{ id: "third" }]);
+  } finally {
+    stopChild();
+    stopParent();
+  }
+});
+
+// https://github.com/ariakit/ariakit/issues/9025
+test("keeps items that register again with the same id after a composed store stops", async () => {
+  const parent = createCollectionStore();
+  const child = createCollectionStore({ store: parent });
+  const stopParent = init(parent);
+  const stopChild = init(child);
+  const previousElement = document.createElement("button");
+  const nextElement = document.createElement("button");
+  const childElement = document.createElement("button");
+  document.body.append(previousElement, childElement);
+
+  try {
+    const unregister = parent.renderItem({
+      id: "item",
+      element: previousElement,
+    });
+    const unregisterChildItem = child.renderItem({
+      id: "child-item",
+      element: childElement,
+    });
+
+    await expect.poll(() => parent.getState().renderedItems).toHaveLength(2);
+
+    stopChild();
+    previousElement.replaceWith(nextElement);
+    childElement.remove();
+    unregister();
+    parent.renderItem({ id: "item", element: nextElement });
+    unregisterChildItem();
+
+    await expect.poll(() => parent.getState().renderedItems).toHaveLength(1);
+    expect(parent.getState().renderedItems[0]?.element).toBe(nextElement);
+    expect(parent.getState().items).toHaveLength(1);
+    expect(parent.getState().items[0]?.element).toBe(nextElement);
+  } finally {
+    stopChild();
+    stopParent();
+  }
+});
+
+// https://github.com/ariakit/ariakit/issues/9025
+test("orders items by DOM position after nested composed stores start again", async () => {
+  const root = createCollectionStore();
+  const middle = createCollectionStore({ store: root });
+  const leaf = createCollectionStore({ store: middle });
+  // React runs the effects of the innermost component first.
+  const startStores = () => [leaf, middle, root].map((store) => init(store));
+  const first = document.createElement("button");
+  const second = document.createElement("button");
+  const third = document.createElement("button");
+  const fourth = document.createElement("button");
+  document.body.append(first, second, third, fourth);
+  let stops = startStores();
+
+  try {
+    leaf.renderItem({ id: "third", element: third });
+    middle.renderItem({ id: "first", element: first });
+    // Strict Mode stops the stores before they publish the first items.
+    for (const stop of stops) {
+      stop();
+    }
+    root.renderItem({ id: "fourth", element: fourth });
+    leaf.renderItem({ id: "second", element: second });
+    stops = startStores();
+
+    await expect
+      .poll(() => root.getState().renderedItems.map((item) => item.id))
+      .toEqual(["first", "second", "third", "fourth"]);
+    expect(root.getState().items).toHaveLength(4);
+    expect(middle.getState().renderedItems).toEqual(
+      root.getState().renderedItems,
+    );
+    expect(leaf.getState().renderedItems).toEqual(
+      root.getState().renderedItems,
+    );
+  } finally {
+    for (const stop of stops) {
+      stop();
+    }
+  }
+});
+
 test("orders rendered items by DOM position", async () => {
   const store = createCollectionStore();
   const stop = init(store);
