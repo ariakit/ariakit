@@ -2,6 +2,7 @@ import { CollectionRenderer } from "@ariakit/react-components/collection/collect
 import { Button } from "@ariakit/ui/components/button.ariakit.react";
 import { Frame } from "@ariakit/ui/components/frame.ariakit.react";
 import { useRef, useState } from "react";
+import type { CSSProperties } from "react";
 
 const episodes = [
   { title: "How bridges stay up" },
@@ -57,6 +58,18 @@ function Episodes({ title, padding, zoom }: EpisodesProps) {
 
 const newEpisode = { title: "A visit to the quietest room in the world" };
 
+// The last item takes the padding at the end of the list after each
+// measurement. With this margin, it gets its full width at once.
+//
+// TODO: Remove after https://github.com/ariakit/ariakit/issues/9050 is fixed.
+function getItemStyle(
+  item: { index: number; style: CSSProperties },
+  length: number,
+): CSSProperties {
+  if (item.index !== length - 1) return item.style;
+  return { ...item.style, marginRight: -10000 };
+}
+
 interface PlaylistProps {
   title: string;
   padding?: number;
@@ -96,7 +109,7 @@ function Playlist({ title, padding, paddingEnd }: PlaylistProps) {
                 ref={item.ref}
                 role="listitem"
                 className="px-3"
-                style={item.style}
+                style={getItemStyle(item, items.length)}
               >
                 {item.title}
               </div>
@@ -153,7 +166,7 @@ function Seasons() {
                       ref={item.ref}
                       role="listitem"
                       className="px-3"
-                      style={item.style}
+                      style={getItemStyle(item, items.length)}
                     >
                       {item.title}
                     </div>
@@ -217,7 +230,7 @@ function Releases() {
               ref={item.ref}
               role="listitem"
               className="px-3"
-              style={item.style}
+              style={getItemStyle(item, releases.length)}
             >
               <h3>{item.version}</h3>
               <p>{item.title}</p>
