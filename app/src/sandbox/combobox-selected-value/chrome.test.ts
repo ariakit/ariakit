@@ -119,3 +119,17 @@ test("preserves aria-selected on menu-role multi-select items", async () => {
     .element(page.getByRole("menuitem", { name: "Apple" }))
     .toHaveAttribute("aria-selected", "true");
 });
+
+// The selection re-renders the items synchronously, so the click that reaches
+// the limit must already use the updated hideOnClick prop.
+test("closes on the click that reaches a selection limit", async () => {
+  const popover = page.getByRole("listbox", { name: "Toppings" });
+  await page.getByRole("combobox", { name: "Two toppings" }).click();
+  await page.getByRole("option", { name: "Basil" }).click();
+  await expect
+    .element(page.getByRole("option", { name: "Basil" }))
+    .toHaveAttribute("aria-selected", "true");
+  await expect.element(popover).toHaveAttribute("data-open");
+  await page.getByRole("option", { name: "Olives" }).click();
+  await expect.element(popover).not.toBeInTheDocument();
+});

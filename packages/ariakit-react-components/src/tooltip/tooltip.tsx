@@ -9,7 +9,7 @@ import type { Props } from "@ariakit/react-utils";
 import { sync } from "@ariakit/store";
 import { contains, invariant, isFalsyBooleanCallback } from "@ariakit/utils";
 import type { ElementType } from "react";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { createDialogComponent } from "../dialog/dialog.tsx";
 import type { HovercardOptions } from "../hovercard/hovercard.tsx";
 import { useHovercard } from "../hovercard/hovercard.tsx";
@@ -134,6 +134,14 @@ export const useTooltip = createHook<TagName, TooltipOptions>(
   },
 );
 
+const TooltipContent = createDialogComponent(
+  forwardRef(function TooltipContent(props: TooltipProps) {
+    const htmlProps = useTooltip(props);
+    return createElement(TagName, htmlProps);
+  }),
+  useTooltipProviderContext,
+);
+
 /**
  * Renders a tooltip element that visually describes a
  * [`TooltipAnchor`](https://ariakit.com/reference/tooltip-anchor) when it
@@ -152,13 +160,31 @@ export const useTooltip = createHook<TagName, TooltipOptions>(
  * </TooltipProvider>
  * ```
  */
-export const Tooltip = createDialogComponent(
-  forwardRef(function Tooltip(props: TooltipProps) {
-    const htmlProps = useTooltip(props);
-    return createElement(TagName, htmlProps);
-  }),
-  useTooltipProviderContext,
-);
+export const Tooltip = forwardRef(function Tooltip(props: TooltipProps) {
+  const context = useTooltipProviderContext();
+  const store = props.store || context;
+  const [hasRendered, setHasRendered] = useState(false);
+  // Most tooltips on a page never show, and each one renders a portal. So a
+  // tooltip renders its content the first time it shows, and then keeps it, so
+  // the next times are fast. It renders from the start when the content counts
+  // before that: a label tooltip names its anchor, and an element can refer to
+  // a tooltip with an id, such as with aria-describedby.
+  const shouldRender = useStoreState(store, ["mounted", "type"], (state) => {
+    if (hasRendered) return true;
+    if (!state) return true;
+    if (state.mounted) return true;
+    if (state.type === "label") return true;
+    if (props.id != null) return true;
+    if (props.open) return true;
+    if (props.alwaysVisible) return true;
+    return props.hidden === false;
+  });
+  if (shouldRender && !hasRendered) {
+    setHasRendered(true);
+  }
+  if (!shouldRender) return null;
+  return <TooltipContent {...props} />;
+});
 
 export interface TooltipOptions<
   T extends ElementType = TagName,

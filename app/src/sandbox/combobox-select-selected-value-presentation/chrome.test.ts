@@ -1,4 +1,3 @@
-import { version } from "react";
 import { expect, test } from "vitest";
 import type { Locator } from "vitest/browser";
 import { commands, page, userEvent } from "vitest/browser";
@@ -139,12 +138,10 @@ test(
   { meta: { strictMode: false } },
   async () => {
     const item = page.getByCss("[data-render-count]");
-    // The composite element is published after mount. React 18 commits one more
-    // update while the popup is still closed. Wait for that update so a render
-    // on open always changes the count.
+    // The composite element is published after mount. Wait for that update so a
+    // render on open always changes the count.
     // https://github.com/ariakit/ariakit/issues/7184
-    const count = version.startsWith("18.") ? "3" : "2";
-    await expect.element(item).toHaveAttribute("data-render-count", count);
+    await expect.element(item).toHaveAttribute("data-render-count", "2");
 
     await page.getByRole("combobox", { name: "Render-counted fruit" }).click();
     await expect
@@ -155,7 +152,7 @@ test(
     // appear before asserting it never happened.
     await flushFrames();
 
-    await expect.element(item).toHaveAttribute("data-render-count", count);
+    await expect.element(item).toHaveAttribute("data-render-count", "2");
   },
 );
 

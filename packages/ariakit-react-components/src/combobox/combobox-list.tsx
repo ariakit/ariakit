@@ -11,7 +11,12 @@ import {
   forwardRef,
 } from "@ariakit/react-utils";
 import type { Options, Props } from "@ariakit/react-utils";
-import { invariant, isFocusable, isSelfTarget } from "@ariakit/utils";
+import {
+  getItemRoleByPopupRole,
+  invariant,
+  isFocusable,
+  isSelfTarget,
+} from "@ariakit/utils";
 import type { ElementType, FocusEvent } from "react";
 import { useContext, useMemo, useRef, useState } from "react";
 import { DialogHeadingContext } from "../dialog/dialog-context.tsx";
@@ -90,7 +95,18 @@ export const useComboboxList = createHook<TagName, ComboboxListOptions>(
     );
 
     const role = useAttribute(ref, "role", props.role);
-    const listRole = useMemo(() => ({ store, role }), [store, role]);
+    // Items, rows, and groups render the same roles in a listbox as in a list
+    // whose role is unresolved or has no matching descendant roles, like the
+    // dialog role of an outer list. Provide one value for all of them so
+    // resolving the role from the element doesn't re-render every item.
+    const listRoleValue =
+      role && (role === "grid" || getItemRoleByPopupRole(role))
+        ? role
+        : "listbox";
+    const listRole = useMemo(
+      () => ({ store, role: listRoleValue }),
+      [store, listRoleValue],
+    );
     const isCompositeRole =
       role === "listbox" || role === "tree" || role === "grid";
     const ariaMultiSelectable = isCompositeRole

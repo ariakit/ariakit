@@ -1,4 +1,4 @@
-import { expect, test } from "vitest";
+import { expect, onTestFinished, test } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { flushFrames } from "#app/test-utils/browser.ts";
 
@@ -79,4 +79,24 @@ test("does not show focus-visible after the key press turns off focusable", asyn
   await userEvent.keyboard("{Enter}");
   await flushFrames();
   await expect.element(leave).not.toHaveAttribute(visible);
+});
+
+test("removes the attribute from a hidden link that got focus when it loaded", async () => {
+  const load = page.getByRole("button", { name: "Load report" });
+  const link = page.getByText("Open report", { exact: true });
+  await userEvent.keyboard("{Tab}{Tab}{Tab}{Tab}{Tab}{Tab}");
+  await expect.element(load).toHaveFocus();
+  await userEvent.keyboard("{Enter}");
+  await expect.element(link).toHaveFocus();
+  await expect.element(link).toHaveAttribute(visible, "true");
+
+  // Some browsers don't fire blur events when the element that has focus
+  // becomes hidden, but Chrome does.
+  const stopEvent = (event: Event) => event.stopImmediatePropagation();
+  window.addEventListener("focusout", stopEvent, true);
+  onTestFinished(() => window.removeEventListener("focusout", stopEvent, true));
+
+  await userEvent.keyboard("{Escape}");
+  await expect.element(link).not.toBeVisible();
+  await expect.element(link).not.toHaveAttribute(visible);
 });

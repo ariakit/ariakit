@@ -24,19 +24,21 @@ import {
 import type { BivariantCallback } from "@ariakit/utils";
 import type {
   ElementType,
-  EventHandler,
   FocusEvent,
   KeyboardEvent as ReactKeyboardEvent,
+  MouseEvent as ReactMouseEvent,
   SyntheticEvent,
 } from "react";
 import {
   isValidElement,
+  useCallback,
   useContext,
   useEffect,
   useMemo,
   useRef,
   useState,
 } from "react";
+import { useEvents } from "./__use-events.ts";
 import {
   accessibleWhenDisabledSymbol,
   hasTreeFocus,
@@ -172,18 +174,16 @@ function getTabIndex({
   return tabIndexProp ?? 0;
 }
 
-function useDisableEvent(
-  onEvent?: EventHandler<SyntheticEvent>,
-  disabled?: boolean,
-) {
-  return useEvent((event: SyntheticEvent) => {
-    onEvent?.(event);
-    if (event.defaultPrevented) return;
-    if (disabled) {
-      event.stopPropagation();
-      event.preventDefault();
-    }
+// An element that has focus doesn't trigger a blur event when it becomes
+// hidden, so we observe it and check if it's still focusable.
+function observeUnfocusable(element: HTMLElement, onUnfocusable: () => void) {
+  if (typeof IntersectionObserver === "undefined") return;
+  const observer = new IntersectionObserver(() => {
+    if (isFocusable(element)) return;
+    onUnfocusable();
   });
+  observer.observe(element);
+  return () => observer.disconnect();
 }
 
 let hasInstalledGlobalEventListeners = false;
@@ -223,6 +223,14 @@ function onGlobalKeyDown(event: KeyboardEvent) {
   isKeyboardModality = true;
 }
 
+// Determines whether the user is using a keyboard to navigate the site or not.
+function installGlobalEventListeners() {
+  if (hasInstalledGlobalEventListeners) return;
+  addGlobalEventListener("mousedown", onGlobalMouseDown, true);
+  addGlobalEventListener("keydown", onGlobalKeyDown, true);
+  hasInstalledGlobalEventListeners = true;
+}
+
 /**
  * Returns props to create a `Focusable` component.
  * @see https://ariakit.com/components/focusable
@@ -248,16 +256,6 @@ export const useFocusable = createHook<TagName, FocusableOptions>(
     );
     accessibleWhenDisabled ??= parentAccessibleWhenDisabled;
 
-    // Add global event listeners to determine whether the user is using a
-    // keyboard to navigate the site or not.
-    useEffect(() => {
-      if (!focusable) return;
-      if (hasInstalledGlobalEventListeners) return;
-      addGlobalEventListener("mousedown", onGlobalMouseDown, true);
-      addGlobalEventListener("keydown", onGlobalKeyDown, true);
-      hasInstalledGlobalEventListeners = true;
-    }, [focusable]);
-
     const disabled = focusable && disabledFromProps(props);
     const trulyDisabled = disabled && !accessibleWhenDisabled;
     // The data-focus-visible attribute is set directly on the element. This
@@ -271,69 +269,89 @@ export const useFocusable = createHook<TagName, FocusableOptions>(
     // Tells whether the element is focus-visible, and if the state knows it.
     const focusVisibleRef = useRef<"element" | "state" | null>(null);
     const observerCleanupRef = useRef<(() => void) | null>(null);
-    const cleanupFocusVisible = useEvent((element: HTMLElement | null) => {
+    const cleanupFocusVisible = useCallback((element: HTMLElement | null) => {
       observerCleanupRef.current?.();
       observerCleanupRef.current = null;
       focusVisibleRef.current = null;
       element?.removeAttribute("data-focus-visible");
-    });
+    }, []);
 
     // The handlers below apply focus-visible from a queued callback, which can
     // run after these props change.
     const canBeFocusVisible = useEvent(() => focusable && !trulyDisabled);
 
-    // When the focusable element is disabled, it doesn't trigger a blur event,
-    // and turning focusable off disables the blur handler below. Clear the
-    // internal focus-visible state here in both cases.
+    // Every focusable element runs this effect on mount, so these steps share
+    // it instead of using one effect each.
     useEffect(() => {
-      if (focusable && !trulyDisabled) return;
-      cleanupFocusVisible(ref.current);
-      if (focusVisible) {
-        setFocusVisible(false);
-      }
-    }, [focusable, trulyDisabled, focusVisible, cleanupFocusVisible]);
-
-    // When an element that has focus becomes hidden, it doesn't trigger a blur
-    // event so we can't set focusVisible to false there. We observe the element
-    // and check if it's still focusable. Otherwise, we set focusVisible to
-    // false.
-    useEffect(() => {
-      if (!focusable) return;
-      if (!focusVisible) return;
       const element = ref.current;
-      if (!element) return;
-      if (typeof IntersectionObserver === "undefined") return;
-      const observer = new IntersectionObserver(() => {
-        if (!isFocusable(element)) {
-          focusVisibleRef.current = null;
+      if (focusable) {
+        installGlobalEventListeners();
+      }
+      // When the focusable element is disabled, it doesn't trigger a blur
+      // event, and turning focusable off disables the blur handler below. Clear
+      // the internal focus-visible state here in both cases.
+      if (!focusable || trulyDisabled) {
+        cleanupFocusVisible(element);
+        if (focusVisible) {
           setFocusVisible(false);
         }
-      });
-      observer.observe(element);
-      return () => observer.disconnect();
-    }, [focusable, focusVisible]);
+      }
+      let disconnect: (() => void) | undefined;
+      if (focusable && focusVisible && element) {
+        disconnect = observeUnfocusable(element, () => {
+          focusVisibleRef.current = null;
+          setFocusVisible(false);
+        });
+      }
+      // A queued callback can make the element focus-visible before React runs
+      // the cleanup below, which disconnects the new observer.
+      if (element && focusVisibleRef.current === "element") {
+        observerCleanupRef.current ??=
+          observeUnfocusable(element, () => cleanupFocusVisible(element)) ??
+          null;
+      }
+      return () => {
+        disconnect?.();
+        observerCleanupRef.current?.();
+        observerCleanupRef.current = null;
+      };
+    }, [focusable, trulyDisabled, focusVisible, cleanupFocusVisible]);
 
-    useEffect(() => {
-      return () => observerCleanupRef.current?.();
-    }, []);
+    const onKeyPressCaptureProp = props.onKeyPressCapture;
+    const onMouseDownCaptureProp = props.onMouseDownCapture;
+    const onClickCaptureProp = props.onClickCapture;
+    const onAuxClickCaptureProp = props.onAuxClickCapture;
 
     // Disable events when the element is disabled.
-    const onKeyPressCapture = useDisableEvent(
-      props.onKeyPressCapture,
-      disabled,
-    );
-    const onMouseDownCapture = useDisableEvent(
-      props.onMouseDownCapture,
-      disabled,
-    );
-    const onClickCapture = useDisableEvent(props.onClickCapture, disabled);
+    const disableEvent = (event: SyntheticEvent) => {
+      if (event.defaultPrevented) return;
+      if (!disabled) return;
+      event.stopPropagation();
+      event.preventDefault();
+    };
+
+    const onKeyPressCapture = (event: ReactKeyboardEvent<HTMLType>) => {
+      onKeyPressCaptureProp?.(event);
+      disableEvent(event);
+    };
+
+    const onMouseDownCapture = (event: ReactMouseEvent<HTMLType>) => {
+      onMouseDownCaptureProp?.(event);
+      disableEvent(event);
+    };
+
+    const onClickCapture = (event: ReactMouseEvent<HTMLType>) => {
+      onClickCaptureProp?.(event);
+      disableEvent(event);
+    };
+
     // A middle click fires auxclick instead of click, and preventing mousedown
     // doesn't stop it, so a disabled element rendered as a link would still
     // open its destination. See https://github.com/ariakit/ariakit/issues/7153
-    const onAuxClickCapture = useDisableEvent(
-      props.onAuxClickCapture,
-      disabled,
-    );
+    const onAuxClickCapture = (event: ReactMouseEvent<HTMLType>) => {
+      onAuxClickCaptureProp?.(event);
+      disableEvent(event);
+    };
 
     const handleFocusVisible = (
       event: SyntheticEvent<HTMLType>,
@@ -361,15 +379,9 @@ export const useFocusable = createHook<TagName, FocusableOptions>(
       // component state changes while a native submit control is pending.
       if (!hasRenderComponent || isNativeSubmitControl(element)) {
         observerCleanupRef.current?.();
-        observerCleanupRef.current = null;
-        if (typeof IntersectionObserver !== "undefined") {
-          const observer = new IntersectionObserver(() => {
-            if (isFocusable(element)) return;
-            cleanupFocusVisible(element);
-          });
-          observer.observe(element);
-          observerCleanupRef.current = () => observer.disconnect();
-        }
+        observerCleanupRef.current =
+          observeUnfocusable(element, () => cleanupFocusVisible(element)) ??
+          null;
         return;
       }
       focusVisibleRef.current = "state";
@@ -378,7 +390,7 @@ export const useFocusable = createHook<TagName, FocusableOptions>(
 
     const onKeyDownCaptureProp = props.onKeyDownCapture;
 
-    const onKeyDownCapture = useEvent((event: ReactKeyboardEvent<HTMLType>) => {
+    const onKeyDownCapture = (event: ReactKeyboardEvent<HTMLType>) => {
       onKeyDownCaptureProp?.(event);
       if (event.defaultPrevented) return;
       if (!focusable) return;
@@ -394,7 +406,7 @@ export const useFocusable = createHook<TagName, FocusableOptions>(
       const element = event.currentTarget;
       const applyFocusVisible = () => handleFocusVisible(event, element);
       queueBeforeEvent(element, "focusout", applyFocusVisible);
-    });
+    };
 
     const hideFocusVisible = (element: HTMLElement) => {
       if (focusVisibleRef.current) {
@@ -405,7 +417,7 @@ export const useFocusable = createHook<TagName, FocusableOptions>(
 
     const onFocusCaptureProp = props.onFocusCapture;
 
-    const onFocusCapture = useEvent((event: FocusEvent<HTMLType>) => {
+    const onFocusCapture = (event: FocusEvent<HTMLType>) => {
       onFocusCaptureProp?.(event);
       if (event.defaultPrevented) return;
       if (!focusable) return;
@@ -420,13 +432,13 @@ export const useFocusable = createHook<TagName, FocusableOptions>(
       } else {
         hideFocusVisible(element);
       }
-    });
+    };
 
     const onBlurProp = props.onBlur;
 
     // Note: Can't use onBlurCapture here otherwise it will not work with
     // CompositeItem's with the virtualFocus state set to true.
-    const onBlur = useEvent((event: FocusEvent<HTMLType>) => {
+    const onBlur = (event: FocusEvent<HTMLType>) => {
       onBlurProp?.(event);
       if (!focusable) return;
       if (!isFocusEventOutside(event)) return;
@@ -440,6 +452,16 @@ export const useFocusable = createHook<TagName, FocusableOptions>(
       if (hasState) {
         setFocusVisible(false);
       }
+    };
+
+    const events = useEvents({
+      onKeyPressCapture,
+      onMouseDownCapture,
+      onClickCapture,
+      onAuxClickCapture,
+      onKeyDownCapture,
+      onFocusCapture,
+      onBlur,
     });
 
     const autoFocusOnShow = useContext(FocusableContext);
@@ -534,13 +556,7 @@ export const useFocusable = createHook<TagName, FocusableOptions>(
       [trulyDisabledAttribute]: disabled ? trulyDisabled : undefined,
       // TODO: Add contentEditable coverage.
       contentEditable: disabled ? undefined : props.contentEditable,
-      onKeyPressCapture,
-      onClickCapture,
-      onAuxClickCapture,
-      onMouseDownCapture,
-      onKeyDownCapture,
-      onFocusCapture,
-      onBlur,
+      ...events,
     };
 
     // Higher-level hooks such as useMenu compute defaults after useDialog has

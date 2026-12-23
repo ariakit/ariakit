@@ -1,7 +1,7 @@
 import * as Ariakit from "@ariakit/react";
 import { button } from "@ariakit/ui/styles/button";
 import type { ComponentPropsWithoutRef } from "react";
-import { forwardRef, useState } from "react";
+import { forwardRef, useLayoutEffect, useRef, useState } from "react";
 
 interface StatusButtonProps extends ComponentPropsWithoutRef<"button"> {
   "data-focus-visible"?: boolean;
@@ -17,6 +17,46 @@ const StatusButton = forwardRef<HTMLButtonElement, StatusButtonProps>(
     );
   },
 );
+
+// A slow render makes React run the effects after the next frame.
+function SlowRender() {
+  const start = performance.now();
+  while (performance.now() - start < 25) {
+    // Wait
+  }
+  return null;
+}
+
+// The link is disabled while its content loads. Then it gets focus.
+function ReportLink() {
+  const ref = useRef<HTMLAnchorElement>(null);
+  const [loaded, setLoaded] = useState(false);
+  const [hidden, setHidden] = useState(false);
+  useLayoutEffect(() => {
+    if (!loaded) return;
+    ref.current?.focus();
+  }, [loaded]);
+  return (
+    <>
+      <Ariakit.Button
+        {...button.jsx()}
+        onClick={() => setTimeout(() => setLoaded(true))}
+      >
+        Load report
+      </Ariakit.Button>
+      <div hidden={hidden}>
+        <Ariakit.Focusable
+          disabled={!loaded}
+          onKeyDown={(event) => setHidden(event.key === "Escape")}
+          render={<a ref={ref} href="#report" />}
+        >
+          Open report
+        </Ariakit.Focusable>
+      </div>
+      {loaded && <SlowRender />}
+    </>
+  );
+}
 
 export default function Example() {
   const [linkDisabled, setLinkDisabled] = useState(false);
@@ -41,6 +81,7 @@ export default function Example() {
       >
         Leave project
       </Ariakit.Button>
+      <ReportLink />
     </div>
   );
 }
