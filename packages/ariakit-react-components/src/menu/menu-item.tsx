@@ -111,15 +111,18 @@ export const useMenuItem = createHook<TagName, MenuItemOptions>(
       hideMenu();
     });
 
-    const contentElement = useStoreState(store, ["contentElement"], (state) =>
-      "contentElement" in state ? state.contentElement : null,
-    );
-
     // Whether the enclosing menu list is currently hidden (provided by
     // `MenuList`; see `MenuListHiddenContext`).
     const menuListHidden = useContext(MenuListHiddenContext);
 
-    const role = getPopupItemRole(contentElement, "menuitem");
+    // Select the role instead of the element, so the item doesn't render again
+    // when the menu element mounts.
+    const role = useStoreState(store, ["contentElement"], (state) =>
+      getPopupItemRole(
+        "contentElement" in state ? state.contentElement : null,
+        "menuitem",
+      ),
+    );
 
     props = {
       role,

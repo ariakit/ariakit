@@ -57,6 +57,8 @@ This package is ESM-only and exposes a single public entrypoint.
 - [System utilities](#system-utilities)
   - [`forwardRef`](#forwardref)
   - [`memo`](#memo)
+  - [`tagNamePropsSymbol`](#tagnamepropssymbol)
+  - [`TagNameProps`](#tagnameprops)
   - [`createElement`](#createelement)
   - [`createHook`](#createhook)
   - [`createStoreContext`](#createstorecontext)
@@ -468,6 +470,35 @@ function memo<T extends React.FC<any>>(
 ```
 
 The same as `React.memo` but returns a component with the same generic type.
+
+<div align="right">
+  <a href="#api-reference">&uarr; back to top</a>
+</div>
+
+#### `tagNamePropsSymbol`
+
+```ts
+const tagNamePropsSymbol: typeof tagNamePropsSymbol;
+```
+
+Key for a function that a component hook can add to its props. When `createElement` knows the tag that it renders, it calls the function with the tag and the current props, and adds the props that the function returns. A hook can only see the tag after the element mounts, so this saves a render for the props that depend on it.
+
+<div align="right">
+  <a href="#api-reference">&uarr; back to top</a>
+</div>
+
+#### `TagNameProps`
+
+```ts
+interface TagNameProps {
+  [tagNamePropsSymbol]?: (
+    tagName: string,
+    props: AnyObject,
+  ) => AnyObject | undefined;
+}
+```
+
+Props of a component hook that uses `tagNamePropsSymbol`.
 
 <div align="right">
   <a href="#api-reference">&uarr; back to top</a>

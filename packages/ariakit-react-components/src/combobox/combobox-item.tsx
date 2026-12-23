@@ -12,7 +12,7 @@ import type { Props } from "@ariakit/react-utils";
 import {
   disabledFromProps,
   getItemRoleByPopupRole,
-  getPopupRole,
+  getPopupItemRole,
   hasFocus,
   isTextField,
   isDownloading,
@@ -116,30 +116,38 @@ export const useComboboxItem = createHook<TagName, ComboboxItemOptions>(
       selected,
       autoFocusSelected,
       selectElement,
-      contentElement,
-    } = useStoreStateObject(store, ["selectedValue", "selectElement"], {
-      resetValueOnSelectState: "resetValueOnSelect",
-      multiSelectable(state) {
-        return Array.isArray(state.selectedValue);
+      contentRole,
+    } = useStoreStateObject(
+      store,
+      ["selectedValue", "selectElement", "contentElement"],
+      {
+        resetValueOnSelectState: "resetValueOnSelect",
+        multiSelectable(state) {
+          return Array.isArray(state.selectedValue);
+        },
+        selected(state) {
+          return isSelected(state.selectedValue, value);
+        },
+        // The selected item marks the initial presentation target of a select.
+        // Derive the marker from the selected value so items don't subscribe to
+        // movement, and skip it without a select so that selecting another item
+        // doesn't re-render the previous one.
+        autoFocusSelected(state) {
+          if (!state.selectElement) return;
+          if (value == null) return false;
+          if (!Array.isArray(state.selectedValue)) {
+            return state.selectedValue === value;
+          }
+          return state.selectedValue[state.selectedValue.length - 1] === value;
+        },
+        selectElement: "selectElement",
+        // Select the role instead of the element, so the item doesn't render
+        // again when the popup element mounts.
+        contentRole(state) {
+          return getPopupItemRole(state.contentElement, "option");
+        },
       },
-      selected(state) {
-        return isSelected(state.selectedValue, value);
-      },
-      // The selected item marks the initial presentation target of a select.
-      // Derive the marker from the selected value so items don't subscribe to
-      // movement, and skip it without a select so that selecting another item
-      // doesn't re-render the previous one.
-      autoFocusSelected(state) {
-        if (!state.selectElement) return;
-        if (value == null) return false;
-        if (!Array.isArray(state.selectedValue)) {
-          return state.selectedValue === value;
-        }
-        return state.selectedValue[state.selectedValue.length - 1] === value;
-      },
-      selectElement: "selectElement",
-      contentElement: "contentElement",
-    });
+    );
 
     const selectMode = !!selectElement;
     const disabled = disabledFromProps(props);
@@ -161,12 +169,9 @@ export const useComboboxItem = createHook<TagName, ComboboxItemOptions>(
     setValueOnClick = setValueOnClick ?? (!selectMode && !multiSelectable);
     hideOnClick = hideOnClick ?? (value != null && !multiSelectable);
     preventScrollOnKeyDown = preventScrollOnKeyDown ?? selectMode;
-    const popupRole = listRoleMatchesStore
-      ? listRole?.role
-      : getPopupRole(contentElement);
-    const role = getItemRole(
-      typeof popupRole === "string" ? popupRole : undefined,
-    );
+    const role = listRoleMatchesStore
+      ? getItemRole(listRole?.role)
+      : contentRole;
 
     const onClickProp = props.onClick;
 
