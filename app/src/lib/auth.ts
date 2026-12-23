@@ -21,13 +21,14 @@ import { hashPassword, verifyPassword } from "better-auth/crypto";
 import { captcha } from "better-auth/plugins/captcha";
 import { emailOTP } from "better-auth/plugins/email-otp";
 import { haveIBeenPwned } from "better-auth/plugins/haveibeenpwned";
-import { and, DrizzleQueryError, eq } from "drizzle-orm";
+import { and, eq, notExists } from "drizzle-orm";
 import type { BaseSQLiteDatabase } from "drizzle-orm/sqlite-core";
 import type { EmailContent } from "#app/components/auth-emails.react.tsx";
 import { createCodeEmail } from "#app/components/auth-emails.react.tsx";
 import * as authSchema from "./auth-schema.ts";
 import { botCheckedPaths } from "./bot-check.ts";
 import { purchase, team } from "./db-schema.ts";
+import { logError } from "./log-error.ts";
 
 const MINUTE = 60;
 const DAY = 24 * 60 * MINUTE;
@@ -60,18 +61,6 @@ export interface CreateAuthParams {
    * Keeps work such as an email going after the response.
    */
   waitUntil: (promise: Promise<unknown>) => void;
-}
-
-/**
- * Logs an error without personal data. The message of a failed query has the
- * values of the query, such as a password hash, so the log gets the message of
- * the database instead.
- */
-function logAuthError(message: string, error?: unknown) {
-  const reason = error instanceof DrizzleQueryError ? error.cause : error;
-  const text =
-    reason instanceof Error ? `${message} ${reason.message}` : message;
-  console.error(text.replace(/\S+@\S+/g, "(email address)"));
 }
 
 const invalidSignIn = {
@@ -143,7 +132,7 @@ export function createAuth({
     // Lower levels report each failed sign-in.
     logger: {
       level: "error",
-      log: (_level, message, error) => logAuthError(message, error),
+      log: (_level, message, error) => logError(message, error),
     },
     // Otherwise, the library logs an unexpected error itself, with all values.
     onAPIError: {
@@ -265,21 +254,29 @@ export function createAuth({
     user: {
       deleteUser: {
         enabled: true,
-        // Only this check keeps the manager of an active team. The database
-        // sets the owner to null instead of refusing, because Better Auth
-        // deletes the ways to sign in before the user. An ended team gives Plus
-        // to nobody, so it does not stop the deletion.
-        async beforeDelete(user) {
-          const owned = await database
+        // Only this keeps the manager of an active team. The database sets the
+        // owner to null instead of refusing, because Better Auth deletes the
+        // ways to sign in before the user. An ended team gives Plus to nobody,
+        // so it does not stop the deletion.
+        async beforeDelete({ id }) {
+          const { user } = authSchema;
+          const owned = database
             .select({ id: team.id })
             .from(team)
             .innerJoin(purchase, eq(purchase.id, team.purchaseId))
-            .where(
-              and(eq(team.ownerId, user.id), eq(purchase.status, "active")),
-            )
-            .limit(1)
+            .where(and(eq(team.ownerId, id), eq(purchase.status, "active")));
+          // This also deletes the account, and the library then finds nothing
+          // more to delete. Another person can pass a team to this one at the
+          // same time, so a check before the deletion could miss that team.
+          await database
+            .delete(user)
+            .where(and(eq(user.id, id), notExists(owned)));
+          const kept = await database
+            .select({ id: user.id })
+            .from(user)
+            .where(eq(user.id, id))
             .get();
-          if (!owned) return;
+          if (!kept) return;
           throw new APIError("BAD_REQUEST", {
             message: "Pass each active team to another person first",
             code: "TEAM_OWNER",
@@ -364,11 +361,11 @@ export async function handleAuthRequest(
   try {
     const response = await auth.handler(request);
     if (response.status >= 500) {
-      logAuthError(`The sign-in failed: ${await response.clone().text()}`);
+      logError(`The sign-in failed: ${await response.clone().text()}`);
     }
     return response;
   } catch (error) {
-    logAuthError("The sign-in failed:", error);
+    logError("The sign-in failed:", error);
     if (request.url.includes("/callback/")) {
       // The person comes from GitHub or Google, so this must show a page.
       const location = "/sign-in/?error=internal_server_error";

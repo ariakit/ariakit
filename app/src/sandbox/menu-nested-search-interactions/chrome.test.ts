@@ -165,20 +165,28 @@ test("tab in/out search menu", async () => {
 test("set block type", async () => {
   const radio = page.getByRole("menuitemradio", { name: "Text" });
   const dialog = page.getByRole("dialog", { name: "Actions" });
+  const button = page.getByRole("button", { name: "Actions" });
 
   await userEvent.tab();
   await userEvent.keyboard("{Enter}");
+  await expectActiveDescendant(page.getByRole("option", { name: "Ask AI" }));
   await userEvent.keyboard("{ArrowDown}");
   await userEvent.keyboard("{ArrowDown}");
   await userEvent.keyboard("{ArrowDown}");
+  await expectActiveDescendant(page.getByRole("option", { name: "Turn into" }));
   await userEvent.keyboard("{Enter}");
   await expect.element(radio).toHaveFocus();
   await expect.element(radio).toHaveAttribute("aria-checked", "true");
   await userEvent.keyboard("cc");
+  await expect
+    .element(page.getByRole("menuitemradio", { name: "Callout" }))
+    .toHaveFocus();
   await userEvent.keyboard("{Enter}");
   await expect.element(dialog).not.toBeInTheDocument();
   await expect.element(page.getByText("Callout")).toBeInTheDocument();
+  await expect.element(button).toHaveFocus();
   await userEvent.keyboard("{Enter}");
+  await expectActiveDescendant(page.getByRole("option", { name: "Ask AI" }));
   await userEvent.keyboard("Turn into");
   await expectActiveDescendant(
     page.getByRole("option", { name: "Text not checked" }),

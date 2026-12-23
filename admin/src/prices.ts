@@ -12,6 +12,7 @@ import type Stripe from "stripe";
 import type { ChangeParams, ChangeResult } from "./change-log.ts";
 import { UUID, cleanReason, saveChange, wasSent } from "./change-log.ts";
 import type { Database } from "./database.ts";
+import { logError } from "./log-error.ts";
 import { isCurrency, parseAmount } from "./money.ts";
 import { licenses, price } from "./schema.ts";
 import type { License } from "./stripe.ts";
@@ -102,7 +103,7 @@ export async function setPrice(
       { idempotencyKey: `${changeId}-${existing?.stripePriceId ?? "new"}` },
     );
   } catch (error) {
-    console.error("Stripe refused a price", error);
+    logError("Stripe refused a price:", error);
     return { ok: false, error: "stripe" };
   }
 
@@ -153,7 +154,7 @@ export async function setPrice(
       await stripe.prices
         .update(created.id, { active: false })
         .catch((error: unknown) => {
-          console.error("Stripe kept a price active", error);
+          logError("Stripe kept a price active:", error);
         });
     }
     return { ok: false, error: sent ? "sent" : "unchanged" };
@@ -165,7 +166,7 @@ export async function setPrice(
     await stripe.prices
       .update(existing.stripePriceId, { active: false })
       .catch((error: unknown) => {
-        console.error("Stripe kept an old price active", error);
+        logError("Stripe kept an old price active:", error);
       });
   }
   return { ok: true };

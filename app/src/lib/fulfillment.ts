@@ -16,7 +16,11 @@ import { promotion, purchase, seat, team } from "./db-schema.ts";
 import type { License } from "./license.ts";
 import { isLicense } from "./license.ts";
 import { objectId } from "./object.ts";
-import { getEndPurchaseQueries, getRestorePurchaseQueries } from "./plus.ts";
+import {
+  countsTowardActiveTeam,
+  getEndPurchaseQueries,
+  getRestorePurchaseQueries,
+} from "./plus.ts";
 
 /** A Drizzle database that runs a batch as one transaction, as D1 does. */
 export interface Database extends BaseSQLiteDatabase<"async", unknown> {
@@ -36,8 +40,26 @@ export interface CheckoutMetadata {
   license: License;
   /** The promotion in D1 that the session applied. */
   promotion_id?: string;
+  /** The personal purchase in D1 that lowered the price of the team. */
+  credit_purchase_id?: string;
+  /** What it took off the price, as `Credit` describes. */
+  credit_amount?: string;
   /** The code in the link of the buyer, who keeps it to try again. */
   code?: string;
+}
+
+/** What a personal license takes off the price of a team. */
+export interface Credit {
+  /** The personal purchase that counts toward the team. */
+  purchaseId: string;
+  /** Without tax, in the smallest unit of the currency of the price. */
+  amount: number;
+}
+
+function readCredit(metadata: Stripe.Metadata): Credit | null {
+  const purchaseId = metadata.credit_purchase_id;
+  if (!purchaseId) return null;
+  return { purchaseId, amount: Number(metadata.credit_amount) };
 }
 
 function readMetadata(metadata: Stripe.Metadata | null) {
@@ -45,7 +67,12 @@ function readMetadata(metadata: Stripe.Metadata | null) {
   const license = metadata?.license;
   if (!userId) return null;
   if (!isLicense(license)) return null;
-  return { userId, license, promotionId: metadata.promotion_id || null };
+  return {
+    userId,
+    license,
+    promotionId: metadata.promotion_id || null,
+    credit: readCredit(metadata),
+  };
 }
 
 /**
@@ -53,12 +80,50 @@ function readMetadata(metadata: Stripe.Metadata | null) {
  * the price. When Stripe shows the price in the local currency of the buyer,
  * the session keeps the amounts in the currency of the price, and only
  * `presentment_details` has the local amount. An upgrade credit must be in the
- * currency of the price.
+ * currency of the price. For a team with a credit, this is the difference.
  */
 export function getPaidAmount(session: Stripe.Checkout.Session) {
   const discount = session.total_details?.amount_discount ?? 0;
   const subtotal = session.amount_subtotal ?? 0;
   return { amount: subtotal - discount, currency: session.currency };
+}
+
+export interface GetAmountLeftParams {
+  /** What the buyer paid, without tax. A grant has none. */
+  amount: number | null;
+  stripePaymentId: string | null;
+}
+
+/** Whether the seller lost a dispute of a charge. It is not a refund. */
+async function hasLostDispute(stripe: Stripe, charge: Stripe.Charge) {
+  if (!charge.disputed) return false;
+  for await (const dispute of stripe.disputes.list({
+    charge: charge.id,
+    limit: 100,
+  })) {
+    if (dispute.status === "lost") return true;
+  }
+  return false;
+}
+
+/**
+ * How much of the amount of a purchase is left after refunds and lost disputes.
+ * The charge has the tax and the amount does not, so a refund takes the same
+ * share of both.
+ */
+export async function getAmountLeft(
+  stripe: Stripe,
+  { amount, stripePaymentId }: GetAmountLeftParams,
+) {
+  if (!amount || !stripePaymentId) return 0;
+  const paymentIntent = await stripe.paymentIntents.retrieve(stripePaymentId, {
+    expand: ["latest_charge"],
+  });
+  const charge = paymentIntent.latest_charge;
+  if (!charge || typeof charge === "string") return 0;
+  if (await hasLostDispute(stripe, charge)) return 0;
+  const left = charge.amount - charge.amount_refunded;
+  return Math.floor((amount * left) / charge.amount);
 }
 
 /**
@@ -89,8 +154,9 @@ function getTeamName(email: string) {
  * Gives the license of a paid Checkout Session to its buyer. The return page
  * and the webhook both call this, also at the same time, and a session gives
  * one purchase only: one batch writes the purchase with its team, the first
- * seat, and the use of the promotion, and the unique payment id of the purchase
- * stops a second one.
+ * seat, the end of the personal license that counted toward the team, and the
+ * use of the promotion, and the unique payment id of the purchase stops a
+ * second one.
  */
 export async function fulfillCheckout(
   database: Database,
@@ -102,7 +168,7 @@ export async function fulfillCheckout(
   // A free checkout is `paid` too. `no_payment_required` would be one also.
   if (session.payment_status === "unpaid") return { status: "processing" };
 
-  const { userId, license, promotionId } = metadata;
+  const { userId, license, promotionId, credit } = metadata;
   const paymentId = getPaymentId(session);
   const findPurchase = () =>
     database
@@ -148,17 +214,39 @@ export async function fulfillCheckout(
     const teamId = crypto.randomUUID();
     const email = session.customer_details?.email ?? "";
     const now = Date.now();
+    const creditPurchaseId = credit?.purchaseId ?? null;
+    // Empty when the license left the account of the buyer, who paid for the
+    // team, or when it already counts toward another active team.
+    const ownCreditId = sql`(
+      select ${purchase.id} from ${purchase}
+      where ${purchase.id} = ${creditPurchaseId}
+      and ${purchase.userId} = ${userId}
+      and not ${countsTowardActiveTeam}
+    )`;
     statements.push(
       // The buyer owns the team and takes its first seat.
       database.insert(team).select(
         sql`select ${teamId}, ${getTeamName(email)}, ${existingUserId},
-            ${purchaseId}, null, ${now} where exists (${inserted})`,
+            ${purchaseId}, ${ownCreditId}, ${now} where exists (${inserted})`,
       ),
       database.insert(seat).select(
         sql`select ${crypto.randomUUID()}, ${teamId}, ${user.id}, ${now}
             from ${user} where ${user.id} = ${userId}
             and exists (select 1 from ${team} where ${team.id} = ${teamId})`,
       ),
+      // The seat replaces the personal license that counted toward the team.
+      database
+        .update(purchase)
+        .set({ status: "upgraded" })
+        .where(
+          and(
+            eq(purchase.status, "active"),
+            sql`${purchase.id} = (
+              select ${team.creditPurchaseId} from ${team}
+              where ${team.id} = ${teamId}
+            )`,
+          ),
+        ),
     );
   }
 
@@ -337,15 +425,9 @@ export async function settlePayment({
   });
   const charge = paymentIntent.latest_charge;
   if (!charge || typeof charge === "string") return;
-  if (charge.disputed) {
-    for await (const dispute of stripe.disputes.list({
-      charge: charge.id,
-      limit: 100,
-    })) {
-      if (dispute.status !== "lost") continue;
-      await endDisputedPurchase(database, paymentIntentId);
-      return;
-    }
+  if (await hasLostDispute(stripe, charge)) {
+    await endDisputedPurchase(database, paymentIntentId);
+    return;
   }
   if (!charge.amount_refunded) return;
   await settleRefunds({
@@ -354,6 +436,51 @@ export async function settlePayment({
     paymentIntentId,
     chargeId: charge.id,
   });
+}
+
+interface WarnLostCreditParams {
+  database: Database;
+  stripe: Stripe;
+  /** The purchase of the team. */
+  purchaseId: string;
+  /** What the checkout took off the price of the team. */
+  credit: Credit;
+}
+
+/**
+ * Tells staff about a team that cost less for a personal license that was worth
+ * less at the payment. After the checkout started, a refund, a lost dispute, or
+ * another team ended the license, a partial refund took a part of it, or it
+ * left the account of the buyer. The buyer paid, so the team stays.
+ *
+ * This runs again for each fulfillment of the payment, so a warning can repeat,
+ * and an answer that gets lost does not lose the warning.
+ */
+async function warnLostCredit({
+  database,
+  stripe,
+  purchaseId,
+  credit,
+}: WarnLostCreditParams) {
+  const counted = await database
+    .select({
+      status: purchase.status,
+      amount: purchase.amount,
+      stripePaymentId: purchase.stripePaymentId,
+    })
+    .from(purchase)
+    .innerJoin(team, eq(team.creditPurchaseId, purchase.id))
+    .where(eq(team.purchaseId, purchaseId))
+    .get();
+  if (counted?.status === "upgraded") {
+    const left = await getAmountLeft(stripe, counted);
+    if (left >= credit.amount) return;
+  }
+  console.warn(
+    "A personal license took more off the price of a team than what is left of it. Check both purchases in the dashboard.",
+    purchaseId,
+    credit.purchaseId,
+  );
 }
 
 export interface FulfillAndSettleParams {
@@ -366,7 +493,8 @@ export interface FulfillAndSettleParams {
  * Gives the license of a paid Checkout Session, and then ends it if Stripe
  * already refunded the payment in full or the seller lost a dispute of it. The
  * return page and the webhook both use this. An error leaves the purchase
- * saved, and a retry of the webhook settles it again.
+ * saved, and a retry of the webhook settles it again, and warns staff about a
+ * lost credit again.
  */
 export async function fulfillAndSettle({
   database,
@@ -387,6 +515,11 @@ export async function fulfillAndSettle({
     .get();
   if (row?.status === "refunded" || row?.status === "dispute_lost") {
     return { status: "ended", purchaseId: result.purchaseId };
+  }
+  const credit = session.metadata && readCredit(session.metadata);
+  if (credit) {
+    const { purchaseId } = result;
+    await warnLostCredit({ database, stripe, purchaseId, credit });
   }
   return result;
 }

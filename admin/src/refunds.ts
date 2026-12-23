@@ -7,13 +7,14 @@
  *
  * SPDX-License-Identifier: UNLICENSED
  */
-import { and, eq } from "drizzle-orm";
+import { and, desc, eq, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/sqlite-core";
 import type Stripe from "stripe";
 import { getEndPurchaseQueries } from "../../app/src/lib/plus.ts";
 import type { ChangeParams, ChangeResult } from "./change-log.ts";
 import { UUID, cleanReason, saveEntry, wasSent } from "./change-log.ts";
 import type { Database } from "./database.ts";
+import { logError } from "./log-error.ts";
 import { parseAmount } from "./money.ts";
 import { canRefund, hasRefundablePayment } from "./rules.ts";
 import { purchase, team, user } from "./schema.ts";
@@ -71,16 +72,29 @@ function findPurchase(
       .from(purchase)
       .innerJoin(user, eq(user.id, purchase.userId))
       .leftJoin(team, eq(team.purchaseId, purchase.id))
-      // A team that counts this license toward its price. When the team ends,
-      // the license is active again, and the team no longer counts it.
+      // The active team that counts this license toward its price. When a team
+      // ends, the license is active again and can count toward another one.
       .leftJoin(
         creditTeam,
         and(
           eq(creditTeam.creditPurchaseId, purchase.id),
           eq(purchase.status, "upgraded"),
+          sql`exists (
+            select 1 from "purchase" as "teamPurchase"
+            where "teamPurchase"."id" = ${creditTeam.purchaseId}
+            and "teamPurchase"."status" = 'active'
+          )`,
         ),
       )
       .where(and(eq(purchase.id, purchaseId), eq(purchase.userId, userId)))
+      // The team of the same account first, because a team of the person who had
+      // the license before can have it too.
+      .orderBy(
+        desc(sql`(
+          select "teamPurchase"."user_id" from "purchase" as "teamPurchase"
+          where "teamPurchase"."id" = ${creditTeam.purchaseId}
+        ) is ${purchase.userId}`),
+      )
       .get()
   );
 }
@@ -193,7 +207,7 @@ export async function refundPurchase(
         { idempotencyKey: refundId },
       ));
   } catch (error) {
-    console.error("Stripe refused a refund", error);
+    logError("Stripe refused a refund:", error);
     return { ok: false, error: "stripe" };
   }
 
@@ -233,7 +247,7 @@ export async function refundPurchase(
     );
   } catch (error) {
     // Stripe already refunded, so the page must not suggest a second refund.
-    console.error("Saving refund", refund.id, error);
+    logError(`Saving refund ${refund.id}:`, error);
     return { ok: false, error: "refundSaved" };
   }
   // The log now has the refund that this form made before, with its own amount

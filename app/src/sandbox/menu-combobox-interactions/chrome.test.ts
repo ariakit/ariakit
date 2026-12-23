@@ -172,6 +172,17 @@ describe.each(cases)("%s", (buttonLabel, searchLabel) => {
     await expect
       .element(page.getByRole("dialog", { name: buttonLabel }))
       .not.toBeInTheDocument();
+    // The list resets in a deferred update after the menu hides. The menu would
+    // focus the first of the old results if it opened again before that.
+    await expect
+      .element(
+        page
+          .getByRole("dialog", { name: buttonLabel, includeHidden: true })
+          .getByRole("option", { name: "Paragraph", includeHidden: true }),
+      )
+      .toBeInTheDocument();
+    // The menu hides again two frames after Escape if it's open by then, and no
+    // state tracks that pending hide.
     await flushFrames();
     await userEvent.keyboard("{ArrowDown}");
     await expectActiveDescendant(paragraphOption);

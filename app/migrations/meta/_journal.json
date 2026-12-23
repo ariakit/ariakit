@@ -57,6 +57,13 @@
       "when": 1797861896077,
       "tag": "0007_customer",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "6",
+      "when": 1797897685929,
+      "tag": "0008_credit",
+      "breakpoints": true
     }
   ]
 }

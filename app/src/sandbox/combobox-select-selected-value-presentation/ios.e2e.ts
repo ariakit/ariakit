@@ -5,8 +5,11 @@ withFramework(import.meta.dirname, async ({ test }) => {
   test("presents a far selected item with touch real focus", async ({
     page,
   }) => {
+    // The search input in the popup also has this text in its name, and it can
+    // still be accessible while the popup closes.
     const select = page.getByRole("combobox", {
       name: "Touch filterable fruit",
+      exact: true,
     });
     await select.click();
     await page.keyboard.press("Escape");

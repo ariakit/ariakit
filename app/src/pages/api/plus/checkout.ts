@@ -16,8 +16,8 @@ import {
   getDatabase,
   getRequestUser,
   isSameOrigin,
-  privateJson,
 } from "#app/lib/plus.server.ts";
+import { privateJson } from "#app/lib/private-route.ts";
 import { getStripeClient } from "#app/lib/stripe.ts";
 
 export const prerender = false;

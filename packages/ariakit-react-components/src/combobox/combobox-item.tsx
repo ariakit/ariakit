@@ -1,6 +1,5 @@
 import { useStoreStateObject } from "@ariakit/react-store";
 import {
-  useBooleanEvent,
   useEvent,
   useId,
   useWrapElement,
@@ -54,6 +53,20 @@ function isSelected(
 }
 
 /**
+ * Resolves a boolean or callback prop inside an event handler, so items don't
+ * need a `useBooleanEvent` hook for each prop.
+ */
+function resolveBooleanCallback<E>(
+  booleanOrCallback: BooleanOrCallback<E>,
+  event: E,
+) {
+  if (typeof booleanOrCallback === "function") {
+    return booleanOrCallback(event);
+  }
+  return booleanOrCallback;
+}
+
+/**
  * Returns the role for a combobox item based on the popup role.
  */
 function getItemRole(popupRole?: string) {
@@ -104,7 +117,7 @@ export const useComboboxItem = createHook<TagName, ComboboxItemOptions>(
       autoFocusSelected,
       selectElement,
       contentElement,
-    } = useStoreStateObject(store, ["selectedValue"], {
+    } = useStoreStateObject(store, ["selectedValue", "selectElement"], {
       resetValueOnSelectState: "resetValueOnSelect",
       multiSelectable(state) {
         return Array.isArray(state.selectedValue);
@@ -112,7 +125,12 @@ export const useComboboxItem = createHook<TagName, ComboboxItemOptions>(
       selected(state) {
         return isSelected(state.selectedValue, value);
       },
+      // The selected item marks the initial presentation target of a select.
+      // Derive the marker from the selected value so items don't subscribe to
+      // movement, and skip it without a select so that selecting another item
+      // doesn't re-render the previous one.
       autoFocusSelected(state) {
+        if (!state.selectElement) return;
         if (value == null) return false;
         if (!Array.isArray(state.selectedValue)) {
           return state.selectedValue === value;
@@ -122,10 +140,6 @@ export const useComboboxItem = createHook<TagName, ComboboxItemOptions>(
       selectElement: "selectElement",
       contentElement: "contentElement",
     });
-
-    // The selected item marks the initial presentation target. Derive the
-    // marker from the selected value so items don't subscribe to movement.
-    const autoFocusSelectedItem = !!selectElement;
 
     const selectMode = !!selectElement;
     const disabled = disabledFromProps(props);
@@ -155,12 +169,16 @@ export const useComboboxItem = createHook<TagName, ComboboxItemOptions>(
     );
 
     const onClickProp = props.onClick;
-    const setValueOnClickProp = useBooleanEvent(setValueOnClick);
-    const selectValueOnClickProp = useBooleanEvent(selectValueOnClick);
-    const resetValueOnSelectProp = useBooleanEvent(
-      resetValueOnSelect ?? resetValueOnSelectState,
-    );
-    const hideOnClickProp = useBooleanEvent(hideOnClick);
+
+    // The callbacks below can re-render the item synchronously, such as with
+    // flushSync, so each step must read the latest props, not the ones from
+    // when the click started.
+    const getClickProps = useEvent(() => ({
+      hideOnClick,
+      setValueOnClick,
+      selectValueOnClick,
+      resetValueOnSelect: resetValueOnSelect ?? resetValueOnSelectState,
+    }));
 
     const onClick = useEvent((event: MouseEvent<HTMLType>) => {
       onClickProp?.(event);
@@ -168,8 +186,10 @@ export const useComboboxItem = createHook<TagName, ComboboxItemOptions>(
       if (isDownloading(event)) return;
       if (isOpeningInNewTab(event)) return;
       if (value != null) {
-        if (selectValueOnClickProp(event)) {
-          if (resetValueOnSelectProp(event)) {
+        if (resolveBooleanCallback(getClickProps().selectValueOnClick, event)) {
+          if (
+            resolveBooleanCallback(getClickProps().resetValueOnSelect, event)
+          ) {
             store?.resetInputValue();
           }
           store?.setSelectedValue((prevValue) => {
@@ -180,11 +200,11 @@ export const useComboboxItem = createHook<TagName, ComboboxItemOptions>(
             return [...prevValue, value];
           });
         }
-        if (setValueOnClickProp(event)) {
+        if (resolveBooleanCallback(getClickProps().setValueOnClick, event)) {
           store?.setInputValue(value);
         }
       }
-      if (hideOnClickProp(event)) {
+      if (resolveBooleanCallback(getClickProps().hideOnClick, event)) {
         store?.hide();
       }
     });
@@ -252,10 +272,6 @@ export const useComboboxItem = createHook<TagName, ComboboxItemOptions>(
       [value, selected],
     );
 
-    const defaultAutoFocus = autoFocusSelectedItem
-      ? autoFocusSelected
-      : undefined;
-
     props = {
       role,
       children: value,
@@ -264,14 +280,13 @@ export const useComboboxItem = createHook<TagName, ComboboxItemOptions>(
       onClick,
       onKeyDown,
     };
-    if (props.autoFocus === undefined && defaultAutoFocus !== undefined) {
+    if (props.autoFocus === undefined && autoFocusSelected !== undefined) {
       // Keep the marker for Dialog, but avoid a re-mounted selected item
       // stealing focus after the initial focus effect has run.
       props.autoFocus = false;
-      props["data-autofocus"] = defaultAutoFocus || undefined;
+      props["data-autofocus"] = autoFocusSelected || undefined;
     }
 
-    const moveOnKeyPressProp = useBooleanEvent(moveOnKeyPress);
     const scrollItemIntoView = getScrollItemIntoView(store);
 
     props = useCompositeItem<TagName>({
@@ -284,7 +299,7 @@ export const useComboboxItem = createHook<TagName, ComboboxItemOptions>(
       // with the keyboard so the Combobox component can enable inline
       // autocompletion.
       moveOnKeyPress: (event) => {
-        if (!moveOnKeyPressProp(event)) return false;
+        if (!resolveBooleanCallback(moveOnKeyPress, event)) return false;
         const moveEvent = new Event("combobox-item-move");
         const compositeElement = store?.getState().compositeElement;
         compositeElement?.dispatchEvent(moveEvent);
@@ -292,7 +307,7 @@ export const useComboboxItem = createHook<TagName, ComboboxItemOptions>(
       },
     });
 
-    const focusOnHoverProp = useBooleanEvent(focusOnHover ?? selectMode);
+    focusOnHover = focusOnHover ?? selectMode;
 
     props = useCompositeHover({
       store,
@@ -305,7 +320,7 @@ export const useComboboxItem = createHook<TagName, ComboboxItemOptions>(
       // https://github.com/ariakit/ariakit/issues/7118
       focusOnHover(event) {
         if (!store.getState().open) return false;
-        if (!focusOnHoverProp(event)) return false;
+        if (!resolveBooleanCallback(focusOnHover, event)) return false;
         return store.getState().open;
       },
     });

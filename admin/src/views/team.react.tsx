@@ -10,6 +10,7 @@
 import { Button } from "@ariakit/ui/components/button.ariakit.react";
 import { Heading } from "@ariakit/ui/components/heading.ariakit.react";
 import { Link } from "@ariakit/ui/components/link.ariakit.react";
+import { TEAM_SIZE } from "../../../app/src/lib/license.ts";
 import type { Team } from "../teams.ts";
 import { formatDate } from "./format.ts";
 import { Messages } from "./messages.react.tsx";
@@ -17,9 +18,6 @@ import { History, PurchaseStatus } from "./records.react.tsx";
 import type { PageLocals } from "./shell.react.tsx";
 import { AdminShell } from "./shell.react.tsx";
 import { Card, EmptyState, Id, ReasonField, TextField } from "./ui.react.tsx";
-
-// The seats and pending invitations of a team, together.
-const MAX_SEATS = 10;
 
 export interface TeamPageProps {
   locals: PageLocals;
@@ -56,7 +54,7 @@ export function TeamPage({ locals, team: found, done, error }: TeamPageProps) {
         <div className="grid gap-6">
           <Card
             title="Seats"
-            description={`${seats.length + openInvitations.length} of ${MAX_SEATS} places, with the open invitations. Each seat has Plus while the purchase of the team is active.`}
+            description={`${seats.length + openInvitations.length} of ${TEAM_SIZE} places, with the open invitations. Each seat has Plus while the purchase of the team is active.`}
           >
             {seats.length ? (
               <ul className="grid divide-y divide-(--ak-edge) text-sm">

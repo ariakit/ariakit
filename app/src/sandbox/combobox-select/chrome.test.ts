@@ -91,8 +91,13 @@ describe.each(cases)("%s", (label, searchLabel) => {
       .toHaveValue("gr");
     await expectActiveDescendant(page.getByRole("option", { name: "Grape" }));
     await userEvent.keyboard("{ArrowDown}");
+    await expectActiveDescendant(
+      page.getByRole("option", { name: "Green apple" }),
+    );
     await userEvent.keyboard("{Enter}");
     await expect.element(select).toMatchTextContent("Green apple");
+    // The select takes focus back after it shows the new value.
+    await expect.element(select).toHaveFocus();
 
     await userEvent.keyboard("{Enter}");
     await expect

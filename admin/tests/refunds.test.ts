@@ -9,7 +9,7 @@
  */
 import { eq } from "drizzle-orm";
 import { expect, test } from "vitest";
-import { getPayment, refundPurchase } from "../src/refunds.ts";
+import { getPayment, getRefundable, refundPurchase } from "../src/refunds.ts";
 import { purchase, seat, team } from "../src/schema.ts";
 import { getTeam } from "../src/teams.ts";
 import {
@@ -235,6 +235,38 @@ test("a full refund of a team ends its seats and gives back the credit", async (
   expect((await getTeam(database, "team"))?.history).toEqual([
     expect.objectContaining({ action: "full_refund", teamId: "team" }),
   ]);
+});
+
+test("a license that more teams had counts toward the active one of its person", async () => {
+  const database = await createTestDatabase();
+  await addPersonalPurchase(database);
+  await database
+    .update(purchase)
+    .set({ status: "upgraded" })
+    .where(eq(purchase.id, "personal"));
+  // The first team got a refund. The second one is of Grace, who had the
+  // license before staff moved it to Ada.
+  for (const id of ["ended", "other", "active"]) {
+    await addPurchase(database, {
+      id,
+      userId: id === "other" ? "grace" : "ada",
+      stripeAccount: "fz-llc",
+      stripePaymentId: `pi_${id}`,
+      license: "team",
+      status: id === "ended" ? "refunded" : "active",
+    });
+    await database.insert(team).values({
+      id,
+      name: id,
+      ownerId: "ada",
+      purchaseId: id,
+      creditPurchaseId: "personal",
+    });
+  }
+  const params = { userId: "ada", purchaseId: "personal" };
+  expect(await getRefundable(database, params)).toMatchObject({
+    creditTeam: { id: "active" },
+  });
 });
 
 test("a refund that Stripe refuses or that the dashboard cannot make logs nothing", async () => {

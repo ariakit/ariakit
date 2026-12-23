@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 import { commands, page, userEvent } from "vitest/browser";
 import type { Locator } from "vitest/browser";
-import { flushFrames } from "#app/test-utils/browser.ts";
+import { flushFrames, scrollBeforeHover } from "#app/test-utils/browser.ts";
 import { hoverOver } from "#app/test-utils/browser/ariakit-ui.ts";
 import type { HiddenTextFrame } from "#app/test-utils/browser/marquee.ts";
 import {
@@ -161,9 +161,7 @@ test("moves a cut-off title and artist once to their end at one speed while the 
   const button = page.getByRole("button", {
     name: new RegExp(`^${LONG_TITLE}`),
   });
-  // Ariakit resets hover intent on scroll, so the anchor must be in view before
-  // the pointer moves over it.
-  button.element().scrollIntoView({ block: "nearest", inline: "nearest" });
+  await scrollBeforeHover(button.element());
   const recording = recordHiddenText([title, artist], RECORD_TIME);
   await button.hover();
   const frames = await recording;
@@ -197,9 +195,7 @@ test("fades only as much as the title and the artist hide on each frame, also wh
   const button = page.getByRole("button", {
     name: new RegExp(`^${LONG_TITLE}`),
   });
-  // Ariakit resets hover intent on scroll, so the anchor must be in view before
-  // the pointer moves over it.
-  button.element().scrollIntoView({ block: "nearest", inline: "nearest" });
+  await scrollBeforeHover(button.element());
   const stopTitle = recordFades(title);
   const stopArtist = recordFades(queue.getByText(LONG_ARTIST));
   const waitForEnd = () =>
@@ -300,9 +296,7 @@ test("moves the texts faster to end within 5 seconds of the hover", async () => 
   const button = page.getByRole("button", {
     name: new RegExp(`^${LONG_TITLE}`),
   });
-  // Ariakit resets hover intent on scroll, so the anchor must be in view before
-  // the pointer moves over it.
-  button.element().scrollIntoView({ block: "nearest", inline: "nearest" });
+  await scrollBeforeHover(button.element());
   const recording = recordHiddenText([title, artist], RECORD_TIME);
   await button.hover();
   const frames = await recording;

@@ -108,7 +108,7 @@ export function RefundPage({
               This team counted the personal purchase{" "}
               <Id>{creditPurchaseId}</Id> toward its price. When the team ends,
               that personal license is active again, unless it ended in another
-              way since.
+              way since or counts toward another active team.
             </p>
           )}
           {creditTeam && (

@@ -11,29 +11,77 @@ import { once } from "node:events";
 import { globSync, readFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
 import type { Page } from "@playwright/test";
 import { expect } from "@playwright/test";
 import { test } from "#app/test-utils/fixtures.ts";
 
 // The local servers write each email to a file instead of sending it.
 const inbox = join(import.meta.dirname, "../../.cloudflare/tmp/email");
+// They keep one database file for the preview site and one for production.
+const databases = join(import.meta.dirname, "../../.cloudflare/state/v3/d1");
 const password = "orchid lantern 7 gravel";
+
+/** Waits for an email that starts with the given line, and returns its text. */
+async function readEmail(firstLine: string) {
+  let text = "";
+  const findEmail = () => {
+    text =
+      globSync(join(inbox, "*/email-text/*.txt"))
+        .map((path) => readFileSync(path, "utf8"))
+        .find((text) => text.startsWith(firstLine)) ?? "";
+    return text;
+  };
+  await expect.poll(findEmail).not.toBe("");
+  return text;
+}
 
 /**
  * Waits for the email to the given address and returns the code in it.
  */
 async function readCode(email: string) {
-  const firstLine = `Enter this code to confirm ${email} and save your password:`;
-  let code = "";
-  const findCode = () => {
-    const text = globSync(join(inbox, "*/email-text/*.txt"))
-      .map((path) => readFileSync(path, "utf8"))
-      .find((text) => text.startsWith(firstLine));
-    code = text?.match(/^\d{6}$/m)?.[0] ?? "";
-    return code;
-  };
-  await expect.poll(findCode).not.toBe("");
-  return code;
+  const text = await readEmail(
+    `Enter this code to confirm ${email} and save your password:`,
+  );
+  return text.match(/^\d{6}$/m)?.[0] ?? "";
+}
+
+/**
+ * Gives a team license to an account, as a payment does, and seats to it and
+ * the other accounts. Stripe takes the payment on its own page, so this writes
+ * to the database of the local server.
+ */
+function addTeam(name: string, [email, ...members]: [string, ...string[]]) {
+  for (const path of globSync(join(databases, "*/*.sqlite"))) {
+    // This file has no tables of the site.
+    if (path.endsWith("metadata.sqlite")) continue;
+    using client = new DatabaseSync(path, { timeout: 5000 });
+    const user = client
+      .prepare("select id from user where email = ?")
+      .get(email);
+    if (!user) continue;
+    const id = crypto.randomUUID();
+    const userId = String(user.id);
+    client
+      .prepare(
+        "insert into purchase (id, user_id, license, grant_reason) values (?, ?, 'team', 'A test')",
+      )
+      .run(id, userId);
+    client
+      .prepare(
+        "insert into team (id, name, owner_id, purchase_id) values (?, ?, ?, ?)",
+      )
+      .run(id, name, userId, id);
+    for (const address of [email, ...members]) {
+      client
+        .prepare(
+          "insert into seat (id, team_id, user_id) select ?, ?, id from user where email = ?",
+        )
+        .run(crypto.randomUUID(), id, address);
+    }
+    return;
+  }
+  throw new Error("The account is in no local database");
 }
 
 interface VisitorOptions {
@@ -71,6 +119,19 @@ async function createVisitor(
     }),
   );
   return `${id}@example.com`;
+}
+
+/** Creates an account with a confirmed address, and opens it. */
+async function signUp(page: Page, email: string) {
+  await page.goto("/sign-up/");
+  await page.getByRole("textbox", { name: "Email" }).fill(email);
+  await page.getByRole("textbox", { name: "Password" }).fill(password);
+  await page.getByRole("button", { name: "Create account" }).click();
+  await page.getByRole("textbox", { name: "Code" }).fill(await readCode(email));
+  await page.getByRole("button", { name: "Continue" }).click();
+  await expect(
+    page.getByText("You do not have Ariakit Plus yet."),
+  ).toBeVisible();
 }
 
 test("create an account, sign out, sign in, and delete it", async ({
@@ -232,6 +293,280 @@ test("a payment stays on the page when the session cannot be read again", async 
   await failed;
   await page.getByText("Personal").click();
   await expect.poll(() => licenses).toEqual(["team", "personal"]);
+});
+
+/** Signs in without an account, for a page whose answers a test mocks. */
+async function mockSession(page: Page) {
+  const now = new Date().toISOString();
+  const dates = { createdAt: now, updatedAt: now };
+  const user = { id: "ada", email: "ada@example.com", emailVerified: true };
+  await page.route("**/api/auth/get-session*", (route) =>
+    route.fulfill({
+      json: {
+        session: { id: "1", userId: user.id, expiresAt: now, ...dates },
+        user: { ...user, name: "", ...dates },
+      },
+    }),
+  );
+  return user;
+}
+
+test("the checkout shows what a personal license takes off a team", async ({
+  page,
+}) => {
+  await mockSession(page);
+  // This stands in for Stripe, and the test does not load its form.
+  await page.route("https://js.stripe.com/**", (route) => route.abort());
+  await page.route("**/api/plus/checkout", (route) => {
+    const team = route.request().postDataJSON().license === "team";
+    const credit = team ? 26700 : 0;
+    return route.fulfill({
+      json: {
+        clientSecret: "cs_test_secret",
+        publishableKey: "pk_test_fake",
+        offer: {
+          license: team ? "team" : "personal",
+          currency: "usd",
+          amount: team ? 78900 : 26700,
+          credit,
+          total: team ? 41760 : 21360,
+          promotion: { percentOff: 20 },
+        },
+      },
+    });
+  });
+  // Each value of the summary follows its name.
+  const summary = page.getByRole("definition");
+  const upgrade = page.getByText(/^Your personal license counts toward/);
+
+  await page.goto("/plus/checkout/?license=team");
+  await expect(summary).toHaveText([
+    "$789.00",
+    "−$267.00",
+    "−$104.40",
+    "$417.60",
+  ]);
+  await expect(upgrade).toBeVisible();
+
+  await page.getByText("Personal", { exact: true }).click();
+  await expect(summary).toHaveText(["$267.00", "−$53.40", "$213.60"]);
+  await expect(upgrade).toBeHidden();
+});
+
+/** Creates two accounts at the same time, because each one takes seconds. */
+async function signUpTwo(page: Page, otherPage: Page) {
+  const signUpNew = async (page: Page) => {
+    const email = await createVisitor(page);
+    await signUp(page, email);
+    return email;
+  };
+  return Promise.all([signUpNew(page), signUpNew(otherPage)]);
+}
+
+test("a person joins a team with the invitation of its owner", async ({
+  page,
+  browser,
+}) => {
+  // Two accounts and many pages take long on CI.
+  test.slow();
+  await using context = await browser.newContext();
+  const memberPage = await context.newPage();
+  const [ownerEmail, memberEmail] = await signUpTwo(page, memberPage);
+  addTeam("The first team", [ownerEmail]);
+  await page.reload();
+  await page
+    .getByRole("link", { name: "Manage the team “The first team”" })
+    .click();
+  await expect(page.getByText("1 of 10 places are taken.")).toBeVisible();
+
+  const emailField = page.getByRole("textbox", { name: "Email" });
+  const send = page.getByRole("button", { name: "Send invitation" });
+  await emailField.fill(ownerEmail);
+  await send.click();
+  await expect(page.getByText("This person already has a seat.")).toBeVisible();
+  await emailField.fill(memberEmail);
+  await send.click();
+  await expect(
+    page.getByText(`We sent the invitation to ${memberEmail}.`),
+  ).toBeVisible();
+  await expect(page.getByText("2 of 10 places are taken.")).toBeVisible();
+  await expect(emailField).toHaveValue("");
+  const invitation = await readEmail(`${ownerEmail} invites you`);
+  expect(invitation).toContain(memberEmail);
+  expect(invitation).toContain(new URL("/plus/", page.url()).href);
+  const reference = invitation.match(/the reference ([0-9A-F]{6})\./)?.[1];
+
+  const oldPage = await page.context().newPage();
+  await oldPage.goto(page.url());
+  await expect(oldPage.getByText("2 of 10 places are taken.")).toBeVisible();
+  await memberPage.reload();
+  await memberPage
+    .getByRole("button", {
+      name: `Accept the invitation to “The first team” (reference ${reference})`,
+    })
+    .click();
+  // The button is gone, so the result has the focus.
+  await expect(
+    memberPage.getByText("You joined the team “The first team”."),
+  ).toBeFocused();
+  await expect(
+    memberPage.getByText(/^You have Ariakit Plus through the team/),
+  ).toBeVisible();
+  // Only the owner sees the addresses of the team.
+  await memberPage.goto(page.url());
+  await expect(
+    memberPage.getByText(/^You do not manage this team/),
+  ).toBeVisible();
+
+  // The pages of the owner still show the invitation.
+  await oldPage
+    .getByRole("button", { name: `Send again (${memberEmail})` })
+    .click();
+  await expect(
+    oldPage.getByText("This person already has a seat."),
+  ).toBeFocused();
+  await expect(
+    oldPage.getByRole("button", { name: `Remove… (${memberEmail})` }),
+  ).toBeVisible();
+  await page
+    .getByRole("button", { name: `Cancel invitation (${memberEmail})` })
+    .click();
+  await expect(
+    page.getByText("This invitation is not open anymore."),
+  ).toBeFocused();
+  await expect(
+    page.getByRole("button", { name: `Remove… (${memberEmail})` }),
+  ).toBeVisible();
+});
+
+test("a person tells apart two teams with the same name", async ({ page }) => {
+  await mockSession(page);
+  let invitations = ["1A2B3C", "4D5E6F"].map((reference) => ({
+    id: reference,
+    reference,
+    team: "design's team",
+  }));
+  await page.route("**/api/plus/account", (route) =>
+    route.fulfill({
+      json: { personal: false, teams: [], invitations, billing: false },
+    }),
+  );
+  await page.route("**/api/plus/team", (route) => {
+    const { invitationId } = route.request().postDataJSON();
+    invitations = invitations.filter(({ id }) => id !== invitationId);
+    return route.fulfill({ json: {} });
+  });
+  await page.goto("/plus/");
+  const second = "“design's team” (reference 4D5E6F)";
+  await expect(
+    page.getByText(`You have an invitation to the team ${second}.`),
+  ).toBeVisible();
+  await page
+    .getByRole("button", { name: `Decline the invitation to ${second}` })
+    .click();
+  await expect(
+    page.getByText("You declined the invitation to the team “design's team”."),
+  ).toBeVisible();
+  // The email of this one still has its reference.
+  await expect(
+    page.getByText("“design's team” (reference 1A2B3C)."),
+  ).toBeVisible();
+  expect(invitations.map(({ id }) => id)).toEqual(["1A2B3C"]);
+});
+
+test("the owner of a team passes it to a member and leaves", async ({
+  page,
+  browser,
+}) => {
+  // Two accounts and many pages take long on CI.
+  test.slow();
+  await using context = await browser.newContext();
+  const memberPage = await context.newPage();
+  const [ownerEmail, memberEmail] = await signUpTwo(page, memberPage);
+  addTeam("The first team", [ownerEmail, memberEmail]);
+  await page.reload();
+  await page.getByRole("link", { name: /^Manage the team/ }).click();
+  const makeOwner = `Make owner… (${memberEmail})`;
+  await expect(page.getByRole("button", { name: makeOwner })).toBeVisible();
+  const oldPage = await page.context().newPage();
+  await oldPage.goto(page.url());
+  await expect(oldPage.getByRole("button", { name: makeOwner })).toBeVisible();
+  const passTeam = async (page: Page) => {
+    await page.getByRole("button", { name: makeOwner }).click();
+    const dialog = page.getByRole("dialog");
+    await dialog.getByRole("button", { name: "Make owner" }).click();
+  };
+  await passTeam(page);
+  await expect(page.getByText("The team has a new owner.")).toBeVisible();
+  await passTeam(oldPage);
+  await expect(oldPage.getByText(/^You do not manage this team/)).toBeVisible();
+  await expect(oldPage.getByText(memberEmail)).toBeHidden();
+
+  await memberPage.reload();
+  await expect(
+    memberPage.getByRole("link", { name: /^Manage the team/ }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: /^Leave the team/ }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Leave" }).click();
+  await expect(
+    page.getByText("You left the team “The first team”."),
+  ).toBeFocused();
+  await expect(
+    page.getByText("You do not have Ariakit Plus yet."),
+  ).toBeVisible();
+});
+
+test("the team page shows the result and the list of the last action", async ({
+  page,
+}) => {
+  const user = await mockSession(page);
+  // This stands in for the server, whose answers can get out of order.
+  let emails = ["bob@example.com", "cid@example.com"];
+  let error = "";
+  let answer: Promise<void> | null = null;
+  await page.route("**/api/plus/team*", async (route) => {
+    const request = route.request();
+    if (request.method() === "POST") {
+      const { action, invitationId } = request.postDataJSON();
+      if (error) return route.fulfill({ status: 409, json: { error } });
+      if (action === "cancel") {
+        emails = emails.filter((email) => email !== invitationId);
+      }
+      return route.fulfill({ json: {} });
+    }
+    const json = {
+      id: "team",
+      name: "The first team",
+      seats: [{ userId: user.id, email: user.email }],
+      invitations: emails.map((email) => ({ id: email, email })),
+    };
+    const wait = answer;
+    answer = null;
+    await wait;
+    await route.fulfill({ json }).catch(() => {});
+  });
+  await page.goto("/plus/team/?id=team");
+
+  const result = page.getByText(/^We sent the invitation to bob/);
+  const sendAgain = page.getByRole("button", { name: "Send again (bob" });
+  await sendAgain.click();
+  await expect(result).toBeVisible();
+  error = "full";
+  await sendAgain.click();
+  await expect(page.getByText(/^All 10 places are taken/)).toBeVisible();
+  await expect(result).toBeHidden();
+  error = "";
+
+  // The list after the first change arrives after the second one.
+  const first = Promise.withResolvers<void>();
+  answer = first.promise;
+  await page.getByRole("button", { name: "Cancel invitation (bob" }).click();
+  await expect.poll(() => answer === null).toBe(true);
+  await page.getByRole("button", { name: "Cancel invitation (cid" }).click();
+  await expect(page.getByText("1 of 10 places are taken.")).toBeVisible();
+  first.resolve();
+  await page.waitForTimeout(100);
+  await expect(page.getByText("1 of 10 places are taken.")).toBeVisible();
 });
 
 test("a bot check without an answer does not block the form", async ({

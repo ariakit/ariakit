@@ -21,6 +21,12 @@
       "enabled": false
     },
     {
+      "description": "TODO: Raise allowedVersions when @webassembly/typescript publishes a later stable version. StackBlitz installs it in place of typescript, so the template can only use a TypeScript version that this package also has.",
+      "matchFileNames": ["templates/react/package.json"],
+      "matchPackageNames": ["typescript"],
+      "allowedVersions": "<=7.0.2"
+    },
+    {
       "matchFileNames": ["app/package.json"],
       "matchPackageNames": ["vite"],
       "allowedVersions": "/^8\\./"

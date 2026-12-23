@@ -13,7 +13,7 @@ import type { ComboboxStore } from "./combobox-store.ts";
 
 interface ComboboxListRole {
   store: ComboboxStore;
-  role: string | undefined;
+  role: string;
 }
 
 export const ComboboxListRoleContext = createContext<ComboboxListRole | null>(

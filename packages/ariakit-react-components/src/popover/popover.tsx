@@ -37,7 +37,7 @@ import { isElementInside } from "../dialog/utils/tree-cleanup.ts";
 import { isHidden } from "../disclosure/disclosure-content.tsx";
 import { getTreeActiveElement } from "../focusable/__utils.ts";
 import type { Placement } from "./__utils.ts";
-import { getBasePlacement } from "./__utils.ts";
+import { getBasePlacement, PopoverHiddenContext } from "./__utils.ts";
 import {
   PopoverScopedContextProvider,
   usePopoverProviderContext,
@@ -190,14 +190,51 @@ function getShiftMiddleware(
   });
 }
 
+interface GetTransformOriginParams {
+  arrowElement: HTMLElement;
+  placement: Placement;
+  x?: number;
+  y?: number;
+}
+
+function getTransformOrigin({
+  arrowElement,
+  placement,
+  x,
+  y,
+}: GetTransformOriginParams) {
+  const centerX = arrowElement.clientWidth / 2;
+  const centerY = arrowElement.clientHeight / 2;
+  const originX = x != null ? x + centerX : -centerX;
+  const originY = y != null ? y + centerY : -centerY;
+  switch (getBasePlacement(placement)) {
+    case "top":
+      return `${originX}px calc(100% + ${centerY}px)`;
+    case "bottom":
+      return `${originX}px ${-centerY}px`;
+    case "left":
+      return `calc(100% + ${centerX}px) ${originY}px`;
+    case "right":
+      return `${-centerX}px ${originY}px`;
+  }
+}
+
 function getSizeMiddleware(
   props: Pick<PopoverOptions, "sameWidth" | "fitViewport" | "overflowPadding">,
+  arrowElement: HTMLElement,
   shouldCancel?: () => boolean,
 ) {
   // https://floating-ui.com/docs/size
   return size({
     padding: props.overflowPadding,
-    apply({ elements, availableWidth, availableHeight, rects }) {
+    apply({
+      elements,
+      availableWidth,
+      availableHeight,
+      rects,
+      placement,
+      middlewareData,
+    }) {
       // The size middleware runs during computePosition, before the awaited
       // call resolves. Ignore stale runs before mutating sizing styles.
       if (shouldCancel?.()) return;
@@ -207,6 +244,21 @@ function getSizeMiddleware(
 
       availableWidth = Math.floor(availableWidth);
       availableHeight = Math.floor(availableHeight);
+
+      // Set with the sizes, because Floating UI measures the popover next, and
+      // each change of an inherited property restyles all of its content. Any
+      // later placement change runs this function again, so the value is final.
+      if (middlewareData.arrow) {
+        wrapper.style.setProperty(
+          "--popover-transform-origin",
+          getTransformOrigin({
+            arrowElement,
+            placement,
+            x: middlewareData.arrow.x,
+            y: middlewareData.arrow.y,
+          }),
+        );
+      }
 
       wrapper.style.setProperty(
         "--popover-anchor-width",
@@ -579,12 +631,9 @@ export const usePopover = createHook<TagName, PopoverOptions>(
         if (shouldCancelUpdate()) return;
         if (!mounted) return;
 
-        if (!arrowElement) {
-          defaultArrowElementRef.current =
-            defaultArrowElementRef.current || document.createElement("div");
-        }
-
-        const arrow = arrowElement || defaultArrowElementRef.current;
+        const arrow =
+          arrowElement ||
+          (defaultArrowElementRef.current ??= document.createElement("div"));
 
         const middleware = [
           getOffsetMiddleware(arrow, { gutter, shift }),
@@ -611,6 +660,7 @@ export const usePopover = createHook<TagName, PopoverOptions>(
               fitViewport,
               overflowPadding: positioningPadding,
             },
+            arrow,
             shouldCancelUpdate,
           ),
           // https://floating-ui.com/docs/hide
@@ -646,26 +696,10 @@ export const usePopover = createHook<TagName, PopoverOptions>(
         placed = true;
 
         // https://floating-ui.com/docs/arrow#usage
-        if (arrow && pos.middlewareData.arrow) {
+        if (pos.middlewareData.arrow) {
           const { x: arrowX, y: arrowY } = pos.middlewareData.arrow;
 
           const side = getBasePlacement(pos.placement);
-
-          const centerX = arrow.clientWidth / 2;
-          const centerY = arrow.clientHeight / 2;
-
-          const originX = arrowX != null ? arrowX + centerX : -centerX;
-          const originY = arrowY != null ? arrowY + centerY : -centerY;
-
-          popoverElement.style.setProperty(
-            "--popover-transform-origin",
-            {
-              top: `${originX}px calc(100% + ${centerY}px)`,
-              bottom: `${originX}px ${-centerY}px`,
-              left: `calc(100% + ${centerX}px) ${originY}px`,
-              right: `${-centerX}px ${originY}px`,
-            }[side],
-          );
 
           Object.assign(arrow.style, {
             left: arrowX != null ? `${arrowX}px` : "",
@@ -828,10 +862,12 @@ export const usePopover = createHook<TagName, PopoverOptions>(
       props,
       (element) => (
         <PopoverScopedContextProvider value={store}>
-          {element}
+          <PopoverHiddenContext.Provider value={hiddenWhileUnmounted}>
+            {element}
+          </PopoverHiddenContext.Provider>
         </PopoverScopedContextProvider>
       ),
-      [store],
+      [store, hiddenWhileUnmounted],
     );
 
     props = {

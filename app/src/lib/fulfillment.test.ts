@@ -207,6 +207,354 @@ test("the return page and the webhook make one team at the same time", async () 
   expect(await hasPlus(database, "bob")).toBe(false);
 });
 
+/** Ada has a personal license, whose payment counts toward a team. */
+async function addPersonalPurchase(database: Database) {
+  await addPeople(database);
+  await database.insert(purchase).values({
+    id: "personal",
+    userId: "ada",
+    stripeAccount: "fz-llc",
+    stripePaymentId: "pi_personal",
+    amount: 26700,
+    currency: "usd",
+  });
+}
+
+/** A paid session for a team that counts the personal license of Ada. */
+function getCreditSession(
+  id: number,
+  { userId = "ada", credit = "personal", amount = 26700 } = {},
+) {
+  return getSession({
+    id: `cs_${id}`,
+    payment_intent: `pi_${id}`,
+    amount_subtotal: 78900 - amount,
+    amount_total: 78900 - amount,
+    metadata: {
+      user_id: userId,
+      license: "team",
+      credit_purchase_id: credit,
+      credit_amount: String(amount),
+    },
+  });
+}
+
+/** The status of each payment, with the payment that counts toward it. */
+async function getPayments(database: Database) {
+  const rows = await database
+    .select({
+      payment: purchase.stripePaymentId,
+      status: purchase.status,
+      credit: team.creditPurchaseId,
+    })
+    .from(purchase)
+    .leftJoin(team, eq(team.purchaseId, purchase.id))
+    .orderBy(purchase.stripePaymentId);
+  return rows.map(({ payment, status, credit }) => [payment, status, credit]);
+}
+
+test("a team ends the personal license that counted toward it", async () => {
+  using client = new DatabaseSync(":memory:");
+  const database = createDatabase(client);
+  await addPersonalPurchase(database);
+  const session = await getCreditSession(1);
+
+  await Promise.all([
+    fulfillCheckout(database, session),
+    fulfillCheckout(database, session),
+  ]);
+  await fulfillCheckout(database, session);
+
+  expect(await getPayments(database)).toEqual([
+    ["pi_1", "active", "personal"],
+    ["pi_personal", "upgraded", null],
+  ]);
+  // The buyer paid the difference for the team.
+  expect(
+    await database.select().from(purchase).where(eq(purchase.license, "team")),
+  ).toEqual([expect.objectContaining({ amount: 52200, currency: "usd" })]);
+  expect(await database.select().from(seat)).toEqual([
+    expect.objectContaining({ userId: "ada" }),
+  ]);
+  expect(await hasPlus(database, "ada")).toBe(true);
+});
+
+/** Stripe refunds the payment of a team in full, or that refund fails. */
+async function settleRefund(
+  database: Database,
+  paymentIntentId: string,
+  status: "succeeded" | "failed",
+) {
+  const refunded = status === "succeeded";
+  const { stripe } = createRefundAccount({ refunded, refunds: [status] });
+  const log = vi.spyOn(console, "warn").mockImplementation(() => {});
+  await settleRefunds({ database, stripe, paymentIntentId, chargeId: "ch_1" });
+  log.mockRestore();
+}
+
+function movePersonalPurchase(database: Database, userId: string) {
+  return database
+    .update(purchase)
+    .set({ userId })
+    .where(eq(purchase.id, "personal"));
+}
+
+test("a personal license counts again after a full refund of its team", async () => {
+  using client = new DatabaseSync(":memory:");
+  const database = createDatabase(client);
+  await addPersonalPurchase(database);
+
+  await fulfillCheckout(database, await getCreditSession(1));
+  await settleRefund(database, "pi_1", "succeeded");
+  expect(await getPayments(database)).toEqual([
+    ["pi_1", "refunded", "personal"],
+    ["pi_personal", "active", null],
+  ]);
+  await fulfillCheckout(database, await getCreditSession(2));
+  expect(await getPayments(database)).toEqual([
+    ["pi_1", "refunded", "personal"],
+    ["pi_2", "active", "personal"],
+    ["pi_personal", "upgraded", null],
+  ]);
+
+  // The refund of the first team fails, so it counts the license too, which
+  // stays when only the second team ends.
+  await settleRefund(database, "pi_1", "failed");
+  await settleRefund(database, "pi_2", "succeeded");
+  expect(await getPayments(database)).toEqual([
+    ["pi_1", "active", "personal"],
+    ["pi_2", "refunded", "personal"],
+    ["pi_personal", "upgraded", null],
+  ]);
+});
+
+test.each<[string, string, (database: Database) => Promise<unknown>]>([
+  ["of the same buyer counts again", "upgraded", async () => {}],
+  [
+    "that staff moved to another person stays active",
+    "active",
+    (database) => movePersonalPurchase(database, "bob"),
+  ],
+  [
+    "of a deleted account counts again",
+    "upgraded",
+    (database) => database.delete(user).where(eq(user.id, "ada")),
+  ],
+  [
+    // A refund or a lost dispute ended the new team before its checkout did.
+    "that a new team counted for a moment counts again",
+    "upgraded",
+    async (database) => {
+      await fulfillCheckout(database, await getCreditSession(2));
+      await endDisputedPurchase(database, "pi_2");
+    },
+  ],
+])(
+  "after the refund of its team fails, a personal license %s",
+  async (...params) => {
+    const [, status, change] = params;
+    using client = new DatabaseSync(":memory:");
+    const database = createDatabase(client);
+    await addPersonalPurchase(database);
+    await fulfillCheckout(database, await getCreditSession(1));
+    await settleRefund(database, "pi_1", "succeeded");
+    await change(database);
+    expect(await getStatus(database, "personal")).toBe("active");
+
+    await settleRefund(database, "pi_1", "failed");
+    expect(await getStatus(database, "personal")).toBe(status);
+  },
+);
+
+test("a personal license that staff move after its refund does not count toward the old team", async () => {
+  using client = new DatabaseSync(":memory:");
+  const database = createDatabase(client);
+  await addPersonalPurchase(database);
+  await fulfillCheckout(database, await getCreditSession(1));
+  await settleRefund(database, "pi_personal", "succeeded");
+  await movePersonalPurchase(database, "bob");
+
+  // Bob has the license again, and the team of Ada stays.
+  await settleRefund(database, "pi_personal", "failed");
+  expect(await getStatus(database, "personal")).toBe("active");
+  expect(await hasPlus(database, "bob")).toBe(true);
+  expect(await hasPlus(database, "ada")).toBe(true);
+
+  // It counts toward a team of Bob, although the team of Ada has it too.
+  await fulfillCheckout(database, await getCreditSession(2, { userId: "bob" }));
+  expect(await getPayments(database)).toEqual([
+    ["pi_1", "active", "personal"],
+    ["pi_2", "active", "personal"],
+    ["pi_personal", "upgraded", null],
+  ]);
+});
+
+test("a late payment of the old owner does not change the team of the new one", async () => {
+  using client = new DatabaseSync(":memory:");
+  const database = createDatabase(client);
+  await addPersonalPurchase(database);
+  // Ada starts a payment that takes days, and staff move the license to Bob,
+  // who buys a team and gets a refund.
+  const late = await getCreditSession(1);
+  await movePersonalPurchase(database, "bob");
+  await fulfillCheckout(database, await getCreditSession(2, { userId: "bob" }));
+  await settleRefund(database, "pi_2", "succeeded");
+
+  await fulfillCheckout(database, late);
+  await settleRefund(database, "pi_2", "failed");
+  expect(await getPayments(database)).toEqual([
+    ["pi_1", "active", null],
+    ["pi_2", "active", "personal"],
+    ["pi_personal", "upgraded", null],
+  ]);
+});
+
+test("a personal license counts toward one active team", async () => {
+  using client = new DatabaseSync(":memory:");
+  const database = createDatabase(client);
+  await addPersonalPurchase(database);
+
+  await fulfillCheckout(database, await getCreditSession(1));
+  const second = await fulfillCheckout(database, await getCreditSession(2));
+
+  // The buyer paid for both teams, so both start.
+  expect(await getPayments(database)).toEqual([
+    ["pi_1", "active", "personal"],
+    ["pi_2", "active", null],
+    ["pi_personal", "upgraded", null],
+  ]);
+  expect(second).toMatchObject({ status: "fulfilled", license: "team" });
+});
+
+test("a personal license that a refund ended before the payment stays ended", async () => {
+  using client = new DatabaseSync(":memory:");
+  const database = createDatabase(client);
+  await addPersonalPurchase(database);
+  await database.update(purchase).set({ status: "refunded" });
+
+  await fulfillCheckout(database, await getCreditSession(1));
+  // The team keeps the link, because the license lowered its price.
+  expect(await getPayments(database)).toEqual([
+    ["pi_1", "active", "personal"],
+    ["pi_personal", "refunded", null],
+  ]);
+
+  // An id that D1 does not have must not stop the team of a paid session.
+  const unknown = await getCreditSession(2, { credit: "unknown" });
+  await fulfillCheckout(database, unknown);
+  expect(await getPayments(database)).toContainEqual(["pi_2", "active", null]);
+});
+
+test("a personal license that staff move during the payment stays with its person", async () => {
+  using client = new DatabaseSync(":memory:");
+  const database = createDatabase(client);
+  await addPersonalPurchase(database);
+  const session = await getCreditSession(1);
+  await database.update(purchase).set({ userId: "bob" });
+
+  await fulfillCheckout(database, session);
+  expect(await getPayments(database)).toEqual([
+    ["pi_1", "active", null],
+    ["pi_personal", "active", null],
+  ]);
+  expect(await hasPlus(database, "ada")).toBe(true);
+  expect(await hasPlus(database, "bob")).toBe(true);
+});
+
+interface CreditCase {
+  /** What Stripe gave back of the personal payment of 26700 cents. */
+  refunded?: number;
+  /** The status of each dispute of the personal payment. */
+  disputes?: string[];
+  /** What the checkout took off the price. */
+  amount?: number;
+  /** What happens to the personal license after the checkout starts. */
+  change?: (database: Database) => Promise<unknown>;
+}
+
+test.each<[string, number, CreditCase]>([
+  ["nothing about a credit that is right", 0, {}],
+  // The checkout already saw the refund of a third.
+  ["nothing about a smaller credit", 0, { refunded: 8900, amount: 17800 }],
+  ["about a partial refund", 1, { refunded: 8900 }],
+  ["about a full refund that waits", 1, { refunded: 26700 }],
+  [
+    "nothing about a dispute that is open or won",
+    0,
+    { disputes: ["under_review", "won"] },
+  ],
+  // The event of the dispute did not arrive, so the license is still active.
+  ["about a lost dispute", 1, { disputes: ["won", "lost"] }],
+  [
+    "about a license that ended",
+    1,
+    {
+      change: (database) =>
+        database.update(purchase).set({ status: "refunded" }),
+    },
+  ],
+  [
+    "about a license that left the account",
+    1,
+    { change: (database) => database.update(purchase).set({ userId: "bob" }) },
+  ],
+  [
+    "about a license that another team counts",
+    1,
+    {
+      change: async (database) =>
+        fulfillCheckout(database, await getCreditSession(2)),
+    },
+  ],
+])("the payment of a team tells staff %s", async (...params) => {
+  const [, warnings, { refunded = 0, disputes = [], amount, change }] = params;
+  using client = new DatabaseSync(":memory:");
+  const database = createDatabase(client);
+  await addPersonalPurchase(database);
+  const { stripe } = createFakeStripe(({ path }) => {
+    if (path === "/v1/disputes") {
+      const data = disputes.map((status) => ({ object: "dispute", status }));
+      return { object: "list", has_more: false, data };
+    }
+    const id = path.split("/").at(-1);
+    const personal = id === "pi_personal";
+    return {
+      id,
+      object: "payment_intent",
+      latest_charge: {
+        id: `ch_${id}`,
+        object: "charge",
+        amount: 26700,
+        amount_refunded: personal ? refunded : 0,
+        disputed: personal && disputes.length > 0,
+      },
+    };
+  });
+  const log = vi.spyOn(console, "warn").mockImplementation(() => {});
+  const session = await getCreditSession(1, { amount });
+  await change?.(database);
+
+  // D1 saves the team, and its answer gets lost, so the next try must warn.
+  const saved = await fulfillCheckout(database, session);
+  expect(log).not.toHaveBeenCalled();
+  const fulfill = () => fulfillAndSettle({ database, stripe, session });
+  expect(await fulfill()).toEqual(saved);
+  expect(log.mock.calls).toEqual(
+    Array.from({ length: warnings }, () => [
+      expect.stringMatching(/^A personal license took more off the price/),
+      "purchaseId" in saved && saved.purchaseId,
+      "personal",
+    ]),
+  );
+
+  // A team that ended needs no check.
+  log.mockClear();
+  await database.update(purchase).set({ status: "refunded" });
+  expect(await fulfill()).toMatchObject({ status: "ended" });
+  expect(log).not.toHaveBeenCalled();
+  log.mockRestore();
+});
+
 test("a purchase of a deleted account waits for staff", async () => {
   using client = new DatabaseSync(":memory:");
   const database = createDatabase(client);

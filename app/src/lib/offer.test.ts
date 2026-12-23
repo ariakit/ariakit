@@ -184,6 +184,7 @@ test("an offer has the price, the promotion, and the amount after it", async () 
     license: "personal",
     currency: "usd",
     amount: 26700,
+    credit: 0,
     // 15% of $267 is $40.05.
     total: 22695,
     promotion: { percentOff: 15 },

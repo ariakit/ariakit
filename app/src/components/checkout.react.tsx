@@ -29,7 +29,7 @@ import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { subscribeAppTheme } from "#app/lib/app-theme.ts";
 import { authClient } from "#app/lib/auth-client.react.ts";
 import type { License } from "#app/lib/license.ts";
-import { isLicense } from "#app/lib/license.ts";
+import { isLicense, TEAM_SIZE } from "#app/lib/license.ts";
 import { formatAmount } from "#app/lib/money.ts";
 import { getOwn } from "#app/lib/object.ts";
 import type { Offer } from "#app/lib/offer.ts";
@@ -44,7 +44,7 @@ const LICENSE_URL = "https://ariakit.com/plus/license";
 
 const licenseText: Record<License, { label: string; description: string }> = {
   personal: { label: "Personal", description: "For you alone." },
-  team: { label: "Team", description: "For up to 10 people." },
+  team: { label: "Team", description: `For up to ${TEAM_SIZE} people.` },
 };
 
 // The return page sends the buyer back here with one of these.
@@ -56,7 +56,7 @@ const returnText: Record<string, string> = {
 const errorText: Record<string, string> = {
   owned: "You already have Ariakit Plus with a personal license.",
   processing:
-    "Your payment for a personal license is on its way. The license shows in your account when Stripe confirms it.",
+    "Your payment is on its way. The license shows in your account when Stripe confirms it.",
   replaced:
     "You started this checkout on another page. Pay there, or try again here.",
   unavailable: "Ariakit Plus is not on sale here yet.",
@@ -368,6 +368,12 @@ function Order({ answer }: OrderProps) {
   return (
     <div className="grid gap-6">
       <Summary offer={offer} />
+      {offer.credit > 0 && (
+        <p>
+          Your personal license counts toward this team and ends when the team
+          starts. You get the first seat of the team.
+        </p>
+      )}
       <CheckoutFormProvider stripe={stripe} options={options}>
         <PaymentForm />
       </CheckoutFormProvider>
@@ -380,17 +386,22 @@ function Order({ answer }: OrderProps) {
 }
 
 function Summary({ offer }: { offer: Offer }) {
-  const { currency, amount, total, promotion } = offer;
+  const { currency, amount, credit, total, promotion } = offer;
+  const discount = amount - credit - total;
   return (
     <dl className="grid grid-cols-[1fr_auto] gap-x-4 gap-y-1">
       <dt>Ariakit Plus, {licenseText[offer.license].label.toLowerCase()}</dt>
       <dd className="text-end">{formatAmount(amount, currency)}</dd>
-      {promotion && total !== amount && (
+      {credit > 0 && (
+        <>
+          <dt>Your personal license</dt>
+          <dd className="text-end">−{formatAmount(credit, currency)}</dd>
+        </>
+      )}
+      {promotion && discount > 0 && (
         <>
           <dt>{promotion.percentOff}% off</dt>
-          <dd className="text-end">
-            −{formatAmount(amount - total, currency)}
-          </dd>
+          <dd className="text-end">−{formatAmount(discount, currency)}</dd>
         </>
       )}
       <dt className="font-semibold">Total before tax</dt>
