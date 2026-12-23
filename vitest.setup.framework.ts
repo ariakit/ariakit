@@ -16,7 +16,16 @@ failOnConsole({
     const observesScrollport =
       file?.includes("/combobox-renderer-perf/") &&
       currentTestName?.includes("grouped");
-    if (method === "error" && (resizesScrollport || observesScrollport)) {
+    // A resize callback makes the list wider. Then, items that had no space for
+    // their text get wider, or other items render, too late for the current
+    // delivery.
+    const resizesItems =
+      file?.includes("/collection-renderer-last-item-width/") &&
+      !currentTestName?.includes("keeps the width");
+    if (
+      method === "error" &&
+      (resizesScrollport || observesScrollport || resizesItems)
+    ) {
       return message.startsWith(
         "Error: ResizeObserver loop completed with undelivered notifications.",
       );
