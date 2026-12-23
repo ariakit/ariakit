@@ -1,5 +1,6 @@
 import {
   useEvent,
+  useHydrationEffect,
   useMergeRefs,
   useWrapElement,
   createElement,
@@ -10,7 +11,6 @@ import type { Options, Props } from "@ariakit/react-utils";
 import { afterPaint } from "@ariakit/utils";
 import type { ElementType } from "react";
 import { useRef } from "react";
-import { useHydrationEffect } from "./__use-hydration-effect.ts";
 import { FocusableContext } from "./focusable-context.tsx";
 
 const TagName = "div" satisfies ElementType;
