@@ -42,9 +42,7 @@ function Episodes({ title, padding, zoom }: EpisodesProps) {
                 id={item.id}
                 ref={item.ref}
                 role="listitem"
-                // TODO: Remove this workaround and use box-content again after
-                // https://github.com/ariakit/ariakit/issues/9045 is fixed.
-                className="box-border"
+                className="box-content"
                 style={{ ...item.style, paddingInline: padding }}
               >
                 {item.title}
