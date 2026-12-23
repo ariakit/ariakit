@@ -33,4 +33,14 @@ for (const component of ["ComboboxSelect", "Select"]) {
       .element(status)
       .toHaveTextContent("Created ana.souza in Brazil");
   });
+
+  // https://github.com/ariakit/ariakit/issues/9024
+  test(`${component} submits the selected value when an action adds its name`, async () => {
+    const form = page.getByRole("form", { name: `${component} newsletter` });
+    const status = form.getByRole("status");
+    await form.getByRole("button", { name: "Subscribe" }).click();
+    await expect.element(status).toHaveTextContent("Confirm the frequency");
+    await form.getByRole("button", { name: "Confirm" }).click();
+    await expect.element(status).toHaveTextContent("Frequency: Weekly");
+  });
 }

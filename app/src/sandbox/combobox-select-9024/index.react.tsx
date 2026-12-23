@@ -4,13 +4,14 @@ import {
   InputField,
   InputLabel,
 } from "@ariakit/ui/components/input.ariakit.react";
-import { useId, useState, version } from "react";
+import { useId, useRef, useState, version } from "react";
 import { SelectField } from "./select-field.react.tsx";
 import type { SelectComponent } from "./select-field.react.tsx";
 
 const fruits = ["Apple", "Banana", "Cherry"];
 const toppings = ["Honey", "Nuts", "Yogurt"];
 const countries = ["Argentina", "Brazil", "United States"];
+const times = ["Morning", "", "Noon", "Evening"];
 
 function getText(data: FormData, ...names: string[]) {
   return names
@@ -126,6 +127,89 @@ function SignUpForm({ component }: FormProps) {
   );
 }
 
+function DeliveryForm({ component }: FormProps) {
+  const formRef = useRef<HTMLFormElement>(null);
+  const [deliveries, setDeliveries] = useState<string[]>([]);
+  const [loaded, setLoaded] = useState(false);
+  const [included, setIncluded] = useState(true);
+  return (
+    <section aria-label={`${component} delivery`} className="grid gap-4">
+      <form
+        ref={formRef}
+        className="flex flex-col gap-4"
+        onSubmit={(event) => {
+          event.preventDefault();
+          const data = new FormData(event.currentTarget);
+          const time = data.has("time")
+            ? getText(data, "time") || "None"
+            : "Not included";
+          setDeliveries((deliveries) => [...deliveries, time]);
+        }}
+      >
+        <SelectField
+          component={component}
+          label="Time"
+          name={included ? "time" : undefined}
+          // The default time has no item until the times load.
+          items={loaded ? times : []}
+          defaultValue="Noon"
+        />
+        <div className="flex gap-2">
+          <Button type="submit">Deliver</Button>
+          <Button type="reset">Reset</Button>
+        </div>
+      </form>
+      <Button onClick={() => setLoaded(true)}>Load times</Button>
+      <Button
+        onClick={() => {
+          formRef.current?.reset();
+          formRef.current?.reset();
+        }}
+      >
+        Reset twice
+      </Button>
+      <Button onClick={() => setIncluded((included) => !included)}>
+        {included ? "Exclude time" : "Include time"}
+      </Button>
+      <div role="status">
+        {deliveries.map((time, index) => (
+          <p key={index}>{`Delivery ${index + 1}: ${time}`}</p>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+function NewsletterForm({ component }: FormProps) {
+  const [subscribed, setSubscribed] = useState(false);
+  const [message, setMessage] = useState("");
+  return (
+    <form
+      aria-label={`${component} newsletter`}
+      className="flex flex-col gap-4"
+      action={async (data) => {
+        // React resets the form in the same commit that adds the name.
+        setSubscribed(true);
+        setMessage(
+          data.has("frequency")
+            ? `Frequency: ${getText(data, "frequency")}`
+            : "Confirm the frequency",
+        );
+      }}
+    >
+      <SelectField
+        component={component}
+        label="Frequency"
+        name={subscribed ? "frequency" : undefined}
+        items={["Daily", "Weekly", "Monthly"]}
+        defaultValue="Weekly"
+      />
+      <Button type="submit">{subscribed ? "Confirm" : "Subscribe"}</Button>
+      <p role="status">{message}</p>
+    </form>
+  );
+}
+
 // React 18 doesn't support function actions.
 const supportsActions = !version.startsWith("18.");
 
@@ -137,7 +221,9 @@ export default function Example() {
           <h2>{component}</h2>
           <OrderForm component={component} />
           <ShippingForm component={component} />
+          <DeliveryForm component={component} />
           {supportsActions && <SignUpForm component={component} />}
+          {supportsActions && <NewsletterForm component={component} />}
         </section>
       ))}
     </div>

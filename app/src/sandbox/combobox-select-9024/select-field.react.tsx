@@ -13,7 +13,7 @@ export type SelectComponent = "ComboboxSelect" | "Select";
 interface SelectFieldProps<T extends string | string[]> {
   component: SelectComponent;
   label: string;
-  name: string;
+  name?: string;
   items: string[];
   value?: T;
   setValue?: (value: T) => void;
@@ -27,19 +27,8 @@ const arrowProps = {
 };
 
 function renderValue(value: string | readonly string[]) {
-  return typeof value === "string" ? value : value.join(", ");
-}
-
-// TODO: Remove this and pass `name` to the select when the issue is fixed. A
-// form reset doesn't change the value of a hidden input. The value components
-// need an empty array as `fallback`, so that an empty selection submits
-// nothing.
-// https://github.com/ariakit/ariakit/issues/9024
-function renderHiddenInputs(name: string, value: string | readonly string[]) {
   const values = typeof value === "string" ? [value] : value;
-  return values.map((value) => (
-    <input key={value} type="hidden" name={name} value={value} />
-  ));
+  return values.filter(Boolean).join(", ") || "None";
 }
 
 /** Renders the same field with `ComboboxSelect` or the legacy `Select`. */
@@ -63,16 +52,15 @@ export function SelectField<T extends string | string[]>({
           <ak.SelectLabel {...comboboxSelectLabel.jsx()}>
             {label}
           </ak.SelectLabel>
-          <ak.SelectValue fallback={[]}>
-            {(value) => renderHiddenInputs(name, value)}
-          </ak.SelectValue>
-          <ak.Select {...comboboxSelect.jsx()}>
+          <ak.Select name={name} {...comboboxSelect.jsx()}>
             <ak.SelectValue>{renderValue}</ak.SelectValue>
             <ak.SelectArrow {...arrowProps} />
           </ak.Select>
           <ak.SelectPopover sameWidth {...comboboxPopover.jsx()}>
             {items.map((item) => (
-              <ak.SelectItem key={item} value={item} {...comboboxItem.jsx()} />
+              <ak.SelectItem key={item} value={item} {...comboboxItem.jsx()}>
+                {renderValue(item)}
+              </ak.SelectItem>
             ))}
           </ak.SelectPopover>
         </ak.SelectProvider>
@@ -89,16 +77,15 @@ export function SelectField<T extends string | string[]>({
         <ak.ComboboxSelectLabel {...comboboxSelectLabel.jsx()}>
           {label}
         </ak.ComboboxSelectLabel>
-        <ak.ComboboxSelectedValue fallback={[]}>
-          {(value) => renderHiddenInputs(name, value)}
-        </ak.ComboboxSelectedValue>
-        <ak.ComboboxSelect {...comboboxSelect.jsx()}>
+        <ak.ComboboxSelect name={name} {...comboboxSelect.jsx()}>
           <ak.ComboboxSelectedValue>{renderValue}</ak.ComboboxSelectedValue>
           <ak.ComboboxSelectArrow {...arrowProps} />
         </ak.ComboboxSelect>
         <ak.ComboboxPopover sameWidth {...comboboxPopover.jsx()}>
           {items.map((item) => (
-            <ak.ComboboxItem key={item} value={item} {...comboboxItem.jsx()} />
+            <ak.ComboboxItem key={item} value={item} {...comboboxItem.jsx()}>
+              {renderValue(item)}
+            </ak.ComboboxItem>
           ))}
         </ak.ComboboxPopover>
       </ak.ComboboxProvider>
