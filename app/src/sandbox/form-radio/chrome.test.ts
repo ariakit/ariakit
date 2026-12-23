@@ -5,23 +5,14 @@ function spyOnAlert() {
   return vi.spyOn(window, "alert").mockImplementation(() => {});
 }
 
+// Tab leaves a group without a checked radio in one step, as with plain HTML
+// radios. An extra render of the radio that has focus would add a step for each
+// one.
 async function tabToSubmit() {
   await userEvent.tab();
-  // Depending on how React updates the native inputs, Chromium can tab through
-  // the unchecked radios individually or leave the group in one step.
-  const green = page.getByRole("radio", { name: "Green" });
-  const individualStops = document.activeElement === green.element();
-  if (individualStops) {
-    await userEvent.tab();
-    await expect
-      .element(page.getByRole("radio", { name: "Blue" }))
-      .toHaveFocus();
-    await userEvent.tab();
-  }
   await expect
     .element(page.getByRole("button", { name: "Submit" }))
     .toHaveFocus();
-  return page.getByRole("radio", { name: individualStops ? "Blue" : "Red" });
 }
 
 test("focus on the first radio button by tabbing", async () => {
@@ -68,9 +59,18 @@ test("focus on radio with error on submit", async () => {
 test("fix error on change", async () => {
   await userEvent.tab();
   await expect.element(page.getByRole("radio", { name: "Red" })).toHaveFocus();
-  const lastRadio = await tabToSubmit();
+  await tabToSubmit();
   await userEvent.tab({ shift: true });
-  await expect.element(lastRadio).toHaveFocus();
+  // Chromium enters the group at the last radio that had focus, or at the end
+  // if React updated the radios since then, which depends on its version.
+  await expect
+    .poll(() =>
+      page
+        .getByRole("radio")
+        .elements()
+        .some((radio) => radio === document.activeElement),
+    )
+    .toBe(true);
   await expect
     .element(page.getByText("Please select a color."))
     .toBeInTheDocument();
