@@ -40,20 +40,13 @@ const files = [
   { name: "Notes", size: 10 },
 ];
 
-// TODO: Use checked and onChange on each item again when this issue is fixed:
-// https://github.com/ariakit/ariakit/issues/9021
-// The menu values are controlled. Their change renders the new order at once,
-// so the selected file can scroll into view in its new position.
+// The checked state is controlled. The change event renders the new order at
+// once, so the selected file can scroll into view in its new position. The
+// output shows the value of the menu, which must match the checked state.
 function FilesMenu() {
   const [order, setOrder] = useState("Name");
   const selectedRef = useRef<HTMLLIElement>(null);
-  const menu = Ariakit.useMenuStore({
-    values: { order },
-    setValues(values) {
-      flushSync(() => setOrder(values.order));
-      selectedRef.current?.scrollIntoView({ block: "nearest" });
-    },
-  });
+  const menu = Ariakit.useMenuStore({ defaultValues: { order: "Name" } });
   const menuOrder = Ariakit.useStoreState(menu, (state) => state.values.order);
   const sortedFiles =
     order === "Size" ? [...files].sort((a, b) => a.size - b.size) : files;
@@ -68,6 +61,11 @@ function FilesMenu() {
             key={value}
             name="order"
             value={value}
+            checked={order === value}
+            onChange={() => {
+              flushSync(() => setOrder(value));
+              selectedRef.current?.scrollIntoView({ block: "nearest" });
+            }}
             className="menu-item"
           >
             <Ariakit.MenuItemCheck />
@@ -96,15 +94,12 @@ function FilesMenu() {
 
 const layouts = ["List", "Board"];
 
-// TODO: Use defaultValues and onChange on each item again when this issue is
-// fixed: https://github.com/ariakit/ariakit/issues/9021
+// The menu keeps the checked state. The change event renders the page at once,
+// before the menu gets the new value.
 function LayoutMenu() {
   const [layout, setLayout] = useState("List");
   return (
-    <Ariakit.MenuProvider
-      values={{ layout }}
-      setValues={(values) => flushSync(() => setLayout(values.layout))}
-    >
+    <Ariakit.MenuProvider defaultValues={{ layout: "List" }}>
       <Ariakit.MenuButton className="button">
         Layout: {layout}
       </Ariakit.MenuButton>
@@ -114,6 +109,7 @@ function LayoutMenu() {
             key={value}
             name="layout"
             value={value}
+            onChange={() => flushSync(() => setLayout(value))}
             className="menu-item"
           >
             <Ariakit.MenuItemCheck />
@@ -132,19 +128,20 @@ const recentOptions = [
   { name: "theme", value: "Dark" },
 ];
 
-// TODO: Use checked, defaultValues, and flushSync in onChange again when this
-// issue is fixed: https://github.com/ariakit/ariakit/issues/9021
+// The app controls the view, and the menu keeps the theme. The change event
+// moves the picked option to the top at once. The items are keyed by position,
+// so the picked item gets the props of another option before the values change.
 function OptionsMenu() {
   const [options, setOptions] = useState(recentOptions);
-  const [values, setValues] = useState({ view: "Table", theme: "Light" });
-  const moveToTop = (option: (typeof options)[number]) => {
+  const [view, setView] = useState("Table");
+  const pickOption = (option: (typeof options)[number]) => {
+    if (option.name === "view") {
+      setView(option.value);
+    }
     setOptions([option, ...options.filter((item) => item !== option)]);
   };
   return (
-    <Ariakit.MenuProvider
-      values={values}
-      setValues={(v: typeof values) => flushSync(() => setValues(v))}
-    >
+    <Ariakit.MenuProvider defaultValues={{ theme: "Light" }}>
       <Ariakit.MenuButton className="button">Options</Ariakit.MenuButton>
       <Ariakit.Menu className="menu">
         {options.map((option, index) => (
@@ -152,7 +149,8 @@ function OptionsMenu() {
             key={index}
             name={option.name}
             value={option.value}
-            onChange={() => moveToTop(option)}
+            checked={option.name === "view" ? option.value === view : undefined}
+            onChange={() => flushSync(() => pickOption(option))}
             className="menu-item"
           >
             <Ariakit.MenuItemCheck />
