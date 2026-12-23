@@ -71,26 +71,37 @@ function PositionedPopover({
   );
 }
 
+interface PlacementSelectProps {
+  value: Placement;
+  onChange: (placement: Placement) => void;
+}
+
+function PlacementSelect({ value, onChange }: PlacementSelectProps) {
+  return (
+    <label className="absolute top-2 right-2">
+      Placement{" "}
+      <select
+        value={value}
+        onChange={(event) => {
+          const { value } = event.target;
+          const nextPlacement = placements.find((item) => item === value);
+          if (!nextPlacement) return;
+          onChange(nextPlacement);
+        }}
+      >
+        {placements.map((item) => (
+          <option key={item}>{item}</option>
+        ))}
+      </select>
+    </label>
+  );
+}
+
 function Placements() {
   const [placement, setPlacement] = useState<Placement>("bottom");
   return (
     <>
-      <label className="absolute top-2 right-2">
-        Placement{" "}
-        <select
-          value={placement}
-          onChange={(event) => {
-            const { value } = event.target;
-            const nextPlacement = placements.find((item) => item === value);
-            if (!nextPlacement) return;
-            setPlacement(nextPlacement);
-          }}
-        >
-          {placements.map((item) => (
-            <option key={item}>{item}</option>
-          ))}
-        </select>
-      </label>
+      <PlacementSelect value={placement} onChange={setPlacement} />
       <PositionedPopover
         label="Anchor"
         left={400}
@@ -129,6 +140,57 @@ function ViewportEdges() {
         top={600}
         placement="bottom-start"
       />
+      <PositionedPopover
+        label="Cut off"
+        left={-80}
+        top={480}
+        placement="bottom"
+      />
+    </>
+  );
+}
+
+function ContextMenu() {
+  const [placement, setPlacement] = useState<Placement>("bottom-start");
+  const [arrow, setArrow] = useState(false);
+  const [anchorRect, setAnchorRect] = useState({ x: 0, y: 0 });
+  const menu = ak.useMenuStore({ placement });
+  return (
+    <>
+      <PlacementSelect value={placement} onChange={setPlacement} />
+      <label className="absolute top-10 right-2">
+        <input
+          type="checkbox"
+          checked={arrow}
+          onChange={(event) => setArrow(event.target.checked)}
+        />{" "}
+        Arrow
+      </label>
+      <div
+        role="region"
+        aria-label="Canvas"
+        className="absolute"
+        style={{ left: 0, top: 100, width: 600, height: 600 }}
+        onContextMenu={(event) => {
+          event.preventDefault();
+          setAnchorRect({ x: event.clientX, y: event.clientY });
+          menu.show();
+        }}
+      >
+        Right click here
+      </div>
+      <ak.Menu
+        store={menu}
+        aria-label="Canvas"
+        getAnchorRect={() => anchorRect}
+        gutter={gutter}
+        arrowPadding={arrow ? 10 : undefined}
+        {...popover.jsx({ className: "transition-none", style: popoverSize })}
+      >
+        {arrow ? <ak.MenuArrow size={20} /> : null}
+        <ak.MenuItem>Copy</ak.MenuItem>
+        <ak.MenuItem>Paste</ak.MenuItem>
+      </ak.Menu>
     </>
   );
 }
@@ -301,6 +363,7 @@ function GrowingContent() {
 const layouts = {
   Placements,
   "Viewport edges": ViewportEdges,
+  "Context menu": ContextMenu,
   "Nested scrollers": NestedScrollers,
   "Scrolled page": ScrolledPage,
   Frame,

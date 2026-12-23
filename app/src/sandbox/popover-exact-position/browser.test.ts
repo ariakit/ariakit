@@ -1,14 +1,14 @@
 import { expect, onTestFinished, test } from "vitest";
 import { page } from "vitest/browser";
 import type { Locator } from "vitest/browser";
-import { flushFrames } from "#app/test-utils/browser.ts";
+import { flushFrames, setChecked } from "#app/test-utils/browser.ts";
 import { getBox } from "#app/test-utils/browser/ariakit-ui.ts";
 
 // These tests hold for any positioning engine. Each number follows from the
 // pixels in the fixture and a 1280 by 720 viewport, not from a measured result.
-// Every anchor is 120 by 80. Unless a test says otherwise, every popover is 200
-// by 100, 8px away from its anchor, and stays 8px away from the edges of the
-// area that it can use.
+// Unless a test says otherwise, every anchor is 120 by 80, and every popover is
+// 200 by 100, 8px away from its anchor, and stays 8px away from the edges of
+// the area that it can use.
 
 interface Rect {
   x: number;
@@ -54,6 +54,16 @@ async function expectAvailableSize(
       };
     })
     .toEqual({ width: `${size.width}px`, height: `${size.height}px` });
+}
+
+/** The point of the viewport that the popover scales from when it opens. */
+function getTransformOrigin(popover: Locator): Position {
+  const { x, y } = getBox(popover);
+  const { transformOrigin } = getComputedStyle(popover.element());
+  const [originX = Number.NaN, originY = Number.NaN] = transformOrigin
+    .split(" ")
+    .map(Number.parseFloat);
+  return [x + originX, y + originY];
 }
 
 async function showLayout(name: string) {
@@ -152,6 +162,77 @@ for (const { name, flip, anchor, popover, available } of edges) {
     await expectAnchorAt(getAnchor(name), anchor);
     await expectPopoverAt(getPopover(name), popover);
     await expectAvailableSize(getPopover(name), available);
+  });
+}
+
+// The anchor covers x -80 to 40, so its center is at x -20. The popover stays
+// at x 8, and the nearest point on it is its edge.
+test("keeps the transform origin on the popover", async () => {
+  await showLayout("Viewport edges");
+  const anchor = getAnchor("Cut off");
+  const popover = getPopover("Cut off");
+  await anchor.click({ position: { x: 100, y: 40 } });
+  await expectAnchorAt(anchor, [-80, 480]);
+  await expectPopoverAt(popover, [8, 568]);
+  expect(getTransformOrigin(popover)).toEqual([8, 568]);
+});
+
+async function openContextMenu(placement: string) {
+  await page
+    .getByRole("combobox", { name: "Placement" })
+    .selectOptions(placement);
+  // The canvas starts at y 100, so the pointer is at (300, 300).
+  await page
+    .getByRole("region", { name: "Canvas" })
+    .click({ button: "right", position: { x: 300, y: 200 } });
+  return page.getByRole("menu", { name: "Canvas" });
+}
+
+// The pointer has no size, so an aligned menu starts or ends exactly at it. A
+// 20px arrow that stays 10px off the corners can't point there, so it moves the
+// menu by 20px. The arrow also adds half of its height to the gutter. In both
+// cases, the transform origin is in line with the pointer, 8px away from it.
+const contextMenus = [
+  {
+    placement: "top-end",
+    withoutArrow: [100, 192],
+    withArrow: [120, 182],
+    origin: [300, 292],
+  },
+  {
+    placement: "right-start",
+    withoutArrow: [308, 300],
+    withArrow: [318, 280],
+    origin: [308, 300],
+  },
+  {
+    placement: "bottom-start",
+    withoutArrow: [300, 308],
+    withArrow: [280, 318],
+    origin: [300, 308],
+  },
+  {
+    placement: "left-end",
+    withoutArrow: [92, 200],
+    withArrow: [82, 220],
+    origin: [292, 300],
+  },
+] as const;
+
+for (const { placement, withoutArrow, withArrow, origin } of contextMenus) {
+  test(`opens a context menu exactly at the pointer at ${placement}`, async () => {
+    await showLayout("Context menu");
+    const menu = await openContextMenu(placement);
+    await expectPopoverAt(menu, withoutArrow);
+    expect(getTransformOrigin(menu)).toEqual(origin);
+  });
+
+  test(`lets the arrow of a context menu point at the pointer at ${placement}`, async () => {
+    await showLayout("Context menu");
+    await setChecked(page.getByRole("checkbox", { name: "Arrow" }), true);
+    const menu = await openContextMenu(placement);
+    await expectPopoverAt(menu, withArrow);
+    expect(getTransformOrigin(menu)).toEqual(origin);
   });
 }
 
