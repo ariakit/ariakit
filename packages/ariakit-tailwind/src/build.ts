@@ -8,6 +8,7 @@ import type {
   Var,
 } from "./lib.ts";
 import { AtRuleName, Type } from "./lib.ts";
+import { minifyValue } from "./minify.ts";
 
 type BlockChild = AtRule["children"][number];
 type DeclarationNode = Extract<BlockChild, { type: Type["Declaration"] }>;
@@ -60,7 +61,10 @@ function renderDeclaration(declaration: DeclarationNode, depth: number) {
     );
   }
   const property = toCssProperty(declaration.property);
-  return `${indentation}${property}: ${declaration.value};`;
+  const value = property.startsWith("--")
+    ? minifyValue(`${declaration.value}`)
+    : declaration.value;
+  return `${indentation}${property}: ${value};`;
 }
 
 function renderBlock(
@@ -90,7 +94,8 @@ function renderCustomProperty(property: CustomProperty, depth: number) {
     `${nextIndentation}inherits: ${property.inherits};`,
   ];
   if (property.initial != null) {
-    lines.push(`${nextIndentation}initial-value: ${property.initial};`);
+    const initial = minifyValue(`${property.initial}`);
+    lines.push(`${nextIndentation}initial-value: ${initial};`);
   }
   lines.push(`${indentation}}`);
   return lines.join("\n");

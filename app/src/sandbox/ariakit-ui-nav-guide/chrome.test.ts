@@ -1,4 +1,4 @@
-import { expect, test } from "vitest";
+import { expect, onTestFinished, test } from "vitest";
 import { page } from "vitest/browser";
 import type { Locator } from "vitest/browser";
 import { addStyle } from "#app/test-utils/browser.ts";
@@ -161,6 +161,69 @@ test("glides the bar along the guide to the next current link", async () => {
       return shown.some((name) => name !== "Guides" && name !== "Deploy");
     })
     .toBe(true);
+});
+
+// Each frame of a glide restyles every piece that takes part in it.
+test("glides only the pieces that the bar passes", async () => {
+  const nav = page.getByRole("navigation", { name: "Bar on the guide" });
+  await expect.poll(() => getShown(getBars(nav))).toEqual(["Guides"]);
+  const gliding = new Set<string>();
+  const record = (event: Event) => {
+    if (!(event.target instanceof HTMLElement)) return;
+    if (!event.target.matches(".ui-nav-link-guide-bar")) return;
+    gliding.add(event.target.closest("a")?.textContent ?? "");
+  };
+  const element = nav.element();
+  element.addEventListener("transitionrun", record);
+  onTestFinished(() => element.removeEventListener("transitionrun", record));
+  await nav.getByRole("link", { name: "Install" }).click();
+  await expect.poll(() => getShown(getBars(nav))).toEqual(["Install"]);
+  expect([...gliding].sort()).toEqual(["Guides", "Install"]);
+});
+
+// https://github.com/ariakit/ariakit/pull/8998#discussion_r5013148624
+test("lights up the dot of a link with its bar off the guide as the bar passes", async () => {
+  const nav = page.getByRole("navigation", {
+    name: "Bar off the guide between dots",
+  });
+  await expect.poll(() => getShown(getBars(nav))).toEqual(["Overview"]);
+  const lit = new Set<string>();
+  const record = (event: Event) => {
+    if (!(event.target instanceof HTMLElement)) return;
+    if (!event.target.matches(".ui-nav-link-marker")) return;
+    lit.add(event.target.closest("a")?.textContent ?? "");
+  };
+  const element = nav.element();
+  element.addEventListener("transitionrun", record);
+  onTestFinished(() => element.removeEventListener("transitionrun", record));
+  await nav.getByRole("link", { name: "Support" }).click();
+  await expect.poll(() => getShown(getBars(nav))).toEqual(["Support"]);
+  expect([...lit].sort()).toEqual(["Guides", "Overview", "Support"]);
+});
+
+test("keeps the pieces together when the bar turns during a glide", async () => {
+  const nav = page.getByRole("navigation", { name: "Bar on the guide" });
+  await expect.poll(() => getShown(getBars(nav))).toEqual(["Guides"]);
+  const start = getRangeStart(nav);
+  // A long glide keeps the bar on its way while the current link changes again.
+  addStyle(".ui-nav-link-guide-bar { transition-duration: 30s; }");
+  const getStarts = () => {
+    const bars = nav.element().querySelectorAll(".ui-nav-link-guide-bar");
+    return Array.from(bars, (bar) => {
+      const style = getComputedStyle(bar);
+      return Number.parseFloat(style.getPropertyValue("--nav-bar-start"));
+    });
+  };
+  const getGuidesStart = () => getStarts()[1];
+  await nav.getByRole("link", { name: "Theme" }).click();
+  await expect.poll(getGuidesStart).toBeGreaterThan(start + 1);
+  // The pieces of Deploy and FAQ join the glide, which goes on from where the
+  // bar is, so all the pieces that it passes read the same range.
+  await nav.getByRole("link", { name: "FAQ" }).click();
+  const turn = getGuidesStart() ?? Number.NaN;
+  await expect.poll(getGuidesStart).toBeGreaterThan(turn + 1);
+  const [, ...starts] = getStarts();
+  expect(Math.max(...starts) - Math.min(...starts)).toBeLessThan(1);
 });
 
 test("stops the bar at the dot of the current link and fills the dot", async () => {

@@ -37,12 +37,15 @@ test.each([
     const tab = frame
       .getByCss("body")
       .getByRole("region", { name, exact: true });
-    // Two paths to the same color can differ in the last digits.
-    const readColor = (text: string, property: "backgroundColor" | "color") =>
-      getComputedStyle(tab.getByText(text).element())[property].replace(
-        /\d+\.\d+(e-\d+)?/g,
-        (channel) => String(Math.round(Number(channel) * 1000) / 1000),
+    // Two paths to the same color can differ in the last digits. The hue of a
+    // gray comes only from those digits, so it can be any angle.
+    const readColor = (text: string, property: "backgroundColor" | "color") => {
+      const style = getComputedStyle(tab.getByText(text).element());
+      const color = style[property].replace(/\d+\.\d+(e-\d+)?/g, (channel) =>
+        String(Math.round(Number(channel) * 1000) / 1000),
       );
+      return color.replace(/^(oklch\(\S+ 0) [^ )]+/, "$1 0");
+    };
     await expect
       .poll(() => getComputedStyle(tab.getByText("Outset bar").element()))
       .toMatchObject({
