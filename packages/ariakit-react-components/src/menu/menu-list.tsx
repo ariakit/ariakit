@@ -48,10 +48,15 @@ function useAriaLabelledBy({ store, ...props }: MenuListProps) {
     const menu = contentElement;
     if (!menu) return;
     const menuLabel = label || menu.hasAttribute("aria-label");
-    const nextId = menuLabel ? undefined : disclosureElement?.id || undefined;
-    // The label depends on attributes of the rendered menu and disclosure.
-    // oxlint-disable-next-line react/set-state-in-effect
-    setId(nextId);
+    const labelElement = menuLabel ? null : disclosureElement;
+    const updateId = () => setId(labelElement?.id || undefined);
+    updateId();
+    if (!labelElement) return;
+    // The button can get another id while its element stays the same. Read only
+    // the id then, because a render function can set the label based on it.
+    const observer = new MutationObserver(updateId);
+    observer.observe(labelElement, { attributeFilter: ["id"] });
+    return () => observer.disconnect();
   }, [label, disclosureElement, contentElement]);
 
   return id;
