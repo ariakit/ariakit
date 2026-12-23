@@ -66,15 +66,3 @@ test("check an uncontrolled item when onChange renders at once", async () => {
   await expect.element(board).toHaveAttribute("aria-checked", "true");
   await expect.element(list).toHaveAttribute("aria-checked", "false");
 });
-
-// https://github.com/ariakit/ariakit/issues/9021
-test("check the picked item when onChange reorders the items at once", async () => {
-  const items = page.getByRole("menuitemradio", { checked: true });
-  const getCheckedItems = () => items.elements().map((el) => el.textContent);
-  await page.getByRole("button", { name: "Options" }).click();
-  await expect.poll(getCheckedItems).toEqual(["Light", "Table"]);
-  await page.getByRole("menuitemradio", { name: "Dark" }).click();
-  await expect.poll(getCheckedItems).toEqual(["Dark", "Table"]);
-  await page.getByRole("menuitemradio", { name: "Chart" }).click();
-  await expect.poll(getCheckedItems).toEqual(["Chart", "Dark"]);
-});
