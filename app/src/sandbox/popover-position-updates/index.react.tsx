@@ -1,0 +1,547 @@
+import * as ak from "@ariakit/react";
+import { button } from "@ariakit/ui/styles/button";
+import { popover } from "@ariakit/ui/styles/popover";
+import type { CSSProperties, ReactNode } from "react";
+import { useEffect, useLayoutEffect, useState } from "react";
+import { flushSync } from "react-dom";
+
+// The tests compute each position from the pixels in this file, so no size or
+// offset here depends on a font or on the root font size.
+const anchorSize = { width: 120, height: 80 };
+const popoverSize = { width: 200, height: 100 };
+
+function getAnchorProps(style?: CSSProperties) {
+  return button.jsx({
+    $border: true,
+    // The press effect scales the button, and the anchor with it.
+    $active: false,
+    style: { ...anchorSize, ...style },
+  });
+}
+
+/**
+ * A popover that stays open while the user works on the rest of the page. The
+ * focus stays on the anchor, because `hideWhenAnchorHidden` never hides a
+ * popover that has the focus.
+ */
+function DetailsPopover({ style, ...props }: ak.PopoverProps) {
+  return (
+    <ak.Popover
+      aria-label="Details"
+      gutter={8}
+      autoFocusOnShow={false}
+      hideOnInteractOutside={false}
+      {...props}
+      {...popover.jsx({
+        className: "transition-none",
+        style: { ...popoverSize, ...style },
+      })}
+    >
+      {props.children ?? "Details"}
+    </ak.Popover>
+  );
+}
+
+function Carousel() {
+  const [index, setIndex] = useState(0);
+  return (
+    <ak.PopoverProvider placement="bottom">
+      <button
+        className="absolute top-20 left-2"
+        onClick={() => setIndex(index ? 0 : 1)}
+      >
+        {index ? "Previous slide" : "Next slide"}
+      </button>
+      <div
+        role="region"
+        aria-label="Photos"
+        className="absolute overflow-hidden"
+        style={{ left: 400, top: 300, width: 300, height: 80 }}
+      >
+        <div
+          className="flex"
+          style={{ transform: `translateX(${index * -300}px)` }}
+        >
+          <div className="flex-none" style={{ width: 300 }}>
+            <ak.PopoverDisclosure {...getAnchorProps()}>
+              Photo 1
+            </ak.PopoverDisclosure>
+          </div>
+          <div className="flex-none" style={{ width: 300 }}>
+            Photo 2
+          </div>
+        </div>
+      </div>
+      <DetailsPopover portal />
+    </ak.PopoverProvider>
+  );
+}
+
+function Banner() {
+  const [visible, setVisible] = useState(false);
+  return (
+    <ak.PopoverProvider placement="bottom">
+      <button
+        className="absolute top-20 left-2"
+        onClick={() => setVisible(true)}
+      >
+        Show banner
+      </button>
+      <div className="absolute" style={{ left: 400, top: 200 }}>
+        {visible ? <div style={{ height: 40 }}>New version</div> : null}
+        <ak.PopoverDisclosure {...getAnchorProps()}>
+          Anchor
+        </ak.PopoverDisclosure>
+      </div>
+      <DetailsPopover />
+    </ak.PopoverProvider>
+  );
+}
+
+/** A web component that scrolls its children in its shadow tree. */
+function ScrollPanel({ children }: { children: ReactNode }) {
+  const attach = (element: HTMLElement | null) => {
+    if (!element || element.shadowRoot) return;
+    const shadowRoot = element.attachShadow({ mode: "open" });
+    shadowRoot.innerHTML = `
+      <div style="height: 300px; overflow-y: auto; scrollbar-width: none">
+        <slot></slot>
+      </div>
+    `;
+  };
+  return (
+    <div
+      ref={attach}
+      role="region"
+      aria-label="Web component"
+      className="absolute"
+      style={{ left: 400, top: 200, width: 300 }}
+    >
+      {children}
+    </div>
+  );
+}
+
+function WebComponent() {
+  return (
+    <ak.PopoverProvider placement="bottom">
+      <ScrollPanel>
+        <div style={{ height: 900, paddingTop: 200 }}>
+          <ak.PopoverDisclosure {...getAnchorProps()}>
+            Anchor
+          </ak.PopoverDisclosure>
+        </div>
+      </ScrollPanel>
+      <DetailsPopover portal />
+    </ak.PopoverProvider>
+  );
+}
+
+function RightToLeftBoard() {
+  return (
+    <>
+      {/* The page is wider than the window, so it scrolls to the left. */}
+      <div
+        className="absolute top-0 right-0"
+        style={{ width: 2400, height: 1 }}
+      />
+      <ak.PopoverProvider placement="bottom">
+        <div
+          role="region"
+          aria-label="Last column"
+          tabIndex={0}
+          className="absolute overflow-y-auto"
+          style={{ right: 2000, top: 200, width: 300, height: 200 }}
+        >
+          <div style={{ height: 900 }}>
+            <ak.PopoverDisclosure {...getAnchorProps()}>
+              Anchor
+            </ak.PopoverDisclosure>
+          </div>
+        </div>
+        <DetailsPopover portal hideWhenAnchorHidden />
+      </ak.PopoverProvider>
+    </>
+  );
+}
+
+function AnimatedSection() {
+  const [expanded, setExpanded] = useState(true);
+  return (
+    <ak.PopoverProvider placement="right">
+      <button
+        className="absolute top-20 left-2"
+        aria-expanded={expanded}
+        onClick={() => setExpanded(!expanded)}
+      >
+        Section
+      </button>
+      <div
+        className="absolute overflow-hidden transition-[height] duration-200"
+        style={{ left: 400, top: 200, height: expanded ? 100 : 0 }}
+      >
+        <ak.PopoverDisclosure {...getAnchorProps()}>
+          Anchor
+        </ak.PopoverDisclosure>
+      </div>
+      <DetailsPopover portal hideWhenAnchorHidden />
+    </ak.PopoverProvider>
+  );
+}
+
+function ScrollAwareToolbar() {
+  const [compact, setCompact] = useState(false);
+
+  useEffect(() => {
+    const onScroll = () => {
+      // Without this, React would move the toolbar after the event.
+      flushSync(() => setCompact(window.scrollY > 0));
+    };
+    window.addEventListener("scroll", onScroll);
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
+
+  return (
+    <>
+      <div className="absolute top-0 left-0" style={{ height: 2400 }}>
+        Article
+      </div>
+      <ak.PopoverProvider placement="bottom">
+        <div
+          role="toolbar"
+          aria-label="Article"
+          className="fixed"
+          style={{ left: 400, top: compact ? 100 : 200 }}
+        >
+          <ak.PopoverDisclosure {...getAnchorProps()}>
+            Anchor
+          </ak.PopoverDisclosure>
+        </div>
+        <DetailsPopover portal fixed />
+      </ak.PopoverProvider>
+    </>
+  );
+}
+
+function GrowingPanel() {
+  const [open, setOpen] = useState(false);
+  const [large, setLarge] = useState(false);
+
+  // The panel makes room for the popover in the first frame that shows it.
+  useEffect(() => {
+    const frame = requestAnimationFrame(() => setLarge(open));
+    return () => cancelAnimationFrame(frame);
+  }, [open]);
+
+  return (
+    <div
+      className="absolute overflow-hidden"
+      style={{
+        left: 360,
+        top: 200,
+        width: 400,
+        height: large ? 400 : 250,
+        paddingLeft: 40,
+      }}
+    >
+      <ak.PopoverProvider
+        placement="bottom-start"
+        open={open}
+        setOpen={setOpen}
+      >
+        <ak.PopoverDisclosure {...getAnchorProps()}>
+          Anchor
+        </ak.PopoverDisclosure>
+        <DetailsPopover
+          style={{
+            height: "auto",
+            maxHeight: "var(--popover-available-height)",
+            overflow: "hidden",
+          }}
+        >
+          <div style={{ height: 600 }}>Details</div>
+        </DetailsPopover>
+      </ak.PopoverProvider>
+    </div>
+  );
+}
+
+function SearchForm() {
+  return (
+    // The browser puts each control on the form element by its name, in place of
+    // the `matches` method.
+    <form className="absolute" style={{ left: 400, top: 200 }}>
+      <input type="hidden" name="matches" value="all" />
+      <ak.PopoverProvider placement="bottom-start">
+        <ak.PopoverDisclosure {...getAnchorProps()}>
+          Anchor
+        </ak.PopoverDisclosure>
+        <DetailsPopover />
+      </ak.PopoverProvider>
+    </form>
+  );
+}
+
+function Bookmarks() {
+  const store = ak.usePopoverStore({ placement: "bottom-start" });
+  const [removed, setRemoved] = useState(false);
+  return (
+    <>
+      {removed ? null : (
+        <a
+          href="https://ariakit.com"
+          tabIndex={0}
+          {...getAnchorProps({ position: "absolute", left: 400, top: 200 })}
+          onClick={(event) => {
+            event.preventDefault();
+            store.setAnchorElement(event.currentTarget);
+            store.show();
+          }}
+        >
+          Bookmark
+        </a>
+      )}
+      <DetailsPopover
+        store={store}
+        hideWhenAnchorHidden
+        style={{ height: "auto" }}
+      >
+        {removed ? (
+          <div role="status" style={{ height: 200 }}>
+            Bookmark removed
+          </div>
+        ) : (
+          <ak.Button onClick={() => setRemoved(true)}>Remove</ak.Button>
+        )}
+      </DetailsPopover>
+    </>
+  );
+}
+
+function PointerBridge() {
+  const store = ak.usePopoverStore({ placement: "bottom" });
+  const placement = ak.useStoreState(store, "currentPlacement");
+  return (
+    <>
+      <ak.PopoverDisclosure
+        store={store}
+        {...getAnchorProps({ position: "absolute", left: 400, top: 510 })}
+      >
+        Anchor
+      </ak.PopoverDisclosure>
+      <DetailsPopover
+        store={store}
+        gutter={0}
+        // The padding covers the gap below the anchor, so the pointer doesn't
+        // leave the popover there. The popover fits below the anchor only
+        // without it.
+        wrapperProps={{
+          className: "transition-transform duration-50",
+          style: { paddingTop: placement === "bottom" ? 40 : undefined },
+        }}
+      />
+    </>
+  );
+}
+
+function EntryAnimation() {
+  return (
+    <ak.PopoverProvider placement="bottom">
+      <ak.PopoverDisclosure
+        {...getAnchorProps({ position: "absolute", left: 400, top: 200 })}
+      >
+        Anchor
+      </ak.PopoverDisclosure>
+      <DetailsPopover
+        unmountOnHide
+        // These utilities set the `translate`, `scale`, and `rotate`
+        // properties, which work together with the transform that positions
+        // this element. Between a percentage and a length, `translate` is a sum
+        // of both.
+        wrapperProps={{
+          className:
+            "translate-y-[10px] transition-[translate,scale,rotate] duration-200 starting:-translate-y-full starting:scale-90 starting:[rotate:x_80deg]",
+        }}
+      />
+    </ak.PopoverProvider>
+  );
+}
+
+function PannedMap() {
+  const [x, setX] = useState(400);
+  const store = ak.usePopoverStore({ placement: "bottom" });
+  return (
+    <>
+      <ak.PopoverDisclosure store={store} className="absolute top-20 left-2">
+        Show place
+      </ak.PopoverDisclosure>
+      <button
+        className="absolute top-28 left-2"
+        onClick={() => {
+          flushSync(() => setX(x + 50));
+          // No element moves, so the app reports the new point in the same way
+          // as a page scroll.
+          window.dispatchEvent(new Event("scroll"));
+        }}
+      >
+        Pan
+      </button>
+      <DetailsPopover
+        store={store}
+        getAnchorRect={() => ({ x, y: 200, width: 20, height: 20 })}
+      />
+    </>
+  );
+}
+
+function ArrowSize() {
+  const [size, setSize] = useState(20);
+  return (
+    <ak.PopoverProvider placement="bottom">
+      <button
+        className="absolute top-20 left-2"
+        onClick={() => setSize(size * 2)}
+      >
+        Larger arrow
+      </button>
+      <ak.PopoverDisclosure
+        {...getAnchorProps({ position: "absolute", left: 400, top: 200 })}
+      >
+        Anchor
+      </ak.PopoverDisclosure>
+      <DetailsPopover>
+        <ak.PopoverArrow size={size} />
+        Details
+      </DetailsPopover>
+    </ak.PopoverProvider>
+  );
+}
+
+function ZoomedCanvas() {
+  const [zoom, setZoom] = useState(1);
+  return (
+    <ak.PopoverProvider placement="bottom">
+      <button
+        className="absolute top-20 left-2"
+        onClick={() => setZoom(zoom / 2)}
+      >
+        Zoom out
+      </button>
+      <div
+        role="region"
+        aria-label="Canvas"
+        className="absolute origin-top-left overflow-hidden"
+        style={{
+          left: 400,
+          top: 200,
+          width: 600,
+          height: 400,
+          transform: `scale(${zoom})`,
+        }}
+      >
+        <ak.PopoverDisclosure {...getAnchorProps()}>
+          Anchor
+        </ak.PopoverDisclosure>
+        <DetailsPopover
+          unmountOnHide
+          overflowPadding={20}
+          // The delay keeps the size of this element at 0 for some frames.
+          wrapperProps={{
+            className:
+              "transition-[scale] delay-100 duration-100 starting:scale-0",
+          }}
+        />
+      </div>
+    </ak.PopoverProvider>
+  );
+}
+
+/** Renders its items in steps and tells the page about each new size. */
+function GrowingList() {
+  const [count, setCount] = useState(1);
+
+  useEffect(() => {
+    if (count === 4) return;
+    // Lists that measure their items work in this way.
+    // oxlint-disable-next-line react/set-state-in-effect
+    setCount(count + 1);
+  }, [count]);
+
+  useLayoutEffect(() => {
+    window.dispatchEvent(new Event("resize"));
+  });
+
+  return (
+    <ul>
+      {Array.from({ length: count }, (_, index) => (
+        <li key={index} style={{ height: 30 }}>
+          Item {index + 1}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function ResizeReport() {
+  return (
+    <ak.PopoverProvider placement="bottom-start">
+      <ak.PopoverDisclosure
+        {...getAnchorProps({ position: "absolute", left: 400, top: 200 })}
+      >
+        Anchor
+      </ak.PopoverDisclosure>
+      <DetailsPopover unmountOnHide style={{ height: "auto" }}>
+        <GrowingList />
+      </DetailsPopover>
+    </ak.PopoverProvider>
+  );
+}
+
+const scenarios = {
+  Carousel,
+  Banner,
+  "Web component": WebComponent,
+  "Right-to-left board": RightToLeftBoard,
+  "Animated section": AnimatedSection,
+  "Scroll-aware toolbar": ScrollAwareToolbar,
+  "Growing panel": GrowingPanel,
+  "Search form": SearchForm,
+  Bookmarks,
+  "Pointer bridge": PointerBridge,
+  "Entry animation": EntryAnimation,
+  "Panned map": PannedMap,
+  "Arrow size": ArrowSize,
+  "Zoomed canvas": ZoomedCanvas,
+  "Resize report": ResizeReport,
+};
+
+type ScenarioName = keyof typeof scenarios;
+
+function isScenarioName(name: string): name is ScenarioName {
+  return Object.hasOwn(scenarios, name);
+}
+
+export default function Example() {
+  const [name, setName] = useState<ScenarioName>("Carousel");
+  const Scenario = scenarios[name];
+  return (
+    <>
+      <label className="absolute top-2 left-2">
+        Scenario{" "}
+        <select
+          value={name}
+          onChange={(event) => {
+            const { value } = event.target;
+            if (!isScenarioName(value)) return;
+            setName(value);
+          }}
+        >
+          {Object.keys(scenarios).map((item) => (
+            <option key={item}>{item}</option>
+          ))}
+        </select>
+      </label>
+      <Scenario />
+    </>
+  );
+}

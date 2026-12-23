@@ -1,7 +1,7 @@
 import { expect, onTestFinished, test } from "vitest";
 import { page } from "vitest/browser";
 import type { Locator } from "vitest/browser";
-import { flushFrames, setChecked } from "#app/test-utils/browser.ts";
+import { addStyle, flushFrames, setChecked } from "#app/test-utils/browser.ts";
 import { getBox } from "#app/test-utils/browser/ariakit-ui.ts";
 
 // These tests hold for any positioning engine. Each number follows from the
@@ -342,4 +342,116 @@ test("flips the popover when its content grows", async () => {
   await expectRect(popover, { x: 540, y: 112, width: 200, height: 280 });
   await expectAvailableSize(popover, { width: 1264, height: 384 });
   expect(errors).toEqual([]);
+});
+
+// The anchor covers x 400 to 424 and y 300 to 324. A 20px arrow that stays 10px
+// off the corners reaches its center at x 412 only from a popover at x 392. The
+// arrow adds half of its height to the gutter, so the popover starts at y 342.
+// It then gets 370px of its 1000px.
+test("keeps the gap for the arrow when the size of the popover is limited", async () => {
+  await showLayout("Limited size");
+  await getAnchor("Help").click();
+  await expectRect(getPopover("Help"), {
+    x: 392,
+    y: 342,
+    width: 200,
+    height: 370,
+  });
+});
+
+// The anchor covers x 900 to 1020. With its 400px, the popover fits only on the
+// left side, but with the width of its anchor, it also fits below it.
+test("uses its placement when it fits with the width of its anchor", async () => {
+  await showLayout("Limited size");
+  await getAnchor("Same width").click();
+  await expectRect(getPopover("Same width"), {
+    x: 900,
+    y: 388,
+    width: 120,
+    height: 100,
+  });
+});
+
+// Site toolbars make room for themselves with this margin.
+test("stays with its anchor on a page with a top margin", async () => {
+  addStyle("html { margin-top: 32px !important; }");
+  await getAnchor("Anchor").click();
+  const { y } = getRect(getAnchor("Anchor"));
+  await expectAnchorAt(getAnchor("Anchor"), [400, y]);
+  await expectPopoverAt(getPopover("Anchor"), [360, y + 88]);
+});
+
+// Without these styles, the popover is at (360, 388). It moves by 5% of its
+// 200px minus 4px on the x axis, and by 12px and 10px on the y axis.
+test("lets the styles of the wrapper move the popover", async () => {
+  await showLayout("Moved wrapper");
+  await getAnchor("Anchor").click();
+  await expectPopoverAt(getPopover("Anchor"), [366, 410]);
+});
+
+// At 125%, the anchor covers x 500 to 650 and y 250 to 350. The popover is 250
+// by 125 and 10px away from it, also after its wrapper scales in.
+test("stays with its anchor in a zoomed page", async () => {
+  await showLayout("Zoomed page");
+  await getAnchor("Anchor").click();
+  await expectRect(getPopover("Anchor"), {
+    x: 450,
+    y: 360,
+    width: 250,
+    height: 125,
+  });
+});
+
+// The browser places the popover in the area inside the border of its
+// container. That area starts at (210, 10) and at (605, 305). The fixed popover
+// is in the first one, 200px further.
+for (const { name, container, x, y } of [
+  { name: "Contained", container: "with paint containment", x: 210, y: 10 },
+  { name: "Fixed inside", container: "for fixed elements", x: 410, y: 10 },
+  { name: "Slotted", container: "in a shadow tree", x: 605, y: 305 },
+]) {
+  test(`stays with its anchor in a container ${container}`, async () => {
+    await showLayout("Containers");
+    await getAnchor(name).click();
+    await expectAnchorAt(getAnchor(name), [x + 150, y + 60]);
+    await expectPopoverAt(getPopover(name), [x + 110, y + 148]);
+  });
+}
+
+// Dark modes that invert the page set a filter on one of these elements. On the
+// root element, it contains nothing, so a fixed popover still starts with the
+// window. On the body, it contains the popover, which then scrolls with the
+// page.
+for (const element of ["html", "body"]) {
+  test(`places a fixed popover on a scrolled page with a filter on ${element}`, async () => {
+    addStyle(`${element} { filter: invert(1); }`);
+    await showLayout("Scrolled page");
+    window.scrollTo(200, 500);
+    await getAnchor("Fixed").click();
+    await expectAnchorAt(getAnchor("Fixed"), [700, 400]);
+    await expectPopoverAt(getPopover("Fixed"), [660, 488]);
+  });
+}
+
+// A cell shares its borders with the table, so its computed size doesn't tell
+// its scale. A wrong scale also changes the space to the edge at y 712.
+test("stays with its anchor in a table cell with collapsed borders", async () => {
+  await showLayout("Row menu");
+  const anchor = getAnchor("Cell");
+  await anchor.click();
+  const { x, y } = getRect(anchor);
+  await expectPopoverAt(getPopover("Cell"), [x - 40, y + 88]);
+  await expectAvailableSize(getPopover("Cell"), {
+    width: 1264,
+    height: Math.floor(712 - y - 88),
+  });
+});
+
+// The filter makes this text contain fixed elements.
+test("places a fixed popover inside text with a filter", async () => {
+  await showLayout("Text shadow");
+  const anchor = getAnchor("In text");
+  await anchor.click();
+  const { x, y } = getRect(anchor);
+  await expectPopoverAt(getPopover("In text"), [x - 40, y + 88]);
 });

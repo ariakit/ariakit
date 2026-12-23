@@ -5,14 +5,14 @@ import { flushFrames } from "#app/test-utils/browser.ts";
 // https://github.com/ariakit/ariakit/issues/3837
 //
 // On some Android devices, the keyboard's autocomplete bar repeatedly changes
-// the visual viewport height while typing. That changes the available space
-// Floating UI computes for the popover (the `--popover-available-height`
-// variable), which drives the popover max-height and, in a virtualized list,
-// the set of rendered items. With `autoSelect`, every rendered-items change
-// re-ran the auto-select logic and called `store.move()` on the already-active
-// item. Because `move()` always bumps the internal `moves` counter, Composite
-// re-focused the item via `focusIntoView`, bouncing DOM focus off the input and
-// back. This focus churn dropped characters while typing.
+// the visual viewport height while typing. That changes the available space of
+// the popover (the `--popover-available-height` variable), which drives the
+// popover max-height and, in a virtualized list, the set of rendered items.
+// With `autoSelect`, every rendered-items change re-ran the auto-select logic
+// and called `store.move()` on the already-active item. Because `move()` always
+// bumps the internal `moves` counter, Composite re-focused the item via
+// `focusIntoView`, bouncing DOM focus off the input and back. This focus churn
+// dropped characters while typing.
 //
 // We simulate the viewport change deterministically by shrinking the popover
 // through the same `--popover-available-height` variable, then assert that
@@ -57,7 +57,7 @@ test("resizing the popover does not bounce focus while auto-selecting", async ()
 
   const heightBefore = popover.element().clientHeight;
 
-  // Shrink the popover the same way Floating UI does when the available
+  // Shrink the popover the same way the library does when the available
   // viewport space changes (it writes `--popover-available-height` on the
   // wrapper; the popover consumes it through `max-height`). Setting it on the
   // popover itself produces the same layout result.

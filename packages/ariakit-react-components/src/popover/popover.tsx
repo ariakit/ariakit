@@ -18,18 +18,6 @@ import {
   hasFocusWithin,
   invariant,
 } from "@ariakit/utils";
-import {
-  arrow,
-  autoUpdate,
-  computePosition,
-  flip,
-  hide,
-  limitShift,
-  offset,
-  shift,
-  size,
-} from "@floating-ui/dom";
-import type { Middleware } from "@floating-ui/dom";
 import type { ElementType, HTMLAttributes } from "react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
@@ -38,6 +26,20 @@ import { createDialogComponent, useDialog } from "../dialog/dialog.tsx";
 import { isElementInside } from "../dialog/utils/tree-cleanup.ts";
 import { isHidden } from "../disclosure/disclosure-content.tsx";
 import { getTreeActiveElement } from "../focusable/__utils.ts";
+import type {
+  Layout,
+  LayoutChangeReason,
+  PositionAnchor,
+} from "./__position-dom.ts";
+import {
+  getClippingAncestors,
+  getSize,
+  isAnchorHidden,
+  readLayout,
+  watchLayout,
+} from "./__position-dom.ts";
+import type { ArrowGeometry, ArrowOffset, Size } from "./__position.ts";
+import { getDefaultFallbacks, getPosition } from "./__position.ts";
 import type { Placement } from "./__utils.ts";
 import { getBasePlacement } from "./__utils.ts";
 import {
@@ -128,8 +130,7 @@ function getDOMRect(anchorRect?: AnchorRect | null) {
 function getAnchorElement(
   anchorElement: HTMLElement | null,
   getAnchorRect?: (anchor: HTMLElement | null) => AnchorRect | null,
-) {
-  // https://floating-ui.com/docs/virtual-elements
+): PositionAnchor {
   const contextElement = anchorElement || undefined;
   return {
     contextElement,
@@ -148,7 +149,7 @@ function isValidPlacement(flip: string): flip is Placement {
   return /^(?:top|bottom|left|right)(?:-(?:start|end))?$/.test(flip);
 }
 
-// https://floating-ui.com/docs/misc#subpixel-and-accelerated-positioning
+/** Rounds to a whole device pixel, so the browser draws sharp text. */
 function roundByDPR(value: number) {
   const dpr = window.devicePixelRatio || 1;
   return Math.round(value * dpr) / dpr;
@@ -159,79 +160,34 @@ function getOverflowPaddingValue(padding: OverflowPadding) {
   return Math.max(padding.left ?? 0, padding.right ?? 0);
 }
 
-function getOffsetMiddleware(
-  arrowElement: HTMLElement | null,
-  props: Pick<PopoverOptions, "gutter" | "shift">,
+function getFallbackPlacements(
+  placement: Placement,
+  flip: PopoverOptions["flip"],
 ) {
-  // https://floating-ui.com/docs/offset
-  return offset(({ placement }: { placement: Placement }) => {
-    const arrowOffset = (arrowElement?.clientHeight || 0) / 2;
-    const finalGutter =
-      typeof props.gutter === "number"
-        ? props.gutter + arrowOffset
-        : (props.gutter ?? arrowOffset);
-    // If there's no placement alignment (*-start or *-end), we'll fallback to
-    // the crossAxis offset as it also works for center-aligned placements.
-    const hasAlignment = !!placement.split("-")[1];
-    return {
-      crossAxis: !hasAlignment ? props.shift : undefined,
-      mainAxis: finalGutter,
-      alignmentAxis: props.shift,
-    };
-  });
-}
-
-function getFlipMiddleware(
-  props: Pick<PopoverOptions, "flip" | "overflowPadding">,
-) {
-  if (props.flip === false) return;
-  const fallbackPlacements =
-    typeof props.flip === "string" ? props.flip.split(" ") : undefined;
-
+  if (flip === false) return [];
+  if (typeof flip !== "string") return getDefaultFallbacks(placement);
+  const fallbackPlacements = flip.split(" ");
   invariant(
-    !fallbackPlacements || fallbackPlacements.every(isValidPlacement),
+    fallbackPlacements.every(isValidPlacement),
     process.env.NODE_ENV !== "production" &&
       "`flip` expects a spaced-delimited list of placements",
   );
-
-  // https://floating-ui.com/docs/flip
-  return flip({
-    padding: props.overflowPadding,
-    fallbackPlacements,
-  });
-}
-
-function getShiftMiddleware(
-  props: Pick<
-    PopoverOptions,
-    "slide" | "shift" | "overlap" | "overflowPadding"
-  >,
-) {
-  if (!props.slide && !props.overlap) return;
-  // https://floating-ui.com/docs/shift
-  return shift({
-    mainAxis: props.slide,
-    crossAxis: props.overlap,
-    padding: props.overflowPadding,
-    limiter: limitShift(),
-  });
+  return fallbackPlacements;
 }
 
 interface GetTransformOriginParams {
-  arrowElement: HTMLElement | null;
+  arrowSize: Size;
   placement: Placement;
-  x?: number;
-  y?: number;
+  arrowOffset: ArrowOffset;
 }
 
 function getTransformOrigin({
-  arrowElement,
+  arrowSize,
   placement,
-  x,
-  y,
+  arrowOffset: { x, y },
 }: GetTransformOriginParams) {
-  const centerX = (arrowElement?.clientWidth || 0) / 2;
-  const centerY = (arrowElement?.clientHeight || 0) / 2;
+  const centerX = arrowSize.width / 2;
+  const centerY = arrowSize.height / 2;
   const originX = x != null ? x + centerX : -centerX;
   const originY = y != null ? y + centerY : -centerY;
   switch (getBasePlacement(placement)) {
@@ -246,70 +202,41 @@ function getTransformOrigin({
   }
 }
 
-function getSizeMiddleware(
-  props: Pick<PopoverOptions, "sameWidth" | "fitViewport" | "overflowPadding">,
-  arrowElement: HTMLElement | null,
-  shouldCancel?: () => boolean,
-) {
-  // https://floating-ui.com/docs/size
-  return size({
-    padding: props.overflowPadding,
-    apply({
-      elements,
-      availableWidth,
-      availableHeight,
-      rects,
-      placement,
-      middlewareData,
-    }) {
-      // The size middleware runs during computePosition, before the awaited
-      // call resolves. Ignore stale runs before mutating sizing styles.
-      if (shouldCancel?.()) return;
+/** Sets an inline style and returns whether its value changed. */
+function setStyle(element: HTMLElement, property: string, value: string) {
+  if (element.style.getPropertyValue(property) === value) return false;
+  element.style.setProperty(property, value);
+  return true;
+}
 
-      const wrapper = elements.floating;
-      const referenceWidth = Math.round(rects.reference.width);
+interface SetSizeStylesParams {
+  popover: HTMLElement;
+  anchorWidth: number;
+  available: Size;
+  sameWidth: boolean;
+  fitViewport: boolean;
+}
 
-      availableWidth = Math.floor(availableWidth);
-      availableHeight = Math.floor(availableHeight);
-
-      // Set with the sizes, because Floating UI measures the popover next, and
-      // each change of an inherited property restyles all of its content. Any
-      // later placement change runs this function again, so the value is final.
-      if (middlewareData.arrow) {
-        wrapper.style.setProperty(
-          "--popover-transform-origin",
-          getTransformOrigin({
-            arrowElement,
-            placement,
-            x: middlewareData.arrow.x,
-            y: middlewareData.arrow.y,
-          }),
-        );
-      }
-
-      wrapper.style.setProperty(
-        "--popover-anchor-width",
-        `${referenceWidth}px`,
-      );
-      wrapper.style.setProperty(
-        "--popover-available-width",
-        `${availableWidth}px`,
-      );
-      wrapper.style.setProperty(
-        "--popover-available-height",
-        `${availableHeight}px`,
-      );
-
-      if (props.sameWidth) {
-        wrapper.style.width = `${referenceWidth}px`;
-      }
-
-      if (props.fitViewport) {
-        wrapper.style.maxWidth = `${availableWidth}px`;
-        wrapper.style.maxHeight = `${availableHeight}px`;
-      }
-    },
-  });
+/** Sets the styles that can resize the popover. Returns whether any changed. */
+function setSizeStyles({
+  popover,
+  anchorWidth,
+  available,
+  sameWidth,
+  fitViewport,
+}: SetSizeStylesParams) {
+  // The coordinates have tiny errors, so 99.9999 pixels are 100 pixels.
+  const width = `${Math.floor(available.width + 0.001)}px`;
+  const height = `${Math.floor(available.height + 0.001)}px`;
+  const changes = [
+    setStyle(popover, "--popover-anchor-width", `${anchorWidth}px`),
+    setStyle(popover, "--popover-available-width", width),
+    setStyle(popover, "--popover-available-height", height),
+    sameWidth && setStyle(popover, "width", `${anchorWidth}px`),
+    fitViewport && setStyle(popover, "max-width", width),
+    fitViewport && setStyle(popover, "max-height", height),
+  ];
+  return changes.includes(true);
 }
 
 interface CornerRadius {
@@ -390,47 +317,35 @@ function getCornerArrowPadding(element: HTMLElement, placement: Placement) {
   }
 }
 
-/**
- * Finds where the anchor's center is on the popover, for the transform origin.
- * The arrow middleware also finds it, but it moves an aligned popover so that
- * the arrow reaches a small anchor, which is wrong without an arrow.
- */
-function getOriginMiddleware(): Middleware {
-  return {
-    // The transform origin reads this data in the same place with an arrow.
-    name: "arrow",
-    fn({ x, y, rects, placement }) {
-      const side = getBasePlacement(placement);
-      const vertical = side === "top" || side === "bottom";
-      const axis = vertical ? "x" : "y";
-      const length = vertical ? "width" : "height";
-      const { reference, floating } = rects;
-      const center = reference[axis] + reference[length] / 2 - { x, y }[axis];
-      const offset = Math.max(0, Math.min(center, floating[length]));
-      return { data: { [axis]: offset } };
-    },
-  };
+interface GetArrowGeometryParams {
+  arrowElement: HTMLElement;
+  popover: HTMLElement;
+  arrowPadding: number | undefined;
+  /** The element whose rounded corners the arrow must stay off. */
+  cornerElement: HTMLElement | null | undefined;
 }
 
-function getArrowMiddleware(
-  arrowElement: HTMLElement,
-  props: Pick<PopoverOptions, "arrowPadding">,
-  // The element whose rounded corners the arrow must stay off.
-  cornerElement?: HTMLElement | null,
-) {
-  // https://floating-ui.com/docs/arrow
-  if (props.arrowPadding != null || !cornerElement) {
-    return arrow({
-      element: arrowElement,
-      padding: props.arrowPadding ?? minArrowPadding,
-    });
-  }
-  // The corners depend on the final placement, which is only known once the
-  // middleware runs, after flip.
-  return arrow(({ placement }) => ({
-    element: arrowElement,
-    padding: getCornerArrowPadding(cornerElement, placement),
-  }));
+function getArrowGeometry({
+  arrowElement,
+  popover,
+  arrowPadding,
+  cornerElement,
+}: GetArrowGeometryParams): ArrowGeometry {
+  const container = arrowElement.offsetParent ?? popover;
+  return {
+    ...getSize(arrowElement),
+    container: () => ({
+      width: container.clientWidth,
+      height: container.clientHeight,
+    }),
+    padding: (placement) => {
+      if (arrowPadding == null && cornerElement) {
+        return getCornerArrowPadding(cornerElement, placement);
+      }
+      const value = arrowPadding ?? minArrowPadding;
+      return { top: value, right: value, bottom: value, left: value };
+    },
+  };
 }
 
 /**
@@ -608,7 +523,7 @@ export const usePopover = createHook<TagName, PopoverOptions>(
 
       // The popover element stays connected to the DOM when it's closed but not
       // unmounted. The default updatePosition function bails out while
-      // unmounted, so autoUpdate would only keep ancestor scroll/resize
+      // unmounted, so watching the layout would only keep scroll/resize
       // listeners and observers running for a hidden element. Skip all of it
       // and set everything up again once the popover is shown. Custom
       // updatePosition callbacks still run while hidden since they may position
@@ -683,97 +598,132 @@ export const usePopover = createHook<TagName, PopoverOptions>(
         store.hide();
       };
 
-      const updatePosition = async () => {
-        if (shouldCancelUpdate()) return;
-        if (!mounted) return;
+      let clippingAncestors: Element[] | undefined;
+      let lastInput: string | undefined;
 
-        const middleware = [
-          getOffsetMiddleware(arrowElement, { gutter, shift }),
-          getFlipMiddleware({
-            flip,
-            overflowPadding: positioningPadding,
-          }),
-          getShiftMiddleware({
-            slide,
-            shift,
-            overlap,
-            overflowPadding: positioningPadding,
-          }),
-          arrowElement
-            ? getArrowMiddleware(
+      const setPosition = (layout: Layout, arrowSize: Size) => {
+        const anchorWidth = Math.round(layout.anchor.width);
+        let popoverSize = layout.popover;
+        // Without an arrow, the arrow offset only places the transform origin,
+        // so this geometry must not move the popover.
+        const noArrow: ArrowGeometry = {
+          width: 0,
+          height: 0,
+          container: () => popoverSize,
+          padding: () => ({}),
+        };
+
+        const next = getPosition({
+          ...layout,
+          placement,
+          fallbacks: getFallbackPlacements(placement, flip),
+          gutter: (gutter ?? 0) + arrowSize.height / 2,
+          shift,
+          slide,
+          overlap,
+          arrow: arrowElement
+            ? getArrowGeometry({
                 arrowElement,
-                { arrowPadding },
-                store?.getState().contentElement,
-              )
-            : getOriginMiddleware(),
-          getSizeMiddleware(
-            {
+                popover: popoverElement,
+                arrowPadding,
+                cornerElement: store?.getState().contentElement,
+              })
+            : noArrow,
+          // The last call has the final values.
+          resize: (available, nextPlacement, arrowOffset) => {
+            // Set with the sizes, because the popover is measured next, and
+            // each change of an inherited property restyles all of its content.
+            setStyle(
+              popoverElement,
+              "--popover-transform-origin",
+              getTransformOrigin({
+                arrowSize,
+                placement: nextPlacement,
+                arrowOffset,
+              }),
+            );
+            const resized = setSizeStyles({
+              popover: popoverElement,
+              anchorWidth,
+              available,
               sameWidth,
               fitViewport,
-              overflowPadding: positioningPadding,
-            },
-            arrowElement,
-            shouldCancelUpdate,
-          ),
-          // https://floating-ui.com/docs/hide
-          // The document root boundary leaves out the browser window, so only
-          // scroll containers and other clipping elements hide the anchor.
-          hideWhenAnchorHidden &&
-            hide({ strategy: "referenceHidden", rootBoundary: "document" }),
-        ];
-
-        // https://floating-ui.com/docs/computePosition
-        const pos = await computePosition(anchor, popoverElement, {
-          placement,
-          strategy: fixed ? "fixed" : "absolute",
-          middleware,
+            });
+            if (resized) {
+              popoverSize = getSize(popoverElement);
+            }
+            return popoverSize;
+          },
         });
+        store?.setState("currentPlacement", next.placement);
 
-        // autoUpdate cleanup doesn't abort an in-flight computePosition call.
-        // Check again before writing state or styles from an obsolete run.
-        if (shouldCancelUpdate()) return;
-
-        store?.setState("currentPlacement", pos.placement);
-
-        const x = roundByDPR(pos.x);
-        const y = roundByDPR(pos.y);
-
-        // https://floating-ui.com/docs/misc#subpixel-and-accelerated-positioning
-        Object.assign(popoverElement.style, {
-          top: "0",
-          left: "0",
-          transform: `translate3d(${x}px,${y}px,0)`,
-        });
-
+        const x = roundByDPR(next.x);
+        const y = roundByDPR(next.y);
+        popoverElement.style.transform = `translate3d(${x}px,${y}px,0)`;
         placed = true;
 
-        // https://floating-ui.com/docs/arrow#usage
-        if (arrowElement && pos.middlewareData.arrow) {
-          const { x: arrowX, y: arrowY } = pos.middlewareData.arrow;
+        if (!arrowElement) return;
+        const { x: arrowX, y: arrowY } = next.arrowOffset;
+        Object.assign(arrowElement.style, {
+          left: arrowX != null ? `${arrowX}px` : "",
+          top: arrowY != null ? `${arrowY}px` : "",
+          // Clear a previous static side. In RTL, a stale `right` can override
+          // the new `left` and detach the arrow.
+          right: "",
+          bottom: "",
+          [getBasePlacement(next.placement)]: "100%",
+        });
+      };
 
-          const side = getBasePlacement(pos.placement);
-
-          Object.assign(arrowElement.style, {
-            left: arrowX != null ? `${arrowX}px` : "",
-            top: arrowY != null ? `${arrowY}px` : "",
-            // Clear a previous static side. In RTL, a stale `right` can
-            // override the new `left` and detach the arrow.
-            right: "",
-            bottom: "",
-            [side]: "100%",
-          });
+      const updatePosition = (reason?: LayoutChangeReason) => {
+        if (shouldCancelUpdate()) return;
+        if (!mounted) return;
+        // The transform moves the popover from the start of its containing
+        // block.
+        setStyle(popoverElement, "top", "0px");
+        setStyle(popoverElement, "left", "0px");
+        // Scroll events come in each frame, and they rarely change what clips
+        // the popover. A move of the anchor also reports a layout change.
+        if (reason !== "scroll") {
+          clippingAncestors = undefined;
         }
-
+        clippingAncestors ??= getClippingAncestors(popoverElement);
+        const layout = readLayout({
+          anchor,
+          popover: popoverElement,
+          padding: positioningPadding,
+          clippingAncestors,
+        });
+        const arrowSize = {
+          width: arrowElement?.clientWidth ?? 0,
+          height: arrowElement?.clientHeight ?? 0,
+        };
+        // Read this before the styles change, so the browser computes the
+        // layout once.
+        const anchorHidden =
+          hideWhenAnchorHidden && isAnchorHidden(anchor, popoverElement);
+        // The page often reports a change more than once. This has the size of
+        // the popover before its styles change. If they resize it, another
+        // placement can be the best one, so the next update must compute the
+        // position again.
+        const input = JSON.stringify([layout, arrowSize]);
+        if (!reason || input !== lastInput) {
+          setPosition(layout, arrowSize);
+        }
+        lastInput = input;
         if (hideWhenAnchorHidden) {
-          hideIfAnchorHidden(pos.middlewareData.hide?.referenceHidden);
+          hideIfAnchorHidden(anchorHidden);
         }
       };
 
       // Items don't scroll into view and the popover doesn't take the initial
       // focus while `unstable_placing` is true.
       const releaseWaiters = async () => {
-        if (shouldCancelUpdate()) return;
         if (!store?.getState().unstable_placing) return;
+        // An app can send the event that led here in an effect, where React
+        // can't render at once.
+        await Promise.resolve();
+        if (shouldCancelUpdate()) return;
         // A custom callback can finish at once, before a virtualized list
         // measures its items in an effect. A waiter would then scroll to where
         // an item was before the measurement.
@@ -782,15 +732,16 @@ export const usePopover = createHook<TagName, PopoverOptions>(
         store.setState("unstable_placing", false);
       };
 
-      const update = async () => {
+      const updateCustomPosition = async () => {
         if (shouldCancelUpdate()) return;
 
         try {
-          if (hasCustomUpdatePosition) {
-            await updatePositionProp({ updatePosition });
-          } else {
-            await updatePosition();
-          }
+          await updatePositionProp({
+            // The callback may change styles right after this call, without
+            // `await`, so read the layout later.
+            updatePosition: () =>
+              Promise.resolve().then(() => updatePosition()),
+          });
         } catch (error) {
           // A failed positioning pass releases waiters if it wrote a position;
           // otherwise there is nowhere safe to focus or scroll.
@@ -806,15 +757,38 @@ export const usePopover = createHook<TagName, PopoverOptions>(
         await releaseWaiters();
       };
 
-      // https://floating-ui.com/docs/autoUpdate
-      const cancelAutoUpdate = autoUpdate(anchor, popoverElement, update, {
-        // JSDOM doesn't support ResizeObserver
-        elementResize: typeof ResizeObserver === "function",
-      });
+      const update = (reason?: LayoutChangeReason) => {
+        if (hasCustomUpdatePosition) {
+          void updateCustomPosition();
+          return;
+        }
+        updatePosition(reason);
+        void releaseWaiters();
+      };
+
+      let stopWatching: (() => void) | undefined;
+
+      const start = () => {
+        if (canceled) return;
+        stopWatching = watchLayout({
+          anchor,
+          popover: popoverElement,
+          onChange: update,
+        });
+        update();
+      };
+
+      if (hasCustomUpdatePosition) {
+        start();
+      } else {
+        // Let the other effects of this commit write to the DOM first, so that
+        // the browser computes the layout once for all of them.
+        queueMicrotask(start);
+      }
 
       return () => {
         canceled = true;
-        cancelAutoUpdate();
+        stopWatching?.();
       };
     }, [
       store,
@@ -846,9 +820,8 @@ export const usePopover = createHook<TagName, PopoverOptions>(
       hideWhenAnchorHidden,
     ]);
 
-    // Makes sure the wrapper element that's passed to floating UI has the same
-    // z-index as the popover element so users only need to set the z-index
-    // once.
+    // Makes sure the wrapper element has the same z-index as the popover
+    // element so users only need to set the z-index once.
     useSafeLayoutEffect(() => {
       if (!mounted) return;
       if (!domReady) return;
@@ -900,7 +873,7 @@ export const usePopover = createHook<TagName, PopoverOptions>(
     const position = fixed ? "fixed" : "absolute";
 
     // Wrap our element in a div that will be used to position the popover. This
-    // way the user doesn't need to override the popper's position to create
+    // way the user doesn't need to override the popover's position to create
     // animations.
     props = useWrapElement(
       props,
@@ -908,7 +881,8 @@ export const usePopover = createHook<TagName, PopoverOptions>(
         <div
           {...wrapperProps}
           style={{
-            // https://floating-ui.com/docs/computeposition#initial-layout
+            // Without these styles, the first measured width would depend on
+            // where the element renders.
             position,
             top: 0,
             left: 0,

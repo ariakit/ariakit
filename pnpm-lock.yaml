@@ -820,9 +820,6 @@ importers:
       '@ariakit/utils':
         specifier: workspace:*
         version: link:../ariakit-utils
-      '@floating-ui/dom':
-        specifier: ^1.3.0
-        version: 1.8.1
       use-sync-external-store:
         specifier: ^1.6.0
         version: 1.7.0(react@19.3.1)

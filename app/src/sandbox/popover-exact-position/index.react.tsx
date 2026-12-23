@@ -30,7 +30,7 @@ const gutter = 8;
 
 interface PositionedPopoverProps extends Pick<
   ak.PopoverProps,
-  "fixed" | "portal"
+  "fixed" | "portal" | "wrapperProps"
 > {
   label: string;
   left: number;
@@ -360,6 +360,177 @@ function GrowingContent() {
   );
 }
 
+function LimitedSize() {
+  return (
+    <>
+      <ak.PopoverProvider placement="bottom-start">
+        <ak.PopoverDisclosure
+          aria-label="Help"
+          {...button.jsx({
+            $active: false,
+            $p: 0,
+            className: "absolute",
+            style: { width: 24, height: 24, left: 400, top: 300 },
+          })}
+        >
+          ?
+        </ak.PopoverDisclosure>
+        <ak.Popover
+          aria-label="Help details"
+          gutter={gutter}
+          arrowPadding={10}
+          {...popover.jsx({
+            $border: false,
+            $p: 0,
+            className: "transition-none",
+            style: { width: 200 },
+          })}
+        >
+          <ak.PopoverArrow size={20} />
+          <div
+            className="overflow-y-auto"
+            style={{ maxHeight: "var(--popover-available-height)" }}
+          >
+            <div style={{ height: 1000 }}>Details</div>
+          </div>
+        </ak.Popover>
+      </ak.PopoverProvider>
+      <ak.PopoverProvider placement="bottom-start">
+        <ak.PopoverDisclosure
+          {...button.jsx({
+            $border: true,
+            $active: false,
+            className: "absolute",
+            style: { ...anchorSize, left: 900, top: 300 },
+          })}
+        >
+          Same width
+        </ak.PopoverDisclosure>
+        <ak.Popover
+          aria-label="Same width details"
+          gutter={gutter}
+          flip="left-start"
+          sameWidth
+          {...popover.jsx({
+            $border: false,
+            $p: 0,
+            className: "transition-none",
+          })}
+        >
+          {/* As wide as its text wants to be, until the popover limits it. */}
+          <div style={{ width: 400, maxWidth: "100%", height: 100 }}>
+            Details
+          </div>
+        </ak.Popover>
+      </ak.PopoverProvider>
+    </>
+  );
+}
+
+function MovedWrapper() {
+  return (
+    <PositionedPopover
+      label="Anchor"
+      left={400}
+      top={300}
+      wrapperProps={{
+        style: {
+          marginTop: 12,
+          translate: "calc(min(5%, 40px) - 4px) 10px",
+        },
+      }}
+    />
+  );
+}
+
+function ZoomedPage() {
+  return (
+    // A setting for a larger text size, for example.
+    <div style={{ marginLeft: 40 }}>
+      <main style={{ zoom: 1.25 }}>
+        <PositionedPopover
+          label="Anchor"
+          left={400}
+          top={200}
+          wrapperProps={{
+            className: "transition-[scale] duration-100 starting:scale-95",
+          }}
+        />
+      </main>
+    </div>
+  );
+}
+
+function RowMenu() {
+  return (
+    <table
+      className="absolute border-collapse"
+      style={{ left: 600, top: 380, border: "3px solid" }}
+    >
+      <tbody>
+        <tr>
+          <td
+            className="relative"
+            style={{
+              // The computed width then leaves out the borders, which the cell
+              // shares with the table.
+              boxSizing: "content-box",
+              width: 136,
+              height: 96,
+              border: "9px solid",
+            }}
+          >
+            <PositionedPopover label="Cell" left={8} top={8} />
+          </td>
+        </tr>
+      </tbody>
+    </table>
+  );
+}
+
+function TextShadow() {
+  return (
+    <div className="absolute" style={{ left: 700, top: 100 }}>
+      <span style={{ filter: "drop-shadow(0 1px 1px gray)" }}>
+        Text with a shadow
+        <PositionedPopover label="In text" left={0} top={40} fixed />
+      </span>
+    </div>
+  );
+}
+
+function Containers() {
+  const attach = (element: HTMLElement | null) => {
+    if (!element || element.shadowRoot) return;
+    const shadowRoot = element.attachShadow({ mode: "open" });
+    shadowRoot.innerHTML = `
+      <div style="position: relative; height: 250px; border: 5px solid">
+        <slot></slot>
+      </div>
+    `;
+  };
+  return (
+    <>
+      <div
+        style={{
+          contentVisibility: "auto",
+          boxSizing: "border-box",
+          width: 500,
+          height: 300,
+          marginLeft: 200,
+          border: "10px solid",
+        }}
+      >
+        <PositionedPopover label="Contained" left={150} top={60} />
+        <PositionedPopover label="Fixed inside" left={350} top={60} fixed />
+      </div>
+      <div ref={attach} style={{ width: 500, marginLeft: 600 }}>
+        <PositionedPopover label="Slotted" left={150} top={60} />
+      </div>
+    </>
+  );
+}
+
 const layouts = {
   Placements,
   "Viewport edges": ViewportEdges,
@@ -368,6 +539,12 @@ const layouts = {
   "Scrolled page": ScrolledPage,
   Frame,
   "Growing content": GrowingContent,
+  "Limited size": LimitedSize,
+  "Moved wrapper": MovedWrapper,
+  "Zoomed page": ZoomedPage,
+  Containers,
+  "Row menu": RowMenu,
+  "Text shadow": TextShadow,
 };
 
 type LayoutName = keyof typeof layouts;
