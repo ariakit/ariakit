@@ -1,7 +1,12 @@
-import { CollectionRenderer } from "@ariakit/react-components/collection/collection-renderer";
+import {
+  CollectionRenderer,
+  useCollectionRenderer,
+} from "@ariakit/react-components/collection/collection-renderer";
+import type { CollectionRendererItemProps } from "@ariakit/react-components/collection/collection-renderer";
+import { createElement } from "@ariakit/react-utils";
 import { Button } from "@ariakit/ui/components/button.ariakit.react";
 import { Frame } from "@ariakit/ui/components/frame.ariakit.react";
-import { useRef } from "react";
+import { useRef, useState } from "react";
 
 const messages = Array.from({ length: 100 }, (_, index) => ({
   id: `message-${index + 1}`,
@@ -15,11 +20,16 @@ const rowSize = 32;
 // The button can also focus the third message after it scrolls out of view.
 const persistentIndices = [2];
 
+const notifications = Array.from({ length: 60 }, (_, index) => ({
+  id: `notification-${index + 1}`,
+  label: `Notification ${index + 1}`,
+}));
+
 /**
  * The renderer measures the rows, and each row also shares its element with the
  * app through an inline ref, which is a new function in each render.
  */
-export default function Example() {
+function Messages() {
   const elementsRef = useRef(new Map<string, HTMLElement>());
 
   const focusMessage = (id: string) => {
@@ -27,7 +37,7 @@ export default function Example() {
   };
 
   return (
-    <main className="grid gap-4 p-4">
+    <section className="grid gap-4">
       <h1>Messages</h1>
       <Button onClick={() => focusMessage("message-3")}>Go to message 3</Button>
       <Frame
@@ -65,6 +75,88 @@ export default function Example() {
           )}
         </CollectionRenderer>
       </Frame>
+    </section>
+  );
+}
+
+type NotificationItem = CollectionRendererItemProps<
+  (typeof notifications)[number]
+>;
+
+interface NotificationListProps {
+  onElementChange: (id: string, element: HTMLElement | null) => void;
+}
+
+/**
+ * This component calls the hook itself, so it renders again each time that the
+ * renderer updates, and the function that renders the rows is also new then.
+ */
+function NotificationList({ onElementChange }: NotificationListProps) {
+  const renderItem = (item: NotificationItem) => (
+    <div
+      key={item.id}
+      id={item.id}
+      role="listitem"
+      tabIndex={-1}
+      ref={(element) => {
+        item.ref(element);
+        onElementChange(item.id, element);
+      }}
+      className="w-full leading-8"
+      style={item.style}
+    >
+      {item.label}
+    </div>
+  );
+  const htmlProps = useCollectionRenderer({
+    id: "notifications",
+    items: notifications,
+    estimatedItemSize: rowSize,
+    persistentIndices,
+    role: "list",
+    children: renderItem,
+  });
+  return createElement("div", htmlProps);
+}
+
+function Notifications() {
+  const [open, setOpen] = useState(false);
+  const elementsRef = useRef(new Map<string, HTMLElement | null>());
+
+  const focusNotification = (id: string) => {
+    elementsRef.current.get(id)?.focus();
+  };
+
+  return (
+    <section className="grid gap-4">
+      <h1>Notifications</h1>
+      <Button onClick={() => setOpen(true)}>Show notifications</Button>
+      <Button onClick={() => focusNotification("notification-3")}>
+        Go to notification 3
+      </Button>
+      {open && (
+        <Frame
+          $border
+          role="region"
+          aria-label="Notification list"
+          className="h-50 overflow-y-auto"
+        >
+          <NotificationList
+            onElementChange={(id, element) => {
+              elementsRef.current.set(id, element);
+            }}
+          />
+        </Frame>
+      )}
+    </section>
+  );
+}
+
+export default function Example() {
+  return (
+    <main className="grid grid-cols-2 items-start gap-8 p-4">
+      <Messages />
+      <Notifications />
     </main>
   );
 }
