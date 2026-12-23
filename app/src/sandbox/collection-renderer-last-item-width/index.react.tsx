@@ -71,6 +71,11 @@ function Playlist() {
           <CollectionRenderer
             items={episodes}
             orientation="horizontal"
+            // With this size, the list has room for the text of the other
+            // episodes from the start. Otherwise, they get wider while the
+            // renderer measures them, and the browser can report a
+            // ResizeObserver loop.
+            estimatedItemSize={200}
             paddingEnd={8}
             role="list"
             className="h-24"
