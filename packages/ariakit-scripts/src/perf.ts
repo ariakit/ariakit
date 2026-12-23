@@ -56,6 +56,7 @@ const INTERNAL_SCRIPT_FUNCTIONS = new Set([
 ]);
 
 export interface PerfMetrics {
+  /** Script time, without promise reactions, which Chromium doesn't count. */
   scripting: number;
   /** Layout plus style recalc time. */
   rendering: number;
@@ -1282,6 +1283,23 @@ function getContextOptions(testInfo: TestInfo): BrowserContextOptions {
   };
 }
 
+/**
+ * Makes `ScriptDuration` count `queueMicrotask` callbacks, where React renders
+ * the updates of clicks and key presses. The metric counts only the callbacks
+ * that Blink calls, and Chromium 161 moved `queueMicrotask` from Blink to V8.
+ * Blink calls the `forEach` callback, so its time counts again.
+ *
+ * Remove this script when perf-measure.chrome.e2e.ts passes without it.
+ * https://chromium.googlesource.com/chromium/src/+/4684e94914fa5575e682f1adbe27fe101c372fcd
+ */
+function countMicrotasksAsScript() {
+  const queueMicrotask = window.queueMicrotask.bind(window);
+  const params = new URLSearchParams("a");
+  window.queueMicrotask = (callback) => {
+    queueMicrotask(() => params.forEach(() => callback()));
+  };
+}
+
 interface MeasureIterationParams {
   browser: Browser;
   contextOptions: BrowserContextOptions;
@@ -1326,6 +1344,9 @@ async function measureIteration(
   // navigations here; see ITERATION_NAVIGATION_TIMEOUT.
   context.setDefaultNavigationTimeout(ITERATION_NAVIGATION_TIMEOUT);
   try {
+    // An init script also runs in iframes and after each navigation, before the
+    // scripts of the page can read `queueMicrotask`.
+    await context.addInitScript(countMicrotasksAsScript);
     const page = await context.newPage();
     const cdp = await context.newCDPSession(page);
     const styleSheetUrls = new Map<string, string>();
