@@ -7,16 +7,7 @@ import { popover, popoverDisclosure } from "@ariakit/ui/styles/popover";
 export default function OrderMenu() {
   return (
     <ak.MenuProvider>
-      <ak.MenuButton
-        {...popoverDisclosure.jsx()}
-        onFocus={(event) => {
-          // TODO: Remove when the bug is fixed.
-          // https://github.com/ariakit/ariakit/issues/9053
-          if (!event.isTrusted) event.preventDefault();
-        }}
-      >
-        Order actions
-      </ak.MenuButton>
+      <ak.MenuButton {...popoverDisclosure.jsx()}>Order actions</ak.MenuButton>
       <ak.Menu {...popover.jsx({ className: "text-sm" })}>
         <ak.MenuItem {...option.jsx()}>Send invoice</ak.MenuItem>
         <ak.MenuItem {...option.jsx()}>Print label</ak.MenuItem>

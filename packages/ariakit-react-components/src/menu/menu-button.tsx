@@ -120,7 +120,13 @@ export const useMenuButton = createHook<TagName, MenuButtonOptions>(
       if (event.defaultPrevented) return;
       // Reset the autoFocusOnShow state so we can focus the menu button while
       // the menu is open and press arrow keys to move focus to the menu items.
-      store?.setAutoFocusOnShow(false);
+      // React can repeat an earlier focus event after a key press hydrates the
+      // menu button and opens the menu. That copy isn't trusted. In happy-dom,
+      // isTrusted is undefined for all focus events.
+      // https://github.com/ariakit/ariakit/issues/9053
+      if (event.isTrusted ?? true) {
+        store?.setAutoFocusOnShow(false);
+      }
       // We need to unset the active menu item so no menu item appears active
       // while the menu button is focused.
       store?.setActiveId(null);
