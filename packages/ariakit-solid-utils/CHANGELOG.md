@@ -1,5 +1,9 @@
 # @ariakit/solid-utils
 
+## 0.1.11
+
+- Updated dependencies: `@ariakit/utils@0.2.4`
+
 ## 0.1.10
 
 - Updated dependencies: `@ariakit/utils@0.2.3`

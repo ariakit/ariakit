@@ -1,5 +1,80 @@
 # @ariakit/react
 
+## 0.4.45
+
+### `Dialog` makes elements inert after it paints
+
+A modal [`Dialog`](https://ariakit.com/reference/dialog) with a backdrop now makes the page inert after the next paint, and a dialog that animates out becomes inert after the first frame of its exit animation. Tests that check right after a dialog opens or closes whether elements are inert or hidden from the accessibility tree, such as with a role query, may need to wait for the next frames.
+
+This applies to all components built on [`Dialog`](https://ariakit.com/reference/dialog), such as [`Popover`](https://ariakit.com/reference/popover) and [`Menu`](https://ariakit.com/reference/menu).
+
+### Faster components
+
+This version makes many components faster. In our benchmarks, compared with the previous version:
+
+- Showing 200 buttons with a closed [`Tooltip`](https://ariakit.com/reference/tooltip) each takes **80% less time**.
+- Checking 10 of 300 [`FormCheckbox`](https://ariakit.com/reference/form-checkbox) elements in a group takes **85% less time**, and 10 of 100 [`MenuItemCheckbox`](https://ariakit.com/reference/menu-item-checkbox) elements **75% less**.
+- Typing in a [`Form`](https://ariakit.com/reference/form) with 200 required fields responds in **55% less time**.
+- Opening a [`ComboboxSelect`](https://ariakit.com/reference/combobox-select) with a search field and 243 items takes **50% less time**.
+- Opening a modal [`Dialog`](https://ariakit.com/reference/dialog) on a page with 3,000 cards responds in **35% less time**.
+- Showing a table with 200 closed [`Popover`](https://ariakit.com/reference/popover) and 600 [`TooltipAnchor`](https://ariakit.com/reference/tooltip-anchor) elements responds in **25% less time**, and moving the pointer across it takes **55% less**.
+- Showing 400 [`Composite`](https://ariakit.com/reference/composite) items, such as the items of a [`Menu`](https://ariakit.com/reference/menu) or a [`Toolbar`](https://ariakit.com/reference/toolbar), takes **30% less time**, and **40% less** in a grid.
+- Moving through 400 [`Composite`](https://ariakit.com/reference/composite) items with the arrow keys takes **30% less time**.
+- Scrolling a list with 400 [`Composite`](https://ariakit.com/reference/composite) items takes **40% less script time**.
+
+### `Tooltip` renders its content the first time it shows
+
+A [`Tooltip`](https://ariakit.com/reference/tooltip) no longer renders its content before it first shows. Until then, its text isn't in the page, its `ref` is `null`, and the effects of its content haven't run. Tests that look for the hidden text need to show the tooltip first.
+
+If another element refers to the tooltip or to an element inside it, such as with `aria-describedby`, pass an `id` to [`Tooltip`](https://ariakit.com/reference/tooltip). It then renders its content from the start.
+
+### Checkbox groups use the current values
+
+A [`FormCheckbox`](https://ariakit.com/reference/form-checkbox) or [`MenuItemCheckbox`](https://ariakit.com/reference/menu-item-checkbox) in a group now keeps the other changes that the same event makes to the group, such as when a button clicks several checkboxes.
+
+A [`MenuItemCheckbox`](https://ariakit.com/reference/menu-item-checkbox) is now unchecked when the menu [`values`](https://ariakit.com/reference/menu-provider#values) don't include its name. If you control them, include each name in the object that [`setValues`](https://ariakit.com/reference/menu-provider#setvalues) saves, or control the item with [`checked`](https://ariakit.com/reference/menu-item-checkbox#checked).
+
+### Content is inert while it animates out
+
+[`DisclosureContent`](https://ariakit.com/reference/disclosure-content) no longer takes clicks or focus while its CSS exit transition or animation runs. For example, a click on the page while the backdrop of a [`Dialog`](https://ariakit.com/reference/dialog) fades out now reaches the element below it.
+
+This applies to all components built on [`DisclosureContent`](https://ariakit.com/reference/disclosure-content), such as [`TabPanel`](https://ariakit.com/reference/tab-panel), and to the backdrop of all components built on [`Dialog`](https://ariakit.com/reference/dialog), such as [`Popover`](https://ariakit.com/reference/popover) and [`Menu`](https://ariakit.com/reference/menu).
+
+### Popovers keep the anchor that you set
+
+A [`Popover`](https://ariakit.com/reference/popover) no longer opens next to another element instead of its anchor in these cases:
+
+- [`setAnchorElement`](https://ariakit.com/reference/use-popover-store#setanchorelement) receives the element that is already the anchor, such as the [`Combobox`](https://ariakit.com/reference/combobox) input. The popover now keeps it until the function receives `null`.
+- [`PopoverProvider`](https://ariakit.com/reference/popover-provider) receives the [`store`](https://ariakit.com/reference/popover-provider#store) prop, and [`setAnchorElement`](https://ariakit.com/reference/use-popover-store#setanchorelement) is passed as a `ref`.
+- [`ComboboxProvider`](https://ariakit.com/reference/combobox-provider) receives the [`store`](https://ariakit.com/reference/combobox-provider#store) prop, and you use [`ComboboxAnchor`](https://ariakit.com/reference/combobox-anchor) with [`ComboboxSelect`](https://ariakit.com/reference/combobox-select).
+
+This applies to all components built on [`Popover`](https://ariakit.com/reference/popover), such as [`Menu`](https://ariakit.com/reference/menu) and [`SelectPopover`](https://ariakit.com/reference/select-popover).
+
+### Other updates
+
+- Fixed [`Combobox`](https://ariakit.com/reference/combobox) moving its list back to the top when more items load after the user scrolls the list just as it opens.
+- Fixed [`Combobox`](https://ariakit.com/reference/combobox) committing IME composition text early, such as typing `사과` with a Korean IME and getting `ㅅ사과`, when an item becomes active during the composition, such as through [`setActiveId`](https://ariakit.com/reference/use-combobox-store#setactiveid), including after the user moved to an item with the arrow keys. This applies to all components built on [`Composite`](https://ariakit.com/reference/composite) with [`virtualFocus`](https://ariakit.com/reference/composite-provider#virtualfocus). Thanks to [@flex-doeun](https://github.com/flex-doeun) and [@hunkyukang](https://github.com/hunkyukang).
+- Fixed items staying in the store after they unmount when only some items of a [`Composite`](https://ariakit.com/reference/composite) receive the [`store`](https://ariakit.com/reference/composite-item#store) prop, which could make the arrow keys or [`autoSelect`](https://ariakit.com/reference/combobox#autoselect) move to an item that is no longer on the page. This applies to all components built on [`Composite`](https://ariakit.com/reference/composite), such as [`Combobox`](https://ariakit.com/reference/combobox) and [`Toolbar`](https://ariakit.com/reference/toolbar).
+- Fixed [`Dialog`](https://ariakit.com/reference/dialog) removing inline styles that changed on the body element while the dialog was open when it releases the [`preventBodyScroll`](https://ariakit.com/reference/dialog#preventbodyscroll) lock. This also applies to all components built on [`Dialog`](https://ariakit.com/reference/dialog), such as modal [`Popover`](https://ariakit.com/reference/popover) and [`Menu`](https://ariakit.com/reference/menu). Thanks to [@dan-b-hu](https://github.com/dan-b-hu) and [@narince](https://github.com/narince).
+- Fixed [`Dialog`](https://ariakit.com/reference/dialog) that is open in HTML from the server moving focus to an [`autoFocus`](https://ariakit.com/reference/focusable#autofocus) element that is already in this HTML and hydrates later inside `Suspense`, and replacing the content with the fallback while its code loads. This also applies to a [`Popover`](https://ariakit.com/reference/popover) or [`Menu`](https://ariakit.com/reference/menu) that is open through its [`PopoverProvider`](https://ariakit.com/reference/popover-provider) or [`MenuProvider`](https://ariakit.com/reference/menu-provider), and keeps the content of a [`Popover`](https://ariakit.com/reference/popover) or [`Menu`](https://ariakit.com/reference/menu) that is open through its [`open`](https://ariakit.com/reference/popover#open) prop or that opens before the code of its content loads.
+- Fixed [`Focusable`](https://ariakit.com/reference/focusable) not updating the `tabindex` and `disabled` attributes when the `render` prop changes to an element with another tag, or when an element with a known tag, such as `render={<div />}`, mounts later. This also applies to components built on [`Focusable`](https://ariakit.com/reference/focusable), such as [`MenuItem`](https://ariakit.com/reference/menu-item) and [`ComboboxCancel`](https://ariakit.com/reference/combobox-cancel).
+- Fixed [`Focusable`](https://ariakit.com/reference/focusable) keeping the `data-focus-visible` attribute when focus moves to a child element, and not getting it again on a key press after a click moves focus back. This also applies to all components built on [`Focusable`](https://ariakit.com/reference/focusable), such as [`TooltipAnchor`](https://ariakit.com/reference/tooltip-anchor).
+- Fixed [`Form`](https://ariakit.com/reference/form) not focusing the first invalid field in the document after a failed submission when the form store included a field that wasn't mounted.
+- Fixed [`Form`](https://ariakit.com/reference/form) submitting a rejected value when another validation starts before [`submit`](https://ariakit.com/reference/use-form-store#submit) reads the errors.
+- Fixed [`removeValue`](https://ariakit.com/reference/use-form-store#removevalue) adding a `null` item when the index is outside the array. Thanks to [@khawajaacode](https://github.com/khawajaacode).
+- Fixed [`Form`](https://ariakit.com/reference/form) moving focus to an invalid field long after a submission failed with no invalid field, such as when a server error was set and another field mounted later.
+- Fixed [`DisclosureContent`](https://ariakit.com/reference/disclosure-content) staying on the page, invisible, for one more transition duration after its exit transitions ended when its CSS transitions `display` with `transition-behavior: allow-discrete`, as with the Tailwind `transition-discrete` utility. This applies to all components built on [`DisclosureContent`](https://ariakit.com/reference/disclosure-content), such as [`Dialog`](https://ariakit.com/reference/dialog) and [`Popover`](https://ariakit.com/reference/popover).
+- Fixed [`HovercardAnchor`](https://ariakit.com/reference/hovercard-anchor) in Chrome showing its hovercard again after a click with [`hideOnClick`](https://ariakit.com/reference/hovercard-anchor#hideonclick), or after Escape, when the mouse moved from a `::before` pseudo-element of the anchor, such as a larger hit area, into the anchor. This also applies to [`TooltipAnchor`](https://ariakit.com/reference/tooltip-anchor).
+- Fixed [`Menu`](https://ariakit.com/reference/menu) losing its accessible name, or taking the name of another element, when its [`MenuButton`](https://ariakit.com/reference/menu-button) gets another `id`. This also applies to [`MenuList`](https://ariakit.com/reference/menu-list).
+- Fixed context menus without an arrow opening 4 pixels away from the pointer. They now move by 4 pixels, so the edge of the [`Menu`](https://ariakit.com/reference/menu) is exactly at the point from [`getAnchorRect`](https://ariakit.com/reference/menu#getanchorrect). This also applies to all components built on [`Popover`](https://ariakit.com/reference/popover) that open without an arrow next to a very small anchor, such as a [`ComboboxPopover`](https://ariakit.com/reference/combobox-popover) at the text caret.
+- Fixed [`MenuItemRadio`](https://ariakit.com/reference/menu-item-radio) showing the wrong checked item when its [`onChange`](https://ariakit.com/reference/menu-item-radio#onchange) prop renders with `flushSync`.
+- Fixed [`MenuItem`](https://ariakit.com/reference/menu-item) getting the role for the previous `role` of its [`Menu`](https://ariakit.com/reference/menu) when both render at the same time. This also applies to [`ComboboxItem`](https://ariakit.com/reference/combobox-item) in a custom content element.
+- Fixed [`Popover`](https://ariakit.com/reference/popover) scrolling a virtualized list too early on open, and thus to the wrong position, when the [`updatePosition`](https://ariakit.com/reference/popover#updateposition) function finishes immediately. This also applies to all components built on [`Popover`](https://ariakit.com/reference/popover), such as [`SelectPopover`](https://ariakit.com/reference/select-popover) and [`ComboboxPopover`](https://ariakit.com/reference/combobox-popover).
+- Fixed [`Dialog`](https://ariakit.com/reference/dialog) and [`Popover`](https://ariakit.com/reference/popover) briefly adding a hidden element to their parent element when they mount in a portal, which made the browser restyle the parent, such as when a dialog with [`unmountOnHide`](https://ariakit.com/reference/dialog#unmountonhide) opens from a [`DialogDisclosure`](https://ariakit.com/reference/dialog-disclosure). This applies to all components built on them, such as [`Menu`](https://ariakit.com/reference/menu) and [`Tooltip`](https://ariakit.com/reference/tooltip), in React 18 and later, when they already know their disclosure or anchor element and it's in the page's document.
+- Fixed <kbd>Tab</kbd> stopping at each radio button of a group without a checked radio in Chrome with React 19. This affected [`FormRadio`](https://ariakit.com/reference/form-radio), and [`Radio`](https://ariakit.com/reference/radio) without a [`RadioProvider`](https://ariakit.com/reference/radio-provider).
+- Fixed [`ComboboxSelect`](https://ariakit.com/reference/combobox-select) and [`Select`](https://ariakit.com/reference/select) submitting a different value than the one they show after their form resets, such as after a React 19 form action.
+- Updated dependencies: `@ariakit/react-components@0.8.0`
+
 ## 0.4.44
 
 ### `hideOnClick` prop on hovercard and tooltip anchors

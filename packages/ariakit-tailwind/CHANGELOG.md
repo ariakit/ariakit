@@ -1,5 +1,170 @@
 # @ariakit/tailwind
 
+## 0.3.0
+
+### Base styles of `ak-layer` and `ak-frame` in a nested layer
+
+**BREAKING** if you apply `ak-layer`, `ak-frame`, `ak-frame-cover`, or `ak-frame-backdrop` with `@apply`, with `!`, or with a variant such as `sm:`, or if you use the `important` option of Tailwind.
+
+These utilities are now in an `ak` layer inside the `utilities` layer, so another utility on the same element, such as `sr-only`, overrides them. They no longer override it with a variant either, so limit the other utility to the opposite condition:
+
+Before:
+
+```tsx
+<div className="p-2 sm:ak-frame sm:ak-frame-p-6" />
+```
+
+After:
+
+```tsx
+<div className="max-sm:p-2 sm:ak-frame sm:ak-frame-p-6" />
+```
+
+With `@apply`, rules outside a layer and rules directly in the same layer now override them. Move element rules that are outside a layer to the `base` layer:
+
+Before:
+
+```css
+button {
+  padding: 0;
+}
+
+.segment {
+  @apply ak-layer ak-frame;
+}
+```
+
+After:
+
+```css
+@layer base {
+  button {
+    padding: 0;
+  }
+}
+
+.segment {
+  @apply ak-layer ak-frame;
+}
+```
+
+In the `base` layer, the resets of Tailwind now override them too, such as the `padding` of every element. Apply the utilities in the `components` layer instead.
+
+In a stylesheet with `@reference`, such as a CSS module, also add `@layer theme, base, components, utilities;` before these rules.
+
+Important declarations work the other way around. `ak-frame!` now overrides `p-4!`, and with the `important` option, `ak-layer` and `ak-frame` override the other utilities on the element, such as `ak-layer-transparent`.
+
+### Opaque layer colors
+
+**BREAKING** if you pass a layer color with an alpha below 1, such as `ak-layer-[#0005]`.
+
+The `ak-layer` utility now paints every layer color opaque. To paint a translucent surface, mix the layer color with `transparent` in a background utility on the same element.
+
+Before:
+
+```html
+<header class="ak-layer ak-layer-[#fffc] backdrop-blur-md"></header>
+```
+
+After:
+
+```html
+<header
+  class="ak-layer ak-layer-white bg-[color-mix(in_oklab,var(--ak-layer)_80%,transparent)] backdrop-blur-md"
+></header>
+```
+
+### Frame gap with `ak-frame-gap-*`
+
+`ak-frame-gap-*` sets the gap between the children of a flex or grid frame. It takes the same values as `ak-frame-p-*`, and other elements inside the frame can read it from `--ak-frame-gap`:
+
+```html
+<div class="ak-frame ak-frame-xl/2 ak-frame-gap-2 flex">
+  <div class="flex gap-(--ak-frame-gap)"></div>
+</div>
+```
+
+`ak-frame-join-auto` joins the items of a group with `ak-frame-gap-*` when that gap is zero, whatever the padding.
+
+### Inner frame radius with `ak-frame-inner`
+
+`ak-frame-inner` makes the declared radius of a frame the radius of the frames inside it, such as the links of a navigation. The frame adds its padding and border to its own radius, so the frames at its padding edge get exactly the declared radius:
+
+```html
+<!-- lg + padding 1 + border, so the links keep lg -->
+<nav class="ak-frame ak-frame-lg/1 ak-frame-inner ak-frame-border">
+  <a class="ak-frame ak-frame-lg/1.5">Home</a>
+</nav>
+```
+
+Inside another frame, its radius can follow the parent frame instead, unless you add `ak-frame-force`.
+
+### Levels for `ak-frame-join-active`
+
+`ak-frame-join-active-*` sets an integer level on an item of a joined group, and `ak-frame-join-active` is level 1. An item owns the edges that it shares with a neighbor of a lower level. So a selected item can keep its edges while a neighbor is hovered, and keyboard focus can take a higher level so that a neighbor doesn't cover its outline. Between two neighbors of the same level, the later item still owns the edge.
+
+```tsx
+<button className="ak-layer ak-frame ak-frame-border-2 ak-frame-join-item hover:ak-frame-join-active aria-pressed:ak-frame-join-active-2">
+  Week
+</button>
+```
+
+### Faster `ak-layer`, `ak-text`, and `ak-frame` styles
+
+In our benchmarks, compared with 0.2.11:
+
+- Loading a page that uses many utilities, or changing its layer and text classes, takes **55% less time** to compute styles and layout.
+- Loading a page of the Ariakit site with over 300 layers takes **40% less time** to compute styles and layout.
+- With Tailwind 4.2 or later, each variant of `ak-text` compiles to at least **40% less CSS**, and of `ak-edge-contrast` to **65% less**.
+
+The compressed CSS of a site can still be about 2% larger, because most layer, state, edge, and ink modifiers compile to more CSS.
+
+### Frame lengths from math and font-relative values
+
+`ak-frame-m-*`, `-ak-frame-m-*`, `ak-frame-border-*`, `ak-frame-ring-*`, `ak-frame-bordering-*`, and `ak-frame-divide-*` now accept math values with a length, such as `ak-frame-m-[calc(1em+2px)]`. Before, these values resolved to `0px`.
+
+A math value that returns a number, such as `calc(var(--level)*2)`, is no longer scaled, and now resolves to `0px`. To scale it, add the `number:` hint:
+
+```html
+<div class="ak-frame ak-frame-m-[number:calc(var(--level)*2)]"></div>
+```
+
+In Firefox, `ak-frame` lengths in `em` or `lh` that come through several custom properties now use the text size of the frame instead of its parent.
+
+### `ak-frame` radius at each distance from the parent edge
+
+The distances where a nested `ak-frame` changes from the concentric radius to its declared radius now scale with the parent radius. Before, they were always `0.5rem` and `1rem` from the parent edge, so some frames were too round:
+
+```html
+<div class="ak-frame ak-frame-xl/4">
+  <!-- Before: 0.75rem. After: 0.4167rem -->
+  <div class="ak-frame ak-frame-xl/2"></div>
+</div>
+```
+
+Add `ak-frame-force` to use the declared radius at each distance.
+
+A wrapper without a declared radius or an `ak-frame` edge, such as `ak-frame-border`, no longer gives the frames inside it its own radius. If its corners show, such as with a background or a Tailwind `border`, add `ak-frame-rounded-none` so the frames inside it still follow them.
+
+On a frame without a parent frame, `ak-frame-m-*` and `-ak-frame-m-*` no longer change the radius.
+
+### Default values for unset custom properties in color utilities
+
+A utility that adjusts a color with an unset custom property, such as `ak-layer-lighten-(--amount)`, now uses its default value. Before, the unset property made the whole color invalid. For example, this layer was white, and it is now blue:
+
+```html
+<div class="ak-layer ak-layer-blue-600 ak-layer-lighten-(--amount)"></div>
+```
+
+This applies to the utilities of `ak-layer`, `ak-state`, `ak-text`, `ak-edge`, and `ak-outline` that adjust a color, such as `lighten`, `saturate`, and `min`. To use another value when the property is unset, write a fallback, such as `ak-layer-lighten-(--amount,0.1)`.
+
+### Other updates
+
+- Fixed `ak-layer-max-c-auto` letting layers near mid lightness, such as `ak-layer-[oklch(0.5_0.39_30)]`, keep a chroma above `--chroma-p3-max`, the cap of layers without chroma bounds.
+- Fixed nested `ak-layer-<number>` and `ak-state-<number>` offsets that cancel each other out to restore the color of the outer layer, such as two nested `ak-layer-30` layers inside an `ak-layer-blue-600` layer. In Chromium, offsets and pushes that end exactly at the contrast limit now stop there, as in Firefox. For example, `ak-layer-45` on a white layer is now a dark layer with white text.
+- Fixed `ak-outset` measuring from the wrong color when no layer surrounds the parent layer, when the parent layer also has `ak-outset`, when the parent is not a layer, when a pseudo-element of a layer has both `ak-layer` and `ak-outset`, and when `ak-outset` comes only from `@apply` in a class with another name.
+- Fixed `ak-layer` elements with a hue of exactly 150 and a chroma above 0.29, such as with `ak-layer-h-150` and `ak-layer-c-30`, counting as light layers in Safari, with black text and the `ak-light` variants, where other browsers counted them as dark.
+
 ## 0.2.11
 
 ### New `ak-frame-divide` utility

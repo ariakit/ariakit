@@ -1,5 +1,13 @@
 # @ariakit/react-utils
 
+## 0.2.10
+
+- Reduced the renders of components with props that depend on the tag of their element. `createElement` can now get these props from the component hook before the first render.
+- Improved the performance of `createStoreContext`. When several contexts that it receives extend the same context, its provider components now render the provider of that context only once.
+- Added `useEvents` to `@ariakit/react-utils`, which creates stable functions for several callbacks with one `useEvent` call, along with `useClientRender`, `useServerRender`, and `useHydrationEffect`, which let a component act on server and hydration renders.
+- Removed one of the React hooks that `useEvent` calls, and fixed `useTagName` making a component render twice when its first update comes from a timer, a network response, or a transition.
+- Updated dependencies: `@ariakit/store@0.1.13`, `@ariakit/utils@0.2.4`
+
 ## 0.2.9
 
 - Updated dependencies: `@ariakit/utils@0.2.3`, `@ariakit/store@0.1.12`
