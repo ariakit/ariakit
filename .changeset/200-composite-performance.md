@@ -6,12 +6,16 @@
 
 Faster `Composite` items
 
-[`Composite`](https://ariakit.com/reference/composite) items now do less work when they mount, when they unmount, and when the active item changes. In Chrome benchmarks, mounting 400 items takes 31% to 41% less script and rendering time, and the Interaction to Next Paint (INP) is 31% to 33% lower. The other times below are also script and rendering times, and each range covers two runs.
+[`Composite`](https://ariakit.com/reference/composite) items now do less work when they mount, when they unmount, when the active item changes, and when they scroll. In Chrome benchmarks that compare all the changes in this version with the previous one, mounting 400 items takes about 30% less script and rendering time, and mounting a grid of 400 cells takes about 40% less.
 
-- **Mounting.** Items render one time less when they mount. Opening a [`ComboboxSelect`](https://ariakit.com/reference/combobox-select) with a search field takes 17% to 34% less time, and the INP of mounting 200 tabs with their panels is 13% to 21% lower.
+- **Mounting.** Items render one time less when they mount. Items in a [`CompositeRow`](https://ariakit.com/reference/composite-row) also no longer render again to find their row.
 
-- **Grids.** Items in a [`CompositeRow`](https://ariakit.com/reference/composite-row) also no longer render again to find their row. The INP of mounting a grid of 400 cells is 33% lower.
+- **Keyboard navigation.** Moving to another item usually no longer runs code in every item. In the benchmarks, moving across 400 items with the arrow keys takes about a third less script and rendering time.
 
-- **Keyboard navigation.** Moving to another item usually no longer runs code in every item. Moving across 400 items with the arrow keys takes 14% to 18% less time.
+- **Scrolling.** Scrolling the items no longer sorts them again. In the benchmarks, scrolling a list of 400 items takes about 40% less script time.
+
+The items are still sorted when they mount, unmount, or move in the page. When code outside of React moves an item out of the parent that the other items share, such as a drag and drop library, the new keyboard order is now available before the next paint, also when the item is out of view.
+
+If an item, or the container that it renders into, is added to the page later, outside of the parent that the other items share, the keyboard order can be wrong until another item mounts or unmounts.
 
 This applies to all components built on [`Composite`](https://ariakit.com/reference/composite): [`Combobox`](https://ariakit.com/reference/combobox), [`Menu`](https://ariakit.com/reference/menu), [`Menubar`](https://ariakit.com/reference/menubar), [`Radio`](https://ariakit.com/reference/radio), [`Select`](https://ariakit.com/reference/select), [`Tab`](https://ariakit.com/reference/tab), and [`Toolbar`](https://ariakit.com/reference/toolbar).
