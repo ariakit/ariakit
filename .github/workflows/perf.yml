@@ -316,6 +316,16 @@ jobs:
           git fetch --depth=1 origin "$BASE_SHA" || git fetch origin "$BASE_REF"
           git worktree add --detach "$BASELINE_DIR" "$BASE_SHA"
 
+      # Measure both sides with the current harness, so a change in how it
+      # measures can't show as a change in the measured code. Copy the folder, so
+      # perf.ts can import other files in it. If perf.ts needs a package that the
+      # baseline lacks, or drops an export that the baseline uses, the baseline
+      # run fails, and so does this job.
+      - name: Copy harness to baseline
+        run: |
+          scripts=packages/ariakit-scripts/src
+          cp -R "$scripts/." "$BASELINE_DIR/$scripts/"
+
       - name: Install dependencies (baseline)
         working-directory: ${{ runner.temp }}/perf-baseline
         run: pnpm --filter 'app...' --fail-if-no-match install --frozen-lockfile --no-runtime --prefer-offline
