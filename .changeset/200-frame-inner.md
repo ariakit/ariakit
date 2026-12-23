@@ -12,3 +12,5 @@ Inner frame radius with `ak-frame-inner`
   <a class="ak-frame ak-frame-lg/1.5">Home</a>
 </nav>
 ```
+
+Inside another frame, its radius can follow the parent frame instead, unless you add `ak-frame-force`.

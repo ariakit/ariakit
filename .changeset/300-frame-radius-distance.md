@@ -16,3 +16,5 @@ The distances where a nested `ak-frame` changes from the concentric radius to it
 Add `ak-frame-force` to use the declared radius at each distance.
 
 A wrapper without a declared radius or an `ak-frame` edge, such as `ak-frame-border`, no longer gives the frames inside it its own radius. If its corners show, such as with a background or a Tailwind `border`, add `ak-frame-rounded-none` so the frames inside it still follow them.
+
+On a frame without a parent frame, `ak-frame-m-*` and `-ak-frame-m-*` no longer change the radius.
