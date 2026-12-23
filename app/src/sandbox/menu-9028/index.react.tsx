@@ -50,13 +50,7 @@ export function ReportMenu({
     <ak.MenuProvider>
       <ak.MenuButton {...popoverDisclosure.jsx()}>{label}</ak.MenuButton>
       <ak.Menu
-        // TODO: Remove alwaysVisible and the hidden class once
-        // https://github.com/ariakit/ariakit/issues/9028 is fixed.
-        alwaysVisible
-        {...popover.jsx({
-          className:
-            "text-sm not-data-open:not-data-enter:not-data-leave:hidden",
-        })}
+        {...popover.jsx({ className: "text-sm" })}
         open={open}
         onClose={() => setOpen(undefined)}
         autoFocusOnShow={autoFocusOnShow}
@@ -76,17 +70,8 @@ export function ReportMenuList({ label, children }: ReportMenuListProps) {
   return (
     <ak.MenuProvider>
       <div>
-        <ak.MenuButton {...popoverDisclosure.jsx({ className: "peer" })}>
-          {label}
-        </ak.MenuButton>
-        <ak.MenuList
-          // TODO: Remove alwaysVisible and the hidden class once
-          // https://github.com/ariakit/ariakit/issues/9028 is fixed.
-          alwaysVisible
-          {...floatingFrame.jsx({
-            className: "mt-2 text-sm peer-aria-[expanded=false]:hidden",
-          })}
-        >
+        <ak.MenuButton {...popoverDisclosure.jsx()}>{label}</ak.MenuButton>
+        <ak.MenuList {...floatingFrame.jsx({ className: "mt-2 text-sm" })}>
           {children}
         </ak.MenuList>
       </div>

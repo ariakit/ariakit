@@ -113,7 +113,11 @@ export const useMenuItem = createHook<TagName, MenuItemOptions>(
 
     // Whether the enclosing menu list is currently hidden (provided by
     // `MenuList`; see `MenuListHiddenContext`).
-    const menuListHidden = useContext(MenuListHiddenContext);
+    const listHidden = useContext(MenuListHiddenContext);
+    const listStore = typeof listHidden === "boolean" ? null : listHidden;
+    const menuListHidden = useStoreState(listStore, ["mounted"], (state) =>
+      state ? !state.mounted : listHidden === true,
+    );
 
     // Select the role instead of the element, so the item doesn't render again
     // when the menu element mounts.
