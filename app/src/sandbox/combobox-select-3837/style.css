@@ -25,7 +25,7 @@
 }
 
 /* The popover is the scrolling container. Its height is driven by the
-   `--popover-available-height` variable that Floating UI updates whenever the
+   `--popover-available-height` variable that the popover updates whenever the
    available viewport space changes (e.g. when a mobile keyboard or its
    autocomplete bar appears). */
 .popover {
