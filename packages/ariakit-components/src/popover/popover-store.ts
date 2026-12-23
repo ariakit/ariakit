@@ -71,6 +71,7 @@ export function createPopoverStore({
       "disclosureElement",
       // Two popovers sharing a store are still positioned independently.
       "unstable_placing",
+      "unstable_visibleWhileUnmounted",
     ]),
   );
 
@@ -95,6 +96,7 @@ export function createPopoverStore({
     arrowElement: defaultValue(syncState?.arrowElement, null),
     rendered: Symbol("rendered"),
     unstable_placing: false,
+    unstable_visibleWhileUnmounted: false,
   };
   const popover = createStore(initialState, dialog, store);
 
@@ -210,6 +212,14 @@ export interface PopoverStoreState extends DialogStoreState {
    * @private
    */
   unstable_placing: boolean;
+  /**
+   * Whether the popover content shows even though the popover is unmounted
+   * (closed and not animating), for example with the `alwaysVisible` prop. The
+   * value isn't updated while the popover is mounted.
+   * @deprecated
+   * @private
+   */
+  unstable_visibleWhileUnmounted: boolean;
 }
 
 export interface PopoverStoreFunctions extends DialogStoreFunctions {
