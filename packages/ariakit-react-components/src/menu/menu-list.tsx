@@ -176,15 +176,19 @@ export const useMenuList = createHook<TagName, MenuListOptions>(
     // Expose the list's actual hidden state so MenuItem can avoid registering
     // items while they're not shown. This accounts for `alwaysVisible` and
     // `hidden={false}`, where the list is visible even though the store is
-    // closed. See https://github.com/ariakit/ariakit/issues/3214.
+    // closed. See https://github.com/ariakit/ariakit/issues/3214. When the
+    // state depends on the store, MenuItem reads it from there.
+    const hiddenWhileMounted = isHidden(true, props.hidden, alwaysVisible);
+    const hiddenWhileUnmounted = isHidden(false, props.hidden, alwaysVisible);
+    const listHidden = hiddenWhileMounted || (hiddenWhileUnmounted && store);
     props = useWrapElement(
       props,
       (element) => (
-        <MenuListHiddenContext.Provider value={hidden}>
+        <MenuListHiddenContext.Provider value={listHidden}>
           {element}
         </MenuListHiddenContext.Provider>
       ),
-      [hidden],
+      [listHidden],
     );
 
     props = {
