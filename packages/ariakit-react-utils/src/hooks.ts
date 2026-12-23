@@ -3,7 +3,12 @@
  * @module Hooks
  */
 
-import { canUseDOM, addGlobalEventListener, noop } from "@ariakit/utils";
+import {
+  canUseDOM,
+  addGlobalEventListener,
+  getKeys,
+  noop,
+} from "@ariakit/utils";
 import type { AnyFunction } from "@ariakit/utils";
 import type {
   ComponentType,
@@ -36,6 +41,11 @@ interface ReactWithOptionalHooks {
     effect: EffectCallback,
     dependencies?: DependencyList,
   ) => void;
+  useSyncExternalStore?: <T>(
+    subscribe: (onStoreChange: () => void) => () => void,
+    getSnapshot: () => T,
+    getServerSnapshot?: () => T,
+  ) => T;
 }
 
 // See https://github.com/webpack/webpack/issues/14814
@@ -43,6 +53,7 @@ const _React: ReactWithOptionalHooks = { ...React };
 const useReactId = _React.useId;
 const useReactDeferredValue = _React.useDeferredValue;
 const useReactInsertionEffect = _React.useInsertionEffect;
+const useReactSyncExternalStore = _React.useSyncExternalStore;
 
 // Select once per loaded React version so every render uses the same hook.
 const useEventUpdate =
@@ -116,6 +127,37 @@ export function useEvent<T extends AnyFunction>(callback?: T) {
   const [event] = useState(createEventHandler);
   useEventUpdate(() => event.update(callback));
   return event.handler as T;
+}
+
+/**
+ * Calls `useEvent` once for all the callbacks of a component, and returns an
+ * object with a stable function for each callback. Every React hook and effect
+ * adds to the cost of each render, which is noticeable when a page renders many
+ * instances of a component. The object must always have the same keys.
+ * @example
+ * function Component(props) {
+ *   const events = useEvents({
+ *     onFocus: (event) => props.onFocus?.(event),
+ *     onBlur: (event) => props.onBlur?.(event),
+ *   });
+ *   return <button {...props} {...events} />;
+ * }
+ */
+export function useEvents<T extends Record<keyof T, AnyFunction>>(
+  callbacks: T,
+): T {
+  const call = useEvent((name: keyof T, args: unknown[]) =>
+    callbacks[name](...args),
+  );
+  const [events] = useState(() => {
+    const events = { ...callbacks };
+    for (const name of getKeys(callbacks)) {
+      const event: AnyFunction = (...args) => call(name, args);
+      events[name] = event as T[keyof T];
+    }
+    return events;
+  });
+  return events;
 }
 
 /**
@@ -232,6 +274,98 @@ const useCompatibleDeferredValue =
 export function useDeferredValue<T>(value: T): T {
   return useCompatibleDeferredValue(value);
 }
+
+// The three hooks below only need to know which snapshot React reads. It reads
+// the server snapshot on the server and while it hydrates, and the client
+// snapshot in the other renders.
+function subscribeToNothing() {
+  return noop;
+}
+
+function getClientSnapshot() {
+  return true;
+}
+
+function getServerSnapshot() {
+  return false;
+}
+
+/**
+ * Returns `false` on the server and while React hydrates, and `true` in the
+ * other renders. The component renders again after it hydrates. In React 17,
+ * which can't tell that it hydrates, this is always `false`.
+ * @example
+ * function Component() {
+ *   const clientRender = useClientRender();
+ *   return clientRender ? <Chart /> : <ChartSkeleton />;
+ * }
+ */
+export const useClientRender: () => boolean = useReactSyncExternalStore
+  ? () =>
+      useReactSyncExternalStore(
+        subscribeToNothing,
+        getClientSnapshot,
+        getServerSnapshot,
+      )
+  : getServerSnapshot;
+
+/**
+ * Calls a function while the component renders on the server or hydrates. This
+ * doesn't add a render after hydration. React can call the function more than
+ * once in the same render, and the function must not return a value. In React
+ * 17, which can't tell that it hydrates, this calls the function in every
+ * render.
+ * @example
+ * function Component() {
+ *   const isServerRenderRef = React.useRef(false);
+ *   isServerRenderRef.current = false;
+ *   useServerRender(() => {
+ *     isServerRenderRef.current = true;
+ *   });
+ * }
+ */
+export const useServerRender: (onServerRender: () => void) => void =
+  useReactSyncExternalStore
+    ? (onServerRender) => {
+        // Both snapshots are undefined, so React doesn't render again after
+        // hydration.
+        useReactSyncExternalStore(subscribeToNothing, noop, onServerRender);
+      }
+    : (onServerRender) => onServerRender();
+
+// Selected only when React provides useSyncExternalStore. In React 17,
+// useServerRender calls its function in every render, so the effect would also
+// run when the component mounts on the client.
+function useReactHydrationEffect(effect: EffectCallback) {
+  const isHydratingRef = useRef(false);
+  useServerRender(() => {
+    isHydratingRef.current = true;
+  });
+  useSafeLayoutEffect(() => {
+    if (!isHydratingRef.current) return;
+    isHydratingRef.current = false;
+    return effect();
+    // oxlint-disable-next-line exhaustive-deps -- run once after hydration
+  }, []);
+}
+
+/**
+ * Runs a layout effect once after the component hydrates HTML from the server,
+ * without an added render. It doesn't run when the component mounts on the
+ * client. The effect must not return a cleanup function, because React can run
+ * the cleanup, such as in Strict Mode, and the effect doesn't run again. In
+ * React 17, which can't tell that it hydrates, the effect never runs.
+ * @example
+ * function Component() {
+ *   const ref = React.useRef(null);
+ *   useHydrationEffect(() => {
+ *     console.log("Hydrated", ref.current);
+ *   });
+ *   return <div ref={ref} />;
+ * }
+ */
+export const useHydrationEffect: (effect: EffectCallback) => void =
+  useReactSyncExternalStore ? useReactHydrationEffect : noop;
 
 /**
  * Returns the tag name by parsing an element ref.

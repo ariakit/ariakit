@@ -1,4 +1,5 @@
 import {
+  useClientRender,
   useLiveRef,
   useMergeRefs,
   useSafeLayoutEffect,
@@ -17,10 +18,8 @@ import {
   disableFocusIn,
   getNextTabbable,
   getPreviousTabbable,
-  noop,
   restoreFocusIn,
 } from "@ariakit/utils";
-import * as React from "react";
 import type { ElementType, MutableRefObject, RefCallback } from "react";
 import { useContext, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -64,42 +63,6 @@ function getRootElement(
   }
   return fullscreenElement;
 }
-
-interface ReactWithSyncExternalStore {
-  useSyncExternalStore?: <T>(
-    subscribe: (onStoreChange: () => void) => () => void,
-    getSnapshot: () => T,
-    getServerSnapshot?: () => T,
-  ) => T;
-}
-
-// See https://github.com/webpack/webpack/issues/14814
-const _React: ReactWithSyncExternalStore = { ...React };
-const useReactSyncExternalStore = _React.useSyncExternalStore;
-
-function subscribeToNothing() {
-  return noop;
-}
-
-function getClientSnapshot() {
-  return true;
-}
-
-function getServerSnapshot() {
-  return false;
-}
-
-// Returns false on the server and while React hydrates, and true in the other
-// renders, as React reads the server snapshot while it hydrates. React 17 can't
-// tell a hydration render apart, so every render counts as a server render.
-const useClientRender: () => boolean = useReactSyncExternalStore
-  ? () =>
-      useReactSyncExternalStore(
-        subscribeToNothing,
-        getClientSnapshot,
-        getServerSnapshot,
-      )
-  : getServerSnapshot;
 
 interface GetPortalContextElementParams {
   portalElement: PortalOptions["portalElement"];

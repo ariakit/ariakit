@@ -1,4 +1,5 @@
 import {
+  useEvents,
   useMergeRefs,
   useMetadataProps,
   useSafeLayoutEffect,
@@ -19,7 +20,6 @@ import {
 import type { ElementType, FocusEvent, KeyboardEvent } from "react";
 import { useEffect, useRef, useState } from "react";
 import { withDefaultButtonType } from "../button/utils.ts";
-import { useEvents } from "../focusable/__use-events.ts";
 import type { FocusableOptions } from "../focusable/focusable.tsx";
 import { useFocusable } from "../focusable/focusable.tsx";
 

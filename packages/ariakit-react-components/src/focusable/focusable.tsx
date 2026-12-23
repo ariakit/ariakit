@@ -1,8 +1,10 @@
 import {
   useEvent,
+  useEvents,
   useMergeRefs,
   useMetadataProps,
   useSafeLayoutEffect,
+  useServerRender,
   createElement,
   createHook,
   forwardRef,
@@ -18,7 +20,6 @@ import {
   queueBeforeEvent,
   hasFocus,
   isFocusable,
-  noop,
   disabledFromProps,
   removeUndefinedValues,
   isSafari,
@@ -31,7 +32,6 @@ import type {
   MouseEvent as ReactMouseEvent,
   SyntheticEvent,
 } from "react";
-import * as React from "react";
 import {
   isValidElement,
   useCallback,
@@ -41,7 +41,6 @@ import {
   useRef,
   useState,
 } from "react";
-import { useEvents } from "./__use-events.ts";
 import {
   accessibleWhenDisabledSymbol,
   hasTreeFocus,
@@ -124,33 +123,6 @@ function getElementCapabilities(tagName?: string) {
   }
   return capabilities;
 }
-
-interface ReactWithSyncExternalStore {
-  useSyncExternalStore?: <T>(
-    subscribe: (onStoreChange: () => void) => () => void,
-    getSnapshot: () => T,
-    getServerSnapshot?: () => T,
-  ) => T;
-}
-
-// See https://github.com/webpack/webpack/issues/14814
-const _React: ReactWithSyncExternalStore = { ...React };
-const useReactSyncExternalStore = _React.useSyncExternalStore;
-
-function subscribeToNothing() {
-  return noop;
-}
-
-// Calls the function while React renders on the server or hydrates, because
-// React only reads the server snapshot then. The snapshot never changes, so
-// this doesn't add a render after hydration. React 17 can't tell a hydration
-// render apart, so every render counts as one.
-const useServerRender: (onServerRender: () => void) => void =
-  useReactSyncExternalStore
-    ? (onServerRender) => {
-        useReactSyncExternalStore(subscribeToNothing, noop, onServerRender);
-      }
-    : (onServerRender) => onServerRender();
 
 interface GetTabIndexParams {
   focusable: boolean;
