@@ -135,12 +135,13 @@ export const Menu = React.forwardRef<HTMLDivElement, MenuProps>(function Menu(
         ref={setMenuButton}
         showOnHover
         render={item}
-        // Always show the menu when the menu button gets keyboard focus. Also,
-        // it's necessary to define the disclosure and anchor elements as this
-        // menu can have various potential anchor elements.
+        // Always show the menu when the menu button gets keyboard focus. This
+        // menu can have various disclosure elements, so it's necessary to
+        // define the current one. The anchor element follows it unless it's set
+        // explicitly. Setting it here would change the contents a frame after
+        // the menu's name, which follows the disclosure element.
         onFocusVisible={(event) => {
           menu.setDisclosureElement(event.currentTarget);
-          menu.setAnchorElement(event.currentTarget);
           menu.show();
         }}
         // Ensure the menu is always shown, not toggled, when the menu button is
