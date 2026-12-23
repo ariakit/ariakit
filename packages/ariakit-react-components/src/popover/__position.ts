@@ -383,8 +383,14 @@ export function getPosition({
 
   for (let round = 0; round < maxRounds; round += 1) {
     coords = getBaseCoords();
-    const canFlip = placements.length > 1 && !arrowShift;
-    if (canFlip && tryNextPlacement(coords)) continue;
+    if (placements.length > 1 && !arrowShift) {
+      // Each placement gets a try, and then the best one is selected. The limit
+      // is for invalid numbers, such as `NaN`, which have no best placement.
+      for (let i = 0; i < placements.length; i += 1) {
+        if (!tryNextPlacement(coords)) break;
+        coords = getBaseCoords();
+      }
+    }
     coords = keepInView(coords);
     let nextArrow = getArrow(coords);
     if (!arrowShift && nextArrow.missing) {

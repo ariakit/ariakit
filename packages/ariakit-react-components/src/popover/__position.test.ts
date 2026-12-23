@@ -156,14 +156,17 @@ test("try the custom fallbacks in order", () => {
   });
 });
 
-test("accept custom fallbacks that repeat the placement", () => {
-  expect(
-    place({
-      fallbacks: ["bottom", "bottom", "top"],
+test.each([2, 49])(
+  "accept custom fallbacks that repeat the placement %i times",
+  (count) => {
+    const params = {
+      fallbacks: [...Array<Placement>(count).fill("bottom"), "top" as const],
       clip: { ...clip, height: 260 },
-    }),
-  ).toMatchObject({ placement: "top", y: 152 });
-});
+    };
+    expect(place(params)).toMatchObject({ placement: "top", x: 220, y: 152 });
+    expect(getAvailableSize(params)).toEqual({ width: 484, height: 184 });
+  },
+);
 
 test("use the placement that overflows the least when none fits", () => {
   const params = {
@@ -310,6 +313,18 @@ test("place the popover again when the available size changes it", () => {
     y: 162,
   });
   expect(resize).toHaveBeenCalledTimes(2);
+});
+
+test("place the popover again when its size changes after many fallbacks", () => {
+  expect(
+    place({
+      fallbacks: [...Array<Placement>(49).fill("bottom"), "top"],
+      popover: { width: 60, height: 300 },
+      clip: { ...clip, height: 260 },
+      // The space above the anchor.
+      resize: () => ({ width: 60, height: 184 }),
+    }),
+  ).toMatchObject({ placement: "top", y: 8 });
 });
 
 test("flip when the available size makes the popover grow", () => {
