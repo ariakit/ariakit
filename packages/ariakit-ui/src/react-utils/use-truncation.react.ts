@@ -250,6 +250,7 @@ export function useTruncation(
   const setTruncation = context?.setTruncation;
   const id = React.useId();
   const [truncation, setTruncationState] = React.useState(REST);
+  const [cancelCount, setCancelCount] = React.useState(0);
 
   useSafeLayoutEffect(() => {
     if (!element) return;
@@ -263,9 +264,14 @@ export function useTruncation(
 
     const update = () => {
       if (!element.getClientRects().length) {
-        // Cancel dropped animations so they don't restart when the element
-        // reappears.
-        cancelMarquee(element);
+        if (element.hasAttribute("data-marquee")) {
+          // Cancel dropped animations so they don't restart when the element
+          // reappears.
+          cancelMarquee(element);
+          // If the element reappears before React renders, the text still moves
+          // as far as React knows. Only this count then plays it again.
+          setCancelCount((count) => count + 1);
+        }
         setTruncationState(REST);
         setTruncation?.(id, null);
         return;
@@ -352,7 +358,7 @@ export function useTruncation(
     }
     // If a fade appears mid-motion, restart the text at its current position to
     // sync both animations.
-  }, [element, marquee, moving, distance, speed, measure]);
+  }, [element, marquee, moving, distance, speed, measure, cancelCount]);
 
   useSafeLayoutEffect(() => {
     if (!element) return;
