@@ -6,10 +6,10 @@
 
 Popovers keep the anchor that you set
 
-This update fixes several cases where a [`Popover`](https://ariakit.com/reference/popover) opened next to another element instead of the anchor that you set:
+A [`Popover`](https://ariakit.com/reference/popover) no longer opens next to another element instead of its anchor in these cases:
 
-- **The element is already the anchor.** When [`setAnchorElement`](https://ariakit.com/reference/use-popover-store#setanchorelement) receives the element that is already the anchor, such as the current disclosure element or [`Combobox`](https://ariakit.com/reference/combobox) input, the popover now stays next to it until [`setAnchorElement`](https://ariakit.com/reference/use-popover-store#setanchorelement) receives `null`.
+- [`setAnchorElement`](https://ariakit.com/reference/use-popover-store#setanchorelement) receives the element that is already the anchor, such as the [`Combobox`](https://ariakit.com/reference/combobox) input. The popover now keeps it until the function receives `null`.
+- [`PopoverProvider`](https://ariakit.com/reference/popover-provider) receives the [`store`](https://ariakit.com/reference/popover-provider#store) prop, and [`setAnchorElement`](https://ariakit.com/reference/use-popover-store#setanchorelement) is passed as a `ref`.
+- [`ComboboxProvider`](https://ariakit.com/reference/combobox-provider) receives the [`store`](https://ariakit.com/reference/combobox-provider#store) prop, and you use [`ComboboxAnchor`](https://ariakit.com/reference/combobox-anchor) with [`ComboboxSelect`](https://ariakit.com/reference/combobox-select).
 
-- **`PopoverProvider` with a store.** When [`PopoverProvider`](https://ariakit.com/reference/popover-provider) receives the [`store`](https://ariakit.com/reference/popover-provider#store) prop and [`setAnchorElement`](https://ariakit.com/reference/use-popover-store#setanchorelement) is passed as a `ref`, the popover now opens next to its anchor instead of its disclosure. This also applies to all components built on [`Popover`](https://ariakit.com/reference/popover), including [`Menu`](https://ariakit.com/reference/menu) and [`SelectPopover`](https://ariakit.com/reference/select-popover).
-
-- **`ComboboxProvider` with a store.** When [`ComboboxProvider`](https://ariakit.com/reference/combobox-provider) receives the [`store`](https://ariakit.com/reference/combobox-provider#store) prop, [`ComboboxPopover`](https://ariakit.com/reference/combobox-popover) now opens next to [`ComboboxAnchor`](https://ariakit.com/reference/combobox-anchor) instead of [`ComboboxSelect`](https://ariakit.com/reference/combobox-select).
+This applies to all components built on [`Popover`](https://ariakit.com/reference/popover), such as [`Menu`](https://ariakit.com/reference/menu) and [`SelectPopover`](https://ariakit.com/reference/select-popover).
