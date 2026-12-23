@@ -2,4 +2,4 @@
 "@ariakit/store": patch
 ---
 
-Improved the performance of creating and merging stores by 16% to 41% in our benchmarks, and reduced their memory use. Removing a listener while the store calls its listeners is about 19 times faster in a store with 200 listeners.
+Reduced the time to create and merge stores by about **20% to 30%** in our `@ariakit/store` benchmarks, and reduced their memory use. Removing a listener while the store calls its listeners is about **16 times faster** in a store with 200 listeners.
