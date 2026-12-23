@@ -16,7 +16,11 @@ const restDelay = 50;
 // that they count as a stop, or reach the hovercard after the hide timeout.
 function holdHoverClock() {
   vi.useFakeTimers({ toFake: ["performance", "setTimeout", "clearTimeout"] });
+  // Vitest advances fake timers with this function, in real time, while a
+  // pointer command runs. The tests use the async one.
+  const advance = vi.spyOn(vi, "advanceTimersByTime").mockReturnValue(vi);
   onTestFinished(() => {
+    advance.mockRestore();
     vi.useRealTimers();
   });
 }
