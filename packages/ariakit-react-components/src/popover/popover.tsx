@@ -29,6 +29,7 @@ import {
   shift,
   size,
 } from "@floating-ui/dom";
+import type { Middleware } from "@floating-ui/dom";
 import type { ElementType, HTMLAttributes } from "react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
@@ -217,7 +218,7 @@ function getShiftMiddleware(
 }
 
 interface GetTransformOriginParams {
-  arrowElement: HTMLElement;
+  arrowElement: HTMLElement | null;
   placement: Placement;
   x?: number;
   y?: number;
@@ -229,8 +230,8 @@ function getTransformOrigin({
   x,
   y,
 }: GetTransformOriginParams) {
-  const centerX = arrowElement.clientWidth / 2;
-  const centerY = arrowElement.clientHeight / 2;
+  const centerX = (arrowElement?.clientWidth || 0) / 2;
+  const centerY = (arrowElement?.clientHeight || 0) / 2;
   const originX = x != null ? x + centerX : -centerX;
   const originY = y != null ? y + centerY : -centerY;
   switch (getBasePlacement(placement)) {
@@ -247,7 +248,7 @@ function getTransformOrigin({
 
 function getSizeMiddleware(
   props: Pick<PopoverOptions, "sameWidth" | "fitViewport" | "overflowPadding">,
-  arrowElement: HTMLElement,
+  arrowElement: HTMLElement | null,
   shouldCancel?: () => boolean,
 ) {
   // https://floating-ui.com/docs/size
@@ -389,13 +390,34 @@ function getCornerArrowPadding(element: HTMLElement, placement: Placement) {
   }
 }
 
+/**
+ * Finds where the anchor's center is on the popover, for the transform origin.
+ * The arrow middleware also finds it, but it moves an aligned popover so that
+ * the arrow reaches a small anchor, which is wrong without an arrow.
+ */
+function getOriginMiddleware(): Middleware {
+  return {
+    // The transform origin reads this data in the same place with an arrow.
+    name: "arrow",
+    fn({ x, y, rects, placement }) {
+      const side = getBasePlacement(placement);
+      const vertical = side === "top" || side === "bottom";
+      const axis = vertical ? "x" : "y";
+      const length = vertical ? "width" : "height";
+      const { reference, floating } = rects;
+      const center = reference[axis] + reference[length] / 2 - { x, y }[axis];
+      const offset = Math.max(0, Math.min(center, floating[length]));
+      return { data: { [axis]: offset } };
+    },
+  };
+}
+
 function getArrowMiddleware(
-  arrowElement: HTMLElement | null,
+  arrowElement: HTMLElement,
   props: Pick<PopoverOptions, "arrowPadding">,
   // The element whose rounded corners the arrow must stay off.
   cornerElement?: HTMLElement | null,
 ) {
-  if (!arrowElement) return;
   // https://floating-ui.com/docs/arrow
   if (props.arrowPadding != null || !cornerElement) {
     return arrow({
@@ -477,7 +499,6 @@ export const usePopover = createHook<TagName, PopoverOptions>(
     const mounted = useStoreState(store, "mounted");
     const rendered = useStoreState(store, "rendered");
 
-    const defaultArrowElementRef = useRef<HTMLElement | null>(null);
     // The popover element that the dialog already asked the initial focus for
     // since `open` last changed.
     const requestedElementRef = useRef<HTMLElement | null>(null);
@@ -666,12 +687,8 @@ export const usePopover = createHook<TagName, PopoverOptions>(
         if (shouldCancelUpdate()) return;
         if (!mounted) return;
 
-        const arrow =
-          arrowElement ||
-          (defaultArrowElementRef.current ??= document.createElement("div"));
-
         const middleware = [
-          getOffsetMiddleware(arrow, { gutter, shift }),
+          getOffsetMiddleware(arrowElement, { gutter, shift }),
           getFlipMiddleware({
             flip,
             overflowPadding: positioningPadding,
@@ -682,20 +699,20 @@ export const usePopover = createHook<TagName, PopoverOptions>(
             overlap,
             overflowPadding: positioningPadding,
           }),
-          getArrowMiddleware(
-            arrow,
-            { arrowPadding },
-            // The default arrow element is never rendered, so it can't reach
-            // a corner. It only places the transform origin.
-            arrowElement && store?.getState().contentElement,
-          ),
+          arrowElement
+            ? getArrowMiddleware(
+                arrowElement,
+                { arrowPadding },
+                store?.getState().contentElement,
+              )
+            : getOriginMiddleware(),
           getSizeMiddleware(
             {
               sameWidth,
               fitViewport,
               overflowPadding: positioningPadding,
             },
-            arrow,
+            arrowElement,
             shouldCancelUpdate,
           ),
           // https://floating-ui.com/docs/hide
@@ -731,12 +748,12 @@ export const usePopover = createHook<TagName, PopoverOptions>(
         placed = true;
 
         // https://floating-ui.com/docs/arrow#usage
-        if (pos.middlewareData.arrow) {
+        if (arrowElement && pos.middlewareData.arrow) {
           const { x: arrowX, y: arrowY } = pos.middlewareData.arrow;
 
           const side = getBasePlacement(pos.placement);
 
-          Object.assign(arrow.style, {
+          Object.assign(arrowElement.style, {
             left: arrowX != null ? `${arrowX}px` : "",
             top: arrowY != null ? `${arrowY}px` : "",
             // Clear a previous static side. In RTL, a stale `right` can
