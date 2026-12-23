@@ -1,5 +1,38 @@
 # @ariakit/components
 
+## 0.1.17
+
+### Faster components
+
+This version makes many components faster. In our benchmarks, compared with the previous version:
+
+- Showing 200 buttons with a closed [`Tooltip`](https://ariakit.com/reference/tooltip) each takes **80% less time**.
+- Checking 10 of 300 [`FormCheckbox`](https://ariakit.com/reference/form-checkbox) elements in a group takes **85% less time**, and 10 of 100 [`MenuItemCheckbox`](https://ariakit.com/reference/menu-item-checkbox) elements **75% less**.
+- Typing in a [`Form`](https://ariakit.com/reference/form) with 200 required fields responds in **55% less time**.
+- Opening a [`ComboboxSelect`](https://ariakit.com/reference/combobox-select) with a search field and 243 items takes **50% less time**.
+- Opening a modal [`Dialog`](https://ariakit.com/reference/dialog) on a page with 3,000 cards responds in **35% less time**.
+- Showing a table with 200 closed [`Popover`](https://ariakit.com/reference/popover) and 600 [`TooltipAnchor`](https://ariakit.com/reference/tooltip-anchor) elements responds in **25% less time**, and moving the pointer across it takes **55% less**.
+- Showing 400 [`Composite`](https://ariakit.com/reference/composite) items, such as the items of a [`Menu`](https://ariakit.com/reference/menu) or a [`Toolbar`](https://ariakit.com/reference/toolbar), takes **30% less time**, and **40% less** in a grid.
+- Moving through 400 [`Composite`](https://ariakit.com/reference/composite) items with the arrow keys takes **30% less time**.
+- Scrolling a list with 400 [`Composite`](https://ariakit.com/reference/composite) items takes **40% less script time**.
+
+### Popovers keep the anchor that you set
+
+A [`Popover`](https://ariakit.com/reference/popover) no longer opens next to another element instead of its anchor in these cases:
+
+- [`setAnchorElement`](https://ariakit.com/reference/use-popover-store#setanchorelement) receives the element that is already the anchor, such as the [`Combobox`](https://ariakit.com/reference/combobox) input. The popover now keeps it until the function receives `null`.
+- [`PopoverProvider`](https://ariakit.com/reference/popover-provider) receives the [`store`](https://ariakit.com/reference/popover-provider#store) prop, and [`setAnchorElement`](https://ariakit.com/reference/use-popover-store#setanchorelement) is passed as a `ref`.
+- [`ComboboxProvider`](https://ariakit.com/reference/combobox-provider) receives the [`store`](https://ariakit.com/reference/combobox-provider#store) prop, and you use [`ComboboxAnchor`](https://ariakit.com/reference/combobox-anchor) with [`ComboboxSelect`](https://ariakit.com/reference/combobox-select).
+
+This applies to all components built on [`Popover`](https://ariakit.com/reference/popover), such as [`Menu`](https://ariakit.com/reference/menu) and [`SelectPopover`](https://ariakit.com/reference/select-popover).
+
+### Other updates
+
+- Fixed items staying in the store after they unmount when only some items of a [`Composite`](https://ariakit.com/reference/composite) receive the [`store`](https://ariakit.com/reference/composite-item#store) prop, which could make the arrow keys or [`autoSelect`](https://ariakit.com/reference/combobox#autoselect) move to an item that is no longer on the page. This applies to all components built on [`Composite`](https://ariakit.com/reference/composite), such as [`Combobox`](https://ariakit.com/reference/combobox) and [`Toolbar`](https://ariakit.com/reference/toolbar).
+- Fixed [`Form`](https://ariakit.com/reference/form) submitting a rejected value when another validation starts before [`submit`](https://ariakit.com/reference/use-form-store#submit) reads the errors.
+- Fixed [`removeValue`](https://ariakit.com/reference/use-form-store#removevalue) adding a `null` item when the index is outside the array. Thanks to [@khawajaacode](https://github.com/khawajaacode).
+- Updated dependencies: `@ariakit/store@0.1.13`, `@ariakit/utils@0.2.4`
+
 ## 0.1.16
 
 ### Form store pending states with overlapping calls

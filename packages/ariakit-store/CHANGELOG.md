@@ -1,5 +1,10 @@
 # @ariakit/store
 
+## 0.1.13
+
+- Reduced the time to create and merge stores by about **20% to 30%** in our `@ariakit/store` benchmarks, and reduced their memory use. Removing a listener while the store calls its listeners is about **16 times faster** in a store with 200 listeners.
+- Updated dependencies: `@ariakit/utils@0.2.4`
+
 ## 0.1.12
 
 - Fixed `setup`, `init`, `subscribe`, `sync`, and `batch` returning `undefined` instead of a cleanup function when the store is `null` or `undefined`. They now return a function that does nothing, so calling the result no longer throws `TypeError`.
