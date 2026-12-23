@@ -7,13 +7,10 @@ import type { FormStore } from "./form-store.ts";
 
 // A native drag and a context menu can take the mouseup event. A click or a key
 // press recovers from any other release that the page didn't receive.
-const pressEndEvents = [
-  "mouseup",
-  "dragend",
-  "contextmenu",
-  "click",
-  "keydown",
-];
+const pressEndEvents = ["mouseup", "dragend", "contextmenu", "click"];
+
+// These keys can be part of the press, so they say nothing about its release.
+const modifierKeys = new Set(["Shift", "Control", "Alt", "Meta"]);
 
 const pressStore = createStore({ pressing: false });
 let hasInstalledGlobalEventListeners = false;
@@ -35,12 +32,16 @@ export function useHeldDuringPress<T>(value: T, form: FormStore, name: string) {
   useEffect(() => {
     if (hasInstalledGlobalEventListeners) return;
     hasInstalledGlobalEventListeners = true;
-    const setPressing = (pressing: boolean) => () => {
-      pressStore.setState("pressing", pressing);
+    const startPress = () => pressStore.setState("pressing", true);
+    const endPress = () => pressStore.setState("pressing", false);
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (modifierKeys.has(event.key)) return;
+      endPress();
     };
-    addGlobalEventListener("mousedown", setPressing(true), true);
+    addGlobalEventListener("mousedown", startPress, true);
+    addGlobalEventListener("keydown", onKeyDown, true);
     for (const type of pressEndEvents) {
-      addGlobalEventListener(type, setPressing(false), true);
+      addGlobalEventListener(type, endPress, true);
     }
   }, []);
 

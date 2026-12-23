@@ -1,5 +1,6 @@
 import { expect, onTestFinished, test } from "vitest";
 import { page, userEvent } from "vitest/browser";
+import { center } from "#app/test-utils/browser/pointer.ts";
 
 // A real press takes time. Without the delay, Firefox releases the button
 // before the page can move.
@@ -38,6 +39,20 @@ test("the first click on the submit button submits when the error disappears on 
 
   await submit.click(press);
   await expect.element(result).toHaveTextContent("Succeeded: 1 | Failed: 1");
+});
+
+// https://github.com/ariakit/ariakit/pull/8990#discussion_r5026983491
+test("the first click on the submit button submits when a modifier key is pressed during the press", async () => {
+  const { email, submit, result } = getForm("Sign up");
+  await email.click();
+  await userEvent.keyboard("jane");
+
+  // With a target instead of coordinates, the pointer would follow the button.
+  const coords = center(submit);
+  await userEvent.pointer({ coords, keys: "[MouseLeft>]" });
+  await userEvent.keyboard("{Shift}");
+  await userEvent.pointer("[/MouseLeft]");
+  await expect.element(result).toHaveTextContent("Succeeded: 0 | Failed: 1");
 });
 
 test("the error appears when the press ends outside the submit button", async () => {
