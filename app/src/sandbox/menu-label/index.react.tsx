@@ -2,23 +2,62 @@ import * as ak from "@ariakit/react";
 import { button } from "@ariakit/ui/styles/button";
 import { option } from "@ariakit/ui/styles/option";
 import { popover, popoverDisclosure } from "@ariakit/ui/styles/popover";
-import { useState } from "react";
+import { Suspense, useState } from "react";
+import type { ComponentType } from "react";
 
-// The id of the menu button includes the current task, so it changes while the
-// button and the menu stay in the page.
-function TaskMenu() {
+// The id of each menu button includes the current task, so it changes while the
+// buttons and the menus stay in the page.
+function TaskMenus() {
   const [task, setTask] = useState(1);
-  // TODO: Remove when https://github.com/ariakit/ariakit/issues/9022 is fixed.
-  const id = `task-${task}-status`;
   return (
     <div className="flex gap-2">
       <ak.MenuProvider>
-        <ak.MenuButton id={id} {...popoverDisclosure.jsx()}>
+        <ak.MenuButton id={`task-${task}-status`} {...popoverDisclosure.jsx()}>
           Status
         </ak.MenuButton>
-        <ak.Menu aria-labelledby={id} gutter={4} {...popover.jsx()}>
+        <ak.Menu gutter={4} {...popover.jsx()}>
           <ak.MenuItem {...option.jsx()}>Open</ak.MenuItem>
           <ak.MenuItem {...option.jsx()}>Closed</ak.MenuItem>
+        </ak.Menu>
+      </ak.MenuProvider>
+      <ak.MenuProvider>
+        <ak.MenuButton
+          id={`task-${task}-reviewers`}
+          {...popoverDisclosure.jsx()}
+        >
+          Reviewers
+        </ak.MenuButton>
+        <ak.Menu
+          gutter={4}
+          {...popover.jsx()}
+          render={(props) => (
+            <div {...props} aria-label={`People who review task ${task}`} />
+          )}
+        >
+          <ak.MenuItem {...option.jsx()}>Add</ak.MenuItem>
+          <ak.MenuItem {...option.jsx()}>Remove</ak.MenuItem>
+        </ak.Menu>
+      </ak.MenuProvider>
+      <ak.MenuProvider>
+        <ak.MenuButton
+          id={`task-${task}-priority`}
+          {...popoverDisclosure.jsx()}
+        >
+          Priority
+        </ak.MenuButton>
+        <ak.Menu
+          gutter={4}
+          {...popover.jsx()}
+          render={(props) => (
+            <div
+              {...props}
+              // The menu sets aria-labelledby only when it finds no label.
+              aria-label={props["aria-labelledby"] && "Task priority"}
+            />
+          )}
+        >
+          <ak.MenuItem {...option.jsx()}>High</ak.MenuItem>
+          <ak.MenuItem {...option.jsx()}>Low</ak.MenuItem>
         </ak.Menu>
       </ak.MenuProvider>
       <ak.Button {...button.jsx()} onClick={() => setTask(task + 1)}>
@@ -28,25 +67,31 @@ function TaskMenu() {
   );
 }
 
-function InvoiceMenu() {
+function InvoiceMenuButton() {
   const [saved, setSaved] = useState(false);
-  // TODO: Remove when https://github.com/ariakit/ariakit/issues/9022 is fixed.
-  const id = saved ? "invoice-1-actions" : "invoice-draft-actions";
+  return (
+    <>
+      <ak.MenuButton
+        id={saved ? "invoice-1-actions" : "invoice-draft-actions"}
+        {...popoverDisclosure.jsx()}
+      >
+        Invoice actions
+      </ak.MenuButton>
+      <ak.Button {...button.jsx()} onClick={() => setSaved(true)}>
+        Save invoice
+      </ak.Button>
+    </>
+  );
+}
+
+// Only the component with the menu button renders again when the invoice gets
+// its id.
+function InvoiceMenu() {
   return (
     <div className="flex gap-2">
       <ak.MenuProvider>
-        <ak.MenuButton id={id} {...popoverDisclosure.jsx()}>
-          Invoice actions
-        </ak.MenuButton>
-        <ak.Button {...button.jsx()} onClick={() => setSaved(true)}>
-          Save invoice
-        </ak.Button>
-        <ak.Menu
-          aria-labelledby={id}
-          gutter={4}
-          hideOnInteractOutside={false}
-          {...popover.jsx()}
-        >
+        <InvoiceMenuButton />
+        <ak.Menu gutter={4} hideOnInteractOutside={false} {...popover.jsx()}>
           <ak.MenuItem {...option.jsx()}>Send</ak.MenuItem>
           <ak.MenuItem {...option.jsx()}>Print</ak.MenuItem>
         </ak.Menu>
@@ -91,12 +136,33 @@ function ReplacedButtonMenu() {
   );
 }
 
-export default function Example() {
+export function ShareMenu() {
+  return (
+    <ak.Menu gutter={4} {...popover.jsx()}>
+      <ak.MenuItem {...option.jsx()}>Copy link</ak.MenuItem>
+      <ak.MenuItem {...option.jsx()}>Send email</ak.MenuItem>
+    </ak.Menu>
+  );
+}
+
+interface ExampleProps {
+  // The tests pass a component that loads its code later, so that the menu
+  // hydrates after its button.
+  LazyMenu?: ComponentType;
+}
+
+export default function Example({ LazyMenu = ShareMenu }: ExampleProps) {
   return (
     <div className="flex flex-col items-start gap-4 p-4">
-      <TaskMenu />
+      <TaskMenus />
       <InvoiceMenu />
       <ReplacedButtonMenu />
+      <ak.MenuProvider>
+        <ak.MenuButton {...popoverDisclosure.jsx()}>Share</ak.MenuButton>
+        <Suspense fallback={null}>
+          <LazyMenu />
+        </Suspense>
+      </ak.MenuProvider>
     </div>
   );
 }
