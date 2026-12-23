@@ -2,7 +2,7 @@ import * as ak from "@ariakit/react";
 import { button } from "@ariakit/ui/styles/button";
 import { popover } from "@ariakit/ui/styles/popover";
 import type { CSSProperties, ReactNode } from "react";
-import { useEffect, useLayoutEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 
 // The tests compute each position from the pixels in this file, so no size or
@@ -268,15 +268,32 @@ function ScrollAwarePanel() {
 function GrowingPanel() {
   const [open, setOpen] = useState(false);
   const [large, setLarge] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
 
-  // The panel makes room for the popover in the first frame that shows it.
-  useEffect(() => {
-    const frame = requestAnimationFrame(() => setLarge(open));
-    return () => cancelAnimationFrame(frame);
+  // The panel makes room for the popover one frame after the popover gets its
+  // first size report, and before it gets the next one. This observer starts
+  // before the one of the popover, so it also reports first.
+  useLayoutEffect(() => {
+    if (!open) return;
+    if (!ref.current) return;
+    let frame = 0;
+    const observer = new ResizeObserver(() => {
+      observer.disconnect();
+      frame = requestAnimationFrame(() => {
+        // Without this, React could render the panel after that frame.
+        flushSync(() => setLarge(true));
+      });
+    });
+    observer.observe(ref.current);
+    return () => {
+      observer.disconnect();
+      cancelAnimationFrame(frame);
+    };
   }, [open]);
 
   return (
     <div
+      ref={ref}
       className="absolute overflow-hidden"
       style={{
         left: 360,
@@ -289,7 +306,11 @@ function GrowingPanel() {
       <ak.PopoverProvider
         placement="bottom-start"
         open={open}
-        setOpen={setOpen}
+        setOpen={(open) => {
+          setOpen(open);
+          if (open) return;
+          setLarge(false);
+        }}
       >
         <ak.PopoverDisclosure {...getAnchorProps()}>
           Anchor
