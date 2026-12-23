@@ -62,6 +62,7 @@ export const useHovercardTrigger = createHook<TagName, HovercardTriggerOptions>(
     const focusable = props.focusable !== false;
     const triggerRef = useRef<HTMLElement | null>(null);
     const showTimeoutRef = useRef(0);
+    const removeLeaveListenerRef = useRef<(() => void) | null>(null);
     // Removes the listeners that watch the mouse while it's on the trigger,
     // which are set only then.
     const unhoverRef = useRef<(() => void) | null>(null);
@@ -134,24 +135,44 @@ export const useHovercardTrigger = createHook<TagName, HovercardTriggerOptions>(
       return trulyDisabledFromElement(element);
     });
 
-    // Clear the show timeout when the trigger unmounts.
-    useEffect(() => () => window.clearTimeout(showTimeoutRef.current), []);
-
-    // Clear the show timeout if the mouse leaves the trigger element. We're
-    // using the native mouseleave event instead of React's onMouseLeave so we
-    // bypass the event.stopPropagation() logic set on the Hovercard component
-    // for when the mouse is moving toward the Hovercard.
-    useEffect(() => {
-      const onMouseLeave = (event: MouseEvent) => {
-        const trigger = triggerRef.current;
-        if (!trigger) return;
-        if (event.target !== trigger) return;
-        if (isMouseStillIn(trigger, event)) return;
-        window.clearTimeout(showTimeoutRef.current);
-        showTimeoutRef.current = 0;
-      };
-      return addGlobalEventListener("mouseleave", onMouseLeave, true);
+    const clearShowTimeout = useCallback(() => {
+      window.clearTimeout(showTimeoutRef.current);
+      showTimeoutRef.current = 0;
+      removeLeaveListenerRef.current?.();
+      removeLeaveListenerRef.current = null;
     }, []);
+
+    const startShowTimeout = useCallback(
+      (callback: () => void, timeout: number) => {
+        clearShowTimeout();
+        showTimeoutRef.current = window.setTimeout(() => {
+          clearShowTimeout();
+          callback();
+        }, timeout);
+        // Clear the show timeout if the mouse leaves the trigger element. We're
+        // using the native mouseleave event instead of React's onMouseLeave so
+        // we bypass the event.stopPropagation() logic set on the Hovercard
+        // component for when the mouse is moving toward the Hovercard. The
+        // document listens only while the timeout is pending. Otherwise, each
+        // trigger would add work whenever the mouse leaves any element.
+        const onMouseLeave = (event: MouseEvent) => {
+          const trigger = triggerRef.current;
+          if (!trigger) return;
+          if (event.target !== trigger) return;
+          if (isMouseStillIn(trigger, event)) return;
+          clearShowTimeout();
+        };
+        removeLeaveListenerRef.current = addGlobalEventListener(
+          "mouseleave",
+          onMouseLeave,
+          true,
+        );
+      },
+      [clearShowTimeout],
+    );
+
+    // Clear the show timeout when the trigger unmounts.
+    useEffect(() => clearShowTimeout, [clearShowTimeout]);
 
     const onMouseMoveProp = props.onMouseMove;
     const showOnHoverProp = useBooleanEvent(showOnHover);
@@ -171,7 +192,6 @@ export const useHovercardTrigger = createHook<TagName, HovercardTriggerOptions>(
         store.setDisclosureElement(element);
         const { showTimeout, timeout } = store.getState();
         const showHovercard = () => {
-          showTimeoutRef.current = 0;
           if (!isHovering()) return;
           // The trigger can lose its keyboard route while this timeout is
           // pending, and a stationary pointer doesn't reliably fire mouseleave
@@ -201,7 +221,7 @@ export const useHovercardTrigger = createHook<TagName, HovercardTriggerOptions>(
         if (timeoutMs === 0) {
           showHovercard();
         } else {
-          showTimeoutRef.current = window.setTimeout(showHovercard, timeoutMs);
+          startShowTimeout(showHovercard, timeoutMs);
         }
       },
     );
@@ -243,8 +263,7 @@ export const useHovercardTrigger = createHook<TagName, HovercardTriggerOptions>(
       // Scrolls can move the pointer away and back before an earlier show
       // timeout of this trigger ends. The timeout starts again, so the
       // hovercard moves back to this trigger at once.
-      window.clearTimeout(showTimeoutRef.current);
-      showTimeoutRef.current = 0;
+      clearShowTimeout();
       if (isTrulyDisabled(element)) return;
       // These callbacks take a mouse event, which a scroll doesn't have, so
       // only their `false` values apply here.
@@ -281,8 +300,7 @@ export const useHovercardTrigger = createHook<TagName, HovercardTriggerOptions>(
       // Resets showOnHover when the anchor is clicked so the consumer (for
       // example, TooltipAnchor) has the chance to prevent the hovercard from
       // showing on mousemove after a click.
-      window.clearTimeout(showTimeoutRef.current);
-      showTimeoutRef.current = 0;
+      clearShowTimeout();
       if (event.defaultPrevented) return;
       // A link that opens in a new tab or downloads a file keeps this page, so
       // the content stays.

@@ -1,5 +1,4 @@
 import {
-  useEvent,
   useMergeRefs,
   useMetadataProps,
   useSafeLayoutEffect,
@@ -20,6 +19,7 @@ import {
 import type { ElementType, FocusEvent, KeyboardEvent } from "react";
 import { useEffect, useRef, useState } from "react";
 import { withDefaultButtonType } from "../button/utils.ts";
+import { useEvents } from "../focusable/__use-events.ts";
 import type { FocusableOptions } from "../focusable/focusable.tsx";
 import { useFocusable } from "../focusable/focusable.tsx";
 
@@ -78,7 +78,10 @@ export const useCommand = createHook<TagName, CommandOptions>(
       // schedule a redundant render.
       if (type !== undefined && nativeButton && element.type === "button")
         return;
+      // A redundant update would make the next click or key press render twice.
+      if (nativeButton === isNativeButton) return;
       setIsNativeButton(nativeButton);
+      // oxlint-disable-next-line exhaustive-deps -- detect only for a new type
     }, [type]);
 
     const [active, setActive] = useState(false);
@@ -97,7 +100,7 @@ export const useCommand = createHook<TagName, CommandOptions>(
 
     const onKeyDownProp = props.onKeyDown;
 
-    const onKeyDown = useEvent((event: KeyboardEvent<HTMLType>) => {
+    const onKeyDown = (event: KeyboardEvent<HTMLType>) => {
       onKeyDownProp?.(event);
       const element = event.currentTarget;
 
@@ -144,11 +147,11 @@ export const useCommand = createHook<TagName, CommandOptions>(
           }
         }
       }
-    });
+    };
 
     const onKeyUpProp = props.onKeyUp;
 
-    const onKeyUp = useEvent((event: KeyboardEvent<HTMLType>) => {
+    const onKeyUp = (event: KeyboardEvent<HTMLType>) => {
       onKeyUpProp?.(event);
 
       if (isDuplicate) return;
@@ -179,18 +182,20 @@ export const useCommand = createHook<TagName, CommandOptions>(
       const element = event.currentTarget;
       const { view, ...eventInit } = event;
       queueMicrotask(() => fireClickEvent(element, eventInit));
-    });
+    };
 
     const onBlurProp = props.onBlur;
 
     // Losing focus before Space keyup cancels native activation. Mirror that
     // and prevent a later descendant keyup from reviving the press.
-    const onBlur = useEvent((event: FocusEvent<HTMLType>) => {
+    const onBlur = (event: FocusEvent<HTMLType>) => {
       onBlurProp?.(event);
       if (!activeRef.current) return;
       activeRef.current = false;
       setActive(false);
-    });
+    };
+
+    const events = useEvents({ onKeyDown, onKeyUp, onBlur });
 
     props = {
       "data-active": active || undefined,
@@ -198,9 +203,7 @@ export const useCommand = createHook<TagName, CommandOptions>(
       ...metadataProps,
       ...props,
       ref: useMergeRefs(ref, props.ref),
-      onKeyDown,
-      onKeyUp,
-      onBlur,
+      ...events,
     };
 
     props = useFocusable<TagName>(props);
