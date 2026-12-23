@@ -3,6 +3,12 @@ import { page, userEvent } from "vitest/browser";
 import type { Locator } from "vitest/browser";
 import { flushFrames } from "#app/test-utils/browser.ts";
 
+// Strict Mode is off in the tests that mount a dialog and count frames from the
+// click. It makes the portal of a new dialog replace its node, and React 18
+// renders that in a later task than the click. A frame between the two tasks
+// delays `inert` by one frame.
+const meta = { strictMode: false };
+
 interface PaintedState {
   dialog: boolean;
   inert: boolean;
@@ -60,24 +66,28 @@ async function clickAndReadPaints(button: Locator, dialogName: string) {
   return states;
 }
 
-test("shows the modal Dialog before it disables the page", async () => {
-  const states = await clickAndReadPaints(
-    page.getByRole("button", { name: "Open settings" }),
-    "Settings",
-  );
-  // The first paint shows the dialog with the page still enabled, so the page
-  // doesn't restyle before the dialog shows. The next frame disables it.
-  expect(states).toEqual([
-    { dialog: true, inert: false },
-    { dialog: true, inert: true },
-  ]);
-  await expect
-    .element(page.getByRole("dialog", { name: "Settings" }))
-    .toBeVisible();
-  await expect
-    .element(page.getByRole("textbox", { name: "Name" }))
-    .toHaveFocus();
-});
+test(
+  "shows the modal Dialog before it disables the page",
+  { meta },
+  async () => {
+    const states = await clickAndReadPaints(
+      page.getByRole("button", { name: "Open settings" }),
+      "Settings",
+    );
+    // The first paint shows the dialog with the page still enabled, so the page
+    // doesn't restyle before the dialog shows. The next frame disables it.
+    expect(states).toEqual([
+      { dialog: true, inert: false },
+      { dialog: true, inert: true },
+    ]);
+    await expect
+      .element(page.getByRole("dialog", { name: "Settings" }))
+      .toBeVisible();
+    await expect
+      .element(page.getByRole("textbox", { name: "Name" }))
+      .toHaveFocus();
+  },
+);
 
 test("shows the modal Dialog before it disables the page when it opens again", async () => {
   const openProfileButton = page.getByRole("button", { name: "Open profile" });
@@ -101,18 +111,22 @@ test("shows the modal Dialog before it disables the page when it opens again", a
   ]);
 });
 
-test("disables the page before a modal Dialog without a backdrop paints", async () => {
-  const states = await clickAndReadPaints(
-    page.getByRole("button", { name: "Open filters" }),
-    "Filters",
-  );
-  // Without a backdrop, a click could reach the page before the paint, so the
-  // dialog disables it at once.
-  expect(states).toEqual([
-    { dialog: true, inert: true },
-    { dialog: true, inert: true },
-  ]);
-});
+test(
+  "disables the page before a modal Dialog without a backdrop paints",
+  { meta },
+  async () => {
+    const states = await clickAndReadPaints(
+      page.getByRole("button", { name: "Open filters" }),
+      "Filters",
+    );
+    // Without a backdrop, a click could reach the page before the paint, so the
+    // dialog disables it at once.
+    expect(states).toEqual([
+      { dialog: true, inert: true },
+      { dialog: true, inert: true },
+    ]);
+  },
+);
 
 test("disables the page before a Tab press that follows the key press that opens the modal Dialog", async () => {
   const openSettingsButton = page.getByRole("button", {
@@ -164,30 +178,36 @@ test("disables the page before a click that follows the key press that opens the
     .toHaveTextContent("Completed tasks: 0");
 });
 
-test("shows a modal Dialog that replaces another one before it disables the page", async () => {
-  const settingsDialog = page.getByRole("dialog", { name: "Settings" });
+test(
+  "shows a modal Dialog that replaces another one before it disables the page",
+  { meta },
+  async () => {
+    const settingsDialog = page.getByRole("dialog", { name: "Settings" });
 
-  await page.getByRole("button", { name: "Open settings" }).click();
-  await expect.element(settingsDialog).toBeVisible();
-  await expect
-    .poll(() => isInert(page.getByRole("button", { name: "Complete Task 1" })))
-    .toBe(true);
-  const states = await clickAndReadPaints(
-    page.getByRole("button", { name: "Save" }),
-    "Saved",
-  );
-  // The closing dialog returns focus to its disclosure, which updates the style
-  // of the enabled page, so the next dialog disables the page after it paints
-  // too instead of updating the style twice before it paints.
-  expect(states).toEqual([
-    { dialog: true, inert: false },
-    { dialog: true, inert: true },
-  ]);
-  await expect
-    .element(page.getByRole("dialog", { name: "Saved" }))
-    .toBeVisible();
-  await expect.element(settingsDialog).not.toBeInTheDocument();
-});
+    await page.getByRole("button", { name: "Open settings" }).click();
+    await expect.element(settingsDialog).toBeVisible();
+    await expect
+      .poll(() =>
+        isInert(page.getByRole("button", { name: "Complete Task 1" })),
+      )
+      .toBe(true);
+    const states = await clickAndReadPaints(
+      page.getByRole("button", { name: "Save" }),
+      "Saved",
+    );
+    // The closing dialog returns focus to its disclosure, which updates the
+    // style of the enabled page, so the next dialog disables the page after it
+    // paints too instead of updating the style twice before it paints.
+    expect(states).toEqual([
+      { dialog: true, inert: false },
+      { dialog: true, inert: true },
+    ]);
+    await expect
+      .element(page.getByRole("dialog", { name: "Saved" }))
+      .toBeVisible();
+    await expect.element(settingsDialog).not.toBeInTheDocument();
+  },
+);
 
 test("keeps the page disabled when the element of the modal Dialog changes", async () => {
   await page.getByRole("button", { name: "Open profile" }).click();
