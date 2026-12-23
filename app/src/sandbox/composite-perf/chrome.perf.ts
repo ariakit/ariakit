@@ -58,6 +58,16 @@ async function verifyControlledItemsUpdated(page: Page) {
   );
 }
 
+async function mountGrid(page: Page) {
+  await page.getByRole("button", { name: "Mount grid" }).click();
+}
+
+async function verifyGridMounted(page: Page) {
+  await expect(
+    page.getByRole("gridcell", { name: `Item ${itemCount}` }),
+  ).toHaveAttribute("aria-posinset", String(itemCount));
+}
+
 async function setupScrollableComposite(page: Page) {
   await page
     .getByRole("button", { name: "Mount scrollable composite" })
@@ -113,6 +123,11 @@ withFramework(import.meta.dirname, async ({ test }) => {
       setup: setupComposite,
       verify: verifyMovedAcrossItems,
     });
+  });
+
+  // Items that belong to rows also find their row and their position in it.
+  test("mount grid", { tag: "@ci" }, async ({ perf }) => {
+    await perf.measure(mountGrid, { verify: verifyGridMounted });
   });
 
   test("mount controlled composite", { tag: "@ci" }, async ({ perf }) => {

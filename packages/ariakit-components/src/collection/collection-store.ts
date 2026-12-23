@@ -40,17 +40,26 @@ function hasMovedElement({ addedNodes, removedNodes }: MutationRecord) {
   );
 }
 
+type ItemsKey = "items" | "renderedItems";
+
 interface CollectionLookup<T extends CollectionStoreItem> {
   controlledItems: Map<string, T>;
   registeredItems: Map<string, T>;
   controlledItemsSource: T[];
   propagatedItems: T[];
+  // Lists that no public store has received yet, with the private store that
+  // created each one. Only this store can change the list in place.
+  unpublishedItems: WeakMap<T[], CollectionPrivateStore<T>>;
+  // Composed stores can hold the same list, so they also share the ID caches.
+  // Otherwise, a change in place by one store would leave the others stale.
+  itemIdCaches: { items: ItemIdCache<T>; renderedItems: ItemIdCache<T> };
 }
 
 interface CollectionPrivateStore<T extends CollectionStoreItem> extends Store<
   CollectionStoreState<T>
 > {
   __unstableCollectionLookup: CollectionLookup<T>;
+  __unstableHasItems: (key: ItemsKey, items: T[]) => boolean;
 }
 
 function getPrivateStore<T extends CollectionStoreItem>(
@@ -142,11 +151,12 @@ export function createCollectionStore<
       registeredItems: new Map(),
       controlledItemsSource: items,
       propagatedItems: items,
+      unpublishedItems: new WeakMap(),
+      // These arrays are replaced independently, so each needs its own cache.
+      itemIdCaches: { items: {}, renderedItems: {} },
     };
-  const { controlledItems, registeredItems } = collectionLookup;
-  // These arrays are replaced independently, so each needs its own cache.
-  const itemIdCache: ItemIdCache<T> = {};
-  const renderedItemIdCache: ItemIdCache<T> = {};
+  const { controlledItems, registeredItems, unpublishedItems, itemIdCaches } =
+    collectionLookup;
 
   const initialState: CollectionStoreState<T> = {
     items,
@@ -155,15 +165,28 @@ export function createCollectionStore<
 
   const collection = createStore(initialState, props.store);
 
-  const privateStore = Object.assign(
-    createStore(
-      { items, renderedItems: initialState.renderedItems },
-      syncPrivateStore,
-    ),
-    { __unstableCollectionLookup: collectionLookup },
+  const corePrivateStore = createStore(
+    { items, renderedItems: initialState.renderedItems },
+    syncPrivateStore,
+  );
+
+  // Whether this store and all the stores that it extends have this list.
+  // Stores that aren't running can have different ones.
+  const hasItems = (key: ItemsKey, items: T[]) => {
+    if (corePrivateStore.getState()[key] !== items) return false;
+    return syncPrivateStore?.__unstableHasItems(key, items) ?? true;
+  };
+
+  const privateStore: CollectionPrivateStore<T> = Object.assign(
+    corePrivateStore,
+    {
+      __unstableCollectionLookup: collectionLookup,
+      __unstableHasItems: hasItems,
+    },
   );
 
   const sortItems = (renderedItems: T[]) => {
+    unpublishedItems.delete(renderedItems);
     const sortedItems = sortBasedOnDOMPosition(renderedItems, (i) => i.element);
     privateStore.setState("renderedItems", sortedItems);
     collection.setState("renderedItems", sortedItems);
@@ -194,6 +217,16 @@ export function createCollectionStore<
 
   setup(collection, () => init(privateStore));
 
+  // Makes the next registration copy the current lists again.
+  const releaseItems = () => {
+    const { items, renderedItems } = privateStore.getState();
+    unpublishedItems.delete(items);
+    unpublishedItems.delete(renderedItems);
+  };
+
+  // A stopped store keeps its last lists, so other stores can't change them.
+  setup(privateStore, () => releaseItems);
+
   if (!syncPrivateStore) {
     // Returned Collection setters pre-index the shared lookup. Only the root
     // can receive items from a parent that doesn't share the lookup.
@@ -207,10 +240,15 @@ export function createCollectionStore<
     // public store so we don't trigger multiple updates on the store when
     // adding multiple items.
     setup(privateStore, () => {
-      return batch(privateStore, ["items"], ({ items }) => {
+      const stop = batch(privateStore, ["items"], ({ items }) => {
+        unpublishedItems.delete(items);
         collectionLookup.propagatedItems = items;
         collection.setState("items", items);
       });
+      // The first call can register items before the store listens to changes.
+      // Nothing publishes these lists, so they can't change in place.
+      releaseItems();
+      return stop;
     });
   }
 
@@ -272,11 +310,19 @@ export function createCollectionStore<
     };
   });
 
-  const createMergeItem = (
-    key: "items" | "renderedItems",
-    cache: ItemIdCache<T>,
-    lookup?: CollectionLookup<T>,
-  ) => {
+  // Copies a published list only once per batch, so registering or
+  // unregistering many items together doesn't copy it for each one.
+  const getWritableItems = (key: ItemsKey, items: T[]) => {
+    const canWrite =
+      unpublishedItems.get(items) === privateStore && hasItems(key, items);
+    if (canWrite) return items;
+    const writableItems = items.slice();
+    unpublishedItems.set(writableItems, privateStore);
+    return writableItems;
+  };
+
+  const createMergeItem = (key: ItemsKey, lookup?: CollectionLookup<T>) => {
+    const cache = itemIdCaches[key];
     const registeredItems = lookup?.registeredItems;
     const controlledItems = lookup?.controlledItems;
     return (item: T) => {
@@ -292,7 +338,7 @@ export function createCollectionStore<
           ids && !ids.has(item.id)
             ? -1
             : items.findIndex(({ id }) => id === item.id);
-        const nextItems = items.slice();
+        const nextItems = getWritableItems(key, items);
         if (index !== -1) {
           prevItem = items[index];
           const nextItem = { ...prevItem, ...item };
@@ -324,20 +370,18 @@ export function createCollectionStore<
         }
         privateStore.setState(key, (items) => {
           const ids = cache.ids ? getCachedItemIds(items, cache) : undefined;
-          if (!prevItem) {
-            const nextItems = items.filter(({ id }) => id !== item.id);
-            ids?.delete(item.id);
-            if (cache.ids) {
-              setCachedItemIds(nextItems, cache, ids);
-            }
-            return nextItems;
-          }
           const index = items.findIndex(({ id }) => id === item.id);
-          if (index === -1) {
+          if (prevItem && index === -1) {
             return items;
           }
-          const nextItems = items.slice();
-          nextItems[index] = prevItem;
+          const nextItems = getWritableItems(key, items);
+          if (prevItem) {
+            nextItems[index] = prevItem;
+          } else if (index !== -1) {
+            // Registrations merge by id, so no other item can have this one.
+            nextItems.splice(index, 1);
+            ids?.delete(item.id);
+          }
           if (cache.ids) {
             setCachedItemIds(nextItems, cache, ids);
           }
@@ -348,11 +392,8 @@ export function createCollectionStore<
     };
   };
 
-  const registerItem = createMergeItem("items", itemIdCache, collectionLookup);
-  const mergeRenderedItem = createMergeItem(
-    "renderedItems",
-    renderedItemIdCache,
-  );
+  const registerItem = createMergeItem("items", collectionLookup);
+  const mergeRenderedItem = createMergeItem("renderedItems");
 
   return {
     ...collection,

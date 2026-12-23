@@ -28,6 +28,11 @@
   gap: 0.25rem;
 }
 
+.row {
+  display: grid;
+  grid-template-columns: repeat(10, 3.5rem);
+}
+
 .scrollable {
   display: flex;
   flex-direction: column;

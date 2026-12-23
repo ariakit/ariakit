@@ -1,10 +1,8 @@
-import { useStoreStateObject } from "@ariakit/react-store";
 import {
   useBooleanEvent,
   useEvent,
   useId,
   useMergeRefs,
-  useWrapElement,
   createElement,
   createHook,
   forwardRef,
@@ -33,7 +31,7 @@ import type {
   KeyboardEvent,
   SyntheticEvent,
 } from "react";
-import { useCallback, useContext, useMemo, useRef } from "react";
+import { useCallback, useContext, useRef } from "react";
 import { withDefaultButtonType } from "../button/utils.ts";
 import type { CollectionItemOptions } from "../collection/collection-item.tsx";
 import { useCollectionItem } from "../collection/collection-item.tsx";
@@ -43,12 +41,12 @@ import {
   accessibleWhenDisabledFromProps,
   resolvedTrulyDisabledFromElement,
 } from "../focusable/__utils.ts";
+import { useItemState, useRowState } from "./__item-state.ts";
 import {
-  CompositeItemContext,
   CompositeRowContext,
   useCompositeScopedContext,
 } from "./composite-context.tsx";
-import type { CompositeStore, CompositeStoreState } from "./composite-store.ts";
+import type { CompositeStore } from "./composite-store.ts";
 import {
   focusSilently,
   getEnabledItem,
@@ -189,89 +187,28 @@ export const useCompositeItem = createHook<TagName, CompositeItemOptions>(
     // consumes this prop), so the onFocus handler can read it at event time.
     const shouldRegisterItem = props.shouldRegisterItem;
 
-    // Sibling selectors below (ariaPosInSet) also need the row id during
-    // render. They can't read the destructured rowId const since it's declared
-    // by the same statement they're arguments to, which would hit the temporal
-    // dead zone. See https://github.com/ariakit/ariakit/issues/6334
-    const getRowId = (
-      state?: Pick<CompositeStoreState, "compositeElement">,
-    ) => {
-      if (rowIdProp) return rowIdProp;
-      if (!state) return;
-      if (!row?.compositeElement) return;
-      if (row.compositeElement !== state.compositeElement) return;
-      return row.id;
-    };
+    const { isActiveItem, isTabbable } = useItemState(store, id, tabbable);
 
-    const { rowId, compositeElement, ariaSetSize, ariaPosInSet } =
-      useStoreStateObject(store, ["compositeElement", "renderedItems"], {
-        rowId: getRowId,
-        compositeElement(state) {
-          return state?.compositeElement || undefined;
-        },
-        ariaSetSize(state) {
-          if (ariaSetSizeProp != null) return ariaSetSizeProp;
-          if (!state) return;
-          if (!row?.ariaSetSize) return;
-          if (row.compositeElement !== state.compositeElement) return;
-          return row.ariaSetSize;
-        },
-        ariaPosInSet(state) {
-          if (ariaPosInSetProp != null) return ariaPosInSetProp;
-          if (!state) return;
-          if (!row?.ariaPosInSet) return;
-          if (row.compositeElement !== state.compositeElement) return;
-          const rowId = getRowId(state);
-          const itemsInRow = state.renderedItems.filter(
-            (item) => item.rowId === rowId,
-          );
-          return (
-            row.ariaPosInSet + itemsInRow.findIndex((item) => item.id === id)
-          );
-        },
-      });
-
-    const { isActiveItem, isTabbable } = useStoreStateObject(
+    const rowSetSize = ariaSetSizeProp == null && row?.ariaSetSize;
+    const rowPosInSet = ariaPosInSetProp == null && row?.ariaPosInSet;
+    const { isInRow, index: indexInRow } = useRowState({
       store,
-      [
-        "activeId",
-        "compositeElement",
-        "renderedItems",
-        "virtualFocus",
-        "items",
-      ],
-      {
-        isActiveItem(state) {
-          return !!state && state.activeId === id;
-        },
-        isTabbable(state) {
-          if (!state) return true;
-          // The composite element is published in a layout effect, one commit
-          // after the items mount, while rendered items are published once the
-          // items' registration effects flush. Both are empty before hydration
-          // and on the first commit, which is when items must keep their native
-          // tab order. Both conditions are necessary: a composite store may
-          // never get a composite element, and its items must still roam.
-          if (!state.compositeElement && !state.renderedItems.length) {
-            return true;
-          }
-          if (state.virtualFocus) return false;
-          if (!state.renderedItems.length) return true;
-          if (tabbable) return true;
-          if (state.activeId === null) return false;
-          // If activeId refers to an item that's disabled or not connected to
-          // the DOM, we make all items tabbable so users can tab into the
-          // composite widget. Once the activeId is valid, we restore the roving
-          // tabindex. See
-          // https://github.com/ariakit/ariakit/issues/3232
-          // https://github.com/ariakit/ariakit/issues/4129
-          const item = store?.item(state.activeId);
-          if (item?.disabled) return true;
-          if (!item?.element) return true;
-          return state.activeId === id;
-        },
-      },
-    );
+      row,
+      id,
+      rowId: rowIdProp,
+      needsIndex: !!rowSetSize || !!rowPosInSet,
+      shouldRegisterItem,
+    });
+
+    const rowId = rowIdProp || (isInRow ? row?.id : undefined);
+    let ariaSetSize = ariaSetSizeProp ?? undefined;
+    let ariaPosInSet = ariaPosInSetProp ?? undefined;
+    if (rowSetSize && indexInRow != null) {
+      ariaSetSize = rowSetSize;
+    }
+    if (rowPosInSet && indexInRow != null) {
+      ariaPosInSet = rowPosInSet + indexInRow;
+    }
 
     const getItem = useCallback<NonNullable<CollectionItemOptions["getItem"]>>(
       (item) => {
@@ -527,21 +464,6 @@ export const useCompositeItem = createHook<TagName, CompositeItemOptions>(
         }
       }
     });
-
-    const providerValue = useMemo(
-      () => ({ id, compositeElement }),
-      [id, compositeElement],
-    );
-
-    props = useWrapElement(
-      props,
-      (element) => (
-        <CompositeItemContext.Provider value={providerValue}>
-          {element}
-        </CompositeItemContext.Provider>
-      ),
-      [providerValue],
-    );
 
     props = {
       "data-active-item": isActiveItem || undefined,
