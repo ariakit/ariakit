@@ -494,7 +494,7 @@ export const useFocusable = createHook<TagName, FocusableOptions>(
       onBlur,
     });
 
-    const autoFocusOnShow = useContext(FocusableContext);
+    const shouldAutoFocusOnShow = useContext(FocusableContext);
 
     // The native autoFocus prop is problematic in many ways. For example, when
     // an element has the native autofocus attribute, the focus event will be
@@ -508,7 +508,7 @@ export const useFocusable = createHook<TagName, FocusableOptions>(
       if (!focusable) return;
       if (!autoFocus) return;
       if (!element) return;
-      if (!autoFocusOnShow) return;
+      if (!shouldAutoFocusOnShow(element)) return;
       // We have to queue focus so other effects and refs can be applied first.
       // See select-animated example.
       queueMicrotask(() => {
