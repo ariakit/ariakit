@@ -11,6 +11,9 @@ import type {
   CollectionStoreState,
 } from "../collection/collection-store.ts";
 import { useCollectionStoreProps } from "../collection/collection-store.ts";
+import { useFieldState } from "./__field-state.ts";
+
+const valueKeys = ["values"] as const;
 
 type FormStoreHookStore<T extends FormStoreValues = FormStoreValues> = Omit<
   FormStore<T>,
@@ -34,7 +37,9 @@ export function useFormValue<T = any>(
   store: FormStoreHookStore,
   name: StringLike,
 ): T {
-  return useStoreState(store, ["values"], () => store.getValue<T>(name));
+  return useFieldState(store, String(name), valueKeys, () =>
+    store.getValue<T>(name),
+  );
 }
 
 /**

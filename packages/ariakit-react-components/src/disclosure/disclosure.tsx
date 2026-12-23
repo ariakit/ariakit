@@ -1,4 +1,4 @@
-import { useStoreState } from "@ariakit/react-store";
+import { useStoreStateObject } from "@ariakit/react-store";
 import {
   useBooleanEvent,
   useEvent,
@@ -12,7 +12,7 @@ import type { Props } from "@ariakit/react-utils";
 import { invariant } from "@ariakit/utils";
 import type { BooleanOrCallback } from "@ariakit/utils";
 import type { ElementType, MouseEvent } from "react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef } from "react";
 import type { ButtonOptions } from "../button/button.tsx";
 import { useButton } from "../button/button.tsx";
 import { withDefaultButtonType } from "../button/utils.ts";
@@ -53,9 +53,26 @@ export const useDisclosure = createHook<TagName, DisclosureOptions>(
     );
 
     const ref = useRef<HTMLType>(null);
-    const [expanded, setExpanded] = useState(false);
-    const disclosureElement = useStoreState(store, "disclosureElement");
-    const open = useStoreState(store, "open");
+    const { disclosureElement, open, expanded, contentId } =
+      useStoreStateObject(
+        store,
+        ["disclosureElement", "open", "contentElement"],
+        {
+          disclosureElement: "disclosureElement",
+          open: "open",
+          // Several Disclosure components can share the store, and only the
+          // current one is expanded. React assigns the ref before it checks the
+          // selected state again, so a mounted element always gets the right
+          // value.
+          expanded: (state) =>
+            state.open &&
+            !!ref.current &&
+            state.disclosureElement === ref.current,
+          // Select the id and not the element, because a portal replaces its
+          // placeholder with an element that has the same id.
+          contentId: (state) => state.contentElement?.id,
+        },
+      );
 
     // A changing consumer ref can detach and reattach the same node, so restore
     // missing ownership synchronously. Another Disclosure may have taken over
@@ -90,17 +107,11 @@ export const useDisclosure = createHook<TagName, DisclosureOptions>(
     );
 
     // Assigns the disclosure element whenever it's undefined or disconnected
-    // from the DOM. If the current element is the disclosure element, it will
-    // get the `aria-expanded` attribute set to `true` when the disclosure
-    // content is open.
+    // from the DOM.
     useEffect(() => {
-      let isCurrentDisclosure = disclosureElement === ref.current;
-      if (!disclosureElement?.isConnected) {
-        releasedElements.delete(store);
-        store?.setDisclosureElement(ref.current);
-        isCurrentDisclosure = true;
-      }
-      setExpanded(open && isCurrentDisclosure);
+      if (disclosureElement?.isConnected) return;
+      releasedElements.delete(store);
+      store.setDisclosureElement(ref.current);
     }, [disclosureElement, store, open]);
 
     const onClickProp = props.onClick;
@@ -116,11 +127,9 @@ export const useDisclosure = createHook<TagName, DisclosureOptions>(
       store?.toggle();
     });
 
-    const contentElement = useStoreState(store, "contentElement");
-
     props = {
       "aria-expanded": expanded,
-      "aria-controls": contentElement?.id,
+      "aria-controls": contentId,
       ...metadataProps,
       ...props,
       ref: useMergeRefs(setDisclosureElement, props.ref),

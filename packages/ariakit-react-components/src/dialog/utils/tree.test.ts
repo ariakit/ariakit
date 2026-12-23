@@ -1,5 +1,5 @@
 import { afterPaint, getWindow, supportsInert } from "@ariakit/utils";
-import { afterEach, expect, test } from "vitest";
+import { afterEach, expect, onTestFinished, test } from "vitest";
 import {
   addOpenDialog,
   getEarlierOpenDialogElements,
@@ -343,6 +343,49 @@ test("markTreeOutside restores previous marks after nested cleanup", () => {
 
   expect(isElementMarked(outside, "one")).toBe(false);
   expect(isElementMarked(outside, "two")).toBe(false);
+});
+
+test("markTreeOutside skips the body when the dialog is next to it", () => {
+  const portal = document.createElement("div");
+  const sibling = document.createElement("div");
+  const dialog = document.createElement("div");
+  portal.append(dialog);
+  document.documentElement.append(portal, sibling);
+
+  const restoreSnapshot = createWalkTreeSnapshot("dialog", [dialog]);
+  const marks = markTreeOutside("dialog", [dialog]);
+  // These elements aren't in the body, so the cleanup of the tests above
+  // doesn't remove them.
+  onTestFinished(() => {
+    restoreCleanups(marks);
+    restoreSnapshot();
+    portal.remove();
+    sibling.remove();
+  });
+
+  expect(isElementMarked(document.body, "dialog")).toBe(false);
+  expect(isElementMarked(sibling, "dialog")).toBe(true);
+});
+
+test("markTreeOutside marks the siblings of an element inside the snapshot", () => {
+  document.body.innerHTML = `
+    <div id="toolbar">
+      <button id="disclosure"></button>
+      <button id="sibling"></button>
+    </div>
+    <div id="dialog" data-dialog></div>
+  `;
+  const disclosure = getElement("disclosure");
+  const sibling = getElement("sibling");
+  const dialog = getElement("dialog");
+
+  // The snapshot has the toolbar, and not the buttons in it.
+  onTestFinished(createWalkTreeSnapshot("dialog", [dialog]));
+  const marks = markTreeOutside("dialog", [disclosure, dialog]);
+  onTestFinished(() => restoreCleanups(marks));
+
+  expect(isElementMarked(sibling, "dialog")).toBe(true);
+  expect(isElementMarked(disclosure, "dialog")).toBe(false);
 });
 
 test("markAndDisableTreeOutside skips focus traps and restores disabled elements", async () => {

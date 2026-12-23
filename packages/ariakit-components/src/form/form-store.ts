@@ -75,23 +75,17 @@ export function get<T>(
   path: StringLike | Array<string | number>,
   defaultValue?: T,
 ): T {
-  const pathKeys = getPath(path);
-  return getPathValue(values, pathKeys, defaultValue);
-}
-
-function getPathValue<T>(
-  values: FormStoreValues,
-  path: PathSegment[],
-  defaultValue?: T,
-): T {
-  const [key, ...rest] = path;
-  if (key == null || !values || isPrototypePathSegment(key)) {
-    return defaultValue as T;
+  const segments: unknown[] = Array.isArray(path) ? path : getPath(path);
+  let value: unknown = segments.length ? values : undefined;
+  // This runs for every field on every change, so it walks the path without
+  // copying it.
+  for (const segment of segments) {
+    const key = typeof segment === "number" ? segment : String(segment);
+    if (!value) return defaultValue as T;
+    if (isPrototypePathSegment(key)) return defaultValue as T;
+    value = (value as FormStoreValues)[key];
   }
-  if (!rest.length) {
-    return values[key] ?? defaultValue;
-  }
-  return getPathValue(values[key], rest, defaultValue);
+  return (value ?? defaultValue) as T;
 }
 
 function isArrayIndex(key: PathSegment) {

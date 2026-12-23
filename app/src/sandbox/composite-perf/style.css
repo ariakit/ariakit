@@ -33,6 +33,18 @@
   grid-template-columns: repeat(10, 3.5rem);
 }
 
+.scrollable {
+  display: flex;
+  flex-direction: column;
+  width: 16rem;
+  height: 20rem;
+  overflow-y: auto;
+}
+
+.scrollable .item {
+  flex: none;
+}
+
 .item {
   min-width: 0;
   height: 2rem;

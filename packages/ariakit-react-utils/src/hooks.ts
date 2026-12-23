@@ -86,6 +86,18 @@ export function useLiveRef<T>(value: T) {
   return ref;
 }
 
+function createEventHandler() {
+  let current: AnyFunction | undefined = () => {
+    throw new Error("Cannot call an event handler while rendering.");
+  };
+  return {
+    handler: (...args: any[]) => current?.(...args),
+    update: (callback?: AnyFunction) => {
+      current = callback;
+    },
+  };
+}
+
 /**
  * Creates a stable callback function that has access to the latest state and
  * can be used within event handlers and effect callbacks. Throws when used in
@@ -97,13 +109,13 @@ export function useLiveRef<T>(value: T) {
  * }
  */
 export function useEvent<T extends AnyFunction>(callback?: T) {
-  const ref = useRef<AnyFunction | undefined>(() => {
-    throw new Error("Cannot call an event handler while rendering.");
-  });
-  useEventUpdate(() => {
-    ref.current = callback;
-  });
-  return useCallback<AnyFunction>((...args) => ref.current?.(...args), []) as T;
+  // Keep the latest callback and the handler in one hook. Components call
+  // useEvent many times, and each React hook adds to the cost of a render. It
+  // must be state because React can discard a memo, and code that keeps the old
+  // handler would then call an old callback.
+  const [event] = useState(createEventHandler);
+  useEventUpdate(() => event.update(callback));
+  return event.handler as T;
 }
 
 /**
@@ -246,7 +258,15 @@ export function useTagName(
       refOrElement && "current" in refOrElement
         ? refOrElement.current
         : refOrElement;
-    setTagName(element?.tagName.toLowerCase() || stringOrUndefined(type));
+    const nextTagName =
+      element?.tagName.toLowerCase() || stringOrUndefined(type);
+    // Setting the same value doesn't render now, but React keeps the update in
+    // the queue. The next update that has a lower priority than a click, such
+    // as one from a timer, would then render twice.
+    if (nextTagName === tagName) return;
+    setTagName(nextTagName);
+    // The state is only compared, so its changes must not run this again.
+    // oxlint-disable-next-line exhaustive-deps -- see above
   }, [refOrElement, type]);
 
   return tagName;

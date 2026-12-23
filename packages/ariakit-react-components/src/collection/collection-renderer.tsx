@@ -748,7 +748,7 @@ export function useCollectionRenderer<T extends Item = any>({
     });
   });
 
-  const visibleIndices = useMemo(() => {
+  const nextVisibleIndices = useMemo(() => {
     if (!persistentIndices) return defaultVisibleIndices;
     const nextIndices = defaultVisibleIndices.slice();
     for (const index of persistentIndices) {
@@ -756,12 +756,17 @@ export function useCollectionRenderer<T extends Item = any>({
       if (nextIndices.includes(index)) continue;
       nextIndices.push(index);
     }
-    nextIndices.sort((a, b) => a - b);
-    if (shallowEqual(defaultVisibleIndices, nextIndices)) {
-      return defaultVisibleIndices;
-    }
-    return nextIndices;
+    return nextIndices.sort((a, b) => a - b);
   }, [defaultVisibleIndices, persistentIndices]);
+
+  // The persistent indices often change to ones that are already visible, such
+  // as when the active item moves. Keep the same array then, so the items don't
+  // render again.
+  const visibleIndicesKey = nextVisibleIndices.join();
+  const visibleIndices = useMemo(() => {
+    if (!visibleIndicesKey) return [];
+    return visibleIndicesKey.split(",").map(Number);
+  }, [visibleIndicesKey]);
 
   const [data, setData] = useState<Data>(() => {
     if (!baseId) return new Map();
@@ -1349,9 +1354,12 @@ export function useCollectionRenderer<T extends Item = any>({
     }
   }, [itemsProps, itemSize, elements, elementObserver]);
 
-  const children = itemsProps?.map((itemProps) => {
-    return renderItem?.(itemProps);
-  });
+  // The renderer also renders to register and measure elements, which often
+  // changes no item. Reuse the elements then, so React can skip the items.
+  const children = useMemo(
+    () => itemsProps.map((itemProps) => renderItem?.(itemProps)),
+    [itemsProps, renderItem],
+  );
 
   const styleProp = props.style;
   const sizeProperty = horizontal ? "width" : "height";

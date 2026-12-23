@@ -13,22 +13,19 @@ import type { Props } from "@ariakit/react-utils";
 import { getDocument, cx } from "@ariakit/utils";
 import type { BooleanOrCallback } from "@ariakit/utils";
 import type { ElementType, FocusEvent, RefObject } from "react";
-import { useMemo } from "react";
 import type { CollectionItemOptions } from "../collection/collection-item.tsx";
 import { useCollectionItem } from "../collection/collection-item.tsx";
+import { getFieldItems } from "./__field-items.ts";
+import { useFieldState } from "./__field-state.ts";
 import { useFormItem } from "./form-context.tsx";
 import { useFormValidate } from "./form-store.ts";
-import type { FormStore, FormStoreState } from "./form-store.ts";
+import type { FormStore } from "./form-store.ts";
 
 const TagName = "input" satisfies ElementType;
 type TagName = typeof TagName;
 type HTMLType = HTMLElementTagNameMap[TagName];
 
-interface ControlItemIds {
-  labelId?: string;
-  errorId?: string;
-  descriptionId?: string;
-}
+const validityKeys = ["errors", "touched"] as const;
 
 function getNamedElement(
   ref: RefObject<HTMLInputElement | null>,
@@ -44,53 +41,19 @@ function getNamedElement(
   return document.getElementsByName(name)[0] as HTMLInputElement | null;
 }
 
-function getControlItemIds(items: FormStoreState["items"], name: string) {
-  const ids: ControlItemIds = {};
-
-  for (const item of items) {
-    if (item.name !== name) continue;
-
-    if (item.type === "label" && ids.labelId === undefined) {
-      ids.labelId = item.id;
-    } else if (item.type === "error" && ids.errorId === undefined) {
-      ids.errorId = item.id;
-    } else if (item.type === "description" && ids.descriptionId === undefined) {
-      ids.descriptionId = item.id;
-    }
-
-    if (
-      ids.labelId !== undefined &&
-      ids.errorId !== undefined &&
-      ids.descriptionId !== undefined
-    ) {
-      break;
-    }
-  }
-
-  return ids;
-}
-
 function useControlState(form: FormStore, name: string) {
-  const getItemIds = useMemo(() => {
-    let prevItems: FormStoreState["items"] | undefined;
-    let prevIds: ControlItemIds = {};
-
-    return (state: Pick<FormStoreState, "items">) => {
-      if (state.items !== prevItems) {
-        // These assignments maintain a selector-local cache for item scans.
-        prevItems = state.items;
-        prevIds = getControlItemIds(state.items, name);
-      }
-      return prevIds;
-    };
-  }, [name]);
-
-  return useStoreStateObject(form, ["items", "errors", "touched"], {
-    labelId: (state) => getItemIds(state).labelId,
-    errorId: (state) => getItemIds(state).errorId,
-    descriptionId: (state) => getItemIds(state).descriptionId,
-    invalid: () => !!form.getError(name) && form.getFieldTouched(name),
+  const ids = useStoreStateObject(form, ["items"], {
+    labelId: (state) => getFieldItems(state.items, name)?.label?.id,
+    errorId: (state) => getFieldItems(state.items, name)?.error?.id,
+    descriptionId: (state) => getFieldItems(state.items, name)?.description?.id,
   });
+  const invalid = useFieldState(
+    form,
+    name,
+    validityKeys,
+    () => !!form.getError(name) && form.getFieldTouched(name),
+  );
+  return { ...ids, invalid };
 }
 
 /**

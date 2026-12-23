@@ -68,6 +68,24 @@ function GridFixture() {
   );
 }
 
+function ScrollableCompositeFixture() {
+  return (
+    <Ariakit.CompositeProvider orientation="vertical">
+      <Ariakit.Composite
+        aria-label="Scrollable composite items"
+        role="listbox"
+        className="scrollable"
+      >
+        {items.map((item) => (
+          <Ariakit.CompositeItem key={item} role="option" className="item">
+            {item}
+          </Ariakit.CompositeItem>
+        ))}
+      </Ariakit.Composite>
+    </Ariakit.CompositeProvider>
+  );
+}
+
 function ControlledCompositeFixture() {
   const [items, setItems] = useState(controlledItems);
   const [updates, setUpdates] = useState(0);
@@ -108,6 +126,7 @@ export default function Example() {
   const [mounted, setMounted] = useState(false);
   const [controlledMounted, setControlledMounted] = useState(false);
   const [gridMounted, setGridMounted] = useState(false);
+  const [scrollableMounted, setScrollableMounted] = useState(false);
 
   return (
     <div className="root">
@@ -123,9 +142,16 @@ export default function Example() {
       >
         Mount controlled composite
       </Ariakit.Button>
+      <Ariakit.Button
+        className="button"
+        onClick={() => setScrollableMounted(true)}
+      >
+        Mount scrollable composite
+      </Ariakit.Button>
       {mounted ? <CompositeFixture /> : null}
       {gridMounted ? <GridFixture /> : null}
       {controlledMounted ? <ControlledCompositeFixture /> : null}
+      {scrollableMounted ? <ScrollableCompositeFixture /> : null}
     </div>
   );
 }
