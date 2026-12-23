@@ -645,6 +645,8 @@ test("close the settings dialog", { tag: "@ci" }, async ({ perf }) => {
 
 Keep setup outside the measurement. Wait for the interaction to finish inside `perf.measure`. See the [complete dialog test](app/src/recipes/dialog/settings/chrome.perf.ts).
 
+The report's scripting time leaves out script in promise reactions, such as the code after an `await`, because Chromium doesn't count it.
+
 Build both apps with `pnpm build-app`. From the repository root, run a file locally or list its CI cases with Playwright.
 
 ```sh
