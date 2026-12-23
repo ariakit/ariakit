@@ -30,6 +30,18 @@ function renderValue(value: string | readonly string[]) {
   return typeof value === "string" ? value : value.join(", ");
 }
 
+// TODO: Remove this and pass `name` to the select when the issue is fixed. A
+// form reset doesn't change the value of a hidden input. The value components
+// need an empty array as `fallback`, so that an empty selection submits
+// nothing.
+// https://github.com/ariakit/ariakit/issues/9024
+function renderHiddenInputs(name: string, value: string | readonly string[]) {
+  const values = typeof value === "string" ? [value] : value;
+  return values.map((value) => (
+    <input key={value} type="hidden" name={name} value={value} />
+  ));
+}
+
 /** Renders the same field with `ComboboxSelect` or the legacy `Select`. */
 export function SelectField<T extends string | string[]>({
   component,
@@ -51,7 +63,10 @@ export function SelectField<T extends string | string[]>({
           <ak.SelectLabel {...comboboxSelectLabel.jsx()}>
             {label}
           </ak.SelectLabel>
-          <ak.Select name={name} {...comboboxSelect.jsx()}>
+          <ak.SelectValue fallback={[]}>
+            {(value) => renderHiddenInputs(name, value)}
+          </ak.SelectValue>
+          <ak.Select {...comboboxSelect.jsx()}>
             <ak.SelectValue>{renderValue}</ak.SelectValue>
             <ak.SelectArrow {...arrowProps} />
           </ak.Select>
@@ -74,7 +89,10 @@ export function SelectField<T extends string | string[]>({
         <ak.ComboboxSelectLabel {...comboboxSelectLabel.jsx()}>
           {label}
         </ak.ComboboxSelectLabel>
-        <ak.ComboboxSelect name={name} {...comboboxSelect.jsx()}>
+        <ak.ComboboxSelectedValue fallback={[]}>
+          {(value) => renderHiddenInputs(name, value)}
+        </ak.ComboboxSelectedValue>
+        <ak.ComboboxSelect {...comboboxSelect.jsx()}>
           <ak.ComboboxSelectedValue>{renderValue}</ak.ComboboxSelectedValue>
           <ak.ComboboxSelectArrow {...arrowProps} />
         </ak.ComboboxSelect>
