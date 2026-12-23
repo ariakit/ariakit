@@ -122,9 +122,7 @@ jobs:
         with:
           path: .perf-workflow
           persist-credentials: false
-          sparse-checkout: |
-            .github/workflows/setup
-            app/src/sandbox/button-perf
+          sparse-checkout: .github/workflows/setup
 
       - name: Find base app artifact
         id: find-base-artifact
@@ -179,11 +177,6 @@ jobs:
         uses: ./.perf-workflow/.github/workflows/setup
         with:
           filters: app...
-
-      # TEMPORARY: compare a benchmark that the base branch does not have yet.
-      # Copy only the benchmark and its sandbox, not product code.
-      - name: Copy new benchmark to baseline
-        run: mv .perf-workflow/app/src/sandbox/button-perf app/src/sandbox/button-perf
 
       # Always build the base app here. The app-build artifact from ci.yml
       # has no client source maps, and readable script profiles need them.
@@ -332,10 +325,6 @@ jobs:
         run: |
           scripts=packages/ariakit-scripts/src
           cp -R "$scripts/." "$BASELINE_DIR/$scripts/"
-
-      # TEMPORARY: see the chrome-baseline job.
-      - name: Copy new benchmark to baseline
-        run: cp -R app/src/sandbox/button-perf "$BASELINE_DIR/app/src/sandbox/button-perf"
 
       - name: Install dependencies (baseline)
         working-directory: ${{ runner.temp }}/perf-baseline
