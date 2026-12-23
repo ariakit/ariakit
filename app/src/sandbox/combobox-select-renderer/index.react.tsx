@@ -295,6 +295,16 @@ const animatedGroups = mixedSizeGroups.map((group) => ({
   items: group.items.map((item) => ({ ...item, id: `animated-${item.id}` })),
 }));
 
+// The app positions the popup of this list.
+const appPositionedGroups = mixedSizeGroups.map((group) => ({
+  ...group,
+  id: `app-positioned-${group.id}`,
+  items: group.items.map((item) => ({
+    ...item,
+    id: `app-positioned-${item.id}`,
+  })),
+}));
+
 const lateGroups = mixedSizeGroups.map((group) => ({
   ...group,
   id: `late-${group.id}`,
@@ -778,12 +788,31 @@ function GroupedMixedSizeRenderer({
   );
 }
 
+interface SelectGroupedMixedSizeRendererProps extends GroupedMixedSizeRendererProps {
+  appPositioned?: boolean;
+}
+
 function SelectGroupedMixedSizeRenderer({
   label,
   groups,
   animated,
   popoverClassName = getGroupedPopoverClassName(animated),
-}: GroupedMixedSizeRendererProps) {
+  appPositioned,
+}: SelectGroupedMixedSizeRendererProps) {
+  const selectRef = useRef<HTMLButtonElement>(null);
+  const popoverRef = useRef<HTMLDivElement>(null);
+
+  // The app places the popup below the select. Unlike the default function,
+  // this one finishes at once, before the renderers measure their items.
+  const updatePosition = () => {
+    const wrapper = popoverRef.current?.parentElement;
+    const rect = selectRef.current?.getBoundingClientRect();
+    if (!wrapper || !rect) return;
+    const x = rect.left + window.scrollX;
+    const y = rect.bottom + window.scrollY + 4;
+    wrapper.style.transform = `translate3d(${x}px,${y}px,0)`;
+  };
+
   return (
     <section>
       <Ariakit.SelectProvider
@@ -791,8 +820,13 @@ function SelectGroupedMixedSizeRenderer({
         defaultValue="Argentina"
       >
         <Ariakit.SelectLabel>{label}</Ariakit.SelectLabel>
-        <Ariakit.Select />
-        <Ariakit.SelectPopover gutter={4} className={popoverClassName}>
+        <Ariakit.Select ref={selectRef} />
+        <Ariakit.SelectPopover
+          ref={popoverRef}
+          gutter={4}
+          updatePosition={appPositioned ? updatePosition : undefined}
+          className={popoverClassName}
+        >
           <SelectRenderer items={groups} overscan={1}>
             {({ label, ...group }) => (
               <SelectRenderer
@@ -1619,6 +1653,13 @@ export default function Example() {
             label="Animated country"
             groups={animatedGroups}
             animated
+          />
+        )}
+        {selectRenderer && (
+          <SelectGroupedMixedSizeRenderer
+            label="App-positioned country"
+            groups={appPositionedGroups}
+            appPositioned
           />
         )}
         <ScaledCountries />

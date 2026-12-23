@@ -327,7 +327,9 @@ export const useCombobox = createHook<TagName, ComboboxOptions>(
       value?: string;
     }>(undefined);
     const userScrolledRef = useRef(false);
-    const isAutoScrollingRef = useRef(false);
+    // Set until the next frame after the combobox scrolls. Returns whether a
+    // scroll event in that time is programmatic.
+    const isAutoScrollingRef = useRef<(() => boolean) | null>(null);
 
     // Disable the autoSelect behavior when the user scrolls the combobox
     // content. This prevents the focus from moving to the first item on
@@ -348,7 +350,7 @@ export const useCombobox = createHook<TagName, ComboboxOptions>(
         // the scroll position when new items load (e.g., infinite scroll,
         // scrollbar drag). Programmatic scrolls from scrollIntoView set
         // isAutoScrollingRef to avoid false positives.
-        if (!isAutoScrollingRef.current) {
+        if (!isAutoScrollingRef.current?.()) {
           userScrolledRef.current = true;
         }
         if (!store) return;
@@ -466,13 +468,24 @@ export const useCombobox = createHook<TagName, ComboboxOptions>(
         // item, such as when `autoSelect` is false.
         const element = store.item(activeId || store.first())?.element;
         if (element && "scrollIntoView" in element) {
-          isAutoScrollingRef.current = true;
           element.scrollIntoView({ block: "nearest", inline: "nearest" });
+          // This call can scroll nothing, so the next scroll event can come
+          // from the user. It can also come from a move, before or after this
+          // call, that scrolls to the new active item.
+          const { moves } = state;
+          const scroller = getScrollingElement(element);
+          const scrollTop = scroller?.scrollTop;
+          const scrollLeft = scroller?.scrollLeft;
+          isAutoScrollingRef.current = () => {
+            if (store?.getState().moves !== moves) return true;
+            if (scroller?.scrollTop !== scrollTop) return false;
+            return scroller?.scrollLeft === scrollLeft;
+          };
           // Clear after the browser dispatches the scroll event. Scroll events
           // fire during the "scroll steps" of the rendering update, which run
           // before requestAnimationFrame callbacks.
           requestAnimationFrame(() => {
-            isAutoScrollingRef.current = false;
+            isAutoScrollingRef.current = null;
           });
         }
       }

@@ -438,18 +438,20 @@ for (const renderer of ["ComboboxRenderer", "SelectRenderer"]) {
 
     // ComboboxRenderer centers the selected item when the popup opens, so the
     // list does not stay at its start there.
-    if (renderer === "SelectRenderer") {
+    if (renderer !== "SelectRenderer") return;
+
+    // The app-positioned popup has its position before the renderers measure
+    // their items, and the list must not scroll until they do.
+    for (const label of ["Grouped country", "App-positioned country"]) {
       // https://github.com/ariakit/ariakit/issues/7628
       // Exercise the first layout in a single mount. Strict Mode replays the
       // layout effects, so the renderer sees a second layout. React 18 scrolls
       // the group on its first layout.
       test.skipIf(isReact18)(
-        "opens at the start of a grouped list when a near item is selected",
+        `opens at the start of the ${label} list when a near item is selected`,
         { meta: { strictMode: false } },
         async () => {
-          const select = page.getByRole("combobox", {
-            name: "Grouped country",
-          });
+          const select = page.getByRole("combobox", { name: label });
 
           // Typeahead on the closed select selects the first item of the second
           // group. A repeated initial moves to the next match, so unlike typing
@@ -462,7 +464,7 @@ for (const renderer of ["ComboboxRenderer", "SelectRenderer"]) {
 
           await select.click();
           await expect
-            .element(page.getByRole("listbox", { name: "Grouped country" }))
+            .element(page.getByRole("listbox", { name: label }))
             .not.toHaveAttribute("data-placing");
           await expect
             .element(page.getByRole("option", { name: "Brazil" }))

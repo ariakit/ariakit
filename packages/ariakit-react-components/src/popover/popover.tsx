@@ -30,7 +30,8 @@ import {
   size,
 } from "@floating-ui/dom";
 import type { ElementType, HTMLAttributes } from "react";
-import { useCallback, useRef } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import type { DialogOptions } from "../dialog/dialog.tsx";
 import { createDialogComponent, useDialog } from "../dialog/dialog.tsx";
 import { isElementInside } from "../dialog/utils/tree-cleanup.ts";
@@ -57,6 +58,31 @@ const placingWriters = new WeakMap<PopoverStore, number>();
 
 // The arrow padding next to corners that aren't rounded.
 const minArrowPadding = 4;
+
+interface EffectsRequest {
+  resolve: () => void;
+}
+
+/**
+ * Returns a function that renders the component again and resolves after React
+ * runs the effects of that render. React runs the effects of the descendants
+ * first, so the work that they do there is done by then.
+ */
+function useRenderWithEffects() {
+  const [request, setRequest] = useState<EffectsRequest | null>(null);
+
+  useEffect(() => {
+    request?.resolve();
+  }, [request]);
+
+  return useCallback(() => {
+    return new Promise<void>((resolve) => {
+      // React would otherwise render in a later task, and the browser could
+      // paint a frame in between.
+      flushSync(() => setRequest({ resolve }));
+    });
+  }, []);
+}
 
 interface AnchorRect {
   x?: number;
@@ -498,6 +524,7 @@ export const usePopover = createHook<TagName, PopoverOptions>(
 
     const getAnchorRectProp = useEvent(getAnchorRect);
     const updatePositionProp = useEvent(updatePosition);
+    const renderWithEffects = useRenderWithEffects();
     const hasCustomUpdatePosition = !!updatePosition;
     const overflowPaddingTop =
       typeof overflowPadding === "number"
@@ -725,6 +752,19 @@ export const usePopover = createHook<TagName, PopoverOptions>(
         }
       };
 
+      // Items don't scroll into view and the popover doesn't take the initial
+      // focus while `unstable_placing` is true.
+      const releaseWaiters = async () => {
+        if (shouldCancelUpdate()) return;
+        if (!store?.getState().unstable_placing) return;
+        // A custom callback can finish at once, before a virtualized list
+        // measures its items in an effect. A waiter would then scroll to where
+        // an item was before the measurement.
+        await renderWithEffects();
+        if (shouldCancelUpdate()) return;
+        store.setState("unstable_placing", false);
+      };
+
       const update = async () => {
         if (shouldCancelUpdate()) return;
 
@@ -738,16 +778,15 @@ export const usePopover = createHook<TagName, PopoverOptions>(
           // A failed positioning pass releases waiters if it wrote a position;
           // otherwise there is nowhere safe to focus or scroll.
           // https://github.com/ariakit/ariakit/pull/7032#discussion_r3703343800
-          if (placed && !shouldCancelUpdate()) {
-            store?.setState("unstable_placing", false);
+          if (placed) {
+            void releaseWaiters();
           }
           throw error;
         }
 
         // Keep readiness with the outer pass: a custom callback may call the
         // default positioner and then continue changing the result.
-        if (shouldCancelUpdate()) return;
-        store?.setState("unstable_placing", false);
+        await releaseWaiters();
       };
 
       // https://floating-ui.com/docs/autoUpdate
@@ -786,6 +825,7 @@ export const usePopover = createHook<TagName, PopoverOptions>(
       getAnchorRectProp,
       hasCustomUpdatePosition,
       updatePositionProp,
+      renderWithEffects,
       hideWhenAnchorHidden,
     ]);
 
