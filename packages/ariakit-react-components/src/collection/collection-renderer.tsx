@@ -1598,6 +1598,9 @@ export interface CollectionRendererOptions<
    * The padding between the items and the container in pixels. This value will
    * be used for both the `paddingStart` and `paddingEnd` props, if they are not
    * explicitly provided.
+   *
+   * In a horizontal list without `itemSize`, see the `paddingEnd` prop for the
+   * width of the last item.
    * @default 0
    */
   padding?: number;
@@ -1610,7 +1613,29 @@ export interface CollectionRendererOptions<
   /**
    * The padding between the items and the container's end edge in pixels. This
    * value will override the `padding` prop if it is explicitly provided.
+   *
+   * In a horizontal list without `itemSize`, a last item without a width of its
+   * own can need many updates to reach its full width. To avoid this, set its
+   * width to `max-content`. The item then ignores the width of the list. If the
+   * renderer element has a limited width, such as `maxWidth: "100%"`, set a
+   * width that fits instead.
    * @default 0
+   * @example
+   * ```jsx {7}
+   * <CollectionRenderer items={items} orientation="horizontal" paddingEnd={8}>
+   *   {({ index, label, style, ...item }) => (
+   *     <div
+   *       key={item.id}
+   *       {...item}
+   *       style={
+   *         index === items.length - 1 ? { ...style, width: "max-content" } : style
+   *       }
+   *     >
+   *       {label}
+   *     </div>
+   *   )}
+   * </CollectionRenderer>
+   * ```
    */
   paddingEnd?: number;
   /**
