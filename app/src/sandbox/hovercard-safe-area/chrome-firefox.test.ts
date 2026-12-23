@@ -1,8 +1,9 @@
-import { expect, onTestFinished, test, vi } from "vitest";
+import { expect, test, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import type { Locator } from "vitest/browser";
 import { flushFrames } from "#app/test-utils/browser.ts";
 import { countAnimations } from "#app/test-utils/browser/ariakit-ui.ts";
+import { holdHoverClock } from "#app/test-utils/browser/hover.ts";
 import { center, movePointer } from "#app/test-utils/browser/pointer.ts";
 
 // The default hide timeout. Nothing shows a pending hide.
@@ -10,20 +11,6 @@ const hideTimeout = 500;
 
 // The time without mouse moves after which the safe area ends.
 const restDelay = 50;
-
-// Holds the clock that the hovercard uses to tell a stop from a slow move, and
-// its show and hide timeouts. On a busy machine, the moves can be so far apart
-// that they count as a stop, or reach the hovercard after the hide timeout.
-function holdHoverClock() {
-  vi.useFakeTimers({ toFake: ["performance", "setTimeout", "clearTimeout"] });
-  // Vitest advances fake timers with this function, in real time, while a
-  // pointer command runs. The tests use the async one.
-  const advance = vi.spyOn(vi, "advanceTimersByTime").mockReturnValue(vi);
-  onTestFinished(() => {
-    advance.mockRestore();
-    vi.useRealTimers();
-  });
-}
 
 // Moves the mouse straight down from the first link's center to the vertical
 // center of the target. The second link is on the way, between the first link

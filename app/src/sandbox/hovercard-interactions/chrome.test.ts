@@ -1,6 +1,7 @@
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { countAnimations } from "#app/test-utils/browser/ariakit-ui.ts";
+import { holdHoverClock } from "#app/test-utils/browser/hover.ts";
 
 const outside = { coords: { x: 10, y: 10 } };
 
@@ -42,13 +43,12 @@ test("stays open when the pointer quickly returns", async () => {
   await expect.element(hovercard).toBeVisible();
 
   const follow = page.getByRole("button", { name: "Follow" });
+  holdHoverClock();
   for (const target of [anchor, follow]) {
-    // Send both moves in one command so a slow round trip cannot use up the
-    // 200ms hide timeout before the pointer returns.
     await userEvent.pointer([outside, { target }]);
-    // Nothing shows a pending hide, so wait past the timeout.
-    await new Promise((resolve) => setTimeout(resolve, HIDE_TIMEOUT + 100));
-    await expect.element(hovercard).toBeVisible();
+    // Nothing shows a pending hide, so cross the hide timeout.
+    await vi.advanceTimersByTimeAsync(HIDE_TIMEOUT);
+    await expect.element(hovercard).toHaveAttribute("data-open");
   }
 });
 
@@ -106,6 +106,7 @@ test("stays open when focus moves into it while a hide is pending", async () => 
   anchor.element().focus();
   await anchor.hover();
   await expect.element(hovercard).toBeVisible();
+  holdHoverClock();
   // The mouse moves away from the anchor, not toward the hovercard, which
   // schedules a hide.
   await userEvent.pointer({ coords: { x: 0, y: 0 } });
@@ -113,7 +114,7 @@ test("stays open when focus moves into it while a hide is pending", async () => 
   await expect.element(follow).toHaveFocus();
   // The pending hide would run after the hide timeout, and no state shows that
   // the timeout passed without it.
-  await new Promise((resolve) => setTimeout(resolve, HIDE_TIMEOUT + 100));
+  await vi.advanceTimersByTimeAsync(HIDE_TIMEOUT);
   await expect.element(hovercard).toHaveAttribute("data-open");
   await expect.element(follow).toHaveFocus();
 });
@@ -133,16 +134,17 @@ test("stays open when focus moves into a nested hovercard while a hide is pendin
   await expect.poll(() => countAnimations(hovercard)).toBe(0);
   await nestedAnchor.hover();
   await expect.element(nestedHovercard).toBeVisible();
+  holdHoverClock();
   // The mouse moves away from both hovercards, which schedules their hides.
   await userEvent.pointer({ coords: { x: 0, y: 0 } });
   // Two Tab presses move focus through the nested anchor into the nested
-  // hovercard. A focus check between them could use up the hide timeout.
+  // hovercard.
   await userEvent.tab();
   await userEvent.tab();
   await expect.element(message).toHaveFocus();
   // The pending hides would run after the hide timeout, and no state shows that
   // the timeout passed without them.
-  await new Promise((resolve) => setTimeout(resolve, HIDE_TIMEOUT + 100));
+  await vi.advanceTimersByTimeAsync(HIDE_TIMEOUT);
   await expect.element(hovercard).toHaveAttribute("data-open");
   await expect.element(nestedHovercard).toHaveAttribute("data-open");
   await expect.element(message).toHaveFocus();
