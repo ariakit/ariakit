@@ -11,8 +11,8 @@ import {
 import type { Options, Props } from "@ariakit/react-utils";
 import { getWindow, invariant } from "@ariakit/utils";
 import type { ElementType } from "react";
-import { useContext, useMemo, useState } from "react";
-import { getBasePlacement, PopoverHiddenContext } from "./__utils.ts";
+import { useMemo, useState } from "react";
+import { getBasePlacement } from "./__utils.ts";
 import { POPOVER_ARROW_PATH } from "./popover-arrow-path.ts";
 import { usePopoverContext } from "./popover-context.tsx";
 import type { PopoverStore } from "./popover-store.ts";
@@ -176,21 +176,27 @@ interface UseArrowStyleParams {
 
 function useArrowStyle({ store, dir, borderWidthProp }: UseArrowStyleParams) {
   const [arrowStyle, setArrowStyle] = useState<ArrowStyle>();
-  const contentElement = useStoreState(store, "contentElement");
+  // Reading the computed style updates the style of the page. A page can mount
+  // many closed popovers, and nothing shows their arrows, so the arrow doesn't
+  // need the element until the popover shows.
+  const contentElement = useStoreState(
+    store,
+    ["mounted", "unstable_visibleWhileUnmounted", "contentElement"],
+    (state) => {
+      if (!state.mounted && !state.unstable_visibleWhileUnmounted) return null;
+      return state.contentElement;
+    },
+  );
   const open = useStoreState(store, "open");
-  const hidden = useContext(PopoverHiddenContext);
   // The popover colors can change while it's closed, for example after a theme
   // switch, without re-rendering the arrow. The open state is a dependency so
   // the computed style is read again every time the popover opens.
   useSafeLayoutEffect(() => {
     if (!contentElement) return;
-    // Reading the computed style updates the style of the page. A page can
-    // mount many closed popovers, and nothing shows their arrows.
-    if (hidden) return;
     const win = getWindow(contentElement);
     const style = win.getComputedStyle(contentElement);
     setArrowStyle(getArrowStyle({ style, dir, borderWidthProp }));
-  }, [contentElement, open, hidden, dir, borderWidthProp]);
+  }, [contentElement, open, dir, borderWidthProp]);
   return arrowStyle;
 }
 

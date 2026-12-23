@@ -306,10 +306,12 @@ function SidePopover() {
 }
 
 // PopoverArrow doesn't read the popover colors while the popover is closed and
-// hidden. The alwaysVisible prop can show a popover that never opened, without
-// a change of its open state, and the arrow must take the colors then.
+// hidden. The alwaysVisible and hidden props can show a popover that never
+// opened, without a change of its open state, and the arrow must take the
+// colors then.
 function PinnedPopover() {
   const [pinned, setPinned] = useState(false);
+  const [unhidden, setUnhidden] = useState(false);
   return (
     <div>
       <label>
@@ -320,10 +322,19 @@ function PinnedPopover() {
         />
         Pin shortcuts
       </label>
+      <label>
+        <input
+          type="checkbox"
+          checked={unhidden}
+          onChange={(event) => setUnhidden(event.target.checked)}
+        />
+        Unhide shortcuts
+      </label>
       <Ariakit.PopoverProvider>
         <Ariakit.PopoverDisclosure>Shortcuts</Ariakit.PopoverDisclosure>
         <Ariakit.Popover
           alwaysVisible={pinned}
+          hidden={unhidden ? false : undefined}
           style={{
             padding: 16,
             background: "rgb(15, 23, 42)",

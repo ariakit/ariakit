@@ -37,7 +37,7 @@ import { isElementInside } from "../dialog/utils/tree-cleanup.ts";
 import { isHidden } from "../disclosure/disclosure-content.tsx";
 import { getTreeActiveElement } from "../focusable/__utils.ts";
 import type { Placement } from "./__utils.ts";
-import { getBasePlacement, PopoverHiddenContext } from "./__utils.ts";
+import { getBasePlacement } from "./__utils.ts";
 import {
   PopoverScopedContextProvider,
   usePopoverProviderContext,
@@ -523,6 +523,14 @@ export const usePopover = createHook<TagName, PopoverOptions>(
     const hiddenWhileUnmounted =
       !mounted && isHidden(mounted, props.hidden, props.alwaysVisible);
 
+    // PopoverArrow reads this from the store, not from a context. A context
+    // change that reaches a Suspense boundary before it hydrates makes React
+    // replace the HTML from the server with the fallback.
+    useSafeLayoutEffect(() => {
+      if (mounted) return;
+      store?.setState("unstable_visibleWhileUnmounted", !hiddenWhileUnmounted);
+    }, [store, mounted, hiddenWhileUnmounted]);
+
     useSafeLayoutEffect(() => {
       // Every pass starts unplaced, not just the one that follows the popup
       // being shown, so a popup that is re-anchored while open stops counting
@@ -862,12 +870,10 @@ export const usePopover = createHook<TagName, PopoverOptions>(
       props,
       (element) => (
         <PopoverScopedContextProvider value={store}>
-          <PopoverHiddenContext.Provider value={hiddenWhileUnmounted}>
-            {element}
-          </PopoverHiddenContext.Provider>
+          {element}
         </PopoverScopedContextProvider>
       ),
-      [store, hiddenWhileUnmounted],
+      [store],
     );
 
     props = {
