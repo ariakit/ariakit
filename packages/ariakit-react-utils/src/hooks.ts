@@ -44,7 +44,7 @@ interface ReactWithOptionalHooks {
   useSyncExternalStore?: <T>(
     subscribe: (onStoreChange: () => void) => () => void,
     getSnapshot: () => T,
-    getServerSnapshot?: () => T,
+    getServerSnapshot: () => T,
   ) => T;
 }
 
@@ -290,6 +290,20 @@ function getServerSnapshot() {
   return false;
 }
 
+// React 17 doesn't have useSyncExternalStore and can't tell that it hydrates,
+// so every render counts as a server render.
+function useServerSnapshot<T>(
+  _subscribe: (onStoreChange: () => void) => () => void,
+  _getSnapshot: () => T,
+  getServerSnapshot: () => T,
+) {
+  return getServerSnapshot();
+}
+
+// Select once per loaded React version so every render uses the same hook.
+const useCompatibleSyncExternalStore =
+  useReactSyncExternalStore ?? useServerSnapshot;
+
 /**
  * Returns `false` on the server and while React hydrates, and `true` in the
  * other renders. The component renders again after it hydrates. In React 17,
@@ -300,14 +314,13 @@ function getServerSnapshot() {
  *   return clientRender ? <Chart /> : <ChartSkeleton />;
  * }
  */
-export const useClientRender: () => boolean = useReactSyncExternalStore
-  ? () =>
-      useReactSyncExternalStore(
-        subscribeToNothing,
-        getClientSnapshot,
-        getServerSnapshot,
-      )
-  : getServerSnapshot;
+export function useClientRender() {
+  return useCompatibleSyncExternalStore(
+    subscribeToNothing,
+    getClientSnapshot,
+    getServerSnapshot,
+  );
+}
 
 /**
  * Calls a function while the component renders on the server or hydrates. This
@@ -324,29 +337,10 @@ export const useClientRender: () => boolean = useReactSyncExternalStore
  *   });
  * }
  */
-export const useServerRender: (onServerRender: () => void) => void =
-  useReactSyncExternalStore
-    ? (onServerRender) => {
-        // Both snapshots are undefined, so React doesn't render again after
-        // hydration.
-        useReactSyncExternalStore(subscribeToNothing, noop, onServerRender);
-      }
-    : (onServerRender) => onServerRender();
-
-// Selected only when React provides useSyncExternalStore. In React 17,
-// useServerRender calls its function in every render, so the effect would also
-// run when the component mounts on the client.
-function useReactHydrationEffect(effect: EffectCallback) {
-  const isHydratingRef = useRef(false);
-  useServerRender(() => {
-    isHydratingRef.current = true;
-  });
-  useSafeLayoutEffect(() => {
-    if (!isHydratingRef.current) return;
-    isHydratingRef.current = false;
-    return effect();
-    // oxlint-disable-next-line exhaustive-deps -- run once after hydration
-  }, []);
+export function useServerRender(onServerRender: () => void) {
+  // Both snapshots are undefined, so React doesn't render again after
+  // hydration.
+  useCompatibleSyncExternalStore(subscribeToNothing, noop, onServerRender);
 }
 
 /**
@@ -364,8 +358,21 @@ function useReactHydrationEffect(effect: EffectCallback) {
  *   return <div ref={ref} />;
  * }
  */
-export const useHydrationEffect: (effect: EffectCallback) => void =
-  useReactSyncExternalStore ? useReactHydrationEffect : noop;
+export function useHydrationEffect(effect: EffectCallback) {
+  const isHydratingRef = useRef(false);
+  useServerRender(() => {
+    isHydratingRef.current = true;
+  });
+  useSafeLayoutEffect(() => {
+    // In React 17, useServerRender calls its function in every render, so the
+    // ref is also true when the component mounts on the client.
+    if (!useReactSyncExternalStore) return;
+    if (!isHydratingRef.current) return;
+    isHydratingRef.current = false;
+    return effect();
+    // oxlint-disable-next-line exhaustive-deps -- run once after hydration
+  }, []);
+}
 
 /**
  * Returns the tag name by parsing an element ref.

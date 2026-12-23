@@ -239,7 +239,7 @@ Uses React's useDeferredValue if available.
 #### `useClientRender`
 
 ```ts
-const useClientRender: () => boolean;
+function useClientRender(): boolean;
 ```
 
 Returns `false` on the server and while React hydrates, and `true` in the other renders. The component renders again after it hydrates. In React 17, which can't tell that it hydrates, this is always `false`.
@@ -260,7 +260,7 @@ function Component() {
 #### `useServerRender`
 
 ```ts
-const useServerRender: (onServerRender: () => void) => void;
+function useServerRender(onServerRender: () => void): void;
 ```
 
 Calls a function while the component renders on the server or hydrates. This doesn't add a render after hydration. React can call the function more than once in the same render, and the function must not return a value. In React 17, which can't tell that it hydrates, this calls the function in every render.
@@ -284,7 +284,7 @@ function Component() {
 #### `useHydrationEffect`
 
 ```ts
-const useHydrationEffect: (effect: EffectCallback) => void;
+function useHydrationEffect(effect: EffectCallback): void;
 ```
 
 Runs a layout effect once after the component hydrates HTML from the server, without an added render. It doesn't run when the component mounts on the client. The effect must not return a cleanup function, because React can run the cleanup, such as in Strict Mode, and the effect doesn't run again. In React 17, which can't tell that it hydrates, the effect never runs.
