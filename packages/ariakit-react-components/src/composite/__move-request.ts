@@ -14,6 +14,11 @@ interface MoveRequest {
    */
   consumedBy: object | null;
   targetId: Core.CompositeStoreState["activeId"] | typeof cancelled;
+  /**
+   * The stores of the mounted store hooks that share this request. They know
+   * the items, but the source that the request belongs to can be a plain store.
+   */
+  itemStores: Set<MoveStore>;
 }
 
 /**
@@ -51,6 +56,7 @@ export function getMoveRequest(
   const request: MoveRequest = {
     consumedBy: null,
     targetId: store.getState().activeId,
+    itemStores: new Set(),
   };
   moveRequests.set(key, request);
   sync(store, ["moves", "activeId"], (state, prevState) => {
@@ -64,7 +70,8 @@ export function getMoveRequest(
     if (targetId === cancelled) return;
     // The target is still active when only its ID changes.
     // https://github.com/ariakit/ariakit/issues/9056
-    if (Core.isSameItem(store, targetId, state.activeId)) {
+    for (const itemStore of request.itemStores) {
+      if (!Core.isSameItem(itemStore, targetId, state.activeId)) continue;
       request.targetId = state.activeId;
       return;
     }

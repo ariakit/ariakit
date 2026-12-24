@@ -82,3 +82,30 @@ test("keeps focus when composite behavior comes back after the palette took the 
 
   await expect.element(handOffControl()).toHaveFocus();
 });
+
+// The palette doesn't act on moves while composite behavior is handed off, but
+// a request still has to follow its tool to a new ID.
+// https://github.com/ariakit/ariakit/pull/9061#discussion_r5044181056
+test.each(["changes", "changes back"])(
+  "focuses a tool whose ID %s while composite behavior is handed off",
+  async (change) => {
+    const zoom = page.getByRole("option", { name: "Zoom" });
+    const reverse = page.getByRole("button", { name: "Reverse zoom tool" });
+    await page.getByRole("button", { name: "Load zoom tool" }).click();
+    await handOff();
+    await page.getByRole("button", { name: "Focus zoom tool" }).click();
+    await reverse.click();
+    await expect.element(zoom).toHaveAttribute("id", "zoom-out");
+    await expect.element(zoom).toHaveAttribute("data-active-item");
+    if (change === "changes back") {
+      await reverse.click();
+      await expect.element(zoom).toHaveAttribute("id", "zoom");
+      await expect.element(zoom).toHaveAttribute("data-active-item");
+    }
+    await expect.element(reverse).toHaveFocus();
+
+    await takeBack();
+
+    await expect.element(zoom).toHaveFocus();
+  },
+);
