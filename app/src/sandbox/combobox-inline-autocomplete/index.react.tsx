@@ -139,7 +139,7 @@ function RecordSuggestions({ label, updateActiveId }: RecordSuggestionsProps) {
         {recipes.map((recipe) => (
           <Ariakit.ComboboxItem
             key={recipe}
-            id={`${status}-${recipe}`}
+            id={`${label.replace(" ", "-")}-${status}-${recipe}`}
             value={recipe}
           />
         ))}

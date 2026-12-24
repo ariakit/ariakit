@@ -102,7 +102,10 @@ test.each(["Records", "Linked records"])(
     await userEvent.keyboard("A{ArrowDown}");
     await expect
       .element(combobox)
-      .toHaveAttribute("aria-activedescendant", "record-Apple");
+      .toHaveAttribute(
+        "aria-activedescendant",
+        `${name.replace(" ", "-")}-record-Apple`,
+      );
     await expect.element(combobox).toHaveValue("Apple");
     const apple = page
       .getByRole("listbox", { name, exact: true })
@@ -110,3 +113,23 @@ test.each(["Records", "Linked records"])(
     await expect.element(apple).toHaveAttribute("data-focus-visible");
   },
 );
+
+// Both lists stay in the page, so their options need different IDs.
+// https://github.com/ariakit/ariakit/pull/9061#discussion_r5044181038
+test("references an option of its own list in each input", async () => {
+  for (const name of ["Records", "Linked records"]) {
+    const combobox = page.getByRole("combobox", { name, exact: true });
+    await combobox.click();
+    await userEvent.keyboard("A{ArrowDown}");
+    const apple = page
+      .getByRole("listbox", { name, exact: true })
+      .getByRole("option", { name: "Apple" });
+    await expect
+      .element(apple)
+      .toHaveAttribute("id", expect.stringMatching(/record-Apple$/));
+    await expect
+      .element(combobox)
+      .toHaveAttribute("aria-activedescendant", apple.element().id);
+    expect(document.getElementById(apple.element().id)).toBe(apple.element());
+  }
+});
