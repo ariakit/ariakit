@@ -2,8 +2,8 @@ import { expect, test } from "vitest";
 import { page, userEvent } from "vitest/browser";
 
 // Motion makes the exiting menu inert while one of its items has focus. Each
-// browser engine handles focus inside a new inert subtree on its own, and jsdom
-// doesn't model it, so this runs in every desktop browser.
+// browser engine handles focus inside a new inert subtree on its own, so this
+// runs in every desktop browser.
 test("hide with Escape restores focus to the menu button", async () => {
   const button = page.getByRole("button", { name: "Options" });
 

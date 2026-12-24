@@ -108,7 +108,6 @@ function packageTests(framework: Framework) {
   return [
     `packages/ariakit-${framework}*/src/**/{test,!(*.dom).test}.{ts,tsx}`,
     `packages/*/src/**/*${framework}.test.{ts,tsx}`,
-    `${previews}/{${framework},*.${framework}}.jsdom.test.{ts,tsx}`,
   ];
 }
 

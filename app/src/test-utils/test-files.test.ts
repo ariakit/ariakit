@@ -49,10 +49,6 @@ test.each([
       engines: ["chrome", "firefox", "safari"],
     },
   ],
-  [
-    "react.jsdom.test.ts",
-    { framework: "react", engineName: "jsdom", engines: [] },
-  ],
 ])("parses the Vitest test file name %s", (fileName, expected) => {
   expect(parseTestFileName(fileName)).toEqual({ ...expected, runner: "test" });
 });
@@ -101,8 +97,6 @@ test.each([
   ["layout.page.chrome.test.ts", "must not contain dots"],
   ["Layout.chrome.test.ts", "must be in kebab case"],
   ["react.chrome.e2e.ts", "Only Vitest tests can select a framework"],
-  ["jsdom.test.ts", "must be a <framework>.jsdom.test.ts file"],
-  ["react.jsdom.e2e.ts", "Only Vitest tests can select a framework"],
   ["mobile.test.ts", ".test.ts files can't run in ios, android"],
   ["browser.perf.ts", ".perf.ts files can't run in firefox, safari"],
 ])("rejects the test file name %s", (fileName, message) => {
@@ -140,7 +134,6 @@ test.each([
   ["layout.solid.browser.test.ts", "react", "firefox", false],
   ["layout.solid.browser.test.ts", "solid", "firefox", true],
   ["reactive.chrome.test.ts", "solid", "chrome", true],
-  ["react.jsdom.test.ts", "react", "chrome", false],
   ["chrome.e2e.ts", "react", "chrome", false],
 ] as const)(
   "collects %s in the %s %s Vitest project: %s",
