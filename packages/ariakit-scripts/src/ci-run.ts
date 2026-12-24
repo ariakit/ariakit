@@ -1,4 +1,5 @@
 import { runCIGate, runCIPlan } from "./ci.ts";
+import { assertDeployOrder } from "./deploy-order.ts";
 import { runPerfBaselineCommit } from "./perf-baseline.ts";
 
 function getEnvironmentVariable(name: string) {
@@ -36,6 +37,15 @@ async function runCICommand(command: string | undefined) {
       merge: getEnvironmentVariable("GITHUB_SHA"),
       head: getEnvironmentVariable("HEAD_SHA"),
       output: getEnvironmentVariable("GITHUB_OUTPUT"),
+    });
+    return;
+  }
+
+  if (command === "deploy-order") {
+    await assertDeployOrder({
+      commit: getEnvironmentVariable("GITHUB_SHA"),
+      repository: getEnvironmentVariable("GITHUB_REPOSITORY"),
+      token: getEnvironmentVariable("GITHUB_TOKEN"),
     });
     return;
   }

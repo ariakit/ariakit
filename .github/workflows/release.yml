@@ -4,12 +4,15 @@ on:
   push:
     branches: [main]
 
-concurrency: ${{ github.workflow }}-${{ github.ref }}
-
 jobs:
   version:
     name: Version or publish
     runs-on: ubuntu-latest
+    # Only for this job, because the deploy waits for an approval, and the next
+    # release must not wait with it.
+    concurrency: ${{ github.workflow }}-${{ github.ref }}
+    outputs:
+      published: ${{ steps.changesets.outputs.published }}
     permissions:
       id-token: write
       contents: read
@@ -41,6 +44,7 @@ jobs:
           git config user.email "283989922+ariakito[bot]@users.noreply.github.com"
 
       - name: Create PR or publish to npm
+        id: changesets
         uses: changesets/action@8e7ff653316c02f4d48119ea3c54515d9625d65a # v2.2.0
         with:
           github-token: ${{ steps.app-token.outputs.token }}
@@ -49,3 +53,15 @@ jobs:
           version-script: pnpm run version
           publish-script: pnpm run publish
           push-with-git-cli: true
+
+  # The site goes out from the same commit as the packages, after the approval
+  # of the Production environment.
+  deploy:
+    name: Deploy
+    needs: version
+    if: needs.version.outputs.published == 'true'
+    permissions:
+      contents: read
+      deployments: read
+    uses: ./.github/workflows/deploy.yml
+    secrets: inherit
