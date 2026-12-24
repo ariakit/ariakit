@@ -1,0 +1,67 @@
+{
+  "name": "ariakit",
+  "version": "3.0.0-beta.0",
+  "private": true,
+  "description": "Add Ariakit examples and components to your project",
+  "keywords": [
+    "a11y",
+    "ariakit",
+    "cli",
+    "components",
+    "mcp",
+    "react",
+    "ui"
+  ],
+  "homepage": "https://ariakit.com",
+  "license": "MIT",
+  "author": {
+    "name": "Diego Haz",
+    "email": "hazdiego@gmail.com",
+    "url": "https://github.com/diegohaz"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/ariakit/ariakit.git",
+    "directory": "packages/ariakit"
+  },
+  "funding": {
+    "type": "opencollective",
+    "url": "https://opencollective.com/ariakit"
+  },
+  "bin": {
+    "ariakit": "src/index.ts"
+  },
+  "files": [
+    "dist"
+  ],
+  "type": "module",
+  "exports": {
+    "./api-examples": "./src/api-examples.ts",
+    "./place-files": "./src/place-files.ts",
+    "./protocol": "./src/protocol.ts",
+    "./package.json": "./package.json"
+  },
+  "publishConfig": {
+    "bin": {
+      "ariakit": "dist/index.js"
+    },
+    "exports": {
+      "./package.json": "./package.json"
+    },
+    "access": "public"
+  },
+  "scripts": {
+    "build": "node src/build.ts",
+    "clean": "rimraf dist"
+  },
+  "devDependencies": {
+    "commander": "15.1.0",
+    "rimraf": "6.1.6",
+    "rolldown": "1.5.1",
+    "vitest": "5.1.2",
+    "zod": "4.6.7"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}

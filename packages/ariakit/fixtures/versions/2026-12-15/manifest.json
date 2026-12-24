@@ -1,0 +1,406 @@
+{
+  "format": 1,
+  "version": "2026-12-15",
+  "commit": "8a4b6c0d1e2f3a5b7c9d0e1f2a3b4c5d6e7f8091",
+  "groups": {
+    "code-block": {
+      "title": "Code block"
+    },
+    "dialog": {
+      "title": "Dialog"
+    },
+    "navigation": {
+      "title": "Navigation"
+    },
+    "tabs": {
+      "title": "Tabs"
+    },
+    "ui": {
+      "title": "Components"
+    }
+  },
+  "items": {
+    "code-block": {
+      "type": "example",
+      "title": "Code block",
+      "group": "code-block",
+      "use": "Use it to show code with colors that the server prepared.",
+      "note": {
+        "any": "Call load() of index.server.ts on the server, and pass its result to the example as props.",
+        "next": "Call load() of index.server.ts in a function with \"use cache\", and pass its result to the example as props."
+      },
+      "url": "/react/recipes/code-block/",
+      "entry": "examples/code-block.tsx",
+      "own": ["examples/code-block.tsx", "examples/code-block.server.ts"],
+      "files": [
+        "examples/code-block.server.ts",
+        "examples/code-block.tsx",
+        "utils/highlight.server.ts"
+      ]
+    },
+    "dialog": {
+      "type": "example",
+      "title": "Dialog",
+      "group": "dialog",
+      "use": "Use it to ask a person before you delete something.",
+      "url": "/react/recipes/dialog/",
+      "entry": "examples/dialog.tsx",
+      "own": ["examples/dialog.tsx"],
+      "files": [
+        "components/button.styles.ts",
+        "components/button.tsx",
+        "components/dialog.styles.ts",
+        "components/dialog.tsx",
+        "examples/dialog.tsx",
+        "utils/use-description.ts"
+      ]
+    },
+    "dialog/side-sheet": {
+      "type": "example",
+      "title": "Side sheet",
+      "group": "dialog",
+      "use": "Use it for filters or settings next to the page.",
+      "aliases": ["dialog/drawer"],
+      "url": "/react/recipes/dialog/",
+      "entry": "examples/dialog/side-sheet.tsx",
+      "own": ["examples/dialog/side-sheet.tsx"],
+      "files": [
+        "components/button-group.tsx",
+        "components/button.styles.ts",
+        "components/button.tsx",
+        "components/dialog.styles.ts",
+        "components/dialog.tsx",
+        "components/separator.styles.ts",
+        "components/separator.tsx",
+        "examples/dialog/side-sheet.tsx",
+        "utils/use-description.ts"
+      ]
+    },
+    "dialog/wizard": {
+      "type": "example",
+      "title": "Wizard",
+      "group": "dialog",
+      "use": "Use it for a long form with several steps.",
+      "plus": true,
+      "url": "/react/recipes/dialog/",
+      "entry": "examples/dialog/wizard.tsx",
+      "own": ["examples/dialog/wizard.tsx"],
+      "files": [
+        "components/button.styles.ts",
+        "components/button.tsx",
+        "components/dialog.styles.ts",
+        "components/dialog.tsx",
+        "examples/dialog/wizard.tsx",
+        "utils/use-description.ts"
+      ]
+    },
+    "navigation": {
+      "type": "example",
+      "title": "Navigation",
+      "group": "navigation",
+      "use": "Use it for the main links of an app.",
+      "url": "/react/recipes/navigation/",
+      "entry": "examples/navigation.tsx",
+      "own": ["examples/navigation.tsx", "examples/navigation/router.tsx"],
+      "files": ["examples/navigation.tsx", "examples/navigation/router.tsx"]
+    },
+    "navigation/top-bar": {
+      "type": "example",
+      "title": "Top bar",
+      "group": "navigation",
+      "use": "Use it for a few links at the top of the page.",
+      "url": "/react/recipes/navigation/",
+      "entry": "examples/navigation/top-bar.tsx",
+      "own": [
+        "examples/navigation/top-bar.tsx",
+        "examples/navigation/router.tsx"
+      ],
+      "files": [
+        "components/separator.styles.ts",
+        "examples/navigation/router.tsx",
+        "examples/navigation/top-bar.tsx"
+      ]
+    },
+    "tabs/nextjs": {
+      "type": "example",
+      "title": "Tabs with the Next.js App Router",
+      "group": "tabs",
+      "use": "Use it when each tab has an address of its own.",
+      "readOnly": "This example is a folder of pages, so read it and write your own.",
+      "url": "/react/recipes/tabs/",
+      "entry": "examples/tabs/nextjs/layout.tsx",
+      "own": [
+        "examples/tabs/nextjs/layout.tsx",
+        "examples/tabs/nextjs/mail-tabs.tsx"
+      ],
+      "files": [
+        "examples/tabs/nextjs/layout.tsx",
+        "examples/tabs/nextjs/mail-tabs.tsx"
+      ]
+    },
+    "ui/button": {
+      "type": "component",
+      "title": "Button",
+      "group": "ui",
+      "use": "Use it for an action on the page.",
+      "url": "/react/components/button/",
+      "entry": "components/button.tsx",
+      "own": ["components/button.tsx", "components/button.styles.ts"],
+      "files": ["components/button.styles.ts", "components/button.tsx"]
+    },
+    "ui/button-group": {
+      "type": "component",
+      "title": "Button group",
+      "group": "ui",
+      "use": "Use it for buttons that belong together.",
+      "url": "/react/components/button-group/",
+      "entry": "components/button-group.tsx",
+      "own": ["components/button-group.tsx"],
+      "files": ["components/button-group.tsx"]
+    },
+    "ui/dialog": {
+      "type": "component",
+      "title": "Dialog",
+      "group": "ui",
+      "use": "Use it for content above the page.",
+      "url": "/react/components/dialog/",
+      "entry": "components/dialog.tsx",
+      "own": ["components/dialog.tsx", "components/dialog.styles.ts"],
+      "files": [
+        "components/button.styles.ts",
+        "components/button.tsx",
+        "components/dialog.styles.ts",
+        "components/dialog.tsx",
+        "utils/use-description.ts"
+      ]
+    },
+    "ui/separator": {
+      "type": "component",
+      "title": "Separator",
+      "group": "ui",
+      "use": "Use it between two sections.",
+      "url": "/react/components/separator/",
+      "entry": "components/separator.tsx",
+      "own": ["components/separator.tsx", "components/separator.styles.ts"],
+      "files": ["components/separator.styles.ts", "components/separator.tsx"]
+    }
+  },
+  "files": {
+    "components/button-group.tsx": {
+      "hash": "e9badad0d16f2c2a672609b910b09827086091a2b9a248852a254119f6b01400",
+      "imports": {},
+      "styles": ["styles/ui.css"],
+      "client": true,
+      "exports": ["ButtonGroup"],
+      "license": "MIT"
+    },
+    "components/button.styles.ts": {
+      "hash": "1f3eacb748dcca3b6486502201dbc837346363d18fbc117cb0bb20bc254fc434",
+      "imports": {},
+      "styles": ["styles/ui.css", "styles/button.css"],
+      "packages": ["clava"],
+      "exports": ["button"],
+      "license": "MIT"
+    },
+    "components/button.tsx": {
+      "hash": "ae8940fbafd1549d9cdf606f0cf1d560dcbea1a6896f2c2c5947534903b9043f",
+      "imports": {
+        "./button.styles.ts": "components/button.styles.ts"
+      },
+      "client": true,
+      "packages": ["@ariakit/react", "clava"],
+      "exports": ["Button", "ButtonProps"],
+      "license": "MIT"
+    },
+    "components/dialog.styles.ts": {
+      "hash": "705d391ef1a3791dd89595e5f1ff6fa2e3d308d35115ef6ab9c69eb6697adff7",
+      "imports": {},
+      "styles": ["styles/ui.css", "styles/dialog.css"],
+      "packages": ["clava"],
+      "exports": ["dialog"],
+      "license": "MIT"
+    },
+    "components/dialog.tsx": {
+      "hash": "8c1ed2ae05687d0f2d438b1a20c7f3dc7db94ce88a6f954c3b573aa8f9ed4121",
+      "imports": {
+        "../utils/use-description.ts": "utils/use-description.ts",
+        "./button.tsx": "components/button.tsx",
+        "./dialog.styles.ts": "components/dialog.styles.ts"
+      },
+      "client": true,
+      "packages": ["@ariakit/react", "clava"],
+      "exports": [
+        "Dialog",
+        "DialogDisclosure",
+        "DialogDismiss",
+        "DialogHeading",
+        "DialogProps",
+        "DialogProvider"
+      ],
+      "license": "MIT"
+    },
+    "components/separator.styles.ts": {
+      "hash": "5541a84bbf06b6340e30d7c87553658421816fb84cb352c37500f858c4facf24",
+      "imports": {},
+      "styles": ["styles/ui.css"],
+      "packages": ["clava"],
+      "exports": ["separator"],
+      "license": "MIT"
+    },
+    "components/separator.tsx": {
+      "hash": "873a693acced662297b7133ba4b3b08fc5a320e495dbf9ce336a9e13c3b01fe5",
+      "imports": {
+        "./separator.styles.ts": "components/separator.styles.ts"
+      },
+      "client": true,
+      "packages": ["@ariakit/react", "clava"],
+      "exports": ["Separator", "SeparatorProps"],
+      "license": "MIT"
+    },
+    "examples/code-block.server.ts": {
+      "hash": "f99dd0379bba4cdb7887fe035c63e94f1ef0f088f6e64f59c4709d5bb1929e62",
+      "imports": {
+        "../utils/highlight.server.ts": "utils/highlight.server.ts"
+      },
+      "exports": ["load"],
+      "license": "MIT"
+    },
+    "examples/code-block.tsx": {
+      "hash": "3f87fa6030705ca634166359f913cf0dd7d9ff85dfdba0100d670a4096247e7e",
+      "imports": {},
+      "client": true,
+      "exports": ["default"],
+      "license": "MIT"
+    },
+    "examples/dialog.tsx": {
+      "hash": "bbebaf92b8557d682798d732712b7abe8e22051773e091c6dceb906c17b130b6",
+      "imports": {
+        "../components/button.tsx": "components/button.tsx",
+        "../components/dialog.tsx": "components/dialog.tsx"
+      },
+      "client": true,
+      "exports": ["default"],
+      "license": "MIT"
+    },
+    "examples/dialog/side-sheet.tsx": {
+      "hash": "81948633155a6160f0418c101824426bb433e7636378feaeddeca8e13f532a1e",
+      "imports": {
+        "../../components/button-group.tsx": "components/button-group.tsx",
+        "../../components/button.tsx": "components/button.tsx",
+        "../../components/dialog.tsx": "components/dialog.tsx",
+        "../../components/separator.tsx": "components/separator.tsx"
+      },
+      "client": true,
+      "exports": ["default"],
+      "license": "MIT"
+    },
+    "examples/dialog/wizard.tsx": {
+      "hash": "95a56730b824dad5fab7eb55d8869783e1b2ba78e4c5e1e8f813a0c120cfd0f1",
+      "imports": {
+        "../../components/button.tsx": "components/button.tsx",
+        "../../components/dialog.tsx": "components/dialog.tsx"
+      },
+      "client": true,
+      "exports": ["default"],
+      "license": "Ariakit Plus"
+    },
+    "examples/navigation.tsx": {
+      "hash": "b98204a7ce99d53efa31ecaa14a150c74591a80bcccf4049efbe2e2ce149d707",
+      "imports": {
+        "./navigation/router.tsx": "examples/navigation/router.tsx"
+      },
+      "client": true,
+      "exports": ["default"],
+      "license": "MIT"
+    },
+    "examples/navigation/router.tsx": {
+      "hash": "c9f59152cc067dedab707e7dd817d3aa94f6838858a8ca81ffdc2294037e0e1d",
+      "imports": {},
+      "client": true,
+      "exports": ["Link", "Router"],
+      "license": "MIT"
+    },
+    "examples/navigation/top-bar.tsx": {
+      "hash": "260738a5b736d1f43fade724c8b8d14573e1af84526c18e3b48c42a1e748454d",
+      "imports": {
+        "../../components/separator.styles.ts": "components/separator.styles.ts",
+        "./router.tsx": "examples/navigation/router.tsx"
+      },
+      "client": true,
+      "exports": ["default"],
+      "license": "MIT"
+    },
+    "examples/tabs/nextjs/layout.tsx": {
+      "hash": "b3f1028047e4dac74c4e8eaf53e3df6798f6e51daf25ba024ad0118d065cdf92",
+      "imports": {
+        "./mail-tabs.tsx": "examples/tabs/nextjs/mail-tabs.tsx"
+      },
+      "client": true,
+      "exports": ["default"],
+      "license": "MIT"
+    },
+    "examples/tabs/nextjs/mail-tabs.tsx": {
+      "hash": "7293610f3cf7e79779dbc992644d90aa5d7b81927509ec0d33c58d64d337a716",
+      "imports": {},
+      "client": true,
+      "packages": ["@ariakit/react"],
+      "exports": ["MailTabs"],
+      "license": "MIT"
+    },
+    "styles/button.css": {
+      "hash": "884b1db01081a39b16078e76b331929bcf32e01f73a3e1a3e26d20f281ccdb11",
+      "imports": {},
+      "exports": [],
+      "license": "MIT"
+    },
+    "styles/dialog.css": {
+      "hash": "de4f82b954d8431a9a02e3b84adfc18e8d540f938c01527b194f9f5018ff4d78",
+      "imports": {},
+      "exports": [],
+      "license": "MIT"
+    },
+    "styles/ui.css": {
+      "hash": "14c5fe844e77637c62fb074d9fcd4d66c1c1ea0c1ab4b092463aaf66009400d9",
+      "imports": {},
+      "packages": ["@ariakit/tailwind"],
+      "exports": [],
+      "license": "MIT"
+    },
+    "utils/highlight.server.ts": {
+      "hash": "5b04fa24e10d5a148570cde36771c4276cd31b2967e51c34712faec82fa2775a",
+      "imports": {},
+      "packages": ["hast-util-to-html"],
+      "devPackages": ["@types/hast"],
+      "exports": ["highlight"],
+      "license": "MIT"
+    },
+    "utils/use-description.ts": {
+      "hash": "253d52b6d08c3a947a19cb2c5acd8173142e7ef0bf3a42d1508b0e125174a628",
+      "imports": {},
+      "client": true,
+      "exports": ["useDescription"],
+      "license": "MIT"
+    }
+  },
+  "styleOrder": ["styles/ui.css", "styles/button.css", "styles/dialog.css"],
+  "packages": {
+    "@ariakit/react": "^0.4.45",
+    "@ariakit/tailwind": "^0.3.0",
+    "@types/hast": "^3.0.5",
+    "clava": "^0.7.5",
+    "hast-util-to-html": "^9.0.7"
+  },
+  "requires": {
+    "react": ">=19",
+    "tailwindcss": ">=4.3.3",
+    "typescript": ">=6"
+  },
+  "gone": [
+    {
+      "file": "components/edge.ts",
+      "names": ["edge"],
+      "hint": "Use the classes border and border-current/20.",
+      "since": "2026-12-15"
+    }
+  ]
+}

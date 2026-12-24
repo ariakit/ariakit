@@ -611,6 +611,9 @@ importers:
       '@vitest/browser-playwright':
         specifier: 5.1.2
         version: 5.1.2(playwright@1.66.1)(vite@8.4.5(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)(tsx@4.23.16)(yaml@2.9.1))(vitest@5.1.2)
+      ariakit:
+        specifier: workspace:*
+        version: link:../packages/ariakit
       axe-core:
         specifier: 4.14.1
         version: 4.14.1
@@ -764,6 +767,24 @@ importers:
       wrangler:
         specifier: 4.176.1
         version: 4.176.1(@types/node@24.19.5)(encoding@0.1.13)(vitest@5.1.2)
+
+  packages/ariakit:
+    devDependencies:
+      commander:
+        specifier: 15.1.0
+        version: 15.1.0
+      rimraf:
+        specifier: 6.1.6
+        version: 6.1.6
+      rolldown:
+        specifier: 1.5.1
+        version: 1.5.1
+      vitest:
+        specifier: 5.1.2
+        version: 5.1.2(@types/node@24.19.5)(@vitest/browser-playwright@5.1.2)(@vitest/coverage-v8@5.1.2)(@vitest/ui@5.1.2)(vite@8.4.5(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)(tsx@4.23.16)(yaml@2.9.1))
+      zod:
+        specifier: 4.6.7
+        version: 4.6.7
 
   packages/ariakit-components:
     dependencies:

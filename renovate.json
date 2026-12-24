@@ -13,7 +13,8 @@
     "**/__tests__/**",
     "**/test/**",
     "**/tests/**",
-    "**/__fixtures__/**"
+    "**/__fixtures__/**",
+    "packages/ariakit/fixtures/**"
   ],
   "packageRules": [
     {
