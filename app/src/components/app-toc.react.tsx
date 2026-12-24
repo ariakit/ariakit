@@ -8,21 +8,21 @@
  * SPDX-License-Identifier: UNLICENSED
  */
 import {
+  NavLinkLabel,
+  NavSlot,
+} from "@ariakit/ui/components/nav.ariakit.react";
+import {
   Toc,
   TocItem,
   TocLabel,
   TocLink,
   TocList,
 } from "@ariakit/ui/components/toc.ariakit.react";
-import { useMemo, useState } from "react";
+import { Component, Frame, Type } from "lucide-react";
+import type { PointerEvent } from "react";
+import { Fragment, useMemo } from "react";
 import type { AppHeading, AppTocData } from "#app/lib/app.ts";
 import { APP_TOC_DATA_ID, APP_TOP_ID, isAppTocData } from "#app/lib/app.ts";
-import {
-  formatGalleryTileNumber,
-  getGalleryTileCurrentRows,
-  getGalleryTileStyle,
-  isGalleryTileMap,
-} from "#app/lib/gallery-tiles.ts";
 import { usePageData } from "#app/lib/use-page.react.ts";
 
 interface AppTocEntry extends AppHeading {
@@ -30,10 +30,12 @@ interface AppTocEntry extends AppHeading {
 }
 
 // Nests each heading under the closest earlier heading of a lower depth.
-function getEntries(headings: AppHeading[]) {
+function getEntries({ title, headings }: AppTocData) {
   const entries: AppTocEntry[] = [];
   const parents: AppTocEntry[] = [];
-  for (const heading of headings) {
+  // The page is the root of the tree.
+  const root = title ? [{ slug: APP_TOP_ID, text: title, depth: 1 }] : [];
+  for (const heading of [...root, ...headings]) {
     const entry = { ...heading, children: [] };
     while (parents.length) {
       const parent = parents.at(-1);
@@ -51,67 +53,64 @@ function getEntries(headings: AppHeading[]) {
   return entries;
 }
 
-// Returns the column counts at which each cell of a tile map shares the row of
-// the current cell, by tile, or nothing when the current link isn't a cell.
-function getCurrentRows(entries: AppTocEntry[], currentHref: string | null) {
-  const current = entries.find((entry) => `#${entry.slug}` === currentHref);
-  if (!current?.tile) return;
-  const tiles = entries.flatMap((entry) => (entry.tile ? [entry.tile] : []));
-  return getGalleryTileCurrentRows(tiles, current.tile);
+// Whether the entry is the heading of the gallery, which holds the examples.
+function isGalleryEntry(entry: AppTocEntry) {
+  return entry.children.some((child) => child.number != null);
+}
+
+// The icon of the layer that a row stands for in a design tool: the page is a
+// frame, the examples are a component, and a heading is a text.
+function getEntryIcon(entry: AppTocEntry) {
+  if (entry.slug === APP_TOP_ID) return Frame;
+  if (isGalleryEntry(entry)) return Component;
+  return Type;
+}
+
+// Shows the whole text of a label that its row cuts off. A title that repeats
+// the text of every link would make some screen readers read it twice.
+function showCutOffText({ currentTarget }: PointerEvent<HTMLElement>) {
+  const cutOff = currentTarget.scrollWidth > currentTarget.clientWidth;
+  currentTarget.title = cutOff ? (currentTarget.textContent ?? "") : "";
 }
 
 interface EntriesProps {
   entries: AppTocEntry[];
-  tileMap?: boolean;
-  /** The `href` of the current link. */
-  currentHref: string | null;
 }
 
-function Entries({ entries, tileMap, currentHref }: EntriesProps) {
-  // The cells in the row of the current cell light up with it. See gallery.css.
-  const currentRows = tileMap
-    ? getCurrentRows(entries, currentHref)
-    : undefined;
+function Entries({ entries }: EntriesProps) {
   return entries.map((entry) => {
-    const href = `#${entry.slug}`;
-    if (!entry.children.length) {
-      if (tileMap && entry.tile) {
-        // A cell of the tile map takes the place of its tile in the gallery,
-        // and shows its number. The name starts with the number that shows,
-        // such as "02 Keyboard Shortcuts", so speech input can say it.
-        return (
-          <TocLink
-            key={entry.slug}
-            href={href}
-            style={getGalleryTileStyle(entry.tile)}
-            data-current-row={currentRows?.get(entry.tile)}
-          >
-            <span data-tile-number>{formatGalleryTileNumber(entry.tile)}</span>{" "}
-            <span className="sr-only">{entry.text}</span>
-          </TocLink>
-        );
-      }
-      return (
-        <TocLink key={entry.slug} href={href}>
+    const Icon = getEntryIcon(entry);
+    const gallery = isGalleryEntry(entry);
+    const link = (
+      <TocLink href={`#${entry.slug}`}>
+        {/* The name of an example starts with the number that shows, such as
+            "02 Keyboard Shortcuts", so speech input can say it, and an example
+            named after its page has a name of its own. */}
+        <NavSlot aria-hidden={!entry.number} $ink={60}>
+          {entry.number ? (
+            <span className="font-mono text-[0.625rem]">{entry.number}</span>
+          ) : (
+            <Icon />
+          )}
+        </NavSlot>{" "}
+        <NavLinkLabel $truncate onPointerEnter={showCutOffText}>
           {entry.text}
-        </TocLink>
-      );
+        </NavLinkLabel>
+        {gallery && (
+          <NavSlot aria-hidden $kind="text" $ink={50}>
+            {entry.children.length}
+          </NavSlot>
+        )}
+      </TocLink>
+    );
+    if (!entry.children.length) {
+      return <Fragment key={entry.slug}>{link}</Fragment>;
     }
-    // The examples are a tile map when each one is a tile. See gallery.css.
-    const childTileMap = isGalleryTileMap(entry.children);
     return (
-      <TocItem
-        key={entry.slug}
-        $deepEnd={!!entry.children.at(-1)?.children.length}
-        data-tile-map-item={childTileMap || undefined}
-      >
-        <TocLink href={href}>{entry.text}</TocLink>
-        <TocList $marker="bullet" data-tile-map={childTileMap || undefined}>
-          <Entries
-            entries={entry.children}
-            tileMap={childTileMap}
-            currentHref={currentHref}
-          />
+      <TocItem key={entry.slug}>
+        {link}
+        <TocList ordered={gallery}>
+          <Entries entries={entry.children} />
         </TocList>
       </TocItem>
     );
@@ -121,26 +120,32 @@ function Entries({ entries, tileMap, currentHref }: EntriesProps) {
 export interface AppTocProps extends AppTocData {}
 
 /**
- * The table of contents of a site page. Render it inside a navigation landmark
- * named "On this page", such as a `ShellSidebar` rendered as `nav`. The
- * landmark renders outside this island, so the table of contents skips its own.
- * It stays across pages, where it lists the headings in the page element with
- * the id `APP_TOC_DATA_ID`, so its bar glides to the sections of the next page.
+ * The table of contents of a site page, as the layers of a design tool: the
+ * page holds its examples and its headings. Render it inside a navigation
+ * landmark named "On this page", such as a `ShellSidebar` rendered as `nav`.
+ * The landmark renders outside this island, so the table of contents skips its
+ * own. It stays across pages, where it lists the headings in the page element
+ * with the id `APP_TOC_DATA_ID`. The ruler beside it shows the sections on
+ * screen in place of its bar. See rulers.css.
  */
 export function AppToc(props: AppTocProps) {
-  const { title, headings } =
-    usePageData(APP_TOC_DATA_ID, isAppTocData) ?? props;
-  const entries = useMemo(() => getEntries(headings), [headings]);
-  const [currentHref, setCurrentHref] = useState<string | null>(null);
+  const data = usePageData(APP_TOC_DATA_ID, isAppTocData) ?? props;
+  const { title, headings } = data;
+  const entries = useMemo(
+    () => getEntries({ title, headings }),
+    [title, headings],
+  );
   return (
     <Toc
       landmark={false}
       label={<TocLabel>On this page</TocLabel>}
+      $guide="tree"
+      $gap={0}
+      $itemPadding={1}
       $cover
-      onCurrentChange={setCurrentHref}
+      bar={false}
     >
-      {title && <TocLink href={`#${APP_TOP_ID}`}>{title}</TocLink>}
-      <Entries entries={entries} currentHref={currentHref} />
+      <Entries entries={entries} />
     </Toc>
   );
 }

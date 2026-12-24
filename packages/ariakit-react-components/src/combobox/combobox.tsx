@@ -51,11 +51,7 @@ import {
   useComboboxProviderContext,
   useComboboxScopedContext,
 } from "./combobox-context.tsx";
-import type {
-  ComboboxStore,
-  ComboboxStoreSelectedValue,
-  ComboboxStoreState,
-} from "./combobox-store.ts";
+import type { ComboboxStore, ComboboxStoreState } from "./combobox-store.ts";
 
 const TagName = "input" satisfies ElementType;
 type TagName = typeof TagName;
@@ -195,18 +191,34 @@ export const useCombobox = createHook<TagName, ComboboxOptions>(
     });
     const multiSelectable = Array.isArray(selectedValue);
 
-    // Track deselected values so inline completion does not immediately offer
-    // to add them again.
-    const prevSelectedValueRef = useRef<ComboboxStoreSelectedValue>(undefined);
+    // Track deselected values so inline completion does not offer to add them
+    // again until the next move. The activeId state is not a sign of a move,
+    // because it also changes when the active item gets a new ID.
+    // https://github.com/ariakit/ariakit/pull/9061#discussion_r5041521140
+    const deselectedValuesRef = useRef(new Set<string>());
     useEffect(() => {
-      return sync(store, ["selectedValue", "activeId"], (_, prev) => {
-        prevSelectedValueRef.current = prev.selectedValue;
+      const deselectedValues = deselectedValuesRef.current;
+      // The values of the previous store don't apply to a new one.
+      // https://github.com/ariakit/ariakit/pull/9061#discussion_r5044926959
+      deselectedValues.clear();
+      return sync(store, ["selectedValue", "moves"], (state, prev) => {
+        if (state.moves !== prev.moves) {
+          deselectedValues.clear();
+          return;
+        }
+        if (!Array.isArray(prev.selectedValue)) return;
+        // Values that are still selected don't matter here, because the check
+        // below skips them too.
+        for (const value of prev.selectedValue) {
+          deselectedValues.add(value);
+        }
       });
     }, [store]);
 
     const inlineActiveValue = useStoreState(
       store,
-      ["activeValue", "selectedValue", "activeId"],
+      // The moves state resets the deselected values above.
+      ["activeValue", "selectedValue", "moves"],
       (state) => {
         if (!inline) return;
         if (!canInline) return;
@@ -215,7 +227,7 @@ export const useCombobox = createHook<TagName, ComboboxOptions>(
         // action.
         if (state.activeValue && Array.isArray(state.selectedValue)) {
           if (state.selectedValue.includes(state.activeValue)) return;
-          if (prevSelectedValueRef.current?.includes(state.activeValue)) return;
+          if (deselectedValuesRef.current.has(state.activeValue)) return;
         }
         return state.activeValue;
       },

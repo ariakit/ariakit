@@ -66,91 +66,46 @@ test("a gallery browser tile fills its tile below the bar", async ({
   expect(frameBox.height).toBeGreaterThan(18 * 16);
 });
 
-// Returns the place of each element relative to all of them: its row, and its
-// start and size in percent of the width they span.
-function getPlaces(page: Page, selector: string) {
-  return page.locator(selector).evaluateAll((elements) => {
-    const boxes = elements.map((element) => element.getBoundingClientRect());
-    const left = Math.min(...boxes.map((box) => box.left));
-    const right = Math.max(...boxes.map((box) => box.right));
-    const tops = [...new Set(boxes.map((box) => Math.round(box.top)))];
-    return boxes.map((box) => ({
-      row: tops.indexOf(Math.round(box.top)),
-      start: Math.round(((box.left - left) / (right - left)) * 100),
-      size: Math.round((box.width / (right - left)) * 100),
-    }));
-  });
-}
-
-// The table of contents and the gallery are in different containers, so the map
-// reads the column count from the width of the shell and the open sidebars.
-for (const [width, navigation] of [
-  [1600, true],
-  [1600, false],
-  [2560, true],
-] as const) {
-  test(`the tile map copies the gallery grid at ${width}px with the navigation ${navigation ? "open" : "closed"}`, async ({
+// The gallery counts its columns from the width of the shell and its open
+// sidebars, less the side rulers. The table of contents shows from 1152px. With
+// the navigation open, the narrowest window with 2 columns is 1410px wide.
+for (const { width, navigation, columns } of [
+  { width: 390, navigation: false, columns: 1 },
+  { width: 1000, navigation: false, columns: 2 },
+  { width: 1000, navigation: true, columns: 1 },
+  { width: 1400, navigation: true, columns: 1 },
+  { width: 1440, navigation: true, columns: 2 },
+  { width: 1600, navigation: false, columns: 3 },
+  { width: 1900, navigation: true, columns: 3 },
+  { width: 2400, navigation: true, columns: 4 },
+]) {
+  test(`gallery tiles take ${columns} columns at ${width}px with the navigation ${navigation ? "open" : "closed"}`, async ({
     page,
   }) => {
     await page.setViewportSize({ width, height: 1000 });
     await gotoAndSettle(page, "/react/recipes/navigation/");
-    if (!navigation) {
+    const sidebar = page.getByRole("navigation", { name: "Site" });
+    if (!navigation && width >= 768) {
       await page.getByRole("button", { name: "Toggle navigation" }).click();
-      await expect(page.getByRole("navigation", { name: "Site" })).toBeHidden();
     }
-    const tiles = await getPlaces(page, ".preview-grid > section");
-    const cells = await getPlaces(page, "[data-tile-map] > li > a");
-    expect(cells).toEqual(tiles);
-    // More than one column, so the map has places to copy.
-    expect(new Set(tiles.map((tile) => tile.start)).size).toBeGreaterThan(1);
+    await expect(sidebar).toBeVisible({ visible: navigation });
+    const getWidths = () =>
+      page
+        .locator(".preview-grid > section")
+        .evaluateAll((tiles) =>
+          tiles.map((tile) => tile.getBoundingClientRect().width),
+        );
+    const getColumns = async () => {
+      const widths = await getWidths();
+      const grid = await getBox(page.locator(".preview-grid"));
+      return Math.round(grid.width / Math.min(...widths));
+    };
+    await expect.poll(getColumns).toBe(columns);
+    // A column is never narrower than 27rem, except on a phone.
+    if (columns === 1) return;
+    expect(Math.min(...(await getWidths()))).toBeGreaterThanOrEqual(27 * 16);
   });
 }
-
-// The map is in a sidebar panel, a size container whose size stays the same
-// when only the shell resizes, and Chrome then keeps the old column count of
-// the map unless a value that the map inherits changes. With the navigation
-// open, the gallery has 3 columns at 1900px and 4 at 2400px.
-test("the tile map follows the gallery grid when the window resizes", async ({
-  page,
-}) => {
-  await page.setViewportSize({ width: 1900, height: 1000 });
-  await gotoAndSettle(page, "/react/recipes/navigation/");
-  await expect(page.getByRole("navigation", { name: "Site" })).toBeVisible();
-  const getColumns = async (selector: string) => {
-    const places = await getPlaces(page, selector);
-    return new Set(places.map((place) => place.start)).size;
-  };
-  await expect.poll(() => getColumns(".preview-grid > section")).toBe(3);
-  await expect.poll(() => getColumns("[data-tile-map] > li > a")).toBe(3);
-  await page.setViewportSize({ width: 2400, height: 1000 });
-  await expect.poll(() => getColumns(".preview-grid > section")).toBe(4);
-  const tiles = await getPlaces(page, ".preview-grid > section");
-  await expect
-    .poll(() => getPlaces(page, "[data-tile-map] > li > a"))
-    .toEqual(tiles);
-});
-
-async function getSurface(page: Page, title: string) {
-  return page
-    .locator("[data-tile-map] > li > a")
-    .filter({ hasText: title })
-    .evaluate((element) => getComputedStyle(element).backgroundColor);
-}
-
-test("the tile map lights the row of the current tile", async ({ page }) => {
-  await page.setViewportSize({ width: 1600, height: 1000 });
-  await gotoAndSettle(page, "/react/recipes/navigation/");
-  const toc = page.getByRole("navigation", { name: "On this page" });
-  // The link scrolls to the tile, which shares its row with the next one.
-  await toc.getByRole("link", { name: /^\d+ Progress Tracking$/ }).click();
-  await expect(
-    toc.getByRole("link", { name: /^\d+ Progress Tracking$/ }),
-  ).toHaveAttribute("aria-current", "location");
-  const current = await getSurface(page, "Progress Tracking");
-  expect(await getSurface(page, "Shortcut Hints")).toBe(current);
-  expect(await getSurface(page, "Accordion Sections")).not.toBe(current);
-  expect(await getSurface(page, "Top Bar")).not.toBe(current);
-});
 
 // The gallery reads the open sidebars from the parts of the shell, not with a
 // :has() on the sidebars, which Chrome would restyle all of when a sidebar
@@ -183,14 +138,13 @@ test("keeps the table of contents styles cached when the site navigation closes 
 });
 
 // The first example of each gallery row at 1600px, and then the first section
-// after the gallery. A cell of the tile map is named by its number and its
-// title.
+// after the gallery.
 const tocSteps = [
-  { id: "disabled", link: /^\d+ Disabled Action$/ },
-  { id: "sidebar", link: /^\d+ Collapsed Sidebar$/ },
-  { id: "copy", link: /^\d+ Copy Feedback$/ },
-  { id: "exact-timestamp", link: /^\d+ Exact Timestamp$/ },
-  { id: "appearance", link: /^\d+ Colors and Shapes$/ },
+  { id: "disabled", link: "Disabled Action" },
+  { id: "sidebar", link: "Collapsed Sidebar" },
+  { id: "copy", link: "Copy Feedback" },
+  { id: "exact-timestamp", link: "Exact Timestamp" },
+  { id: "appearance", link: "Colors and Shapes" },
   { id: "overview", link: "Overview" },
 ];
 
@@ -223,15 +177,13 @@ function countLoadingNearViewport(page: Page) {
 
 // When aria-current moves, Chrome restyles each item around the link that
 // anchors a :has() before the last compound of a selector, with the rows inside
-// it. So the guide and the tile map read classes and attributes there.
+// it. So the styles of the rows read classes and attributes there. The active
+// part of the end ruler reads them too.
 test("keeps the table of contents styles cached when the current link moves", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1600, height: 1000 });
   await gotoAndSettle(page, "/react/recipes/tooltip/");
-  // The bar of the table of contents glides to the new rows on each frame,
-  // which would add its pieces to the restyle of the current link.
-  await page.emulateMedia({ reducedMotion: "reduce" });
   const toc = page.getByRole("navigation", { name: "On this page" });
   // The table of contents is an island, which marks a current link once it
   // hydrates.

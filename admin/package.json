@@ -33,7 +33,7 @@
   "devDependencies": {
     "@ariakit/tailwind": "workspace:*",
     "@astrojs/ts-content-mapper": "0.2.1",
-    "@cloudflare/vitest-plugin": "1.13.0",
+    "@cloudflare/vitest-plugin": "1.13.1",
     "@tailwindcss/vite": "4.3.5",
     "@types/node": "24.19.5",
     "@types/react": "19.3.4",
@@ -41,7 +41,7 @@
     "cf": "1.2.0",
     "tailwindcss": "4.3.5",
     "typescript": "7.1.2",
-    "vite": "8.4.4",
+    "vite": "8.4.5",
     "vitest": "5.1.2"
   }
 }

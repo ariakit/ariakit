@@ -199,7 +199,18 @@ function presentItem({
     // The user moved on. Clearing the active item doesn't count: the composite
     // does that itself when its element takes focus, while the item it was
     // showing is still the one worth presenting.
-    return id != null && state.activeId != null && state.activeId !== id;
+    if (id == null) return false;
+    if (state.activeId == null) return false;
+    return state.activeId !== (resolvedId ?? id);
+  };
+
+  // The user hasn't moved on when only the ID of the item changes, so keep
+  // presenting it under its new ID.
+  // https://github.com/ariakit/ariakit/issues/9056
+  const followItemId = ({ activeId }: ReturnType<typeof store.getState>) => {
+    if (activeId == null) return;
+    if (!Core.isSameItem(store, resolvedId ?? id, activeId)) return;
+    resolvedId = activeId;
   };
 
   // Whether focusing the item would take DOM focus out of a composite element
@@ -263,6 +274,7 @@ function presentItem({
   const present = () => {
     if (done) return;
     const state = store.getState();
+    followItemId(state);
     if (abandonedByState(state)) return settle();
     let restoreFocus = false;
     if (!element) {
@@ -370,6 +382,7 @@ function presentItem({
       element: scrollTarget,
       isCurrent: () => {
         const state = store.getState();
+        followItemId(state);
         if (abandonedByState(state)) return false;
         if (state.activeId !== resolvedId) return false;
         return stillOwnsFocus(scrollTarget);

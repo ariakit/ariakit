@@ -1,5 +1,6 @@
 import { createStore, init } from "@ariakit/store";
 import { expect, test } from "vitest";
+import { createCompositeStore } from "../composite/composite-store.ts";
 import { createComboboxStore } from "./combobox-store.ts";
 
 test("throws on cross-alias defaults with connected stores", () => {
@@ -679,3 +680,362 @@ test("sets the selected value on open moves only when enabled", async () => {
   expect(store.getState().selectedValue).toBe("Banana");
   stop();
 });
+
+// https://github.com/ariakit/ariakit/issues/9056
+test("keeps the active value when the ID of the active item changes", async () => {
+  const list = document.createElement("div");
+  const apple = list.appendChild(document.createElement("div"));
+  const banana = list.appendChild(document.createElement("div"));
+  const store = createComboboxStore();
+  const stop = init(store);
+  const unrenderApple = store.renderItem({
+    id: "local-apple",
+    element: apple,
+    value: "Apple",
+  });
+  store.renderItem({ id: "banana", element: banana, value: "Banana" });
+  await expect.poll(() => store.getState().renderedItems).toHaveLength(2);
+  store.move("local-apple");
+  await expect.poll(() => store.getState().activeValue).toBe("Apple");
+
+  unrenderApple();
+  store.renderItem({ id: "apple", element: apple, value: "Apple" });
+  await expect.poll(() => store.getState().activeId).toBe("apple");
+  expect(store.getState().activeValue).toBe("Apple");
+
+  // Another item that becomes active without a move, such as on hover, still
+  // resets the value.
+  store.setActiveId("banana");
+  expect(store.getState().activeValue).toBeUndefined();
+  stop();
+});
+
+// https://github.com/ariakit/ariakit/issues/9056
+test("resets the active value when another item takes the active element", async () => {
+  const element = document.createElement("div");
+  const store = createComboboxStore({
+    defaultItems: [
+      { id: "apple", value: "Apple" },
+      { id: "banana", value: "Banana" },
+    ],
+  });
+  const stop = init(store);
+  const unrenderApple = store.renderItem({
+    id: "apple",
+    element,
+    value: "Apple",
+  });
+  await expect.poll(() => store.getState().renderedItems).toHaveLength(1);
+  store.move("apple");
+  await expect.poll(() => store.getState().activeValue).toBe("Apple");
+
+  unrenderApple();
+  store.renderItem({ id: "banana", element, value: "Banana" });
+  await expect.poll(() => store.getState().renderedItems[0]?.id).toBe("banana");
+  store.setActiveId("banana");
+  expect(store.getState().activeValue).toBeUndefined();
+  stop();
+});
+
+// https://github.com/ariakit/ariakit/issues/9056
+test("keeps the active value when the item registers after the move and its ID changes", async () => {
+  const element = document.createElement("div");
+  const store = createComboboxStore();
+  const stop = init(store);
+  store.move("local-apple");
+  const unrenderApple = store.renderItem({
+    id: "local-apple",
+    element,
+    value: "Apple",
+  });
+  await expect.poll(() => store.getState().activeValue).toBe("Apple");
+
+  unrenderApple();
+  store.renderItem({ id: "apple", element, value: "Apple" });
+  await expect.poll(() => store.getState().activeId).toBe("apple");
+  expect(store.getState().activeValue).toBe("Apple");
+  stop();
+});
+
+// https://github.com/ariakit/ariakit/issues/9056
+test("resets the active value when the ID changes after the value of the active item", async () => {
+  const element = document.createElement("div");
+  const store = createComboboxStore();
+  const stop = init(store);
+  let unrender = store.renderItem({
+    id: "local-apple",
+    element,
+    value: "Apple",
+  });
+  await expect.poll(() => store.getState().renderedItems).toHaveLength(1);
+  store.move("local-apple");
+  await expect.poll(() => store.getState().activeValue).toBe("Apple");
+
+  unrender();
+  unrender = store.renderItem({
+    id: "local-apple",
+    element,
+    value: "Apricot",
+  });
+  await expect
+    .poll(() => store.getState().renderedItems[0]?.value)
+    .toBe("Apricot");
+
+  unrender();
+  store.renderItem({ id: "apricot", element, value: "Apricot" });
+  await expect.poll(() => store.getState().activeId).toBe("apricot");
+  expect(store.getState().activeValue).toBeUndefined();
+  stop();
+});
+
+// https://github.com/ariakit/ariakit/issues/9056
+test("resets the active value when an item with the same value becomes active without a move", async () => {
+  const store = createComboboxStore();
+  const stop = init(store);
+  store.registerItem({ id: "recent-apple", value: "Apple" });
+  store.registerItem({ id: "apple", value: "Apple" });
+  store.move("recent-apple");
+  await expect.poll(() => store.getState().activeValue).toBe("Apple");
+  store.setActiveId("apple");
+  expect(store.getState().activeValue).toBeUndefined();
+  stop();
+});
+
+// https://github.com/ariakit/ariakit/pull/9061#discussion_r5042341426
+test.each(["Apricot", undefined])(
+  "resets the active value when the value of the active item changes to %s",
+  async (value) => {
+    const element = document.createElement("div");
+    const store = createComboboxStore();
+    const stop = init(store);
+    const unrender = store.renderItem({ id: "apple", element, value: "Apple" });
+    await expect.poll(() => store.getState().renderedItems).toHaveLength(1);
+    store.move("apple");
+    await expect.poll(() => store.getState().activeValue).toBe("Apple");
+
+    unrender();
+    store.renderItem({ id: "apple", element, value });
+    await expect.poll(() => store.getState().activeValue).toBeUndefined();
+    stop();
+  },
+);
+
+// https://github.com/ariakit/ariakit/pull/9061#discussion_r5044253134
+test("resets the active value when a registration changes the value of the rendered active item", async () => {
+  const store = createComboboxStore();
+  const stop = init(store);
+  const element = document.createElement("div");
+  store.renderItem({ id: "apple", element, value: "Apple" });
+  await expect.poll(() => store.getState().renderedItems).toHaveLength(1);
+  store.move("apple");
+  await expect.poll(() => store.getState().activeValue).toBe("Apple");
+
+  store.registerItem({ id: "apple", value: "Apricot" });
+  await expect.poll(() => store.getState().activeValue).toBeUndefined();
+  expect(store.getState().activeId).toBe("apple");
+  stop();
+});
+
+test("keeps the active value when a virtualized item without a value unmounts", async () => {
+  const store = createComboboxStore({ defaultItems: [{ id: "apple" }] });
+  const stop = init(store);
+  const unrender = store.renderItem({
+    id: "apple",
+    element: document.createElement("div"),
+    value: "Apple",
+  });
+  await expect.poll(() => store.getState().renderedItems).toHaveLength(1);
+  store.move("apple");
+  await expect.poll(() => store.getState().activeValue).toBe("Apple");
+
+  unrender();
+  await expect.poll(() => store.getState().renderedItems).toHaveLength(0);
+  expect(store.getState().activeValue).toBe("Apple");
+  stop();
+});
+
+// https://github.com/ariakit/ariakit/pull/9061#discussion_r5042341426
+test("resets the active value when the value of the active item changes after its ID", async () => {
+  const element = document.createElement("div");
+  const store = createComboboxStore();
+  const stop = init(store);
+  const apple = { element, value: "Apple" };
+  let unrender = store.renderItem({ ...apple, id: "local-apple" });
+  await expect.poll(() => store.getState().renderedItems).toHaveLength(1);
+  store.move("local-apple");
+  await expect.poll(() => store.getState().activeValue).toBe("Apple");
+
+  unrender();
+  element.id = "apple";
+  unrender = store.renderItem({ ...apple, id: "apple" });
+  await expect.poll(() => store.getState().renderedItems[0]?.id).toBe("apple");
+  expect(store.getState().activeValue).toBe("Apple");
+
+  unrender();
+  store.renderItem({ id: "apple", element, value: "Apricot" });
+  await expect.poll(() => store.getState().activeValue).toBeUndefined();
+  stop();
+});
+
+// https://github.com/ariakit/ariakit/pull/9061#discussion_r5042350779
+test("resets the active value when another item with the same value replaces the active item", async () => {
+  const store = createComboboxStore();
+  const stop = init(store);
+  const unrender = store.renderItem({
+    id: "recent-apple",
+    element: document.createElement("div"),
+    value: "Apple",
+  });
+  await expect.poll(() => store.getState().renderedItems).toHaveLength(1);
+  store.move("recent-apple");
+  await expect.poll(() => store.getState().activeValue).toBe("Apple");
+
+  unrender();
+  store.renderItem({
+    id: "apple",
+    element: document.createElement("div"),
+    value: "Apple",
+  });
+  await expect.poll(() => store.getState().renderedItems[0]?.id).toBe("apple");
+  store.setActiveId("apple");
+  expect(store.getState().activeValue).toBeUndefined();
+  stop();
+});
+
+// https://github.com/ariakit/ariakit/pull/9061
+test("resets the active value when another item gets the previous ID and becomes active", async () => {
+  const element = document.createElement("div");
+  const store = createComboboxStore();
+  const stop = init(store);
+  const unrender = store.renderItem({ id: "new", element, value: "Apple" });
+  await expect.poll(() => store.getState().renderedItems).toHaveLength(1);
+  store.move("new");
+  await expect.poll(() => store.getState().activeValue).toBe("Apple");
+  unrender();
+  element.id = "apple";
+  store.renderItem({ id: "apple", element, value: "Apple" });
+  await expect.poll(() => store.getState().activeId).toBe("apple");
+  store.renderItem({
+    id: "new",
+    element: document.createElement("div"),
+    value: "Banana",
+  });
+  await expect.poll(() => store.getState().renderedItems).toHaveLength(2);
+  expect(store.getState().activeValue).toBe("Apple");
+  store.setActiveId("new");
+  expect(store.getState().activeValue).toBeUndefined();
+  stop();
+});
+
+// https://github.com/ariakit/ariakit/pull/9061#discussion_r5044181048
+test.each(["registered", "unregistered"])(
+  "resets the active value when another item had the previous ID of an item that was %s when it stopped being active",
+  async (status) => {
+    const store = createComboboxStore();
+    const stop = init(store);
+    const apricot = {
+      element: document.createElement("div"),
+      value: "Apricot",
+    };
+    let removeApricot = store.renderItem({ ...apricot, id: "new" });
+    await expect.poll(() => store.getState().renderedItems).toHaveLength(1);
+    store.move("new");
+    removeApricot();
+    removeApricot = store.renderItem({ ...apricot, id: "apricot" });
+    await expect.poll(() => store.getState().activeId).toBe("apricot");
+
+    if (status === "unregistered") {
+      removeApricot();
+      await expect.poll(() => store.getState().renderedItems).toHaveLength(0);
+    }
+    const removeApple = store.renderItem({
+      id: "new",
+      element: document.createElement("div"),
+      value: "Apple",
+    });
+    store.move("new");
+    if (status === "unregistered") {
+      store.renderItem({ ...apricot, id: "apricot" });
+    }
+    await expect.poll(() => store.getState().renderedItems).toHaveLength(2);
+    await expect.poll(() => store.getState().activeValue).toBe("Apple");
+
+    removeApple();
+    await expect.poll(() => store.getState().renderedItems).toHaveLength(1);
+    store.setActiveId("apricot");
+    expect(store.getState().activeValue).toBeUndefined();
+    stop();
+  },
+);
+
+// The connected store follows the item first, and then it stops.
+// https://github.com/ariakit/ariakit/pull/9061#discussion_r5044181048
+test("resets the active value when another item had the previous ID and a connected store stopped", async () => {
+  const store = createComboboxStore();
+  const stop = init(store);
+  const stopConnected = init(createCompositeStore({ store }));
+  const apricot = { element: document.createElement("div"), value: "Apricot" };
+  const removeApricot = store.renderItem({ ...apricot, id: "new" });
+  await expect.poll(() => store.getState().renderedItems).toHaveLength(1);
+  store.move("new");
+  removeApricot();
+  store.renderItem({ ...apricot, id: "apricot" });
+  await expect.poll(() => store.getState().activeId).toBe("apricot");
+  stopConnected();
+
+  const removeApple = store.renderItem({
+    id: "new",
+    element: document.createElement("div"),
+    value: "Apple",
+  });
+  store.move("new");
+  await expect.poll(() => store.getState().activeValue).toBe("Apple");
+  removeApple();
+  await expect.poll(() => store.getState().renderedItems).toHaveLength(1);
+  store.setActiveId("apricot");
+  expect(store.getState().activeValue).toBeUndefined();
+  stop();
+});
+
+// https://github.com/ariakit/ariakit/pull/9061#discussion_r5042340714
+test.each(["store", "app", "controlled prop"])(
+  "resolves a selected item that registers after the %s updates the ID of the active item",
+  async (updater) => {
+    const element = document.createElement("div");
+    const store = createComboboxStore({
+      defaultActiveId: "local-apple",
+      defaultSelectedValue: "Banana",
+    });
+    const stop = init(store);
+    const unrender = store.renderItem({
+      id: "local-apple",
+      element,
+      value: "Apple",
+    });
+    store.setSelectElement(document.createElement("button"));
+    store.show();
+    store.setState("mounted", true);
+    await expect.poll(() => store.getState().renderedItems).toHaveLength(1);
+
+    element.id = "apple";
+    // React applies the props of the provider before items register again.
+    if (updater === "app") {
+      store.setActiveId("apple");
+    }
+    unrender();
+    store.renderItem({ id: "apple", element, value: "Apple" });
+    await expect
+      .poll(() => store.getState().renderedItems[0]?.id)
+      .toBe("apple");
+    expect(store.getState().activeId).toBe("apple");
+    // The prop has the previous ID until the app updates it.
+    if (updater === "controlled prop") {
+      store.setActiveId("local-apple");
+      store.setActiveId("apple");
+    }
+
+    store.registerItem({ id: "banana", value: "Banana" });
+    await expect.poll(() => store.getState().activeId).toBe("banana");
+    stop();
+  },
+);

@@ -135,6 +135,47 @@ test("saved panel states apply before the panels render", async ({ page }) => {
   );
 });
 
+test("closed theme panel takes no space when the page is styled before its style sheet loads", async ({
+  page,
+}) => {
+  // Chrome styles the page while its style sheet loads when the page gets
+  // focus, such as after a navigation from the address bar. A transition from
+  // the width of that style showed the closed panel in the first layouts, so
+  // the page was narrow and then moved. Focus comes at a different time on each
+  // load, so a style read takes its place here.
+  await page.addInitScript(() => {
+    const widths: number[] = [];
+    const resizeObserver = new ResizeObserver(([entry]) => {
+      const width = entry?.contentBoxSize[0]?.inlineSize;
+      if (width == null) return;
+      // The height changes too.
+      if (width === widths.at(-1)) return;
+      widths.push(width);
+      document.documentElement.dataset.themeWidths = widths.join(" ");
+    });
+    const observer = new MutationObserver(() => {
+      const column = document.getElementById("app-theme")?.parentElement;
+      if (!column) return;
+      observer.disconnect();
+      const { width } = getComputedStyle(column);
+      document.documentElement.dataset.themeEarlyWidth = width;
+      resizeObserver.observe(column);
+    });
+    observer.observe(document, { childList: true, subtree: true });
+  });
+  const root = page.locator("html");
+  await page.route(/\.css$/, async (route) => {
+    await expect(root).toHaveAttribute("data-theme-early-width");
+    await route.continue();
+  });
+  // The style sheet blocks the first inline script of the page. On this page,
+  // that script is in the theme panel, so the panel parses before the style.
+  // Only a production build can show the bug, because the development server
+  // has its styles inline.
+  await gotoAndSettle(page, "/react/recipes/rolling-number/");
+  await expect(root).toHaveAttribute("data-theme-widths", "0");
+});
+
 test("site navigation marks the page without a trailing slash", async ({
   page,
 }) => {
@@ -314,64 +355,6 @@ test("site navigation links take the lg radius of an option", async ({
   for (const link of links) {
     await expect(link).toHaveCSS("border-top-left-radius", "14px");
   }
-});
-
-test("site navigation centers the current page bar before its row", async ({
-  page,
-}) => {
-  await gotoAndSettle(page, recipePath);
-  const sidebar = page.getByRole("navigation", { name: "Site" });
-  const row = sidebar.getByRole("link", { name: "App Shell" });
-  // The bar is a decorative, hidden element, so only its box can be queried.
-  const bar = row.locator(".ui-bar");
-  const getOffsets = async () => {
-    const [sidebarBox, rowBox, barBox] = await Promise.all([
-      sidebar.boundingBox(),
-      row.boundingBox(),
-      bar.boundingBox(),
-    ]);
-    if (!sidebarBox || !rowBox || !barBox) return null;
-    const gapCenter = (rowBox.x - sidebarBox.x) / 2;
-    const barCenter = barBox.x + barBox.width / 2 - sidebarBox.x;
-    return Math.abs(barCenter - gapCenter);
-  };
-  await expect.poll(getOffsets).toBeLessThan(0.5);
-});
-
-test("top bar current section bar covers the header's bottom edge", async ({
-  page,
-}) => {
-  await gotoAndSettle(page, recipePath);
-  const main = page.getByRole("navigation", { name: "Main" });
-  const header = page.locator(".ui-shell-header", { has: main });
-  // The bar is a decorative, hidden element, so only its box can be queried.
-  const bar = main.getByRole("link", { name: "Recipes" }).locator(".ui-bar");
-  await expect(header).toHaveCSS("border-bottom-width", "1px");
-  await expect
-    .poll(async () => {
-      const [headerBox, barBox] = await Promise.all([
-        header.boundingBox(),
-        bar.boundingBox(),
-      ]);
-      if (!headerBox || !barBox) return null;
-      return barBox.y + barBox.height - headerBox.y - headerBox.height;
-    })
-    .toBeCloseTo(0, 0);
-  // The navigation reaches over the edge, so it doesn't clip the bar there or
-  // scroll to it.
-  await expect
-    .poll(async () => {
-      const [headerBox, mainBox] = await Promise.all([
-        header.boundingBox(),
-        main.boundingBox(),
-      ]);
-      if (!headerBox || !mainBox) return null;
-      return mainBox.y + mainBox.height - headerBox.y - headerBox.height;
-    })
-    .toBeCloseTo(0, 0);
-  await expect
-    .poll(() => main.evaluate((node) => node.scrollHeight - node.clientHeight))
-    .toBe(0);
 });
 
 test("home page renders without the site navigation", async ({ page }) => {
@@ -920,13 +903,29 @@ test("table of contents marks the section in view", async ({ page }) => {
   await expect(toc.getByRole("link", { name: "Overview" })).not.toHaveAttribute(
     "aria-current",
   );
-  // A click on the earlier section also scrolls to the end, so the current
-  // section follows the scroll and stays the last one.
+  // A click on the earlier section also scrolls to the end, where both headings
+  // are above the line, and marks the clicked section.
   await toc.getByRole("link", { name: "Overview" }).click();
-  await expect(toc.getByRole("link", { name: "Components" })).toHaveAttribute(
+  await expect(toc.getByRole("link", { name: "Overview" })).toHaveAttribute(
     "aria-current",
     "location",
   );
+  await expect(
+    toc.getByRole("link", { name: "Components" }),
+  ).not.toHaveAttribute("aria-current");
+  // Scrolling by hand follows the line again, which is still past the last
+  // heading near the end.
+  await expect
+    .poll(
+      async () => {
+        await page.mouse.wheel(0, -4);
+        return toc
+          .getByRole("link", { name: "Components" })
+          .getAttribute("aria-current");
+      },
+      { intervals: [50] },
+    )
+    .toBe("location");
   // Scrolling up from the end slides the line back up, past the earlier
   // heading.
   await expect
@@ -1025,37 +1024,47 @@ test("table of contents lists the gallery examples", async ({ page }) => {
   await expect(
     cardTitle.getByRole("link", { name: "Keyboard Shortcuts" }),
   ).toHaveAttribute("href", "#shortcuts");
-  // The card titles nest under the examples link, and the other headings follow
-  // it.
-  const examples = toc
-    .getByRole("listitem")
-    .filter({ has: page.getByRole("link", { name: "Examples" }) });
+  // The page is the root of a tree. The card titles nest under the examples
+  // link, and the other headings follow it. Each list item starts with its own
+  // link.
+  const getItem = (name: string) =>
+    toc.getByRole("listitem").filter({
+      has: page.locator(":scope > a").filter({ hasText: name }),
+    });
   await expect(
-    examples.getByRole("link", { name: "02 Keyboard Shortcuts" }),
+    getItem("Tooltip")
+      .first()
+      .getByRole("link", { name: "Overview", exact: true }),
+  ).toBeVisible();
+  const examples = getItem("Examples");
+  await expect(
+    examples.getByRole("link", { name: "Keyboard Shortcuts" }),
   ).toBeVisible();
   await expect(examples.getByRole("link", { name: "Overview" })).toHaveCount(0);
-  // The examples are a tile map, in a list that stays unordered. A cell shows
-  // the number of its tile, and its name is the number and the title. No row
-  // gets a dot.
-  await expect(examples.getByRole("list")).toHaveJSProperty("tagName", "UL");
+  // The list of the examples is ordered. A row shows the number of its tile,
+  // and its name starts with it, so an example named after its page has a name
+  // of its own.
+  await expect(examples.getByRole("list")).toHaveJSProperty("tagName", "OL");
+  await expect(
+    toc.getByRole("link", { name: "01 Tooltip", exact: true }),
+  ).toHaveAttribute("href", "#tooltip");
+  await expect(
+    toc.getByRole("link", { name: "Tooltip", exact: true }),
+  ).toHaveAttribute("href", "#top");
   const shortcuts = toc.getByRole("link", {
     name: "02 Keyboard Shortcuts",
     exact: true,
   });
   await expect(shortcuts.getByText("02", { exact: true })).toBeVisible();
-  await expect(shortcuts.locator(".ui-toc-link-marker")).toBeHidden();
-  await expect(
-    toc.getByRole("link", { name: "Overview" }).locator(".ui-toc-link-marker"),
-  ).toBeHidden();
 
   await cardTitle.getByRole("link", { name: "Keyboard Shortcuts" }).click();
   await expect(page).toHaveURL(/#shortcuts$/);
   await expect(shortcuts).toHaveAttribute("aria-current", "location");
   // Cards side by side share a row, so their titles reach the top together. The
   // one that a link scrolled to is current.
-  await toc.getByRole("link", { name: /^\d+ Truncated Text$/ }).click();
+  await toc.getByRole("link", { name: "Truncated Text" }).click();
   await expect(
-    toc.getByRole("link", { name: /^\d+ Truncated Text$/ }),
+    toc.getByRole("link", { name: "Truncated Text" }),
   ).toHaveAttribute("aria-current", "location");
   // The link moves focus to the card, as a click on it does, so its preview
   // scrolls.
@@ -1068,14 +1077,10 @@ test("table of contents lists the gallery examples", async ({ page }) => {
   const current = page
     .getByRole("navigation", { name: "On this page" })
     .locator("[aria-current]");
-  // The name of a cell of the tile map starts with the number of its tile. The
-  // title alone is the visually hidden text.
-  const getCurrentTitle = () =>
-    current.evaluate((element) => {
-      const title = element.querySelector(".sr-only") ?? element;
-      return title.textContent;
-    });
-  const visited = new Set<string | null>();
+  // The name of a row starts with the number of its tile.
+  const getCurrentTitle = async () =>
+    (await current.textContent())?.replace(/^\d+ /, "");
+  const visited = new Set<string | undefined>();
   await page.mouse.move(1100, 24);
   await expect
     .poll(
@@ -1089,12 +1094,12 @@ test("table of contents lists the gallery examples", async ({ page }) => {
     )
     .toBe("Collapsed Sidebar");
   expect([...visited]).toEqual(["Truncated Text", "Collapsed Sidebar"]);
-  await toc.getByRole("link", { name: /^\d+ Disabled Action$/ }).click();
+  await toc.getByRole("link", { name: "Disabled Action" }).click();
   await expect(
-    toc.getByRole("link", { name: /^\d+ Disabled Action$/ }),
+    toc.getByRole("link", { name: "Disabled Action" }),
   ).toHaveAttribute("aria-current", "location");
   await expect(
-    toc.getByRole("link", { name: /^\d+ Truncated Text$/ }),
+    toc.getByRole("link", { name: "Truncated Text" }),
   ).not.toHaveAttribute("aria-current");
   // A preview frame becomes active too, and a card far below takes focus before
   // it hydrates, and then becomes active.
@@ -1106,7 +1111,7 @@ test("table of contents lists the gallery examples", async ({ page }) => {
   await expect(
     page.locator('iframe[title="Tooltip"]').contentFrame().locator("html"),
   ).toHaveAttribute("data-preview-active", "");
-  await toc.getByRole("link", { name: /^\d+ Placements$/ }).click();
+  await toc.getByRole("link", { name: "Placements" }).click();
   await expect(getCard("Placements")).toBeFocused();
   await expect(
     page
@@ -1148,15 +1153,32 @@ test("table of contents marks the second tile of a gallery row", async ({
   // At this width, the Password Visibility Toggle tile is the second tile of
   // its row, so its section starts at the same top as the tile before it. The
   // link marks the tile that it goes to, not the first tile of the row.
-  await toc
-    .getByRole("link", { name: /^\d+ Password Visibility Toggle$/ })
-    .click();
+  await toc.getByRole("link", { name: "Password Visibility Toggle" }).click();
   await expect(
-    toc.getByRole("link", { name: /^\d+ Password Visibility Toggle$/ }),
+    toc.getByRole("link", { name: "Password Visibility Toggle" }),
   ).toHaveAttribute("aria-current", "location");
   await expect(
     page.getByRole("region", { name: "Password Visibility Toggle" }),
   ).toBeInViewport();
+});
+
+test("table of contents marks a gallery tile again on a second click", async ({
+  page,
+}) => {
+  // In a tall window, this tile is near the end of the page, where a later
+  // section is current while the page scrolls by hand.
+  await page.setViewportSize({ width: 1280, height: 1300 });
+  await gotoAndSettle(page, recipePath);
+  const toc = page.getByRole("navigation", { name: "On this page" });
+  await expect(toc.locator("astro-island")).not.toHaveAttribute("ssr");
+  const link = toc.getByRole("link", { name: "Narrow Reading Column" });
+  await link.click();
+  await expect(link).toHaveAttribute("aria-current", "location");
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await expect(link).not.toHaveAttribute("aria-current");
+  // The hash stays the same, and the page scrolls to the tile by itself.
+  await link.click();
+  await expect(link).toHaveAttribute("aria-current", "location");
 });
 
 // The theme panel sends its radius to the preview pages, so the controls of an

@@ -118,3 +118,34 @@ test("abandons a parked presentation when its item leaves for good", async () =>
   expect(window.scrollY).toBe(700);
   expect(await scroll.events()).not.toContain("document");
 });
+
+// The active item keeps its element when its ID changes, so the user hasn't
+// moved on, and the parked request still has to bring the item into view.
+// https://github.com/ariakit/ariakit/issues/9056
+test("finishes a parked presentation when the ID of its item changes", async () => {
+  const menu = page.getByRole("menu", { name: "Renamable actions" });
+  const lastItem = menu.getByRole("menuitem", { name: "Rename" });
+  await page.getByRole("button", { name: "Show Renamable actions" }).click();
+  await expect.element(menu).toHaveAttribute("data-placing");
+  await page
+    .getByRole("button", { name: "Move to last Renamable actions action" })
+    .click();
+  await expect.element(lastItem).toHaveAttribute("data-active-item");
+
+  await page
+    .getByRole("button", { name: "Change ID of last Renamable actions action" })
+    .click();
+  await expect
+    .element(lastItem)
+    .toHaveAttribute("id", "renamable-actions-rename");
+  await expect.element(lastItem).toHaveAttribute("data-active-item");
+  expect(menu.element().scrollTop).toBe(0);
+
+  await page
+    .getByRole("button", { name: "Finish Renamable actions positioning" })
+    .click();
+  await expect.poll(() => menu.element().scrollTop).toBeGreaterThan(0);
+  const menuRect = menu.element().getBoundingClientRect();
+  const itemRect = lastItem.element().getBoundingClientRect();
+  expect(itemRect.bottom).toBeLessThanOrEqual(menuRect.bottom);
+});

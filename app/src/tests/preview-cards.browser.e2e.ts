@@ -1281,11 +1281,11 @@ test("preview card links clicked while the page loads move focus to the card", a
     await route.fulfill({ contentType: "text/javascript", body: "" });
   });
   await page.goto("/react/recipes/tooltip/", { waitUntil: "commit" });
-  await toc.getByRole("link", { name: /^\d+ Keyboard Shortcuts$/ }).click();
+  await toc.getByRole("link", { name: "Keyboard Shortcuts" }).click();
   await expect(page).toHaveURL(/#shortcuts$/);
   // The card of the last link clicked takes the focus, even when its section
   // arrives after the click.
-  await toc.getByRole("link", { name: /^\d+ Truncated Text$/ }).click();
+  await toc.getByRole("link", { name: "Truncated Text" }).click();
   await expect(page).toHaveURL(/#truncated$/);
   await expect(
     page.getByRole("region", { name: "Truncated Text" }),

@@ -13,13 +13,16 @@
    app also imports this file in nextjs/app/globals.css, and it scans its own
    sandbox pages. */
 @import "./base.css";
+@import "./rulers.css";
+@import "./contents.css";
 @import "./gallery.css";
 @import "./code-sidebar.css";
 
-/* Whether main is wide enough for the wide gutter: from the 3xl container size
-   of its shell. Main computes it from the count of sizes that the shell
-   reaches, and the gutter reads it, so the gutter changes only when this does,
-   not with each count. It doesn't inherit, so only main reads it. */
+/* Whether the shell is wide enough for the wide gutter and the side rulers: from
+   its 3xl container size. Each part of the shell computes it from the count of
+   sizes that the shell reaches, and the gutter and the rulers read it, so they
+   change only when this does, not with each count. It doesn't inherit, so only
+   the parts read it. See rulers.css. */
 @property --app-wide {
   syntax: "<integer>";
   inherits: false;

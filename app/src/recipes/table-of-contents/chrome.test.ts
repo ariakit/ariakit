@@ -58,7 +58,7 @@ function getSectionsOnScreen(from: string) {
 }
 
 // A short viewport lets every heading but the last ones scroll up to the
-// activation line, so clicks don't end on a later section.
+// activation line.
 beforeEach(() => page.viewport(1280, 480));
 
 test("marks every section current in order while the page scrolls", async () => {

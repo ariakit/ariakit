@@ -1,0 +1,271 @@
+/**
+ * Copyright 2025-present Ariakit FZ-LLC. All Rights Reserved.
+ *
+ * This software is proprietary. See the license.md file in the root of this
+ * package for licensing terms.
+ *
+ * SPDX-License-Identifier: UNLICENSED
+ */
+
+/* The rulers around main, as in a design tool. The top one is the main header
+   of the page shell, so the shell counts its height for the sticky parts and
+   for the links to sections. The side ones are at the edges of main and the
+   bottom one is at its end, and they scroll with the page. A part of three
+   rulers shows what is active: the section of the site on the top one, the page
+   on the start one, and the sections on screen on the end one. */
+
+/* The width of the side rulers, which take no space where the shell has no
+   room for a sidebar, such as on a phone. The content of main sits between
+   them, and the sidebars reach over them. It inherits, so the content of each
+   part of the shell reads it. */
+@property --app-ruler-side {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
+
+[data-app-rulers] {
+  --app-ruler: 1rem;
+  /* The bottom line adds to this height. */
+  --shell-main-header-height: calc(var(--app-ruler) - 1px);
+
+  & > * {
+    --app-wide: clamp(0, var(--shell-breakpoint) - 47, 1);
+    --app-ruler-side: calc(var(--app-ruler) * var(--app-wide));
+  }
+
+  & > .ui-shell-main {
+    /* The body can reach over the rulers, as the squares of a gallery do. See
+       gallery.css. */
+    & > :is(.ui-shell-main-intro, .ui-shell-main-body) {
+      margin-inline: calc(var(--app-ruler-side) - var(--app-ruler-reach, 0px));
+    }
+
+    & > .ui-shell-main-body {
+      margin-block-end: var(--app-ruler);
+    }
+  }
+}
+
+/* -------------------------------------------------------------------------- */
+/* Marks                                                                      */
+/* -------------------------------------------------------------------------- */
+
+/* A short mark every 8px and a long one every 80px, from the line between the
+   ruler and the content. The lines of two rulers cross in their corner, which
+   has no marks: the top and the bottom rulers take the corners, and continue
+   the lines of the side ones. */
+[data-app-ruler] {
+  /* The marks are images. WebKit draws a gradient again for each frame of a
+     sidebar fold, and gradients in place of these images took a quarter of its
+     frames. Each image has the length of the step between two marks and is one
+     pixel wide. Its first pixel is gray, with an alpha of 0.18 for the short
+     marks and 0.31 for the long ones, which looks like 9% and 16% of the text
+     color in both color schemes. The others are transparent. */
+  --ruler-short-x: url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAgAAAABCAYAAADjAO9DAAAAEUlEQVR42mNoaGjQBWIGXBgA0ToMLpRlEdQAAAAASUVORK5CYII=");
+  --ruler-long-x: url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAFAAAAABCAYAAABJwyn/AAAAE0lEQVR42mNoaGjwB2KGUUweBgDfeXhQVYqHGAAAAABJRU5ErkJggg==");
+  --ruler-short-y: url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAAICAYAAAA4GpVBAAAAEklEQVR42mNoaGjQZQASDPgJAPx8DC6ebQ3MAAAAAElFTkSuQmCC");
+  --ruler-long-y: url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAABQCAYAAADYxx/bAAAAFElEQVR42mNoaGjwZwASDKPEYCAAfUZ4UC8ZSqcAAAAASUVORK5CYII=");
+  pointer-events: none;
+
+  &:is([data-app-ruler="start"], [data-app-ruler="end"]),
+  &::after {
+    border: 0 solid var(--ak-edge);
+    /* The padding hides the first marks, which would be right beside a line. */
+    background-clip: content-box;
+    /* The pixels stretch to the size of the marks without a blur. */
+    image-rendering: pixelated;
+  }
+
+  &:is([data-app-ruler="start"], [data-app-ruler="end"]) {
+    grid-column: main;
+    grid-row: intro-start / body-end;
+    box-sizing: border-box;
+    width: var(--app-ruler-side);
+    margin-block-end: var(--app-ruler);
+    padding-block-start: 1px;
+    background-image: var(--ruler-long-y), var(--ruler-short-y);
+    background-size:
+      8px 80px,
+      4px 8px;
+    background-repeat: repeat-y;
+  }
+
+  &[data-app-ruler="start"] {
+    justify-self: start;
+    border-inline-end-width: min(var(--app-ruler-side), 1px);
+    background-position-x: 100%;
+  }
+
+  &[data-app-ruler="end"] {
+    justify-self: end;
+    border-inline-start-width: min(var(--app-ruler-side), 1px);
+  }
+
+  &:is([data-app-ruler="top"], [data-app-ruler="bottom"])::after {
+    content: "";
+    position: absolute;
+    inset-block: 0;
+    /* The side lines are the last pixel of each side ruler before the
+       content. */
+    inset-inline: max(0px, var(--app-ruler-side) - 1px);
+    border-inline-width: min(var(--app-ruler-side), 1px);
+    padding-inline-start: 1px;
+    background-image: var(--ruler-long-x), var(--ruler-short-x);
+    background-size:
+      80px 8px,
+      8px 4px;
+    background-position-y: 100%;
+    background-repeat: repeat-x;
+  }
+
+  &[data-app-ruler="top"] {
+    --shell-main-header-height: inherit;
+    /* A main header is a grid whose columns follow the folds of the sidebars on
+       each frame. The ruler has no content to place in them. */
+    display: block;
+    transition: none;
+  }
+
+  &[data-app-ruler="bottom"] {
+    grid-column: main;
+    grid-row: body;
+    align-self: end;
+    position: relative;
+    box-sizing: border-box;
+    height: var(--app-ruler);
+    border-block-start: 1px solid var(--ak-edge);
+
+    &::after {
+      background-position-y: 0;
+    }
+  }
+}
+
+/* -------------------------------------------------------------------------- */
+/* Active parts                                                               */
+/* -------------------------------------------------------------------------- */
+
+/* Each part is in the header or the sidebar of its links, which stick to the
+   screen, and lies on the ruler beside it. So the part moves with its links,
+   also where the page bounces at its edges, and CSS anchors place it beside them
+   with no script. Without a link to follow, a part has no size. */
+#app-section-navigation [aria-current="page"],
+#app-plus-link[aria-current="page"] {
+  anchor-name: --app-section;
+}
+
+#app-navigation [aria-current="page"] {
+  anchor-name: --app-page;
+}
+
+#app-toc [data-range-start] {
+  anchor-name: --app-toc-start;
+}
+
+#app-toc [data-range-end] {
+  anchor-name: --app-toc-end;
+}
+
+#app-toc [data-range-start][data-range-end] {
+  anchor-name: --app-toc-start, --app-toc-end;
+}
+
+[data-app-ruler-part] {
+  display: none;
+  position: absolute;
+  /* The marks of the ruler show through the brand color. */
+  background-color: color-mix(in oklab, var(--color-brand) 20%, #0000);
+  pointer-events: none;
+
+  @supports (anchor-name: --a) {
+    display: block;
+  }
+
+  @media (forced-colors: active) {
+    forced-color-adjust: none;
+    background-color: Highlight;
+  }
+
+  &[data-app-ruler-part="top"] {
+    position-anchor: --app-section;
+    /* Below the bottom line of the header. */
+    top: calc(100% + 1px);
+    height: var(--app-ruler);
+    left: anchor(left, 0px);
+    right: anchor(right, 100%);
+  }
+
+  &[data-app-ruler-part="start"] {
+    position-anchor: --app-page;
+    top: anchor(top, 0px);
+    bottom: anchor(bottom, 100%);
+    /* After the line of the sidebar. */
+    left: calc(100% + 1px);
+    width: var(--app-ruler);
+  }
+
+  /* The part scrolls with the rows of the contents. */
+  &[data-app-ruler-part="end"] {
+    top: anchor(--app-toc-start top, 0px);
+    bottom: anchor(--app-toc-end bottom, 100%);
+    left: 0;
+    width: var(--app-ruler);
+  }
+}
+
+/* A sidebar clips what passes its column, so the columns reach over the rulers
+   beside them. The margin takes the space back from the shell. Where the side
+   rulers have no width, a column would cover the edge of main instead, and take
+   the pointer from it. */
+[data-app-rulers] > .ui-shell-sidebar:is(.ui-shell-sidebar--show-3xl, .ui-shell-sidebar--side-end) {
+  box-sizing: content-box;
+}
+
+[data-app-rulers] > .ui-shell-sidebar--show-3xl {
+  margin-inline-end: calc(-1 * var(--app-ruler-side));
+  padding-inline-end: var(--app-ruler-side);
+}
+
+[data-app-rulers] > .ui-shell-sidebar--side-end {
+  margin-inline-start: calc(-1 * var(--app-ruler-side));
+  padding-inline-start: var(--app-ruler-side);
+}
+
+/* -------------------------------------------------------------------------- */
+/* Selected tile                                                              */
+/* -------------------------------------------------------------------------- */
+
+/* The squares of a bounding box reach past its tile, so the top ruler would cut
+   them as the tile comes near, and cover the top line once their edges touch,
+   where a link to the tile puts it. There, a copy of the bounding box shows them
+   on top of the ruler. It is in the header, after the active part of the ruler,
+   which would tint a square under it. Past that place, the bounding box goes
+   under the ruler with its tile, so a script hides the copy. The script also
+   gives it the place of the tile. See ruler-selection.ts. */
+[data-app-ruler-selection] {
+  position: absolute;
+  height: 1rem;
+  /* Only what is above the tile, since the tile shows the rest. */
+  clip-path: inset(-4px -4px 100% -4px);
+  pointer-events: none;
+
+  /* At the edges of the screen, the squares are inside the tile. */
+  & > * {
+    --bounding-box-room-start: min(4px, var(--app-ruler-side));
+    --bounding-box-room-end: min(4px, var(--app-ruler-side));
+    height: 100%;
+  }
+}
+
+@media print {
+  [data-app-rulers] {
+    --app-ruler: 0px;
+  }
+
+  [data-app-ruler],
+  [data-app-ruler-part],
+  [data-app-ruler-selection] {
+    display: none !important;
+  }
+}

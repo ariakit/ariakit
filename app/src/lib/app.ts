@@ -88,10 +88,10 @@ export interface AppHeading {
   text: string;
   depth: number;
   /**
-   * The place of the tile of an example in the gallery grid, which its link in
-   * the tile map of the table of contents takes.
+   * The number of an example in the gallery, such as `01`, which its row in the
+   * table of contents shows.
    */
-  tile?: AppGalleryTile;
+  number?: string;
 }
 
 /** A column count of the gallery grid with more than one column. */
@@ -187,6 +187,9 @@ export function getGalleryIds(headings: AppHeading[], examples: AppExample[]) {
 // The inline script in the layout toggles panels by these ids, because the
 // shell renders without hydration.
 export const APP_NAVIGATION_ID = "app-navigation";
+// The top ruler finds the current link of the header by these ids.
+export const APP_SECTION_NAVIGATION_ID = "app-section-navigation";
+export const APP_PLUS_LINK_ID = "app-plus-link";
 export const APP_DRAWER_ID = "app-drawer";
 export const THEME_PANEL_ID = "app-theme";
 // The code sidebar of a gallery hides the panel of the table of contents.

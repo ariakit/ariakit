@@ -16,7 +16,10 @@ import type {
   CompositeStoreOptions,
   CompositeStoreState,
 } from "../composite/composite-store.ts";
-import { createCompositeStore } from "../composite/composite-store.ts";
+import {
+  createCompositeStore,
+  isSameItem,
+} from "../composite/composite-store.ts";
 import type {
   PopoverStoreFunctions,
   PopoverStoreOptions,
@@ -395,25 +398,40 @@ export function createComboboxStore({
   // away from the selected-item resolver.
   setup(combobox, () =>
     sync(combobox, ["moves", "activeId"], (state, prevState) => {
-      if (state.moves !== prevState.moves) {
+      const hasMoved = state.moves !== prevState.moves;
+      const hasNewId = state.activeId !== prevState.activeId;
+      // The user hasn't activated another item when only its ID changes.
+      // https://github.com/ariakit/ariakit/issues/9056
+      if (
+        !hasMoved &&
+        hasNewId &&
+        isSameItem(composite, prevState.activeId, state.activeId)
+      ) {
+        return;
+      }
+      if (hasMoved || hasNewId) {
         resolveSelectedItemOnOpen = false;
       }
-      if (state.activeId !== prevState.activeId) {
-        resolveSelectedItemOnOpen = false;
-      }
-      if (state.moves === prevState.moves) {
+      if (!hasMoved) {
         combobox.setState("activeValue", undefined);
       }
     }),
   );
 
-  // Update the active value after composite movement.
+  // Update the active value after composite movement. Without a move, only
+  // reset it when the active item has another value now.
   setup(combobox, () =>
-    batch(combobox, ["moves", "renderedItems"], (state, prev) => {
-      if (state.moves === prev.moves) return;
-      const { activeId } = combobox.getState();
+    batch(combobox, ["moves", "items"], (state, prev) => {
+      const { activeId, activeValue } = combobox.getState();
       const activeItem = composite.item(activeId);
-      combobox.setState("activeValue", activeItem?.value);
+      if (state.moves !== prev.moves) {
+        combobox.setState("activeValue", activeItem?.value);
+        return;
+      }
+      // A virtualized item can have no value while it isn't rendered.
+      if (!activeItem?.element) return;
+      if (activeItem.value === activeValue) return;
+      combobox.setState("activeValue", undefined);
     }),
   );
 

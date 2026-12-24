@@ -10,6 +10,7 @@
  */
 
 import "#app/styles/global.css";
+import { BoundingBox } from "@ariakit/ui/components/bounding-box.ariakit.react";
 import {
   Button,
   ButtonLabel,
@@ -18,6 +19,7 @@ import {
 import { Frame } from "@ariakit/ui/components/frame.ariakit.react";
 import { Kbd } from "@ariakit/ui/components/kbd.ariakit.react";
 import { Nav, NavLink } from "@ariakit/ui/components/nav.ariakit.react";
+import { Pattern } from "@ariakit/ui/components/pattern.ariakit.react";
 import {
   Shell,
   ShellFooter,
@@ -26,6 +28,7 @@ import {
   ShellHeader,
   ShellMain,
   ShellMainBody,
+  ShellMainHeader,
   ShellMainIntro,
   ShellFull,
   ShellWide,
@@ -73,7 +76,10 @@ import {
 import { getCachedCollection } from "#app/lib/collection-cache.ts";
 import { compareNavigationOrder, getGuideDetail } from "#app/lib/content.ts";
 import { frameworks } from "#app/lib/framework.ts";
-import { getGalleryTiles } from "#app/lib/gallery-tiles.ts";
+import {
+  formatGalleryNumber,
+  getGalleryTiles,
+} from "#app/lib/gallery-tiles.ts";
 import { getEntryExamples } from "#app/lib/gallery.ts";
 import { STYLE_GROUPS, STYLES_PATH, getStylePages } from "#app/lib/styles.ts";
 import { serializeStructuredData } from "#app/lib/trail.ts";
@@ -129,13 +135,12 @@ const pathname = getLinkPathname(Astro.url.pathname);
 // and the cards find their ids here.
 const { examplesId, exampleIds } = getGalleryIds(headings, examples);
 Astro.locals.galleryIds = exampleIds;
-// The tiles of the gallery and their links in the tile map of the table of
-// contents take the same places.
 const galleryTiles = getGalleryTiles(examples);
 Astro.locals.galleryTiles = galleryTiles;
-// A gallery of tiles fills main, and the table of contents becomes a tile
-// beside it.
+// A gallery of tiles fills main between its rulers.
 const tileGallery = galleryTiles.size > 0;
+// The hero of a page in a section ends at a line. A gallery has its own.
+const heroLine = !!section && !tileGallery;
 // The tiles of a recipe gallery have bounding boxes. See gallery.css.
 const tileBoundingBoxes = tileGallery && !!Astro.locals.galleryBoundingBoxes;
 const GalleryBand = tileGallery ? ShellFull : ShellWide;
@@ -150,11 +155,13 @@ const codeSummary = [
 ]
   .filter(Boolean)
   .join(" · ");
-const exampleHeadings = examples.flatMap((example) => {
+// The table of contents shows the number that a tile shows.
+const exampleHeadings = examples.flatMap((example, index) => {
   const slug = exampleIds.get(example.previewId);
   if (!slug) return [];
   const tile = galleryTiles.get(example.previewId);
-  return { slug, text: example.title, depth: 3, tile };
+  const number = formatGalleryNumber(tile?.number ?? index + 1);
+  return { slug, text: example.title, depth: 3, number };
 });
 const tocHeadings = [
   ...(examples.length > 0
@@ -296,8 +303,8 @@ const hasSidebar = sidebar && navigation.length > 0;
 
 <!doctype html>
 {/* The client router loads the next page without a page animation. The
-    navigation islands stay across pages, so their bars travel to the new
-    current link. */}
+    navigation islands stay across pages, and the active parts of the rulers
+    glide to the new current links. */}
 <html lang="en" transition:animate="none">
   <head>
     <slot name="meta">
@@ -327,8 +334,7 @@ const hasSidebar = sidebar && navigation.length > 0;
     <script is:inline>
       // The client router shows the next page in a view transition, which has
       // no animation here. Safari doesn't run the CSS transitions that start
-      // in a view transition, such as the travel of a navigation bar, so the
-      // router skips it.
+      // in a view transition, so the router skips it.
       document.addEventListener("astro:before-swap", (event) => {
         const transition = event.viewTransition;
         // A skipped view transition rejects this promise, which no one reads.
@@ -392,6 +398,13 @@ const hasSidebar = sidebar && navigation.length > 0;
       });
     </script>
     <script>
+      import { setupRulerGlide } from "#app/lib/ruler-glide.ts";
+      import { setupRulerSelection } from "#app/lib/ruler-selection.ts";
+
+      setupRulerGlide();
+      setupRulerSelection();
+    </script>
+    <script>
       import { setupPreviewInlineWidths } from "#app/lib/preview-inline-widths.ts";
 
       // The inline examples of preview cards get their widths here. Pages
@@ -452,12 +465,13 @@ const hasSidebar = sidebar && navigation.length > 0;
           <AppThemeReset client:load />
         </ShellSidebarFooter>
       </ShellSidebar>
-      {/* The table of contents comes before the main content, but it starts
-          below the intro. It shows once the main body starts, after the intro,
-          instead of moving down when the intro arrives. */}
+      {/* The table of contents comes before the main content, but its list
+          starts below the intro. It shows once the main body starts, after the
+          intro, instead of moving down when the intro arrives. */}
       <Shell
+        data-app-rulers
         data-tile-bounding-boxes={tileBoundingBoxes || undefined}
-        className="[&>.ui-shell-sidebar--side-end:not(:has(~.ui-shell-main>.ui-shell-main-body))]:invisible"
+        className="[&>:is(.ui-shell-sidebar--side-end,[data-app-toc-stripes]):not(:has(~.ui-shell-main>.ui-shell-main-body))]:invisible"
       >
         {/* The navigation island takes the place of the center part, so the
             header keeps the tracks that center it. */}
@@ -512,9 +526,8 @@ const hasSidebar = sidebar && navigation.length > 0;
             </a>
           </ShellStart>
           {/* The island stays across pages and takes the links of the next
-              page, so the bar travels to the new current section. The header
-              sizes a navigation in an element directly inside it, so the island
-              takes the place of the center part. */}
+              page. The header sizes a navigation in an element directly inside
+              it, so the island takes the place of the center part. */}
           <AppSectionNavigation
             client:load
             transition:persist="section-navigation"
@@ -542,6 +555,12 @@ const hasSidebar = sidebar && navigation.length > 0;
               <ButtonLabel className="ui-shell-max-lg:hidden">Theme</ButtonLabel>
             </Button>
           </ShellEnd>
+          <div data-app-ruler-part="top" aria-hidden="true" />
+          {tileBoundingBoxes && (
+            <div data-app-ruler-selection aria-hidden="true" hidden>
+              <BoundingBox data-selected $corners />
+            </div>
+          )}
         </ShellHeader>
         {/* The theme panel restores its state before the header parses, so
             the header toggles sync with it here instead of at the end of the
@@ -589,6 +608,7 @@ const hasSidebar = sidebar && navigation.length > 0;
                 fill={collapsibleNavigation}
               />
             </ShellSidebarBody>
+            <div data-app-ruler-part="start" aria-hidden="true" />
           </ShellSidebar>
         )}
         {/* Below 48rem, a drawer replaces the sidebar and the header links. */}
@@ -635,22 +655,22 @@ const hasSidebar = sidebar && navigation.length > 0;
             paint, so the content doesn't narrow and shift when it arrives.
             The shell places it in the end column either way. */}
         {tocHeadings.length > 0 && (
+          <Pattern $kind="stripes" $size={3} aria-hidden data-app-toc-stripes />
+        )}
+        {tocHeadings.length > 0 && (
           <ShellSidebar
             id={APP_TOC_ID}
             $side="end"
-            $from="body"
             $show="6xl"
             $border={false}
             $layer="transparent"
             landmark="nav"
             aria-label="On this page"
-            data-tile-gallery={tileGallery || undefined}
             className="text-sm"
           >
             <ShellSidebarBody>
               {/* The island marks the link of the section being read. The
-                    server renders the links and the guide before it
-                    hydrates. */}
+                    server renders the links before it hydrates. */}
               {/* The island stays across pages, and reads the headings of
                     the page that shows here, before its props come. */}
               <script
@@ -668,6 +688,7 @@ const hasSidebar = sidebar && navigation.length > 0;
                 {title}
                 headings={tocHeadings}
               />
+              <div data-app-ruler-part="end" aria-hidden="true" />
             </ShellSidebarBody>
           </ShellSidebar>
         )}
@@ -680,7 +701,7 @@ const hasSidebar = sidebar && navigation.length > 0;
           $maxWidth={maxWidth}
           data-code-sidebar={codeSidebar || undefined}
           className={[
-            "[--app-wide:clamp(0,var(--shell-breakpoint)-47,1)] [--app-gutter:calc(0.875rem*(1+var(--app-wide)))]",
+            "[--app-gutter:calc(0.875rem*(1+var(--app-wide)))]",
             // The code sidebar fits 80 columns of code with line numbers, and
             // the padding of its panels. A narrow screen gives it all of main,
             // which code-sidebar.css caps it at.
@@ -689,6 +710,13 @@ const hasSidebar = sidebar && navigation.length > 0;
             .filter(Boolean)
             .join(" ")}
         >
+          {/* The rulers around the content. Their active parts are in the header
+              and the sidebars, with the links that they follow. See
+              rulers.css. */}
+          <ShellMainHeader data-app-ruler="top" aria-hidden $border />
+          <div data-app-ruler="start" aria-hidden="true" />
+          <div data-app-ruler="end" aria-hidden="true" />
+          <div data-app-ruler="bottom" aria-hidden="true" />
           {codeSidebar && (
             // The surface of the code sidebar, under the rows of the gallery,
             // with the header of the sidebar beside the intro. It renders
@@ -739,12 +767,15 @@ const hasSidebar = sidebar && navigation.length > 0;
               use main bands. */}
           {Astro.slots.has("intro") && (
             // The intro clips its width, and here its height too, so the
-            // graph paper of a page intro ends at the bars around main.
+            // pattern of a page intro ends at the rulers.
             <ShellMainIntro className="overflow-y-clip">
               <slot name="intro" />
             </ShellMainIntro>
           )}
-          <ShellMainBody className="gap-y-8 pb-16">
+          <ShellMainBody
+            className="gap-y-8 pb-16"
+            data-app-hero-line={heroLine || undefined}
+          >
             {/* The examples heading is out of the flow, so it doesn't add a
                 gap. It sits a little above the gallery, where the table of
                 contents scrolls, so it reaches the top of the page before the

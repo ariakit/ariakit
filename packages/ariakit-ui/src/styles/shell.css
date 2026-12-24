@@ -2279,7 +2279,11 @@
     0s, min(0s, var(--shell-panel-delay, -0.01ms)),
     var(--shell-panel-delay, 0s);
   transition-timing-function: var(--shell-ease);
-  transition-behavior: allow-discrete;
+  /* Only the panel display needs a discrete transition. Chrome can style the
+     column before its style sheet loads, such as when the page gets focus. A
+     discrete width transition would then start from auto and show a closed
+     column as open for the first part of the fold. */
+  transition-behavior: normal, normal, allow-discrete;
   display: flex;
   box-sizing: border-box;
   border-radius: 0 !important;
@@ -2678,6 +2682,7 @@
       transition-delay:
         0s, min(0s, var(--shell-panel-delay, -0.01ms)), 0s,
         var(--shell-panel-delay, 0s);
+      transition-behavior: normal, normal, normal, allow-discrete;
     }
 
     &.ui-shell-sidebar--side-end {

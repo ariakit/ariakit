@@ -1,5 +1,5 @@
-import { createStore, init } from "@ariakit/store";
-import { expect, test } from "vitest";
+import { createStore, init, sync } from "@ariakit/store";
+import { expect, onTestFinished, test, vi } from "vitest";
 import { createComboboxStore } from "../combobox/combobox-store.ts";
 import type { CompositeStoreItem } from "./composite-store.ts";
 import { createCompositeStore, groupItemsByRows } from "./composite-store.ts";
@@ -21,6 +21,106 @@ test("moves through enabled items in one-dimensional composites", () => {
   expect(store.previous({ activeId: "three" })).toBe("one");
   expect(store.next({ activeId: "three" })).toBeUndefined();
   expect(store.previous({ activeId: "one" })).toBeUndefined();
+});
+
+// https://github.com/ariakit/ariakit/issues/9056
+test("keeps the active ID when another item takes the element", async () => {
+  const element = document.createElement("div");
+  const store = createCompositeStore<CompositeStoreItem>({
+    defaultItems: [{ id: "one" }, { id: "two" }],
+    defaultActiveId: "one",
+  });
+  const stop = init(store);
+  const unrenderItem = store.renderItem({ id: "one", element });
+  await expect.poll(() => store.getState().renderedItems).toHaveLength(1);
+  unrenderItem();
+  store.renderItem({ id: "two", element });
+  await expect.poll(() => store.getState().renderedItems[0]?.id).toBe("two");
+  expect(store.getState().activeId).toBe("one");
+  stop();
+});
+
+// https://github.com/ariakit/ariakit/issues/9056
+test("keeps the active ID when the active element unmounts", async () => {
+  const store = createCompositeStore({ defaultActiveId: "one" });
+  const stop = init(store);
+  const unrenderItem = store.renderItem({
+    id: "one",
+    element: document.createElement("div"),
+  });
+  await expect.poll(() => store.getState().renderedItems).toHaveLength(1);
+  unrenderItem();
+  store.renderItem({ id: "two", element: document.createElement("div") });
+  await expect.poll(() => store.getState().renderedItems[0]?.id).toBe("two");
+  expect(store.getState().activeId).toBe("one");
+  stop();
+});
+
+// https://github.com/ariakit/ariakit/pull/9061
+test.each([
+  { ids: "two IDs", renderTime: 0 },
+  { ids: "two IDs", renderTime: 100 },
+  { ids: "new IDs", renderTime: 0 },
+])(
+  "stops following an item that renders $ids when it is active, with $renderTime ms for each render",
+  async ({ ids, renderTime }) => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
+    const element = document.createElement("div");
+    const store = createCompositeStore({ defaultActiveId: "one" });
+    const stop = init(store);
+    let unrenderItem = store.renderItem({ id: "one", element });
+    const renderItem = (id: string) => {
+      unrenderItem();
+      unrenderItem = store.renderItem({ id, element });
+    };
+    await expect.poll(() => store.getState().renderedItems).toHaveLength(1);
+    let renders = 0;
+    const stopRendering = sync(store, ["activeId"], ({ activeId }) => {
+      renders += 1;
+      // The store has a lower limit. Without it, this would never end.
+      if (renders > 200) return;
+      vi.advanceTimersByTime(renderTime);
+      if (ids === "new IDs") {
+        renderItem(`new-${renders}`);
+      } else {
+        renderItem(activeId === "one" ? "active" : "one");
+      }
+    });
+    // The store and the renders update each other in microtasks. No state tells
+    // when they stop, but all of them run before the next frame.
+    await new Promise(requestAnimationFrame);
+    expect(renders).toBeLessThan(100);
+    stopRendering();
+
+    // The limit is temporary.
+    const activeId = `${store.getState().activeId}`;
+    renderItem(activeId);
+    await expect
+      .poll(() => store.getState().renderedItems[0]?.id)
+      .toBe(activeId);
+    vi.advanceTimersByTime(500);
+    renderItem("two");
+    await expect.poll(() => store.getState().activeId).toBe("two");
+    stop();
+  },
+);
+
+// https://github.com/ariakit/ariakit/pull/9061
+test("follows an ID that keeps changing without a pause", async () => {
+  const element = document.createElement("div");
+  const store = createCompositeStore({ defaultActiveId: "page-0" });
+  const stop = init(store);
+  let unrenderItem = store.renderItem({ id: "page-0", element });
+  await expect.poll(() => store.getState().renderedItems).toHaveLength(1);
+  for (let page = 1; page <= 20; page += 1) {
+    unrenderItem();
+    unrenderItem = store.renderItem({ id: `page-${page}`, element });
+    await expect.poll(() => store.getState().activeId).toBe(`page-${page}`);
+  }
+  stop();
 });
 
 test("finds the last enabled item", () => {

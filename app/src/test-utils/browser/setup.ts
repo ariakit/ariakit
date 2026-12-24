@@ -20,6 +20,7 @@ declare module "vitest/browser" {
   interface BrowserCommands {
     loadProps(): Promise<object>;
     emulateMedia(media: Parameters<Page["emulateMedia"]>[0]): Promise<void>;
+    lowerCss(css: string): Promise<string>;
     wheel(deltaX: number, deltaY: number): Promise<void>;
   }
 }
