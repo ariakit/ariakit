@@ -33,7 +33,7 @@
     "babel-plugin-react-compiler": "1.0.0",
     "tailwindcss": "4.3.5",
     "typescript": "7.1.2",
-    "wrangler": "4.176.0"
+    "wrangler": "4.176.1"
   },
   "browserslist": [
     "chrome >= 123",
