@@ -1,10 +1,10 @@
-import { useStoreState } from "@ariakit/react-store";
 import { createElement, createHook, forwardRef } from "@ariakit/react-utils";
 import type { Props } from "@ariakit/react-utils";
-import { getPopupRole, invariant } from "@ariakit/utils";
+import { invariant } from "@ariakit/utils";
 import type { ElementType } from "react";
 import type { CompositeRowOptions } from "../composite/composite-row.tsx";
 import { useCompositeRow } from "../composite/composite-row.tsx";
+import { useSelectListRole } from "./__list-role.ts";
 import { useSelectContext } from "./select-context.tsx";
 import type { SelectStore } from "./select-store.ts";
 
@@ -38,9 +38,8 @@ export const useSelectRow = createHook<TagName, SelectRowOptions>(
         "SelectRow must be wrapped in a SelectList or SelectPopover component",
     );
 
-    const listElement = useStoreState(store, "listElement");
-    const popupRole = getPopupRole(listElement);
-    const role = popupRole === "grid" ? "row" : "presentation";
+    const listRole = useSelectListRole(store);
+    const role = listRole === "grid" ? "row" : "presentation";
 
     props = { role, ...props };
 

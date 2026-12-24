@@ -232,12 +232,15 @@ export function useItemState({
       // items in case the state changes again in the meantime.
       observer.mode = undefined;
     }
-    if (mode === "pending") {
-      // Items must keep their native tab order in the HTML from the server.
-      mode =
-        isServerSnapshot || !hasServerSnapshot
-          ? "all"
-          : getPendingItemMode({ store, pendingElement, shouldRegisterItem });
+    if (isServerSnapshot) {
+      // The HTML from the server has all the items in the tab order. Items that
+      // hydrate after the composite, such as inside a Suspense boundary, must
+      // match it too. Otherwise, React never removes them from the tab order.
+      mode = "all";
+    } else if (mode === "pending") {
+      mode = hasServerSnapshot
+        ? getPendingItemMode({ store, pendingElement, shouldRegisterItem })
+        : "all";
     }
     const isActive = activeId === id;
     const isTabbable =

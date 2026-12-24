@@ -22,6 +22,7 @@ import type { CompositeOptions } from "../composite/composite.tsx";
 import { useComposite } from "../composite/composite.tsx";
 import type { DisclosureContentOptions } from "../disclosure/disclosure-content.tsx";
 import { isHidden } from "../disclosure/disclosure-content.tsx";
+import { SelectListRoleContext } from "./__list-role.ts";
 import {
   SelectHeadingContext,
   SelectScopedContextProvider,
@@ -120,25 +121,35 @@ export const useSelectList = createHook<TagName, SelectListOptions>(
       return () => setStore(null);
     }, [setStore, store]);
 
+    const hasCombobox = !!store.combobox;
+    // With a search field, the combobox items set the role.
+    const setsItemRole = composite ?? !hasCombobox;
+    composite = composite ?? (!hasCombobox && childStore !== store);
+
+    const [, setElement] = useTransactionState(
+      composite ? store.setListElement : null,
+    );
+
+    const listRole = setsItemRole ? (props.role ?? "listbox") : undefined;
+    const listRoleContextValue = useMemo(
+      () => ({ store, role: listRole }),
+      [store, listRole],
+    );
+
     props = useWrapElement(
       props,
       (element) => (
         <SelectScopedContextProvider value={store}>
           <SelectListContext.Provider value={setChildStore}>
-            <SelectHeadingContext.Provider value={headingContextValue}>
-              {element}
-            </SelectHeadingContext.Provider>
+            <SelectListRoleContext.Provider value={listRoleContextValue}>
+              <SelectHeadingContext.Provider value={headingContextValue}>
+                {element}
+              </SelectHeadingContext.Provider>
+            </SelectListRoleContext.Provider>
           </SelectListContext.Provider>
         </SelectScopedContextProvider>
       ),
-      [store, headingContextValue],
-    );
-
-    const hasCombobox = !!store.combobox;
-    composite = composite ?? (!hasCombobox && childStore !== store);
-
-    const [, setElement] = useTransactionState(
-      composite ? store.setListElement : null,
+      [store, listRoleContextValue, headingContextValue],
     );
 
     const hidden = isHidden(mounted, props.hidden, alwaysVisible);

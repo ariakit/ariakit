@@ -5,7 +5,7 @@ import { input } from "@ariakit/ui/styles/input";
 import { option } from "@ariakit/ui/styles/option";
 import { popover, popoverDisclosure } from "@ariakit/ui/styles/popover";
 import type { ReactNode, RefObject } from "react";
-import { Profiler, useLayoutEffect, useRef, useState } from "react";
+import { Profiler, Suspense, useLayoutEffect, useRef, useState } from "react";
 
 const fruits = ["Apple", "Banana", "Orange"];
 
@@ -117,6 +117,79 @@ export function FruitList() {
       <ak.SelectList alwaysVisible aria-label="Fruit list">
         {fruits.map((fruit) => (
           <ak.SelectItem key={fruit} value={fruit} {...option.jsx()} />
+        ))}
+      </ak.SelectList>
+    </ak.SelectProvider>
+  );
+}
+
+interface LateFruitListProps {
+  role: "listbox" | "tree";
+}
+
+/** The items hydrate after the list, because of the Suspense boundary. */
+export function LateFruitList({ role }: LateFruitListProps) {
+  return (
+    <div className="flex items-start gap-4">
+      <ak.SelectProvider defaultValue="">
+        <ak.SelectList role={role} alwaysVisible aria-label="Fruit list">
+          <Suspense fallback={null}>
+            {fruits.map((fruit) => (
+              <ak.SelectItem
+                key={fruit}
+                value={fruit}
+                {...option.jsx()}
+                render={<button type="button" />}
+              />
+            ))}
+          </Suspense>
+        </ak.SelectList>
+      </ak.SelectProvider>
+      <ak.Button {...button.jsx()}>Save</ak.Button>
+    </div>
+  );
+}
+
+/** The popover becomes the list again when the list inside it goes away. */
+function CitySelect() {
+  const [recent, setRecent] = useState(true);
+  return (
+    <ak.SelectProvider defaultValue="">
+      <ak.Select aria-label="City" {...popoverDisclosure.jsx()}>
+        Choose a city
+      </ak.Select>
+      <ak.SelectPopover aria-label="Cities" {...popover.jsx()}>
+        {recent ? (
+          <>
+            <ak.SelectList aria-label="Recent cities">
+              <ak.SelectItem value="Lisbon" {...option.jsx()} />
+            </ak.SelectList>
+            <ak.Button onClick={() => setRecent(false)} {...button.jsx()}>
+              Show all cities
+            </ak.Button>
+          </>
+        ) : (
+          ["Lisbon", "Oslo", "Tokyo"].map((city) => (
+            <ak.SelectItem key={city} value={city} {...option.jsx()} />
+          ))
+        )}
+      </ak.SelectPopover>
+    </ak.SelectProvider>
+  );
+}
+
+/** The role in the `render` prop replaces the one from the `role` prop. */
+function FolderList() {
+  return (
+    <ak.SelectProvider defaultValue="">
+      <ak.SelectList
+        role="listbox"
+        render={<div role="tree" />}
+        alwaysVisible
+        aria-label="Folders"
+      >
+        {["Inbox", "Archive"].map((folder) => (
+          <ak.SelectItem key={folder} value={folder} {...option.jsx()} />
         ))}
       </ak.SelectList>
     </ak.SelectProvider>
@@ -251,6 +324,8 @@ export default function Example() {
       <EditMenu />
       <FruitSelect />
       <VegetableSelect />
+      <CitySelect />
+      <FolderList />
       <CategorySelect />
       <NoteDialog />
       <FruitDialog />

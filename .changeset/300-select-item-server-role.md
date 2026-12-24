@@ -3,4 +3,4 @@
 "@ariakit/react": patch
 ---
 
-Fixed the missing `option` role on [`SelectItem`](https://ariakit.com/reference/select-item) in the HTML from the server.
+Fixed the missing or incorrect `role` of [`SelectItem`](https://ariakit.com/reference/select-item) and [`SelectRow`](https://ariakit.com/reference/select-row) elements in the HTML from the server.

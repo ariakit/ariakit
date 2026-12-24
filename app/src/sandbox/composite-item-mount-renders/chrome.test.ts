@@ -1,13 +1,31 @@
 import { createElement } from "react";
+import type { ReactElement } from "react";
 import { hydrateRoot } from "react-dom/client";
 import { renderToString } from "react-dom/server";
 import { expect, onTestFinished, test, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { flushFrames } from "#app/test-utils/browser.ts";
-import { FruitList } from "./index.react.tsx";
+import { FruitList, LateFruitList } from "./index.react.tsx";
 
 // Strict Mode is off because it renders each component twice.
 const meta = { strictMode: false };
+
+/** Adds the HTML from the server to the page, and returns how to hydrate it. */
+function renderFromServer(element: ReactElement) {
+  // React 18 logs an error for each layout effect on the server.
+  const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
+  onTestFinished(() => consoleError.mockRestore());
+  const container = document.createElement("div");
+  container.innerHTML = renderToString(element);
+  document.body.append(container);
+  onTestFinished(() => container.remove());
+  consoleError.mockClear();
+  const hydrate = () => {
+    const root = hydrateRoot(container, element);
+    onTestFinished(() => root.unmount());
+  };
+  return { hydrate, consoleError };
+}
 
 test(
   "does not render the menu items again after they mount",
@@ -63,25 +81,41 @@ test(
 );
 
 test("keeps the items in the tab order until they hydrate", async () => {
-  // React 18 logs an error for each layout effect on the server.
-  const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
-  onTestFinished(() => consoleError.mockRestore());
-  const container = document.createElement("div");
-  container.innerHTML = renderToString(createElement(FruitList));
-  document.body.append(container);
-  onTestFinished(() => container.remove());
-
+  const { hydrate, consoleError } = renderFromServer(createElement(FruitList));
   const item = page.getByRole("option", { name: "Banana" });
   await expect.element(item).toBeVisible();
   await expect.element(item).not.toHaveAttribute("tabindex");
 
-  consoleError.mockClear();
-  const root = hydrateRoot(container, createElement(FruitList));
-  onTestFinished(() => root.unmount());
+  hydrate();
   await expect.element(item).toHaveAttribute("tabindex", "-1");
   await expect.element(item).toHaveAttribute("role", "option");
   expect(consoleError).not.toHaveBeenCalled();
 });
+
+// React doesn't fix an attribute from the server that differs in the first
+// client render, so the items must match it even if the list hydrates first.
+for (const role of ["listbox", "tree"] as const) {
+  test(`hydrates the items after their ${role}`, async () => {
+    const { hydrate, consoleError } = renderFromServer(
+      createElement(LateFruitList, { role }),
+    );
+    const list = page.getByRole(role, { name: "Fruit list" });
+    const item = list.getByRole(role === "tree" ? "treeitem" : "option", {
+      name: "Banana",
+    });
+    await expect.element(item).toBeVisible();
+
+    hydrate();
+    await expect.element(item).toHaveAttribute("tabindex", "-1");
+    expect(consoleError).not.toHaveBeenCalled();
+
+    list.element().focus();
+    await userEvent.tab();
+    await expect
+      .element(page.getByRole("button", { name: "Save" }))
+      .toHaveFocus();
+  });
+}
 
 // The select has no list element to read the role from, so the select items
 // must not replace the role of the combobox items with a default.
@@ -90,6 +124,23 @@ test("keeps the item role of a tree in a select with a search field", async () =
   const tree = page.getByRole("tree", { name: "Category tree" });
   await expect
     .element(tree.getByRole("treeitem", { name: "Fruits" }))
+    .toBeVisible();
+});
+
+// The popover has the dialog role while there's a list inside it.
+test("sets the item role when a select popover becomes the list again", async () => {
+  await page.getByRole("combobox", { name: "City" }).click();
+  await page.getByRole("button", { name: "Show all cities" }).click();
+  const list = page.getByRole("listbox", { name: "Cities" });
+  await expect
+    .element(list.getByRole("option", { name: "Tokyo" }))
+    .toBeVisible();
+});
+
+test("uses the list role from the render prop for the items", async () => {
+  const tree = page.getByRole("tree", { name: "Folders" });
+  await expect
+    .element(tree.getByRole("treeitem", { name: "Archive" }))
     .toBeVisible();
 });
 
