@@ -1,11 +1,12 @@
-import { useStoreState } from "@ariakit/react-store";
-import { createContext, useContext } from "react";
+import { subscribe } from "@ariakit/store";
+import { noop } from "@ariakit/utils";
+import { createContext, useCallback, useContext } from "react";
+import { useSyncExternalStore } from "use-sync-external-store/shim";
 import { isSameStore } from "../composite/__item-state.ts";
 import type { SelectStore } from "./select-store.ts";
 
 interface SelectListRole {
   store: SelectStore;
-  /** It's undefined if the list doesn't set the role of the items. */
   role?: string;
 }
 
@@ -21,10 +22,25 @@ export function useSelectListRole(store?: SelectStore) {
   const initialRole = isSameStore(store, listRole?.store)
     ? listRole?.role
     : undefined;
+
   // Subscribe only to the element, so that the items don't read its role each
   // time the active item changes.
-  return useStoreState(store, ["listElement"], (state) => {
-    if (!state?.listElement) return initialRole;
-    return state.listElement.getAttribute("role");
-  });
+  const subscribeList = useCallback(
+    (listener: () => void) => {
+      if (!store) return noop;
+      return subscribe(store, ["listElement"], listener);
+    },
+    [store],
+  );
+
+  const getRole = () => {
+    const listElement = store?.getState().listElement;
+    if (!listElement) return initialRole;
+    return listElement.getAttribute("role");
+  };
+
+  // Items that hydrate after the list, such as inside a Suspense boundary, must
+  // match the HTML from the server first. Otherwise, React never updates their
+  // role if the element has another one.
+  return useSyncExternalStore(subscribeList, getRole, () => initialRole);
 }

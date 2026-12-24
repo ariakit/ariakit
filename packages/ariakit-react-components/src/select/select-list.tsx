@@ -15,7 +15,14 @@ import type { Props } from "@ariakit/react-utils";
 import { isSelfTarget, invariant } from "@ariakit/utils";
 import type { BooleanOrCallback } from "@ariakit/utils";
 import type { ElementType, KeyboardEvent } from "react";
-import { createContext, useContext, useEffect, useMemo, useState } from "react";
+import {
+  createContext,
+  isValidElement,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+} from "react";
 import type { CompositeTypeaheadOptions } from "../composite/composite-typeahead.tsx";
 import { useCompositeTypeahead } from "../composite/composite-typeahead.tsx";
 import type { CompositeOptions } from "../composite/composite.tsx";
@@ -130,7 +137,13 @@ export const useSelectList = createHook<TagName, SelectListOptions>(
       composite ? store.setListElement : null,
     );
 
-    const listRole = setsItemRole ? (props.role ?? "listbox") : undefined;
+    // The role in the `render` element replaces the one from the `role` prop.
+    const renderRole = isValidElement<{ role?: string }>(props.render)
+      ? props.render.props.role
+      : undefined;
+    const listRole = setsItemRole
+      ? (renderRole ?? props.role ?? "listbox")
+      : undefined;
     const listRoleContextValue = useMemo(
       () => ({ store, role: listRole }),
       [store, listRole],

@@ -94,10 +94,18 @@ test("keeps the items in the tab order until they hydrate", async () => {
 
 // React doesn't fix an attribute from the server that differs in the first
 // client render, so the items must match it even if the list hydrates first.
-for (const role of ["listbox", "tree"] as const) {
-  test(`hydrates the items after their ${role}`, async () => {
+for (const [title, role, props] of [
+  ["listbox", "listbox", {}],
+  ["tree", "tree", { role: "tree" }],
+  [
+    "tree with the role in the render prop",
+    "tree",
+    { render: createElement("div", { role: "tree" }) },
+  ],
+] as const) {
+  test(`hydrates the items after their ${title}`, async () => {
     const { hydrate, consoleError } = renderFromServer(
-      createElement(LateFruitList, { role }),
+      createElement(LateFruitList, props),
     );
     const list = page.getByRole(role, { name: "Fruit list" });
     const item = list.getByRole(role === "tree" ? "treeitem" : "option", {
@@ -116,6 +124,23 @@ for (const role of ["listbox", "tree"] as const) {
       .toHaveFocus();
   });
 }
+
+// Only the element has this role, so the items get it after they hydrate.
+test("updates the item role after hydration if the list has another one", async () => {
+  const { hydrate, consoleError } = renderFromServer(
+    createElement(LateFruitList, {
+      render: (props) => createElement("div", { ...props, role: "tree" }),
+    }),
+  );
+  const list = page.getByRole("tree", { name: "Fruit list" });
+  await expect.element(list.getByText("Banana")).toBeVisible();
+
+  hydrate();
+  await expect
+    .element(list.getByRole("treeitem", { name: "Banana" }))
+    .toBeVisible();
+  expect(consoleError).not.toHaveBeenCalled();
+});
 
 // The select has no list element to read the role from, so the select items
 // must not replace the role of the combobox items with a default.
@@ -137,7 +162,7 @@ test("sets the item role when a select popover becomes the list again", async ()
     .toBeVisible();
 });
 
-test("uses the list role from the render prop for the items", async () => {
+test("uses the list role from the render function for the items", async () => {
   const tree = page.getByRole("tree", { name: "Folders" });
   await expect
     .element(tree.getByRole("treeitem", { name: "Archive" }))

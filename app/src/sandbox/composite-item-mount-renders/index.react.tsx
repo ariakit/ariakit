@@ -125,16 +125,19 @@ export function FruitList() {
   );
 }
 
-interface LateFruitListProps {
-  role: "listbox" | "tree";
-}
+type LateFruitListProps = Pick<ak.SelectListProps, "role" | "render">;
 
 /** The items hydrate after the list, because of the Suspense boundary. */
-export function LateFruitList({ role }: LateFruitListProps) {
+export function LateFruitList({ role, render }: LateFruitListProps) {
   return (
     <div className="flex items-start gap-4">
       <ak.SelectProvider defaultValue="">
-        <ak.SelectList role={role} alwaysVisible aria-label="Fruit list">
+        <ak.SelectList
+          role={role}
+          render={render}
+          alwaysVisible
+          aria-label="Fruit list"
+        >
           <Suspense fallback={null}>
             {fruits.map((fruit) => (
               <ak.SelectItem
@@ -180,13 +183,13 @@ function CitySelect() {
   );
 }
 
-/** The role in the `render` prop replaces the one from the `role` prop. */
+/** The `render` function replaces the role, so only the element has it. */
 function FolderList() {
   return (
     <ak.SelectProvider defaultValue="">
       <ak.SelectList
         role="listbox"
-        render={<div role="tree" />}
+        render={(props) => <div {...props} role="tree" />}
         alwaysVisible
         aria-label="Folders"
       >
