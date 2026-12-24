@@ -47,7 +47,6 @@ withFramework(import.meta.dirname, async ({ test }) => {
     await test.expect(credits).toHaveAttribute("aria-current", "location");
   });
 
-  // WebKit sends no navigation events in the frame of a Vitest test.
   test("marks a link that a client router follows later", async ({ page }) => {
     const nav = page.getByRole("navigation", { name: "On this page" });
     const notes = nav.getByRole("link", { name: "Notes" });

@@ -614,8 +614,16 @@ function useTocSpy({ rootRef, barRange, onCurrentChange }: UseTocSpyParams) {
       }
       const landing = landingRef.current;
       if (!landing) return;
-      const now = win.performance.now();
       const heading = getTarget(doc, landing.hash);
+      const index = sections.findIndex((item) => item?.target === heading);
+      const section = sections[index];
+      // The heading or its link can still be on its way. One that goes away
+      // ends the landing, because the page can move before it comes back.
+      if (!section && landing.top != null) {
+        landingRef.current = null;
+        return;
+      }
+      const now = win.performance.now();
       if (heading) {
         landing.time ??= now;
       }
@@ -633,16 +641,7 @@ function useTocSpy({ rootRef, barRange, onCurrentChange }: UseTocSpyParams) {
         landingRef.current = null;
         return;
       }
-      const index = sections.findIndex((item) => item?.target === heading);
-      const section = sections[index];
-      if (!section) {
-        // The link can still be on its way. One that goes away ends the
-        // landing, because the page can move before it comes back.
-        if (landing.top != null) {
-          landingRef.current = null;
-        }
-        return;
-      }
+      if (!section) return;
       // Content that loads with the page can move the heading while it stays
       // where the link puts it. Later, only its last place then counts, because
       // the last headings all share the end of the page.
@@ -796,12 +795,16 @@ function useTocSpy({ rootRef, barRange, onCurrentChange }: UseTocSpyParams) {
 
     const onNavigate = () => {
       const { hash } = win.location;
-      const id = keepsHash ? null : getTargetId(hash);
-      keepsHash = false;
-      // Other links, such as footnotes, can keep the page where it is. A client
-      // router can show the heading only after it changes the URL.
-      if (id && entries.some(({ href }) => getTargetId(href) === id)) {
+      const id = getTargetId(hash);
+      if (keepsHash) {
+        keepsHash = false;
+      } else if (id && entries.some(({ href }) => getTargetId(href) === id)) {
+        // A client router can show the heading only after it changes the URL.
         setLanding(hash);
+      } else if (id && landingRef.current?.top == null) {
+        // Other links, such as footnotes, can keep the page where it is, so
+        // only a heading that isn't in place yet gives way to them.
+        landingRef.current = null;
       }
       scheduleUpdate();
     };
