@@ -568,6 +568,36 @@ test("follows content that grows in a panel without a scroll", async () => {
   await expect.poll(() => getBarLinks(nav)).toContain("Third step");
 });
 
+test("covers the rows on screen with one straight bar in a tree", async () => {
+  const nav = page.getByRole("navigation", { name: "Tree", exact: true });
+  document.getElementById("deep-workspace")?.scrollIntoView({ block: "start" });
+  // A row of the third level and the row of the first level after it.
+  await expect.poll(() => getBarLinks(nav)).toContain("In a workspace");
+  await expect.poll(() => getBarLinks(nav)).toContain("Theming");
+  await expect.poll(() => getBarLinks(nav)).not.toContain("Overview");
+  // The pieces of every level start at the same place, so they join into one
+  // line.
+  const bars = [...nav.element().querySelectorAll(".ui-toc-link-bar")];
+  const lefts = bars.map((bar) => Math.round(bar.getBoundingClientRect().left));
+  expect(new Set(lefts).size).toBe(1);
+});
+
+test("shows the bar of a tree in a list that scrolls its rows", async () => {
+  const nav = page.getByRole("navigation", { name: "Scrolling tree" });
+  document.getElementById("deep-workspace")?.scrollIntoView({ block: "start" });
+  await expect.poll(() => getBarLinks(nav)).toContain("In a workspace");
+  const link = nav.getByRole("link", { name: "In a workspace" }).element();
+  const bar = link.querySelector(".ui-toc-link-bar");
+  const list = nav.getByRole("list").first().element();
+  if (!bar) throw new Error("Missing bar");
+  const barRect = bar.getBoundingClientRect();
+  // The bar is before the row, and the box of the list, which clips its
+  // content, holds it.
+  expect(barRect.right).toBeLessThan(link.getBoundingClientRect().left);
+  expect(getComputedStyle(list).overflowY).toBe("auto");
+  expect(barRect.left).toBeGreaterThan(list.getBoundingClientRect().left);
+});
+
 test("keeps every level of a deep list in nested lists", () => {
   const nav = page.getByRole("navigation", { name: "Five levels" });
   const link = nav.getByRole("link", { name: "In a workspace" });

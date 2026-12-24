@@ -21,12 +21,14 @@ import { text } from "./text.ts";
  * defaults to `sm`.
  *
  * The guide, the bar, and the markers are those of a navigation: `$guide` sets
- * the look of the guide and defaults to `smooth`, and `false` shows the indent
- * only, with no guide and no bar. `$barWidth` sets the thickness of the bar and
- * defaults to 1px. `$marker` sets the marker of the top-level rows,
- * `$markerHighlight` sets how a marker shows that the bar covers it, and
- * `$indent`, `$markerSize`, and `$bulletSize` size them. The dots are smaller
- * than the bullets of a list by default.
+ * the look of the guide and defaults to `smooth`. `tree` gives each row the
+ * full width with one line for each level above it, and the bar runs straight,
+ * halfway between the rows and the edge. `false` shows the indent only, with no
+ * guide and no bar. `$barWidth` sets the thickness of the bar and defaults to
+ * 1px. `$marker` sets the marker of the top-level rows, `$markerHighlight` sets
+ * how a marker shows that the bar covers it, and `$indent`, `$markerSize`, and
+ * `$bulletSize` size them. The dots are smaller than the bullets of a list by
+ * default.
  */
 export const toc = cv({
   extend: [nav, text],
