@@ -208,7 +208,8 @@ export const useCombobox = createHook<TagName, ComboboxOptions>(
 
     const inlineActiveValue = useStoreState(
       store,
-      ["activeValue", "selectedValue", "activeId"],
+      // The moves state resets the deselected values above.
+      ["activeValue", "selectedValue", "moves"],
       (state) => {
         if (!inline) return;
         if (!canInline) return;

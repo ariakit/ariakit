@@ -78,6 +78,28 @@ function TagPicker() {
   );
 }
 
+/** A grid, where Ctrl+Home moves to the first tag, also when it is active. */
+function TagGrid() {
+  return (
+    <Ariakit.ComboboxProvider defaultSelectedValue={["Apple"]}>
+      <Ariakit.ComboboxLabel>Tag grid</Ariakit.ComboboxLabel>
+      <Ariakit.Combobox autoComplete="both" />
+      <Ariakit.ComboboxPopover role="grid" aria-label="Tag grid">
+        <Ariakit.ComboboxRow>
+          {recipes.map((tag) => (
+            <Ariakit.ComboboxItem
+              key={tag}
+              role="gridcell"
+              value={tag}
+              resetValueOnSelect={false}
+            />
+          ))}
+        </Ariakit.ComboboxRow>
+      </Ariakit.ComboboxPopover>
+    </Ariakit.ComboboxProvider>
+  );
+}
+
 export default function Example() {
   const combobox = Ariakit.useComboboxStore();
   return (
@@ -115,6 +137,7 @@ export default function Example() {
       </Ariakit.ComboboxPopover>
       <DelayedResults />
       <TagPicker />
+      <TagGrid />
     </>
   );
 }

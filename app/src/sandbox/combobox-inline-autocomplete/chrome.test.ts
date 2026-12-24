@@ -55,3 +55,20 @@ test("does not complete a tag that was just deselected when its ID changes", asy
     .toHaveAttribute("aria-activedescendant", "All-tags-Apple-unselected");
   await expect.element(combobox).toHaveValue("Apple");
 });
+
+// https://github.com/ariakit/ariakit/pull/9061#discussion_r5042263053
+test("completes a tag that was just deselected after a move to the same tag", async () => {
+  const combobox = page.getByRole("combobox", { name: "Tag grid" });
+  await combobox.click();
+  await userEvent.keyboard("A{ArrowDown}");
+  const apple = page
+    .getByRole("grid", { name: "Tag grid" })
+    .getByRole("gridcell", { name: "Apple" });
+  await expect.element(apple).toHaveAttribute("aria-selected", "true");
+  await userEvent.keyboard("{Enter}");
+  await expect.element(apple).toHaveAttribute("aria-selected", "false");
+  await expect.element(combobox).toHaveValue("A");
+  await userEvent.keyboard("{Control>}{Home}{/Control}");
+  await expect.element(apple).toHaveAttribute("data-active-item");
+  await expect.element(combobox).toHaveValue("Apple");
+});
