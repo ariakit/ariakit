@@ -1,6 +1,5 @@
 {
   "extends": "../tsconfig.test.json",
-  "files": [],
   "include": [
     "src/test-utils/browser/setup.ts",
     ".astro/content.d.ts",

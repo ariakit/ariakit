@@ -36,17 +36,16 @@ test("mergeProps ignores own __proto__ overrides", () => {
 });
 
 test("setRef returns function ref cleanup", () => {
-  const element = document.createElement("div");
   const cleanup = () => {};
   const ref = () => cleanup;
 
-  expect(setRef(ref, element)).toBe(cleanup);
+  expect(setRef(ref, "value")).toBe(cleanup);
 });
 
 test("setRef ignores non-function callback ref returns", () => {
-  const element = document.createElement("div");
+  const value = {};
 
   // @ts-expect-error Deliberately exercises a JS callback ref that returns a
   // non-cleanup value.
-  expect(setRef(() => element, element)).toBeUndefined();
+  expect(setRef(() => value, value)).toBeUndefined();
 });

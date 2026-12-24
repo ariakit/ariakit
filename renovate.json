@@ -84,10 +84,6 @@
       "matchPackageNames": ["stripe", "/^@stripe/"]
     },
     {
-      "groupName": "testing-library",
-      "matchPackageNames": ["/^@testing-library/"]
-    },
-    {
       "groupName": "radix",
       "matchPackageNames": ["/^@radix-ui/"]
     },
@@ -134,7 +130,6 @@
         "motion",
         "fs-extra",
         "glob",
-        "happy-dom",
         "lodash-es",
         "match-sorter",
         "react",
@@ -152,7 +147,6 @@
         "zod",
         "/^@playwright//",
         "/^@radix-ui//",
-        "/^@testing-library//",
         "/^@types//",
         "/^@vitest//",
         "/^lucide/",

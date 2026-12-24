@@ -17,8 +17,8 @@ import type {
 } from "./style-compare.ts";
 
 // Each run launches Chromium and loads every page state in both builds. Install
-// it with `pnpm -F @ariakit/scripts exec playwright install chromium`. CI does
-// not install browsers for the Test job, so these tests run only locally.
+// it with `pnpm -F @ariakit/scripts exec playwright install chromium`. These
+// tests run only locally, to keep about 20 seconds of work out of each CI run.
 const BROWSER_TIMEOUT = 120_000;
 
 type BuildFiles = Record<string, string>;

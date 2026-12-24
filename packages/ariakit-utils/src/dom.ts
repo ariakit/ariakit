@@ -26,10 +26,10 @@ function checkIsBrowser() {
 // reserved for the reads where that is impossible.
 // https://github.com/ariakit/ariakit/issues/7201
 
-// The two accessors below sit at different prototype depths, and the depths
-// differ per DOM implementation, so walk the chain rather than read one
-// prototype. Resolved from the live document because `canUseDOM` does not prove
-// the `Node` and `Document` globals exist.
+// The two accessors below sit at different prototype depths, so walk the chain
+// rather than read one prototype. Resolved from the live document because
+// `canUseDOM` does not prove the `Node` and `Document` globals exist. A server
+// can define a partial `document` for another library, without these globals.
 function lookupGetter(prototype: object, name: string) {
   let target: object | null = prototype;
   while (target) {

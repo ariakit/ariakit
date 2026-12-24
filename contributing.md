@@ -305,7 +305,9 @@ To run a test again when a file changes, use watch mode.
 pnpm test watch my-component
 ```
 
-Use `pnpm test` to run all Vitest projects. Use `pnpm test-unit` to run the Node and package tests without the preview projects. The local style comparison tests still need Chromium.
+Use `pnpm test` to run all Vitest projects. Use `pnpm test-unit` to run the Node and package tests without the preview projects. The package tests that need a DOM, and the local style comparison tests, need Chromium.
+
+The tests in `packages/*/src` run in Node. To run one in Chromium, because the code needs a DOM or another browser API, put `chrome` before `test` in its name, as in `events.chrome.test.ts`. Use these tests for code that is not a component, because they do not mount an example.
 
 To select one framework and browser, use `pnpm test --project=react-chrome my-component`. To check compatibility with React 18, use `pnpm test-react18 my-component`.
 

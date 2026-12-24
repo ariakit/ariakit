@@ -1,5 +1,5 @@
 import { afterPaint, getWindow, supportsInert } from "@ariakit/utils";
-import { afterEach, expect, onTestFinished, test } from "vitest";
+import { afterEach, expect, onTestFinished, test, vi } from "vitest";
 import {
   addOpenDialog,
   getEarlierOpenDialogElements,
@@ -672,18 +672,29 @@ test("markAndDisableTreeOutside disables the pending elements after a frame with
 
   const dialog = getElement("dialog");
   const outside = getElement("outside");
-  const { toolbar } = renderFrameElements(getElement("frame"));
+  const frame = getElement("frame");
+  const { toolbar } = renderFrameElements(frame);
+  const frameWindow = getWindow(toolbar);
 
-  const tree = markAndDisableTreeOutside("dialog", [dialog, toolbar]);
-  // happy-dom can't navigate a frame to another origin. The window of such a
-  // frame throws when the page reads its members, like this.
-  Object.defineProperty(getWindow(toolbar), "removeEventListener", {
-    configurable: true,
-    get() {
-      throw new DOMException("Blocked a cross-origin frame", "SecurityError");
-    },
+  // The navigation takes longer than the paint, so hold the paint until the
+  // frame is on the other origin.
+  vi.useFakeTimers({
+    toFake: ["requestAnimationFrame", "cancelAnimationFrame"],
   });
-  await waitForPaint();
+  let tree: ReturnType<typeof markAndDisableTreeOutside>;
+  try {
+    tree = markAndDisableTreeOutside("dialog", [dialog, toolbar]);
+    const loaded = new Promise((resolve) => {
+      frame.addEventListener("load", resolve, { once: true });
+    });
+    frame.setAttribute("src", "data:text/html,Another origin");
+    await loaded;
+    expect(() => frameWindow.removeEventListener).toThrow("cross-origin");
+    expect(isDisabled(outside)).toBe(false);
+    vi.runAllTimers();
+  } finally {
+    vi.useRealTimers();
+  }
 
   expect(isDisabled(outside)).toBe(true);
 
@@ -721,7 +732,7 @@ test("markAndDisableTreeOutside doesn't disable the elements that the dialog res
 // https://github.com/ariakit/ariakit/issues/7697
 test("markAndDisableTreeOutside disables tabbable elements again without inert", async () => {
   const inert = Object.getOwnPropertyDescriptor(HTMLElement.prototype, "inert");
-  if (!inert) throw new Error("The test environment does not support inert");
+  if (!inert) throw new Error("The browser does not support inert");
   // @ts-expect-error Remove inert to exercise the fallback.
   delete HTMLElement.prototype.inert;
 

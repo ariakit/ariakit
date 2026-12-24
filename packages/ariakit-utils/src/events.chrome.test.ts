@@ -120,15 +120,12 @@ test("fireClickEvent keeps the pointer members the caller passes", () => {
 // Pointer Events resets every pointer attribute other than `pointerId` and
 // `pointerType` on a click, so the contact a press described never reaches it.
 // The expected values come from a default-constructed event rather than
-// literals, because the specification's defaults are not all zero and a DOM
-// implementation may not have caught up with them.
-//
-// `persistentDeviceId` is reset too but cannot be asserted here, because
-// happy-dom doesn't implement it. Chromium 151 and Firefox 153 were measured
-// leaking a caller's value onto the click without the reset.
+// literals, because the specification's defaults are not all zero.
 test("fireClickEvent resets the pointer contact the caller passes", () => {
   const defaults = new PointerEvent("click");
-  const clicked = captureClick(document.createElement("button"), {
+  // `lib.dom` doesn't declare `persistentDeviceId` on `PointerEventInit` yet.
+  const eventInit: PointerEventInit & { persistentDeviceId: number } = {
+    persistentDeviceId: 5,
     pointerId: 7,
     pointerType: "pen",
     pressure: 0.5,
@@ -143,7 +140,8 @@ test("fireClickEvent resets the pointer contact the caller passes", () => {
     isPrimary: true,
     coalescedEvents: [new PointerEvent("pointermove")],
     predictedEvents: [new PointerEvent("pointermove")],
-  });
+  };
+  const clicked = captureClick(document.createElement("button"), eventInit);
   expect(clicked?.pointerId).toBe(7);
   expect(clicked?.pointerType).toBe("pen");
   expect(clicked?.pressure).toBe(defaults.pressure);
@@ -156,6 +154,7 @@ test("fireClickEvent resets the pointer contact the caller passes", () => {
   expect(clicked?.altitudeAngle).toBe(defaults.altitudeAngle);
   expect(clicked?.azimuthAngle).toBe(defaults.azimuthAngle);
   expect(clicked?.isPrimary).toBe(defaults.isPrimary);
+  expect(clicked).toHaveProperty("persistentDeviceId", 0);
   expect(clicked?.getCoalescedEvents()).toHaveLength(0);
   expect(clicked?.getPredictedEvents()).toHaveLength(0);
 });
@@ -245,8 +244,7 @@ test("fireClickEvent keeps the event members the caller passes", () => {
 
 // A live event keeps most of its members on a prototype rather than on itself,
 // so the init has to reach the constructor through the prototype chain. Copying
-// it would forward little in a browser and, even here, would lose `bubbles` and
-// `cancelable`.
+// it would forward almost nothing.
 test("fireClickEvent forwards the members of a live event passed as the init", () => {
   const source = new MouseEvent("click", {
     bubbles: true,
@@ -262,11 +260,8 @@ test("fireClickEvent forwards the members of a live event passed as the init", (
   expect(clicked?.pointerId).toBe(-1);
 });
 
-// happy-dom gives a frame its own `Window` but the same `PointerEvent` as its
-// parent, so an ambient-global implementation would satisfy a plain
-// `instanceof` check here. Replacing the constructor on the frame's window
-// alone makes the two distinguishable: only an implementation that reads the
-// element's own window builds the subclass.
+// A frame has its own event constructors, so an event that a helper builds with
+// the ambient ones fails the `instanceof` checks below.
 function appendFrameButton() {
   const frame = document.createElement("iframe");
   document.body.append(frame);
@@ -283,16 +278,10 @@ function appendFrameButton() {
 
 test("fireClickEvent builds the event with the element's own window", () => {
   const { button, view } = appendFrameButton();
-  const ambientPointerEvent = view.PointerEvent;
-  class FramePointerEvent extends ambientPointerEvent {}
-  view.PointerEvent = FramePointerEvent;
-  onTestFinished(() => {
-    view.PointerEvent = ambientPointerEvent;
-  });
 
   const clicked = captureClick(button, { ctrlKey: true });
 
-  expect(clicked).toBeInstanceOf(FramePointerEvent);
+  expect(clicked).toBeInstanceOf(view.PointerEvent);
   expect(clicked?.pointerId).toBe(-1);
   expect(clicked?.ctrlKey).toBe(true);
 });
@@ -309,8 +298,7 @@ test("fireClickEvent uses the element's window as the view and composes the clic
 
 // The remaining helpers have to read the same window `fireClickEvent` does, or
 // a listener inside a same-origin frame gets an event that fails `instanceof`
-// against its own interfaces. They tell the two realms apart the same way the
-// two tests above do. https://github.com/ariakit/ariakit/issues/7193
+// against its own interfaces. https://github.com/ariakit/ariakit/issues/7193
 
 function captureEvents(element: Element, ...types: string[]) {
   const received: Event[] = [];
@@ -322,70 +310,46 @@ function captureEvents(element: Element, ...types: string[]) {
 
 test("fireEvent builds the event with the element's own window", () => {
   const { button, view } = appendFrameButton();
-  const frameEvent = view.Event;
-  class SubclassedEvent extends frameEvent {}
-  view.Event = SubclassedEvent;
-  onTestFinished(() => {
-    view.Event = frameEvent;
-  });
   const received = captureEvents(button, "mouseout");
 
   fireEvent(button, "mouseout");
 
   expect(received).toHaveLength(1);
-  expect(received[0]).toBeInstanceOf(SubclassedEvent);
+  expect(received[0]).toBeInstanceOf(view.Event);
 });
 
 test("fireBlurEvent builds both events with the element's own window", () => {
   const { button, view } = appendFrameButton();
-  const frameFocusEvent = view.FocusEvent;
-  class SubclassedFocusEvent extends frameFocusEvent {}
-  view.FocusEvent = SubclassedFocusEvent;
-  onTestFinished(() => {
-    view.FocusEvent = frameFocusEvent;
-  });
   const received = captureEvents(button, "blur", "focusout");
 
   fireBlurEvent(button);
 
   expect(received.map((event) => event.type)).toEqual(["blur", "focusout"]);
   for (const event of received) {
-    expect(event).toBeInstanceOf(SubclassedFocusEvent);
+    expect(event).toBeInstanceOf(view.FocusEvent);
   }
 });
 
 test("fireFocusEvent builds both events with the element's own window", () => {
   const { button, view } = appendFrameButton();
-  const frameFocusEvent = view.FocusEvent;
-  class SubclassedFocusEvent extends frameFocusEvent {}
-  view.FocusEvent = SubclassedFocusEvent;
-  onTestFinished(() => {
-    view.FocusEvent = frameFocusEvent;
-  });
   const received = captureEvents(button, "focus", "focusin");
 
   fireFocusEvent(button);
 
   expect(received.map((event) => event.type)).toEqual(["focus", "focusin"]);
   for (const event of received) {
-    expect(event).toBeInstanceOf(SubclassedFocusEvent);
+    expect(event).toBeInstanceOf(view.FocusEvent);
   }
 });
 
 test("fireKeyboardEvent builds the event with the element's own window", () => {
   const { button, view } = appendFrameButton();
-  const frameKeyboardEvent = view.KeyboardEvent;
-  class SubclassedKeyboardEvent extends frameKeyboardEvent {}
-  view.KeyboardEvent = SubclassedKeyboardEvent;
-  onTestFinished(() => {
-    view.KeyboardEvent = frameKeyboardEvent;
-  });
   const received = captureEvents(button, "keydown");
 
   fireKeyboardEvent(button, "keydown", { key: "ArrowDown" });
 
   expect(received).toHaveLength(1);
-  expect(received[0]).toBeInstanceOf(SubclassedKeyboardEvent);
+  expect(received[0]).toBeInstanceOf(view.KeyboardEvent);
 });
 
 // `Document` exposes named elements as its own properties, so a form named
@@ -393,17 +357,11 @@ test("fireKeyboardEvent builds the event with the element's own window", () => {
 // member without checking what came back leaves no constructor to build the
 // click with. https://github.com/ariakit/ariakit/issues/7201
 test("fireClickEvent falls back when a document answers its default view with an element", () => {
-  const otherDocument = document.implementation.createHTMLDocument("Other");
-  const button = otherDocument.body.appendChild(
-    otherDocument.createElement("button"),
-  );
-  const form = otherDocument.createElement("form");
+  const { button } = appendFrameButton();
+  const form = button.ownerDocument.createElement("form");
   form.name = "defaultView";
-  otherDocument.body.append(form);
-  Object.defineProperty(otherDocument, "defaultView", {
-    configurable: true,
-    value: form,
-  });
+  button.ownerDocument.body.append(form);
+  expect(button.ownerDocument.defaultView).toBe(form);
   const received = captureEvents(button, "click");
 
   fireClickEvent(button);

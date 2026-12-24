@@ -1,4 +1,3 @@
-// @vitest-environment node
 import { init } from "@ariakit/store";
 import { expect, test } from "vitest";
 import { createCollectionStore } from "./collection-store.ts";
