@@ -130,7 +130,10 @@ export const nav = cv({
      * that holds the list, and takes the edge color of the navigation. There is
      * no room for markers, so `$marker` and `$ordered` draw none. Put an icon
      * or a number in a slot of the link instead. A bar stays straight, before
-     * the links.
+     * the links. With `tree`, set `$indent` to a number or a length. Lists and
+     * links measure a percentage against different widths, so their edges don't
+     * line up. Inside an inline-size container, a container unit, such as
+     * `10cqi`, follows its width.
      */
     $guide(value?: "smooth" | "diagonal" | "rail" | "tree" | false) {
       // Navigation guides always have a shape. Pieces inherit flags for bending

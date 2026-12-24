@@ -50,8 +50,9 @@
 }
 
 /* Resolve the indent of a tree at its root, so a list and a row with another
-   font size move by the same length. A percentage stays valid here, but it
-   resolves for each of them. */
+   font size move by the same length. A percentage stays valid here, but the
+   list and the row resolve it against different widths, so their edges don't
+   line up. */
 @property --nav-tree-indent-size {
   syntax: "<length-percentage>";
   inherits: true;
