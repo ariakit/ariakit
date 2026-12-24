@@ -3,6 +3,9 @@ import type { GitHubOptions } from "./ci.ts";
 
 const PAGE_SIZE = 100;
 
+// GitHub cancels a workflow run after 35 days, also when it waits.
+const LONGEST_RUN = 35 * 24 * 60 * 60 * 1000;
+
 export interface AssertDeployOrderOptions extends GitHubOptions {
   /** The commit to deploy. */
   commit: string;
@@ -24,13 +27,27 @@ function isFromVercel({ creator }: Record<string, unknown>) {
   return isRecord(creator) && creator.login === "vercel[bot]";
 }
 
+function getTime({ created_at: date }: Record<string, unknown>) {
+  const time = typeof date === "string" ? Date.parse(date) : Number.NaN;
+  if (Number.isNaN(time)) throw new Error("GitHub API returned no valid date");
+  return time;
+}
+
+/**
+ * The commit of the deployment that succeeded last. The list starts with the
+ * newest deployment, but an older one can get its approval later.
+ */
 async function fetchDeployedCommit(options: GitHubOptions) {
+  let last: { sha: string; time: number } | undefined;
   for (let page = 1; ; page++) {
     const deployments = await fetchRecords(
       options,
       `deployments?environment=Production&per_page=${PAGE_SIZE}&page=${page}`,
     );
     for (const deployment of deployments) {
+      if (last && getTime(deployment) + LONGEST_RUN < last.time) {
+        return last.sha;
+      }
       if (isFromVercel(deployment)) continue;
       const { id, sha } = deployment;
       if (typeof id !== "number" || typeof sha !== "string") {
@@ -41,12 +58,15 @@ async function fetchDeployedCommit(options: GitHubOptions) {
         options,
         `deployments/${id}/statuses?per_page=${PAGE_SIZE}`,
       );
-      const succeeded = statuses.some((status) => {
+      const success = statuses.find((status) => {
         return status.state === "success" && !isFromVercel(status);
       });
-      if (succeeded) return sha;
+      if (!success) continue;
+      const time = getTime(success);
+      if (last && last.time > time) continue;
+      last = { sha, time };
     }
-    if (deployments.length < PAGE_SIZE) return;
+    if (deployments.length < PAGE_SIZE) return last?.sha;
   }
 }
 

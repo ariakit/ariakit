@@ -3,6 +3,8 @@ import { assertDeployOrder } from "./deploy-order.ts";
 
 interface Deployment {
   sha: string;
+  /** When it started, and when it ended. */
+  days?: [number, number];
   /** The newest first. */
   states: string[];
   login?: string;
@@ -12,6 +14,10 @@ interface Deployment {
 
 /** The newest deployment comes first, and the newest commit comes last. */
 function stubGitHub(deployments: Deployment[], commits: string[]) {
+  const getDate = (index: number, type: 0 | 1) => {
+    const day = deployments[index]?.days?.[type] ?? deployments.length - index;
+    return new Date(Date.UTC(2026, 0, day)).toISOString();
+  };
   const fetchMock = vi.fn(async (url: string) => {
     const { pathname, searchParams } = new URL(url);
     const path = pathname.replace("/repos/ariakit/ariakit/", "");
@@ -22,7 +28,8 @@ function stubGitHub(deployments: Deployment[], commits: string[]) {
       return Response.json(
         deployments
           .map(({ sha, login = "maintainer" }, id) => {
-            return { id, sha, creator: { login } };
+            const created_at = getDate(id, 0);
+            return { id, sha, created_at, creator: { login } };
           })
           .slice(start, start + size),
       );
@@ -31,11 +38,13 @@ function stubGitHub(deployments: Deployment[], commits: string[]) {
     if (id) {
       const deployment = deployments[Number(id)];
       const statuses = deployment?.states.map((state) => {
-        return { state, creator: { login: "maintainer" } };
+        const created_at = getDate(Number(id), 1);
+        return { state, created_at, creator: { login: "maintainer" } };
       });
       if (deployment?.vercelStatus) {
         statuses?.unshift({
           state: "success",
+          created_at: getDate(Number(id), 1),
           creator: { login: "vercel[bot]" },
         });
       }
@@ -82,6 +91,33 @@ test("stops when production has a newer commit", async () => {
   );
   await expect(deploy("old")).rejects.toThrow(
     "Production has current, and old is not newer",
+  );
+});
+
+test("uses the deployment that succeeded last", async () => {
+  stubGitHub(
+    [
+      { sha: "old", states: success, days: [20, 21] },
+      // It waited for its approval while the older commit went out.
+      { sha: "current", states: success, days: [2, 34] },
+    ],
+    commits,
+  );
+  await expect(deploy("old")).rejects.toThrow("Production has current");
+});
+
+test("stops at deployments that ended before the last one", async () => {
+  const legacy = Array.from({ length: 150 }, (): Deployment => {
+    return { sha: "old", states: success, days: [1, 1], login: "vercel[bot]" };
+  });
+  stubGitHub(
+    [{ sha: "current", states: success, days: [59, 60] }, ...legacy],
+    commits,
+  );
+  await deploy("next");
+  expect(fetch).not.toHaveBeenCalledWith(
+    expect.stringContaining("&page=2"),
+    expect.anything(),
   );
 });
 
