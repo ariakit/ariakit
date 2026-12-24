@@ -7,7 +7,7 @@ import { Progress } from "@ariakit/ui/components/progress.ariakit.react";
 import { button } from "@ariakit/ui/styles/button";
 import { option } from "@ariakit/ui/styles/option";
 import { popover } from "@ariakit/ui/styles/popover";
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 
 const messages = Array.from({ length: 500 }, (_, index) => ({
   id: `message-${index + 1}`,
@@ -19,13 +19,27 @@ const files = Array.from({ length: 100 }, (_, index) => ({
   label: `File ${index + 1}`,
 }));
 
+const comments = Array.from({ length: 50 }, (_, index) => ({
+  id: `comment-${index + 1}`,
+  label: `Comment ${index + 1}`,
+}));
+
+const places = Array.from({ length: 50 }, (_, index) => ({
+  id: `place-${index + 1}`,
+  label: `Place ${index + 1}`,
+}));
+
+const entries = Array.from({ length: 50 }, (_, index) => ({
+  id: `entry-${index + 1}`,
+  label: `Entry ${index + 1}`,
+}));
+
 const tags = ["Bug", "Docs", "Form", "Menu", "Tabs", "Test"].map((label) => ({
   id: `tag-${label.toLowerCase()}`,
   label,
 }));
 
 const firstTags = tags.slice(0, 2);
-const tagIndices = tags.map((_, index) => index);
 
 const sizes = ["XS", "S", "M", "L", "XL", "XXL"].map((value) => ({
   id: `size-${value.toLowerCase()}`,
@@ -33,32 +47,18 @@ const sizes = ["XS", "S", "M", "L", "XL", "XXL"].map((value) => ({
 }));
 
 const firstSizes = sizes.slice(0, 2);
-const sizeIndices = sizes.map((_, index) => index);
 
 /** A panel above the list, in the same scroll element, opens and closes. */
 function Inbox() {
-  const [open, setOpen] = useState(true);
-  const scrollerRef = useRef<HTMLDivElement>(null);
-
-  // TODO: Remove after https://github.com/ariakit/ariakit/issues/9063 is fixed.
-  // The renderer reads its position again when the scroll element scrolls.
-  useEffect(() => {
-    scrollerRef.current?.dispatchEvent(new Event("scroll"));
-  }, [
-    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- the list moves when this changes
-    open,
-  ]);
-
   return (
     <section className="grid content-start gap-2">
-      <ak.DisclosureProvider open={open} setOpen={setOpen}>
+      <ak.DisclosureProvider defaultOpen>
         <ak.Disclosure {...button.jsx({ $border: true })}>
           Filters
         </ak.Disclosure>
         {/* Browsers with scroll anchoring would scroll the box when the panel
         opens above the messages in view. */}
         <Frame
-          ref={scrollerRef}
           $border
           className="h-80 w-72 overflow-y-auto [overflow-anchor:none]"
           role="region"
@@ -92,24 +92,12 @@ function Inbox() {
  */
 function Upload() {
   const [uploading, setUploading] = useState(true);
-  const scrollerRef = useRef<HTMLDivElement>(null);
-
-  // TODO: Remove after https://github.com/ariakit/ariakit/issues/9063 is fixed.
-  // The renderer reads its position again when the scroll element scrolls.
-  useEffect(() => {
-    scrollerRef.current?.dispatchEvent(new Event("scroll"));
-  }, [
-    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- the list moves when this changes
-    uploading,
-  ]);
-
   return (
     <section className="grid content-start gap-2">
       <Button $border onClick={() => setUploading(false)}>
         Finish upload
       </Button>
       <Frame
-        ref={scrollerRef}
         $border
         $p={4}
         className="box-content h-71 w-60 overflow-y-auto"
@@ -130,6 +118,149 @@ function Upload() {
   );
 }
 
+/**
+ * The photo fills the box at first, so the comments start exactly where the
+ * view ends.
+ */
+function Photo() {
+  const [height, setHeight] = useState(160);
+  return (
+    <section className="grid content-start gap-2">
+      <label className="grid">
+        Photo height
+        <input
+          type="range"
+          max={160}
+          value={height}
+          onChange={(event) => setHeight(event.target.valueAsNumber)}
+        />
+      </label>
+      <Frame
+        $border={16}
+        $borderType="border"
+        className="box-content h-40 w-60 overflow-y-auto [overflow-anchor:none]"
+        role="region"
+        aria-label="Photo"
+        tabIndex={0}
+      >
+        <Frame
+          $layer="brand"
+          role="img"
+          aria-label="Beach"
+          style={{ height }}
+        />
+        <CollectionRenderer
+          items={comments}
+          itemSize={32}
+          overscan={0}
+          role="list"
+        >
+          {({ label, ...item }) => (
+            <div key={item.id} {...item} role="listitem" className="w-full">
+              {label}
+            </div>
+          )}
+        </CollectionRenderer>
+      </Frame>
+    </section>
+  );
+}
+
+/**
+ * The first two places are in view at first. The next one is rendered too,
+ * because of the default overscan.
+ */
+function Places() {
+  const [height, setHeight] = useState(104);
+  const [allRendered, setAllRendered] = useState(false);
+  return (
+    <section className="grid content-start gap-2">
+      <Button $border onClick={() => setAllRendered(true)}>
+        Prepare to print
+      </Button>
+      <label className="grid">
+        Map height
+        <input
+          type="range"
+          min={8}
+          max={104}
+          step={16}
+          value={height}
+          onChange={(event) => setHeight(event.target.valueAsNumber)}
+        />
+      </label>
+      <Frame
+        $border
+        className="box-content h-40 w-40 overflow-y-auto [overflow-anchor:none]"
+        role="region"
+        aria-label="Map"
+        tabIndex={0}
+      >
+        <Frame
+          $layer="brand"
+          role="img"
+          aria-label="Lisbon"
+          style={{ height }}
+        />
+        <CollectionRenderer
+          items={places}
+          itemSize={32}
+          overscan={allRendered ? Infinity : undefined}
+          role="list"
+        >
+          {({ label, ...item }) => (
+            <div key={item.id} {...item} role="listitem" className="w-full">
+              {label}
+            </div>
+          )}
+        </CollectionRenderer>
+      </Frame>
+    </section>
+  );
+}
+
+/** The app turns off the render on scroll while the log isn't live. */
+function Log() {
+  const [live, setLive] = useState(false);
+  const [noticeVisible, setNoticeVisible] = useState(true);
+  return (
+    <section className="grid content-start gap-2">
+      <label>
+        <input
+          type="checkbox"
+          checked={live}
+          onChange={(event) => setLive(event.target.checked)}
+        />{" "}
+        Live
+      </label>
+      <Button $border onClick={() => setNoticeVisible(false)}>
+        Hide notice
+      </Button>
+      <Frame
+        $border
+        className="box-content h-40 w-40 overflow-y-auto [overflow-anchor:none]"
+        role="region"
+        aria-label="Log"
+        tabIndex={0}
+      >
+        {noticeVisible && <p className="h-18">Logs are kept for a week.</p>}
+        <CollectionRenderer
+          items={entries}
+          itemSize={32}
+          renderOnScroll={live}
+          role="list"
+        >
+          {({ label, ...item }) => (
+            <div key={item.id} {...item} role="listitem" className="w-full">
+              {label}
+            </div>
+          )}
+        </CollectionRenderer>
+      </Frame>
+    </section>
+  );
+}
+
 /** The right edge of the list stays in place when it gets wider. */
 function Tags() {
   const [expanded, setExpanded] = useState(false);
@@ -140,9 +271,6 @@ function Tags() {
       </Button>
       <CollectionRenderer
         items={expanded ? tags : firstTags}
-        // TODO: Remove after https://github.com/ariakit/ariakit/issues/9063 is
-        // fixed. This keeps every tag of this short list rendered.
-        persistentIndices={tagIndices}
         orientation="horizontal"
         gap={8}
         role="list"
@@ -174,10 +302,6 @@ function Sizes() {
           <ak.ComboboxList>
             <ComboboxRenderer
               items={expanded ? sizes : firstSizes}
-              // TODO: Remove after
-              // https://github.com/ariakit/ariakit/issues/9063 is fixed. This
-              // keeps every size of this short list rendered.
-              persistentIndices={sizeIndices}
               orientation="horizontal"
               itemSize={48}
               className="h-10"
@@ -201,9 +325,12 @@ function Sizes() {
 export default function Example() {
   return (
     <main className="grid w-full gap-8 p-4">
-      <div className="flex gap-8">
+      <div className="flex gap-4">
         <Inbox />
         <Upload />
+        <Photo />
+        <Places />
+        <Log />
       </div>
       <Tags />
       <Sizes />
