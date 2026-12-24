@@ -621,7 +621,7 @@ function hasMouseMovement(event: ReactMouseEvent | MouseEvent) {
   const movementY = event.movementY || event.screenY - previousScreenY;
   previousScreenX = event.screenX;
   previousScreenY = event.screenY;
-  return movementX || movementY || process.env.NODE_ENV === "test";
+  return movementX || movementY;
 }
 
 function setMouseMoving(event: MouseEvent) {
