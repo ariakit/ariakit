@@ -130,6 +130,7 @@ test.each(["files?names=ui/separator", "docs?name=ui/separator"])(
       folders,
       endings: "remove",
       client: false,
+      packages: [],
       existing: {
         "components/button.tsx":
           'import { button } from "@/components/ui/button.styles";\n',

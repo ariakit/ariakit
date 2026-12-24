@@ -38,6 +38,7 @@ function place({ names, version = "2026-12-01", ...params }: PlaceParams) {
     folders,
     endings: "remove",
     client: false,
+    packages: [],
     examples: names.filter((name) => !name.startsWith("ui/")),
     ...params,
   });
@@ -307,6 +308,62 @@ test("learns no import of a package with the name of our file", () => {
     }),
   ).toEqual(plain);
 });
+
+test.each([
+  ["@acme/kit", "@acme/kit/button"],
+  ["kit", "kit/button"],
+])("a component of the package %s stays in its file only", (name, path) => {
+  const params: PlaceParams = {
+    names: ["ui/dialog"],
+    existing: {
+      "components/dialog.tsx": `import { Button } from "${path}";\n`,
+    },
+  };
+  const dialog = "src/components/ui/dialog.tsx";
+  const plain = place({ names: params.names });
+  const text = plain[dialog]?.replace('"./button"', `"${path}"`);
+  // Its other imports and all other files are as without it.
+  expect(text).not.toBe(plain[dialog]);
+  expect(place({ ...params, packages: ["react", name] })).toEqual({
+    ...plain,
+    [dialog]: text,
+  });
+  // Without the package, the same text is an alias of the project.
+  const result = place({ ...params, packages: ["@acme/other", "@acme"] });
+  const alias = path.replace("button", "dialog.styles");
+  expect(result[dialog]).toContain(`from "${alias}";`);
+});
+
+test("our file wins when a file also imports the one of a package", () => {
+  const existing = {
+    "components/dialog.tsx": `import { Button as KitButton } from "@acme/kit/button";
+import { Button } from "@/ui/button";
+`,
+  };
+  const params: PlaceParams = { names: ["ui/dialog"], existing };
+  const result = place({ ...params, packages: ["@acme/kit"] });
+  const text = result["src/components/ui/dialog.tsx"];
+  expect(text).toContain('from "@/ui/button";');
+  expect(text).toContain('from "@/ui/dialog.styles";');
+});
+
+test.each(["keep", "remove"] as const)(
+  "the import of a package keeps its ending with the endings %s",
+  (endings) => {
+    const existing = {
+      "components/dialog.tsx":
+        'import { Button } from "@acme/kit/button.ts";\n',
+    };
+    const result = place({
+      names: ["ui/dialog"],
+      existing,
+      endings,
+      packages: ["@acme/kit"],
+    });
+    const text = result["src/components/ui/dialog.tsx"];
+    expect(text).toContain('from "@acme/kit/button.ts";');
+  },
+);
 
 test("counts an alias with both endings as one", () => {
   const params: PlaceParams = {
@@ -726,6 +783,9 @@ test("reads imports on more lines, in comments, and twice", () => {
     '@import "./dialog.css"',
     "  layer(mine);",
     '@import url("./dialog.css");',
+    "",
+    "@import",
+    '  "./dialog.css";',
   ];
   expect(
     placeStyles(existing, ["styles/button.css"], ["styles/dialog.css"]),
@@ -757,6 +817,41 @@ test.each([
   expect(text).toContain('\n@source "../ui";\n');
   expect(text).toMatch(/\n\.mine \{\}\n/);
   expect(placeIndexCss({ ...params, existing: text })).toBe(text);
+});
+
+test("reads a source path on the next line", () => {
+  const { manifest } = getVersion("2026-12-01");
+  const params = { manifest, folders, files: [] };
+  const text = placeIndexCss(params);
+  const existing = text.replaceAll('@source "', '@source\n  "');
+  expect(existing).not.toBe(text);
+  expect(placeIndexCss({ ...params, existing })).toBe(existing);
+});
+
+test("reads a file that starts with a byte order mark", () => {
+  const mark = "\uFEFF";
+  const files: FileId[] = ["styles/ui.css"];
+  const [first, ...rest] = placeStyles(
+    [`${mark}@import "tailwindcss";`],
+    files,
+  );
+  expect(first).toBe(`${mark}@import "tailwindcss";`);
+  expect(rest).toEqual(['@import "./ui.css";']);
+  const own = [`${mark}@import "./ui.css";`];
+  expect(placeStyles(own, files)).toEqual(own);
+  expect(placeStyles(own, [], files)).toEqual([mark]);
+  // The mark is only valid at the start.
+  expect(placeStyles([`${mark}@import "./dialog.css";`], files)).toEqual([
+    `${mark}@import "./ui.css";`,
+    '@import "./dialog.css";',
+  ]);
+});
+
+test("reads a large file without semicolons", () => {
+  const lines = Array.from({ length: 40_000 }, () => ".empty {}");
+  const files: FileId[] = ["styles/ui.css"];
+  // This is over the time limit when each line looks for its end.
+  expect(placeStyles(lines, files)).toEqual(['@import "./ui.css";', ...lines]);
 });
 
 test("keeps the comment before an import in one piece", () => {
