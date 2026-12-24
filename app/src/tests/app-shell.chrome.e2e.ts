@@ -135,6 +135,47 @@ test("saved panel states apply before the panels render", async ({ page }) => {
   );
 });
 
+test("closed theme panel takes no space when the page is styled before its style sheet loads", async ({
+  page,
+}) => {
+  // Chrome styles the page while its style sheet loads when the page gets
+  // focus, such as after a navigation from the address bar. A transition from
+  // the width of that style showed the closed panel in the first layouts, so
+  // the page was narrow and then moved. Focus comes at a different time on each
+  // load, so a style read takes its place here.
+  await page.addInitScript(() => {
+    const widths: number[] = [];
+    const resizeObserver = new ResizeObserver(([entry]) => {
+      const width = entry?.contentBoxSize[0]?.inlineSize;
+      if (width == null) return;
+      // The height changes too.
+      if (width === widths.at(-1)) return;
+      widths.push(width);
+      document.documentElement.dataset.themeWidths = widths.join(" ");
+    });
+    const observer = new MutationObserver(() => {
+      const column = document.getElementById("app-theme")?.parentElement;
+      if (!column) return;
+      observer.disconnect();
+      const { width } = getComputedStyle(column);
+      document.documentElement.dataset.themeEarlyWidth = width;
+      resizeObserver.observe(column);
+    });
+    observer.observe(document, { childList: true, subtree: true });
+  });
+  const root = page.locator("html");
+  await page.route(/\.css$/, async (route) => {
+    await expect(root).toHaveAttribute("data-theme-early-width");
+    await route.continue();
+  });
+  // The style sheet blocks the first inline script of the page. On this page,
+  // that script is in the theme panel, so the panel parses before the style.
+  // Only a production build can show the bug, because the development server
+  // has its styles inline.
+  await gotoAndSettle(page, "/react/recipes/rolling-number/");
+  await expect(root).toHaveAttribute("data-theme-widths", "0");
+});
+
 test("site navigation marks the page without a trailing slash", async ({
   page,
 }) => {
