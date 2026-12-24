@@ -12,6 +12,6 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       # The planner of a pull request comes from its base branch, so this
-      # workflow is on main before `packages/ariakit-cli` exists.
+      # workflow is on main before `packages/ariakit` exists.
       - name: Test
         run: echo "The CLI has no end-to-end tests yet."

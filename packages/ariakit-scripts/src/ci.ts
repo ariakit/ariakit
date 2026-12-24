@@ -143,14 +143,14 @@ function isTestFile(file: string) {
 }
 
 function isCLIPackagePath(file: string) {
-  return file.startsWith("packages/ariakit-cli/");
+  return file.startsWith("packages/ariakit/");
 }
 
 // The app imports only these files of the CLI.
 const cliFilesInApp = new Set([
-  "packages/ariakit-cli/src/api-examples.ts",
-  "packages/ariakit-cli/src/place-files.ts",
-  "packages/ariakit-cli/src/protocol.ts",
+  "packages/ariakit/src/api-examples.ts",
+  "packages/ariakit/src/place-files.ts",
+  "packages/ariakit/src/protocol.ts",
 ]);
 
 // The CLI gets its sign-in, its answers, and the component files from these

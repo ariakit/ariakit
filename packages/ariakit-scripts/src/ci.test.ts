@@ -561,13 +561,13 @@ test("runs the consumers of private UI source", () => {
 
 test("runs only core and CLI checks for the CLI package", () => {
   for (const file of [
-    "packages/ariakit-cli/src/index.ts",
-    "packages/ariakit-cli/src/index.test.ts",
-    "packages/ariakit-cli/readme.md",
-    "packages/ariakit-cli/package.json",
-    "packages/ariakit-cli/tsconfig.json",
-    "packages/ariakit-cli/fixtures/projects/vite/package.json",
-    "packages/ariakit-cli/fixtures/projects/vite/vite.config.ts",
+    "packages/ariakit/src/index.ts",
+    "packages/ariakit/src/index.test.ts",
+    "packages/ariakit/readme.md",
+    "packages/ariakit/package.json",
+    "packages/ariakit/tsconfig.json",
+    "packages/ariakit/fixtures/projects/vite/package.json",
+    "packages/ariakit/fixtures/projects/vite/vite.config.ts",
   ]) {
     expectSelectedWorkflows(createCIPlan([file]), ["main", "cli"]);
   }
@@ -575,7 +575,7 @@ test("runs only core and CLI checks for the CLI package", () => {
 
 test("runs app checks for the CLI files that the app imports", () => {
   for (const name of ["api-examples", "place-files", "protocol"]) {
-    const file = `packages/ariakit-cli/src/${name}.ts`;
+    const file = `packages/ariakit/src/${name}.ts`;
     expectSelectedWorkflows(createCIPlan([file]), ["main", "app", "cli"]);
   }
 });
@@ -602,7 +602,7 @@ test("runs CLI checks for the server of the CLI", () => {
 });
 
 test("keeps checks required by other files alongside the CLI package", () => {
-  const source = "packages/ariakit-cli/src/index.ts";
+  const source = "packages/ariakit/src/index.ts";
 
   expectSelectedWorkflows(createCIPlan([source, ".changeset/example.md"]), [
     "main",
@@ -616,7 +616,7 @@ test("keeps checks required by other files alongside the CLI package", () => {
 });
 
 test("scopes dependency updates of the CLI package", () => {
-  const file = "packages/ariakit-cli/package.json";
+  const file = "packages/ariakit/package.json";
   const files = [file, "pnpm-lock.yaml"];
   for (const isPrivate of [true, undefined]) {
     const packageJSONChanges = [
@@ -628,14 +628,14 @@ test("scopes dependency updates of the CLI package", () => {
     ];
     expectSelectedWorkflows(
       createCIPlan(files, {
-        changedLockfileImporters: ["packages/ariakit-cli"],
+        changedLockfileImporters: ["packages/ariakit"],
         packageJSONChanges,
       }),
       ["main", "cli"],
     );
     expectSelectedWorkflows(
       createCIPlan(files, {
-        changedLockfileImporters: ["app", "packages/ariakit-cli"],
+        changedLockfileImporters: ["app", "packages/ariakit"],
         packageJSONChanges,
       }),
       ciWorkflowNames,
