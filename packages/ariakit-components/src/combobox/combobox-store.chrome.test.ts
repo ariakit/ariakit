@@ -799,3 +799,64 @@ test("resets the active value when an item with the same value becomes active wi
   expect(store.getState().activeValue).toBeUndefined();
   stop();
 });
+
+// https://github.com/ariakit/ariakit/pull/9061#discussion_r5042341426
+test.each(["Apricot", undefined])(
+  "resets the active value when the value of the active item changes to %s",
+  async (value) => {
+    const element = document.createElement("div");
+    const store = createComboboxStore();
+    const stop = init(store);
+    const unrender = store.renderItem({ id: "apple", element, value: "Apple" });
+    await expect.poll(() => store.getState().renderedItems).toHaveLength(1);
+    store.move("apple");
+    await expect.poll(() => store.getState().activeValue).toBe("Apple");
+
+    unrender();
+    store.renderItem({ id: "apple", element, value });
+    await expect.poll(() => store.getState().activeValue).toBeUndefined();
+    stop();
+  },
+);
+
+test("keeps the active value when a virtualized item without a value unmounts", async () => {
+  const store = createComboboxStore({ defaultItems: [{ id: "apple" }] });
+  const stop = init(store);
+  const unrender = store.renderItem({
+    id: "apple",
+    element: document.createElement("div"),
+    value: "Apple",
+  });
+  await expect.poll(() => store.getState().renderedItems).toHaveLength(1);
+  store.move("apple");
+  await expect.poll(() => store.getState().activeValue).toBe("Apple");
+
+  unrender();
+  await expect.poll(() => store.getState().renderedItems).toHaveLength(0);
+  expect(store.getState().activeValue).toBe("Apple");
+  stop();
+});
+
+// https://github.com/ariakit/ariakit/pull/9061#discussion_r5042341426
+test("resets the active value when the value of the active item changes after its ID", async () => {
+  const element = document.createElement("div");
+  const store = createComboboxStore();
+  const stop = init(store);
+  const apple = { element, value: "Apple" };
+  let unrender = store.renderItem({ ...apple, id: "local-apple" });
+  await expect.poll(() => store.getState().renderedItems).toHaveLength(1);
+  store.move("local-apple");
+  await expect.poll(() => store.getState().activeValue).toBe("Apple");
+
+  unrender();
+  element.id = "apple";
+  unrender = store.renderItem({ ...apple, id: "apple" });
+  store.setActiveId("apple");
+  await expect.poll(() => store.getState().renderedItems[0]?.id).toBe("apple");
+  expect(store.getState().activeValue).toBe("Apple");
+
+  unrender();
+  store.renderItem({ id: "apple", element, value: "Apricot" });
+  await expect.poll(() => store.getState().activeValue).toBeUndefined();
+  stop();
+});

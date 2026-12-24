@@ -416,13 +416,20 @@ export function createComboboxStore({
     }),
   );
 
-  // Update the active value after composite movement.
+  // Update the active value after composite movement. Without a move, only
+  // reset it when the active item has another value now.
   setup(combobox, () =>
     batch(combobox, ["moves", "renderedItems"], (state, prev) => {
-      if (state.moves === prev.moves) return;
-      const { activeId } = combobox.getState();
+      const { activeId, activeValue } = combobox.getState();
       const activeItem = composite.item(activeId);
-      combobox.setState("activeValue", activeItem?.value);
+      if (state.moves !== prev.moves) {
+        combobox.setState("activeValue", activeItem?.value);
+        return;
+      }
+      // A virtualized item can have no value while it isn't rendered.
+      if (!activeItem?.element) return;
+      if (activeItem.value === activeValue) return;
+      combobox.setState("activeValue", undefined);
     }),
   );
 
