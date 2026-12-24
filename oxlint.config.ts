@@ -65,7 +65,11 @@ export default defineConfig({
     // otherwise never fail CI.
     denyWarnings: true,
   },
-  ignorePatterns: ["website", "**/*.astro"],
+  ignorePatterns: [
+    "website",
+    "**/*.astro",
+    "packages/ariakit/fixtures/projects",
+  ],
   categories: {
     correctness: "error",
     suspicious: "warn",

@@ -37,7 +37,7 @@
     "worker-types": "pnpm -F app run worker-types",
     "tsc": "pnpm -F app -F admin run check && tsc -b",
     "tsc-clean": "tsc -b --clean",
-    "build": "pnpm -F \"@ariakit/*\" run build",
+    "build": "pnpm -F \"@ariakit/*\" -F ariakit run build",
     "build-website": "pnpm -F website run build",
     "build-website-lite": "cross-env DISABLE_SHIKI=true pnpm run build-website",
     "clean": "pnpm -r run --if-present clean",

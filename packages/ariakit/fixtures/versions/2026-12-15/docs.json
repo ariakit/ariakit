@@ -1,0 +1,13 @@
+{
+  "code-block": "# Code block\n\nThe server prepares the HTML of the code with `load()`, and the example shows it.\n",
+  "dialog": "# Dialog\n\nA dialog that asks before it deletes a project. The description is connected to the dialog.\n",
+  "dialog/side-sheet": "# Side sheet\n\nA dialog at the end of the page, with `$placement=\"end\"`.\n",
+  "dialog/wizard": "# Wizard\n\nA dialog with one heading for each step.\n",
+  "navigation": "# Navigation\n\nLinks in a column. The current one has `aria-current`.\n",
+  "navigation/top-bar": "# Top bar\n\nLinks in a row, with a separator below them.\n",
+  "tabs/nextjs": "# Tabs with the Next.js App Router\n\nA layout with tabs, and one page for each tab.\n",
+  "ui/button": "# Button\n\n- `Button`: Renders a button. `$kind` sets the look of the button.\n",
+  "ui/button-group": "# Button group\n\n- `ButtonGroup`: Puts buttons next to each other.\n",
+  "ui/dialog": "# Dialog\n\n- `DialogProvider`: Shares the open state between a dialog and its button.\n- `Dialog`: Renders a modal dialog.\n",
+  "ui/separator": "# Separator\n\n- `Separator`: Renders a line between two sections. `$line` sets the style of the line.\n"
+}
