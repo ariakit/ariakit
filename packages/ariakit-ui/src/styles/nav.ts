@@ -281,6 +281,10 @@ export const nav = cv({
     },
   },
   refine({ variants, addClass, setVariants }) {
+    // The rows and lines of a tree need a vertical navigation.
+    if (variants.$guide === "tree" && variants.$layout === "horizontal") {
+      setVariants({ $guide: false });
+    }
     // A caller's auto gap is the gap that the navigation sets by default.
     if (isAutoGap(variants.$gap)) {
       setVariants({ $gap: getNavGap(variants) });

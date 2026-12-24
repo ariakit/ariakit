@@ -447,6 +447,20 @@ test("keeps the numbers of another navigation inside a tree", () => {
   expect(markerLeft).toBeGreaterThanOrEqual(navLeft);
 });
 
+test("shows a horizontal tree as a navigation without a guide", () => {
+  const nav = page.getByRole("navigation", { name: "Horizontal tree" });
+  const links = nav.getByRole("link").elements();
+  const widths = links.map((link) => link.getBoundingClientRect().width);
+  const navWidth = nav.element().getBoundingClientRect().width;
+  expect(widths).toHaveLength(2);
+  expect(Math.max(...widths)).toBeLessThan(navWidth / 2);
+  const isShown = (element: Element) => element.getClientRects().length > 0;
+  const markers = nav.getByCss(".ui-nav-link-marker").elements();
+  expect(markers.filter(isShown)).toHaveLength(2);
+  const guides = nav.getByCss(".ui-nav-link-guide").elements();
+  expect(guides.filter(isShown)).toHaveLength(0);
+});
+
 test("keeps the bar of a tree at the start of the rows of every level", async () => {
   const nav = page.getByRole("navigation", { name: "Tree", exact: true });
   await expect.element(nav.getByCss(".ui-nav-link-guide-bar")).toHaveLength(0);

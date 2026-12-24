@@ -786,6 +786,30 @@ export default function NavGuideExamples() {
       </Example>
 
       <Example
+        title="Horizontal tree"
+        description="A guide needs a vertical navigation, so a horizontal one looks the same as without it. The links keep the width of their content, and their numbers."
+        code={`
+          <Nav ordered $guide="tree" $layout="horizontal">
+            <NavLink aria-current="page">Install</NavLink>
+            <NavLink>Deploy</NavLink>
+          </Nav>
+        `}
+      >
+        <Nav
+          aria-label="Horizontal tree"
+          ordered
+          $guide="tree"
+          $layout="horizontal"
+          className="w-full"
+        >
+          <NavLink href="#install" aria-current="page">
+            Install
+          </NavLink>
+          <NavLink href="#deploy">Deploy</NavLink>
+        </Nav>
+      </Example>
+
+      <Example
         title="Disclosure in a guide"
         description="The guide and the markers don't join the rows of a disclosure, and its links keep their plain bars."
         code={`
