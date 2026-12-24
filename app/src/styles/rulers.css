@@ -196,6 +196,17 @@
     right: anchor(right, 100%);
   }
 
+  /* The section navigation places its own part, since its island keeps its size
+     while a sidebar folds. A positioned child of the header, even without an
+     anchor, makes Chrome lay out the grid of the header longer on each frame of
+     a fold. So the header has a part only for the Plus link, which is outside
+     the island, and only while that link is current. */
+  .ui-shell-header > &[data-app-ruler-part="top"]:not(
+      .ui-shell-end:has(> #app-plus-link[aria-current="page"]) ~ *
+    ) {
+    display: none;
+  }
+
   &[data-app-ruler-part="start"] {
     position-anchor: --app-page;
     top: anchor(top, 0px);

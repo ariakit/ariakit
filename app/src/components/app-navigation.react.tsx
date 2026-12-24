@@ -166,22 +166,25 @@ export function AppSectionNavigation({
 }: AppSectionNavigationProps) {
   const pageLinks = getPageLinks(links, useNextPathname(pathname));
   return (
-    <Nav
-      id={APP_SECTION_NAVIGATION_ID}
-      $layout="horizontal"
-      aria-label="Main"
-      $p="none"
-      buttons={false}
-    >
-      {pageLinks.map((link) => (
-        <NavLink
-          key={link.href}
-          href={link.href}
-          aria-current={link.current ? "page" : undefined}
-          text={link.label}
-        />
-      ))}
-    </Nav>
+    <>
+      <Nav
+        id={APP_SECTION_NAVIGATION_ID}
+        $layout="horizontal"
+        aria-label="Main"
+        $p="none"
+        buttons={false}
+      >
+        {pageLinks.map((link) => (
+          <NavLink
+            key={link.href}
+            href={link.href}
+            aria-current={link.current ? "page" : undefined}
+            text={link.label}
+          />
+        ))}
+      </Nav>
+      <div data-app-ruler-part="top" aria-hidden />
+    </>
   );
 }
 

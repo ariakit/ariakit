@@ -275,11 +275,13 @@ test("the top ruler shows the current Plus link without a bar", async ({
   const getSurface = () =>
     link.evaluate((element) => getComputedStyle(element).backgroundColor);
   const surface = await getSurface();
+  const part = '.ui-shell-end ~ [data-app-ruler-part="top"]';
+  // A box in the header would slow down each frame of a sidebar fold.
+  await expect(page.locator(part)).toHaveCSS("display", "none");
   await link.evaluate((element) =>
     element.setAttribute("aria-current", "page"),
   );
   await expect.poll(getSurface).not.toBe(surface);
-  const part = '[data-app-ruler-part="top"]';
   const { left, right } = await getBox(page, "#app-plus-link");
   await expect
     .poll(() => getBox(page, part))
@@ -340,7 +342,7 @@ test("the active part of the top ruler goes under the bounding box of a tile", a
     .getByRole("link", { name: "Header with Icon" })
     .click();
   await expect(page.locator("[data-app-ruler-selection]")).toBeVisible();
-  const part = await getBox(page, '[data-app-ruler-part="top"]');
+  const part = await getBox(page, 'astro-island > [data-app-ruler-part="top"]');
   const tile = await getBox(page, "[data-preview-tile][data-preview-active]");
   expect(tile.left).toBeGreaterThan(part.left + 4);
   expect(tile.left).toBeLessThan(part.right - 4);
@@ -371,7 +373,7 @@ test("active parts take a system color in forced colors", async ({ page }) => {
     return backgroundColor;
   });
   for (const selector of [
-    '[data-app-ruler-part="top"]',
+    'astro-island > [data-app-ruler-part="top"]',
     '[data-app-ruler-part="start"]',
     '[data-app-ruler-part="end"]',
   ]) {

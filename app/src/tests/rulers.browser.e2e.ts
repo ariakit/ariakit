@@ -18,7 +18,8 @@ import { gotoAndSettle } from "#app/test-utils/preview.ts";
 
 const recipePath = "/react/recipes/dialog/";
 
-const topPart = '[data-app-ruler-part="top"]';
+// The header has another part for the Plus link, which doesn't show here.
+const topPart = 'astro-island > [data-app-ruler-part="top"]';
 const startPart = '[data-app-ruler-part="start"]';
 const endPart = '[data-app-ruler-part="end"]';
 const currentSection = "#app-section-navigation [aria-current]";
