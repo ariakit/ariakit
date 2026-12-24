@@ -10,23 +10,17 @@ import {
   restoreFocusIn,
 } from "./focus.ts";
 
-function setVisible(element: Element) {
-  Object.defineProperty(element, "checkVisibility", {
-    configurable: true,
-    value: () => true,
-  });
-}
-
-function setNotVisible(element: Element) {
-  Object.defineProperty(element, "checkVisibility", {
-    configurable: true,
-    value: () => false,
-  });
-}
-
 afterEach(() => {
   document.body.replaceChildren();
 });
+
+function getElement(root: ParentNode, selector: string) {
+  const element = root.querySelector<HTMLElement>(selector);
+  if (!element) {
+    throw new Error(`Expected ${selector}`);
+  }
+  return element;
+}
 
 test("treats only the active unchecked radio as tabbable within a group", () => {
   const form = document.createElement("form");
@@ -48,10 +42,6 @@ test("treats only the active unchecked radio as tabbable within a group", () => 
     throw new Error("Expected other radio");
   }
 
-  setVisible(first);
-  setVisible(second);
-  setVisible(other);
-
   expect(isTabbable(first)).toBe(true);
   expect(isTabbable(second)).toBe(true);
 
@@ -72,7 +62,6 @@ test("keeps radios outside a form tabbable", () => {
   const radio = document.createElement("input");
   radio.type = "radio";
   radio.name = "standalone";
-  setVisible(radio);
   document.body.append(radio);
 
   expect(isTabbable(radio)).toBe(true);
@@ -82,24 +71,13 @@ test("getFirstTabbableIn returns the first tabbable element in order", () => {
   const container = document.createElement("div");
   container.innerHTML = `
     <button id="negative" tabindex="-1">Negative</button>
-    <button id="hidden">Hidden</button>
+    <button id="hidden" hidden>Hidden</button>
     <input id="first" />
     <button id="second">Second</button>
   `;
   document.body.append(container);
 
-  const negative = container.querySelector("#negative");
-  const hidden = container.querySelector("#hidden");
-  const first = container.querySelector("#first");
-  const second = container.querySelector("#second");
-  if (!negative || !hidden || !first || !second) {
-    throw new Error("Expected elements");
-  }
-
-  setVisible(negative);
-  setNotVisible(hidden);
-  setVisible(first);
-  setVisible(second);
+  const first = getElement(container, "#first");
 
   expect(getFirstTabbableIn(container)).toBe(first);
 });
@@ -110,13 +88,7 @@ test("getFirstTabbableIn returns the container itself when included and tabbable
   container.innerHTML = `<button id="child">Child</button>`;
   document.body.append(container);
 
-  const child = container.querySelector("#child");
-  if (!child) {
-    throw new Error("Expected child");
-  }
-
-  setVisible(container);
-  setVisible(child);
+  const child = getElement(container, "#child");
 
   expect(getFirstTabbableIn(container, true)).toBe(container);
   expect(getFirstTabbableIn(container)).toBe(child);
@@ -130,12 +102,7 @@ test("getFirstTabbableIn falls back to the first focusable candidate", () => {
   `;
   document.body.append(container);
 
-  const negative = container.querySelector("#negative");
-  if (!negative) {
-    throw new Error("Expected element");
-  }
-
-  setVisible(negative);
+  const negative = getElement(container, "#negative");
 
   // No tabbable elements: without the fallback we get null; with the fallback
   // we get the first focusable element.
@@ -146,19 +113,12 @@ test("getFirstTabbableIn falls back to the first focusable candidate", () => {
 test("getFirstTabbableIn fallback skips non-focusable candidates", () => {
   const container = document.createElement("div");
   container.innerHTML = `
-    <button id="hidden" tabindex="-1">Hidden</button>
+    <button id="hidden" tabindex="-1" hidden>Hidden</button>
     <button id="visible" tabindex="-1">Visible</button>
   `;
   document.body.append(container);
 
-  const hidden = container.querySelector("#hidden");
-  const visible = container.querySelector("#visible");
-  if (!hidden || !visible) {
-    throw new Error("Expected elements");
-  }
-
-  setNotVisible(hidden);
-  setVisible(visible);
+  const visible = getElement(container, "#visible");
 
   // No tabbable elements (both are tabindex="-1"). The fallback must skip the
   // non-focusable hidden button and return the first focusable one, not just
@@ -169,19 +129,12 @@ test("getFirstTabbableIn fallback skips non-focusable candidates", () => {
 test("getAllTabbableIn fallback returns only focusable candidates", () => {
   const container = document.createElement("div");
   container.innerHTML = `
-    <button id="hidden" tabindex="-1">Hidden</button>
+    <button id="hidden" tabindex="-1" hidden>Hidden</button>
     <button id="visible" tabindex="-1">Visible</button>
   `;
   document.body.append(container);
 
-  const hidden = container.querySelector("#hidden");
-  const visible = container.querySelector("#visible");
-  if (!hidden || !visible) {
-    throw new Error("Expected elements");
-  }
-
-  setNotVisible(hidden);
-  setVisible(visible);
+  const visible = getElement(container, "#visible");
 
   // No tabbable elements (both are tabindex="-1"). The fallback must drop the
   // non-focusable hidden button instead of returning every selector match.
@@ -192,18 +145,11 @@ test("getLastTabbableIn fallback returns the last focusable candidate", () => {
   const container = document.createElement("div");
   container.innerHTML = `
     <button id="visible" tabindex="-1">Visible</button>
-    <button id="hidden" tabindex="-1">Hidden</button>
+    <button id="hidden" tabindex="-1" hidden>Hidden</button>
   `;
   document.body.append(container);
 
-  const visible = container.querySelector("#visible");
-  const hidden = container.querySelector("#hidden");
-  if (!visible || !hidden) {
-    throw new Error("Expected elements");
-  }
-
-  setVisible(visible);
-  setNotVisible(hidden);
+  const visible = getElement(container, "#visible");
 
   // No tabbable elements (both are tabindex="-1"). The fallback must skip the
   // trailing non-focusable hidden button and return the last focusable one, not
@@ -221,18 +167,16 @@ test("getFirstTabbableIn returns null for empty containers", () => {
 
 test("getClosestFocusable walks past a selector-matching but non-focusable ancestor", () => {
   const button = document.createElement("button");
-  // Box-less wrapper (e.g. display: contents) that matches the focusable
-  // selector via [tabindex] but is reported as not visible, so isFocusable
-  // rejects it. Self-inclusive closest() used to re-return it forever.
+  // Box-less wrapper that matches the focusable selector via [tabindex] but is
+  // reported as not visible, so isFocusable rejects it. Self-inclusive
+  // closest() used to re-return it forever.
   const wrapper = document.createElement("div");
   wrapper.tabIndex = -1;
+  wrapper.style.display = "contents";
   const inner = document.createElement("span");
   wrapper.append(inner);
   button.append(wrapper);
   document.body.append(button);
-
-  setVisible(button);
-  setNotVisible(wrapper);
 
   expect(getClosestFocusable(inner)).toBe(button);
 });
@@ -240,11 +184,10 @@ test("getClosestFocusable walks past a selector-matching but non-focusable ances
 test("getClosestFocusable returns null when no focusable ancestor exists", () => {
   const wrapper = document.createElement("div");
   wrapper.tabIndex = -1;
+  wrapper.style.display = "contents";
   const inner = document.createElement("span");
   wrapper.append(inner);
   document.body.append(wrapper);
-
-  setNotVisible(wrapper);
 
   expect(getClosestFocusable(inner)).toBe(null);
 });
@@ -257,19 +200,7 @@ function appendFrame(parent: Element, html = "") {
     throw new Error("Expected frame body");
   }
   frameBody.innerHTML = html;
-  setVisible(frame);
-  for (const element of frameBody.querySelectorAll("*")) {
-    setVisible(element);
-  }
   return { frame, frameBody };
-}
-
-function getElement(root: ParentNode, selector: string) {
-  const element = root.querySelector<HTMLElement>(selector);
-  if (!element) {
-    throw new Error(`Expected ${selector}`);
-  }
-  return element;
 }
 
 // https://github.com/ariakit/ariakit/issues/7963
@@ -350,8 +281,8 @@ test("restoreFocusIn restores iframes hidden after focus was disabled", () => {
   const button = getElement(frameBody, "button");
 
   disableFocusIn(container);
-  setNotVisible(frame);
-  setNotVisible(button);
+  expect(button.getAttribute("tabindex")).toBe("-1");
+  frame.hidden = true;
 
   restoreFocusIn(container);
   expect(button.getAttribute("tabindex")).toBeNull();
@@ -363,14 +294,14 @@ test("restoreFocusIn skips iframes without an accessible document", () => {
   container.innerHTML = `<button>Outer</button>`;
   document.body.append(container);
   const outerButton = getElement(container, "button");
-  setVisible(outerButton);
   const { frame } = appendFrame(container, `<button>Removed</button>`);
 
   disableFocusIn(container);
   const crossOriginFrame = document.createElement("iframe");
+  // An empty value gives the frame an origin of its own.
+  crossOriginFrame.setAttribute("sandbox", "");
   container.append(crossOriginFrame);
-  // A cross-origin iframe exposes no contentDocument.
-  Object.defineProperty(crossOriginFrame, "contentDocument", { value: null });
+  expect(crossOriginFrame.contentDocument).toBeNull();
   frame.remove();
 
   expect(() => restoreFocusIn(container)).not.toThrow();
@@ -378,18 +309,25 @@ test("restoreFocusIn skips iframes without an accessible document", () => {
 });
 
 // https://github.com/ariakit/ariakit/issues/7963
-test("restoreFocusIn restores the current document of a navigated iframe", () => {
+test("restoreFocusIn restores the current document of a navigated iframe", async () => {
   const container = document.createElement("div");
   document.body.append(container);
-  const { frame } = appendFrame(container, `<button>Old</button>`);
+  const { frame, frameBody } = appendFrame(container, `<button>Old</button>`);
 
   disableFocusIn(container);
   // Navigation replaces the frame document. Elements from the old document are
   // not restored, and the new document keeps its own tabindex values.
-  const nextDocument = document.implementation.createHTMLDocument();
-  nextDocument.body.innerHTML = `<button tabindex="0">New</button>`;
-  Object.defineProperty(frame, "contentDocument", { value: nextDocument });
-  const nextButton = getElement(nextDocument.body, "button");
+  const loaded = new Promise((resolve) => {
+    frame.addEventListener("load", resolve, { once: true });
+  });
+  frame.srcdoc = `<button tabindex="0">New</button>`;
+  await loaded;
+  const nextBody = frame.contentDocument?.body;
+  if (!nextBody) {
+    throw new Error("Expected frame body");
+  }
+  expect(nextBody).not.toBe(frameBody);
+  const nextButton = getElement(nextBody, "button");
 
   expect(() => restoreFocusIn(container)).not.toThrow();
   expect(nextButton.getAttribute("tabindex")).toBe("0");

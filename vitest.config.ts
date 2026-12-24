@@ -98,15 +98,13 @@ interface ServerModule {
   load: (context: PreviewLoadContext) => object | Promise<object>;
 }
 
-const domOverrides = ["**/*.dom.test.{ts,tsx}"];
-const domTests = [
-  ...domOverrides,
-  "packages/ariakit-!(scripts|react*|solid*)/src/**/*test.{ts,tsx}",
-];
+// Package tests run in Node, except the ones that need a DOM. Those name their
+// browser as preview tests do, such as events.chrome.test.ts.
+const domTests = "packages/*/src/**/{chrome,*.chrome}.test.{ts,tsx}";
 
 function packageTests(framework: Framework) {
   return [
-    `packages/ariakit-${framework}*/src/**/{test,!(*.dom).test}.{ts,tsx}`,
+    `packages/ariakit-${framework}*/src/**/*test.{ts,tsx}`,
     `packages/*/src/**/*${framework}.test.{ts,tsx}`,
   ];
 }
@@ -145,12 +143,6 @@ export default defineConfig({
     ],
     testTimeout: 10_000,
     attachmentsDir: "test-results/vitest",
-    environmentOptions: {
-      happyDOM: {
-        // Package tests exercise same-origin frames.
-        settings: { enableIframePageLoading: true },
-      },
-    },
     // The dashboard runs its tests in the Workers runtime, with its own config.
     exclude: [...configDefaults.exclude, ".claude/**", "admin/**"],
     coverage: { include: ["packages/*/src/**/*.{ts,tsx}"] },
@@ -165,7 +157,7 @@ export default defineConfig({
           include: ["**/*test.{ts,tsx}"],
           exclude: [
             `${previews}/*test.{ts,tsx}`,
-            ...domTests,
+            domTests,
             ...frameworks.flatMap(packageTests),
           ],
         },
@@ -174,10 +166,18 @@ export default defineConfig({
         extends: true,
         test: {
           name: "dom",
-          environment: "happy-dom",
           setupFiles,
-          include: domTests,
-          exclude: frameworks.flatMap(packageTests),
+          include: [domTests],
+          browser: {
+            enabled: true,
+            headless: true,
+            // These tests render nothing to look at.
+            screenshotFailures: false,
+            provider: playwright({ launchOptions: { channel: "chromium" } }),
+            // The CI jobs of the preview projects select them by their engine
+            // suffix, so this name doesn't have one.
+            instances: [{ name: "dom", browser: "chromium" }],
+          },
         },
       },
       ...frameworks.map((framework) => ({
@@ -185,10 +185,10 @@ export default defineConfig({
         plugins: frameworkPlugins(framework),
         test: {
           name: framework,
-          environment: "happy-dom",
+          environment: "node",
           setupFiles,
           include: packageTests(framework),
-          exclude: domOverrides,
+          exclude: [domTests],
         },
       })),
       ...frameworks.map((framework) => ({
