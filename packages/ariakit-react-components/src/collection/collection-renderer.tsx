@@ -1210,7 +1210,6 @@ export function useCollectionRenderer<T extends Item = any>({
     const task = createTask();
 
     if (viewport === scroller) {
-      if (typeof ResizeObserver !== "function") return;
       let firstRun = true;
       const observer = new ResizeObserver(() => {
         if (firstRun) {
@@ -1253,7 +1252,6 @@ export function useCollectionRenderer<T extends Item = any>({
 
   // Render on intersection
   useEffect(() => {
-    if (typeof IntersectionObserver !== "function") return;
     const renderer = ref.current;
     if (!renderer) return;
     if (!scroller) return;
@@ -1273,6 +1271,7 @@ export function useCollectionRenderer<T extends Item = any>({
   }, [scroller, horizontal, processVisibleIndicesEvent]);
 
   const elementObserver = useMemo(() => {
+    // This also runs on the server, which has no observers.
     if (typeof ResizeObserver !== "function") return;
     return new ResizeObserver(() => {
       flushSync(updateElements);

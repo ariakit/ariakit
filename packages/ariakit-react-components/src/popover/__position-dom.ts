@@ -29,11 +29,7 @@ let webKit: boolean | undefined;
 
 /** Whether the engine is WebKit, the only one that kept this prefix. */
 function isWebKit() {
-  // JSDOM doesn't support CSS.supports.
-  webKit ??=
-    typeof CSS === "object" &&
-    "supports" in CSS &&
-    CSS.supports("-webkit-backdrop-filter", "none");
+  webKit ??= CSS.supports("-webkit-backdrop-filter", "none");
   return webKit;
 }
 
@@ -54,8 +50,7 @@ function isTopLayer(element: Element) {
     // `:is()` skips the selectors that the browser doesn't support.
     return element.matches(":is(:popover-open, :modal)");
   } catch {
-    // A form control named "matches" replaces the method of its form, and some
-    // test environments throw for selectors that they don't know.
+    // A form control named "matches" replaces the method of its form.
     return false;
   }
 }
@@ -460,8 +455,6 @@ function watchMove(element: Element, onMove: () => void) {
 
   const observe = (threshold = 1) => {
     disconnect();
-    // JSDOM doesn't support IntersectionObserver.
-    if (typeof win.IntersectionObserver !== "function") return;
     const rect = element.getBoundingClientRect();
     if (!rect.width || !rect.height) return;
     const { clientWidth, clientHeight } = root.documentElement;
@@ -586,45 +579,37 @@ export function watchLayout({ anchor, popover, onChange }: WatchLayoutParams) {
 
   let popoverSize: Size | undefined;
   let frame = 0;
-  // JSDOM doesn't support ResizeObserver.
-  const resizeObserver =
-    typeof win.ResizeObserver === "function"
-      ? new win.ResizeObserver((entries) => {
-          // The content size leaves out the padding, which can depend on the
-          // placement and would make the popover flip without end.
-          const size = entries.find(
-            ({ target }) => target === popover,
-          )?.contentRect;
-          const anchorResized = entries.some(
-            ({ target }) => target !== popover,
-          );
-          const popoverResized =
-            size?.width !== popoverSize?.width ||
-            size?.height !== popoverSize?.height;
-          if (!anchorResized && !popoverResized) return;
-          // Other changes can follow the ones of the anchor, such as what clips
-          // it. Forget the size to report once more in the next frame.
-          popoverSize = anchorResized ? undefined : size;
-          // The new position can resize the popover again, such as with styles
-          // that depend on the placement. Within the same delivery, that
-          // reports a "ResizeObserver loop" error, so observe the popover again
-          // in the next frame, which also delivers its new size.
-          // https://github.com/floating-ui/floating-ui/issues/1740
-          resizeObserver?.unobserve(popover);
-          win.cancelAnimationFrame(frame);
-          frame = win.requestAnimationFrame(() => {
-            resizeObserver?.observe(popover);
-          });
-          onChange();
-        })
-      : null;
+  const resizeObserver = new win.ResizeObserver((entries) => {
+    // The content size leaves out the padding, which can depend on the
+    // placement and would make the popover flip without end.
+    const size = entries.find(({ target }) => target === popover)?.contentRect;
+    const anchorResized = entries.some(({ target }) => target !== popover);
+    const popoverResized =
+      size?.width !== popoverSize?.width ||
+      size?.height !== popoverSize?.height;
+    if (!anchorResized && !popoverResized) return;
+    // Other changes can follow the ones of the anchor, such as what clips it.
+    // Forget the size to report once more in the next frame.
+    popoverSize = anchorResized ? undefined : size;
+    // The new position can resize the popover again, such as with styles that
+    // depend on the placement. Within the same delivery, that reports a
+    // "ResizeObserver loop" error, so observe the popover again in the next
+    // frame, which also delivers its new size.
+    // https://github.com/floating-ui/floating-ui/issues/1740
+    resizeObserver.unobserve(popover);
+    win.cancelAnimationFrame(frame);
+    frame = win.requestAnimationFrame(() => {
+      resizeObserver.observe(popover);
+    });
+    onChange();
+  });
   for (const element of elements) {
-    resizeObserver?.observe(element);
+    resizeObserver.observe(element);
   }
 
   return () => {
     controller.abort();
-    resizeObserver?.disconnect();
+    resizeObserver.disconnect();
     win.cancelAnimationFrame(frame);
     stopWatchingMove?.();
   };

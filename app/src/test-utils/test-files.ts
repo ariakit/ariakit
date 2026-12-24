@@ -21,16 +21,11 @@ const runnerEngines: Record<Runner, readonly Engine[]> = {
   perf: ["chrome"],
 };
 
-// A Vitest test in a preview folder can run in jsdom instead of a browser, as
-// in `react.jsdom.test.ts`.
-const jsdom = "jsdom";
-
 const reservedWords = new Set<string>([
   ...frameworks,
   ...desktopEngines,
   ...mobileEngines,
   ...runners,
-  jsdom,
 ]);
 
 /**
@@ -64,7 +59,7 @@ export interface TestFileName {
   framework?: Framework;
   /** The engine name, such as `chrome`, `chrome-firefox`, or `browser`. */
   engineName: string;
-  /** The engines that run the test. Empty for a test that runs in jsdom. */
+  /** The engines that run the test. */
   engines: readonly Engine[];
   runner: Runner;
 }
@@ -102,12 +97,6 @@ export function parseTestFileName(fileName: string): TestFileName {
   }
   if (framework && runner !== "test") {
     throw new Error(`Only Vitest tests can select a framework`);
-  }
-  if (engineName === jsdom) {
-    if (runner !== "test" || !framework) {
-      throw new Error(`A jsdom test must be a <framework>.jsdom.test.ts file`);
-    }
-    return { topic, framework, engineName, engines: [], runner };
   }
   const engines = engineName ? engineNames.get(engineName) : undefined;
   if (!engineName || !engines) {

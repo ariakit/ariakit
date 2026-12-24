@@ -29,7 +29,6 @@ type HTMLType = HTMLElementTagNameMap[TagName];
 
 function isNativeClick(event: KeyboardEvent) {
   if (!event.isTrusted) return false;
-  // istanbul ignore next: can't test trusted events yet
   const element = event.currentTarget;
   if (event.key === "Enter") {
     return (

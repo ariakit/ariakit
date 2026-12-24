@@ -467,7 +467,7 @@ export const useCombobox = createHook<TagName, ComboboxOptions>(
         // offscreen. Otherwise, if no item is selected, reset to the first
         // item, such as when `autoSelect` is false.
         const element = store.item(activeId || store.first())?.element;
-        if (element && "scrollIntoView" in element) {
+        if (element) {
           element.scrollIntoView({ block: "nearest", inline: "nearest" });
           // This call can scroll nothing, so the next scroll event can come
           // from the user. It can also come from a move, before or after this

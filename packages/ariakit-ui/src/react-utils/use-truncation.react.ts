@@ -129,12 +129,6 @@ function getOverflow(element: HTMLElement): Overflow {
   return { inline, block: overflowY > lineHeight / 2 };
 }
 
-function getReducedMotionQuery(element: HTMLElement) {
-  // Some DOM environments lack matchMedia.
-  const win: Partial<typeof globalThis> = getWindow(element);
-  return win.matchMedia?.("(prefers-reduced-motion: reduce)");
-}
-
 /**
  * Aligns the fade and marquee with the computed CSS direction because `:dir()`
  * only follows HTML direction. Positive values move text to the right.
@@ -179,9 +173,7 @@ const directionObservers = new WeakMap<Element, DirectionObserver>();
  */
 function observeDirection(element: Element, callback: () => void): () => void {
   const parent = getStyleParent(element);
-  // Some DOM environments lack MutationObserver.
-  const win: Partial<typeof globalThis> = getWindow(element);
-  if (!parent || !win.MutationObserver) return () => {};
+  if (!parent) return () => {};
   let entry = directionObservers.get(parent);
   if (!entry) {
     const callbacks = new Set<() => void>();
@@ -190,7 +182,8 @@ function observeDirection(element: Element, callback: () => void): () => void {
         callback();
       }
     };
-    const observer = new win.MutationObserver(notify);
+    const { MutationObserver } = getWindow(element);
+    const observer = new MutationObserver(notify);
     observer.observe(parent, { attributeFilter: ["dir", "class", "style"] });
     const stopParent = observeDirection(parent, notify);
     const stop = () => {
@@ -255,10 +248,11 @@ export function useTruncation(
   useSafeLayoutEffect(() => {
     if (!element) return;
     if (!setTruncation && !measure) return;
-    // Observers and font events aren't available in every DOM environment.
-    const win: Partial<typeof globalThis> = getWindow(element);
-    const doc: Partial<Document> = getDocument(element);
-    const reducedMotion = marquee ? getReducedMotionQuery(element) : undefined;
+    const win = getWindow(element);
+    const doc = getDocument(element);
+    const reducedMotion = marquee
+      ? win.matchMedia("(prefers-reduced-motion: reduce)")
+      : undefined;
     // Only a fade and a marquee follow the direction of the text.
     const hasDirection = measure || !!marquee;
 
@@ -308,13 +302,12 @@ export function useTruncation(
 
     // Measure before first paint so truncation is known immediately.
     update();
-    const resizeObserver = win.ResizeObserver && new win.ResizeObserver(update);
-    resizeObserver?.observe(element);
+    const resizeObserver = new win.ResizeObserver(update);
+    resizeObserver.observe(element);
     // Descendant text or styles can change overflow without resizing the
     // element.
-    const mutationObserver =
-      win.MutationObserver && new win.MutationObserver(update);
-    mutationObserver?.observe(element, {
+    const mutationObserver = new win.MutationObserver(update);
+    mutationObserver.observe(element, {
       attributes: true,
       characterData: true,
       childList: true,
@@ -323,14 +316,14 @@ export function useTruncation(
     const stopDirection = hasDirection
       ? observeDirection(element, () => setTextDirection(element))
       : undefined;
-    doc.fonts?.addEventListener("loadingdone", update);
+    doc.fonts.addEventListener("loadingdone", update);
     reducedMotion?.addEventListener("change", update);
     return () => {
-      resizeObserver?.disconnect();
-      mutationObserver?.disconnect();
+      resizeObserver.disconnect();
+      mutationObserver.disconnect();
       stopDirection?.();
       element.style.removeProperty("--truncated-text-direction");
-      doc.fonts?.removeEventListener("loadingdone", update);
+      doc.fonts.removeEventListener("loadingdone", update);
       reducedMotion?.removeEventListener("change", update);
       setTruncationState(REST);
       setTruncation?.(id, null);

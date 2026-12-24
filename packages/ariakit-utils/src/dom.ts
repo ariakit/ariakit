@@ -424,7 +424,7 @@ export function scrollIntoViewIfNeeded(
   element: Element,
   arg?: boolean | ScrollIntoViewOptions,
 ) {
-  if (isPartiallyHidden(element) && "scrollIntoView" in element) {
+  if (isPartiallyHidden(element)) {
     element.scrollIntoView(arg);
   }
 }

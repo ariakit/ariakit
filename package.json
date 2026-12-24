@@ -67,7 +67,6 @@
     "fs-extra": "11.4.1",
     "glob": "15.0.9",
     "happy-dom": "21.0.4",
-    "jsdom": "31.3.0",
     "lefthook": "2.3.3",
     "open-cli": "9.0.0",
     "oxfmt": "0.83.0",
