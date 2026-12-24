@@ -588,7 +588,8 @@ test("marks the first and the last row on screen without a bar", async () => {
   // the rows of the last range.
   await expect.poll(() => getBarLinks(withBar)).toContain("In a workspace");
   await expect.poll(() => getNames()[0]).toBe("In a workspace");
-  await expect.poll(() => getNames().at(-1)).toBe(getBarLinks(withBar).at(-1));
+  // The bar glides to its last row, and the attribute moves at once.
+  await expect.poll(() => getBarLinks(withBar).at(-1)).toBe(getNames().at(-1));
   expect(getNames()).toHaveLength(2);
   expect(nav.element().querySelector(".ui-toc-link-bar")).toBeNull();
 });

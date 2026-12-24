@@ -10,7 +10,7 @@
 import type { Page } from "@playwright/test";
 import { expect } from "@playwright/test";
 import { test } from "#app/test-utils/fixtures.ts";
-import { gotoAndSettle } from "#app/test-utils/preview.ts";
+import { flushFrames, gotoAndSettle } from "#app/test-utils/preview.ts";
 
 const recipePath = "/react/recipes/dialog/";
 
@@ -155,24 +155,30 @@ for (const reducedMotion of ["no-preference", "reduce"] as const) {
       )
       .toBeLessThan(from.top);
     const to = await getBox(page, "#app-navigation [aria-current]");
-    const getPlaces = () =>
-      page
-        .locator("#part-places")
-        .evaluate((element) =>
-          (element.textContent ?? "").split(" ").map(Number),
-        );
+    const getPlacesBetween = () =>
+      page.locator("#part-places").evaluate(
+        (element, { from, to }) =>
+          (element.textContent ?? "")
+            .split(" ")
+            .map(Number)
+            .filter((top) => top > to + 2 && top < from - 2),
+        { from: from.top, to: to.top },
+      );
+    // The part is at its link for a moment before the glide starts, so its
+    // place alone doesn't show that the glide ended.
+    if (reducedMotion === "no-preference") {
+      await expect.poll(getPlacesBetween).not.toEqual([]);
+    }
     await expect
       .poll(
         async () => (await getBox(page, '[data-app-ruler-part="start"]')).top,
       )
       .toBeCloseTo(to.top, 0);
-    const between = (await getPlaces()).filter(
-      (top) => top > to.top + 2 && top < from.top - 2,
-    );
     if (reducedMotion === "reduce") {
-      expect(between).toEqual([]);
-    } else {
-      expect(between.length).toBeGreaterThan(0);
+      // A glide would start in the frame after the page changes, and wait at
+      // the old place for two frames before it moves.
+      await flushFrames(page, 10);
+      expect(await getPlacesBetween()).toEqual([]);
     }
   });
 }
