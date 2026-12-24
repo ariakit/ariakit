@@ -820,6 +820,22 @@ test.each(["Apricot", undefined])(
   },
 );
 
+// https://github.com/ariakit/ariakit/pull/9061#discussion_r5044253134
+test("resets the active value when a registration changes the value of the rendered active item", async () => {
+  const store = createComboboxStore();
+  const stop = init(store);
+  const element = document.createElement("div");
+  store.renderItem({ id: "apple", element, value: "Apple" });
+  await expect.poll(() => store.getState().renderedItems).toHaveLength(1);
+  store.move("apple");
+  await expect.poll(() => store.getState().activeValue).toBe("Apple");
+
+  store.registerItem({ id: "apple", value: "Apricot" });
+  await expect.poll(() => store.getState().activeValue).toBeUndefined();
+  expect(store.getState().activeId).toBe("apple");
+  stop();
+});
+
 test("keeps the active value when a virtualized item without a value unmounts", async () => {
   const store = createComboboxStore({ defaultItems: [{ id: "apple" }] });
   const stop = init(store);
