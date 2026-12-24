@@ -20,11 +20,11 @@ import type {
   RollingNumberParts,
   RollingNumberValue,
   RollingNumberZone,
-} from "../utils/rolling-number.ts";
+} from "../utils/rolling-number-parts.ts";
 import {
   getRollingNumberParts,
   getRollingPositions,
-} from "../utils/rolling-number.ts";
+} from "../utils/rolling-number-parts.ts";
 
 // The defaults of rolling-number.css.
 const DEFAULT_DURATION = 600;

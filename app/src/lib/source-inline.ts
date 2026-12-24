@@ -13,6 +13,7 @@ import { basename, dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import { resolve as resolveImportMeta } from "import-meta-resolve";
 import { ts } from "ts-morph";
+import { removeFrameworkSuffix } from "./framework.ts";
 import { isInDirectory } from "./path.ts";
 
 // The code panel shows the files of this private package as files of the
@@ -44,6 +45,12 @@ export interface InlineOptions {
    * at the top of the style component file with the same name.
    */
   styleComponents: boolean;
+  /**
+   * Whether each source file stays a file of its own, as the CLI copies them
+   * into a project. Then two examples never have different files with the same
+   * name, and server code can call a style recipe without its component.
+   */
+  separateFiles?: boolean;
 }
 
 interface InlinedPath {
@@ -97,15 +104,19 @@ function getStyleRecipeFile(stem: string) {
  * - `utils/keys.ts` and `react-utils/is-iterable.ts` → `utils.ts`
  * - `utils/highlight.server.ts` → `highlight.server.ts`
  * - `styles/button.css` → `button.css`
+ *
+ * With `separateFiles`, `styles/button.ts` becomes `button.styles.ts`, and the
+ * utils keep their own names, such as `keys.ts`.
  */
 export function getInlinedFileName(id: string, options: InlineOptions) {
   const { folder, name, stem } = parseInlinedPath(id);
   if (folder === "components") return `${stem}.tsx`;
   if (folder === "styles" && name.endsWith(".ts")) {
-    if (!options.styleComponents) return name;
+    if (!options.styleComponents && !options.separateFiles) return name;
     if (!fs.existsSync(getStyleComponentFile(stem))) return name;
-    return `${stem}.tsx`;
+    return options.separateFiles ? `${stem}.styles.ts` : `${stem}.tsx`;
   }
+  if (options.separateFiles) return removeFrameworkSuffix(name);
   // Server-only utils stay apart, so that browser code never imports them.
   if (/\.server\.tsx?$/.test(name)) return name;
   if (folder === "utils" || folder === "react-utils") return UTILS_FILE_NAME;
@@ -119,6 +130,7 @@ export function getInlinedFileName(id: string, options: InlineOptions) {
  */
 export function getInlinedCompanionFiles(id: string, options: InlineOptions) {
   if (!options.styleComponents) return [];
+  if (options.separateFiles) return [];
   const { folder, name, stem } = parseInlinedPath(id);
   if (folder === "components") return existingFiles(getStyleRecipeFile(stem));
   if (folder === "styles" && name.endsWith(".ts")) {

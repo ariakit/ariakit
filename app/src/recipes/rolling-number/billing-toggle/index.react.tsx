@@ -27,11 +27,11 @@ import {
 import type {
   RollingNumberPart,
   RollingNumberZone,
-} from "@ariakit/ui/utils/rolling-number";
+} from "@ariakit/ui/utils/rolling-number-parts";
 import {
   getRollingNumberParts,
   getRollingPositions,
-} from "@ariakit/ui/utils/rolling-number";
+} from "@ariakit/ui/utils/rolling-number-parts";
 import { UserIcon, UsersIcon } from "lucide-react";
 
 const plans = [
