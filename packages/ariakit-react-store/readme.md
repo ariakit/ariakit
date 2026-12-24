@@ -33,6 +33,7 @@ This package is ESM-only and exposes a single public entrypoint.
 - [`UseState`](#usestate)
 - [`useStoreState`](#usestorestate)
 - [`useStoreStateObject`](#usestorestateobject)
+- [`unstable_useKeyedStoreState`](#unstable_usekeyedstorestate)
 - [`useStoreProps`](#usestoreprops)
 - [`useStore`](#usestore)
 - [`Store`](#store)
@@ -238,6 +239,63 @@ Reading direct and derived values with selector dependencies:
 const values = useStoreStateObject(store, ["value"], {
   value: "value",
   valueLength: (state) => state.value.length,
+});
+```
+
+<div align="right">
+  <a href="#api-reference">&uarr; back to top</a>
+</div>
+
+### `unstable_useKeyedStoreState`
+
+```ts
+type StateStore<T = CoreStore<any>> = T | null | undefined;
+
+interface UseKeyedStoreStateParams<T extends CoreStore, K, V> {
+  /**
+   * The store object. The component doesn't subscribe if it's `null` or
+   * `undefined`.
+   */
+  store: StateStore<T>;
+  /**
+   * The key that the component depends on, such as the id of an item.
+   */
+  key: K;
+  /**
+   * The subscription that calls `getSnapshot` when the key changes. It must be
+   * constant, because the component subscribes again to a new one.
+   */
+  // ... 8 more lines
+   * @default getSnapshot
+   */
+  getServerSnapshot?: () => V;
+}
+
+function unstable_useKeyedStoreState<T extends CoreStore, K, V>({
+  store,
+  key,
+  subscription,
+  getSnapshot,
+  getServerSnapshot = getSnapshot,
+}: UseKeyedStoreStateParams<T, K, V>): V;
+```
+
+Returns the result of `getSnapshot`, and re-renders the component when it changes. Unlike `useStoreState`, it only calls `getSnapshot` after a store update that changes the given key. This matters when many components read the same store keys, but each update only changes some of them.
+
+Example:
+
+```ts
+const selection = unstable_createKeyedSubscription({
+  storeKeys: ["selectedId"],
+  getState: (store: Store<{ selectedId: string }>) =>
+    store.getState().selectedId,
+  getSelector: (id: string) => (selectedId) => id === selectedId,
+});
+const selected = unstable_useKeyedStoreState({
+  store,
+  key: id,
+  subscription: selection,
+  getSnapshot: () => store.getState().selectedId === id,
 });
 ```
 

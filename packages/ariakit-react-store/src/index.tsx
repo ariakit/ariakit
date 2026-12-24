@@ -4,7 +4,12 @@ import {
   useSafeLayoutEffect,
 } from "@ariakit/react-utils";
 import { batch, init, subscribe } from "@ariakit/store";
-import type { Store as CoreStore, State, StoreState } from "@ariakit/store";
+import type {
+  Store as CoreStore,
+  unstable_KeyedSubscription,
+  State,
+  StoreState,
+} from "@ariakit/store";
 import { hasOwnProperty, identity } from "@ariakit/utils";
 import type { AnyFunction, PickByValue, SetState } from "@ariakit/utils";
 import * as React from "react";
@@ -407,6 +412,78 @@ export function useStoreStateObject(
   };
 
   return useSyncExternalStore(storeSubscribe, getSnapshot, getSnapshot);
+}
+
+interface UseKeyedStoreStateParams<T extends CoreStore, K, V> {
+  /**
+   * The store object. The component doesn't subscribe if it's `null` or
+   * `undefined`.
+   */
+  store: StateStore<T>;
+  /**
+   * The key that the component depends on, such as the id of an item.
+   */
+  key: K;
+  /**
+   * The subscription that calls `getSnapshot` when the key changes. It must be
+   * constant, because the component subscribes again to a new one.
+   */
+  subscription: unstable_KeyedSubscription<T, K>;
+  /**
+   * Returns the current state of the component. It must return a stable value.
+   */
+  getSnapshot: () => V;
+  /**
+   * Returns the state of the component on the server and during hydration,
+   * which must match the HTML from the server.
+   * @default getSnapshot
+   */
+  getServerSnapshot?: () => V;
+}
+
+/**
+ * Returns the result of `getSnapshot`, and re-renders the component when it
+ * changes. Unlike `useStoreState`, it only calls `getSnapshot` after a store
+ * update that changes the given key. This matters when many components read the
+ * same store keys, but each update only changes some of them.
+ * @example
+ * const selection = unstable_createKeyedSubscription({
+ *   storeKeys: ["selectedId"],
+ *   getState: (store: Store<{ selectedId: string }>) =>
+ *     store.getState().selectedId,
+ *   getSelector: (id: string) => (selectedId) => id === selectedId,
+ * });
+ * const selected = unstable_useKeyedStoreState({
+ *   store,
+ *   key: id,
+ *   subscription: selection,
+ *   getSnapshot: () => store.getState().selectedId === id,
+ * });
+ * @deprecated
+ * @private
+ */
+export function unstable_useKeyedStoreState<T extends CoreStore, K, V>({
+  store,
+  key,
+  subscription,
+  getSnapshot,
+  getServerSnapshot = getSnapshot,
+}: UseKeyedStoreStateParams<T, K, V>) {
+  const keySubscribe = React.useCallback(
+    (callback: () => void) => {
+      if (!store) return noopSubscribe();
+      return subscription.subscribe(store, key, callback);
+    },
+    [store, key, subscription],
+  );
+
+  // The other calls to `getSnapshot` only decide if the component renders
+  // again, so tracking the renders covers every value that the component shows.
+  if (store) {
+    subscription.track(store, key);
+  }
+
+  return useSyncExternalStore(keySubscribe, getSnapshot, getServerSnapshot);
 }
 
 /**

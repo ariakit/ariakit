@@ -1,6 +1,11 @@
 import * as Core from "@ariakit/components/form/form-store";
 import type { StringLike } from "@ariakit/components/form/types";
-import { useStore, useStoreProps, useStoreState } from "@ariakit/react-store";
+import {
+  unstable_useKeyedStoreState,
+  useStore,
+  useStoreProps,
+  useStoreState,
+} from "@ariakit/react-store";
 import type { Store } from "@ariakit/react-store";
 import { useEvent } from "@ariakit/react-utils";
 import type { PickRequired } from "@ariakit/utils";
@@ -11,9 +16,7 @@ import type {
   CollectionStoreState,
 } from "../collection/collection-store.ts";
 import { useCollectionStoreProps } from "../collection/collection-store.ts";
-import { useFieldState } from "./__field-state.ts";
-
-const valueKeys = ["values"] as const;
+import { valueSubscription } from "./__field-state.ts";
 
 type FormStoreHookStore<T extends FormStoreValues = FormStoreValues> = Omit<
   FormStore<T>,
@@ -37,9 +40,12 @@ export function useFormValue<T = any>(
   store: FormStoreHookStore,
   name: StringLike,
 ): T {
-  return useFieldState(store, String(name), valueKeys, () =>
-    store.getValue<T>(name),
-  );
+  return unstable_useKeyedStoreState({
+    store,
+    key: String(name),
+    subscription: valueSubscription,
+    getSnapshot: () => store.getValue<T>(name),
+  });
 }
 
 /**

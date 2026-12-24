@@ -939,6 +939,144 @@ export function batch(store?: Store, ...args: Parameters<StoreBatch>) {
   return getInternal(store, "batch")(...args);
 }
 
+interface KeyedEntry<S> {
+  select: (state: S) => unknown;
+  value: unknown;
+  listeners: Set<() => void>;
+}
+
+interface KeyedObserver<K, S> {
+  entries: Map<K, KeyedEntry<S>>;
+  unsubscribe: () => void;
+}
+
+interface KeyedSubscriptionOptions<T extends Store, K, S> {
+  /**
+   * The store keys that `getState` reads.
+   */
+  storeKeys: Array<keyof StoreState<T>>;
+  /**
+   * Returns the state that all the keys share. Each store update calls it once,
+   * not once for each key.
+   */
+  getState: (store: T) => S;
+  /**
+   * Returns the function that selects the value of a key from the state. Each
+   * store update calls this function for every subscribed key, and compares the
+   * values with `Object.is`.
+   */
+  getSelector: (key: K) => (state: S) => unknown;
+}
+
+/**
+ * The result of `unstable_createKeyedSubscription`.
+ * @deprecated
+ * @private
+ */
+export interface unstable_KeyedSubscription<T extends Store, K> {
+  /**
+   * Registers a listener that's called after the value of the key changes in
+   * the store.
+   */
+  subscribe: (store: T, key: K, listener: () => void) => () => void;
+  /**
+   * Call it when something reads the store outside a listener, such as a
+   * component that renders. It can read a value that the subscription never
+   * gets, because the store changes again before the subscription runs. The
+   * next update then calls the listeners of the key.
+   */
+  track: (store: T, key: K) => void;
+}
+
+const missedValue = Symbol("missedValue");
+
+/**
+ * Creates a subscription for state that belongs to many keys, such as the items
+ * of a list. All the listeners of a store share one store subscription, and
+ * each update only calls the listeners of the keys whose value changed.
+ * @example
+ * const selection = unstable_createKeyedSubscription({
+ *   storeKeys: ["selectedId"],
+ *   getState: (store: Store<{ selectedId: string }>) =>
+ *     store.getState().selectedId,
+ *   getSelector: (id: string) => (selectedId) => id === selectedId,
+ * });
+ * const unsubscribe = selection.subscribe(store, "item-1", () => {
+ *   console.log("item-1 was selected or deselected");
+ * });
+ * @deprecated
+ * @private
+ */
+export function unstable_createKeyedSubscription<T extends Store, K, S>({
+  storeKeys,
+  getState,
+  getSelector,
+}: KeyedSubscriptionOptions<T, K, S>): unstable_KeyedSubscription<T, K> {
+  const observers = new WeakMap<StoreSubscribe, KeyedObserver<K, S>>();
+
+  // Store hooks can return wrapper objects of the same core store. They have
+  // the same internal functions, so they share the observer.
+  const getObserverKey = (store: T) => getInternal(store, "subscribe");
+
+  const createObserver = (store: T) => {
+    const entries: KeyedObserver<K, S>["entries"] = new Map();
+    const unsubscribe = subscribe(store, storeKeys, () => {
+      const state = getState(store);
+      const changedEntries: Array<KeyedEntry<S>> = [];
+      for (const entry of entries.values()) {
+        const value = entry.select(state);
+        if (Object.is(value, entry.value)) continue;
+        entry.value = value;
+        changedEntries.push(entry);
+      }
+      // A listener can change the store again, so save all the values before
+      // the first one runs.
+      for (const { listeners } of changedEntries) {
+        for (const listener of listeners) {
+          listener();
+        }
+      }
+    });
+    const observer = { entries, unsubscribe };
+    observers.set(getObserverKey(store), observer);
+    return observer;
+  };
+
+  return {
+    subscribe: (store, key, listener) => {
+      const observer =
+        observers.get(getObserverKey(store)) ?? createObserver(store);
+      const { entries } = observer;
+      let entry = entries.get(key);
+      if (!entry) {
+        const select = getSelector(key);
+        entry = {
+          select,
+          value: select(getState(store)),
+          listeners: new Set(),
+        };
+        entries.set(key, entry);
+      }
+      const { listeners } = entry;
+      listeners.add(listener);
+      return () => {
+        if (!listeners.delete(listener)) return;
+        if (listeners.size) return;
+        entries.delete(key);
+        if (entries.size) return;
+        observer.unsubscribe();
+        observers.delete(getObserverKey(store));
+      };
+    },
+    track: (store, key) => {
+      const entry = observers.get(getObserverKey(store))?.entries.get(key);
+      if (!entry) return;
+      if (Object.is(entry.select(getState(store)), entry.value)) return;
+      entry.value = missedValue;
+    },
+  };
+}
+
 export function omit<
   T extends Store,
   K extends ReadonlyArray<keyof StoreState<T>>,
