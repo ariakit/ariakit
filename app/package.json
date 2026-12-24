@@ -65,8 +65,8 @@
     "@fontsource-variable/inter": "5.3.2",
     "@radix-ui/react-popover": "1.4.1",
     "@radix-ui/react-select": "2.5.1",
-    "@shikijs/langs": "4.6.1",
-    "@shikijs/themes": "4.6.1",
+    "@shikijs/langs": "4.7.0",
+    "@shikijs/themes": "4.7.0",
     "@stripe/react-stripe-js": "8.0.1",
     "@stripe/stripe-js": "10.5.1",
     "@tailwindcss/vite": "4.3.5",
@@ -93,7 +93,7 @@
     "read-package-up": "12.0.0",
     "rehype-autolink-headings": "7.1.0",
     "rehype-parse": "9.0.1",
-    "shiki": "4.6.1",
+    "shiki": "4.7.0",
     "solid-js": "1.9.21",
     "stripe": "23.4.0",
     "tailwindcss": "4.3.5",
@@ -127,7 +127,7 @@
     "pngjs": "7.0.0",
     "rimraf": "6.1.6",
     "typescript": "7.1.2",
-    "vite": "8.4.4",
+    "vite": "8.4.5",
     "vitest": "5.1.2"
   }
 }

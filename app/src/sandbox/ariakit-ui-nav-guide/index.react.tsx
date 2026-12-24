@@ -11,6 +11,8 @@ import { Button } from "@ariakit/ui/components/button.ariakit.react";
 import type { NavProps } from "@ariakit/ui/components/nav.ariakit.react";
 import {
   Nav,
+  NavButton,
+  NavButtonContent,
   NavDisclosure,
   NavGroup,
   NavGroupLabel,
@@ -48,10 +50,12 @@ interface TreeNavProps extends NavProps {
   initialCurrent: string;
   /** The dot at each link of the nested list. */
   dots?: "bullet" | "circle";
+  /** Whether the navigation has a fourth level. */
+  deep?: boolean;
 }
 
-/** A navigation with three levels of links. */
-function TreeNav({ initialCurrent, dots, ...props }: TreeNavProps) {
+/** A navigation with three levels of links, or four with `deep`. */
+function TreeNav({ initialCurrent, dots, deep, ...props }: TreeNavProps) {
   const getProps = useCurrentLink(initialCurrent);
   return (
     <Nav className="w-full" {...props}>
@@ -63,7 +67,16 @@ function TreeNav({ initialCurrent, dots, ...props }: TreeNavProps) {
           <NavItem>
             <NavLink {...getProps("Configure")} />
             <NavList>
-              <NavLink {...getProps("Theme")} />
+              {deep ? (
+                <NavItem>
+                  <NavLink {...getProps("Theme")} />
+                  <NavList>
+                    <NavLink {...getProps("Colors")} />
+                  </NavList>
+                </NavItem>
+              ) : (
+                <NavLink {...getProps("Theme")} />
+              )}
             </NavList>
           </NavItem>
           <NavLink {...getProps("Deploy")} />
@@ -207,6 +220,58 @@ function ChangingLinksNav(props: NavProps) {
         )}
       </Nav>
     </div>
+  );
+}
+
+/**
+ * A tree with rows of every kind. The boxes of the links and of the button have
+ * the full width. The box of the disclosure moves in, and its links are not on
+ * the guide, so they keep their numbers. The other lists show none.
+ */
+function MixedTreeNav(props: NavProps) {
+  const getProps = useCurrentLink("Install");
+  return (
+    <Nav ordered $guide="tree" bar className="w-full" {...props}>
+      <NavItem>
+        <NavLink {...getProps("Guides")} />
+        <NavList ordered>
+          <NavLink {...getProps("Install")} />
+          <li>
+            <NavButton>
+              <NavButtonContent>Show more</NavButtonContent>
+            </NavButton>
+          </li>
+          <NavDisclosure button="Advanced" defaultOpen>
+            <NavList ordered>
+              <NavLink {...getProps("Cache")} />
+              <NavLink {...getProps("Proxy")} />
+            </NavList>
+          </NavDisclosure>
+          <NavLink {...getProps("Deploy")} />
+        </NavList>
+      </NavItem>
+      <NavLink {...getProps("FAQ")} />
+    </Nav>
+  );
+}
+
+/** A tree whose links get smaller at each level. */
+function SmallLinksTreeNav(props: NavProps) {
+  const getProps = useCurrentLink("Theme");
+  return (
+    <Nav $guide="tree" bar className="w-full" {...props}>
+      <NavItem>
+        <NavLink {...getProps("Guides")} />
+        <NavList>
+          <NavItem>
+            <NavLink {...getProps("Configure")} $size="sm" />
+            <NavList>
+              <NavLink {...getProps("Theme")} $size="xs" />
+            </NavList>
+          </NavItem>
+        </NavList>
+      </NavItem>
+    </Nav>
   );
 }
 
@@ -538,6 +603,252 @@ export default function NavGuideExamples() {
           bar={{ $side: "end" }}
           initialCurrent="Guides"
         />
+      </Example>
+
+      <Example
+        title="Tree"
+        description="The surface of each link has the full width. Only its content moves in, after one line for each level above it, up to the third level. The bar stays at the start of the links. Click a link to make it current."
+        code={`
+          <Nav $guide="tree" bar>
+            <NavItem>
+              <NavLink>Guides</NavLink>
+              <NavList>
+                <NavLink aria-current="page">Install</NavLink>
+              </NavList>
+            </NavItem>
+          </Nav>
+        `}
+      >
+        <TreeNav
+          aria-label="Tree"
+          $guide="tree"
+          bar
+          deep
+          initialCurrent="Install"
+        />
+      </Example>
+
+      <Example
+        title="Tree with an inset bar"
+        description="The bar is at the start of the surface of the current link, and the content of the link makes room for it from its own level."
+        code={`
+          <Nav $guide="tree" bar={{ $offset: "inset" }}>
+            <NavItem>
+              <NavLink>Guides</NavLink>
+              <NavList>
+                <NavLink aria-current="page">Install</NavLink>
+              </NavList>
+            </NavItem>
+          </Nav>
+        `}
+      >
+        <TreeNav
+          aria-label="Tree with an inset bar"
+          $guide="tree"
+          bar={{ $offset: "inset" }}
+          initialCurrent="Install"
+        />
+      </Example>
+
+      <Example
+        title="Tree with other rows"
+        description="A button is a row of the tree too. A disclosure moves in with its box, and its links keep their numbers. The lists of the tree show none."
+        code={`
+          <Nav ordered $guide="tree" bar>
+            <NavItem>
+              <NavLink>Guides</NavLink>
+              <NavList ordered>
+                <NavLink aria-current="page">Install</NavLink>
+                <li>
+                  <NavButton>
+                    <NavButtonContent>Show more</NavButtonContent>
+                  </NavButton>
+                </li>
+                <NavDisclosure button="Advanced">
+                  <NavList ordered>
+                    <NavLink>Cache</NavLink>
+                  </NavList>
+                </NavDisclosure>
+              </NavList>
+            </NavItem>
+          </Nav>
+        `}
+      >
+        <MixedTreeNav aria-label="Tree with other rows" />
+      </Example>
+
+      <Example
+        title="Tree with smaller links"
+        description="Links with a smaller font move in by the same length as their lists, so every surface has the full width, and the bar stays in place."
+        code={`
+          <Nav $guide="tree" bar>
+            <NavItem>
+              <NavLink>Guides</NavLink>
+              <NavList>
+                <NavItem>
+                  <NavLink $size="sm">Configure</NavLink>
+                  <NavList>
+                    <NavLink $size="xs" aria-current="page">Theme</NavLink>
+                  </NavList>
+                </NavItem>
+              </NavList>
+            </NavItem>
+          </Nav>
+        `}
+      >
+        <SmallLinksTreeNav aria-label="Tree with smaller links" />
+      </Example>
+
+      <Example
+        title="Tree in a disclosure"
+        description="A tree inside a section of another navigation, in a nested list. Its links, lines, and bar move back together, as the other links of the section do, and the tree counts only its own levels."
+        code={`
+          <Nav bar>
+            <NavItem>
+              <NavLink>Project</NavLink>
+              <NavList>
+                <NavDisclosure button="Files">
+                  <NavList>
+                    <NavLink>Readme</NavLink>
+                  </NavList>
+                  <Nav $guide="tree" bar>
+                    <NavItem>
+                      <NavLink>Guides</NavLink>
+                      <NavList>
+                        <NavLink aria-current="page">Install</NavLink>
+                      </NavList>
+                    </NavItem>
+                  </Nav>
+                </NavDisclosure>
+              </NavList>
+            </NavItem>
+          </Nav>
+        `}
+      >
+        <Nav aria-label="Navigation around a tree" bar className="w-full">
+          <NavItem>
+            <NavLink href="#project">Project</NavLink>
+            <NavList>
+              <NavDisclosure button="Files" defaultOpen>
+                <NavList>
+                  <NavLink href="#readme">Readme</NavLink>
+                </NavList>
+                <TreeNav
+                  aria-label="Tree in a disclosure"
+                  $guide="tree"
+                  bar
+                  deep
+                  initialCurrent="Install"
+                />
+              </NavDisclosure>
+            </NavList>
+          </NavItem>
+        </Nav>
+      </Example>
+
+      <Example
+        title="Tree in another tree"
+        description="A tree in a nested list of another tree, which is in a nested list too. Each tree counts only its own levels."
+        code={`
+          <Nav>
+            <NavItem>
+              <NavLink>Project</NavLink>
+              <NavList>
+                <li>
+                  <Nav $guide="tree">
+                    <NavItem>
+                      <NavLink>Packages</NavLink>
+                      <NavList>
+                        <li>
+                          <Nav $guide="tree" bar>
+                            <NavLink aria-current="page">Overview</NavLink>
+                          </Nav>
+                        </li>
+                      </NavList>
+                    </NavItem>
+                  </Nav>
+                </li>
+              </NavList>
+            </NavItem>
+          </Nav>
+        `}
+      >
+        <Nav aria-label="Navigation around two trees" className="w-full">
+          <NavItem>
+            <NavLink href="#project">Project</NavLink>
+            <NavList>
+              <li>
+                <Nav aria-label="Tree around a tree" $guide="tree">
+                  <NavItem>
+                    <NavLink href="#packages">Packages</NavLink>
+                    <NavList>
+                      <li>
+                        <TreeNav
+                          aria-label="Tree in another tree"
+                          $guide="tree"
+                          bar
+                          deep
+                          initialCurrent="Install"
+                        />
+                      </li>
+                    </NavList>
+                  </NavItem>
+                </Nav>
+              </li>
+            </NavList>
+          </NavItem>
+        </Nav>
+      </Example>
+
+      <Example
+        title="Numbers in a tree"
+        description="The lists of a tree have no numbers, but a navigation of another kind inside the tree keeps the room for its own."
+        code={`
+          <Nav $guide="tree" list={false}>
+            <Nav ordered>
+              <NavLink aria-current="page">Install</NavLink>
+              <NavLink>Deploy</NavLink>
+            </Nav>
+          </Nav>
+        `}
+      >
+        <Nav
+          aria-label="Tree around numbers"
+          $guide="tree"
+          list={false}
+          className="w-full"
+        >
+          <Nav aria-label="Numbers in a tree" ordered>
+            <NavLink href="#install" aria-current="page">
+              Install
+            </NavLink>
+            <NavLink href="#deploy">Deploy</NavLink>
+          </Nav>
+        </Nav>
+      </Example>
+
+      <Example
+        title="Horizontal tree"
+        description="A guide needs a vertical navigation, so a horizontal one looks the same as without it. The links keep the width of their content, and their numbers."
+        code={`
+          <Nav ordered $guide="tree" $layout="horizontal">
+            <NavLink aria-current="page">Install</NavLink>
+            <NavLink>Deploy</NavLink>
+          </Nav>
+        `}
+      >
+        <Nav
+          aria-label="Horizontal tree"
+          ordered
+          $guide="tree"
+          $layout="horizontal"
+          className="w-full"
+        >
+          <NavLink href="#install" aria-current="page">
+            Install
+          </NavLink>
+          <NavLink href="#deploy">Deploy</NavLink>
+        </Nav>
       </Example>
 
       <Example

@@ -160,7 +160,7 @@ interface NavPiecesContextValue {
    * so the links skip it.
    */
   markers: boolean;
-  /** Whether the navigation has a guide, which holds the bars of the links. */
+  /** Whether the navigation has a guide that holds the bars of the links. */
   guided: boolean;
   /** The guide of the links that don't set their own. */
   guide?: NavLinkProps["guide"];
@@ -223,7 +223,7 @@ export interface NavProps
    * Default bar for the current link, including links in groups and
    * disclosures. Set `true` for the default `NavLinkBar`, or supply an element
    * or props. A link's own `bar` prop overrides it. Omitted by default. With
-   * `$guide`, the default bar draws on the guide. Set
+   * `$guide`, the default bar draws on the guide, except with `tree`. Set
    * `bar={{ $offset: "inset" }}` to draw it inside the current link. If a
    * custom component renders the inset bar, set `$barWidth` on `Nav` so the
    * link and the bar share the width. The link can't read a `$width` set inside
@@ -241,7 +241,7 @@ export interface NavProps
    * Custom guide element or `NavLinkGuide` props, such as an edge color, a line
    * style, or the radius of the curves, for the guide pieces of all links. A
    * link can set its own `guide`. `$guide` sets the shape of the bends and
-   * whether the guide shows.
+   * whether the guide shows. The lines of `$guide="tree"` have no pieces.
    */
   guide?: React.ReactElement | NavLinkGuideProps;
   /**
@@ -318,6 +318,16 @@ export interface NavProps
  *     </NavList>
  *   </NavItem>
  * </Nav>
+ * @example
+ * // The surface of each link has the full width, and its content moves in.
+ * <Nav aria-label="Files" $guide="tree">
+ *   <NavItem>
+ *     <NavLink href="/src">src</NavLink>
+ *     <NavList>
+ *       <NavLink href="/src/index.ts">index.ts</NavLink>
+ *     </NavList>
+ *   </NavItem>
+ * </Nav>
  */
 export function Nav({
   list,
@@ -348,9 +358,13 @@ export function Nav({
           render: ordered ? <ol /> : undefined,
         });
   const variants = nav.getVariants({ ...variantProps, $ordered: !!ordered });
+  // The lists of a tree draw its lines, and its links have no markers, so the
+  // links need no pieces, and their bars stay off the guide.
+  const tree = variants.$guide === "tree";
+  const hasGuide = variants.$guide !== false && !tree;
   // The guide needs a vertical navigation.
-  const guided = variants.$guide !== false && variants.$layout !== "horizontal";
-  const active = variants.$guide !== false || variants.$marker !== "none";
+  const guided = hasGuide && variants.$layout !== "horizontal";
+  const active = hasGuide || (variants.$marker !== "none" && !tree);
   // Custom lists can set markers outside this context, even with list={false}.
   // Render the markers and let CSS decide visibility.
   const customList =
@@ -595,6 +609,7 @@ function isGuideBar(variants: VariantProps<typeof navLinkBar>) {
  * `$guide`, the bar draws on the guide, follows its bends, and glides along the
  * guide instead. There, only `$width` applies. Set `$side="end"` or use
  * `"inset"`, a number, or a length as `$offset` to keep the bar off the guide.
+ * With `$guide="tree"`, every bar stays off the guide.
  * @example
  * <Nav aria-label="Main" bar={<NavLinkBar $offset="halfway" />}>
  *   <NavLink href="/" currentUrl="/">Home</NavLink>

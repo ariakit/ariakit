@@ -3,7 +3,7 @@ import { withFramework } from "#app/test-utils/preview.ts";
 
 withFramework(import.meta.dirname, async ({ test }) => {
   // A short viewport lets every heading but the last ones scroll up to the
-  // activation line, so clicks don't end on a later section.
+  // activation line.
   test.use({ viewport: { width: 1280, height: 480 } });
 
   test("marks the section of the hash on load", async ({ page }) => {
