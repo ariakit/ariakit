@@ -248,7 +248,7 @@ interface LearnImportsParams {
   existing: string;
   /** Our files that it can import, with the names that each one exports. */
   targets: Map<FileId, string[]>;
-  packages: string[];
+  isPackage: (text: string) => boolean;
   getDefaultText: (id: FileId) => string;
 }
 
@@ -261,7 +261,7 @@ interface LearnImportsParams {
 function learnImports({
   existing,
   targets,
-  packages,
+  isPackage,
   getDefaultText,
 }: LearnImportsParams) {
   const known: KnownImports = new Map();
@@ -277,8 +277,11 @@ function learnImports({
       known.set(id, defaultText);
     }
   }
-  for (const [text, names] of imports) {
-    if (packages.includes(getPackageName(text))) continue;
+  // A file can import our button and the one of a package. Then ours counts.
+  const entries = [...imports].sort(
+    ([a], [b]) => Number(isPackage(a)) - Number(isPackage(b)),
+  );
+  for (const [text, names] of entries) {
     const id = [...targets.keys()].find(
       (id) => !known.has(id) && getStem(id) === getStem(text),
     );
@@ -377,7 +380,13 @@ export function placeFiles({
         getKind(id) !== getKind(target) && getStem(id) === getStem(target),
     );
 
+  const isPackage = (text: string) => packages.includes(getPackageName(text));
+
   const knownImports = new Map<FileId, KnownImports>();
+  // Without the imports of packages. A person can replace our button in one
+  // file with the one of a package. That file keeps it, or an update has a
+  // conflict there, but it is no alias for other files.
+  const aliasImports = new Map<FileId, KnownImports>();
   for (const id of existingIds) {
     const info = manifest.files[id];
     const text = existing[id];
@@ -391,10 +400,12 @@ export function placeFiles({
     const known = learnImports({
       existing: text,
       targets,
-      packages,
+      isPackage,
       getDefaultText: (target) => getImportText(path, target),
     });
     knownImports.set(id, known);
+    const aliases = [...known].filter(([, text]) => !isPackage(text));
+    aliasImports.set(id, new Map(aliases));
   }
 
   // The ending of an alias can come from another file, and button.styles.ts has
@@ -421,6 +432,7 @@ export function placeFiles({
     importedAs.set(key, id);
 
     const known = knownImports.get(id);
+    const own = aliasImports.get(id);
     const missing = new Set(Object.keys(info.imports));
     const getText = (importText: string) => {
       const target = getOwn(info.imports, importText);
@@ -428,11 +440,12 @@ export function placeFiles({
       if (!target) return;
       missing.delete(importText);
       const knownText = known?.get(target);
+      // Only the package knows its files, so this text keeps its ending.
+      if (knownText && isPackage(knownText)) return knownText;
       if (knownText) return getAliasText(getAlias(knownText), target);
       const kind = getKind(target);
-      const hasKind =
-        known && [...known.keys()].some((id) => getKind(id) === kind);
-      const alias = findAlias(hasKind ? [known] : knownImports.values(), kind);
+      const hasKind = own && [...own.keys()].some((id) => getKind(id) === kind);
+      const alias = findAlias(hasKind ? [own] : aliasImports.values(), kind);
       if (alias) return getAliasText(alias, target);
       return getImportText(path, target, example);
     };
@@ -474,9 +487,9 @@ export function placeFiles({
   return result;
 }
 
-// Any space but a new line, also the mark at the start of some files.
-const cssImportPattern = /^[^\S\n]*@import\s+(?:url\(\s*)?["']?([^"')\s;]+)/;
-const cssSourcePattern = /^[^\S\n]*@source\s+["']([^"']+)["']/;
+const cssStatementPattern = /^\s*@(?:import|source)\b/;
+const cssImportPattern = /^\s*@import\s+(?:url\(\s*)?["']?([^"')\s;]+)/;
+const cssSourcePattern = /^\s*@source\s+["']([^"']+)["']/;
 // What can come before an import: `@charset "utf-8";` and `@layer a, b;`.
 const cssHeadPattern = /^(?:\s*@(?:charset|layer)\b[^{;]*;)+/;
 
@@ -532,7 +545,11 @@ export function placeIndexCss({
 }: PlaceIndexCssParams) {
   const indexPath = joinPath(folders.styles, "index.css");
   const eol = existing.includes("\r\n") ? "\r\n" : "\n";
-  const lines = existing ? getCssLines(existing.replaceAll("\r\n", "\n")) : [];
+  // Some editors save a mark for the byte order, which has to stay the first
+  // character of the file.
+  const mark = existing.startsWith("\uFEFF") ? "\uFEFF" : "";
+  const css = existing.slice(mark.length).replaceAll("\r\n", "\n");
+  const lines = css ? getCssLines(css) : [];
   const getPath = (id: FileId) => placePath({ id, manifest, folders });
 
   const insert = (index: number, newLines: string[]) => {
@@ -544,13 +561,15 @@ export function placeIndexCss({
   };
 
   const findStatements = (pattern: RegExp) =>
-    lines.flatMap((_line, start): CssStatement[] => {
+    lines.flatMap(({ code }, start): CssStatement[] => {
+      // Looking for the end from each line would take long in a large file.
+      if (!cssStatementPattern.test(code)) return [];
       const length = lines
         .slice(start)
         .findIndex((line) => line.code.includes(";"));
       const end = start + Math.max(0, length);
-      const code = lines.slice(start, end + 1).map((line) => line.code);
-      const text = pattern.exec(code.join("\n"))?.[1];
+      const codes = lines.slice(start, end + 1).map((line) => line.code);
+      const text = pattern.exec(codes.join("\n"))?.[1];
       if (!text) return [];
       return [{ path: resolvePath(indexPath, text), start, end }];
     });
@@ -619,5 +638,5 @@ export function placeIndexCss({
     insert(lines.length, [""]);
   }
   const text = lines.map((line) => line.text).join("\n");
-  return text.replaceAll("\n", eol);
+  return mark + text.replaceAll("\n", eol);
 }
