@@ -1,0 +1,742 @@
+/**
+ * @license
+ * Copyright 2025-present Ariakit FZ-LLC. All Rights Reserved.
+ *
+ * This software is proprietary. See the license.md file in the root of this
+ * package for licensing terms.
+ *
+ * SPDX-License-Identifier: UNLICENSED
+ */
+import { createHash } from "node:crypto";
+import fs from "node:fs";
+import { basename, join, posix, relative } from "node:path";
+import { pathToFileURL } from "node:url";
+import { placeFiles, placePath } from "ariakit/place-files";
+import { manifestSchema, nameSchema } from "ariakit/protocol";
+import type {
+  FileId,
+  FileInfo,
+  Folders,
+  GoneNames,
+  Item,
+  Manifest,
+  Name,
+  VersionDocs,
+  VersionFiles,
+} from "ariakit/protocol";
+import { format } from "oxfmt";
+import {
+  readCode,
+  removeClientLine,
+  replaceImports,
+} from "./cli-version-code.ts";
+import {
+  getComponentDocs,
+  getExampleDocs,
+  readPage,
+} from "./cli-version-docs.ts";
+import {
+  assertFileNames,
+  examplePreviewConfig,
+  getFileId,
+  getNextjsExamplesDir,
+} from "./cli-version-files.ts";
+import { goneNames } from "./cli-version-gone.ts";
+import type { GoneEntry } from "./cli-version-gone.ts";
+import { readOnlyExamples, serverFileNote } from "./cli-version-notes.ts";
+import { toPosixPath } from "./path.ts";
+import { discoverPreviews } from "./preview-discovery.ts";
+import type { DiscoveredPreview } from "./preview-discovery.ts";
+import { getInlinedCssFile, isInlinedStyleFile } from "./source-inline.ts";
+import { collectSource, FORMAT_OPTIONS } from "./source.ts";
+import type { CollectedSource, SourceFile } from "./source.ts";
+
+const BASE_STYLE: FileId = "styles/ui.css";
+
+// A person writes these ranges. The ones of the installed packages would refuse
+// a new Next.js project.
+const requires: Manifest["requires"] = {
+  react: ">=19",
+  tailwindcss: ">=4.3.3",
+  typescript: ">=6",
+};
+
+// Each project that can use our files has them, so no command installs them.
+const projectPackages = new Set(["react", "react-dom", "next", "tailwindcss"]);
+
+/** The folders that the docs name. A project can have others. */
+const folders: Folders = {
+  examples: "@/components",
+  components: "@/components/ui",
+  styles: "@/components/ui",
+  utils: "@/components/ui/utils",
+};
+
+export interface Version {
+  manifest: Manifest;
+  /** The files that everybody gets. */
+  files: VersionFiles;
+  docs: VersionDocs;
+  /** The own files of each Plus example. They are nowhere else. */
+  plus: Record<Name, VersionFiles>;
+}
+
+export interface BuildVersionParams {
+  /** The id of the version, such as `2027-01-14`. */
+  version: string;
+  /** The commit of the checkout. */
+  commit: string;
+  /** The folder of the checkout. */
+  source: string;
+  /** Without it, nothing checks for names that are gone. */
+  previous?: Manifest;
+  gone?: GoneEntry[];
+}
+
+interface VersionFile {
+  source: string;
+  /** The text that the source collector gave. */
+  collected: string;
+  text: string;
+  info: Omit<FileInfo, "license">;
+}
+
+/** An example or a component before its files have their names. */
+interface Entry {
+  name: Name;
+  /** The paths of its own files, the entry first. */
+  own: [string, ...string[]];
+  source: CollectedSource;
+}
+
+interface Example extends Entry {
+  preview: DiscoveredPreview;
+}
+
+interface Component extends Entry {
+  text: ComponentText;
+}
+
+/** Compares by characters. `localeCompare` depends on the computer. */
+function compare(a: string, b: string) {
+  if (a === b) return 0;
+  return a < b ? -1 : 1;
+}
+
+function sortKeys<K extends string, T>(record: Record<K, T>) {
+  // The keys of a record are strings for TypeScript.
+  const entries = Object.entries(record) as [K, T][];
+  entries.sort(([a], [b]) => compare(a, b));
+  return Object.fromEntries(entries) as Record<K, T>;
+}
+
+function removeTsEnding(path: string) {
+  return path.replace(/\.tsx?$/, "");
+}
+
+function getPackageName(path: string) {
+  return path
+    .split("/")
+    .slice(0, path.startsWith("@") ? 2 : 1)
+    .join("/");
+}
+
+/** Collects all files of a version and the versions of their packages. */
+export class VersionFileSet {
+  readonly files = new Map<FileId, VersionFile>();
+  readonly packages = new Map<string, string>();
+  readonly #source: string;
+
+  constructor(source: string) {
+    this.#source = source;
+  }
+
+  getId(path: string) {
+    return getFileId(this.#source, path);
+  }
+
+  #addPackage(name: string, version: string, id: FileId) {
+    if (version === "latest") {
+      throw new Error(`The package ${name} of ${id} has no version`);
+    }
+    const range = `^${version}`;
+    const previous = this.packages.get(name);
+    if (previous && previous !== range) {
+      throw new Error(`${name} has two versions: ${previous} and ${range}`);
+    }
+    this.packages.set(name, range);
+  }
+
+  /** Adds the packages of the file, and returns the names for its manifest. */
+  #getPackages(id: FileId, file: SourceFile, paths: string[]) {
+    const packages = new Set<string>();
+    const devPackages = new Set<string>();
+    for (const name of paths.map(getPackageName)) {
+      if (name.startsWith("node:")) continue;
+      if (projectPackages.has(name)) continue;
+      const version = file.dependencies?.[name];
+      const typesName = `@types/${name.replace(/^@(.+)\//, "$1__")}`;
+      const typesVersion = file.devDependencies?.[typesName];
+      if (!version && !typesVersion) {
+        throw new Error(`The package ${name} of ${id} has no version`);
+      }
+      if (version) {
+        this.#addPackage(name, version, id);
+        packages.add(name);
+      }
+      if (typesVersion) {
+        this.#addPackage(typesName, typesVersion, id);
+        devPackages.add(typesName);
+      }
+    }
+    return {
+      ...(packages.size ? { packages: [...packages].sort(compare) } : {}),
+      ...(devPackages.size
+        ? { devPackages: [...devPackages].sort(compare) }
+        : {}),
+    };
+  }
+
+  #getStyles(file: SourceFile): Pick<FileInfo, "styles"> {
+    if (!isInlinedStyleFile(file.id)) return {};
+    const cssFile = getInlinedCssFile(file.id);
+    if (!cssFile) return { styles: [BASE_STYLE] };
+    return { styles: [BASE_STYLE, this.getId(cssFile)] };
+  }
+
+  async #getFile(
+    id: FileId,
+    file: SourceFile,
+    getTarget: (path: string) => FileId,
+  ): Promise<VersionFile> {
+    if (id.endsWith(".css")) {
+      const text = file.content.replaceAll("\r\n", "\n");
+      const info = {
+        hash: getHash(text),
+        imports: {},
+        ...this.#getPackages(id, file, Object.keys(file.dependencies ?? {})),
+        exports: [],
+      };
+      return { source: file.id, collected: file.content, text, info };
+    }
+    const imports: Record<string, FileId> = {};
+    const placed = replaceImports(id, file.content, (path) => {
+      if (!path.startsWith(".")) return path;
+      const target = getTarget(path);
+      const targetPath = posix.relative(posix.dirname(id), target);
+      const text = targetPath.startsWith(".") ? targetPath : `./${targetPath}`;
+      imports[text] = target;
+      return text;
+    });
+    const name = basename(id);
+    const { code, errors } = await format(
+      name,
+      removeClientLine(name, placed),
+      FORMAT_OPTIONS,
+    );
+    if (errors[0]) {
+      throw new Error(`${file.id} has an error: ${errors[0].message}`);
+    }
+    const facts = readCode(id, code);
+    const paths = facts.imports.map(({ path }) => path);
+    const isClient = id.endsWith(".tsx") || facts.callsHook;
+    const info = {
+      hash: getHash(code),
+      imports: sortKeys(imports),
+      ...this.#getStyles(file),
+      ...(isClient && !id.endsWith(".server.ts")
+        ? { client: true as const }
+        : {}),
+      ...this.#getPackages(
+        id,
+        file,
+        paths.filter((path) => !path.startsWith(".")),
+      ),
+      exports: facts.exports,
+    };
+    return { source: file.id, collected: file.content, text: code, info };
+  }
+
+  /**
+   * Returns the import paths that our files have in most projects, by the ones
+   * in our private package.
+   */
+  getPackagePaths() {
+    const sourceDir = join(this.#source, "packages/ariakit-ui/src");
+    const paths = new Map<string, string>();
+    for (const [id, { source }] of this.files) {
+      if (id.startsWith("examples/")) continue;
+      const path = toPosixPath(relative(sourceDir, source));
+      const target = placePath({ id, manifest: { items: {} }, folders });
+      paths.set(`@ariakit/ui/${removeTsEnding(path)}`, removeTsEnding(target));
+    }
+    return paths;
+  }
+
+  /** Returns the files that these files import. */
+  getImports(ids: FileId[]) {
+    const infos = ids.map((id) => this.files.get(id)?.info);
+    return new Set(infos.flatMap((info) => Object.values(info?.imports ?? {})));
+  }
+
+  /** Returns the files of an item, from the paths of its own ones. */
+  getItemFiles([entry, ...others]: Entry["own"]) {
+    const own = [entry, ...others].map((path) => this.getId(path));
+    const files = new Set(own);
+    // A set also visits what the loop adds.
+    for (const id of files) {
+      this.getImports([id]).forEach((target) => files.add(target));
+    }
+    return {
+      entry: this.getId(entry),
+      own,
+      files: [...files].sort(compare),
+    } satisfies Partial<Item>;
+  }
+
+  /** Adds the files that an item needs. */
+  async add({ files }: CollectedSource) {
+    for (const [name, file] of Object.entries(files)) {
+      const id = this.getId(file.id);
+      const previous = this.files.get(id);
+      if (previous && previous.source !== file.id) {
+        throw new Error(
+          `Two files want the name ${id}: ${previous.source} and ${file.id}`,
+        );
+      }
+      // Most files are in many items, and formatting takes time.
+      if (previous?.collected === file.content) continue;
+      const versionFile = await this.#getFile(id, file, (path) => {
+        const target = files[posix.join(posix.dirname(name), path)];
+        if (target) return this.getId(target.id);
+        throw new Error(`The import ${path} of ${file.id} leads nowhere`);
+      });
+      if (previous && previous.text !== versionFile.text) {
+        throw new Error(`${file.id} has two texts in one version`);
+      }
+      this.files.set(id, versionFile);
+    }
+  }
+}
+
+function getHash(text: string) {
+  return createHash("sha256").update(text).digest("hex");
+}
+
+/** Returns the page or the layout that shows the example. */
+function getNextjsEntry(source: string, name: string) {
+  const dir = join(getNextjsExamplesDir(source), name);
+  const files = ["layout.tsx", "page.tsx"].map((file) => join(dir, file));
+  const entry = files.find((file) => fs.existsSync(file));
+  if (entry) return entry;
+  throw new Error(`The example ${name} has no entry file`);
+}
+
+async function getExamples(source: string) {
+  const previews = await discoverPreviews({
+    srcDir: join(source, "app/src"),
+    roots: examplePreviewConfig.roots,
+  });
+  // The site sorts them in the order of the language of the computer.
+  previews.sort((a, b) => compare(a.id, b.id));
+  const examples: Example[] = [];
+  for (const preview of previews) {
+    if (!preview.frameworks.includes("react")) continue;
+    const name = preview.id;
+    // `ui` is the group of the components.
+    if (!nameSchema.safeParse(name).success || getGroup(name) === "ui") {
+      throw new Error(`${name} is no name for an example`);
+    }
+    const entry = preview.entryFiles.react ?? getNextjsEntry(source, name);
+    const collected = await collectSource({ entry, separateFiles: true });
+    const others = Object.keys(collected.sources).filter((id) => id !== entry);
+    examples.push({
+      name,
+      preview,
+      own: [entry, ...others.sort(compare)],
+      source: collected,
+    });
+  }
+  return examples;
+}
+
+interface ComponentText {
+  title: string;
+  use: string;
+}
+
+async function getComponentTexts(source: string) {
+  const path = join(source, "packages/ariakit-ui/src/component-texts.ts");
+  const { componentTexts } = await import(pathToFileURL(path).href);
+  // The type check of that file says that each value has both texts.
+  return new Map(Object.entries<ComponentText>(componentTexts));
+}
+
+async function getComponents(source: string) {
+  const sourceDir = join(source, "packages/ariakit-ui/src");
+  const pattern = "components/*.ariakit.react.tsx";
+  const files = fs.globSync(pattern, { cwd: sourceDir });
+  const texts = await getComponentTexts(source);
+  const components: Component[] = [];
+  for (const file of files.sort(compare)) {
+    const stem = basename(file, ".ariakit.react.tsx");
+    const text = texts.get(stem);
+    if (!text) throw new Error(`The component ${stem} has no texts`);
+    const entry = join(sourceDir, file);
+    const styles = join(sourceDir, "styles", `${stem}.ts`);
+    components.push({
+      name: `ui/${stem}`,
+      text,
+      own: fs.existsSync(styles) ? [entry, styles] : [entry],
+      source: await collectSource({ entry, separateFiles: true }),
+    });
+  }
+  return components;
+}
+
+/** Returns the sentence that says when to use an example. */
+function getUse(name: Name, description = "") {
+  // Not at each dot, because a name such as Next.js has one.
+  const sentences = description.split(/(?<=\.)\s+(?=[A-Z$`])/);
+  const [use, ...others] = sentences.filter((sentence) =>
+    sentence.startsWith("Use it "),
+  );
+  if (use?.endsWith(".") && !others.length) return use;
+  throw new Error(
+    `The description of ${name} needs one sentence that starts with "Use it" and ends with a period`,
+  );
+}
+
+function getGroup(name: Name) {
+  return name.split("/")[0] ?? name;
+}
+
+/** Returns the name that the first example of a recipe or a page has. */
+function getFirstName(name: Name) {
+  const parts = name.split("/");
+  const count = parts[0] === "components" ? 2 : 1;
+  return parts.slice(0, count).join("/");
+}
+
+function getExampleUrl(source: string, name: Name) {
+  if (name.startsWith("components/")) {
+    const [, component = ""] = name.split("/");
+    const hasPage = readPage(source, `components/${component}`);
+    return hasPage ? `/react/components/${component}/` : undefined;
+  }
+  const group = getGroup(name);
+  return readPage(source, group) ? `/react/recipes/${group}/` : undefined;
+}
+
+function getComponentUrl(source: string, name: Name) {
+  const stem = name.replace(/^ui\//, "");
+  // The page of a component says more about it than the recipe.
+  return (
+    getExampleUrl(source, `components/${stem}`) ?? getExampleUrl(source, stem)
+  );
+}
+
+function getGroupTitle(source: string, group: string) {
+  if (group === "ui") return "Components";
+  if (group === "components") return "Component pages";
+  const page = readPage(source, group);
+  if (page) return page.title;
+  throw new Error(`The recipe ${group} has no page`);
+}
+
+/** Returns all CSS files in the order in which the site imports them. */
+export function getStyleOrder(source: string): FileId[] {
+  const css = fs.readFileSync(join(source, "app/src/styles/base.css"), "utf8");
+  const imports = css.matchAll(/^@import "@ariakit\/ui\/styles\/([^"]+)"/gm);
+  return Array.from(imports, ([, name]) => `styles/${name}` as const);
+}
+
+function replacePackagePaths(
+  name: Name,
+  text: string,
+  paths: Map<string, string>,
+) {
+  const result = text.replace(
+    /@ariakit\/ui\/[\w./-]+/g,
+    (path) => paths.get(path) ?? path,
+  );
+  // The reader has only our files, not the packages of this repository.
+  if (!result.includes("@ariakit/ui")) return result;
+  throw new Error(`The docs of ${name} name the private package @ariakit/ui`);
+}
+
+interface ExportedName {
+  file: FileId;
+  name: string;
+}
+
+/** Without our examples, because a person edits them freely. */
+function getExportedNames(manifest: Pick<Manifest, "files">): ExportedName[] {
+  // The keys of a record are strings for TypeScript.
+  const files = Object.entries(manifest.files) as [FileId, FileInfo][];
+  return files.flatMap(([file, { exports }]) => {
+    if (file.startsWith("examples/")) return [];
+    return exports.map((name) => ({ file, name }));
+  });
+}
+
+interface GetGoneParams {
+  version: string;
+  files: Manifest["files"];
+  previous?: Manifest;
+  entries: GoneEntry[];
+}
+
+/**
+ * Returns the entries for the names that the version does not have. Fails for a
+ * name that is gone since the last version and has no entry.
+ */
+export function getGone({
+  version,
+  files,
+  previous,
+  entries,
+}: GetGoneParams): GoneNames[] {
+  const names = new Set(getExportedNames({ files }).map(({ name }) => name));
+  const getSavedSince = (file: FileId, name: string) =>
+    previous?.gone.find(
+      (entry) => entry.file === file && entry.names.includes(name),
+    )?.since;
+  const gone = entries.flatMap(({ file, names: entryNames, hint, since }) => {
+    const missing = entryNames.filter((name) => !names.has(name));
+    // A name keeps the version that was the first one without it. Another name
+    // of the entry can be new.
+    const versions = Map.groupBy(
+      missing,
+      (name) => since ?? getSavedSince(file, name) ?? version,
+    );
+    return Array.from(versions, ([since, names]): GoneNames => ({
+      file,
+      names,
+      hint,
+      since,
+    }));
+  });
+  if (!previous) return gone;
+  const hasEntry = ({ file, name }: ExportedName) =>
+    gone.some((entry) => entry.file === file && entry.names.includes(name));
+  const previousNames = previous.gone.flatMap(({ file, names }) =>
+    names.map((name) => ({ file, name })),
+  );
+  const missing = [...previousNames, ...getExportedNames(previous)].filter(
+    (exported) => !names.has(exported.name) && !hasEntry(exported),
+  );
+  if (!missing.length) return gone;
+  const list = missing.map(({ file, name }) => `- ${name} of ${file}`);
+  throw new Error(
+    `These names are gone. Say in app/src/lib/cli-version-gone.ts what to use in their place:\n${list.join("\n")}`,
+  );
+}
+
+function assertAliases(items: Manifest["items"]) {
+  const names = new Set(Object.keys(items));
+  for (const [name, { aliases = [] }] of Object.entries(items)) {
+    for (const alias of aliases) {
+      if (names.has(alias)) {
+        throw new Error(`The alias ${alias} of ${name} is taken`);
+      }
+      names.add(alias);
+    }
+  }
+}
+
+function assertStyleOrder({ files, styleOrder }: Manifest) {
+  const styles = Object.keys(files).filter((id) => id.endsWith(".css"));
+  const order: string[] = styleOrder;
+  const missing = styles.filter((id) => !order.includes(id));
+  if (missing.length) {
+    throw new Error(
+      `app/src/styles/base.css does not import ${missing.join(", ")}`,
+    );
+  }
+  const extra = order.filter((id) => !styles.includes(id));
+  if (extra.length) {
+    throw new Error(
+      `app/src/styles/base.css imports files that no item needs: ${extra.join(", ")}`,
+    );
+  }
+}
+
+/** Fails when a program could not write a file into a project. */
+function assertPlaces(manifest: Manifest, files: VersionFiles) {
+  const items = Object.entries(manifest.items);
+  placeFiles({
+    manifest,
+    files,
+    folders: {
+      examples: "src/examples",
+      components: "src/components",
+      styles: "src/styles",
+      utils: "src/utils",
+    },
+    endings: "remove",
+    client: true,
+    packages: [],
+    examples: items.flatMap(([name, { type }]) =>
+      type === "example" ? name : [],
+    ),
+  });
+}
+
+/**
+ * Turns a checkout of the repository into one version for the CLI: all
+ * examples, all components, their packages, and their docs. The same commit
+ * always gives the same result.
+ */
+export async function buildVersion({
+  version,
+  commit,
+  source: sourceDir,
+  previous,
+  gone = goneNames,
+}: BuildVersionParams): Promise<Version> {
+  // Imports lead to real paths, and the folder can be behind a link.
+  const source = fs.realpathSync(sourceDir);
+  const examples = await getExamples(source);
+  const components = await getComponents(source);
+  const fileSet = new VersionFileSet(source);
+  for (const entry of [...examples, ...components]) {
+    await fileSet.add(entry.source);
+  }
+
+  const items: Manifest["items"] = {};
+  const docs: VersionDocs = {};
+  const freeFiles = new Set<FileId>();
+  for (const { name, own, preview } of examples) {
+    const { title, metadata } = preview;
+    const { description = "", plus, aliases } = metadata;
+    const readOnly = readOnlyExamples[name];
+    if (!readOnly && !preview.entryFiles.react) {
+      throw new Error(
+        `${name} is a folder of Next.js pages. Say in app/src/lib/cli-version-notes.ts why nobody can add it.`,
+      );
+    }
+    const url = getExampleUrl(source, name);
+    const item = fileSet.getItemFiles(own);
+    const group = getGroup(name);
+    const hasNote = item.own.includes(`examples/${name}.server.ts`);
+    items[name] = {
+      type: "example",
+      title,
+      group,
+      use: getUse(name, description),
+      ...(plus ? { plus: true } : {}),
+      ...(readOnly ? { readOnly } : {}),
+      ...(hasNote && !readOnly ? { note: serverFileNote } : {}),
+      ...(aliases?.length ? { aliases } : {}),
+      ...(url ? { url } : {}),
+      ...item,
+    };
+    if (!plus) {
+      item.own.forEach((id) => freeFiles.add(id));
+    }
+    const firstName = getFirstName(name);
+    const hasFirst = examples.some((example) => example.name === firstName);
+    docs[name] = getExampleDocs({
+      title,
+      description,
+      page: readPage(source, name),
+      first: hasFirst && name !== firstName ? firstName : undefined,
+    });
+  }
+
+  for (const { name, own, text } of components) {
+    const url = getComponentUrl(source, name);
+    items[name] = {
+      type: "component",
+      title: text.title,
+      group: "ui",
+      use: text.use,
+      ...(url ? { url } : {}),
+      ...fileSet.getItemFiles(own),
+    };
+  }
+  const componentDocs = getComponentDocs(
+    source,
+    components.map(({ own, text }) => ({
+      ...text,
+      file: own[0],
+      examples: examples.flatMap((example) => {
+        const item = items[example.name];
+        if (!item) return [];
+        const entry = fileSet.getId(own[0]);
+        if (!fileSet.getImports(item.own).has(entry)) return [];
+        return { name: example.name, use: item.use };
+      }),
+    })),
+  );
+  for (const [i, { name }] of components.entries()) {
+    docs[name] = componentDocs[i] ?? "";
+  }
+  const packagePaths = fileSet.getPackagePaths();
+  for (const [name, text] of Object.entries(docs)) {
+    docs[name] = replacePackagePaths(name, text, packagePaths);
+  }
+
+  // The keys of a record are strings for TypeScript.
+  const ids = [...fileSet.files.keys()].sort(compare);
+  assertFileNames(ids);
+  const files: Manifest["files"] = {};
+  const texts: VersionFiles = {};
+  for (const id of ids) {
+    const file = fileSet.files.get(id);
+    if (!file) continue;
+    // Our components are free. An own file of a Plus example is free only when
+    // a free example has it too.
+    const isPlus = id.startsWith("examples/") && !freeFiles.has(id);
+    files[id] = { ...file.info, license: isPlus ? "Ariakit Plus" : "MIT" };
+    texts[id] = file.text;
+  }
+  const groups = new Set(Object.values(items).map(({ group }) => group));
+  const manifest: Manifest = {
+    format: 1,
+    version,
+    commit,
+    groups: Object.fromEntries(
+      [...groups]
+        .sort(compare)
+        .map((group) => [group, { title: getGroupTitle(source, group) }]),
+    ),
+    items: sortKeys(items),
+    files,
+    styleOrder: getStyleOrder(source),
+    packages: sortKeys(Object.fromEntries(fileSet.packages)),
+    requires,
+    gone: getGone({ version, files, previous, entries: gone }),
+  };
+  manifestSchema.parse(manifest);
+  assertAliases(items);
+  assertStyleOrder(manifest);
+  assertPlaces(manifest, texts);
+
+  const plus: Version["plus"] = {};
+  for (const [name, item] of Object.entries(manifest.items)) {
+    if (!item.plus) continue;
+    plus[name] = pickFiles(texts, item.own, (id) => !freeFiles.has(id));
+  }
+  return {
+    manifest,
+    files: pickFiles(texts, ids, (id) => files[id]?.license === "MIT"),
+    docs: sortKeys(docs),
+    plus,
+  };
+}
+
+function pickFiles(
+  files: VersionFiles,
+  ids: FileId[],
+  filter: (id: FileId) => boolean,
+) {
+  const result: VersionFiles = {};
+  for (const id of ids) {
+    const text = files[id];
+    if (text == null || !filter(id)) continue;
+    result[id] = text;
+  }
+  return result;
+}

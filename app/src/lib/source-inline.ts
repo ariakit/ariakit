@@ -10,34 +10,20 @@
 
 import fs from "node:fs";
 import { basename, dirname, join, relative } from "node:path";
-import { fileURLToPath } from "node:url";
-import { resolve as resolveImportMeta } from "import-meta-resolve";
 import { ts } from "ts-morph";
 import { removeFrameworkSuffix } from "./framework.ts";
-import { isInDirectory } from "./path.ts";
 
-// The code panel shows the files of this private package as files of the
-// example, so that people can copy all the code that the example needs.
-const INLINED_PACKAGE = "@ariakit/ui";
+// The code panel shows the files of the private package @ariakit/ui as files of
+// the example, so that people can copy all the code that the example needs. The
+// folder comes from the path of a file, because a version for the CLI can come
+// from another checkout.
+const INLINED_SOURCE_PATTERN =
+  /^(?<sourceDir>.*[\\/]packages[\\/]ariakit-ui[\\/]src)[\\/]/;
 const STYLE_COMPONENT_SUFFIX = ".ariakit.react.tsx";
 const UTILS_FILE_NAME = "utils.ts";
 
 /** The name of the generated CSS file that imports all the shown CSS. */
 export const CSS_ENTRY_FILE_NAME = "index.css";
-
-const INLINED_SOURCE_DIR = join(
-  fs.realpathSync(
-    dirname(
-      fileURLToPath(
-        resolveImportMeta(`${INLINED_PACKAGE}/package.json`, import.meta.url),
-      ),
-    ),
-  ),
-  "src",
-);
-
-/** The CSS file that every example with style recipes needs first. */
-export const INLINED_BASE_CSS_FILE = join(INLINED_SOURCE_DIR, "styles/ui.css");
 
 export interface InlineOptions {
   /**
@@ -54,6 +40,7 @@ export interface InlineOptions {
 }
 
 interface InlinedPath {
+  sourceDir: string;
   folder: string;
   name: string;
   stem: string;
@@ -63,7 +50,18 @@ interface InlinedPath {
  * Whether a file is a source file of the inlined package.
  */
 export function isInlinedFile(id: string) {
-  return isInDirectory(id, INLINED_SOURCE_DIR);
+  return INLINED_SOURCE_PATTERN.test(id);
+}
+
+function getInlinedSourceDir(id: string) {
+  const sourceDir = INLINED_SOURCE_PATTERN.exec(id)?.groups?.sourceDir;
+  if (!sourceDir) throw new Error(`${id} is not a file of @ariakit/ui`);
+  return sourceDir;
+}
+
+/** The CSS file that every example with style recipes needs first. */
+export function getInlinedBaseCssFile(id: string) {
+  return join(getInlinedSourceDir(id), "styles/ui.css");
 }
 
 /**
@@ -74,24 +72,21 @@ export function isInlinedStyleFile(id: string) {
 }
 
 function parseInlinedPath(id: string): InlinedPath {
-  const path = relative(INLINED_SOURCE_DIR, id);
+  const sourceDir = getInlinedSourceDir(id);
+  const path = relative(sourceDir, id);
   const name = basename(path);
   const stem = name
     .replace(STYLE_COMPONENT_SUFFIX, "")
     .replace(/\.(tsx?|css)$/, "");
-  return { folder: dirname(path), name, stem };
+  return { sourceDir, folder: dirname(path), name, stem };
 }
 
-function getStyleComponentFile(stem: string) {
-  return join(
-    INLINED_SOURCE_DIR,
-    "components",
-    `${stem}${STYLE_COMPONENT_SUFFIX}`,
-  );
+function getStyleComponentFile(sourceDir: string, stem: string) {
+  return join(sourceDir, "components", `${stem}${STYLE_COMPONENT_SUFFIX}`);
 }
 
-function getStyleRecipeFile(stem: string) {
-  return join(INLINED_SOURCE_DIR, "styles", `${stem}.ts`);
+function getStyleRecipeFile(sourceDir: string, stem: string) {
+  return join(sourceDir, "styles", `${stem}.ts`);
 }
 
 /**
@@ -109,11 +104,11 @@ function getStyleRecipeFile(stem: string) {
  * utils keep their own names, such as `keys.ts`.
  */
 export function getInlinedFileName(id: string, options: InlineOptions) {
-  const { folder, name, stem } = parseInlinedPath(id);
+  const { sourceDir, folder, name, stem } = parseInlinedPath(id);
   if (folder === "components") return `${stem}.tsx`;
   if (folder === "styles" && name.endsWith(".ts")) {
     if (!options.styleComponents && !options.separateFiles) return name;
-    if (!fs.existsSync(getStyleComponentFile(stem))) return name;
+    if (!fs.existsSync(getStyleComponentFile(sourceDir, stem))) return name;
     return options.separateFiles ? `${stem}.styles.ts` : `${stem}.tsx`;
   }
   if (options.separateFiles) return removeFrameworkSuffix(name);
@@ -131,10 +126,12 @@ export function getInlinedFileName(id: string, options: InlineOptions) {
 export function getInlinedCompanionFiles(id: string, options: InlineOptions) {
   if (!options.styleComponents) return [];
   if (options.separateFiles) return [];
-  const { folder, name, stem } = parseInlinedPath(id);
-  if (folder === "components") return existingFiles(getStyleRecipeFile(stem));
+  const { sourceDir, folder, name, stem } = parseInlinedPath(id);
+  if (folder === "components") {
+    return existingFiles(getStyleRecipeFile(sourceDir, stem));
+  }
   if (folder === "styles" && name.endsWith(".ts")) {
-    return existingFiles(getStyleComponentFile(stem));
+    return existingFiles(getStyleComponentFile(sourceDir, stem));
   }
   return [];
 }
@@ -143,10 +140,10 @@ export function getInlinedCompanionFiles(id: string, options: InlineOptions) {
  * Returns the CSS file of a style recipe file, if it has one.
  */
 export function getInlinedCssFile(id: string) {
-  const { folder, name, stem } = parseInlinedPath(id);
+  const { sourceDir, folder, name, stem } = parseInlinedPath(id);
   if (folder !== "styles") return;
   if (!name.endsWith(".ts")) return;
-  return existingFiles(join(INLINED_SOURCE_DIR, "styles", `${stem}.css`))[0];
+  return existingFiles(join(sourceDir, "styles", `${stem}.css`))[0];
 }
 
 function existingFiles(...files: string[]) {
@@ -157,11 +154,16 @@ function existingFiles(...files: string[]) {
  * Points the file names in the comments of a CSS file of the inlined package,
  * such as `button.ts` or `button-group.ariakit.react.tsx`, to the shown files.
  */
-export function getInlinedCssContent(content: string, options: InlineOptions) {
+export function getInlinedCssContent(
+  id: string,
+  content: string,
+  options: InlineOptions,
+) {
+  const { sourceDir } = parseInlinedPath(id);
   const result = content
     .replace(/\b([\w-]+)\.ariakit\.react\.tsx\b/g, "$1.tsx")
     .replace(/\b([\w-]+)\.ts\b/g, (match, stem: string) => {
-      const file = getStyleRecipeFile(stem);
+      const file = getStyleRecipeFile(sourceDir, stem);
       if (!fs.existsSync(file)) return match;
       return getInlinedFileName(file, options);
     });
@@ -278,7 +280,8 @@ function getBindingNames(name: ts.BindingName): string[] {
   });
 }
 
-function getDeclaredNames(statement: ts.Statement) {
+/** Returns the names that a top-level statement declares. */
+export function getDeclaredNames(statement: ts.Statement) {
   if (ts.isVariableStatement(statement)) {
     return statement.declarationList.declarations.flatMap((declaration) =>
       getBindingNames(declaration.name),
@@ -379,7 +382,7 @@ function printImports(specifier: string, entry: ModuleImports) {
   return lines.join("\n");
 }
 
-function parseCode(fileName: string, content: string) {
+export function parseCode(fileName: string, content: string) {
   return ts.createSourceFile(
     fileName,
     content,
@@ -499,7 +502,7 @@ export function mergeInlinedFiles({
       );
     }
     const file = parseCode(part.id, part.content);
-    const owner = relative(INLINED_SOURCE_DIR, part.id);
+    const owner = relative(getInlinedSourceDir(part.id), part.id);
     let body = "";
     for (const statement of file.statements) {
       if (!ts.isImportDeclaration(statement)) {

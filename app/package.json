@@ -17,6 +17,7 @@
     "db-migrate-local:production": "cf d1 migrations apply da88ee9e-44fc-47dc-9c66-b98473a619c1 --local",
     "db-migrate-local:preview": "cf d1 migrations apply 68c6e93b-a6ea-4331-ab1d-d7fbaa5b6c84 --local",
     "db-check": "node src/lib/db-check.ts",
+    "cli-version": "node scripts/cli-version.ts",
     "sync": "astro sync",
     "check": "pnpm run sync && tsc --runExternalCode -p tsconfig.astro.json",
     "build": "astro build",

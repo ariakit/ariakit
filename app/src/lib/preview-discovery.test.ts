@@ -361,6 +361,37 @@ test("rejects unknown preview metadata keys", async () => {
   );
 });
 
+test("reads what the CLI needs to know about an example", async () => {
+  const dir = await createDir();
+  const metadata = { title: "Menu", plus: true, aliases: ["old-menu"] };
+  await writeFile(join(dir, "recipes/menu/index.react.tsx"));
+  await writeFile(
+    join(dir, "recipes/menu/preview.json"),
+    JSON.stringify(metadata),
+  );
+
+  const previews = await discoverPreviews({ roots: [getRecipesRoot(dir)] });
+
+  expect(previews).toMatchObject([{ id: "menu", metadata }]);
+});
+
+test.each([
+  ["plus", "yes"],
+  ["aliases", "old-menu"],
+  ["aliases", ["old-menu", 1]],
+])("rejects %s metadata with the value %j", async (key, value) => {
+  const dir = await createDir();
+  await writeFile(join(dir, "recipes/menu/index.react.tsx"));
+  await writeFile(
+    join(dir, "recipes/menu/preview.json"),
+    JSON.stringify({ title: "Menu", [key]: value }),
+  );
+
+  const promise = discoverPreviews({ roots: [getRecipesRoot(dir)] });
+
+  await expect(promise).rejects.toThrow(`Invalid ${key} metadata for menu`);
+});
+
 test("prefixes preview ids so roots can share folder names", async () => {
   const dir = await createDir();
   for (const root of ["recipes", "docs/components"]) {

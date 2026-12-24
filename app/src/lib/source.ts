@@ -34,10 +34,10 @@ import { getPreviewIdFromDir } from "./preview-discovery.ts";
 import type { ResolvedPreviewRoot } from "./preview-discovery.ts";
 import {
   CSS_ENTRY_FILE_NAME,
-  INLINED_BASE_CSS_FILE,
   findImportCycle,
   getCssEntryContent,
   getInlinedCompanionFiles,
+  getInlinedBaseCssFile,
   getInlinedCssContent,
   getInlinedCssFile,
   getInlinedFileName,
@@ -494,7 +494,7 @@ function isCodeFile(filename: string) {
 // formats the source files. No config file is resolved on purpose: a lookup
 // could pick one up from outside the checkout and make the source we publish
 // depend on the machine building it.
-const FORMAT_OPTIONS = {
+export const FORMAT_OPTIONS = {
   printWidth: 80,
   jsdoc: false,
   sortImports: { newlinesBetween: false },
@@ -727,8 +727,9 @@ async function addInlinedCompanionFiles(
  */
 function getInlinedCssFiles(collection: SourceCollection) {
   const ids = Object.keys(collection.source.sources).filter(isInlinedFile);
-  if (!ids.some(isInlinedStyleFile)) return [];
-  const cssFiles = new Set([INLINED_BASE_CSS_FILE]);
+  const styleId = ids.find(isInlinedStyleFile);
+  if (!styleId) return [];
+  const cssFiles = new Set([getInlinedBaseCssFile(styleId)]);
   const visited = new Set<string>();
   const visit = (id: string) => {
     if (visited.has(id)) return;
@@ -824,6 +825,12 @@ async function buildInlinedCodeFiles(
     if (!data) continue;
     const fileName = getFileName(id);
     const parts = groups.get(fileName) ?? [];
+    const [previous] = parts;
+    if (options.separateFiles && previous) {
+      throw new Error(
+        `Duplicate filename: ${fileName} (from ${previous.id} and ${id})`,
+      );
+    }
     parts.push({ id, content: data.file.content, imports: data.imports });
     groups.set(fileName, parts);
   }
@@ -975,7 +982,8 @@ interface BuildInlinedCssFilesParams {
 
 /**
  * Build the shown CSS files: a generated entry file that imports the others in
- * order, then the CSS files of the inlined package in that order.
+ * order, then the CSS files of the inlined package in that order. With
+ * `separateFiles`, there is no entry file.
  */
 async function buildInlinedCssFiles({
   context,
@@ -986,23 +994,30 @@ async function buildInlinedCssFiles({
   const cssIds = getInlinedCssFiles(collection);
   if (!cssIds.length) return [];
   const files: Array<readonly [string, SourceFile]> = [];
-  const entryFile: SourceFile = {
-    id: CSS_ENTRY_FILE_NAME,
-    content: getCssEntryContent(
-      cssIds.map((id) => getInlinedFileName(id, options)),
-    ),
-  };
-  await addDependency({ context, file: entryFile, id: "tailwindcss", entry });
-  files.push([CSS_ENTRY_FILE_NAME, shareFile(CSS_ENTRY_FILE_NAME, entryFile)]);
+  // The CLI makes one entry file for all the examples and components of a
+  // project.
+  if (!options.separateFiles) {
+    const entryFile: SourceFile = {
+      id: CSS_ENTRY_FILE_NAME,
+      content: getCssEntryContent(
+        cssIds.map((id) => getInlinedFileName(id, options)),
+      ),
+    };
+    await addDependency({ context, file: entryFile, id: "tailwindcss", entry });
+    files.push([
+      CSS_ENTRY_FILE_NAME,
+      shareFile(CSS_ENTRY_FILE_NAME, entryFile),
+    ]);
+  }
   for (const id of cssIds) {
     await processFile({ context, collection, id });
     const original = collection.source.sources[id];
     if (!original) continue;
     const file: SourceFile = {
       id,
-      content: getInlinedCssContent(original.content, options),
+      content: getInlinedCssContent(id, original.content, options),
     };
-    if (id === INLINED_BASE_CSS_FILE) {
+    if (id === getInlinedBaseCssFile(id)) {
       const tailwind = "@ariakit/tailwind";
       await addDependency({ context, file, id: tailwind, entry: id });
     }
