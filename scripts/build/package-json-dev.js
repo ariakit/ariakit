@@ -32,7 +32,7 @@ async function processDevPackage(path) {
   if (!pkg) return;
   const pkgPath = join(process.cwd(), "packages", pkg);
   const pkgJson = readPackageJson(pkgPath);
-  if (pkgJson.scripts?.build?.startsWith("ariakit build")) {
+  if (pkgJson.scripts?.build?.startsWith("ariakit-scripts build")) {
     await updateSourcePackageJson(pkgPath);
     return;
   }

@@ -677,7 +677,7 @@ jobs:
               fi
               printf '{"testResults":[]}\n' > "$output_file"
             fi
-            if [ "$expected_count" -gt 0 ] && ! pnpm exec ariakit perf-check-node-results "$output_file" "$expected_count"; then
+            if [ "$expected_count" -gt 0 ] && ! pnpm exec ariakit-scripts perf-check-node-results "$output_file" "$expected_count"; then
               echo "::endgroup::"
               return 1
             fi
@@ -701,7 +701,7 @@ jobs:
               echo "Missing current benchmark results at $output_file" >&2
               exit 1
             fi
-            if [ "$expected_count" -gt 0 ] && ! pnpm exec ariakit perf-check-node-results "$output_file" "$expected_count"; then
+            if [ "$expected_count" -gt 0 ] && ! pnpm exec ariakit-scripts perf-check-node-results "$output_file" "$expected_count"; then
               echo "::endgroup::"
               return 1
             fi
@@ -742,7 +742,7 @@ jobs:
           run_node_compare() {
             local label="$1"
             echo "::group::$label"
-            pnpm exec ariakit perf-compare --node
+            pnpm exec ariakit-scripts perf-compare --node
             echo "::endgroup::"
           }
 
@@ -1006,7 +1006,7 @@ jobs:
           rm -rf "$compare_dir"
           mkdir -p "$compare_dir"
           cp "${rounds[@]}" "$compare_dir/"
-          if ! pnpm exec ariakit perf-compare --results-dir "$compare_dir"; then
+          if ! pnpm exec ariakit-scripts perf-compare --results-dir "$compare_dir"; then
             write_chrome_inconclusive "comparison failed."
             exit 0
           fi

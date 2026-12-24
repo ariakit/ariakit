@@ -5,7 +5,7 @@ import { build, clean } from "./build.ts";
 import { dev } from "./dev.ts";
 import { react18 } from "./react18.ts";
 
-program.name("ariakit");
+program.name("ariakit-scripts");
 
 function parseCount(value: string, min: number) {
   const count = Number(value);
@@ -63,7 +63,7 @@ program
 program
   .command("react18")
   .description(
-    "Run `ariakit react18 -- <command>` in an isolated React 18 workspace",
+    "Run `ariakit-scripts react18 -- <command>` in an isolated React 18 workspace",
   )
   .usage("-- <command> [args...]")
   .argument("[command...]", "Command and arguments following `--`")

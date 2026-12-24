@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "bin": {
-    "ariakit": "src/index.ts"
+    "ariakit-scripts": "src/index.ts"
   },
   "exports": {
     "./perf": "./src/perf.ts"
