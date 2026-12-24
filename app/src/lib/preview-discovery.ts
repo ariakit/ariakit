@@ -77,6 +77,10 @@ interface PreviewMetadata {
   open?: PreviewOpen;
   minHeight?: string;
   frameworks?: Framework[];
+  /** Whether the source of the example needs Ariakit Plus. */
+  plus?: boolean;
+  /** Old names of the example, which the CLI still takes. */
+  aliases?: string[];
 }
 
 const PREVIEW_METADATA_KEYS = [
@@ -86,6 +90,8 @@ const PREVIEW_METADATA_KEYS = [
   "open",
   "minHeight",
   "frameworks",
+  "plus",
+  "aliases",
 ] as const;
 
 function isPreviewMetadataKey(key: string) {
@@ -174,7 +180,8 @@ function parsePreviewMetadata(value: unknown, id: string) {
     );
   }
   const metadata: PreviewMetadata = {};
-  const { title, description, fullscreen, open, minHeight } = value;
+  const { title, description, fullscreen, open, minHeight, plus, aliases } =
+    value;
   if (title !== undefined) {
     invariant(typeof title === "string", `Invalid title metadata for ${id}`);
     metadata.title = title;
@@ -210,6 +217,18 @@ function parsePreviewMetadata(value: unknown, id: string) {
   const frameworks = parseFrameworks(value.frameworks, id);
   if (frameworks) {
     metadata.frameworks = frameworks;
+  }
+  if (plus !== undefined) {
+    invariant(typeof plus === "boolean", `Invalid plus metadata for ${id}`);
+    metadata.plus = plus;
+  }
+  if (aliases !== undefined) {
+    invariant(
+      Array.isArray(aliases) &&
+        aliases.every((alias) => typeof alias === "string"),
+      `Invalid aliases metadata for ${id}`,
+    );
+    metadata.aliases = aliases;
   }
   return metadata;
 }

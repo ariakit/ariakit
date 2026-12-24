@@ -19,12 +19,12 @@ test("refuses to merge files that declare the same top-level name", () => {
       fileName: "utils.ts",
       parts: [
         {
-          id: "/ui/utils/tab-reorder.ts",
+          id: "/packages/ariakit-ui/src/utils/tab-reorder.ts",
           content: "export function prefersReducedMotion() {}\n",
           imports: {},
         },
         {
-          id: "/ui/react-utils/use-truncation.react.ts",
+          id: "/packages/ariakit-ui/src/react-utils/use-truncation.react.ts",
           content: "function prefersReducedMotion() {}\n",
           imports: {},
         },
