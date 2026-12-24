@@ -23,6 +23,34 @@ test("shows the current section in the popover button", async () => {
     .toBeVisible();
 });
 
+test("shows a clicked section near the end in the popover button", async () => {
+  await page.getByRole("button", { name: "On this page" }).click();
+  const nav = page.getByRole("navigation", { name: "On this page" });
+  await nav.getByRole("link", { name: "Bake" }).click();
+  // The section is too short to reach the top, and the last one is on screen
+  // too.
+  await expect
+    .element(page.getByRole("heading", { name: "Store the bread" }))
+    .toBeInViewport();
+  await expect
+    .element(page.getByRole("button", { name: "Bake" }))
+    .toBeVisible();
+  await expect
+    .element(nav.getByRole("link", { name: "Bake" }))
+    .toHaveAttribute("aria-current", "location");
+});
+
+test("shows the section of a clicked heading near the end", async () => {
+  const heading = page.getByRole("heading", { name: "Bake" });
+  await heading.getByRole("link", { name: "Bake" }).click();
+  await expect
+    .element(page.getByRole("heading", { name: "Store the bread" }))
+    .toBeInViewport();
+  await expect
+    .element(page.getByRole("button", { name: "Bake" }))
+    .toBeVisible();
+});
+
 test("shows the bar at once when the popover opens again", async () => {
   const nav = page.getByRole("navigation", { name: "On this page" });
   await page.getByRole("button", { name: "On this page" }).click();

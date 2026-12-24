@@ -4,7 +4,12 @@ import {
   useMergeRefs,
   useSafeLayoutEffect,
 } from "@ariakit/react-utils";
-import { getDocument, getWindow, isNode } from "@ariakit/utils";
+import {
+  getDocument,
+  getWindow,
+  isNode,
+  isOpeningInNewTab,
+} from "@ariakit/utils";
 import type { VariantProps } from "clava";
 import { splitProps } from "clava";
 import * as React from "react";
@@ -41,6 +46,11 @@ import {
 const END_LINE_INSET = 4;
 // The space kept around the current link when a long list scrolls to it.
 const SCROLL_MARGIN = 12;
+// The time that a link has to bring its heading into place, in milliseconds.
+// The longest smooth scrolls of browsers take about 1.5 seconds. The scrollend
+// event can't tell that this scroll ended, because an earlier scroll can send
+// it.
+const LANDING_TIMEOUT = 2000;
 
 // A ref, not an element, so a link that remounts without registering again
 // stays current.
@@ -62,13 +72,28 @@ const TocGuideContext = React.createContext<TocLinkProps["guide"]>(undefined);
 // Skip markers only when no list, including a custom list, can show them.
 const TocMarkersContext = React.createContext(false);
 
+/**
+ * The heading that a link leads to, from the click until it moves away from
+ * where the link puts it.
+ */
+interface TocLanding {
+  href: string;
+  /** Where the heading came to rest, or `null` on the way there. */
+  top: number | null;
+  /** When the link was followed. */
+  time: number;
+}
+
 interface TocSection {
+  target: Element;
   top: number;
   // Where a link click puts the heading: the scroll padding of the scroll
   // container plus the scroll margin of the heading.
   base: number;
   // The base line, slid down near the end of the page.
   line: number;
+  // How far a link click would scroll, up to the ends of the page.
+  distance: number;
   hashed: boolean;
 }
 
@@ -210,16 +235,16 @@ function getSections({
     const { scrollMarginTop } = win.getComputedStyle(target);
     const margin = Number.parseFloat(scrollMarginTop) || 0;
     const base = padding + margin * targetZoom;
+    const distance = Math.min(remaining, Math.max(-scrollTop, top - base));
     const hashed = target === hashTarget;
-    if (maxScroll <= 0) {
-      return { top, base, line: base, hashed };
-    }
+    const section = { target, top, base, line: base, distance, hashed };
+    if (maxScroll <= 0) return section;
     // Over the last screen of scrolling, the line slides down to the bottom, so
     // short final sections become current in turn.
     const range = Math.max(1, Math.min(height - base, maxScroll));
     const progress = Math.min(1, Math.max(0, 1 - remaining / range));
     const line = base + (height - END_LINE_INSET - base) * progress;
-    return { top, base, line, hashed };
+    return { ...section, line };
   });
   // The last section ends at the end of the scrollable content.
   const contentEnd = scrollHeight - scrollTop;
@@ -444,6 +469,10 @@ function useTocSpy({ rootRef, barRange, onCurrentChange }: UseTocSpyParams) {
   const currentIdRef = React.useRef<string | null>(null);
   const entriesRef = React.useRef(new Map<string, TocEntry>());
   const [version, setVersion] = React.useState(0);
+  const landingRef = React.useRef<TocLanding | null>(null);
+  // The path of the page that the hash was read for. A client router can keep
+  // the table of contents for the next page.
+  const pathRef = React.useRef<string | null>(null);
 
   const registry = React.useMemo<TocRegistry>(
     () => ({
@@ -558,11 +587,54 @@ function useTocSpy({ rootRef, barRange, onCurrentChange }: UseTocSpyParams) {
       keepInView({ box, link, top, bottom });
     };
 
+    const setLanding = (href: string) => {
+      landingRef.current = { href, top: null, time: win.performance.now() };
+    };
+
+    // Where a link puts its heading near the end of the page, the activation
+    // line is past later headings, so the linked heading stays current until it
+    // moves away. Scrolling back there by hand doesn't count, because the last
+    // headings all share the end of the page.
+    const applyLanding = (
+      spy: TocSpyState,
+      { sections }: TocSectionsResult,
+    ) => {
+      const landing = landingRef.current;
+      if (!landing) return;
+      const target = getTarget(doc, landing.href);
+      const index = sections.findIndex((item) => item?.target === target);
+      const section = sections[index];
+      if (!section) return;
+      const arrived = Math.abs(section.distance) <= 1;
+      if (landing.top == null) {
+        if (win.performance.now() - landing.time > LANDING_TIMEOUT) {
+          landingRef.current = null;
+        } else if (arrived) {
+          landing.top = section.top;
+          spy.current = index;
+        } else if (section.distance > 0) {
+          // On the way down, the line passes later headings before the linked
+          // heading gets to its place.
+          spy.current = Math.min(spy.current, index);
+        }
+        return;
+      }
+      // Content that loads below the heading lets the page scroll further, but
+      // the heading stays in place.
+      const stayed = Math.abs(section.top - landing.top) <= 1;
+      if (arrived || stayed) {
+        spy.current = index;
+      } else {
+        landingRef.current = null;
+      }
+    };
+
     // With `follow`, the list follows the headings even when the state stays
     // the same, which keeps it moving with the page.
     const update = (follow: boolean) => {
       const result = getSections({ doc, entries, container });
       const next = getSpyState(result);
+      applyLanding(next, result);
       const changed = !state || !isSameSpyState(state, next);
       if (changed) {
         state = next;
@@ -651,6 +723,13 @@ function useTocSpy({ rootRef, barRange, onCurrentChange }: UseTocSpyParams) {
       scheduleUpdate();
     };
 
+    // The page loads with the hash only once. When links register again later,
+    // the page can have scrolled away from the heading.
+    const { pathname, hash } = win.location;
+    if (pathRef.current !== pathname) {
+      pathRef.current = pathname;
+      setLanding(hash);
+    }
     refresh();
 
     const observer = new win.ResizeObserver(refresh);
@@ -682,6 +761,26 @@ function useTocSpy({ rootRef, barRange, onCurrentChange }: UseTocSpyParams) {
       refresh();
     };
 
+    // Client routers can follow a link without a hashchange event, and no
+    // browser sends one for a link to the current hash.
+    const onClick = (event: MouseEvent) => {
+      const { target, metaKey, ctrlKey, shiftKey } = event;
+      if (shiftKey) return;
+      if (!isNode(target)) return;
+      const entry = entries.find(({ link }) => link.current?.contains(target));
+      const link = entry?.link.current;
+      if (!link) return;
+      if (!entry.href) return;
+      if (isOpeningInNewTab({ currentTarget: link, metaKey, ctrlKey })) return;
+      setLanding(entry.href);
+      scheduleUpdate();
+    };
+
+    const onHashChange = () => {
+      setLanding(win.location.hash);
+      scheduleUpdate();
+    };
+
     // Scroll events don't bubble, so a capturing listener on the document hears
     // the page and any scroll container.
     doc.addEventListener("scroll", onScroll, {
@@ -691,7 +790,8 @@ function useTocSpy({ rootRef, barRange, onCurrentChange }: UseTocSpyParams) {
     doc.addEventListener("transitionend", onAnimationEnd, true);
     doc.addEventListener("animationend", onAnimationEnd, true);
     win.addEventListener("resize", scheduleFollow);
-    win.addEventListener("hashchange", scheduleUpdate);
+    root.addEventListener("click", onClick);
+    win.addEventListener("hashchange", onHashChange);
 
     return () => {
       win.cancelAnimationFrame(frame);
@@ -701,7 +801,8 @@ function useTocSpy({ rootRef, barRange, onCurrentChange }: UseTocSpyParams) {
       doc.removeEventListener("transitionend", onAnimationEnd, true);
       doc.removeEventListener("animationend", onAnimationEnd, true);
       win.removeEventListener("resize", scheduleFollow);
-      win.removeEventListener("hashchange", scheduleUpdate);
+      root.removeEventListener("click", onClick);
+      win.removeEventListener("hashchange", onHashChange);
     };
   }, [rootRef, barRange, version, onChange]);
 
@@ -762,9 +863,10 @@ export interface TocProps
  * A table of contents for the headings of a page. Its links stay native, and
  * the link of the section being read gets `aria-current="location"`: the last
  * heading above the activation line, which is the scroll padding of the scroll
- * container plus the scroll margin of the heading. A bar on the guide covers
- * the rows whose sections are on screen. The scroll container is the nearest
- * one around the first heading, or the page.
+ * container plus the scroll margin of the heading. A clicked link stays current
+ * until its heading moves away from where the click puts it. A bar on the guide
+ * covers the rows whose sections are on screen. The scroll container is the
+ * nearest one around the first heading, or the page.
  * @example
  * <Toc label="On this page">
  *   <TocLink href="#overview">Overview</TocLink>

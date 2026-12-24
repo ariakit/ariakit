@@ -920,13 +920,29 @@ test("table of contents marks the section in view", async ({ page }) => {
   await expect(toc.getByRole("link", { name: "Overview" })).not.toHaveAttribute(
     "aria-current",
   );
-  // A click on the earlier section also scrolls to the end, so the current
-  // section follows the scroll and stays the last one.
+  // A click on the earlier section also scrolls to the end, where both headings
+  // are above the line, and marks the clicked section.
   await toc.getByRole("link", { name: "Overview" }).click();
-  await expect(toc.getByRole("link", { name: "Components" })).toHaveAttribute(
+  await expect(toc.getByRole("link", { name: "Overview" })).toHaveAttribute(
     "aria-current",
     "location",
   );
+  await expect(
+    toc.getByRole("link", { name: "Components" }),
+  ).not.toHaveAttribute("aria-current");
+  // Scrolling by hand follows the line again, which is still past the last
+  // heading near the end.
+  await expect
+    .poll(
+      async () => {
+        await page.mouse.wheel(0, -4);
+        return toc
+          .getByRole("link", { name: "Components" })
+          .getAttribute("aria-current");
+      },
+      { intervals: [50] },
+    )
+    .toBe("location");
   // Scrolling up from the end slides the line back up, past the earlier
   // heading.
   await expect
