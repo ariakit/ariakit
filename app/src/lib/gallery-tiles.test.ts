@@ -10,11 +10,9 @@
 import { expect, test } from "vitest";
 import type { AppExample } from "./app.ts";
 import {
-  formatGalleryTileNumber,
-  getGalleryTileCurrentRows,
+  formatGalleryNumber,
   getGalleryTileStyle,
   getGalleryTiles,
-  isGalleryTileMap,
 } from "./gallery-tiles.ts";
 
 function getExample(previewId: string, example?: Partial<AppExample>) {
@@ -31,22 +29,6 @@ const runs = [
   getExample("e"),
   getExample("page", { fullscreen: true }),
 ];
-
-// Returns the column counts at which each tile shares the row of the current
-// one, by preview id.
-function getCurrentRows(examples: AppExample[], currentId: string) {
-  const tiles = getGalleryTiles(examples);
-  const current = tiles.get(currentId);
-  if (!current) return;
-  const rows = getGalleryTileCurrentRows([...tiles.values()], current);
-  const entries: Array<[string, string]> = [];
-  for (const [previewId, tile] of tiles) {
-    const row = rows.get(tile);
-    if (row == null) continue;
-    entries.push([previewId, row]);
-  }
-  return Object.fromEntries(entries);
-}
 
 test("fills the last row of each run of tiles", () => {
   const tiles = getGalleryTiles(runs);
@@ -110,29 +92,10 @@ test("writes the place of a tile for the page", () => {
     "--tile-span-4": "3",
     "--tile-column-4": "2",
   });
-  expect(tile && formatGalleryTileNumber(tile)).toBe("02");
   expect(getGalleryTileStyle()).toBeUndefined();
 });
 
-test("finds the tiles in the row of the current tile", () => {
-  // With two columns, a and b share a row. With three or four, a, b, and c do.
-  expect(getCurrentRows(runs, "b")).toEqual({ a: "2 3 4", c: "3 4" });
-  expect(getCurrentRows(runs, "e")).toEqual({ d: "2 3 4" });
-  // A tile that takes a row shares it with no other tile.
-  expect(getCurrentRows(runs, "wide")).toEqual({});
-});
-
-// https://github.com/ariakit/ariakit/pull/8763#discussion_r4866424806
-test("makes a tile map only of a gallery whose examples are all tiles", () => {
-  const examples = [getExample("card", { tile: false }), getExample("a")];
-  const tiles = getGalleryTiles(examples);
-  const headings = examples.map((example) => ({
-    slug: example.previewId,
-    text: example.title,
-    depth: 3,
-    tile: tiles.get(example.previewId),
-  }));
-  expect(isGalleryTileMap(headings)).toBe(false);
-  expect(isGalleryTileMap(headings.slice(1))).toBe(true);
-  expect(isGalleryTileMap([])).toBe(false);
+test("writes the number of an example with two digits", () => {
+  expect(formatGalleryNumber(2)).toBe("02");
+  expect(formatGalleryNumber(12)).toBe("12");
 });

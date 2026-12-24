@@ -73,7 +73,10 @@ import {
 import { getCachedCollection } from "#app/lib/collection-cache.ts";
 import { compareNavigationOrder, getGuideDetail } from "#app/lib/content.ts";
 import { frameworks } from "#app/lib/framework.ts";
-import { getGalleryTiles } from "#app/lib/gallery-tiles.ts";
+import {
+  formatGalleryNumber,
+  getGalleryTiles,
+} from "#app/lib/gallery-tiles.ts";
 import { getEntryExamples } from "#app/lib/gallery.ts";
 import { STYLE_GROUPS, STYLES_PATH, getStylePages } from "#app/lib/styles.ts";
 import { serializeStructuredData } from "#app/lib/trail.ts";
@@ -150,11 +153,13 @@ const codeSummary = [
 ]
   .filter(Boolean)
   .join(" · ");
-const exampleHeadings = examples.flatMap((example) => {
+// The table of contents shows the number that a tile shows.
+const exampleHeadings = examples.flatMap((example, index) => {
   const slug = exampleIds.get(example.previewId);
   if (!slug) return [];
   const tile = galleryTiles.get(example.previewId);
-  return { slug, text: example.title, depth: 3, tile };
+  const number = formatGalleryNumber(tile?.number ?? index + 1);
+  return { slug, text: example.title, depth: 3, number };
 });
 const tocHeadings = [
   ...(examples.length > 0

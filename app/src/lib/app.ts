@@ -88,10 +88,10 @@ export interface AppHeading {
   text: string;
   depth: number;
   /**
-   * The place of the tile of an example in the gallery grid, which its link in
-   * the tile map of the table of contents takes.
+   * The number of an example in the gallery, such as `01`, which its row in the
+   * table of contents shows.
    */
-  tile?: AppGalleryTile;
+  number?: string;
 }
 
 /** A column count of the gallery grid with more than one column. */
