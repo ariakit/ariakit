@@ -8,13 +8,16 @@
  * SPDX-License-Identifier: UNLICENSED
  */
 // Better Auth's command-line tool wrote this file (`auth generate` 1.7.31, with
-// passwords, email codes, GitHub, Google, and limits in the database). Do not
-// edit it by hand, because the next run replaces it.
+// passwords, email codes, device codes, GitHub, Google, and limits in the
+// database). Do not edit it by hand, because the next run replaces it.
 //
 // The unique index comes from a plugin with this schema:
 // { account: { fields: {}, indexes: [
 //   { fields: ["providerId", "accountId"], unique: true },
 // ] } }
+//
+// The column `program` comes from a plugin with this schema:
+// { session: { fields: { program: { type: "string", required: false } } } }
 import { relations, sql } from "drizzle-orm";
 import {
   sqliteTable,
@@ -58,6 +61,7 @@ export const session = sqliteTable(
     userId: text("user_id")
       .notNull()
       .references(() => user.id, { onDelete: "cascade" }),
+    program: text("program"),
   },
   (table) => [index("session_userId_idx").on(table.userId)],
 );
@@ -114,6 +118,26 @@ export const verification = sqliteTable(
       .notNull(),
   },
   (table) => [index("verification_identifier_idx").on(table.identifier)],
+);
+
+export const deviceCode = sqliteTable(
+  "device_code",
+  {
+    id: text("id").primaryKey(),
+    deviceCode: text("device_code").notNull(),
+    userCode: text("user_code").notNull(),
+    userId: text("user_id"),
+    expiresAt: integer("expires_at", { mode: "timestamp_ms" }).notNull(),
+    status: text("status").notNull(),
+    lastPolledAt: integer("last_polled_at", { mode: "timestamp_ms" }),
+    pollingInterval: integer("polling_interval"),
+    clientId: text("client_id"),
+    scope: text("scope"),
+  },
+  (table) => [
+    uniqueIndex("deviceCode_deviceCode_uidx").on(table.deviceCode),
+    uniqueIndex("deviceCode_userCode_uidx").on(table.userCode),
+  ],
 );
 
 export const rateLimit = sqliteTable("rate_limit", {
