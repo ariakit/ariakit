@@ -176,13 +176,14 @@ test("follows the scroll after the clicked link goes and comes back", async () =
   await getLink("Notes").click();
   await waitForScrollEnd();
   await expectCurrent("Notes");
-  await waitForLoadingTime();
   const button = page.getByRole("button", { name: "Show fewer links" });
   await button.click();
   await expect.element(getLink("Notes")).not.toBeInTheDocument();
   await scrollByHand(0);
   await scrollByHand(getMaxScroll());
   await expectCurrent("Styling");
+  // The link can stay away until long after the page has loaded.
+  await waitForLoadingTime();
   // The links register again while the hash is still the old one.
   await button.click();
   await expect.element(getLink("Notes")).toBeInTheDocument();
@@ -256,12 +257,83 @@ test("keeps the clicked link when its heading loads again", async () => {
   });
 });
 
+test("marks the linked section of a page that shows before it scrolls", async () => {
+  await getLink("Notes").click();
+  await waitForScrollEnd();
+  await expectCurrent("Notes");
+  // A client router shows the page at its top, with another heading for the
+  // same hash, and then scrolls to it.
+  document.body.scrollTo({ top: 0, behavior: "instant" });
+  await withNextHeading(async () => {
+    expect(getCurrentName()).not.toBe("Notes");
+    document.getElementById("notes")?.scrollIntoView({ behavior: "instant" });
+    await expectCurrent("Notes");
+  });
+});
+
+// Takes the heading out of the page, as a tab or a client router does, until
+// the returned function shows it again.
+function hideHeading() {
+  const heading = document.getElementById("notes");
+  const parent = heading?.parentElement;
+  const next = heading?.nextSibling;
+  if (!heading || !parent || !next) throw new Error("Missing heading");
+  const showHeading = () => parent.insertBefore(heading, next);
+  heading.remove();
+  // React removes its own element when the test ends.
+  onTestFinished(() => {
+    showHeading();
+  });
+  return showHeading;
+}
+
+test("marks a heading that shows after the page follows its link", async () => {
+  await scrollByHand(getMaxScroll());
+  await expectCurrent("Credits");
+  const showHeading = hideHeading();
+  // A client router changes the URL, and then shows the section.
+  location.hash = "#notes";
+  await waitForLoadingTime();
+  expect(getCurrentName()).toBe("Credits");
+  showHeading().scrollIntoView({ behavior: "instant" });
+  await expectCurrent("Notes");
+});
+
 test("follows the scroll after another article replaces the heading", async () => {
   await getLink("Notes").click();
   await waitForScrollEnd();
   await expectCurrent("Notes");
   await waitForLoadingTime();
   await withNextHeading(() => expectCurrent("Credits"));
+});
+
+test("follows the scroll when an article comes after an unfinished scroll", async () => {
+  addStyle("body { scroll-behavior: smooth; }");
+  await startSmoothScroll("Notes");
+  await scrollByHand(0);
+  await waitForLoadingTime();
+  await scrollByHand(getMaxScroll());
+  await expectCurrent("Credits");
+  await withNextHeading(async () => {
+    expect(getCurrentName()).toBe("Credits");
+  });
+});
+
+test("follows the scroll when the linked heading comes back later", async () => {
+  await getLink("Notes").click();
+  await waitForScrollEnd();
+  await expectCurrent("Notes");
+  const showHeading = hideHeading();
+  await scrollByHand(0);
+  await waitForLoadingTime();
+  await scrollByHand(getMaxScroll());
+  await expectCurrent("Credits");
+  showHeading();
+  // The heading makes the page taller. The first update after it comes back can
+  // take a few frames.
+  await scrollByHand(getMaxScroll());
+  await flushFrames(4);
+  expect(getCurrentName()).toBe("Credits");
 });
 
 test("marks the clicked link after a smooth scroll", async () => {

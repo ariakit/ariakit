@@ -74,12 +74,12 @@ const TocMarkersContext = React.createContext(false);
  */
 interface TocLanding {
   hash: string;
-  /** When the page followed the link. */
-  time: number;
-  /** The heading once it is in place, or `null` on the way there. */
+  /** When the page first showed the heading, or `null` until then. */
+  time: number | null;
+  /** The heading of the hash, which can change while the page loads. */
   heading: Element | null;
-  /** Where the heading is in the scroll container once it is in place. */
-  top: number;
+  /** Where the heading came to rest, or `null` on the way there. */
+  top: number | null;
 }
 
 interface TocSection {
@@ -101,7 +101,10 @@ interface TocSpyState {
   last: number;
 }
 
-function getTarget(doc: Document, href?: string) {
+/**
+ * Returns the id that the hash of a link leads to.
+ */
+function getTargetId(href?: string) {
   if (!href) return null;
   const index = href.indexOf("#");
   if (index === -1) return null;
@@ -111,8 +114,12 @@ function getTarget(doc: Document, href?: string) {
   } catch {
     // Keep a malformed hash as written, like the browser does.
   }
-  if (!id) return null;
-  return doc.getElementById(id);
+  return id || null;
+}
+
+function getTarget(doc: Document, href?: string) {
+  const id = getTargetId(href);
+  return id ? doc.getElementById(id) : null;
 }
 
 function isVisible(element: Element) {
@@ -496,6 +503,7 @@ function useTocSpy({ rootRef, barRange, onCurrentChange }: UseTocSpyParams) {
     const sorted = sortEntries(entriesRef.current);
     const entries = sorted.map(([, entry]) => entry);
     const ids = sorted.map(([id]) => id);
+    const linksPath = win.location.pathname;
     let state: TocSpyState | null = null;
     let container: HTMLElement | null = null;
     let headings: Element | null = null;
@@ -586,8 +594,8 @@ function useTocSpy({ rootRef, barRange, onCurrentChange }: UseTocSpyParams) {
     };
 
     const setLanding = (hash: string) => {
-      const time = win.performance.now();
-      landingRef.current = hash ? { hash, time, heading: null, top: 0 } : null;
+      const landing = { hash, time: null, heading: null, top: null };
+      landingRef.current = hash ? landing : null;
     };
 
     // Where a link puts its heading near the end of the page, the activation
@@ -606,16 +614,31 @@ function useTocSpy({ rootRef, barRange, onCurrentChange }: UseTocSpyParams) {
       }
       const landing = landingRef.current;
       if (!landing) return;
-      const elapsed = win.performance.now() - landing.time;
-      const expired = elapsed > LANDING_TIMEOUT;
-      // While the page loads, the heading of the hash can still come or be
-      // replaced. Later, the landing ends without a heading in place, or when
-      // that one goes away.
-      const target = expired ? landing.heading : getTarget(doc, landing.hash);
-      const index = sections.findIndex((item) => item?.target === target);
+      const now = win.performance.now();
+      const heading = getTarget(doc, landing.hash);
+      if (heading) {
+        landing.time ??= now;
+      }
+      // A client router can show the heading long after it changes the URL.
+      if (landing.time == null) return;
+      const loading = now - landing.time < LANDING_TIMEOUT;
+      // While the page loads, the heading can move or give way to another one.
+      if (heading !== landing.heading) {
+        landing.heading = heading;
+        landing.top = null;
+      }
+      // After that, a heading that isn't in place yet is too late, also when it
+      // comes from another article.
+      if (landing.top == null && !loading) {
+        landingRef.current = null;
+        return;
+      }
+      const index = sections.findIndex((item) => item?.target === heading);
       const section = sections[index];
       if (!section) {
-        if (expired) {
+        // The link can still be on its way. One that goes away ends the
+        // landing, because the page can move before it comes back.
+        if (landing.top != null) {
           landingRef.current = null;
         }
         return;
@@ -623,11 +646,10 @@ function useTocSpy({ rootRef, barRange, onCurrentChange }: UseTocSpyParams) {
       // Content that loads with the page can move the heading while it stays
       // where the link puts it. Later, only its last place then counts, because
       // the last headings all share the end of the page.
-      if (!expired && Math.abs(section.distance) <= 1) {
-        landing.heading = section.target;
+      if (loading && Math.abs(section.distance) <= 1) {
         landing.top = section.top;
       }
-      if (landing.heading !== section.target) {
+      if (landing.top == null) {
         // On the way down, the line passes later headings before the linked
         // heading gets to its place.
         if (section.distance > 0) {
@@ -774,13 +796,11 @@ function useTocSpy({ rootRef, barRange, onCurrentChange }: UseTocSpyParams) {
 
     const onNavigate = () => {
       const { hash } = win.location;
-      const heading = keepsHash ? null : getTarget(doc, hash);
+      const id = keepsHash ? null : getTargetId(hash);
       keepsHash = false;
-      // Other links, such as footnotes, can keep the page where it is.
-      if (
-        heading &&
-        entries.some(({ href }) => getTarget(doc, href) === heading)
-      ) {
+      // Other links, such as footnotes, can keep the page where it is. A client
+      // router can show the heading only after it changes the URL.
+      if (id && entries.some(({ href }) => getTargetId(href) === id)) {
         setLanding(hash);
       }
       scheduleUpdate();
@@ -826,6 +846,11 @@ function useTocSpy({ rootRef, barRange, onCurrentChange }: UseTocSpyParams) {
       win.removeEventListener("resize", scheduleFollow);
       win.removeEventListener("popstate", onNavigate);
       win.navigation?.removeEventListener("currententrychange", onEntryChange);
+      // On Back, the URL changes long before a client router shows the page, so
+      // the links of that page read its hash again.
+      if (win.location.pathname !== linksPath) {
+        pathRef.current = null;
+      }
     };
   }, [rootRef, barRange, version, onChange]);
 

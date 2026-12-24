@@ -92,4 +92,35 @@ withFramework(import.meta.dirname, async ({ test }) => {
     await notes.click();
     await test.expect(notes).toHaveAttribute("aria-current", "location");
   });
+
+  test("follows the scroll after Back closes a dialog with its own path", async ({
+    page,
+  }) => {
+    const nav = page.getByRole("navigation", { name: "On this page" });
+    const notes = nav.getByRole("link", { name: "Notes" });
+    const credits = nav.getByRole("link", { name: "Credits" });
+    await notes.click();
+    await test.expect(notes).toHaveAttribute("aria-current", "location");
+    await page.evaluate(() => document.body.scrollTo(0, 0));
+    await test.expect(notes).not.toHaveAttribute("aria-current");
+    // The page stays under the dialog, which can resize it by hiding its
+    // scrollbar. Both update the current link in the next frame.
+    await page.evaluate(() => {
+      history.pushState(null, "", "/dialog");
+      window.dispatchEvent(new Event("resize"));
+    });
+    await flushFrames(page, 4);
+    await page.goBack();
+    test.expect(new URL(page.url()).hash).toBe("#notes");
+    await flushFrames(page, 4);
+    // No state tells when the hash runs out of time to bring its heading into
+    // place, two seconds after Back.
+    await page.waitForTimeout(2000);
+    await page.evaluate(() => document.body.scrollTo(0, 0));
+    await test.expect(notes).not.toHaveAttribute("aria-current");
+    await page.evaluate(() => document.body.scrollTo(0, 100_000));
+    await test.expect(credits).toHaveAttribute("aria-current", "location");
+    await flushFrames(page, 4);
+    await test.expect(credits).toHaveAttribute("aria-current", "location");
+  });
 });

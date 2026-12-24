@@ -107,6 +107,12 @@ test("Back to a page marks the section of its hash", async ({ page }) => {
   await expectNextPage(
     page.getByRole("heading", { name: "Breadcrumb", level: 1 }),
   );
+  // The URL changes at once, but the page can take longer to load than a link
+  // has to bring its heading into place, which is two seconds.
+  await page.route("**/react/recipes/app-shell/", async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 2500));
+    await route.continue();
+  });
   await page.goBack();
   await expectNextPage(
     page.getByRole("heading", { name: "App Shell", level: 1 }),
