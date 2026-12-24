@@ -692,8 +692,9 @@ function getSafeColor(sourceColor: string) {
 // layer/state pipeline utilities.
 const layerMathVars = {
   contrastT,
-  // Stands for the default limit in a declaration that also holds a utility
+  // Stand for the default limit in a declaration that also holds a utility
   // token, so that Tailwind drops the declaration with the token.
+  // getIfGrayCondition also uses the zero.
   constNumberOne: _ak.prop.number("c1", { initial: 1 }),
   constNumberZero: _ak.prop.zero("c0"),
   layerIdlePushEnabled: _ak.prop.zero("lipe"),
@@ -1155,6 +1156,26 @@ const light = createVariant(
 
 // Parses as a valid declaration only in browsers that support if().
 const IF_SUPPORTS_CONDITION = "(color: if(else: red))";
+
+/**
+ * Returns an if() condition that compares a registered color with a gray. Build
+ * tools that target browsers without lch() rewrite the literal colors of a
+ * declaration, also inside style(), to a notation that never equals the
+ * computed color, such as `#777`. They can't resolve a variable, so a color
+ * with one in a channel stays as it is. The alpha isn't enough, because some
+ * tools still rewrite the channels. Container queries don't need this, because
+ * these tools only rewrite declarations.
+ */
+function getIfGrayCondition(
+  property: VarProperty,
+  getColor: typeof fn.lch,
+  lightness: Value,
+) {
+  return fn.style(
+    property,
+    getColor({ l: lightness, h: vars.constNumberZero }),
+  );
+}
 
 // The condition of the @supports rule that Tailwind writes for color-mix().
 const COLOR_MIX_SUPPORTS_CONDITION = "(color: color-mix(in lab, red, red))";
@@ -2480,8 +2501,8 @@ function getInkText(lightness: Value, minimumAlphaBase: Value) {
 const inkText = getInkText(vars.textForegroundContrastL, vars.textMinAlphaBase);
 const inkTextLight = getInkText(0, vars.textMinAlphaOnLightLayer);
 const inkTextDark = getInkText(1, vars.textMinAlphaOnDarkLayer);
-const inkTextLightCondition = `${fn.style(vars.layerScheme, "oklch(0 0 0)")} and (${fn.style(vars.layerBand, fn.oklch({ l: BAND_LEVEL_LIGHT_HIGH }))} or ${fn.style(vars.layerBand, fn.oklch({ l: BAND_LEVEL_LIGHT_LOW }))})`;
-const inkTextDarkCondition = fn.style(vars.layerScheme, "oklch(1 0 0)");
+const inkTextLightCondition = `${getIfGrayCondition(vars.layerScheme, fn.oklch, 0)} and (${getIfGrayCondition(vars.layerBand, fn.oklch, BAND_LEVEL_LIGHT_HIGH)} or ${getIfGrayCondition(vars.layerBand, fn.oklch, BAND_LEVEL_LIGHT_LOW)})`;
+const inkTextDarkCondition = getIfGrayCondition(vars.layerScheme, fn.oklch, 1);
 // Splits ink into light and dark branches where if() works so elements skip the
 // cyan foreground check and the unused side's alpha curve. Vivid cyan layers
 // and elements outside any layer fall through to inkText.
@@ -3300,7 +3321,7 @@ function getTextStepIf(
 ) {
   return fn.if(
     textStepsByLikelihood.map((step): [string, Value] => [
-      fn.style(vars.layerTextLContext, fn.lch({ l: step.parentLightness })),
+      getIfGrayCondition(vars.layerTextLContext, fn.lch, step.parentLightness),
       getStepValue(step),
     ]),
     elseValue,
