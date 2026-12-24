@@ -299,6 +299,25 @@ test("marks a heading that shows after the page follows its link", async () => {
   await expectCurrent("Notes");
 });
 
+test("marks a heading that shows with its link after the URL changes", async () => {
+  const url = location.href;
+  const button = page.getByRole("button", { name: "Show fewer links" });
+  await button.click();
+  await expect.element(getLink("Notes")).not.toBeInTheDocument();
+  const showHeading = hideHeading();
+  await scrollByHand(getMaxScroll());
+  // A client router pushes the URL of a view, and then shows its section.
+  history.pushState(null, "", "?details#notes");
+  onTestFinished(() => history.replaceState(null, "", url));
+  // The push schedules an update for the next frame, while both the heading and
+  // its link are missing.
+  await flushFrames(4);
+  await button.click();
+  await expect.element(getLink("Notes")).toBeInTheDocument();
+  showHeading().scrollIntoView({ behavior: "instant" });
+  await expectCurrent("Notes");
+});
+
 test("follows the scroll after another article replaces the heading", async () => {
   await getLink("Notes").click();
   await waitForScrollEnd();
@@ -447,42 +466,45 @@ test("keeps the current link when a handler cancels the click", async () => {
   expect(location.hash).toBe("#notes");
 });
 
-// Clicks a link to a footnote that is always on screen, so the browser doesn't
-// scroll to it.
-async function followFootnote() {
-  const footnote = document.createElement("a");
-  footnote.href = "#footnote";
-  footnote.id = "footnote";
-  footnote.textContent = "Footnote";
-  footnote.style.cssText = "position: fixed; inset: auto auto 0 0;";
-  document.body.append(footnote);
-  onTestFinished(() => footnote.remove());
-  await page.getByRole("link", { name: "Footnote" }).click();
-  await expect.poll(() => location.hash).toBe("#footnote");
+// Clicks a link that is always on screen, and leads to itself or to the top.
+// The body stays where it is, because the browser scrolls only the page to the
+// top.
+async function followOtherLink(href: "#footnote" | "#") {
+  const link = document.createElement("a");
+  link.href = href;
+  link.id = "footnote";
+  link.textContent = "Other link";
+  link.style.cssText = "position: fixed; inset: auto auto 0 0;";
+  document.body.append(link);
+  onTestFinished(() => link.remove());
+  await page.getByRole("link", { name: "Other link" }).click();
+  await expect.poll(() => location.href.endsWith(href)).toBe(true);
 }
 
 test("keeps the clicked link when a footnote is on screen", async () => {
   await getLink("Notes").click();
   await waitForScrollEnd();
   await expectCurrent("Notes");
-  await followFootnote();
+  await followOtherLink("#footnote");
   // The click schedules an update for the next frame.
   await flushFrames(4);
   expect(getCurrentName()).toBe("Notes");
 });
 
-test("follows the scroll when a footnote comes before the linked heading", async () => {
-  const showHeading = hideHeading();
-  await scrollByHand(getMaxScroll());
-  await expectCurrent("Credits");
-  await getLink("Notes").click();
-  await expect.poll(() => location.hash).toBe("#notes");
-  await followFootnote();
-  showHeading();
-  await scrollByHand(getMaxScroll());
-  await flushFrames(4);
-  expect(getCurrentName()).toBe("Credits");
-});
+for (const href of ["#footnote", "#"] as const) {
+  test(`follows the scroll when a link to ${href} comes before the linked heading`, async () => {
+    const showHeading = hideHeading();
+    await scrollByHand(getMaxScroll());
+    await expectCurrent("Credits");
+    await getLink("Notes").click();
+    await expect.poll(() => location.hash).toBe("#notes");
+    await followOtherLink(href);
+    showHeading();
+    await scrollByHand(getMaxScroll());
+    await flushFrames(4);
+    expect(getCurrentName()).toBe("Credits");
+  });
+}
 
 test("forgets the clicked link on the next page with the same links", async () => {
   const url = location.href;

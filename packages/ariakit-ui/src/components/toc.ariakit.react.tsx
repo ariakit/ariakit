@@ -788,23 +788,24 @@ function useTocSpy({ rootRef, barRange, onCurrentChange }: UseTocSpyParams) {
       refresh();
     };
 
-    // A dialog or a filter can push a history entry with the same hash, and
-    // Back returns from it. Neither follows a link, unlike a link to the same
-    // hash, which replaces the entry.
-    let keepsHash = false;
+    // A dialog or a filter can push a history entry that keeps the hash or
+    // drops it, and Back can return to the same hash. None of them follows a
+    // link. A link to the same hash replaces the entry, and one to "#" also
+    // sends a popstate event.
+    let keepsLanding = false;
 
     const onNavigate = () => {
       const { hash } = win.location;
       const id = getTargetId(hash);
-      if (keepsHash) {
-        keepsHash = false;
-      } else if (id && entries.some(({ href }) => getTargetId(href) === id)) {
-        // A client router can show the heading only after it changes the URL.
+      const linked =
+        !!id && entries.some(({ href }) => getTargetId(href) === id);
+      if (keepsLanding) {
+        keepsLanding = false;
+      } else if (linked || landingRef.current?.top == null) {
+        // The heading and its link can both show after the URL changes. Other
+        // links, such as footnotes, can keep the page where it is, so a heading
+        // in place stays current.
         setLanding(hash);
-      } else if (id && landingRef.current?.top == null) {
-        // Other links, such as footnotes, can keep the page where it is, so
-        // only a heading that isn't in place yet gives way to them.
-        landingRef.current = null;
       }
       scheduleUpdate();
     };
@@ -812,13 +813,13 @@ function useTocSpy({ rootRef, barRange, onCurrentChange }: UseTocSpyParams) {
     // The popstate event of the same navigation comes after this one.
     const onEntryChange = (event: NavigationCurrentEntryChangeEvent) => {
       const { navigationType, from } = event;
-      const fromHash = from.url ? new URL(from.url).hash : null;
-      const sameHash = fromHash === win.location.hash;
-      const addsOrLeavesEntry =
-        navigationType === "push" || navigationType === "traverse";
-      keepsHash = sameHash && addsOrLeavesEntry;
+      const { hash } = win.location;
+      const sameHash = !!from.url && new URL(from.url).hash === hash;
       if (navigationType === "push") {
+        keepsLanding = sameHash || !hash;
         onNavigate();
+      } else {
+        keepsLanding = sameHash && navigationType === "traverse";
       }
     };
 
