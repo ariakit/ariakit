@@ -174,7 +174,7 @@ export default function Example() {
 
 function sortPayments(list: Payment[], sort: Sort) {
   const factor = sort.direction === "ascending" ? 1 : -1;
-  return list.toSorted((a, b) => {
+  return [...list].sort((a, b) => {
     if (sort.key === "amount") return (a.amount - b.amount) * factor;
     if (sort.key === "date") return a.date.localeCompare(b.date) * factor;
     return a.customer.localeCompare(b.customer) * factor;

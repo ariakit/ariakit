@@ -115,7 +115,7 @@ export const nav = cv({
      */
     // The frame `$gap` sets the gap of this element only. The rows of nested
     // lists and the hit areas read the list gap, so it stays the input.
-    $gap(value?: GapValue) {
+    $gap: (value?: GapValue) => {
       return getListGapStyle(value);
     },
     /**
@@ -135,7 +135,7 @@ export const nav = cv({
      * line up. Inside an inline-size container, a container unit, such as
      * `10cqi`, follows its width.
      */
-    $guide(value?: "smooth" | "diagonal" | "rail" | "tree" | false) {
+    $guide: (value?: "smooth" | "diagonal" | "rail" | "tree" | false) => {
       // Navigation guides always have a shape. Pieces inherit flags for bending
       // between levels and for straight or curved bends. The list flag centers
       // dots.
@@ -207,11 +207,11 @@ export const nav = cv({
      * keep it at any padding. With `$innerRounded={false}`, it is the radius of
      * the navigation itself. Defaults to `lg`, the radius of an option.
      */
-    $rounded(value?: FrameRoundedValue | (string & {})) {
+    $rounded: (value?: FrameRoundedValue | (string & {})) => {
       return getFrameRoundedClass(value);
     },
     /** Sets the space between groups. Numbers scale the spacing token. */
-    $groupGap(value?: string | number) {
+    $groupGap: (value?: string | number) => {
       if (value == null) return;
       return {
         style: { "--nav-group-gap": getEmSpacingValue(value) },
@@ -222,7 +222,7 @@ export const nav = cv({
      * text. Set this on the root or an ancestor: consumers read inherited
      * values and ancestor style queries. Numbers scale the spacing token.
      */
-    $slotSize(value?: string | number) {
+    $slotSize: (value?: string | number) => {
       if (value == null) return;
       return {
         style: { "--nav-slot-size": getEmSpacingValue(value) },
@@ -468,7 +468,7 @@ const navSlotBase = cv({
      * directly. `xl` and larger add label spacing, except for thumbnails and
      * text.
      */
-    $size(value?: SlotSize | "auto" | number | (string & {})) {
+    $size: (value?: SlotSize | "auto" | number | (string & {})) => {
       if (value == null) return;
       if (value === "auto") return "[--size:var(--nav-slot-size,1em)]";
       const named = getSlotSizeClass(value);
@@ -555,7 +555,7 @@ export const navLink = cv({
      * an option, except in the body of a navigation section, where the link
      * takes the radius of the section rows at any body padding.
      */
-    $rounded(value?: FrameRoundedValue | "auto" | (string & {})) {
+    $rounded: (value?: FrameRoundedValue | "auto" | (string & {})) => {
       if (value !== "auto") {
         return getFrameRoundedClass(value);
       }
@@ -641,7 +641,7 @@ export const navButton = cv({
      * in the body of a navigation section, where the button takes the radius of
      * the section rows at any body padding.
      */
-    $rounded(value?: FrameRoundedValue | "auto" | (string & {})) {
+    $rounded: (value?: FrameRoundedValue | "auto" | (string & {})) => {
       if (value !== "auto") {
         return getFrameRoundedClass(value);
       }
@@ -722,7 +722,7 @@ export const navLinkBar = cv({
      * navigation measure from their own height, so an `edge` bar under a row
      * shorter than the others stops short of the edge.
      */
-    $offset(value?: BarOffset | "inset") {
+    $offset: (value?: BarOffset | "inset") => {
       if (value === "inset") {
         return "ui-nav-link-bar--offset-inset ui-bar--over";
       }
@@ -785,7 +785,7 @@ export const navDisclosure = cv({
      * Sets icon and nested slot sizes for this section, including its content
      * indent. Overrides `$iconSize`. Numbers scale the spacing token.
      */
-    $slotSize(value?: string | number) {
+    $slotSize: (value?: string | number) => {
       if (value == null) return;
       // Resolve icon size on the section so the button and body indent agree.
       // Nested rows resolve slots against their own font.
@@ -803,7 +803,7 @@ export const navDisclosure = cv({
      * in the body of another navigation section, where the section takes the
      * radius of the rows around it at any body padding.
      */
-    $rounded(value?: FrameRoundedValue | "auto" | (string & {})) {
+    $rounded: (value?: FrameRoundedValue | "auto" | (string & {})) => {
       if (value !== "auto") {
         return getFrameRoundedClass(value);
       }
@@ -853,7 +853,7 @@ export const navDisclosureContentBody = cv({
      */
     // The rows read the list gap, so the frame `$gap` can't set it. Nested
     // lists start from the root value.
-    $gap(value?: GapValue) {
+    $gap: (value?: GapValue) => {
       const length = getGapLength(value, getEmSpacingValue);
       if (length == null) return;
       return { style: { "--list-gap-root": length, "--list-gap": length } };

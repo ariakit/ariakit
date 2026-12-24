@@ -153,7 +153,7 @@ export const badgeLabel = cv({
      * because Firefox does not trim scroll containers created by `overflow:
      * hidden`.
      */
-    $truncate(value?: boolean) {
+    $truncate: (value?: boolean) => {
       if (!value) return;
       // Without a scroll container, the flex item needs an explicit minimum
       // width.

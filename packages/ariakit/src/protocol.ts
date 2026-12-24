@@ -94,7 +94,7 @@ export interface Manifest {
   /** The npm name and the range, such as `^0.4.45`. */
   packages: Record<string, string>;
   /**
-   * Checked, such as `typescript` with `>=6`. A program never installs them
+   * Checked, such as `typescript` with `>=5.9`. A program never installs them
    * itself, but the command in the data of `PACKAGES` raises what is too old.
    * Only React before 19 is `REQUIREMENT`.
    */

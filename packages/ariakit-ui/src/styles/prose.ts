@@ -20,7 +20,7 @@ export const proseColumn = cv({
      * By default, and with `auto` or `true`, it is 5. `false` and `0` remove
      * it, and `unset` leaves it to the CSS.
      */
-    $gap(value?: GapValue) {
+    $gap: (value?: GapValue) => {
       const length = getGapLength(value, getSpacingValue);
       if (length == null) return;
       return { style: { "--prose-gap": length } };

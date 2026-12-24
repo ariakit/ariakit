@@ -128,7 +128,7 @@ export const pattern = cv({
      * absolute URL: a path-relative URL resolves against the style sheet, not
      * the page.
      */
-    $image(value?: string) {
+    $image: (value?: string) => {
       if (!value) return;
       return {
         class: "ui-pattern--image",
@@ -141,7 +141,7 @@ export const pattern = cv({
      * levels. Strings pass through, such as `"6px"`. Defaults to `4`, or to
      * `"160px"` for `noise`.
      */
-    $size(value?: string | number) {
+    $size: (value?: string | number) => {
       if (value == null) return;
       const size =
         typeof value === "string"
@@ -153,7 +153,7 @@ export const pattern = cv({
      * Sets the line width, or the dot diameter of `dots`. Numbers are pixels.
      * Defaults to `1`, or to `2` for `dots`.
      */
-    $thickness(value?: string | number) {
+    $thickness: (value?: string | number) => {
       if (value == null) return;
       const thickness = typeof value === "number" ? `${value}px` : value;
       return { style: { "--pattern-thickness": thickness } };
@@ -193,7 +193,7 @@ export const pattern = cv({
      * function, such as `"min(24rem, 90%) 60%"`. An invalid radial size fills
      * the whole element with the pattern color.
      */
-    $fadeSize(value?: string | number) {
+    $fadeSize: (value?: string | number) => {
       if (value == null) return;
       return { style: { "--pattern-fade-size": getSpacingValue(value) } };
     },
@@ -201,7 +201,7 @@ export const pattern = cv({
      * Sets the center of a radial or hole fade, as a CSS position, such as
      * `"50% 30%"`. Pass a `var()` to move it from CSS. Defaults to `"center"`.
      */
-    $fadeAt(value?: string) {
+    $fadeAt: (value?: string) => {
       if (!value) return;
       return { style: { "--pattern-fade-at": value } };
     },
@@ -240,7 +240,7 @@ export const pattern = cv({
      * path, or an absolute URL: a path-relative URL resolves against the style
      * sheet, not the page.
      */
-    $surface(value?: string) {
+    $surface: (value?: string) => {
       if (!value) return;
       return {
         class: [
@@ -257,7 +257,7 @@ export const pattern = cv({
      * CSS color. `$opacity` still applies. Defaults to the text color of the
      * layer.
      */
-    $color(value?: ColorValues | (string & {})) {
+    $color: (value?: ColorValues | (string & {})) => {
       if (!value) return;
       const color = includes(COLOR_VALUES, value)
         ? `var(--color-${value})`
@@ -269,7 +269,7 @@ export const pattern = cv({
      * value for each kind, such as `24` for `dots` and `14` for `grid`. With
      * `$image`, the default still follows `$kind`, which is `dots` unless set.
      */
-    $opacity(value?: string | number) {
+    $opacity: (value?: string | number) => {
       if (value == null) return;
       if (value === "") return;
       return { style: { "--pattern-opacity": getScaledStyleValue(value) } };
@@ -385,7 +385,7 @@ export const patternCell = cv({
      * than the grid overflows it, so pass a `var()` to change the span with a
      * container query.
      */
-    $columns(value?: number | string) {
+    $columns: (value?: number | string) => {
       if (value == null) return;
       const columns =
         typeof value === "number" ? `${Math.max(1, Math.trunc(value))}` : value;
@@ -404,7 +404,7 @@ export const patternCell = cv({
      * token and round to a whole pixel. Strings pass through, such as `"0px"`.
      * Defaults to `4`.
      */
-    $px(value?: string | number) {
+    $px: (value?: string | number) => {
       if (value == null) return;
       return { style: { "--pattern-cell-px": getPaddingValue(value) } };
     },
@@ -413,7 +413,7 @@ export const patternCell = cv({
      * already adds room when the content isn't whole modules tall. Defaults to
      * `0`.
      */
-    $py(value?: string | number) {
+    $py: (value?: string | number) => {
       if (value == null) return;
       return { style: { "--pattern-cell-py": getPaddingValue(value) } };
     },

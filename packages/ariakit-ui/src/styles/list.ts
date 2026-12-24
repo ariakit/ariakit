@@ -81,7 +81,7 @@ export const list = cv({
      * Another string is a CSS value that resolves to one of the two names. Pass
      * a `var()` to change the layout with CSS, such as in a container query.
      */
-    $layout(value?: "vertical" | "horizontal" | (string & {})) {
+    $layout: (value?: "vertical" | "horizontal" | (string & {})) => {
       if (value == null) return;
       // Always set the flag, so a nested list does not inherit it.
       if (value === "vertical") return "grid [--list-layout:vertical]";
@@ -153,7 +153,7 @@ export const list = cv({
      * inherit it. The curves of a list with `$branch` follow it. Numbers scale
      * the spacing token.
      */
-    $indent(value?: string | number) {
+    $indent: (value?: string | number) => {
       if (value == null) return;
       return {
         style: { "--list-indent": getEmSpacingValue(value) },
@@ -167,7 +167,7 @@ export const list = cv({
      * `false` also makes the frames touch, and `unset` leaves the space to the
      * CSS.
      */
-    $gap(value?: GapValue) {
+    $gap: (value?: GapValue) => {
       return getListGapStyle(value);
     },
     /**
@@ -178,7 +178,7 @@ export const list = cv({
      * Nested lists inherit it. Numbers scale the spacing token. `$gap` replaces
      * the derived space.
      */
-    $baseGap(value?: string | number) {
+    $baseGap: (value?: string | number) => {
       if (value == null) return;
       return {
         style: { "--list-gap-base-root": getEmSpacingValue(value) },
@@ -201,7 +201,7 @@ export const list = cv({
      * its distance to the check, so a bullet or a dash is farther from its
      * text. Nested lists don't inherit it. Numbers scale the spacing token.
      */
-    $markerSize(value?: string | number) {
+    $markerSize: (value?: string | number) => {
       if (value == null) return;
       return {
         style: { "--list-marker-box": getEmSpacingValue(value) },
@@ -220,7 +220,7 @@ export const list = cv({
      * give such a row at least as many lines of text as the box spans. Nested
      * lists don't inherit it. Defaults to `1`.
      */
-    $markerSpan(value?: number) {
+    $markerSpan: (value?: number) => {
       if (value == null) return;
       return {
         style: { "--list-marker-span": `${value}` },
@@ -231,7 +231,7 @@ export const list = cv({
      * its distance to the marker. Nested lists don't inherit it. Numbers scale
      * the spacing token. Defaults to `0.4375em`.
      */
-    $bulletSize(value?: string | number) {
+    $bulletSize: (value?: string | number) => {
       if (value == null) return;
       return {
         style: { "--list-bullet-size": getEmSpacingValue(value) },
@@ -244,7 +244,7 @@ export const list = cv({
      * frames, the marker keeps at least 0.75em from the text. Numbers scale the
      * spacing token and round to a whole pixel.
      */
-    $itemPadding(value?: string | number) {
+    $itemPadding: (value?: string | number) => {
       if (value == null) return;
       return {
         style: { "--list-item-padding": getEmPaddingValue(value) },
@@ -255,7 +255,7 @@ export const list = cv({
      * description, in place of the item padding. It doesn't move the marker.
      * Nested lists inherit it. Numbers scale the spacing token.
      */
-    $itemGap(value?: string | number) {
+    $itemGap: (value?: string | number) => {
       if (value == null) return;
       return {
         style: { "--list-item-gap-root": getEmSpacingValue(value) },
@@ -530,7 +530,7 @@ export const listItemMarker = cv({
     /**
      * Sets the progress between `0` and `1` shown by the circular fill child.
      */
-    $progress(value?: number | string) {
+    $progress: (value?: number | string) => {
       if (value == null) return;
       return {
         style: { "--progress-value": `${value}` },
@@ -692,7 +692,7 @@ export const listGuide = cv({
      * between the two columns, and at least `1.5`. Numbers scale the spacing
      * token.
      */
-    $radius(value?: string | number) {
+    $radius: (value?: string | number) => {
       if (value == null) return;
       return { style: { "--guide-radius": getEmSpacingValue(value) } };
     },
@@ -823,7 +823,7 @@ export const listItemGuide = cv({
      * Names the anchor that joins a bend of a branch list to its stem or its
      * tail. The list creates the names and sets each on the two pieces.
      */
-    $anchor(value?: string) {
+    $anchor: (value?: string) => {
       if (!value) return;
       return { style: { "--list-guide-anchor": value } };
     },
@@ -908,7 +908,7 @@ export const listDisclosureButton = cv({
      * below the label as the second block of other rows. Other values work as
      * in the slot frame `$gapY`.
      */
-    $gapY(value?: GapValue) {
+    $gapY: (value?: GapValue) => {
       // Replace the inherited variant instead of adding a competing --gap-y.
       return getGapYClass(
         value,

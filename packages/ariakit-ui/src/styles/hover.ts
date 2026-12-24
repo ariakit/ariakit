@@ -19,7 +19,7 @@ export const hover = cv({
      * Sets hovered text strength (0–100), replacing `$ink`. The amount inherits
      * through slots and nested layers. `false` clears a component default.
      */
-    $hoverInk(value?: (string & {}) | number | false) {
+    $hoverInk: (value?: (string & {}) | number | false) => {
       return getScaledStyleClass({
         value,
         allowZero: true,
@@ -32,7 +32,7 @@ export const hover = cv({
      * offset to protect text contrast; `$invert` increases it. Use `$hoverPush`
      * for a minimum shift.
      */
-    $hoverOffset(value?: string | number | boolean) {
+    $hoverOffset: (value?: string | number | boolean) => {
       return getLightnessStyleClass({
         value,
         property: "--hover-offset",
@@ -44,7 +44,7 @@ export const hover = cv({
      * the shift from the parent layer; `$invert` also increases it. Use
      * `$hoverOffset` for a maximum offset.
      */
-    $hoverPush(value?: string | number | boolean) {
+    $hoverPush: (value?: string | number | boolean) => {
       return getLightnessStyleClass({
         value,
         property: "--hover-push",
@@ -55,7 +55,7 @@ export const hover = cv({
      * Lightens the layer when the element is hovered by the specified amount.
      * When set to `true`, it lightens the layer by one step.
      */
-    $hoverLighten(value?: string | number | boolean) {
+    $hoverLighten: (value?: string | number | boolean) => {
       return getLightnessStyleClass({
         value,
         property: "--hover-lighten",
@@ -66,7 +66,7 @@ export const hover = cv({
      * Darkens the layer when the element is hovered by the specified amount.
      * When set to `true`, it darkens the layer by one step.
      */
-    $hoverDarken(value?: string | number | boolean) {
+    $hoverDarken: (value?: string | number | boolean) => {
       return getLightnessStyleClass({
         value,
         property: "--hover-darken",
@@ -77,7 +77,7 @@ export const hover = cv({
      * Increases the layer chroma when the element is hovered by the specified
      * amount. When set to `true`, it increases the chroma by one step.
      */
-    $hoverSaturate(value?: string | number | boolean) {
+    $hoverSaturate: (value?: string | number | boolean) => {
       return getChromaStyleClass({
         value,
         property: "--hover-saturate",
@@ -88,7 +88,7 @@ export const hover = cv({
      * Decreases the layer chroma when the element is hovered by the specified
      * amount. When set to `true`, it decreases the chroma by one step.
      */
-    $hoverDesaturate(value?: string | number | boolean) {
+    $hoverDesaturate: (value?: string | number | boolean) => {
       return getChromaStyleClass({
         value,
         property: "--hover-desaturate",

@@ -22,7 +22,7 @@ const progressBase = cv({
      * Sets progress from `0` to `1`. The inherited `--progress-value`
      * registration in progress.css enables fill animation.
      */
-    $value(value?: number | string) {
+    $value: (value?: number | string) => {
       if (value == null) return;
       return {
         style: { "--progress-value": `${value}` },
@@ -32,7 +32,7 @@ const progressBase = cv({
      * Sets the track thickness: the bar height, or the ring width when
      * circular. Numbers scale the spacing token.
      */
-    $thickness(value?: string | number) {
+    $thickness: (value?: string | number) => {
       if (value == null) return;
       return {
         style: { "--progress-thickness": getSpacingValue(value) },

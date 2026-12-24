@@ -13,7 +13,7 @@ export const ink = cv({
      * adaptive `$text` color keeps that color at full strength. `false` clears
      * a component default.
      */
-    $ink(value?: (string & {}) | number | false) {
+    $ink: (value?: (string & {}) | number | false) => {
       return getScaledStyleClass({
         value,
         allowZero: true,

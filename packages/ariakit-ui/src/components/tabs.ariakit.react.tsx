@@ -887,7 +887,7 @@ function renderTab(tab: React.ReactNode | TabProps, props?: TabProps) {
  * <TabList
  *   aria-label="Files"
  *   onReorder={(ids) => {
- *     setFiles(files.toSorted((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id)));
+ *     setFiles([...files].sort((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id)));
  *   }}
  * >
  *   {files.map((file) => (

@@ -408,7 +408,7 @@ export const choiceCard = cv({
      * values work as in the slot frame `$gapY`.
      * @default "auto"
      */
-    $gapY(value?: GapValue) {
+    $gapY: (value?: GapValue) => {
       return getGapYClass(value, [
         // Share the smaller wrapped-row gap with the content wrapper.
         "[--gap-y:calc(var(--py)/2)]",
@@ -564,7 +564,7 @@ export const choiceCardGrid = cv({
      * scale the spacing token.
      * @default "10rem"
      */
-    $minItemSize(value?: string | number) {
+    $minItemSize: (value?: string | number) => {
       if (value == null) return;
       return {
         style: { "--choice-card-min-w": getSpacingValue(value) },
@@ -578,7 +578,7 @@ export const choiceCardGrid = cv({
      * strings pass through. Zero specificity lets caller gap classes win.
      * @default "auto"
      */
-    $gap(value?: ChoiceGapStep | GapValue) {
+    $gap: (value?: ChoiceGapStep | GapValue) => {
       return getChoiceItemsGapClass(value, "ui-choice-card-grid--gap-auto");
     },
   },
@@ -619,7 +619,7 @@ export const choiceGroup = cv({
      * numbers scale the spacing token, and strings pass through.
      * @default "md"
      */
-    $gap(value?: ChoiceGapStep | GapValue) {
+    $gap: (value?: ChoiceGapStep | GapValue) => {
       if (isAutoGap(value)) {
         value = "md";
       }
@@ -681,7 +681,7 @@ export const choiceList = cv({
      * strings pass through. Zero specificity lets caller gap classes win.
      * @default "auto"
      */
-    $gap(value?: ChoiceGapStep | GapValue) {
+    $gap: (value?: ChoiceGapStep | GapValue) => {
       return getChoiceItemsGapClass(value, "ui-choice-list--gap-auto");
     },
   },

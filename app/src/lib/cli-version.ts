@@ -58,7 +58,7 @@ const BASE_STYLE: FileId = "styles/ui.css";
 const requires: Manifest["requires"] = {
   react: ">=19",
   tailwindcss: ">=4.3.3",
-  typescript: ">=6",
+  typescript: ">=5.9",
 };
 
 // Each project that can use our files has them, so no command installs them.
