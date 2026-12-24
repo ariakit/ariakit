@@ -7,7 +7,7 @@ import { Progress } from "@ariakit/ui/components/progress.ariakit.react";
 import { button } from "@ariakit/ui/styles/button";
 import { option } from "@ariakit/ui/styles/option";
 import { popover } from "@ariakit/ui/styles/popover";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 const messages = Array.from({ length: 500 }, (_, index) => ({
   id: `message-${index + 1}`,
@@ -25,6 +25,7 @@ const tags = ["Bug", "Docs", "Form", "Menu", "Tabs", "Test"].map((label) => ({
 }));
 
 const firstTags = tags.slice(0, 2);
+const tagIndices = tags.map((_, index) => index);
 
 const sizes = ["XS", "S", "M", "L", "XL", "XXL"].map((value) => ({
   id: `size-${value.toLowerCase()}`,
@@ -32,18 +33,32 @@ const sizes = ["XS", "S", "M", "L", "XL", "XXL"].map((value) => ({
 }));
 
 const firstSizes = sizes.slice(0, 2);
+const sizeIndices = sizes.map((_, index) => index);
 
 /** A panel above the list, in the same scroll element, opens and closes. */
 function Inbox() {
+  const [open, setOpen] = useState(true);
+  const scrollerRef = useRef<HTMLDivElement>(null);
+
+  // TODO: Remove after https://github.com/ariakit/ariakit/issues/9063 is fixed.
+  // The renderer reads its position again when the scroll element scrolls.
+  useEffect(() => {
+    scrollerRef.current?.dispatchEvent(new Event("scroll"));
+  }, [
+    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- the list moves when this changes
+    open,
+  ]);
+
   return (
     <section className="grid content-start gap-2">
-      <ak.DisclosureProvider defaultOpen>
+      <ak.DisclosureProvider open={open} setOpen={setOpen}>
         <ak.Disclosure {...button.jsx({ $border: true })}>
           Filters
         </ak.Disclosure>
         {/* Browsers with scroll anchoring would scroll the box when the panel
         opens above the messages in view. */}
         <Frame
+          ref={scrollerRef}
           $border
           className="h-80 w-72 overflow-y-auto [overflow-anchor:none]"
           role="region"
@@ -77,12 +92,24 @@ function Inbox() {
  */
 function Upload() {
   const [uploading, setUploading] = useState(true);
+  const scrollerRef = useRef<HTMLDivElement>(null);
+
+  // TODO: Remove after https://github.com/ariakit/ariakit/issues/9063 is fixed.
+  // The renderer reads its position again when the scroll element scrolls.
+  useEffect(() => {
+    scrollerRef.current?.dispatchEvent(new Event("scroll"));
+  }, [
+    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- the list moves when this changes
+    uploading,
+  ]);
+
   return (
     <section className="grid content-start gap-2">
       <Button $border onClick={() => setUploading(false)}>
         Finish upload
       </Button>
       <Frame
+        ref={scrollerRef}
         $border
         $p={4}
         className="box-content h-71 w-60 overflow-y-auto"
@@ -113,6 +140,9 @@ function Tags() {
       </Button>
       <CollectionRenderer
         items={expanded ? tags : firstTags}
+        // TODO: Remove after https://github.com/ariakit/ariakit/issues/9063 is
+        // fixed. This keeps every tag of this short list rendered.
+        persistentIndices={tagIndices}
         orientation="horizontal"
         gap={8}
         role="list"
@@ -144,6 +174,10 @@ function Sizes() {
           <ak.ComboboxList>
             <ComboboxRenderer
               items={expanded ? sizes : firstSizes}
+              // TODO: Remove after
+              // https://github.com/ariakit/ariakit/issues/9063 is fixed. This
+              // keeps every size of this short list rendered.
+              persistentIndices={sizeIndices}
               orientation="horizontal"
               itemSize={48}
               className="h-10"
