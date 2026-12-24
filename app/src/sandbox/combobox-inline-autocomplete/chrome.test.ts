@@ -56,6 +56,26 @@ test("does not complete a tag that was just deselected when its ID changes", asy
   await expect.element(combobox).toHaveValue("Apple");
 });
 
+// https://github.com/ariakit/ariakit/pull/9061#discussion_r5044252530
+test("does not complete a tag that was just deselected when another tag is added", async () => {
+  const combobox = page.getByRole("combobox", { name: "Tags" });
+  await combobox.click();
+  await userEvent.keyboard("A{ArrowDown}");
+  const recentTags = page.getByRole("group", { name: "Recent" });
+  const allTags = page.getByRole("group", { name: "All tags" });
+  const apple = recentTags.getByRole("option", { name: "Apple" });
+  await expect.element(apple).toHaveAttribute("aria-selected", "true");
+  await userEvent.keyboard("{Enter}");
+  await expect.element(apple).toHaveAttribute("aria-selected", "false");
+  await page.getByRole("button", { name: "Add Orange" }).click();
+  await expect
+    .element(allTags.getByRole("option", { name: "Orange" }))
+    .toHaveAttribute("aria-selected", "true");
+  await expect.element(apple).toHaveAttribute("data-active-item");
+  await expect.element(combobox).toHaveFocus();
+  await expect.element(combobox).toHaveValue("A");
+});
+
 // https://github.com/ariakit/ariakit/pull/9061#discussion_r5042263053
 test("completes a tag that was just deselected after a move to the same tag", async () => {
   const combobox = page.getByRole("combobox", { name: "Tag grid" });

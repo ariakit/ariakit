@@ -44,7 +44,10 @@ const tagGroups = [
   { label: "All tags", tags: recipes },
 ];
 
-/** A picker where the ID of an option says whether its tag is selected. */
+/**
+ * A picker where the ID of an option says whether its tag is selected. The
+ * button adds a tag while the input keeps the focus.
+ */
 function TagPicker() {
   const [selectedTags, setSelectedTags] = useState(["Apple"]);
   return (
@@ -54,7 +57,14 @@ function TagPicker() {
     >
       <Ariakit.ComboboxLabel>Tags</Ariakit.ComboboxLabel>
       <Ariakit.Combobox autoComplete="both" />
-      <Ariakit.ComboboxPopover aria-label="Tags">
+      <button
+        type="button"
+        onMouseDown={(event) => event.preventDefault()}
+        onClick={() => setSelectedTags((tags) => [...tags, "Orange"])}
+      >
+        Add Orange
+      </button>
+      <Ariakit.ComboboxPopover aria-label="Tags" hideOnInteractOutside={false}>
         {tagGroups.map(({ label, tags }) => (
           <Ariakit.ComboboxGroup key={label}>
             <Ariakit.ComboboxGroupLabel>{label}</Ariakit.ComboboxGroupLabel>
