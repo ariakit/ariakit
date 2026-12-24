@@ -1,5 +1,5 @@
 import type { StringLike } from "@ariakit/components/form/types";
-import { unstable_useKeyedStoreState } from "@ariakit/react-store";
+import { useKeyedStoreState } from "@ariakit/react-store";
 import {
   useMergeRefs,
   createElement,
@@ -62,7 +62,7 @@ export const useFormError = createHook<TagName, FormErrorOptions>(
       component: "FormError",
     });
 
-    const children = unstable_useKeyedStoreState({
+    const children = useKeyedStoreState({
       store: form,
       key: name,
       subscription: validitySubscription,

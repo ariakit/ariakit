@@ -1,8 +1,5 @@
 import type { StringLike } from "@ariakit/components/form/types";
-import {
-  unstable_useKeyedStoreState,
-  useStoreStateObject,
-} from "@ariakit/react-store";
+import { useKeyedStoreState, useStoreStateObject } from "@ariakit/react-store";
 import {
   useBooleanEvent,
   useEvent,
@@ -48,7 +45,7 @@ function useControlState(form: FormStore, name: string) {
     errorId: (state) => getFieldItems(state.items, name)?.error?.id,
     descriptionId: (state) => getFieldItems(state.items, name)?.description?.id,
   });
-  const invalid = unstable_useKeyedStoreState({
+  const invalid = useKeyedStoreState({
     store: form,
     key: name,
     subscription: validitySubscription,

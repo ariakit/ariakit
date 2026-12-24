@@ -33,7 +33,7 @@ This package is ESM-only and exposes a single public entrypoint.
 - [`UseState`](#usestate)
 - [`useStoreState`](#usestorestate)
 - [`useStoreStateObject`](#usestorestateobject)
-- [`unstable_useKeyedStoreState`](#unstable_usekeyedstorestate)
+- [`useKeyedStoreState`](#usekeyedstorestate)
 - [`useStoreProps`](#usestoreprops)
 - [`useStore`](#usestore)
 - [`Store`](#store)
@@ -246,7 +246,7 @@ const values = useStoreStateObject(store, ["value"], {
   <a href="#api-reference">&uarr; back to top</a>
 </div>
 
-### `unstable_useKeyedStoreState`
+### `useKeyedStoreState`
 
 ```ts
 type StateStore<T = CoreStore<any>> = T | null | undefined;
@@ -271,7 +271,7 @@ interface UseKeyedStoreStateParams<T extends CoreStore, K, V> {
   getServerSnapshot?: () => V;
 }
 
-function unstable_useKeyedStoreState<T extends CoreStore, K, V>({
+function useKeyedStoreState<T extends CoreStore, K, V>({
   store,
   key,
   subscription,
@@ -291,7 +291,7 @@ const selection = unstable_createKeyedSubscription({
     store.getState().selectedId,
   getSelector: (id: string) => (selectedId) => id === selectedId,
 });
-const selected = unstable_useKeyedStoreState({
+const selected = useKeyedStoreState({
   store,
   key: id,
   subscription: selection,

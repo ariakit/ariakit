@@ -441,6 +441,8 @@ interface UseKeyedStoreStateParams<T extends CoreStore, K, V> {
   getServerSnapshot?: () => V;
 }
 
+// The React Compiler only treats names that start with `use` as hooks, so this
+// one can't have the `unstable_` prefix.
 /**
  * Returns the result of `getSnapshot`, and re-renders the component when it
  * changes. Unlike `useStoreState`, it only calls `getSnapshot` after a store
@@ -453,16 +455,15 @@ interface UseKeyedStoreStateParams<T extends CoreStore, K, V> {
  *     store.getState().selectedId,
  *   getSelector: (id: string) => (selectedId) => id === selectedId,
  * });
- * const selected = unstable_useKeyedStoreState({
+ * const selected = useKeyedStoreState({
  *   store,
  *   key: id,
  *   subscription: selection,
  *   getSnapshot: () => store.getState().selectedId === id,
  * });
- * @deprecated
  * @private
  */
-export function unstable_useKeyedStoreState<T extends CoreStore, K, V>({
+export function useKeyedStoreState<T extends CoreStore, K, V>({
   store,
   key,
   subscription,

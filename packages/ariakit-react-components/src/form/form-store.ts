@@ -1,7 +1,7 @@
 import * as Core from "@ariakit/components/form/form-store";
 import type { StringLike } from "@ariakit/components/form/types";
 import {
-  unstable_useKeyedStoreState,
+  useKeyedStoreState,
   useStore,
   useStoreProps,
   useStoreState,
@@ -40,7 +40,7 @@ export function useFormValue<T = any>(
   store: FormStoreHookStore,
   name: StringLike,
 ): T {
-  return unstable_useKeyedStoreState({
+  return useKeyedStoreState({
     store,
     key: String(name),
     subscription: valueSubscription,

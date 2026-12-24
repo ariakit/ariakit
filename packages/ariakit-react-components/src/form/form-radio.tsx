@@ -1,4 +1,4 @@
-import { unstable_useKeyedStoreState } from "@ariakit/react-store";
+import { useKeyedStoreState } from "@ariakit/react-store";
 import {
   useEvent,
   createElement,
@@ -53,7 +53,7 @@ export const useFormRadio = createHook<TagName, FormRadioOptions>(
     });
 
     const checkedProp = props.checked;
-    const checked = unstable_useKeyedStoreState({
+    const checked = useKeyedStoreState({
       store: form,
       key: name,
       subscription: valueSubscription,

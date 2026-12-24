@@ -1,4 +1,4 @@
-import { unstable_useKeyedStoreState } from "@ariakit/react-store";
+import { useKeyedStoreState } from "@ariakit/react-store";
 import { unstable_createKeyedSubscription, subscribe } from "@ariakit/store";
 import { chain, noop } from "@ariakit/utils";
 import type { ContextType } from "react";
@@ -159,7 +159,7 @@ export function useItemState({
     return (isActive ? activeFlag : 0) | (isTabbable ? tabbableFlag : 0);
   };
 
-  const flags = unstable_useKeyedStoreState({
+  const flags = useKeyedStoreState({
     store,
     key: id,
     subscription: itemSubscription,
