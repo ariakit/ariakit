@@ -4,6 +4,7 @@
   "description": "Ariakit UI",
   "private": true,
   "homepage": "https://ariakit.com",
+  "license": "MIT",
   "type": "module",
   "sideEffects": false,
   "repository": {
