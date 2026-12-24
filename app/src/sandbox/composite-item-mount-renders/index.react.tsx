@@ -22,8 +22,10 @@ function CountRenders({ outputRef, children }: CountRendersProps) {
     <Profiler
       id="items"
       onRender={(_id, phase) => {
-        if (phase === "mount") return;
-        countRef.current += 1;
+        // A popup that opens again mounts new items, so the output goes back to 0.
+        if (phase !== "mount") {
+          countRef.current += 1;
+        }
         if (!outputRef.current) return;
         outputRef.current.textContent = `${countRef.current}`;
       }}
