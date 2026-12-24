@@ -179,7 +179,6 @@ function getTabIndex({
 // An element that has focus doesn't trigger a blur event when it becomes
 // hidden, so we observe it and check if it's still focusable.
 function observeUnfocusable(element: HTMLElement, onUnfocusable: () => void) {
-  if (typeof IntersectionObserver === "undefined") return;
   const observer = new IntersectionObserver(() => {
     if (isFocusable(element)) return;
     onUnfocusable();
@@ -308,9 +307,9 @@ export const useFocusable = createHook<TagName, FocusableOptions>(
       // A queued callback can make the element focus-visible before React runs
       // the cleanup below, which disconnects the new observer.
       if (element && focusVisibleRef.current === "element") {
-        observerCleanupRef.current ??=
-          observeUnfocusable(element, () => cleanupFocusVisible(element)) ??
-          null;
+        observerCleanupRef.current ??= observeUnfocusable(element, () =>
+          cleanupFocusVisible(element),
+        );
       }
       return () => {
         disconnect?.();
@@ -381,9 +380,9 @@ export const useFocusable = createHook<TagName, FocusableOptions>(
       // component state changes while a native submit control is pending.
       if (!hasRenderComponent || isNativeSubmitControl(element)) {
         observerCleanupRef.current?.();
-        observerCleanupRef.current =
-          observeUnfocusable(element, () => cleanupFocusVisible(element)) ??
-          null;
+        observerCleanupRef.current = observeUnfocusable(element, () =>
+          cleanupFocusVisible(element),
+        );
         return;
       }
       focusVisibleRef.current = "state";
