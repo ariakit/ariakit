@@ -739,7 +739,7 @@ importers:
     devDependencies:
       '@opennextjs/cloudflare':
         specifier: 1.21.2
-        version: 1.21.2(patch_hash=527a3978341b20c15babfdaa00d7c8c70cc8e9000dde5b559744187243049c6d)(diff@9.0.0)(next@16.5.3(@babel/core@7.29.0(supports-color@10.2.2))(@playwright/test@1.66.1)(@types/node@24.19.5)(babel-plugin-react-compiler@1.0.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(supports-color@10.2.2)(wrangler@4.176.1(@types/node@24.19.5)(encoding@0.1.13)(vitest@5.1.2))
+        version: 1.21.2(patch_hash=527a3978341b20c15babfdaa00d7c8c70cc8e9000dde5b559744187243049c6d)(diff@9.0.0)(next@16.5.3(@babel/core@7.29.0(supports-color@10.2.2))(@playwright/test@1.66.1)(@types/node@24.19.5)(babel-plugin-react-compiler@1.0.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(supports-color@10.2.2)(wrangler@4.176.2(@types/node@24.19.5)(encoding@0.1.13)(vitest@5.1.2))
       '@tailwindcss/postcss':
         specifier: 4.3.5
         version: 4.3.5
@@ -762,8 +762,8 @@ importers:
         specifier: 7.1.2
         version: 7.1.2
       wrangler:
-        specifier: 4.176.1
-        version: 4.176.1(@types/node@24.19.5)(encoding@0.1.13)(vitest@5.1.2)
+        specifier: 4.176.2
+        version: 4.176.2(@types/node@24.19.5)(encoding@0.1.13)(vitest@5.1.2)
 
   packages/ariakit-components:
     dependencies:
@@ -10940,8 +10940,8 @@ packages:
     engines: {node: '>=16'}
     hasBin: true
 
-  wrangler@4.176.1:
-    resolution: {integrity: sha512-17/fz09aJKNA2PEiitcJMbwgDmUaiX6kFqvBKBsK5w6oCZBcb+rtVD1vvlcqFaZ91HiXCOhK6GnW24LTigo6uw==}
+  wrangler@4.176.2:
+    resolution: {integrity: sha512-3u1e4YVqKK7C2ZKxEvH4FgvciYjiYoxa9Ahz0mW31hkAr+lOQF/o39kTLZtColyblehCitPF/F0Id3QPevaH0A==}
     engines: {node: '>=22.19.0'}
     hasBin: true
 
@@ -14009,7 +14009,7 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  '@opennextjs/cloudflare@1.21.2(patch_hash=527a3978341b20c15babfdaa00d7c8c70cc8e9000dde5b559744187243049c6d)(diff@9.0.0)(next@16.5.3(@babel/core@7.29.0(supports-color@10.2.2))(@playwright/test@1.66.1)(@types/node@24.19.5)(babel-plugin-react-compiler@1.0.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(supports-color@10.2.2)(wrangler@4.176.1(@types/node@24.19.5)(encoding@0.1.13)(vitest@5.1.2))':
+  '@opennextjs/cloudflare@1.21.2(patch_hash=527a3978341b20c15babfdaa00d7c8c70cc8e9000dde5b559744187243049c6d)(diff@9.0.0)(next@16.5.3(@babel/core@7.29.0(supports-color@10.2.2))(@playwright/test@1.66.1)(@types/node@24.19.5)(babel-plugin-react-compiler@1.0.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(supports-color@10.2.2)(wrangler@4.176.2(@types/node@24.19.5)(encoding@0.1.13)(vitest@5.1.2))':
     dependencies:
       '@ast-grep/napi': 0.45.3
       '@dotenvx/dotenvx': 2.34.2
@@ -14022,7 +14022,7 @@ snapshots:
       next: 16.5.3(@babel/core@7.29.0(supports-color@10.2.2))(@playwright/test@1.66.1)(@types/node@24.19.5)(babel-plugin-react-compiler@1.0.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       resolve.exports: 2.0.4
       ts-tqdm: 0.8.6
-      wrangler: 4.176.1(@types/node@24.19.5)(encoding@0.1.13)(vitest@5.1.2)
+      wrangler: 4.176.2(@types/node@24.19.5)(encoding@0.1.13)(vitest@5.1.2)
       yargs: 18.2.0
     transitivePeerDependencies:
       - diff
@@ -21228,7 +21228,7 @@ snapshots:
       '@cloudflare/workerd-linux-arm64': 1.20261217.1
       '@cloudflare/workerd-windows-64': 1.20261217.1
 
-  wrangler@4.176.1(@types/node@24.19.5)(encoding@0.1.13)(vitest@5.1.2):
+  wrangler@4.176.2(@types/node@24.19.5)(encoding@0.1.13)(vitest@5.1.2):
     dependencies:
       '@cloudflare/kv-asset-handler': 0.5.1
       '@cloudflare/unenv-preset': 2.16.2(unenv@2.0.0-rc.24)(workerd@1.20261217.1)
@@ -21239,7 +21239,7 @@ snapshots:
       cloudflare: 5.2.0(encoding@0.1.13)
       devtools-protocol: 0.0.1182435
       esbuild: 0.28.2
-      miniflare: 5.20261217.0(@types/node@24.19.5)
+      miniflare: 5.20261217.1(@types/node@24.19.5)
       path-to-regexp: 6.3.0
       undici: 8.13.1
       unenv: 2.0.0-rc.24
