@@ -438,6 +438,25 @@ for (const name of ["Tree", "Tree in a disclosure", "Tree in another tree"]) {
   });
 }
 
+// https://github.com/ariakit/ariakit/pull/9068#discussion_r5042783492
+test("gives the smaller links of a tree the full width", async () => {
+  const nav = page.getByRole("navigation", { name: "Tree with smaller links" });
+  const starts: number[] = [];
+  const barStarts: number[] = [];
+  for (const name of ["Guides", "Configure", "Theme"]) {
+    const link = nav.getByRole("link", { name });
+    await link.click();
+    const bar = link.getByCss(".ui-bar");
+    await expect.element(bar).toBeVisible();
+    starts.push(link.element().getBoundingClientRect().left);
+    barStarts.push(bar.element().getBoundingClientRect().left);
+  }
+  const spread = (values: number[]) =>
+    Math.max(...values) - Math.min(...values);
+  expect(spread(starts)).toBeCloseTo(0, 1);
+  expect(spread(barStarts)).toBeCloseTo(0, 1);
+});
+
 test("keeps the numbers of another navigation inside a tree", () => {
   const nav = page.getByRole("navigation", { name: "Numbers in a tree" });
   const link = nav.getByRole("link", { name: "Install" });

@@ -255,6 +255,26 @@ function MixedTreeNav(props: NavProps) {
   );
 }
 
+/** A tree whose links get smaller at each level. */
+function SmallLinksTreeNav(props: NavProps) {
+  const getProps = useCurrentLink("Theme");
+  return (
+    <Nav $guide="tree" bar className="w-full" {...props}>
+      <NavItem>
+        <NavLink {...getProps("Guides")} />
+        <NavList>
+          <NavItem>
+            <NavLink {...getProps("Configure")} $size="sm" />
+            <NavList>
+              <NavLink {...getProps("Theme")} $size="xs" />
+            </NavList>
+          </NavItem>
+        </NavList>
+      </NavItem>
+    </Nav>
+  );
+}
+
 export default function NavGuideExamples() {
   return (
     <ExampleGrid>
@@ -655,6 +675,28 @@ export default function NavGuideExamples() {
         `}
       >
         <MixedTreeNav aria-label="Tree with other rows" />
+      </Example>
+
+      <Example
+        title="Tree with smaller links"
+        description="Links with a smaller font move in by the same length as their lists, so every surface has the full width, and the bar stays in place."
+        code={`
+          <Nav $guide="tree" bar>
+            <NavItem>
+              <NavLink>Guides</NavLink>
+              <NavList>
+                <NavItem>
+                  <NavLink $size="sm">Configure</NavLink>
+                  <NavList>
+                    <NavLink $size="xs" aria-current="page">Theme</NavLink>
+                  </NavList>
+                </NavItem>
+              </NavList>
+            </NavItem>
+          </Nav>
+        `}
+      >
+        <SmallLinksTreeNav aria-label="Tree with smaller links" />
       </Example>
 
       <Example

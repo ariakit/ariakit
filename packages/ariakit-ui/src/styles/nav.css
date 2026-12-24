@@ -49,6 +49,15 @@
   initial-value: 0px;
 }
 
+/* Resolve the indent of a tree at its root, so a list and a row with another
+   font size move by the same length. A percentage stays valid here, but it
+   resolves for each of them. */
+@property --nav-tree-indent-size {
+  syntax: "<length-percentage>";
+  inherits: true;
+  initial-value: 0px;
+}
+
 /* Resolve marker overhang once at the root for all guide pieces. */
 @property --nav-marker-overreach {
   syntax: "<length>";
@@ -254,6 +263,9 @@
     --nav-tree-level: 0;
     /* Leave room for a line between the icons of two levels. */
     --nav-indent: var(--list-indent,calc(var(--spacing-em) * 5));
+    /* When em comes only from another property, Firefox can use the font size of
+       the parent. The 0lh makes it wait for the font of this element. */
+    --nav-tree-indent-size: calc(var(--nav-indent) + 0lh);
   }
 
   &:is(.ui-nav--numbers, :has(.ui-nav-list--marker-counter)) {
@@ -429,7 +441,7 @@
 @utility ui-nav-tree-row {
   .ui-nav--guide-tree & {
     @variant ui-nav-tree {
-      --nav-tree-indent: calc(var(--nav-tree-level) * var(--nav-indent));
+      --nav-tree-indent: calc(var(--nav-tree-level) * var(--nav-tree-indent-size));
       --nav-tree-shift: var(--nav-tree-outset,0px);
       --nav-tree-reach: calc(var(--nav-tree-indent) + var(--nav-tree-shift));
       width: calc(100% + var(--nav-tree-reach));
@@ -514,7 +526,7 @@
          lists have no step, and draw no line. */
       --nav-tree-level: min(2, var(--nav-tree-parent) + 1);
       --nav-tree-step: calc(var(--nav-tree-level) - var(--nav-tree-parent));
-      padding-inline-start: calc(var(--nav-tree-step) * var(--nav-indent));
+      padding-inline-start: calc(var(--nav-tree-step) * var(--nav-tree-indent-size));
       position: relative;
 
       @variant after {
