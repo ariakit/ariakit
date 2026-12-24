@@ -39,6 +39,45 @@ function DelayedResults() {
   );
 }
 
+const tagGroups = [
+  { label: "Recent", tags: ["Apple"] },
+  { label: "All tags", tags: recipes },
+];
+
+/** A picker where the ID of an option says whether its tag is selected. */
+function TagPicker() {
+  const [selectedTags, setSelectedTags] = useState(["Apple"]);
+  return (
+    <Ariakit.ComboboxProvider
+      selectedValue={selectedTags}
+      setSelectedValue={setSelectedTags}
+    >
+      <Ariakit.ComboboxLabel>Tags</Ariakit.ComboboxLabel>
+      <Ariakit.Combobox autoComplete="both" />
+      <Ariakit.ComboboxPopover aria-label="Tags">
+        {tagGroups.map(({ label, tags }) => (
+          <Ariakit.ComboboxGroup key={label}>
+            <Ariakit.ComboboxGroupLabel>{label}</Ariakit.ComboboxGroupLabel>
+            {tags.map((tag) => {
+              const status = selectedTags.includes(tag)
+                ? "selected"
+                : "unselected";
+              return (
+                <Ariakit.ComboboxItem
+                  key={tag}
+                  id={`${label.replace(" ", "-")}-${tag}-${status}`}
+                  value={tag}
+                  resetValueOnSelect={false}
+                />
+              );
+            })}
+          </Ariakit.ComboboxGroup>
+        ))}
+      </Ariakit.ComboboxPopover>
+    </Ariakit.ComboboxProvider>
+  );
+}
+
 export default function Example() {
   const combobox = Ariakit.useComboboxStore();
   return (
@@ -75,6 +114,7 @@ export default function Example() {
         </Ariakit.ComboboxItem>
       </Ariakit.ComboboxPopover>
       <DelayedResults />
+      <TagPicker />
     </>
   );
 }

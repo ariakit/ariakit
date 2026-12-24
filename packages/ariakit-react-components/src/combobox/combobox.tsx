@@ -195,11 +195,13 @@ export const useCombobox = createHook<TagName, ComboboxOptions>(
     });
     const multiSelectable = Array.isArray(selectedValue);
 
-    // Track deselected values so inline completion does not immediately offer
-    // to add them again.
+    // Track deselected values so inline completion does not offer to add them
+    // again until the next move. The activeId state is not a sign of a move,
+    // because it also changes when the active item gets a new ID.
+    // https://github.com/ariakit/ariakit/pull/9061#discussion_r5041521140
     const prevSelectedValueRef = useRef<ComboboxStoreSelectedValue>(undefined);
     useEffect(() => {
-      return sync(store, ["selectedValue", "activeId"], (_, prev) => {
+      return sync(store, ["selectedValue", "moves"], (_, prev) => {
         prevSelectedValueRef.current = prev.selectedValue;
       });
     }, [store]);
