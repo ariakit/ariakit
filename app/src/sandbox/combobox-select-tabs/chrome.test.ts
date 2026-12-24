@@ -47,9 +47,14 @@ describe.each(cases)("%s", (label, searchable, manual) => {
     await expect
       .element(page.getByRole("tab", { name: "Tags" }))
       .toHaveAttribute("aria-selected", "true");
+    const panel = page.getByRole("tabpanel", { name: "Tags" });
+    await expect.element(panel).toBeInTheDocument();
     await expect
-      .element(page.getByRole("tabpanel", { name: "Tags" }))
-      .toBeInTheDocument();
+      .element(page.getByRole("tab", { name: "Tags" }))
+      .toHaveAttribute("aria-controls", panel.element().id);
+    await expect
+      .element(page.getByRole("tab", { name: "Branches" }))
+      .not.toHaveAttribute("aria-controls");
     await userEvent.keyboard("{ArrowDown}");
     await expectActiveDescendant(page.getByRole("option", { name: "v18.2.0" }));
   });

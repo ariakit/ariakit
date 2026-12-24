@@ -77,17 +77,19 @@ export const useTab = createHook<TagName, TabOptions>(function useTab({
     store?.setSelectedId(id);
   });
 
-  const panelId = useStoreState(
-    store.panels,
-    ["items"],
-    () => store.panel(id)?.id,
-  );
   const shouldRegisterItem = defaultId ? props.shouldRegisterItem : false;
 
   const selected = useStoreState(
     store,
     ["selectedId"],
     (state) => !!id && state.selectedId === id,
+  );
+  // Panels register after the first render. Only the selected tab reads them,
+  // so the other tabs don't render again for them.
+  const panelId = useStoreState(
+    selected ? store.panels : undefined,
+    ["items"],
+    (state) => (state ? store.panel(id)?.id : undefined),
   );
   const canRegisterComposedItem = useStoreState(
     store.composite ? store : undefined,

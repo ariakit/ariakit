@@ -59,3 +59,27 @@ test("do not select with focus (e.g., screen reader focus)", async () => {
     .element(page.getByRole("tabpanel", { name: "Vegetables" }))
     .toBeVisible();
 });
+
+test("only the selected tab controls a panel", async () => {
+  const fruits = page.getByRole("tab", { name: "Fruits" });
+  const vegetables = page.getByRole("tab", { name: "Vegetables" });
+  const meat = page.getByRole("tab", { name: "Meat" });
+  const panel = page.getByRole("tabpanel");
+  await expect.element(panel).toBeVisible();
+  await expect
+    .element(vegetables)
+    .toHaveAttribute("aria-controls", panel.element().id);
+  await expect.element(fruits).not.toHaveAttribute("aria-controls");
+  await expect.element(meat).not.toHaveAttribute("aria-controls");
+
+  await vegetables.click();
+  await userEvent.keyboard("{ArrowRight}");
+  await expect
+    .element(page.getByRole("tabpanel", { name: "Meat" }))
+    .toBeVisible();
+  await expect
+    .element(meat)
+    .toHaveAttribute("aria-controls", panel.element().id);
+  await expect.element(vegetables).not.toHaveAttribute("aria-controls");
+  await expect.element(fruits).not.toHaveAttribute("aria-controls");
+});
