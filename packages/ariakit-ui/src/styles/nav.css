@@ -250,9 +250,8 @@
 
   &:where(.ui-nav--guide-tree) {
     --nav-guide-tree: 1;
-    /* Rows outside a list start at the first level, also when the tree is in a
-       nested list of another navigation. */
-    --nav-depth: 0;
+    /* Each tree counts its own levels, also inside another navigation. */
+    --nav-tree-level: 0;
     /* Leave room for a line between the icons of two levels. */
     --nav-indent: var(--list-indent,calc(var(--spacing-em) * 5));
   }
@@ -415,6 +414,13 @@
   }
 }
 
+@utility ui-nav-item {
+  .ui-nav--guide-tree & {
+    /* Keep the level of the item for its nested list, which sets its own. */
+    --nav-tree-parent: var(--nav-tree-level);
+  }
+}
+
 /* The box of a link or a button. In a tree, it reaches back over the indent of
    its lists to the start of the navigation, and its padding keeps the content
    in place. In the body of a disclosure, it also reaches back over the padding
@@ -422,7 +428,7 @@
 @utility ui-nav-tree-row {
   .ui-nav--guide-tree & {
     @variant ui-nav-tree {
-      --nav-tree-indent: calc(var(--nav-depth,0) * var(--nav-indent));
+      --nav-tree-indent: calc(var(--nav-tree-level) * var(--nav-indent));
       --nav-tree-shift: var(--nav-tree-outset,0px);
       --nav-tree-reach: calc(var(--nav-tree-indent) + var(--nav-tree-shift));
       width: calc(100% + var(--nav-tree-reach));
@@ -499,8 +505,15 @@
     padding-inline-start: calc(var(--nav-bar-gap) + var(--nav-tree-outset,0px));
   }
 
-  .ui-nav--guide-tree .ui-nav-item > & {
+  /* The extra class outranks the rules above, which also count the lists around
+     the tree. */
+  .ui-nav.ui-nav--guide-tree .ui-nav-item > & {
     @variant ui-nav-tree {
+      /* Deeper rows line up with the third level, inside its lines, so their
+         lists have no step, and draw no line. */
+      --nav-tree-level: min(2, var(--nav-tree-parent) + 1);
+      --nav-tree-step: calc(var(--nav-tree-level) - var(--nav-tree-parent));
+      padding-inline-start: calc(var(--nav-tree-step) * var(--nav-indent));
       position: relative;
 
       @variant after {
@@ -515,36 +528,11 @@
            size is as far from the start of the row as the middle of the first
            line is from its top. */
         inset-inline-start: calc(var(--nav-py) + (1lh - var(--nav-guide-width)) / 2 - var(--nav-tree-outset,0px));
-        /* Deeper rows line up with the third level, inside its lines, so their
-           lists draw none. */
-        border-inline-start: calc(var(--nav-guide-width) * var(--nav-guide-in-cap)) solid var(--nav-guide-color);
+        border-inline-start: calc(var(--nav-tree-step) * var(--nav-guide-width)) solid var(--nav-guide-color);
         /* Paint over the surfaces of the rows, which have the full width. */
         z-index: 1;
         pointer-events: none;
       }
-    }
-  }
-
-  .ui-nav .ui-nav--guide-tree .ui-nav-item > & {
-    @variant ui-nav-tree {
-      /* A tree in another navigation counts only its own lists. The rules above
-         also count the lists around it. */
-      --nav-depth: 1;
-      --nav-guide-in-cap: 1;
-      padding-inline-start: var(--nav-indent);
-    }
-  }
-
-  .ui-nav .ui-nav--guide-tree .ui-nav-item .ui-nav-item > & {
-    @variant ui-nav-tree {
-      --nav-depth: 2;
-    }
-  }
-
-  .ui-nav .ui-nav--guide-tree .ui-nav-item .ui-nav-item .ui-nav-item > & {
-    @variant ui-nav-tree {
-      --nav-guide-in-cap: 0;
-      padding-inline-start: 0;
     }
   }
 

@@ -414,18 +414,18 @@ test("keeps a plain bar at the end side and in a disclosure", async () => {
   expect(guideTop).toBeGreaterThanOrEqual(0);
 });
 
-for (const name of ["Tree", "Tree in a disclosure"]) {
+for (const name of ["Tree", "Tree in a disclosure", "Tree in another tree"]) {
   test(`moves in only the content of a nested link (${name})`, () => {
     const nav = page.getByRole("navigation", { name, exact: true });
     // One link of each level.
-    const boxes = ["Overview", "Install", "Theme"].map((link) => {
+    const boxes = ["Overview", "Install", "Theme", "Colors"].map((link) => {
       const element = nav.getByRole("link", { name: link }).element();
       const { left, right } = element.getBoundingClientRect();
       const padding = getComputedStyle(element).paddingInlineStart;
       return { left, right, padding: Number.parseFloat(padding) };
     });
-    const [first, second, third] = boxes;
-    if (!first || !second || !third) throw new Error("Missing link");
+    const [first, second, third, fourth] = boxes;
+    if (!first || !second || !third || !fourth) throw new Error("Missing link");
     for (const { left, right } of boxes) {
       expect(left).toBeCloseTo(first.left, 1);
       expect(right).toBeCloseTo(first.right, 1);
@@ -433,6 +433,8 @@ for (const name of ["Tree", "Tree in a disclosure"]) {
     const indent = second.padding - first.padding;
     expect(indent).toBeGreaterThan(0);
     expect(third.padding - second.padding).toBeCloseTo(indent, 1);
+    // The indent stops at the third level.
+    expect(fourth.padding).toBeCloseTo(third.padding, 1);
   });
 }
 

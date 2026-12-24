@@ -50,10 +50,12 @@ interface TreeNavProps extends NavProps {
   initialCurrent: string;
   /** The dot at each link of the nested list. */
   dots?: "bullet" | "circle";
+  /** Whether the navigation has a fourth level. */
+  deep?: boolean;
 }
 
-/** A navigation with three levels of links. */
-function TreeNav({ initialCurrent, dots, ...props }: TreeNavProps) {
+/** A navigation with three levels of links, or four with `deep`. */
+function TreeNav({ initialCurrent, dots, deep, ...props }: TreeNavProps) {
   const getProps = useCurrentLink(initialCurrent);
   return (
     <Nav className="w-full" {...props}>
@@ -65,7 +67,16 @@ function TreeNav({ initialCurrent, dots, ...props }: TreeNavProps) {
           <NavItem>
             <NavLink {...getProps("Configure")} />
             <NavList>
-              <NavLink {...getProps("Theme")} />
+              {deep ? (
+                <NavItem>
+                  <NavLink {...getProps("Theme")} />
+                  <NavList>
+                    <NavLink {...getProps("Colors")} />
+                  </NavList>
+                </NavItem>
+              ) : (
+                <NavLink {...getProps("Theme")} />
+              )}
             </NavList>
           </NavItem>
           <NavLink {...getProps("Deploy")} />
@@ -576,7 +587,7 @@ export default function NavGuideExamples() {
 
       <Example
         title="Tree"
-        description="The surface of each link has the full width. Only its content moves in, after one line for each level above it. The bar stays at the start of the links. Click a link to make it current."
+        description="The surface of each link has the full width. Only its content moves in, after one line for each level above it, up to the third level. The bar stays at the start of the links. Click a link to make it current."
         code={`
           <Nav $guide="tree" bar>
             <NavItem>
@@ -588,7 +599,13 @@ export default function NavGuideExamples() {
           </Nav>
         `}
       >
-        <TreeNav aria-label="Tree" $guide="tree" bar initialCurrent="Install" />
+        <TreeNav
+          aria-label="Tree"
+          $guide="tree"
+          bar
+          deep
+          initialCurrent="Install"
+        />
       </Example>
 
       <Example
@@ -678,9 +695,64 @@ export default function NavGuideExamples() {
                   aria-label="Tree in a disclosure"
                   $guide="tree"
                   bar
+                  deep
                   initialCurrent="Install"
                 />
               </NavDisclosure>
+            </NavList>
+          </NavItem>
+        </Nav>
+      </Example>
+
+      <Example
+        title="Tree in another tree"
+        description="A tree in a nested list of another tree, which is in a nested list too. Each tree counts only its own levels."
+        code={`
+          <Nav>
+            <NavItem>
+              <NavLink>Project</NavLink>
+              <NavList>
+                <li>
+                  <Nav $guide="tree">
+                    <NavItem>
+                      <NavLink>Packages</NavLink>
+                      <NavList>
+                        <li>
+                          <Nav $guide="tree" bar>
+                            <NavLink aria-current="page">Overview</NavLink>
+                          </Nav>
+                        </li>
+                      </NavList>
+                    </NavItem>
+                  </Nav>
+                </li>
+              </NavList>
+            </NavItem>
+          </Nav>
+        `}
+      >
+        <Nav aria-label="Navigation around two trees" className="w-full">
+          <NavItem>
+            <NavLink href="#project">Project</NavLink>
+            <NavList>
+              <li>
+                <Nav aria-label="Tree around a tree" $guide="tree">
+                  <NavItem>
+                    <NavLink href="#packages">Packages</NavLink>
+                    <NavList>
+                      <li>
+                        <TreeNav
+                          aria-label="Tree in another tree"
+                          $guide="tree"
+                          bar
+                          deep
+                          initialCurrent="Install"
+                        />
+                      </li>
+                    </NavList>
+                  </NavItem>
+                </Nav>
+              </li>
             </NavList>
           </NavItem>
         </Nav>
