@@ -1,4 +1,5 @@
 import * as ak from "@ariakit/react";
+import { Avatar } from "@ariakit/ui/components/avatar.ariakit.react";
 import { Badge, BadgeLabel } from "@ariakit/ui/components/badge.ariakit.react";
 import { ButtonGroup } from "@ariakit/ui/components/button-group.ariakit.react";
 import {
@@ -6,7 +7,6 @@ import {
   ButtonLabel,
   ButtonSlot,
 } from "@ariakit/ui/components/button.ariakit.react";
-import { Frame } from "@ariakit/ui/components/frame.ariakit.react";
 import { Heading } from "@ariakit/ui/components/heading.ariakit.react";
 import {
   Skeleton,
@@ -104,15 +104,9 @@ export default function Example() {
             <TableRow $hover={false}>
               <TableCell colSpan={COLUMN_COUNT}>
                 <StateMessage>
-                  <Frame
-                    $layer
-                    $p="none"
-                    $rounded="full"
-                    $ink={70}
-                    className="mb-1 grid size-10 place-items-center"
-                  >
-                    <KeyRound aria-hidden className="size-5" />
-                  </Frame>
+                  <Avatar $size={10} $ink={70} className="mb-1">
+                    <KeyRound />
+                  </Avatar>
                   <Text $weight="semibold" render={<p />}>
                     No API keys yet
                   </Text>
