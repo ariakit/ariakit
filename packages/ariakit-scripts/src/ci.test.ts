@@ -101,6 +101,7 @@ test("keeps core checks on every pull request", () => {
     release_preview: false,
     docs: false,
     og_images: false,
+    cli: false,
   });
 });
 
@@ -555,7 +556,91 @@ test("runs the consumers of private UI source", () => {
     "packages/ariakit-ui/src/components/button.ariakit.react.tsx",
   ]);
 
-  expectSelectedWorkflows(plan, ["main", "app", "perf", "og_images"]);
+  expectSelectedWorkflows(plan, ["main", "app", "perf", "og_images", "cli"]);
+});
+
+test("runs only core and CLI checks for the CLI package", () => {
+  for (const file of [
+    "packages/ariakit-cli/src/index.ts",
+    "packages/ariakit-cli/src/index.test.ts",
+    "packages/ariakit-cli/readme.md",
+    "packages/ariakit-cli/package.json",
+    "packages/ariakit-cli/tsconfig.json",
+    "packages/ariakit-cli/fixtures/projects/vite/package.json",
+    "packages/ariakit-cli/fixtures/projects/vite/vite.config.ts",
+  ]) {
+    expectSelectedWorkflows(createCIPlan([file]), ["main", "cli"]);
+  }
+});
+
+test("runs app checks for the CLI files that the app imports", () => {
+  for (const name of ["api-examples", "place-files", "protocol"]) {
+    const file = `packages/ariakit-cli/src/${name}.ts`;
+    expectSelectedWorkflows(createCIPlan([file]), ["main", "app", "cli"]);
+  }
+});
+
+test("runs CLI checks for the server of the CLI", () => {
+  for (const file of [
+    "app/src/pages/api/cli/v1/list.ts",
+    "app/src/lib/auth.ts",
+    "app/src/lib/auth-client.ts",
+    "app/src/lib/cli-version.ts",
+    "app/src/lib/program.ts",
+    "app/src/lib/versions.ts",
+  ]) {
+    expect(createCIPlan([file]).workflows.cli, file).toBe(true);
+  }
+  for (const file of [
+    "app/src/lib/auth.test.ts",
+    "app/src/lib/source.ts",
+    "app/src/pages/index.astro",
+    "packages/ariakit-ui/src/readme.md",
+  ]) {
+    expect(createCIPlan([file]).workflows.cli, file).toBe(false);
+  }
+});
+
+test("keeps checks required by other files alongside the CLI package", () => {
+  const source = "packages/ariakit-cli/src/index.ts";
+
+  expectSelectedWorkflows(createCIPlan([source, ".changeset/example.md"]), [
+    "main",
+    "release_preview",
+    "cli",
+  ]);
+  expectSelectedWorkflows(
+    createCIPlan([source, "packages/ariakit-react/src/index.ts"]),
+    ciWorkflowNames,
+  );
+});
+
+test("scopes dependency updates of the CLI package", () => {
+  const file = "packages/ariakit-cli/package.json";
+  const files = [file, "pnpm-lock.yaml"];
+  for (const isPrivate of [true, undefined]) {
+    const packageJSONChanges = [
+      getPackageJSONChange(
+        file,
+        { private: isPrivate, dependencies: { zod: "4.0.0" } },
+        { private: isPrivate, dependencies: { zod: "4.1.0" } },
+      ),
+    ];
+    expectSelectedWorkflows(
+      createCIPlan(files, {
+        changedLockfileImporters: ["packages/ariakit-cli"],
+        packageJSONChanges,
+      }),
+      ["main", "cli"],
+    );
+    expectSelectedWorkflows(
+      createCIPlan(files, {
+        changedLockfileImporters: ["app", "packages/ariakit-cli"],
+        packageJSONChanges,
+      }),
+      ciWorkflowNames,
+    );
+  }
 });
 
 test("keeps checks required by other files alongside private UI source", () => {
@@ -568,6 +653,7 @@ test("keeps checks required by other files alongside private UI source", () => {
     "perf",
     "release_preview",
     "og_images",
+    "cli",
   ]);
   expectSelectedWorkflows(
     createCIPlan([source, "packages/ariakit-react/src/index.ts"]),
@@ -943,12 +1029,57 @@ test("fails the gate when the plan fails", async () => {
 test("passes the gate when planned workflows succeed", async () => {
   const log = vi.spyOn(console, "log").mockImplementation(() => {});
   const fetchMock = stubGitHub({});
-  const plan = createCIPlan(["readme.md"]);
-  const options = getGateOptions(getResults(plan), serializeCIGatePlan(plan));
+  // One plan with only the core checks, and one with every workflow.
+  for (const file of ["readme.md", "pnpm-lock.yaml"]) {
+    const plan = createCIPlan([file]);
+    const options = getGateOptions(getResults(plan), serializeCIGatePlan(plan));
 
-  await expect(runCIGate(options)).resolves.toBeUndefined();
+    await expect(runCIGate(options)).resolves.toBeUndefined();
+  }
   expect(fetchMock).not.toHaveBeenCalled();
   expect(log).toHaveBeenCalledWith(
     "All planned CI workflows completed with the expected result.",
   );
+});
+
+test("passes the gate when the base branch does not plan the CLI", async () => {
+  vi.spyOn(console, "log").mockImplementation(() => {});
+  const plan = createCIPlan(["readme.md"]);
+  const { cli: _cli, ...workflows } = plan.workflows;
+  const gatePlan = JSON.stringify({ version: 1, workflows });
+
+  await expect(
+    runCIGate(getGateOptions(getResults(plan), gatePlan)),
+  ).resolves.toBeUndefined();
+  await expect(
+    runCIGate(
+      getGateOptions(
+        getResults(plan, { cli: { result: "success" } }),
+        gatePlan,
+      ),
+    ),
+  ).rejects.toThrow("cli: expected skipped, received success");
+});
+
+test("fails the gate when the plan has an invalid workflow", async () => {
+  const plan = createCIPlan(["readme.md"]);
+  const { app: _app, ...workflows } = plan.workflows;
+  const results = getResults(plan);
+
+  await expect(
+    runCIGate(
+      getGateOptions(results, JSON.stringify({ version: 1, workflows })),
+    ),
+  ).rejects.toThrow("CI plan is missing workflow: app");
+  await expect(
+    runCIGate(
+      getGateOptions(
+        results,
+        JSON.stringify({
+          version: 1,
+          workflows: { ...plan.workflows, cli: "false" },
+        }),
+      ),
+    ),
+  ).rejects.toThrow("CI plan is missing workflow: cli");
 });

@@ -146,9 +146,12 @@ jobs:
           path: app/test-results
           retention-days: 7
 
+  # Visonaut accepts only pull requests to main. Without the captures, GitHub
+  # also skips the `submit` job.
   visual:
     name: Visual Capture (${{ matrix.project }})
     needs: [build, build-nextjs]
+    if: github.event_name != 'pull_request' || github.event.pull_request.base.ref == 'main'
     runs-on: ${{ matrix.os }}
     timeout-minutes: 120
     permissions:
