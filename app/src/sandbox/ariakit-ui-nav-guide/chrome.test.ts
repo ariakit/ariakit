@@ -414,6 +414,101 @@ test("keeps a plain bar at the end side and in a disclosure", async () => {
   expect(guideTop).toBeGreaterThanOrEqual(0);
 });
 
+for (const name of ["Tree", "Tree in a disclosure", "Tree in another tree"]) {
+  test(`moves in only the content of a nested link (${name})`, () => {
+    const nav = page.getByRole("navigation", { name, exact: true });
+    // One link of each level.
+    const boxes = ["Overview", "Install", "Theme", "Colors"].map((link) => {
+      const element = nav.getByRole("link", { name: link }).element();
+      const { left, right } = element.getBoundingClientRect();
+      const padding = getComputedStyle(element).paddingInlineStart;
+      return { left, right, padding: Number.parseFloat(padding) };
+    });
+    const [first, second, third, fourth] = boxes;
+    if (!first || !second || !third || !fourth) throw new Error("Missing link");
+    for (const { left, right } of boxes) {
+      expect(left).toBeCloseTo(first.left, 1);
+      expect(right).toBeCloseTo(first.right, 1);
+    }
+    const indent = second.padding - first.padding;
+    expect(indent).toBeGreaterThan(0);
+    expect(third.padding - second.padding).toBeCloseTo(indent, 1);
+    // The indent stops at the third level.
+    expect(fourth.padding).toBeCloseTo(third.padding, 1);
+  });
+}
+
+// https://github.com/ariakit/ariakit/pull/9068#discussion_r5042783492
+test("gives the smaller links of a tree the full width", async () => {
+  const nav = page.getByRole("navigation", { name: "Tree with smaller links" });
+  const starts: number[] = [];
+  const barStarts: number[] = [];
+  for (const name of ["Guides", "Configure", "Theme"]) {
+    const link = nav.getByRole("link", { name });
+    await link.click();
+    const bar = link.getByCss(".ui-bar");
+    await expect.element(bar).toBeVisible();
+    starts.push(link.element().getBoundingClientRect().left);
+    barStarts.push(bar.element().getBoundingClientRect().left);
+  }
+  const spread = (values: number[]) =>
+    Math.max(...values) - Math.min(...values);
+  expect(spread(starts)).toBeCloseTo(0, 1);
+  expect(spread(barStarts)).toBeCloseTo(0, 1);
+});
+
+test("keeps the numbers of another navigation inside a tree", () => {
+  const nav = page.getByRole("navigation", { name: "Numbers in a tree" });
+  const link = nav.getByRole("link", { name: "Install" });
+  const marker = link.getByCss(".ui-nav-link-marker").element();
+  const markerLeft = marker.getBoundingClientRect().left;
+  const navLeft = nav.element().getBoundingClientRect().left;
+  expect(markerLeft).toBeGreaterThanOrEqual(navLeft);
+});
+
+test("shows a horizontal tree as a navigation without a guide", () => {
+  const nav = page.getByRole("navigation", { name: "Horizontal tree" });
+  const links = nav.getByRole("link").elements();
+  const widths = links.map((link) => link.getBoundingClientRect().width);
+  const navWidth = nav.element().getBoundingClientRect().width;
+  expect(widths).toHaveLength(2);
+  expect(Math.max(...widths)).toBeLessThan(navWidth / 2);
+  const isShown = (element: Element) => element.getClientRects().length > 0;
+  const markers = nav.getByCss(".ui-nav-link-marker").elements();
+  expect(markers.filter(isShown)).toHaveLength(2);
+  const guides = nav.getByCss(".ui-nav-link-guide").elements();
+  expect(guides.filter(isShown)).toHaveLength(0);
+});
+
+test("keeps the bar of a tree at the start of the rows of every level", async () => {
+  const nav = page.getByRole("navigation", { name: "Tree", exact: true });
+  await expect.element(nav.getByCss(".ui-nav-link-guide-bar")).toHaveLength(0);
+  const getBarLeft = (name: string) => {
+    const bar = nav.getByRole("link", { name }).getByCss(".ui-bar");
+    return bar.element().getBoundingClientRect().left;
+  };
+  const install = nav.getByRole("link", { name: "Install" });
+  await expect.element(install.getByCss(".ui-bar")).toBeVisible();
+  const left = getBarLeft("Install");
+  for (const name of ["Theme", "FAQ"]) {
+    const link = nav.getByRole("link", { name });
+    await link.click();
+    await expect.element(link.getByCss(".ui-bar")).toBeVisible();
+    expect(getBarLeft(name)).toBeCloseTo(left, 1);
+  }
+});
+
+test("numbers only the links of a disclosure in a tree", () => {
+  const nav = page.getByRole("navigation", { name: "Tree with other rows" });
+  const markers = nav.getByCss(".ui-nav-link-marker").elements();
+  const shown = markers.filter((marker) => marker.getClientRects().length > 0);
+  const names = shown.map((marker) => marker.closest("a")?.textContent);
+  expect(names).toEqual(["Cache", "Proxy"]);
+  // The lists keep their order for assistive technology.
+  const lists = nav.getByRole("list").elements();
+  expect(lists.map((list) => list.tagName)).toEqual(["OL", "OL", "OL"]);
+});
+
 // https://github.com/ariakit/ariakit/pull/8458#discussion_r4576843778
 test("glides the bar from where it is when the links change during a glide", async () => {
   const nav = page.getByRole("navigation", {

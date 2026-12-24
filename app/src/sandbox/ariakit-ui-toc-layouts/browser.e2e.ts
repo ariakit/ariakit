@@ -6,7 +6,7 @@ import {
   withCaptures,
 } from "#app/test-utils/ariakit-ui.ts";
 
-// The tables of contents at rest, in two tests. Without a previous capture,
+// The tables of contents at rest, in three tests. Without a previous capture,
 // each capture takes a second equal one, and all of them in one test exceed the
 // budget in Safari.
 // https://github.com/ariakit/ariakit/issues/8195
@@ -25,6 +25,11 @@ const restingTocs = {
     "marked-parents": "Marked parents",
     "right-to-left": "Right to left",
     "right-to-left-diagonal": "Right to left, diagonal",
+  },
+  "shows the trees at rest": {
+    tree: "Tree",
+    "scrolling-tree": "Scrolling tree",
+    "right-to-left-tree": "Right to left, tree",
   },
 };
 
