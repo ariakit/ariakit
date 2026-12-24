@@ -129,10 +129,6 @@ function getOverflow(element: HTMLElement): Overflow {
   return { inline, block: overflowY > lineHeight / 2 };
 }
 
-function getReducedMotionQuery(element: HTMLElement) {
-  return getWindow(element).matchMedia("(prefers-reduced-motion: reduce)");
-}
-
 /**
  * Aligns the fade and marquee with the computed CSS direction because `:dir()`
  * only follows HTML direction. Positive values move text to the right.
@@ -254,7 +250,9 @@ export function useTruncation(
     if (!setTruncation && !measure) return;
     const win = getWindow(element);
     const doc = getDocument(element);
-    const reducedMotion = marquee ? getReducedMotionQuery(element) : undefined;
+    const reducedMotion = marquee
+      ? win.matchMedia("(prefers-reduced-motion: reduce)")
+      : undefined;
     // Only a fade and a marquee follow the direction of the text.
     const hasDirection = measure || !!marquee;
 
