@@ -111,3 +111,21 @@ test("scrolls to the message that gets another ID when it becomes active", async
   await expect.element(lastMessage).toHaveAttribute("data-active-item");
   await expect.element(lastMessage).toBeInViewport();
 });
+
+// https://github.com/ariakit/ariakit/pull/9061#discussion_r5044181065
+test("keeps the last file in view when its ID changes twice during a smooth scroll", async () => {
+  await page.getByRole("button", { name: "Show files" }).click();
+  const list = page.getByRole("listbox", { name: "Files" });
+  await list.getByRole("option", { name: "file-1", exact: true }).click();
+  const scrollEnd = new Promise<void>((resolve) => {
+    list
+      .element()
+      .addEventListener("scrollend", () => resolve(), { once: true });
+  });
+  await userEvent.keyboard("{End}");
+  await scrollEnd;
+  const file = list.getByRole("option", { name: "file-12" });
+  await expect.element(file).toHaveAttribute("id", "file-12-2");
+  await expect.element(file).toHaveAttribute("data-active-item");
+  await expect.element(file).toBeInViewport({ ratio: 0.9 });
+});

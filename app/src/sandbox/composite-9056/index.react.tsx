@@ -1,4 +1,5 @@
 import * as ak from "@ariakit/react";
+import { CompositeRenderer } from "@ariakit/react-components/composite/composite-renderer";
 import { button } from "@ariakit/ui/styles/button";
 import {
   comboboxInput,
@@ -231,9 +232,50 @@ function Inbox({
   );
 }
 
+const files = Array.from({ length: 12 }, (_, index) => `file-${index + 1}`);
+
+/**
+ * A virtualized list that scrolls smoothly. During the scroll, the last file
+ * gets two new IDs, and the details of the file before it appear.
+ */
+function FileList() {
+  const [step, setStep] = useState(0);
+  const showDetails = step === 2;
+  const items = files.map((id) => {
+    const hasDetails = id === "file-11" && showDetails;
+    return { id, hasDetails, style: { height: hasDetails ? 160 : 40 } };
+  });
+  return (
+    <ak.CompositeProvider orientation="vertical">
+      <ak.Composite
+        role="listbox"
+        aria-label="Files"
+        className="h-40 w-80 overflow-auto scroll-smooth"
+        onScroll={() => setStep((step) => Math.min(step + 1, 2))}
+      >
+        <CompositeRenderer items={items} overscan={files.length}>
+          {({ id, hasDetails, ...item }) => (
+            <ak.CompositeItem
+              key={id}
+              id={id === "file-12" && step ? `${id}-${step}` : id}
+              role="option"
+              {...item}
+              {...option.jsx({ className: "grid", style: item.style })}
+            >
+              <span>{id}</span>
+              {hasDetails && <span>Uploaded today</span>}
+            </ak.CompositeItem>
+          )}
+        </CompositeRenderer>
+      </ak.Composite>
+    </ak.CompositeProvider>
+  );
+}
+
 // Reproduces https://github.com/ariakit/ariakit/issues/9056: the ID of an item
 // changes while the item is active, and its element stays mounted.
 export default function Example() {
+  const [filesVisible, setFilesVisible] = useState(false);
   return (
     <main className="grid gap-6 p-8">
       <UploadsMenu />
@@ -241,6 +283,13 @@ export default function Example() {
       <PlayerToolbar />
       <Inbox label="Inbox" virtualFocus={false} />
       <Inbox label="Inbox with virtual focus" virtualFocus />
+      <ak.Button
+        onClick={() => setFilesVisible(true)}
+        {...button.jsx({ className: "justify-self-start" })}
+      >
+        Show files
+      </ak.Button>
+      {filesVisible && <FileList />}
     </main>
   );
 }
