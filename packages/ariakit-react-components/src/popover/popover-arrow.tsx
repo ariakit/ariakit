@@ -34,7 +34,7 @@ type BasePlacement = ReturnType<typeof getBasePlacement>;
 
 interface RingStyle {
   width: number;
-  color?: string;
+  color: string;
 }
 
 /**
@@ -63,11 +63,8 @@ function maskParentheses(text: string) {
 }
 
 // Matches a ring-style length run: zero x/y offsets and blur followed by a
-// positive spread. Computed styles serialize all lengths with px units, but
-// declared values (which some test environments return from getComputedStyle)
-// may keep unitless zeros, so both forms are accepted.
-const ringLengthsRegex =
-  /(?:^|\s)0(?:px)?\s+0(?:px)?\s+0(?:px)?\s+((?:\d*\.)?\d+)px(?=\s|$)/;
+// positive spread. Computed styles serialize all lengths with px units.
+const ringLengthsRegex = /(?:^|\s)0px\s+0px\s+0px\s+((?:\d*\.)?\d+)px(?=\s|$)/;
 
 function getRingFromSegment(segment: string, maskedSegment: string) {
   const match = maskedSegment.match(ringLengthsRegex);
@@ -86,7 +83,7 @@ function getRingFromSegment(segment: string, maskedSegment: string) {
   // lengths.
   const rest = `${segment.slice(0, lengthsStart)} ${segment.slice(lengthsEnd)}`;
   const color = rest.replace(/\binset\b/g, " ").trim();
-  const ring: RingStyle = { width, color: color || undefined };
+  const ring: RingStyle = { width, color };
   return ring;
 }
 
@@ -152,14 +149,16 @@ function getArrowStyle({
   const ring = getRing(style);
   if (ring) {
     // When the popover is outlined by a ring, the arrow stroke must match the
-    // ring color so the arrow blends into the outline. A ring segment with an
-    // omitted color defaults to currentColor per CSS, so use the computed text
-    // color then. Computed styles always serialize a concrete shadow color, but
-    // declared values returned by some test environments may omit it.
-    const stroke = ring.color || style.getPropertyValue("color") || "none";
-    // Math.ceil matches the border width fallback below so fractional ring
-    // widths still render a visible stroke on high-DPI screens.
-    return { fill, stroke, borderWidth: Math.ceil(ring.width), isRing: true };
+    // ring color so the arrow blends into the outline. Computed styles always
+    // serialize a concrete shadow color, also when the declaration omits it.
+    return {
+      fill,
+      stroke: ring.color,
+      // Math.ceil matches the border width fallback below so fractional ring
+      // widths still render a visible stroke on high-DPI screens.
+      borderWidth: Math.ceil(ring.width),
+      isRing: true,
+    };
   }
   const parsed = Number.parseFloat(
     style.getPropertyValue(`border-${dir}-width`),

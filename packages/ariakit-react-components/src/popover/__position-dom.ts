@@ -29,11 +29,7 @@ let webKit: boolean | undefined;
 
 /** Whether the engine is WebKit, the only one that kept this prefix. */
 function isWebKit() {
-  // JSDOM doesn't support CSS.supports.
-  webKit ??=
-    typeof CSS === "object" &&
-    "supports" in CSS &&
-    CSS.supports("-webkit-backdrop-filter", "none");
+  webKit ??= CSS.supports("-webkit-backdrop-filter", "none");
   return webKit;
 }
 
@@ -54,8 +50,7 @@ function isTopLayer(element: Element) {
     // `:is()` skips the selectors that the browser doesn't support.
     return element.matches(":is(:popover-open, :modal)");
   } catch {
-    // A form control named "matches" replaces the method of its form, and some
-    // test environments throw for selectors that they don't know.
+    // A form control named "matches" replaces the method of its form.
     return false;
   }
 }

@@ -21,15 +21,8 @@ const isIOS = isApple() && !isMac();
 // https://github.com/ariakit/ariakit/pull/6288
 const useLockEffect = isIOS ? useEffect : useSafeLayoutEffect;
 
-// The CSS global isn't part of the Window type, even though browsers expose it
-// on every window object.
-interface WindowWithCSS extends Window {
-  CSS?: Pick<typeof CSS, "supports">;
-}
-
-function supportsScrollbarGutter(win: Window) {
-  const { CSS } = win as WindowWithCSS;
-  return !!CSS?.supports("scrollbar-gutter", "stable");
+function supportsScrollbarGutter(win: Window & typeof globalThis) {
+  return win.CSS.supports("scrollbar-gutter", "stable");
 }
 
 function getPaddingProperty(documentElement: HTMLElement) {
@@ -92,8 +85,8 @@ export function usePreventBodyScroll(
       // so hiding the body overflow alone wouldn't lock the page scroll. See
       // https://github.com/ariakit/ariakit/issues/4345
       const isOverflowVisible = (value: string) =>
-        // happy-dom and jsdom return an empty string for unset computed
-        // values, whereas browsers return the visible keyword.
+        // Firefox returns an empty string in a frame with `display: none`.
+        // https://bugzilla.mozilla.org/show_bug.cgi?id=1471231
         !value || value === "visible";
       const htmlScrolls =
         !isOverflowVisible(computedStyle.getPropertyValue("overflow-x")) ||
@@ -164,10 +157,7 @@ export function usePreventBodyScroll(
 
       return () => {
         restoreStyle();
-        // istanbul ignore next: JSDOM doesn't implement window.scrollTo
-        if (process.env.NODE_ENV !== "test") {
-          win.scrollTo({ left: scrollX, top: scrollY, behavior: "instant" });
-        }
+        win.scrollTo({ left: scrollX, top: scrollY, behavior: "instant" });
       };
     };
 
