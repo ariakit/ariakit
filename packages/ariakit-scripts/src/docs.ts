@@ -639,7 +639,7 @@ function slugifyHeading(heading: string) {
     .replace(/!?\[([^\]]*)\]\([^)]+\)/g, "$1")
     .toLowerCase()
     .replace(/`/g, "")
-    .replace(/[^a-z0-9 -]/g, "")
+    .replace(/[^a-z0-9 _-]/g, "")
     .trim()
     .replace(/\s+/g, "-");
 }
