@@ -22,6 +22,7 @@ test("does not render again when Ariakit knows the tag", { meta }, async () => {
     .element(getRenders("Disabled default tag"))
     .toHaveTextContent("0");
   await expect.element(getRenders("Disabled link")).toHaveTextContent("0");
+  await expect.element(getRenders("Hidden tab panel")).toHaveTextContent("0");
 });
 
 test("sets the attributes for the tag", async () => {

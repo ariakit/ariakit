@@ -3,6 +3,7 @@ import {
   useBooleanEvent,
   useEvent,
   useMergeRefs,
+  useInitialValue,
   useSafeLayoutEffect,
   useTransactionState,
   useWrapElement,
@@ -358,9 +359,13 @@ export const useComposite = createHook<TagName, CompositeOptions>(
       composite ? store.setCompositeElement : null,
     );
 
+    // Keep the same value when `composite` changes, such as in a popover that
+    // stops being the composite element because it has a list inside. React 19
+    // would render the items again, even though the list has its own value.
+    const initialComposite = useInitialValue(composite);
     const pendingElement = useMemo(
-      () => (composite ? { store, pending: true } : null),
-      [composite, store],
+      () => (initialComposite ? { store, pending: true } : null),
+      [initialComposite, store],
     );
 
     // This effect must be after the one that publishes the element. From then

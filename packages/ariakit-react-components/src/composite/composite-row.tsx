@@ -59,7 +59,9 @@ export const useCompositeRow = createHook<TagName, CompositeRowOptions>(
     const pendingElement = useContext(PendingCompositeElementContext);
     const hasCompositeElement = useStoreState(
       store,
-      ["compositeElement"],
+      // The store never gets the element if the composite turns off while it
+      // mounts, so read the pending element again when the items are ready.
+      ["compositeElement", "renderedItems"],
       (state) => {
         if (state.compositeElement) return true;
         if (!pendingElement?.pending) return false;

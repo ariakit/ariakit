@@ -68,6 +68,16 @@ export default function Example() {
       <Count label="Component">
         <Ariakit.Focusable render={<Card />}>Component</Ariakit.Focusable>
       </Count>
+      <Ariakit.TabProvider defaultSelectedId="overview">
+        <Ariakit.TabList aria-label="Product">
+          <Ariakit.Tab id="overview">Overview</Ariakit.Tab>
+          <Ariakit.Tab id="reviews">Reviews</Ariakit.Tab>
+        </Ariakit.TabList>
+        <Ariakit.TabPanel tabId="overview">Product overview</Ariakit.TabPanel>
+        <Count label="Hidden tab panel">
+          <Ariakit.TabPanel tabId="reviews">Product reviews</Ariakit.TabPanel>
+        </Count>
+      </Ariakit.TabProvider>
       <Ariakit.Focusable render={link ? <a href="#link" /> : <Card />}>
         Changes its tag
       </Ariakit.Focusable>

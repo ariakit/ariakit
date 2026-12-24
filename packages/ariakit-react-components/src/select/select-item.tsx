@@ -11,7 +11,7 @@ import {
 } from "@ariakit/react-utils";
 import type { Props } from "@ariakit/react-utils";
 import {
-  getPopupItemRole,
+  getItemRoleByPopupRole,
   isDownloading,
   isOpeningInNewTab,
   disabledFromProps,
@@ -24,6 +24,7 @@ import type { CompositeHoverOptions } from "../composite/composite-hover.tsx";
 import { useCompositeHover } from "../composite/composite-hover.tsx";
 import type { CompositeItemOptions } from "../composite/composite-item.tsx";
 import { useCompositeItem } from "../composite/composite-item.tsx";
+import { useSelectListRole } from "./__list-role.ts";
 import {
   SelectItemCheckedContext,
   useSelectScopedContext,
@@ -80,9 +81,10 @@ export const useSelectItem = createHook<TagName, SelectItemOptions>(
     const id = useId(props.id);
     const disabled = disabledFromProps(props);
 
-    const { listElement, multiSelectable, selected, autoFocus } =
-      useStoreStateObject(store, ["value", "activeId", "items"], {
-        listElement: "listElement",
+    const { multiSelectable, selected, autoFocus } = useStoreStateObject(
+      store,
+      ["value", "activeId", "items"],
+      {
         multiSelectable(state) {
           return Array.isArray(state.value);
         },
@@ -100,7 +102,10 @@ export const useSelectItem = createHook<TagName, SelectItemOptions>(
           }
           return state.value === value;
         },
-      });
+      },
+    );
+
+    const role = getItemRoleByPopupRole(useSelectListRole(store));
 
     const virtualFocus = useStoreState(store?.combobox, "virtualFocus");
 
@@ -157,7 +162,7 @@ export const useSelectItem = createHook<TagName, SelectItemOptions>(
     const shouldAutoFocus = props.autoFocus ?? autoFocus;
 
     props = {
-      role: getPopupItemRole(listElement),
+      role,
       "aria-selected": selected,
       children: value,
       ...props,

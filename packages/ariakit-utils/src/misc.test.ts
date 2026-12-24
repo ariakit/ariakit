@@ -161,6 +161,14 @@ test("removeUndefinedValues drops only the undefined values", () => {
   expect(result).toEqual({ a: 1, c: null, d: false });
 });
 
+test("removeUndefinedValues keeps symbol keys", () => {
+  const defined = Symbol("defined");
+  const missing = Symbol("missing");
+  const result = removeUndefinedValues({ [defined]: 1, [missing]: undefined });
+  expect(Reflect.ownKeys(result)).toEqual([defined]);
+  expect(result[defined]).toBe(1);
+});
+
 test("removeUndefinedValues copies own properties only", () => {
   using _pollution = polluteObjectPrototype("aria-hidden", "true");
   const result = removeUndefinedValues({ id: "button" });
