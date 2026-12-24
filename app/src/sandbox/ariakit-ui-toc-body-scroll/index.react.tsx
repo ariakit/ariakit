@@ -14,7 +14,9 @@ const sections = [
 
 export default function Example() {
   const [short, setShort] = useState(false);
-  const links = short ? sections.slice(1) : sections;
+  const links = short
+    ? sections.filter((section) => section.paragraphs > 1)
+    : sections;
   return (
     <>
       {/* The root element clips its overflow, so the body scrolls on its own

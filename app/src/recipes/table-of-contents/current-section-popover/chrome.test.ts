@@ -41,14 +41,23 @@ test("shows a clicked section near the end in the popover button", async () => {
 });
 
 test("shows the section of a clicked heading near the end", async () => {
-  const heading = page.getByRole("heading", { name: "Bake" });
-  await heading.getByRole("link", { name: "Bake" }).click();
-  await expect
-    .element(page.getByRole("heading", { name: "Store the bread" }))
-    .toBeInViewport();
-  await expect
-    .element(page.getByRole("button", { name: "Bake" }))
-    .toBeVisible();
+  const link = page
+    .getByRole("heading", { name: "Bake" })
+    .getByRole("link", { name: "Bake" });
+  // The second click doesn't change the hash.
+  for (let i = 0; i < 2; i++) {
+    window.scrollTo(0, 0);
+    await expect
+      .element(page.getByRole("button", { name: "On this page" }))
+      .toBeVisible();
+    await link.click();
+    await expect
+      .element(page.getByRole("heading", { name: "Store the bread" }))
+      .toBeInViewport();
+    await expect
+      .element(page.getByRole("button", { name: "Bake" }))
+      .toBeVisible();
+  }
 });
 
 test("shows the bar at once when the popover opens again", async () => {

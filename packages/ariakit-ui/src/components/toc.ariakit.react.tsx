@@ -4,12 +4,7 @@ import {
   useMergeRefs,
   useSafeLayoutEffect,
 } from "@ariakit/react-utils";
-import {
-  getDocument,
-  getWindow,
-  isNode,
-  isOpeningInNewTab,
-} from "@ariakit/utils";
+import { getDocument, getWindow, isElement, isNode } from "@ariakit/utils";
 import type { VariantProps } from "clava";
 import { splitProps } from "clava";
 import * as React from "react";
@@ -77,7 +72,7 @@ const TocMarkersContext = React.createContext(false);
  * where the link puts it.
  */
 interface TocLanding {
-  href: string;
+  hash: string;
   /** Where the heading came to rest, or `null` on the way there. */
   top: number | null;
   /** When the link was followed. */
@@ -243,8 +238,8 @@ function getSections({
     // short final sections become current in turn.
     const range = Math.max(1, Math.min(height - base, maxScroll));
     const progress = Math.min(1, Math.max(0, 1 - remaining / range));
-    const line = base + (height - END_LINE_INSET - base) * progress;
-    return { ...section, line };
+    section.line = base + (height - END_LINE_INSET - base) * progress;
+    return section;
   });
   // The last section ends at the end of the scrollable content.
   const contentEnd = scrollHeight - scrollTop;
@@ -470,6 +465,8 @@ function useTocSpy({ rootRef, barRange, onCurrentChange }: UseTocSpyParams) {
   const entriesRef = React.useRef(new Map<string, TocEntry>());
   const [version, setVersion] = React.useState(0);
   const landingRef = React.useRef<TocLanding | null>(null);
+  // The landing of the last clicked link, until the URL gets its hash.
+  const clickedRef = React.useRef<TocLanding | null>(null);
   // The path of the page that the hash was read for. A client router can keep
   // the table of contents for the next page.
   const pathRef = React.useRef<string | null>(null);
@@ -502,6 +499,7 @@ function useTocSpy({ rootRef, barRange, onCurrentChange }: UseTocSpyParams) {
     let container: HTMLElement | null = null;
     let headings: Element | null = null;
     let frame = 0;
+    let clickFrame = 0;
 
     const updateContainer = () => {
       const previous = container;
@@ -587,8 +585,28 @@ function useTocSpy({ rootRef, barRange, onCurrentChange }: UseTocSpyParams) {
       keepInView({ box, link, top, bottom });
     };
 
-    const setLanding = (href: string) => {
-      landingRef.current = { href, top: null, time: win.performance.now() };
+    const createLanding = (hash: string): TocLanding => {
+      return { hash, top: null, time: win.performance.now() };
+    };
+
+    // Finds the link that the page followed since the last update.
+    const updateLanding = () => {
+      const { pathname, hash } = win.location;
+      // The page loads with its hash only once. Later, it can have scrolled
+      // away from the heading.
+      if (pathRef.current !== pathname) {
+        pathRef.current = pathname;
+        landingRef.current = hash ? createLanding(hash) : null;
+        clickedRef.current = null;
+        return;
+      }
+      // A click can also open another window, download the page, or do nothing
+      // when a handler cancels it. Only a link that the browser or a client
+      // router follows changes the URL.
+      if (clickedRef.current?.hash === hash) {
+        landingRef.current = clickedRef.current;
+        clickedRef.current = null;
+      }
     };
 
     // Where a link puts its heading near the end of the page, the activation
@@ -599,30 +617,40 @@ function useTocSpy({ rootRef, barRange, onCurrentChange }: UseTocSpyParams) {
       spy: TocSpyState,
       { sections }: TocSectionsResult,
     ) => {
+      updateLanding();
       const landing = landingRef.current;
       if (!landing) return;
-      const target = getTarget(doc, landing.href);
+      const landed = landing.top != null;
+      const elapsed = win.performance.now() - landing.time;
+      if (!landed && elapsed > LANDING_TIMEOUT) {
+        landingRef.current = null;
+        return;
+      }
+      const target = getTarget(doc, landing.hash);
       const index = sections.findIndex((item) => item?.target === target);
       const section = sections[index];
-      if (!section) return;
-      const arrived = Math.abs(section.distance) <= 1;
-      if (landing.top == null) {
-        if (win.performance.now() - landing.time > LANDING_TIMEOUT) {
+      if (!section) {
+        // A link or a heading can still be on its way. One that goes away ends
+        // the landing, because the page can move before it comes back.
+        if (landed) {
           landingRef.current = null;
-        } else if (arrived) {
-          landing.top = section.top;
-          spy.current = index;
-        } else if (section.distance > 0) {
-          // On the way down, the line passes later headings before the linked
-          // heading gets to its place.
+        }
+        return;
+      }
+      if (Math.abs(section.distance) <= 1) {
+        landing.top = section.top;
+      }
+      if (landing.top == null) {
+        // On the way down, the line passes later headings before the linked
+        // heading gets to its place.
+        if (section.distance > 0) {
           spy.current = Math.min(spy.current, index);
         }
         return;
       }
       // Content that loads below the heading lets the page scroll further, but
       // the heading stays in place.
-      const stayed = Math.abs(section.top - landing.top) <= 1;
-      if (arrived || stayed) {
+      if (Math.abs(section.top - landing.top) <= 1) {
         spy.current = index;
       } else {
         landingRef.current = null;
@@ -723,13 +751,6 @@ function useTocSpy({ rootRef, barRange, onCurrentChange }: UseTocSpyParams) {
       scheduleUpdate();
     };
 
-    // The page loads with the hash only once. When links register again later,
-    // the page can have scrolled away from the heading.
-    const { pathname, hash } = win.location;
-    if (pathRef.current !== pathname) {
-      pathRef.current = pathname;
-      setLanding(hash);
-    }
     refresh();
 
     const observer = new win.ResizeObserver(refresh);
@@ -761,23 +782,42 @@ function useTocSpy({ rootRef, barRange, onCurrentChange }: UseTocSpyParams) {
       refresh();
     };
 
+    const followHash = (hash: string) => {
+      const heading = getTarget(doc, hash);
+      // Other links, such as footnotes, can keep the page where it is.
+      if (!heading) return;
+      if (!entries.some(({ href }) => getTarget(doc, href) === heading)) return;
+      clickedRef.current = createLanding(hash);
+    };
+
+    // A client router can change the URL some frames after the click. When the
+    // page doesn't scroll either, no event tells.
+    const waitForHash = () => {
+      const clicked = clickedRef.current;
+      if (!clicked) return;
+      if (clicked.hash === win.location.hash) {
+        scheduleUpdate();
+      } else if (win.performance.now() - clicked.time > LANDING_TIMEOUT) {
+        clickedRef.current = null;
+      } else {
+        win.cancelAnimationFrame(clickFrame);
+        clickFrame = win.requestAnimationFrame(waitForHash);
+      }
+    };
+
     // Client routers can follow a link without a hashchange event, and no
-    // browser sends one for a link to the current hash.
-    const onClick = (event: MouseEvent) => {
-      const { target, metaKey, ctrlKey, shiftKey } = event;
-      if (shiftKey) return;
-      if (!isNode(target)) return;
-      const entry = entries.find(({ link }) => link.current?.contains(target));
-      const link = entry?.link.current;
-      if (!link) return;
-      if (!entry.href) return;
-      if (isOpeningInNewTab({ currentTarget: link, metaKey, ctrlKey })) return;
-      setLanding(entry.href);
-      scheduleUpdate();
+    // browser sends one for a link to the current hash. Links outside the table
+    // of contents count too, such as the one that a heading wraps.
+    const onClick = ({ target }: MouseEvent) => {
+      if (!isElement(target)) return;
+      const link = target.closest<HTMLAnchorElement>("a[href]");
+      if (!link?.hash) return;
+      followHash(link.hash);
+      waitForHash();
     };
 
     const onHashChange = () => {
-      setLanding(win.location.hash);
+      followHash(win.location.hash);
       scheduleUpdate();
     };
 
@@ -790,18 +830,22 @@ function useTocSpy({ rootRef, barRange, onCurrentChange }: UseTocSpyParams) {
     doc.addEventListener("transitionend", onAnimationEnd, true);
     doc.addEventListener("animationend", onAnimationEnd, true);
     win.addEventListener("resize", scheduleFollow);
-    root.addEventListener("click", onClick);
+    // Capture the click before a handler can stop it.
+    doc.addEventListener("click", onClick, true);
     win.addEventListener("hashchange", onHashChange);
+    // Links that register again restart the effect while a click waits.
+    waitForHash();
 
     return () => {
       win.cancelAnimationFrame(frame);
+      win.cancelAnimationFrame(clickFrame);
       observer.disconnect();
       contentObserver.disconnect();
       doc.removeEventListener("scroll", onScroll, { capture: true });
       doc.removeEventListener("transitionend", onAnimationEnd, true);
       doc.removeEventListener("animationend", onAnimationEnd, true);
       win.removeEventListener("resize", scheduleFollow);
-      root.removeEventListener("click", onClick);
+      doc.removeEventListener("click", onClick, true);
       win.removeEventListener("hashchange", onHashChange);
     };
   }, [rootRef, barRange, version, onChange]);

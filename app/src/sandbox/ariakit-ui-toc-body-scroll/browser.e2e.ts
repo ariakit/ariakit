@@ -1,4 +1,8 @@
-import { gotoAndHydrate, withFramework } from "#app/test-utils/preview.ts";
+import {
+  flushFrames,
+  gotoAndHydrate,
+  withFramework,
+} from "#app/test-utils/preview.ts";
 
 withFramework(import.meta.dirname, async ({ test }) => {
   test("marks the section of the hash on load until the body scrolls", async ({
@@ -24,5 +28,22 @@ withFramework(import.meta.dirname, async ({ test }) => {
     await scrollTo(100_000);
     await test.expect(credits).toHaveAttribute("aria-current", "location");
     test.expect(new URL(page.url()).hash).toBe("#notes");
+  });
+
+  test("keeps the current link when a link opens another window", async ({
+    page,
+  }) => {
+    const nav = page.getByRole("navigation", { name: "On this page" });
+    const notes = nav.getByRole("link", { name: "Notes" });
+    const credits = nav.getByRole("link", { name: "Credits" });
+    await page.evaluate(() => document.body.scrollTo(0, 100_000));
+    await test.expect(credits).toHaveAttribute("aria-current", "location");
+    await notes.evaluate((link) => link.setAttribute("target", "_blank"));
+    const popup = page.waitForEvent("popup");
+    await notes.click();
+    await test.expect(await popup).toHaveURL(/#notes$/);
+    // The click updates the current link in the next frame.
+    await flushFrames(page, 4);
+    await test.expect(credits).toHaveAttribute("aria-current", "location");
   });
 });

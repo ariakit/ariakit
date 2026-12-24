@@ -15,6 +15,12 @@ function getCurrentName() {
   return nav.querySelector("[aria-current]")?.textContent;
 }
 
+// React can commit the current link a few frames after the scroll that changes
+// it, so this retries.
+async function expectCurrent(name: string) {
+  await expect.poll(getCurrentName).toBe(name);
+}
+
 // Moves the body at once, as a wheel does.
 async function scrollByHand(top: number) {
   document.body.scrollTo({ top, behavior: "instant" });
@@ -64,6 +70,23 @@ async function startSmoothScroll(name: string) {
   expect(document.body.scrollTop).toBeLessThan(getMaxScroll() - 40);
 }
 
+// Collects each name that becomes current.
+function recordCurrentNames() {
+  const names: string[] = [];
+  const observer = new MutationObserver(() => {
+    const name = getCurrentName();
+    if (name && names.at(-1) !== name) {
+      names.push(name);
+    }
+  });
+  observer.observe(document.body, {
+    subtree: true,
+    attributeFilter: ["aria-current"],
+  });
+  onTestFinished(() => observer.disconnect());
+  return names;
+}
+
 // The body keeps its scroll position from the test before it.
 beforeEach(() => scrollByHand(0));
 
@@ -73,7 +96,7 @@ for (const height of [480, 700, 1000]) {
     for (const name of [...sections, ...sections.toReversed()]) {
       await getLink(name).click();
       await waitForScrollEnd();
-      expect(getCurrentName()).toBe(name);
+      await expectCurrent(name);
     }
   });
 }
@@ -82,12 +105,19 @@ test("marks the link followed with the keyboard", async () => {
   getLink("Notes").element().focus();
   await userEvent.keyboard("{Enter}");
   await waitForScrollEnd();
-  expect(getCurrentName()).toBe("Notes");
+  await expectCurrent("Notes");
+});
+
+test("marks the section of a hash that changes without a click", async () => {
+  // As when a person edits the URL or goes back.
+  location.hash = "#notes";
+  await waitForScrollEnd();
+  await expectCurrent("Notes");
 });
 
 test("marks a clicked link when the body is already at its end", async () => {
   await scrollByHand(getMaxScroll());
-  expect(getCurrentName()).toBe("Credits");
+  await expectCurrent("Credits");
   const { scrollTop } = document.body;
   await getLink("Notes").click();
   await expect
@@ -100,43 +130,46 @@ test("marks a link clicked again after scrolling away", async () => {
   await getLink("Notes").click();
   await waitForScrollEnd();
   await scrollByHand(0);
-  expect(getCurrentName()).not.toBe("Notes");
+  await expect.poll(getCurrentName).not.toBe("Notes");
   await getLink("Notes").click();
   await waitForScrollEnd();
-  expect(getCurrentName()).toBe("Notes");
+  await expectCurrent("Notes");
 });
 
 test("marks every section in order after a click near the end", async () => {
   await getLink("Notes").click();
   await waitForScrollEnd();
-  expect(getCurrentName()).toBe("Notes");
+  await expectCurrent("Notes");
   await scrollByHand(0);
-  const names: (string | null | undefined)[] = [];
+  // No link is current above the first section.
+  await expect.poll(getCurrentName).toBeUndefined();
+  const names = recordCurrentNames();
   const max = getMaxScroll();
   for (let top = 0; top <= max + 8; top += 8) {
     await scrollByHand(top);
-    const name = getCurrentName();
-    if (names.at(-1) !== name) {
-      names.push(name);
-    }
   }
+  await expectCurrent("Credits");
   // The hash still points to the section before the last one.
   expect(location.hash).toBe("#notes");
   expect(names).toEqual(sections);
 });
 
-test("follows the scroll after the list of links changes", async () => {
+test("follows the scroll after the clicked link goes and comes back", async () => {
   await getLink("Notes").click();
   await waitForScrollEnd();
+  await expectCurrent("Notes");
+  const button = page.getByRole("button", { name: "Show fewer links" });
+  await button.click();
+  await expect.element(getLink("Notes")).not.toBeInTheDocument();
   await scrollByHand(0);
   await scrollByHand(getMaxScroll());
-  expect(getCurrentName()).toBe("Credits");
-  // The links that change register again while the hash is still the old one.
-  await page.getByRole("button", { name: "Show fewer links" }).click();
-  await expect.element(getLink("Overview")).not.toBeInTheDocument();
+  await expectCurrent("Styling");
+  // The links register again while the hash is still the old one.
+  await button.click();
+  await expect.element(getLink("Notes")).toBeInTheDocument();
   await flushFrames();
   expect(location.hash).toBe("#notes");
-  expect(getCurrentName()).toBe("Credits");
+  await expectCurrent("Credits");
 });
 
 test("keeps the clicked link when content loads below its section", async () => {
@@ -160,16 +193,10 @@ test("keeps the clicked link when content loads below its section", async () => 
 
 test("marks the clicked link after a smooth scroll", async () => {
   addStyle("body { scroll-behavior: smooth; }");
-  const names = new Set<string | null | undefined>();
-  const observer = new MutationObserver(() => names.add(getCurrentName()));
-  observer.observe(document.body, {
-    subtree: true,
-    attributeFilter: ["aria-current"],
-  });
-  onTestFinished(() => observer.disconnect());
+  const names = recordCurrentNames();
   await getLink("Notes").click();
   await waitForScrollEnd();
-  expect(getCurrentName()).toBe("Notes");
+  await expectCurrent("Notes");
   // The current link follows the scroll on the way, but never goes past the
   // clicked link and back.
   expect(names).toContain("Styling");
@@ -181,7 +208,7 @@ test("marks the last of the links clicked during a smooth scroll", async () => {
   await startSmoothScroll("Credits");
   clickNow("Notes");
   await waitForScrollEnd();
-  expect(getCurrentName()).toBe("Notes");
+  await expectCurrent("Notes");
 });
 
 test("marks a link clicked while the body scrolls the other way", async () => {
@@ -196,7 +223,7 @@ test("marks a link clicked while the body scrolls the other way", async () => {
   // Firefox keeps some of the speed and scrolls up for a few more frames.
   clickNow("Notes");
   await waitForScrollEnd();
-  expect(getCurrentName()).toBe("Notes");
+  await expectCurrent("Notes");
 });
 
 test("marks the link followed right after a key scrolls the body", async () => {
@@ -205,7 +232,7 @@ test("marks the link followed right after a key scrolls the body", async () => {
   // The scrollend event of the first scroll can fire during the second one.
   await userEvent.keyboard("{PageDown}{Enter}");
   await waitForScrollEnd();
-  expect(getCurrentName()).toBe("Notes");
+  await expectCurrent("Notes");
 });
 
 test("follows the scroll after the person takes over a smooth scroll", async () => {
@@ -218,20 +245,85 @@ test("follows the scroll after the person takes over a smooth scroll", async () 
     await new Promise((resolve) => setTimeout(resolve, 400));
   }
   await scrollByHand(getMaxScroll());
-  expect(getCurrentName()).toBe("Credits");
+  await expectCurrent("Credits");
 });
 
-test("keeps the current link when a link opens in another window", async () => {
+test("keeps the current link when a handler cancels the click", async () => {
   await scrollByHand(getMaxScroll());
-  expect(getCurrentName()).toBe("Credits");
-  // Keep the browser from opening the window.
+  await expectCurrent("Credits");
   const onClick = (event: MouseEvent) => event.preventDefault();
   document.addEventListener("click", onClick);
   onTestFinished(() => document.removeEventListener("click", onClick));
-  for (const modifier of ["ControlOrMeta", "Shift"] as const) {
-    await getLink("Notes").click({ modifiers: [modifier] });
-    // The click would mark the link in the next frame.
-    await flushFrames();
-    expect(getCurrentName()).toBe("Credits");
-  }
+  await getLink("Notes").click();
+  // Another update, such as after a resize, still finds the old URL.
+  window.dispatchEvent(new Event("resize"));
+  await flushFrames(4);
+  expect(getCurrentName()).toBe("Credits");
+});
+
+test("marks a link that a client router follows later", async () => {
+  await scrollByHand(getMaxScroll());
+  await expectCurrent("Credits");
+  // The router cancels the click, and changes the URL when it is ready. The
+  // body is already where the link leads, so nothing scrolls.
+  const onClick = async (event: MouseEvent) => {
+    event.preventDefault();
+    await flushFrames(6);
+    history.pushState(null, "", "#notes");
+  };
+  document.addEventListener("click", onClick);
+  onTestFinished(() => document.removeEventListener("click", onClick));
+  await getLink("Notes").click();
+  await expectCurrent("Notes");
+});
+
+test("marks a link that a client router follows after the links change", async () => {
+  await scrollByHand(getMaxScroll());
+  await expectCurrent("Credits");
+  const button = page.getByRole("button", { name: "Show fewer links" });
+  const onClick = (event: MouseEvent) => event.preventDefault();
+  document.addEventListener("click", onClick);
+  onTestFinished(() => document.removeEventListener("click", onClick));
+  clickNow("Notes");
+  // The links go and come back while the router loads.
+  const toggle = button.element();
+  if (!(toggle instanceof HTMLElement)) throw new Error("Missing button");
+  toggle.click();
+  await flushFrames();
+  toggle.click();
+  // The resize observers of the new links update for a few more frames.
+  await flushFrames(10);
+  history.pushState(null, "", "#notes");
+  await expectCurrent("Notes");
+});
+
+test("keeps the clicked link when a footnote is on screen", async () => {
+  await getLink("Notes").click();
+  await waitForScrollEnd();
+  await expectCurrent("Notes");
+  const footnote = document.createElement("a");
+  footnote.href = "#footnote";
+  footnote.id = "footnote";
+  footnote.textContent = "Footnote";
+  // Always on screen, so the browser doesn't scroll to it.
+  footnote.style.cssText = "position: fixed; inset: auto auto 0 0;";
+  document.body.append(footnote);
+  onTestFinished(() => footnote.remove());
+  await page.getByRole("link", { name: "Footnote" }).click();
+  await expect.poll(() => location.hash).toBe("#footnote");
+  // The hashchange event schedules an update for the next frame.
+  await flushFrames(4);
+  expect(getCurrentName()).toBe("Notes");
+});
+
+test("forgets the clicked link on the next page with the same links", async () => {
+  const url = location.href;
+  await getLink("Notes").click();
+  await waitForScrollEnd();
+  await expectCurrent("Notes");
+  // A client router shows a page with the same sections, at its end.
+  history.pushState(null, "", "/another-page");
+  onTestFinished(() => history.replaceState(null, "", url));
+  window.dispatchEvent(new Event("resize"));
+  await expectCurrent("Credits");
 });
