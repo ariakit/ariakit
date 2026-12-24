@@ -144,7 +144,8 @@ export function getRollingNumberParts(
   options: GetRollingNumberPartsOptions = {},
 ): RollingNumberParts {
   const formatter = getFormatter(options.locales, options.format);
-  const formatParts = formatter.formatToParts(value);
+  // A text works too, but the types of a `lib` before ES2023 refuse it.
+  const formatParts = formatter.formatToParts(value as number | bigint);
   const glyphs = getGlyphs(formatter.resolvedOptions().numberingSystem);
   // Count integer places down to zero so digits align from the right.
   let place = 0;
@@ -202,8 +203,9 @@ export function getRollingNumberParts(
     counts.set(part.type, count);
     pushSymbol(`${part.type}${count}`, part.value);
   }
-  const first = parts.findIndex((part) => part.type === "digit");
-  const last = parts.findLastIndex((part) => part.type === "digit");
+  const types = parts.map((part) => part.type);
+  const first = types.indexOf("digit");
+  const last = types.lastIndexOf("digit");
   for (const [index, part] of parts.entries()) {
     part.zone = getZone(index, first, last);
   }

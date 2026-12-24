@@ -24,7 +24,7 @@ export const breadcrumb = cv({
      * default, and with `auto` or `true`, it is one spacing step. `false` and
      * `0` remove it, and `unset` leaves it to the CSS.
      */
-    $gap(value?: GapValue) {
+    $gap: (value?: GapValue) => {
       const length = getGapLength(value, getSpacingValue);
       if (length == null) return;
       return { style: { "--breadcrumb-gap": length } };

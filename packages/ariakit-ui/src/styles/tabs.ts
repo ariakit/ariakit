@@ -103,7 +103,7 @@ export const tabs = cv({
      * to it. It has no effect on tabs without folders. `none` removes the
      * space. Numbers multiply the spacing token and round to a whole pixel.
      */
-    $indent(value?: "none" | "auto" | (string & {}) | number) {
+    $indent: (value?: "none" | "auto" | (string & {}) | number) => {
       if (value == null) return;
       if (value === "auto") {
         // With this marker, the strip uses the value only beside folders, which
@@ -258,9 +258,9 @@ export const tab = cv({
      * hover surface; other kinds fill the box. The segmented kinds go inside a
      * segmented `TabList`.
      */
-    $kind(
+    $kind: (
       value?: "flat" | "bevel" | "folder" | "segmented" | "segmented-flat",
-    ) {
+    ) => {
       if (value == null) return;
       if (value === "segmented") return segmentKindClasses.segmented;
       if (value === "segmented-flat") {
@@ -431,7 +431,7 @@ export const tabList = cv({
      * Sets `strip` for a list that joins the panels, or `segmented` for a list
      * that stands on its own around segmented tabs.
      */
-    $kind(value?: "strip" | "segmented") {
+    $kind: (value?: "strip" | "segmented") => {
       if (value == null) return;
       if (value === "segmented") {
         // Without a Tabs root, the list contains the z-index of its tabs.
@@ -444,7 +444,7 @@ export const tabList = cv({
      * `stretch`, which fill the strip and treat the last tab like the first.
      * Only horizontal strips are supported.
      */
-    $layout(value?: "horizontal" | "stretch") {
+    $layout: (value?: "horizontal" | "stretch") => {
       if (value !== "stretch") return;
       // Auto width lets negative margins cross the root edge. Remove the end
       // spacer so the outer tabs match and either folder can meet the panel.

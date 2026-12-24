@@ -102,7 +102,7 @@ export const slotFrame = cv({
      * length is the gap next to slots and text alike.
      * @default "md"
      */
-    $gap(value?: SlotFrameGapStep | GapValue) {
+    $gap: (value?: SlotFrameGapStep | GapValue) => {
       return getSlotFrameGapClass(value);
     },
     /**
@@ -111,7 +111,7 @@ export const slotFrame = cv({
      * to `$gap`. Other values work as in `$gap`.
      * @default "auto"
      */
-    $gapY(value?: GapValue) {
+    $gapY: (value?: GapValue) => {
       return getGapYClass(value, [
         "ui-slot-frame--gap-y-auto",
         // This class overrides the row gap from `controlFieldError`.
@@ -301,7 +301,7 @@ export const slotFrameSlot = cv({
      * stays concentric with the parent frame; `full` keeps a pill shape.
      * `$forceRounded` prevents adjustment of named steps.
      */
-    $rounded(value?: FrameRoundedValue | "auto" | (string & {})) {
+    $rounded: (value?: FrameRoundedValue | "auto" | (string & {})) => {
       if (value === "auto") return "ak-frame-m-(--my)";
       // Restore the pill radius after the frame's concentric adjustment.
       if (value === "full") return "ak-frame-full rounded-full";
@@ -338,7 +338,7 @@ export const slotFrameSlot = cv({
      * `"16/9"` or `1.5`, sets another shape. An icon is square, and a thumbnail
      * is 4:3. Other kinds take the width of what fills them.
      */
-    $aspect(value?: "auto" | "square" | (string & {}) | number) {
+    $aspect: (value?: "auto" | "square" | (string & {}) | number) => {
       if (value == null) return;
       if (value === "auto") return;
       if (value === "square") return "aspect-square";
@@ -366,7 +366,7 @@ export const slotFrameSlot = cv({
      * to the slot in a label. When a container size hides the labels and leaves
      * the slot as the only item, the slot goes back to its concentric place.
      */
-    $roundEndInset(value?: SlotRoundEndInset | number) {
+    $roundEndInset: (value?: SlotRoundEndInset | number) => {
       if (value == null) return;
       if (value === "none") return;
       let share = value;
@@ -400,7 +400,7 @@ export const slotFrameSlot = cv({
      * Scales the slot height by the number of text rows. Use `1` to align with
      * the first row.
      */
-    $rowSpan(value?: number) {
+    $rowSpan: (value?: number) => {
       if (value == null) return;
       return {
         style: { "--row-span": `${value}` },

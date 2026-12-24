@@ -89,7 +89,7 @@ export const disclosure = cv({
      * Sets the button icon size and body indentation from the root. Defaults to
      * text size. Numbers multiply the spacing token.
      */
-    $iconSize(value?: string | number) {
+    $iconSize: (value?: string | number) => {
       if (value == null) return;
       return {
         style: { "--disclosure-icon-size": getContextSpacingValue(value) },
@@ -100,7 +100,7 @@ export const disclosure = cv({
      * half the frame padding, at least one base spacing step. Numbers multiply
      * the spacing token.
      */
-    $slotGap(value?: string | number) {
+    $slotGap: (value?: string | number) => {
       if (value == null) return;
       return {
         style: { "--disclosure-gap": getSpacingValue(value) },
@@ -110,7 +110,7 @@ export const disclosure = cv({
      * Sets the body and guide offset below the button. Defaults to zero.
      * Numbers multiply the spacing token.
      */
-    $bodyOffset(value?: string | number) {
+    $bodyOffset: (value?: string | number) => {
       if (value == null) return;
       return {
         style: { "--disclosure-body-offset": getSpacingValue(value) },
@@ -120,7 +120,7 @@ export const disclosure = cv({
      * Sets the label and body start indentation. A leading icon or guide aligns
      * the body with the label instead. Numbers multiply the spacing token.
      */
-    $indent(value?: string | number) {
+    $indent: (value?: string | number) => {
       if (value == null) return;
       return {
         style: { "--disclosure-ps": getContextSpacingValue(value) },
@@ -130,7 +130,7 @@ export const disclosure = cv({
      * Overrides leading-icon detection and the matching body indentation. Leave
      * unset to detect a slot before the label.
      */
-    $leadingIcon(value?: boolean) {
+    $leadingIcon: (value?: boolean) => {
       if (value == null) return;
       // The inline style overrides the detection rule of the root.
       return {
@@ -166,7 +166,7 @@ export const disclosureButton = cv({
      * Animates the button corners, hover fade, and press. Disable this when the
      * row supplies its own transitions.
      */
-    $transition(value?: boolean) {
+    $transition: (value?: boolean) => {
       // A function replaces active's transition list instead of adding a second
       // one.
       if (!value) return;
@@ -183,7 +183,7 @@ export const disclosureButton = cv({
      * Sets the button radius from a named step, CSS length, or expression.
      * `auto` follows the disclosure radius minus its border.
      */
-    $rounded(value?: FrameRoundedValue | "auto" | (string & {})) {
+    $rounded: (value?: FrameRoundedValue | "auto" | (string & {})) => {
       if (value !== "auto") return getFrameRoundedClass(value);
       return [
         "[--disclosure-button-radius:calc(var(--disclosure-radius)-var(--disclosure-border))]",
@@ -196,7 +196,7 @@ export const disclosureButton = cv({
      * Keep `auto` to align body text with the label. Other values work as in
      * the slot frame `$gap`.
      */
-    $gap(value?: SlotFrameGapStep | GapValue) {
+    $gap: (value?: SlotFrameGapStep | GapValue) => {
       if (isAutoGap(value)) return "ui-disclosure-button--gap-auto";
       return getSlotFrameGapClass(value);
     },
@@ -205,7 +205,7 @@ export const disclosureButton = cv({
      * `true` are half the frame padding, capped at two base spacing steps.
      * Other values work as in the slot frame `$gapY`.
      */
-    $gapY(value?: GapValue) {
+    $gapY: (value?: GapValue) => {
       // Replace the inherited gap variant instead of adding a competing
       // --gap-y.
       return getGapYClass(
@@ -396,7 +396,7 @@ export const disclosureContentBody = cv({
     /**
      * Applies prose typography and spacing with the frame-capped rhythm gap.
      */
-    $prose(value?: boolean) {
+    $prose: (value?: boolean) => {
       if (!value) return;
       return disclosureProse({});
     },

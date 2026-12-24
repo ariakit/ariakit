@@ -18,7 +18,7 @@ export const separator = cv({
      * token. Defaults to half the surrounding column gap; `0` uses only the
      * column gap.
      */
-    $my(value?: string | number) {
+    $my: (value?: string | number) => {
       if (value == null) return;
       return {
         style: { "--separator-my": getSpacingValue(value) },

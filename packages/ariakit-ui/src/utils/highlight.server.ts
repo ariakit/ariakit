@@ -201,7 +201,7 @@ function markTokens(line: Element, ranges: TextRange[]) {
     column += length;
   }
   // From the last range, so splicing doesn't move the tokens of the others.
-  for (const range of ranges.toReversed()) {
+  for (const range of [...ranges].reverse()) {
     const first = bounds.findIndex((bound) => bound.start === range.start);
     const last = bounds.findIndex((bound) => bound.end === range.end);
     if (first === -1) continue;

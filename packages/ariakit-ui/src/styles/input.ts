@@ -67,7 +67,7 @@ export const input = cv({
      * for a lighter edge. A field nested in another field with the floor draws
      * no edge, so it skips the floor and its style cost.
      */
-    $edgeContrast(value?: boolean) {
+    $edgeContrast: (value?: boolean) => {
       if (!value) return;
       // A function replaces the inherited class instead of adding to it.
       return "[&:not(:is(&_&))]:ak-edge-contrast";
@@ -76,7 +76,7 @@ export const input = cv({
      * Whether to show a focus ring when the field, or the input inside it,
      * takes focus, and how thick the ring should be.
      */
-    $focus(value?: 1 | 2 | 3 | boolean) {
+    $focus: (value?: 1 | 2 | 3 | boolean) => {
       if (!value) return;
       // Replace inherited focus classes. focus-within covers wrappers and
       // pointer focus on button-based fields.
