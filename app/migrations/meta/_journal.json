@@ -64,6 +64,13 @@
       "when": 1797897685929,
       "tag": "0008_credit",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "6",
+      "when": 1798138503418,
+      "tag": "0009_device_code",
+      "breakpoints": true
     }
   ]
 }
