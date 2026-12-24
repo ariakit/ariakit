@@ -70,7 +70,7 @@ const trail = framework ? getCollectionTrail(type, title) : undefined;
       ))}
     </ul>
   </nav>
-  <PageIntro slot="intro" {title} {trail}>
+  <PageIntro slot="intro" {title} {trail} pattern>
     {entry.data.description && (
       <HeadingDescription>{entry.data.description}</HeadingDescription>
     )}
