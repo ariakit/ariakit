@@ -186,6 +186,10 @@ export default defineConfig({
         test: {
           name: framework,
           environment: "node",
+          // The Solid plugin inlines the packages that import Solid, but it
+          // finds only the ones that the root package.json leads to. For the
+          // others, Node would load a second copy of Solid.
+          server: { deps: { inline: [/@solid-primitives/] } },
           setupFiles,
           include: packageTests(framework),
           exclude: [domTests],
