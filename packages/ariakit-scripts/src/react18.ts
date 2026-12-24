@@ -317,7 +317,7 @@ function isHelpCommand(args: string[]) {
 function printHelp() {
   console.error(
     [
-      "Usage: ariakit react18 -- <command> [args...]",
+      "Usage: ariakit-scripts react18 -- <command> [args...]",
       "",
       "Run a command in an isolated React 18 workspace.",
     ].join("\n"),
@@ -328,7 +328,9 @@ export function getReact18Command(args: string[]): React18Command {
   const [command, ...commandArgs] = args;
 
   if (!command) {
-    throw new Error("Missing command. Use `ariakit react18 -- <command>`.");
+    throw new Error(
+      "Missing command. Use `ariakit-scripts react18 -- <command>`.",
+    );
   }
 
   return {

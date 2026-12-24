@@ -21,8 +21,8 @@
     "ui"
   ],
   "scripts": {
-    "build": "ariakit build",
-    "clean": "ariakit clean"
+    "build": "ariakit-scripts build",
+    "clean": "ariakit-scripts clean"
   },
   "exports": {
     "./components/avatar.ariakit.react": "./src/components/avatar.ariakit.react.tsx",

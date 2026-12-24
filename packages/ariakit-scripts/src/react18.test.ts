@@ -138,7 +138,7 @@ test("runs an explicit command with arguments", () => {
 
 test("throws when the command is missing", () => {
   expect(() => getReact18Command([])).toThrow(
-    "Missing command. Use `ariakit react18 -- <command>`.",
+    "Missing command. Use `ariakit-scripts react18 -- <command>`.",
   );
 });
 
@@ -153,10 +153,10 @@ test("documents the explicit command syntax", () => {
   });
 
   expect(commandHelp).toContain(
-    "Usage: ariakit react18 -- <command> [args...]",
+    "Usage: ariakit-scripts react18 -- <command> [args...]",
   );
   expect(programHelp).toContain(
-    "Run `ariakit react18 -- <command>` in an isolated React 18 workspace",
+    "Run `ariakit-scripts react18 -- <command>` in an isolated React 18 workspace",
   );
 });
 
