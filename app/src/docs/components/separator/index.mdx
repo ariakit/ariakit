@@ -2,6 +2,16 @@
 title: Separator
 ---
 
-## Test
+## Overview
 
-Test
+A separator is a line between two sections of content or two groups of items. The example puts one between two items of a card. Often, space or a heading is enough to show where a section starts, so use a line only when the sections are hard to tell apart without it.
+
+## Components
+
+`Separator` renders an `hr` element with the `separator` role. The `separator` style recipe gives it a line that follows the color of the surface behind it. `$line` sets the style of the line: `dashed` by default, `solid`, or `dotted`. The `$edge*` variants set its color and how strong the color is.
+
+`$my` sets the margin above and below the line. By default, it is half of the space that `Prose` puts between two blocks. The example sets it to `0`, so the gap of the card is the only space around the line.
+
+## Accessibility
+
+Screen readers can announce the line as a separator. It is not a control, so people do not reach it with the Tab key. An `hr` element has no content, so the line cannot have text in it. To name the next section, put a heading after the line.

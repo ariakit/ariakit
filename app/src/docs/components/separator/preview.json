@@ -1,3 +1,4 @@
 {
-  "title": "Separator"
+  "title": "Separator",
+  "description": "A card with two items and a solid line between them. The line is a Separator that takes its look from the separator style recipe, with $line set to solid and $my set to 0, so only the gap of the card is around it. Use it as the starting point for a line between two sections of content or two groups of items."
 }
