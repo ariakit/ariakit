@@ -568,6 +568,32 @@ test("follows content that grows in a panel without a scroll", async () => {
   await expect.poll(() => getBarLinks(nav)).toContain("Third step");
 });
 
+test("marks the first and the last row on screen without a bar", async () => {
+  const nav = page.getByRole("navigation", { name: "Without a bar" });
+  const withBar = page.getByRole("navigation", { name: "Tree", exact: true });
+  const getRange = () => {
+    const links = [...nav.element().querySelectorAll("a")];
+    return {
+      start: links.filter((link) => link.matches("[data-range-start]")),
+      end: links.filter((link) => link.matches("[data-range-end]")),
+    };
+  };
+  const getNames = () => {
+    const { start, end } = getRange();
+    return [...start, ...end].map((link) => link.textContent);
+  };
+  await expect.poll(getNames).toEqual(["Overview", "Guides"]);
+  document.getElementById("deep-workspace")?.scrollIntoView({ block: "start" });
+  // The attributes move with the bar of another table of contents, and leave
+  // the rows of the last range.
+  await expect.poll(() => getBarLinks(withBar)).toContain("In a workspace");
+  await expect.poll(() => getNames()[0]).toBe("In a workspace");
+  // The bar glides to its last row, and the attribute moves at once.
+  await expect.poll(() => getBarLinks(withBar).at(-1)).toBe(getNames().at(-1));
+  expect(getNames()).toHaveLength(2);
+  expect(nav.element().querySelector(".ui-toc-link-bar")).toBeNull();
+});
+
 test("covers the rows on screen with one straight bar in a tree", async () => {
   const nav = page.getByRole("navigation", { name: "Tree", exact: true });
   document.getElementById("deep-workspace")?.scrollIntoView({ block: "start" });

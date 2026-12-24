@@ -449,6 +449,7 @@ export default function Example() {
         />
         <Contents label="Indent only" entries={deep} $guide={false} />
         <Contents label="Wide bar" entries={deep} $barWidth={3} />
+        <Contents label="Without a bar" entries={deep} bar={false} />
         <Contents
           label="Bold current link"
           entries={deep}

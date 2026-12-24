@@ -1076,7 +1076,9 @@
     }
   }
 
-  li:last-child:not(:has(> .ui-nav-list)) > * > & {
+  /* An item with a nested list has the class. A :has() on the item makes Chrome
+     restyle all of its rows whenever a link in it changes. */
+  li:last-child:not(.ui-nav-item) > * > & {
     --nav-guide-end: 1;
     mask-image: linear-gradient(to bottom, #000 calc(100% - var(--nav-guide-tail, 0) * var(--nav-guide-end) * (--spacing(2))), transparent), var(--nav-hole, linear-gradient(#000, #000));
     mask-position: 0 0, -2em -2em;

@@ -716,7 +716,7 @@ test("inline preview cards keep their examples in place when heights change", as
 test("inline preview cards center short examples within the minimum height", async ({
   page,
 }) => {
-  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.setViewportSize({ width: 1512, height: 900 });
   await gotoAndSettle(page, "/react/recipes/tabs/");
   const article = page.getByRole("region", { name: "Scrolling Tab Strip" });
   await article.scrollIntoViewIfNeeded();
@@ -761,7 +761,7 @@ async function measureInViewport(viewport: Locator, element: Locator) {
 test("preview card frames fill their tile, past the minimum height", async ({
   page,
 }) => {
-  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.setViewportSize({ width: 1512, height: 900 });
   await gotoAndSettle(page, "/react/recipes/tooltip/");
   const title = "Tooltip";
   const article = page.getByRole("region", { name: title });
@@ -781,7 +781,7 @@ test("preview card frames fill their tile, past the minimum height", async ({
 test("preview card frames show their loader where their page centers the example", async ({
   page,
 }) => {
-  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.setViewportSize({ width: 1512, height: 900 });
   // Holding the document of the frame keeps the card loading.
   const { promise: released, resolve: release } = Promise.withResolvers();
   await page.route("**/react/previews/tooltip/", async (route) => {
