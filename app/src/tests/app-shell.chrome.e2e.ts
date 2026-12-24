@@ -920,13 +920,29 @@ test("table of contents marks the section in view", async ({ page }) => {
   await expect(toc.getByRole("link", { name: "Overview" })).not.toHaveAttribute(
     "aria-current",
   );
-  // A click on the earlier section also scrolls to the end, so the current
-  // section follows the scroll and stays the last one.
+  // A click on the earlier section also scrolls to the end, where both headings
+  // are above the line, and marks the clicked section.
   await toc.getByRole("link", { name: "Overview" }).click();
-  await expect(toc.getByRole("link", { name: "Components" })).toHaveAttribute(
+  await expect(toc.getByRole("link", { name: "Overview" })).toHaveAttribute(
     "aria-current",
     "location",
   );
+  await expect(
+    toc.getByRole("link", { name: "Components" }),
+  ).not.toHaveAttribute("aria-current");
+  // Scrolling by hand follows the line again, which is still past the last
+  // heading near the end.
+  await expect
+    .poll(
+      async () => {
+        await page.mouse.wheel(0, -4);
+        return toc
+          .getByRole("link", { name: "Components" })
+          .getAttribute("aria-current");
+      },
+      { intervals: [50] },
+    )
+    .toBe("location");
   // Scrolling up from the end slides the line back up, past the earlier
   // heading.
   await expect
@@ -1157,6 +1173,25 @@ test("table of contents marks the second tile of a gallery row", async ({
   await expect(
     page.getByRole("region", { name: "Password Visibility Toggle" }),
   ).toBeInViewport();
+});
+
+test("table of contents marks a gallery tile again on a second click", async ({
+  page,
+}) => {
+  // In a tall window, this tile is near the end of the page, where a later
+  // section is current while the page scrolls by hand.
+  await page.setViewportSize({ width: 1280, height: 1300 });
+  await gotoAndSettle(page, recipePath);
+  const toc = page.getByRole("navigation", { name: "On this page" });
+  await expect(toc.locator("astro-island")).not.toHaveAttribute("ssr");
+  const link = toc.getByRole("link", { name: /^\d+ Narrow Reading Column$/ });
+  await link.click();
+  await expect(link).toHaveAttribute("aria-current", "location");
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await expect(link).not.toHaveAttribute("aria-current");
+  // The hash stays the same, and the page scrolls to the tile by itself.
+  await link.click();
+  await expect(link).toHaveAttribute("aria-current", "location");
 });
 
 // The theme panel sends its radius to the preview pages, so the controls of an

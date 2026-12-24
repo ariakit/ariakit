@@ -1,7 +1,8 @@
+import { Button } from "@ariakit/ui/components/button.ariakit.react";
 import { Heading } from "@ariakit/ui/components/heading.ariakit.react";
 import { Prose } from "@ariakit/ui/components/prose.ariakit.react";
 import { Toc, TocLink } from "@ariakit/ui/components/toc.ariakit.react";
-import { Fragment } from "react";
+import { Fragment, useState } from "react";
 
 const sections = [
   { slug: "overview", text: "Overview", paragraphs: 6 },
@@ -12,6 +13,10 @@ const sections = [
 ];
 
 export default function Example() {
+  const [short, setShort] = useState(false);
+  const links = short
+    ? sections.filter((section) => section.paragraphs > 1)
+    : sections;
   return (
     <>
       {/* The root element clips its overflow, so the body scrolls on its own
@@ -38,13 +43,18 @@ export default function Example() {
             </Fragment>
           ))}
         </Prose>
-        <Toc label="On this page" className="sticky top-4 w-44 self-start">
-          {sections.map((section) => (
-            <TocLink key={section.slug} href={`#${section.slug}`}>
-              {section.text}
-            </TocLink>
-          ))}
-        </Toc>
+        <div className="sticky top-4 grid w-44 gap-3 self-start">
+          <Toc label="On this page">
+            {links.map((section) => (
+              <TocLink key={section.slug} href={`#${section.slug}`}>
+                {section.text}
+              </TocLink>
+            ))}
+          </Toc>
+          <Button aria-pressed={short} onClick={() => setShort(!short)}>
+            Show fewer links
+          </Button>
+        </div>
       </div>
     </>
   );

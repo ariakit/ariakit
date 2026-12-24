@@ -89,6 +89,40 @@ test("Back after a link to a place on the page shows that page", async ({
   ).toBeVisible();
 });
 
+test("Back to a page marks the section of its hash", async ({ page }) => {
+  // One page load and two client navigations, as in the test above.
+  test.setTimeout(test.info().timeout * 2);
+  await gotoAndSettle(page, "/react/recipes/app-shell/");
+  const toc = page.getByRole("navigation", { name: "On this page" });
+  await expect(toc.locator("astro-island")).not.toHaveAttribute("ssr");
+  // This section is too short to reach the top, so the last one is on screen
+  // too.
+  const overview = toc.getByRole("link", { name: "Overview" });
+  await overview.click();
+  await expect(overview).toHaveAttribute("aria-current", "location");
+  await page
+    .getByRole("navigation", { name: "Site" })
+    .getByRole("link", { name: /^Breadcrumb/ })
+    .click();
+  await expectNextPage(
+    page.getByRole("heading", { name: "Breadcrumb", level: 1 }),
+  );
+  // The URL changes at once, but the page can take longer to load than a link
+  // has to bring its heading into place, which is two seconds.
+  await page.route("**/react/recipes/app-shell/", async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 2500));
+    await route.continue();
+  });
+  await page.goBack();
+  await expectNextPage(
+    page.getByRole("heading", { name: "App Shell", level: 1 }),
+  );
+  await expect(overview).toHaveAttribute("aria-current", "location");
+  await expect(
+    toc.getByRole("link", { name: "Components" }),
+  ).not.toHaveAttribute("aria-current");
+});
+
 test("saved panel states apply before the next page shows", async ({
   page,
 }) => {

@@ -113,6 +113,10 @@ export function setupPreviewCardLinks() {
         event.preventDefault();
         target.scrollIntoView();
         focusCard();
+        // The table of contents marks the section of a link that the page
+        // follows. The browser sends this event only for a click that isn't
+        // canceled. The client router ignores one without a state.
+        window.dispatchEvent(new PopStateEvent("popstate"));
         return;
       }
       const onHashChange = () => {
