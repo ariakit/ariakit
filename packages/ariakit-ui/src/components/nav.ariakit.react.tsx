@@ -400,7 +400,7 @@ export function Nav({
     // Paint the frame on the carousel so the fades affect only the links. Keep
     // the buttons outside the navigation landmark and apply the gap between
     // links.
-    const [{ $gap, ...surfaceProps }] = splitProps(variants, frame);
+    const [{ $gap: _gap, ...surfaceProps }] = splitProps(variants, frame);
     const { className, style, ...navProps } = variantProps;
     return (
       <Carousel

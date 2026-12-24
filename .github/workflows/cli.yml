@@ -10,8 +10,25 @@ jobs:
   test:
     name: Test CLI
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
-      # The planner of a pull request comes from its base branch, so this
-      # workflow is on main before `packages/ariakit` exists.
-      - name: Test
-        run: echo "The CLI has no end-to-end tests yet."
+      - name: Checkout repository
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Set up environment
+        uses: ./.github/workflows/setup
+
+      - name: Install Playwright
+        uses: ./.github/workflows/install-playwright
+        with:
+          workspace: app
+          engines: chromium
+
+      # Nothing saves this version, so its date only has to be valid.
+      - name: Build a version of the files
+        run: pnpm -F app run cli-version --version "$(date -u +%F)" --out .cli-version
+
+      - name: Test the version in new projects
+        run: pnpm -F app run cli-version-test --dir .cli-version --packages workspace

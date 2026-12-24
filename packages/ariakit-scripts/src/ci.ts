@@ -96,6 +96,7 @@ const publicPackageWorkflows = [
   "release_preview",
   "docs",
   "og_images",
+  "cli",
 ] as const satisfies readonly CIWorkflowName[];
 
 // Root tools outside this reviewed set can affect any workspace, so they
@@ -117,7 +118,7 @@ const rootMainDependencies = new Set([
 const workspaceDependencyWorkflows = new Map<string, readonly CIWorkflowName[]>(
   [
     ["admin/package.json", []],
-    ["app/package.json", ["app", "perf", "og_images"]],
+    ["app/package.json", ["app", "perf", "og_images", "cli"]],
     ["examples/package.json", []],
     ["guide/package.json", ["plus"]],
     ["nextjs/package.json", ["app", "perf"]],
@@ -153,15 +154,23 @@ const cliFilesInApp = new Set([
   "packages/ariakit/src/protocol.ts",
 ]);
 
-// The CLI gets its sign-in, its answers, and the component files from these
-// files.
+// The CLI gets its sign-in, its answers, and the files of the examples and
+// components from these files. Its job also tests the examples and components
+// in new projects, with the packages that they install.
 function isCLIServerPath(file: string) {
   if (isMarkdown(file)) return false;
   if (isTestFile(file)) return false;
   return (
+    file.startsWith("app/scripts/cli-version") ||
+    file.startsWith("app/src/docs/components/") ||
     file.startsWith("app/src/pages/api/cli/") ||
-    /^app\/src\/lib\/(?:auth|cli-version|program|versions)[^/]*$/.test(file) ||
-    file.startsWith("packages/ariakit-ui/src/")
+    file.startsWith("app/src/recipes/") ||
+    /^app\/src\/lib\/(?:auth|cli-version|framework|nextjs|path|preview-config|preview-discovery|program|source|versions)[^/]*$/.test(
+      file,
+    ) ||
+    /^packages\/ariakit-(?:components|react|react-components|react-store|react-utils|store|tailwind|ui|utils)\/src\//.test(
+      file,
+    )
   );
 }
 

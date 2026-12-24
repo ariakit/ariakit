@@ -1039,7 +1039,7 @@ export function CarouselFrame<
   const variants = styles.getVariants(variantProps);
   // The root paints the surface of the frame. The gap is between the items, not
   // the parts of the carousel.
-  const [{ $gap, ...surfaceProps }] = splitProps(variants, frame);
+  const [{ $gap: _gap, ...surfaceProps }] = splitProps(variants, frame);
   return (
     <Carousel
       recipe={carouselFrame}
