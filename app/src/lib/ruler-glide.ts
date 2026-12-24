@@ -39,9 +39,9 @@ function getParts() {
  * Glides the active parts of the top and the start rulers from the links of the
  * last page to the links of the next one. CSS anchors place the parts, so each
  * glide only moves a part from its old place, and no part falls behind its link
- * when the page scrolls. A CSS transition of the anchored position would: see
- * rulers.css. Call it once, since it follows every page that the client router
- * shows.
+ * when a sidebar scrolls, as with a CSS transition of the anchored position.
+ * See rulers.css. Call it once, since it follows every page that the client
+ * router shows.
  */
 export function setupRulerGlide() {
   document.addEventListener("astro:before-swap", () => {

@@ -10,6 +10,7 @@
  */
 
 import "#app/styles/global.css";
+import { BoundingBox } from "@ariakit/ui/components/bounding-box.ariakit.react";
 import {
   Button,
   ButtonLabel,
@@ -398,8 +399,10 @@ const hasSidebar = sidebar && navigation.length > 0;
     </script>
     <script>
       import { setupRulerGlide } from "#app/lib/ruler-glide.ts";
+      import { setupRulerSelection } from "#app/lib/ruler-selection.ts";
 
       setupRulerGlide();
+      setupRulerSelection();
     </script>
     <script>
       import { setupPreviewInlineWidths } from "#app/lib/preview-inline-widths.ts";
@@ -552,6 +555,12 @@ const hasSidebar = sidebar && navigation.length > 0;
               <ButtonLabel className="ui-shell-max-lg:hidden">Theme</ButtonLabel>
             </Button>
           </ShellEnd>
+          <div data-app-ruler-part="top" aria-hidden="true" />
+          {tileBoundingBoxes && (
+            <div data-app-ruler-selection aria-hidden="true" hidden>
+              <BoundingBox data-selected $corners />
+            </div>
+          )}
         </ShellHeader>
         {/* The theme panel restores its state before the header parses, so
             the header toggles sync with it here instead of at the end of the
@@ -599,6 +608,7 @@ const hasSidebar = sidebar && navigation.length > 0;
                 fill={collapsibleNavigation}
               />
             </ShellSidebarBody>
+            <div data-app-ruler-part="start" aria-hidden="true" />
           </ShellSidebar>
         )}
         {/* Below 48rem, a drawer replaces the sidebar and the header links. */}
@@ -652,6 +662,7 @@ const hasSidebar = sidebar && navigation.length > 0;
             id={APP_TOC_ID}
             $side="end"
             $show="6xl"
+            $border={false}
             $layer="transparent"
             landmark="nav"
             aria-label="On this page"
@@ -677,6 +688,7 @@ const hasSidebar = sidebar && navigation.length > 0;
                 {title}
                 headings={tocHeadings}
               />
+              <div data-app-ruler-part="end" aria-hidden="true" />
             </ShellSidebarBody>
           </ShellSidebar>
         )}
@@ -689,7 +701,7 @@ const hasSidebar = sidebar && navigation.length > 0;
           $maxWidth={maxWidth}
           data-code-sidebar={codeSidebar || undefined}
           className={[
-            "[--app-wide:clamp(0,var(--shell-breakpoint)-47,1)] [--app-gutter:calc(0.875rem*(1+var(--app-wide)))]",
+            "[--app-gutter:calc(0.875rem*(1+var(--app-wide)))]",
             // The code sidebar fits 80 columns of code with line numbers, and
             // the padding of its panels. A narrow screen gives it all of main,
             // which code-sidebar.css caps it at.
@@ -698,20 +710,13 @@ const hasSidebar = sidebar && navigation.length > 0;
             .filter(Boolean)
             .join(" ")}
         >
-          {/* The rulers around the content. The active part of each one follows
-              the current links of the navigation beside it. See rulers.css. */}
-          <ShellMainHeader data-app-ruler="top" aria-hidden $border>
-            <div data-app-ruler-part="top" />
-          </ShellMainHeader>
-          <div data-app-ruler="start" aria-hidden="true">
-            <div data-app-ruler-part="start" />
-          </div>
-          <div data-app-ruler="end" aria-hidden="true">
-            <div data-app-ruler-part="end">
-              <div data-app-ruler-fill />
-              <div data-app-ruler-cover />
-            </div>
-          </div>
+          {/* The rulers around the content. Their active parts are in the header
+              and the sidebars, with the links that they follow. See
+              rulers.css. */}
+          <ShellMainHeader data-app-ruler="top" aria-hidden $border />
+          <div data-app-ruler="start" aria-hidden="true" />
+          <div data-app-ruler="end" aria-hidden="true" />
+          <div data-app-ruler="bottom" aria-hidden="true" />
           {codeSidebar && (
             // The surface of the code sidebar, under the rows of the gallery,
             // with the header of the sidebar beside the intro. It renders

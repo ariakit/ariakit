@@ -54,7 +54,33 @@ test("side rulers sit at the edges of the page without sidebars", async ({
   expect([left, right]).toEqual([0, 1100]);
 });
 
-test("a phone shows only the top ruler", async ({ page }) => {
+test("the bottom ruler ends the content and scrolls with the page", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 800 });
+  // A page with a gallery, and one without sidebars, which is shorter than the
+  // screen.
+  for (const path of [recipePath, "/"]) {
+    await gotoAndSettle(page, path);
+    const pageHeight = await page.evaluate(
+      () => document.documentElement.scrollHeight,
+    );
+    const ruler = await getBox(page, '[data-app-ruler="bottom"]');
+    const footer = await getBox(page, "main + .ui-shell-footer");
+    const body = await getBox(page, "main > .ui-shell-main-body");
+    const top = await getBox(page, '[data-app-ruler="top"]');
+    expect(ruler).toMatchObject({ height: 16, left: top.left });
+    expect(ruler.right).toBe(top.right);
+    expect(ruler.bottom).toBe(footer.top);
+    expect(ruler.top).toBe(body.bottom);
+    expect(footer.bottom).toBeCloseTo(pageHeight, 0);
+    // The side rulers end where it starts.
+    const start = await getBox(page, '[data-app-ruler="start"]');
+    expect(start.bottom).toBe(ruler.top);
+  }
+});
+
+test("a phone shows no side rulers", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 800 });
   await gotoAndSettle(page, recipePath);
   expect(await getBox(page, '[data-app-ruler="top"]')).toMatchObject({
@@ -86,6 +112,30 @@ test("links to sections stop below the top ruler", async ({ page }) => {
     .toBeGreaterThan(bottom);
 });
 
+// The sidebars reach over the side rulers, which have no width on this page, so
+// a sidebar must not cover the edges of main.
+test("the resize handle takes the pointer at the edge of a narrow page", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 700, height: 900 });
+  await gotoAndSettle(page, recipePath);
+  const handle = page
+    .getByRole("separator", { name: "Resize preview" })
+    .first();
+  await handle.scrollIntoViewIfNeeded();
+  // The card measures its width once it hydrates.
+  await expect(handle).not.toHaveAttribute("aria-valuemax", "0");
+  const fullWidth = (await handle.getAttribute("aria-valuemax")) ?? "";
+  await expect(handle).toHaveAttribute("aria-valuenow", fullWidth);
+  await handle.hover();
+  await page.mouse.down();
+  await page.mouse.move(500, 450, { steps: 8 });
+  await page.mouse.up();
+  await expect
+    .poll(async () => Number(await handle.getAttribute("aria-valuenow")))
+    .toBeLessThan(Number(fullWidth) - 100);
+});
+
 test("the contents start in line with the content below the hero", async ({
   page,
 }) => {
@@ -100,14 +150,17 @@ test("the contents start in line with the content below the hero", async ({
     expect(stripes.top).toBe(header.bottom);
     expect(toc.top).toBeCloseTo(stripes.bottom, 0);
     expect(toc.top).toBeGreaterThan(intro.bottom);
-    expect(toc.left).toBe((await getBox(page, '[data-app-ruler="end"]')).right);
+    // The panel holds the active part of the end ruler, so it starts with it.
+    const ruler = await getBox(page, '[data-app-ruler="end"]');
+    expect(stripes.left).toBe(ruler.right);
+    expect(toc.left).toBe(ruler.left);
   }
   // The panel sticks right below the header.
   await page.evaluate(() => window.scrollTo(0, 1000));
   const header = await getBox(page, ".ui-shell-header:has(+ *)");
   await expect
     .poll(async () => (await getBox(page, "#app-toc")).top)
-    .toBeCloseTo(header.bottom - 1, 0);
+    .toBeCloseTo(header.bottom, 0);
 });
 
 // Records the places of the active page part on each frame.
@@ -252,6 +305,58 @@ test("a row of the contents shows its whole text only when it cuts it off", asyn
   await expect(short).toHaveAttribute("title", "");
 });
 
+// Returns the colors of pixels of the page, from a screenshot, since no style
+// tells which element paints above another one.
+async function getPixels(page: Page, points: { x: number; y: number }[]) {
+  const screenshot = (await page.screenshot()).toString("base64");
+  return page.evaluate(
+    async ({ screenshot, points }) => {
+      const image = new Image();
+      image.src = `data:image/png;base64,${screenshot}`;
+      await image.decode();
+      const canvas = new OffscreenCanvas(image.width, image.height);
+      const context = canvas.getContext("2d");
+      if (!context) return [];
+      context.drawImage(image, 0, 0);
+      return points.map(({ x, y }) =>
+        context.getImageData(x, y, 1, 1).data.join(" "),
+      );
+    },
+    { screenshot, points },
+  );
+}
+
+test("the active part of the top ruler goes under the bounding box of a tile", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.setViewportSize({ width: 1728, height: 900 });
+  await gotoAndSettle(page, recipePath);
+  // Without the navigation, a corner of the tile is below the current section.
+  await page.getByRole("button", { name: "Toggle navigation" }).click();
+  await expect(page.locator("#app-navigation")).toBeHidden();
+  await page
+    .getByRole("navigation", { name: "On this page" })
+    .getByRole("link", { name: "Header with Icon" })
+    .click();
+  await expect(page.locator("[data-app-ruler-selection]")).toBeVisible();
+  const part = await getBox(page, '[data-app-ruler-part="top"]');
+  const tile = await getBox(page, "[data-preview-tile][data-preview-active]");
+  expect(tile.left).toBeGreaterThan(part.left + 4);
+  expect(tile.left).toBeLessThan(part.right - 4);
+  // The square is around the corner of the tile. Its upper half is over the
+  // ruler, and its lower half is over the tile.
+  const x = Math.round(tile.left);
+  const y = Math.round(tile.top);
+  const [upper, lower, partColor] = await getPixels(page, [
+    { x, y: y - 2 },
+    { x, y: y + 1 },
+    { x: x - 6, y: y - 6 },
+  ]);
+  expect(upper).toBe(lower);
+  expect(upper).not.toBe(partColor);
+});
+
 test("active parts take a system color in forced colors", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 800 });
   await gotoAndSettle(page, recipePath);
@@ -268,7 +373,7 @@ test("active parts take a system color in forced colors", async ({ page }) => {
   for (const selector of [
     '[data-app-ruler-part="top"]',
     '[data-app-ruler-part="start"]',
-    "[data-app-ruler-fill]",
+    '[data-app-ruler-part="end"]',
   ]) {
     await expect(page.locator(selector)).toHaveCSS(
       "background-color",

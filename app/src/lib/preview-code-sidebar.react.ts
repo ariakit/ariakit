@@ -578,7 +578,10 @@ function isOnScreen(element: Element, headerBottom: number) {
 function fitRail(main: HTMLElement, rail: HTMLElement, headerBottom: number) {
   const { top, bottom } = main.getBoundingClientRect();
   const start = Math.max(top, headerBottom);
-  const end = Math.min(bottom, window.innerHeight);
+  // The rail ends at the bottom ruler, at the end of main.
+  const ruler = main.querySelector(':scope > [data-app-ruler="bottom"]');
+  const railBottom = ruler?.getBoundingClientRect().top ?? bottom;
+  const end = Math.min(railBottom, window.innerHeight);
   if (end <= start) return false;
   setStyle(rail, "--code-rail-top", `${start - top}px`);
   setStyle(rail, "--code-rail-height", `${end - start}px`);

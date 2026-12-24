@@ -213,6 +213,14 @@
   visibility: hidden;
 }
 
+/* The brand edge marks an active tile, also while it has the focus, so the
+   outline of the browser would double it. Forced colors remove the edge. */
+@media not (forced-colors: active) {
+  [data-preview-tile][data-preview-active] {
+    outline: none;
+  }
+}
+
 /* With the code sidebar open, and while it moves, the tiles are rows that
    draw their own lines, so the bounding boxes hide, and the ring marks an
    active tile again. They keep their boxes, so the tiles don't lay out again.
