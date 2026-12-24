@@ -456,6 +456,27 @@ function sortEntries(entries: Map<string, TocEntry>) {
   });
 }
 
+interface TocRangeLinks {
+  start: HTMLElement | null;
+  end: HTMLElement | null;
+}
+
+/**
+ * Moves the attributes of the first and the last link whose sections are on
+ * screen. The links keep them outside React state, so scrolling doesn't
+ * rerender the links.
+ */
+function markRangeLinks(previous: TocRangeLinks, next: TocRangeLinks) {
+  if (previous.start !== next.start) {
+    previous.start?.removeAttribute("data-range-start");
+    next.start?.setAttribute("data-range-start", "");
+  }
+  if (previous.end !== next.end) {
+    previous.end?.removeAttribute("data-range-end");
+    next.end?.setAttribute("data-range-end", "");
+  }
+}
+
 interface UseTocSpyParams {
   rootRef: React.RefObject<HTMLElement | null>;
   /** The bar range of the navigation, which the sections on screen set. */
@@ -478,6 +499,7 @@ function useTocSpy({ rootRef, barRange, onCurrentChange }: UseTocSpyParams) {
   // The path of the page that the hash was read for. A client router can keep
   // the table of contents for the next page.
   const pathRef = React.useRef<string | null>(null);
+  const rangeLinksRef = React.useRef<TocRangeLinks>({ start: null, end: null });
 
   const registry = React.useMemo<TocRegistry>(
     () => ({
@@ -523,6 +545,12 @@ function useTocSpy({ rootRef, barRange, onCurrentChange }: UseTocSpyParams) {
     // The bar covers the rows of the sections on screen. With none, its empty
     // range waits at the first row.
     const applyRange = (spy: TocSpyState) => {
+      const rangeLinks = {
+        start: entries[spy.first]?.link.current ?? null,
+        end: entries[spy.last]?.link.current ?? null,
+      };
+      markRangeLinks(rangeLinksRef.current, rangeLinks);
+      rangeLinksRef.current = rangeLinks;
       const first = ids[spy.first];
       const last = ids[spy.last];
       if (first == null || last == null) {
@@ -890,6 +918,13 @@ export interface TocProps
    */
   guide?: React.ReactElement | TocLinkGuideProps;
   /**
+   * Whether a bar on the guide covers the rows whose sections are on screen.
+   * Set `false` when another element shows them. It can find the first and the
+   * last of these rows by the `data-range-start` and `data-range-end`
+   * attributes of their links. Defaults to `true`.
+   */
+  bar?: boolean;
+  /**
    * Whether the table of contents renders a `nav` landmark. When omitted, it
    * does unless an ancestor `Nav` or a `ShellSidebar` with `landmark="nav"`
    * already renders one, in which case it renders a `div`. A name from `label`,
@@ -917,8 +952,9 @@ export interface TocProps
  * heading above the activation line, which is the scroll padding of the scroll
  * container plus the scroll margin of the heading. A clicked link stays current
  * until its heading moves away from where the click puts it. A bar on the guide
- * covers the rows whose sections are on screen. The scroll container is the
- * nearest one around the first heading, or the page.
+ * covers the rows whose sections are on screen, and the links of the first and
+ * the last of these rows get `data-range-start` and `data-range-end`. The
+ * scroll container is the nearest one around the first heading, or the page.
  * @example
  * <Toc label="On this page">
  *   <TocLink href="#overview">Overview</TocLink>
@@ -944,6 +980,7 @@ export function Toc({
   label,
   list,
   guide,
+  bar = true,
   landmark,
   ordered,
   onCurrentChange,
@@ -987,7 +1024,7 @@ export function Toc({
         <TocCurrentContext.Provider value={currentId}>
           <TocGuideContext.Provider value={guide}>
             <TocMarkersContext.Provider value={markers}>
-              <NavBarRangeContext.Provider value={barRange}>
+              <NavBarRangeContext.Provider value={bar ? barRange : null}>
                 <ak.Role.nav
                   // A render prop from the caller still decides the element.
                   render={isLandmark ? undefined : <div />}
@@ -1164,7 +1201,9 @@ export function TocLink({ item, guide, ...props }: TocLinkProps) {
   const [variantProps, rest] = splitProps(props, tocLink);
   const id = React.useId();
   const registry = React.useContext(TocRegistryContext);
+  // A table of contents without a bar provides no range.
   const barRange = React.useContext(NavBarRangeContext);
+  const hasBar = !!barRange;
   const currentId = React.useContext(TocCurrentContext);
   const inItem = React.useContext(TocItemContext);
   const contextGuide = React.useContext(TocGuideContext);
@@ -1199,20 +1238,22 @@ export function TocLink({ item, guide, ...props }: TocLinkProps) {
     () => (
       <>
         {createRender(TocLinkGuide, guideProps)}
-        <span
-          aria-hidden
-          ref={barRef}
-          // The bar covers the guide, so its curves take the same radius.
-          {...tocLinkBar.jsx({
-            $radius: getRenderProps<TocLinkGuideProps>(guideProps)?.$radius,
-          })}
-        />
+        {hasBar && (
+          <span
+            aria-hidden
+            ref={barRef}
+            // The bar covers the guide, so its curves take the same radius.
+            {...tocLinkBar.jsx({
+              $radius: getRenderProps<TocLinkGuideProps>(guideProps)?.$radius,
+            })}
+          />
+        )}
         {markers && (
           <span aria-hidden ref={markerRef} {...tocLinkMarkerProps} />
         )}
       </>
     ),
-    [guideProps, markers],
+    [guideProps, hasBar, markers],
   );
   const link = (
     <ak.Role.a
