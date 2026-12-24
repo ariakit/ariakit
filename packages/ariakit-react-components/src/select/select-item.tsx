@@ -19,7 +19,11 @@ import {
 } from "@ariakit/utils";
 import type { BooleanOrCallback } from "@ariakit/utils";
 import type { ElementType, MouseEvent } from "react";
-import { useCallback } from "react";
+import { useCallback, useContext } from "react";
+import {
+  isSameStore,
+  PendingCompositeElementContext,
+} from "../composite/__item-state.ts";
 import type { CompositeHoverOptions } from "../composite/composite-hover.tsx";
 import { useCompositeHover } from "../composite/composite-hover.tsx";
 import type { CompositeItemOptions } from "../composite/composite-item.tsx";
@@ -80,9 +84,22 @@ export const useSelectItem = createHook<TagName, SelectItemOptions>(
     const id = useId(props.id);
     const disabled = disabledFromProps(props);
 
-    const { listElement, multiSelectable, selected, autoFocus } =
-      useStoreStateObject(store, ["value", "activeId", "items"], {
-        listElement: "listElement",
+    const pendingElement = useContext(PendingCompositeElementContext);
+
+    const { role, multiSelectable, selected, autoFocus } = useStoreStateObject(
+      store,
+      ["value", "activeId", "items", "listElement"],
+      {
+        // Select the role instead of the element, and use the role for the
+        // default list until the element mounts, so the item doesn't render
+        // again. A list with a search field never sets the element, and the
+        // combobox items set the role there.
+        role(state) {
+          if (state.listElement) return getPopupItemRole(state.listElement);
+          if (!pendingElement?.pending) return;
+          if (!isSameStore(store, pendingElement.store)) return;
+          return "option";
+        },
         multiSelectable(state) {
           return Array.isArray(state.value);
         },
@@ -100,7 +117,8 @@ export const useSelectItem = createHook<TagName, SelectItemOptions>(
           }
           return state.value === value;
         },
-      });
+      },
+    );
 
     const virtualFocus = useStoreState(store?.combobox, "virtualFocus");
 
@@ -157,7 +175,7 @@ export const useSelectItem = createHook<TagName, SelectItemOptions>(
     const shouldAutoFocus = props.autoFocus ?? autoFocus;
 
     props = {
-      role: getPopupItemRole(listElement),
+      role,
       "aria-selected": selected,
       children: value,
       ...props,

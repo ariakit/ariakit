@@ -187,7 +187,12 @@ export const useCompositeItem = createHook<TagName, CompositeItemOptions>(
     // consumes this prop), so the onFocus handler can read it at event time.
     const shouldRegisterItem = props.shouldRegisterItem;
 
-    const { isActiveItem, isTabbable } = useItemState(store, id, tabbable);
+    const { isActiveItem, isTabbable } = useItemState({
+      store,
+      id,
+      tabbable,
+      shouldRegisterItem,
+    });
 
     const rowSetSize = ariaSetSizeProp == null && row?.ariaSetSize;
     const rowPosInSet = ariaPosInSetProp == null && row?.ariaPosInSet;
