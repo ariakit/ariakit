@@ -1,8 +1,9 @@
-import type * as Core from "@ariakit/components/composite/composite-store";
+import * as Core from "@ariakit/components/composite/composite-store";
 import { sync } from "@ariakit/store";
 import { hasOwnProperty } from "@ariakit/utils";
 
-type MoveStore = NonNullable<Core.CompositeStoreProps["store"]>;
+type MoveStore = NonNullable<Core.CompositeStoreProps["store"]> &
+  Partial<Pick<Core.CompositeStore, "item">>;
 
 const cancelled = Symbol("cancelled");
 
@@ -58,11 +59,18 @@ export function getMoveRequest(
       request.targetId = state.activeId;
       return;
     }
-    if (state.activeId !== prevState.activeId) {
-      // `move` writes `activeId` before `moves`, so its count update replaces
-      // this cancellation with the requested target.
-      request.targetId = cancelled;
+    if (state.activeId === prevState.activeId) return;
+    const { targetId } = request;
+    if (targetId === cancelled) return;
+    // The target is still active when only its ID changes.
+    // https://github.com/ariakit/ariakit/issues/9056
+    if (Core.isSameItem(store, targetId, state.activeId)) {
+      request.targetId = state.activeId;
+      return;
     }
+    // `move` writes `activeId` before `moves`, so its count update replaces
+    // this cancellation with the requested target.
+    request.targetId = cancelled;
   });
   return request;
 }

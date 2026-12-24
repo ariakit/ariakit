@@ -149,3 +149,37 @@ test("finishes a parked presentation when the ID of its item changes", async () 
   const itemRect = lastItem.element().getBoundingClientRect();
   expect(itemRect.bottom).toBeLessThanOrEqual(menuRect.bottom);
 });
+
+// Turning `focusOnMove` off and on presents the move again. The ID change isn't
+// a move to another item, so it doesn't cancel the move.
+// https://github.com/ariakit/ariakit/pull/9061#discussion_r5042342182
+test("presents a move again after the ID of its item changes", async () => {
+  const menu = page.getByRole("menu", { name: "Renamable actions" });
+  const lastItem = menu.getByRole("menuitem", { name: "Rename" });
+  await page.getByRole("button", { name: "Show Renamable actions" }).click();
+  await expect.element(menu).toHaveAttribute("data-placing");
+  await page
+    .getByRole("button", { name: "Move to last Renamable actions action" })
+    .click();
+  await expect.element(lastItem).toHaveFocus();
+
+  await page
+    .getByRole("button", { name: "Change ID of last Renamable actions action" })
+    .click();
+  await expect
+    .element(lastItem)
+    .toHaveAttribute("id", "renamable-actions-rename");
+  const focusOnMove = page.getByRole("checkbox", {
+    name: "Focus Renamable actions on move",
+  });
+  await focusOnMove.click();
+  await expect.element(focusOnMove).not.toBeChecked();
+  await focusOnMove.click();
+  await expect.element(lastItem).toHaveFocus();
+  expect(menu.element().scrollTop).toBe(0);
+
+  await page
+    .getByRole("button", { name: "Finish Renamable actions positioning" })
+    .click();
+  await expect.poll(() => menu.element().scrollTop).toBeGreaterThan(0);
+});

@@ -89,3 +89,25 @@ test("leaves the toolbar with Tab after the ID of the active button changes", as
     .element(page.getByRole("button", { name: "Show queue" }))
     .toHaveFocus();
 });
+
+// https://github.com/ariakit/ariakit/pull/9061#pullrequestreview-6491259447
+test("moves focus to the message that gets another ID when it becomes active", async () => {
+  const inbox = page.getByRole("listbox", { name: "Inbox", exact: true });
+  await inbox.getByRole("option", { name: /^Welcome/ }).click();
+  for (const name of [/^Your invoice/, /^Team lunch/, /^Release notes/]) {
+    await userEvent.keyboard("{ArrowDown}");
+    const message = inbox.getByRole("option", { name });
+    await expect.element(message).toHaveFocus();
+    await expect.element(message).toMatchTextContent("Read");
+  }
+});
+
+// https://github.com/ariakit/ariakit/pull/9061#pullrequestreview-6491259447
+test("scrolls to the message that gets another ID when it becomes active", async () => {
+  const inbox = page.getByRole("listbox", { name: "Inbox with virtual focus" });
+  await inbox.getByRole("option", { name: /^Welcome/ }).click();
+  await userEvent.keyboard("{ArrowDown>5/}");
+  const lastMessage = inbox.getByRole("option", { name: /^Weekly report/ });
+  await expect.element(lastMessage).toHaveAttribute("data-active-item");
+  await expect.element(lastMessage).toBeInViewport();
+});

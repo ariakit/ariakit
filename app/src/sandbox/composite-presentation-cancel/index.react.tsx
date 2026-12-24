@@ -34,8 +34,9 @@ interface HeldMenuProps {
    */
   removableLastAction?: boolean;
   /**
-   * Adds a control that changes the id of the last action while its element
-   * stays mounted, in a menu that has to scroll to show that action.
+   * Adds controls that change the id of the last action while its element stays
+   * mounted, and that turn `focusOnMove` off and on, in a menu that has to
+   * scroll to show that action.
    */
   renamableLastAction?: boolean;
 }
@@ -68,6 +69,7 @@ function HeldMenu({
   const releaseRef = useRef<(() => void) | null>(null);
   const [lastActionMounted, setLastActionMounted] = useState(true);
   const [lastActionRenamed, setLastActionRenamed] = useState(false);
+  const [focusOnMove, setFocusOnMove] = useState(true);
 
   const updatePosition = () =>
     new Promise<void>((resolve) => {
@@ -124,11 +126,22 @@ function HeldMenu({
           Change ID of last {label} action
         </button>
       )}
+      {renamableLastAction && (
+        <label>
+          <input
+            type="checkbox"
+            checked={focusOnMove}
+            onChange={(event) => setFocusOnMove(event.target.checked)}
+          />
+          Focus {label} on move
+        </label>
+      )}
       {/* hideOnInteractOutside is off so the buttons above can drive the menu
       without closing it. */}
       <Ariakit.Menu
         store={menu}
         aria-label={label}
+        focusOnMove={focusOnMove}
         updatePosition={updatePosition}
         hideOnInteractOutside={false}
         portal={false}

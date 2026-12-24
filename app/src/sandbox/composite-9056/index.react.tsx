@@ -175,6 +175,62 @@ function PlayerToolbar() {
   );
 }
 
+const messages = [
+  "Welcome",
+  "Your invoice",
+  "Team lunch",
+  "Release notes",
+  "Travel plans",
+  "Weekly report",
+];
+
+/** A list where a message is read, and gets another ID, when it is active. */
+function Inbox({
+  label,
+  virtualFocus,
+}: {
+  label: string;
+  virtualFocus: boolean;
+}) {
+  const [readMessages, setReadMessages] = useState<string[]>([]);
+  const getId = (message: string, read: boolean) =>
+    `${label}-${message}-${read ? "read" : "unread"}`.replaceAll(" ", "-");
+  return (
+    <ak.CompositeProvider
+      orientation="vertical"
+      virtualFocus={virtualFocus}
+      setActiveId={(id) => {
+        const message = messages.find(
+          (message) => getId(message, false) === id,
+        );
+        if (!message) return;
+        setReadMessages((messages) => [...messages, message]);
+      }}
+    >
+      <ak.Composite
+        role="listbox"
+        aria-label={label}
+        className="grid h-24 w-80 overflow-auto"
+      >
+        {messages.map((message) => {
+          const read = readMessages.includes(message);
+          return (
+            <ak.CompositeItem
+              key={message}
+              role="option"
+              id={getId(message, read)}
+              {...option.jsx({ className: "flex justify-between" })}
+            >
+              <span>{message}</span>
+              <span>{read ? "Read" : "New"}</span>
+            </ak.CompositeItem>
+          );
+        })}
+      </ak.Composite>
+    </ak.CompositeProvider>
+  );
+}
+
 // Reproduces https://github.com/ariakit/ariakit/issues/9056: the ID of an item
 // changes while the item is active, and its element stays mounted.
 export default function Example() {
@@ -183,6 +239,8 @@ export default function Example() {
       <UploadsMenu />
       <LabelsCombobox />
       <PlayerToolbar />
+      <Inbox label="Inbox" virtualFocus={false} />
+      <Inbox label="Inbox with virtual focus" virtualFocus />
     </main>
   );
 }
