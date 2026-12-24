@@ -733,7 +733,7 @@ export interface TocProps
    * Custom guide element or `TocLinkGuide` props, such as an edge color, a line
    * style, or the radius of the curves, for the guide pieces of all links. A
    * link can set its own `guide`. `$guide` sets the shape of the bends and
-   * whether the guide shows.
+   * whether the guide shows. The lines of `$guide="tree"` have no pieces.
    */
   guide?: React.ReactElement | TocLinkGuideProps;
   /**

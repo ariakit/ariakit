@@ -27,6 +27,15 @@
   }
 }
 
+/* The rows of a tree, except in a disclosure, whose rows are not on the guide.
+   Put it under the class of the tree, so browsers skip its rules in other
+   navigations by that ancestor. */
+@custom-variant ui-nav-tree {
+  @container style(--nav-guide-tree: 1) {
+    @slot;
+  }
+}
+
 /* Resolve row padding at the nav root to align labels with different fonts. */
 @property --nav-py {
   syntax: "<length>";
@@ -112,6 +121,8 @@
   /* Guide bends match the nested list indent. Lists inside link rows keep their
      automatic indent. */
   --nav-indent: var(--list-indent,calc(var(--spacing-em) * 3));
+  /* Always set the flag, so a navigation in a tree starts without one. */
+  --nav-guide-tree: 0;
   /* Leave the surface visible between guide and marker. Reserve at least the
      bar width so a ring can't overlap the number. */
   --nav-marker-gap: max(calc(var(--spacing-em) * 1), var(--nav-bar-size));
@@ -235,6 +246,15 @@
 
   @variant ak-light {
     --bar-width-auto: 3px;
+  }
+
+  &:where(.ui-nav--guide-tree) {
+    --nav-guide-tree: 1;
+    /* Rows outside a list start at the first level, also when the tree is in a
+       nested list of another navigation. */
+    --nav-depth: 0;
+    /* Leave room for a line between the icons of two levels. */
+    --nav-indent: var(--list-indent,calc(var(--spacing-em) * 5));
   }
 
   &:is(.ui-nav--numbers, :has(.ui-nav-list--marker-counter)) {
@@ -387,6 +407,34 @@
 @utility ui-nav-numbers-gutter {
   --nav-guide-offset: calc(var(--spacing-em) * 2);
   --nav-gutter: calc(var(--nav-guide-offset) + var(--nav-number-reach));
+
+  .ui-nav--guide-tree & {
+    @variant ui-nav-tree {
+      --nav-gutter: 0px;
+    }
+  }
+}
+
+/* The box of a link or a button. In a tree, it reaches back over the indent of
+   its lists to the start of the navigation, and its padding keeps the content
+   in place. In the body of a disclosure, it also reaches back over the padding
+   of the rows there. */
+@utility ui-nav-tree-row {
+  .ui-nav--guide-tree & {
+    @variant ui-nav-tree {
+      --nav-tree-indent: calc(var(--nav-depth,0) * var(--nav-indent));
+      --nav-tree-shift: var(--nav-tree-outset,0px);
+      --nav-tree-reach: calc(var(--nav-tree-indent) + var(--nav-tree-shift));
+      width: calc(100% + var(--nav-tree-reach));
+      margin-inline-start: calc(var(--nav-tree-reach) * -1);
+      padding-inline-start: calc(var(--px-plain, var(--px)) + var(--nav-tree-indent));
+      /* The lines run through the rows, which leaves no room for markers. */
+      --list-marker: initial;
+      --list-counter: initial;
+      --list-glyph: initial;
+      --list-circle: initial;
+    }
+  }
 }
 
 @utility ui-nav-list {
@@ -444,6 +492,62 @@
     --nav-guide-tail: inherit;
   }
 
+  .ui-nav--guide-tree > & {
+    /* The bar sits in the padding of the navigation. Cover that padding, so a
+       list that scrolls its rows doesn't clip the bar. */
+    margin-inline-start: calc(var(--nav-bar-gap) * -1 - var(--nav-tree-outset,0px));
+    padding-inline-start: calc(var(--nav-bar-gap) + var(--nav-tree-outset,0px));
+  }
+
+  .ui-nav--guide-tree .ui-nav-item > & {
+    @variant ui-nav-tree {
+      position: relative;
+
+      @variant after {
+        /* The list draws the line of its level, so the line also runs along
+           rows without a guide piece, such as a disclosure. It covers the gap
+           after the parent row. */
+        @apply content-[''];
+        position: absolute;
+        top: calc(var(--list-gap) * -1);
+        bottom: 0;
+        /* Center the line under the icon of the parent row. An icon of any
+           size is as far from the start of the row as the middle of the first
+           line is from its top. */
+        inset-inline-start: calc(var(--nav-py) + (1lh - var(--nav-guide-width)) / 2 - var(--nav-tree-outset,0px));
+        /* Deeper rows line up with the third level, inside its lines, so their
+           lists draw none. */
+        border-inline-start: calc(var(--nav-guide-width) * var(--nav-guide-in-cap)) solid var(--nav-guide-color);
+        /* Paint over the surfaces of the rows, which have the full width. */
+        z-index: 1;
+        pointer-events: none;
+      }
+    }
+  }
+
+  .ui-nav .ui-nav--guide-tree .ui-nav-item > & {
+    @variant ui-nav-tree {
+      /* A tree in another navigation counts only its own lists. The rules above
+         also count the lists around it. */
+      --nav-depth: 1;
+      --nav-guide-in-cap: 1;
+      padding-inline-start: var(--nav-indent);
+    }
+  }
+
+  .ui-nav .ui-nav--guide-tree .ui-nav-item .ui-nav-item > & {
+    @variant ui-nav-tree {
+      --nav-depth: 2;
+    }
+  }
+
+  .ui-nav .ui-nav--guide-tree .ui-nav-item .ui-nav-item .ui-nav-item > & {
+    @variant ui-nav-tree {
+      --nav-guide-in-cap: 0;
+      padding-inline-start: 0;
+    }
+  }
+
   &:where(.ui-nav-list--marker-counter) {
     @variant not-ui-list-guide {
       --nav-guide-offset: calc(var(--spacing-em) * 2);
@@ -476,6 +580,12 @@
   &:has(> .ui-nav-list--marker-counter) {
     --nav-guide-offset: calc(var(--spacing-em) * 2);
     --nav-gutter: calc(var(--nav-guide-offset) + var(--nav-number-reach));
+
+    .ui-nav--guide-tree & {
+      @variant ui-nav-tree {
+        --nav-gutter: 0px;
+      }
+    }
   }
 
   .ui-nav-disclosure-content-body > * + & {
@@ -618,7 +728,8 @@
         @apply ui-nav-bar-size;
         padding-inline-start: calc(
           max(var(--px-plain, var(--px)), var(--nav-bar-inset)) +
-          max(--spacing(2), var(--nav-bar-size) + --spacing(1))
+          max(--spacing(2), var(--nav-bar-size) + --spacing(1)) +
+          var(--nav-tree-indent, 0px)
         );
       }
 
@@ -736,7 +847,7 @@
   .ui-nav.ui-vertical .ui-disclosure-content & {
     /* Start bars of nested rows meet the disclosure content's start edge. Body
        padding minus the row's own shift gives that distance. */
-    --bar-gap: calc(var(--disclosure-body-ps,0px) - var(--px,0px));
+    --bar-gap: calc(var(--disclosure-body-ps,0px) - var(--nav-tree-shift, var(--px,0px)));
 
     &.ui-nav-link-bar--side-end {
       /* End bars of nested rows measure from the navigation padding, so the bar
@@ -815,6 +926,7 @@
   /* Only top-level links share the navigation guide and markers. */
   --nav-gutter: 0px;
   --list-guide: 0;
+  --nav-guide-tree: 0;
 
   & .ui-nav-group-label {
     /* Group labels align with the row text too, after the gutter of a group
@@ -834,8 +946,13 @@
 
   & li > .ui-control:not(.ui-disclosure-button) {
     /* Align row text with the body. Move nested disclosures as a whole to keep
-       their guides aligned. */
-    margin-inline-start: calc(var(--px) * -1);
+       their guides aligned. The rows of a nested tree reach back further. */
+    margin-inline-start: calc(var(--nav-tree-reach, var(--px)) * -1);
+  }
+
+  & .ui-nav--guide-tree {
+    /* Move the rows, lines, and bar of a tree by the same length. */
+    --nav-tree-outset: var(--nav-px);
   }
 
   @container style(--disclosure-split: 1) {
@@ -875,6 +992,18 @@
 
   @variant not-ui-list-guide {
     display: none;
+  }
+
+  .ui-nav--guide-tree & {
+    @variant ui-nav-tree {
+      /* The bar of a tree is one straight line, halfway between the rows and
+         the padding edge of the navigation. It covers whole rows and the gaps
+         between them. */
+      --nav-guide-joint: 0px;
+      inset-inline-start: calc((var(--nav-bar-gap,0px) + var(--guide-width)) / -2 - var(--control-border,0px));
+      top: calc(-1 * var(--control-border,0px) - (1 - var(--nav-guide-first)) * var(--guide-bend-height));
+      bottom: calc(-1 * var(--control-border,0px));
+    }
   }
 
   @variant ui-list-counter {
@@ -937,6 +1066,13 @@
   /* Intersect the last row's fade with the marker mask. Without a marker the
      second layer passes the whole fade through. */
   --nav-guide-end: 0;
+
+  .ui-nav--guide-tree & {
+    @variant ui-nav-tree {
+      /* The lists of a tree draw its lines. */
+      display: none;
+    }
+  }
 
   li:last-child:not(:has(> .ui-nav-list)) > * > & {
     --nav-guide-end: 1;

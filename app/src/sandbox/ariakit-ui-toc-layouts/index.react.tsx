@@ -438,6 +438,15 @@ export default function Example() {
           $guide="diagonal"
         />
         <Contents label="Straight rail" entries={deep} $guide="rail" />
+        <Contents label="Tree" entries={deep} $guide="tree" />
+        {/* The rows scroll in their own box, which must not clip the bar before
+            them. */}
+        <Contents
+          label="Scrolling tree"
+          entries={deep}
+          $guide="tree"
+          list={{ className: "max-h-32 overflow-y-auto" }}
+        />
         <Contents label="Indent only" entries={deep} $guide={false} />
         <Contents label="Wide bar" entries={deep} $barWidth={3} />
         <Contents
@@ -494,6 +503,11 @@ export default function Example() {
             label="Right to left, diagonal"
             entries={nested}
             $guide="diagonal"
+          />
+          <Contents
+            label="Right to left, tree"
+            entries={nested}
+            $guide="tree"
           />
         </div>
         <Contents label="Uneven targets" entries={uneven} />

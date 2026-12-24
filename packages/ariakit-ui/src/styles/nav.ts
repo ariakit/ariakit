@@ -87,12 +87,16 @@ function getNavGap(variants: { $kind?: unknown; $p?: unknown }) {
  * gutter before the links, so the surface of a link doesn't cover them. They
  * need a vertical navigation, and they don't join the rows of a disclosure.
  *
- * With a guide, the default bar draws over the guide, and CSS shows it along
- * each current link. A style component can also measure the links and set one
- * range on all of them: `--nav-bar-start` and `--nav-bar-end` on each bar and
- * marker, in pixels from the top of this element. `Nav` covers the current link
- * in this way, so the bar glides along the guide to the next current link. The
- * table of contents covers the links of the sections on screen.
+ * With `$guide="tree"`, there is no gutter and there are no markers. The
+ * surface of each link has the full width, and only its content moves in, after
+ * one line for each level above it.
+ *
+ * With another guide, the default bar draws over the guide, and CSS shows it
+ * along each current link. A style component can also measure the links and set
+ * one range on all of them: `--nav-bar-start` and `--nav-bar-end` on each bar
+ * and marker, in pixels from the top of this element. `Nav` covers the current
+ * link in this way, so the bar glides along the guide to the next current link.
+ * The table of contents covers the links of the sections on screen.
  */
 export const nav = cv({
   extend: [list, frame, segmentGroup],
@@ -119,8 +123,16 @@ export const nav = cv({
      * lists with curves, `diagonal` with slanted lines, `rail` keeps one
      * straight line for all levels, and `false` shows no guide. Defaults to
      * `false`.
+     *
+     * `tree` shows the links like the rows of a file tree. The surface of a
+     * nested link has the full width, only its content moves in, and it has one
+     * line for each level above it. Each line starts under the icon of the row
+     * that holds the list, and takes the edge color of the navigation. There is
+     * no room for markers, so `$marker` and `$ordered` draw none. Put an icon
+     * or a number in a slot of the link instead. A bar stays straight, before
+     * the links.
      */
-    $guide(value?: "smooth" | "diagonal" | "rail" | false) {
+    $guide(value?: "smooth" | "diagonal" | "rail" | "tree" | false) {
       // Navigation guides always have a shape. Pieces inherit flags for bending
       // between levels and for straight or curved bends. The list flag centers
       // dots.
@@ -129,6 +141,9 @@ export const nav = cv({
       }
       if (value === "diagonal") {
         return "[--list-guide:1] [--nav-guide-bends:1] [--guide-curve:0]";
+      }
+      if (value === "tree") {
+        return "ui-nav--guide-tree [--list-guide:1] [--nav-guide-bends:0] [--guide-curve:1]";
       }
       if (value !== "rail") return "[--list-guide:0]";
       return cx(
@@ -276,7 +291,8 @@ export const nav = cv({
       addClass("[--nav-edge-start:0px]! [--nav-edge-end:0px]!");
     }
     const numbered = variants.$marker === "counter";
-    if (variants.$guide === false && !numbered) {
+    const plain = variants.$guide === false && !numbered;
+    if (plain || variants.$guide === "tree") {
       // Always set both, so a navigation in another one starts without a
       // gutter.
       addClass("[--nav-guide-offset:0px] [--nav-gutter:0px]");
@@ -513,7 +529,7 @@ export const navSlot = cv({
 export const navLink = cv({
   extend: [button],
   class: [
-    "ui-nav-link",
+    "ui-nav-link ui-nav-tree-row",
     // Disable the inherited gap and use a class that sorts after `slotFrame`.
     // Optical padding aligns icon rows with disclosures.
     "gap-[calc(var(--nav-row-gap,--spacing(3))+var(--px)-var(--py))]",
@@ -605,7 +621,7 @@ export const navLinkDescription = cv({
 export const navButton = cv({
   extend: [button],
   class: [
-    "ui-nav-button",
+    "ui-nav-button ui-nav-tree-row",
     // As on links, override `slotFrame` with a later gap class that includes
     // optical padding and disable the inherited gap.
     "gap-[calc(var(--nav-row-gap,--spacing(3))+var(--px)-var(--py))]",
@@ -645,8 +661,8 @@ export const navButtonContent = cv({
  * by default, and horizontal ones below the row. When the current link changes
  * without a page load, the `Nav` style component moves a copy of the bar from
  * the old link to the new one, which the navigation draws. In a navigation with
- * a guide, `navLinkGuideBar` draws `edge` and `halfway` bars on the guide at
- * the start of the row.
+ * a guide other than `tree`, `navLinkGuideBar` draws `edge` and `halfway` bars
+ * on the guide at the start of the row.
  */
 export const navLinkBar = cv({
   extend: [controlBarBase],
