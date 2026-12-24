@@ -101,8 +101,6 @@ function LabelsCombobox() {
     options.push({ id: newLabelId, name: inputValue });
   }
   const createLabel = async (name: string) => {
-    // The option stays in the list while the server creates its label.
-    if (creating) return;
     setCreating(true);
     const id = await createId(`label-${labels.length + 1}`);
     setLabels((labels) => [...labels, { id, name }]);
@@ -130,8 +128,14 @@ function LabelsCombobox() {
               value={label.name}
               focusOnHover
               resetValueOnSelect={false}
-              onClick={() => {
+              onClick={(event) => {
                 if (label.id !== newLabelId) return;
+                // The option stays in the list while the server creates its
+                // label, so ignore it until then.
+                if (creating) {
+                  event.preventDefault();
+                  return;
+                }
                 void createLabel(label.name);
               }}
               {...comboboxItem.jsx()}
