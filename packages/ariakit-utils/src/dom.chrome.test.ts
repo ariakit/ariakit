@@ -50,10 +50,7 @@ test("reads selection offsets from text fields", () => {
 test("reads selection offsets from contenteditable elements", () => {
   const editor = document.createElement("div");
   editor.textContent = "hello world";
-  Object.defineProperty(editor, "isContentEditable", {
-    configurable: true,
-    value: true,
-  });
+  editor.contentEditable = "true";
   document.body.append(editor);
 
   const text = editor.firstChild;
@@ -83,8 +80,7 @@ function appendFrame() {
 
 // A browser represents focus inside a frame as the frame element in the parent
 // document, so a caller deciding ownership there must be able to stop at its
-// own document. happy-dom does not propagate the inner focus to the parent, so
-// the frame element is focused explicitly to reach the same state.
+// own document.
 test("getActiveElement resolves through a focused frame, carrying the caller's options, unless the frame lookup is turned off", () => {
   const { iframe, frameDocument } = appendFrame();
   const button = frameDocument.createElement("button");
@@ -92,7 +88,6 @@ test("getActiveElement resolves through a focused frame, carrying the caller's o
   item.id = "active-item";
   button.setAttribute("aria-activedescendant", item.id);
   frameDocument.body.append(button, item);
-  iframe.focus();
   button.focus();
 
   expect(getActiveElement(document.body)).toBe(button);
@@ -131,10 +126,10 @@ test("getScrollingElement falls back to the element's own document, not the glob
 });
 
 // A form's named-element getter overrides built-ins, so a control named after
-// the member a helper reads makes the form answer with that control instead.
-// happy-dom reproduces that for some names and not others, and implements no
-// document named getter, so the cases it cannot produce use `defineProperty` to
-// stand in for the own property a browser exposes.
+// the member a helper reads makes the form answer with that control instead. A
+// document does the same for some of the elements it names. Each case checks
+// that the browser answers with the element, because without that there is
+// nothing for the helper to trip over.
 // https://github.com/ariakit/ariakit/issues/7201
 
 function appendShadowingForm(
@@ -146,31 +141,25 @@ function appendShadowingForm(
     const control = ownerDocument.createElement("input");
     control.name = name;
     form.append(control);
+    expect(Reflect.get(form, name)).toBe(control);
   }
   ownerDocument.body.append(form);
   return form;
 }
 
-function shadowFormMember(form: HTMLFormElement, name: string) {
-  const control = form.querySelector(`[name="${name}"]`);
-  if (!control) {
-    throw new Error(`Expected a control named ${name}`);
-  }
-  Object.defineProperty(form, name, {
-    configurable: true,
-    value: control,
-  });
+function appendNamedForm(ownerDocument: Document, name: string) {
+  const form = ownerDocument.createElement("form");
+  form.name = name;
+  ownerDocument.body.append(form);
+  expect(Reflect.get(ownerDocument, name)).toBe(form);
 }
 
 // The realm is no longer resolved through a prototype read, so a form whose
 // control is named `ownerDocument` resolves to the ambient document rather than
 // its own. What still has to hold is that the control never stands in for a
 // document, because callers destructure `documentElement` off the result.
-// happy-dom defines `ownerDocument` on the prototype chain, so the browsers'
-// answer for the control is emulated here.
 test("getDocument falls back when a form answers ownerDocument with a control", () => {
   const form = appendShadowingForm(document, "ownerDocument");
-  shadowFormMember(form, "ownerDocument");
 
   expect(getDocument(form)).toBe(document);
 });
@@ -254,37 +243,28 @@ test("getWindow resolves a window to itself", () => {
 // names is a frame, so the resolved view has to own the document back rather
 // than merely be a window.
 test("getWindow falls back when a document answers its default view with another realm's window", () => {
-  const { frameWindow } = appendFrame();
-  const otherDocument = document.implementation.createHTMLDocument("Other");
-  const element = otherDocument.createElement("div");
-  otherDocument.body.append(element);
-  Object.defineProperty(otherDocument, "defaultView", {
-    configurable: true,
-    value: frameWindow,
-  });
+  const { frameDocument } = appendFrame();
+  const element = frameDocument.createElement("div");
+  const namedFrame = frameDocument.createElement("iframe");
+  namedFrame.name = "defaultView";
+  frameDocument.body.append(element, namedFrame);
+  expect(frameDocument.defaultView).toBe(namedFrame.contentWindow);
 
   expect(getWindow(element)).toBe(window);
 });
 
 // When that frame is cross-origin, its window still answers `window` with
 // itself and throws a `SecurityError` for `document`, so refusing to answer has
-// to count as owning another document. The environment has no cross-origin
-// frames, so the refusal is emulated.
+// to count as owning another document.
 test("getWindow falls back when the view it resolves refuses to report its document", () => {
-  const refusingView = {
-    window: null as unknown,
-    get document(): Document {
-      throw new Error("SecurityError");
-    },
-  };
-  refusingView.window = refusingView;
-  const otherDocument = document.implementation.createHTMLDocument("Other");
-  const element = otherDocument.createElement("div");
-  otherDocument.body.append(element);
-  Object.defineProperty(otherDocument, "defaultView", {
-    configurable: true,
-    value: refusingView,
-  });
+  const { frameDocument } = appendFrame();
+  const element = frameDocument.createElement("div");
+  const crossOriginFrame = frameDocument.createElement("iframe");
+  crossOriginFrame.name = "defaultView";
+  // An empty value gives the frame an origin of its own.
+  crossOriginFrame.setAttribute("sandbox", "");
+  frameDocument.body.append(element, crossOriginFrame);
+  expect(() => frameDocument.defaultView?.document).toThrow("cross-origin");
 
   expect(getWindow(element)).toBe(window);
 });
@@ -293,18 +273,12 @@ test("getWindow falls back when the view it resolves refuses to report its docum
 // every element in it belongs to, which is why `isDocument` takes the accessor.
 // https://github.com/ariakit/ariakit/pull/7213#discussion_r3816584472
 test("getDocument resolves an element whose document answers nodeType with an element", () => {
-  const otherDocument = document.implementation.createHTMLDocument("Other");
-  const element = otherDocument.createElement("div");
-  otherDocument.body.append(element);
-  const form = otherDocument.createElement("form");
-  form.name = "nodeType";
-  otherDocument.body.append(form);
-  Object.defineProperty(otherDocument, "nodeType", {
-    configurable: true,
-    value: form,
-  });
+  const { frameDocument } = appendFrame();
+  const element = frameDocument.createElement("div");
+  frameDocument.body.append(element);
+  appendNamedForm(frameDocument, "nodeType");
 
-  expect(getDocument(element)).toBe(otherDocument);
+  expect(getDocument(element)).toBe(frameDocument);
 });
 
 // A `Document` is a `Node` whose `ownerDocument` is `null`, so resolving one
@@ -332,14 +306,8 @@ test("getActiveElement ignores a document's named activeElement form", () => {
   const { frameDocument } = appendFrame();
   const button = frameDocument.createElement("button");
   frameDocument.body.append(button);
-  const form = frameDocument.createElement("form");
-  form.name = "activeElement";
-  frameDocument.body.append(form);
+  appendNamedForm(frameDocument, "activeElement");
   button.focus();
-  Object.defineProperty(frameDocument, "activeElement", {
-    configurable: true,
-    value: form,
-  });
 
   expect(getActiveElement(button)).toBe(button);
 });
@@ -358,19 +326,13 @@ function appendScrollContainers() {
   outer.style.overflowY = "auto";
   inner.style.overflowX = "auto";
   inner.style.overflowY = "hidden";
+  // Each element is larger than its parent on both axes.
+  Object.assign(outer.style, { width: "50px", height: "50px" });
+  Object.assign(inner.style, { width: "100px", height: "100px" });
+  Object.assign(item.style, { width: "200px", height: "200px" });
   outer.append(inner);
   inner.append(item);
   document.body.append(outer);
-  // happy-dom has no layout. The browser sandbox covers these real dimensions;
-  // here they isolate axis selection and the traversal boundary.
-  for (const element of [outer, inner]) {
-    Object.defineProperties(element, {
-      clientHeight: { value: 50 },
-      scrollHeight: { value: 100 },
-      clientWidth: { value: 50 },
-      scrollWidth: { value: 100 },
-    });
-  }
   return { outer, inner, item };
 }
 

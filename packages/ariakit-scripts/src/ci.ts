@@ -100,13 +100,11 @@ const publicPackageWorkflows = [
 // Root tools outside this reviewed set can affect any workspace, so they
 // continue to fail closed to full CI.
 const rootMainDependencies = new Set([
-  "@testing-library/jest-dom",
   "@types/fs-extra",
   "@types/node",
   "@types/react",
   "@types/react-dom",
   "@vitest/coverage-v8",
-  "happy-dom",
   "lefthook",
   "oxfmt",
   "oxlint",

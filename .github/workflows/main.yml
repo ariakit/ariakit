@@ -78,6 +78,14 @@ jobs:
       - name: Set up environment
         uses: ./.github/workflows/setup
 
+      # The package tests that need a DOM run in Chromium. They run here because
+      # the browser matrix doesn't start when only package tests change.
+      - name: Install Playwright
+        uses: ./.github/workflows/install-playwright
+        with:
+          workspace: app
+          engines: chromium
+
       - name: Test
         run: pnpm test-unit
 
@@ -108,7 +116,7 @@ jobs:
       # The browser matrix normally runs the React 18 unit tests too.
       - name: Test React 18
         if: inputs.skip-previews
-        run: pnpm react18 -- pnpm test --project react
+        run: pnpm react18 -- pnpm test --project react --project dom
 
   previews:
     name: Test ${{ matrix.name }}
