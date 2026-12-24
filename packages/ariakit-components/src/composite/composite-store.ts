@@ -200,6 +200,38 @@ export function groupItemsByRows(items: CompositeStoreItem[]) {
   return groupSmallItemsByRows(items);
 }
 
+// The ID that the active item had before the store followed it to a new one.
+// The element is the key because connected stores share the items.
+const previousItemIds = new WeakMap<HTMLElement, string>();
+
+/**
+ * Checks if two IDs belong to the same item, which keeps its element when its
+ * ID changes. When `activeId` changes between them, no other item became
+ * active.
+ * @private
+ */
+export function isSameItem(
+  store: Partial<Pick<CompositeStore, "item">> & {
+    getState(): Partial<Pick<CompositeStoreState, "renderedItems">>;
+  },
+  prevId?: string | null,
+  id?: string | null,
+) {
+  if (prevId == null) return false;
+  if (id == null) return false;
+  let prevItem = store.item?.(prevId);
+  if (!prevItem) {
+    const element = store.item?.(id)?.element;
+    if (element && previousItemIds.get(element) === prevId) return true;
+    // The items in the state still have the previous ID until the next batch.
+    const { renderedItems } = store.getState();
+    prevItem = renderedItems?.find((item) => item.id === prevId);
+  }
+  // The app can change `activeId` before the item registers under the new ID.
+  // The element already has that ID then.
+  return prevItem?.element?.id === id;
+}
+
 function getMaxRowLength(array: CompositeStoreItem[][]) {
   let maxLength = 0;
   for (const { length } of array) {
@@ -376,7 +408,19 @@ export function createCompositeStore<
         (item) => item.element === activeItem.element,
       );
       if (!nextActiveItem) return;
+      previousItemIds.set(activeItem.element, activeId);
       composite.setState("activeId", nextActiveItem.id);
+    }),
+  );
+
+  // Another item can use the previous ID later, so forget it when the item
+  // stops being the active one. An ID that just changed has no item here.
+  setup(composite, () =>
+    sync(composite, ["activeId"], (state, prevState) => {
+      if (state.activeId === prevState.activeId) return;
+      const element = collection.item(prevState.activeId)?.element;
+      if (!element) return;
+      previousItemIds.delete(element);
     }),
   );
 

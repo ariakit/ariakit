@@ -16,7 +16,10 @@ import type {
   CompositeStoreOptions,
   CompositeStoreState,
 } from "../composite/composite-store.ts";
-import { createCompositeStore } from "../composite/composite-store.ts";
+import {
+  createCompositeStore,
+  isSameItem,
+} from "../composite/composite-store.ts";
 import type {
   PopoverStoreFunctions,
   PopoverStoreOptions,
@@ -395,23 +398,22 @@ export function createComboboxStore({
   // away from the selected-item resolver.
   setup(combobox, () =>
     sync(combobox, ["moves", "activeId"], (state, prevState) => {
-      if (state.moves !== prevState.moves) {
+      const hasMoved = state.moves !== prevState.moves;
+      const hasNewId = state.activeId !== prevState.activeId;
+      // The user hasn't activated another item when only its ID changes.
+      // https://github.com/ariakit/ariakit/issues/9056
+      if (
+        !hasMoved &&
+        hasNewId &&
+        isSameItem(composite, prevState.activeId, state.activeId)
+      ) {
+        return;
+      }
+      if (hasMoved || hasNewId) {
         resolveSelectedItemOnOpen = false;
       }
-      if (state.activeId !== prevState.activeId) {
-        resolveSelectedItemOnOpen = false;
-      }
-      if (state.moves === prevState.moves) {
-        // The active item can also change its ID and stay active. The previous
-        // ID is then gone, and the active value is still the value of the item.
-        // https://github.com/ariakit/ariakit/issues/9056
-        const prevItem = composite.item(prevState.activeId);
-        const activeItem = composite.item(state.activeId);
-        combobox.setState("activeValue", (activeValue) =>
-          !prevItem && activeItem?.value === activeValue
-            ? activeValue
-            : undefined,
-        );
+      if (!hasMoved) {
+        combobox.setState("activeValue", undefined);
       }
     }),
   );
