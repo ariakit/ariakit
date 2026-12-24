@@ -1,0 +1,74 @@
+import { expect, test } from "vitest";
+import { page, userEvent } from "vitest/browser";
+
+const nextKeys = [
+  { key: "ArrowDown", next: /^notes\.txt/ },
+  { key: "ArrowUp", next: /^invoice\.pdf/ },
+];
+
+for (const { key, next } of nextKeys) {
+  // https://github.com/ariakit/ariakit/issues/9056
+  test(`moves to the adjacent menu item with ${key} after the active one gets an ID`, async () => {
+    await page.getByRole("button", { name: "Uploads" }).click();
+    await expect.element(page.getByRole("menu")).toHaveFocus();
+    await userEvent.keyboard("{ArrowDown}{ArrowDown}");
+    const photo = page.getByRole("menuitem", { name: /^photo\.png/ });
+    await expect.element(photo).toHaveFocus();
+    await userEvent.keyboard("{Enter}");
+    await expect.element(photo).toMatchTextContent("Uploaded");
+    await expect.element(photo).toHaveFocus();
+    await expect.element(photo).toHaveAttribute("data-active-item");
+    await userEvent.keyboard(`{${key}}`);
+    await expect
+      .element(page.getByRole("menuitem", { name: next }))
+      .toHaveFocus();
+  });
+}
+
+// https://github.com/ariakit/ariakit/issues/9056
+test("keeps the active option when it becomes the label that it creates", async () => {
+  const combobox = page.getByRole("combobox", { name: "Labels" });
+  await combobox.click();
+  await userEvent.keyboard("urgent");
+  await expect
+    .element(page.getByRole("option", { name: "Create “urgent”" }))
+    .toBeVisible();
+  await userEvent.keyboard("{ArrowDown}{Enter}");
+  const selectedLabels = page.getByText(/^Selected labels/);
+  await expect
+    .element(selectedLabels)
+    .toHaveTextContent("Selected labels: urgent");
+  const urgent = page.getByRole("option", { name: "urgent" });
+  await expect.element(urgent).toHaveAttribute("data-active-item");
+  await expect
+    .element(combobox)
+    .toHaveAttribute("aria-activedescendant", urgent.element().id);
+  await userEvent.keyboard("{Enter}");
+  await expect
+    .element(selectedLabels)
+    .toHaveTextContent("Selected labels: none");
+});
+
+// https://github.com/ariakit/ariakit/issues/9056
+test("moves to the next button after the ID of the active one changes", async () => {
+  await page.getByRole("button", { name: "Play" }).click();
+  await expect
+    .element(page.getByRole("button", { name: "Pause" }))
+    .toHaveFocus();
+  await userEvent.keyboard("{ArrowRight}");
+  await expect
+    .element(page.getByRole("button", { name: "Next" }))
+    .toHaveFocus();
+});
+
+// https://github.com/ariakit/ariakit/issues/9056
+test("leaves the toolbar with Tab after the ID of the active button changes", async () => {
+  await page.getByRole("button", { name: "Play" }).click();
+  await expect
+    .element(page.getByRole("button", { name: "Pause" }))
+    .toHaveFocus();
+  await userEvent.keyboard("{Tab}");
+  await expect
+    .element(page.getByRole("button", { name: "Show queue" }))
+    .toHaveFocus();
+});
