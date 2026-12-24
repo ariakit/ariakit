@@ -412,11 +412,7 @@ Returns an event callback similar to `useEvent`, but this also accepts a boolean
 #### `useWrapElement`
 
 ```ts
-function useWrapElement<P>(
-  props: P & { wrapElement?: WrapElement },
-  callback: WrapElement,
-  deps: DependencyList = [],
-): P & { wrapElement: WrapElement };
+function useWrapElement<P>(props: P & { wrapElement?: WrapElement }, callback: WrapElement, deps: DependencyList = []): P & { wrapElement: WrapElement };
 ```
 
 Returns props with an additional `wrapElement` prop.
@@ -428,16 +424,9 @@ Returns props with an additional `wrapElement` prop.
 #### `usePortalRef`
 
 ```ts
-function usePortalRef(
-  portalProp = false,
-  portalRefProp?:
+function usePortalRef(portalProp = false, portalRefProp?:
     | RefCallback<HTMLElement>
-    | MutableRefObject<HTMLElement | null>,
-): {
-  portalRef: ((value: unknown) => (() => void) | undefined) | undefined;
-  portalNode: HTMLElement | null;
-  domReady: true | HTMLElement | null;
-};
+    | MutableRefObject<HTMLElement | null>): { portalRef: ((value: unknown) => (() => void) | undefined) | undefined; portalNode: HTMLElement | null; domReady: true | HTMLElement | null; };
 ```
 
 Merges the portalRef prop and returns a `domReady` to be used in the components that use Portal underneath.
@@ -639,22 +628,7 @@ type StoreProvider<T extends Store> = React.ComponentType<{
   children?: React.ReactNode;
 }>;
 
-function createStoreContext<T extends Store>(
-  providers: StoreProvider<T>[] = [],
-  scopedProviders: StoreProvider<T>[] = [],
-): {
-  context: React.Context<T | undefined>;
-  scopedContext: React.Context<T | undefined>;
-  useContext: () => T | undefined;
-  useScopedContext: (onlyScoped?: boolean) => T | undefined;
-  useProviderContext: () => T | undefined;
-  ContextProvider: (
-    props: React.ProviderProps<T | undefined>,
-  ) => React.JSX.Element;
-  ScopedContextProvider: (
-    props: React.ProviderProps<T | undefined>,
-  ) => React.JSX.Element;
-};
+function createStoreContext<T extends Store>(providers: StoreProvider<T>[] = [], scopedProviders: StoreProvider<T>[] = []): { context: React.Context<T | undefined>; scopedContext: React.Context<T | undefined>; useContext: () => T | undefined; useScopedContext: (onlyScoped?: boolean) => T | undefined; useProviderContext: () => T | undefined; ContextProvider: (props: React.ProviderProps<T | undefined>) => React.JSX.Element; ScopedContextProvider: (props: React.ProviderProps<T | undefined>) => React.JSX.Element; };
 ```
 
 Creates an Ariakit store context with hooks and provider components.

@@ -181,11 +181,7 @@ toArray(["a"]); // ["a"]
 #### `addItemToArray`
 
 ```ts
-function addItemToArray<T extends any[]>(
-  array: T,
-  item: T[number],
-  index = -1,
-): T;
+function addItemToArray<T extends any[]>(array: T, item: T[number], index = -1): T;
 ```
 
 Immutably adds an item to an array.
@@ -317,10 +313,7 @@ interface GetActiveElementOptions {
 #### `getActiveElement`
 
 ```ts
-function getActiveElement(
-  node?: Node | null,
-  { frame = true, activeDescendant = false }: GetActiveElementOptions = {},
-): HTMLElement | null;
+function getActiveElement(node?: Node | null, { frame = true, activeDescendant = false }: GetActiveElementOptions = {}): HTMLElement | null;
 ```
 
 Returns the focused element for `node`'s document, resolving into a focused frame's own document unless `frame` is `false`.
@@ -608,10 +601,7 @@ interface GetScrollingElementOptions {
 #### `getScrollingElement`
 
 ```ts
-function getScrollingElement(
-  element?: Element | null,
-  options: GetScrollingElementOptions = {},
-): HTMLElement | Element | null;
+function getScrollingElement(element?: Element | null, options: GetScrollingElementOptions = {}): HTMLElement | Element | null;
 ```
 
 Returns the scrolling container element of a given element.
@@ -2099,13 +2089,9 @@ interface CreateUndoManagerOptions {
   limit?: number;
 }
 
-function createUndoManager({ limit = 100 }: CreateUndoManagerOptions = {}): {
-  canUndo: () => boolean;
-  canRedo: () => boolean;
-  undo: () => Promise<void>;
-  redo: () => Promise<void>;
-  execute: (callback: Callback, group?: string) => Promise<void>;
-};
+function createUndoManager({
+  limit = 100,
+}: CreateUndoManagerOptions = {}): { canUndo: () => boolean; canRedo: () => boolean; undo: () => Promise<void>; redo: () => Promise<void>; execute: (callback: Callback, group?: string) => Promise<void>; };
 ```
 
 Creates an undo manager with undo and redo stacks.
