@@ -8,44 +8,7 @@ import {
 } from "@ariakit/ui/styles/combobox";
 import { option } from "@ariakit/ui/styles/option";
 import { popover, popoverDisclosure } from "@ariakit/ui/styles/popover";
-import { useEffect, useId, useRef, useState } from "react";
-
-// TODO: Remove when https://github.com/ariakit/ariakit/issues/9056 is fixed.
-// The generated ID makes the first ID known, so the hook also covers an item
-// that gets an ID later.
-function useActiveItemId(idProp?: string) {
-  const store = ak.useCompositeContext();
-  const generatedId = useId();
-  const id = idProp ?? generatedId;
-  const wasActiveRef = useRef(false);
-  useEffect(() => {
-    if (!store) return;
-    // All cleanups run before the next effects, so other items that change
-    // their IDs at the same time don't affect this value.
-    if (wasActiveRef.current) {
-      store.setActiveId(id);
-    }
-    return () => {
-      wasActiveRef.current = store.getState().activeId === id;
-    };
-  }, [store, id]);
-  return id;
-}
-
-function MenuItem(props: ak.MenuItemProps) {
-  const id = useActiveItemId(props.id);
-  return <ak.MenuItem {...props} id={id} />;
-}
-
-function ComboboxItem(props: ak.ComboboxItemProps) {
-  const id = useActiveItemId(props.id);
-  return <ak.ComboboxItem {...props} id={id} />;
-}
-
-function ToolbarItem(props: ak.ToolbarItemProps) {
-  const id = useActiveItemId(props.id);
-  return <ak.ToolbarItem {...props} id={id} />;
-}
+import { useState } from "react";
 
 interface Upload {
   // The client creates this key, so the element stays the same after the
@@ -64,9 +27,10 @@ const initialUploads: Upload[] = [
   { key: "c", name: "notes.txt", status: "Uploaded", fileId: "file-102" },
 ];
 
-function uploadFile() {
+// The server creates the IDs, so they arrive after the user presses the key.
+function createId(id: string) {
   return new Promise<string>((resolve) => {
-    setTimeout(() => resolve("file-103"), 100);
+    setTimeout(() => resolve(id), 100);
   });
 }
 
@@ -82,7 +46,7 @@ function UploadsMenu() {
   };
   const retry = async (key: string) => {
     updateUpload(key, { status: "Uploading" });
-    const fileId = await uploadFile();
+    const fileId = await createId("file-103");
     updateUpload(key, { status: "Uploaded", fileId });
   };
   return (
@@ -94,7 +58,7 @@ function UploadsMenu() {
       </ak.MenuButton>
       <ak.Menu {...popover.jsx({ className: "w-80 text-sm" })}>
         {uploads.map((upload) => (
-          <MenuItem
+          <ak.MenuItem
             key={upload.key}
             id={upload.fileId}
             hideOnClick={false}
@@ -106,7 +70,7 @@ function UploadsMenu() {
           >
             <span>{upload.name}</span>
             <span>{upload.status}</span>
-          </MenuItem>
+          </ak.MenuItem>
         ))}
       </ak.Menu>
     </ak.MenuProvider>
@@ -135,8 +99,9 @@ function LabelsCombobox() {
   if (inputValue && !labels.some((label) => label.name === inputValue)) {
     options.push({ id: newLabelId, name: inputValue });
   }
-  const createLabel = (name: string) => {
-    setLabels([...labels, { id: `label-${labels.length + 1}`, name }]);
+  const createLabel = async (name: string) => {
+    const id = await createId(`label-${labels.length + 1}`);
+    setLabels((labels) => [...labels, { id, name }]);
   };
   return (
     <section className="grid gap-2">
@@ -154,20 +119,21 @@ function LabelsCombobox() {
         />
         <ak.ComboboxPopover sameWidth {...comboboxPopover.jsx()}>
           {options.map((label) => (
-            <ComboboxItem
+            <ak.ComboboxItem
               key={label.name}
               id={label.id}
               value={label.name}
+              focusOnHover
               resetValueOnSelect={false}
               onClick={() => {
                 if (label.id !== newLabelId) return;
-                createLabel(label.name);
+                void createLabel(label.name);
               }}
               {...comboboxItem.jsx()}
             >
               <ak.ComboboxItemCheck {...comboboxItemCheck.jsx()} />
               {label.id === newLabelId ? `Create “${label.name}”` : label.name}
-            </ComboboxItem>
+            </ak.ComboboxItem>
           ))}
         </ak.ComboboxPopover>
       </ak.ComboboxProvider>
@@ -181,19 +147,19 @@ function PlayerToolbar() {
   return (
     <section className="flex gap-6">
       <ak.Toolbar aria-label="Player" className="flex gap-2">
-        <ToolbarItem id="player-previous" {...button.jsx()}>
+        <ak.ToolbarItem id="player-previous" {...button.jsx()}>
           Previous
-        </ToolbarItem>
-        <ToolbarItem
+        </ak.ToolbarItem>
+        <ak.ToolbarItem
           id={playing ? "player-pause" : "player-play"}
           onClick={() => setPlaying(!playing)}
           {...button.jsx()}
         >
           {playing ? "Pause" : "Play"}
-        </ToolbarItem>
-        <ToolbarItem id="player-next" {...button.jsx()}>
+        </ak.ToolbarItem>
+        <ak.ToolbarItem id="player-next" {...button.jsx()}>
           Next
-        </ToolbarItem>
+        </ak.ToolbarItem>
       </ak.Toolbar>
       <ak.Button {...button.jsx()}>Show queue</ak.Button>
     </section>

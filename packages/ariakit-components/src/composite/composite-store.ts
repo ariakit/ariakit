@@ -358,6 +358,28 @@ export function createCompositeStore<
     }),
   );
 
+  // Items register again when their ID changes, so the previous ID no longer
+  // matches an item. Keep the same element active under its new ID.
+  // https://github.com/ariakit/ariakit/issues/9056
+  setup(composite, () =>
+    sync(composite, ["renderedItems"], (state, prevState) => {
+      const { activeId } = composite.getState();
+      if (activeId == null) return;
+      // Virtualized items can unmount and give their element to another item.
+      // They keep their ID, so they are still in the collection.
+      if (collection.item(activeId)) return;
+      const activeItem = prevState.renderedItems.find(
+        (item) => item.id === activeId,
+      );
+      if (!activeItem?.element) return;
+      const nextActiveItem = state.renderedItems.find(
+        (item) => item.element === activeItem.element,
+      );
+      if (!nextActiveItem) return;
+      composite.setState("activeId", nextActiveItem.id);
+    }),
+  );
+
   const getNextId = (
     direction: CompositeStoreDirection = "next",
     options: NextOptions = {},

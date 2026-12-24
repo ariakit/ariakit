@@ -50,6 +50,23 @@ test("keeps the active option when it becomes the label that it creates", async 
 });
 
 // https://github.com/ariakit/ariakit/issues/9056
+test("removes the focus ring from the created label when another option is hovered", async () => {
+  await page.getByRole("combobox", { name: "Labels" }).click();
+  await userEvent.keyboard("u");
+  await expect
+    .element(page.getByRole("option", { name: "Create “u”" }))
+    .toBeVisible();
+  await userEvent.keyboard("{ArrowUp}{Enter}");
+  const created = page.getByRole("option", { name: "u" });
+  await expect.element(created).toHaveAttribute("data-active-item");
+  await expect.element(created).toHaveAttribute("data-focus-visible");
+  const bug = page.getByRole("option", { name: "bug" });
+  await bug.hover();
+  await expect.element(bug).toHaveAttribute("data-active-item");
+  await expect.element(created).not.toHaveAttribute("data-focus-visible");
+});
+
+// https://github.com/ariakit/ariakit/issues/9056
 test("moves to the next button after the ID of the active one changes", async () => {
   await page.getByRole("button", { name: "Play" }).click();
   await expect

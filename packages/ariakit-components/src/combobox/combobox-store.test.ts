@@ -679,3 +679,59 @@ test("sets the selected value on open moves only when enabled", async () => {
   expect(store.getState().selectedValue).toBe("Banana");
   stop();
 });
+
+// https://github.com/ariakit/ariakit/issues/9056
+test("keeps the active value when the ID of the active item changes", async () => {
+  const list = document.createElement("div");
+  const apple = list.appendChild(document.createElement("div"));
+  const banana = list.appendChild(document.createElement("div"));
+  const store = createComboboxStore();
+  const stop = init(store);
+  const unrenderApple = store.renderItem({
+    id: "local-apple",
+    element: apple,
+    value: "Apple",
+  });
+  store.renderItem({ id: "banana", element: banana, value: "Banana" });
+  await expect.poll(() => store.getState().renderedItems).toHaveLength(2);
+  store.move("local-apple");
+  await expect.poll(() => store.getState().activeValue).toBe("Apple");
+
+  unrenderApple();
+  store.renderItem({ id: "apple", element: apple, value: "Apple" });
+  await expect.poll(() => store.getState().activeId).toBe("apple");
+  expect(store.getState().activeValue).toBe("Apple");
+
+  // Another item that becomes active without a move, such as on hover, still
+  // resets the value.
+  store.setActiveId("banana");
+  expect(store.getState().activeValue).toBeUndefined();
+  stop();
+});
+
+// https://github.com/ariakit/ariakit/issues/9056
+test("resets the active value when another item takes the active element", async () => {
+  const element = document.createElement("div");
+  const store = createComboboxStore({
+    defaultItems: [
+      { id: "apple", value: "Apple" },
+      { id: "banana", value: "Banana" },
+    ],
+  });
+  const stop = init(store);
+  const unrenderApple = store.renderItem({
+    id: "apple",
+    element,
+    value: "Apple",
+  });
+  await expect.poll(() => store.getState().renderedItems).toHaveLength(1);
+  store.move("apple");
+  await expect.poll(() => store.getState().activeValue).toBe("Apple");
+
+  unrenderApple();
+  store.renderItem({ id: "banana", element, value: "Banana" });
+  await expect.poll(() => store.getState().renderedItems[0]?.id).toBe("banana");
+  store.setActiveId("banana");
+  expect(store.getState().activeValue).toBeUndefined();
+  stop();
+});

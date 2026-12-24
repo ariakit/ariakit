@@ -23,6 +23,39 @@ test("moves through enabled items in one-dimensional composites", () => {
   expect(store.previous({ activeId: "one" })).toBeUndefined();
 });
 
+// https://github.com/ariakit/ariakit/issues/9056
+test("keeps the active ID when another item takes the element", async () => {
+  const element = document.createElement("div");
+  const store = createCompositeStore<CompositeStoreItem>({
+    defaultItems: [{ id: "one" }, { id: "two" }],
+    defaultActiveId: "one",
+  });
+  const stop = init(store);
+  const unrenderItem = store.renderItem({ id: "one", element });
+  await expect.poll(() => store.getState().renderedItems).toHaveLength(1);
+  unrenderItem();
+  store.renderItem({ id: "two", element });
+  await expect.poll(() => store.getState().renderedItems[0]?.id).toBe("two");
+  expect(store.getState().activeId).toBe("one");
+  stop();
+});
+
+// https://github.com/ariakit/ariakit/issues/9056
+test("keeps the active ID when the active element unmounts", async () => {
+  const store = createCompositeStore({ defaultActiveId: "one" });
+  const stop = init(store);
+  const unrenderItem = store.renderItem({
+    id: "one",
+    element: document.createElement("div"),
+  });
+  await expect.poll(() => store.getState().renderedItems).toHaveLength(1);
+  unrenderItem();
+  store.renderItem({ id: "two", element: document.createElement("div") });
+  await expect.poll(() => store.getState().renderedItems[0]?.id).toBe("two");
+  expect(store.getState().activeId).toBe("one");
+  stop();
+});
+
 test("finds the last enabled item", () => {
   const store = createComposite([
     { id: "" },

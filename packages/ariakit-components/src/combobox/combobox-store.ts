@@ -389,16 +389,29 @@ export function createComboboxStore({
     }),
   );
 
+  // Tells an ID change of the active item from a change to another item.
+  let activeItem: ComboboxStoreItem | null = null;
+
   // When the activeId changes, but the moves count doesn't, we reset the
   // activeValue state. This is useful when the activeId changes because of a
   // mouse move interaction. Both changes also transfer active item ownership
   // away from the selected-item resolver.
   setup(combobox, () =>
     sync(combobox, ["moves", "activeId"], (state, prevState) => {
+      const prevActiveItem = activeItem;
+      activeItem = composite.item(state.activeId);
       if (state.moves !== prevState.moves) {
         resolveSelectedItemOnOpen = false;
       }
       if (state.activeId !== prevState.activeId) {
+        // The composite store keeps the same item active when its ID changes,
+        // so neither the active value nor the ownership changes.
+        // https://github.com/ariakit/ariakit/issues/9056
+        const isSameItem =
+          !!activeItem?.element &&
+          activeItem.element === prevActiveItem?.element &&
+          activeItem.value === prevActiveItem.value;
+        if (isSameItem) return;
         resolveSelectedItemOnOpen = false;
       }
       if (state.moves === prevState.moves) {
