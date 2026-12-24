@@ -70,10 +70,7 @@ function playFades(element: HTMLElement, wrapper: HTMLElement) {
  * time that a fade changes from its width with these functions.
  */
 export function canPlayMarquee(element: Element) {
-  // Some DOM environments lack animation or CSS feature detection.
-  const win: Partial<typeof globalThis> = getWindow(element);
-  if (!element.animate) return false;
-  return !!win.CSS?.supports?.(
+  return getWindow(element).CSS.supports(
     "animation-duration",
     "calc(tan(atan2(1em, 1px)) * 1s)",
   );

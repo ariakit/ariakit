@@ -481,7 +481,7 @@ export function useNavBarRange({
     doc.addEventListener("transitionend", onAnimationEnd, true);
     doc.addEventListener("animationend", onAnimationEnd, true);
     // Late fonts can rewrap labels without resizing the list.
-    void doc.fonts?.ready.then(() => {
+    void doc.fonts.ready.then(() => {
       if (!root.isConnected) return;
       if (applyRef.current !== apply) return;
       refresh();
