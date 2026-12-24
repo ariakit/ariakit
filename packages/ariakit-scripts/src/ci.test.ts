@@ -200,7 +200,7 @@ test.each([
   { file: "admin/package.json", workflows: ["main"] },
   {
     file: "app/package.json",
-    workflows: ["main", "app", "perf", "og_images"],
+    workflows: ["main", "app", "perf", "og_images", "cli"],
   },
   { file: "examples/package.json", workflows: ["main"] },
   { file: "guide/package.json", workflows: ["main", "plus"] },
@@ -271,6 +271,7 @@ test("selects consumer CI for public package runtime dependencies", () => {
     "release_preview",
     "docs",
     "og_images",
+    "cli",
   ]);
 });
 
@@ -380,7 +381,14 @@ test("unions dependency CI with ordinary file heuristics", () => {
     },
   );
 
-  expectSelectedWorkflows(plan, ["main", "app", "perf", "plus", "og_images"]);
+  expectSelectedWorkflows(plan, [
+    "main",
+    "app",
+    "perf",
+    "plus",
+    "og_images",
+    "cli",
+  ]);
 });
 
 test("fails closed when the lockfile changes an unrelated importer", () => {
@@ -580,21 +588,40 @@ test("runs app checks for the CLI files that the app imports", () => {
   }
 });
 
-test("runs CLI checks for the server of the CLI", () => {
+test("runs CLI checks for the server and the files of the CLI", () => {
   for (const file of [
+    "app/scripts/cli-version.ts",
+    "app/scripts/cli-version-test/index.ts",
+    "app/src/docs/components/button/index.react.tsx",
     "app/src/pages/api/cli/v1/list.ts",
     "app/src/lib/auth.ts",
     "app/src/lib/auth-client.ts",
     "app/src/lib/cli-version.ts",
+    "app/src/lib/framework.ts",
+    "app/src/lib/nextjs.ts",
+    "app/src/lib/path.ts",
+    "app/src/lib/preview-config.ts",
+    "app/src/lib/preview-discovery.ts",
     "app/src/lib/program.ts",
+    "app/src/lib/source.ts",
     "app/src/lib/versions.ts",
+    "app/src/recipes/callout/preview.json",
+    "packages/ariakit-react-components/src/tab/tab.tsx",
+    "packages/ariakit-tailwind/src/output.css",
+    "packages/ariakit-ui/src/styles/badge.ts",
+    "packages/ariakit-utils/src/dom.ts",
   ]) {
     expect(createCIPlan([file]).workflows.cli, file).toBe(true);
   }
   for (const file of [
+    "app/src/docs/styles/index.mdx",
     "app/src/lib/auth.test.ts",
-    "app/src/lib/source.ts",
+    "app/src/lib/schemas.ts",
     "app/src/pages/index.astro",
+    "app/src/recipes/callout/browser.test.ts",
+    "app/src/recipes/callout/index.mdx",
+    "packages/ariakit-solid-components/src/tab/tab.tsx",
+    "packages/ariakit-tailwind/src/output.test.ts",
     "packages/ariakit-ui/src/readme.md",
   ]) {
     expect(createCIPlan([file]).workflows.cli, file).toBe(false);

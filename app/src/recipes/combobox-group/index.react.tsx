@@ -18,12 +18,13 @@ export default function Example() {
       keys,
       baseSort: (a, b) => (a.index < b.index ? -1 : 1),
     });
-    return Object.entries(
-      Object.groupBy(items, (item) => {
-        if ("folder" in item) return "Files";
-        return "Members";
-      }),
-    );
+    const groups: Record<string, typeof items> = {};
+    for (const item of items) {
+      const type = "folder" in item ? "Files" : "Members";
+      groups[type] ??= [];
+      groups[type].push(item);
+    }
+    return Object.entries(groups);
   }, [deferredValue]);
 
   return (
