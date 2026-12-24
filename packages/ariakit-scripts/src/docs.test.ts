@@ -228,6 +228,31 @@ test("disambiguates contents links for case-only slug collisions", () => {
   expect(markdown).toContain("- [`WrapValue`](#wrapvalue-1)");
 });
 
+test("keeps underscores in contents links", () => {
+  const root = createPackage();
+  const sourcePath = join(root, "src");
+  writeFileSync(join(sourcePath, "index.ts"), 'export * from "./foo.ts";\n');
+  writeFileSync(
+    join(sourcePath, "foo.ts"),
+    [
+      "/** Foo helper. */",
+      "export function unstable_createFoo() {",
+      "  return true;",
+      "}",
+      "",
+      "/** Bar helper. */",
+      "export function bar() {",
+      "  return false;",
+      "}",
+      "",
+    ].join("\n"),
+  );
+
+  const markdown = generateDocsMarkdown({ rootPath: root });
+
+  expect(markdown).toContain("- [`unstable_createFoo`](#unstable_createfoo)");
+});
+
 test("probes past taken suffixes when building contents links", () => {
   const root = createPackage();
   const sourcePath = join(root, "src");
