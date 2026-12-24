@@ -232,6 +232,43 @@ function Inbox({
   );
 }
 
+/** A button that gets a file ID when its upload finishes. */
+function AttachButton() {
+  const [fileId, setFileId] = useState<string>();
+  return (
+    <ak.ToolbarItem
+      id={fileId ?? "attach-local"}
+      onClick={async () => setFileId(await createId("attach-104"))}
+      {...button.jsx()}
+    >
+      {fileId ? "Attached" : "Attach"}
+    </ak.ToolbarItem>
+  );
+}
+
+const messageToolIds = ["attach-local", "send"];
+
+/** A toolbar where only the items that the app knows can be active. */
+function MessageToolbar() {
+  const [activeId, setActiveId] = useState<string | null | undefined>("send");
+  return (
+    <ak.ToolbarProvider
+      activeId={activeId}
+      setActiveId={(id) => {
+        if (id && !messageToolIds.includes(id)) return;
+        setActiveId(id);
+      }}
+    >
+      <ak.Toolbar aria-label="Message" className="flex gap-2">
+        <AttachButton />
+        <ak.ToolbarItem id="send" {...button.jsx()}>
+          Send
+        </ak.ToolbarItem>
+      </ak.Toolbar>
+    </ak.ToolbarProvider>
+  );
+}
+
 const files = Array.from({ length: 12 }, (_, index) => `file-${index + 1}`);
 
 /**
@@ -283,6 +320,7 @@ export default function Example() {
       <PlayerToolbar />
       <Inbox label="Inbox" virtualFocus={false} />
       <Inbox label="Inbox with virtual focus" virtualFocus />
+      <MessageToolbar />
       <ak.Button
         onClick={() => setFilesVisible(true)}
         {...button.jsx({ className: "justify-self-start" })}

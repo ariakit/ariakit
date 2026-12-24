@@ -1,7 +1,11 @@
 import * as Core from "@ariakit/components/composite/composite-store";
 import { useStore, useStoreProps } from "@ariakit/react-store";
 import type { Store } from "@ariakit/react-store";
-import { useId, useSafeLayoutEffect } from "@ariakit/react-utils";
+import {
+  useForceUpdate,
+  useId,
+  useSafeLayoutEffect,
+} from "@ariakit/react-utils";
 import type { PickRequired } from "@ariakit/utils";
 import type {
   CollectionStoreFunctions,
@@ -59,11 +63,17 @@ export function useCompositeStoreProps<T extends Core.CompositeStore>(
       itemStores.delete(store);
     };
   }, [itemStores, store]);
+  const [, forceUpdate] = useForceUpdate();
   useStoreProps(store, props, "activeId", "setActiveId", (state) => {
     // When the active item gets a new ID, the prop has the previous one until
     // the app updates it. A reset would make the item inactive for a moment,
     // and it would lose its completion, scroll, or focus state.
-    return !Core.isSameItem(store, props.activeId, state.activeId);
+    if (!Core.isSameItem(store, props.activeId, state.activeId)) return true;
+    // The next render resets the state if the app keeps the previous ID, but
+    // the app may not render again by itself then.
+    // https://github.com/ariakit/ariakit/pull/9061#discussion_r5044252015
+    forceUpdate();
+    return false;
   });
   const focusOrderProps = {
     compositeElementInFocusOrder:

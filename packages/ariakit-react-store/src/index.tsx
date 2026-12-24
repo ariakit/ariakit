@@ -415,8 +415,8 @@ export function useStoreStateObject(
  * @param props The props to synchronize with.
  * @param key The key of the value prop.
  * @param setKey The key of the setValue prop.
- * @param shouldReset A function that receives the state when its value changes
- *   and returns whether to reset it to the value prop right away. Otherwise,
+ * @param shouldReset A function that receives the state when its value differs
+ *   from the value prop and returns whether to reset it right away. Otherwise,
  *   the next render resets it. By default, the value is always reset right
  *   away.
  */
@@ -456,6 +456,7 @@ export function useStoreProps<
     store.setState(key, value);
     return batch(store, [key], (state) => {
       if (value === undefined) return;
+      if (isSameValue(state[key], value)) return;
       if (shouldReset && !shouldReset(state)) return;
       store.setState(key, value);
     });
