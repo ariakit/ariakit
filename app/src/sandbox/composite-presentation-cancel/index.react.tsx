@@ -33,6 +33,11 @@ interface HeldMenuProps {
    * a request that failed to end when it left observable at all.
    */
   removableLastAction?: boolean;
+  /**
+   * Adds a control that changes the id of the last action while its element
+   * stays mounted, in a menu that has to scroll to show that action.
+   */
+  renamableLastAction?: boolean;
 }
 
 /**
@@ -48,7 +53,12 @@ interface HeldMenuProps {
  * focus starts outside the composite, and that is the arrangement where the
  * popup going away is the only thing left that can abandon it.
  */
-function HeldMenu({ label, animated, removableLastAction }: HeldMenuProps) {
+function HeldMenu({
+  label,
+  animated,
+  removableLastAction,
+  renamableLastAction,
+}: HeldMenuProps) {
   // Long enough that the exit transition cannot end while the test is still
   // driving it, so "still mounted while closing" stays a state rather than a
   // race the guard could stop being measured by.
@@ -57,6 +67,7 @@ function HeldMenu({ label, animated, removableLastAction }: HeldMenuProps) {
   });
   const releaseRef = useRef<(() => void) | null>(null);
   const [lastActionMounted, setLastActionMounted] = useState(true);
+  const [lastActionRenamed, setLastActionRenamed] = useState(false);
 
   const updatePosition = () =>
     new Promise<void>((resolve) => {
@@ -104,6 +115,15 @@ function HeldMenu({ label, animated, removableLastAction }: HeldMenuProps) {
           Toggle last {label} action
         </button>
       )}
+      {renamableLastAction && (
+        <button
+          type="button"
+          tabIndex={0}
+          onClick={() => setLastActionRenamed((renamed) => !renamed)}
+        >
+          Change ID of last {label} action
+        </button>
+      )}
       {/* hideOnInteractOutside is off so the buttons above can drive the menu
       without closing it. */}
       <Ariakit.Menu
@@ -112,16 +132,24 @@ function HeldMenu({ label, animated, removableLastAction }: HeldMenuProps) {
         updatePosition={updatePosition}
         hideOnInteractOutside={false}
         portal={false}
-        style={{ background: "white", border: "1px solid gray" }}
+        style={{
+          background: "white",
+          border: "1px solid gray",
+          ...(renamableLastAction && { maxHeight: 80, overflow: "auto" }),
+        }}
       >
         {actions.map((action) => {
-          const removable = removableLastAction && action === lastAction;
+          const isLastAction = action === lastAction;
+          const removable = removableLastAction && isLastAction;
           if (removable && !lastActionMounted) return null;
+          const renamed = lastActionRenamed && isLastAction;
           return (
             <Ariakit.MenuItem
               key={action}
               id={
-                removable ? `${slugify(label)}-${slugify(action)}` : undefined
+                removable || renamed
+                  ? `${slugify(label)}-${slugify(action)}`
+                  : undefined
               }
               style={{ display: "block" }}
             >
@@ -143,6 +171,7 @@ export default function Example() {
       <HeldMenu label="Actions" />
       <HeldMenu label="Animated actions" animated />
       <HeldMenu label="Removable actions" removableLastAction />
+      <HeldMenu label="Renamable actions" renamableLastAction />
       <div style={{ height: 900 }} />
     </main>
   );

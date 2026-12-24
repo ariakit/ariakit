@@ -393,9 +393,13 @@ export const useComposite = createHook<TagName, CompositeOptions>(
       if (!composite) return;
       if (!virtualFocus) return;
       const previousElement = previousElementRef.current;
-      previousElementRef.current = null;
       if (!previousElement) return;
       const activeElement = getEnabledItem(store, activeId)?.element;
+      // The same element is still active, such as after a click or when its ID
+      // changes, so it still has to blur later.
+      // https://github.com/ariakit/ariakit/issues/9056
+      if (activeElement === previousElement) return;
+      previousElementRef.current = null;
       const relatedTarget = activeElement || getActiveElement(previousElement);
       if (relatedTarget === previousElement) return;
       fireBlurEvent(previousElement, { relatedTarget });

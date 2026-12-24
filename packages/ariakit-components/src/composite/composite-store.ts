@@ -200,6 +200,53 @@ export function groupItemsByRows(items: CompositeStoreItem[]) {
   return groupSmallItemsByRows(items);
 }
 
+// The ID that the active item had before the store followed it to a new one.
+// The element is the key because connected stores share the items.
+const previousItemIds = new WeakMap<HTMLElement, string>();
+
+// How often in a row a store followed the active item to a new ID.
+const idFollows = new WeakMap<HTMLElement, { count: number; time: number }>();
+
+/**
+ * Checks if the ID of the active item changes again and again without a pause.
+ * Call it each time the item gets a new ID.
+ */
+function isFollowedTooOften(element: HTMLElement) {
+  const time = Date.now();
+  const last = idFollows.get(element);
+  const isInRow = last && time - last.time < 500;
+  const count = isInRow ? last.count + 1 : 1;
+  idFollows.set(element, { count, time });
+  return count > 50;
+}
+
+/**
+ * Checks if two IDs belong to the same item, which keeps its element when its
+ * ID changes. When `activeId` changes between them, no other item became
+ * active.
+ * @private
+ */
+export function isSameItem(
+  store: Pick<CompositeStore, "item">,
+  prevId?: string | null,
+  id?: string | null,
+) {
+  if (prevId == null) return false;
+  if (id == null) return false;
+  const prevItem = store.item(prevId);
+  const item = store.item(id);
+  // The app can change `activeId` before the item registers under the new ID.
+  // The element already has that ID then.
+  if (prevItem?.element?.id === id) return true;
+  if (prevItem && item) return false;
+  // Only one of the IDs belongs to an item now. It can also be the first one,
+  // because a controlled `activeId` has the previous ID until the app updates
+  // it.
+  const element = (prevItem || item)?.element;
+  if (!element) return false;
+  return previousItemIds.get(element) === (prevItem ? id : prevId);
+}
+
 function getMaxRowLength(array: CompositeStoreItem[][]) {
   let maxLength = 0;
   for (const { length } of array) {
@@ -355,6 +402,53 @@ export function createCompositeStore<
         if (activeId !== undefined) return activeId;
         return findFirstEnabledItem(state.renderedItems)?.id;
       });
+    }),
+  );
+
+  // Items register again when their ID changes, so the previous ID no longer
+  // matches an item. Keep the same element active under its new ID.
+  // https://github.com/ariakit/ariakit/issues/9056
+  setup(composite, () =>
+    sync(composite, ["renderedItems"], (state, prevState) => {
+      const { activeId } = composite.getState();
+      if (activeId == null) return;
+      // Virtualized items can unmount and give their element to another item.
+      // They keep their ID, so they are still in the collection.
+      if (collection.item(activeId)) return;
+      const element = prevState.renderedItems.find(
+        (item) => item.id === activeId,
+      )?.element;
+      if (!element) return;
+      const nextActiveItem = state.renderedItems.find(
+        (item) => item.element === element,
+      );
+      if (!nextActiveItem) return;
+      // Following the new ID can make the app render another one, such as when
+      // it computes the ID from the active state. Without a limit, this would
+      // never end and could freeze the page.
+      if (isFollowedTooOften(element)) return;
+      previousItemIds.set(element, activeId);
+      composite.setState("activeId", nextActiveItem.id);
+    }),
+  );
+
+  let activeElement: HTMLElement | null | undefined;
+
+  // Another item can use the previous ID later, so forget it when the item
+  // stops being the active one. The item may not be registered at that moment,
+  // and the connected store that followed it may have stopped.
+  // https://github.com/ariakit/ariakit/pull/9061#discussion_r5044181048
+  setup(composite, () =>
+    sync(composite, ["activeId"], ({ activeId }) => {
+      const activeItem = collection.item(activeId);
+      // This can be the previous ID, as described in `isSameItem`.
+      if (activeId != null && !activeItem) return;
+      const element = activeItem?.element;
+      if (element === activeElement) return;
+      if (activeElement) {
+        previousItemIds.delete(activeElement);
+      }
+      activeElement = element;
     }),
   );
 
