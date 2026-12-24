@@ -389,33 +389,29 @@ export function createComboboxStore({
     }),
   );
 
-  // Tells an ID change of the active item from a change to another item.
-  let activeItem: ComboboxStoreItem | null = null;
-
   // When the activeId changes, but the moves count doesn't, we reset the
   // activeValue state. This is useful when the activeId changes because of a
   // mouse move interaction. Both changes also transfer active item ownership
   // away from the selected-item resolver.
   setup(combobox, () =>
     sync(combobox, ["moves", "activeId"], (state, prevState) => {
-      const prevActiveItem = activeItem;
-      activeItem = composite.item(state.activeId);
       if (state.moves !== prevState.moves) {
         resolveSelectedItemOnOpen = false;
       }
       if (state.activeId !== prevState.activeId) {
-        // The composite store keeps the same item active when its ID changes,
-        // so neither the active value nor the ownership changes.
-        // https://github.com/ariakit/ariakit/issues/9056
-        const isSameItem =
-          !!activeItem?.element &&
-          activeItem.element === prevActiveItem?.element &&
-          activeItem.value === prevActiveItem.value;
-        if (isSameItem) return;
         resolveSelectedItemOnOpen = false;
       }
       if (state.moves === prevState.moves) {
-        combobox.setState("activeValue", undefined);
+        // The active item can also change its ID and stay active. The previous
+        // ID is then gone, and the active value is still the value of the item.
+        // https://github.com/ariakit/ariakit/issues/9056
+        const prevItem = composite.item(prevState.activeId);
+        const activeItem = composite.item(state.activeId);
+        combobox.setState("activeValue", (activeValue) =>
+          !prevItem && activeItem?.value === activeValue
+            ? activeValue
+            : undefined,
+        );
       }
     }),
   );
@@ -423,14 +419,10 @@ export function createComboboxStore({
   // Update the active value after composite movement.
   setup(combobox, () =>
     batch(combobox, ["moves", "renderedItems"], (state, prev) => {
-      const { activeId } = combobox.getState();
-      const item = composite.item(activeId);
-      // The item can register or get its element after it becomes active. It
-      // can also be missing here while its ID changes, so keep the previous
-      // one.
-      activeItem = item ?? activeItem;
       if (state.moves === prev.moves) return;
-      combobox.setState("activeValue", item?.value);
+      const { activeId } = combobox.getState();
+      const activeItem = composite.item(activeId);
+      combobox.setState("activeValue", activeItem?.value);
     }),
   );
 
