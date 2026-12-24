@@ -109,6 +109,16 @@ export default defineConfig(({ mode, isPreview }) => {
         ),
         GOOGLE_CLIENT_SECRET: bindings.secret(),
         ASSETS: bindings.assets(),
+        // The private store with the component files that the CLI downloads.
+        // For now, only the development server has one, on disk.
+        //
+        // TODO: Bind it in production and in the previews when both buckets
+        // exist.
+        ...(mode === "development" && {
+          COMPONENT_FILES: bindings.r2({
+            name: "ariakit-component-files-local",
+          }),
+        }),
       },
     },
   };
