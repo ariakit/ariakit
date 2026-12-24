@@ -2,10 +2,8 @@ name: deploy
 
 on:
   workflow_dispatch:
-
-# Two runs at the same time could deploy older code after newer migrations.
-concurrency:
-  group: deploy
+  # The release calls it for the commit that it published.
+  workflow_call:
 
 jobs:
   deploy-production:
@@ -13,8 +11,15 @@ jobs:
     if: ${{ github.ref == 'refs/heads/main' }}
     runs-on: ubuntu-latest
     environment: Production
+    # Two runs at the same time could deploy older code after newer migrations.
+    # Without the queue, a third run would cancel the one that waits, which can
+    # be the deploy of a release.
+    concurrency:
+      group: deploy
+      queue: max
     permissions:
       contents: read
+      deployments: read
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
@@ -29,6 +34,12 @@ jobs:
           filters: |
             app...
             admin...
+
+      # A run can wait for its approval while a newer commit goes out.
+      - name: Stop when production has a newer commit
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node packages/ariakit-scripts/src/ci-run.ts deploy-order
 
       - name: Build app
         run: pnpm run build-app

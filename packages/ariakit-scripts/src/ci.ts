@@ -46,12 +46,15 @@ export interface CIGateResult {
   result?: string;
 }
 
-export interface RunCIGateOptions {
+export interface GitHubOptions {
+  repository: string;
+  token: string;
+}
+
+export interface RunCIGateOptions extends GitHubOptions {
   plan?: string;
   results: string;
-  repository: string;
   runId: string;
-  token: string;
 }
 
 type CIResults = Record<string, CIGateResult | undefined>;
@@ -690,7 +693,7 @@ function parseJSON(value: string, label: string) {
   }
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
+export function isRecord(value: unknown): value is Record<string, unknown> {
   return Boolean(value) && typeof value === "object" && !Array.isArray(value);
 }
 
@@ -777,7 +780,7 @@ function hasCIResult(results: CIResults, value: string) {
 }
 
 async function requestGitHub(
-  options: RunCIGateOptions,
+  options: GitHubOptions,
   path: string,
   init: RequestInit = {},
 ) {
@@ -792,7 +795,7 @@ async function requestGitHub(
   });
 }
 
-async function fetchGitHubJSON(options: RunCIGateOptions, path: string) {
+export async function fetchGitHubJSON(options: GitHubOptions, path: string) {
   const response = await requestGitHub(options, path);
   if (!response.ok) {
     throw new Error(`GitHub API request failed (${response.status}): ${path}`);
