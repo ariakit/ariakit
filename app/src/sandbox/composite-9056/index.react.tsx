@@ -95,13 +95,18 @@ function LabelsCombobox() {
   const [labels, setLabels] = useState(initialLabels);
   const [inputValue, setInputValue] = useState("");
   const [selectedNames, setSelectedNames] = useState<string[]>([]);
+  const [creating, setCreating] = useState(false);
   const options = labels.filter((label) => label.name.includes(inputValue));
   if (inputValue && !labels.some((label) => label.name === inputValue)) {
     options.push({ id: newLabelId, name: inputValue });
   }
   const createLabel = async (name: string) => {
+    // The option stays in the list while the server creates its label.
+    if (creating) return;
+    setCreating(true);
     const id = await createId(`label-${labels.length + 1}`);
     setLabels((labels) => [...labels, { id, name }]);
+    setCreating(false);
   };
   return (
     <section className="grid gap-2">

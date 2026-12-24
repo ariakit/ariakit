@@ -735,3 +735,79 @@ test("resets the active value when another item takes the active element", async
   expect(store.getState().activeValue).toBeUndefined();
   stop();
 });
+
+// https://github.com/ariakit/ariakit/issues/9056
+test("keeps the active value when the item registers after the move and its ID changes", async () => {
+  const element = document.createElement("div");
+  const store = createComboboxStore();
+  const stop = init(store);
+  store.move("local-apple");
+  const unrenderApple = store.renderItem({
+    id: "local-apple",
+    element,
+    value: "Apple",
+  });
+  await expect.poll(() => store.getState().activeValue).toBe("Apple");
+
+  unrenderApple();
+  store.renderItem({ id: "apple", element, value: "Apple" });
+  await expect.poll(() => store.getState().activeId).toBe("apple");
+  expect(store.getState().activeValue).toBe("Apple");
+  stop();
+});
+
+// https://github.com/ariakit/ariakit/issues/9056
+test("keeps the active value when the item renders after the move and its ID changes", async () => {
+  const element = document.createElement("div");
+  const store = createComboboxStore();
+  const stop = init(store);
+  // Virtualized items can be in the collection before they have an element.
+  const unregisterApple = store.registerItem({
+    id: "local-apple",
+    value: "Apple",
+  });
+  store.move("local-apple");
+  await expect.poll(() => store.getState().activeValue).toBe("Apple");
+  const unrenderApple = store.renderItem({
+    id: "local-apple",
+    element,
+    value: "Apple",
+  });
+  await expect.poll(() => store.getState().renderedItems).toHaveLength(1);
+
+  unrenderApple();
+  unregisterApple();
+  store.renderItem({ id: "apple", element, value: "Apple" });
+  await expect.poll(() => store.getState().activeId).toBe("apple");
+  expect(store.getState().activeValue).toBe("Apple");
+  stop();
+});
+
+// https://github.com/ariakit/ariakit/issues/9056
+test("keeps the active value when the ID changes while other items are published", async () => {
+  const element = document.createElement("div");
+  const store = createComboboxStore();
+  const stop = init(store);
+  const unrenderApple = store.renderItem({
+    id: "local-apple",
+    element,
+    value: "Apple",
+  });
+  await expect.poll(() => store.getState().renderedItems).toHaveLength(1);
+  store.move("local-apple");
+  await expect.poll(() => store.getState().activeValue).toBe("Apple");
+
+  store.renderItem({
+    id: "banana",
+    element: document.createElement("div"),
+    value: "Banana",
+  });
+  // Runs after the store publishes the items, but before its batched listeners.
+  queueMicrotask(() => {
+    unrenderApple();
+    store.renderItem({ id: "apple", element, value: "Apple" });
+  });
+  await expect.poll(() => store.getState().activeId).toBe("apple");
+  expect(store.getState().activeValue).toBe("Apple");
+  stop();
+});

@@ -423,10 +423,14 @@ export function createComboboxStore({
   // Update the active value after composite movement.
   setup(combobox, () =>
     batch(combobox, ["moves", "renderedItems"], (state, prev) => {
-      if (state.moves === prev.moves) return;
       const { activeId } = combobox.getState();
-      const activeItem = composite.item(activeId);
-      combobox.setState("activeValue", activeItem?.value);
+      const item = composite.item(activeId);
+      // The item can register or get its element after it becomes active. It
+      // can also be missing here while its ID changes, so keep the previous
+      // one.
+      activeItem = item ?? activeItem;
+      if (state.moves === prev.moves) return;
+      combobox.setState("activeValue", item?.value);
     }),
   );
 
