@@ -641,6 +641,21 @@ export const useCombobox = createHook<TagName, ComboboxOptions>(
       }
     });
 
+    const onKeyDownCaptureProp = props.onKeyDownCapture;
+
+    // Composite passes the key to the active item in the capture phase, and
+    // React can flush that move and new items before the bubble phase.
+    // Resetting the ref only there would be too late to keep autoSelect from
+    // undoing the move. Enter doesn't move, but it can replace the items, such
+    // as in nested menus, and autoSelect should still select the first new one.
+    // https://github.com/ariakit/ariakit/issues/8929
+    const onKeyDownCapture = useEvent((event: ReactKeyboardEvent<HTMLType>) => {
+      if (!event.repeat && event.key !== "Enter") {
+        canAutoSelectRef.current = false;
+      }
+      onKeyDownCaptureProp?.(event);
+    });
+
     const onKeyDownProp = props.onKeyDown;
     const showOnKeyPressProp = useBooleanEvent(showOnKeyPress ?? canShow);
 
@@ -765,6 +780,7 @@ export const useCombobox = createHook<TagName, ComboboxOptions>(
       onCompositionStart,
       onCompositionEnd,
       onMouseDown,
+      onKeyDownCapture,
       onKeyDown,
       onBlur,
     };
