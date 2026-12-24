@@ -63,22 +63,21 @@ function getEdges(tile: Locator) {
   });
 }
 
-test("centers the outer squares of the tiles on the sidebar lines", async ({
+test("centers the outer squares of the tiles on the lines of the rulers", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1440, height: 1000 });
   await gotoAndSettle(page, "/react/recipes/pattern/");
   const tileBox = await getTileBoundingBox(page, "Pattern");
-  // The squares center on the end line of the site navigation and on the start
-  // line of the table of contents, half a square and half a line past the tile.
-  const navigation = await getBox(page, "#app-navigation");
-  const toc = await getBox(page, "#app-toc");
-  expect(tileBox.left).toBe(navigation.right);
-  expect(tileBox.right).toBe(toc.left);
+  // The squares center on the lines between the rulers and the gallery, half a
+  // square and half a line past the tile.
+  const start = await getBox(page, '[data-app-ruler="start"]');
+  const end = await getBox(page, '[data-app-ruler="end"]');
+  expect(tileBox.left).toBe(start.right);
+  expect(tileBox.right).toBe(end.left);
   expect(tileBox.squaresLeft).toBe(tileBox.left - 4);
   expect(tileBox.squaresRight).toBe(tileBox.right + 4);
-  // The sidebars come before main, so the grid paints the squares over their
-  // lines from the layer of the sidebars.
+  // The grid paints the squares over the marks of the rulers.
   await expect(page.locator(".preview-grid")).toHaveCSS("z-index", "2");
 });
 

@@ -20,7 +20,7 @@ import {
 } from "@ariakit/ui/components/nav.ariakit.react";
 import { useId, useState } from "react";
 import type { AppLink, AppNavigationGroup } from "#app/lib/app.ts";
-import { isCurrentLink } from "#app/lib/app.ts";
+import { APP_SECTION_NAVIGATION_ID, isCurrentLink } from "#app/lib/app.ts";
 import { recipeCategories } from "#app/lib/recipe-categories.ts";
 import type { RecipeCategory } from "#app/lib/recipe-categories.ts";
 import { recipeIcons } from "#app/lib/recipe-icons.ts";
@@ -37,7 +37,8 @@ function useNextPathname(pathname: string) {
 }
 
 // Until the props of the next page come, the links follow the path of that
-// page, so the bar of the current link moves with the page.
+// page, so the current link changes with the page, and the active part of the
+// ruler beside it. See rulers.css.
 function getPageLinks(links: AppLink[], nextPathname: string | null) {
   if (nextPathname == null) return links;
   return links.map((link) => {
@@ -106,10 +107,9 @@ export function AppNavigation({
       // Astro renders the surrounding sidebar, which is already the navigation
       // landmark, outside this island's React tree, so it can't skip it.
       landmark={false}
-      // Span the sidebar body padding, so bars meet the sidebar edge.
+      // Span the sidebar body padding, so the groups meet the sidebar edges.
       $cover
       $fill={fill}
-      bar={{ $offset: "halfway" }}
     >
       {!!links?.length && (
         <NavList>
@@ -157,8 +157,8 @@ export interface AppSectionNavigationProps {
 }
 
 /**
- * The links to the site sections in the header. The bar travels from the last
- * current section to the next when the links change without a page load.
+ * The links to the site sections in the header. The top ruler shows the current
+ * one. See rulers.css.
  */
 export function AppSectionNavigation({
   links,
@@ -166,13 +166,18 @@ export function AppSectionNavigation({
 }: AppSectionNavigationProps) {
   const pageLinks = getPageLinks(links, useNextPathname(pathname));
   return (
-    <Nav $layout="horizontal" aria-label="Main" $p="none" buttons={false}>
+    <Nav
+      id={APP_SECTION_NAVIGATION_ID}
+      $layout="horizontal"
+      aria-label="Main"
+      $p="none"
+      buttons={false}
+    >
       {pageLinks.map((link) => (
         <NavLink
           key={link.href}
           href={link.href}
           aria-current={link.current ? "page" : undefined}
-          bar
           text={link.label}
         />
       ))}

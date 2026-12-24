@@ -251,9 +251,10 @@ function getIds(rows: HTMLElement[]) {
   return rows.map(({ id }) => id);
 }
 
+/** Returns the bottom of the top ruler, which sticks under the header. */
 function getHeaderBottom() {
-  const header = document.querySelector(".ui-shell-header");
-  return header?.getBoundingClientRect().bottom ?? 0;
+  const ruler = document.querySelector('[data-app-ruler="top"]');
+  return ruler?.getBoundingClientRect().bottom ?? 0;
 }
 
 /**
@@ -489,7 +490,7 @@ const MOTION_LEAD = 16;
 interface MotionStyles {
   time: number;
   ease: string;
-  /** The bottom of the header, where the pictures start. */
+  /** The bottom of the top ruler, where the pictures start. */
   top: number;
 }
 
@@ -751,6 +752,14 @@ function planMove({
   }
   if (opening && toc && isOnScreen(toc, headerBottom)) {
     leaving.push({ element: toc, name: "code-toc", kind: "code-under" });
+  }
+  const stripes = document.querySelector<HTMLElement>("[data-app-toc-stripes]");
+  if (opening && toc && stripes && isOnScreen(stripes, headerBottom)) {
+    leaving.push({
+      element: stripes,
+      name: "code-stripes",
+      kind: "code-under",
+    });
   }
   if (!opening) {
     leaving.push(...getSidebarParts({ main, rail, rows, headerBottom, toEnd }));

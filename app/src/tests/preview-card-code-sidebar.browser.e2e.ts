@@ -136,10 +136,10 @@ test("a card keeps its height and sticks beside its expanded code", async ({
     });
   await expect.poll(getHiddenCode).toBeLessThanOrEqual(1);
 
-  // The row scrolls up past the header, and the card stays below the header
-  // while the code scrolls past.
-  const header = page.locator(".ui-shell-header");
-  const headerBottom = await header.evaluate(
+  // The row scrolls up past the top ruler, which sticks under the header, and
+  // the card stays below the ruler while the code scrolls past.
+  const ruler = page.locator('[data-app-ruler="top"]');
+  const headerBottom = await ruler.evaluate(
     (element) => element.getBoundingClientRect().bottom,
   );
   await card.evaluate((element, headerBottom) => {

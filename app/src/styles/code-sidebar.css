@@ -16,11 +16,12 @@
 
    The sidebar is a column at the end of main. Its surface is a rail from the
    top of main to its bottom, under the rows, with the header of the sidebar
-   beside the intro. The cell of each row paints the surface again above the
-   rail, with the code of the row. The page takes each layout at once, and a
-   view transition moves pictures between them: the cards between their tiles
-   and their rows, the sidebar from the end of the screen, and the site
-   navigation from its start. See the motion at the end of this file. */
+   beside the intro, and it ends at the end ruler. The cell of each row paints
+   the surface again above the rail, with the code of the row. The page takes
+   each layout at once, and a view transition moves pictures between them: the
+   cards between their tiles and their rows, the sidebar from the end of the
+   screen, and the site navigation from its start. See the motion at the end of
+   this file. */
 
 /* -------------------------------------------------------------------------- */
 /* Column                                                                     */
@@ -124,11 +125,11 @@
 
 [data-code-sidebar] > [data-code-rail] {
   position: absolute;
-  inset-block: 0;
-  inset-inline-end: 0;
+  inset-block: var(--shell-main-head) 0;
+  inset-inline-end: var(--app-ruler-side);
   z-index: 1;
   /* The rows cap the code at the width of main too. See below. */
-  width: min(var(--code-col), 100%);
+  width: min(var(--code-col), 100% - 2 * var(--app-ruler-side));
   overflow: clip;
   visibility: hidden;
 }
@@ -244,7 +245,7 @@
 
   /* A card is as tall as the code with its fewest lines, or as its own
      content, and keeps this height beside expanded code, where it sticks below
-     the header while the code scrolls past. The height of the code reaches the
+     the top ruler while the code scrolls past. The height of the code reaches the
      card through its island. Collapsed code shows the lines that fit beside
      the card. See preview-card-code.react.tsx. Each selector here ends in an
      attribute or a tag that few elements have. A universal selector at the
@@ -257,7 +258,9 @@
   }
 
   & [data-preview-tile] {
-    top: calc(var(--shell-top, 0px) + var(--shell-head));
+    top: calc(
+      var(--shell-top, 0px) + var(--shell-head) + var(--shell-main-head)
+    );
     align-self: start;
     /* A card fills its tile in the gallery, but not a row. See
        preview-card.react.tsx. */
@@ -304,8 +307,8 @@
   view-transition-name: none;
 }
 
-/* The pictures go under the header of the shell, which stays above them, with
-   its blur, as above the page. */
+/* The pictures go under the header of the shell and the top ruler, which stay
+   above them, as above the page. */
 :root[data-code-motion]::view-transition {
   clip-path: inset(var(--code-motion-top, 0px) 0 0 0);
 }
@@ -471,7 +474,8 @@
   }
 }
 
-/* The table of contents stays as it is while the sidebar slides over it. */
+/* The table of contents and its stripes stay as they are while the sidebar
+   slides over them. */
 ::view-transition-group(.code-under) {
   z-index: -1;
 }
@@ -493,5 +497,7 @@
 }
 
 :root[data-code-motion] [data-code-rail-content] {
-  margin-block-start: calc(-1 * var(--code-rail-top, 0px));
+  margin-block-start: calc(
+    var(--shell-main-head) - var(--code-rail-top, var(--shell-main-head))
+  );
 }

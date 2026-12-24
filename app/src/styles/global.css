@@ -13,6 +13,8 @@
    app also imports this file in nextjs/app/globals.css, and it scans its own
    sandbox pages. */
 @import "./base.css";
+@import "./rulers.css";
+@import "./contents.css";
 @import "./gallery.css";
 @import "./code-sidebar.css";
 

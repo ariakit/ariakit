@@ -1,0 +1,226 @@
+/**
+ * Copyright 2025-present Ariakit FZ-LLC. All Rights Reserved.
+ *
+ * This software is proprietary. See the license.md file in the root of this
+ * package for licensing terms.
+ *
+ * SPDX-License-Identifier: UNLICENSED
+ */
+
+/* The rulers around main, as in a design tool. The top one is the main header
+   of the page shell, so the shell counts its height for the sticky parts and
+   for the links to sections. The side ones are at the edges of main, and scroll
+   with the page. A part of each ruler shows what is active: the section of the
+   site on the top one, the page on the start one, and the sections on screen on
+   the end one. */
+
+/* The width of the side rulers, which take no space where the shell has no
+   room for a sidebar, such as on a phone. The content of main sits between
+   them. It inherits, so the parts of main read it. */
+@property --app-ruler-side {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
+
+[data-app-rulers] {
+  --app-ruler: 1rem;
+  /* The bottom line adds to this height. */
+  --shell-main-header-height: calc(var(--app-ruler) - 1px);
+
+  & > .ui-shell-main {
+    --app-ruler-side: calc(var(--app-ruler) * var(--app-wide));
+
+    /* The body can reach over the rulers, as the squares of a gallery do. See
+       gallery.css. */
+    & > :is(.ui-shell-main-intro, .ui-shell-main-body) {
+      margin-inline: calc(var(--app-ruler-side) - var(--app-ruler-reach, 0px));
+    }
+  }
+}
+
+/* -------------------------------------------------------------------------- */
+/* Marks                                                                      */
+/* -------------------------------------------------------------------------- */
+
+/* A short mark every 8px and a long one every 80px, from the line between the
+   ruler and the content. They paint over the active parts. */
+[data-app-ruler] {
+  --ruler-short: color-mix(in oklab, currentColor 9%, #0000);
+  --ruler-long: color-mix(in oklab, currentColor 16%, #0000);
+  pointer-events: none;
+
+  &::after {
+    content: "";
+    z-index: 1;
+  }
+
+  &:is([data-app-ruler="start"], [data-app-ruler="end"]) {
+    grid-column: main;
+    grid-row: intro-start / body-end;
+    display: grid;
+    grid-template-rows: subgrid;
+    grid-template-columns: 100%;
+    width: var(--app-ruler-side);
+    /* The clip path keeps the active part in the ruler. It isn't a containing
+       block, so the part still finds its links outside the ruler. */
+    clip-path: inset(0);
+
+    &::after {
+      grid-area: 1 / 1 / -1 / -1;
+      border: 0 solid var(--ak-edge);
+      background-image:
+        linear-gradient(var(--ruler-long) 1px, #0000 1px),
+        linear-gradient(var(--ruler-short) 1px, #0000 1px);
+      background-size:
+        8px 80px,
+        4px 8px;
+      background-repeat: repeat-y;
+    }
+  }
+
+  &[data-app-ruler="start"] {
+    justify-self: start;
+
+    &::after {
+      border-inline-end-width: 1px;
+      background-position-x: 100%;
+    }
+  }
+
+  &[data-app-ruler="end"] {
+    justify-self: end;
+
+    &::after {
+      border-inline-start-width: 1px;
+    }
+  }
+
+  &[data-app-ruler="top"] {
+    --shell-main-header-height: inherit;
+    /* A main header is a grid whose columns follow the folds of the sidebars on
+       each frame. The ruler has no content to place in them. */
+    display: block;
+    transition: none;
+
+    &::after {
+      position: absolute;
+      inset: 0;
+      background-image:
+        linear-gradient(to right, var(--ruler-long) 1px, #0000 1px),
+        linear-gradient(to right, var(--ruler-short) 1px, #0000 1px);
+      background-size:
+        80px 8px,
+        8px 4px;
+      background-position-y: 100%;
+      background-repeat: repeat-x;
+    }
+  }
+}
+
+/* -------------------------------------------------------------------------- */
+/* Active parts                                                               */
+/* -------------------------------------------------------------------------- */
+
+/* CSS anchors place each part beside its links, also while a sidebar scrolls on
+   its own, with no script. The header and the sidebars stick to the screen, so
+   the parts are fixed. Browsers would have to move other parts back on each
+   frame of a page scroll, and Firefox does it a frame late. */
+#app-section-navigation [aria-current="page"],
+#app-plus-link[aria-current="page"] {
+  anchor-name: --app-section;
+}
+
+#app-navigation [aria-current="page"] {
+  anchor-name: --app-page;
+}
+
+#app-toc [data-range-start] {
+  anchor-name: --app-toc-start;
+}
+
+#app-toc [data-range-end] {
+  anchor-name: --app-toc-end;
+}
+
+#app-toc [data-range-start][data-range-end] {
+  anchor-name: --app-toc-start, --app-toc-end;
+}
+
+[data-app-ruler-part] {
+  --ruler-active: color-mix(in oklab, var(--color-brand) 20%, var(--ak-layer));
+  --ruler-rest: var(--ak-layer);
+  display: none;
+
+  /* Without a link to follow, a part has no size. */
+  @supports (anchor-name: --a) {
+    display: block;
+  }
+
+  @media (forced-colors: active) {
+    --ruler-active: Highlight;
+    --ruler-rest: Canvas;
+    forced-color-adjust: none;
+  }
+
+  &:is([data-app-ruler-part="top"], [data-app-ruler-part="start"]) {
+    position: fixed;
+    background-color: var(--ruler-active);
+  }
+
+  &[data-app-ruler-part="top"] {
+    top: calc(var(--shell-top) + var(--shell-head));
+    height: var(--app-ruler);
+    left: anchor(--app-section left, 0px);
+    right: anchor(--app-section right, 100%);
+  }
+
+  &[data-app-ruler-part="start"] {
+    position-anchor: --app-page;
+    top: anchor(top, 0px);
+    bottom: anchor(bottom, 100%);
+    width: var(--app-ruler);
+  }
+
+  /* The end part covers all rows on screen: a fill from the first row down, and
+     a cover from the end of the last row down. One box between both rows would
+     need two anchors, and Chrome then keeps an old scroll position for one of
+     them when the rows change. The part itself is beside the contents, and
+     clips both. */
+  &[data-app-ruler-part="end"] {
+    grid-area: 2 / 1;
+    margin-block-start: var(--app-body-space);
+    clip-path: inset(0);
+
+    & > * {
+      position: fixed;
+      width: var(--app-ruler);
+      height: 200vh;
+      /* The boxes also show while someone scrolls their row out of the
+         contents. */
+      position-visibility: always;
+    }
+
+    & > [data-app-ruler-fill] {
+      position-anchor: --app-toc-start;
+      top: anchor(top, 200vh);
+      background-color: var(--ruler-active);
+    }
+
+    & > [data-app-ruler-cover] {
+      position-anchor: --app-toc-end;
+      top: anchor(bottom, 200vh);
+      background-color: var(--ruler-rest);
+    }
+  }
+}
+
+@media print {
+  [data-app-rulers] {
+    --app-ruler: 0px;
+  }
+
+  [data-app-ruler] {
+    display: none !important;
+  }
+}

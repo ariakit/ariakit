@@ -1,0 +1,66 @@
+/**
+ * Copyright 2025-present Ariakit FZ-LLC. All Rights Reserved.
+ *
+ * This software is proprietary. See the license.md file in the root of this
+ * package for licensing terms.
+ *
+ * SPDX-License-Identifier: UNLICENSED
+ */
+
+/* The table of contents of a page. Its column starts right below the header of
+   the page shell, but its list starts with the content after the hero, so
+   stripes fill the space beside the hero. */
+
+[data-app-rulers] {
+  /* The body of main starts three bar steps after the intro. See
+     ui-shell-main-body in shell.css. */
+  --app-body-space: round(calc(var(--shell-header-step) * 3), 1px);
+}
+
+/* The column takes the rows of the shell, so the panel starts and sticks in the
+   row of the body. */
+[data-app-rulers] > .ui-shell-sidebar--side-end {
+  display: grid;
+  grid-template-rows: subgrid;
+  grid-template-columns: 100%;
+}
+
+/* The top line of the panel continues the line under the hero, which is the top
+   line of a gallery. Once the panel sticks, its line hides under the line of
+   the header. */
+#app-toc {
+  grid-row: 3;
+  top: calc(var(--shell-top, 0px) + var(--shell-head) - 1px);
+  height: calc(100svh - var(--shell-top, 0px) - var(--shell-head) + 1px);
+  max-height: calc(100svh - var(--shell-top, 0px) - var(--shell-head) + 1px);
+  margin-block-start: calc(var(--app-body-space) - 1px);
+  border-block-start: 1px solid var(--ak-edge);
+
+  & > .ui-shell-sidebar-body {
+    flex: 1 1 auto;
+    min-height: 0;
+  }
+}
+
+/* The stripes end at the top line of the panel. Their start line continues the
+   line of the panel. It isn't a border, which would keep its width in the column
+   where the shell has no room for the contents. */
+[data-app-toc-stripes] {
+  grid-column: end-1;
+  grid-row: main-start / intro-end;
+  min-width: 0;
+  margin-block-end: calc(1px - var(--app-body-space));
+  overflow: clip;
+  background: linear-gradient(var(--ak-edge), var(--ak-edge)) 0 0 / 1px 100%
+    no-repeat;
+}
+
+/* A page without a gallery has a line under its hero, where a gallery has its
+   top line. */
+[data-app-hero-line]::before {
+  content: "";
+  grid-column: full;
+  height: 1px;
+  margin-block-start: -1px;
+  background-color: var(--ak-edge);
+}

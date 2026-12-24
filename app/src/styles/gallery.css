@@ -8,11 +8,10 @@
  */
 
 /* The gallery of a recipe or a component page: tiles in a grid, with lines of
-   1px between them and no gaps, across the whole width of main. The layout
+   1px between them and no gaps, across main between its rulers. The layout
    places each tile for each column count at build time, and the width of the
-   shell and its open sidebars pick the count, so the gallery and its tile map
-   in the table of contents need no script. See gallery-tiles.ts and the
-   columns at the end of this file. */
+   shell and its open sidebars pick the count, so the gallery needs no script.
+   See gallery-tiles.ts and the columns at the end of this file. */
 
 /* -------------------------------------------------------------------------- */
 /* Grid                                                                       */
@@ -55,7 +54,7 @@
   --tile-max-height: var(--preview-card-max-height, 100svh);
   /* An inline example centers within this height below the bar, and the
      height that its row adds goes below it, so the example stays in place when
-     it or its row grows. It's the height of a tile at the minimum tile width.
+     it or its row grows. The narrowest tiles are about as wide.
      See preview-card.react.tsx. */
   --tile-stage-min-height: calc(
     min(28rem, var(--preview-card-max-height, 28rem)) - var(--tile-bar-height)
@@ -88,8 +87,8 @@
     grid-template-columns: minmax(0, 1fr);
     min-width: 0;
     background-color: var(--ak-layer);
-    /* A link to a tile scrolls its top line onto the line under the header. */
-    scroll-margin-top: var(--shell-head);
+    /* A link to a tile scrolls its top line onto the line of the top ruler. */
+    scroll-margin-top: calc(var(--shell-head) + var(--shell-main-head));
     /* A tile is at least as tall as a column is wide, and grows to its
        content. A row is as tall as its tallest tile, which the others stretch
        to. The ratio follows the span, so a tile that spans the row is as tall
@@ -121,10 +120,12 @@
   }
 
   /* A page that fills its tile, such as an app shell, takes a whole row as a
-     16:10 window, up to the height of the screen below the header. */
+     16:10 window, up to the height of the screen below the top ruler. */
   & > section[data-fullscreen] {
     --tile-ratio: 16 / 10;
-    --tile-max-height: calc(100svh - var(--shell-head) - 1rem);
+    --tile-max-height: calc(
+      100svh - var(--shell-head) - var(--shell-main-head) - 1rem
+    );
     /* The window keeps its ratio in wide columns. */
     --tile-wide: 0;
   }
@@ -165,24 +166,28 @@
 /* A tile of a recipe gallery has a square on each of its four outer corners,
    centered on the lines of the grid, which are its outline. The bounding box
    covers the whole tile, so it stays in place as the preview resizes. At the
-   start and the end of main, the line of a sidebar beside main is the outline,
-   and the squares center on it, in the clip margin of main below. At the edge
-   of the screen, the squares stick to it and show whole. */
+   start and the end of the gallery, the line of a ruler is the outline, and the
+   squares center on it, in the clip margin of main below. At the edge of the
+   screen, where main has no side rulers, the squares stick to it and show
+   whole. */
 [data-preview-tile] > [data-tile-bounding-box] {
   position: absolute;
   inset: 0;
 }
 
-/* The squares at the start and the end of main reach half a square and half a
-   line past it, which main lets show. Chrome takes a clip margin only when
-   both axes clip. Nothing in main passes its top or its bottom, where it has
-   room below its content. The sidebars are above main, but before it in the
-   shell, so the grid comes up to their layer to paint the squares over their
-   lines. A sidebar is a column of the shell beside main, so nothing else of
-   the grid reaches it. */
+/* The squares at the start and the end of the gallery reach half a square and
+   half a line past it, which main lets show. Chrome takes a clip margin only
+   when both axes clip. Nothing in main passes its top or its bottom, where it
+   has room below its content. The grid paints above the side rulers and their
+   active parts, so the squares cover them. Nothing else of the grid reaches
+   the rulers. */
 [data-tile-bounding-boxes] .ui-shell-main-body {
   overflow: clip;
   overflow-clip-margin: 4px;
+  /* A browser without a clip margin clips at the padding, which reaches over
+     the rulers. */
+  --app-ruler-reach: min(4px, var(--app-ruler-side));
+  padding-inline: var(--app-ruler-reach);
 }
 
 /* Where main reaches the edge of the screen, the squares stick inside it, but
@@ -280,166 +285,23 @@
 }
 
 /* -------------------------------------------------------------------------- */
-/* Table of contents                                                          */
-/* -------------------------------------------------------------------------- */
-
-/* Next to a gallery, the table of contents is a tile as tall as the screen.
-   Its start line is the end line of the grid, and stays past the gallery. Its
-   top line continues the top line of the tiles, and once it sticks, it covers
-   the line under the header, so there is one line, not two. */
-[data-tile-gallery] {
-  --tile-edge: var(--ak-edge);
-  top: calc(var(--shell-top, 0px) + var(--shell-head) - 1px);
-  /* The panel is an item of the sidebar column, which would grow it to the
-     height of the page, and a panel that tall can't stick. */
-  flex: none;
-  height: calc(100svh - var(--shell-top, 0px) - var(--shell-head) + 1px);
-  max-height: calc(100svh - var(--shell-top, 0px) - var(--shell-head) + 1px);
-  /* The panel starts with the body of main, and the gallery starts below the
-     padding of the body: three bar steps after the intro, which both pages
-     with a gallery have. See ui-shell-main-body in shell.css. */
-  margin-block-start: calc(
-    round(calc(var(--shell-header-step) * 3), 1px) - 1px
-  );
-  border-block-start: 1px solid var(--tile-edge);
-
-  /* The start line is in the scroll box, not on the panel: the sidebar clips
-     what passes its edge, and the bar runs on this line, which it can't do on
-     a border outside its scroll box. */
-  & > .ui-shell-sidebar-body {
-    flex: 1 1 auto;
-    min-height: 0;
-    background-image: linear-gradient(var(--tile-edge), var(--tile-edge));
-    background-size: 1px 100%;
-    background-repeat: no-repeat;
-  }
-
-  /* The start line is the guide, so the guide is a rail with no bends and no
-     color of its own, and only the bar shows on the line. The rows lose the
-     gutter that held the guide, and sit the padding of the table of contents
-     from the line, as from the other edges. */
-  & .ui-toc {
-    --nav-guide-color: transparent;
-    --nav-guide-bends: 0;
-    --nav-gutter: 0px;
-    /* From the start of the rows to the middle of the line. It resolves here,
-       where the padding is the padding of the table of contents. */
-    --toc-rail-offset: calc(var(--ak-frame-padding) - 0.5px);
-  }
-
-  & .ui-toc .ui-nav-link-piece {
-    --nav-guide-offset: var(--toc-rail-offset);
-  }
-}
-
-/* The examples are a tile map: a small copy of the gallery, with the same
-   columns and spans. The map spans the tile from its start line, and its rows
-   share one short height. A cell shows the number of its tile, and its title
-   stays for assistive technology. */
-[data-tile-map] {
-  display: grid;
-  grid-template-columns: repeat(var(--tile-count), minmax(0, 1fr));
-  gap: 1px;
-  padding: 0;
-  /* The rows sit the padding of the table of contents from the start line and
-     from the end. The map starts one pixel after the line, which stays its
-     side. Twice the gap between two rows separates it from the rows. */
-  margin-inline: calc(1px - var(--ak-frame-padding))
-    calc(-1 * var(--ak-frame-padding));
-  margin-block: var(--list-gap, 0px);
-  border-block: 1px solid var(--tile-edge);
-  /* The lines show through the gaps, as in the gallery. The background stays
-     off the borders, where the edge would paint twice. */
-  background: var(--tile-edge) padding-box;
-
-  & > li > .ui-toc-link {
-    grid-column: span var(--tile-span, 1);
-    /* The cell holds its pieces. */
-    position: relative;
-    /* The link is a slot frame with columns of its own. */
-    display: grid;
-    grid-template: 1fr / 1fr;
-    place-items: center;
-    height: 1.75rem;
-    min-height: 0;
-    margin: 0;
-    padding: 0;
-    border-radius: 0;
-    /* The surface is the layer of the link, so the hover offset and the push
-       of the current link are the ones of the other links. */
-    background-color: var(--ak-layer);
-    color: color-mix(in oklab, var(--ak-text) 60%, #0000);
-
-    &:is(:hover, [aria-current="location"]) {
-      color: var(--ak-text);
-    }
-  }
-
-  /* Only the number takes the small text. The gaps of the list are in em, and
-     the pieces of a cell reach across them, so the link keeps the text size
-     of the table of contents. */
-  & [data-tile-number] {
-    font-family: var(--font-mono);
-    font-size: 0.625rem;
-  }
-
-  & .ui-list-item-marker {
-    display: none;
-  }
-
-  /* The pieces of a cell run on the start line, from the line above the cell
-     to its bottom, so the cells of a column join. Only the first column shows
-     them. Their boxes stay in the other columns, where the bar measures them.
-     A cell starts one pixel after the line, and the rail of a nested row would
-     move back by the indent. The selector outranks the offset of the rail. */
-  & > li > .ui-toc-link .ui-list-guide {
-    --tile-column: inherit;
-    --nav-guide-offset: 0.5px;
-    --nav-depth: 0;
-    top: -1px;
-    bottom: 0;
-    opacity: clamp(0, 2 - var(--tile-column, 1), 1);
-    /* A bar piece cuts a hole around the marker of its row, which a cell
-       doesn't show. */
-    mask-image: none;
-  }
-
-  /* The first cell reaches up to the end of the piece of the row above the
-     map, which stops the joint before the bottom of its link. On the way, it
-     crosses the gap of that item, the gap above the map, and the line. So the
-     bar has no break between them. */
-  & > li:first-child .ui-list-guide {
-    top: calc(-1 * var(--nav-guide-joint) - 2 * var(--list-gap, 0px) - 1px);
-  }
-}
-
-/* The row after the map reaches up to the bottom of the last cell, across
-   the line, the gap below the map, and the gap between the items. The item
-   that holds the map has an attribute for this rule. A :has() check on it
-   would make Chrome restyle the item with all its rows when a link in it
-   changes. */
-[data-tile-map-item] + li > .ui-toc-link .ui-list-guide {
-  top: calc(-2 * var(--list-gap, 0px) - 1px);
-}
-
-/* -------------------------------------------------------------------------- */
 /* Columns                                                                    */
 /* -------------------------------------------------------------------------- */
 
-/* The column count of the gallery grid and of its tile map follows the width
-   of main, which the counts below compute from the width of the shell: the
-   shell, less the table of contents (16rem) from 72rem, and less the open site
-   navigation (16rem) from 48rem. C columns need C tiles of 28rem and C lines of 1px. A
-   size container on the gallery would be simpler, but the shell lays out its
-   nested grids again for each frame of a sidebar fold around a size
-   container, which stalls the layout in Chrome for seconds.
+/* The column count of the gallery grid follows the width of main between its
+   rulers, which the counts below compute from the width of the shell: the
+   shell, less the side rulers (2rem) from 48rem, less the table of contents
+   (16rem) from 72rem, and less the open site navigation (16rem) from 48rem. C
+   columns need C tiles of 27rem and C lines of 1px. A size container on the
+   gallery would be simpler, but the shell lays out its nested grids again for
+   each frame of a sidebar fold around a size container, which stalls the
+   layout in Chrome for seconds.
    https://issues.chromium.org/issues/578117951
 
-   The body of main and the sidebar around the table of contents are parts of
-   the shell, which tells them whether its first start sidebar, the site
-   navigation, is open and shows. They count the columns for both states and
-   take the count of the current one. A :has() that reads the navigation from
-   the elements after it, such as
+   The body of main is a part of the shell, which tells it whether its first
+   start sidebar, the site navigation, is open and shows. It counts the columns
+   for both states and takes the count of the current one. A :has() that reads
+   the navigation from the elements after it, such as
    `.ui-shell-sidebar:has(> #app-navigation[data-open]) ~ .ui-shell-main`,
    anchors on the sidebars, and Chrome invalidates such an anchor with one set
    for every :has() that isn't last in its selector, which restyles all of it.
@@ -489,18 +351,16 @@
   initial-value: 0;
 }
 
-/* The tiles inherit the current values, and the cells of the map the count,
-   as plain numbers in --tile-count and --tile-wide, which aren't registered
-   and which no style query reads. In WebKit, a new value of a name that a
-   style query reads resolves every element inside the element where it
-   changes. Measurements show the same for a registered value that inherits,
-   even where the children of the element reset it. That would be all of the
-   body of main, or all of the table of contents, for each new count. A value
-   that isn't registered resolves only the elements that it reaches, as in
-   Chrome. The link shows the style query case.
+/* The tiles inherit the current values as plain numbers in --tile-count and
+   --tile-wide, which aren't registered and which no style query reads. In
+   WebKit, a new value of a name that a style query reads resolves every element
+   inside the element where it changes. Measurements show the same for a
+   registered value that inherits, even where the children of the element reset
+   it. That would be all of the body of main for each new count. A value that
+   isn't registered resolves only the elements that it reaches, as in Chrome.
+   The link shows the style query case.
    https://github.com/WebKit/WebKit/blob/3c5ae449825e18dafbb23316dcbea13e19e6cb2b/Source/WebCore/style/StyleTreeResolver.cpp#L316-L328 */
-.ui-shell-main-body:has(> [data-tile-band]),
-.ui-shell-sidebar:has(> [data-tile-gallery]) {
+.ui-shell-main-body:has(> [data-tile-band]) {
   --tile-count-current: calc(
     var(--tile-count-open) * var(--shell-start-1-open) *
       var(--shell-start-1-fit) +
@@ -514,28 +374,25 @@
      sidebars end. Each step is 1 from its size on: sign() turns the test into
      a number.
 
-     With the site navigation closed, main is the shell less the table of
-     contents from 72rem: 2 from 56.125rem to 72rem and from 72.125rem, 3 from
-     100.1875rem, and 4 from 128.25rem. */
+     With the site navigation closed, main is the shell less the rulers, and
+     less the table of contents from 72rem: 2 from 56.125rem to 72rem and from
+     72.125rem, 3 from 99.1875rem, and 4 from 126.25rem. */
   --tile-count-closed: calc(
     1 + clamp(0, sign(var(--shell-nest-width) - 56.125rem) + 1, 1) - clamp(0, sign(var(--shell-nest-width) - 72rem) + 1, 1) +
-      clamp(0, sign(var(--shell-nest-width) - 72.125rem) + 1, 1) + clamp(0, sign(var(--shell-nest-width) - 100.1875rem) + 1, 1) +
-      clamp(0, sign(var(--shell-nest-width) - 128.25rem) + 1, 1)
+      clamp(0, sign(var(--shell-nest-width) - 72.125rem) + 1, 1) + clamp(0, sign(var(--shell-nest-width) - 99.1875rem) + 1, 1) +
+      clamp(0, sign(var(--shell-nest-width) - 126.25rem) + 1, 1)
   );
 
   /* With the site navigation open, main is 16rem narrower, from 48rem, where
-     the navigation shows: 2 from 88.125rem, 3 from 116.1875rem, and 4 from
-     144.25rem. */
+     the navigation shows: 2 from 88.125rem, 3 from 115.1875rem, and 4 from
+     142.25rem. */
   --tile-count-open: calc(
-    1 + clamp(0, sign(var(--shell-nest-width) - 88.125rem) + 1, 1) + clamp(0, sign(var(--shell-nest-width) - 116.1875rem) + 1, 1) +
-      clamp(0, sign(var(--shell-nest-width) - 144.25rem) + 1, 1)
+    1 + clamp(0, sign(var(--shell-nest-width) - 88.125rem) + 1, 1) + clamp(0, sign(var(--shell-nest-width) - 115.1875rem) + 1, 1) +
+      clamp(0, sign(var(--shell-nest-width) - 142.25rem) + 1, 1)
   );
-}
 
-/* Only the tiles read whether the columns are wide. In the sidebar, a new
-   value would restyle all of the table of contents. Below 48rem, where the
-   navigation doesn't show, main is the shell. */
-.ui-shell-main-body:has(> [data-tile-band]) {
+  /* Below 48rem, where the navigation and the side rulers don't show, main is
+     the shell. */
   --tile-wide-current: calc(
     var(--tile-wide-open) * var(--shell-start-1-open) *
       var(--shell-start-1-fit) +
@@ -548,17 +405,17 @@
      its end on. */
   --tile-wide-closed: calc(
     clamp(0, sign(var(--shell-nest-width) - 32.0625rem), 1) - clamp(0, sign(var(--shell-nest-width) - 56.125rem) + 1, 1) +
-      clamp(0, sign(var(--shell-nest-width) - 64.125rem), 1) - clamp(0, sign(var(--shell-nest-width) - 72.125rem) + 1, 1) +
-      clamp(0, sign(var(--shell-nest-width) - 80.125rem), 1) - clamp(0, sign(var(--shell-nest-width) - 100.1875rem) + 1, 1) +
-      clamp(0, sign(var(--shell-nest-width) - 112.1875rem), 1) - clamp(0, sign(var(--shell-nest-width) - 128.25rem) + 1, 1) +
-      clamp(0, sign(var(--shell-nest-width) - 144.25rem), 1)
+      clamp(0, sign(var(--shell-nest-width) - 66.125rem), 1) - clamp(0, sign(var(--shell-nest-width) - 72.125rem) + 1, 1) +
+      clamp(0, sign(var(--shell-nest-width) - 82.125rem), 1) - clamp(0, sign(var(--shell-nest-width) - 99.1875rem) + 1, 1) +
+      clamp(0, sign(var(--shell-nest-width) - 114.1875rem), 1) - clamp(0, sign(var(--shell-nest-width) - 126.25rem) + 1, 1) +
+      clamp(0, sign(var(--shell-nest-width) - 146.25rem), 1)
   );
   --tile-wide-open: calc(
     clamp(0, sign(var(--shell-nest-width) - 32.0625rem), 1) - clamp(0, sign(var(--shell-nest-width) - 48rem) + 1, 1) +
-      clamp(0, sign(var(--shell-nest-width) - 48.0625rem), 1) - clamp(0, sign(var(--shell-nest-width) - 88.125rem) + 1, 1) +
-      clamp(0, sign(var(--shell-nest-width) - 96.125rem), 1) - clamp(0, sign(var(--shell-nest-width) - 116.1875rem) + 1, 1) +
-      clamp(0, sign(var(--shell-nest-width) - 128.1875rem), 1) - clamp(0, sign(var(--shell-nest-width) - 144.25rem) + 1, 1) +
-      clamp(0, sign(var(--shell-nest-width) - 160.25rem), 1)
+      clamp(0, sign(var(--shell-nest-width) - 50.0625rem), 1) - clamp(0, sign(var(--shell-nest-width) - 88.125rem) + 1, 1) +
+      clamp(0, sign(var(--shell-nest-width) - 98.125rem), 1) - clamp(0, sign(var(--shell-nest-width) - 115.1875rem) + 1, 1) +
+      clamp(0, sign(var(--shell-nest-width) - 130.1875rem), 1) - clamp(0, sign(var(--shell-nest-width) - 142.25rem) + 1, 1) +
+      clamp(0, sign(var(--shell-nest-width) - 162.25rem), 1)
   );
 }
 
@@ -570,13 +427,9 @@
   --tile-wide: initial;
 }
 
-/* The layout places each tile, and its cell in the map, for each count. The
-   place of the current count follows the count that the tile or the cell
-   inherits. A style query on its parent would not: Chrome keeps an old result
-   in a panel that shows in the same frame as a new count, which then spans
-   cells past the columns of the map. */
-.preview-grid > section,
-[data-tile-map] > li > .ui-toc-link {
+/* The layout places each tile for each count. The place of the current count
+   follows the count that the tile inherits. */
+.preview-grid > section {
   --tile-span: calc(
     max(0, 1 - (var(--tile-count) - 1) * (var(--tile-count) - 1)) +
       var(--tile-span-2, 1) * max(0, 1 - (var(--tile-count) - 2) * (var(--tile-count) - 2)) +
@@ -585,17 +438,9 @@
   );
 }
 
-[data-tile-map] > li > .ui-toc-link {
-  --tile-column: calc(
-    max(0, 1 - (var(--tile-count) - 1) * (var(--tile-count) - 1)) +
-      var(--tile-column-2, 1) * max(0, 1 - (var(--tile-count) - 2) * (var(--tile-count) - 2)) +
-      var(--tile-column-3, 1) * max(0, 1 - (var(--tile-count) - 3) * (var(--tile-count) - 3)) +
-      var(--tile-column-4, 1) * max(0, 1 - (var(--tile-count) - 4) * (var(--tile-count) - 4))
-  );
-}
-
-/* A browser without a clip margin clips the squares at the start and the end
-   of main, so there they move into the tile and show whole. A section tells
+/* A browser without a clip margin clips the squares at the edges of the screen,
+   so there they move into the tile and show whole. Between the side rulers,
+   they have the room that they need. A section tells
    its bounding box whether the tile starts or ends its row for the current
    count. The flags don't inherit, so the parts of the tile around its bounding
    box pass them down, and a new count restyles only them. */
@@ -641,48 +486,13 @@
   [data-preview-tile] > [data-tile-bounding-box] {
     --tile-bounding-box-start: inherit;
     --tile-bounding-box-end: inherit;
-    --bounding-box-room-start: calc((1 - var(--tile-bounding-box-start)) * 4px);
-    --bounding-box-room-end: calc((1 - var(--tile-bounding-box-end)) * 4px);
-  }
-}
-
-/* The cells of the tile map in the row of the current cell light up with it.
-   The table of contents lists in data-current-row the column counts at which
-   a cell shares the row of the current cell, and a style query reads the
-   count on the parent of each cell. A :has() check on the row of the current
-   cell would make Chrome restyle each item above a link whose aria-current
-   changes, with the rows inside it.
-
-   The query reads a copy of the count that only the items of the map hold.
-   Only the cell inside each item changes with it, so WebKit resolves only
-   the cells. See the count above. */
-@property --tile-map-count {
-  syntax: "<integer>";
-  inherits: false;
-  initial-value: 1;
-}
-
-[data-tile-map] > li {
-  --tile-map-count: var(--tile-count);
-}
-
-@container style(--tile-map-count: 2) {
-  [data-tile-map] > li > [data-current-row~="2"] {
-    @apply ak-state-push-(--selected-push);
-    color: var(--ak-text);
-  }
-}
-
-@container style(--tile-map-count: 3) {
-  [data-tile-map] > li > [data-current-row~="3"] {
-    @apply ak-state-push-(--selected-push);
-    color: var(--ak-text);
-  }
-}
-
-@container style(--tile-map-count: 4) {
-  [data-tile-map] > li > [data-current-row~="4"] {
-    @apply ak-state-push-(--selected-push);
-    color: var(--ak-text);
+    --bounding-box-room-start: max(
+      (1 - var(--tile-bounding-box-start)) * 4px,
+      min(4px, var(--app-ruler-side))
+    );
+    --bounding-box-room-end: max(
+      (1 - var(--tile-bounding-box-end)) * 4px,
+      min(4px, var(--app-ruler-side))
+    );
   }
 }
