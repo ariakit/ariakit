@@ -38,6 +38,7 @@ function place({ names, version = "2026-12-01", ...params }: PlaceParams) {
     folders,
     endings: "remove",
     client: false,
+    packages: [],
     examples: names.filter((name) => !name.startsWith("ui/")),
     ...params,
   });
@@ -306,6 +307,24 @@ test("learns no import of a package with the name of our file", () => {
       existing: { "components/dialog.tsx": both },
     }),
   ).toEqual(plain);
+});
+
+test.each([
+  ["@acme/kit", "@acme/kit/button"],
+  ["kit", "kit/button"],
+])("a component of the package %s is no alias", (name, path) => {
+  const params: PlaceParams = {
+    names: ["ui/dialog"],
+    existing: {
+      "components/dialog.tsx": `import { Button } from "${path}";\n`,
+    },
+  };
+  expect(place({ ...params, packages: ["react", name] })).toEqual(
+    place({ names: params.names }),
+  );
+  // Without the package, the same text is an alias of the project.
+  const result = place({ ...params, packages: ["@acme/other", "@acme"] });
+  expect(result["src/components/ui/dialog.tsx"]).toContain(`from "${path}";`);
 });
 
 test("counts an alias with both endings as one", () => {
@@ -726,6 +745,9 @@ test("reads imports on more lines, in comments, and twice", () => {
     '@import "./dialog.css"',
     "  layer(mine);",
     '@import url("./dialog.css");',
+    "",
+    "@import",
+    '  "./dialog.css";',
   ];
   expect(
     placeStyles(existing, ["styles/button.css"], ["styles/dialog.css"]),
@@ -757,6 +779,29 @@ test.each([
   expect(text).toContain('\n@source "../ui";\n');
   expect(text).toMatch(/\n\.mine \{\}\n/);
   expect(placeIndexCss({ ...params, existing: text })).toBe(text);
+});
+
+test("reads a source path on the next line", () => {
+  const { manifest } = getVersion("2026-12-01");
+  const params = { manifest, folders, files: [] };
+  const text = placeIndexCss(params);
+  const existing = text.replaceAll('@source "', '@source\n  "');
+  expect(existing).not.toBe(text);
+  expect(placeIndexCss({ ...params, existing })).toBe(existing);
+});
+
+test("reads a file that starts with a byte order mark", () => {
+  const mark = "\uFEFF";
+  const files: FileId[] = ["styles/ui.css"];
+  const [first, ...rest] = placeStyles(
+    [`${mark}@import "tailwindcss";`],
+    files,
+  );
+  expect(first).toBe(`${mark}@import "tailwindcss";`);
+  expect(rest).toEqual(['@import "./ui.css";']);
+  const own = [`${mark}@import "./ui.css";`];
+  expect(placeStyles(own, files)).toEqual(own);
+  expect(placeStyles(own, [], files)).toEqual([]);
 });
 
 test("keeps the comment before an import in one piece", () => {

@@ -35,6 +35,12 @@ export interface PlaceFilesParams {
   /** True when the project has Next.js. */
   client: boolean;
   /**
+   * The names of all dependencies in the `package.json` of the project, of each
+   * type, but not its own name. They tell a component of a package from an
+   * alias of the project: `@acme/ui/button` can be both.
+   */
+  packages: string[];
+  /**
    * The examples that get a file. Without a name here, a file under `examples/`
    * in `files` is an error.
    */
@@ -228,6 +234,12 @@ function getStem(path: string) {
   return removeEnding(path.slice(path.lastIndexOf("/") + 1));
 }
 
+/** The package of an import text, such as `@acme/ui` for `@acme/ui/button`. */
+function getPackageName(text: string) {
+  const parts = text.split("/");
+  return parts.slice(0, text.startsWith("@") ? 2 : 1).join("/");
+}
+
 /** The import text that a file uses for each of our files. */
 type KnownImports = Map<FileId, string>;
 
@@ -236,6 +248,7 @@ interface LearnImportsParams {
   existing: string;
   /** Our files that it can import, with the names that each one exports. */
   targets: Map<FileId, string[]>;
+  packages: string[];
   getDefaultText: (id: FileId) => string;
 }
 
@@ -248,6 +261,7 @@ interface LearnImportsParams {
 function learnImports({
   existing,
   targets,
+  packages,
   getDefaultText,
 }: LearnImportsParams) {
   const known: KnownImports = new Map();
@@ -264,6 +278,7 @@ function learnImports({
     }
   }
   for (const [text, names] of imports) {
+    if (packages.includes(getPackageName(text))) continue;
     const id = [...targets.keys()].find(
       (id) => !known.has(id) && getStem(id) === getStem(text),
     );
@@ -331,6 +346,7 @@ export function placeFiles({
   folders,
   endings,
   client,
+  packages,
   examples = [],
   existing = {},
 }: PlaceFilesParams) {
@@ -375,6 +391,7 @@ export function placeFiles({
     const known = learnImports({
       existing: text,
       targets,
+      packages,
       getDefaultText: (target) => getImportText(path, target),
     });
     knownImports.set(id, known);
@@ -457,8 +474,9 @@ export function placeFiles({
   return result;
 }
 
-const cssImportPattern = /^\s*@import\s+(?:url\(\s*)?["']?([^"')\s;]+)/;
-const cssSourcePattern = /^\s*@source\s+["']([^"']+)["']/;
+// Any space but a new line, also the mark at the start of some files.
+const cssImportPattern = /^[^\S\n]*@import\s+(?:url\(\s*)?["']?([^"')\s;]+)/;
+const cssSourcePattern = /^[^\S\n]*@source\s+["']([^"']+)["']/;
 // What can come before an import: `@charset "utf-8";` and `@layer a, b;`.
 const cssHeadPattern = /^(?:\s*@(?:charset|layer)\b[^{;]*;)+/;
 
@@ -526,13 +544,14 @@ export function placeIndexCss({
   };
 
   const findStatements = (pattern: RegExp) =>
-    lines.flatMap(({ code }, start): CssStatement[] => {
-      const text = pattern.exec(code)?.[1];
-      if (!text) return [];
+    lines.flatMap((_line, start): CssStatement[] => {
       const length = lines
         .slice(start)
         .findIndex((line) => line.code.includes(";"));
       const end = start + Math.max(0, length);
+      const code = lines.slice(start, end + 1).map((line) => line.code);
+      const text = pattern.exec(code.join("\n"))?.[1];
+      if (!text) return [];
       return [{ path: resolvePath(indexPath, text), start, end }];
     });
 
