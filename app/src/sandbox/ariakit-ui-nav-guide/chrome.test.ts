@@ -438,6 +438,15 @@ for (const name of ["Tree", "Tree in a disclosure", "Tree in another tree"]) {
   });
 }
 
+test("keeps the numbers of another navigation inside a tree", () => {
+  const nav = page.getByRole("navigation", { name: "Numbers in a tree" });
+  const link = nav.getByRole("link", { name: "Install" });
+  const marker = link.getByCss(".ui-nav-link-marker").element();
+  const markerLeft = marker.getBoundingClientRect().left;
+  const navLeft = nav.element().getBoundingClientRect().left;
+  expect(markerLeft).toBeGreaterThanOrEqual(navLeft);
+});
+
 test("keeps the bar of a tree at the start of the rows of every level", async () => {
   const nav = page.getByRole("navigation", { name: "Tree", exact: true });
   await expect.element(nav.getByCss(".ui-nav-link-guide-bar")).toHaveLength(0);

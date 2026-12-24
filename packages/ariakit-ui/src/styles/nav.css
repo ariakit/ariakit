@@ -407,7 +407,8 @@
   --nav-guide-offset: calc(var(--spacing-em) * 2);
   --nav-gutter: calc(var(--nav-guide-offset) + var(--nav-number-reach));
 
-  .ui-nav--guide-tree & {
+  /* A navigation of another kind in a tree keeps the gutter for its numbers. */
+  .ui-nav--guide-tree &:not(.ui-nav) {
     @variant ui-nav-tree {
       --nav-gutter: 0px;
     }

@@ -759,6 +759,33 @@ export default function NavGuideExamples() {
       </Example>
 
       <Example
+        title="Numbers in a tree"
+        description="The lists of a tree have no numbers, but a navigation of another kind inside the tree keeps the room for its own."
+        code={`
+          <Nav $guide="tree" list={false}>
+            <Nav ordered>
+              <NavLink aria-current="page">Install</NavLink>
+              <NavLink>Deploy</NavLink>
+            </Nav>
+          </Nav>
+        `}
+      >
+        <Nav
+          aria-label="Tree around numbers"
+          $guide="tree"
+          list={false}
+          className="w-full"
+        >
+          <Nav aria-label="Numbers in a tree" ordered>
+            <NavLink href="#install" aria-current="page">
+              Install
+            </NavLink>
+            <NavLink href="#deploy">Deploy</NavLink>
+          </Nav>
+        </Nav>
+      </Example>
+
+      <Example
         title="Disclosure in a guide"
         description="The guide and the markers don't join the rows of a disclosure, and its links keep their plain bars."
         code={`
