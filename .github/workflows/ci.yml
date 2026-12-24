@@ -28,6 +28,7 @@ jobs:
       release_preview: ${{ steps.plan.outputs.release_preview }}
       docs: ${{ steps.plan.outputs.docs }}
       og_images: ${{ steps.plan.outputs.og_images }}
+      cli: ${{ steps.plan.outputs.cli }}
       plan: ${{ steps.plan.outputs.plan }}
     steps:
       - name: Checkout event history
@@ -68,8 +69,9 @@ jobs:
             node ../.visonaut-planner/packages/ariakit-scripts/src/ci-run.ts plan
           fi
 
+      # Visonaut accepts only pull requests to main.
       - name: Submit without visual tests
-        if: steps.plan.outputs.app == 'false'
+        if: steps.plan.outputs.app == 'false' && github.event.pull_request.base.ref == 'main'
         env:
           VISONAUT_SERVER: https://visonaut.com
         run: |
@@ -146,6 +148,14 @@ jobs:
     uses: ./.github/workflows/og-images.yml
     secrets: inherit
 
+  cli:
+    name: CLI
+    needs: plan
+    if: needs.plan.outputs.cli == 'true'
+    permissions:
+      contents: read
+    uses: ./.github/workflows/cli.yml
+
   gate:
     name: Gate
     if: always() && github.event_name != 'push'
@@ -158,6 +168,7 @@ jobs:
       - release_preview
       - docs
       - og_images
+      - cli
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:

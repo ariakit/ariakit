@@ -10,6 +10,7 @@ export const ciWorkflowNames = [
   "release_preview",
   "docs",
   "og_images",
+  "cli",
 ] as const;
 
 export type CIWorkflowName = (typeof ciWorkflowNames)[number];
@@ -138,6 +139,29 @@ function isTestFile(file: string) {
     /(?:^|\/)__tests__\//.test(file) ||
     /(?:^|\/)__screenshots__\//.test(file) ||
     /\.(?:test|spec)\.[cm]?[jt]sx?$/.test(file)
+  );
+}
+
+function isCLIPackagePath(file: string) {
+  return file.startsWith("packages/ariakit/");
+}
+
+// The app imports only these files of the CLI.
+const cliFilesInApp = new Set([
+  "packages/ariakit/src/api-examples.ts",
+  "packages/ariakit/src/place-files.ts",
+  "packages/ariakit/src/protocol.ts",
+]);
+
+// The CLI gets its sign-in, its answers, and the component files from these
+// files.
+function isCLIServerPath(file: string) {
+  if (isMarkdown(file)) return false;
+  if (isTestFile(file)) return false;
+  return (
+    file.startsWith("app/src/pages/api/cli/") ||
+    /^app\/src\/lib\/(?:auth|cli-version|program|versions)[^/]*$/.test(file) ||
+    file.startsWith("packages/ariakit-ui/src/")
   );
 }
 
@@ -309,6 +333,13 @@ function addFullCIReason(plan: CIPlan, file: string) {
   }
 }
 
+function addCLIPackageReasons(plan: CIPlan, file: string) {
+  addReason(plan, "cli", `CLI input: ${file}`);
+  if (cliFilesInApp.has(file)) {
+    addReason(plan, "app", `App input: ${file}`);
+  }
+}
+
 function addFileReasons(plan: CIPlan, file: string) {
   if (isFullCIPath(file)) {
     addFullCIReason(plan, file);
@@ -352,6 +383,11 @@ function addFileReasons(plan: CIPlan, file: string) {
     packageRuntime
   ) {
     addReason(plan, "og_images", `OG image input: ${file}`);
+    matched = true;
+  }
+
+  if (isCLIServerPath(file)) {
+    addReason(plan, "cli", `CLI input: ${file}`);
     matched = true;
   }
 
@@ -410,6 +446,7 @@ export function createCIPlan(
     release_preview: false,
     docs: false,
     og_images: false,
+    cli: false,
   };
   const reasons: Record<CIWorkflowName, string[]> = {
     main: [],
@@ -419,6 +456,7 @@ export function createCIPlan(
     release_preview: [],
     docs: [],
     og_images: [],
+    cli: [],
   };
   const plan: CIPlan = {
     version: 1,
@@ -437,6 +475,12 @@ export function createCIPlan(
       hasScopedPackageJSONChanges &&
       hasScopedLockfileChanges
     ) {
+      continue;
+    }
+    // The package and its test projects have their own manifests and config
+    // files, which must not start the checks of the published components.
+    if (isCLIPackagePath(file)) {
+      addCLIPackageReasons(plan, file);
       continue;
     }
     const packageJSONChange = packageJSONChanges.get(file);
@@ -662,6 +706,9 @@ function parseCIPlan(value: string) {
     throw new Error("CI plan is missing workflows");
   }
   for (const workflow of ciWorkflowNames) {
+    // The planner comes from the base branch, and the gate comes from the pull
+    // request. A base without the CLI workflow plans nothing for it.
+    if (workflow === "cli" && plan.workflows.cli === undefined) continue;
     if (typeof plan.workflows[workflow] !== "boolean") {
       throw new Error(`CI plan is missing workflow: ${workflow}`);
     }
@@ -676,6 +723,7 @@ function parseCIPlan(value: string) {
       release_preview: plan.workflows.release_preview === true,
       docs: plan.workflows.docs === true,
       og_images: plan.workflows.og_images === true,
+      cli: plan.workflows.cli === true,
     },
   } satisfies CIGatePlan;
 }
