@@ -23,11 +23,12 @@ export default function Example() {
   const [handedOff, setHandedOff] = useState(false);
   const [zoomLoaded, setZoomLoaded] = useState(false);
   const [zoomsOut, setZoomsOut] = useState(false);
+  const zoomId = zoomsOut ? "zoom-out" : "zoom";
 
   return (
     <main style={{ display: "grid", gap: 16, justifyItems: "start" }}>
       <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
-        <button type="button" tabIndex={0} onClick={() => store.move("zoom")}>
+        <button type="button" tabIndex={0} onClick={() => store.move(zoomId)}>
           Focus zoom tool
         </button>
         <button type="button" tabIndex={0} onClick={() => setZoomLoaded(true)}>
@@ -65,10 +66,7 @@ export default function Example() {
           Pen
         </Ariakit.CompositeItem>
         {zoomLoaded && (
-          <Ariakit.CompositeItem
-            id={zoomsOut ? "zoom-out" : "zoom"}
-            role="option"
-          >
+          <Ariakit.CompositeItem id={zoomId} role="option">
             Zoom
           </Ariakit.CompositeItem>
         )}

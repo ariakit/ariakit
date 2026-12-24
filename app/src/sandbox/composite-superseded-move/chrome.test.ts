@@ -109,3 +109,15 @@ test.each(["changes", "changes back"])(
     await expect.element(zoom).toHaveFocus();
   },
 );
+
+// https://github.com/ariakit/ariakit/pull/9061#discussion_r5044926951
+test("focuses a tool that was asked for after its ID changed", async () => {
+  const zoom = page.getByRole("option", { name: "Zoom" });
+  await page.getByRole("button", { name: "Load zoom tool" }).click();
+  await page.getByRole("button", { name: "Reverse zoom tool" }).click();
+  await expect.element(zoom).toHaveAttribute("id", "zoom-out");
+
+  await page.getByRole("button", { name: "Focus zoom tool" }).click();
+
+  await expect.element(zoom).toHaveFocus();
+});
