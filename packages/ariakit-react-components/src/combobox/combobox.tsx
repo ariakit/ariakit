@@ -197,8 +197,11 @@ export const useCombobox = createHook<TagName, ComboboxOptions>(
     // https://github.com/ariakit/ariakit/pull/9061#discussion_r5041521140
     const deselectedValuesRef = useRef(new Set<string>());
     useEffect(() => {
+      const deselectedValues = deselectedValuesRef.current;
+      // The values of the previous store don't apply to a new one.
+      // https://github.com/ariakit/ariakit/pull/9061#discussion_r5044926959
+      deselectedValues.clear();
       return sync(store, ["selectedValue", "moves"], (state, prev) => {
-        const deselectedValues = deselectedValuesRef.current;
         if (state.moves !== prev.moves) {
           deselectedValues.clear();
           return;

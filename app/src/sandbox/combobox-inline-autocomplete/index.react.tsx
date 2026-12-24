@@ -88,6 +88,41 @@ function TagPicker() {
   );
 }
 
+/** One input for the items of two lists, which have their own stores. */
+function ListItems() {
+  const work = Ariakit.useComboboxStore({ defaultSelectedValue: ["Apple"] });
+  const home = Ariakit.useComboboxStore({ defaultSelectedValue: ["Orange"] });
+  const [isHome, setIsHome] = useState(true);
+  const store = isHome ? home : work;
+  return (
+    <div>
+      <button
+        type="button"
+        onMouseDown={(event) => event.preventDefault()}
+        onClick={() => setIsHome((isHome) => !isHome)}
+      >
+        {isHome ? "Show work list" : "Show home list"}
+      </button>
+      <Ariakit.ComboboxLabel store={store}>List items</Ariakit.ComboboxLabel>
+      <Ariakit.Combobox store={store} autoComplete="both" />
+      <Ariakit.ComboboxPopover
+        store={store}
+        aria-label="List items"
+        hideOnInteractOutside={false}
+      >
+        {recipes.map((recipe) => (
+          <Ariakit.ComboboxItem
+            key={recipe}
+            id={`list-item-${recipe}`}
+            value={recipe}
+            resetValueOnSelect={false}
+          />
+        ))}
+      </Ariakit.ComboboxPopover>
+    </div>
+  );
+}
+
 /** A grid, where Ctrl+Home moves to the first tag, also when it is active. */
 function TagGrid() {
   return (
@@ -186,6 +221,7 @@ export default function Example() {
       <DelayedResults />
       <TagPicker />
       <TagGrid />
+      <ListItems />
       <RecordSuggestions label="Records" />
       <RecordSuggestions label="Linked records" updateActiveId />
     </>
