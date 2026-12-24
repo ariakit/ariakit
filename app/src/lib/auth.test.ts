@@ -440,6 +440,62 @@ test("GitHub opens the account with the same confirmed address", async () => {
   ).toEqual([]);
 });
 
+test("a new password or a deleted account ends the codes of waiting programs", async () => {
+  const client = createClient();
+  const user = await client.getUser(await client.signInWithGitHub());
+  // One code for this person, one for another person, and one that nobody
+  // opened yet.
+  const addCodes = () => {
+    client.execute("DELETE FROM device_code");
+    for (const id of [user.id, "bob", null]) {
+      const userId = id && `'${id}'`;
+      client.execute(
+        `INSERT INTO device_code (id, device_code, user_code, user_id, expires_at, status)
+        VALUES ('${id}', 'device ${id}', 'user ${id}', ${userId}, 0, 'approved')`,
+      );
+    }
+  };
+  const getOwners = () =>
+    client.query("SELECT user_id FROM device_code").map((row) => row.user_id);
+  const others = ["bob", null];
+
+  // The first password adds a row, and the next one changes it.
+  const passwords = [
+    ['insert into "account"', password],
+    ['update "account"', "another long password for ada"],
+  ] as const;
+  for (const [query, newPassword] of passwords) {
+    addCodes();
+    await client.askForCode();
+    expect(getOwners()).toEqual([user.id, ...others]);
+    // A program uses its code after the sessions ended, and before the new
+    // password is saved.
+    client.runBefore(query, async () =>
+      client.execute(
+        `INSERT INTO session (id, token, user_id, expires_at, updated_at, program)
+        VALUES ('late', 'late', '${user.id}', 9e15, 0, 'cli')`,
+      ),
+    );
+    expect((await client.savePassword(newPassword)).status).toBe(200);
+    expect(getOwners()).toEqual(others);
+    const programs = "SELECT id FROM session WHERE program NOT NULL";
+    expect(client.query(programs)).toEqual([]);
+  }
+
+  // Another way to sign in is no new password.
+  addCodes();
+  client.execute("DELETE FROM account WHERE provider_id = 'github'");
+  const session = await client.signInWithGitHub();
+  expect(await client.getUser(session)).toEqual(user);
+  expect(getOwners()).toEqual([user.id, ...others]);
+
+  const cookie = client.getCookie(session);
+  const body = { password: "another long password for ada" };
+  const deleted = await client.request("/delete-user", body, { cookie });
+  expect(deleted.status).toBe(200);
+  expect(getOwners()).toEqual(others);
+});
+
 test("two first sign-ins with GitHub link the account once", async () => {
   vi.spyOn(console, "error").mockImplementation(() => {});
   const client = createClient();
