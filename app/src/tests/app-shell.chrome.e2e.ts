@@ -1175,6 +1175,25 @@ test("table of contents marks the second tile of a gallery row", async ({
   ).toBeInViewport();
 });
 
+test("table of contents marks a gallery tile again on a second click", async ({
+  page,
+}) => {
+  // In a tall window, this tile is near the end of the page, where a later
+  // section is current while the page scrolls by hand.
+  await page.setViewportSize({ width: 1280, height: 1300 });
+  await gotoAndSettle(page, recipePath);
+  const toc = page.getByRole("navigation", { name: "On this page" });
+  await expect(toc.locator("astro-island")).not.toHaveAttribute("ssr");
+  const link = toc.getByRole("link", { name: /^\d+ Narrow Reading Column$/ });
+  await link.click();
+  await expect(link).toHaveAttribute("aria-current", "location");
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await expect(link).not.toHaveAttribute("aria-current");
+  // The hash stays the same, and the page scrolls to the tile by itself.
+  await link.click();
+  await expect(link).toHaveAttribute("aria-current", "location");
+});
+
 // The theme panel sends its radius to the preview pages, so the controls of an
 // app shell in a gallery tile follow it.
 test("app shells in gallery tiles follow the theme radius", async ({

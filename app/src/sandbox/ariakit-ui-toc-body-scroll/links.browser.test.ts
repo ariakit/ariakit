@@ -29,6 +29,12 @@ async function scrollByHand(top: number) {
   await flushFrames();
 }
 
+// Until two seconds after a click, content can still load and move the linked
+// heading. No state tells when that time ends.
+function waitForLoadingTime() {
+  return new Promise((resolve) => setTimeout(resolve, 2000));
+}
+
 function getMaxScroll() {
   return document.body.scrollHeight - document.body.clientHeight;
 }
@@ -154,10 +160,23 @@ test("marks every section in order after a click near the end", async () => {
   expect(names).toEqual(sections);
 });
 
+test("follows the scroll right after the person leaves the clicked section", async () => {
+  await getLink("Notes").click();
+  await waitForScrollEnd();
+  await expectCurrent("Notes");
+  // Firefox can send this event of the click after the heading is in place.
+  window.dispatchEvent(new HashChangeEvent("hashchange"));
+  await scrollByHand(0);
+  await expect.poll(getCurrentName).toBeUndefined();
+  await scrollByHand(getMaxScroll());
+  await expectCurrent("Credits");
+});
+
 test("follows the scroll after the clicked link goes and comes back", async () => {
   await getLink("Notes").click();
   await waitForScrollEnd();
   await expectCurrent("Notes");
+  await waitForLoadingTime();
   const button = page.getByRole("button", { name: "Show fewer links" });
   await button.click();
   await expect.element(getLink("Notes")).not.toBeInTheDocument();
@@ -172,23 +191,77 @@ test("follows the scroll after the clicked link goes and comes back", async () =
   await expectCurrent("Credits");
 });
 
-test("keeps the clicked link when content loads below its section", async () => {
-  await getLink("Notes").click();
-  await waitForScrollEnd();
-  const { scrollTop } = document.body;
+// Adds content after the last section, which lets the body scroll further.
+function addContent() {
   const max = getMaxScroll();
   const content = document.createElement("div");
   // The body is a flex container, which would shrink the content to fit.
   content.style.flexShrink = "0";
-  content.style.height = "2000px";
+  content.style.height = `${document.body.scrollHeight - max}px`;
   document.body.append(content);
   onTestFinished(() => content.remove());
   expect(getMaxScroll()).toBeGreaterThan(max);
+}
+
+test("keeps the clicked link until its heading moves after content loads", async () => {
+  await getLink("Notes").click();
+  await waitForScrollEnd();
+  await expectCurrent("Notes");
+  addContent();
   // The content observer schedules an update for a later frame, and the current
   // link stays the same.
   await flushFrames(4);
   expect(getCurrentName()).toBe("Notes");
-  expect(document.body.scrollTop).toBe(scrollTop);
+  await waitForLoadingTime();
+  await scrollByHand(getMaxScroll());
+  await expectCurrent("Credits");
+});
+
+test("keeps the linked section when content loads with the page", async () => {
+  location.hash = "#notes";
+  await waitForScrollEnd();
+  await expectCurrent("Notes");
+  addContent();
+  // Browsers scroll to the hash again while the page loads.
+  document.getElementById("notes")?.scrollIntoView({ behavior: "instant" });
+  await flushFrames(4);
+  expect(getCurrentName()).toBe("Notes");
+});
+
+// Replaces the heading with an equal one, as another article does.
+async function withNextHeading(callback: () => Promise<void>) {
+  const heading = document.getElementById("notes");
+  const nextHeading = heading?.cloneNode(true);
+  if (!heading || !(nextHeading instanceof HTMLElement)) {
+    throw new Error("Missing heading");
+  }
+  heading.replaceWith(nextHeading);
+  try {
+    window.dispatchEvent(new Event("resize"));
+    // The resize schedules an update for the next frame.
+    await flushFrames(4);
+    await callback();
+  } finally {
+    // React removes its own element when the test ends.
+    nextHeading.replaceWith(heading);
+  }
+}
+
+test("keeps the clicked link when its heading loads again", async () => {
+  await getLink("Notes").click();
+  await waitForScrollEnd();
+  await expectCurrent("Notes");
+  await withNextHeading(async () => {
+    expect(getCurrentName()).toBe("Notes");
+  });
+});
+
+test("follows the scroll after another article replaces the heading", async () => {
+  await getLink("Notes").click();
+  await waitForScrollEnd();
+  await expectCurrent("Notes");
+  await waitForLoadingTime();
+  await withNextHeading(() => expectCurrent("Credits"));
 });
 
 test("marks the clicked link after a smooth scroll", async () => {
@@ -244,57 +317,34 @@ test("follows the scroll after the person takes over a smooth scroll", async () 
     await scrollByHand(document.body.scrollTop + delta);
     await new Promise((resolve) => setTimeout(resolve, 400));
   }
+  // Short of the place of the linked heading, the last one is current already.
+  await scrollByHand(getMaxScroll() - 10);
+  await expectCurrent("Credits");
   await scrollByHand(getMaxScroll());
   await expectCurrent("Credits");
 });
 
 test("keeps the current link when a handler cancels the click", async () => {
-  await scrollByHand(getMaxScroll());
-  await expectCurrent("Credits");
   const onClick = (event: MouseEvent) => event.preventDefault();
-  document.addEventListener("click", onClick);
-  onTestFinished(() => document.removeEventListener("click", onClick));
-  await getLink("Notes").click();
-  // Another update, such as after a resize, still finds the old URL.
-  window.dispatchEvent(new Event("resize"));
-  await flushFrames(4);
-  expect(getCurrentName()).toBe("Credits");
-});
-
-test("marks a link that a client router follows later", async () => {
-  await scrollByHand(getMaxScroll());
-  await expectCurrent("Credits");
-  // The router cancels the click, and changes the URL when it is ready. The
-  // body is already where the link leads, so nothing scrolls.
-  const onClick = async (event: MouseEvent) => {
-    event.preventDefault();
-    await flushFrames(6);
-    history.pushState(null, "", "#notes");
+  const expectCanceled = async () => {
+    await scrollByHand(getMaxScroll());
+    await expectCurrent("Credits");
+    document.addEventListener("click", onClick);
+    await getLink("Notes").click();
+    document.removeEventListener("click", onClick);
+    // Another update, such as after a resize, finds no new landing.
+    window.dispatchEvent(new Event("resize"));
+    await flushFrames(4);
+    expect(getCurrentName()).toBe("Credits");
   };
-  document.addEventListener("click", onClick);
-  onTestFinished(() => document.removeEventListener("click", onClick));
+  await expectCanceled();
+  // The same with the hash of the link in the URL already.
   await getLink("Notes").click();
+  await waitForScrollEnd();
   await expectCurrent("Notes");
-});
-
-test("marks a link that a client router follows after the links change", async () => {
-  await scrollByHand(getMaxScroll());
-  await expectCurrent("Credits");
-  const button = page.getByRole("button", { name: "Show fewer links" });
-  const onClick = (event: MouseEvent) => event.preventDefault();
-  document.addEventListener("click", onClick);
-  onTestFinished(() => document.removeEventListener("click", onClick));
-  clickNow("Notes");
-  // The links go and come back while the router loads.
-  const toggle = button.element();
-  if (!(toggle instanceof HTMLElement)) throw new Error("Missing button");
-  toggle.click();
-  await flushFrames();
-  toggle.click();
-  // The resize observers of the new links update for a few more frames.
-  await flushFrames(10);
-  history.pushState(null, "", "#notes");
-  await expectCurrent("Notes");
+  await scrollByHand(0);
+  await expectCanceled();
+  expect(location.hash).toBe("#notes");
 });
 
 test("keeps the clicked link when a footnote is on screen", async () => {

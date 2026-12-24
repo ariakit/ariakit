@@ -42,8 +42,54 @@ withFramework(import.meta.dirname, async ({ test }) => {
     const popup = page.waitForEvent("popup");
     await notes.click();
     await test.expect(await popup).toHaveURL(/#notes$/);
-    // The click updates the current link in the next frame.
+    // A link that this page follows updates the current link in the next frame.
     await flushFrames(page, 4);
     await test.expect(credits).toHaveAttribute("aria-current", "location");
+  });
+
+  // WebKit sends no navigation events in the frame of a Vitest test.
+  test("marks a link that a client router follows later", async ({ page }) => {
+    const nav = page.getByRole("navigation", { name: "On this page" });
+    const notes = nav.getByRole("link", { name: "Notes" });
+    const credits = nav.getByRole("link", { name: "Credits" });
+    await page.evaluate(() => document.body.scrollTo(0, 100_000));
+    await test.expect(credits).toHaveAttribute("aria-current", "location");
+    await notes.evaluate((link) => {
+      // The router cancels the click, and pushes the URL when it is ready. The
+      // body is already where the link leads, so nothing scrolls.
+      link.addEventListener("click", (event) => {
+        event.preventDefault();
+        setTimeout(() => history.pushState(null, "", "#notes"), 200);
+      });
+    });
+    await notes.click();
+    await test.expect(page).toHaveURL(/#notes$/);
+    await test.expect(notes).toHaveAttribute("aria-current", "location");
+  });
+
+  test("keeps the current link when a dialog opens and closes with Back", async ({
+    page,
+  }) => {
+    const nav = page.getByRole("navigation", { name: "On this page" });
+    const notes = nav.getByRole("link", { name: "Notes" });
+    const credits = nav.getByRole("link", { name: "Credits" });
+    await notes.click();
+    await test.expect(notes).toHaveAttribute("aria-current", "location");
+    await page.evaluate(() => document.body.scrollTo(0, 0));
+    await test.expect(notes).not.toHaveAttribute("aria-current");
+    await page.evaluate(() => document.body.scrollTo(0, 100_000));
+    await test.expect(credits).toHaveAttribute("aria-current", "location");
+    // The dialog pushes an entry with the old hash. Each navigation updates the
+    // current link in the next frame.
+    await page.evaluate(() => history.pushState({ dialog: true }, ""));
+    await flushFrames(page, 4);
+    await test.expect(credits).toHaveAttribute("aria-current", "location");
+    await page.goBack();
+    test.expect(new URL(page.url()).hash).toBe("#notes");
+    await flushFrames(page, 4);
+    await test.expect(credits).toHaveAttribute("aria-current", "location");
+    // A link to the hash that the URL already has still counts.
+    await notes.click();
+    await test.expect(notes).toHaveAttribute("aria-current", "location");
   });
 });

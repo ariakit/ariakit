@@ -4,7 +4,7 @@ import {
   useMergeRefs,
   useSafeLayoutEffect,
 } from "@ariakit/react-utils";
-import { getDocument, getWindow, isElement, isNode } from "@ariakit/utils";
+import { getDocument, getWindow, isNode } from "@ariakit/utils";
 import type { VariantProps } from "clava";
 import { splitProps } from "clava";
 import * as React from "react";
@@ -42,7 +42,8 @@ const END_LINE_INSET = 4;
 // The space kept around the current link when a long list scrolls to it.
 const SCROLL_MARGIN = 12;
 // The time that a link has to bring its heading into place, in milliseconds.
-// The longest smooth scrolls of browsers take about 1.5 seconds. The scrollend
+// Until then, content that loads can also move or replace the heading. The
+// longest smooth scrolls of browsers take about 1.5 seconds. The scrollend
 // event can't tell that this scroll ended, because an earlier scroll can send
 // it.
 const LANDING_TIMEOUT = 2000;
@@ -68,15 +69,17 @@ const TocGuideContext = React.createContext<TocLinkProps["guide"]>(undefined);
 const TocMarkersContext = React.createContext(false);
 
 /**
- * The heading that a link leads to, from the click until it moves away from
- * where the link puts it.
+ * The heading that a link leads to, from when the page follows the link until
+ * the heading moves away from where the link puts it.
  */
 interface TocLanding {
   hash: string;
-  /** Where the heading came to rest, or `null` on the way there. */
-  top: number | null;
-  /** When the link was followed. */
+  /** When the page followed the link. */
   time: number;
+  /** The heading once it is in place, or `null` on the way there. */
+  heading: Element | null;
+  /** Where the heading is in the scroll container once it is in place. */
+  top: number;
 }
 
 interface TocSection {
@@ -465,8 +468,6 @@ function useTocSpy({ rootRef, barRange, onCurrentChange }: UseTocSpyParams) {
   const entriesRef = React.useRef(new Map<string, TocEntry>());
   const [version, setVersion] = React.useState(0);
   const landingRef = React.useRef<TocLanding | null>(null);
-  // The landing of the last clicked link, until the URL gets its hash.
-  const clickedRef = React.useRef<TocLanding | null>(null);
   // The path of the page that the hash was read for. A client router can keep
   // the table of contents for the next page.
   const pathRef = React.useRef<string | null>(null);
@@ -499,7 +500,6 @@ function useTocSpy({ rootRef, barRange, onCurrentChange }: UseTocSpyParams) {
     let container: HTMLElement | null = null;
     let headings: Element | null = null;
     let frame = 0;
-    let clickFrame = 0;
 
     const updateContainer = () => {
       const previous = container;
@@ -585,62 +585,49 @@ function useTocSpy({ rootRef, barRange, onCurrentChange }: UseTocSpyParams) {
       keepInView({ box, link, top, bottom });
     };
 
-    const createLanding = (hash: string): TocLanding => {
-      return { hash, top: null, time: win.performance.now() };
-    };
-
-    // Finds the link that the page followed since the last update.
-    const updateLanding = () => {
-      const { pathname, hash } = win.location;
-      // The page loads with its hash only once. Later, it can have scrolled
-      // away from the heading.
-      if (pathRef.current !== pathname) {
-        pathRef.current = pathname;
-        landingRef.current = hash ? createLanding(hash) : null;
-        clickedRef.current = null;
-        return;
-      }
-      // A click can also open another window, download the page, or do nothing
-      // when a handler cancels it. Only a link that the browser or a client
-      // router follows changes the URL.
-      if (clickedRef.current?.hash === hash) {
-        landingRef.current = clickedRef.current;
-        clickedRef.current = null;
-      }
+    const setLanding = (hash: string) => {
+      const time = win.performance.now();
+      landingRef.current = hash ? { hash, time, heading: null, top: 0 } : null;
     };
 
     // Where a link puts its heading near the end of the page, the activation
     // line is past later headings, so the linked heading stays current until it
-    // moves away. Scrolling back there by hand doesn't count, because the last
-    // headings all share the end of the page.
+    // moves away. Scrolling back there by hand doesn't count.
     const applyLanding = (
       spy: TocSpyState,
       { sections }: TocSectionsResult,
     ) => {
-      updateLanding();
+      // The page loads with its hash only once. Later, it can have scrolled
+      // away from the heading.
+      const { pathname, hash } = win.location;
+      if (pathRef.current !== pathname) {
+        pathRef.current = pathname;
+        setLanding(hash);
+      }
       const landing = landingRef.current;
       if (!landing) return;
-      const landed = landing.top != null;
       const elapsed = win.performance.now() - landing.time;
-      if (!landed && elapsed > LANDING_TIMEOUT) {
-        landingRef.current = null;
-        return;
-      }
-      const target = getTarget(doc, landing.hash);
+      const expired = elapsed > LANDING_TIMEOUT;
+      // While the page loads, the heading of the hash can still come or be
+      // replaced. Later, the landing ends without a heading in place, or when
+      // that one goes away.
+      const target = expired ? landing.heading : getTarget(doc, landing.hash);
       const index = sections.findIndex((item) => item?.target === target);
       const section = sections[index];
       if (!section) {
-        // A link or a heading can still be on its way. One that goes away ends
-        // the landing, because the page can move before it comes back.
-        if (landed) {
+        if (expired) {
           landingRef.current = null;
         }
         return;
       }
-      if (Math.abs(section.distance) <= 1) {
+      // Content that loads with the page can move the heading while it stays
+      // where the link puts it. Later, only its last place then counts, because
+      // the last headings all share the end of the page.
+      if (!expired && Math.abs(section.distance) <= 1) {
+        landing.heading = section.target;
         landing.top = section.top;
       }
-      if (landing.top == null) {
+      if (landing.heading !== section.target) {
         // On the way down, the line passes later headings before the linked
         // heading gets to its place.
         if (section.distance > 0) {
@@ -648,8 +635,6 @@ function useTocSpy({ rootRef, barRange, onCurrentChange }: UseTocSpyParams) {
         }
         return;
       }
-      // Content that loads below the heading lets the page scroll further, but
-      // the heading stays in place.
       if (Math.abs(section.top - landing.top) <= 1) {
         spy.current = index;
       } else {
@@ -782,43 +767,36 @@ function useTocSpy({ rootRef, barRange, onCurrentChange }: UseTocSpyParams) {
       refresh();
     };
 
-    const followHash = (hash: string) => {
-      const heading = getTarget(doc, hash);
+    // A dialog or a filter can push a history entry with the same hash, and
+    // Back returns from it. Neither follows a link, unlike a link to the same
+    // hash, which replaces the entry.
+    let keepsHash = false;
+
+    const onNavigate = () => {
+      const { hash } = win.location;
+      const heading = keepsHash ? null : getTarget(doc, hash);
+      keepsHash = false;
       // Other links, such as footnotes, can keep the page where it is.
-      if (!heading) return;
-      if (!entries.some(({ href }) => getTarget(doc, href) === heading)) return;
-      clickedRef.current = createLanding(hash);
-    };
-
-    // A client router can change the URL some frames after the click. When the
-    // page doesn't scroll either, no event tells.
-    const waitForHash = () => {
-      const clicked = clickedRef.current;
-      if (!clicked) return;
-      if (clicked.hash === win.location.hash) {
-        scheduleUpdate();
-      } else if (win.performance.now() - clicked.time > LANDING_TIMEOUT) {
-        clickedRef.current = null;
-      } else {
-        win.cancelAnimationFrame(clickFrame);
-        clickFrame = win.requestAnimationFrame(waitForHash);
+      if (
+        heading &&
+        entries.some(({ href }) => getTarget(doc, href) === heading)
+      ) {
+        setLanding(hash);
       }
-    };
-
-    // Client routers can follow a link without a hashchange event, and no
-    // browser sends one for a link to the current hash. Links outside the table
-    // of contents count too, such as the one that a heading wraps.
-    const onClick = ({ target }: MouseEvent) => {
-      if (!isElement(target)) return;
-      const link = target.closest<HTMLAnchorElement>("a[href]");
-      if (!link?.hash) return;
-      followHash(link.hash);
-      waitForHash();
-    };
-
-    const onHashChange = () => {
-      followHash(win.location.hash);
       scheduleUpdate();
+    };
+
+    // The popstate event of the same navigation comes after this one.
+    const onEntryChange = (event: NavigationCurrentEntryChangeEvent) => {
+      const { navigationType, from } = event;
+      const fromHash = from.url ? new URL(from.url).hash : null;
+      const sameHash = fromHash === win.location.hash;
+      const addsOrLeavesEntry =
+        navigationType === "push" || navigationType === "traverse";
+      keepsHash = sameHash && addsOrLeavesEntry;
+      if (navigationType === "push") {
+        onNavigate();
+      }
     };
 
     // Scroll events don't bubble, so a capturing listener on the document hears
@@ -830,23 +808,24 @@ function useTocSpy({ rootRef, barRange, onCurrentChange }: UseTocSpyParams) {
     doc.addEventListener("transitionend", onAnimationEnd, true);
     doc.addEventListener("animationend", onAnimationEnd, true);
     win.addEventListener("resize", scheduleFollow);
-    // Capture the click before a handler can stop it.
-    doc.addEventListener("click", onClick, true);
-    win.addEventListener("hashchange", onHashChange);
-    // Links that register again restart the effect while a click waits.
-    waitForHash();
+    // The browser sends popstate for each link that it follows on this page,
+    // also when the URL already has the hash, but not for a click that is
+    // canceled or opens another window. Client routers push a URL without that
+    // event. The hashchange event of the same link can come after its heading
+    // is in place, and would start again.
+    win.addEventListener("popstate", onNavigate);
+    win.navigation?.addEventListener("currententrychange", onEntryChange);
 
     return () => {
       win.cancelAnimationFrame(frame);
-      win.cancelAnimationFrame(clickFrame);
       observer.disconnect();
       contentObserver.disconnect();
       doc.removeEventListener("scroll", onScroll, { capture: true });
       doc.removeEventListener("transitionend", onAnimationEnd, true);
       doc.removeEventListener("animationend", onAnimationEnd, true);
       win.removeEventListener("resize", scheduleFollow);
-      doc.removeEventListener("click", onClick, true);
-      win.removeEventListener("hashchange", onHashChange);
+      win.removeEventListener("popstate", onNavigate);
+      win.navigation?.removeEventListener("currententrychange", onEntryChange);
     };
   }, [rootRef, barRange, version, onChange]);
 
