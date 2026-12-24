@@ -413,14 +413,20 @@ export function createCompositeStore<
     }),
   );
 
+  let activeElement: HTMLElement | null | undefined;
+
   // Another item can use the previous ID later, so forget it when the item
-  // stops being the active one. An ID that just changed has no item here.
+  // stops being the active one. The item may not be registered at that moment,
+  // and the connected store that followed it may have stopped.
+  // https://github.com/ariakit/ariakit/pull/9061#discussion_r5044181048
   setup(composite, () =>
-    sync(composite, ["activeId"], (state, prevState) => {
-      if (state.activeId === prevState.activeId) return;
-      const element = collection.item(prevState.activeId)?.element;
-      if (!element) return;
-      previousItemIds.delete(element);
+    sync(composite, ["activeId"], (state) => {
+      const element = collection.item(state.activeId)?.element;
+      if (element === activeElement) return;
+      if (activeElement) {
+        previousItemIds.delete(activeElement);
+      }
+      activeElement = element;
     }),
   );
 
