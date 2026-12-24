@@ -72,3 +72,21 @@ test("completes a tag that was just deselected after a move to the same tag", as
   await expect.element(apple).toHaveAttribute("data-active-item");
   await expect.element(combobox).toHaveValue("Apple");
 });
+
+// https://github.com/ariakit/ariakit/issues/9056
+test.each(["Records", "Linked records"])(
+  "keeps the completion when the ID of a controlled active option changes in %s",
+  async (name) => {
+    const combobox = page.getByRole("combobox", { name, exact: true });
+    await combobox.click();
+    await userEvent.keyboard("A{ArrowDown}");
+    await expect
+      .element(combobox)
+      .toHaveAttribute("aria-activedescendant", "record-Apple");
+    await expect.element(combobox).toHaveValue("Apple");
+    const apple = page
+      .getByRole("listbox", { name, exact: true })
+      .getByRole("option", { name: "Apple" });
+    await expect.element(apple).toHaveAttribute("data-focus-visible");
+  },
+);

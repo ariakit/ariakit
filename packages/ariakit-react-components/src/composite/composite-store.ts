@@ -48,9 +48,14 @@ export function useCompositeStoreProps<T extends Core.CompositeStore>(
   update: () => void,
   props: CompositeStoreProps,
 ) {
-  store = useCollectionStoreProps(store, update, props);
+  useCollectionStoreProps(store, update, props);
   getMoveRequest(store, props.store);
-  useStoreProps(store, props, "activeId", "setActiveId");
+  useStoreProps(store, props, "activeId", "setActiveId", (state) => {
+    // When the active item gets a new ID, the prop has the previous one until
+    // the app updates it. A reset would make the item inactive for a moment,
+    // and it would lose its completion, scroll, or focus state.
+    return !Core.isSameItem(store, props.activeId, state.activeId);
+  });
   const focusOrderProps = {
     compositeElementInFocusOrder:
       props.compositeElementInFocusOrder ?? props.includesBaseElement,

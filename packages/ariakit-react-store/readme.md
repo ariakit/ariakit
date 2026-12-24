@@ -253,7 +253,13 @@ function useStoreProps<
   P extends Partial<S>,
   K extends keyof S,
   SK extends keyof PickByValue<P, SetState<P[K]>>,
->(store: CoreStore<S>, props: P, key: K, setKey?: SK): void;
+>(
+  store: CoreStore<S>,
+  props: P,
+  key: K,
+  setKey?: SK,
+  shouldReset?: (state: Pick<S, K>) => boolean,
+): void;
 ```
 
 Synchronizes the store with the props, including parent store props.
