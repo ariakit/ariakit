@@ -1,9 +1,9 @@
 import { expect, test } from "vitest";
-import type { RollingNumberValue } from "./rolling-number.ts";
+import type { RollingNumberValue } from "./rolling-number-parts.ts";
 import {
   getRollingNumberParts,
   getRollingPositions,
-} from "./rolling-number.ts";
+} from "./rolling-number-parts.ts";
 
 /** Returns the roll position of a digit for a change, keyed by place value. */
 function getPosition(

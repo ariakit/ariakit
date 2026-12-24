@@ -7,6 +7,7 @@
  *
  * SPDX-License-Identifier: UNLICENSED
  */
+import { globSync } from "node:fs";
 import {
   mkdir,
   mkdtemp,
@@ -20,12 +21,15 @@ import { dirname, join } from "node:path";
 import { expect, test } from "vitest";
 import separator from "#app/docs/components/separator/index.react.tsx?source";
 import separatorSolid from "#app/docs/components/separator/index.solid.tsx?source";
+import fileTabs from "#app/recipes/code-block/file-tabs/index.react.tsx?source";
 import codeBlock from "#app/recipes/code-block/index.react.tsx?source";
+import { getInlinedFileName } from "./source-inline.ts";
 import type { Source } from "./source.ts";
-import { sourcePlugin } from "./source.ts";
+import { collectSource, sourcePlugin } from "./source.ts";
 
 const APP_SRC_DIR = join(import.meta.dirname, "../");
 const COMPONENTS_DIR = join(APP_SRC_DIR, "docs/components/");
+const RECIPES_DIR = join(APP_SRC_DIR, "recipes/");
 
 async function loadSourceFile(file: string, aliasRoot = APP_SRC_DIR) {
   const plugin = sourcePlugin();
@@ -200,6 +204,91 @@ test("imports the shown CSS files from one entry in the order they need", () => 
       expect(cssNames.slice(0, position), `before ${name}`).toContain(before);
     }
   }
+});
+
+test("a script without Vite collects the same source", async () => {
+  // The code that this example shows in a string looks like an import of a file
+  // that does not exist.
+  const entry = join(RECIPES_DIR, "code-block/file-tabs/index.react.tsx");
+  const source = await collectSource({ entry });
+  const getContents = (files: Source["files"]) =>
+    Object.entries(files).map(([name, file]) => [name, file.content]);
+  expect(getContents(source.files)).toEqual(getContents(fileTabs.files));
+  expect(source.dependencies).toEqual(fileTabs.dependencies);
+  expect(source.devDependencies).toEqual(fileTabs.devDependencies);
+});
+
+test("keeps each source file apart with separateFiles", async () => {
+  const entry = join(COMPONENTS_DIR, "separator/index.react.tsx");
+  const { files } = await collectSource({ entry, separateFiles: true });
+  const names = Object.keys(files);
+  expect(names).toEqual(
+    expect.arrayContaining([
+      "index.tsx",
+      "separator.styles.ts",
+      "frame.tsx",
+      "frame.styles.ts",
+      // A style recipe without a component, and a util.
+      "edge.ts",
+      "styles.ts",
+      "separator.css",
+    ]),
+  );
+  expect(names).not.toContain("utils.ts");
+  // The example uses the style recipe without the component.
+  expect(names).not.toContain("separator.tsx");
+  expect(files["index.tsx"]?.content).toContain(
+    'import { separator } from "./separator.styles.ts";',
+  );
+  expect(files["separator.styles.ts"]?.content).toContain(
+    "export const separator = cv(",
+  );
+  const frame = files["frame.tsx"]?.content;
+  expect(frame).toContain('import { frame } from "./frame.styles.ts";');
+  expect(frame).not.toContain("export const frame = cv(");
+  // The comment of the CSS file names the style recipe file.
+  expect(files["separator.css"]?.content).toMatch(
+    /^\/\* The CSS of the separator style recipe in separator\.styles\.ts\./,
+  );
+  // Each import between the files has a file.
+  for (const [name, file] of Object.entries(files)) {
+    if (name.endsWith(".css")) continue;
+    for (const [, path] of file.content.matchAll(/ from "\.\/(.+)";/g)) {
+      expect(names, name).toContain(path);
+    }
+  }
+});
+
+test("React and Solid share the separate files", async () => {
+  const collect = async (name: string) => {
+    const entry = join(COMPONENTS_DIR, "separator", name);
+    const { files } = await collectSource({ entry, separateFiles: true });
+    return files;
+  };
+  const react = await collect("index.react.tsx");
+  const solid = await collect("index.solid.tsx");
+  for (const name of ["separator.styles.ts", "edge.ts", "separator.css"]) {
+    expect(solid[name]?.content, name).toBeTruthy();
+    expect(solid[name]?.content, name).toBe(react[name]?.content);
+  }
+});
+
+test("each file of @ariakit/ui has its own name with separateFiles", () => {
+  const uiDir = join(APP_SRC_DIR, "../../packages/ariakit-ui/src");
+  const paths = globSync("**/*.{ts,tsx,css}", { cwd: uiDir })
+    .filter((path) => !path.includes(".test."))
+    .map((path) => join(uiDir, path));
+  const options = { styleComponents: true, separateFiles: true };
+  const names = paths.map((path) => getInlinedFileName(path, options));
+  expect(names).toEqual(
+    expect.arrayContaining(["button.styles.ts", "create-render.ts"]),
+  );
+  // An import has no ending in some projects.
+  const stems = names
+    .filter((name) => !name.endsWith(".css"))
+    .map((name) => name.replace(/\.tsx?$/, ""));
+  const duplicates = stems.filter((stem, i) => stems.indexOf(stem) !== i);
+  expect(duplicates).toEqual([]);
 });
 
 test("points the imports of nested route files to the shown files of @ariakit/ui", async () => {

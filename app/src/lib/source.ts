@@ -17,7 +17,7 @@ import { format } from "oxfmt";
 import type { FormatConfig } from "oxfmt";
 import { readPackageUpSync } from "read-package-up";
 import { ts } from "ts-morph";
-import type { HookHandler, Plugin } from "vite";
+import type { Plugin } from "vite";
 import type { VitestPluginContext } from "vitest/node";
 import {
   getFramework,
@@ -148,6 +148,8 @@ export interface Source {
    */
   files: Record<string, SourceFile>;
 }
+
+export type CollectedSource = Omit<Source, "name">;
 
 export type ImportPathType =
   | "import"
@@ -328,7 +330,7 @@ interface CachedFileData {
 
 // The files that one `?source` module collects.
 interface SourceCollection {
-  source: Source;
+  source: CollectedSource;
   graph: Map<string, CachedFileData>;
 }
 
@@ -351,9 +353,22 @@ const SHARED_FILE_PREFIX = "virtual:ariakit-source-file/";
 const RESOLVED_SHARED_FILE_PREFIX = `\0${SHARED_FILE_PREFIX}`;
 const sharedFiles = new Map<string, SourceFile>();
 
-type SourcePluginContext = ThisParameterType<
-  HookHandler<NonNullable<Plugin["load"]>>
->;
+/** What the source collection needs from Vite. */
+interface SourceContext {
+  addWatchFile: (id: string) => void;
+  resolve: (id: string, importer: string) => Promise<{ id: string } | null>;
+}
+
+/** Resolves imports like Node.js, for a script that runs without Vite. */
+const nodeContext: SourceContext = {
+  addWatchFile() {},
+  async resolve(id, importer) {
+    const path = resolveExternalImportPath(id, importer);
+    // The code that an example shows in a string can look like an import.
+    if (!fs.existsSync(path)) return null;
+    return { id: path };
+  },
+};
 
 /**
  * Compute a stable hash for a given string content.
@@ -528,7 +543,7 @@ function hasRuntimePackage(id: string, importer: string) {
  * Resolve an import to a full path
  */
 async function resolveImport(
-  context: SourcePluginContext,
+  context: SourceContext,
   id: string,
   importer: string,
 ) {
@@ -588,7 +603,7 @@ function collectDependencyFromResolved(
 }
 
 async function addFrameworkDependenciesToFile(
-  context: SourcePluginContext,
+  context: SourceContext,
   filePath: string,
   file: SourceFile,
 ) {
@@ -609,7 +624,7 @@ async function addFrameworkDependenciesToFile(
  * placement under `source.sources`.
  */
 async function loadSourceFileCached(
-  context: SourcePluginContext,
+  context: SourceContext,
   id: string,
 ): Promise<CachedFileData> {
   const content = await fs.promises.readFile(id, "utf-8");
@@ -624,7 +639,7 @@ async function loadSourceFileCached(
 }
 
 async function loadSourceFile(
-  context: SourcePluginContext,
+  context: SourceContext,
   id: string,
   content: string,
 ) {
@@ -653,7 +668,7 @@ async function loadSourceFile(
 }
 
 interface ProcessFileParams {
-  context: SourcePluginContext;
+  context: SourceContext;
   collection: SourceCollection;
   id: string;
   processedModules?: Set<string>;
@@ -687,7 +702,7 @@ async function processFile({
  * the files that they import, until no new file comes in.
  */
 async function addInlinedCompanionFiles(
-  context: SourcePluginContext,
+  context: SourceContext,
   collection: SourceCollection,
   options: InlineOptions,
 ) {
@@ -733,7 +748,7 @@ function getInlinedCssFiles(collection: SourceCollection) {
 }
 
 interface BuildFilesParams {
-  context: SourcePluginContext;
+  context: SourceContext;
   collection: SourceCollection;
   baseDir: string;
   entry: string;
@@ -952,7 +967,7 @@ function getShownInlinedImports(
 }
 
 interface BuildInlinedCssFilesParams {
-  context: SourcePluginContext;
+  context: SourceContext;
   collection: SourceCollection;
   entry: string;
   options: InlineOptions;
@@ -998,7 +1013,7 @@ async function buildInlinedCssFiles({
 }
 
 interface AddDependencyParams {
-  context: SourcePluginContext;
+  context: SourceContext;
   file: SourceFile;
   id: string;
   entry: string;
@@ -1088,6 +1103,71 @@ async function generateFlattenedFileCached({
   return { key: filename, file: generated };
 }
 
+export interface CollectSourceParams {
+  /** The absolute path of the entry file, such as `index.react.tsx`. */
+  entry: string;
+  /** Resolves imports like Node.js by default. */
+  context?: SourceContext;
+  separateFiles?: InlineOptions["separateFiles"];
+}
+
+/**
+ * Collects the files and packages of an example. The Vite plugin uses it for
+ * the code panel, and a plain Node.js script can call it too.
+ */
+export async function collectSource({
+  entry,
+  context = nodeContext,
+  separateFiles,
+}: CollectSourceParams) {
+  const source: CollectedSource = {
+    sources: {},
+    dependencies: {},
+    devDependencies: {},
+    files: {},
+  };
+  const collection: SourceCollection = { source, graph: new Map() };
+
+  // Process the entry file first
+  await processFile({ context, collection, id: entry });
+
+  // If this is a Next.js convention file, auto-include siblings and nested
+  // routes
+  const entryFilename = basename(entry);
+  if (isNextjsConventionFile(entryFilename)) {
+    const siblingFiles = await findSiblingConventionFiles(entry);
+    const nestedFiles = await findNestedRouteFiles(dirname(entry));
+    for (const id of [...siblingFiles, ...nestedFiles]) {
+      await processFile({ context, collection, id });
+    }
+  }
+
+  // Only React has style components. A Next.js page is a React entry.
+  const framework = getFrameworkByFilename(entryFilename) ?? "react";
+  const options: InlineOptions = {
+    styleComponents: framework === "react",
+    separateFiles,
+  };
+  await addInlinedCompanionFiles(context, collection, options);
+
+  // Build files by normalizing paths
+  source.files = await buildFiles({
+    context,
+    collection,
+    baseDir: dirname(entry),
+    entry,
+    options,
+  });
+  source.sources = Object.fromEntries(
+    Object.entries(source.sources).filter(([id]) => !isInlinedFile(id)),
+  );
+  // Compute top-level dependencies/devDependencies from files
+  const { deps, devDeps } = computeTopLevelDependencies(source.files);
+  source.dependencies = deps;
+  source.devDependencies = devDeps;
+  return source;
+}
+
 /**
  * Custom plugin to extract source code and dependencies using Vite's module
  * graph. The source name of an entry in one of the preview `roots` is its
@@ -1132,64 +1212,12 @@ export function sourcePlugin(roots: ResolvedPreviewRoot[] = []) {
         return `export default ${JSON.stringify(file)};`;
       }
       if (!id.endsWith(queryString)) return;
-      const realId = id.replace(queryString, "");
-
-      const source: Source = {
+      const entry = id.replace(queryString, "");
+      const source = await collectSource({ entry, context: this });
+      return getSourceModuleCode({
         name: getSourceName(dirname(id)),
-        sources: {},
-        dependencies: {},
-        devDependencies: {},
-        files: {},
-      };
-      const collection: SourceCollection = { source, graph: new Map() };
-
-      // Process the entry file first
-      await processFile({ context: this, collection, id: realId });
-
-      // If this is a Next.js convention file, auto-include siblings and nested
-      // routes
-      const entryFilename = basename(realId);
-      if (isNextjsConventionFile(entryFilename)) {
-        const entryDir = dirname(realId);
-
-        // Find and process sibling convention files
-        const siblingFiles = await findSiblingConventionFiles(realId);
-        for (const siblingPath of siblingFiles) {
-          await processFile({ context: this, collection, id: siblingPath });
-        }
-
-        // Find and process nested route files
-        const nestedFiles = await findNestedRouteFiles(entryDir);
-        for (const nestedPath of nestedFiles) {
-          await processFile({ context: this, collection, id: nestedPath });
-        }
-      }
-
-      // Only React has style components. A Next.js page is a React entry.
-      const framework = getFrameworkByFilename(entryFilename) ?? "react";
-      const options: InlineOptions = { styleComponents: framework === "react" };
-      await addInlinedCompanionFiles(this, collection, options);
-
-      // Build files by normalizing paths
-      const files = await buildFiles({
-        context: this,
-        collection,
-        baseDir: dirname(realId),
-        entry: realId,
-        options,
+        ...source,
       });
-
-      // Compute top-level dependencies/devDependencies from files
-      const { deps: topDeps, devDeps: topDevDeps } =
-        computeTopLevelDependencies(files);
-      source.sources = Object.fromEntries(
-        Object.entries(source.sources).filter(([id]) => !isInlinedFile(id)),
-      );
-      source.files = files;
-      source.dependencies = topDeps;
-      source.devDependencies = topDevDeps;
-
-      return getSourceModuleCode(source);
     },
   };
   return plugin;
