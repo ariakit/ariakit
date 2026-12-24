@@ -277,7 +277,7 @@ test("watches packages and cleans changed package entries", async () => {
     await mkdir(join(rootPath, "packages/bar/src"), { recursive: true });
     await writeFile(
       join(rootPath, "packages/foo/package.json"),
-      `${JSON.stringify({ scripts: { clean: "ariakit clean" } }, null, 2)}\n`,
+      `${JSON.stringify({ scripts: { clean: "ariakit-scripts clean" } }, null, 2)}\n`,
     );
     await writeFile(
       join(rootPath, "packages/bar/package.json"),

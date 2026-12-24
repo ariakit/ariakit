@@ -21,8 +21,8 @@
   "type": "module",
   "sideEffects": false,
   "scripts": {
-    "build": "ariakit build",
-    "clean": "ariakit clean"
+    "build": "ariakit-scripts build",
+    "clean": "ariakit-scripts clean"
   },
   "exports": {
     ".": "./src/index.ts",

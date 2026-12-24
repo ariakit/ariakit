@@ -21,9 +21,9 @@
   "type": "module",
   "sideEffects": false,
   "scripts": {
-    "build": "ariakit build --index-only",
-    "clean": "ariakit clean",
-    "docs": "ariakit docs --write"
+    "build": "ariakit-scripts build --index-only",
+    "clean": "ariakit-scripts clean",
+    "docs": "ariakit-scripts docs --write"
   },
   "devDependencies": {
     "@ariakit/scripts": "workspace:*",
