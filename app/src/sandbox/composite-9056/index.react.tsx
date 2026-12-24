@@ -8,7 +8,44 @@ import {
 } from "@ariakit/ui/styles/combobox";
 import { option } from "@ariakit/ui/styles/option";
 import { popover, popoverDisclosure } from "@ariakit/ui/styles/popover";
-import { useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
+
+// TODO: Remove when https://github.com/ariakit/ariakit/issues/9056 is fixed.
+// The generated ID makes the first ID known, so the hook also covers an item
+// that gets an ID later.
+function useActiveItemId(idProp?: string) {
+  const store = ak.useCompositeContext();
+  const generatedId = useId();
+  const id = idProp ?? generatedId;
+  const wasActiveRef = useRef(false);
+  useEffect(() => {
+    if (!store) return;
+    // All cleanups run before the next effects, so other items that change
+    // their IDs at the same time don't affect this value.
+    if (wasActiveRef.current) {
+      store.setActiveId(id);
+    }
+    return () => {
+      wasActiveRef.current = store.getState().activeId === id;
+    };
+  }, [store, id]);
+  return id;
+}
+
+function MenuItem(props: ak.MenuItemProps) {
+  const id = useActiveItemId(props.id);
+  return <ak.MenuItem {...props} id={id} />;
+}
+
+function ComboboxItem(props: ak.ComboboxItemProps) {
+  const id = useActiveItemId(props.id);
+  return <ak.ComboboxItem {...props} id={id} />;
+}
+
+function ToolbarItem(props: ak.ToolbarItemProps) {
+  const id = useActiveItemId(props.id);
+  return <ak.ToolbarItem {...props} id={id} />;
+}
 
 interface Upload {
   // The client creates this key, so the element stays the same after the
@@ -57,7 +94,7 @@ function UploadsMenu() {
       </ak.MenuButton>
       <ak.Menu {...popover.jsx({ className: "w-80 text-sm" })}>
         {uploads.map((upload) => (
-          <ak.MenuItem
+          <MenuItem
             key={upload.key}
             id={upload.fileId}
             hideOnClick={false}
@@ -69,7 +106,7 @@ function UploadsMenu() {
           >
             <span>{upload.name}</span>
             <span>{upload.status}</span>
-          </ak.MenuItem>
+          </MenuItem>
         ))}
       </ak.Menu>
     </ak.MenuProvider>
@@ -117,7 +154,7 @@ function LabelsCombobox() {
         />
         <ak.ComboboxPopover sameWidth {...comboboxPopover.jsx()}>
           {options.map((label) => (
-            <ak.ComboboxItem
+            <ComboboxItem
               key={label.name}
               id={label.id}
               value={label.name}
@@ -130,7 +167,7 @@ function LabelsCombobox() {
             >
               <ak.ComboboxItemCheck {...comboboxItemCheck.jsx()} />
               {label.id === newLabelId ? `Create “${label.name}”` : label.name}
-            </ak.ComboboxItem>
+            </ComboboxItem>
           ))}
         </ak.ComboboxPopover>
       </ak.ComboboxProvider>
@@ -144,19 +181,19 @@ function PlayerToolbar() {
   return (
     <section className="flex gap-6">
       <ak.Toolbar aria-label="Player" className="flex gap-2">
-        <ak.ToolbarItem id="player-previous" {...button.jsx()}>
+        <ToolbarItem id="player-previous" {...button.jsx()}>
           Previous
-        </ak.ToolbarItem>
-        <ak.ToolbarItem
+        </ToolbarItem>
+        <ToolbarItem
           id={playing ? "player-pause" : "player-play"}
           onClick={() => setPlaying(!playing)}
           {...button.jsx()}
         >
           {playing ? "Pause" : "Play"}
-        </ak.ToolbarItem>
-        <ak.ToolbarItem id="player-next" {...button.jsx()}>
+        </ToolbarItem>
+        <ToolbarItem id="player-next" {...button.jsx()}>
           Next
-        </ak.ToolbarItem>
+        </ToolbarItem>
       </ak.Toolbar>
       <ak.Button {...button.jsx()}>Show queue</ak.Button>
     </section>
