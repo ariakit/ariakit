@@ -209,16 +209,23 @@ interface KeyedSubscriptionOptions<T extends Store, K, S> {
   getState: (store: T) => S;
   /**
    * Returns the function that selects the value of a key from the state. Each
-   * store update calls this function for every subscribed key, and compares the
+   * store update calls this function for the subscribed keys, and compares the
    * values with `Object.is`.
    */
   getSelector: (key: K) => (state: S) => unknown;
+  /**
+   * Returns all the keys whose value can differ between the two states, so that
+   * a store update doesn't compare the values of the other keys. It can return
+   * `undefined` to compare all of them, which is also the default.
+   */
+  getChangedKeys?: (state: S, prevState: S) => K[] | undefined;
 }
 
 function unstable_createKeyedSubscription<T extends Store, K, S>({
   storeKeys,
   getState,
   getSelector,
+  getChangedKeys,
 }: KeyedSubscriptionOptions<T, K, S>): unstable_KeyedSubscription<T, K>;
 ```
 

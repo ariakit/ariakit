@@ -99,8 +99,6 @@ function getPendingItemMode({
   return "all";
 }
 
-// Moving to another item only changes the values of two items, while another
-// mode changes all of them.
 const itemSubscription = unstable_createKeyedSubscription({
   storeKeys: [
     "activeId",
@@ -113,8 +111,14 @@ const itemSubscription = unstable_createKeyedSubscription({
     activeId: store.getState().activeId,
     mode: getTabbableMode(store),
   }),
-  getSelector: (id: string | undefined) => (state) =>
+  getSelector: (id: string | null | undefined) => (state) =>
     state.activeId === id ? `active-${state.mode}` : state.mode,
+  // Moving to another item only changes the values of two items, while another
+  // mode changes all of them.
+  getChangedKeys: (state, prevState) => {
+    if (state.mode !== prevState.mode) return;
+    return [prevState.activeId, state.activeId];
+  },
 });
 
 const activeFlag = 1;

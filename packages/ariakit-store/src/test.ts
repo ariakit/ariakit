@@ -2783,6 +2783,79 @@ test("calls keyed listeners after they read a value that the subscription misses
   expect(otherListener).not.toHaveBeenCalled();
 });
 
+function createActiveSubscription() {
+  const select = vi.fn((id: string, state: ListState) =>
+    state.disabled ? "disabled" : state.selectedId === id,
+  );
+  const subscription = unstable_createKeyedSubscription({
+    storeKeys: ["selectedId", "disabled"],
+    getState: (store: Store<ListState>) => store.getState(),
+    getSelector: (id: string) => (state) => select(id, state),
+    getChangedKeys: (state, prevState) => {
+      if (state.disabled !== prevState.disabled) return;
+      return [prevState.selectedId, state.selectedId];
+    },
+  });
+  return { subscription, select };
+}
+
+test("compares only the changed keys of a keyed subscription", () => {
+  const store = createList();
+  const { subscription, select } = createActiveSubscription();
+  const calls: string[] = [];
+  for (const id of ["a", "b", "c", "d"]) {
+    subscription.subscribe(store, id, () => calls.push(id));
+  }
+  select.mockClear();
+
+  store.setState("selectedId", "b");
+  expect(calls.splice(0)).toEqual(["a", "b"]);
+  expect(select).toHaveBeenCalledTimes(2);
+
+  // No listener has this key.
+  store.setState("selectedId", "e");
+  expect(calls.splice(0)).toEqual(["b"]);
+
+  store.setState("disabled", true);
+  expect(calls).toEqual(["a", "b", "c", "d"]);
+});
+
+test("compares all the keys after a keyed subscription misses a value", () => {
+  const store = createList();
+  const { subscription } = createActiveSubscription();
+  const listener = vi.fn();
+  subscribe(store, ["selectedId"], ({ selectedId }) => {
+    if (selectedId !== "b") return;
+    subscription.track(store, "b");
+    store.setState("selectedId", "c");
+  });
+  subscription.subscribe(store, "b", listener);
+
+  store.setState("selectedId", "b");
+  expect(store.getState().selectedId).toBe("c");
+  expect(listener).toHaveBeenCalledTimes(1);
+
+  store.setState("selectedId", "d");
+  expect(listener).toHaveBeenCalledTimes(1);
+});
+
+test("compares a key that subscribes before the keyed subscription gets the state", () => {
+  const store = createList();
+  const { subscription } = createActiveSubscription();
+  const listener = vi.fn();
+  subscribe(store, ["selectedId"], ({ selectedId }) => {
+    if (selectedId !== "b") return;
+    // The value of this key is based on a state that the others never get.
+    subscription.subscribe(store, "b", listener);
+    store.setState("selectedId", "c");
+  });
+  subscription.subscribe(store, "a", vi.fn());
+
+  store.setState("selectedId", "b");
+  expect(store.getState().selectedId).toBe("c");
+  expect(listener).toHaveBeenCalledTimes(1);
+});
+
 test("throws on conflicting default props in development", () => {
   const store = createStore({ value: "Apple", open: false });
 

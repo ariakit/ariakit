@@ -946,6 +946,10 @@ interface KeyedEntry<S> {
 }
 
 interface KeyedObserver<K, S> {
+  /** The state in the last update that the subscription got. */
+  state: S;
+  /** Whether the value of an entry may not come from that state. */
+  missed: boolean;
   entries: Map<K, KeyedEntry<S>>;
   unsubscribe: () => void;
 }
@@ -962,10 +966,16 @@ interface KeyedSubscriptionOptions<T extends Store, K, S> {
   getState: (store: T) => S;
   /**
    * Returns the function that selects the value of a key from the state. Each
-   * store update calls this function for every subscribed key, and compares the
+   * store update calls this function for the subscribed keys, and compares the
    * values with `Object.is`.
    */
   getSelector: (key: K) => (state: S) => unknown;
+  /**
+   * Returns all the keys whose value can differ between the two states, so that
+   * a store update doesn't compare the values of the other keys. It can return
+   * `undefined` to compare all of them, which is also the default.
+   */
+  getChangedKeys?: (state: S, prevState: S) => K[] | undefined;
 }
 
 /**
@@ -1011,6 +1021,7 @@ export function unstable_createKeyedSubscription<T extends Store, K, S>({
   storeKeys,
   getState,
   getSelector,
+  getChangedKeys,
 }: KeyedSubscriptionOptions<T, K, S>): unstable_KeyedSubscription<T, K> {
   const observers = new WeakMap<StoreSubscribe, KeyedObserver<K, S>>();
 
@@ -1022,8 +1033,17 @@ export function unstable_createKeyedSubscription<T extends Store, K, S>({
     const entries: KeyedObserver<K, S>["entries"] = new Map();
     const unsubscribe = subscribe(store, storeKeys, () => {
       const state = getState(store);
+      const changedKeys = observer.missed
+        ? undefined
+        : getChangedKeys?.(state, observer.state);
+      observer.state = state;
+      observer.missed = false;
       const changedEntries: Array<KeyedEntry<S>> = [];
-      for (const entry of entries.values()) {
+      const comparedEntries = changedKeys
+        ? changedKeys.map((key) => entries.get(key))
+        : entries.values();
+      for (const entry of comparedEntries) {
+        if (!entry) continue;
         const value = entry.select(state);
         if (Object.is(value, entry.value)) continue;
         entry.value = value;
@@ -1037,7 +1057,12 @@ export function unstable_createKeyedSubscription<T extends Store, K, S>({
         }
       }
     });
-    const observer = { entries, unsubscribe };
+    const observer: KeyedObserver<K, S> = {
+      state: getState(store),
+      missed: false,
+      entries,
+      unsubscribe,
+    };
     observers.set(getObserverKey(store), observer);
     return observer;
   };
@@ -1056,6 +1081,10 @@ export function unstable_createKeyedSubscription<T extends Store, K, S>({
           listeners: new Set(),
         };
         entries.set(key, entry);
+        // The store can have a state that the observer hasn't received yet.
+        if (!Object.is(select(observer.state), entry.value)) {
+          observer.missed = true;
+        }
       }
       const { listeners } = entry;
       listeners.add(listener);
@@ -1069,10 +1098,13 @@ export function unstable_createKeyedSubscription<T extends Store, K, S>({
       };
     },
     track: (store, key) => {
-      const entry = observers.get(getObserverKey(store))?.entries.get(key);
+      const observer = observers.get(getObserverKey(store));
+      if (!observer) return;
+      const entry = observer.entries.get(key);
       if (!entry) return;
       if (Object.is(entry.select(getState(store)), entry.value)) return;
       entry.value = missedValue;
+      observer.missed = true;
     },
   };
 }
