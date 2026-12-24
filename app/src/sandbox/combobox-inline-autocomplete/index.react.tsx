@@ -145,14 +145,11 @@ function TagGrid() {
   );
 }
 
-interface RecordSuggestionsProps {
-  label: string;
-  /** Whether to set the new active ID together with the IDs of the options. */
-  updateActiveId?: boolean;
-}
-
-/** Suggestions that get the ID of their record a moment after one is active. */
-function RecordSuggestions({ label, updateActiveId }: RecordSuggestionsProps) {
+/**
+ * Suggestions that get the ID of their record a moment after one is active. The
+ * app sets the new active ID together with the IDs of the options.
+ */
+function RecordSuggestions() {
   const [activeId, setActiveId] = useState<string | null | undefined>(null);
   const [status, setStatus] = useState("local");
 
@@ -160,21 +157,20 @@ function RecordSuggestions({ label, updateActiveId }: RecordSuggestionsProps) {
     if (!activeId) return;
     const timeout = window.setTimeout(() => {
       setStatus("record");
-      if (!updateActiveId) return;
       setActiveId(activeId.replace("local", "record"));
     }, 100);
     return () => window.clearTimeout(timeout);
-  }, [activeId, updateActiveId]);
+  }, [activeId]);
 
   return (
     <Ariakit.ComboboxProvider activeId={activeId} setActiveId={setActiveId}>
-      <Ariakit.ComboboxLabel>{label}</Ariakit.ComboboxLabel>
+      <Ariakit.ComboboxLabel>Records</Ariakit.ComboboxLabel>
       <Ariakit.Combobox autoComplete="both" />
-      <Ariakit.ComboboxPopover aria-label={label}>
+      <Ariakit.ComboboxPopover aria-label="Records">
         {recipes.map((recipe) => (
           <Ariakit.ComboboxItem
             key={recipe}
-            id={`${label.replace(" ", "-")}-${status}-${recipe}`}
+            id={`${status}-${recipe}`}
             value={recipe}
           />
         ))}
@@ -222,8 +218,7 @@ export default function Example() {
       <TagPicker />
       <TagGrid />
       <ListItems />
-      <RecordSuggestions label="Records" />
-      <RecordSuggestions label="Linked records" updateActiveId />
+      <RecordSuggestions />
     </>
   );
 }

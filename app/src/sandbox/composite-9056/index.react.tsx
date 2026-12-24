@@ -232,40 +232,26 @@ function Inbox({
   );
 }
 
-/** A button that gets a file ID when its upload finishes. */
-function AttachButton() {
-  const [fileId, setFileId] = useState<string>();
+const steps = ["Cart", "Shipping", "Payment"];
+
+function StepItem({ step }: { step: string }) {
+  const store = ak.useToolbarContext();
+  const active = ak.useStoreState(store, (state) => state?.activeId === step);
   return (
-    <ak.ToolbarItem
-      id={fileId ?? "attach-local"}
-      onClick={async () => setFileId(await createId("attach-104"))}
-      {...button.jsx()}
-    >
-      {fileId ? "Attached" : "Attach"}
+    <ak.ToolbarItem id={active ? "active-step" : step} {...button.jsx()}>
+      {step}
     </ak.ToolbarItem>
   );
 }
 
-const messageToolIds = ["attach-local", "send"];
-
-/** A toolbar where only the items that the app knows can be active. */
-function MessageToolbar() {
-  const [activeId, setActiveId] = useState<string | null | undefined>("send");
+/** A toolbar that gives the active item another ID, which makes it inactive. */
+function StepsToolbar() {
   return (
-    <ak.ToolbarProvider
-      activeId={activeId}
-      setActiveId={(id) => {
-        if (id && !messageToolIds.includes(id)) return;
-        setActiveId(id);
-      }}
-    >
-      <ak.Toolbar aria-label="Message" className="flex gap-2">
-        <AttachButton />
-        <ak.ToolbarItem id="send" {...button.jsx()}>
-          Send
-        </ak.ToolbarItem>
-      </ak.Toolbar>
-    </ak.ToolbarProvider>
+    <ak.Toolbar aria-label="Steps" className="flex gap-2">
+      {steps.map((step) => (
+        <StepItem key={step} step={step} />
+      ))}
+    </ak.Toolbar>
   );
 }
 
@@ -273,7 +259,7 @@ const files = Array.from({ length: 12 }, (_, index) => `file-${index + 1}`);
 
 /**
  * A virtualized list that scrolls smoothly. During the scroll, the last file
- * gets two new IDs, and the details of the file before it appear.
+ * gets a new ID, and then the details of the file before it appear.
  */
 function FileList() {
   const [step, setStep] = useState(0);
@@ -294,7 +280,7 @@ function FileList() {
           {({ id, hasDetails, ...item }) => (
             <ak.CompositeItem
               key={id}
-              id={id === "file-12" && step ? `${id}-${step}` : id}
+              id={id === "file-12" && step ? "file-uploaded" : id}
               role="option"
               {...item}
               {...option.jsx({ className: "grid", style: item.style })}
@@ -312,6 +298,7 @@ function FileList() {
 // Reproduces https://github.com/ariakit/ariakit/issues/9056: the ID of an item
 // changes while the item is active, and its element stays mounted.
 export default function Example() {
+  const [stepsVisible, setStepsVisible] = useState(false);
   const [filesVisible, setFilesVisible] = useState(false);
   return (
     <main className="grid gap-6 p-8">
@@ -320,7 +307,13 @@ export default function Example() {
       <PlayerToolbar />
       <Inbox label="Inbox" virtualFocus={false} />
       <Inbox label="Inbox with virtual focus" virtualFocus />
-      <MessageToolbar />
+      <ak.Button
+        onClick={() => setStepsVisible(true)}
+        {...button.jsx({ className: "justify-self-start" })}
+      >
+        Show steps
+      </ak.Button>
+      {stepsVisible && <StepsToolbar />}
       <ak.Button
         onClick={() => setFilesVisible(true)}
         {...button.jsx({ className: "justify-self-start" })}

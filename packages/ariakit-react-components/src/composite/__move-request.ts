@@ -1,9 +1,8 @@
-import * as Core from "@ariakit/components/composite/composite-store";
+import type * as Core from "@ariakit/components/composite/composite-store";
 import { sync } from "@ariakit/store";
 import { hasOwnProperty } from "@ariakit/utils";
 
-type MoveStore = NonNullable<Core.CompositeStoreProps["store"]> &
-  Partial<Pick<Core.CompositeStore, "item">>;
+type MoveStore = NonNullable<Core.CompositeStoreProps["store"]>;
 
 const cancelled = Symbol("cancelled");
 
@@ -14,11 +13,6 @@ interface MoveRequest {
    */
   consumedBy: object | null;
   targetId: Core.CompositeStoreState["activeId"] | typeof cancelled;
-  /**
-   * The stores of the mounted store hooks that share this request. They know
-   * the items, but the source that the request belongs to can be a plain store.
-   */
-  itemStores: Set<MoveStore>;
 }
 
 /**
@@ -56,7 +50,6 @@ export function getMoveRequest(
   const request: MoveRequest = {
     consumedBy: null,
     targetId: store.getState().activeId,
-    itemStores: new Set(),
   };
   moveRequests.set(key, request);
   sync(store, ["moves", "activeId"], (state, prevState) => {
@@ -65,19 +58,11 @@ export function getMoveRequest(
       request.targetId = state.activeId;
       return;
     }
-    if (state.activeId === prevState.activeId) return;
-    const { targetId } = request;
-    if (targetId === cancelled) return;
-    // The target is still active when only its ID changes.
-    // https://github.com/ariakit/ariakit/issues/9056
-    for (const itemStore of request.itemStores) {
-      if (!Core.isSameItem(itemStore, targetId, state.activeId)) continue;
-      request.targetId = state.activeId;
-      return;
+    if (state.activeId !== prevState.activeId) {
+      // `move` writes `activeId` before `moves`, so its count update replaces
+      // this cancellation with the requested target.
+      request.targetId = cancelled;
     }
-    // `move` writes `activeId` before `moves`, so its count update replaces
-    // this cancellation with the requested target.
-    request.targetId = cancelled;
   });
   return request;
 }

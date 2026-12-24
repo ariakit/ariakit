@@ -868,7 +868,6 @@ test("resets the active value when the value of the active item changes after it
   unrender();
   element.id = "apple";
   unrender = store.renderItem({ ...apple, id: "apple" });
-  store.setActiveId("apple");
   await expect.poll(() => store.getState().renderedItems[0]?.id).toBe("apple");
   expect(store.getState().activeValue).toBe("Apple");
 
@@ -899,6 +898,31 @@ test("resets the active value when another item with the same value replaces the
   });
   await expect.poll(() => store.getState().renderedItems[0]?.id).toBe("apple");
   store.setActiveId("apple");
+  expect(store.getState().activeValue).toBeUndefined();
+  stop();
+});
+
+// https://github.com/ariakit/ariakit/pull/9061
+test("resets the active value when another item gets the previous ID and becomes active", async () => {
+  const element = document.createElement("div");
+  const store = createComboboxStore();
+  const stop = init(store);
+  const unrender = store.renderItem({ id: "new", element, value: "Apple" });
+  await expect.poll(() => store.getState().renderedItems).toHaveLength(1);
+  store.move("new");
+  await expect.poll(() => store.getState().activeValue).toBe("Apple");
+  unrender();
+  element.id = "apple";
+  store.renderItem({ id: "apple", element, value: "Apple" });
+  await expect.poll(() => store.getState().activeId).toBe("apple");
+  store.renderItem({
+    id: "new",
+    element: document.createElement("div"),
+    value: "Banana",
+  });
+  await expect.poll(() => store.getState().renderedItems).toHaveLength(2);
+  expect(store.getState().activeValue).toBe("Apple");
+  store.setActiveId("new");
   expect(store.getState().activeValue).toBeUndefined();
   stop();
 });
@@ -974,7 +998,7 @@ test("resets the active value when another item had the previous ID and a connec
 });
 
 // https://github.com/ariakit/ariakit/pull/9061#discussion_r5042340714
-test.each(["store", "app"])(
+test.each(["store", "app", "controlled prop"])(
   "resolves a selected item that registers after the %s updates the ID of the active item",
   async (updater) => {
     const element = document.createElement("div");
@@ -1004,6 +1028,11 @@ test.each(["store", "app"])(
       .poll(() => store.getState().renderedItems[0]?.id)
       .toBe("apple");
     expect(store.getState().activeId).toBe("apple");
+    // The prop has the previous ID until the app updates it.
+    if (updater === "controlled prop") {
+      store.setActiveId("local-apple");
+      store.setActiveId("apple");
+    }
 
     store.registerItem({ id: "banana", value: "Banana" });
     await expect.poll(() => store.getState().activeId).toBe("banana");

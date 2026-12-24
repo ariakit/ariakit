@@ -415,10 +415,6 @@ export function useStoreStateObject(
  * @param props The props to synchronize with.
  * @param key The key of the value prop.
  * @param setKey The key of the setValue prop.
- * @param shouldReset A function that receives the state when its value differs
- *   from the value prop and returns whether to reset it right away. Otherwise,
- *   the next render resets it. By default, the value is always reset right
- *   away.
  */
 export function useStoreProps<
   S extends State,
@@ -426,13 +422,7 @@ export function useStoreProps<
   K extends keyof S,
   // oxlint-disable-next-line no-unnecessary-type-parameters
   SK extends keyof PickByValue<P, SetState<P[K]>>,
->(
-  store: CoreStore<S>,
-  props: P,
-  key: K,
-  setKey?: SK,
-  shouldReset?: (state: Pick<S, K>) => boolean,
-) {
+>(store: CoreStore<S>, props: P, key: K, setKey?: SK) {
   const value = hasOwnProperty(props, key) ? props[key] : undefined;
   const setValue = setKey ? props[setKey] : undefined;
   const hasSetValue = !!setValue;
@@ -454,10 +444,8 @@ export function useStoreProps<
   useSafeLayoutEffect(() => {
     if (value === undefined) return;
     store.setState(key, value);
-    return batch(store, [key], (state) => {
+    return batch(store, [key], () => {
       if (value === undefined) return;
-      if (isSameValue(state[key], value)) return;
-      if (shouldReset && !shouldReset(state)) return;
       store.setState(key, value);
     });
   });

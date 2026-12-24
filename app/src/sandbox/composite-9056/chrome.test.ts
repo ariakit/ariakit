@@ -79,6 +79,19 @@ test("moves to the next button after the ID of the active one changes", async ()
 });
 
 // https://github.com/ariakit/ariakit/issues/9056
+test("moves to the next button after the ID of the active one changes back", async () => {
+  await page.getByRole("button", { name: "Play" }).click();
+  await page.getByRole("button", { name: "Pause" }).click();
+  await expect
+    .element(page.getByRole("button", { name: "Play" }))
+    .toHaveFocus();
+  await userEvent.keyboard("{ArrowRight}");
+  await expect
+    .element(page.getByRole("button", { name: "Next" }))
+    .toHaveFocus();
+});
+
+// https://github.com/ariakit/ariakit/issues/9056
 test("leaves the toolbar with Tab after the ID of the active button changes", async () => {
   await page.getByRole("button", { name: "Play" }).click();
   await expect
@@ -112,20 +125,19 @@ test("scrolls to the message that gets another ID when it becomes active", async
   await expect.element(lastMessage).toBeInViewport();
 });
 
-// https://github.com/ariakit/ariakit/pull/9061#discussion_r5044252015
-test("applies the active ID of the app again when the app ignores the new one", async () => {
-  await page.getByRole("button", { name: "Attach" }).click();
-  const attached = page.getByRole("button", { name: "Attached" });
-  await expect.element(attached).toHaveAttribute("id", "attach-104");
-  await expect.element(attached).not.toHaveAttribute("data-active-item");
-  await page.getByRole("button", { name: "Send" }).click();
-  await expect
-    .element(page.getByRole("button", { name: "Send" }))
-    .toHaveAttribute("data-active-item");
+// Without a limit, the toolbar freezes the page.
+// https://github.com/ariakit/ariakit/pull/9061
+test("keeps working when the ID of an item depends on the active item", async () => {
+  await page.getByRole("button", { name: "Show steps" }).click();
+  for (const name of ["Shipping", "Payment", "Cart"]) {
+    const step = page.getByRole("button", { name });
+    await step.click();
+    await expect.element(step).toHaveFocus();
+  }
 });
 
 // https://github.com/ariakit/ariakit/pull/9061#discussion_r5044181065
-test("keeps the last file in view when its ID changes twice during a smooth scroll", async () => {
+test("keeps the last file in view when its ID changes during a smooth scroll", async () => {
   await page.getByRole("button", { name: "Show files" }).click();
   const list = page.getByRole("listbox", { name: "Files" });
   await list.getByRole("option", { name: "file-1", exact: true }).click();
@@ -137,7 +149,7 @@ test("keeps the last file in view when its ID changes twice during a smooth scro
   await userEvent.keyboard("{End}");
   await scrollEnd;
   const file = list.getByRole("option", { name: "file-12" });
-  await expect.element(file).toHaveAttribute("id", "file-12-2");
+  await expect.element(file).toHaveAttribute("id", "file-uploaded");
   await expect.element(file).toHaveAttribute("data-active-item");
   await expect.element(file).toBeInViewport({ ratio: 0.9 });
 });

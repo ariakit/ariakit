@@ -382,13 +382,7 @@ function presentItem({
       element: scrollTarget,
       isCurrent: () => {
         const state = store.getState();
-        // This runs at the end of a smooth scroll. The ID of the item can have
-        // changed more than once by then, but the element is still the same.
-        // https://github.com/ariakit/ariakit/pull/9061#discussion_r5044181065
-        const { activeId } = state;
-        if (activeId && store.item(activeId)?.element === scrollTarget) {
-          resolvedId = activeId;
-        }
+        followItemId(state);
         if (abandonedByState(state)) return false;
         if (state.activeId !== resolvedId) return false;
         return stillOwnsFocus(scrollTarget);

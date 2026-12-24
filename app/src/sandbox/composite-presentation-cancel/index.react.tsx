@@ -1,5 +1,4 @@
 import * as Ariakit from "@ariakit/react";
-import { createStore } from "@ariakit/store";
 import { useRef, useState } from "react";
 
 const actions = [
@@ -35,16 +34,10 @@ interface HeldMenuProps {
    */
   removableLastAction?: boolean;
   /**
-   * Adds controls that change the id of the last action while its element stays
-   * mounted, and that turn `focusOnMove` off and on, in a menu that has to
-   * scroll to show that action.
+   * Adds a control that changes the id of the last action while its element
+   * stays mounted, in a menu that has to scroll to show that action.
    */
   renamableLastAction?: boolean;
-  /**
-   * Shares the active item and the move count through a plain store, which
-   * doesn't know the items.
-   */
-  plainSource?: boolean;
 }
 
 /**
@@ -65,25 +58,16 @@ function HeldMenu({
   animated,
   removableLastAction,
   renamableLastAction,
-  plainSource,
 }: HeldMenuProps) {
-  const [source] = useState(() =>
-    createStore<{ activeId: string | null; moves: number }>({
-      activeId: null,
-      moves: 0,
-    }),
-  );
   // Long enough that the exit transition cannot end while the test is still
   // driving it, so "still mounted while closing" stays a state rather than a
   // race the guard could stop being measured by.
   const menu = Ariakit.useMenuStore({
     animated: animated ? 10_000 : undefined,
-    store: plainSource ? source : undefined,
   });
   const releaseRef = useRef<(() => void) | null>(null);
   const [lastActionMounted, setLastActionMounted] = useState(true);
   const [lastActionRenamed, setLastActionRenamed] = useState(false);
-  const [focusOnMove, setFocusOnMove] = useState(true);
 
   const updatePosition = () =>
     new Promise<void>((resolve) => {
@@ -140,22 +124,11 @@ function HeldMenu({
           Change ID of last {label} action
         </button>
       )}
-      {renamableLastAction && (
-        <label>
-          <input
-            type="checkbox"
-            checked={focusOnMove}
-            onChange={(event) => setFocusOnMove(event.target.checked)}
-          />
-          Focus {label} on move
-        </label>
-      )}
       {/* hideOnInteractOutside is off so the buttons above can drive the menu
       without closing it. */}
       <Ariakit.Menu
         store={menu}
         aria-label={label}
-        focusOnMove={focusOnMove}
         updatePosition={updatePosition}
         hideOnInteractOutside={false}
         portal={false}
@@ -199,7 +172,6 @@ export default function Example() {
       <HeldMenu label="Animated actions" animated />
       <HeldMenu label="Removable actions" removableLastAction />
       <HeldMenu label="Renamable actions" renamableLastAction />
-      <HeldMenu label="Shared actions" renamableLastAction plainSource />
       <div style={{ height: 900 }} />
     </main>
   );

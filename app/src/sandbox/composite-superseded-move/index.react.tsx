@@ -14,32 +14,20 @@ import { useState } from "react";
  * `composite={false}`, the way a widget does when another composite takes over
  * focus and keyboard navigation for it. Taking it back mounts a fresh effect,
  * which is what a replayed request would come back through.
- *
- * The zoom tool gets another ID when its direction changes, so a request for it
- * can wait for a tool that has a new ID by the time the palette takes over.
  */
 export default function Example() {
   const store = Ariakit.useCompositeStore();
   const [handedOff, setHandedOff] = useState(false);
   const [zoomLoaded, setZoomLoaded] = useState(false);
-  const [zoomsOut, setZoomsOut] = useState(false);
-  const zoomId = zoomsOut ? "zoom-out" : "zoom";
 
   return (
     <main style={{ display: "grid", gap: 16, justifyItems: "start" }}>
       <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
-        <button type="button" tabIndex={0} onClick={() => store.move(zoomId)}>
+        <button type="button" tabIndex={0} onClick={() => store.move("zoom")}>
           Focus zoom tool
         </button>
         <button type="button" tabIndex={0} onClick={() => setZoomLoaded(true)}>
           Load zoom tool
-        </button>
-        <button
-          type="button"
-          tabIndex={0}
-          onClick={() => setZoomsOut((zoomsOut) => !zoomsOut)}
-        >
-          Reverse zoom tool
         </button>
         <label>
           <input
@@ -66,7 +54,7 @@ export default function Example() {
           Pen
         </Ariakit.CompositeItem>
         {zoomLoaded && (
-          <Ariakit.CompositeItem id={zoomId} role="option">
+          <Ariakit.CompositeItem id="zoom" role="option">
             Zoom
           </Ariakit.CompositeItem>
         )}
