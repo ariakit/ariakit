@@ -19,7 +19,9 @@ nothing and shows the lines of both sides. Then choose one side for these lines:
   --new button.tsx    takes the new lines
 
 Both options can be there more than once. The name of the file is enough when
-only one conflict has it. A longer path starts at the folder of the project.`;
+only one conflict has it. A longer path starts at the folder of the project.
+
+It runs the formatter that your project has installed.`;
 
 interface UpdateCommandOptions extends PlanOptions {
   mine?: string[];
@@ -65,13 +67,12 @@ export function configure(command: Command) {
       const sides = [...mine, ...next];
       return runPlan({
         options,
-        makePlan: async ({ project, signal }) => {
+        makePlan: async (params) => {
           const result = await planUpdate({
+            ...params,
             client: "cli",
-            project,
             mine,
             new: next,
-            signal,
           });
           if (!options.json && !(result.ok && options.dryRun)) {
             printPlan(result, sides.length > 0);

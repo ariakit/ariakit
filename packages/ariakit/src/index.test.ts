@@ -210,6 +210,7 @@ test("the npm package has only the program and its texts", async () => {
   const unpacked = join(folder.path, "package");
   const files = execFileSync("tar", ["-tzf", archive], { encoding: "utf8" });
   expect(files.trim().split("\n").sort()).toEqual([
+    "package/dist/format-worker.js",
     "package/dist/index.js",
     "package/dist/licenses.txt",
     "package/license",

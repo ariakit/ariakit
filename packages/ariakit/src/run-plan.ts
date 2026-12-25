@@ -1,8 +1,9 @@
 import { resolve } from "node:path";
 import type { Command } from "commander";
 import { changeProject } from "./change-project.ts";
+import type { FindFormattersOptions } from "./format.ts";
 import { installPackages } from "./install-packages.ts";
-import { cwdOption, jsonOption, runCommand } from "./output.ts";
+import { cwdOption, jsonOption, printNote, runCommand } from "./output.ts";
 import type { CwdOptions, JsonOptions } from "./output.ts";
 import { findProject } from "./project.ts";
 import type { InstallCommand, Plan, Result } from "./protocol.ts";
@@ -46,6 +47,7 @@ export interface MakePlanParams {
   /** Absolute. */
   project: string;
   signal: AbortSignal;
+  onFormat?: FindFormattersOptions["onFormat"];
 }
 
 export interface RunPlanParams {
@@ -57,13 +59,48 @@ export interface RunPlanParams {
 }
 
 /**
+ * Says that a formatter runs, when it needs more than a moment. Between its
+ * runs, the program can wait for a request, and this time does not count.
+ */
+function createFormatNote(): FindFormattersOptions["onFormat"] {
+  let restTime = WAITING_TIME;
+  let running = 0;
+  let startTime = 0;
+  let timer: NodeJS.Timeout | undefined;
+  let isPrinted = false;
+  return (title) => {
+    if (!running++ && !isPrinted) {
+      startTime = performance.now();
+      timer = setTimeout(() => {
+        printNote(`Formatting the files with ${title}.`);
+        isPrinted = true;
+      }, restTime);
+    }
+    return () => {
+      if (--running) return;
+      clearTimeout(timer);
+      restTime -= performance.now() - startTime;
+    };
+  };
+}
+
+/**
  * Runs a command that changes a project: finds the project, makes the plan,
  * installs the packages, writes the files, and prints the result.
  */
-export function runPlan({ options, makePlan, getText }: RunPlanParams) {
+export function runPlan({
+  options,
+  makePlan: makePlanOnce,
+  getText,
+}: RunPlanParams) {
   const { cwd = ".", dryRun: isDryRun = false, json } = options;
   const canInstall = options.install ?? true;
   let isInstalled = false;
+
+  const makePlan = (params: MakePlanParams) => {
+    const onFormat = json ? undefined : createFormatNote();
+    return makePlanOnce({ ...params, onFormat });
+  };
 
   const writePlan = ({ project, signal }: MakePlanParams) => {
     const install = async (command: InstallCommand) => {

@@ -1,9 +1,11 @@
-// Finds the formatters of a project and runs them on a text. The text goes
-// through standard input, so no formatter changes a file.
-import { execFile } from "node:child_process";
+// Finds the formatters of a project and runs them on a text. The text goes to
+// another process, so no formatter changes a file.
+import { execFile, fork } from "node:child_process";
+import type { ChildProcess } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
-import { join, relative } from "node:path";
+import { extname, join, relative } from "node:path";
 import { getFolders, getRepositoryFolders } from "./files.ts";
+import type { FormatAnswer, FormatRequest } from "./format-worker.ts";
 
 /**
  * Returns the text as the formatter saves it at this path, which starts at the
@@ -24,8 +26,14 @@ export interface Formatter {
   formatOnly?: FormatText;
 }
 
+export interface ProjectFormatter extends Formatter {
+  /** The name for a person. All ways of one program have the same one. */
+  title: string;
+}
+
 interface FormatterProgram {
   name: string;
+  title: string;
   packageName: string;
   /** The name of the program in the `bin` field of the package. */
   binName: string;
@@ -34,6 +42,11 @@ interface FormatterProgram {
   pathOption: string;
   /** What `formatOnly` needs in addition. */
   formatOnlyArgs?: string[];
+  /**
+   * One process can format all texts, as `format-worker.ts` does. The others
+   * are no JavaScript, so they start much faster.
+   */
+  hasWorker?: boolean;
 }
 
 // Biome is here two times, because `check` also sorts the imports and fixes
@@ -41,13 +54,16 @@ interface FormatterProgram {
 const programs: FormatterProgram[] = [
   {
     name: "prettier",
+    title: "Prettier",
     packageName: "prettier",
     binName: "prettier",
     args: [],
     pathOption: "--stdin-filepath",
+    hasWorker: true,
   },
   {
     name: "oxfmt",
+    title: "Oxfmt",
     packageName: "oxfmt",
     binName: "oxfmt",
     args: [],
@@ -55,6 +71,7 @@ const programs: FormatterProgram[] = [
   },
   {
     name: "biome format",
+    title: "Biome",
     packageName: "@biomejs/biome",
     binName: "biome",
     args: ["format"],
@@ -62,6 +79,7 @@ const programs: FormatterProgram[] = [
   },
   {
     name: "biome check",
+    title: "Biome",
     packageName: "@biomejs/biome",
     binName: "biome",
     args: ["check", "--write"],
@@ -75,6 +93,9 @@ const MAX_PROCESSES = 4;
 
 /** In milliseconds. */
 const DEFAULT_TIMEOUT = 30_000;
+
+/** How long a process waits for the next text, in milliseconds. */
+const IDLE_TIME = 1_000;
 
 const MAX_OUTPUT = 64 * 1024 * 1024;
 
@@ -102,7 +123,7 @@ function hasDependency(dir: string, name: string) {
   });
 }
 
-/** The path of a program that Node.js can run, without a shell. */
+/** The program is a file that Node.js can run, without a shell. */
 function findProgram(dir: string, { packageName, binName }: FormatterProgram) {
   for (const parent of getFolders(dir)) {
     const packageDir = join(parent, "node_modules", packageName);
@@ -110,7 +131,7 @@ function findProgram(dir: string, { packageName, binName }: FormatterProgram) {
     const file = isRecord(bin) ? bin[binName] : bin;
     if (typeof file !== "string") continue;
     const path = join(packageDir, file);
-    if (existsSync(path)) return path;
+    if (existsSync(path)) return { path, packageDir };
   }
   return;
 }
@@ -180,11 +201,167 @@ function createLimit(max: number) {
   };
 }
 
+interface CreateWorkerParams {
+  packageDir: string;
+  cwd: string;
+  timeout: number;
+  signal?: AbortSignal;
+}
+
+/**
+ * Returns a function that formats one text after the other in one process. It
+ * starts with the first text, and stops after the last one.
+ */
+function createWorker({
+  packageDir,
+  cwd,
+  timeout,
+  signal,
+}: CreateWorkerParams) {
+  const limit = createLimit(1);
+  let worker: ChildProcess | undefined;
+  let idleTimer: NodeJS.Timeout | undefined;
+  let isStuck = false;
+  let lastId = 0;
+
+  const stop = (child: ChildProcess) => {
+    child.kill("SIGKILL");
+    // The next text can have another process already.
+    if (worker === child) {
+      worker = undefined;
+    }
+  };
+
+  const start = () => {
+    // The built program has the same two files, but in JavaScript.
+    const name = `format-worker${extname(import.meta.filename)}`;
+    const child = fork(join(import.meta.dirname, name), [packageDir], {
+      cwd,
+      execArgv: [],
+      // A plugin can print something.
+      stdio: ["ignore", "ignore", "ignore", "ipc"],
+      windowsHide: true,
+    });
+    child.on("exit", () => stop(child));
+    child.on("error", () => stop(child));
+    // It must not keep the program open. While it has a text, the timer below
+    // does that.
+    child.unref();
+    child.channel?.unref();
+    return child;
+  };
+
+  const format = (request: Omit<FormatRequest, "id">) => {
+    return new Promise<string | undefined>((resolve, reject) => {
+      signal?.throwIfAborted();
+      // It would take the whole time again for each of the next texts.
+      if (isStuck) return resolve(undefined);
+      clearTimeout(idleTimer);
+      worker ??= start();
+      const child = worker;
+      const end = () => {
+        clearTimeout(timer);
+        signal?.removeEventListener("abort", onAbort);
+        child.off("message", onMessage);
+        child.off("exit", onEnd);
+        child.off("error", onEnd);
+        idleTimer = setTimeout(stop, IDLE_TIME, child).unref();
+      };
+      const id = ++lastId;
+      const onMessage = (answer?: Partial<FormatAnswer> | null) => {
+        // A plugin can send something too, and so does `node --watch`.
+        if (answer?.id !== id) return;
+        end();
+        resolve(answer.text);
+      };
+      const onEnd = () => {
+        end();
+        stop(child);
+        resolve(undefined);
+      };
+      const onAbort = () => {
+        end();
+        stop(child);
+        reject(signal?.reason);
+      };
+      const timer = setTimeout(() => {
+        isStuck = true;
+        onEnd();
+      }, timeout);
+      signal?.addEventListener("abort", onAbort);
+      child.on("message", onMessage);
+      child.on("exit", onEnd);
+      child.on("error", onEnd);
+      // The callback gets an error of a process that just ended.
+      child.send({ ...request, id }, (error) => {
+        if (error) onEnd();
+      });
+    });
+  };
+  return (request: Omit<FormatRequest, "id">) => limit(() => format(request));
+}
+
 export interface FindFormattersOptions {
   /** How long one run can take, in milliseconds. */
   timeout?: number;
   /** When it aborts, each format rejects with its reason. */
   signal?: AbortSignal;
+  /**
+   * Gets the title of the formatter at the start of each run, and returns what
+   * to call at its end.
+   */
+  onFormat?: (title: string) => () => void;
+}
+
+/** Runs a formatter only once for each text, and tells when it runs. */
+function createFormatText(
+  run: FormatText,
+  title: string,
+  onFormat: FindFormattersOptions["onFormat"],
+): FormatText {
+  const results = new Map<string, ReturnType<FormatText>>();
+  const format: FormatText = async (path, text) => {
+    const end = onFormat?.(title);
+    try {
+      // A formatter that fails can print nothing.
+      return (await run(path, text)) || undefined;
+    } finally {
+      end?.();
+    }
+  };
+  return (path, text) => {
+    const key = `${path}\n${text}`;
+    const result = results.get(key) ?? format(path, text);
+    results.set(key, result);
+    return result;
+  };
+}
+
+/**
+ * Prettier needs two runs for some stylesheets: its check fails for the text
+ * that the first one returns.
+ */
+function formatTwice(format: FormatText): FormatText {
+  return async (path, text) => {
+    const result = await format(path, text);
+    if (result == null) return;
+    return (await format(path, result)) ?? result;
+  };
+}
+
+/**
+ * The formatters that the closest `package.json` with one names, also when they
+ * are not installed.
+ */
+export function findFormatterTitles(project: string) {
+  for (const dir of getRepositoryFolders(project)) {
+    const found = programs.filter(({ packageName }) =>
+      hasDependency(dir, packageName),
+    );
+    if (!found.length) continue;
+    return [...new Set(found.map(({ title }) => title))];
+  }
+  return [];
 }
 
 /**
@@ -195,27 +372,40 @@ export interface FindFormattersOptions {
  */
 export function findFormatters(
   project: string,
-  { timeout = DEFAULT_TIMEOUT, signal }: FindFormattersOptions = {},
+  { timeout = DEFAULT_TIMEOUT, signal, onFormat }: FindFormattersOptions = {},
 ) {
   const limit = createLimit(MAX_PROCESSES);
   const dirs = getRepositoryFolders(project);
-  return programs.flatMap((program): Formatter[] => {
+  return programs.flatMap((program): ProjectFormatter[] => {
     // People run a formatter where they installed it, and some options are only
     // read from there, such as `.prettierignore`.
     const cwd = dirs.find((dir) => hasDependency(dir, program.packageName));
     if (!cwd) return [];
-    const file = findProgram(cwd, program);
-    if (!file) return [];
-    const { name, args, pathOption, formatOnlyArgs } = program;
-    const createFormat =
-      (args: string[]): FormatText =>
-      async (path, text) => {
-        // The project can be a link, but the folders are not.
-        const [folder = project] = dirs;
+    const found = findProgram(cwd, program);
+    if (!found) return [];
+    const { name, title, args, pathOption, formatOnlyArgs } = program;
+    // The project can be a link, but the folders are not.
+    const [folder = project] = dirs;
+    if (program.hasWorker) {
+      const { packageDir } = found;
+      const worker = createWorker({ packageDir, cwd, timeout, signal });
+      const format = createFormatText(
+        (path, text) => worker({ path: join(folder, path), text }),
+        title,
+        onFormat,
+      );
+      return [
+        { name, title, format: formatTwice(format) },
+        // A person can run it only once, and then edit the file.
+        { name: `${name} once`, title, format },
+      ];
+    }
+    const createFormat = (args: string[]) => {
+      const format: FormatText = (path, text) => {
         const filePath = relative(cwd, join(folder, path));
-        const output = await limit(() =>
+        return limit(() =>
           run({
-            file,
+            file: found.path,
             args: [...args, `${pathOption}=${filePath}`],
             cwd,
             input: text,
@@ -223,9 +413,14 @@ export function findFormatters(
             signal,
           }),
         );
-        return output || undefined;
       };
-    const formatter: Formatter = { name, format: createFormat(args) };
+      return createFormatText(format, title, onFormat);
+    };
+    const formatter: ProjectFormatter = {
+      name,
+      title,
+      format: createFormat(args),
+    };
     if (formatOnlyArgs) {
       formatter.formatOnly = createFormat([...args, ...formatOnlyArgs]);
     }

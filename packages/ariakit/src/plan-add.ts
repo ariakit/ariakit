@@ -3,9 +3,12 @@ import { join, posix } from "node:path";
 import { getOrigin } from "./api.ts";
 import { checkPlan } from "./change-project.ts";
 import { chooseConfig } from "./choose-config.ts";
-import { CONFIG_FILE, formatConfig } from "./config.ts";
+import { CONFIG_FILE, formatConfig, parseConfig } from "./config.ts";
 import { catchFileFailure } from "./file-failure.ts";
 import { isInside, readTextFile } from "./files.ts";
+import { createFileFormat } from "./format-files.ts";
+import type { FileFormat } from "./format-files.ts";
+import type { FindFormattersOptions } from "./format.ts";
 import { getInstallCommand } from "./install-command.ts";
 import { findFilesInWay, readOwnFiles } from "./own-files.ts";
 import {
@@ -42,6 +45,7 @@ interface PlanFilesParams {
   examples: Name[];
   /** Our files that the project has already. */
   ownFiles: ReturnType<typeof readOwnFiles>;
+  fileFormat: FileFormat;
 }
 
 interface PlannedFiles {
@@ -56,14 +60,20 @@ function isExampleFile(id: FileId) {
   return id.startsWith("examples/");
 }
 
+/** Git can change the line ends on Windows, and this is no edit. */
+function hasText(before: string | null, text: string) {
+  return before?.replaceAll("\r\n", "\n") === text.replaceAll("\r\n", "\n");
+}
+
 /** Decides for each file of the answer if it is written. */
-function planFiles({
+async function planFiles({
   project,
   config,
   answer,
   examples,
   ownFiles,
-}: PlanFilesParams): PlannedFiles {
+  fileFormat,
+}: PlanFilesParams): Promise<PlannedFiles> {
   const { manifest } = answer;
   const { folders } = config;
   const placed = placeFiles({
@@ -85,12 +95,24 @@ function planFiles({
   const files: Write[] = [];
   const newFiles: Write[] = [];
   const kept: string[] = [];
-  for (const [path, placedText] of Object.entries(placed)) {
+  const placedFiles = Object.entries(placed).map(([path, text]) => {
     const before = readTextFile(join(project.path, path));
-    // Git can change the line ends on Windows, and this is no edit.
-    const isSame = before?.replaceAll("\r\n", "\n") === placedText;
-    const text = isSame ? before : placedText;
-    const file = { path, text, before };
+    return { path, text, before };
+  });
+  // A file from before the project had a formatter still has our own format.
+  const formatted = await fileFormat.format(
+    placedFiles.filter(({ text, before }) => !hasText(before, text)),
+  );
+  // In parallel, because each text can start a process.
+  const plannedFiles = placedFiles.map(async ({ path, text, before }) => {
+    const newText = formatted.get(path) ?? text;
+    const isSame =
+      hasText(before, newText) ||
+      (await fileFormat.isFormatted({ path, text, before }));
+    return { path, text: isSame && before != null ? before : newText, before };
+  });
+  for (const file of await Promise.all(plannedFiles)) {
+    const { path, text } = file;
     const isThere = existsSync(join(project.path, path));
     const id = ids.get(path);
     if (id && !(isThere && config.files.includes(id))) {
@@ -105,10 +127,16 @@ function planFiles({
 }
 
 /** Plans the two stylesheets and `ariakit.json`. */
-function planSettings(
-  { project, config, answer, ownFiles }: Omit<PlanFilesParams, "examples">,
+async function planSettings(
+  {
+    project,
+    config,
+    answer,
+    ownFiles,
+    fileFormat,
+  }: Omit<PlanFilesParams, "examples">,
   taken: string[],
-): Result<Write[]> {
+): Promise<Result<Write[]>> {
   const { manifest, files } = answer;
   const { folders } = config;
   const newIds = getIds(files).filter((id) => !isExampleFile(id));
@@ -155,10 +183,25 @@ function planSettings(
     ? configBefore
     : formatConfig({ ...config, files: ids });
 
-  const value = [
+  // The options of a formatter can allow what we cannot read, such as a comma
+  // after the last value.
+  const canRead = (text: string) => parseConfig(text).ok;
+
+  // The stylesheet is a file of the person, so it gets no other format.
+  const newTexts = await fileFormat.format([
     { path: indexPath, text: indexText, before: index },
+    ...(isConfigSame ? [] : [{ path: CONFIG_FILE, text: configText, canRead }]),
+  ]);
+  const getText = (path: string, text: string) => newTexts.get(path) ?? text;
+
+  const value = [
+    { path: indexPath, text: getText(indexPath, indexText), before: index },
     { path: config.css, text: newCss, before: css },
-    { path: CONFIG_FILE, text: configText, before: configBefore },
+    {
+      path: CONFIG_FILE,
+      text: getText(CONFIG_FILE, configText),
+      before: configBefore,
+    },
   ];
   return { ok: true, value };
 }
@@ -225,6 +268,9 @@ function checkPackages(
   return { ok: true, value: { packages, install: install.value } };
 }
 
+export interface PlanAddOptions
+  extends AddOptions, Pick<FindFormattersOptions, "onFormat"> {}
+
 async function makePlan({
   client,
   names,
@@ -234,7 +280,8 @@ async function makePlan({
   imports,
   useClient,
   signal,
-}: AddOptions): ReturnType<PlanAdd> {
+  onFormat,
+}: PlanAddOptions): ReturnType<PlanAdd> {
   const projectResult = readProject(path, client);
   if (!projectResult.ok) return projectResult;
   const project = projectResult.value;
@@ -278,10 +325,11 @@ async function makePlan({
   const items = getItems(answer, config);
   const examples = items.filter((item) => item.example).map(({ name }) => name);
   const ownFiles = readOwnFiles(project.path, config, manifest);
-  const params = { project, config, answer, ownFiles };
-  const planned = planFiles({ ...params, examples });
+  const fileFormat = createFileFormat(project.path, { signal, onFormat });
+  const params = { project, config, answer, ownFiles, fileFormat };
+  const planned = await planFiles({ ...params, examples });
   const { taken, kept } = planned;
-  const settings = planSettings(params, taken);
+  const settings = await planSettings(params, taken);
   if (!settings.ok) return { ...settings, notice };
   const write = [...planned.files, ...settings.value];
   const outside = write.find((file) => !isInside(project.path, file.path));
@@ -295,6 +343,10 @@ async function makePlan({
     return { ok: false, code: "EXISTS", message, data: { paths }, notice };
   }
 
+  const changed = write.filter((file) => file.text !== file.before);
+  const formatMessage = fileFormat.getMessage(
+    changed.map(({ path }) => path).filter((path) => path !== config.css),
+  );
   const plan: Plan = {
     project: project.path,
     items,
@@ -303,13 +355,19 @@ async function makePlan({
     latest: answer.latest,
     css: config.css,
     folders: config.folders,
-    write: write.filter((file) => file.text !== file.before),
+    write: changed,
     remove: [],
     kept,
     conflicts: [],
     needs: { ...manifest.requires, ...manifest.packages },
     ...packages.value,
-    notes: [...notes, ...getNotes(answer, project)],
+    notes: [
+      ...notes,
+      ...getNotes(answer, project),
+      ...(formatMessage
+        ? [{ code: "FORMAT", message: formatMessage } as const]
+        : []),
+    ],
   };
   const oldNames = Object.keys(plan.packages.tooOld);
   if (oldNames.length) {
@@ -323,6 +381,6 @@ async function makePlan({
 }
 
 /** Plans everything that `add` does, and changes nothing. */
-export function planAdd(options: AddOptions) {
+export function planAdd(options: PlanAddOptions) {
   return catchFileFailure(() => makePlan(options));
 }

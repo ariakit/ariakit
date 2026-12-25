@@ -6,6 +6,7 @@ import { runAndStop, runProgram, startProgram } from "../test-utils/program.ts";
 import { createProject, readAll } from "../test-utils/project.ts";
 import type { TestFolder } from "../test-utils/project.ts";
 import { startSignedInServer } from "../test-utils/sign-in.ts";
+import { addFakePrettier } from "../test-utils/update-project.ts";
 
 const packages = [
   "@ariakit/react@^0.4.45",
@@ -76,6 +77,34 @@ test("installs dev packages with a command of their own", async () => {
     ["install", "hast-util-to-html@^9.0.7"],
     ["install", "--save-dev", "@types/hast@^3.0.5"],
   ]);
+});
+
+test("says that a formatter runs, but not while it installs", async () => {
+  await using _context = await startSignedInServer();
+  using project = createProject("vite");
+  addFakePrettier(project, `(text) => text`);
+  using _npm = createPackageManager(
+    "npm",
+    `Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 1_500);`,
+  );
+  const fast = await add(project, "ui/button");
+  expect(fast.exitCode).toBe(0);
+  expect(fast.stderr).toMatch(/^\$ npm install .+\n$/);
+
+  addFakePrettier(
+    project,
+    // Only the first text takes long, so that the test does not.
+    `(() => {
+      let delay = 1_500;
+      return async (text) => {
+        await new Promise((resolve) => setTimeout(resolve, delay));
+        delay = 0;
+        return text;
+      };
+    })()`,
+  );
+  const slow = await add(project, "ui/dialog", "--dry-run");
+  expect(slow.stderr).toBe("Formatting the files with Prettier.\n");
 });
 
 test("writes nothing when the install fails", async () => {

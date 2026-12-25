@@ -41,7 +41,7 @@ export interface CleanMerge extends Merge {
   text: string;
   /**
    * False when the person changed nothing. It can be true when only the format
-   * differs, such as after a change of the options of the formatter.
+   * differs, such as in a project without a formatter that we know.
    */
   edited: boolean;
 }
@@ -106,17 +106,10 @@ type Format = (text: string) => Promise<string | undefined>;
 /** The format in which our texts come from the server. */
 const keepFormat: Format = async (text) => text;
 
-/** Runs the formatter only once for each text, because it starts a process. */
 function createFormat(formatText: FormatText, path: string): Format {
-  const results = new Map<string, ReturnType<Format>>();
-  const run: Format = async (text) => {
+  return async (text) => {
     const result = await formatText(path, text);
     return result == null ? undefined : readText(result).text;
-  };
-  return (text) => {
-    const result = results.get(text) ?? run(text);
-    results.set(text, result);
-    return result;
   };
 }
 
@@ -321,9 +314,10 @@ function removeFormat(text: string) {
  * and not on the file. For each other file, the text of ours that it is from is
  * the base of a merge.
  *
- * Only when that has a conflict, the formatters run on the file too. The
- * project can have other options than on the day when it formatted the file,
- * and some formatters change a text again in a second run.
+ * For a file that differs, the formatters run on the file too. The project can
+ * have other options than on the day when it formatted the file, and some
+ * formatters change a text again in a second run. Then the file can have no
+ * edit, or no conflict. An edited file without a conflict keeps its format.
  */
 export async function mergeFile({
   path,
@@ -339,9 +333,11 @@ export async function mergeFile({
     if (!formatter.formatOnly) return { format, formatOnly: format };
     return { format, formatOnly: createFormat(formatter.formatOnly, path) };
   });
+  // Of two formats with the same result, the last one counts. That must be the
+  // first one of the project, which also our new files get.
   const allFormats = [
     keepFormat,
-    ...projectFormats.map(({ format }) => format),
+    ...projectFormats.map(({ format }) => format).toReversed(),
   ];
 
   const getCandidates = async (versions: VersionText[], formats: Format[]) => {
@@ -408,18 +404,46 @@ export async function mergeFile({
     file.text,
     allFormats,
   );
-  if (!parts.length) return getCleanMerge(texts.new, edited, origin);
+  if (!edited) return getCleanMerge(texts.new, false, origin);
 
   // The format that the file seems to have comes first.
   projectFormats.sort(
     (a, b) =>
       Number(b.format === origin?.format) - Number(a.format === origin?.format),
   );
-  for (const { format, formatOnly } of projectFormats) {
-    const text = await formatOnly(file.text);
+  // The file can already have the fixes that only `format` makes.
+  const formatted = projectFormats.map(({ format, formatOnly }) => ({
+    getText: () => formatOnly(file.text),
+    formats: [...new Set([formatOnly, format])].map(formatTwice),
+  }));
+
+  // Without an edit, the formatter makes the same text from the file and from
+  // ours. Its options can depend on our own stylesheets, such as the order of
+  // Tailwind classes, so its result is another one after our first files.
+  for (const { getText, formats } of formatted) {
+    const text = await getText();
     if (text == null) continue;
-    // The file can already have the fixes that only `format` makes.
-    const formats = [...new Set([formatOnly, format])].map(formatTwice);
+    const forms = versions.flatMap((version) =>
+      formats.map(async (format) => ({
+        version,
+        format,
+        text: await format(version.text),
+      })),
+    );
+    const same = (await Promise.all(forms)).findLast(
+      (form) => form.text === text,
+    );
+    if (!same) continue;
+    // Only now, because most files that come here have an edit.
+    const [candidate] = await getCandidates([same.version], [same.format]);
+    if (candidate) return getCleanMerge(candidate.next, false, candidate);
+  }
+
+  if (!parts.length) return getCleanMerge(texts.new, true, origin);
+
+  for (const { getText, formats } of formatted) {
+    const text = await getText();
+    if (text == null) continue;
     const merge = await mergeWithBase(text, formats);
     if (merge.parts.length) continue;
     return getCleanMerge(merge.texts.new, merge.edited, merge.origin);

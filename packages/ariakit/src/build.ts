@@ -78,18 +78,24 @@ function getLicenses(moduleIds: string[]) {
   return licenses;
 }
 
+function buildFile(source: string, file: string) {
+  return build({
+    input: join(packagePath, "src", source),
+    platform: "node",
+    transform: { target: "node22" },
+    output: { file, format: "esm", codeSplitting: false },
+  });
+}
+
 /**
  * Builds the program into one file, with all npm packages in it, and writes the
  * licenses of these packages next to it. Returns the path of the program.
  */
 export async function buildProgram(outDir: string) {
   const file = join(outDir, "index.js");
-  const { output } = await build({
-    input: join(packagePath, "src/index.ts"),
-    platform: "node",
-    transform: { target: "node22" },
-    output: { file, format: "esm", codeSplitting: false },
-  });
+  const { output } = await buildFile("index.ts", file);
+  // The program starts this file as a process of its own.
+  await buildFile("format-worker.ts", join(outDir, "format-worker.js"));
   const moduleIds = output.flatMap((chunk) =>
     chunk.type === "chunk" ? chunk.moduleIds : [],
   );

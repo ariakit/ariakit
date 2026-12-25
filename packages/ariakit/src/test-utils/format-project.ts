@@ -5,6 +5,31 @@ import { createFolder, readAll } from "./project.ts";
 
 const require = createRequire(import.meta.url);
 
+/** Links a formatter that this package has too, as if it is installed. */
+export function linkFormatter(project: string, name: string) {
+  const link = join(project, "node_modules", name);
+  mkdirSync(dirname(link), { recursive: true });
+  const target = dirname(require.resolve(`${name}/package.json`));
+  symlinkSync(target, link, "junction");
+}
+
+/**
+ * The files of a package that takes the place of Prettier in a project. `format`
+ * is the code of a function that gets the text and the options.
+ */
+export function getFakePrettier(format: string) {
+  const code = `
+    exports.version = "3.0.0";
+    exports.getFileInfo = async () => ({ ignored: false });
+    exports.resolveConfig = async () => null;
+    exports.format = ${format};
+  `;
+  return {
+    "node_modules/prettier/package.json": JSON.stringify({ bin: "./index.js" }),
+    "node_modules/prettier/index.js": code,
+  };
+}
+
 /**
  * Creates a project with only these files. Each one has a text or JSON.
  * `installed` are formatters that this package has too, and the project gets a
@@ -23,10 +48,7 @@ export function createFormatProject(
     );
   }
   for (const name of installed) {
-    const link = join(path, "node_modules", name);
-    mkdirSync(dirname(link), { recursive: true });
-    const target = dirname(require.resolve(`${name}/package.json`));
-    symlinkSync(target, link, "junction");
+    linkFormatter(path, name);
   }
   return {
     path,

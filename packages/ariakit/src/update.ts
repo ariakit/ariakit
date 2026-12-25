@@ -7,7 +7,9 @@ import { checkPlan } from "./change-project.ts";
 import { CONFIG_FILE, formatConfig } from "./config.ts";
 import { catchFileFailure } from "./file-failure.ts";
 import { readTextFile } from "./files.ts";
+import { formatLike } from "./format-files.ts";
 import { findFormatters } from "./format.ts";
+import type { FindFormattersOptions, FormatText } from "./format.ts";
 import { getInstallCommand } from "./install-command.ts";
 import { checkRanges, checkRequirements, comparePackages } from "./packages.ts";
 import type { PackageProblems } from "./packages.ts";
@@ -70,21 +72,28 @@ interface PlanTextsParams {
   settings: ImportConfig;
   next: Version;
   updated: UpdatedFiles;
+  formats: FormatText[];
 }
 
 /** The files that are in no version: `index.css` and the config. */
-function planOtherFiles({
+async function planOtherFiles({
   project,
   config,
   settings,
   next,
   updated,
+  formats,
 }: PlanTextsParams) {
   const write: Plan["write"] = [];
   const notes: Plan["notes"] = [];
-  const add = ({ path, text, before }: Plan["write"][number]) => {
-    const newText =
+  const add = async ({ path, text, before }: Plan["write"][number]) => {
+    const formatted =
+      before == null
+        ? undefined
+        : await formatLike({ path, text, before, formats });
+    const ownText =
       hasCrlf(before) && !hasCrlf(text) ? text.replaceAll("\n", "\r\n") : text;
+    const newText = formatted ?? ownText;
     if (newText === before) return;
     write.push({ path, text: newText, before });
   };
@@ -105,7 +114,7 @@ function planOtherFiles({
         existing,
         removed: removedStyles,
       });
-      add({ path, text, before: existing });
+      await add({ path, text, before: existing });
     }
   }
 
@@ -129,10 +138,13 @@ function planOtherFiles({
   // The person can write this file in another format.
   const text = formatConfig(newConfig);
   if (text !== formatConfig(config)) {
-    add({ path: CONFIG_FILE, text, before: project.configText });
+    await add({ path: CONFIG_FILE, text, before: project.configText });
   }
   return { write, notes };
 }
+
+export interface PlanUpdateOptions
+  extends UpdateOptions, Pick<FindFormattersOptions, "onFormat"> {}
 
 async function makePlan({
   client,
@@ -142,7 +154,8 @@ async function makePlan({
   new: newSide = [],
   isShown,
   signal,
-}: UpdateOptions): Promise<Result<Plan>> {
+  onFormat,
+}: PlanUpdateOptions): Promise<Result<Plan>> {
   const projectResult = readProject(path, client);
   if (!projectResult.ok) {
     if (projectResult.code !== "PROJECT") return projectResult;
@@ -207,6 +220,10 @@ async function makePlan({
   // After an error, many texts can still wait for a formatter.
   const controller = new AbortController();
   const signals = [controller.signal, ...(signal ? [signal] : [])];
+  const formatters = findFormatters(path, {
+    signal: AbortSignal.any(signals),
+    onFormat,
+  });
   let result: Result<UpdatedFiles>;
   try {
     result = await updateFiles({
@@ -218,7 +235,7 @@ async function makePlan({
       current: current.value,
       next: next.value,
       getEarlier,
-      formatters: findFormatters(path, { signal: AbortSignal.any(signals) }),
+      formatters,
       sides: { mine, new: newSide },
       isShown,
     });
@@ -236,12 +253,13 @@ async function makePlan({
     return { ok: false, code: "EXISTS", message, data: { paths }, notice };
   }
 
-  const others = planOtherFiles({
+  const others = await planOtherFiles({
     project,
     config,
     settings,
     next: next.value,
     updated,
+    formats: formatters.map(({ format }) => format),
   });
   const { normal, dev } = getPackages(updated.presentFiles, manifest);
   const problems =
@@ -293,5 +311,5 @@ async function makePlan({
   return { ok: true, value: plan, notice };
 }
 
-export const planUpdate: PlanUpdate = (options) =>
+export const planUpdate: PlanUpdate = (options: PlanUpdateOptions) =>
   catchFileFailure(() => makePlan(options));

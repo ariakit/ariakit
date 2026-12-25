@@ -6,7 +6,10 @@ import { createPackageManager } from "./test-utils/package-manager.ts";
 import { runAndStop, runProgram } from "./test-utils/program.ts";
 import { createFolder } from "./test-utils/project.ts";
 import { startSignedInServer } from "./test-utils/sign-in.ts";
-import { createUpdateProject } from "./test-utils/update-project.ts";
+import {
+  addFakePrettier,
+  createUpdateProject,
+} from "./test-utils/update-project.ts";
 import type { UpdateProject } from "./test-utils/update-project.ts";
 
 const oldVersion = "2026-12-01";
@@ -129,18 +132,13 @@ test.skipIf(process.platform === "win32")(
     await using _context = await startSignedInServer();
     using project = createOldProject();
     edit(project);
-    const packageJson = JSON.parse(project.read("package.json"));
-    packageJson.devDependencies.prettier = "*";
-    project.write("package.json", JSON.stringify(packageJson));
-    project.write(
-      "node_modules/prettier/package.json",
-      JSON.stringify({ bin: "./index.js" }),
-    );
     // It does not end before somebody stops it.
-    project.write(
-      "node_modules/prettier/index.js",
-      `require("node:fs").writeFileSync("node_modules/started", "");
-      setInterval(() => {}, 1000);`,
+    addFakePrettier(
+      project,
+      `() => {
+        require("node:fs").writeFileSync("node_modules/started", "");
+        for (;;);
+      }`,
     );
     const files = project.readAll();
     const { exitCode, stderr } = await runAndStop(["update"], {
@@ -290,4 +288,25 @@ test("the help says what happens with an edit", async () => {
   expect(stdout).toContain("Your edits stay.");
   expect(stdout).toContain("starts at the folder of the project.");
   expect(stdout).not.toContain("default:");
+});
+
+test("says that a formatter runs when it takes a while", async () => {
+  await using _context = await startSignedInServer();
+  using project = createOldProject();
+  addFakePrettier(
+    project,
+    // Only the first text takes long, so that the test does not.
+    `(() => {
+      let delay = 1_500;
+      return async (text) => {
+        await new Promise((resolve) => setTimeout(resolve, delay));
+        delay = 0;
+        return text;
+      };
+    })()`,
+  );
+  const { stderr } = await update(project, "--dry-run");
+  expect(stderr).toBe("Formatting the files with Prettier.\n");
+  const json = await update(project, "--dry-run", "--json");
+  expect(json).toMatchObject({ exitCode: 0, stderr: "" });
 });

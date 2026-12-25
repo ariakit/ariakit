@@ -1,4 +1,5 @@
 import {
+  existsSync,
   mkdirSync,
   readFileSync,
   rmSync,
@@ -20,6 +21,7 @@ import {
 import type { TestFolder } from "../test-utils/project.ts";
 import { startSignedInServer } from "../test-utils/sign-in.ts";
 import { startInTerminal } from "../test-utils/terminal.ts";
+import { addFakePrettier } from "../test-utils/update-project.ts";
 
 function add(folder: TestFolder, ...args: string[]) {
   return runProgram(["add", ...args, "--no-install"], { cwd: folder.path });
@@ -1020,3 +1022,28 @@ test("--json has the texts of the files only with --dry-run", async () => {
     },
   });
 });
+
+// A test on Windows cannot send Ctrl+C.
+test.skipIf(process.platform === "win32")(
+  "Ctrl+C stops the formatter, and nothing changes",
+  async () => {
+    await using _context = await startSignedInServer();
+    using project = createProject("vite");
+    // It does not end before somebody stops it.
+    addFakePrettier(
+      project,
+      `() => {
+        require("node:fs").writeFileSync("started", "");
+        for (;;);
+      }`,
+    );
+    const before = readAll(project);
+    const { exitCode, stderr } = await runAndStop(["add", "ui/button"], {
+      cwd: project.path,
+      isReady: () => existsSync(join(project.path, "started")),
+    });
+    expect(exitCode).toBe(130);
+    expect(stderr).toMatch(/Stopped, and nothing was written\.\n$/);
+    expect(readAll(project)).toEqual({ ...before, started: "" });
+  },
+);

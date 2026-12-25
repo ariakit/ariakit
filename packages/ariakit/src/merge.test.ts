@@ -3,7 +3,10 @@ import { findFormatters } from "./format.ts";
 import type { Formatter } from "./format.ts";
 import { mergeFile } from "./merge.ts";
 import type { MergeFileParams } from "./merge.ts";
-import { createFormatProject } from "./test-utils/format-project.ts";
+import {
+  createFormatProject,
+  getFakePrettier,
+} from "./test-utils/format-project.ts";
 
 const path = "src/components/ui/button.tsx";
 
@@ -347,13 +350,22 @@ test("the order of the lines says which formatter ran", async () => {
   }
 });
 
-test("a formatter runs once for each text", async () => {
-  const formatter = createFormatter("prettier", singleQuotes);
-  await merge(edit(oldText), {
-    formatters: [formatter],
-    getEarlier: async () => [{ version: "1", text: oldText }],
-  });
-  expect(formatter.texts.sort()).toEqual([oldText, newText].sort());
+test("the first of two formats with the same result counts", async () => {
+  // Only the new text looks different in both of them.
+  const addNote = (text: string) =>
+    text.includes("edge")
+      ? replace(text, "export const sizes", "// format\nexport const sizes")
+      : text;
+  expect(oldText).not.toContain("edge");
+  const formatters = [
+    createFormatter("biome format", (text) => addNote(singleQuotes(text))),
+    createFormatter("biome check", singleQuotes),
+  ];
+  for (const change of [edit, (text: string) => text]) {
+    expect(
+      await merge(change(singleQuotes(oldText)), { formatters }),
+    ).toMatchObject({ text: change(addNote(singleQuotes(newText))) });
+  }
 });
 
 test.each([
@@ -400,6 +412,31 @@ test("a formatter that changes its own text again is no conflict", async () => {
     ok: true,
     text: format(next, 2),
     edited: false,
+  });
+});
+
+test("one run of Prettier adds no conflict to the one of an edit", async () => {
+  // As with some of our stylesheets, a second run changes the text again.
+  using project = createFormatProject({
+    "package.json": { devDependencies: { prettier: "*" } },
+    ...getFakePrettier(`(text) =>
+      text.includes("rem')")
+        ? text.replace("('", "'").replace("')", "'")
+        : text.replace(/"(.rem)"/, "('$1')")`),
+  });
+  const formatters = findFormatters(project.path);
+  const [, once] = formatters;
+  const formatted = (await once?.format(path, oldText)) ?? "";
+  expect(formatted).toContain(`space = ('1rem')`);
+  const mine = replace(formatted, `"large"`, `"huge"`);
+  const next = replace(
+    replace(newText, `"1rem"`, `"2rem"`),
+    `"large"`,
+    `"larger"`,
+  );
+  expect(await merge(mine, { next, formatters })).toMatchObject({
+    ok: false,
+    parts: [{ mine: `export const sizes = ["small", "medium", "huge"];` }],
   });
 });
 
@@ -464,6 +501,27 @@ test("a file of another day can have the lint fixes or not", async () => {
       edited: false,
     });
   }
+});
+
+test("other options are no edit, also without a conflict", async () => {
+  // Such as the order of Tailwind classes, before our stylesheets are there.
+  const sort = (text: string) =>
+    text.replace(/\[.+\]/g, (list) =>
+      list.includes('"large"') ? '["large", "medium", "small"]' : list,
+    );
+  const formatters = [createFormatter("prettier", sort)];
+  const next = replace(oldText, "1rem", "2rem");
+  const other = replace(oldText, `"small", "medium"`, `"medium", "small"`);
+  expect(await merge(other, { next, formatters })).toEqual({
+    ok: true,
+    text: sort(next),
+    edited: false,
+  });
+  expect(await merge(edit(other), { next, formatters })).toEqual({
+    ok: true,
+    text: edit(replace(other, "1rem", "2rem")),
+    edited: true,
+  });
 });
 
 test("a conflict shows the file as it is, without the format of today", async () => {

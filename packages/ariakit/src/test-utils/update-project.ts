@@ -1,6 +1,5 @@
-import { mkdirSync, rmSync, symlinkSync } from "node:fs";
-import { createRequire } from "node:module";
-import { dirname, join } from "node:path";
+import { rmSync } from "node:fs";
+import { join } from "node:path";
 import { formatConfig } from "../config.ts";
 import { findFormatters } from "../format.ts";
 import { placeFiles, placeIndexCss } from "../place-files.ts";
@@ -10,10 +9,9 @@ import { projectConfigSchema } from "../protocol.ts";
 import { getEndings } from "../tsconfig.ts";
 import { getFiles, getVersion } from "./fixtures.ts";
 import type { Version } from "./fixtures.ts";
+import { getFakePrettier, linkFormatter } from "./format-project.ts";
 import { createProject, readAll } from "./project.ts";
 import type { TestFolder, TestProjectName } from "./project.ts";
-
-const require = createRequire(import.meta.url);
 
 /** The ids with everything that they need. */
 export function getAllIds(manifest: Manifest, ids: FileId[]) {
@@ -54,6 +52,21 @@ export interface UpdateProject extends TestFolder {
   remove: (path: string) => void;
 }
 
+/**
+ * Adds a package that takes the place of Prettier, as `getFakePrettier` says.
+ */
+export function addFakePrettier(
+  { read, write }: Pick<TestFolder, "read" | "write">,
+  format: string,
+) {
+  const packageJson = JSON.parse(read("package.json"));
+  packageJson.devDependencies.prettier = "*";
+  write("package.json", JSON.stringify(packageJson));
+  for (const [path, text] of Object.entries(getFakePrettier(format))) {
+    write(path, text);
+  }
+}
+
 /** Creates a project with our files, as the first `add` leaves it. */
 export function createUpdateProject({
   name = "vite",
@@ -72,10 +85,7 @@ export function createUpdateProject({
   const packageJson = JSON.parse(folder.read("package.json"));
   for (const packageName of installed) {
     packageJson.devDependencies[packageName] = "*";
-    const link = join(folder.path, "node_modules", packageName);
-    mkdirSync(dirname(link), { recursive: true });
-    const target = dirname(require.resolve(`${packageName}/package.json`));
-    symlinkSync(target, link, "junction");
+    linkFormatter(folder.path, packageName);
   }
   folder.write("package.json", `${JSON.stringify(packageJson, null, 2)}\n`);
 

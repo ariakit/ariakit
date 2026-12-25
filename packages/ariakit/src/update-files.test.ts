@@ -1666,6 +1666,76 @@ test("a new file gets the format of the other files", async () => {
   expect(plain.texts["src/ui/new.ts"]).toBe(next["components/new.ts"]);
 });
 
+test("a file in another format does not stop the format of a new one", async () => {
+  const old: Files = {
+    "components/a.ts": `export const a = "a";\n`,
+    "components/b.ts": "export const b = 1;\n",
+    "components/c.ts": "export const c = 1;\n",
+    "components/d.css": "d {}\n",
+    "components/e.css": "e {}\n",
+    "components/f.css": "f {}\n",
+  };
+  const next: Files = {
+    ...old,
+    "components/c.ts": `import { d } from "./new.ts";\nexport const c = 1;\n`,
+    "components/new.ts": "export const d = 1;\n",
+  };
+  const format = (path: string, text: string) => {
+    // It cannot read our CSS, so these files have our own format.
+    if (path.endsWith(".css")) return;
+    return removeSemicolons(text).replaceAll('"', "'");
+  };
+  const params = {
+    old,
+    next,
+    formatters: [
+      { name: "a", format: async (path, text) => format(path, text) },
+      {
+        // As good as the first one for the files that are there.
+        name: "b",
+        format: async (path, text) =>
+          format(path, text)?.replace(/(?<=const d = 1)/, " // b"),
+      },
+    ] satisfies Formatter[],
+  };
+  const css = {
+    "src/ui/d.css": "d {}\n",
+    "src/ui/e.css": "e {}\n",
+    "src/ui/f.css": "f {}\n",
+  };
+  const formattedProject = {
+    ...css,
+    // From before the project had single quotes.
+    "src/ui/a.ts": `export const a = "a"\n`,
+    "src/ui/b.ts": "export const b = 1\n",
+    "src/ui/c.ts": "export const c = 1\n",
+  };
+  const formatted = await update({ ...params, project: formattedProject });
+  expect(formatted.kept).toEqual([]);
+  expect(formatted.texts["src/ui/new.ts"]).toBe("export const d = 1\n");
+
+  // This one is only a linter, so it formats nothing.
+  const broken: Formatter = { name: "c", format: async () => undefined };
+  const { texts } = await update({
+    ...params,
+    formatters: [broken, ...params.formatters],
+    project: formattedProject,
+  });
+  expect(texts["src/ui/new.ts"]).toBe("export const d = 1\n");
+
+  // Here, most files have our own format.
+  const plain = await update({
+    ...params,
+    project: {
+      ...css,
+      "src/ui/a.ts": `export const a = "a"\n`,
+      "src/ui/b.ts": "export const b = 1;\n",
+      "src/ui/c.ts": "export const c = 1;\n",
+    },
+  });
+  expect(plain.texts["src/ui/new.ts"]).toBe("export const d = 1;\n");
+});
+
 test("a format that the formatter does not write is not explained", async () => {
   const files = { "utils/number.ts": numberText };
   const params: UpdateParams = {
@@ -1690,32 +1760,21 @@ test("a format that the formatter does not write is not explained", async () => 
   expect(chosenPlain.notes).toEqual([]);
 });
 
-test("a formatter runs once for each text", async () => {
-  const texts: string[] = [];
-  const counted = formatters.map((formatter): Formatter => ({
-    ...formatter,
-    format: (path, text) => {
-      texts.push(`${formatter.name} ${path} ${text}`);
-      return formatter.format(path, text);
-    },
-  }));
+test("the format is no part of a conflict with a removed file", async () => {
   const { conflicts } = await update({
     old: { "utils/number.ts": numberText, "utils/other.ts": numberText },
     next: { "utils/other.ts": secondText },
-    // The format is no edit, so it is not a part of the conflict.
     project: {
       "src/ui/utils/number.ts": removeSemicolons(
         numberText.replace("size = 1", "size = 10"),
       ),
       "src/ui/utils/other.ts": removeSemicolons(numberText),
     },
-    formatters: counted,
+    formatters,
   });
   const path = "src/ui/utils/number.ts";
   const parts = [{ line: 1, mine: "export const size = 10", new: "" }];
   expect(conflicts).toMatchObject([{ path, kind: "removed", parts }]);
-  expect(texts.length).toBeGreaterThan(0);
-  expect(new Set(texts).size).toBe(texts.length);
 });
 
 test("the code of a person keeps its format when an import moves", async () => {

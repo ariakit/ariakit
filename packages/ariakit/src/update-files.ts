@@ -4,7 +4,8 @@ import { existsSync } from "node:fs";
 import { join, posix } from "node:path";
 import { diffIndices } from "node-diff3";
 import { getSourceFolders, readFolder, readTextFile } from "./files.ts";
-import type { FormatText, Formatter } from "./format.ts";
+import { formatLike } from "./format-files.ts";
+import type { Formatter } from "./format.ts";
 import { readImportMappings } from "./import-mappings.ts";
 import { mergeFile, readText, writeText } from "./merge.ts";
 import type { MergeResult, Side, VersionText } from "./merge.ts";
@@ -182,28 +183,6 @@ function findEdits(text: string, ourTexts: string[]): Conflict["parts"] {
   }));
 }
 
-/** Runs each formatter only once for a text, because it starts a process. */
-function rememberFormats(formatters: Formatter[]) {
-  return formatters.map((formatter): Formatter => {
-    const remember = (format: Formatter["format"]): Formatter["format"] => {
-      const results = new Map<string, ReturnType<Formatter["format"]>>();
-      return (path, text) => {
-        const key = `${path}\n${text}`;
-        const result = results.get(key) ?? format(path, text);
-        results.set(key, result);
-        return result;
-      };
-    };
-    const { name, format, formatOnly } = formatter;
-    if (!formatOnly) return { name, format: remember(format) };
-    return {
-      name,
-      format: remember(format),
-      formatOnly: remember(formatOnly),
-    };
-  });
-}
-
 function hasCrlf(text: string) {
   return text.includes("\r\n");
 }
@@ -318,12 +297,11 @@ export async function updateFiles({
   current,
   next,
   getEarlier,
-  formatters: projectFormatters,
+  formatters,
   sides: sideOptions,
   isShown = () => true,
 }: UpdateFilesParams): Promise<Result<UpdatedFiles>> {
   const { manifest } = next;
-  const formatters = rememberFormats(projectFormatters);
   const notes: Plan["notes"] = [];
   const addNote = (code: NoteCode, path: string, message: string) => {
     if (notes.some((note) => note.message === message)) return;
@@ -543,52 +521,37 @@ export async function updateFiles({
     sides.delete(conflict.path);
   }
 
-  /** Finds the formatter that ran on our files, from the ones without edits. */
-  const findProjectFormatter = async () => {
-    let candidates = formatters;
-    let isFormatted = false;
-    for (const { file, result } of updates) {
-      if (!result.ok || result.edited) continue;
-      const text = getCurrentText(file.id);
-      if (text == null) continue;
-      const mine = getText(file.text);
-      const formats = await Promise.all(
-        candidates.map(({ format }) => format(file.path, text)),
-      );
-      candidates = candidates.filter((_formatter, index) => {
-        const format = formats[index];
-        return format == null || getText(format) === mine;
-      });
-      if (mine !== text) {
-        isFormatted = true;
-      }
-      if (!candidates.length) return;
-      // Both ways of Biome give the same text for most files.
-      if (isFormatted && candidates.length === 1) break;
-    }
-    return candidates[0];
-  };
-
   /**
-   * Formats a text as the file was before. Returns nothing when the file had
-   * none of these formats. A formatter that cannot read the file from before
-   * says nothing about it.
+   * Finds the formatter that ran on our files, from the ones without edits. It
+   * is the one that explains the most of them, because some can still have our
+   * own format, or one from a day with other options.
    */
-  const formatLike = async (
-    before: string,
-    formats: FormatText[],
-    path: string,
-    text: string,
-  ) => {
-    const file = readText(before);
-    for (const format of formats) {
-      const formatted = await format(path, file.text);
-      if (formatted != null && getText(formatted) !== file.text) continue;
-      const result = await format(path, getText(text));
-      if (result == null) continue;
-      return writeText(getText(result), file);
+  const findProjectFormatter = async () => {
+    const files = updates.flatMap(({ file, result }) => {
+      if (!result.ok || result.edited) return [];
+      const text = getCurrentText(file.id);
+      if (text == null) return [];
+      return [{ path: file.path, text, mine: getText(file.text) }];
+    });
+    let most = files.filter(({ text, mine }) => text === mine).length;
+    let found: Formatter | undefined;
+    for (const formatter of formatters) {
+      const formats = await Promise.all(
+        files.map(({ path, text }) => formatter.format(path, text)),
+      );
+      const { length } = files.filter(({ text, mine }, index) => {
+        // A file that the formatter cannot read has our own format.
+        return getText(formats[index] ?? text) === mine;
+      });
+      // Both ways of Biome give the same text for most files, and then the
+      // first one counts.
+      if (length < most) continue;
+      if (length === most && found) continue;
+      most = length;
+      found = formatter;
+      if (length === files.length) break;
     }
-    return;
+    return found;
   };
 
   // The text of each file after the update. Without a side, a conflict has our
@@ -621,7 +584,12 @@ export async function updateFiles({
   const getUneditedText = async ({ file, id, path }: FileUpdate) => {
     const text = getNextText(id);
     if (!formatter || text == null) return;
-    return formatLike(file.text, [formatter.format], path, text);
+    return formatLike({
+      path,
+      text,
+      before: file.text,
+      formats: [formatter.format],
+    });
   };
   for (const update of updates) {
     const { file, id, path, result } = update;
@@ -820,7 +788,12 @@ export async function updateFiles({
     });
     if (result.text !== before) {
       const { text } = result;
-      const newText = await formatLike(before, codeFormats, path, text);
+      const newText = await formatLike({
+        path,
+        text,
+        before,
+        formats: codeFormats,
+      });
       texts.set(path, newText ?? text);
     }
     for (const { to } of [...result.moved, ...result.unsafe]) {

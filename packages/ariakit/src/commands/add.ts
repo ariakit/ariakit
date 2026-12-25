@@ -68,7 +68,9 @@ paths such as @/ui/button. Without it, they use relative paths. Put a path with
 
 A Next.js app needs "use client", and also a package that shares components with
 one. Without --use-client or --no-use-client, add looks for next in the
-package.json of the project and of the other packages in its monorepo.`,
+package.json of the project and of the other packages in its monorepo.
+
+It runs the formatter that your project has installed.`,
     )
     .action((args: string[], options: AddCommandOptions) => {
       const names = args.map(getName);

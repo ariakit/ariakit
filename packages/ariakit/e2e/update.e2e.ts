@@ -45,9 +45,10 @@ async function createEditedProject({
 }: CreateEditedProjectParams) {
   const devDependencies = { prettier: "3.10.3" };
   const project = await createProject({ kind: "vite", path, devDependencies });
-  writeJson(path, ".prettierrc", { semi: false, singleQuote: true });
   getValue(await machine.runJson(path, "add", "ui/dialog"));
+  // The edits are lines in our format, which `add` keeps without options.
   applyEdits(path, edits);
+  writeJson(path, ".prettierrc", { semi: false, singleQuote: true });
   await format(path);
   return project;
 }
@@ -68,13 +69,6 @@ async function checkSameFiles(path: string, newPath: string) {
     earlier: [readVersion("first").manifest.version],
   });
   const files = { ...readFolder(newPath), [name]: expect.any(String) };
-  // An update formats each file that it changes, but not this list.
-  const indexCss = `${config.folders.styles}/index.css`;
-  expect(readFolder(path)).toEqual({
-    ...files,
-    [indexCss]: expect.any(String),
-  });
-  await format(path);
   expect(readFolder(path)).toEqual(files);
 }
 

@@ -14,7 +14,10 @@ import {
   startSignedInServer,
   startSignInServer,
 } from "../test-utils/sign-in.ts";
-import { createUpdateProject } from "../test-utils/update-project.ts";
+import {
+  addFakePrettier,
+  createUpdateProject,
+} from "../test-utils/update-project.ts";
 import { planUpdate } from "../update.ts";
 import { standards, TestClient } from "./test-client.ts";
 
@@ -374,16 +377,14 @@ test("the output of a formatter does not get into an answer", async () => {
     version: "2026-12-01",
     ids: ["components/button.tsx"],
   });
-  const packageJson = JSON.parse(folder.read("package.json"));
-  packageJson.devDependencies.prettier = "*";
-  folder.write("package.json", JSON.stringify(packageJson));
-  const formatter = "node_modules/prettier";
-  folder.write(`${formatter}/package.json`, `{ "bin": "./run.cjs" }`);
-  folder.write(
-    `${formatter}/run.cjs`,
-    `require("node:fs").writeFileSync(__dirname + "/ran.txt", "yes");
-    console.error("A warning");
-    process.stdin.pipe(process.stdout);`,
+  addFakePrettier(
+    folder,
+    `(text) => {
+      require("node:fs").writeFileSync(__dirname + "/ran.txt", "yes");
+      console.log("A message");
+      console.error("A warning");
+      return text;
+    }`,
   );
   const path = folder.getPath("components/button.tsx");
   folder.write(path, `/* mine */\n${folder.read(path)}`);
@@ -396,9 +397,9 @@ test("the output of a formatter does not get into an answer", async () => {
   const { text, isError } = await client.callTool("update", { project });
   expect(isError).toBe(false);
   expect(text).toMatch(/^The plan for /);
-  expect(folder.read(`${formatter}/ran.txt`)).toBe("yes");
+  expect(folder.read("node_modules/prettier/ran.txt")).toBe("yes");
   // `TestClient` fails for a line that is no message.
-  expect(client.lines.join()).not.toContain("A warning");
+  expect(client.lines.join()).not.toMatch(/A message|A warning/);
   expect(program.getErrors()).toBe("");
 });
 

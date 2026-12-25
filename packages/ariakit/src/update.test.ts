@@ -12,7 +12,10 @@ import type {
 import { getVersion } from "./test-utils/fixtures.ts";
 import { createFolder } from "./test-utils/project.ts";
 import { startSignInServer } from "./test-utils/sign-in.ts";
-import { createUpdateProject } from "./test-utils/update-project.ts";
+import {
+  addFakePrettier,
+  createUpdateProject,
+} from "./test-utils/update-project.ts";
 import type {
   CreateUpdateProjectParams,
   UpdateProject,
@@ -944,17 +947,10 @@ test("an update stops while a formatter runs", async () => {
   await using _context = await startSignedIn();
   using project = createUpdateProject({ version: oldVersion, ids });
   // A formatter that does not end before the test stops it.
-  project.write(
-    "node_modules/prettier/package.json",
-    JSON.stringify({ bin: "./index.js" }),
+  addFakePrettier(
+    project,
+    `() => { require("node:fs").writeFileSync("started", ""); for (;;); }`,
   );
-  project.write(
-    "node_modules/prettier/index.js",
-    `require("node:fs").writeFileSync("started", ""); setInterval(() => {}, 1000);`,
-  );
-  const packageJson = JSON.parse(project.read("package.json"));
-  packageJson.devDependencies.prettier = "*";
-  project.write("package.json", JSON.stringify(packageJson));
   const path = project.getPath("components/dialog.tsx");
   project.write(path, `// mine\n${project.read(path)}`);
 
@@ -971,22 +967,14 @@ test("an update stops while a formatter runs", async () => {
 test("a request that fails stops the formatters", async () => {
   await using context = await startSignedIn();
   using project = createUpdateProject({ version: newVersion, ids });
-  project.write(
-    "node_modules/prettier/package.json",
-    JSON.stringify({ bin: "./index.js" }),
-  );
-  project.write(
-    "node_modules/prettier/index.js",
-    `if (process.argv.join().includes("separator.tsx")) {
+  addFakePrettier(
+    project,
+    `(text, { filepath }) => {
+      if (!filepath.includes("separator.tsx")) return text;
       require("node:fs").writeFileSync("started", String(process.pid));
-      setInterval(() => {}, 1000);
-    } else {
-      process.stdin.pipe(process.stdout);
+      for (;;);
     }`,
   );
-  const packageJson = JSON.parse(project.read("package.json"));
-  packageJson.devDependencies.prettier = "*";
-  project.write("package.json", JSON.stringify(packageJson));
   const config = { ...project.readConfig(), earlier: [oldVersion] };
   project.write("ariakit.json", JSON.stringify(config));
   // The formatter ends for the first file, and not for the second one.
