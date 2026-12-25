@@ -138,7 +138,7 @@ test("adds a component without an example, and then more", async () => {
   project.write(`${ui}/ariakit-license.txt`, "Mine.\n");
   project.write(`${ui}/index.css`, `${first[`${ui}/index.css`]}/* Mine. */\n`);
   const { stdout } = await add(project, "ui/dialog");
-  expect(stdout).toContain(`Kept      ${ui}/button.tsx\n`);
+  expect(stdout).toContain(`Kept      ${ui}/button.tsx (with your changes)\n`);
   // Only the first time.
   expect(stdout).not.toContain("brand color");
   const second = readAll(project);
@@ -158,7 +158,7 @@ test("an example file that is there stays", async () => {
   project.write(path, "// Mine.\n");
   const { exitCode, stdout } = await add(project, "dialog");
   expect(exitCode).toBe(0);
-  expect(stdout).toContain(`\nKept      ${path}\n`);
+  expect(stdout).toContain(`\nKept      ${path} (with your changes)\n`);
   expect(project.read(path)).toBe("// Mine.\n");
 });
 

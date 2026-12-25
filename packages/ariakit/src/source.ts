@@ -1,4 +1,5 @@
 import { chooseImports } from "./choose-config.ts";
+import { readOwnFiles } from "./own-files.ts";
 import { placeFiles } from "./place-files.ts";
 import type { Project } from "./project.ts";
 import type { DocsAnswer, ProjectConfig } from "./protocol.ts";
@@ -31,25 +32,37 @@ export function getImportConfig(
 }
 
 /**
- * The code of an example or a component, with the path of each file above it.
- * Null when it needs Plus.
+ * The files of an example or a component, from the path of each one to its
+ * text, as `add` would write them into this project. Null when the example
+ * needs Plus.
  */
-export function getSource(
-  { name, manifest, source }: DocsAnswer,
-  { folders, endings, client }: ImportConfig,
-) {
+export function placeSource(answer: DocsAnswer, project?: Project) {
+  const { name, manifest, source } = answer;
   if (!source) return null;
+  const { folders, endings, client } = getImportConfig(answer, project);
+  const config = project?.config;
   const files = placeFiles({
     manifest,
     files: source,
     folders,
     endings,
     client,
-    packages: [],
+    packages: Object.keys(project?.dependencies ?? {}),
     examples: manifest.items[name]?.type === "example" ? [name] : [],
+    existing: config ? readOwnFiles(project.path, config, manifest) : undefined,
   });
+  // Without the license.
+  const entries = Object.entries(files).filter(([path]) =>
+    /\.tsx?$/.test(path),
+  );
+  return Object.fromEntries(entries);
+}
+
+/** The code as one text, with the path of each file above it. */
+export function getSource(answer: DocsAnswer, project?: Project) {
+  const files = placeSource(answer, project);
+  if (!files) return null;
   return Object.entries(files)
-    .filter(([path]) => /\.tsx?$/.test(path))
     .map(([path, text]) => `// ${path}\n\n${text}`)
     .join("\n");
 }

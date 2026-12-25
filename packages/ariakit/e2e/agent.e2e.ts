@@ -15,7 +15,7 @@ test("an agent adds a component for a person without an account", async ({
   folder,
   machine,
 }) => {
-  waitForAreas("CLI", "Agents");
+  waitForAreas("Agents");
   await saveVersions("second");
   const project = await createProject({
     kind: "vite",

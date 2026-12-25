@@ -116,8 +116,10 @@ export function getListText({
 // read
 // -----------------------------------------------------------------------------
 
+type ComponentsAnswer = Pick<DocsAnswer, "manifest" | "components">;
+
 /** The files that these components bring, with everything that they import. */
-function getComponentFiles({ manifest, components }: DocsAnswer) {
+function getComponentFiles({ manifest, components }: ComponentsAnswer) {
   const ids = Object.keys(manifest.files) as FileId[];
   const found = new Set<FileId>();
   const visit = (id: FileId) => {
@@ -135,7 +137,7 @@ function getComponentFiles({ manifest, components }: DocsAnswer) {
 }
 
 /** The files of ours that an example needs, and that no component brings. */
-function getHelpers(answer: DocsAnswer, item: Item) {
+export function getHelpers(answer: ComponentsAnswer, item: Item) {
   const found = getComponentFiles(answer);
   return item.files.filter(
     (id) => !id.startsWith("examples/") && !found.has(id),
@@ -192,7 +194,7 @@ export function getReadText({
   const config = getImportConfig(answer, project);
   // The source stays as it is, with each of its characters.
   const content =
-    part === "docs" ? removeControls(docs) : getSource(answer, config);
+    part === "docs" ? removeControls(docs) : getSource(answer, project);
   if (content == null) {
     const docsCall = getCall("read", { name, project: path });
     const message = `The source of "${name}" needs Ariakit Plus. Its docs are free: ${docsCall}`;

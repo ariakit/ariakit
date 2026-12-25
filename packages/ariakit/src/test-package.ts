@@ -138,6 +138,21 @@ await check("add installs the packages and writes the files", async () => {
   assert(!existsSync(join(project.path, ".ariakit.lock")));
 });
 
+await check("list prints the names", async () => {
+  const { exitCode, stdout } = await run("list");
+  assert.equal(exitCode, 0, stdout);
+  assert.match(stdout, /^ {2}ui\/button: /m);
+});
+
+await check("docs prints the source that add wrote", async () => {
+  const args = ["dialog", "--cwd", `"${project.path}"`, "--json"];
+  const { exitCode, stdout } = await run("docs", ...args);
+  assert.equal(exitCode, 0, stdout);
+  const example = "src/components/dialog-example.tsx";
+  const { source } = JSON.parse(stdout).value;
+  assert.equal(source[example], project.read(example));
+});
+
 await check("logout", async () => {
   const { exitCode, stdout } = await run("logout");
   assert.equal(exitCode, 0, stdout);

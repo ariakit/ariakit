@@ -2,11 +2,13 @@ import { rmSync } from "node:fs";
 import { join } from "node:path";
 import { expect, test } from "vitest";
 import { chooseConfig } from "./choose-config.ts";
+import { formatConfig } from "./config.ts";
 import { placeFiles } from "./place-files.ts";
+import { planAdd } from "./plan-add.ts";
 import { readProject } from "./project.ts";
-import type { Name } from "./protocol.ts";
+import type { Name, ProjectConfig } from "./protocol.ts";
 import { getDocs, getFiles } from "./requests.ts";
-import { getImportConfig, getSource } from "./source.ts";
+import { getSource } from "./source.ts";
 import { createProject } from "./test-utils/project.ts";
 import type { TestFolder } from "./test-utils/project.ts";
 import { startSignInServer } from "./test-utils/sign-in.ts";
@@ -27,8 +29,7 @@ async function read(name: Name, folder?: TestFolder) {
   const answer = await getDocs({ client: "cli", name });
   if (!answer.ok) throw new Error(answer.message);
   const project = folder && getProject(folder);
-  const config = getImportConfig(answer.value, project);
-  return getSource(answer.value, config) ?? "";
+  return getSource(answer.value, project) ?? "";
 }
 
 test.each([
@@ -83,6 +84,43 @@ test("a project without a stylesheet has its folders and its framework", async (
   // Here, add stops and asks for the stylesheet.
   rmSync(join(folder.path, "app/globals.css"));
   expect(await read("code-block", folder)).toBe(source);
+});
+
+test("the source has the aliases of the project, as add writes them", async () => {
+  await using _context = await startSignedIn();
+  using folder = createProject("vite");
+  const components = "src/components/ui";
+  const config: ProjectConfig = {
+    format: 1,
+    version: "2026-12-15",
+    css: "src/index.css",
+    earlier: [],
+    folders: {
+      examples: "src/components",
+      components,
+      styles: components,
+      utils: `${components}/utils`,
+    },
+    endings: "remove",
+    client: false,
+    files: ["components/button.styles.ts", "components/button.tsx"],
+  };
+  folder.write("ariakit.json", formatConfig(config));
+  folder.write(`${components}/button.styles.ts`, "");
+  folder.write(
+    `${components}/button.tsx`,
+    `import { button } from "@/components/ui/button.styles";\n`,
+  );
+  const plan = await planAdd({
+    project: folder.path,
+    names: ["dialog"],
+    client: "cli",
+  });
+  if (!plan.ok) throw new Error(plan.message);
+  const path = "src/components/dialog-example.tsx";
+  const added = plan.value.write.find((file) => file.path === path);
+  expect(added?.text).toContain(`from "@/components/ui/button";`);
+  expect(await read("dialog", folder)).toBe(`// ${path}\n\n${added?.text}`);
 });
 
 test("without a project, the source has the imports of most projects", async () => {
