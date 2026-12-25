@@ -773,9 +773,6 @@ importers:
       commander:
         specifier: 15.1.0
         version: 15.1.0
-      rimraf:
-        specifier: 6.1.6
-        version: 6.1.6
       rolldown:
         specifier: 1.5.1
         version: 1.5.1
@@ -8689,15 +8686,6 @@ packages:
 
   miniflare@5.20261208.1:
     resolution: {integrity: sha512-sw2IubEPKq5wjnFbSUUsb3kFv2VBaAKf52rzM9FZbAR1Le0euWVSAIfb1BIcpsE42kShKYl6zmsrpI5uDkELOQ==}
-    engines: {node: '>=22.19.0'}
-    peerDependencies:
-      kerberos: ^2.0.0
-    peerDependenciesMeta:
-      kerberos:
-        optional: true
-
-  miniflare@5.20261217.0:
-    resolution: {integrity: sha512-wpIQvRCFL5wXPAOHD9ncCY37why2rKXOAfE2Dw1CFy0wGopnzp/NoIzyUGYDOPB+vaedLBl4p8TMIo1ZohEbmg==}
     engines: {node: '>=22.19.0'}
     peerDependencies:
       kerberos: ^2.0.0
@@ -18762,22 +18750,6 @@ snapshots:
       sharp: 0.35.5(@types/node@24.19.5)
       undici: 8.13.1
       workerd: 1.20261208.1
-      ws: 8.23.1
-      youch: 4.1.0-beta.10
-      zod: 4.6.6
-    transitivePeerDependencies:
-      - '@types/node'
-      - bufferutil
-      - utf-8-validate
-
-  miniflare@5.20261217.0(@types/node@24.19.5):
-    dependencies:
-      '@cloudflare/workers-types': 5.20261217.1
-      '@cspotcode/source-map-support': 0.8.1
-      '@types/ws': 8.5.10
-      sharp: 0.35.5(@types/node@24.19.5)
-      undici: 8.13.1
-      workerd: 1.20261217.1
       ws: 8.23.1
       youch: 4.1.0-beta.10
       zod: 4.6.6
