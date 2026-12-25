@@ -9,11 +9,12 @@
  */
 import { expect } from "@playwright/test";
 import { MCP_COMMAND } from "#app/lib/cli.ts";
+import { INSTALL_PATH } from "#app/lib/paths.ts";
 import { test } from "#app/test-utils/fixtures.ts";
 import { gotoAndSettle } from "#app/test-utils/preview.ts";
 
 test("the page and its Markdown have the same commands", async ({ page }) => {
-  await gotoAndSettle(page, "/install/");
+  await gotoAndSettle(page, INSTALL_PATH);
   const response = await page.request.get("/install.md");
   expect(response.headers()["content-type"]).toContain("text/markdown");
   const markdown = await response.text();
@@ -47,7 +48,7 @@ test("copies the command of an editor from its tab", async ({
   page,
 }) => {
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
-  await gotoAndSettle(page, "/install/");
+  await gotoAndSettle(page, INSTALL_PATH);
   const editors = page.getByRole("tablist", { name: "Editors" });
   await editors.scrollIntoViewIfNeeded();
   // The tabs ignore clicks until they hydrate, and Astro removes the ssr
@@ -65,21 +66,38 @@ test("copies the command of an editor from its tab", async ({
   );
 });
 
-// Remove the next two tests with the first beta, when other pages link to the
-// page.
-test("search engines leave the page out", async ({ page }) => {
-  await page.goto("/install/");
-  await expect(page.locator("meta[name=robots]")).toHaveAttribute(
-    "content",
-    "noindex",
+test("the header and the footer link to the install page", async ({ page }) => {
+  await gotoAndSettle(page, "/");
+  const banner = page.getByRole("banner");
+  const footer = page.getByRole("navigation", { name: "Footer" });
+  const name = "Install";
+  await expect(footer.getByRole("link", { name })).toHaveAttribute(
+    "href",
+    INSTALL_PATH,
+  );
+  await banner.getByRole("link", { name }).click();
+  await expect(page).toHaveURL(INSTALL_PATH);
+  await expect(banner.getByRole("link", { name })).toHaveAttribute(
+    "aria-current",
+    "page",
   );
 });
 
-test("search engines leave the Markdown out", async ({ request }) => {
-  const response = await request.get("/install.md");
-  const headers = response.headers();
-  // Each file of the built site has this header. The dev server doesn't read
-  // `public/_headers`.
-  test.skip(!process.env.CI && !headers["x-frame-options"], "No built site");
-  expect(headers["x-robots-tag"]).toBe("noindex");
+test("the phone menu links to the install page", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await gotoAndSettle(page, INSTALL_PATH);
+  await page.getByRole("button", { name: "Open menu" }).click();
+  const menu = page.getByRole("navigation", { name: "Menu" });
+  const link = menu.getByRole("link", { name: "Install" });
+  await expect(link).toHaveCount(1);
+  await expect(link).toHaveAttribute("href", INSTALL_PATH);
+  await expect(link).toHaveAttribute("aria-current", "page");
+});
+
+test("search engines can find the page and its Markdown", async ({ page }) => {
+  await page.goto(INSTALL_PATH);
+  await expect(page.locator("meta[name=robots]")).toHaveCount(0);
+  const response = await page.request.get("/install.md");
+  // Only a built site has the headers of `public/_headers`.
+  expect(response.headers()["x-robots-tag"]).toBeUndefined();
 });

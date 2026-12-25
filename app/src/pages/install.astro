@@ -62,8 +62,6 @@ const headings = [...start, ...sections].map(({ id, title }) => {
 <Layout title={guide.title} {headings}>
   <Fragment slot="meta">
     <Meta title={guide.title} description={guide.description} />
-    {/* Remove this with the first beta, when other pages link here. */}
-    <meta name="robots" content="noindex" />
   </Fragment>
   <PageIntro slot="intro" title={guide.title} pattern>
     <HeadingDescription>{guide.description}</HeadingDescription>

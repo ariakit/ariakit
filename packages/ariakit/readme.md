@@ -39,4 +39,4 @@ The [install page](https://next.ariakit.com/install/) has the steps for each edi
 
 ## Version 2
 
-Version 2 of this package had React components. They are now in [`@ariakit/react`](https://www.npmjs.com/package/@ariakit/react).
+Version 2 of this package had React components. Most of them are now in [`@ariakit/react`](https://www.npmjs.com/package/@ariakit/react).

@@ -332,9 +332,17 @@ test("the active part of the top ruler goes under the bounding box of a tile", a
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.setViewportSize({ width: 1728, height: 900 });
   await gotoAndSettle(page, recipePath);
-  // Without the navigation, a corner of the tile is below the current section.
+  // Without the navigation, a corner of the tile is below the link "Install",
+  // so that link takes the state of the current section.
   await page.getByRole("button", { name: "Toggle navigation" }).click();
   await expect(page.locator("#app-navigation")).toBeHidden();
+  const sections = page.getByRole("navigation", { name: "Main" });
+  await sections.getByRole("link", { name: "Recipes" }).evaluate((element) => {
+    element.removeAttribute("aria-current");
+  });
+  await sections.getByRole("link", { name: "Install" }).evaluate((element) => {
+    element.setAttribute("aria-current", "page");
+  });
   await page
     .getByRole("navigation", { name: "On this page" })
     .getByRole("link", { name: "Header with Icon" })

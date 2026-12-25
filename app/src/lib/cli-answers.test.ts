@@ -509,6 +509,7 @@ test("everybody can read the names when the CLI is public", async () => {
   const { api, ask } = await createCliApi(client);
   const { request, status, answer } = apiExamples.names;
   // The check of a release needs the version before that.
+  api.isPublic = false;
   const hidden = await ask(request);
   expect(await hidden.json()).toEqual({ ...answer, names: {} });
 

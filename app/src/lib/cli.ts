@@ -27,10 +27,11 @@ export function getCliCommand(args: string) {
 export const MCP_COMMAND = ["npx", "-y", CLI_PACKAGE, "mcp"] as const;
 
 /**
- * Whether everybody can use the CLI. While it is off, the list of names for the
- * site is empty. A release can still read which version the server has.
+ * Whether the examples of the site show the commands of the CLI. While it is
+ * off, the list of names for the site is empty. The CLI works in both cases,
+ * and a release can still read which version the server has.
  */
-export const isCliPublic: boolean = false;
+export const isCliPublic: boolean = true;
 
 /** Whether the MCP server needs Ariakit Plus. */
 export const mcpNeedsPlus: boolean = false;
