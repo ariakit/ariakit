@@ -88,7 +88,7 @@ test("only the commands look for a package.json around a folder", () => {
     ok: false,
     code: "PROJECT",
     message: `There is no package.json in ${inside}.`,
-    data: { nearest: project },
+    data: {},
   });
 });
 

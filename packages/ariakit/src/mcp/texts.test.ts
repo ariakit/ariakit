@@ -65,7 +65,7 @@ const config: ProjectConfig = {
   files: [],
 };
 
-const newProject = getTestProject("/Users/ada/shop");
+const newProject = getTestProject("/projects/shop");
 
 type ReadOptions = Omit<Partial<GetReadTextParams>, "answer">;
 
@@ -78,7 +78,7 @@ test("an agent reads what the server is for", () => {
   // Codex keeps only so many characters.
   expect(INSTRUCTIONS.length).toBeLessThanOrEqual(512);
   expect(INSTRUCTIONS).toMatchInlineSnapshot(
-    `"Ariakit has React components and examples, styled with Tailwind CSS. Use these tools when the user wants a part of a user interface, such as a dialog, tabs, a table, a checkbox, a tooltip, or an app shell. Call list first, then read, then add. Read an example, write your own component from it, and add the components that it uses. The first call can answer with a sign-in link. Show the link to the user, and call the tool again after they allowed it."`,
+    `"Ariakit has React components and examples, styled with Tailwind CSS. Use these tools when the user wants a part of a user interface, such as a dialog, tabs, a table, a checkbox, a tooltip, or an app shell. Call list first, then read, then add. The examples are to read, and add brings the components that they use. The first call can answer with a sign-in link. Show the link to the user, and call the tool again after they allowed it."`,
   );
 });
 
@@ -139,7 +139,7 @@ describe("list", () => {
       ui/separator: Separator
         Use it between two sections.
 
-      To read one: read({ "name": "ui/button", "project": "/Users/ada/shop" })"
+      To read one: read({ "name": "ui/button", "project": "/projects/shop" })"
     `);
   });
 
@@ -214,7 +214,7 @@ describe("read", () => {
 
       A dialog that asks before it deletes a project. The description is connected to the dialog.
 
-      This example is for you to read. Write your own component from it. To get the components that it uses: add({ "names": ["ui/button", "ui/dialog"], "project": "<folder of the app>" })
+      This example is only to read, and add does not write it. To get the components that it uses: add({ "names": ["ui/button", "ui/dialog"], "project": "<folder of the app>" })
       The code: read({ "name": "dialog", "part": "source" })
 
       The MCP server is free during the beta. From 3.0.0 on, it needs Ariakit Plus."
@@ -257,17 +257,17 @@ describe("read", () => {
         );
       }
 
-      This example is for you to read. Write your own component from it. To get the components that it uses: add({ "names": ["ui/button", "ui/dialog"], "project": "/Users/ada/shop" })"
+      This example is only to read, and add does not write it. To get the components that it uses: add({ "names": ["ui/button", "ui/dialog"], "project": "/projects/shop", "folders": { "components": "<folder>" }, "css": "<stylesheet>", "useClient": "<true or false>" })"
     `);
   });
 
-  test("an example for a project with Next.js", async () => {
+  test("an example with the settings of the project", async () => {
+    const imports = { utils: "@/ui/utils" };
     const { text } = await read("code-block", {
       part: "source",
       project: {
         ...newProject,
-        dependencies: { next: "^16.0.0" },
-        config: { ...config, useClient: true },
+        config: { ...config, imports, useClient: true },
       },
     });
     expect(text).toMatchInlineSnapshot(`
@@ -275,7 +275,8 @@ describe("read", () => {
       Use it to show code with colors that the server prepared.
       Page: https://next.ariakit.com/react/recipes/code-block/
       Packages: @types/hast@^3.0.5, hast-util-to-html@^9.0.7
-      Call load() of index.server.ts in a function with "use cache", and pass its result to the example as props.
+      Call load() of index.server.ts on the server, and pass its result to the example as props.
+      In Next.js: Call load() of index.server.ts in a function with "use cache", and pass its result to the example as props.
 
       // components/code-block-example/index.tsx
 
@@ -291,29 +292,15 @@ describe("read", () => {
 
       // components/code-block-example/index.server.ts
 
-      import { highlight } from "../ui/utils/highlight.server";
+      import { highlight } from "@/ui/utils/highlight.server";
 
       /** Prepares the props of the example on the server. */
       export async function load() {
         return { html: highlight('console.log("Hello")') };
       }
 
-      This example is for you to read. Write your own component from it. To get the files that it uses: add({ "names": ["code-block"], "project": "/Users/ada/shop" })"
+      This example is only to read, and add does not write it. To get the files that it uses: add({ "names": ["code-block"], "project": "/projects/shop" })"
     `);
-  });
-
-  test("the note for Next.js depends on the packages", async () => {
-    const note = "use cache";
-    const shared = { ...newProject, config: { ...config, useClient: true } };
-    expect((await read("code-block", { project: shared })).text).not.toContain(
-      note,
-    );
-    const app = {
-      ...newProject,
-      dependencies: { next: "^16.0.0" },
-      config: { ...config, useClient: false },
-    };
-    expect((await read("code-block", { project: app })).text).toContain(note);
   });
 
   test("the docs of a component", async () => {
@@ -388,6 +375,7 @@ describe("read", () => {
       Page: https://next.ariakit.com/react/recipes/code-block/
       Packages: @types/hast@^3.0.5, hast-util-to-html@^9.0.7
       Call load() of index.server.ts on the server, and pass its result to the example as props.
+      In Next.js: Call load() of index.server.ts in a function with "use cache", and pass its result to the example as props.
 
       // src/components/code-block-example/index.tsx
 
@@ -408,7 +396,7 @@ describe("read", () => {
         return { html: highlight('console.log("Hello")') };
       }
 
-      This example is for you to read. Write your own component from it. To get the files that it uses: add({ "names": ["code-block"], "project": "<folder of the app>" })"
+      This example is only to read, and add does not write it. To get the files that it uses: add({ "names": ["code-block"], "project": "<folder of the app>" })"
     `);
   });
 
@@ -423,7 +411,7 @@ describe("read", () => {
 
       Links in a column. The current one has \`aria-current\`.
 
-      This example is for you to read. Write your own component from it.
+      This example is only to read, and add does not write it.
       The code: read({ "name": "navigation", "part": "source" })"
     `);
   });
@@ -441,7 +429,7 @@ describe("read", () => {
 
       A layout with tabs, and one page for each tab.
 
-      This example is for you to read. Write your own component from it.
+      This example is only to read, and add does not write it.
       The code: read({ "name": "tabs/nextjs", "part": "source" })"
     `);
   });
@@ -453,7 +441,7 @@ describe("read", () => {
     item.readOnly = "Write the files in the build of your app.";
     const { text } = getReadText({ answer, part: "docs", page: 1, siteUrl });
     expect(text.split("\n").at(-2)).toMatchInlineSnapshot(
-      `"This example is for you to read. Write your own component from it. The tool add does not bring utils/highlight.server.ts, so write your own."`,
+      `"This example is only to read, and add does not write it. It also does not bring utils/highlight.server.ts."`,
     );
   });
 
@@ -463,7 +451,7 @@ describe("read", () => {
     expect(answer.text).toMatchInlineSnapshot(`
       "The source of "dialog/wizard" needs Ariakit Plus. Its docs are free: read({ "name": "dialog/wizard" })
 
-      This example is for you to read. Write your own component from it. To get the components that it uses: add({ "names": ["ui/button", "ui/dialog"], "project": "<folder of the app>" })"
+      This example is only to read, and add does not write it. To get the components that it uses: add({ "names": ["ui/button", "ui/dialog"], "project": "<folder of the app>" })"
     `);
   });
 
@@ -509,7 +497,7 @@ describe("a long text", () => {
         const next = /\nNext part: read\(.*"page": (\d+)/.exec(text);
         const footer = next
           ? next.index
-          : text.indexOf("\nThis example is for you");
+          : text.indexOf("\nThis example is only to read");
         parts.push(text.slice(header.length + 2, footer));
         expect(blocks.at(-1)).toBe(BETA_NOTICE);
         page = next ? Number(next[1]) : undefined;
@@ -520,12 +508,26 @@ describe("a long text", () => {
     },
   );
 
+  test("an add between two parts does not move them", async () => {
+    const answer = { ...(await getDocs("dialog")), docs };
+    const params = { answer, part: "docs", page: 1, siteUrl } as const;
+    const project = { ...newProject, config };
+    const getPart = (text: string) =>
+      /\n\n([\s\S]*)\nNext part/.exec(text)?.[1];
+    const before = getReadText({ ...params, project: newProject }).text;
+    const after = getReadText({ ...params, project }).text;
+    expect(before).toContain("this project has no ariakit.json");
+    expect(after).not.toContain("this project has no ariakit.json");
+    expect(getPart(after)).toBeTruthy();
+    expect(getPart(after)).toBe(getPart(before));
+  });
+
   test("a part says which one it is, and how to read the next", async () => {
     const answer = { ...(await getDocs("dialog")), docs };
     const params = { answer, part: "docs", siteUrl } as const;
     const { text: first } = getReadText({ ...params, page: 1 });
     expect(first.split("\n")[0]).toMatchInlineSnapshot(
-      `"Ariakit 2026-12-15. The docs of the example "dialog", part 1 of 3."`,
+      `"Ariakit 2026-12-15. The docs of the example "dialog", part 1 of 4."`,
     );
     expect(first.split("\n").at(-1)).toMatchInlineSnapshot(
       `"Next part: read({ "name": "dialog", "part": "docs", "page": 2 })"`,
@@ -534,7 +536,7 @@ describe("a long text", () => {
     expect(tooFar).toMatchInlineSnapshot(`
       {
         "isError": true,
-        "text": "There is no part 9 of the docs of "dialog". The last one: read({ "name": "dialog", "part": "docs", "page": 3 })",
+        "text": "There is no part 9 of the docs of "dialog". The last one: read({ "name": "dialog", "part": "docs", "page": 4 })",
       }
     `);
   });
@@ -700,42 +702,6 @@ describe("the errors", () => {
       },
     ],
     [
-      "PROJECT",
-      {
-        ok: false,
-        code: "PROJECT",
-        message: "/Users/ada has no package.json.",
-        data: {},
-      },
-    ],
-    [
-      "PROJECT, in a folder of the app",
-      {
-        ok: false,
-        code: "PROJECT",
-        message: "/Users/ada/shop/src has no package.json.",
-        data: { nearest: "/Users/ada/shop" },
-      },
-    ],
-    [
-      "PROJECT, the root of a monorepo",
-      {
-        ok: false,
-        code: "PROJECT",
-        message: "/Users/ada/work is the root of a monorepo.",
-        data: { packages: ["apps/shop", "apps/admin"] },
-      },
-    ],
-    [
-      "PROJECT, the root of a very large monorepo",
-      {
-        ok: false,
-        code: "PROJECT",
-        message: "/Users/ada/work is the root of a monorepo.",
-        data: { packages: Array.from({ length: 900 }, (_, i) => `apps/${i}`) },
-      },
-    ],
-    [
       "CONFIG",
       { ok: false, code: "CONFIG", message: "ariakit.json is not valid JSON." },
     ],
@@ -748,7 +714,7 @@ describe("the errors", () => {
       {
         ok: false,
         code: "WRITE",
-        message: "Cannot read or write /Users/ada/login.json (EACCES).",
+        message: "Cannot read or write /projects/login.json (EACCES).",
       },
     ],
     [
@@ -820,22 +786,6 @@ describe("the errors", () => {
       The version 2020-01-01 does not exist.
       With a "project", look at the version in its ariakit.json. Without "project", this tool uses the newest version.
 
-      PROJECT
-      /Users/ada has no package.json.
-      Pass the absolute path of the folder with the package.json of the app as "project".
-
-      PROJECT, in a folder of the app
-      /Users/ada/shop/src has no package.json.
-      The nearest package.json is in /Users/ada/shop. Pass that folder as "project" if it is the app.
-
-      PROJECT, the root of a monorepo
-      /Users/ada/work is the root of a monorepo.
-      Pass the folder of one app as "project". These packages have React: apps/shop, apps/admin
-
-      PROJECT, the root of a very large monorepo
-      /Users/ada/work is the root of a monorepo.
-      Pass the folder of one app as "project". These packages have React: apps/0, apps/1, apps/2, apps/3, apps/4, apps/5, apps/6, apps/7, apps/8, apps/9, apps/10, apps/11, apps/12, apps/13, apps/14, apps/15, apps/16, apps/17, apps/18, apps/19, and others
-
       CONFIG
       ariakit.json is not valid JSON.
       Look at the ariakit.json of the project. Without "project", this tool uses the newest version.
@@ -845,7 +795,7 @@ describe("the errors", () => {
       Tell the user.
 
       WRITE
-      Cannot read or write /Users/ada/login.json (EACCES).
+      Cannot read or write /projects/login.json (EACCES).
       Ask the user to look at this. Then call this tool again.
 
       PLUS
@@ -864,12 +814,12 @@ describe("the errors", () => {
       message: "Unknown group: dialogs",
       data: { unknown: ["dialogs"], similar: ["dialog"] },
     };
-    const project = "/Users/ada/shop";
+    const project = "/projects/shop";
     expect(getErrorText({ result: error, tool: "list", project, now }))
       .toMatchInlineSnapshot(`
       "Unknown group: dialogs
       Similar groups: dialog
-      Call list({ "project": "/Users/ada/shop" }) for all names."
+      Call list({ "project": "/projects/shop" }) for all names."
     `);
   });
 });

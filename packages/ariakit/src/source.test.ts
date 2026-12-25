@@ -8,7 +8,7 @@ import { planAdd } from "./plan-add.ts";
 import { readProject } from "./project.ts";
 import type { Name, ProjectConfig } from "./protocol.ts";
 import { getDocs, getFiles } from "./requests.ts";
-import { getSource } from "./source.ts";
+import { placeSource } from "./source.ts";
 import { createProject } from "./test-utils/project.ts";
 import type { TestFolder } from "./test-utils/project.ts";
 import { startSignInServer } from "./test-utils/sign-in.ts";
@@ -29,7 +29,10 @@ async function read(name: Name, folder?: TestFolder) {
   const answer = await getDocs({ client: "cli", name });
   if (!answer.ok) throw new Error(answer.message);
   const project = folder && getProject(folder);
-  return getSource(answer.value, project) ?? "";
+  const files = placeSource(answer.value, project) ?? {};
+  return Object.entries(files)
+    .map(([path, text]) => `// ${path}\n\n${text}`)
+    .join("\n");
 }
 
 test.each([

@@ -7,14 +7,6 @@ import { getErrorText } from "./error-texts.ts";
 import { getByteLength, MAX_ANSWER_BYTES } from "./pages.ts";
 import { getTestPlan } from "./test-plan.ts";
 
-const install: Plan["install"] = {
-  manager: "pnpm",
-  commands: [
-    'pnpm add "@ariakit/react@^0.4.45" "clava@^0.7.5"',
-    'pnpm add -D "@ariakit/tailwind@^0.3.0"',
-  ],
-};
-
 /** More files than one answer can have. */
 const manyFiles: Plan["write"] = Array.from({ length: 900 }, (_, i) => ({
   path: `src/components/ui/component-${i}.tsx`,
@@ -29,9 +21,8 @@ function expectFullAnswer(text: string) {
 
 describe("add", () => {
   test("a component in a new project", () => {
-    const plan = getTestPlan({ install });
-    expect(getAddText(plan, BETA_NOTICE)).toMatchInlineSnapshot(`
-      "Added ui/button to /Users/ada/shop (Ariakit 2026-12-15).
+    expect(getAddText(getTestPlan(), BETA_NOTICE)).toMatchInlineSnapshot(`
+      "Added ui/button to /projects/shop (Ariakit 2026-12-15).
 
       New files:
       src/components/ui/button.tsx
@@ -41,11 +32,9 @@ describe("add", () => {
       Changed files:
       src/index.css
 
-      Now install the npm packages. Run this in /Users/ada/shop:
-      pnpm add "@ariakit/react@^0.4.45" "clava@^0.7.5"
-      pnpm add -D "@ariakit/tailwind@^0.3.0"
+      The files need these npm packages: react@>=19, tailwindcss@>=4.3.3, @ariakit/react@^0.4.45, clava@^0.7.5
 
-      For another brand color, set --color-brand in src/index.css, after the import of the Ariakit styles. Do not change the Ariakit files for it.
+      For another brand color, set --color-brand in src/index.css.
 
       The MCP server is free during the beta. From 3.0.0 on, it needs Ariakit Plus."
     `);
@@ -64,17 +53,9 @@ describe("add", () => {
       // Not the first `add`.
       from: "2026-12-15",
       kept: ["src/components/ui/button.tsx"],
-      notes: [
-        {
-          code: "FOLDER",
-          message: "Our files go into ariakit, because ui has a button.tsx.",
-        },
-      ],
     });
     expect(getAddText(plan)).toMatchInlineSnapshot(`
-      "Added ui/separator and the components of dialog to /Users/ada/shop (Ariakit 2026-12-15).
-
-      Our files go into ariakit, because ui has a button.tsx.
+      "Added ui/separator and the components of dialog to /projects/shop (Ariakit 2026-12-15).
 
       New files:
       src/components/ui/button.tsx
@@ -87,25 +68,29 @@ describe("add", () => {
       Files that were there, and did not change:
       src/components/ui/button.tsx
 
-      This tool does not write the file of an example, because an example is for you to read. Write your own component from it: read({ "name": "dialog", "part": "source", "project": "/Users/ada/shop" })"
+      The files need these npm packages: react@>=19, tailwindcss@>=4.3.3, @ariakit/react@^0.4.45, clava@^0.7.5
+
+      The example is only to read: read({ "name": "dialog", "part": "source", "project": "/projects/shop" })"
     `);
   });
 
   test("nothing to add", () => {
     const plan = getTestPlan({ write: [] });
     expect(getAddText(plan)).toMatchInlineSnapshot(
-      `"Nothing to add. /Users/ada/shop has ui/button already (Ariakit 2026-12-15)."`,
+      `
+      "Nothing to add. /projects/shop has ui/button already (Ariakit 2026-12-15).
+
+      The files need these npm packages: react@>=19, tailwindcss@>=4.3.3, @ariakit/react@^0.4.45, clava@^0.7.5"
+    `,
     );
     const items: Plan["items"] = [{ name: "dialog", license: "MIT" }];
-    const examplePlan = getTestPlan({ write: [], items, install });
+    const examplePlan = getTestPlan({ write: [], items });
     expect(getAddText(examplePlan)).toMatchInlineSnapshot(`
-      "Nothing to add. /Users/ada/shop has the components of dialog already (Ariakit 2026-12-15).
+      "Nothing to add. /projects/shop has the components of dialog already (Ariakit 2026-12-15).
 
-      Some npm packages are missing. Run this in /Users/ada/shop:
-      pnpm add "@ariakit/react@^0.4.45" "clava@^0.7.5"
-      pnpm add -D "@ariakit/tailwind@^0.3.0"
+      The files need these npm packages: react@>=19, tailwindcss@>=4.3.3, @ariakit/react@^0.4.45, clava@^0.7.5
 
-      This tool does not write the file of an example, because an example is for you to read. Write your own component from it: read({ "name": "dialog", "part": "source", "project": "/Users/ada/shop" })"
+      The example is only to read: read({ "name": "dialog", "part": "source", "project": "/projects/shop" })"
     `);
   });
 
@@ -117,40 +102,26 @@ describe("add", () => {
     const project = `/${"a".repeat(999)}`;
     const text = getAddText(getTestPlan({ project, write: [], items }));
     expect(getByteLength(text)).toBeLessThanOrEqual(MAX_ANSWER_BYTES);
-    expect(text).toContain("\nDo the same for: dialog/example-1, dialog/ex");
+    expect(text).toContain("\nThe other examples: dialog/example-1, dialog/ex");
   });
 
   test("too many files for one answer", () => {
-    const text = getAddText(getTestPlan({ write: manyFiles, install }));
+    const text = getAddText(getTestPlan({ write: manyFiles }));
     expectFullAnswer(text);
     expect(text).toContain("There are more files than one answer can have.");
-    expect(text).toContain("Now install the npm packages.");
+    expect(text).toContain("The files need these npm packages: react@>=19");
   });
 });
 
 describe("the errors", () => {
-  const project = "/Users/ada/shop";
+  const project = "/projects/shop";
 
   const errors: Failure[] = [
     {
       ok: false,
       code: "CSS",
-      message:
-        "More than one stylesheet imports Tailwind CSS: src/app.css, src/admin.css.",
-      data: { found: ["src/app.css", "src/admin.css"] },
-    },
-    {
-      ok: false,
-      code: "CSS",
-      message: "No stylesheet imports Tailwind CSS.",
+      message: "There is no file src/app.css in the project.",
       data: { found: [] },
-    },
-    {
-      ok: false,
-      code: "CSS",
-      message:
-        "The path of the stylesheet has a character that is not allowed: src/ada's/app.css",
-      data: { found: ["src/ada's/app.css"] },
     },
     {
       ok: false,
@@ -161,17 +132,9 @@ describe("the errors", () => {
     {
       ok: false,
       code: "REQUIREMENT",
-      message: "This project has no Tailwind CSS.",
-      data: {
-        missing: ["tailwindcss@^4.1.0"],
-        url: "https://tailwindcss.com/docs/installation/using-vite",
-      },
-    },
-    {
-      ok: false,
-      code: "REQUIREMENT",
-      message: "This project has React 18.3.1.",
-      data: { missing: ["react@^19.0.0", "react-dom@^19.0.0"] },
+      message:
+        "src/index.css gives the classes of Tailwind CSS a prefix, and our files have none.",
+      data: { missing: ["tailwindcss without a prefix"] },
     },
     {
       ok: false,
@@ -179,18 +142,6 @@ describe("the errors", () => {
       message:
         "These files are in the way of ours: src/components/ui/button.tsx.",
       data: { paths: ["src/components/ui/button.tsx"] },
-    },
-    {
-      ok: false,
-      code: "PACKAGES",
-      message: "@ariakit/react 0.4.20 is too old.",
-      data: getTestPlan({ install }),
-    },
-    {
-      ok: false,
-      code: "PACKAGES",
-      message: "react 19.0.0 is too old.",
-      data: getTestPlan(),
     },
     {
       ok: false,
@@ -232,19 +183,9 @@ describe("the errors", () => {
     });
     expect(texts.join("\n")).toMatchInlineSnapshot(`
       "CSS
-      More than one stylesheet imports Tailwind CSS: src/app.css, src/admin.css.
+      There is no file src/app.css in the project.
       This tool changed nothing.
-      Find out which one the app loads. Then call add again with the same inputs, and with that path as "css".
-
-      CSS
-      No stylesheet imports Tailwind CSS.
-      This tool changed nothing.
-      Tailwind CSS needs a stylesheet with @import "tailwindcss" that the app loads. Then call add again.
-
-      CSS
-      The path of the stylesheet has a character that is not allowed: src/ada's/app.css
-      This tool changed nothing.
-      Find out which one the app loads. Then call add again with the same inputs, and with that path as "css". If the path has a quote or a backslash, ask the user to rename it first.
+      Call add again with another "css".
 
       REQUEST
       This example is a folder of pages, so read it and write your own.
@@ -252,42 +193,25 @@ describe("the errors", () => {
       Follow this message. Call this tool again only with other inputs.
 
       REQUIREMENT
-      This project has no Tailwind CSS.
+      src/index.css gives the classes of Tailwind CSS a prefix, and our files have none.
       This tool changed nothing.
-      The project needs: tailwindcss@^4.1.0. Ask the user before you change this. The guide of Tailwind CSS: https://tailwindcss.com/docs/installation/using-vite
-
-      REQUIREMENT
-      This project has React 18.3.1.
-      This tool changed nothing.
-      The project needs: react@^19.0.0, react-dom@^19.0.0. Ask the user before you change this.
+      Tell the user that the Ariakit components work only without a prefix.
 
       EXISTS
       These files are in the way of ours: src/components/ui/button.tsx.
       This tool changed nothing.
-      Do not delete these files. Before the first add, you can call add again with other "folders". After it, ask the user to move the files.
-
-      PACKAGES
-      @ariakit/react 0.4.20 is too old.
-      This tool changed nothing.
-      A newer version can change the app, so ask the user first. Then run this in /Users/ada/shop, and call this tool again:
-      pnpm add "@ariakit/react@^0.4.45" "clava@^0.7.5"
-      pnpm add -D "@ariakit/tailwind@^0.3.0"
-
-      PACKAGES
-      react 19.0.0 is too old.
-      This tool changed nothing.
-      Ask the user to update these packages.
+      This tool never replaces a file. ariakit.json has the folder for the component files.
 
       NEEDS_UPDATE
       ui/button-group is new in 2026-12-15.
       This tool changed nothing.
-      First ask the user to run this in the terminal, which updates the project: npx ariakit@latest update --cwd /Users/ada/shop
+      First ask the user to run this in the terminal, which updates the project: npx ariakit@latest update --cwd /projects/shop
       Then call this tool again.
 
       CONFIG
       ariakit.json has another stylesheet.
       This tool changed nothing.
-      Look at the ariakit.json of the project. After the first add, call add without "css" and "folders".
+      Look at the ariakit.json of the project. After the first add, call add with only "names" and "project".
 
       VERSION
       The version 2020-01-01 does not exist.
@@ -321,6 +245,6 @@ describe("the errors", () => {
     });
     expect(getByteLength(text)).toBeLessThanOrEqual(MAX_ANSWER_BYTES);
     expect(text).toContain(" (and more)\nThis tool changed nothing.\n");
-    expect(text).toContain("Do not delete these files.");
+    expect(text).toContain("\nThis tool never replaces a file. ariakit.json");
   });
 });

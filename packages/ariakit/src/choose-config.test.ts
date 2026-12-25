@@ -479,22 +479,21 @@ test("without a stylesheet, or with more than one, the person chooses", () => {
   // The search leaves this folder out.
   expect(choose(folder, { css: "dist/index.css" })).toMatchObject({ ok: true });
 
-  const hint = `These import Tailwind CSS: ${found.join(", ")}.`;
   expect(choose(folder, { css: "src/no.css" })).toMatchObject({
     code: "CSS",
-    message: `There is no file src/no.css in the project. ${hint}`,
+    message: "There is no file src/no.css in the project.",
   });
   // The folder of the stylesheet, and not the stylesheet.
   expect(choose(folder, { css: "src" })).toEqual({
     ok: false,
     code: "CSS",
-    message: `There is no file src in the project. ${hint}`,
+    message: "There is no file src in the project.",
     data: { found },
   });
-  folder.write("src/other.css", "a {}");
+  // Another file can bring Tailwind CSS, such as one of a shared package.
+  folder.write("src/other.css", '@import "@acme/ui/globals.css";');
   expect(choose(folder, { css: "src/other.css" })).toMatchObject({
-    code: "CSS",
-    message: `src/other.css does not import Tailwind CSS. ${hint}`,
+    value: { config: { css: "src/other.css" } },
   });
 
   folder.write("src/admin/admin.css", "");
@@ -504,10 +503,6 @@ test("without a stylesheet, or with more than one, the person chooses", () => {
     code: "CSS",
     message: "No stylesheet imports Tailwind CSS.",
     data: { found: [] },
-  });
-  // Nothing imports it, so there is nothing to name.
-  expect(choose(folder, { css: "src/other.css" })).toMatchObject({
-    message: "src/other.css does not import Tailwind CSS.",
   });
 });
 

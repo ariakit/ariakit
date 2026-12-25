@@ -1,8 +1,8 @@
 import { existsSync } from "node:fs";
 import { join, posix } from "node:path";
 import { getSourceFolders, readFolder, readTextFile } from "./files.ts";
-import { hideCssComments } from "./place-files.ts";
-import type { Result } from "./protocol.ts";
+import { hideCssComments, hideCssTexts } from "./place-files.ts";
+import type { Client, Result } from "./protocol.ts";
 import { projectPathSchema } from "./protocol.ts";
 
 // The import of Tailwind CSS, or only of its classes. The import of its theme
@@ -13,6 +13,13 @@ const importPattern =
 // A path in quotes can have spaces and brackets, such as `src/app/(site)`.
 const anyImportPattern =
   /@import\s*(?:url\(\s*)?(?:"([^"\n]+)"|'([^'\n]+)'|([^"')\s;]+))/g;
+
+// A complete import, in a text without strings and addresses.
+const importStatementPattern = /@import\b[^;]*;?/g;
+
+// What can come before an import: the mark for the byte order, `@charset`, and
+// a list of layers.
+const headPattern = /^\uFEFF?(?:\s*@(?:charset|layer)\b[^{;]*;)*/;
 
 export interface TailwindImport {
   /** The index of the text after the import. */
@@ -41,8 +48,22 @@ export interface AddStylesheetImportParams {
 }
 
 /**
- * Adds an import directly after the one of Tailwind CSS. A stylesheet that has
- * it stays as it is. Returns null when nothing imports Tailwind CSS.
+ * The index of the text after the import of Tailwind CSS. Another file can
+ * bring Tailwind CSS too, such as one of a shared package, and then it is the
+ * index after the last import. Without an import, it is where one can be.
+ */
+function getImportEnd(css: string) {
+  const tailwindImport = findTailwindImport(css);
+  if (tailwindImport) return tailwindImport.end;
+  const text = hideCssTexts(css);
+  const match = [...text.matchAll(importStatementPattern)].at(-1);
+  if (match) return match.index + match[0].trimEnd().length;
+  return headPattern.exec(text)?.[0].length ?? 0;
+}
+
+/**
+ * Adds an import directly after the one of Tailwind CSS, or after the last one.
+ * A stylesheet that has it stays as it is.
  */
 export function addStylesheetImport({
   css,
@@ -56,19 +77,20 @@ export function addStylesheetImport({
     return posix.join(folder, importedPath) === posix.normalize(target);
   });
   if (hasImport) return css;
-  const tailwindImport = findTailwindImport(css);
-  if (!tailwindImport) return null;
-  const { end } = tailwindImport;
+  const end = getImportEnd(css);
   const start = css.slice(0, end);
   const lineEnd = css.includes("\r\n") ? "\r\n" : "\n";
   const relativePath = posix.relative(folder, target);
   const importPath = relativePath.startsWith(".")
     ? relativePath
     : `./${relativePath}`;
+  const line = `@import "${importPath}";`;
+  // Only the mark for the byte order can be there without a statement.
+  if (start.length < 2) return `${start}${line}${lineEnd}${css.slice(end)}`;
   return [
     start.endsWith(";") ? start : `${start};`,
     lineEnd,
-    `@import "${importPath}";`,
+    line,
     css.slice(end),
   ].join("");
 }
@@ -114,26 +136,23 @@ function checkPrefix(project: string, path: string): Result<string> {
 
 /**
  * The stylesheet that gets our styles: the one that the person chose, or the
- * only one that imports Tailwind CSS. A path from the project folder.
+ * only one that imports Tailwind CSS. A path from the project folder. The one
+ * of the person can get Tailwind CSS from another file, such as one of a shared
+ * package, so there is no check of it.
  */
 export function getStylesheet(
   project: string,
   chosen: string | undefined,
+  client: Client = "cli",
 ): Result<string> {
   if (chosen != null) {
     const path = posix.normalize(chosen);
-    const css = readTextFile(join(project, path));
-    if (css != null && findTailwindImport(css)) {
+    if (readTextFile(join(project, path)) != null) {
       return checkPrefix(project, path);
     }
-    const found = findStylesheets(project);
-    const problem =
-      css == null
-        ? `There is no file ${path} in the project.`
-        : `${path} does not import Tailwind CSS.`;
-    const message = found.length
-      ? `${problem} These import Tailwind CSS: ${found.join(", ")}.`
-      : problem;
+    const message = `There is no file ${path} in the project.`;
+    // An agent looks for another one itself.
+    const found = client === "mcp" ? [] : findStylesheets(project);
     return getCssFailure(message, found);
   }
   const found = findStylesheets(project);

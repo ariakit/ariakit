@@ -66,6 +66,7 @@ function createPlan(folder: TestFolder, changes: Partial<Plan> = {}): Plan {
     remove: [{ path: "src/old.tsx", before: "old\n" }],
     kept: [],
     conflicts: [],
+    needs: {},
     packages: { missing: {}, tooOld: {} },
     install: { manager: "npm", commands: ['npm install "a@^1"'] },
     notes: [],
@@ -1120,7 +1121,6 @@ test.each(["missing", "src", "package.json"])(
     expect(await changeProject({ project, plan })).toMatchObject({
       code: "PROJECT",
       message: `There is no package.json in ${project}.`,
-      data: { nearest: folder.path },
     });
     expect(plan).not.toHaveBeenCalled();
     expect(readAll(folder)).toEqual(before);

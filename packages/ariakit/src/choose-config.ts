@@ -5,6 +5,7 @@ import { placePath } from "./place-files.ts";
 import type { Project } from "./project.ts";
 import type {
   AddOptions,
+  Client,
   FileId,
   Folders,
   ImportPaths,
@@ -29,6 +30,8 @@ export interface ChooseConfigParams extends Pick<
   "css" | "folders" | "imports" | "useClient"
 > {
   project: Project;
+  /** The program that asks, the command line without it. */
+  client?: Client;
   /**
    * The version of a project without `ariakit.json`. `files` has all component
    * files of the version, also those that nobody asked for.
@@ -248,8 +251,19 @@ function chooseImportPaths(folders: Folders, imports: ImportPaths = {}) {
   return Object.keys(chosen).length ? chosen : undefined;
 }
 
+/**
+ * The folder for the examples when an agent chose the one for the components.
+ * The MCP server writes no example, so it does not ask for this folder. A later
+ * command in the terminal uses it.
+ */
+function getFolderAround(components: string) {
+  const folder = posix.dirname(normalizeFolder(components));
+  return folder === "." ? components : folder;
+}
+
 /** The folders of a first `add`, with the ones that the person chose. */
 function chooseFolders({
+  client,
   project,
   manifest,
   newFiles = [],
@@ -259,7 +273,10 @@ function chooseFolders({
   notes: Plan["notes"];
 } {
   const notes: Plan["notes"] = [];
-  const base = getComponentsFolder(project);
+  const base =
+    client === "mcp" && folders.components
+      ? getFolderAround(folders.components)
+      : getComponentsFolder(project);
   const getFolder = () => {
     const folder = `${base}/ui`;
     // The keys of a record are strings for TypeScript.
@@ -311,7 +328,7 @@ export function chooseImports(params: ChooseConfigParams): ChosenImports {
  * project without it.
  */
 export function chooseConfig(params: ChooseConfigParams): Result<ChosenConfig> {
-  const { project, manifest, css } = params;
+  const { client, project, manifest, css } = params;
   const pathProblem = getPathProblem(params);
   if (pathProblem) {
     return { ok: false, code: "REQUEST", message: pathProblem };
@@ -330,7 +347,7 @@ export function chooseConfig(params: ChooseConfigParams): Result<ChosenConfig> {
     const message = "The components and the utils need two folders.";
     return { ok: false, code: "REQUEST", message };
   }
-  const stylesheet = getStylesheet(project.path, css);
+  const stylesheet = getStylesheet(project.path, css, client);
   if (!stylesheet.ok) return stylesheet;
   const config: ProjectConfig = {
     format: 1,

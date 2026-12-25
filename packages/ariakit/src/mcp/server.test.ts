@@ -1,9 +1,12 @@
+import { symlinkSync } from "node:fs";
+import { join } from "node:path";
 import { PassThrough } from "node:stream";
 import { setTimeout as wait } from "node:timers/promises";
 import { StdioServerTransport } from "@modelcontextprotocol/server/stdio";
 import { describe, expect, test, vi } from "vitest";
 import { changeProject } from "../change-project.ts";
 import { formatConfig } from "../config.ts";
+import { planAdd } from "../plan-add.ts";
 import { readProject } from "../project.ts";
 import type { Plan, ProjectConfig, Result } from "../protocol.ts";
 import { getDocs, getList } from "../requests.ts";
@@ -30,6 +33,13 @@ const functions: ServerParams = {
   planAdd: async () => ({ ok: true, value: getTestPlan() }),
   changeProject: ({ plan }) => plan(),
   siteUrl: "https://next.ariakit.com",
+};
+
+/** What the first `add` needs. */
+const firstInput = {
+  css: "src/index.css",
+  folders: { components: "src/ui" },
+  useClient: false,
 };
 
 /** The settings of a project with an older version. */
@@ -225,7 +235,7 @@ describe.for(standards)("with the standard %s", (standard) => {
       "The input "name" is missing. A name from list, such as "dialog/side-sheet" or "ui/button".
       The input "part" is wrong. "docs" (default) or "source".
       The input "page" is wrong. The part of a long text, from 1. The answer says when there is a next one.
-      The input "project" is wrong. The absolute path of the folder with the package.json of the app. With it, the answer fits the Ariakit version of the project."
+      The input "project" is wrong. The absolute path of the folder with the ariakit.json, after the first add. With it, the answer has the Ariakit version and the imports of the project."
     `);
   });
 });
@@ -249,7 +259,7 @@ test("an agent reads what each tool and each input is for", async () => {
                 "type": "string",
               },
               "project": {
-                "description": "The absolute path of the folder with the package.json of the app. With it, the answer fits the Ariakit version of the project.",
+                "description": "The absolute path of the folder with the ariakit.json, after the first add. With it, the answer has the Ariakit version and the imports of the project.",
                 "maxLength": 1000,
                 "type": "string",
               },
@@ -264,7 +274,7 @@ test("an agent reads what each tool and each input is for", async () => {
             "openWorldHint": true,
             "readOnlyHint": true,
           },
-          "description": "Read one Ariakit example or component for React. The part "docs" explains when to use it, its components and props, and its accessibility. The part "source" is the code. Read the docs before you write your own code with an Ariakit component. To put the components into the project, call add. Do not copy them by hand.",
+          "description": "Read one Ariakit example or component for React. The part "docs" explains when to use it, its components and props, and its accessibility. The part "source" is the code. To put the components into the project, call add, which also brings their styles and helpers.",
           "inputSchema": {
             "$schema": "https://json-schema.org/draft/2020-12/schema",
             "properties": {
@@ -289,7 +299,7 @@ test("an agent reads what each tool and each input is for", async () => {
                 "type": "string",
               },
               "project": {
-                "description": "The absolute path of the folder with the package.json of the app. With it, the answer fits the Ariakit version of the project.",
+                "description": "The absolute path of the folder with the ariakit.json, after the first add. With it, the answer has the Ariakit version and the imports of the project.",
                 "maxLength": 1000,
                 "type": "string",
               },
@@ -309,25 +319,35 @@ test("an agent reads what each tool and each input is for", async () => {
             "openWorldHint": true,
             "readOnlyHint": false,
           },
-          "description": "Add Ariakit components to a React project. It creates the component files with everything that they need, and one import in the stylesheet of the project. For the name of an example, it adds the components that the example uses, and not the example. It never replaces a file. It does not install npm packages: the answer has the command, and you run it next.",
+          "description": "Add Ariakit components to a React project. It creates the component files with everything that they need, and one import in the stylesheet. The first add in a project needs "folders", "css", and "useClient", and ariakit.json keeps them. For the name of an example, it adds the components that the example uses, and not the example. It never replaces a file. It does not install npm packages: the answer has their names and versions.",
           "inputSchema": {
             "$schema": "https://json-schema.org/draft/2020-12/schema",
             "properties": {
               "css": {
-                "description": "The stylesheet that imports Tailwind CSS, as a path from the project folder. Only when add asks for it.",
+                "description": "Needed for the first add, which keeps it in ariakit.json: the stylesheet of the app with Tailwind CSS, as a path from the project folder, such as "src/index.css". It gets one import.",
                 "type": "string",
               },
               "folders": {
                 "additionalProperties": false,
-                "description": "Other folders for the components, styles, utils, or examples, as paths from the project folder, such as { "components": "src/ui" }. Only before the first add.",
+                "description": "Needed for the first add, which keeps it in ariakit.json: the folder for the component files, as a path from the project folder, such as { "components": "src/components/ui" }. With "styles" and "utils", the other files get their own folders.",
                 "properties": {
                   "components": {
                     "type": "string",
                   },
-                  "examples": {
+                  "styles": {
                     "type": "string",
                   },
-                  "styles": {
+                  "utils": {
+                    "type": "string",
+                  },
+                },
+                "type": "object",
+              },
+              "imports": {
+                "additionalProperties": false,
+                "description": "Optional, for the first add, which keeps it in ariakit.json: how the component files import each other, such as { "components": "@/components/ui" } for @/components/ui/button. Without it, they use relative paths. "utils" is for a utils folder outside of the components folder.",
+                "properties": {
+                  "components": {
                     "type": "string",
                   },
                   "utils": {
@@ -346,9 +366,13 @@ test("an agent reads what each tool and each input is for", async () => {
                 "type": "array",
               },
               "project": {
-                "description": "The absolute path of the folder with the package.json of the app. In a monorepo, the folder of the app and not the root. In a Git worktree, the folder of the worktree.",
+                "description": "The absolute path of the folder with the package.json of the app.",
                 "maxLength": 1000,
                 "type": "string",
+              },
+              "useClient": {
+                "description": "Needed for the first add, which keeps it in ariakit.json: true when an app with React Server Components uses the files, such as Next.js, also when the files are in a shared package, and false for any other app. The files that need it then start with "use client".",
+                "type": "boolean",
               },
             },
             "required": [
@@ -451,7 +475,7 @@ describe("a site that does not answer", () => {
 });
 
 describe("the tools that change a project", () => {
-  const project = "/Users/ada/shop";
+  const project = "/projects/shop";
   const signal = expect.any(AbortSignal);
 
   /** Stand-ins, with a record of each call. There is no folder. */
@@ -464,21 +488,23 @@ describe("the tools that change a project", () => {
   test("add passes its inputs, and never installs", async () => {
     const params = getSpies();
     await using client = await openClient({ standard: "2026-07-28" }, params);
-    const folders = { components: "src/ui" };
-    const { text, isError } = await client.callTool("add", {
-      names: ["ui/Button", "https://next.ariakit.com/react/recipes/dialog/"],
+    const input = {
       project,
       css: "src/index.css",
-      folders,
+      folders: { components: "src/ui", utils: "src/lib" },
+      useClient: true,
+      imports: { components: "@/ui", utils: "~/lib" },
+    };
+    const { text, isError } = await client.callTool("add", {
+      names: ["ui/Button", "https://next.ariakit.com/react/recipes/dialog/"],
+      ...input,
     });
     expect(isError).toBe(false);
     expect(text).toContain(`Added ui/button to ${project}`);
     expect(params.planAdd).toHaveBeenCalledExactlyOnceWith({
       client: "mcp",
       names: ["ui/button", "dialog"],
-      project,
-      css: "src/index.css",
-      folders,
+      ...input,
       signal,
     });
     const [change] = params.changeProject.mock.lastCall ?? [];
@@ -489,11 +515,12 @@ describe("the tools that change a project", () => {
   test("add takes one name as a text", async () => {
     const params = getSpies();
     await using client = await openClient({ standard: "2026-07-28" }, params);
-    await client.callTool("add", { names: "ui/button", project });
+    const input = { names: "ui/button", project, ...firstInput };
+    await client.callTool("add", input);
     expect(params.planAdd).toHaveBeenCalledExactlyOnceWith({
       client: "mcp",
+      ...input,
       names: ["ui/button"],
-      project,
       signal,
     });
   });
@@ -515,9 +542,11 @@ describe("the tools that change a project", () => {
       css: "src/app.css",
       // The text has no control characters.
       folders: { components: "src/ui", utils: "src/lib\u001b" },
+      useClient: true,
+      imports: { components: "@/ui", utils: "@/lib" },
     });
     const command =
-      "npx ariakit@latest add ui/button dialog --cwd /Users/ada/shop --css src/app.css --folder components=src/ui --folder utils=src/lib";
+      "npx ariakit@latest add ui/button dialog --cwd /projects/shop --css src/app.css --folder components=src/ui --folder utils=src/lib --import components=@/ui --import utils=@/lib --use-client";
     // The one with the character has quotes, and Windows has other ones.
     expect(text.replaceAll(/["']/g, "").endsWith(`: ${command}`)).toBe(true);
   });
@@ -533,7 +562,7 @@ describe("the tools that change a project", () => {
       changeProject: async () => ({ ok: false, code: "WRITE", message }),
     };
     await using client = await openClient({ standard: "2026-07-28" }, params);
-    const input = { names: "ui/button", project };
+    const input = { names: "ui/button", project, ...firstInput };
     const { text, isError } = await client.callTool("add", input);
     expect(isError).toBe(true);
     expect(getByteLength(text)).toBeGreaterThan(MAX_ANSWER_BYTES);
@@ -547,7 +576,7 @@ describe("the tools that change a project", () => {
     const planAdd = async () => ({ ok: true, value }) as const;
     const params = { ...getSpies(), planAdd };
     await using client = await openClient({ standard: "2026-07-28" }, params);
-    const input = { names: "ui/button", project };
+    const input = { names: "ui/button", project, ...firstInput };
     const { text } = await client.callTool("add", input);
     expect(text).toContain("\nUse Frame.[2J\n");
   });
@@ -560,13 +589,17 @@ describe("the tools that change a project", () => {
       project: "shop",
       css: "../index.css",
       folders: { lib: "src/lib" },
+      useClient: "yes",
+      imports: { components: "../ui" },
     });
     expect(add.isError).toBe(true);
     expect(add.text).toMatchInlineSnapshot(`
       "The input "names" is wrong. Names from list, such as ["ui/button", "ui/dialog"].
-      The input "project" is wrong. The absolute path of the folder with the package.json of the app. In a monorepo, the folder of the app and not the root. In a Git worktree, the folder of the worktree.
-      The input "css" is wrong. The stylesheet that imports Tailwind CSS, as a path from the project folder. Only when add asks for it.
-      The input "folders" is wrong. Other folders for the components, styles, utils, or examples, as paths from the project folder, such as { "components": "src/ui" }. Only before the first add."
+      The input "project" is wrong. The absolute path of the folder with the package.json of the app.
+      The input "css" is wrong. Needed for the first add, which keeps it in ariakit.json: the stylesheet of the app with Tailwind CSS, as a path from the project folder, such as "src/index.css". It gets one import.
+      The input "folders" is wrong. Needed for the first add, which keeps it in ariakit.json: the folder for the component files, as a path from the project folder, such as { "components": "src/components/ui" }. With "styles" and "utils", the other files get their own folders.
+      The input "useClient" is wrong. Needed for the first add, which keeps it in ariakit.json: true when an app with React Server Components uses the files, such as Next.js, also when the files are in a shared package, and false for any other app. The files that need it then start with "use client".
+      The input "imports" is wrong. Optional, for the first add, which keeps it in ariakit.json: how the component files import each other, such as { "components": "@/components/ui" } for @/components/ui/button. Without it, they use relative paths. "utils" is for a utils folder outside of the components folder."
     `);
     expect(params.planAdd).not.toHaveBeenCalled();
   });
@@ -612,12 +645,12 @@ describe("the changes in a folder", () => {
         onCall: (call) => calls.push(call),
       },
     );
-    const input = { names: ["ui/button", "dialog"], project };
+    const input = { names: ["ui/button", "dialog"], project, ...firstInput };
     const add = await client.callTool("add", input);
     expect(add.isError).toBe(true);
     expect(getText(add)).toMatchInlineSnapshot(`
       "There was no result in time. This tool changed nothing.
-      Call this tool again. If it fails again, ask the user to run this in the terminal, where it can take longer: npx ariakit@latest add ui/button dialog --cwd <project>"
+      Call this tool again. If it fails again, ask the user to run this in the terminal, where it can take longer: npx ariakit@latest add ui/button dialog --cwd <project> --css src/index.css --folder components=src/ui --no-use-client"
     `);
     // The server waits for it before it ends.
     expect(isPlanDone).toBe(false);
@@ -640,7 +673,7 @@ describe("the changes in a folder", () => {
         },
       },
     );
-    const input = { names: "ui/button", project };
+    const input = { names: "ui/button", project, ...firstInput };
     expect(await client.callTool("add", input)).toEqual({
       text: "src/index.css changed in the meantime, so nothing was written.\nCall this tool again.",
       isError: true,
@@ -661,7 +694,7 @@ describe("the changes in a folder", () => {
         { standard },
         { changeProject, planAdd },
       );
-      const input = { names: "ui/button", project };
+      const input = { names: "ui/button", project, ...firstInput };
       void client.callTool("add", input);
       await vi.waitFor(() => expect(planAdd).toHaveBeenCalledOnce());
       client.stopCall();
@@ -725,8 +758,8 @@ test("a login file that nobody can write has a text of its own", async () => {
   await using client = await openClient({ standard: "2026-07-28" });
   const { text, isError } = await client.callTool("list");
   expect(isError).toBe(true);
-  expect(text.replace(home.path, "/Users/ada/.config")).toMatchInlineSnapshot(`
-    "Cannot read or write /Users/ada/.config/ariakit (EEXIST).
+  expect(text.replace(home.path, "/projects/.config")).toMatchInlineSnapshot(`
+    "Cannot read or write /projects/.config/ariakit (EEXIST).
     Ask the user to look at this. Then call this tool again."
   `);
 });
@@ -772,35 +805,235 @@ test("a project gets its version and its imports", async () => {
   expect(broken.text).toContain("ariakit.json is broken. Line 1: ");
 });
 
-test("a project without ariakit.json gets the imports that add writes", async () => {
+test("the docs never fail because of a project", async () => {
   await using site = await startSignInServer();
   site.writeLogin({ token: site.server.addLogin() });
   await using client = await openClient({ standard: "2026-07-28" });
-  using folder = createProject("next");
-  const input = { name: "code-block", part: "source", project: folder.path };
-  const { text } = await client.callTool("read", input);
-  expect(text).toContain(
-    "Ariakit 2026-12-15, the newest version, because this project has no ariakit.json",
-  );
-  expect(text).toContain("// components/code-block-example/index.tsx\n");
-  expect(text).toContain('"use client";');
-  expect(text).toContain('in a function with "use cache"');
+  using folder = createFolder();
+  folder.write("root/package.json", '{ "workspaces": ["apps/*"] }');
+  folder.write("broken/package.json", "{");
+  folder.write("next/package.json", '{ "dependencies": { "next": "16" } }');
+  folder.write("next/src/app/components/button.tsx", "");
+  const input = { name: "code-block", part: "source" };
+  // The same as without a project, so nothing is a guess.
+  const { text: code } = await client.callTool("read", input);
+  expect(code).toContain("// src/components/code-block-example/index.tsx\n");
+  for (const name of ["root", "broken", "next", "no-folder"]) {
+    const project = join(folder.path, name);
+    const list = await client.callTool("list", { project });
+    const read = await client.callTool("read", { ...input, project });
+    expect([list.isError, read.isError]).toEqual([false, false]);
+    expect(read.text).toContain(
+      "Ariakit 2026-12-15, the newest version, because this project has no ariakit.json",
+    );
+    const getCode = (text: string) => text.slice(text.indexOf("\n\n//"));
+    const [body] = getCode(read.text).split("\nThis example is only to read");
+    expect(getCode(code).startsWith(`${body}\n`)).toBe(true);
+  }
 });
 
-test("a project with packages that are too old can read", async () => {
+test("the first add needs the facts that only the agent knows", async () => {
+  await using site = await startSignInServer();
+  await using client = await openClient(
+    { standard: "2026-07-28" },
+    { planAdd, changeProject },
+  );
+  using folder = createProject("vite");
+  const before = readAll(folder);
+  const project = folder.path;
+  const { css, folders, useClient } = firstInput;
+  const inputs = [
+    {},
+    { css },
+    { folders },
+    { css, folders },
+    { css, useClient },
+    { folders, useClient },
+    { css, folders: { styles: "src/ui" }, useClient },
+  ];
+  for (const input of inputs) {
+    const call = { names: "ui/button", project, ...input };
+    const { text, isError } = await client.callTool("add", call);
+    expect(isError).toBe(true);
+    expect(text).toMatchInlineSnapshot(`
+      "The first add in a project needs three more inputs:
+      "folders": the folder for the component files, as a path from the project folder, such as { "components": "src/components/ui" }
+      "css": the stylesheet of the app with Tailwind CSS, as a path from the project folder, such as "src/index.css"
+      "useClient": true for an app with React Server Components, such as Next.js, and false for any other
+      "imports" is optional, such as { "components": "@/components/ui" }. Without it, the component files import each other by relative paths.
+      This tool changed nothing. Call it again with these inputs. ariakit.json keeps them, so later calls need only "names" and "project"."
+    `);
+  }
+  // It needs no sign-in to say so.
+  expect(site.getRequests()).toEqual([]);
+  expect(readAll(folder)).toEqual(before);
+
+  site.writeLogin({ token: site.server.addLogin() });
+  const first = { names: "ui/button", project, ...firstInput };
+  expect(await client.callTool("add", first)).toMatchObject({ isError: false });
+  // Now `ariakit.json` has them.
+  const second = await client.callTool("add", { names: "dialog", project });
+  expect(second.isError).toBe(false);
+  expect(second.text).toContain("\nsrc/ui/dialog.tsx\n");
+});
+
+test.each([
+  ["lib/design/ariakit", "lib/design"],
+  ["ui", "ui"],
+])(
+  "with components in %s, nothing is a guess",
+  async (components, examples) => {
+    await using site = await startSignInServer();
+    site.writeLogin({ token: site.server.addLogin() });
+    await using client = await openClient(
+      { standard: "2026-07-28" },
+      { planAdd, changeProject },
+    );
+    using folder = createProject("vite");
+    // The search of the command finds this one.
+    folder.write("src/components/nav.tsx", "");
+    await client.callTool("add", {
+      names: "ui/button",
+      project: folder.path,
+      css: "src/index.css",
+      folders: { components },
+      useClient: false,
+    });
+    const { folders } = JSON.parse(folder.read("ariakit.json"));
+    expect(folders).toEqual({
+      examples,
+      components,
+      styles: components,
+      utils: `${components}/utils`,
+    });
+  },
+);
+
+test("add writes also into a project that the command refuses", async () => {
   await using site = await startSignInServer();
   site.writeLogin({ token: site.server.addLogin() });
-  await using client = await openClient({ standard: "2026-07-28" });
-  using folder = createProject("next");
-  // Here, add stops.
+  await using client = await openClient(
+    { standard: "2026-07-28" },
+    { planAdd, changeProject },
+  );
+  using folder = createFolder();
+  // The root of a monorepo, without React and Tailwind CSS.
+  folder.write("package.json", '{ "workspaces": ["apps/*"] }');
+  folder.write("src/index.css", '@import "@acme/ui/globals.css";\n');
   installPackage(folder, "react", "17.0.2");
   installPackage(folder, "tailwindcss", "3.4.17");
   const project = folder.path;
-  const input = { name: "ui/button", part: "source", project };
-  const list = await client.callTool("list", { project });
-  const read = await client.callTool("read", input);
-  expect([list.isError, read.isError]).toEqual([false, false]);
-  expect(read.text).toContain("// components/ui/button.tsx\n");
+  const { text, isError } = await client.callTool("add", {
+    names: "ui/button",
+    project,
+    ...firstInput,
+  });
+  expect(isError).toBe(false);
+  expect(text).toMatch(
+    /^The files need these npm packages: react@>=19, tailwindcss@>=4/m,
+  );
+  expect(folder.read("src/index.css")).toBe(
+    '@import "@acme/ui/globals.css";\n@import "./ui/index.css";\n',
+  );
+});
+
+test("a file in the way stays, and the text says what the agent can do", async () => {
+  await using site = await startSignInServer();
+  site.writeLogin({ token: site.server.addLogin() });
+  await using client = await openClient(
+    { standard: "2026-07-28" },
+    { planAdd, changeProject },
+  );
+  using folder = createProject("vite");
+  folder.write("src/ui/button.tsx", "// Mine.\n");
+  const project = folder.path;
+  const first = { names: "ui/button", project, ...firstInput };
+  const firstAnswer = await client.callTool("add", first);
+  expect(firstAnswer.isError).toBe(true);
+  expect(firstAnswer.text).toContain(
+    `These files are in the way of ours: src/ui/button.tsx.
+This tool changed nothing.
+This tool never replaces a file. On the first add, "folders" can name another folder.`,
+  );
+  await client.callTool("add", { ...first, names: "ui/separator" });
+  const before = readAll(folder);
+  const second = { names: "ui/button", project };
+  const secondAnswer = await client.callTool("add", second);
+  expect(secondAnswer.text).toContain(
+    `These files are in the way of ours: src/ui/button.tsx.
+This tool changed nothing.
+This tool never replaces a file. ariakit.json has the folder for the component files.`,
+  );
+  expect(readAll(folder)).toEqual(before);
+});
+
+test("a prefix of Tailwind CSS is an error, and nothing changes", async () => {
+  await using site = await startSignInServer();
+  site.writeLogin({ token: site.server.addLogin() });
+  await using client = await openClient(
+    { standard: "2026-07-28" },
+    { planAdd, changeProject },
+  );
+  using folder = createProject("vite");
+  folder.write(firstInput.css, '@import "tailwindcss" prefix(tw);\n');
+  const before = readAll(folder);
+  const input = { names: "ui/button", project: folder.path, ...firstInput };
+  const { text, isError } = await client.callTool("add", input);
+  expect(isError).toBe(true);
+  expect(text).toContain("a prefix, and our files have none.");
+  expect(readAll(folder)).toEqual(before);
+});
+
+test("on the first add, no text sends the agent to ariakit.json", async () => {
+  await using site = await startSignInServer();
+  site.writeLogin({ token: site.server.addLogin() });
+  await using client = await openClient(
+    { standard: "2026-07-28" },
+    { planAdd, changeProject },
+  );
+  using folder = createProject("vite");
+  using other = createFolder();
+  symlinkSync(other.path, join(folder.path, "src/link"), "junction");
+  const input = {
+    names: "ui/button",
+    project: folder.path,
+    ...firstInput,
+    folders: { components: "src/link/ui" },
+  };
+  const { text, isError } = await client.callTool("add", input);
+  expect(isError).toBe(true);
+  expect(text).toContain("leads out of the project.");
+  expect(text).toContain(
+    'Call add again with other "folders" or another "css".',
+  );
+  expect(text).not.toContain("ariakit.json");
+  expect(readAll(other)).toEqual({});
+  folder.write("ariakit.json", "{");
+  const broken = await client.callTool("add", input);
+  expect(broken.text).toContain("ariakit.json is broken.");
+  expect(broken.text).toContain("Look at the ariakit.json of the project.");
+});
+
+test("another add can be the first one while a call waits", async () => {
+  await using site = await startSignInServer();
+  site.writeLogin({ token: site.server.addLogin() });
+  using folder = createProject("next");
+  const params: Partial<ServerParams> = {
+    changeProject,
+    planAdd(options) {
+      folder.write("ariakit.json", formatConfig(projectConfig));
+      return planAdd(options);
+    },
+  };
+  await using client = await openClient({ standard: "2026-07-28" }, params);
+  const { text } = await client.callTool("add", {
+    names: "ui/button",
+    project: folder.path,
+    ...firstInput,
+  });
+  expect(text).toContain("ariakit.json already has ");
+  expect(text).toContain('call add with only "names" and "project".');
+  expect(text).not.toContain('other "folders"');
 });
 
 test("ariakit.json can break while a call waits for the server", async () => {
@@ -836,22 +1069,22 @@ test("a very long project does not make an answer too long", async () => {
   expect(text).not.toContain("//tmp");
 });
 
-test("a wrong folder is an error, also without a sign-in", async () => {
+test("add needs a package.json, and says so without a sign-in", async () => {
   await using site = await startSignInServer();
   await using client = await openClient({ standard: "2026-07-28" });
-  using folder = createProject("next");
-  const project = `${folder.path}/shop`;
-  const answers = [
-    await client.callTool("list", { project }),
-    await client.callTool("read", { name: "dialog", project }),
-  ];
-  for (const { text, isError } of answers) {
-    expect(isError).toBe(true);
-    expect(text.replaceAll(folder.path, "/Users/ada")).toMatchInlineSnapshot(`
-      "There is no package.json in /Users/ada/shop.
-      The nearest package.json is in /Users/ada. Pass that folder as "project" if it is the app."
-    `);
-  }
+  using folder = createProject("vite");
+  const project = join(folder.path, "src");
+  const { text, isError } = await client.callTool("add", {
+    names: "ui/button",
+    project,
+    ...firstInput,
+  });
+  expect(isError).toBe(true);
+  expect(text.replaceAll(folder.path, "/projects/shop")).toMatchInlineSnapshot(`
+    "There is no package.json in /projects/shop/src.
+    This tool changed nothing.
+    Pass the absolute path of the folder with the package.json of the app as "project"."
+  `);
   expect(site.getRequests()).toEqual([]);
 });
 
@@ -918,6 +1151,28 @@ test("null is an input that the agent does not use", async () => {
   expect(text).toContain('The docs of the example "dialog".');
   const { text: error } = await client.callTool("read", { name: null });
   expect(error).toContain('The input "name" is missing.');
+});
+
+test("null inside of an input is the same", async () => {
+  const project = "/projects/shop";
+  const params = {
+    readProject: () => ({ ok: true, value: getTestProject(project) }) as const,
+    planAdd: vi.fn(functions.planAdd),
+  };
+  await using client = await openClient({ standard: "2026-07-28" }, params);
+  await client.callTool("add", {
+    ...firstInput,
+    names: "ui/button",
+    project,
+    folders: { components: "src/ui", styles: null, utils: null },
+    imports: { components: "@/ui", utils: null },
+  });
+  expect(params.planAdd).toHaveBeenCalledExactlyOnceWith(
+    expect.objectContaining({
+      folders: { components: "src/ui" },
+      imports: { components: "@/ui" },
+    }),
+  );
 });
 
 test("each name has docs and a source that fit the limit", async () => {

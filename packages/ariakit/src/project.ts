@@ -11,6 +11,7 @@ import {
   readTextFile,
 } from "./files.ts";
 import type {
+  Client,
   DEFAULT_COMPONENTS,
   InstallCommand,
   ProjectConfig,
@@ -180,16 +181,22 @@ export function findProject(folder: string): Result<string> {
   return { ok: false, code: "PROJECT", message, data: {} };
 }
 
-/** Reads what the program must know about a project before it adds files. */
-export function readProject(project: string): Result<Project> {
+/**
+ * Reads what the program must know about a project before it adds files. A
+ * person can start a command at the root of a monorepo by mistake. An agent
+ * chose the folder, so there is no check of it for `mcp`.
+ */
+export function readProject(
+  project: string,
+  client: Client = "cli",
+): Result<Project> {
   if (!isAbsolute(project)) {
     throw new Error(`Expected an absolute path, but got ${project}`);
   }
   const packageJson = readPackageJson(project);
   if (packageJson === undefined) {
     const message = `There is no package.json in ${project}.`;
-    const nearest = findPackageFolder(getFolders(project));
-    return { ok: false, code: "PROJECT", message, data: { nearest } };
+    return { ok: false, code: "PROJECT", message, data: {} };
   }
   if (packageJson === null) {
     const message = `The package.json in ${project} is broken.`;
@@ -197,6 +204,7 @@ export function readProject(project: string): Result<Project> {
   }
   const dependencies = getDependencies(packageJson);
   if (
+    client === "cli" &&
     !Object.hasOwn(dependencies, "react") &&
     hasPackages(project, packageJson)
   ) {

@@ -49,13 +49,7 @@ export function getPackagePaths(packages: string[], cwd: string) {
   return packages.map((path) => relative("", join(root, path)) || ".");
 }
 
-function getProjectText(
-  { nearest, packages }: ErrorData["PROJECT"],
-  cwd: string,
-) {
-  if (nearest) {
-    return `The nearest package.json is in ${nearest}. If that is your app, run the command there.`;
-  }
+function getProjectText({ packages }: ErrorData["PROJECT"], cwd: string) {
   const text =
     "Your app needs a package.json that works. Run the command in its folder, or name that folder with --cwd.";
   if (!packages?.length) return text;
@@ -68,7 +62,10 @@ function getProjectText(
 
 function getCssText({ found }: ErrorData["CSS"]) {
   if (!found.length) {
-    return 'Add @import "tailwindcss"; to the stylesheet that your app loads, and then run the command again.';
+    return joinLines(
+      'Add @import "tailwindcss"; to the stylesheet that your app loads, and then run the command again.',
+      "If this stylesheet gets Tailwind CSS from another file, name it with --css.",
+    );
   }
   // `ariakit.json` cannot have a path with one of these characters.
   const paths = found.filter((path) => !/["'\\]/.test(path));

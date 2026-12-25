@@ -277,7 +277,7 @@ export type ImportPaths = Partial<Record<(typeof importKinds)[number], string>>;
 export interface ProjectConfig {
   format: 1;
   version: string;
-  /** The stylesheet that imports Tailwind CSS. */
+  /** The stylesheet that gets Tailwind CSS, also from another file. */
   css: string;
   /**
    * Versions that this project had before. `update` adds one. With it, the
@@ -757,7 +757,15 @@ export interface Plan {
    */
   kept: string[];
   conflicts: Conflict[];
-  /** From the npm name to the range that the project needs. */
+  /**
+   * All packages that our files need, also React and Tailwind CSS, from the npm
+   * name to the range. Nothing here is compared with the project.
+   */
+  needs: Record<string, string>;
+  /**
+   * From the npm name to the range that the project needs. Empty for `mcp`,
+   * because an agent compares and installs the packages itself.
+   */
   packages: { missing: Record<string, string>; tooOld: Record<string, string> };
   /**
    * Null when there is nothing to install. For `update`, and in the data of
@@ -825,11 +833,8 @@ export interface ErrorData {
   PLUS: { url: string; command: string };
   NAME: { unknown: Name[]; similar: Name[] };
   NEEDS_UPDATE: { names: Name[]; since: string };
-  /**
-   * The absolute path of the nearest folder with a `package.json`, or the
-   * packages of the monorepo that have React, as paths from `project`.
-   */
-  PROJECT: { nearest?: string; packages?: string[] };
+  /** The packages of the monorepo that have React, as paths from `project`. */
+  PROJECT: { packages?: string[] };
   CSS: { found: string[] };
   /**
    * What is missing. `url` is the guide of Tailwind CSS for the framework of

@@ -11,6 +11,7 @@ import {
 } from "@modelcontextprotocol/server";
 import { z } from "zod";
 import type { Failure } from "../api.ts";
+import { readConfig } from "../config.ts";
 import { getFileFailure } from "../file-failure.ts";
 import type { Project } from "../project.ts";
 import type {
@@ -18,6 +19,7 @@ import type {
   GetDocs,
   GetList,
   PlanAdd,
+  ProjectConfig,
   Result,
 } from "../protocol.ts";
 import { removeControls } from "../terminal.ts";
@@ -27,6 +29,7 @@ import { addNotice } from "./answer.ts";
 import { ADD_DESCRIPTION, getAddCommand, getAddText } from "./change-texts.ts";
 import type { GetErrorTextParams, Tool } from "./error-texts.ts";
 import {
+  FIRST_ADD_TEXT,
   getErrorText,
   getTimeoutText,
   getUnknownErrorText,
@@ -46,12 +49,13 @@ import {
   LIST_DESCRIPTION,
   READ_DESCRIPTION,
 } from "./texts.ts";
+import type { VersionProject } from "./texts.ts";
 
 /** The functions that the command line has too. */
 export interface ServerParams {
   getList: GetList;
   getDocs: GetDocs;
-  readProject: (path: string) => Result<Project>;
+  readProject: (path: string, client: "mcp") => Result<Project>;
   planAdd: PlanAdd;
   changeProject: ChangeProject;
   /** The address of the site, for the links to its pages. */
@@ -88,10 +92,12 @@ function getToolResult({ text, isError }: AnswerText): CallToolResult {
   return { content: [{ type: "text", text }], ...(isError && { isError }) };
 }
 
-type ToolCall = Pick<GetErrorTextParams, "tool" | "project">;
+type ToolCall = Omit<GetErrorTextParams, "result" | "now">;
 
-function getFailureResult({ tool, project }: ToolCall, result: Failure) {
-  const error = getErrorText({ result, tool, project, now: Date.now() });
+function getFailureResult(call: ToolCall, result: Failure) {
+  const { tool, project, isFirstAdd } = call;
+  const now = Date.now();
+  const error = getErrorText({ result, tool, project, isFirstAdd, now });
   const text = removeControls(addNotice(error, result.notice));
   return getToolResult({ text, isError: true });
 }
@@ -129,7 +135,7 @@ export function createServer(
 
   interface GetTextParams<T> {
     answer: T;
-    project?: Project;
+    project?: VersionProject;
     notice?: string;
   }
 
@@ -141,6 +147,14 @@ export function createServer(
     /** Rejects with the reason of the signal when it aborts. */
     getResult: (signal: AbortSignal) => Promise<Result<T>>;
     getText: (params: GetTextParams<T>) => AnswerText;
+    /**
+     * The settings of the project. A tool that only reads needs nothing else,
+     * so the docs never fail because of a project. A wrong one needs no sign-in
+     * and no request.
+     */
+    getConfig?: (project: string) => Result<ProjectConfig | null>;
+    /** Says which inputs are missing in a project with these settings. */
+    getProblem?: (config: ProjectConfig | null) => string | undefined;
     /** Does the same in the terminal. Only for a tool that changes files. */
     command?: string;
   }
@@ -151,12 +165,19 @@ export function createServer(
     context,
     getResult,
     getText,
+    getConfig = readConfig,
+    getProblem,
     command,
   }: RunParams<T>): Promise<CallToolResult | InputRequiredResult> => {
     const limit = AbortSignal.timeout(callTimeout);
-    // A wrong folder needs no sign-in and no request.
-    const found = project == null ? undefined : readProject(project);
-    if (found?.ok === false) return getFailureResult({ tool, project }, found);
+    let found: VersionProject | undefined;
+    if (project != null) {
+      const config = getConfig(project);
+      if (!config.ok) return getFailureResult({ tool, project }, config);
+      const problem = getProblem?.(config.value);
+      if (problem) return getToolResult({ text: problem, isError: true });
+      found = { path: project, config: config.value };
+    }
     const signal = AbortSignal.any([context.mcpReq.signal, limit]);
     let result: Result<T> | InputRequiredResult;
     try {
@@ -171,9 +192,14 @@ export function createServer(
       return getToolResult({ text, isError: true });
     }
     if (isInputRequiredResult(result)) return result;
-    if (!result.ok) return getFailureResult({ tool, project }, result);
+    if (!result.ok) {
+      // Another call of `add` can write the settings while this one waits.
+      const config = project == null ? undefined : getConfig(project);
+      const isFirstAdd = tool === "add" && !!config?.ok && !config.value;
+      return getFailureResult({ tool, project, isFirstAdd }, result);
+    }
     const { value: answer, notice } = result;
-    return getToolResult(getText({ answer, project: found?.value, notice }));
+    return getToolResult(getText({ answer, project: found, notice }));
   };
 
   const getSafeAnswer = async <T>(params: RunParams<T>) => {
@@ -261,13 +287,22 @@ export function createServer(
     async (args, context) => {
       const input = parseInput(addInput, args);
       if (!input.ok) return getToolResult({ text: input.text, isError: true });
-      const { project } = input.value;
+      const { project, css, folders, useClient } = input.value;
       return run({
         tool: "add",
         project,
         context,
+        getConfig: (path) => {
+          const found = readProject(path, "mcp");
+          return found.ok ? { ok: true, value: found.value.config } : found;
+        },
+        getProblem: (config) => {
+          if (config) return;
+          if (css && folders?.components && useClient != null) return;
+          return FIRST_ADD_TEXT;
+        },
         command: getAddCommand(input.value),
-        // Without `install`, because the agent runs the command of the answer.
+        // Without `install`, because the agent installs the packages.
         getResult: (signal) => {
           const options = { client: "mcp", ...input.value, signal } as const;
           const plan = () => {
