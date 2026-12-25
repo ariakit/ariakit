@@ -6,6 +6,7 @@ import { basename, join } from "node:path";
 import { expect, test } from "vitest";
 import packageJson from "../package.json" with { type: "json" };
 import { buildProgram } from "./build.ts";
+import { getCommand } from "./next-steps.ts";
 import { runProgram } from "./test-utils/program.ts";
 
 const packagePath = join(import.meta.dirname, "..");
@@ -29,6 +30,37 @@ test("prints the version and the commands", async () => {
   const help = await runProgram(["help", "add"]);
   expect(help.exitCode).toBe(0);
   expect(help.stdout).toContain("Usage: ariakit add");
+});
+
+test("the help says how to start", async () => {
+  const { stdout } = await runProgram(["--help"]);
+  expect(stdout.slice(stdout.indexOf("Start with")))
+    .toBe(`Start with this command:
+  npx ariakit@beta add dialog
+
+Exit codes:
+  0    all done
+  1    something is wrong, and nothing was written
+  2    a person must act first, such as sign in
+  130  you stopped it with Ctrl+C
+
+More: https://next.ariakit.com/install/
+`);
+  const mcp = await runProgram(["mcp", "--help"]);
+  expect(mcp.stdout).toContain(
+    "Your editor starts this server. See https://next.ariakit.com/install/\n",
+  );
+});
+
+test("the readme has only commands that work", () => {
+  const readme = readFileSync(join(packagePath, "readme.md"), "utf8");
+  const found = [...readme.matchAll(/npx (\S+) ([a-z]+)/g)];
+  expect(found.length).toBeGreaterThan(0);
+  for (const [text, name, command] of found) {
+    expect(getCommand(command ?? "")).toBe(`npx ${name} ${command}`);
+    expect(commands, text).toContain(command);
+  }
+  expect(readme).toContain(packageJson.homepage);
 });
 
 test("an unknown command fails", async () => {

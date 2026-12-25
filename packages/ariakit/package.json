@@ -2,7 +2,7 @@
   "name": "ariakit",
   "version": "3.0.0-beta.0",
   "private": true,
-  "description": "Add Ariakit examples and components to your project",
+  "description": "Add Ariakit components and examples to your React project, from the terminal or with the MCP server for coding agents",
   "keywords": [
     "a11y",
     "ariakit",
@@ -12,7 +12,7 @@
     "react",
     "ui"
   ],
-  "homepage": "https://ariakit.com",
+  "homepage": "https://next.ariakit.com/install/",
   "license": "MIT",
   "author": {
     "name": "Diego Haz",

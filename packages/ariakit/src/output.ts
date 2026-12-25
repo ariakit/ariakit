@@ -1,4 +1,5 @@
 import type { Failure } from "./api.ts";
+import { getNextStep } from "./next-steps.ts";
 import type { Code, Result } from "./protocol.ts";
 import { formatJson, hasPerson, removeControls } from "./terminal.ts";
 import { waitForSignIn } from "./wait-for-sign-in.ts";
@@ -36,15 +37,11 @@ Open this page and allow the code ${data.userCode}:
 }
 
 function getFailureText(failure: Failure) {
-  if (failure.code === "SIGN_IN") {
-    return `${getSignInText(failure)}
-Then run the command again.`;
-  }
-  const text = `error: ${failure.message}`;
-  if (failure.code === "UPGRADE") {
-    return `${text}\nRun this command: ${failure.data.command}`;
-  }
-  return text;
+  const text =
+    failure.code === "SIGN_IN"
+      ? getSignInText(failure)
+      : `error: ${failure.message}`;
+  return `${text}\n${getNextStep(failure)}`;
 }
 
 /** Prints the result of a command. A text can come from the server. */
