@@ -23,7 +23,10 @@ import separator from "#app/docs/components/separator/index.react.tsx?source";
 import separatorSolid from "#app/docs/components/separator/index.solid.tsx?source";
 import fileTabs from "#app/recipes/code-block/file-tabs/index.react.tsx?source";
 import codeBlock from "#app/recipes/code-block/index.react.tsx?source";
-import { getInlinedFileName } from "./source-inline.ts";
+import {
+  getInlinedCompanionFiles,
+  getInlinedFileName,
+} from "./source-inline.ts";
 import type { Source } from "./source.ts";
 import { collectSource, sourcePlugin } from "./source.ts";
 
@@ -218,16 +221,18 @@ test("a script without Vite collects the same source", async () => {
   expect(source.devDependencies).toEqual(fileTabs.devDependencies);
 });
 
-test("keeps each source file apart with separateFiles", async () => {
+test("keeps the utils and the style recipes of server files apart with separateFiles", async () => {
   const entry = join(COMPONENTS_DIR, "separator/index.react.tsx");
   const { files } = await collectSource({ entry, separateFiles: true });
   const names = Object.keys(files);
   expect(names).toEqual(
     expect.arrayContaining([
       "index.tsx",
-      "separator.styles.ts",
+      // The example uses only its style recipe.
+      "separator.tsx",
       "frame.tsx",
-      "frame.styles.ts",
+      // `highlight.server.ts` needs this one, so it brings no component.
+      "layer.styles.ts",
       // A style recipe without a component, and a util.
       "edge.ts",
       "styles.ts",
@@ -235,20 +240,18 @@ test("keeps each source file apart with separateFiles", async () => {
     ]),
   );
   expect(names).not.toContain("utils.ts");
-  // The example uses the style recipe without the component.
-  expect(names).not.toContain("separator.tsx");
+  expect(names).not.toContain("frame.styles.ts");
   expect(files["index.tsx"]?.content).toContain(
-    'import { separator } from "./separator.styles.ts";',
+    'import { separator } from "./separator.tsx";',
   );
-  expect(files["separator.styles.ts"]?.content).toContain(
-    "export const separator = cv(",
+  expect(files["frame.tsx"]?.content).toContain("export const frame = cv(");
+  expect(files["layer.styles.ts"]?.content).toContain(
+    "export const layer = cv(",
   );
-  const frame = files["frame.tsx"]?.content;
-  expect(frame).toContain('import { frame } from "./frame.styles.ts";');
-  expect(frame).not.toContain("export const frame = cv(");
-  // The comment of the CSS file names the style recipe file.
+  expect(names).not.toContain("layer.tsx");
+  // The comment of the CSS file names the file of the style recipe.
   expect(files["separator.css"]?.content).toMatch(
-    /^\/\* The CSS of the separator style recipe in separator\.styles\.ts\./,
+    /^\/\* The CSS of the separator style recipe in separator\.tsx\./,
   );
   // Each import between the files has a file.
   for (const [name, file] of Object.entries(files)) {
@@ -259,30 +262,26 @@ test("keeps each source file apart with separateFiles", async () => {
   }
 });
 
-test("React and Solid share the separate files", async () => {
-  const collect = async (name: string) => {
-    const entry = join(COMPONENTS_DIR, "separator", name);
-    const { files } = await collectSource({ entry, separateFiles: true });
-    return files;
-  };
-  const react = await collect("index.react.tsx");
-  const solid = await collect("index.solid.tsx");
-  for (const name of ["separator.styles.ts", "edge.ts", "separator.css"]) {
-    expect(solid[name]?.content, name).toBeTruthy();
-    expect(solid[name]?.content, name).toBe(react[name]?.content);
-  }
-});
-
 test("each file of @ariakit/ui has its own name with separateFiles", () => {
   const uiDir = join(APP_SRC_DIR, "../../packages/ariakit-ui/src");
   const paths = globSync("**/*.{ts,tsx,css}", { cwd: uiDir })
     .filter((path) => !path.includes(".test."))
     .map((path) => join(uiDir, path));
   const options = { styleComponents: true, separateFiles: true };
-  const names = paths.map((path) => getInlinedFileName(path, options));
+  // A style recipe and its component are one file.
+  const isMerged = (path: string) =>
+    path.endsWith(".ts") && getInlinedCompanionFiles(path, options).length > 0;
+  const names = paths
+    .filter((path) => !isMerged(path))
+    .map((path) => getInlinedFileName(path, options));
   expect(names).toEqual(
-    expect.arrayContaining(["button.styles.ts", "create-render.ts"]),
+    expect.arrayContaining(["button.tsx", "create-render.ts"]),
   );
+  // Each other style recipe of a component is in the client file of the
+  // component, so server code cannot call it.
+  expect(names.filter((name) => name.endsWith(".styles.ts"))).toEqual([
+    "layer.styles.ts",
+  ]);
   // An import has no ending in some projects.
   const stems = names
     .filter((name) => !name.endsWith(".css"))

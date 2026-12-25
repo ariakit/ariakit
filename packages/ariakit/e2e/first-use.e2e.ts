@@ -81,7 +81,7 @@ test("a person without an account adds a component to a Vite project", async ({
   await checkDialog(page, server.url);
 });
 
-test("a server component of Next.js calls a style recipe", async ({
+test("a server component of Next.js uses our files", async ({
   page,
   browser,
   folder,
@@ -94,18 +94,30 @@ test("a server component of Next.js calls a style recipe", async ({
   });
   const { path } = project;
   await signIn({ page, machine, path });
-  getValue(await machine.runJson(path, "add", "ui/dialog", "ui/button"));
+  const names = ["ui/dialog", "ui/button", "ui/frame", "ui/badge"];
+  getValue(await machine.runJson(path, "add", ...names));
 
   writeFile(
     path,
     "app/page.tsx",
-    `import { button } from "@/components/ui/button.styles";
+    `import Link from "next/link";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { focus } from "@/components/ui/focus";
+import { Frame } from "@/components/ui/frame";
 ${getDialogImport("@/components/ui/dialog")}
 
 export default async function Home() {
   return (
     <main>
-      <a href="#more" {...button.jsx({ $kind: "bevel" })}>
+      <Button $kind="bevel" render={<Link href="/" />}>
+        Go to the start page
+      </Button>
+      <Frame $border $p={4} render={<Link href="/" />}>
+        <h2>Sales report</h2>
+      </Frame>
+      <Badge $layer="success" render={<strong />}>Paid</Badge>
+      <a href="#more" {...focus.jsx({ $focus: 3 })}>
         Read more
       </a>
       ${dialogCode}
@@ -117,13 +129,28 @@ export default async function Home() {
   using server = await serveProject(project);
   await checkDialog(page, server.url);
 
-  // Without JavaScript, only the server can have made the styles.
+  // Without JavaScript, only the server can have made the page.
   await using context = await browser.newContext({ javaScriptEnabled: false });
   const staticPage = await context.newPage();
   await staticPage.goto(server.url);
+  const startPage = staticPage.getByRole("link", {
+    name: "Go to the start page",
+  });
+  await expect(startPage).toHaveAttribute("href", "/");
+  await expect(startPage).toHaveClass(/ui-bevel-button/);
+  await expect(startPage).not.toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+  const card = staticPage.getByRole("link", { name: "Sales report" });
+  await expect(card).toHaveAttribute("href", "/");
+  await expect(card).toHaveCSS("padding-top", "16px");
+  const badge = staticPage.locator("strong", { hasText: "Paid" });
+  await expect(badge).toHaveClass(/ui-badge/);
+  await expect(badge).not.toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+
+  // Server code can call a style recipe that has a file of its own.
   const link = staticPage.getByRole("link", { name: "Read more" });
-  await expect(link).toHaveClass(/ui-bevel-button/);
-  await expect(link).not.toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+  // The recipe shows its ring only after a key press.
+  await link.press("Shift");
+  await expect(link).toHaveCSS("outline-width", "3px");
 });
 
 test("add installs the packages that a project does not have", async ({

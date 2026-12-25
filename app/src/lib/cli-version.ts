@@ -40,6 +40,7 @@ import {
   examplePreviewConfig,
   getFileId,
   getNextjsExamplesDir,
+  inlineOptions,
 } from "./cli-version-files.ts";
 import { goneNames } from "./cli-version-gone.ts";
 import type { GoneEntry } from "./cli-version-gone.ts";
@@ -47,7 +48,12 @@ import { readOnlyExamples, serverFileNote } from "./cli-version-notes.ts";
 import { toPosixPath } from "./path.ts";
 import { discoverPreviews } from "./preview-discovery.ts";
 import type { DiscoveredPreview } from "./preview-discovery.ts";
-import { getInlinedCssFile, isInlinedStyleFile } from "./source-inline.ts";
+import {
+  getInlinedCompanionFiles,
+  getInlinedCssFile,
+  isInlinedFile,
+  isInlinedStyleFile,
+} from "./source-inline.ts";
 import { collectSource, FORMAT_OPTIONS } from "./source.ts";
 import type { CollectedSource, SourceFile } from "./source.ts";
 
@@ -206,9 +212,16 @@ export class VersionFileSet {
     };
   }
 
+  /** Returns the files of the repository that are in one file of a version. */
+  #getSources(path: string) {
+    if (!isInlinedFile(path)) return [path];
+    return [path, ...getInlinedCompanionFiles(path, inlineOptions)];
+  }
+
   #getStyles(file: SourceFile): Pick<FileInfo, "styles"> {
-    if (!isInlinedStyleFile(file.id)) return {};
-    const cssFile = getInlinedCssFile(file.id);
+    const recipe = this.#getSources(file.id).find(isInlinedStyleFile);
+    if (!recipe) return {};
+    const cssFile = getInlinedCssFile(recipe);
     if (!cssFile) return { styles: [BASE_STYLE] };
     return { styles: [BASE_STYLE, this.getId(cssFile)] };
   }
@@ -276,9 +289,11 @@ export class VersionFileSet {
     const paths = new Map<string, string>();
     for (const [id, { source }] of this.files) {
       if (id.startsWith("examples/")) continue;
-      const path = toPosixPath(relative(sourceDir, source));
       const target = placePath({ id, manifest: { items: {} }, folders });
-      paths.set(`@ariakit/ui/${removeTsEnding(path)}`, removeTsEnding(target));
+      for (const file of this.#getSources(source)) {
+        const path = removeTsEnding(toPosixPath(relative(sourceDir, file)));
+        paths.set(`@ariakit/ui/${path}`, removeTsEnding(target));
+      }
     }
     return paths;
   }
@@ -291,7 +306,10 @@ export class VersionFileSet {
 
   /** Returns the files of an item, from the paths of its own ones. */
   getItemFiles([entry, ...others]: Entry["own"]) {
-    const own = [entry, ...others].map((path) => this.getId(path));
+    // A component and its style recipe are often one file.
+    const own = [
+      ...new Set([entry, ...others].map((path) => this.getId(path))),
+    ];
     const files = new Set(own);
     // A set also visits what the loop adds.
     for (const id of files) {
@@ -572,6 +590,64 @@ function assertStyleOrder({ files, styleOrder }: Manifest) {
   }
 }
 
+/** Returns the files whose code a file uses, and not only their types. */
+function getUsedFiles({ imports }: FileInfo, id: FileId, texts: VersionFiles) {
+  return readCode(id, texts[id] ?? "").imports.flatMap(({ path, isType }) => {
+    const target = imports[path];
+    return target && !isType ? target : [];
+  });
+}
+
+/**
+ * Marks our files that use a file for the client, such as a style recipe that
+ * extends the one of a component. On the server, that code has no values of the
+ * component file, so it would throw as soon as something imports it.
+ */
+function markClientFiles(files: Manifest["files"], texts: VersionFiles) {
+  const clientFiles = new Set<FileId>();
+  const usedFiles = new Map<FileId, FileId[]>();
+  // The keys of a record are strings for TypeScript.
+  for (const id of Object.keys(files) as FileId[]) {
+    const file = files[id];
+    if (!file) continue;
+    if (file.client) {
+      clientFiles.add(id);
+    } else if (!id.startsWith("examples/") && !id.endsWith(".server.ts")) {
+      usedFiles.set(id, getUsedFiles(file, id, texts));
+    }
+  }
+  // A set also visits what the loop adds.
+  for (const clientFile of clientFiles) {
+    for (const [id, used] of usedFiles) {
+      const file = files[id];
+      if (!file || !used.includes(clientFile)) continue;
+      file.client = true;
+      clientFiles.add(id);
+    }
+  }
+}
+
+/**
+ * Fails when a server file uses a file for the client, also through others. On
+ * the server, that file has no values, so the call of a function throws.
+ */
+function assertServerFiles({ files }: Manifest, texts: VersionFiles) {
+  const ids = Object.keys(files) as FileId[];
+  const serverFiles = new Set(ids.filter((id) => id.endsWith(".server.ts")));
+  // A set also visits what the loop adds.
+  for (const id of serverFiles) {
+    const file = files[id];
+    if (!file) continue;
+    for (const target of getUsedFiles(file, id, texts)) {
+      serverFiles.add(target);
+      if (!files[target]?.client) continue;
+      throw new Error(
+        `${id} needs ${target}, which is for the client. Move the code that it needs to another file.`,
+      );
+    }
+  }
+}
+
 /** Fails when a program could not write a file into a project. */
 function assertPlaces(manifest: Manifest, files: VersionFiles) {
   const items = Object.entries(manifest.items);
@@ -702,6 +778,7 @@ export async function buildVersion({
     files[id] = { ...file.info, license: isPlus ? "Ariakit Plus" : "MIT" };
     texts[id] = file.text;
   }
+  markClientFiles(files, texts);
   const groups = new Set(Object.values(items).map(({ group }) => group));
   const manifest: Manifest = {
     format: 1,
@@ -722,6 +799,7 @@ export async function buildVersion({
   manifestSchema.parse(manifest);
   assertAliases(items);
   assertStyleOrder(manifest);
+  assertServerFiles(manifest, texts);
   assertPlaces(manifest, texts);
 
   const plus: Version["plus"] = {};
