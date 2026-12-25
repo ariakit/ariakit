@@ -4,6 +4,7 @@
   "dialog/side-sheet": "# Side sheet\n\nA dialog at the end of the page, with `$placement=\"end\"`.\n",
   "dialog/wizard": "# Wizard\n\nA dialog with one heading for each step.\n",
   "navigation": "# Navigation\n\nLinks in a column. The current one has `aria-current`.\n",
+  "navigation/steps": "# Steps\n\nOne link for each step of a long form.\n",
   "navigation/top-bar": "# Top bar\n\nLinks in a row, with a separator below them.\n",
   "tabs/nextjs": "# Tabs with the Next.js App Router\n\nA layout with tabs, and one page for each tab.\n",
   "ui/button": "# Button\n\n- `Button`: Renders a button. `$kind` sets the look of the button.\n",

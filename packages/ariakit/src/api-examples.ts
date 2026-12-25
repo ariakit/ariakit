@@ -228,6 +228,7 @@ const names: ApiExample<NamesAnswer> = {
       "dialog/side-sheet": "add",
       "dialog/wizard": "add",
       navigation: "add",
+      "navigation/steps": "add",
       "navigation/top-bar": "add",
       "tabs/nextjs": "read",
       "ui/button": "add",
@@ -343,3 +344,20 @@ export const errorExamples: {
     },
   },
 };
+
+/** `PLUS` for an example without a component, so there is nothing to add. */
+export const plusWithoutComponents: ApiExample<ErrorAnswer & { code: "PLUS" }> =
+  {
+    request: {
+      method: "GET",
+      path: "/api/cli/v1/files?names=navigation/steps",
+      signedIn: true,
+    },
+    status: 403,
+    answer: {
+      code: "PLUS",
+      message: "navigation/steps needs Ariakit Plus.",
+      url: "/plus",
+      command: "npx ariakit@beta list",
+    },
+  };

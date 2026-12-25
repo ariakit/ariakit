@@ -13,7 +13,7 @@ const packagePath = join(import.meta.dirname, "..");
 const commands = ["login", "logout", "list", "docs", "add", "update", "mcp"];
 
 /** The commands that nobody wrote yet. */
-const standIns = ["list", "docs", "add", "update", "mcp"];
+const standIns = ["list", "docs", "add", "update"];
 
 test("prints the version and the commands", async () => {
   expect(await runProgram(["--version"])).toEqual({

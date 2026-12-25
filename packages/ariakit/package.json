@@ -39,6 +39,8 @@
     "./api-examples": "./src/api-examples.ts",
     "./place-files": "./src/place-files.ts",
     "./protocol": "./src/protocol.ts",
+    "./test-utils/fixtures": "./src/test-utils/fixtures.ts",
+    "./test-utils/server": "./src/test-utils/server.ts",
     "./package.json": "./package.json"
   },
   "publishConfig": {
@@ -56,6 +58,7 @@
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.12",
+    "@modelcontextprotocol/server": "2.6.0",
     "@playwright/test": "1.66.1",
     "@types/semver": "7.8.0",
     "commander": "15.1.0",
