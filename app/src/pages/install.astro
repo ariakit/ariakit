@@ -1,0 +1,102 @@
+---
+/**
+ * @license
+ * Copyright 2025-present Ariakit FZ-LLC. All Rights Reserved.
+ *
+ * This software is proprietary. See the license.md file in the root of this
+ * package for licensing terms.
+ *
+ * SPDX-License-Identifier: UNLICENSED
+ */
+
+import { Frame } from "@ariakit/ui/components/frame.ariakit.react";
+import { HeadingDescription } from "@ariakit/ui/components/heading.ariakit.react";
+import { Prose } from "@ariakit/ui/components/prose.ariakit.react";
+import { ShellPopout } from "@ariakit/ui/components/shell.ariakit.react";
+import { highlight } from "@ariakit/ui/utils/highlight.server";
+import InstallBlocks from "#app/components/install-blocks.astro";
+import type { InstallGuidePart } from "#app/components/install-guide.react.tsx";
+import {
+  InstallCardTitle,
+  InstallTabs,
+} from "#app/components/install-guide.react.tsx";
+import { mdxComponents } from "#app/components/mdx-components.react.tsx";
+import Meta from "#app/components/meta.astro";
+import PageIntro from "#app/components/page-intro.astro";
+import { getCodeLabel } from "#app/lib/code-fence.ts";
+import type { InstallPart } from "#app/lib/install.ts";
+import { getInstallGuide } from "#app/lib/install.ts";
+import { getFileIcon } from "#app/recipes/code-block/file-icons.ts";
+import Layout from "./_layout.astro";
+
+const { h2: H2, h3: H3 } = mdxComponents;
+
+function getPart({ blocks, ...part }: InstallPart): InstallGuidePart {
+  return {
+    ...part,
+    blocks: blocks.map((block) => {
+      if (typeof block === "string") return block;
+      if (block.type !== "code") return block;
+      const { code, language, title, wrap } = block;
+      // The title names the code, and wrapped code has nothing to scroll.
+      const label = title || wrap ? undefined : getCodeLabel(language);
+      const icon = title ? getFileIcon(title) : undefined;
+      const file = { title, icon, label, wrap, ...highlight(code, language) };
+      return { type: "code", file };
+    }),
+  };
+}
+
+const guide = getInstallGuide(Astro.site ?? Astro.url);
+const start = [guide.start.terminal, guide.start.agent].map(getPart);
+const sections = guide.sections.map(({ tabs, parts = [], ...section }) => ({
+  ...getPart(section),
+  tabs: tabs?.map(getPart),
+  parts: parts.map(getPart),
+}));
+const headings = [...start, ...sections].map(({ id, title }) => {
+  return { slug: id, text: title, depth: 2 };
+});
+---
+
+<Layout title={guide.title} {headings}>
+  <Fragment slot="meta">
+    <Meta title={guide.title} description={guide.description} />
+    {/* Remove this with the first beta, when other pages link here. */}
+    <meta name="robots" content="noindex" />
+  </Fragment>
+  <PageIntro slot="intro" title={guide.title} pattern>
+    <HeadingDescription>{guide.description}</HeadingDescription>
+  </PageIntro>
+  <Prose>
+    <ShellPopout>
+      <div class="grid gap-4 @2xl:grid-cols-2">
+        {start.map((part) => (
+          <Frame $layer $border $rounded="2xl" $p={5} className="min-w-0">
+            <Prose>
+              <InstallCardTitle id={part.id}>{part.title}</InstallCardTitle>
+              <InstallBlocks blocks={part.blocks} />
+            </Prose>
+          </Frame>
+        ))}
+      </div>
+    </ShellPopout>
+    {sections.map((section) => (
+      <>
+        <H2 id={section.id}>{section.title}</H2>
+        <InstallBlocks blocks={section.blocks} popout />
+        {section.tabs && (
+          <ShellPopout>
+            <InstallTabs client:visible label="Editors" parts={section.tabs} />
+          </ShellPopout>
+        )}
+        {section.parts.map((part) => (
+          <>
+            <H3 id={part.id}>{part.title}</H3>
+            <InstallBlocks blocks={part.blocks} popout />
+          </>
+        ))}
+      </>
+    ))}
+  </Prose>
+</Layout>
