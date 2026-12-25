@@ -62,6 +62,11 @@ export default defineConfig(({ mode, isPreview }) => {
           // Staging and all pull request previews share this database, so it
           // holds test data only. deploy-preview.yml refuses any other one.
           DB: bindings.d1({ id: "68c6e93b-a6ea-4331-ab1d-d7fbaa5b6c84" }),
+          // Staging and all previews share this bucket too, and
+          // deploy-preview.yml refuses any other one.
+          COMPONENT_FILES: bindings.r2({
+            name: "ariakit-component-files-preview",
+          }),
           // The test keys of the Stripe account of Ariakit FZ-LLC. Code from a
           // pull request never gets the live keys.
           ...getStripeBindings(),
@@ -110,14 +115,13 @@ export default defineConfig(({ mode, isPreview }) => {
         GOOGLE_CLIENT_SECRET: bindings.secret(),
         ASSETS: bindings.assets(),
         // The private store with the component files that the CLI downloads.
-        // For now, only the development server has one, on disk.
-        //
-        // TODO: Bind it in production and in the previews when both buckets
-        // exist.
-        ...(mode === "development" && {
-          COMPONENT_FILES: bindings.r2({
-            name: "ariakit-component-files-local",
-          }),
+        // The deploy reads the name from here when it saves them. The
+        // development server has a store of its own, on disk.
+        COMPONENT_FILES: bindings.r2({
+          name:
+            mode === "development"
+              ? "ariakit-component-files-local"
+              : "ariakit-component-files",
         }),
       },
     },

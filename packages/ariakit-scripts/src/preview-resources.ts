@@ -3,8 +3,8 @@ import { isRecord } from "./ci.ts";
 export interface PreviewResources {
   /** The ID of the database that previews can use. */
   database: string;
-  /** The name of the bucket that previews can use, if there is one. */
-  bucket?: string;
+  /** The name of the bucket that previews can use. */
+  bucket: string;
 }
 
 /**
@@ -29,7 +29,7 @@ export function assertPreviewResources(
       problems.push(`${key} is not the database of the previews`);
     }
     // Without a name, Cloudflare can choose the bucket.
-    if (binding.type === "r2" && (!bucket || binding.name !== bucket)) {
+    if (binding.type === "r2" && binding.name !== bucket) {
       problems.push(`${key} is not the bucket of the previews`);
     }
   }

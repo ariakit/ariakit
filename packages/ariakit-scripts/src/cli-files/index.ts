@@ -47,16 +47,12 @@ import { waitForServer } from "./wait-for-server.ts";
 const rootDir = resolve(import.meta.dirname, "../../../..");
 
 function getBucketName() {
-  const name = process.env.COMPONENT_FILES_BUCKET;
-  if (name) return name;
+  const testBucket = process.env.COMPONENT_FILES_BUCKET;
+  if (testBucket) return testBucket;
   const context = { mode: "production", isPreview: false };
-  const { env } = cloudflareConfig(context).worker;
-  if ("COMPONENT_FILES" in env && env.COMPONENT_FILES?.name) {
-    return env.COMPONENT_FILES.name;
-  }
-  throw new Error(
-    "Production has no bucket yet. Add COMPONENT_FILES to app/cloudflare.config.ts.",
-  );
+  const { name } = cloudflareConfig(context).worker.env.COMPONENT_FILES;
+  if (name) return name;
+  throw new Error("COMPONENT_FILES has no name in app/cloudflare.config.ts");
 }
 
 function getBucket() {
