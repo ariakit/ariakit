@@ -166,6 +166,16 @@ const failures: { [C in Code]: Extract<Failure, { code: C }>[] } = {
     {
       ok: false,
       code: "REQUIREMENT",
+      message: "This project has no Tailwind CSS.",
+      data: {
+        missing: ["tailwindcss"],
+        packages: ["apps/admin", "packages/ui"],
+        url: "https://tailwindcss.com/docs/installation/framework-guides/nextjs",
+      },
+    },
+    {
+      ok: false,
+      code: "REQUIREMENT",
       message: "The React of this project is too old. Our files need >=19.",
       data: { missing: ["react"] },
     },
@@ -324,6 +334,13 @@ test("each error says what to do next", () => {
 
     REQUIREMENT: This project has no Tailwind CSS.
     This guide of Tailwind CSS helps: https://tailwindcss.com/docs/installation/using-vite
+    What a project needs: https://next.ariakit.com/install/#requirements
+
+    REQUIREMENT: This project has no Tailwind CSS.
+    These packages of the monorepo have Tailwind CSS. If your components are in one of them, run the command there:
+      --cwd apps/admin
+      --cwd packages/ui
+    If not, this guide of Tailwind CSS helps: https://tailwindcss.com/docs/installation/framework-guides/nextjs
     What a project needs: https://next.ariakit.com/install/#requirements
 
     REQUIREMENT: The React of this project is too old. Our files need >=19.

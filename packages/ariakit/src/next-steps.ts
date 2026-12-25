@@ -40,13 +40,13 @@ function getOptionLines(option: string, values: string[]) {
 }
 
 /**
- * The packages are paths from the root of the monorepo, but `--cwd` starts at
+ * The packages are paths from the folder of the project, but `--cwd` starts at
  * the current folder.
  */
 export function getPackagePaths(packages: string[], cwd: string) {
-  const root = findPackageFolder(getFolders(resolve(cwd)));
-  if (!root) return packages;
-  return packages.map((path) => relative("", join(root, path)) || ".");
+  const project = findPackageFolder(getFolders(resolve(cwd)));
+  if (!project) return packages;
+  return packages.map((path) => relative("", join(project, path)) || ".");
 }
 
 function getProjectText({ packages }: ErrorData["PROJECT"], cwd: string) {
@@ -57,6 +57,20 @@ function getProjectText({ packages }: ErrorData["PROJECT"], cwd: string) {
     text,
     "These packages of the monorepo have React:",
     ...getOptionLines("--cwd", getPackagePaths(packages, cwd)),
+  );
+}
+
+function getRequirementText(
+  { packages = [], url }: ErrorData["REQUIREMENT"],
+  cwd: string,
+) {
+  if (!packages.length) {
+    return url && `This guide of Tailwind CSS helps: ${url}`;
+  }
+  return joinLines(
+    "These packages of the monorepo have Tailwind CSS. If your components are in one of them, run the command there:",
+    ...getOptionLines("--cwd", getPackagePaths(packages, cwd)),
+    url && `If not, this guide of Tailwind CSS helps: ${url}`,
   );
 }
 
@@ -173,8 +187,7 @@ export function getNextStep(
       return getProjectText(failure.data, folder);
     case "REQUIREMENT":
       return joinLines(
-        failure.data.url &&
-          `This guide of Tailwind CSS helps: ${failure.data.url}`,
+        getRequirementText(failure.data, folder),
         `What a project needs: ${installUrl}#requirements`,
       );
     case "CONFIG": {

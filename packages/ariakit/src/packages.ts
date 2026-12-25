@@ -8,8 +8,9 @@ import validRange from "semver/ranges/valid.js";
 import { z } from "zod";
 import type { Failure } from "./api.ts";
 import { getRepositoryFolders, readTextFile } from "./files.ts";
+import { findMonorepoPackages } from "./project.ts";
 import type { Project } from "./project.ts";
-import type { Manifest, Result } from "./protocol.ts";
+import type { ErrorData, Manifest, Result } from "./protocol.ts";
 
 /** The packages that a project must have itself, with their names in a text. */
 const requirementNames: Record<string, string> = {
@@ -135,10 +136,31 @@ function getName(name: string) {
   return requirementNames[name] ?? name;
 }
 
+/** The failure of a project that does not have these packages. */
+export function getMissingFailure(
+  { path, framework }: Pick<Project, "path" | "framework">,
+  missing: string[],
+) {
+  const message = `This project has no ${missing.map(getName).join(" and no ")}.`;
+  const data: ErrorData["REQUIREMENT"] = { missing };
+  if (missing.includes("tailwindcss")) {
+    data.url = tailwindGuides[framework];
+    // The root often has the packages of all others, and no app of its own.
+    const packages = findMonorepoPackages(path, "tailwindcss").filter(
+      ({ name }) => name !== ".",
+    );
+    if (packages.length) {
+      data.packages = packages.map(({ path }) => path);
+    }
+  }
+  return { ok: false, code: "REQUIREMENT", message, data } as const;
+}
+
 /**
- * Checks what a project must have itself. The value has what is there but too
- * old, for the packages of a plan. Only an old React and an older major version
- * of Tailwind CSS are errors, because a new package is not enough for them.
+ * Checks what a project must have itself before the first `add`, and that it is
+ * not too old. The value has what is too old, for the packages of a plan. Only
+ * an old React and an older major version of Tailwind CSS are errors, because a
+ * new package is not enough for them.
  */
 export function checkRequirements(
   project: Project,
@@ -155,12 +177,10 @@ export function checkRequirements(
       tooOld[name] = range;
     }
   }
-  if (missing.length) {
-    const url = missing.includes("tailwindcss")
-      ? tailwindGuides[project.framework]
-      : undefined;
-    const message = `This project has no ${missing.map(getName).join(" and no ")}.`;
-    return { ok: false, code: "REQUIREMENT", message, data: { missing, url } };
+  // With `ariakit.json`, our files are there and work. Another package of the
+  // monorepo can bring what is missing here.
+  if (missing.length && !project.config) {
+    return getMissingFailure(project, missing);
   }
   const { react, tailwindcss } = tooOld;
   if (react) {

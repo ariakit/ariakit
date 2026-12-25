@@ -147,15 +147,28 @@ function getHasYarn1(project: string) {
   return false;
 }
 
-/** The packages in a folder that have React, as paths from it. */
-function findReactPackages(root: string) {
+/** Whether the package in a folder has React, and also `name`. */
+function hasReact(folder: string, name: string) {
+  try {
+    const dependencies = getDependencies(readPackageJson(folder) ?? {});
+    const names = ["react", name];
+    return names.every((name) => Object.hasOwn(dependencies, name));
+  } catch {
+    // Nobody can open the folder, such as the data of a database.
+    return false;
+  }
+}
+
+/**
+ * The packages in a folder that have React, and also `name`, as paths from the
+ * folder.
+ */
+function findReactPackages(root: string, name = "react") {
   const packages: string[] = [];
   const visit = (folder: string, depth: number) => {
-    for (const name of getSourceFolders(folder)) {
-      const path = join(folder, name);
-      const packageJson = readPackageJson(path);
-      const dependencies = packageJson ? getDependencies(packageJson) : {};
-      if (Object.hasOwn(dependencies, "react")) {
+    for (const folderName of getSourceFolders(folder)) {
+      const path = join(folder, folderName);
+      if (hasReact(path, name)) {
         packages.push(relative(root, path).split(sep).join("/"));
       }
       if (depth < MAX_PACKAGE_DEPTH) {
@@ -172,6 +185,32 @@ function hasPackages(project: string, { workspaces }: PackageJson) {
   if (workspaces) return true;
   const text = readTextFile(join(project, "pnpm-workspace.yaml"));
   return !!text && /^packages\s*:/m.test(text);
+}
+
+interface MonorepoPackage {
+  /** The path from the root of the monorepo, such as `apps/web` or `.`. */
+  name: string;
+  /** The path from the project, such as `../../apps/web`. */
+  path: string;
+}
+
+/**
+ * The packages around a project in its monorepo that have React and `name`,
+ * also the root. Empty for a project that is in no monorepo.
+ */
+export function findMonorepoPackages(project: string, name: string) {
+  const root = getRepositoryFolders(project).find((folder) =>
+    hasPackages(folder, readPackageJson(folder) ?? {}),
+  );
+  if (!root) return [];
+  const names = findReactPackages(root, name);
+  if (hasReact(root, name)) {
+    names.unshift(".");
+  }
+  return names.map((name): MonorepoPackage => {
+    const path = relative(project, join(root, name));
+    return { name, path: path.split(sep).join("/") };
+  });
 }
 
 /**
@@ -191,8 +230,9 @@ export function findProject(folder: string): Result<string> {
 
 /**
  * Reads what the program must know about a project before it adds files. A
- * person can start a command at the root of a monorepo by mistake. An agent
- * chose the folder, so there is no check of it for `mcp`.
+ * person can start a command at the root of a monorepo by mistake. With
+ * `ariakit.json`, it is no mistake. An agent chose the folder, so there is no
+ * check of it for `mcp`.
  */
 export function readProject(
   project: string,
@@ -210,9 +250,13 @@ export function readProject(
     const message = `The package.json in ${project} is broken.`;
     return { ok: false, code: "PROJECT", message, data: {} };
   }
+  const configText = readTextFile(join(project, CONFIG_FILE));
+  const config = parseConfig(configText);
+  if (!config.ok) return config;
   const dependencies = getDependencies(packageJson);
   if (
     client === "cli" &&
+    !config.value &&
     !Object.hasOwn(dependencies, "react") &&
     hasPackages(project, packageJson)
   ) {
@@ -220,9 +264,6 @@ export function readProject(
     const packages = findReactPackages(project);
     return { ok: false, code: "PROJECT", message, data: { packages } };
   }
-  const configText = readTextFile(join(project, CONFIG_FILE));
-  const config = parseConfig(configText);
-  if (!config.ok) return config;
   const { devDependencies = {}, optionalDependencies } = packageJson;
   const usedPackages = { ...packageJson.dependencies, ...optionalDependencies };
   return {

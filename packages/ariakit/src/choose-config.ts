@@ -1,7 +1,9 @@
 import { existsSync, readdirSync } from "node:fs";
 import { join, posix } from "node:path";
 import { hasEqualFolders, normalizeFolder } from "./config.ts";
+import { getMissingFailure } from "./packages.ts";
 import { placePath } from "./place-files.ts";
+import { findMonorepoPackages } from "./project.ts";
 import type { Project } from "./project.ts";
 import type {
   AddOptions,
@@ -301,6 +303,29 @@ function chooseFolders({
   return { folders: chosen, notes };
 }
 
+/**
+ * Whether our files start with "use client". Without an answer of the person,
+ * an app with Next.js in the monorepo decides, because it can use the files of
+ * this project. An agent looks for such an app itself.
+ */
+function chooseUseClient({
+  client = "cli",
+  project: { path, dependencies },
+  useClient,
+}: ChooseConfigParams): Pick<ChosenImports, "useClient" | "notes"> {
+  const isNext = Object.hasOwn(dependencies, "next");
+  if (useClient != null || isNext || client !== "cli") {
+    return { useClient: useClient ?? isNext, notes: [] };
+  }
+  const [app] = findMonorepoPackages(path, "next");
+  if (!app) {
+    return { useClient: false, notes: [] };
+  }
+  const name = app.name === "." ? "the root of the monorepo" : app.name;
+  const message = `The files that need it start with "use client", because ${name} uses Next.js.`;
+  return { useClient: true, notes: [{ code: "CLIENT", message }] };
+}
+
 /** What the imports of our files need. */
 export interface ChosenImports extends ImportConfig {
   notes: Plan["notes"];
@@ -311,16 +336,31 @@ export interface ChosenImports extends ImportConfig {
  * docs of an example can show its imports in each project.
  */
 export function chooseImports(params: ChooseConfigParams): ChosenImports {
-  const { path, dependencies } = params.project;
   const { folders, notes } = chooseFolders(params);
+  const { useClient, notes: clientNotes } = chooseUseClient(params);
   const imports = chooseImportPaths(folders, params.imports);
   return {
     folders,
     ...(imports && { imports }),
-    endings: getEndings(path, folders.components),
-    useClient: params.useClient ?? Object.hasOwn(dependencies, "next"),
-    notes,
+    endings: getEndings(params.project.path, folders.components),
+    useClient,
+    notes: [...notes, ...clientNotes],
   };
+}
+
+/**
+ * The failure of an app that has Tailwind CSS only from another package of the
+ * monorepo. npm installs the packages of all of them at the root, so the check
+ * of the packages finds it there.
+ */
+function getSharedTailwindFailure({ project, css }: ChooseConfigParams) {
+  if (css != null) return;
+  if (Object.hasOwn(project.dependencies, "tailwindcss")) return;
+  const failure = getMissingFailure(project, ["tailwindcss"]);
+  if (!failure.data.packages) return;
+  const message =
+    "No stylesheet of this project imports Tailwind CSS. If one gets it from another package, name it with --css.";
+  return { ...failure, message };
 }
 
 /**
@@ -348,7 +388,11 @@ export function chooseConfig(params: ChooseConfigParams): Result<ChosenConfig> {
     return { ok: false, code: "REQUEST", message };
   }
   const stylesheet = getStylesheet(project.path, css, client);
-  if (!stylesheet.ok) return stylesheet;
+  if (!stylesheet.ok) {
+    const isMissing =
+      stylesheet.code === "CSS" && !stylesheet.data.found.length;
+    return (isMissing && getSharedTailwindFailure(params)) || stylesheet;
+  }
   const config: ProjectConfig = {
     format: 1,
     version: manifest.version,

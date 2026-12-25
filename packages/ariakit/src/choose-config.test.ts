@@ -8,7 +8,7 @@ import { readProject } from "./project.ts";
 import type { FileId } from "./protocol.ts";
 import { findTailwindImport } from "./stylesheet.ts";
 import { getVersion } from "./test-utils/fixtures.ts";
-import { createProject } from "./test-utils/project.ts";
+import { createFolder, createProject } from "./test-utils/project.ts";
 import type { TestFolder } from "./test-utils/project.ts";
 import { getEndings } from "./tsconfig.ts";
 
@@ -341,6 +341,111 @@ test.each([
     });
   },
 );
+
+/** A shared package of a monorepo with an app that has these packages. */
+function createSharedPackage(
+  dependencies: Record<string, string>,
+  app = "apps/shop",
+) {
+  const folder = createFolder();
+  const writePackage = (path: string, dependencies: Record<string, string>) =>
+    folder.write(`${path}/package.json`, JSON.stringify({ dependencies }));
+  folder.write("package.json", "{}");
+  folder.write("pnpm-workspace.yaml", "packages:\n  - packages/*\n");
+  writePackage(app, { react: "19", ...dependencies });
+  // This one is no app.
+  writePackage("packages/e2e", { next: "16" });
+  writePackage("packages/ui", { react: "19", tailwindcss: "4.3.3" });
+  folder.write("packages/ui/src/globals.css", '@import "tailwindcss";');
+  return { ...folder, path: join(folder.path, "packages/ui") };
+}
+
+test("a package that a Next.js app can use has useClient", () => {
+  using folder = createSharedPackage({ next: "16" });
+  const note = {
+    code: "CLIENT",
+    message:
+      'The files that need it start with "use client", because apps/shop uses Next.js.',
+  };
+  const first = choose(folder);
+  expect(first).toMatchObject({
+    value: { config: { useClient: true }, notes: [note] },
+  });
+  // The person or the agent knows it better.
+  for (const options of [
+    { useClient: false },
+    { client: "mcp" as const },
+  ] satisfies Partial<ChooseConfigParams>[]) {
+    expect(choose(folder, options)).toMatchObject({
+      value: { config: { useClient: false }, notes: [] },
+    });
+  }
+  expect(choose(folder, { useClient: true })).toMatchObject({
+    value: { config: { useClient: true }, notes: [] },
+  });
+  // Later, ariakit.json knows it.
+  if (!first.ok) throw new Error(first.message);
+  folder.write("packages/ui/ariakit.json", formatConfig(first.value.config));
+  expect(choose(folder)).toMatchObject({ ok: true, value: { notes: [] } });
+});
+
+test("the Next.js app can be at the root of the monorepo", () => {
+  using folder = createSharedPackage({ next: "16" }, ".");
+  expect(choose(folder)).toMatchObject({
+    value: {
+      config: { useClient: true },
+      notes: [
+        {
+          message:
+            'The files that need it start with "use client", because the root of the monorepo uses Next.js.',
+        },
+      ],
+    },
+  });
+});
+
+test("names the shared package that brings Tailwind CSS", () => {
+  using folder = createSharedPackage({ next: "16" });
+  const app = { ...folder, path: join(folder.path, "../../apps/shop") };
+  folder.write("apps/shop/src/globals.css", '@import "@acme/ui/globals.css";');
+  expect(choose(app)).toMatchObject({
+    code: "REQUIREMENT",
+    message: expect.stringContaining("name it with --css."),
+    data: { missing: ["tailwindcss"], packages: ["../../packages/ui"] },
+  });
+  expect(choose(app, { css: "src/globals.css" })).toMatchObject({ ok: true });
+  expect(choose(app, { css: "src/a.css" })).toMatchObject({ code: "CSS" });
+  // Here, the person only has to choose one.
+  folder.write("apps/shop/src/a.css", '@import "tailwindcss";');
+  folder.write("apps/shop/src/b.css", '@import "tailwindcss";');
+  expect(choose(app)).toMatchObject({ code: "CSS" });
+});
+
+test.each([
+  // The app has it, and only misses the import.
+  { app: { tailwindcss: "4.3.3" }, root: {}, ui: { tailwindcss: "4.3.3" } },
+  // All packages are at the root.
+  { app: {}, root: { tailwindcss: "4.3.3" }, ui: {} },
+])("asks for the import of Tailwind CSS (%j)", ({ app, root, ui }) => {
+  using folder = createFolder();
+  const write = (path: string, dependencies: object, rest = {}) => {
+    const content = { ...rest, dependencies: { react: "19", ...dependencies } };
+    folder.write(`${path}/package.json`, JSON.stringify(content));
+  };
+  folder.write("package-lock.json", "{}");
+  write(".", root, { workspaces: ["*"] });
+  write("apps/web", app);
+  write("packages/ui", ui);
+  const project = { ...folder, path: join(folder.path, "apps/web") };
+  expect(choose(project)).toMatchObject({ code: "CSS" });
+});
+
+test("a package next to other apps has no useClient", () => {
+  using folder = createSharedPackage({ vite: "8" });
+  expect(choose(folder)).toMatchObject({
+    value: { config: { useClient: false }, notes: [] },
+  });
+});
 
 test("a later add can only repeat the import paths", () => {
   using folder = createProject("vite");

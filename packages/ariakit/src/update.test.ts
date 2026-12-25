@@ -855,6 +855,36 @@ test("raises old packages, and stops for old Tailwind CSS", async () => {
   });
 });
 
+test("another package can bring React and Tailwind CSS", async () => {
+  await using _context = await startSignedIn();
+  using project = createUpdateProject({ version: oldVersion, ids });
+  // As in an app of a monorepo. The MCP server adds files there too.
+  project.write(
+    "src/index.css",
+    project
+      .read("src/index.css")
+      .replace(/@import "tailwindcss".*/, '@import "@acme/ui/globals.css";'),
+  );
+  const dependencies = { clava: "^0.7.5" };
+  // This app is at the root, and its own packages have the rest.
+  const workspaces = ["packages/*"];
+  project.write("package.json", JSON.stringify({ workspaces, dependencies }));
+  const value = getValue(await plan(project));
+  expect(value).toMatchObject({
+    to: newVersion,
+    needs: { react: ">=19", tailwindcss: ">=4.3.3" },
+    notes: [],
+  });
+  expect(value.write.length).toBeGreaterThan(1);
+  // The person did not install these two here, so we do not either.
+  const missing = Object.keys(value.packages.missing);
+  expect(missing).toEqual(["@ariakit/react", "@ariakit/tailwind"]);
+  expect(value.packages.tooOld).toEqual({});
+  const commands = value.install?.commands.join();
+  expect(commands).toContain("@ariakit/react@");
+  expect(commands).not.toMatch(/ "(?:react|tailwindcss)@/);
+});
+
 test("a stopped update is no error", async () => {
   await using context = await startSignedIn();
   using project = createUpdateProject({ version: oldVersion, ids });
@@ -998,7 +1028,8 @@ test("returns the errors of the project and of the server", async () => {
   Object.defineProperty(context.server, "error", { value: null });
 
   const packageJson = project.read("package.json");
-  project.write("package.json", packageJson.replace(`"tailwindcss"`, `"a"`));
+  const oldPackageJson = packageJson.replace(/"react": ".+?"/, '"react": "18"');
+  project.write("package.json", oldPackageJson);
   expect(await plan(project)).toMatchObject({ ok: false, code: "REQUIREMENT" });
   project.write("package.json", packageJson);
 

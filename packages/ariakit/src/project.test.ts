@@ -1,7 +1,7 @@
-import { mkdirSync, symlinkSync } from "node:fs";
+import { chmodSync, mkdirSync, symlinkSync } from "node:fs";
 import { join } from "node:path";
 import { expect, test } from "vitest";
-import { findProject, readProject } from "./project.ts";
+import { findMonorepoPackages, findProject, readProject } from "./project.ts";
 import { createFolder, createProject } from "./test-utils/project.ts";
 import type { TestFolder } from "./test-utils/project.ts";
 
@@ -227,6 +227,45 @@ test("a project that is a link has the package manager of its target", () => {
     value: { path: project, packageManager: "pnpm" },
   });
 });
+
+test("finds the packages around a project, also through a link", () => {
+  using folder = createFolder();
+  using other = createFolder();
+  folder.write("pnpm-lock.yaml", "");
+  writePackage(folder, "", { ...react, workspaces: ["apps/*"] });
+  writePackage(folder, "apps/web", react);
+  writePackage(folder, "packages/ui", react);
+  const link = join(other.path, "ui");
+  symlinkSync(join(folder.path, "packages/ui"), link, "junction");
+  for (const project of [join(folder.path, "packages/ui"), link]) {
+    const found = findMonorepoPackages(project, "react");
+    const names = found.map(({ name }) => name);
+    expect(names).toEqual([".", "apps/web", "packages/ui"]);
+    for (const { name, path } of found) {
+      expect(join(project, path)).toBe(join(folder.path, name));
+    }
+  }
+});
+
+// A folder has no such setting on Windows, and root can read everything.
+test.skipIf(process.platform === "win32" || process.getuid?.() === 0)(
+  "a folder that nobody can open does not stop the search",
+  () => {
+    using folder = createFolder();
+    folder.write("package-lock.json", "{}");
+    writePackage(folder, "", { workspaces: ["packages/*"] });
+    writePackage(folder, "packages/ui", react);
+    folder.write("docker/data/file", "");
+    const data = join(folder.path, "docker/data");
+    chmodSync(data, 0);
+    try {
+      const project = join(folder.path, "packages/ui");
+      expect(findMonorepoPackages(project, "react")).toHaveLength(1);
+    } finally {
+      chmodSync(data, 0o700);
+    }
+  },
+);
 
 test("a lock file outside of the repository does not count", () => {
   using folder = createFolder();

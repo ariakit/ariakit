@@ -193,6 +193,25 @@ test.each([
   });
 });
 
+test("names the packages of the monorepo with Tailwind CSS", () => {
+  using folder = createFolder();
+  const write = (path: string, dependencies: Record<string, string>) =>
+    folder.write(`${path}/package.json`, JSON.stringify({ dependencies }));
+  folder.write("package.json", "{}");
+  folder.write("pnpm-workspace.yaml", "packages:\n  - apps/*\n");
+  write("apps/web", { react: "19", next: "16" });
+  write("apps/admin", { react: "19", tailwindcss: "4.3.3" });
+  write("packages/ui", { react: "19", tailwindcss: "4.3.3" });
+  // Our files cannot go into a package without React.
+  write("packages/config", { tailwindcss: "4.3.3" });
+  const project = readProject(join(folder.path, "apps/web"));
+  if (!project.ok) throw new Error(project.message);
+  expect(checkRequirements(project.value, requires)).toMatchObject({
+    message: "This project has no Tailwind CSS.",
+    data: { packages: ["../admin", "../../packages/ui"] },
+  });
+});
+
 test("names all that is missing", () => {
   using folder = createFolder();
   const project = setDependencies(folder, {});

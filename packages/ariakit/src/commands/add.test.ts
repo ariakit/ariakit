@@ -8,6 +8,7 @@ import {
 import { join } from "node:path";
 import { expect, test, vi } from "vitest";
 import { acquireLock } from "../lock.ts";
+import { planAdd } from "../plan-add.ts";
 import { runAndStop, runProgram } from "../test-utils/program.ts";
 import {
   createFolder,
@@ -563,6 +564,88 @@ test("a project without Tailwind CSS gets the link to its guide", async () => {
   expect(stderr).toMatch(
     /no Tailwind CSS\.\nThis guide of Tailwind CSS helps: https:\/\//,
   );
+});
+
+test("an app gets the path of the shared package with Tailwind CSS", async () => {
+  await using _context = await startSignedInServer();
+  using folder = createFolder();
+  using project = createProject("vite");
+  const app = { dependencies: { next: "16.0.0", react: "19.0.0" } };
+  folder.write("package.json", '{ "workspaces": ["apps/*", "packages/*"] }');
+  folder.write("package-lock.json", "{}");
+  folder.write("apps/web/package.json", JSON.stringify(app));
+  for (const [path, content] of Object.entries(readAll(project))) {
+    folder.write(`packages/ui/${path}`, content);
+  }
+  const run = (path: string, cwd: string) =>
+    runProgram(["add", "ui/dialog", "--no-install", "--cwd", cwd], {
+      cwd: join(folder.path, path),
+    });
+  for (const [path, cwd, uiPath, isInstalled] of [
+    ["", "apps/web", "packages/ui", false],
+    ["apps/web", ".", "../../packages/ui", false],
+    ["packages/ui/src", "../../../apps/web", "..", false],
+    ["", "apps/web", "packages/ui", true],
+  ] as const) {
+    if (isInstalled) {
+      // npm puts the packages of all others at the root.
+      installPackage(folder, "tailwindcss", "4.3.3");
+    }
+    const { exitCode, stderr } = await run(path, cwd);
+    expect(exitCode).toBe(1);
+    expect(stderr).toContain(
+      `${isInstalled ? "with --css" : "no Tailwind CSS"}.\nThese packages of the monorepo have Tailwind CSS. If your components are in one of them, run the command there:\n  --cwd ${uiPath}\nIf not, this guide`,
+    );
+  }
+  const { exitCode, stdout } = await run("apps/web", "../../packages/ui");
+  expect(exitCode).toBe(0);
+  expect(stdout).toContain(
+    '\n\nThe files that need it start with "use client", because apps/web uses Next.js.\n\n',
+  );
+  expect(folder.read(`packages/ui/${ui}/dialog.tsx`)).toMatch(
+    /^"use client";\n/,
+  );
+});
+
+test("a later add works without Tailwind CSS in the project", async () => {
+  await using _context = await startSignedInServer();
+  using folder = createFolder();
+  using source = createProject("vite");
+  const app = { dependencies: { "@acme/ui": "workspace:*", react: "19.0.0" } };
+  folder.write("package.json", "{}");
+  folder.write("pnpm-workspace.yaml", "packages:\n  - apps/*\n");
+  folder.write("pnpm-lock.yaml", "");
+  for (const [path, content] of Object.entries(readAll(source))) {
+    folder.write(`apps/web/${path}`, content);
+  }
+  folder.write("apps/web/package.json", JSON.stringify(app));
+  // This package brings Tailwind CSS.
+  folder.write("apps/web/src/index.css", '@import "@acme/ui/globals.css";\n');
+  const project = join(folder.path, "apps/web");
+  const args = ["add", "ui/dialog", "--no-install"];
+  const first = await runProgram(args, { cwd: project });
+  expect(first.exitCode).toBe(1);
+  expect(first.stderr).toContain("error: This project has no Tailwind CSS.");
+
+  // The first add of the MCP server.
+  const plan = await planAdd({
+    client: "mcp",
+    names: ["ui/button"],
+    project,
+    folders: { components: ui },
+    css: "src/index.css",
+    useClient: false,
+  });
+  if (!plan.ok) throw new Error(plan.message);
+  for (const { path, text } of plan.value.write) {
+    folder.write(`apps/web/${path}`, text);
+  }
+  const { exitCode, stdout, stderr } = await runProgram(args, { cwd: project });
+  expect({ exitCode, stderr }).toEqual({ exitCode: 0, stderr: "" });
+  expect(stdout).toContain(`Added ui/dialog to ${ui}`);
+  expect(stdout).toContain("\npnpm add ");
+  expect(stdout).not.toMatch(/tailwindcss|"react@/);
+  expect(folder.read(`apps/web/${ui}/dialog.tsx`)).toContain("Dialog");
 });
 
 /** Lets a project have another version of Tailwind CSS. */

@@ -104,7 +104,7 @@ export interface Manifest {
    * Checked, such as `tailwindcss` with `>=4.3.3`. A program never installs
    * them itself, but the command in the data of `PACKAGES` raises what is too
    * old. Only React before 19 and an older major version of Tailwind CSS are
-   * `REQUIREMENT`.
+   * `REQUIREMENT`, and before the first `add`, also a missing one.
    */
   requires: Record<string, string>;
   /**
@@ -813,6 +813,8 @@ export type NoteCode =
   | "NOT_FOUND"
   /** Our files go into `ariakit`, because `ui` has a file with such a name. */
   | "FOLDER"
+  /** Our files start with "use client", because of another package. */
+  | "CLIENT"
   /** The `note` of an item. */
   | "NOTE";
 
@@ -845,10 +847,12 @@ export interface ErrorData {
   PROJECT: { packages?: string[] };
   CSS: { found: string[] };
   /**
-   * What is missing. `url` is the guide of Tailwind CSS for the framework of
-   * the project, or its upgrade guide.
+   * What is missing. When this is Tailwind CSS, `packages` are the ones of the
+   * monorepo that have it and React, as paths from `project`. `url` is the
+   * guide of Tailwind CSS for the framework of the project, or its upgrade
+   * guide.
    */
-  REQUIREMENT: { missing: string[]; url?: string };
+  REQUIREMENT: { missing: string[]; packages?: string[]; url?: string };
   EXISTS: { paths: string[] };
   PACKAGES: Plan;
   CONFLICT: Plan;
@@ -858,9 +862,9 @@ export type ProjectCode =
   /** No `package.json`, or the root of a monorepo. */
   | "PROJECT"
   /**
-   * No React or Tailwind CSS at all, React before 19, or an older major version
-   * of Tailwind CSS. The files of a project for Tailwind CSS 3 must change first,
-   * so a newer package alone would break it.
+   * No React or Tailwind CSS at all before the first `add`, React before 19, or
+   * an older major version of Tailwind CSS. The files of a project for Tailwind
+   * CSS 3 must change first, so a newer package alone would break it.
    */
   | "REQUIREMENT"
   /**
@@ -922,8 +926,8 @@ export interface AddOptions {
   client: Client;
   names: Name[];
   /**
-   * Absolute, with a `package.json`. No shared function looks in a parent
-   * folder, only for the data of `PROJECT`. The command does that before.
+   * Absolute, with a `package.json`. No shared function looks for the project
+   * in a parent folder. The command does that before.
    */
   project: string;
   /**
@@ -942,7 +946,8 @@ export interface AddOptions {
   imports?: ImportPaths;
   /**
    * The same rules as for `css`. Without it, the first `add` looks for `next`
-   * in the `package.json`.
+   * in the `package.json`, and for `cli` also in the other packages of the
+   * monorepo.
    */
   useClient?: boolean;
   /** When it aborts, the promise rejects with its reason. */

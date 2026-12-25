@@ -203,8 +203,8 @@ const problems: InstallPart[] = [
     id: "monorepo",
     title: "The project is a monorepo",
     blocks: [
-      "Run the command in the folder of the app, or name that folder:",
-      shell(getCliCommand("add dialog --cwd apps/shop")),
+      "Run the command in the folder of the package that has your components and Tailwind CSS, or name that folder:",
+      shell(getCliCommand("add dialog --cwd packages/ui")),
     ],
   },
   {
