@@ -2,6 +2,7 @@ import { InvalidArgumentError } from "commander";
 import type { Command } from "commander";
 import { getAddText } from "../add-text.ts";
 import { getName } from "../names.ts";
+import { getCommand } from "../next-steps.ts";
 import { planAdd } from "../plan-add.ts";
 import { kinds } from "../protocol.ts";
 import type { Folders } from "../protocol.ts";
@@ -43,9 +44,9 @@ export function configure(command: Command) {
       "after",
       `
 Examples:
-  ariakit add dialog
-  ariakit add ui/dialog ui/button
-  ariakit add dialog --folder components=src/ui --css src/app.css
+  ${getCommand("add", "dialog")}
+  ${getCommand("add", "ui/dialog", "ui/button")}
+  ${getCommand("add", "dialog", "--folder", "components=src/ui", "--css", "src/app.css")}
 
 --css and --folder are only for the first add, and ariakit.json keeps them.
 Their paths start at the folder of the project.`,

@@ -98,7 +98,7 @@ export function getAddText(outcome: PlanOutcome) {
     ...notes.map(({ message }) => message),
     !isInstalled && getInstallText(outcome),
     hasNewColors &&
-      `To change the brand color, set it in ${css} after our import.`,
+      `To change the brand color, set --color-brand in ${css} after our import.`,
   ];
   return parts.filter(Boolean).join("\n\n");
 }

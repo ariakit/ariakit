@@ -48,7 +48,7 @@ Packages  added: @ariakit/react, @ariakit/tailwind, clava
 License   MIT, in src/components/ui/ariakit-license.txt
 Examples  ${context.server.url}/react/components/button/
 
-To change the brand color, set it in src/index.css after our import.
+To change the brand color, set --color-brand in src/index.css after our import.
 `,
   });
   expect(stderr)

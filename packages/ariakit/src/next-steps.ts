@@ -136,8 +136,15 @@ export function getNextStep(
       return `To use the newest version, run: ${joinCommand(failure.data.command, args)}`;
     case "LIMIT":
       return "Wait a minute, and then run the command again.";
-    case "REQUEST":
+    case "REQUEST": {
+      // The message about an example that is only to read starts with its name.
+      // The person can have used a link or an old name.
+      const [, name] = /^([a-z\d/-]+): /.exec(failure.message) ?? [];
+      if (command === "add" && name) {
+        return `To read it, run: ${getCommand("docs", ...cwd, name)}`;
+      }
       return `For help, run: ${getCommand(command, "--help")}`;
+    }
     case "SERVER":
       return "Run the command again in a minute. If it fails again, tell us: https://github.com/ariakit/ariakit/issues";
     case "NETWORK":
@@ -170,17 +177,17 @@ export function getNextStep(
         `What a project needs: ${installUrl}#requirements`,
       );
     case "CONFIG": {
+      // The file is fine, but the person named another path.
+      if (failure.message.startsWith("ariakit.json already has ")) {
+        return "To use the paths in that file, leave out --css and --folder.";
+      }
       // The first add has no such file yet, but one of its paths can be a link
       // out of the project.
       const withoutFile =
         command === "add"
           ? "choose paths in the project: --css <file> for the stylesheet, and --folder components=<path> and --folder examples=<path> for the folders"
           : "run add first";
-      return joinLines(
-        `The first add writes ariakit.json, with the version and the folders of the project. Without that file, ${withoutFile}. Otherwise, check it, and then run the command again.`,
-        ("css" in values || "folder" in values) &&
-          "To use the paths in that file, leave out --css and --folder.",
-      );
+      return `The first add writes ariakit.json, with the version and the folders of the project. Without that file, ${withoutFile}. Otherwise, check it, and then run the command again.`;
     }
     case "CSS":
       return getCssText(failure.data);

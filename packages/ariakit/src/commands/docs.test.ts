@@ -172,7 +172,9 @@ Then run the command again.
 test("docs needs a name", async () => {
   const { exitCode, stderr } = await runProgram(["docs"]);
   expect(exitCode).toBe(1);
-  expect(stderr).toBe("error: missing required argument 'name'\n");
+  expect(stderr).toBe(
+    "error: missing required argument 'name'\nFor help, run: npx ariakit@beta docs --help\n",
+  );
 });
 
 test("docs names the example when its files come with no component", async () => {

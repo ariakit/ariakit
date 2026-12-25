@@ -61,7 +61,7 @@ Examples  ${context.server.url}/react/recipes/dialog/
 Now install the packages:
 npm install "@ariakit/react@^0.4.45" "@ariakit/tailwind@^0.3.0" "clava@^0.7.5"
 
-To change the brand color, set it in src/index.css after our import.
+To change the brand color, set --color-brand in src/index.css after our import.
 `);
   const after = readAll(project);
   expect(getChanges(before, after)).toEqual(
@@ -409,13 +409,19 @@ test("a name that is newer than the project writes nothing", async () => {
   expect(project.read("ariakit.json")).toContain('"version": "2026-12-01"');
 });
 
-test("names the example that is only to read", async () => {
+test.each([
+  "tabs/nextjs",
+  "https://next.ariakit.com/react/recipes/tabs/#nextjs",
+])("names the example that is only to read (%s)", async (name) => {
   await using _context = await startSignedInServer();
   using project = createProject("vite");
   const before = readAll(project);
-  const { exitCode, stderr } = await add(project, "dialog", "tabs/nextjs");
+  const { exitCode, stderr } = await add(project, "dialog", name);
   expect(exitCode).toBe(1);
   expect(stderr).toContain("error: tabs/nextjs: This example is a folder");
+  expect(stderr).toContain(
+    "\nTo read it, run: npx ariakit@beta docs tabs/nextjs\n",
+  );
   expect(readAll(project)).toEqual(before);
 });
 

@@ -88,7 +88,8 @@ test("help says that a command is unknown", async () => {
   expect(await runProgram(["help", "remove"])).toEqual({
     exitCode: 1,
     stdout: "",
-    stderr: "error: unknown command 'remove'\n",
+    stderr:
+      "error: unknown command 'remove'\nFor help, run: npx ariakit@beta --help\n",
   });
 });
 
@@ -139,10 +140,15 @@ test.each(["login", "logout", "add"])("%s has a help text", async (command) => {
   expect(stdout).toContain("--json");
 });
 
+test("the examples of a help text are commands to copy", async () => {
+  const { stdout } = await runProgram(["add", "--help"]);
+  expect(stdout).toContain("\n  npx ariakit@beta add ui/dialog ui/button\n");
+});
+
 test.each(standIns)("%s says that it is not ready", async (command) => {
   const { exitCode, stderr } = await runProgram([command, "dialog", "--yes"]);
   expect(exitCode).toBe(1);
-  expect(stderr).toBe(`error: ${command} is not ready yet\n`);
+  expect(stderr).toContain(`error: ${command} is not ready yet\n`);
 });
 
 test("loads only the commands that are in the arguments", () => {
