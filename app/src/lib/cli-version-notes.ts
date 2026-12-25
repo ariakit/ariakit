@@ -12,9 +12,9 @@ import type { Item } from "ariakit/protocol";
 /** The examples that `ariakit add` refuses with this sentence. */
 export const readOnlyExamples: Record<string, string> = {
   "code-block/files-loaded-on-tab-change":
-    "This example needs a JSON file for each code file, and only the build of our site writes them. Read it with docs, and write the files in the build of your app.",
+    "This example needs a JSON file for each code file, and only the build of our site writes them. Read it, and write the files in the build of your app.",
   "tabs/nextjs":
-    "This example is a folder of Next.js pages. Read it with docs, and write the pages in the app folder of your project.",
+    "This example is a folder of Next.js pages. Read it, and write the pages in the app folder of your project.",
 };
 
 /**

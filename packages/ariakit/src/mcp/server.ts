@@ -10,11 +10,12 @@ import {
   McpServer,
 } from "@modelcontextprotocol/server";
 import { z } from "zod";
+import { getFileFailure } from "../file-failure.ts";
 import type { GetDocs, GetList, ProjectConfig, Result } from "../protocol.ts";
 import { version } from "../version.ts";
 import type { AnswerText } from "./answer.ts";
 import { addNotice } from "./answer.ts";
-import type { Tool } from "./error-texts.ts";
+import type { ErrorResult, GetErrorTextParams, Tool } from "./error-texts.ts";
 import { getErrorText, getUnknownErrorText } from "./error-texts.ts";
 import { getToolSchema, listInput, parseInput, readInput } from "./inputs.ts";
 import { createSignInWindow } from "./sign-in.ts";
@@ -52,6 +53,13 @@ function getToolResult({ text, isError }: AnswerText): CallToolResult {
   // Only text. Some editors give an agent only `structuredContent`, and others
   // never do.
   return { content: [{ type: "text", text }], ...(isError && { isError }) };
+}
+
+type ToolCall = Pick<GetErrorTextParams, "tool" | "project">;
+
+function getFailureResult({ tool, project }: ToolCall, result: ErrorResult) {
+  const text = getErrorText({ result, tool, project, now: Date.now() });
+  return getToolResult({ text: addNotice(text, result.notice), isError: true });
 }
 
 /** Creates the server of one connection. */
@@ -99,11 +107,7 @@ export function createServer(
     const result = await signInWindow.run(context, getResult);
     if (isInputRequiredResult(result)) return result;
     if (result.ok) return getToolResult(getText(result.value, result.notice));
-    const text = getErrorText({ result, tool, project, now: Date.now() });
-    return getToolResult({
-      text: addNotice(text, result.notice),
-      isError: true,
-    });
+    return getFailureResult({ tool, project }, result);
   };
 
   /** The shared functions answered with a broken `ariakit.json` already. */
@@ -118,6 +122,9 @@ export function createServer(
     } catch (error) {
       // Nobody reads the answer to a call that the editor stopped.
       if (params.context.mcpReq.signal.aborted) throw error;
+      // Such as a login file that nobody can write.
+      const failure = getFileFailure(error);
+      if (failure) return getFailureResult(params, failure);
       console.error(error);
       return getToolResult({ text: getUnknownErrorText(error), isError: true });
     }

@@ -636,6 +636,14 @@ describe("the errors", () => {
       { ok: false, code: "INSTALL", message: "pnpm add did not work." },
     ],
     [
+      "WRITE",
+      {
+        ok: false,
+        code: "WRITE",
+        message: "Cannot read or write /Users/ada/login.json (EACCES).",
+      },
+    ],
+    [
       "PLUS",
       {
         ok: false,
@@ -723,6 +731,10 @@ describe("the errors", () => {
       INSTALL, which only another tool has
       pnpm add did not work.
       Tell the user.
+
+      WRITE
+      Cannot read or write /Users/ada/login.json (EACCES).
+      Ask the user to look at this. Then call this tool again.
 
       PLUS
       dialog/wizard needs Ariakit Plus.

@@ -76,6 +76,8 @@ function getNextStep(
       return 'Look at the ariakit.json of the project. Without "project", this tool uses the newest version.';
     case "PLUS":
       return `Ariakit Plus: ${result.data.url}\nWithout Plus, this works in the terminal, with the same account:\n${result.data.command}`;
+    case "WRITE":
+      return "Ask the user to look at this. Then call this tool again.";
     default:
       // The other ones come only from a tool that changes a project.
       return "Tell the user.";
@@ -93,7 +95,7 @@ export function getErrorText({
   return `${result.message}\n${getNextStep(result, tool, project)}`;
 }
 
-/** For an error that we did not expect, such as a disk that is full. */
+/** For an error that we did not expect. */
 export function getUnknownErrorText(error: unknown) {
   const message = error instanceof Error ? error.message : String(error);
   return `The Ariakit MCP server has a problem: ${message}\nCall this tool again. If it fails again, tell the user.`;

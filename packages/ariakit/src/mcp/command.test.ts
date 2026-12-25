@@ -1,7 +1,7 @@
 import { spawn } from "node:child_process";
 import { once } from "node:events";
 import { expect, test } from "vitest";
-import { getProgram } from "../test-utils/program.ts";
+import { getProgram, runProgram } from "../test-utils/program.ts";
 import { startSignInServer } from "../test-utils/sign-in.ts";
 import { standards, TestClient } from "./test-client.ts";
 
@@ -9,6 +9,8 @@ import { standards, TestClient } from "./test-client.ts";
 async function startProgram() {
   const child = spawn(process.execPath, [await getProgram(), "mcp"], {
     cwd: "/",
+    // The proxy of a developer cannot reach the server of a test.
+    env: { ...process.env, NO_PROXY: "127.0.0.1", no_proxy: "127.0.0.1" },
   });
   const exit = once(child, "close");
   let errors = "";
@@ -69,4 +71,13 @@ test("the program starts without a network", async () => {
     Ariakit needs the network. Call this tool again. If it fails again, tell the user."
   `);
   expect(await program.close()).toBe(0);
+});
+
+test("a wrong address of the site ends the program with a text", async () => {
+  const env = { ARIAKIT_URL: "nowhere" };
+  expect(await runProgram(["mcp"], { env })).toEqual({
+    exitCode: 1,
+    stdout: "",
+    stderr: "error: ARIAKIT_URL must start with http:// or https://.\n",
+  });
 });

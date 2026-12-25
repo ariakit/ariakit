@@ -255,7 +255,7 @@ test("a window that nobody clicks does not hold the call", async () => {
 
 test("an error that we did not expect has a text too", async () => {
   using consoleError = vi.spyOn(console, "error").mockReturnValue();
-  const error = new Error("ENOSPC: no space left on device");
+  const error = new Error("The list is not iterable");
   await using client = await openClient(
     { standard: "2026-07-28" },
     { getList: () => Promise.reject(error) },
@@ -263,10 +263,25 @@ test("an error that we did not expect has a text too", async () => {
   const { text, isError } = await client.callTool("list");
   expect(isError).toBe(true);
   expect(text).toMatchInlineSnapshot(`
-    "The Ariakit MCP server has a problem: ENOSPC: no space left on device
+    "The Ariakit MCP server has a problem: The list is not iterable
     Call this tool again. If it fails again, tell the user."
   `);
   expect(consoleError).toHaveBeenCalledExactlyOnceWith(error);
+});
+
+test("a login file that nobody can write has a text of its own", async () => {
+  await using _site = await startSignInServer();
+  using home = createFolder();
+  // The folder of the login file cannot be there.
+  home.write("ariakit", "");
+  vi.stubEnv("XDG_CONFIG_HOME", home.path);
+  await using client = await openClient({ standard: "2026-07-28" });
+  const { text, isError } = await client.callTool("list");
+  expect(isError).toBe(true);
+  expect(text.replace(home.path, "/Users/ada/.config")).toMatchInlineSnapshot(`
+    "Cannot read or write /Users/ada/.config/ariakit (EEXIST).
+    Ask the user to look at this. Then call this tool again."
+  `);
 });
 
 test("the command line goes on with the code of the server", async () => {
