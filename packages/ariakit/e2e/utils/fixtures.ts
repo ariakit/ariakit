@@ -28,14 +28,3 @@ export const test = base.extend<Fixtures>({
     await use(createMachine(join(folder, "config")));
   },
 });
-
-type Area = "CLI" | "Server" | "Update" | "Agents";
-
-/**
- * Marks a test as expected to fail until these areas are ready. Call it before
- * anything that needs them. Each area removes its own name when its part is
- * there, and the last one removes the call.
- */
-export function waitForAreas(...areas: [Area, ...Area[]]) {
-  test.fail(true, `Waits for ${areas.join(", ")}`);
-}

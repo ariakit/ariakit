@@ -18,7 +18,7 @@ export default defineConfig({
   use: {
     ...devices["Desktop Chrome"],
     channel: "chromium",
-    // A mark expects an error, and the timeout of a whole test is not one.
+    // Without a limit of its own, a stuck action takes the time of its test.
     actionTimeout: 30 * 1000,
     navigationTimeout: 30 * 1000,
     screenshot: "only-on-failure",
