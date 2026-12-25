@@ -2,6 +2,11 @@ name: cli
 
 on:
   workflow_call:
+    inputs:
+      all-systems:
+        description: Also run the program on macOS and Windows
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -63,3 +68,68 @@ jobs:
           name: cli-test-results
           path: packages/ariakit/test-results
           retention-days: 7
+
+  # Linux packs the program for all systems, as a release does.
+  pack:
+    name: Pack the program
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Set up environment
+        uses: ./.github/workflows/setup
+        with:
+          filters: ariakit...
+
+      - name: Pack the program
+        run: |
+          pnpm -F ariakit run build
+          pnpm -C packages/ariakit pack --out "$RUNNER_TEMP/ariakit.tgz"
+
+      - name: Upload the package
+        uses: actions/upload-artifact@v7
+        with:
+          name: cli-package
+          path: ${{ runner.temp }}/ariakit.tgz
+          if-no-files-found: error
+          retention-days: 1
+
+  systems:
+    name: Run the program (${{ matrix.os }}, Node ${{ matrix.node }})
+    needs: pack
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        os: ${{ fromJSON(inputs.all-systems && '["ubuntu-latest", "macos-latest", "windows-latest"]' || '["ubuntu-latest"]') }}
+        # The oldest one that the program supports, and the newest one.
+        node: ["22", latest]
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Set up environment
+        uses: ./.github/workflows/setup
+        with:
+          filters: ariakit...
+
+      - name: Set up Node ${{ matrix.node }}
+        uses: actions/setup-node@v7
+        with:
+          node-version: ${{ matrix.node }}
+
+      - name: Download the package
+        uses: actions/download-artifact@v8
+        with:
+          name: cli-package
+
+      - name: Run the program from an empty folder
+        timeout-minutes: 5
+        run: node packages/ariakit/src/test-package.ts ariakit.tgz

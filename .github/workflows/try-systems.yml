@@ -1,0 +1,16 @@
+# Only to try the jobs once on all systems. The next commit deletes it.
+name: try systems
+
+on:
+  push:
+    branches: [claude/cli-three-systems]
+
+permissions:
+  contents: read
+
+jobs:
+  cli:
+    name: CLI
+    uses: ./.github/workflows/cli.yml
+    with:
+      all-systems: true
