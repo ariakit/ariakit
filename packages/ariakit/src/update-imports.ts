@@ -608,11 +608,15 @@ export function moveImports({
     editLines(declaration, lines);
   };
 
-  // The files that an `export *` has already. A file has its own names too.
+  // The files that an `export *` has already. A file has its own names too. An
+  // import that is not clear does not count, because then the names could get
+  // lost. A second `export *` of the same file changes nothing.
   const exported = { all: new Set([path]), types: new Set<string>() };
   for (const { star, importText } of declarations) {
     if (!star) continue;
-    for (const file of findImported(path, importText).paths) {
+    const { paths, isSure } = findImported(path, importText);
+    if (!isSure) continue;
+    for (const file of paths) {
       exported[star].add(file);
     }
   }

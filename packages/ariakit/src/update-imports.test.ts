@@ -263,6 +263,48 @@ export * from "./components/ui/button-group";
   );
 });
 
+test("an `export *` that is not clear does not stand for a new file", () => {
+  const other = "src/other/button-group.ts";
+  const names = new Map([["ButtonGroup", group]]);
+  const files = new Map([[button, { names, exportAll: [group] }]]);
+  const oldLine = `export * from "./components/ui/button";\n`;
+  const newLine = `export * from "./components/ui/button-group";\n`;
+  const moved = [{ from: button, to: group, names: ["ButtonGroup"] }];
+  const alias = `export * from "@alias/button-group";\n`;
+  const ours = [button, group];
+  // It has the name of one file, and then of two.
+  for (const paths of [ours, [...ours, other]]) {
+    const findImported = createFindImported({ paths, packages: [] });
+    const params = { path: "src/index.ts", findImported, movedFiles: files };
+    const moveText = (text: string) => moveImports({ ...params, text });
+    const text = alias + newLine;
+    expect(moveText(alias + oldLine)).toEqual({ text, moved, unsafe: [] });
+    const types = alias.replace("*", "type *");
+    expect(moveText(types + oldLine.replace("*", "type *")).text).toBe(
+      types + newLine.replace("*", "type *"),
+    );
+    // The old file can stay, with its other names.
+    const exportAll = [button, group];
+    const movedFiles = new Map([[button, { names, exportAll }]]);
+    const moveSome = (text: string) =>
+      moveImports({ ...params, movedFiles, text });
+    expect(moveSome(alias + oldLine)).toEqual({
+      text: alias + oldLine + newLine,
+      moved,
+      unsafe: [],
+    });
+    // Nobody knows if the names are missing when both are not clear.
+    const importText = "@alias/button";
+    const unclear =
+      alias + oldLine.replace("./components/ui/button", importText);
+    expect(moveSome(unclear)).toEqual({
+      text: unclear,
+      moved: [],
+      unsafe: [{ from: button, to: group, names: ["ButtonGroup"], importText }],
+    });
+  }
+});
+
 test("an `export type *` does not stand for an `export *`", () => {
   const names = new Map([["ButtonGroup", group]]);
   const files = new Map([[button, { names, exportAll: [group] }]]);
