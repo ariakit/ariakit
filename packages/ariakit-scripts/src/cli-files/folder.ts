@@ -17,21 +17,57 @@ export interface VersionFolder {
   files: Map<string, string>;
 }
 
-/** Reads and checks a folder that `cli-version` wrote. */
+function assertSameNames(file: string, actual: object, expected: string[]) {
+  const names = new Set(Object.keys(actual));
+  const missing = expected.filter((name) => !names.delete(name));
+  if (missing.length) {
+    throw new Error(`${file} does not have ${missing.join(", ")}`);
+  }
+  if (!names.size) return;
+  throw new Error(
+    `${file} has ${[...names].join(", ")}, which the manifest does not have there`,
+  );
+}
+
+/**
+ * Reads a folder that `cli-version` wrote, and checks that it has everything
+ * that its manifest names. A saved version never changes, so a missing file
+ * would be missing forever.
+ */
 export function readVersionFolder(dir: string): VersionFolder {
+  const readText = (name: string) => fs.readFileSync(join(dir, name), "utf8");
+  const manifestText = readText("manifest.json");
+  const manifest = manifestSchema.parse(JSON.parse(manifestText));
   const files = new Map<string, string>();
   const read = (name: string): unknown => {
-    const text = fs.readFileSync(join(dir, name), "utf8");
+    const text = readText(name);
     files.set(name, text);
     return JSON.parse(text);
   };
-  const plusFiles = fs.globSync("plus/**/*.json", { cwd: dir });
-  for (const name of ["files.json", ...plusFiles.sort()]) {
-    versionFilesSchema.parse(read(name.replaceAll("\\", "/")));
+  const freeFiles = Object.entries(manifest.files)
+    .filter(([, { license }]) => license === "MIT")
+    .map(([id]) => id);
+  assertSameNames(
+    "files.json",
+    versionFilesSchema.parse(read("files.json")),
+    freeFiles,
+  );
+  for (const [name, item] of Object.entries(manifest.items)) {
+    if (!item.plus) continue;
+    const file = `plus/${name}.json`;
+    assertSameNames(
+      file,
+      versionFilesSchema.parse(read(file)),
+      item.own.filter((id) => !freeFiles.includes(id)),
+    );
   }
-  versionDocsSchema.parse(read("docs.json"));
-  const { version, commit } = manifestSchema.parse(read("manifest.json"));
-  return { id: version, commit, files };
+  assertSameNames(
+    "docs.json",
+    versionDocsSchema.parse(read("docs.json")),
+    Object.keys(manifest.items),
+  );
+  files.set("manifest.json", manifestText);
+  return { id: manifest.version, commit: manifest.commit, files };
 }
 
 /**
