@@ -186,8 +186,16 @@ const problems: InstallPart[] = [
     id: "stylesheet",
     title: "The command asks for a stylesheet",
     blocks: [
-      "It found more than one file that imports Tailwind CSS, or none. Name the one that your app loads:",
+      "It found more than one file that imports Tailwind CSS. Name the one that your app loads:",
       shell(getCliCommand("add dialog --css src/index.css")),
+      'When it found none, add `@import "tailwindcss";` to that file first.',
+    ],
+  },
+  {
+    id: "other-styles",
+    title: "An example looks different in your app",
+    blocks: [
+      "The stylesheet of a new project can have rules of its own. For example, the one from Vite sets a large font for each `h1`. Such a rule wins over our classes, so remove it.",
     ],
   },
   {

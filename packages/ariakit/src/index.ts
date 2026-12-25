@@ -79,11 +79,16 @@ Exit codes:
 
 More: ${installUrl}`,
   )
+  .showHelpAfterError(`For help, run: ${getCommand("--help")}`)
   // Each command copies this setting when it is added.
   .exitOverride();
 
 for (const [name, { summary, load }] of Object.entries(commands)) {
-  const command = program.command(name).summary(summary).description(summary);
+  const command = program
+    .command(name)
+    .summary(summary)
+    .description(summary)
+    .showHelpAfterError(`For help, run: ${getCommand(name, "--help")}`);
   // Load only what this run can need. `ariakit help add` needs `add` too.
   if (!args.includes(name)) continue;
   const { configure } = await load();

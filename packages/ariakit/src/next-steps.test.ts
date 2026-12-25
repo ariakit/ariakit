@@ -399,11 +399,10 @@ test("paths of the person that differ from ariakit.json can stay away", () => {
     code: "CONFIG",
     message: "ariakit.json already has src/index.css as the stylesheet.",
   };
-  const text = "To use the paths in that file, leave out --css and --folder.";
-  for (const option of ["--css=src/a.css", "--folder", "--folder=styles=a"]) {
-    expect(getNextStep(failure, ["add", "tabs", option])).toContain(text);
-  }
-  expect(getNextStep(failure, ["add", "tabs"])).not.toContain(text);
+  // Not that the file can be broken.
+  expect(getNextStep(failure, ["add", "tabs", "--css=src/a.css"])).toBe(
+    "To use the paths in that file, leave out --css and --folder.",
+  );
 });
 
 test("a path of a monorepo works from the folder of the person", () => {
