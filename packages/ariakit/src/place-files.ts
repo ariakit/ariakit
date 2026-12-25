@@ -197,11 +197,16 @@ function replaceImports(
   );
 }
 
+/** The ids of a record, whose keys are strings for TypeScript. */
+export function getIds(record: Record<FileId, unknown>) {
+  return Object.keys(record) as FileId[];
+}
+
 function getEnding(path: string) {
   return /\.[cm]?[jt]sx?$/.exec(path)?.[0] ?? "";
 }
 
-function removeEnding(path: string) {
+export function removeEnding(path: string) {
   return path.slice(0, path.length - getEnding(path).length);
 }
 
@@ -216,7 +221,7 @@ function getStem(path: string) {
 }
 
 /** The package of an import text, such as `@acme/ui` for `@acme/ui/button`. */
-function getPackageName(text: string) {
+export function getPackageName(text: string) {
   const parts = text.split("/");
   return parts.slice(0, text.startsWith("@") ? 2 : 1).join("/");
 }
@@ -332,8 +337,7 @@ export function placeFiles({
 }: PlaceFilesParams) {
   const result: Record<string, string> = {};
   const importedAs = new Map<string, FileId>();
-  // The keys of a record are strings for TypeScript.
-  const ids = (Object.keys(files) as FileId[]).sort();
+  const ids = getIds(files).sort();
 
   const getImportText = (from: string, id: FileId, example?: Name) => {
     // An example can only import its own copy of an example file.
@@ -345,8 +349,7 @@ export function placeFiles({
     return endings === "keep" ? path : removeEnding(path);
   };
 
-  // The keys of a record are strings for TypeScript.
-  const existingIds = (Object.keys(existing) as FileId[]).filter(
+  const existingIds = getIds(existing).filter(
     (id) => getKind(id) !== "examples",
   );
   // True when the project has the file in the folder of another kind. Then its
@@ -473,10 +476,12 @@ interface CssStatement {
   end: number;
 }
 
-// A comment, or a string or an address, which can have `/*` in it, such as
-// `@source "../emails/*.tsx"`.
+// A comment, or something that can have `/*` or a quote in it: an escape such
+// as `.it\'s`, a string such as `@source "../emails/*.tsx"`, and an address. As
+// in CSS, a string without its last quote ends with the line. Each part ends in
+// one search, also in a very long line.
 const cssCommentPattern =
-  /\/\*[\s\S]*?(?:\*\/|$)|"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'|url\([^)"'\n]*\)/g;
+  /\/\*[\s\S]*?(?:\*\/|$)|\\[^\n]|"(?:\\(?:\r\n|[\s\S])|[^"\\\n])*"?|'(?:\\(?:\r\n|[\s\S])|[^'\\\n])*'?|url\((?:\\[^\n]|[^\\()"'\n])*\)/g;
 
 /** The text without its comments, and with the same length. */
 export function hideCssComments(css: string) {

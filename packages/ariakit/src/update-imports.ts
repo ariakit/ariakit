@@ -2,10 +2,7 @@
 // when a name is in another file of ours now. It is pure and reads no file. All
 // paths start at the project folder.
 import { posix } from "node:path";
-
-export function removeEnding(path: string) {
-  return path.replace(/\.[cm]?[jt]sx?$/, "");
-}
+import { getPackageName, removeEnding } from "./place-files.ts";
 
 function getParts(path: string) {
   return path.split("/").filter(Boolean);
@@ -19,12 +16,6 @@ function countSameEnd(a: string[], b: string[]) {
     count++;
   }
   return count;
-}
-
-/** The package of an import text, such as `@acme/ui` for `@acme/ui/button`. */
-export function getPackageName(importText: string) {
-  const parts = importText.split("/");
-  return parts.slice(0, importText.startsWith("@") ? 2 : 1).join("/");
 }
 
 /**
@@ -84,7 +75,7 @@ export function createFindImported({
 
 // `from("name")` is a call, such as `Array.from("name")`.
 const textPattern =
-  /(\b(?:from|(?:import|require)(?:\s*\()?)\s*)?(["'`])([^"'`\n]+)\2|url\(([^"')\n]+)\)/g;
+  /(\b(?:from|(?:import|require)(?:\s*\()?)\s*)?(["'`])([^"'`\n]+)\2|url\(([^"'()\n]+)\)/g;
 
 /**
  * The files that a code file or a stylesheet can need, with the text of the
@@ -194,13 +185,13 @@ function getExportedName(specifier: string) {
 /** The parts between the commas, without comments, which can have a comma. */
 function getSpecifiers(inBraces: string) {
   return inBraces
-    .replace(/\/\*[\s\S]*?\*\/|\/\/[^\n]*/g, "")
+    .replace(/\/\*[\s\S]*?(?:\*\/|$)|\/\/[^\n]*/g, "")
     .split(",")
     .filter((specifier) => specifier.trim());
 }
 
 const exportPattern =
-  /^[ \t]*export\s+(?:default\s+)?(?:declare\s+)?(?:async\s+)?(?:abstract\s+)?(?:function\s*\*?|class|const|let|var|interface|type|enum)\s+([\w$]+)|^[ \t]*export\s+(?:type\s+)?\{([^{}]*)\}/gm;
+  /^[ \t]*export\s+(?:default\s+)?(?:declare\s+)?(?:async\s+)?(?:abstract\s+)?(?:function(?:\s*\*)?|class|const|let|var|interface|type|enum)\s+([\w$]+)|^[ \t]*export\s+(?:type\s+)?\{([^{}]*)\}/gm;
 
 /** The names that a file of the project exports now. */
 export function getExportedNames(text: string) {
@@ -214,6 +205,11 @@ export function getExportedNames(text: string) {
   return new Set(names);
 }
 
+/** The spaces and line breaks at the end of a text. */
+function getEndSpace(text: string) {
+  return text.slice(text.trimEnd().length);
+}
+
 /** Each name that a file imports in braces, with the text of its import. */
 export function getNamedImports(text: string) {
   return [...text.matchAll(namedPattern)].flatMap((match) => {
@@ -224,6 +220,9 @@ export function getNamedImports(text: string) {
     }));
   });
 }
+
+// The whole line, also when nothing of it stays.
+const namedLinePattern = new RegExp(`${namedPattern.source}(\\n?)`, "gm");
 
 const starPattern =
   /^([ \t]*export\s*\*\s*from\s*)(["'])([^"'\n]+)\2(;?)([^\n]*)(\n?)/gm;
@@ -270,8 +269,45 @@ export function moveImports({
     return { ...file, from, getText };
   };
 
-  // All names of these files are in one other file, so only the path changes.
+  // With the lines of the person, a file of ours can still import names that it
+  // declares itself now. An import with another name for it works.
+  const declared = new Set(
+    [...text.matchAll(exportPattern)].flatMap(([, name]) => name ?? []),
+  );
   let result = text.replace(
+    namedLinePattern,
+    (
+      match,
+      indent: string,
+      keyword: string,
+      defaultName: string | undefined,
+      inBraces: string,
+      quote: string,
+      importText: string,
+      semicolon: string,
+      rest: string,
+      end: string,
+    ) => {
+      const file = findMoved(importText);
+      if (!file) return match;
+      const specifiers = getSpecifiers(inBraces);
+      const kept = specifiers.filter((specifier) => {
+        const name = getExportedName(specifier);
+        if (file.names.get(name) !== path) return true;
+        return !declared.has(name) || /\sas\s/.test(specifier);
+      });
+      if (kept.length === specifiers.length) return match;
+      const keptNames = kept.join(",").trimEnd() + getEndSpace(inBraces);
+      const names = [defaultName, kept.length && `{${keptNames}}`];
+      const newNames = names.filter(Boolean).join(", ");
+      if (!newNames) return rest.trim() ? rest.trimStart() + end : "";
+      const from = `from ${quote}${importText}${quote}${semicolon}`;
+      return `${indent}${keyword} ${newNames} ${from}${rest}${end}`;
+    },
+  );
+
+  // All names of these files are in one other file, so only the path changes.
+  result = result.replace(
     anyPattern,
     (match, before: string, quote: string, importText: string) => {
       const file = findMoved(importText);
@@ -335,7 +371,8 @@ export function moveImports({
       }
       moved.push(...imports);
       const start = /^\s*/.exec(inBraces)?.[0] ?? "";
-      const end = /,?\s*$/.exec(inBraces)?.[0] ?? "";
+      const comma = inBraces.trimEnd().endsWith(",") ? "," : "";
+      const end = comma + getEndSpace(inBraces);
       const keptNames = [
         defaultName,
         kept.length && `{${start}${kept.join(",").trim()}${end}}`,
@@ -349,13 +386,13 @@ export function moveImports({
       const lineBreak = rest.endsWith("\r") ? "\r\n" : "\n";
       const [first = "", ...others] = lines;
       return (
-        [first + rest.trimEnd(), ...others].join(lineBreak) +
-        /\s*$/.exec(rest)?.[0]
+        [first + rest.trimEnd(), ...others].join(lineBreak) + getEndSpace(rest)
       );
     },
   );
 
-  const exported = new Set<string>();
+  // A file has its own names already.
+  const exported = new Set([path]);
   for (const [, , , importText = ""] of result.matchAll(starPattern)) {
     for (const file of findImported(path, importText)) {
       exported.add(file);
@@ -396,7 +433,7 @@ export function moveImports({
       const [first = "", ...others] = lines;
       return (
         [first + rest.trimEnd(), ...others].join(lineBreak) +
-        /\s*$/.exec(rest)?.[0] +
+        getEndSpace(rest) +
         end
       );
     },

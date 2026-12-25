@@ -590,7 +590,7 @@ export function Tabs({
   );
 }
 
-export type TabProviderProps = ak.TabProviderProps;
+export interface TabProviderProps extends ak.TabProviderProps {}
 
 /**
  * Shares tab selection and keyboard navigation state without a wrapper element.
@@ -887,7 +887,7 @@ function renderTab(tab: React.ReactNode | TabProps, props?: TabProps) {
  * <TabList
  *   aria-label="Files"
  *   onReorder={(ids) => {
- *     setFiles([...files].sort((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id)));
+ *     setFiles(files.toSorted((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id)));
  *   }}
  * >
  *   {files.map((file) => (
@@ -1022,7 +1022,7 @@ export function TabList({
   );
 }
 
-export type TabRowProps = Omit<
+export interface TabRowProps extends Omit<
   CarouselProps<typeof tabRow>,
   | "recipe"
   | "buttons"
@@ -1031,7 +1031,7 @@ export type TabRowProps = Omit<
   | "selectedId"
   | "defaultSelectedId"
   | "setSelectedId"
->;
+> {}
 
 /**
  * Renders a row for a `TabList` and the controls beside it, such as a button

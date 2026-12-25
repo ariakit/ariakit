@@ -9,7 +9,7 @@ import { isInside, readTextFile } from "./files.ts";
 import { getInstallCommand } from "./install-command.ts";
 import { findFilesInWay, readOwnFiles } from "./own-files.ts";
 import { checkRanges, checkRequirements, comparePackages } from "./packages.ts";
-import { placeFiles, placeIndexCss, placePath } from "./place-files.ts";
+import { getIds, placeFiles, placeIndexCss, placePath } from "./place-files.ts";
 import { readProject } from "./project.ts";
 import type { Project } from "./project.ts";
 import type {
@@ -44,11 +44,6 @@ interface PlannedFiles {
   kept: string[];
   /** The files of somebody else that are in the way. */
   taken: string[];
-}
-
-// The keys of a record are strings for TypeScript.
-function getIds(files: FilesAnswer["files"]) {
-  return Object.keys(files) as FileId[];
 }
 
 function isExampleFile(id: FileId) {

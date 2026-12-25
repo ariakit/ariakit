@@ -115,7 +115,7 @@ export const layer = cv({
      * without a background until a modifier changes it. `false` disables the
      * layer.
      */
-    $layer: (value?: "transparent" | ColorValues | (string & {}) | boolean) => {
+    $layer(value?: "transparent" | ColorValues | (string & {}) | boolean) {
       if (!value) return;
       if (value === true) {
         return "ak-layer";
@@ -145,7 +145,7 @@ export const layer = cv({
      * protect text contrast. Use `$lightnessPush` for a minimum shift. `0` pins
      * parent lightness and marks the layer as modified; `false` does neither.
      */
-    $lightnessOffset: (value?: string | number | boolean) => {
+    $lightnessOffset(value?: string | number | boolean) {
       return getLightnessStyleClass({
         value,
         allowZero: true,
@@ -158,7 +158,7 @@ export const layer = cv({
      * to separate the layer from its parent. Use `$lightnessOffset` for a
      * maximum offset.
      */
-    $lightnessPush: (value?: string | number | boolean) => {
+    $lightnessPush(value?: string | number | boolean) {
       return getLightnessStyleClass({
         value,
         property: "--layer-lightness-push",
@@ -169,7 +169,7 @@ export const layer = cv({
      * Lightens the layer by the specified amount (0-20). When set to `true`, it
      * lightens the layer by one step.
      */
-    $lighten: (value?: string | number | boolean) => {
+    $lighten(value?: string | number | boolean) {
       return getLightnessStyleClass({
         value,
         property: "--layer-lighten",
@@ -180,7 +180,7 @@ export const layer = cv({
      * Darkens the layer by the specified amount (0-20). When set to `true`, it
      * darkens the layer by one step.
      */
-    $darken: (value?: string | number | boolean) => {
+    $darken(value?: string | number | boolean) {
       return getLightnessStyleClass({
         value,
         property: "--layer-darken",
@@ -191,7 +191,7 @@ export const layer = cv({
      * Sets the minimum lightness (0-100) of the background color after all
      * other layer variants have been applied.
      */
-    $lightnessMin: (value?: string | number | null) => {
+    $lightnessMin(value?: string | number | null) {
       return getScaledStyleClass({
         value,
         allowZero: true,
@@ -203,7 +203,7 @@ export const layer = cv({
      * Sets the maximum lightness (0-100) of the background color after all
      * other layer variants have been applied.
      */
-    $lightnessMax: (value?: string | number | null) => {
+    $lightnessMax(value?: string | number | null) {
       return getScaledStyleClass({
         value,
         allowZero: true,
@@ -217,7 +217,7 @@ export const layer = cv({
      * (`5`), `"balanced"` (`15`), `"vivid"` (`22`), or `"neon"` (`32`), or a
      * numeric value like `40`.
      */
-    $chroma: (value?: ChromaValues | (string & {}) | number) => {
+    $chroma(value?: ChromaValues | (string & {}) | number) {
       if (includes(CHROMA_VALUES, value)) {
         const valueMap = {
           muted: "ak-layer-muted",
@@ -238,7 +238,7 @@ export const layer = cv({
      * Sets the minimum chroma (0-40) of the background color after all other
      * layer variants have been applied.
      */
-    $chromaMin: (value?: ChromaValues | (string & {}) | number) => {
+    $chromaMin(value?: ChromaValues | (string & {}) | number) {
       if (includes(CHROMA_VALUES, value)) {
         const valueMap = {
           muted: "ak-layer-min-c-muted",
@@ -261,9 +261,7 @@ export const layer = cv({
      * color. It's the default on colored layers and on layers that a modifier
      * other than `$fade` changes. `null` removes the cap.
      */
-    $chromaMax: (
-      value?: ChromaValues | "auto" | (string & {}) | number | null,
-    ) => {
+    $chromaMax(value?: ChromaValues | "auto" | (string & {}) | number | null) {
       const mapValues = [...CHROMA_VALUES, "auto"] as const;
       if (includes(mapValues, value)) {
         const valueMap = {
@@ -287,7 +285,7 @@ export const layer = cv({
      * When set to `true`, it increases the chroma by one step. It's capped by
      * `$chromaMax`.
      */
-    $saturate: (value?: string | number | boolean) => {
+    $saturate(value?: string | number | boolean) {
       return getChromaStyleClass({
         value,
         property: "--layer-saturate",
@@ -299,7 +297,7 @@ export const layer = cv({
      * When set to `true`, it decreases the chroma by one step. It's capped by
      * `$chromaMin`.
      */
-    $desaturate: (value?: string | number | boolean) => {
+    $desaturate(value?: string | number | boolean) {
       return getChromaStyleClass({
         value,
         property: "--layer-desaturate",
@@ -311,7 +309,7 @@ export const layer = cv({
      * `"red"` or `"blue"`, a color harmony like `"complementary"`, or a degree
      * value like `240`.
      */
-    $hue: (value?: HueValues | (string & {}) | number) => {
+    $hue(value?: HueValues | (string & {}) | number) {
       if (value == null) return;
       if (value === "") return;
       if (includes(HUE_VALUES, value)) {
@@ -349,7 +347,7 @@ export const layer = cv({
      * (30) keeps at least a 3:1 contrast ratio, and each further 30 multiplies
      * the ratio by 3. Lower values give a separation without that guarantee.
      */
-    $contrast: (value?: string | number | boolean) => {
+    $contrast(value?: string | number | boolean) {
       return getScaledStyleClass({
         value,
         defaultValue: DEFAULT_CONTRAST_AMOUNT,

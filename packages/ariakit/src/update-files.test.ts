@@ -531,7 +531,7 @@ test.each(["src/ui/utils/number/index.ts", "src/ui/utils/number.js"])(
       { code: "NOT_FOUND", path: "src/ui/utils/number.ts" },
     ]);
     expect(texts).toEqual({
-      "src/ui/card.tsx": nextCard.replace("../", "./"),
+      "src/ui/card.tsx": nextCard.replaceAll("../", "./"),
       [path]: numberText,
       "src/app.tsx": app,
     });
@@ -1539,4 +1539,26 @@ test("a file with our lines again leaves the list", async () => {
   const sides = { mine: [], new: [path] };
   const chosen = await runUpdate({ config, texts, versions, sides });
   expect(chosen).toMatchObject({ texts: { [path]: next }, mine: [], kept: [] });
+});
+
+test("the kept lines import no name that the file declares now", async () => {
+  const importLine = `import { size } from "../utils/number.ts";`;
+  const code = `\nexport const double = size * 2;\n`;
+  const old: Files = {
+    "components/text.tsx": `${importLine}\n${code}`,
+    "utils/number.ts": "export const size = 1;\n",
+  };
+  const next: Files = {
+    "components/text.tsx": `import { cv } from "clava";\n\nexport const size = 2;\n${code}`,
+  };
+  const path = "src/ui/text.tsx";
+  const mine = `import { size } from "./utils/number.ts";\nimport { a } from "a";`;
+  const project = { [path]: `${mine}\n${code}` };
+  const { conflicts } = await update({ old, next, project });
+  expect(conflicts).toMatchObject([{ path, parts: [{ mine }] }]);
+  const sides = { mine: [path], new: [] };
+  const { texts } = await update({ old, next, project, sides });
+  expect(texts).toEqual({
+    [path]: `import { a } from "a";\n\nexport const size = 2;\n${code}`,
+  });
 });

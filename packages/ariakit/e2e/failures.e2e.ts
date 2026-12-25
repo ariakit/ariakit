@@ -15,7 +15,7 @@ import {
   writeFile,
   writeJson,
 } from "./utils/files.ts";
-import { expect, test, waitForAreas } from "./utils/fixtures.ts";
+import { expect, test } from "./utils/fixtures.ts";
 import type { RunResult } from "./utils/machine.ts";
 import { parseJson } from "./utils/machine.ts";
 import { allowCode, getCodePattern, signUp } from "./utils/person.ts";
@@ -48,9 +48,6 @@ for (const name of ["add", "update"] as const) {
     machine,
   }) => {
     const isUpdate = name === "update";
-    if (isUpdate) {
-      waitForAreas("Update");
-    }
     await saveVersions(isUpdate ? "first" : "second");
     const { path } = await createProject({
       kind: "vite",

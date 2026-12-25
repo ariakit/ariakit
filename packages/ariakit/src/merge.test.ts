@@ -617,6 +617,62 @@ test("a person can undo one of our changes and edit the others", async () => {
   });
 });
 
+test("a changed word can also be in another place of the file", async () => {
+  const text = `const count = 1;
+const first = 0;
+const second = 0;
+
+const size = "1rem";
+
+const third = 0;
+`;
+  const base = text.replaceAll("= 0", "= 1");
+  // The person took out two of our three changes, and edited the third one. The
+  // file already had a `1` before, in the line of `count`.
+  const mine = replace(text, "third = 0", "third = 1 + offset");
+  const getEarlier = async () => [{ version: "0", text }];
+  const next = replace(base, "1rem", "2rem");
+  const result = await merge(mine, {
+    base: { version: "1", text: base },
+    getEarlier,
+    next,
+  });
+  expect(result).toMatchObject({
+    ok: true,
+    edited: true,
+    text: replace(mine, "1rem", "2rem"),
+  });
+  expect(result).not.toHaveProperty("earlier");
+});
+
+test("an edit of an older file can look like our change", async () => {
+  const text = `const icon = "gap-2";
+
+const style = "flex";
+
+const size = "1rem";
+`;
+  const base = replace(replace(text, "flex", "grid gap-2"), "1rem", "2rem");
+  // Our other new word is not there, and this one is also in another place.
+  const mine = replace(text, "flex", "flex gap-2");
+  const result = await merge(mine, {
+    base: { version: "1", text: base },
+    getEarlier: async () => [{ version: "0", text }],
+    next: base,
+  });
+  expect(result).toMatchObject({
+    ok: false,
+    earlier: "0",
+    parts: [
+      {
+        mine: `const style = "flex gap-2";`,
+        new: `const style = "grid gap-2";`,
+      },
+    ],
+    texts: { mine: replace(mine, "1rem", "2rem") },
+  });
+});
+
 test("a person can delete the code around one of our changes", async () => {
   const comment = "/** The space between two buttons. */\n";
   const space = `${comment}export const space = "1rem";\n\n`;

@@ -10,6 +10,7 @@ import {
 } from "../../../../app/src/lib/program-answers.ts";
 import type { AnswerParams } from "../../../../app/src/lib/program-answers.ts";
 import { ProgramError } from "../../../../app/src/lib/program-error.ts";
+import { programCommand } from "./program-command.ts";
 import type { LocalStore } from "./versions.ts";
 
 /** In milliseconds. The MCP server gives up on a call after 45 seconds. */
@@ -63,7 +64,7 @@ async function getAnswer(request: Request, api: LocalApi) {
     return { ...answer, notice: api.notice };
   }
   // As with the published program, a project keeps its version.
-  const notice = `${api.notice} The project still has an older version of this checkout. To get the newest one, use a new project.`;
+  const notice = `${api.notice} The project still has an older version of this checkout. To get the newest one, run: ${programCommand} update --cwd <project>`;
   return { ...answer, notice };
 }
 

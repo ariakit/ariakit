@@ -67,7 +67,7 @@ export const edge = cv({
      * color. Takes a named color, or any color value such as
      * `var(--color-green-500)`.
      */
-    $edge: (value?: EdgeColorValues | "unset" | (string & {})) => {
+    $edge(value?: EdgeColorValues | "unset" | (string & {})) {
       if (value == null) return;
       if (value === "unset") return;
       if (isEdgeColor(value)) {
@@ -109,9 +109,7 @@ export const edge = cv({
      * shows the edge only in high-contrast mode, unless `$edgeContrast` keeps
      * it at the floor.
      */
-    $edgeWeight: (
-      value?: EdgeWeightValues | "unset" | (string & {}) | number,
-    ) => {
+    $edgeWeight(value?: EdgeWeightValues | "unset" | (string & {}) | number) {
       if (value == null) return;
       if (value === "unset") return;
       if (includes(EDGE_WEIGHT_VALUES, value)) {
@@ -140,9 +138,9 @@ export const edge = cv({
      * as pinned cells or cells with edge variants. It doesn't turn on the
      * automatic border of a row or cell.
      */
-    $darkEdgeWeight: (
+    $darkEdgeWeight(
       value?: EdgeWeightValues | "unset" | (string & {}) | number,
-    ) => {
+    ) {
       if (value == null) return;
       if (value === "unset") return;
       if (includes(EDGE_WEIGHT_VALUES, value)) {
@@ -174,7 +172,7 @@ export const edge = cv({
      * Global `--contrast` still adjusts lightness. Use `$edgeRaw` to clear
      * component alpha and lightness defaults.
      */
-    $edgePush: (value?: string | number) => {
+    $edgePush(value?: string | number) {
       return getScaledStyleClass({
         value,
         property: "--edge-push",
@@ -183,7 +181,7 @@ export const edge = cv({
       });
     },
     /** Lightens the edge color by the specified amount (0-100). */
-    $edgeLighten: (value?: string | number) => {
+    $edgeLighten(value?: string | number) {
       return getScaledStyleClass({
         value,
         property: "--edge-lighten",
@@ -191,7 +189,7 @@ export const edge = cv({
       });
     },
     /** Darkens the edge color by the specified amount (0-100). */
-    $edgeDarken: (value?: string | number) => {
+    $edgeDarken(value?: string | number) {
       return getScaledStyleClass({
         value,
         property: "--edge-darken",
@@ -202,7 +200,7 @@ export const edge = cv({
      * Sets the minimum lightness (0-100) of the edge color after all other edge
      * variants have been applied.
      */
-    $edgeLightnessMin: (value?: string | number) => {
+    $edgeLightnessMin(value?: string | number) {
       return getScaledStyleClass({
         value,
         allowZero: true,
@@ -214,7 +212,7 @@ export const edge = cv({
      * Sets the maximum lightness (0-100) of the edge color after all other edge
      * variants have been applied.
      */
-    $edgeLightnessMax: (value?: string | number) => {
+    $edgeLightnessMax(value?: string | number) {
       return getScaledStyleClass({
         value,
         allowZero: true,
@@ -228,7 +226,7 @@ export const edge = cv({
      * (`5`), `"balanced"` (`15`), `"vivid"` (`22`), or `"neon"` (`32`), or a
      * numeric value like `40`.
      */
-    $edgeChroma: (value?: ChromaValues | (string & {}) | number) => {
+    $edgeChroma(value?: ChromaValues | (string & {}) | number) {
       if (includes(CHROMA_VALUES, value)) {
         const valueMap = {
           muted: "ak-edge-muted",
@@ -246,7 +244,7 @@ export const edge = cv({
       });
     },
     /** Increases the edge chroma by the specified amount (0-40). */
-    $edgeSaturate: (value?: string | number) => {
+    $edgeSaturate(value?: string | number) {
       return getScaledStyleClass({
         value,
         property: "--edge-saturate",
@@ -254,7 +252,7 @@ export const edge = cv({
       });
     },
     /** Decreases the edge chroma by the specified amount (0-40). */
-    $edgeDesaturate: (value?: string | number) => {
+    $edgeDesaturate(value?: string | number) {
       return getScaledStyleClass({
         value,
         property: "--edge-desaturate",
@@ -265,7 +263,7 @@ export const edge = cv({
      * Sets the minimum chroma (0-40) of the edge color after all other edge
      * variants have been applied.
      */
-    $edgeChromaMin: (value?: ChromaValues | (string & {}) | number) => {
+    $edgeChromaMin(value?: ChromaValues | (string & {}) | number) {
       if (includes(CHROMA_VALUES, value)) {
         const valueMap = {
           muted: "ak-edge-min-c-muted",
@@ -286,7 +284,7 @@ export const edge = cv({
      * Sets the maximum chroma (0-40) of the edge color after all other edge
      * variants have been applied.
      */
-    $edgeChromaMax: (value?: ChromaValues | (string & {}) | number) => {
+    $edgeChromaMax(value?: ChromaValues | (string & {}) | number) {
       if (includes(CHROMA_VALUES, value)) {
         const valueMap = {
           muted: "ak-edge-max-c-muted",
@@ -308,7 +306,7 @@ export const edge = cv({
      * `"blue"`, a color harmony like `"complementary"`, or a degree value like
      * `240`.
      */
-    $edgeHue: (value?: HueValues | (string & {}) | number) => {
+    $edgeHue(value?: HueValues | (string & {}) | number) {
       if (value == null) return;
       if (value === "") return;
       if (includes(HUE_VALUES, value)) {

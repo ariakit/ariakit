@@ -14,9 +14,6 @@ const packagePath = join(import.meta.dirname, "..");
 
 const commands = ["login", "logout", "list", "docs", "add", "update", "mcp"];
 
-/** The commands that nobody wrote yet. */
-const standIns = ["update"];
-
 test("prints the version and the commands", async () => {
   expect(await runProgram(["--version"])).toEqual({
     exitCode: 0,
@@ -143,12 +140,6 @@ test.each(["login", "logout", "add"])("%s has a help text", async (command) => {
 test("the examples of a help text are commands to copy", async () => {
   const { stdout } = await runProgram(["add", "--help"]);
   expect(stdout).toContain("\n  npx ariakit@latest add ui/dialog ui/button\n");
-});
-
-test.each(standIns)("%s says that it is not ready", async (command) => {
-  const { exitCode, stderr } = await runProgram([command, "dialog", "--yes"]);
-  expect(exitCode).toBe(1);
-  expect(stderr).toContain(`error: ${command} is not ready yet\n`);
 });
 
 test("loads only the commands that are in the arguments", () => {

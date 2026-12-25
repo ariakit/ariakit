@@ -1,9 +1,12 @@
 @import "@ariakit/tailwind";
 
-@theme {
+/* With default, the values of your own theme win, also when their file comes
+   before this one, such as the file of a shared package. */
+@theme default {
   --color-canvas: oklch(99.33% 0.0011 197.14);
   --color-brand: oklch(56.7% 0.1546 248.5156);
-  --color-primary: var(--color-brand);
+  /* Also works when --color-brand comes from a JavaScript config. */
+  --color-primary: --theme(--color-brand);
   --color-secondary: oklch(65.59% 0.2118 354.31);
   --color-success: var(--color-green-700);
   --color-warning: var(--color-yellow-500);
@@ -42,7 +45,16 @@
   );
 }
 
-@theme inline {
+/* Tailwind CSS has an old default for --radius that it never writes into the
+   CSS. It can replace the one above, and then the variable would not exist. Each
+   declaration of --radius wins over this initial value. */
+@property --radius {
+  syntax: "*";
+  inherits: true;
+  initial-value: 0.25em;
+}
+
+@theme default inline {
   --radius-none: 0;
   --radius-xs: calc(var(--radius) * 0.5);
   --radius-sm: calc(var(--radius) * 1);

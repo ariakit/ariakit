@@ -561,7 +561,7 @@ export function PreviewCard({
               aria-hidden
               data-preview-ring
               data-active={active || undefined}
-              className="pointer-events-none absolute inset-0 z-2 not-data-active:hidden ring-1 ring-(--color-brand) ring-inset"
+              className="pointer-events-none absolute inset-0 z-2 not-data-active:hidden ring-1 ring-brand ring-inset"
             />
           )}
         </Frame>

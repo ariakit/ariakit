@@ -83,7 +83,7 @@ export const selected = cv({
      * current. The value inherits into slots. `false` clears a component
      * default.
      */
-    $selectedInk: (value?: (string & {}) | number | false) => {
+    $selectedInk(value?: (string & {}) | number | false) {
       return getScaledStyleClass({
         value,
         allowZero: true,
@@ -96,7 +96,7 @@ export const selected = cv({
      * current. Numbers use the same scale as `$hoverOffset`; `true` means one
      * step. The shift decreases as contrast requirements increase.
      */
-    $selectedOffset: (value?: string | number | boolean) => {
+    $selectedOffset(value?: string | number | boolean) {
       return getLightnessStyleClass({
         value,
         property: "--selected-offset",
@@ -108,7 +108,7 @@ export const selected = cv({
      * current. Numbers use the same scale as `$hoverPush`; `true` means one
      * step. The shift increases as contrast requirements increase.
      */
-    $selectedPush: (value?: string | number | boolean) => {
+    $selectedPush(value?: string | number | boolean) {
       return getLightnessStyleClass({
         value,
         property: "--selected-push",
@@ -123,7 +123,7 @@ export const selected = cv({
      * `"transparent"`, because a class can't stop a painted layer from
      * painting.
      */
-    $selectedLayer: (value?: ColorValues | (string & {}) | boolean) => {
+    $selectedLayer(value?: ColorValues | (string & {}) | boolean) {
       if (!value) return;
       // As a CSS color, transparent would also hide the text.
       if (value === "transparent") return;
@@ -165,7 +165,7 @@ export const selected = cv({
      * color of that variant inverts. The layer paints, also when it is
      * transparent at rest, and the hover state still shows on it.
      */
-    $selectedInvert: (value?: boolean) => {
+    $selectedInvert(value?: boolean) {
       if (!value) return;
       return {
         class: [

@@ -260,7 +260,6 @@ export function getInstallGuide(site: string | URL): InstallGuide {
             items: [
               "React 19 or later",
               "Tailwind CSS 4.3.3 or later",
-              "TypeScript 5.9 or later",
               "Node.js 22 or later, which runs the command",
             ],
           },

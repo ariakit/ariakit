@@ -25,7 +25,7 @@ export const rollingNumber = cv({
      * Sets how long one roll takes, and how long a part takes to grow or shrink
      * when it enters or leaves. Numbers are milliseconds. Defaults to `600`.
      */
-    $duration: (value?: number | string) => {
+    $duration(value?: number | string) {
       if (value == null) return;
       return { style: { "--rolling-number-duration": getTimeValue(value) } };
     },
@@ -34,7 +34,7 @@ export const rollingNumber = cv({
      * default. `overshoot` goes past the digit and settles back with a small
      * bounce. Other strings are CSS easing functions, such as `linear`.
      */
-    $easing: (value?: "ease" | "overshoot" | (string & {})) => {
+    $easing(value?: "ease" | "overshoot" | (string & {})) {
       if (value == null) return;
       if (value === "ease") return;
       if (value === "overshoot") return "ui-rolling-number--easing-overshoot";
@@ -46,7 +46,7 @@ export const rollingNumber = cv({
      * of a slot machine. Numbers are milliseconds. Browsers without
      * `sibling-index()` roll all digits together. Defaults to `0`.
      */
-    $stagger: (value?: number | string) => {
+    $stagger(value?: number | string) {
       if (value == null) return;
       return { style: { "--rolling-number-stagger": getTimeValue(value) } };
     },
@@ -134,7 +134,7 @@ export const rollingNumberDigit = cv({
      * under three turns of the strip, such as 29 steps from `0` to `9`, or the
      * window shows empty lines while it rolls.
      */
-    $position: (value?: number | string) => {
+    $position(value?: number | string) {
       if (value == null) return;
       return { style: { "--rolling-number-position": `${value}` } };
     },
@@ -143,7 +143,7 @@ export const rollingNumberDigit = cv({
      * such as the digits of a numbering system other than `latn`, or `0` to `5`
      * for the tens of seconds in a clock. Defaults to `0` to `9`.
      */
-    $digits: (value?: readonly string[]) => {
+    $digits(value?: readonly string[]) {
       if (!value?.length) return;
       // One line for each glyph. The CSS repeats the strip.
       const glyphs = value.map((glyph) => `${escapeCssString(glyph)}\\A `);
@@ -162,7 +162,7 @@ export const rollingNumberSymbol = cv({
   class: "ui-rolling-number-symbol",
   variants: {
     /** Sets the text of the symbol. */
-    $text: (value?: string) => {
+    $text(value?: string) {
       if (value == null) return;
       const text = `"${escapeCssString(value)}"`;
       return { style: { "--rolling-number-symbol": text } };
