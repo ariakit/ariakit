@@ -1,5 +1,4 @@
-import { existsSync } from "node:fs";
-import { join, posix } from "node:path";
+import { posix } from "node:path";
 import { CONFIG_FILE } from "./config.ts";
 import type { Plan } from "./protocol.ts";
 import type { PlanOutcome } from "./run-plan.ts";
@@ -32,20 +31,16 @@ function getInstallText({ plan, isDryRun, canInstall }: PlanOutcome) {
   return [getTitle(), ...plan.install.commands].join("\n");
 }
 
-function getLicenseText({ project, items, write, folders }: Plan) {
-  const path = posix.join(folders.components, "ariakit-license.txt");
-  const isPlanned = write.some((file) => file.path === path);
-  // An example without a component of ours brings no such file.
-  const hasFile = isPlanned || existsSync(join(project, path));
+/** Our other files are free, so only Plus needs a line. */
+function getLicenseText({ items }: Plan) {
   const names = items
     .filter(({ license }) => license === "Ariakit Plus")
     .map(({ name }) => name);
-  if (!names.length) return hasFile ? `MIT, in ${path}` : "MIT";
-  const text = `Ariakit Plus for ${names.join(", ")}`;
-  return hasFile ? `${text}. MIT for all other files, in ${path}` : text;
+  if (!names.length) return;
+  return `Ariakit Plus for ${names.join(", ")}`;
 }
 
-/** The folder of our files. An example can come without any other file. */
+/** The folder of our files. An example can come without a component. */
 function getFolder({ write, css, folders }: Plan) {
   const { examples, components, styles, utils } = folders;
   // An example can change these too.
@@ -53,10 +48,11 @@ function getFolder({ write, css, folders }: Plan) {
   const newFolders = write
     .filter(({ path }) => !shared.includes(path))
     .map(({ path }) => posix.dirname(path));
-  const folder = [components, styles, utils].find((path) =>
-    newFolders.includes(path),
-  );
-  return folder ?? examples;
+  const folder = [components, styles].find((path) => newFolders.includes(path));
+  if (folder) return folder;
+  // Somebody can delete only a helper, and add it again.
+  const hasOther = newFolders.some((path) => path !== utils);
+  return newFolders.length && !hasOther ? utils : examples;
 }
 
 /** Says what `add` did, or what it would do. */

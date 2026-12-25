@@ -704,8 +704,8 @@ export interface Plan {
   /** From `ariakit.json`, or as the first `add` chose them. */
   folders: Folders;
   /**
-   * Each file whose text changes, also `ariakit.json`, the stylesheet,
-   * `index.css`, and the license. `ChangeProject` writes `ariakit.json` last.
+   * Each file whose text changes, also `ariakit.json`, the stylesheet, and
+   * `index.css`. `ChangeProject` writes `ariakit.json` last.
    */
   write: { path: string; text: string; before: string | null }[];
   remove: { path: string; before: string }[];

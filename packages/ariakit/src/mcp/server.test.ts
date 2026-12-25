@@ -936,6 +936,11 @@ test("each name has docs and a source that fit the limit", async () => {
       const { text, isError } = await client.callTool("read", { name, part });
       expect(isError, `${name} ${part}`).toBe(false);
       expect(getByteLength(text)).toBeLessThanOrEqual(MAX_ANSWER_BYTES);
+      const isPlus = name === "dialog/wizard" || name === "navigation/steps";
+      expect(
+        text.includes("\nLicense: Ariakit Plus\n"),
+        `${name} ${part}`,
+      ).toBe(isPlus && part === "source");
     }
   }
 });

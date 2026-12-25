@@ -42,10 +42,9 @@ test("installs what is missing before it writes the files", async () => {
   const { exitCode, stdout, stderr } = await add(project, "ui/button");
   expect({ exitCode, stdout }).toEqual({
     exitCode: 0,
-    stdout: `Added ui/button to src/components/ui (6 files, version 2026-12-15)
+    stdout: `Added ui/button to src/components/ui (5 files, version 2026-12-15)
 Styles    imported in src/index.css
 Packages  added: @ariakit/react, @ariakit/tailwind, clava
-License   MIT, in src/components/ui/ariakit-license.txt
 Examples  ${context.server.url}/react/components/button/
 
 To change the brand color, set --color-brand in src/index.css after our import.

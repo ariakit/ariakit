@@ -88,7 +88,7 @@ import { Button } from "@/ui/button";
   expect(second.stdout).toContain(`import { Button } from "../ui/button";`);
 });
 
-test("docs prints a component without its license", async () => {
+test("docs prints the code of a component without its stylesheet", async () => {
   await using _context = await startSignedInServer();
   using folder = createFolder();
   const { stdout } = await runProgram(["docs", "ui/button"], {
