@@ -34,15 +34,6 @@ export function hasEdgeColor(value: unknown) {
   return value != null && value !== "unset";
 }
 
-/** Resolves an edge color for an inherited CSS channel. */
-export function getEdgeColorValue(
-  value?: EdgeColorValues | "unset" | (string & {}),
-) {
-  if (value == null) return;
-  if (value === "unset") return;
-  return isEdgeColor(value) ? `var(--color-${value})` : value;
-}
-
 /** Resolves named edge weights to their opacity on the 0–100 scale. */
 export function getEdgeWeightValue(
   value?: EdgeWeightValues | "unset" | (string & {}) | number,

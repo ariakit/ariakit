@@ -10,6 +10,17 @@ import type { ColorValues } from "../utils/styles.ts";
 import { boundingBox } from "./bounding-box.ts";
 import { getStructuralLayer, layer } from "./layer.ts";
 
+// Classes and not styles, because Tailwind CSS writes no variable for a color
+// of an inline theme or of a JavaScript config.
+const patternColorClasses = {
+  canvas: "[--pattern-color:--theme(--color-canvas)]",
+  brand: "[--pattern-color:--theme(--color-brand)]",
+  secondary: "[--pattern-color:--theme(--color-secondary)]",
+  success: "[--pattern-color:--theme(--color-success)]",
+  warning: "[--pattern-color:--theme(--color-warning)]",
+  danger: "[--pattern-color:--theme(--color-danger)]",
+} satisfies Record<ColorValues, string>;
+
 type PatternKind =
   | "dots"
   | "grid"
@@ -259,10 +270,8 @@ export const pattern = cv({
      */
     $color(value?: ColorValues | (string & {})) {
       if (!value) return;
-      const color = includes(COLOR_VALUES, value)
-        ? `var(--color-${value})`
-        : value;
-      return { style: { "--pattern-color": color } };
+      if (includes(COLOR_VALUES, value)) return patternColorClasses[value];
+      return { style: { "--pattern-color": value } };
     },
     /**
      * Sets the opacity of the pattern, from `0` to `100`. Defaults to a quiet
