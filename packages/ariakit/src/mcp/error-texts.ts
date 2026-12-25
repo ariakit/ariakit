@@ -147,6 +147,15 @@ function getNextStep(
   }
 }
 
+/** A message can have the paths of many files. */
+function getShortMessage({ code, message }: ErrorResult) {
+  // Only this message says which files could not go back, and where their old
+  // texts are. So it stays whole, also when an answer is then too long.
+  if (code === "WRITE") return message;
+  const [start = "", ...rest] = splitText(message, MAX_MESSAGE_BYTES);
+  return rest.length ? `${start} (and more)` : start;
+}
+
 /** The message, which also says that a tool for changes did nothing. */
 function getMessage({ code, message }: ErrorResult, tool: Tool) {
   if (tool !== "add") return message;
@@ -165,9 +174,7 @@ export function getErrorText({
   now,
 }: GetErrorTextParams) {
   if (result.code === "SIGN_IN") return getSignInText(result, now);
-  // A message can have the paths of many files.
-  const [start = "", ...rest] = splitText(result.message, MAX_MESSAGE_BYTES);
-  const message = rest.length ? `${start} (and more)` : start;
+  const message = getShortMessage(result);
   const text = getMessage({ ...result, message }, tool);
   return `${text}\n${getNextStep(result, tool, project)}`;
 }

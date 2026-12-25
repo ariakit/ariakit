@@ -522,6 +522,24 @@ describe("the tools that change a project", () => {
     expect(text.replaceAll(/["']/g, "").endsWith(`: ${command}`)).toBe(true);
   });
 
+  test("an answer names all files that could not go back", async () => {
+    const files = Array.from({ length: 900 }, (_, i) => `src/ui/file-${i}.tsx`);
+    const paths = files.map(
+      (path) => `${path} (its old text is in ${path}-old)`,
+    );
+    const message = `These files could not be put back: ${paths.join(", ")}.`;
+    const params: Partial<ServerParams> = {
+      ...getSpies(),
+      changeProject: async () => ({ ok: false, code: "WRITE", message }),
+    };
+    await using client = await openClient({ standard: "2026-07-28" }, params);
+    const input = { names: "ui/button", project };
+    const { text, isError } = await client.callTool("add", input);
+    expect(isError).toBe(true);
+    expect(getByteLength(text)).toBeGreaterThan(MAX_ANSWER_BYTES);
+    expect(text.startsWith(`${message}\nIf files could not be`)).toBe(true);
+  });
+
   test("a plan cannot control a terminal", async () => {
     const message = "Use Frame.\u001b[2J\u009b";
     const notes = [{ code: "GONE" as const, message }];
