@@ -15,7 +15,7 @@ import { readVersionFolder } from "./folder.ts";
 import {
   findVersionId,
   listVersion,
-  readLatestVersion,
+  readListedVersions,
   readPreviousManifest,
   uploadVersion,
 } from "./save.ts";
@@ -103,10 +103,19 @@ test("shows a version only when all of its files are there", async () => {
   }
 });
 
-test("has no latest version before the first one", async () => {
-  await expect(readLatestVersion(new MemoryBucket())).rejects.toThrow(
-    "The bucket has no version yet",
-  );
+test("reads only a version that is in the list", async () => {
+  const bucket = new MemoryBucket();
+  const version = createVersion("2027-01-14", "a");
+  const message = "The list of the bucket does not have version 2027-01-14";
+  await expect(readListedVersions(bucket, version.id)).rejects.toThrow(message);
+  await uploadVersion(bucket, version);
+  await expect(readListedVersions(bucket, version.id)).rejects.toThrow(message);
+  await listVersion(bucket, version.id);
+  const saved = { id: version.id, commit: "a" };
+  expect(await readListedVersions(bucket, version.id)).toEqual({
+    listed: saved,
+    latest: saved,
+  });
 });
 
 test("lists no version without a complete upload", async () => {
@@ -213,9 +222,9 @@ test("keeps a rollback when a deploy runs again", async () => {
   bucket.files.set("versions.json", list);
   await saveVersion(bucket, second);
   expect(bucket.files.get("versions.json")).toBe(list);
-  expect(await readLatestVersion(bucket)).toEqual({
-    id: "2027-01-14",
-    commit: "a",
+  expect(await readListedVersions(bucket, second.id)).toEqual({
+    listed: { id: "2027-01-15", commit: "b" },
+    latest: { id: "2027-01-14", commit: "a" },
   });
 
   await saveVersion(bucket, createVersion("2027-01-16", "c"));

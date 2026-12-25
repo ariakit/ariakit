@@ -6,7 +6,7 @@ import type { ErrorData } from "./protocol.ts";
 import { installUrl, version } from "./version.ts";
 
 /** Quotes an argument only when a shell would change it. */
-function quote(argument: string) {
+export function quote(argument: string) {
   if (/^[\w@:,./=+-]+$/.test(argument)) return argument;
   if (process.platform === "win32") {
     // A `\` at the end would keep the quote from closing.
@@ -44,7 +44,7 @@ function getOptionLines(option: string, values: string[]) {
  * The packages are paths from the root of the monorepo, but `--cwd` starts at
  * the current folder.
  */
-function getPackagePaths(packages: string[], cwd: string) {
+export function getPackagePaths(packages: string[], cwd: string) {
   const root = findPackageFolder(getFolders(resolve(cwd)));
   if (!root) return packages;
   return packages.map((path) => relative("", join(root, path)) || ".");
