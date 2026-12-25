@@ -2,18 +2,25 @@ import { isAbsolute, resolve } from "node:path";
 import type { StandardSchemaWithJSON } from "@modelcontextprotocol/server";
 import { z } from "zod";
 import { getName, getPageName } from "../names.ts";
+import { projectPathSchema } from "../protocol.ts";
 
 const name = z
   .string()
   .transform(getName)
   .describe('A name from list, such as "dialog/side-sheet" or "ui/button".');
 
-const versionProject = z
+const absolutePath = z
   .string()
   // The texts repeat it, and an answer has a limit.
   .max(1000)
   .refine((path) => isAbsolute(path))
-  .transform((path) => resolve(path))
+  .transform((path) => resolve(path));
+
+const project = absolutePath.describe(
+  "The absolute path of the folder with the package.json of the app. In a monorepo, the folder of the app and not the root. In a Git worktree, the folder of the worktree.",
+);
+
+const versionProject = absolutePath
   .optional()
   .describe(
     "The absolute path of the folder with the package.json of the app. With it, the answer fits the Ariakit version of the project.",
@@ -43,6 +50,37 @@ export const readInput = z.object({
       "The part of a long text, from 1. The answer says when there is a next one.",
     ),
   project: versionProject,
+});
+
+/** Agents also send one text in place of a list with one text. */
+function getListSchema<T extends z.ZodArray>(list: T) {
+  return z.preprocess(
+    (value) => (typeof value === "string" ? [value] : value),
+    list,
+  );
+}
+
+export const addInput = z.object({
+  names: getListSchema(z.array(name).min(1)).describe(
+    'Names from list, such as ["ui/button", "ui/dialog"].',
+  ),
+  project,
+  css: projectPathSchema
+    .optional()
+    .describe(
+      "The stylesheet that imports Tailwind CSS, as a path from the project folder. Only when add asks for it.",
+    ),
+  folders: z
+    .strictObject({
+      components: projectPathSchema.optional(),
+      styles: projectPathSchema.optional(),
+      utils: projectPathSchema.optional(),
+      examples: projectPathSchema.optional(),
+    })
+    .optional()
+    .describe(
+      'Other folders for the components, styles, utils, or examples, as paths from the project folder, such as { "components": "src/ui" }. Only before the first add.',
+    ),
 });
 
 /**

@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { BETA_NOTICE } from "../src/protocol.ts";
 import { checkDialog, viteApp } from "./utils/dialog.ts";
 import { readFile, readFolder, writeFile } from "./utils/files.ts";
-import { expect, test, waitForAreas } from "./utils/fixtures.ts";
+import { expect, test } from "./utils/fixtures.ts";
 import { startMcp } from "./utils/mcp.ts";
 import { allowCode, getCodePattern, signUp } from "./utils/person.ts";
 import { createProject, serveProject } from "./utils/project.ts";
@@ -15,7 +15,6 @@ test("an agent adds a component for a person without an account", async ({
   folder,
   machine,
 }) => {
-  waitForAreas("CLI", "Agents");
   await saveVersions("second");
   const project = await createProject({
     kind: "vite",
@@ -27,12 +26,7 @@ test("an agent adds a component for a person without an account", async ({
 
   using oldEditor = await startMcp(machine, "2025-11-25");
   const tools = await oldEditor.listTools();
-  expect(tools.map(({ name }) => name).sort()).toEqual([
-    "add",
-    "list",
-    "read",
-    "update",
-  ]);
+  expect(tools.map(({ name }) => name).sort()).toEqual(["add", "list", "read"]);
   const refused = await oldEditor.callTool("list", {});
   expect(refused.isError).toBe(true);
 

@@ -1,5 +1,4 @@
 import { describe, expect, test } from "vitest";
-import type { Project } from "../project.ts";
 import type {
   DocsAnswer,
   ErrorData,
@@ -13,6 +12,7 @@ import { getCall } from "./answer.ts";
 import type { ErrorResult } from "./error-texts.ts";
 import { getErrorText } from "./error-texts.ts";
 import { getByteLength, MAX_ANSWER_BYTES } from "./pages.ts";
+import { getTestProject } from "./test-plan.ts";
 import type { GetReadTextParams } from "./texts.ts";
 import {
   getListText,
@@ -65,16 +65,7 @@ const config: ProjectConfig = {
   files: [],
 };
 
-/** A new project with Vite. There is no folder with this path. */
-const newProject: Project = {
-  path: "/Users/ada/shop",
-  framework: "vite",
-  dependencies: {},
-  devPackages: [],
-  packageManager: "pnpm",
-  hasYarn1: false,
-  config: null,
-};
+const newProject = getTestProject("/Users/ada/shop");
 
 type ReadOptions = Omit<Partial<GetReadTextParams>, "answer">;
 
@@ -722,11 +713,20 @@ describe("the errors", () => {
       },
     ],
     [
+      "PROJECT, the root of a very large monorepo",
+      {
+        ok: false,
+        code: "PROJECT",
+        message: "/Users/ada/work is the root of a monorepo.",
+        data: { packages: Array.from({ length: 900 }, (_, i) => `apps/${i}`) },
+      },
+    ],
+    [
       "CONFIG",
       { ok: false, code: "CONFIG", message: "ariakit.json is not valid JSON." },
     ],
     [
-      "INSTALL, which only another tool has",
+      "INSTALL, which only a command has",
       { ok: false, code: "INSTALL", message: "pnpm add did not work." },
     ],
     [
@@ -779,7 +779,7 @@ describe("the errors", () => {
 
       REQUEST
       The name is too long.
-      Look at the inputs, and call this tool again.
+      Follow this message. Call this tool again only with other inputs.
 
       SERVER
       Something went wrong on our side.
@@ -800,7 +800,7 @@ describe("the errors", () => {
 
       NEEDS_UPDATE
       ui/button-group is new in 2026-12-15.
-      To read the newest version, call this tool again without "project". Before you add it, call update for this project.
+      To read the newest version, call this tool again without "project". Before you add it, ask the user to run this in the terminal, which updates the project: npx ariakit@beta update
 
       VERSION
       The version 2020-01-01 does not exist.
@@ -818,11 +818,15 @@ describe("the errors", () => {
       /Users/ada/work is the root of a monorepo.
       Pass the folder of one app as "project". These packages have React: apps/shop, apps/admin
 
+      PROJECT, the root of a very large monorepo
+      /Users/ada/work is the root of a monorepo.
+      Pass the folder of one app as "project". These packages have React: apps/0, apps/1, apps/2, apps/3, apps/4, apps/5, apps/6, apps/7, apps/8, apps/9, apps/10, apps/11, apps/12, apps/13, apps/14, apps/15, apps/16, apps/17, apps/18, apps/19, and others
+
       CONFIG
       ariakit.json is not valid JSON.
       Look at the ariakit.json of the project. Without "project", this tool uses the newest version.
 
-      INSTALL, which only another tool has
+      INSTALL, which only a command has
       pnpm add did not work.
       Tell the user.
 

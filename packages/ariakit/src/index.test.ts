@@ -163,9 +163,11 @@ test("loads only the commands that are in the arguments", () => {
       { encoding: "utf8" },
     );
     expect(stderr).toContain("src/index.ts");
-    return [...stderr.matchAll(/src\/(.*command.*)\.ts$/gm)].map(
-      ([, path]) => path,
-    );
+    return [
+      ...stderr.matchAll(
+        /src\/(commands\/.+|mcp\/command|update-command)\.ts$/gm,
+      ),
+    ].map(([, path]) => path);
   };
   expect(getLoaded("--help")).toEqual([]);
   expect(getLoaded("list", "--help")).toEqual(["commands/list"]);
