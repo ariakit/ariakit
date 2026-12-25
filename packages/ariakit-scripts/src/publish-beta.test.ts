@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { text } from "node:stream/consumers";
 import { expect, test } from "vitest";
+import rootPackageJson from "../../../package.json" with { type: "json" };
 import { hasNewBeta, publishBeta } from "./publish-beta.ts";
 
 const name = "made-up-package";
@@ -51,8 +52,13 @@ async function startNpm(options: NpmOptions = {}) {
 
 function createPackage(fields: Record<string, unknown> = {}) {
   const folder = mkdtempDisposableSync(join(tmpdir(), "publish-beta-"));
-  const packageJson = { name, version, files: ["index.js"], ...fields };
+  // Outside the repository, Corepack would start its default version of pnpm.
+  const { packageManager } = rootPackageJson;
+  const files = ["index.js"];
+  const packageJson = { name, version, packageManager, files, ...fields };
   writeFileSync(join(folder.path, "package.json"), JSON.stringify(packageJson));
+  // Otherwise, pnpm asks the made-up npm for its own version.
+  writeFileSync(join(folder.path, "pnpm-workspace.yaml"), "pmOnFail: ignore\n");
   writeFileSync(join(folder.path, "index.js"), "");
   return folder;
 }
