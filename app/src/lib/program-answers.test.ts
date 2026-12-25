@@ -415,6 +415,39 @@ test("names no version that an update does not reach", async () => {
   }
 });
 
+test("a version whose files are gone does not exist", async () => {
+  using client = new DatabaseSync(":memory:");
+  const { store, get } = await createProgramApi(client);
+  const log = vi.spyOn(console, "error").mockImplementation(() => {});
+  store.files[`versions/${oldVersion}/manifest.json`] = null;
+  for (const path of ["list?", "docs?name=dialog", "files?names=dialog"]) {
+    expect(await get(`${path}&version=${oldVersion}`)).toEqual({
+      status: 404,
+      answer: {
+        code: "VERSION",
+        message: `The version ${oldVersion} does not exist.`,
+      },
+    });
+    expect((await get(path)).status).toBe(200);
+  }
+  expect(log).not.toHaveBeenCalled();
+
+  // The request is right, so this is a problem of the server.
+  store.files[`versions/${newVersion}/manifest.json`] = null;
+  expect(await get("list")).toMatchObject({
+    status: 500,
+    answer: { code: "SERVER" },
+  });
+  // A broken file is not a missing one.
+  store.files[`versions/${oldVersion}/manifest.json`] = {};
+  expect(await get(`list?version=${oldVersion}`)).toMatchObject({
+    status: 500,
+    answer: { code: "SERVER" },
+  });
+  expect(log).toHaveBeenCalledTimes(2);
+  log.mockRestore();
+});
+
 test("a problem with a version between is an error", async () => {
   using client = new DatabaseSync(":memory:");
   const { store, get } = await createProgramApi(client);

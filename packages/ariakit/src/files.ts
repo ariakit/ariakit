@@ -16,6 +16,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
+import { refreshLocks } from "./lock.ts";
 
 /** From the lock file to its package manager. The first one wins. */
 export const lockFiles = {
@@ -36,6 +37,8 @@ const noFolderCodes = ["ENOENT", "ENOTDIR", "EACCES", "EPERM"];
 
 /** Reads a file, or returns null when it does not exist. */
 export function readBytes(path: string) {
+  // Many files in a row can take longer than a lock stays fresh.
+  refreshLocks();
   try {
     return readFileSync(path);
   } catch (error) {
@@ -122,6 +125,7 @@ function isOpenFileError(error: unknown) {
 }
 
 function renameFile(path: string, newPath: string) {
+  refreshLocks();
   const end = performance.now() + RENAME_TIMEOUT;
   while (true) {
     try {
@@ -138,6 +142,7 @@ function renameFile(path: string, newPath: string) {
 
 /** Creates a file with exactly this mode, or with the normal one. */
 export function createFile(path: string, data: string | Buffer, mode?: number) {
+  refreshLocks();
   writeFileSync(path, data, { flag: "wx", mode });
   if (mode == null) return;
   // The mode of a new file has fewer rights in the shell of some people.
@@ -199,6 +204,7 @@ export function prepareFile(
  * `rmSync` has no reason.
  */
 export function removeFile(path: string) {
+  refreshLocks();
   try {
     unlinkSync(path);
   } catch (error) {

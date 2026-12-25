@@ -206,14 +206,16 @@ export function readProject(project: string): Result<Project> {
   }
   const config = readConfig(project);
   if (!config.ok) return config;
+  const { devDependencies = {}, optionalDependencies } = packageJson;
+  const usedPackages = { ...packageJson.dependencies, ...optionalDependencies };
   return {
     ok: true,
     value: {
       path: project,
       framework: getFramework(dependencies),
       dependencies,
-      devPackages: Object.keys(packageJson.devDependencies ?? {}).filter(
-        (name) => !Object.hasOwn(packageJson.dependencies ?? {}, name),
+      devPackages: Object.keys(devDependencies).filter(
+        (name) => !Object.hasOwn(usedPackages, name),
       ),
       packageManager: getPackageManager(project),
       hasYarn1: getHasYarn1(project),

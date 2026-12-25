@@ -50,8 +50,8 @@ test("reads the dependencies of each type", () => {
     name: "own-name",
     // `optionalDependencies` wins, as in npm.
     dependencies: { react: "^19.0.0", sharp: "2.0.0" },
-    devDependencies: { react: "19.1.0", "@acme/ui": "workspace:*" },
-    optionalDependencies: { sharp: "1.0.0" },
+    devDependencies: { react: "19.1.0", "@acme/ui": "workspace:*", clsx: "2" },
+    optionalDependencies: { sharp: "1.0.0", clsx: "2.1.1" },
     peerDependencies: { react: ">=18", clava: "0.7.5" },
   });
   expect(readProject(folder.path)).toMatchObject({
@@ -59,6 +59,7 @@ test("reads the dependencies of each type", () => {
       dependencies: {
         "@acme/ui": "workspace:*",
         clava: "0.7.5",
+        clsx: "2.1.1",
         react: "^19.0.0",
         sharp: "1.0.0",
       },
