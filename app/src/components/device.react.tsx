@@ -34,6 +34,7 @@ import { getCliCommand } from "#app/lib/cli.ts";
 import { DEVICE_PATH } from "#app/lib/paths.ts";
 import { useAnswer } from "#app/lib/plus-client.react.ts";
 import type { ProgramPlace } from "#app/lib/program-sign-in.ts";
+import { getProgramName } from "#app/lib/program.ts";
 
 // The sign-in library adds this parameter to the link of the program.
 const CODE_PARAM = "user_code";
@@ -178,7 +179,7 @@ function DeviceDetails({ code, email, place }: DeviceDetailsProps) {
       </p>
       <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-1">
         <Text {...labelProps}>Program</Text>
-        <dd>Ariakit{system && ` on ${system}`}</dd>
+        <dd>{getProgramName(system)}</dd>
         {country && (
           <>
             <Text {...labelProps}>Country</Text>

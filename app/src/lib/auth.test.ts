@@ -405,6 +405,11 @@ test("change or delete an account only with a code or the password", async () =>
   for (const path of ["/change-password", "/unlink-account"]) {
     expect((await send(path, {})).status).toBe(404);
   }
+  // These would send or take the token of each session, also of a program.
+  expect((await send("/revoke-session", { token: "" })).status).toBe(404);
+  const cookie = client.getCookie(session);
+  const list = await client.request("/list-sessions", undefined, { cookie });
+  expect(list.status).toBe(404);
 
   expect((await send("/delete-user", {})).status).toBe(400);
   // The server cannot check whether there is a password.

@@ -38,6 +38,7 @@ import {
   AuthForm,
   AuthSubmit,
 } from "#app/components/auth-form.react.tsx";
+import { Logins } from "#app/components/logins.react.tsx";
 import {
   authClient,
   getAuthErrorText,
@@ -128,6 +129,7 @@ function AccountDetails({ userId, email, onDelete }: AccountDetailsProps) {
             <Link href="/reset-password/">Change or add a password</Link>
           </p>
         </AccountSection>
+        <Logins />
         <AccountSection title="Ariakit Plus">
           <PlusDetails userId={userId} />
           <p>
