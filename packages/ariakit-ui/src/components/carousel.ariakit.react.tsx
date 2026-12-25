@@ -1221,10 +1221,10 @@ export function CarouselTab(props: CarouselTabProps) {
 
 // A carousel button stands alone at its end of the row, so it takes no bar and
 // no separator.
-export type CarouselButtonProps = Omit<
+export interface CarouselButtonProps extends Omit<
   ButtonProps<typeof carouselButton>,
   "recipe" | "bar" | "separator"
->;
+> {}
 
 /**
  * Renders a round button that scrolls a carousel toward its side, in an area at

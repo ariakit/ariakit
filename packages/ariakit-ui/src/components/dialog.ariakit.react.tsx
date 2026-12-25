@@ -18,7 +18,7 @@ import {
 } from "../styles/dialog.ts";
 import { ButtonSlot } from "./button.ariakit.react.tsx";
 
-export type DialogProviderProps = ak.DialogProviderProps;
+export interface DialogProviderProps extends ak.DialogProviderProps {}
 
 /**
  * Shares open state between a dialog and its disclosure button.

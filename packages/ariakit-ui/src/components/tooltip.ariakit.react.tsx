@@ -193,7 +193,7 @@ export function Tooltip({
   );
 }
 
-export type TooltipProviderProps = ak.TooltipProviderProps;
+export interface TooltipProviderProps extends ak.TooltipProviderProps {}
 
 /**
  * Shares visibility and anchor state between a tooltip and its anchor.
@@ -207,7 +207,7 @@ export function TooltipProvider(props: TooltipProviderProps) {
   return <ak.TooltipProvider {...props} />;
 }
 
-export type TooltipAnchorProps = ak.TooltipAnchorProps;
+export interface TooltipAnchorProps extends ak.TooltipAnchorProps {}
 
 /**
  * Shows its tooltip when the anchor receives hover or keyboard focus.
