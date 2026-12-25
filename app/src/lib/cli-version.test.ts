@@ -616,6 +616,40 @@ export type CardConfig = { size: keyof typeof sizes };`,
     );
   });
 
+  test("writes the content of a type that the docs do not have", async () => {
+    const types = `const sizes = { small: 1, large: 2 };
+type CardGap = "none" | CardSize;
+export type CardSize = "small" | "large";
+`;
+    const { docs } = await build({
+      files: {
+        "packages/ariakit-ui/src/utils/edges.ts": `export type Edge = "top" | "end";\n`,
+        [card]: `import type { Edge } from "../utils/edges.ts";\n${repository[
+          card
+        ]?.replace(
+          `"calm" | "loud";`,
+          `"calm" | "loud";
+  size?: CardSize;
+  gap?: CardGap;
+  rowGap?: Exclude<CardGap, "none">;
+  inset?: CardGap | ({ top: number } & { end: number });
+  edge?: Edge;
+  minSize?: keyof typeof sizes;`,
+        )}${types}`,
+      },
+    });
+    const props = docs["ui/card"]?.match(/^- `.*`\)/gm);
+    expect(props).toEqual([
+      '- `tone` (`"calm" | "loud"`)',
+      "- `size` (`CardSize`)",
+      '- `gap` (`"none" | CardSize`)',
+      '- `rowGap` (`"small" | "large"`)',
+      '- `inset` (`"small" | "large" | "none" | { top: number; } & { end: number; }`)',
+      '- `edge` (`"top" | "end"`)',
+      '- `minSize` (`"small" | "large"`)',
+    ]);
+  });
+
   test("names our files as a project has them", async () => {
     const page = (text: string) => `---\ntitle: Card\n---\n\n${text}\n`;
     const { docs } = await build({
