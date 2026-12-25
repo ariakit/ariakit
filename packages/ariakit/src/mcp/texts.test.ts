@@ -608,7 +608,7 @@ describe("the errors", () => {
         ok: false,
         code: "UPGRADE",
         message: "This version of ariakit is too old.",
-        data: { command: "npx ariakit@beta" },
+        data: { command: "npx ariakit@latest" },
       },
     ],
     [
@@ -741,7 +741,7 @@ describe("the errors", () => {
         message: "dialog/wizard needs Ariakit Plus.",
         data: {
           url: "https://next.ariakit.com/plus",
-          command: "npx ariakit@beta add ui/button ui/dialog",
+          command: "npx ariakit@latest add ui/button ui/dialog",
         },
       },
     ],
@@ -767,7 +767,7 @@ describe("the errors", () => {
 
       UPGRADE
       This version of ariakit is too old.
-      Tell the user to restart the editor, because that starts the newest version. If that does not help, the settings of the editor must run: npx ariakit@beta mcp
+      Tell the user to restart the editor, because that starts the newest version. If that does not help, the settings of the editor must run: npx ariakit@latest mcp
 
       LIMIT
       Your account can make 60 requests in a minute.
@@ -796,7 +796,7 @@ describe("the errors", () => {
 
       NEEDS_UPDATE
       ui/button-group is new in 2026-12-15.
-      To read the newest version, call this tool again without "project". Before you add it, ask the user to run this in the terminal, which updates the project: npx ariakit@beta update
+      To read the newest version, call this tool again without "project". Before you add it, ask the user to run this in the terminal, which updates the project: npx ariakit@latest update
 
       VERSION
       The version 2020-01-01 does not exist.
@@ -834,7 +834,7 @@ describe("the errors", () => {
       dialog/wizard needs Ariakit Plus.
       Ariakit Plus: https://next.ariakit.com/plus
       Without Plus, this works in the terminal, with the same account:
-      npx ariakit@beta add ui/button ui/dialog
+      npx ariakit@latest add ui/button ui/dialog
       "
     `);
   });

@@ -64,48 +64,10 @@ jobs:
 
           Did an earlier run publish the new versions a few minutes ago, and start the deploy? Then this one tried it again before npm showed them, and there is nothing to do.
 
+          Did npm refuse the package `ariakit`? Then the packages that depend on others wait too. Make this workflow a trusted publisher of `ariakit` on npm, and start this job again.
+
           If not, wait 5 minutes, because npm needs time to show a new version. Then start this job again. It publishes what npm does not have yet, and then the deploy starts. If npm has all versions already, no deploy starts. Then start the workflow "deploy" by hand.
           EOF
-
-  # Changesets ignores `packages/ariakit` until 3.0.0. Its beta mode is for the
-  # whole repository, so `@ariakit/react` would get betas too. Without that mode,
-  # it publishes a beta with the tag `latest`. No other job waits for this one,
-  # so a beta that fails does not stop the other packages.
-  beta:
-    name: Publish the beta of ariakit
-    runs-on: ubuntu-latest
-    concurrency: ${{ github.workflow }}-beta
-    permissions:
-      contents: read
-      id-token: write
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v7
-        with:
-          persist-credentials: false
-
-      - name: Set up Node
-        uses: actions/setup-node@v7
-        with:
-          node-version-file: package.json
-
-      - name: Look for a new beta
-        id: beta
-        run: node packages/ariakit-scripts/src/ci-run.ts find-beta
-
-      - name: Set up environment
-        if: steps.beta.outputs.new == 'true'
-        uses: ./.github/workflows/setup
-        with:
-          filters: ariakit...
-
-      - name: Build
-        if: steps.beta.outputs.new == 'true'
-        run: pnpm -F ariakit run build
-
-      - name: Publish to npm
-        if: steps.beta.outputs.new == 'true'
-        run: node packages/ariakit-scripts/src/ci-run.ts publish-beta
 
   # The site goes out from the same commit as the packages, after the approval
   # of the Production environment.

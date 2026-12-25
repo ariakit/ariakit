@@ -182,7 +182,7 @@ test("makes a full address for Plus", async () => {
     message: "dialog/wizard needs Ariakit Plus.",
     data: {
       url: `${context.server.url}/plus`,
-      command: "npx ariakit@beta add ui/button ui/dialog",
+      command: "npx ariakit@latest add ui/button ui/dialog",
     },
   });
 });

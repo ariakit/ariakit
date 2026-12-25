@@ -73,7 +73,7 @@ test("a person without an account allows a program", async ({
   expect(await getToken(request, code)).toHaveProperty("access_token");
   await page.reload();
   await expect(page.getByText(oldCode)).toBeVisible();
-  await expect(page.getByText("npx ariakit@beta login")).toBeVisible();
+  await expect(page.getByText("npx ariakit@latest login")).toBeVisible();
   await page.getByRole("link", { name: "type it again" }).click();
   await expect(page.getByRole("textbox", { name: "Code" })).toBeVisible();
 });
