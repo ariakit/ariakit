@@ -344,7 +344,8 @@ export function PreviewCard({
         setOpen={(open) => {
           setCodeOpen(open);
           if (!open) return;
-          void loadCode();
+          // The keyboard opens the code without a pointer over the button.
+          void prepareCode();
         }}
       >
         <Frame

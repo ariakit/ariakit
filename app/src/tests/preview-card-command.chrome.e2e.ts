@@ -104,6 +104,28 @@ test("the code dialog of an example has its command", async ({ page }) => {
   await expect(getCommand(dialog)).toBeVisible();
 });
 
+test("the code dialog loads the names again after a failure", async ({
+  page,
+}) => {
+  await routeNames(page, null);
+  await gotoAndSettle(page, "/react/components/getting-started/");
+  const button = await getCodeButton(getCard(page, "Combobox Group"));
+  const dialog = page.getByRole("dialog", { name: "Combobox Group" });
+  const response = page.waitForResponse("**/api/cli/v1/names");
+  // With the keyboard, no pointer over the button loads the names.
+  await button.press("Enter");
+  await expect(dialog.getByRole("tabpanel")).toContainText("export default");
+  await response;
+  await flushFrames(page);
+  await expect(getCommand(dialog)).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+
+  await routeNames(page, { "combobox-group": "add" });
+  await button.press("Enter");
+  await expect(getCommand(dialog)).toBeVisible();
+});
+
 test("the code has no command before the first release", async ({ page }) => {
   const requests = await routeNames(page, {});
   await gotoAndSettle(page, "/react/recipes/code-block/");
