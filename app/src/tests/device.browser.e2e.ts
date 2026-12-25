@@ -25,6 +25,10 @@ function getButtons(page: Page) {
   };
 }
 
+function getDescription(name: string) {
+  return `${name} asks to use your account.`;
+}
+
 const warning = "Only allow this if you started it yourself just now.";
 const oldCode =
   "This code does not work. It was used, it is too old, or it has a mistake.";
@@ -47,8 +51,9 @@ test("a person without an account allows a program", async ({
 
   await expect(page).toHaveURL(code.verification_uri_complete);
   await expect(page.getByText(code.user_code)).toBeVisible();
+  await expect(page.getByText(getDescription("The Ariakit CLI"))).toBeVisible();
   await expect(page.getByRole("definition")).toHaveText([
-    "Ariakit on Linux",
+    "Ariakit CLI on Linux",
     "Brazil",
     email,
   ]);
@@ -82,24 +87,34 @@ test("only the account that opens a code first can answer it", async ({
   test.slow();
   await using context = await browser.newContext();
   const otherPage = await context.newPage();
-  await signUpTwo(page, otherPage);
-  const code = await startProgram(request);
+  const [email] = await signUpTwo(page, otherPage);
+  const code = await startProgram(request, "Linux", "mcp");
   // A person who types the code can write it like this. The form opens a link
   // with the same text, and a link of a stranger can have other signs too.
   const { user_code } = code;
   const typed =
     `${user_code.slice(0, 4)}-${user_code.slice(4)}é中`.toLowerCase();
   await page.goto(code.verification_uri);
+  // Before the page has a code, nobody knows which program asks.
+  await expect(page.getByText(getDescription("Ariakit"))).toBeVisible();
   await page.getByRole("textbox", { name: "Code" }).fill(typed);
   await page.getByRole("button", { name: "Continue" }).click();
   await expect(page.getByText(user_code, { exact: true })).toBeVisible();
+  const description = getDescription("The Ariakit MCP server");
+  await expect(page.getByText(description)).toBeVisible();
+  await expect(page.getByRole("definition")).toHaveText([
+    "Ariakit MCP server on Linux",
+    "Brazil",
+    email,
+  ]);
   await expect(page.getByText(wrongAccount)).toBeVisible();
 
   await otherPage.goto(code.verification_uri_complete);
   await expect(
     otherPage.getByText("This code is open in another account."),
   ).toBeVisible();
-  await expect(otherPage.getByText("Ariakit on Linux")).toBeHidden();
+  await expect(otherPage.getByText(getDescription("Ariakit"))).toBeVisible();
+  await expect(otherPage.getByRole("definition")).toHaveCount(0);
   await expect(getButtons(otherPage).allow).toBeHidden();
 
   // The person answers in one tab, and then in the other one.

@@ -77,9 +77,13 @@ export function getCodePattern(userCode: string) {
 }
 
 /** Checks the page that a program linked to, and allows its code. */
-export async function allowCode(page: Page, userCode: string) {
+export async function allowCode(
+  page: Page,
+  userCode: string,
+  name = "Ariakit CLI",
+) {
   await expect(page.getByText(getCodePattern(userCode)).first()).toBeVisible();
-  await expect(page.getByText(/Linux/).first()).toBeVisible();
+  await expect(page.getByText(`${name} on Linux`)).toBeVisible();
   await expect(
     page.getByText("Only allow this if you started it yourself just now"),
   ).toBeVisible();

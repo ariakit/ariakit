@@ -170,9 +170,9 @@ const problems: InstallPart[] = [
     id: "server-does-not-start",
     title: "The editor does not start the server",
     blocks: [
-      "The first start downloads the program, and some editors do not wait that long. Download it once in a terminal, and then restart the editor:",
+      "The first start downloads the `ariakit` package, and some editors do not wait that long. Download it once in a terminal, and then restart the editor:",
       shell(`npx -y ${CLI_PACKAGE} --version`),
-      "When this fails too, look at `node --version`. The program needs Node.js 22 or later.",
+      "When this fails too, look at `node --version`. The `ariakit` package needs Node.js 22 or later.",
     ],
   },
   {
