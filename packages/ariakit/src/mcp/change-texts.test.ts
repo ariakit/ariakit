@@ -389,7 +389,8 @@ describe("conflicts", () => {
         result: getResult({ conflicts, notes }),
         tool: "update",
         now: 0,
-        choices: { mine: ["src/components/ui/ui.css"] },
+        // The long file was shorter in the call before.
+        choices: { mine: ["src/components/ui/ui.css"], new: ["long.tsx"] },
         onShow: ({ path }) => shown.push(path),
         notice: BETA_NOTICE,
       });
@@ -428,9 +429,7 @@ describe("conflicts", () => {
       These files have too many lines for an answer, so this tool takes only "mine" for them, which keeps the lines of the user. When the user wants the new lines, they look at their own lines in these files first, and then run this in the terminal: npx ariakit@latest update --cwd /projects/shop --mine src/components/ui/ui.css --new src/components/ui/long.tsx
       src/components/ui/long.tsx
 
-      Ask the user what they want.
-
-      To keep the lines of the user, add the files to "mine", and call update again.
+      Ask the user what they want. To keep the lines of the user, this call returns the plan, and changes nothing: update({ "project": "/projects/shop", "version": "2026-12-15", "mine": ["src/components/ui/ui.css", "src/components/ui/long.tsx"] })
 
       The MCP server is free during the beta. From 3.0.0 on, it needs Ariakit Plus."
     `);
@@ -641,7 +640,7 @@ describe("the errors", () => {
       "REQUEST
       There is no conflict in button.tsx.
       This tool changed nothing.
-      Call update again without "apply" and "version". In "mine" and "new", pass only the paths of files with a conflict.
+      Call update again without "apply" and "version". Pass only the paths of files with a conflict, each one either in "mine" or in "new".
 
       EXISTS
       These files are in the way of ours: src/components/ui/edge.tsx.

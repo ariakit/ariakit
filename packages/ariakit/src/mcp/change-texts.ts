@@ -345,11 +345,6 @@ export function getConflictsText({
     // again.
     `This call returns the plan, and changes nothing: ${getNextCall(plan, taken)}`,
   ];
-  const longSteps = [
-    "Ask the user what they want.",
-    'To keep the lines of the user, add the files to "mine", and call update again.',
-  ];
-
   const getAnswer = (shown: Conflict[], tooLong: Conflict[] = []) => {
     const left = conflicts.filter(
       (conflict) => !shown.includes(conflict) && !tooLong.includes(conflict),
@@ -364,6 +359,10 @@ export function getConflictsText({
         title,
         list.map(({ path }) => path),
       );
+    // The complete call, because the last one can have these files in "new".
+    const mine = [...(taken.mine ?? []), ...tooLongPaths];
+    const longCall = getNextCall(plan, { ...taken, mine });
+    const longStep = `Ask the user what they want. To keep the lines of the user, this call returns the plan, and changes nothing: ${longCall}`;
     const early = refused.filter(
       (choice) => !tooLongPaths.some((path) => isChosenPath(path, choice)),
     );
@@ -382,7 +381,7 @@ export function getConflictsText({
           `These files have too many lines for an answer, so this tool takes only "mine" for them, which keeps the lines of the user. When the user wants the new lines, they look at their own lines in these files first, and then run this in the terminal: ${command}`,
           tooLong,
         ),
-        ...(shown.length ? steps : longSteps),
+        ...(shown.length ? steps : [longStep]),
       ),
       notice,
     );

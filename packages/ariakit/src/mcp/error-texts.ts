@@ -42,7 +42,7 @@ function getNameText(
 
 function getRequestText(message: string, tool: Tool, project?: string) {
   if (tool === "update") {
-    return 'Call update again without "apply" and "version". In "mine" and "new", pass only the paths of files with a conflict.';
+    return 'Call update again without "apply" and "version". Pass only the paths of files with a conflict, each one either in "mine" or in "new".';
   }
   // The message about an example that is only to read starts with its name.
   const [, name] = /^([a-z\d/-]+): /.exec(message) ?? [];
