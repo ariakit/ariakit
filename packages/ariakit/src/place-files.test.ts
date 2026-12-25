@@ -538,6 +538,7 @@ test("writes each form of an import", () => {
     [
       `import { separator } from "${path}";`,
       `import {\n  type a,\n  separator as b,\n} from '${path}';`,
+      `import {\n  // Before (size = 1), import a.\n  a,\n} from "${path}";`,
       `import "${path}";`,
       `export { separator } from "${path}";`,
       `export * from "${path}";`,
@@ -552,6 +553,18 @@ test("writes each form of an import", () => {
     folders: { ...folders, components: "src/ui" },
   });
   expect(result["src/ui/separator.tsx"]).toBe(code("./separator.styles"));
+});
+
+test("reads a large file without quotes and semicolons", () => {
+  const lines = Array.from({ length: 50_000 }, () => "export const a = 1");
+  const text = lines.join("\n");
+  const code = `import "./separator.styles.ts";\n${text}\n`;
+  const result = place({
+    names: ["ui/separator"],
+    files: { "components/separator.tsx": code },
+  });
+  // This is over the time limit when each line looks for a `from` to the end.
+  expect(result["src/components/ui/separator.tsx"]).toContain(text);
 });
 
 test("keeps the code that an example shows", () => {

@@ -159,8 +159,10 @@ export interface FileInfo {
   /**
    * The file gets `"use client"` in a project with Next.js. True for each
    * `.tsx` file, and for each other file that calls a hook or `createContext`.
-   * Never for a file that ends with `.server.ts`. The saved text never has the
-   * line.
+   * Never for a file that ends with `.server.ts`. A `.tsx` file of a read-only
+   * example can be a page for the server. So it is true there only when the
+   * file has the line in our repository, or calls a hook. The saved text never
+   * has the line.
    */
   client?: true;
   /**
@@ -633,10 +635,12 @@ export const namesAnswerSchema = z.object({
 }) satisfies z.ZodType<NamesAnswer>;
 
 export const errorAnswerSchema = z.object({
-  code: z.enum(
+  code: z
     // `Object.keys` returns strings, but these are the keys of a constant.
-    Object.keys(serverCodes) as [ServerCode, ...ServerCode[]],
-  ),
+    .enum(Object.keys(serverCodes) as [ServerCode, ...ServerCode[]])
+    // A newer server can have a code that this program does not know. The
+    // message still says what is wrong.
+    .catch("SERVER"),
   message: z.string(),
   url: z.string().optional(),
   command: z.string().optional(),
@@ -978,6 +982,9 @@ export const loginFileSchema = z.object({
 //   files that could not go back means that something changed.
 // - Exit 2: a person must act first. The codes are UPGRADE, SIGN_IN, PLUS, CSS,
 //   PACKAGES, NEEDS_UPDATE, and CONFLICT.
+// - Exit 130: somebody pressed Ctrl+C. All files of the project are as before,
+//   and there is no `Result`. When the last file is there already, the command
+//   ends as usual.
 //
 // `--json` prints one `Result` on stdout. Everything else goes to stderr. For
 // `add` and `update`, the plan has no `text` and no `before`, because that

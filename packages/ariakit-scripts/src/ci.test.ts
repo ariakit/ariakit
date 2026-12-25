@@ -582,17 +582,26 @@ test("runs only core and CLI checks for the CLI package", () => {
 });
 
 test("runs app checks for the CLI files that the app imports", () => {
-  for (const name of ["api-examples", "place-files", "protocol"]) {
-    const file = `packages/ariakit/src/${name}.ts`;
+  for (const file of [
+    "packages/ariakit/fixtures/versions/2026-12-15/files.json",
+    "packages/ariakit/src/api-examples.ts",
+    "packages/ariakit/src/place-files.ts",
+    "packages/ariakit/src/protocol.ts",
+  ]) {
     expectSelectedWorkflows(createCIPlan([file]), ["main", "app", "cli"]);
   }
 });
 
 test("runs CLI checks for the server and the files of the CLI", () => {
   for (const file of [
+    "app/scripts/cli-files-local.ts",
     "app/scripts/cli-version.ts",
     "app/scripts/cli-version-test/index.ts",
     "app/src/docs/components/button/index.react.tsx",
+    "app/src/components/auth-form.react.tsx",
+    "app/src/components/sign-up-form.react.tsx",
+    "app/src/pages/_account-layout.astro",
+    "app/src/pages/device.astro",
     "app/src/pages/api/cli/v1/list.ts",
     "app/src/lib/auth.ts",
     "app/src/lib/auth-client.ts",

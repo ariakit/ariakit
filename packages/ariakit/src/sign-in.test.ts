@@ -3,6 +3,7 @@ import { isAbsolute } from "node:path";
 import { setTimeout as wait } from "node:timers/promises";
 import { expect, test, vi } from "vitest";
 import { getLoginPath, readLogin, writeLogin } from "./login-file.ts";
+import type { DeviceCodeAnswer } from "./protocol.ts";
 import { continueSignIn } from "./sign-in.ts";
 import { runInProcess, startSignInServer } from "./test-utils/sign-in.ts";
 
@@ -43,6 +44,33 @@ test("goes on with the same code until the person allows it", async () => {
   // The next call only checks the login.
   expect(await continueSignIn("cli")).toEqual({ ok: true, value: session });
   expect(getRequests().slice(4)).toEqual([sessionPath]);
+});
+
+test.each([
+  ["https://next.ariakit.com/device?user_code=A", true],
+  // The other address of the site.
+  ["https://ariakit.com/device?user_code=A", true],
+  ["https://ariakit.com.example/device?user_code=A", false],
+  ["http://ariakit.com/device?user_code=A", false],
+  ["blob:https://ariakit.com/device?user_code=A", false],
+  ["javascript:alert(1)", false],
+  ["/device?user_code=A", false],
+])("shows only a link to our own site (%s)", async (link, isOwn) => {
+  await using _context = await startSignInServer();
+  vi.stubEnv("ARIAKIT_URL", "https://next.ariakit.com");
+  const answer = Response.json({
+    device_code: "device-code",
+    user_code: "BCDFGHJK",
+    verification_uri: link,
+    verification_uri_complete: link,
+    expires_in: 1800,
+    interval: 5,
+  } satisfies DeviceCodeAnswer);
+  using _spy = vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(answer);
+  expect(await continueSignIn("cli")).toMatchObject(
+    isOwn ? { code: "SIGN_IN", data: { url: link } } : { code: "SERVER" },
+  );
+  expect(!!readLogin().pending).toBe(isOwn);
 });
 
 test("only the person can read the login file", async () => {
@@ -214,6 +242,28 @@ test("says that the server did not answer", async () => {
     code: "NETWORK",
     message: `Cannot reach ${context.server.url} (ECONNREFUSED).`,
   });
+});
+
+test("the code stays open when the server cannot check it", async () => {
+  await using context = await startSignInServer();
+  const { server } = context;
+  const first = await continueSignIn("cli");
+  const { pending } = readLogin();
+  const before = Date.now();
+  // Such as during a deployment.
+  const answer = new Response("<p>Bad gateway</p>", { status: 502 });
+  using _spy = vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(answer);
+  expect(await continueSignIn("cli")).toEqual({
+    ...first,
+    message: "The server could not check the code BCDFGHJK (status 502).",
+  });
+  const later = readLogin().pending;
+  expect(later).toEqual({ ...pending, nextCheckAt: expect.any(Number) });
+  expect(later?.nextCheckAt).toBeGreaterThanOrEqual(before + 5000);
+
+  context.writeLogin({ pending });
+  server.signIn = "allowed";
+  expect(await continueSignIn("cli")).toEqual({ ok: true, value: session });
 });
 
 test("asks later again when the server did not answer", async () => {

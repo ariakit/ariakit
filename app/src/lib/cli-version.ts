@@ -141,6 +141,15 @@ function getPackageName(path: string) {
     .join("/");
 }
 
+/** Whether the file is only for a read-only example. */
+function isReadOnly(id: FileId) {
+  return Object.keys(readOnlyExamples).some((name) =>
+    [`examples/${name}/`, `examples/${name}.`].some((start) =>
+      id.startsWith(start),
+    ),
+  );
+}
+
 /** Collects all files of a version and the versions of their packages. */
 export class VersionFileSet {
   readonly files = new Map<FileId, VersionFile>();
@@ -229,17 +238,18 @@ export class VersionFileSet {
       return text;
     });
     const name = basename(id);
-    const { code, errors } = await format(
-      name,
-      removeClientLine(name, placed),
-      FORMAT_OPTIONS,
-    );
+    const withoutLine = removeClientLine(name, placed);
+    const { code, errors } = await format(name, withoutLine, FORMAT_OPTIONS);
     if (errors[0]) {
       throw new Error(`${file.id} has an error: ${errors[0].message}`);
     }
     const facts = readCode(id, code);
     const paths = facts.imports.map(({ path }) => path);
-    const isClient = id.endsWith(".tsx") || facts.callsHook;
+    // A read-only example can have pages for the server.
+    const isClientFile = isReadOnly(id)
+      ? withoutLine !== placed
+      : id.endsWith(".tsx");
+    const isClient = isClientFile || facts.callsHook;
     const info = {
       hash: getHash(code),
       imports: sortKeys(imports),

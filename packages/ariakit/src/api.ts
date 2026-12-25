@@ -8,6 +8,9 @@ const DEFAULT_ORIGIN = "https://next.ariakit.com";
 /** Long enough for all files of a version on a slow connection. */
 const REQUEST_TIMEOUT = 60_000;
 
+/** All files, docs, and the manifest of a version have about 4 MB together. */
+const MAX_ANSWER_SIZE = 30_000_000;
+
 export type Failure = Extract<Result<never>, { ok: false }>;
 
 /** The server refused the token. Only the sign-in can make the data for it. */
@@ -36,13 +39,34 @@ export interface RequestParams {
 export interface ApiResponse {
   status: number;
   headers: Headers;
-  /** The parsed JSON, or undefined when the text is no JSON. */
+  /** The parsed JSON, or undefined when the text is no JSON or too long. */
   body: unknown;
+}
+
+/**
+ * Undefined for everything that no browser opens as a page. `blob:` and others
+ * can have the origin of a site too.
+ */
+export function parseWebAddress(text: string, base?: string) {
+  if (!URL.canParse(text, base)) return;
+  const url = new URL(text, base);
+  const isWebAddress = url.protocol === "https:" || url.protocol === "http:";
+  return isWebAddress ? url : undefined;
 }
 
 /** The address of the server. A token never goes to another one. */
 export function getOrigin() {
-  return new URL(process.env.ARIAKIT_URL || DEFAULT_ORIGIN).origin;
+  const url = parseWebAddress(process.env.ARIAKIT_URL || DEFAULT_ORIGIN);
+  if (!url) {
+    throw new Error("ARIAKIT_URL must start with http:// or https://.");
+  }
+  return url.origin;
+}
+
+/** The address of the accounts. Both addresses of the site have the same. */
+export function getAccountOrigin(origin = getOrigin()) {
+  if (origin === "https://next.ariakit.com") return "https://ariakit.com";
+  return origin;
 }
 
 function getSystemName() {
@@ -52,9 +76,17 @@ function getSystemName() {
   return process.platform;
 }
 
-function parseBody(text: string): unknown {
+async function readBody({ body }: Response): Promise<unknown> {
+  if (!body) return;
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  for await (const chunk of body) {
+    size += chunk.length;
+    if (size > MAX_ANSWER_SIZE) return;
+    chunks.push(chunk);
+  }
   try {
-    return JSON.parse(text);
+    return JSON.parse(Buffer.concat(chunks).toString());
   } catch {
     return;
   }
@@ -100,14 +132,11 @@ export async function send({
       body: body && JSON.stringify(body),
       signal: AbortSignal.timeout(timeout),
     });
-    const text = await response.text();
+    const { status, headers: answerHeaders } = response;
+    const answer = await readBody(response);
     return {
       ok: true,
-      value: {
-        status: response.status,
-        headers: response.headers,
-        body: parseBody(text),
-      },
+      value: { status, headers: answerHeaders, body: answer },
     };
   } catch (error) {
     const reason = getReason(error);
@@ -137,9 +166,10 @@ function getAnswerFailure(answer: ErrorAnswer): ApiFailure | undefined {
   if (code === "PLUS") {
     if (!url) return;
     if (!command) return;
-    if (!URL.canParse(url, getOrigin())) return;
-    const { href } = new URL(url, getOrigin());
-    return { ok: false, code, message, data: { url: href, command } };
+    const address = parseWebAddress(url, getOrigin());
+    if (!address) return;
+    const data = { url: address.href, command };
+    return { ok: false, code, message, data };
   }
   if (code === "NAME") {
     if (!names) return;
