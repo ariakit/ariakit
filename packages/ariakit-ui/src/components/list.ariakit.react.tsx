@@ -590,10 +590,10 @@ export function ListDisclosureContent(props: ListDisclosureContentProps) {
   return <DisclosureContent {...props} body={body} />;
 }
 
-export interface ListDisclosureContentBodyProps extends Omit<
+export type ListDisclosureContentBodyProps = Omit<
   DisclosureContentBodyProps<typeof listDisclosureContentBody>,
   "recipe"
-> {}
+>;
 
 /**
  * Applies list spacing inside disclosure content. Created by

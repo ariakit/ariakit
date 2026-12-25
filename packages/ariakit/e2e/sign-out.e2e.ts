@@ -1,4 +1,5 @@
 import { join } from "node:path";
+import { CLIENT_HEADER } from "../src/protocol.ts";
 import { getContext } from "./utils/context.ts";
 import { readFile } from "./utils/files.ts";
 import { expect, test, waitForAreas } from "./utils/fixtures.ts";
@@ -68,7 +69,7 @@ test("a machine that is signed out must sign in again", async ({
   ageLogin(token, 2);
   const { url } = getContext();
   const response = await fetch(`${url}/api/cli/v1/session`, {
-    headers: { authorization: `Bearer ${token}` },
+    headers: { authorization: `Bearer ${token}`, [CLIENT_HEADER]: "cli" },
   });
   expect(response.status).toBe(200);
   expect(response.headers.getSetCookie()).toEqual([]);

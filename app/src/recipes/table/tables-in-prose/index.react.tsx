@@ -265,8 +265,9 @@ const props: {
     defaultValue: "false",
     description: (
       <>
-        Makes the first item active as people type. Use <Code>"always"</Code> to
-        also make it active when the list opens.
+        Makes the first item active as people type. Use{" "}
+        <Code>&quot;always&quot;</Code> to also make it active when the list
+        opens.
       </>
     ),
   },

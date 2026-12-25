@@ -1039,7 +1039,7 @@ export function CarouselFrame<
   const variants = styles.getVariants(variantProps);
   // The root paints the surface of the frame. The gap is between the items, not
   // the parts of the carousel.
-  const [{ $gap: _gap, ...surfaceProps }] = splitProps(variants, frame);
+  const [surfaceProps] = splitProps({ ...variants, $gap: undefined }, frame);
   return (
     <Carousel
       recipe={carouselFrame}
@@ -1221,10 +1221,10 @@ export function CarouselTab(props: CarouselTabProps) {
 
 // A carousel button stands alone at its end of the row, so it takes no bar and
 // no separator.
-export interface CarouselButtonProps extends Omit<
+export type CarouselButtonProps = Omit<
   ButtonProps<typeof carouselButton>,
   "recipe" | "bar" | "separator"
-> {}
+>;
 
 /**
  * Renders a round button that scrolls a carousel toward its side, in an area at
