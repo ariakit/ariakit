@@ -32,9 +32,10 @@ export interface InlineOptions {
    */
   styleComponents: boolean;
   /**
-   * Whether each source file stays a file of its own, as the CLI copies them
-   * into a project. Then two examples never have different files with the same
-   * name, and server code can call a style recipe without its component.
+   * Whether each util stays a file of its own, as the CLI copies them into a
+   * project. Then two examples never have different files with the same name. A
+   * style recipe that our server code calls also stays apart, because the file
+   * of its component is for the client.
    */
   separateFiles?: boolean;
 }
@@ -100,16 +101,20 @@ function getStyleRecipeFile(sourceDir: string, stem: string) {
  * - `utils/highlight.server.ts` → `highlight.server.ts`
  * - `styles/button.css` → `button.css`
  *
- * With `separateFiles`, `styles/button.ts` becomes `button.styles.ts`, and the
- * utils keep their own names, such as `keys.ts`.
+ * With `separateFiles`, the utils keep their own names, such as `keys.ts`, and
+ * the style recipe file of a component that a server file needs becomes
+ * `layer.styles.ts`.
  */
 export function getInlinedFileName(id: string, options: InlineOptions) {
   const { sourceDir, folder, name, stem } = parseInlinedPath(id);
   if (folder === "components") return `${stem}.tsx`;
   if (folder === "styles" && name.endsWith(".ts")) {
-    if (!options.styleComponents && !options.separateFiles) return name;
+    if (!options.styleComponents) return name;
     if (!fs.existsSync(getStyleComponentFile(sourceDir, stem))) return name;
-    return options.separateFiles ? `${stem}.styles.ts` : `${stem}.tsx`;
+    if (options.separateFiles && getServerFiles(sourceDir).has(id)) {
+      return `${stem}.styles.ts`;
+    }
+    return `${stem}.tsx`;
   }
   if (options.separateFiles) return removeFrameworkSuffix(name);
   // Server-only utils stay apart, so that browser code never imports them.
@@ -118,20 +123,58 @@ export function getInlinedFileName(id: string, options: InlineOptions) {
   return name;
 }
 
+/** Whether an import or export disappears when the types do. */
+export function isTypeImport(node: ts.Node) {
+  if (ts.isImportTypeNode(node)) return true;
+  if (ts.isExportDeclaration(node)) return node.isTypeOnly;
+  if (!ts.isImportDeclaration(node)) return false;
+  return !!node.importClause?.isTypeOnly;
+}
+
+// By source folder. The files do not change while a version is built.
+const serverFiles = new Map<string, Set<string>>();
+
 /**
- * Returns the files of the inlined package that the code panel shows with the
+ * Returns the files of the inlined package that run on the server: the
+ * `.server.ts` files and everything that they import, without types.
+ */
+function getServerFiles(sourceDir: string) {
+  const previous = serverFiles.get(sourceDir);
+  if (previous) return previous;
+  const paths = fs.globSync("**/*.server.ts", { cwd: sourceDir });
+  const files = new Set(paths.map((path) => join(sourceDir, path)));
+  // A set also visits what the loop adds.
+  for (const file of files) {
+    const { statements } = parseCode(file, fs.readFileSync(file, "utf8"));
+    for (const statement of statements) {
+      if (isTypeImport(statement)) continue;
+      const specifier = getModuleSpecifier(statement);
+      if (!specifier?.startsWith(".")) continue;
+      files.add(join(dirname(file), specifier));
+    }
+  }
+  serverFiles.set(sourceDir, files);
+  return files;
+}
+
+/**
+ * Returns the files of the inlined package that are in one shown file with the
  * given file, also when no import reaches them. A shown style component file,
  * such as `button.tsx`, then has the same code in every example.
  */
 export function getInlinedCompanionFiles(id: string, options: InlineOptions) {
   if (!options.styleComponents) return [];
-  if (options.separateFiles) return [];
   const { sourceDir, folder, name, stem } = parseInlinedPath(id);
+  const fileName = getInlinedFileName(id, options);
+  const isCompanion = (file: string) =>
+    getInlinedFileName(file, options) === fileName;
   if (folder === "components") {
-    return existingFiles(getStyleRecipeFile(sourceDir, stem));
+    const files = existingFiles(getStyleRecipeFile(sourceDir, stem));
+    return files.filter(isCompanion);
   }
   if (folder === "styles" && name.endsWith(".ts")) {
-    return existingFiles(getStyleComponentFile(sourceDir, stem));
+    const files = existingFiles(getStyleComponentFile(sourceDir, stem));
+    return files.filter(isCompanion);
   }
   return [];
 }
@@ -299,7 +342,8 @@ export function getDeclaredNames(statement: ts.Statement) {
   return [statement.name.text];
 }
 
-function getModuleSpecifier(node: ts.ImportDeclaration | ts.ExportDeclaration) {
+function getModuleSpecifier(node: ts.Statement) {
+  if (!ts.isImportDeclaration(node) && !ts.isExportDeclaration(node)) return;
   const specifier = node.moduleSpecifier;
   if (!specifier || !ts.isStringLiteral(specifier)) return;
   return specifier.text;

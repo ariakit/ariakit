@@ -3,7 +3,7 @@ import { expect, test } from "vitest";
 import {
   codeBlockMarkedLine,
   codeBlockMarkedText,
-} from "../styles/code-block.ts";
+} from "../styles/code-mark.ts";
 import { highlight } from "./highlight.server.ts";
 
 // Writes the class and the style of a style recipe as the HTML serializer does,
