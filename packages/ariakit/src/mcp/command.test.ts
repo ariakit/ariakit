@@ -1,0 +1,72 @@
+import { spawn } from "node:child_process";
+import { once } from "node:events";
+import { expect, test } from "vitest";
+import { getProgram } from "../test-utils/program.ts";
+import { startSignInServer } from "../test-utils/sign-in.ts";
+import { standards, TestClient } from "./test-client.ts";
+
+/** Starts the program as an editor does, in a folder that is no project. */
+async function startProgram() {
+  const child = spawn(process.execPath, [await getProgram(), "mcp"], {
+    cwd: "/",
+  });
+  const exit = once(child, "close");
+  let errors = "";
+  child.stderr.on("data", (data) => {
+    errors += data;
+  });
+  return {
+    input: child.stdin,
+    output: child.stdout,
+    getErrors: () => errors,
+    /** Ends the server as an editor does, and returns the exit code. */
+    async close() {
+      child.stdin.end();
+      const [exitCode] = await exit;
+      return exitCode;
+    },
+    [Symbol.dispose]: () => child.kill(),
+  };
+}
+
+test.for(standards)("the program speaks the standard %s", async (standard) => {
+  await using site = await startSignInServer();
+  const token = site.server.addLogin();
+  site.writeLogin({ token });
+  using program = await startProgram();
+  const client = new TestClient(program.input, program.output, { standard });
+  await client.open();
+  const { tools } = await client.request("tools/list");
+  expect(tools).toMatchObject([{ name: "list" }, { name: "read" }]);
+  const answers = await Promise.all([
+    client.callTool("list"),
+    client.callTool("read", { name: "ui/button", part: "source" }),
+  ]);
+  for (const { text, isError } of answers) {
+    expect(isError).toBe(false);
+    expect(text).toContain("Ariakit 2026-12-15");
+  }
+  expect(await program.close()).toBe(0);
+  expect(program.getErrors()).toBe("");
+  // `TestClient` fails for a line that is no message.
+  expect(client.lines.join()).not.toContain(token);
+});
+
+test("the program starts without a network", async () => {
+  await using site = await startSignInServer();
+  // Now nothing listens on its port.
+  await site.server[Symbol.asyncDispose]();
+  using program = await startProgram();
+  const client = new TestClient(program.input, program.output, {
+    standard: "2025-11-25",
+  });
+  await client.open();
+  const { text, isError } = await client.callTool("list");
+  expect(isError).toBe(true);
+  const { url } = site.server;
+  expect(text.replace(url, "https://next.ariakit.com")).toMatchInlineSnapshot(`
+    "Cannot reach https://next.ariakit.com (ECONNREFUSED).
+    Ariakit needs the network. Call this tool again. If it fails again, tell the user."
+  `);
+  expect(await program.close()).toBe(0);
+});

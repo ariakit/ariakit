@@ -55,6 +55,7 @@
     "test-e2e": "playwright test"
   },
   "devDependencies": {
+    "@modelcontextprotocol/server": "2.6.0",
     "@playwright/test": "1.66.1",
     "@types/semver": "7.8.0",
     "commander": "15.1.0",

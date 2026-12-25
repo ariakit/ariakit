@@ -1,0 +1,388 @@
+import { PassThrough } from "node:stream";
+import { StdioServerTransport } from "@modelcontextprotocol/server/stdio";
+import { describe, expect, test, vi } from "vitest";
+import { formatConfig, readConfig } from "../config.ts";
+import type { ProjectConfig } from "../protocol.ts";
+import { getDocs, getList } from "../requests.ts";
+import { continueSignIn } from "../sign-in.ts";
+import { createFolder } from "../test-utils/project.ts";
+import { startSignInServer } from "../test-utils/sign-in.ts";
+import { getByteLength, MAX_ANSWER_BYTES } from "./pages.ts";
+import type { ServerParams } from "./server.ts";
+import { startServer } from "./start.ts";
+import type { TestClientOptions } from "./test-client.ts";
+import { standards, TestClient } from "./test-client.ts";
+
+const functions: ServerParams = {
+  getList,
+  getDocs,
+  readConfig,
+  siteUrl: "https://next.ariakit.com",
+};
+
+/** Connects an editor to a server in this process. */
+async function openClient(
+  options: TestClientOptions,
+  params: Partial<ServerParams> = {},
+): Promise<TestClient & AsyncDisposable> {
+  const input = new PassThrough();
+  const output = new PassThrough();
+  const transport = new StdioServerTransport(input, output);
+  const server = startServer({ ...functions, ...params }, transport);
+  const client = new TestClient(input, output, options);
+  await client.open();
+  return Object.assign(client, {
+    [Symbol.asyncDispose]: () => server.close(),
+  });
+}
+
+describe.for(standards)("with the standard %s", (standard) => {
+  test("the server says what it is and has its tools", async () => {
+    await using site = await startSignInServer();
+    await using client = await openClient({
+      standard,
+    });
+    const { tools } = await client.request("tools/list");
+    expect(tools).toMatchObject([
+      {
+        name: "list",
+        annotations: { readOnlyHint: true, openWorldHint: true },
+        inputSchema: { properties: { group: {}, project: {} } },
+      },
+      {
+        name: "read",
+        annotations: { readOnlyHint: true, openWorldHint: true },
+        inputSchema: {
+          properties: { name: {}, part: {}, page: {}, project: {} },
+          required: ["name"],
+        },
+      },
+    ]);
+    // The start needs no network.
+    expect(site.getRequests()).toEqual([]);
+  });
+
+  test("without a window, the text has the link", async () => {
+    await using site = await startSignInServer();
+    await using client = await openClient({
+      standard,
+    });
+    const first = await client.callTool("list");
+    expect(first.isError).toBe(true);
+    expect(first.text).toContain(
+      `${site.server.url}/device?user_code=BCDFGHJK`,
+    );
+    // The next call goes on with the same code.
+    const second = await client.callTool("read", { name: "dialog" });
+    expect(second.isError).toBe(true);
+    expect(second.text).toContain("Nobody allowed the code BCDFGHJK yet.");
+    site.server.signIn = "allowed";
+    const { text, isError } = await client.callTool("list");
+    expect(isError).toBe(false);
+    expect(text).toContain("ui/button: Button");
+    expect(client.lines.join()).not.toMatch(/device-code|token-/);
+  });
+
+  test("the window has the link, and an allowed sign-in goes on", async () => {
+    await using site = await startSignInServer();
+    const requests: Record<string, unknown>[] = [];
+    await using client = await openClient({
+      standard,
+      onWindow: (request) => {
+        requests.push(request);
+        site.server.signIn = "allowed";
+        return "accept";
+      },
+    });
+    const { text, isError } = await client.callTool("list");
+    expect(isError).toBe(false);
+    expect(text).toContain("ui/button: Button");
+    expect(requests).toMatchObject([
+      {
+        mode: "url",
+        message: "Sign in to Ariakit. The page must show the code BCDFGHJK.",
+        url: `${site.server.url}/device?user_code=BCDFGHJK`,
+      },
+    ]);
+    expect(client.lines.join()).not.toMatch(/device-code|token-/);
+  });
+
+  test.for(["accept", "decline", "cancel"])(
+    "after a window with %s and no sign-in, the text has the link",
+    async (action) => {
+      await using site = await startSignInServer();
+      let windows = 0;
+      await using client = await openClient({
+        standard,
+        onWindow: () => {
+          windows++;
+          return action;
+        },
+      });
+      const { text, isError } = await client.callTool("list");
+      expect(isError).toBe(true);
+      expect(text).toContain(`${site.server.url}/device?user_code=BCDFGHJK`);
+      // The person knows the window now, so the next call has only the text.
+      const second = await client.callTool("list");
+      expect(second.text).toContain("Nobody allowed the code BCDFGHJK yet.");
+      expect(windows).toBe(1);
+    },
+  );
+
+  test("two calls at the same time open one window", async () => {
+    await using _site = await startSignInServer();
+    let windows = 0;
+    await getList({ client: "mcp" });
+    await using client = await openClient({
+      standard,
+      onWindow: () => {
+        windows++;
+        return "decline";
+      },
+    });
+    const [first, second] = await Promise.all([
+      client.callTool("list"),
+      client.callTool("read", { name: "dialog" }),
+    ]);
+    expect(first).toEqual(second);
+    expect(first?.text).toContain("BCDFGHJK");
+    expect(windows).toBe(1);
+  });
+
+  test("a wrong input has a text of ours", async () => {
+    await using client = await openClient({
+      standard,
+    });
+    const input = { part: "code", page: 0, project: "~/shop" };
+    const { text, isError } = await client.callTool("read", input);
+    expect(isError).toBe(true);
+    expect(text).toMatchInlineSnapshot(`
+      "The input "name" is missing. A name from list, such as "dialog/side-sheet" or "ui/button".
+      The input "part" is wrong. "docs" (default) or "source".
+      The input "page" is wrong. The part of a long text, from 1. The answer says when there is a next one.
+      The input "project" is wrong. The absolute path of the folder with the package.json of the app. With it, the answer fits the Ariakit version of the project."
+    `);
+  });
+});
+
+test("an agent reads what each tool and each input is for", async () => {
+  await using client = await openClient({ standard: "2025-11-25" });
+  expect(await client.request("tools/list")).toMatchInlineSnapshot(`
+    {
+      "tools": [
+        {
+          "annotations": {
+            "openWorldHint": true,
+            "readOnlyHint": true,
+          },
+          "description": "List the Ariakit examples and components for React. Call it first, and once. Without a group, it returns all names and titles. With a group, such as "dialog", it also says when to use each one. The group "ui" has the components alone, without an example. Pass a name from this list to read or add.",
+          "inputSchema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "properties": {
+              "group": {
+                "description": "The first part of a name, such as "dialog", "tabs", or "ui".",
+                "type": "string",
+              },
+              "project": {
+                "description": "The absolute path of the folder with the package.json of the app. With it, the answer fits the Ariakit version of the project.",
+                "type": "string",
+              },
+            },
+            "type": "object",
+          },
+          "name": "list",
+          "title": "List Ariakit examples and components",
+        },
+        {
+          "annotations": {
+            "openWorldHint": true,
+            "readOnlyHint": true,
+          },
+          "description": "Read one Ariakit example or component for React. The part "docs" explains when to use it, its components and props, and its accessibility. The part "source" is the code. Read the docs before you write your own code with an Ariakit component. To put the components into the project, call add. Do not copy them by hand.",
+          "inputSchema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "properties": {
+              "name": {
+                "description": "A name from list, such as "dialog/side-sheet" or "ui/button".",
+                "type": "string",
+              },
+              "page": {
+                "default": 1,
+                "description": "The part of a long text, from 1. The answer says when there is a next one.",
+                "maximum": 9007199254740991,
+                "minimum": 1,
+                "type": "integer",
+              },
+              "part": {
+                "default": "docs",
+                "description": ""docs" (default) or "source".",
+                "enum": [
+                  "docs",
+                  "source",
+                ],
+                "type": "string",
+              },
+              "project": {
+                "description": "The absolute path of the folder with the package.json of the app. With it, the answer fits the Ariakit version of the project.",
+                "type": "string",
+              },
+            },
+            "required": [
+              "name",
+            ],
+            "type": "object",
+          },
+          "name": "read",
+          "title": "Read an Ariakit example or component",
+        },
+      ],
+    }
+  `);
+});
+
+test("a window that nobody clicks does not hold the call", async () => {
+  await using _site = await startSignInServer();
+  const onWindow = () => new Promise<string>(() => {});
+  await using client = await openClient(
+    { standard: "2025-11-25", onWindow },
+    { windowTimeout: 50 },
+  );
+  const { text, isError } = await client.callTool("list");
+  expect(isError).toBe(true);
+  expect(text).toContain("BCDFGHJK");
+});
+
+test("an error that we did not expect has a text too", async () => {
+  using consoleError = vi.spyOn(console, "error").mockReturnValue();
+  const error = new Error("ENOSPC: no space left on device");
+  await using client = await openClient(
+    { standard: "2026-07-28" },
+    { getList: () => Promise.reject(error) },
+  );
+  const { text, isError } = await client.callTool("list");
+  expect(isError).toBe(true);
+  expect(text).toMatchInlineSnapshot(`
+    "The Ariakit MCP server has a problem: ENOSPC: no space left on device
+    Call this tool again. If it fails again, tell the user."
+  `);
+  expect(consoleError).toHaveBeenCalledExactlyOnceWith(error);
+});
+
+test("the command line goes on with the code of the server", async () => {
+  await using site = await startSignInServer();
+  await using client = await openClient({ standard: "2026-07-28" });
+  const { text } = await client.callTool("list");
+  const result = await continueSignIn("cli");
+  if (result.ok || result.code !== "SIGN_IN") {
+    throw new Error("Expected an open sign-in");
+  }
+  expect(text).toContain(result.data.url);
+  site.server.signIn = "allowed";
+  expect(await continueSignIn("cli")).toMatchObject({ ok: true });
+  expect(await client.callTool("list")).toMatchObject({ isError: false });
+});
+
+test("a project gets its version and its imports", async () => {
+  await using site = await startSignInServer();
+  site.writeLogin({ token: site.server.addLogin() });
+  await using client = await openClient({ standard: "2026-07-28" });
+  using folder = createFolder();
+  const project = folder.path;
+  const config: ProjectConfig = {
+    format: 1,
+    version: "2026-12-01",
+    css: "app/globals.css",
+    earlier: [],
+    folders: {
+      examples: "app/parts",
+      components: "app/ui",
+      styles: "app/ui",
+      utils: "app/ui/lib",
+    },
+    endings: "keep",
+    client: true,
+    files: [],
+  };
+  folder.write("ariakit.json", formatConfig(config));
+  const list = await client.callTool("list", { project });
+  expect(list.text).toContain(
+    "Ariakit 2026-12-01, the version of this project",
+  );
+  expect(list.text).not.toContain("ui/button-group");
+  const input = { name: "dialog", part: "source", project };
+  const { text } = await client.callTool("read", input);
+  expect(text).toContain("Ariakit 2026-12-01, the version of this project");
+  expect(text).toContain("// app/parts/dialog-example.tsx\n");
+  expect(text).toContain('from "../ui/button.tsx";');
+  const wrong = await client.callTool("read", { name: "dialogs", project });
+  expect(wrong.text).toContain(
+    `Call list({ "project": ${JSON.stringify(project)} }) for all names.`,
+  );
+  // Without the file, a project is a new one.
+  using newFolder = createFolder();
+  const newProject = await client.callTool("list", { project: newFolder.path });
+  expect(newProject.text).toContain(
+    "Ariakit 2026-12-15, the newest version, because this project has no ariakit.json",
+  );
+  folder.write("ariakit.json", "{");
+  const broken = await client.callTool("list", { project });
+  expect(broken.isError).toBe(true);
+  expect(broken.text).toContain("ariakit.json is broken. Line 1: ");
+});
+
+test("read takes links, capital letters, and old names", async () => {
+  await using site = await startSignInServer();
+  await using client = await openClient({
+    standard: "2026-07-28",
+  });
+  site.writeLogin({ token: site.server.addLogin() });
+  const names = {
+    Dialog: "dialog",
+    "ui/Button": "ui/button",
+    "dialog/drawer": "dialog/side-sheet",
+    "/react/recipes/dialog/": "dialog",
+    "https://next.ariakit.com/react/recipes/dialog/?a=b": "dialog",
+    // The links that the site copies.
+    "https://next.ariakit.com/react/recipes/dialog/#dialog": "dialog",
+    "https://next.ariakit.com/react/recipes/dialog/#side-sheet":
+      "dialog/side-sheet",
+    "https://next.ariakit.com/react/previews/dialog/side-sheet/":
+      "dialog/side-sheet",
+  };
+  for (const [input, name] of Object.entries(names)) {
+    const { text } = await client.callTool("read", { name: input });
+    expect(text).toContain(` "${name}".\n`);
+  }
+});
+
+test("null is an input that the agent does not use", async () => {
+  await using site = await startSignInServer();
+  await using client = await openClient({ standard: "2026-07-28" });
+  site.writeLogin({ token: site.server.addLogin() });
+  const list = await client.callTool("list", { group: null, project: null });
+  expect(list.isError).toBe(false);
+  const input = { name: "dialog", part: null, page: null, project: null };
+  const { text } = await client.callTool("read", input);
+  expect(text).toContain('The docs of the example "dialog".');
+  const { text: error } = await client.callTool("read", { name: null });
+  expect(error).toContain('The input "name" is missing.');
+});
+
+test("each name has docs and a source that fit the limit", async () => {
+  await using site = await startSignInServer();
+  site.server.plus = true;
+  await using client = await openClient({
+    standard: "2026-07-28",
+  });
+  site.writeLogin({ token: site.server.addLogin() });
+  const { text: list } = await client.callTool("list");
+  const names = [...list.matchAll(/^(\S+): /gm)].flatMap(([, name]) => name);
+  expect(names).toHaveLength(11);
+  for (const name of names) {
+    for (const part of ["docs", "source"]) {
+      const { text, isError } = await client.callTool("read", { name, part });
+      expect(isError, `${name} ${part}`).toBe(false);
+      expect(getByteLength(text)).toBeLessThanOrEqual(MAX_ANSWER_BYTES);
+    }
+  }
+});

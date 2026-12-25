@@ -44,7 +44,9 @@ test("with --json, a wrong command prints a result", async () => {
   });
 });
 
-test.each(commands)("%s says that it is not ready", async (command) => {
+const notReady = commands.filter((command) => command !== "mcp");
+
+test.each(notReady)("%s says that it is not ready", async (command) => {
   const { exitCode, stderr } = await runProgram([command, "dialog", "--yes"]);
   expect(exitCode).toBe(1);
   expect(stderr).toBe(`error: ${command} is not ready yet\n`);
