@@ -531,7 +531,7 @@ test.each(["src/ui/utils/number/index.ts", "src/ui/utils/number.js"])(
       { code: "NOT_FOUND", path: "src/ui/utils/number.ts" },
     ]);
     expect(texts).toEqual({
-      "src/ui/card.tsx": nextCard.replace("../", "./"),
+      "src/ui/card.tsx": nextCard.replaceAll("../", "./"),
       [path]: numberText,
       "src/app.tsx": app,
     });

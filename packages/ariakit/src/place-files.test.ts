@@ -1,5 +1,10 @@
 import { expect, test } from "vitest";
-import { placeFiles, placeIndexCss, placePath } from "./place-files.ts";
+import {
+  hideCssComments,
+  placeFiles,
+  placeIndexCss,
+  placePath,
+} from "./place-files.ts";
 import type { PlaceFilesParams } from "./place-files.ts";
 import type { FileId, Folders, Name } from "./protocol.ts";
 import { getFiles, getVersion } from "./test-utils/fixtures.ts";
@@ -804,7 +809,7 @@ test.each([
   '@import "./ui.css"; /* the base,',
   "@layer base; /* my own,",
   '@source "./utils"; /* the base,',
-])("puts no line into the comment after %s", (line) => {
+])("puts no line into the comment after the class %s", (line) => {
   const { manifest } = getVersion("2026-12-01");
   const files: FileId[] = ["styles/ui.css", "styles/button.css"];
   const comment = `${line}\n   keep it first */`;
@@ -853,6 +858,51 @@ test("reads a large file without semicolons", () => {
   const files: FileId[] = ["styles/ui.css"];
   // This is over the time limit when each line looks for its end.
   expect(placeStyles(lines, files)).toEqual(['@import "./ui.css";', ...lines]);
+});
+
+test.each([
+  [`"`, `\\"`],
+  [`'`, `\\'`],
+  ["", "url("],
+])("reads a long line with %s and many %s", (start, text) => {
+  const line = `.empty { content: ${start}${text.repeat(200_000)}`;
+  const files: FileId[] = ["styles/ui.css"];
+  // This is over the time limit when each one looks for its end.
+  expect(placeStyles([line], files)).toEqual(['@import "./ui.css";', line]);
+});
+
+test("an address can have the start of a comment", () => {
+  const css = String.raw`a { background: url(/a/*.png) url(\(/*.png) url("/*"); }`;
+  expect(hideCssComments(css)).toBe(css);
+});
+
+test.each(["\n", "\r\n"])("a string can end after a line with %j", (eol) => {
+  const comment = "/* mine */";
+  const hidden = " ".repeat(comment.length);
+  const getCss = (end: string) =>
+    [
+      `a { content: "/* \\`,
+      `/* "; } ${end}`,
+      `a { content: '/* \\`,
+      `/* '; } ${end}`,
+      // These strings have no end, so they end with the line.
+      `a { content: "/* }`,
+      `a { content: '/* }`,
+      end,
+    ].join(eol);
+  expect(hideCssComments(getCss(comment))).toBe(getCss(hidden));
+});
+
+test.each([
+  String.raw`.it\'s { a: b }`,
+  String.raw`.after\:content-\[\'\'\]:after { content: ''; }`,
+  String.raw`.after\:content-\[\"\"\]:after { content: ""; }`,
+])("puts no line into the comment after the class %s", (code) => {
+  const lines = [`${code} /* Not now:`, '@import "./ui.css";', "*/"];
+  expect(placeStyles(lines, ["styles/ui.css"])).toEqual([
+    '@import "./ui.css";',
+    ...lines,
+  ]);
 });
 
 test("keeps the comment before an import in one piece", () => {

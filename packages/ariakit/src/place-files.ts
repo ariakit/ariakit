@@ -476,10 +476,12 @@ interface CssStatement {
   end: number;
 }
 
-// A comment, or a string or an address, which can have `/*` in it, such as
-// `@source "../emails/*.tsx"`.
+// A comment, or something that can have `/*` or a quote in it: an escape such
+// as `.it\'s`, a string such as `@source "../emails/*.tsx"`, and an address. As
+// in CSS, a string without its last quote ends with the line. Each part ends in
+// one search, also in a very long line.
 const cssCommentPattern =
-  /\/\*[\s\S]*?(?:\*\/|$)|"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'|url\([^)"'\n]*\)/g;
+  /\/\*[\s\S]*?(?:\*\/|$)|\\[^\n]|"(?:\\(?:\r\n|[\s\S])|[^"\\\n])*"?|'(?:\\(?:\r\n|[\s\S])|[^'\\\n])*'?|url\((?:\\[^\n]|[^\\()"'\n])*\)/g;
 
 /** The text without its comments, and with the same length. */
 export function hideCssComments(css: string) {

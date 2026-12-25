@@ -75,7 +75,7 @@ export function createFindImported({
 
 // `from("name")` is a call, such as `Array.from("name")`.
 const textPattern =
-  /(\b(?:from|(?:import|require)(?:\s*\()?)\s*)?(["'`])([^"'`\n]+)\2|url\(([^"')\n]+)\)/g;
+  /(\b(?:from|(?:import|require)(?:\s*\()?)\s*)?(["'`])([^"'`\n]+)\2|url\(([^"'()\n]+)\)/g;
 
 /**
  * The files that a code file or a stylesheet can need, with the text of the
@@ -185,13 +185,13 @@ function getExportedName(specifier: string) {
 /** The parts between the commas, without comments, which can have a comma. */
 function getSpecifiers(inBraces: string) {
   return inBraces
-    .replace(/\/\*[\s\S]*?\*\/|\/\/[^\n]*/g, "")
+    .replace(/\/\*[\s\S]*?(?:\*\/|$)|\/\/[^\n]*/g, "")
     .split(",")
     .filter((specifier) => specifier.trim());
 }
 
 const exportPattern =
-  /^[ \t]*export\s+(?:default\s+)?(?:declare\s+)?(?:async\s+)?(?:abstract\s+)?(?:function\s*\*?|class|const|let|var|interface|type|enum)\s+([\w$]+)|^[ \t]*export\s+(?:type\s+)?\{([^{}]*)\}/gm;
+  /^[ \t]*export\s+(?:default\s+)?(?:declare\s+)?(?:async\s+)?(?:abstract\s+)?(?:function(?:\s*\*)?|class|const|let|var|interface|type|enum)\s+([\w$]+)|^[ \t]*export\s+(?:type\s+)?\{([^{}]*)\}/gm;
 
 /** The names that a file of the project exports now. */
 export function getExportedNames(text: string) {
@@ -203,6 +203,11 @@ export function getExportedNames(text: string) {
       ),
   );
   return new Set(names);
+}
+
+/** The spaces and line breaks at the end of a text. */
+function getEndSpace(text: string) {
+  return text.slice(text.trimEnd().length);
 }
 
 /** Each name that a file imports in braces, with the text of its import. */
@@ -326,7 +331,8 @@ export function moveImports({
       }
       moved.push(...imports);
       const start = /^\s*/.exec(inBraces)?.[0] ?? "";
-      const end = /,?\s*$/.exec(inBraces)?.[0] ?? "";
+      const comma = inBraces.trimEnd().endsWith(",") ? "," : "";
+      const end = comma + getEndSpace(inBraces);
       const keptNames = [
         defaultName,
         kept.length && `{${start}${kept.join(",").trim()}${end}}`,
@@ -340,8 +346,7 @@ export function moveImports({
       const lineBreak = rest.endsWith("\r") ? "\r\n" : "\n";
       const [first = "", ...others] = lines;
       return (
-        [first + rest.trimEnd(), ...others].join(lineBreak) +
-        /\s*$/.exec(rest)?.[0]
+        [first + rest.trimEnd(), ...others].join(lineBreak) + getEndSpace(rest)
       );
     },
   );
@@ -387,7 +392,7 @@ export function moveImports({
       const [first = "", ...others] = lines;
       return (
         [first + rest.trimEnd(), ...others].join(lineBreak) +
-        /\s*$/.exec(rest)?.[0] +
+        getEndSpace(rest) +
         end
       );
     },
