@@ -535,7 +535,10 @@ export async function updateFiles({
     });
     let most = files.filter(({ text, mine }) => text === mine).length;
     let found: Formatter | undefined;
-    for (const formatter of formatters) {
+    // The rules that need types take long, and a new file never has their
+    // fixes, because its types are not there yet. So a file without such a fix
+    // before the update can need one after it.
+    for (const formatter of formatters.filter(({ isSlow }) => !isSlow)) {
       const formats = await Promise.all(
         files.map(({ path, text }) => formatter.format(path, text)),
       );
@@ -581,15 +584,20 @@ export async function updateFiles({
   // A file can have the same text with and without the formatter. The other
   // files then show if the formatter also ran on this one.
   const formatter = await findProjectFormatter();
-  const getUneditedText = async ({ file, id, path }: FileUpdate) => {
-    const text = getNextText(id);
-    if (!formatter || text == null) return;
-    return formatLike({
-      path,
-      text,
-      before: file.text,
-      formats: [formatter.format],
-    });
+  const getUneditedText = async ({ file, id, path, result }: FileUpdate) => {
+    const nextText = getNextText(id);
+    const { earlier } = result;
+    const earlierTexts = earlier ? await getEarlierTexts(file.id) : [];
+    const oldText = earlier
+      ? earlierTexts.find(({ version }) => version === earlier)?.text
+      : getCurrentText(file.id);
+    if (!formatter || nextText == null || oldText == null) return;
+    // Another program ran on this one, such as a linter with the types.
+    const oldFormat = await formatter.format(file.path, oldText);
+    if (getText(oldFormat ?? oldText) !== getText(file.text)) return;
+    const text = await formatter.format(path, nextText);
+    if (text == null) return;
+    return writeText(getText(text), readText(file.text));
   };
   for (const update of updates) {
     const { file, id, path, result } = update;

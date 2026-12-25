@@ -28,6 +28,8 @@ export interface Formatter {
    * also fix lint errors, and a fix can remove an edit.
    */
   formatOnly?: FormatText;
+  /** A linter loads the types of the project for it, and that takes long. */
+  isSlow?: boolean;
 }
 
 export interface ProjectFormatter extends Formatter {

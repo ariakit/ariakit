@@ -14,6 +14,8 @@ export interface WriteFormParams {
   text: string;
   linters: Linter[];
   formatter?: ProjectFormatter;
+  /** Leaves out the linters after the formatter. */
+  isFormatterLast?: boolean;
   hasTypes?: boolean;
 }
 
@@ -30,6 +32,7 @@ export async function writeForm({
   text,
   linters,
   formatter,
+  isFormatterLast,
   hasTypes,
 }: WriteFormParams) {
   const failed = new Set<string>();
@@ -50,7 +53,9 @@ export async function writeForm({
   const fixed = await fix(text);
   if (!formatter) return { text: fixed, failed };
   const formatted = await run(formatter.title, formatter.format, fixed);
-  if (formatted === fixed) return { text: fixed, failed };
+  if (isFormatterLast || formatted === fixed) {
+    return { text: formatted, failed };
+  }
   return { text: await fix(formatted), failed };
 }
 
@@ -69,19 +74,35 @@ export function getForms(
   const main = [...titles].map((title) =>
     formatters.find((formatter) => formatter.title === title),
   );
+  // When the linters and the formatter disagree, it counts which one a person
+  // runs last. Most of these texts are there already, so this takes no time.
+  const orders = [
+    ...main.map((formatter) => ({ formatter, isFormatterLast: false })),
+    { formatter: undefined, isFormatterLast: false },
+    ...main.map((formatter) => ({ formatter, isFormatterLast: true })),
+  ];
   const getForms = (hasTypes: boolean) =>
-    [...main, undefined].map((formatter): Formatter => {
+    orders.map(({ formatter, isFormatterLast }): Formatter => {
       const programs = [...linters, ...(formatter ? [formatter] : [])];
       const names = programs.map(({ title }) => title);
+      const order = { linters, formatter, isFormatterLast, hasTypes };
       return {
-        name: [...names, ...(hasTypes ? ["types"] : [])].join(" and "),
+        name: [
+          ...names,
+          ...(isFormatterLast ? ["no linter after it"] : []),
+          ...(hasTypes ? ["types"] : []),
+        ].join(" and "),
         format: async (path, text) => {
-          const params = { path, text, linters, formatter, hasTypes };
-          const { text: result, failed } = await writeForm(params);
+          const { text: result, failed } = await writeForm({
+            path,
+            text,
+            ...order,
+          });
           return failed.size ? undefined : result;
         },
         // The code of a person gets no fixes.
         formatOnly: formatter?.format ?? (async (_path, text) => text),
+        isSlow: hasTypes,
       };
     });
   const forms = [...getForms(false), ...formatters];

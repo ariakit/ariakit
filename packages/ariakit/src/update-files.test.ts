@@ -1750,6 +1750,79 @@ test("a file in another format does not stop the format of a new one", async () 
   expect(plain.texts["src/ui/new.ts"]).toBe("export const d = 1;\n");
 });
 
+test("a file from an earlier version gets the format of the other files", async () => {
+  const importText = `import { b, a } from "x";\n`;
+  const createFiles = (value: number, imports = ""): Files => ({
+    "components/a.ts": `${importText}export const c = ${value};\n`,
+    "components/b.ts": `${imports}export const d = ${value};\n`,
+  });
+  const versions = [createFiles(1), createFiles(2), createFiles(3, importText)];
+  const [, current = {}, next = {}] = versions;
+  // As the two ways of Biome, which only differ for some files.
+  const check = (text: string) =>
+    removeSemicolons(text).replace("b, a", "a, b");
+  const { texts } = await runUpdate({
+    config: { ...createConfig(current), version: "2", earlier: ["1"] },
+    texts: {
+      "src/ui/a.ts": check(current["components/a.ts"] ?? ""),
+      // Such as after a Git merge.
+      "src/ui/b.ts": "export const d = 1\n",
+    },
+    versions,
+    formatters: [
+      { name: "format", format: async (_path, text) => removeSemicolons(text) },
+      { name: "check", format: async (_path, text) => check(text) },
+    ],
+  });
+  expect(texts).toEqual({
+    "src/ui/a.ts": check(next["components/a.ts"] ?? ""),
+    "src/ui/b.ts": check(next["components/b.ts"] ?? ""),
+  });
+});
+
+test("a slow form runs only on the files that need it", async () => {
+  const old: Files = {
+    "components/a.ts": "export const a = 1;\n",
+    "components/b.ts": "export const b = 1;\n",
+    "components/typed.ts": "export const c = 1 as number;\n",
+  };
+  const next: Files = {
+    "components/a.ts": `import { d } from "./new.ts";\nexport const a = 2;\n`,
+    "components/b.ts": "export const b = 2;\n",
+    "components/typed.ts": "export const c = 2 as number;\n",
+    "components/new.ts": "export const d = 1 as number;\n",
+  };
+  const formatter: Formatter = {
+    name: "linter",
+    format: async (_path, text) => removeSemicolons(text),
+  };
+  const slowPaths = new Set<string>();
+  const slow: Formatter = {
+    name: "linter and types",
+    isSlow: true,
+    format: async (path, text) => {
+      slowPaths.add(path);
+      return removeSemicolons(text).replace(" as number", "");
+    },
+  };
+  const project = {
+    "src/ui/a.ts": "export const a = 1\n",
+    "src/ui/b.ts": "export const b = 1\n",
+    // A person ran the linter in the terminal, where it has the types.
+    "src/ui/typed.ts": "export const c = 1\n",
+  };
+  const params = { old, next, project, formatters: [formatter, slow] };
+  const { texts, kept } = await update(params);
+  expect(texts).toEqual({
+    "src/ui/a.ts": `import { d } from "./new.ts"\nexport const a = 2\n`,
+    "src/ui/b.ts": "export const b = 2\n",
+    "src/ui/typed.ts": "export const c = 2\n",
+    "src/ui/new.ts": "export const d = 1 as number\n",
+  });
+  expect(kept).toEqual([]);
+  expect([...slowPaths]).toEqual(["src/ui/typed.ts"]);
+});
+
 test("a format that the formatter does not write is not explained", async () => {
   const files = { "utils/number.ts": numberText };
   const params: UpdateParams = {
