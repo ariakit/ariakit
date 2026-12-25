@@ -3,7 +3,7 @@ import { join, posix } from "node:path";
 import { getSourceFolders, readFolder, readTextFile } from "./files.ts";
 import { hideCssComments, hideCssTexts } from "./place-files.ts";
 import type { Client, Result } from "./protocol.ts";
-import { projectPathSchema } from "./protocol.ts";
+import { projectPathSchema, stylesheetPathSchema } from "./protocol.ts";
 
 // The import of Tailwind CSS, or only of its classes. The import of its theme
 // alone brings none of our classes.
@@ -138,7 +138,7 @@ function checkPrefix(project: string, path: string): Result<string> {
  * The stylesheet that gets our styles: the one that the person chose, or the
  * only one that imports Tailwind CSS. A path from the project folder. The one
  * of the person can get Tailwind CSS from another file, such as one of a shared
- * package, so there is no check of it.
+ * package, so only its name shows that it is a stylesheet.
  */
 export function getStylesheet(
   project: string,
@@ -147,10 +147,13 @@ export function getStylesheet(
 ): Result<string> {
   if (chosen != null) {
     const path = posix.normalize(chosen);
-    if (readTextFile(join(project, path)) != null) {
+    const isStylesheet = stylesheetPathSchema.safeParse(path).success;
+    if (isStylesheet && readTextFile(join(project, path)) != null) {
       return checkPrefix(project, path);
     }
-    const message = `There is no file ${path} in the project.`;
+    const message = isStylesheet
+      ? `There is no file ${path} in the project.`
+      : `${path} is not a CSS file.`;
     // An agent looks for another one itself.
     const found = client === "mcp" ? [] : findStylesheets(project);
     return getCssFailure(message, found);

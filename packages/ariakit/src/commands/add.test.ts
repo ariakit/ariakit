@@ -233,6 +233,29 @@ Run the command again with the stylesheet that your app loads:
   });
   expect(readAll(project)).toEqual(after);
 
+  // Each `add` writes into the stylesheet, so it cannot be another file.
+  using other = createProject("vite");
+  const before = readAll(other);
+  expect(await add(other, "ui/button", "--css", "package.json")).toMatchObject({
+    exitCode: 2,
+    stderr: `error: package.json is not a CSS file.
+Run the command again with the stylesheet that your app loads:
+  --css src/index.css
+`,
+  });
+  expect(readAll(other)).toEqual(before);
+  const config = after["ariakit.json"]?.replace(
+    "src/admin.css",
+    "package.json",
+  );
+  project.write("ariakit.json", config ?? "");
+  expect(await add(project, "ui/tabs")).toMatchObject({
+    exitCode: 1,
+    stderr: expect.stringContaining('"css" is wrong. Expected a CSS file'),
+  });
+  expect(readAll(project)).toEqual({ ...after, "ariakit.json": config });
+  project.write("ariakit.json", after["ariakit.json"] ?? "");
+
   rmSync(join(project.path, "src/styles/button.css"));
   const { stdout } = await add(project, "ui/button");
   expect(stdout).toMatch(/^Added ui\/button to src\/styles \(1 file, /);

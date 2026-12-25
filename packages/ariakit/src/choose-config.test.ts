@@ -487,9 +487,19 @@ test("without a stylesheet, or with more than one, the person chooses", () => {
   expect(choose(folder, { css: "src" })).toEqual({
     ok: false,
     code: "CSS",
-    message: "There is no file src in the project.",
+    message: "src is not a CSS file.",
     data: { found },
   });
+  // `add` writes into it.
+  for (const css of ["package.json", "./src/main.tsx", "src/index.css/"]) {
+    expect(choose(folder, { css })).toMatchObject({ code: "CSS" });
+  }
+  folder.write("src/folder.css/a.txt", "");
+  expect(choose(folder, { css: "src/folder.css" })).toMatchObject({
+    message: "There is no file src/folder.css in the project.",
+  });
+  folder.write("src/OLD.CSS", '@import "tailwindcss";');
+  expect(choose(folder, { css: "src/OLD.CSS" })).toMatchObject({ ok: true });
   // Another file can bring Tailwind CSS, such as one of a shared package.
   folder.write("src/other.css", '@import "@acme/ui/globals.css";');
   expect(choose(folder, { css: "src/other.css" })).toMatchObject({

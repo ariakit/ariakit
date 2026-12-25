@@ -2,7 +2,11 @@ import { isAbsolute, resolve } from "node:path";
 import type { StandardSchemaWithJSON } from "@modelcontextprotocol/server";
 import { z } from "zod";
 import { getName, getPageName } from "../names.ts";
-import { importPathSchema, projectPathSchema } from "../protocol.ts";
+import {
+  importPathSchema,
+  projectPathSchema,
+  stylesheetPathSchema,
+} from "../protocol.ts";
 
 const name = z
   .string()
@@ -65,7 +69,7 @@ export const addInput = z.object({
     'Names from list, such as ["ui/button", "ui/dialog"].',
   ),
   project,
-  css: projectPathSchema
+  css: stylesheetPathSchema
     .optional()
     .describe(
       'Needed for the first add, which keeps it in ariakit.json: the stylesheet of the app with Tailwind CSS, as a path from the project folder, such as "src/index.css". It gets one import.',

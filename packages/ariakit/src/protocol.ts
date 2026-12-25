@@ -320,8 +320,7 @@ export interface ProjectConfig {
 /**
  * A path in the project. On Windows, `\` goes into another folder too. The path
  * is also in the imports of our files, where a quote would end it. The command
- * line and the MCP server check `AddOptions.css` and each of
- * `AddOptions.folders` with it.
+ * line and the MCP server check each of `AddOptions.folders` with it.
  */
 export const projectPathSchema = z
   .string()
@@ -329,6 +328,15 @@ export const projectPathSchema = z
     (path) => !/["'\\]|^\/|^[a-z]:|(?:^|\/)\.\.(?:\/|$)/i.test(path),
     "Expected a path from the project folder, with / and without .. or quotes",
   );
+
+/**
+ * The stylesheet, which gets our import. Each `add` writes into it, so another
+ * file, such as `src/index.tsx`, would break.
+ */
+export const stylesheetPathSchema = projectPathSchema.refine(
+  (path) => /\.css$/i.test(path),
+  "Expected a CSS file, such as src/index.css",
+);
 
 /**
  * The start of an import, which each of our files gets. The command line and
@@ -352,7 +360,7 @@ const projectFileIdSchema = fileIdSchema.refine(
 export const projectConfigSchema = z.strictObject({
   format: z.literal(1),
   version: z.string(),
-  css: projectPathSchema,
+  css: stylesheetPathSchema,
   earlier: z.array(z.string()),
   folders: z.strictObject({
     examples: projectPathSchema,
@@ -920,10 +928,10 @@ export interface AddOptions {
   project: string;
   /**
    * Only for the first `add`. After it, another value than the one in
-   * `ariakit.json` is `CONFIG`. Checked with `projectPathSchema`.
+   * `ariakit.json` is `CONFIG`. Checked with `stylesheetPathSchema`.
    */
   css?: string;
-  /** The same rules as for `css`. */
+  /** The same rules as for `css`, but checked with `projectPathSchema`. */
   folders?: Partial<Folders>;
   /**
    * The same rules as for `css`, but checked with `importPathSchema`. The first

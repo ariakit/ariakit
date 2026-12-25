@@ -962,7 +962,7 @@ This tool never replaces a file. On the first add, "folders" can name another fo
   expect(secondAnswer.text).toContain(
     `These files are in the way of ours: src/ui/button.tsx.
 This tool changed nothing.
-This tool never replaces a file. ariakit.json has the folder for the component files.`,
+This tool never replaces a file. Move or rename these files, or keep them and leave out this name.`,
   );
   expect(readAll(folder)).toEqual(before);
 });
@@ -981,6 +981,28 @@ test("a prefix of Tailwind CSS is an error, and nothing changes", async () => {
   const { text, isError } = await client.callTool("add", input);
   expect(isError).toBe(true);
   expect(text).toContain("a prefix, and our files have none.");
+  expect(readAll(folder)).toEqual(before);
+});
+
+test("the stylesheet of an agent must be a CSS file", async () => {
+  await using site = await startSignInServer();
+  site.writeLogin({ token: site.server.addLogin() });
+  await using client = await openClient(
+    { standard: "2026-07-28" },
+    { planAdd, changeProject },
+  );
+  using folder = createProject("vite");
+  const before = readAll(folder);
+  for (const css of ["package.json", "src/main.tsx", "src/index.css/../a.ts"]) {
+    const { text, isError } = await client.callTool("add", {
+      names: "ui/button",
+      project: folder.path,
+      ...firstInput,
+      css,
+    });
+    expect(isError).toBe(true);
+    expect(text).toMatch(/^The input "css" is wrong\. /);
+  }
   expect(readAll(folder)).toEqual(before);
 });
 

@@ -200,7 +200,7 @@ describe("the errors", () => {
       EXISTS
       These files are in the way of ours: src/components/ui/button.tsx.
       This tool changed nothing.
-      This tool never replaces a file. ariakit.json has the folder for the component files.
+      This tool never replaces a file. Move or rename these files, or keep them and leave out this name.
 
       NEEDS_UPDATE
       ui/button-group is new in 2026-12-15.
@@ -245,6 +245,6 @@ describe("the errors", () => {
     });
     expect(getByteLength(text)).toBeLessThanOrEqual(MAX_ANSWER_BYTES);
     expect(text).toContain(" (and more)\nThis tool changed nothing.\n");
-    expect(text).toContain("\nThis tool never replaces a file. ariakit.json");
+    expect(text).toContain("\nThis tool never replaces a file. Move or rename");
   });
 });

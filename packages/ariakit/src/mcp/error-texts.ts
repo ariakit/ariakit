@@ -100,7 +100,7 @@ function getNextStep(
       if (isFirstAdd) {
         return 'This tool never replaces a file. On the first add, "folders" can name another folder.';
       }
-      return "This tool never replaces a file. ariakit.json has the folder for the component files.";
+      return "This tool never replaces a file. Move or rename these files, or keep them and leave out this name.";
     case "CHANGED":
       return "Call this tool again.";
     case "BUSY":
