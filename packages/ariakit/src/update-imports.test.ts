@@ -284,6 +284,77 @@ const Lazy = lazy(() => import("../components/ui/button"));
   });
 });
 
+test("a file does not import the names that it declares now", () => {
+  const files = new Map<string, MovedFile>([
+    [
+      part,
+      {
+        names: new Map([
+          ["getPart", button],
+          ["Part", button],
+          ["ButtonGroup", group],
+        ]),
+        exportAll: [button, group],
+      },
+    ],
+  ]);
+  const code = `export function getPart() {}\nexport interface Part {}\n`;
+  const expectButton = (text: string, expected: string) => {
+    expect(move(text + code, button, files).text).toBe(expected + code);
+  };
+  expectButton(
+    `import { cv } from "clava";
+import {
+  getPart, // ours
+  type Part,
+} from "./utils/button-part";
+import { useMemo } from "react";
+`,
+    `import { cv } from "clava";
+import { useMemo } from "react";
+`,
+  );
+  expectButton(
+    `import { getPart } from "./utils/button-part"; // mine\n`,
+    `// mine\n`,
+  );
+  expectButton(`import type { Part } from "./utils/button-part";\r\n`, "");
+  expectButton(
+    `import { getPart, ButtonGroup } from "./utils/button-part";\n`,
+    `import { ButtonGroup } from "./button-group";\n`,
+  );
+  expectButton(`export { getPart } from "./utils/button-part";\n`, "");
+  // The new version does not know this name.
+  expectButton(
+    `import { mine, getPart } from "./utils/button-part";\n`,
+    `import { mine } from "./utils/button-part";\n`,
+  );
+  // This name is not in the file already.
+  expectButton(
+    `import { getPart as get } from "./utils/button-part";\n`,
+    `import { getPart as get } from "./button";\n`,
+  );
+  expectButton(
+    `export * from "./utils/button-part";\n`,
+    `export * from "./button-group";\n`,
+  );
+  // Ours is in another file, so the person must choose one of the two.
+  const doubleName = `import { ButtonGroup } from "./utils/button-part";
+export function ButtonGroup() {}
+`;
+  expect(move(doubleName, button, files).text).toBe(
+    doubleName.replace("./utils/button-part", "./button-group"),
+  );
+  // Another file still imports them.
+  const line = `import { getPart } from "../components/ui/utils/button-part";\n`;
+  expect(move(line, page, files).text).toBe(
+    `import { getPart } from "../components/ui/button";\n`,
+  );
+  // Without the new lines, the file does not have the name.
+  const own = `import { getPart } from "./utils/button-part";\nexport { getPart };\n`;
+  expect(move(own, button, files).text).toContain("import { getPart }");
+});
+
 test("says which names a person has to change", () => {
   const unsafe = [{ from: button, to: group, names: ["ButtonGroup"] }];
   const texts = [

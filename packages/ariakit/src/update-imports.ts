@@ -221,6 +221,9 @@ export function getNamedImports(text: string) {
   });
 }
 
+// The whole line, also when nothing of it stays.
+const namedLinePattern = new RegExp(`${namedPattern.source}(\\n?)`, "gm");
+
 const starPattern =
   /^([ \t]*export\s*\*\s*from\s*)(["'])([^"'\n]+)\2(;?)([^\n]*)(\n?)/gm;
 
@@ -266,8 +269,45 @@ export function moveImports({
     return { ...file, from, getText };
   };
 
-  // All names of these files are in one other file, so only the path changes.
+  // With the lines of the person, a file of ours can still import names that it
+  // declares itself now. An import with another name for it works.
+  const declared = new Set(
+    [...text.matchAll(exportPattern)].flatMap(([, name]) => name ?? []),
+  );
   let result = text.replace(
+    namedLinePattern,
+    (
+      match,
+      indent: string,
+      keyword: string,
+      defaultName: string | undefined,
+      inBraces: string,
+      quote: string,
+      importText: string,
+      semicolon: string,
+      rest: string,
+      end: string,
+    ) => {
+      const file = findMoved(importText);
+      if (!file) return match;
+      const specifiers = getSpecifiers(inBraces);
+      const kept = specifiers.filter((specifier) => {
+        const name = getExportedName(specifier);
+        if (file.names.get(name) !== path) return true;
+        return !declared.has(name) || /\sas\s/.test(specifier);
+      });
+      if (kept.length === specifiers.length) return match;
+      const keptNames = kept.join(",").trimEnd() + getEndSpace(inBraces);
+      const names = [defaultName, kept.length && `{${keptNames}}`];
+      const newNames = names.filter(Boolean).join(", ");
+      if (!newNames) return rest.trim() ? rest.trimStart() + end : "";
+      const from = `from ${quote}${importText}${quote}${semicolon}`;
+      return `${indent}${keyword} ${newNames} ${from}${rest}${end}`;
+    },
+  );
+
+  // All names of these files are in one other file, so only the path changes.
+  result = result.replace(
     anyPattern,
     (match, before: string, quote: string, importText: string) => {
       const file = findMoved(importText);
@@ -351,7 +391,8 @@ export function moveImports({
     },
   );
 
-  const exported = new Set<string>();
+  // A file has its own names already.
+  const exported = new Set([path]);
   for (const [, , , importText = ""] of result.matchAll(starPattern)) {
     for (const file of findImported(path, importText)) {
       exported.add(file);
