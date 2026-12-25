@@ -1,0 +1,211 @@
+import { createServer } from "node:http";
+import { expect, test, vi } from "vitest";
+import packageJson from "../package.json" with { type: "json" };
+import { apiExamples, errorExamples } from "./api-examples.ts";
+import { formatConfig } from "./config.ts";
+import { BETA_NOTICE, serverCodes } from "./protocol.ts";
+import type { ServerCode } from "./protocol.ts";
+import { getDocs, getFiles, getList } from "./requests.ts";
+import { createFolder } from "./test-utils/project.ts";
+import { startSignInServer } from "./test-utils/sign-in.ts";
+
+async function startSignedIn() {
+  const context = await startSignInServer();
+  context.writeLogin({ token: context.server.addLogin() });
+  return context;
+}
+
+test("returns the answers of the server", async () => {
+  await using _context = await startSignedIn();
+  expect(await getList({ client: "cli", group: "dialog" })).toEqual({
+    ok: true,
+    value: apiExamples.list.answer,
+  });
+  expect(await getDocs({ client: "cli", name: "dialog" })).toEqual({
+    ok: true,
+    value: apiExamples.docs.answer,
+  });
+  expect(await getFiles({ client: "cli", names: ["ui/separator"] })).toEqual({
+    ok: true,
+    value: apiExamples.files.answer,
+  });
+});
+
+test("sends the headers of the contract", async () => {
+  await using context = await startSignedIn();
+  await getList({ client: "mcp" });
+  for (const { headers } of context.server.requests) {
+    expect(headers.authorization).toBe("Bearer token-1");
+    expect(headers["x-ariakit-client"]).toBe("mcp");
+    expect(headers["user-agent"]).toMatch(
+      new RegExp(`^ariakit/${packageJson.version} \\(\\w+\\)$`),
+    );
+  }
+});
+
+test("puts the notice next to the value", async () => {
+  await using _context = await startSignedIn();
+  const list = await getList({ client: "mcp" });
+  expect(list).toMatchObject({ ok: true, notice: BETA_NOTICE });
+});
+
+test("asks for the version of the project", async () => {
+  await using context = await startSignedIn();
+  using project = createFolder();
+  const getVersions = async () => {
+    const options = { client: "cli", project: project.path } as const;
+    const list = await getList(options);
+    const docs = await getDocs({ ...options, name: "dialog" });
+    return [list, docs].map((result) => result.ok && result.value.version);
+  };
+  // Without ariakit.json, it is the newest one.
+  expect(await getVersions()).toEqual(["2026-12-15", "2026-12-15"]);
+  const folders = { examples: "a", components: "b", styles: "b", utils: "c" };
+  const config = formatConfig({
+    format: 1,
+    version: "2026-12-01",
+    css: "index.css",
+    earlier: [],
+    folders,
+    endings: "keep",
+    client: false,
+    files: [],
+  });
+  project.write("ariakit.json", config);
+  expect(await getVersions()).toEqual(["2026-12-01", "2026-12-01"]);
+
+  project.write("ariakit.json", config.replace("css", "sass"));
+  context.server.requests.length = 0;
+  const result = await getList({ client: "cli", project: project.path });
+  expect(result).toMatchObject({ ok: false, code: "CONFIG" });
+});
+
+test("asks for the files of an update", async () => {
+  await using context = await startSignedIn();
+  const result = await getFiles({
+    client: "cli",
+    names: ["ui/*", "dialog"],
+    version: "2026-12-15",
+    from: "2026-12-01",
+    examples: false,
+  });
+  expect(result.ok).toBe(true);
+  const { searchParams } = new URL(
+    context.server.requests.at(-1)?.path ?? "",
+    context.server.url,
+  );
+  expect(Object.fromEntries(searchParams)).toEqual({
+    names: "ui/*,dialog",
+    version: "2026-12-15",
+    from: "2026-12-01",
+    examples: "false",
+  });
+});
+
+test("without a login, it only starts the sign-in", async () => {
+  await using context = await startSignInServer();
+  expect(await getList({ client: "cli" })).toMatchObject({
+    ok: false,
+    code: "SIGN_IN",
+    data: { userCode: "BCDFGHJK" },
+  });
+  expect(context.getRequests()).toEqual(["POST /api/auth/device/code"]);
+});
+
+test("starts a new sign-in when the login ends before the request", async () => {
+  await using _context = await startSignedIn();
+  const { fetch } = globalThis;
+  using _spy = vi
+    .spyOn(globalThis, "fetch")
+    .mockImplementation(async (url, init) => {
+      const response = await fetch(url, init);
+      if (url instanceof URL && url.pathname.endsWith("/session")) {
+        // The person signs out on another machine.
+        await fetch(url, { ...init, method: "DELETE" });
+      }
+      return response;
+    });
+  expect(await getList({ client: "cli" })).toMatchObject({
+    code: "SIGN_IN",
+    data: { userCode: "BCDFGHJK" },
+  });
+});
+
+test("a name that only a newer version has needs an update", async () => {
+  await using _context = await startSignedIn();
+  const version = "2026-12-01";
+  const names = ["ui/button-group"];
+  expect(await getFiles({ client: "cli", names, version })).toEqual({
+    ok: false,
+    code: "NEEDS_UPDATE",
+    message: "Only the version 2026-12-15 or a newer one has ui/button-group.",
+    data: { names, since: "2026-12-15" },
+  });
+});
+
+test("says which names nobody knows", async () => {
+  await using _context = await startSignedIn();
+  expect(await getDocs({ client: "cli", name: "dialogs" })).toEqual({
+    ok: false,
+    code: "NAME",
+    message: "Unknown name: dialogs",
+    data: { unknown: ["dialogs"], similar: ["dialog", "ui/dialog"] },
+  });
+});
+
+test("makes a full address for Plus", async () => {
+  await using context = await startSignedIn();
+  expect(await getFiles({ client: "cli", names: ["dialog/wizard"] })).toEqual({
+    ok: false,
+    code: "PLUS",
+    message: "dialog/wizard needs Ariakit Plus.",
+    data: {
+      url: `${context.server.url}/plus`,
+      command: "npx ariakit@beta add ui/button ui/dialog",
+    },
+  });
+});
+
+// The keys of a constant are strings for TypeScript.
+const codes = Object.keys(serverCodes) as ServerCode[];
+
+test.each(codes)("understands the error %s of the login", async (code) => {
+  await using context = await startSignedIn();
+  context.server.error = code;
+  const result = await getList({ client: "cli" });
+  const { message } = errorExamples[code].answer;
+  if (code === "SIGN_IN") {
+    expect(result).toMatchObject({ code, data: { userCode: "BCDFGHJK" } });
+  } else {
+    expect(result).toMatchObject({ ok: false, code, message });
+  }
+});
+
+test.each([
+  [200, "<p>Sign in to the network of the hotel</p>"],
+  [200, '{"version":1}'],
+  [502, "Bad gateway"],
+  [403, '{"code":"PLUS","message":"No url and no command."}'],
+  [418, '{"code":"TEAPOT","message":"A new code."}'],
+])("an answer that nobody can read (%i %s)", async (status, body) => {
+  await using context = await startSignedIn();
+  await using server = createServer((_request, response) => {
+    response.writeHead(status).end(body);
+  });
+  await new Promise<void>((resolve) => {
+    server.listen(0, "127.0.0.1", resolve);
+  });
+  const address = server.address();
+  if (!address || typeof address === "string") throw new Error("No port");
+  const url = `http://127.0.0.1:${address.port}`;
+  vi.stubEnv("ARIAKIT_URL", url);
+  context.home.write(
+    "ariakit/login.json",
+    JSON.stringify({ format: 1, logins: { [url]: { token: "secret" } } }),
+  );
+  expect(await getList({ client: "cli" })).toEqual({
+    ok: false,
+    code: "SERVER",
+    message: `The server sent an answer that this program cannot read (status ${status}).`,
+  });
+});

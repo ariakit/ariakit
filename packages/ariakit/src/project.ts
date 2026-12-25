@@ -1,0 +1,203 @@
+import { existsSync } from "node:fs";
+import { isAbsolute, join, relative, sep } from "node:path";
+import { z } from "zod";
+import { readConfig } from "./config.ts";
+import {
+  getFolders,
+  getRepositoryFolders,
+  getSourceFolders,
+  lockFiles,
+  readTextFile,
+} from "./files.ts";
+import type {
+  DEFAULT_COMPONENTS,
+  InstallCommand,
+  ProjectConfig,
+  Result,
+} from "./protocol.ts";
+
+export type Framework = keyof typeof DEFAULT_COMPONENTS;
+
+type PackageManager = InstallCommand["manager"];
+
+export interface Project {
+  /** Absolute. */
+  path: string;
+  framework: Framework;
+  /**
+   * From the npm name to the range in `package.json`, of each type. The keys
+   * are the `packages` of `placeFiles`.
+   */
+  dependencies: Record<string, string>;
+  packageManager: PackageManager;
+  /** Null before the first `add`. */
+  config: ProjectConfig | null;
+}
+
+const dependenciesSchema = z.record(z.string(), z.string()).optional();
+
+const packageManagerSchema = z.enum(["npm", "pnpm", "yarn", "bun"]);
+
+const packageJsonSchema = z.object({
+  dependencies: dependenciesSchema,
+  devDependencies: dependenciesSchema,
+  optionalDependencies: dependenciesSchema,
+  peerDependencies: dependenciesSchema,
+  packageManager: z.string().optional(),
+  devEngines: z
+    .object({
+      packageManager: z
+        .object({ name: z.string() })
+        .optional()
+        .catch(undefined),
+    })
+    .optional()
+    .catch(undefined),
+  workspaces: z.unknown().optional(),
+});
+
+type PackageJson = z.infer<typeof packageJsonSchema>;
+
+/** The packages that say which framework a project has, the first one wins. */
+const frameworkPackages: [name: string, framework: Framework][] = [
+  ["next", "next"],
+  ["astro", "astro"],
+  ["@tanstack/react-start", "tanstack-start"],
+  ["@react-router/dev", "react-router"],
+  ["vite", "vite"],
+];
+
+/** How deep the packages of a monorepo can be, such as `apps/web/site`. */
+const MAX_PACKAGE_DEPTH = 4;
+
+/** Undefined without a file, and null when nobody can read it. */
+function readPackageJson(folder: string): PackageJson | null | undefined {
+  const text = readTextFile(join(folder, "package.json"));
+  if (text == null) return;
+  try {
+    return packageJsonSchema.parse(JSON.parse(text.replace(/^\uFEFF/, "")));
+  } catch {
+    return null;
+  }
+}
+
+function getDependencies(packageJson: PackageJson) {
+  return {
+    ...packageJson.peerDependencies,
+    ...packageJson.optionalDependencies,
+    ...packageJson.devDependencies,
+    ...packageJson.dependencies,
+  };
+}
+
+function getFramework(dependencies: Record<string, string>) {
+  const [, framework = "other"] =
+    frameworkPackages.find(([name]) => Object.hasOwn(dependencies, name)) ?? [];
+  return framework;
+}
+
+/**
+ * The package manager of a project. `npx` always says that it is npm, so the
+ * environment does not help.
+ */
+function getPackageManager(project: string): PackageManager {
+  const folders = getRepositoryFolders(project);
+  for (const folder of folders) {
+    const packageJson = readPackageJson(folder);
+    const name =
+      packageJson?.packageManager?.split("@")[0] ??
+      packageJson?.devEngines?.packageManager?.name;
+    const manager = packageManagerSchema.safeParse(name);
+    if (manager.success) return manager.data;
+  }
+  for (const folder of folders) {
+    for (const [file, manager] of Object.entries(lockFiles)) {
+      if (existsSync(join(folder, file))) return manager;
+    }
+  }
+  return "npm";
+}
+
+/** The packages in a folder that have React, as paths from it. */
+function findReactPackages(root: string) {
+  const packages: string[] = [];
+  const visit = (folder: string, depth: number) => {
+    for (const name of getSourceFolders(folder)) {
+      const path = join(folder, name);
+      const packageJson = readPackageJson(path);
+      const dependencies = packageJson ? getDependencies(packageJson) : {};
+      if (Object.hasOwn(dependencies, "react")) {
+        packages.push(relative(root, path).split(sep).join("/"));
+      }
+      if (depth < MAX_PACKAGE_DEPTH) {
+        visit(path, depth + 1);
+      }
+    }
+  };
+  visit(root, 1);
+  return packages;
+}
+
+/** Not each `pnpm-workspace.yaml` has packages: pnpm keeps settings there. */
+function hasPackages(project: string, { workspaces }: PackageJson) {
+  if (workspaces) return true;
+  const text = readTextFile(join(project, "pnpm-workspace.yaml"));
+  return !!text && /^packages\s*:/m.test(text);
+}
+
+function findPackageFolder(folders: string[]) {
+  return folders.find((folder) => existsSync(join(folder, "package.json")));
+}
+
+/**
+ * The project of a folder: the closest one around it with a `package.json`.
+ * Only the commands call this. The MCP server gets the folder of the project.
+ */
+export function findProject(folder: string): Result<string> {
+  if (!existsSync(folder)) {
+    const message = `There is no folder ${folder}.`;
+    return { ok: false, code: "PROJECT", message, data: {} };
+  }
+  const project = findPackageFolder(getFolders(folder));
+  if (project) return { ok: true, value: project };
+  const message = `There is no package.json in ${folder} or in a folder around it.`;
+  return { ok: false, code: "PROJECT", message, data: {} };
+}
+
+/** Reads what the program must know about a project before it adds files. */
+export function readProject(project: string): Result<Project> {
+  if (!isAbsolute(project)) {
+    throw new Error(`Expected an absolute path, but got ${project}`);
+  }
+  const packageJson = readPackageJson(project);
+  if (packageJson === undefined) {
+    const message = `There is no package.json in ${project}.`;
+    const nearest = findPackageFolder(getFolders(project));
+    return { ok: false, code: "PROJECT", message, data: { nearest } };
+  }
+  if (packageJson === null) {
+    const message = `The package.json in ${project} is broken.`;
+    return { ok: false, code: "PROJECT", message, data: {} };
+  }
+  const dependencies = getDependencies(packageJson);
+  if (
+    !Object.hasOwn(dependencies, "react") &&
+    hasPackages(project, packageJson)
+  ) {
+    const message = `${project} is the root of a monorepo, and it has no React.`;
+    const packages = findReactPackages(project);
+    return { ok: false, code: "PROJECT", message, data: { packages } };
+  }
+  const config = readConfig(project);
+  if (!config.ok) return config;
+  return {
+    ok: true,
+    value: {
+      path: project,
+      framework: getFramework(dependencies),
+      dependencies,
+      packageManager: getPackageManager(project),
+      config: config.value,
+    },
+  };
+}
