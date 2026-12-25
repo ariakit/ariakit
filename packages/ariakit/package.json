@@ -51,12 +51,10 @@
     "access": "public"
   },
   "scripts": {
-    "build": "node src/build.ts",
-    "clean": "rimraf dist"
+    "build": "node src/build.ts"
   },
   "devDependencies": {
     "commander": "15.1.0",
-    "rimraf": "6.1.6",
     "rolldown": "1.5.1",
     "vitest": "5.1.2",
     "zod": "4.6.7"
