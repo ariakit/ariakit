@@ -1,6 +1,6 @@
 // Brings one of our files in a project to a new version, and keeps the edits of
 // the person. Nothing here reads or writes a file.
-import { diff3Merge, diffIndices } from "node-diff3";
+import { diff3Merge, diff3MergeRegions, diffIndices } from "node-diff3";
 import type { Formatter, FormatText } from "./format.ts";
 import type { Conflict } from "./protocol.ts";
 
@@ -227,23 +227,59 @@ function findBase(
   return findBase(text, laterCandidates);
 }
 
+/** Finds the name that a line of our files declares, also in a stylesheet. */
+const declarationPattern =
+  /^(?:export )?(?:async )?(?:const|let|function|class|type|interface|@[\w-]+) ([\w$-]+)/;
+
+/** The names that lines declare at the top of a file. */
+function getDeclaredNames(lines: string[]) {
+  return lines.flatMap((line) => declarationPattern.exec(line)?.[1] ?? []);
+}
+
+/**
+ * Merges three texts. Without a conflict, both sides of a region are the same.
+ * Our version can have code that the person deleted in another place. For a
+ * merge, that is only a new line of ours, so the code would come back. Here, it
+ * is a conflict.
+ */
+function getMergeRegions(mine: string[], base: string[], next: string[]) {
+  const mineChanges = diffIndices(base, mine);
+  const nextChanges = diffIndices(base, next);
+  const deletedNames = new Set(
+    mineChanges.flatMap((change) => getDeclaredNames(change.buffer1Content)),
+  );
+  return diff3MergeRegions(mine, base, next).map((region) => {
+    if (!region.stable) {
+      return { a: region.aContent, b: region.bContent, index: region.aStart };
+    }
+    const lines = region.bufferContent;
+    const sameLines = { a: lines, b: lines, index: 0 };
+    if (region.buffer !== "b") return sameLines;
+    const names = getDeclaredNames(lines);
+    if (!names.some((name) => deletedNames.has(name))) return sameLines;
+    const change = nextChanges.find(
+      ({ buffer2 }) => buffer2[0] === region.bufferStart,
+    );
+    if (!change) return sameLines;
+    // The person still has these lines of the base, after their own changes.
+    let index = change.buffer1[0];
+    for (const { buffer1, buffer2 } of mineChanges) {
+      if (buffer1[0] >= change.buffer1[0]) break;
+      index += buffer2[1] - buffer1[1];
+    }
+    return { a: change.buffer1Content, b: lines, index };
+  });
+}
+
 function mergeTexts(mine: string, base: string, next: string) {
   const parts: Conflict["parts"] = [];
   const lines: Record<Side, string[]> = { mine: [], new: [] };
-  const regions = diff3Merge(
+  const regions = getMergeRegions(
     mine.split("\n"),
     base.split("\n"),
     next.split("\n"),
-    // The same change on both sides is no conflict.
-    { excludeFalseConflicts: true },
   );
-  for (const { ok, conflict } of regions) {
-    if (ok) {
-      lines.mine.push(...ok);
-      lines.new.push(...ok);
-      continue;
-    }
-    const { a, b, aIndex } = conflict;
+  for (const { a, b, index } of regions) {
     lines.mine.push(...a);
     lines.new.push(...b);
     // The region can start and end with lines that both sides have.
@@ -252,8 +288,10 @@ function mergeTexts(mine: string, base: string, next: string) {
       a.slice(start).reverse(),
       b.slice(start).reverse(),
     );
+    // The same change on both sides is no conflict.
+    if (start === a.length && start === b.length) continue;
     parts.push({
-      line: aIndex + start + 1,
+      line: index + start + 1,
       mine: a.slice(start, a.length - end).join("\n"),
       new: b.slice(start, b.length - end).join("\n"),
     });

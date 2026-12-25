@@ -161,6 +161,54 @@ test("a conflict has only the lines that differ", async () => {
   });
 });
 
+test.each([
+  {
+    name: "next to its place",
+    base: "const mix = 5;\nconst amount = 3;\n\nuse();\n",
+    mine: "const mix = 5;\n\nuse();\n",
+    next: "const mix = 5;\n\n/** The amount. */\nexport const amount = 3;\n\nuse();\n",
+    part: { line: 3, mine: "" },
+  },
+  {
+    name: "in place of other code",
+    base: "@utility box {\n}\n\nstart {\n}\nnext {\n}\nend {\n}\n",
+    mine: "start {\n  mine: 1;\n}\nnext {\n}\nend {\n}\n",
+    next: "start {\n}\nnext {\n}\n@utility box {\n}\n",
+    part: { line: 6, mine: "end {" },
+  },
+  {
+    name: "that the person moved",
+    base: "async function box() {}\none();\ntwo();\nend();\n",
+    mine: "one();\ntwo();\nend();\nasync function box() {}\n",
+    next: "one();\nexport async function box() {}\ntwo();\nend();\n",
+    part: { line: 2, mine: "" },
+  },
+])("a conflict shows deleted code $name", async (params) => {
+  const { mine, next, part } = params;
+  const base = { version: "2", text: params.base };
+  const result = await merge(mine, { base, next });
+  expect(result).toMatchObject({ ok: false, parts: [part], texts: { mine } });
+});
+
+test("deleted code is no conflict when only other code is new", async () => {
+  const constants = "const mix = 5;\nconst amount = 3;\n\nuse();\nend();\n";
+  const base = { version: "2", text: constants };
+  const mine = constants.replace("const amount = 3;\n", "");
+  const next = mine.replace("use();", "const other = 1;\n\nuse();");
+  const result = await merge(`${mine}mine();\n`, { base, next });
+  expect(result).toMatchObject({ ok: true, text: `${next}mine();\n` });
+  // The person moved the code to the same line that our version changed.
+  const moved = await merge("a();\nb();\nc();\nlet x;\nd();\nend();\n", {
+    base: {
+      version: "2",
+      text: "let x;\nstart();\na();\nb();\nc();\nd();\nend();\n",
+    },
+    next: "let x;\nstart();\na();\nB();\nc();\nd();\nend();\n",
+  });
+  const text = "a();\nB();\nc();\nlet x;\nd();\nend();\n";
+  expect(moved).toMatchObject({ ok: true, text });
+});
+
 test("deleted lines are one side of a conflict", async () => {
   const text = "  return <button {...button.jsx(variantProps)} {...rest} />;\n";
   const result = await merge(replace(oldText, text, ""), {
