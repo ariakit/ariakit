@@ -279,9 +279,9 @@ test("an `export *` that is not clear does not stand for a new file", () => {
     const moveText = (text: string) => moveImports({ ...params, text });
     const text = alias + newLine;
     expect(moveText(alias + oldLine)).toEqual({ text, moved, unsafe: [] });
-    const types = alias.replace("*", "type *");
-    expect(moveText(types + oldLine.replace("*", "type *")).text).toBe(
-      types + newLine.replace("*", "type *"),
+    const types = alias.replaceAll("*", "type *");
+    expect(moveText(types + oldLine.replaceAll("*", "type *")).text).toBe(
+      types + newLine.replaceAll("*", "type *"),
     );
     // The old file can stay, with its other names.
     const exportAll = [button, group];
