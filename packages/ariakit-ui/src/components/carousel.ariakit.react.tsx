@@ -162,7 +162,7 @@ function getRowStepTarget(viewport: HTMLElement, side: CarouselSide) {
     const next =
       side === "end"
         ? targets.find((target) => target >= offset + minStep)
-        : targets.filter((target) => target <= offset - minStep).at(-1);
+        : targets.reverse().find((target) => target <= offset - minStep);
     if (next == null) return side === "end" ? getMaxOffset(viewport) : 0;
     return next;
   }
@@ -606,8 +606,8 @@ function useCarousel({
         side === "end"
           ? slides.find((slide) => getSlideOffset(slide) > from + END_TOLERANCE)
           : slides
-              .filter((slide) => getSlideOffset(slide) < from - END_TOLERANCE)
-              .at(-1);
+              .reverse()
+              .find((slide) => getSlideOffset(slide) < from - END_TOLERANCE);
       if (!next) return;
       scrollToSlide(next.id);
     },

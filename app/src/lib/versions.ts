@@ -50,15 +50,30 @@ export async function readVersionList(
   return list == null ? null : versionListSchema.parse(list);
 }
 
+/** Reads a file of a version, or returns null when it is not there. */
+async function findFile<T>(
+  store: VersionStore,
+  path: string,
+  schema: z.ZodType<T>,
+) {
+  const file = await store.read(`versions/${path}`);
+  return file == null ? null : schema.parse(file);
+}
+
 /** Reads a file that each version has. */
 async function readFile<T>(
   store: VersionStore,
   path: string,
   schema: z.ZodType<T>,
 ) {
-  const file = await store.read(`versions/${path}`);
+  const file = await findFile(store, path, schema);
   if (file == null) throw new Error(`The store has no versions/${path}`);
-  return schema.parse(file);
+  return file;
+}
+
+/** Returns null for a version whose files are gone. */
+export function findManifest(store: VersionStore, version: string) {
+  return findFile(store, `${version}/manifest.json`, manifestSchema);
 }
 
 export function readManifest(store: VersionStore, version: string) {
