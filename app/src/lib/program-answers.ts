@@ -21,6 +21,7 @@ import type {
 import { MAX_NAMES } from "ariakit/protocol";
 import { getCliCommand } from "./cli.ts";
 import { ProgramError } from "./program-error.ts";
+import { getSimilar } from "./program-names.ts";
 import type { VersionStore } from "./versions.ts";
 import {
   readDocs,
@@ -109,21 +110,6 @@ function findName({ items }: Manifest, name: Name) {
   if (Object.hasOwn(items, name)) return name;
   const entries = Object.entries(items);
   return entries.find(([, item]) => item.aliases?.includes(name))?.[0];
-}
-
-function getLastPart(name: Name) {
-  return name.slice(name.lastIndexOf("/") + 1);
-}
-
-/** The names that start like one of the unknown ones, or the reverse. */
-function getSimilar(names: Name[], unknown: Name[]) {
-  const unknownParts = unknown.map(getLastPart).filter(Boolean);
-  return names.filter((name) => {
-    const part = getLastPart(name);
-    return unknownParts.some(
-      (other) => part.startsWith(other) || other.startsWith(part),
-    );
-  });
 }
 
 /** The first version after the asked one that has all of these names. */
@@ -280,12 +266,17 @@ export async function getDocsAnswer(params: AnswerParams): Promise<DocsAnswer> {
 }
 
 /** Says how to add everything but the Plus examples themselves. */
-function getPlusError(manifest: Manifest, names: Name[]) {
+function getPlusError(manifest: Manifest, names: Name[], hasAll: boolean) {
   const isPlus = (name: Name) => !!getItem(manifest, name).plus;
   const freeNames = names.flatMap((name) =>
     isPlus(name) ? getImportedComponents(manifest, name) : name,
   );
-  const args = Array.from(new Set(freeNames)).join(" ");
+  const otherNames = freeNames.filter(
+    (name) => !hasAll || !name.startsWith("ui/"),
+  );
+  // Without the quotes, a shell looks for files with such a name.
+  const allNames = hasAll ? ['"ui/*"', ...otherNames] : otherNames;
+  const args = Array.from(new Set(allNames)).join(" ");
   return new ProgramError({
     code: "PLUS",
     message: `${names.filter(isPlus).join(", ")} needs Ariakit Plus.`,
@@ -322,7 +313,7 @@ export async function getFilesAnswer(
   const hasExamples = search.get("examples") !== "false";
   const needsPlus = hasExamples && items.some(({ plus }) => plus);
   if (needsPlus && !(await params.hasPlus())) {
-    throw getPlusError(manifest, names);
+    throw getPlusError(manifest, names, hasAll);
   }
 
   const files = items.flatMap((item) => item.files);

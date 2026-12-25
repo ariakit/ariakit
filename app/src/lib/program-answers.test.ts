@@ -101,6 +101,7 @@ function getPaths() {
     ]),
     "files?names=ui/*",
     "files?names=ui/*,dialog,dialog/drawer",
+    "files?names=dialog/wizard,ui/*,dialog,ui/separator",
     "files?names=dialog/wizard,ui/separator,dialog/side-sheet",
     "files?names=ui/button-group,ui/x",
     // Two problems at once, so the order of the checks counts.

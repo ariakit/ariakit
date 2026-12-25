@@ -187,6 +187,11 @@ test("the command for a Plus example keeps the other names", async () => {
     code: "PLUS",
     command: "npx ariakit@beta add dialog ui/button ui/dialog ui/separator",
   });
+  // `ui/*` has the other components already.
+  expect(await get(server, `${path},ui/*`)).toMatchObject({
+    code: "PLUS",
+    command: 'npx ariakit@beta add "ui/*" dialog',
+  });
 });
 
 test("docs name a component when only its styles are imported", async () => {
