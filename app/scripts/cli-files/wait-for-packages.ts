@@ -47,7 +47,7 @@ async function checkPackage(
     if (response.ok) return response;
     throw new Error(`${response.status} for ${url}`);
   };
-  const url = `${registry}/${name.replace("/", "%2F")}`;
+  const url = `${registry}/${name.replaceAll("/", "%2F")}`;
   const response = await request(url, { headers: { accept } });
   const { versions } = packageSchema.parse(await response.json());
   const release = Object.hasOwn(versions, version) && versions[version];

@@ -1,5 +1,6 @@
+import { readFileSync } from "node:fs";
 import { afterEach, expect, test, vi } from "vitest";
-import { assertDeployOrder } from "./deploy-order.ts";
+import { assertDeployOrder, FIRST_CHANGE } from "./deploy-order.ts";
 
 interface Deployment {
   sha: string;
@@ -7,6 +8,8 @@ interface Deployment {
   days?: [number, number];
   /** The newest first. */
   states: string[];
+  /** How the step with the migrations ended, or its status before its end. */
+  migrations?: string;
   login?: string;
   /** Vercel adds its status to a deployment of ours for the same commit. */
   vercelStatus?: boolean;
@@ -39,16 +42,35 @@ function stubGitHub(deployments: Deployment[], commits: string[]) {
       const deployment = deployments[Number(id)];
       const statuses = deployment?.states.map((state) => {
         const created_at = getDate(Number(id), 1);
-        return { state, created_at, creator: { login: "maintainer" } };
+        const log_url = `https://github.com/ariakit/ariakit/actions/runs/1/job/${id}`;
+        const creator = { login: "maintainer" };
+        return { state, created_at, creator, log_url };
       });
       if (deployment?.vercelStatus) {
         statuses?.unshift({
           state: "success",
           created_at: getDate(Number(id), 1),
           creator: { login: "vercel[bot]" },
+          log_url: "https://ariakit.vercel.app",
         });
       }
       return Response.json(statuses ?? []);
+    }
+    const [, job] = path.match(/^actions\/jobs\/(\d+)$/) ?? [];
+    if (job) {
+      const index = Number(job);
+      const migrations = deployments[index]?.migrations;
+      // A job that waits, or that nobody approved, has no steps.
+      if (!migrations) return Response.json({ steps: [] });
+      const started_at = getDate(index, 1);
+      const build = { name: "Build app", conclusion: "success", started_at };
+      const step = { name: FIRST_CHANGE, conclusion: migrations, started_at };
+      if (migrations === "pending") {
+        Object.assign(step, { conclusion: null, started_at: null });
+      } else if (migrations === "in_progress") {
+        Object.assign(step, { conclusion: null });
+      }
+      return Response.json({ steps: [build, step] });
     }
     const [, base = "", head = ""] =
       path.match(/^compare\/(\w+)\.\.\.(\w+)$/) ?? [];
@@ -70,6 +92,7 @@ function deploy(commit: string) {
 
 const commits = ["old", "current", "next"];
 const success = ["success", "in_progress", "waiting"];
+const failure = ["failure", "in_progress", "waiting"];
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -90,7 +113,7 @@ test("stops when production has a newer commit", async () => {
     commits,
   );
   await expect(deploy("old")).rejects.toThrow(
-    "Production has current, and old is not newer",
+    "A deploy of current already changed production, and old is not newer",
   );
 });
 
@@ -103,7 +126,7 @@ test("uses the deployment that succeeded last", async () => {
     ],
     commits,
   );
-  await expect(deploy("old")).rejects.toThrow("Production has current");
+  await expect(deploy("old")).rejects.toThrow("A deploy of current");
 });
 
 test("stops at deployments that ended before the last one", async () => {
@@ -125,8 +148,14 @@ test("ignores deployments that did not reach production", async () => {
   stubGitHub(
     [
       // The run that asks.
-      { sha: "current", states: ["in_progress", "waiting"] },
-      { sha: "next", states: ["failure", "in_progress", "waiting"] },
+      {
+        sha: "current",
+        states: ["in_progress", "waiting"],
+        migrations: "pending",
+      },
+      { sha: "next", states: failure, migrations: "skipped" },
+      // Nobody approved it.
+      { sha: "next", states: ["failure", "waiting"] },
       { sha: "next", states: [] },
       { sha: "old", states: success },
     ],
@@ -135,13 +164,42 @@ test("ignores deployments that did not reach production", async () => {
   await expect(deploy("current")).resolves.toBeUndefined();
 });
 
+test("counts a deployment that failed after it changed production", async () => {
+  const old = { sha: "old", states: success };
+  // The last one is a job that lost its machine.
+  for (const migrations of ["success", "failure", "cancelled", "in_progress"]) {
+    stubGitHub([{ sha: "current", states: failure, migrations }, old], commits);
+    await expect(deploy("old")).rejects.toThrow("A deploy of current");
+    // The same run can start again.
+    await expect(deploy("current")).resolves.toBeUndefined();
+  }
+});
+
+test("counts a deployment that has only the success of Vercel", async () => {
+  const states = ["in_progress", "waiting"];
+  const current = { sha: "current", states, vercelStatus: true };
+  stubGitHub(
+    [
+      { ...current, migrations: "success" },
+      { sha: "old", states: success },
+    ],
+    commits,
+  );
+  await expect(deploy("old")).rejects.toThrow("A deploy of current");
+});
+
+test("uses the name of a step of the deploy", () => {
+  const url = new URL("../../../.github/workflows/deploy.yml", import.meta.url);
+  expect(readFileSync(url, "utf8")).toContain(`- name: ${FIRST_CHANGE}\n`);
+});
+
 test("ignores the status that Vercel adds to a deployment that waits", async () => {
   const waiting = { states: ["waiting"], vercelStatus: true };
   const current = { sha: "current", states: success };
 
   // The run that asks has an older commit than production.
   stubGitHub([{ sha: "old", ...waiting }, current], commits);
-  await expect(deploy("old")).rejects.toThrow("Production has current");
+  await expect(deploy("old")).rejects.toThrow("A deploy of current");
 
   // A newer release did not reach production yet.
   stubGitHub([{ sha: "next", ...waiting }, current], commits);
@@ -154,7 +212,7 @@ test("ignores the legacy website, also on more than one page", async () => {
   });
   stubGitHub([...legacy, { sha: "current", states: success }], commits);
   await expect(deploy("current")).resolves.toBeUndefined();
-  await expect(deploy("old")).rejects.toThrow("Production has current");
+  await expect(deploy("old")).rejects.toThrow("A deploy of current");
 });
 
 test("deploys when production has no deployment yet", async () => {

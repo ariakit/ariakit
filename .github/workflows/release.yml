@@ -100,6 +100,7 @@ jobs:
     needs: version
     if: needs.version.outputs.published == 'true'
     permissions:
+      actions: read
       contents: read
       deployments: read
     uses: ./.github/workflows/deploy.yml

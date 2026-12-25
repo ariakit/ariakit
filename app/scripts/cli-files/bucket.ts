@@ -43,9 +43,14 @@ export function createBucket({
   name,
   ...credentials
 }: BucketOptions): Bucket {
+  const { protocol, hostname, pathname } = new URL(endpoint);
+  // Only a test on this computer has no HTTPS.
+  if (protocol !== "https:" && hostname !== "localhost") {
+    throw new Error("The S3 address must start with https:");
+  }
   // The page of a bucket shows its address with the name at the end. With that
   // one, each file would get a wrong path in the bucket, without an error.
-  if (new URL(endpoint).pathname !== "/") {
+  if (pathname !== "/") {
     throw new Error("The S3 address must end before the name of the bucket");
   }
   // It tries again when the server is busy or has an error.
