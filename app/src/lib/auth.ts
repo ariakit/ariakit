@@ -29,6 +29,7 @@ import * as authSchema from "./auth-schema.ts";
 import { botCheckedPaths } from "./bot-check.ts";
 import { purchase, team } from "./db-schema.ts";
 import { logError } from "./log-error.ts";
+import { programSignIn } from "./program-sign-in.ts";
 
 const MINUTE = 60;
 const DAY = 24 * 60 * MINUTE;
@@ -343,6 +344,7 @@ export function createAuth({
           await sendEmail({ to: email, ...createCodeEmail(email, otp) });
         },
       }),
+      ...programSignIn(database),
       sameAnswers,
       haveIBeenPwned(),
     ],
