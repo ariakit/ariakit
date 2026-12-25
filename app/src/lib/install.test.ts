@@ -71,7 +71,6 @@ test("the page names the versions that the CLI needs", () => {
   const titles = new Map([
     ["react", "React"],
     ["tailwindcss", "Tailwind CSS"],
-    ["typescript", "TypeScript"],
   ]);
   for (const [name, range] of Object.entries(requires)) {
     const version = range.replace(">=", "");

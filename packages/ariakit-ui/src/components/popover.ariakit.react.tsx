@@ -16,7 +16,7 @@ import {
 } from "../styles/popover.ts";
 import { ButtonSlot } from "./button.ariakit.react.tsx";
 
-export type PopoverProviderProps = ak.PopoverProviderProps;
+export interface PopoverProviderProps extends ak.PopoverProviderProps {}
 
 /**
  * Shares open state and anchor position with a popover.
@@ -113,7 +113,7 @@ export function usePopoverPositionerProps(
   }, [$slide, wrapperProps]);
 }
 
-export type PopoverArrowProps = ak.PopoverArrowProps;
+export interface PopoverArrowProps extends ak.PopoverArrowProps {}
 
 /**
  * Renders an arrow that points from the popover to its anchor.

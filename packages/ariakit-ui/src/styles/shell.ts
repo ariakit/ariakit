@@ -65,7 +65,7 @@ export const shell = cv({
      * Sets the duration of sidebar folds and content compensation. Numbers are
      * milliseconds. Zero and reduced motion disable these animations.
      */
-    $duration: (value?: string | number) => {
+    $duration(value?: string | number) {
       if (value == null) return;
       const duration = typeof value === "number" ? `${value}ms` : value;
       return { style: { "--shell-duration": duration } };
@@ -85,7 +85,7 @@ export const shell = cv({
      * this width. Numbers count quarters of the shell's text size, like the
      * default spacing token. Other values must be CSS lengths, not percentages.
      */
-    $maxWidth: (value?: ShellWidth) => {
+    $maxWidth(value?: ShellWidth) {
       if (value == null) return;
       const width =
         typeof value === "number"
@@ -120,7 +120,7 @@ const seam = cv({
      * Sets the facing edge width in pixels. `true` means 1px; `false` means
      * zero. `inherit` uses the inherited edge color.
      */
-    $border: (value?: "inherit" | boolean | number) => {
+    $border(value?: "inherit" | boolean | number) {
       if (value == null) return;
       if (value === "inherit") return "ak-edge-inherit";
       const width = typeof value === "boolean" ? Number(value) : value;
@@ -130,7 +130,7 @@ const seam = cv({
      * Draws the facing edge as a solid or a dashed border. To draw no edge, set
      * `$border` to `false`, like on other frames.
      */
-    $borderType: (value?: "border" | "dashed") => {
+    $borderType(value?: "border" | "dashed") {
       if (value === "border") {
         return [
           "ui-shell-facing-border",
@@ -716,7 +716,7 @@ export const shellMain = cv({
      * shell's text size. Use `$py` to set the space above and below the parts
      * apart from it.
      */
-    $p: (value?: "unset" | "none" | (string & {}) | number) => {
+    $p(value?: "unset" | "none" | (string & {}) | number) {
       return contentVariants.$p(value);
     },
     /**
@@ -729,7 +729,7 @@ export const shellMain = cv({
      * with its gutter. Any value other than `gutter` sets the space below the
      * body, with or without an intro. `none` removes the space.
      */
-    $py: (value?: "gutter" | "none" | (string & {}) | number) => {
+    $py(value?: "gutter" | "none" | (string & {}) | number) {
       if (value == null) return;
       if (value === "gutter") return;
       // The registered length resolves relative units at main.
@@ -749,7 +749,7 @@ export const shellMain = cv({
      * include sidebars. Defaults to `$maxWidth` on the shell, or to 42rem, or
      * 42em with `$size`.
      */
-    $maxWidth: (value?: ShellWidth) => {
+    $maxWidth(value?: ShellWidth) {
       return contentVariants.$maxWidth(value);
     },
   },
@@ -824,7 +824,7 @@ export const shellMainHeader = cv({
      * for the space that `$p` sets. `none` removes the gutter; `unset` keeps
      * the default.
      */
-    $px: (value?: FramePaddingValue) => {
+    $px(value?: FramePaddingValue) {
       if (value == null) return;
       if (value === "unset") return;
       const gutter = getPaddingValue(value === "none" ? 0 : value);
@@ -891,7 +891,7 @@ export const shellMainIntro = cv({
      * the body or move fragment targets, so set `pb-*` on the body to match the
      * space above, and use a value when the intro has targets.
      */
-    $py: (value?: "auto" | "gutter" | "none" | (string & {}) | number) => {
+    $py(value?: "auto" | "gutter" | "none" | (string & {}) | number) {
       if (value == null) return;
       if (value === "auto") return;
       const space =
@@ -969,7 +969,7 @@ const mainBand = cv({
      * expressions. The band has no inline padding, which would move its
      * columns.
      */
-    $py: (value?: string | number) => {
+    $py(value?: string | number) {
       if (value == null) return;
       return {
         class: "py-(--shell-band-py)",

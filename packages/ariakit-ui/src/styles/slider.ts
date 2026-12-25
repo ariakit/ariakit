@@ -15,7 +15,7 @@ export const slider = cv({
      * Sets the position of the value from `0`, at the minimum, to `1`, at the
      * maximum. The fill and the thumb follow it.
      */
-    $value: (value?: number | string) => {
+    $value(value?: number | string) {
       if (value == null) return;
       return { style: { "--slider-value": `${value}` } };
     },
@@ -24,7 +24,7 @@ export const slider = cv({
      * input take it, so the pointer sets the value that the drawn thumb shows.
      * Numbers scale the spacing token.
      */
-    $thumbSize: (value?: string | number) => {
+    $thumbSize(value?: string | number) {
       if (value == null) return;
       return { style: { "--slider-thumb-size": getSpacingValue(value) } };
     },

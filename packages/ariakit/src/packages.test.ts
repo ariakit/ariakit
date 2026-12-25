@@ -18,7 +18,6 @@ import type { TestFolder } from "./test-utils/project.ts";
 const requires = {
   react: ">=19",
   tailwindcss: ">=4.3.3",
-  typescript: ">=5.9",
 };
 
 function getProject(folder: TestFolder): Project {
@@ -64,8 +63,8 @@ test.each([
   [">=18", ">=19", "ok"],
   ["^18.2.0", ">=19", "too-old"],
   // The next install can bring one that fits.
-  ["^5", ">=5.9", "ok"],
-  ["~5.8.0", ">=5.9", "too-old"],
+  ["^4", ">=4.3.3", "ok"],
+  ["~4.2.0", ">=4.3.3", "too-old"],
   ["^2.0.0", "^1.94.0", "ok"],
   // These say nothing about the version.
   ["latest", ">=19", "ok"],
@@ -196,43 +195,30 @@ test.each([
 
 test("names all that is missing", () => {
   using folder = createFolder();
-  const project = setDependencies(folder, { react: "^19.0.0" });
+  const project = setDependencies(folder, {});
   expect(checkRequirements(project, requires)).toMatchObject({
-    message: "This project has no Tailwind CSS and no TypeScript.",
-    data: { missing: ["tailwindcss", "typescript"] },
+    message: "This project has no React and no Tailwind CSS.",
+    data: { missing: ["react", "tailwindcss"] },
   });
 });
 
-test("TypeScript can be missing when there is a tsconfig.json", () => {
+test("a version that only another package brought must be new enough", () => {
   using folder = createFolder();
-  const dependencies = { react: "19", tailwindcss: "^4.3.3" };
-  const project = setDependencies(folder, dependencies);
-  expect(checkRequirements(project, requires)).toMatchObject({
-    code: "REQUIREMENT",
-    message: "This project has no TypeScript.",
-  });
-  folder.write("tsconfig.json", "{}");
-  expect(checkRequirements(project, requires)).toEqual({ ok: true, value: {} });
-  // A version that is there must be new enough, also when only another package
-  // brought it.
-  installPackage(folder, "typescript", "5.8.3");
+  installPackage(folder, "tailwindcss", "4.2.0");
+  const project = setDependencies(folder, { react: "19" });
   expect(checkRequirements(project, requires)).toEqual({
     ok: true,
-    value: { typescript: ">=5.9" },
+    value: { tailwindcss: ">=4.3.3" },
   });
 });
 
 test("an old React is an error, and other old packages are not", () => {
   using folder = createFolder();
-  const dependencies = {
-    react: "19",
-    tailwindcss: "~4.2.0",
-    typescript: "5.8",
-  };
+  const dependencies = { react: "19", tailwindcss: "~4.2.0" };
   const project = setDependencies(folder, dependencies);
   expect(checkRequirements(project, requires)).toEqual({
     ok: true,
-    value: { tailwindcss: ">=4.3.3", typescript: ">=5.9" },
+    value: { tailwindcss: ">=4.3.3" },
   });
   const oldProject = setDependencies(folder, { ...dependencies, react: "18" });
   expect(checkRequirements(oldProject, requires)).toEqual({
@@ -245,7 +231,7 @@ test("an old React is an error, and other old packages are not", () => {
 
 test("an older major version of Tailwind CSS is an error", () => {
   using folder = createFolder();
-  const dependencies = { react: "19", tailwindcss: "^3.4.0", typescript: "6" };
+  const dependencies = { react: "19", tailwindcss: "^3.4.0" };
   const project = setDependencies(folder, dependencies);
   expect(checkRequirements(project, requires)).toEqual({
     ok: false,

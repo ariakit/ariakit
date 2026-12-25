@@ -571,7 +571,7 @@ test("says when only the format differs", async () => {
   expect(value.notes.map(({ code }) => code)).not.toContain("FORMAT");
 });
 
-test("raises old packages, and stops for old TypeScript", async () => {
+test("raises old packages, and stops for old Tailwind CSS", async () => {
   await using _context = await startSignedIn();
   using project = createUpdateProject({ version: oldVersion, ids });
   const packageJson = JSON.parse(project.read("package.json"));
@@ -603,14 +603,14 @@ test("raises old packages, and stops for old TypeScript", async () => {
   other.remove(other.getPath(highlight));
   expect(getValue(await plan(other)).packages.missing).toEqual({});
 
-  packageJson.devDependencies.typescript = "~5.4.0";
+  packageJson.devDependencies.tailwindcss = "~4.2.0";
   project.write("package.json", JSON.stringify(packageJson));
   expect(await plan(project)).toMatchObject({
     ok: false,
     code: "PACKAGES",
     message:
-      "This project has a package that is too old. Our files need typescript >=6.",
-    data: { packages: { tooOld: { typescript: ">=6" } } },
+      "This project has a package that is too old. Our files need tailwindcss >=4.3.3.",
+    data: { packages: { tooOld: { tailwindcss: ">=4.3.3" } } },
   });
 });
 

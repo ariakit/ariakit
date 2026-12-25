@@ -95,11 +95,10 @@ export interface Manifest {
   /** The npm name and the range, such as `^0.4.45`. */
   packages: Record<string, string>;
   /**
-   * Checked, such as `typescript` with `>=5.9`. A program never installs them
-   * itself, but the command in the data of `PACKAGES` raises what is too old.
-   * Only React before 19 and an older major version of Tailwind CSS are
-   * `REQUIREMENT`. A project with a `tsconfig.json` can have no `typescript`,
-   * because then nothing checks our types there.
+   * Checked, such as `tailwindcss` with `>=4.3.3`. A program never installs
+   * them itself, but the command in the data of `PACKAGES` raises what is too
+   * old. Only React before 19 and an older major version of Tailwind CSS are
+   * `REQUIREMENT`.
    */
   requires: Record<string, string>;
   /**
@@ -805,10 +804,9 @@ export type ProjectCode =
   /** No `package.json`, or the root of a monorepo. */
   | "PROJECT"
   /**
-   * No React or Tailwind CSS at all, React before 19, an older major version of
-   * Tailwind CSS, or neither `typescript` nor a `tsconfig.json`. A new Astro
-   * project has only the second one. The files of a project for Tailwind CSS 3
-   * must change first, so a newer package alone would break it.
+   * No React or Tailwind CSS at all, React before 19, or an older major version
+   * of Tailwind CSS. The files of a project for Tailwind CSS 3 must change first,
+   * so a newer package alone would break it.
    */
   | "REQUIREMENT"
   /**
@@ -824,9 +822,9 @@ export type ProjectCode =
    */
   | "EXISTS"
   /**
-   * For `add`, an installed package, TypeScript, or Tailwind CSS is too old. For
-   * `update`, only something in `Manifest.requires`, because it raises the other
-   * packages itself.
+   * For `add`, an installed package or Tailwind CSS is too old. For `update`,
+   * only something in `Manifest.requires`, because it raises the other packages
+   * itself.
    */
   | "PACKAGES"
   /** The name is newer than the project. */

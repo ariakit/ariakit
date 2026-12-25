@@ -17,7 +17,7 @@ export const textFrame = cv({
      * with `$layout="stretch"` makes `md` as wide as `lg`. Ignored when `$p` is
      * `"none"`.
      */
-    $px: (value?: "sm" | "md" | "lg" | "xl" | "2xl" | (string & {})) => {
+    $px(value?: "sm" | "md" | "lg" | "xl" | "2xl" | (string & {})) {
       if (value == null) return;
       if (value === "sm") return "[--px-scale:0]";
       if (value === "md") return "[--px-scale:var(--stretch-px-scale,0.5)]";

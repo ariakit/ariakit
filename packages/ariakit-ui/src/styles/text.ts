@@ -135,7 +135,7 @@ const textModifiers = cv({
      * Sets the minimum lightness shift beyond the readability floor, from `0`
      * to `100`. The shift increases with `--contrast`.
      */
-    $textPush: (value?: string | number) => {
+    $textPush(value?: string | number) {
       return getScaledStyleClass({
         value,
         property: "--text-push",
@@ -143,7 +143,7 @@ const textModifiers = cv({
       });
     },
     /** Lightens the text color by the specified amount (0-100). */
-    $textLighten: (value?: string | number) => {
+    $textLighten(value?: string | number) {
       return getScaledStyleClass({
         value,
         property: "--text-lighten",
@@ -151,7 +151,7 @@ const textModifiers = cv({
       });
     },
     /** Darkens the text color by the specified amount (0-100). */
-    $textDarken: (value?: string | number) => {
+    $textDarken(value?: string | number) {
       return getScaledStyleClass({
         value,
         property: "--text-darken",
@@ -162,7 +162,7 @@ const textModifiers = cv({
      * Sets the minimum lightness (0-100) of the text color after all other text
      * variants have been applied.
      */
-    $textLightnessMin: (value?: string | number) => {
+    $textLightnessMin(value?: string | number) {
       return getScaledStyleClass({
         value,
         allowZero: true,
@@ -174,7 +174,7 @@ const textModifiers = cv({
      * Sets the maximum lightness (0-100) of the text color after all other text
      * variants have been applied.
      */
-    $textLightnessMax: (value?: string | number) => {
+    $textLightnessMax(value?: string | number) {
       return getScaledStyleClass({
         value,
         allowZero: true,
@@ -187,7 +187,7 @@ const textModifiers = cv({
      * like `"muted"` (`5`), `"balanced"` (`15`), `"vivid"` (`22`), or `"neon"`
      * (`32`), or a numeric value like `40`.
      */
-    $textChroma: (value?: ChromaValues | (string & {}) | number) => {
+    $textChroma(value?: ChromaValues | (string & {}) | number) {
       if (includes(CHROMA_VALUES, value)) {
         const valueMap = {
           muted: "ui-text:ak-text-muted",
@@ -205,7 +205,7 @@ const textModifiers = cv({
       });
     },
     /** Increases the text chroma by the specified amount (0-40). */
-    $textSaturate: (value?: string | number) => {
+    $textSaturate(value?: string | number) {
       return getScaledStyleClass({
         value,
         property: "--text-saturate",
@@ -213,7 +213,7 @@ const textModifiers = cv({
       });
     },
     /** Decreases the text chroma by the specified amount (0-40). */
-    $textDesaturate: (value?: string | number) => {
+    $textDesaturate(value?: string | number) {
       return getScaledStyleClass({
         value,
         property: "--text-desaturate",
@@ -223,7 +223,7 @@ const textModifiers = cv({
     /**
      * Shifts the text hue toward the warm hue by the specified amount (0-100).
      */
-    $textWarm: (value?: string | number) => {
+    $textWarm(value?: string | number) {
       return getScaledStyleClass({
         value,
         property: "--text-warm",
@@ -233,7 +233,7 @@ const textModifiers = cv({
     /**
      * Shifts the text hue toward the cool hue by the specified amount (0-100).
      */
-    $textCool: (value?: string | number) => {
+    $textCool(value?: string | number) {
       return getScaledStyleClass({
         value,
         property: "--text-cool",
@@ -244,7 +244,7 @@ const textModifiers = cv({
      * Sets the minimum chroma (0-40) of the text color after all other text
      * variants have been applied.
      */
-    $textChromaMin: (value?: ChromaValues | (string & {}) | number) => {
+    $textChromaMin(value?: ChromaValues | (string & {}) | number) {
       if (includes(CHROMA_VALUES, value)) {
         const valueMap = {
           muted: "ui-text:ak-text-min-c-muted",
@@ -265,7 +265,7 @@ const textModifiers = cv({
      * Sets the maximum chroma (0-40) of the text color after all other text
      * variants have been applied.
      */
-    $textChromaMax: (value?: ChromaValues | (string & {}) | number) => {
+    $textChromaMax(value?: ChromaValues | (string & {}) | number) {
       if (includes(CHROMA_VALUES, value)) {
         const valueMap = {
           muted: "ui-text:ak-text-max-c-muted",
@@ -287,7 +287,7 @@ const textModifiers = cv({
      * `"blue"`, a color harmony like `"complementary"`, or a degree value like
      * `240`.
      */
-    $textHue: (value?: HueValues | (string & {}) | number) => {
+    $textHue(value?: HueValues | (string & {}) | number) {
       if (value == null) return;
       if (value === "") return;
       if (includes(HUE_VALUES, value)) {
@@ -361,7 +361,7 @@ export const text = cv({
      * line heights. `$leading` replaces the line height of named sizes and
      * numbers. `auto`, the default, inherits both.
      */
-    $size: (value?: FontSizeName | number) => {
+    $size(value?: FontSizeName | number) {
       return getFontSizeClass(value);
     },
     /**
@@ -375,7 +375,7 @@ export const text = cv({
      * the element, from the caller or an extender, wins over it. `auto`, the
      * default, keeps the line height of `$size` or the parent.
      */
-    $leading: (value?: FontLeadingName | number | (string & {})) => {
+    $leading(value?: FontLeadingName | number | (string & {})) {
       return getFontLeadingClass(value);
     },
     /**
@@ -387,7 +387,7 @@ export const text = cv({
      * so a weight class or rule on the element, from the caller or an extender,
      * wins over it. `auto`, the default, inherits the weight.
      */
-    $weight: (value?: FontWeightName | number) => {
+    $weight(value?: FontWeightName | number) {
       if (isFontWeightName(value)) return fontWeightClasses[value];
       if (typeof value !== "number") return;
       if (!Number.isFinite(value)) return;
@@ -405,7 +405,7 @@ export const text = cv({
      * so balanced or pretty text keeps its wrap style, and preformatted text
      * keeps its white space.
      */
-    $nowrap: (value?: boolean) => {
+    $nowrap(value?: boolean) {
       // Leave the mode inherited when unset. Avoid text-nowrap because its
       // text-wrap shorthand also resets the wrap style.
       if (value == null) return;
@@ -417,7 +417,7 @@ export const text = cv({
      * text system. Other text variants adjust this color. A variant that emits
      * output also enables it by default.
      */
-    $text: (value?: ColorValues | (string & {}) | boolean) => {
+    $text(value?: ColorValues | (string & {}) | boolean) {
       if (!value) return;
       if (value === true) {
         return "ui-text:ak-text";

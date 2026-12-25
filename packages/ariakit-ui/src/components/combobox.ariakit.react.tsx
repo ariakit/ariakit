@@ -580,7 +580,8 @@ export function ComboboxItemSlot(props: ComboboxItemSlotProps) {
   return <ak.Role.span {...comboboxItemSlot.jsx(variantProps)} {...rest} />;
 }
 
-export type ComboboxSelectedValueProps = ak.ComboboxSelectedValueProps;
+export interface ComboboxSelectedValueProps
+  extends ak.ComboboxSelectedValueProps {}
 
 /**
  * Joins several values with commas because React renders adjacent strings

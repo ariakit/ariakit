@@ -26,12 +26,15 @@ const plan: Plan = {
     { path: "src/components/ui/ui.css", kind: "lines", parts: [] },
     { path: "src/components/ui/button.tsx", kind: "removed", parts: [] },
   ],
-  packages: { missing: {}, tooOld: { clava: "^0.7.5", typescript: ">=5.9" } },
+  packages: {
+    missing: {},
+    tooOld: { clava: "^0.7.5", tailwindcss: ">=4.3.3" },
+  },
   install: {
     manager: "npm",
     commands: [
       'npm install "clava@^0.7.5"',
-      'npm install --save-dev "typescript@^5.9"',
+      'npm install --save-dev "tailwindcss@^4.3.3"',
     ],
   },
   notes: [],
@@ -213,13 +216,13 @@ const failures: { [C in Code]: Extract<Failure, { code: C }>[] } = {
     {
       ok: false,
       code: "PACKAGES",
-      message: "These packages are too old: clava, typescript.",
+      message: "These packages are too old: clava, tailwindcss.",
       data: plan,
     },
     {
       ok: false,
       code: "PACKAGES",
-      message: "These packages are too old: clava, typescript.",
+      message: "These packages are too old: clava, tailwindcss.",
       data: { ...plan, install: null },
     },
   ],
@@ -345,12 +348,12 @@ test("each error says what to do next", () => {
     EXISTS: src/components/ui/button.tsx is not from Ariakit.
     Move or rename what is there, and then run the command again.
 
-    PACKAGES: These packages are too old: clava, typescript.
+    PACKAGES: These packages are too old: clava, tailwindcss.
     Run this in /Users/ada/shop, and then run the command again:
       npm install "clava@^0.7.5"
-      npm install --save-dev "typescript@^5.9"
+      npm install --save-dev "tailwindcss@^4.3.3"
 
-    PACKAGES: These packages are too old: clava, typescript.
+    PACKAGES: These packages are too old: clava, tailwindcss.
     Update these packages, and then run the command again.
 
     CONFLICT: Two files have conflicts, so nothing was written.

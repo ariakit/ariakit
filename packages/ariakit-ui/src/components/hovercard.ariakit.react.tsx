@@ -14,7 +14,7 @@ import { popoverPositioner } from "../styles/popover.ts";
 import { ButtonSlot } from "./button.ariakit.react.tsx";
 import { usePopoverPositionerProps } from "./popover.ariakit.react.tsx";
 
-export type HovercardProviderProps = ak.HovercardProviderProps;
+export interface HovercardProviderProps extends ak.HovercardProviderProps {}
 
 /**
  * Shares open state, timeouts, and the active anchor between a hovercard and
@@ -33,7 +33,7 @@ export function HovercardProvider(props: HovercardProviderProps) {
   return <ak.HovercardProvider {...props} />;
 }
 
-export type HovercardAnchorProps = ak.HovercardAnchorProps;
+export interface HovercardAnchorProps extends ak.HovercardAnchorProps {}
 
 /**
  * Shows its hovercard when the pointer rests on it, after the show timeout of
@@ -101,7 +101,7 @@ export function Hovercard({
   );
 }
 
-export type HovercardArrowProps = ak.HovercardArrowProps;
+export interface HovercardArrowProps extends ak.HovercardArrowProps {}
 
 /**
  * Renders an arrow that points from the hovercard to its anchor.

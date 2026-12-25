@@ -32,7 +32,7 @@ test("installs what is missing before it writes the files", async () => {
       log(existsSync("ariakit.json") || existsSync("src/components"));
       const names = args.slice(1).map((arg) => arg.replace(/@[^@]+$/, ""));
       const dependencies = { react: "^19.0.0", tailwindcss: "^4.3.3" };
-      for (const name of [...names, "typescript"]) {
+      for (const name of names) {
         dependencies[name] = "*";
       }
       writeFileSync("package.json", JSON.stringify({ dependencies }));

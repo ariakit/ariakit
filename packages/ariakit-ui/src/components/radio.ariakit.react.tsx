@@ -39,7 +39,7 @@ import { ButtonSeparator } from "./button.ariakit.react.tsx";
 import { CarouselFrame } from "./carousel.ariakit.react.tsx";
 import type { CarouselButtonRender } from "./carousel.ariakit.react.tsx";
 
-export type RadioProviderProps = ak.RadioProviderProps;
+export interface RadioProviderProps extends ak.RadioProviderProps {}
 
 /**
  * Provides a radio store to `Radio` descendants. `RadioGroup` renders its own

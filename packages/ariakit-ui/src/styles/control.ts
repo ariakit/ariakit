@@ -184,7 +184,7 @@ export const controlDescription = cv({
      * Limits the description to this number of lines. `false` removes a default
      * limit.
      */
-    $lineClamp: (value?: number | false) => {
+    $lineClamp(value?: number | false) {
       if (!value) return;
       return {
         style: { "--line-clamp": `${value}` },
@@ -328,7 +328,7 @@ export const controlFieldError = cv({
      * `0.375em`. Side padding beyond `md` widens it by the same amount. Other
      * values work as in the slot frame `$gap`.
      */
-    $gap: (value?: SlotFrameGapStep | GapValue) => {
+    $gap(value?: SlotFrameGapStep | GapValue) {
       // The refine picks the gap for the padding.
       if (isAutoGap(value)) return;
       return getSlotFrameGapClass(value);
@@ -557,7 +557,7 @@ export const controlBarBase = cv({
      * without a background until a modifier changes it. `false` disables the
      * layer.
      */
-    $layer: (value?: "transparent" | ColorValues | (string & {}) | boolean) => {
+    $layer(value?: "transparent" | ColorValues | (string & {}) | boolean) {
       if (!value) return;
       if (value === true) return "ak-layer";
       // Keep transparency outside the state selector so the forced-colors fill
@@ -585,7 +585,7 @@ export const controlBarBase = cv({
      * to separate the layer from its parent. Use `$lightnessOffset` for a
      * maximum offset.
      */
-    $lightnessPush: (value?: string | number | boolean) => {
+    $lightnessPush(value?: string | number | boolean) {
       return getLightnessStyleClass({
         value,
         property: "--layer-lightness-push",
@@ -597,7 +597,7 @@ export const controlBarBase = cv({
      * Sets the minimum lightness (0-100) of the background color after all
      * other layer variants have been applied.
      */
-    $lightnessMin: (value?: string | number | null) => {
+    $lightnessMin(value?: string | number | null) {
       return getScaledStyleClass({
         value,
         allowZero: true,
@@ -609,7 +609,7 @@ export const controlBarBase = cv({
      * Sets the maximum lightness (0-100) of the background color after all
      * other layer variants have been applied.
      */
-    $lightnessMax: (value?: string | number | null) => {
+    $lightnessMax(value?: string | number | null) {
       return getScaledStyleClass({
         value,
         allowZero: true,
@@ -623,9 +623,7 @@ export const controlBarBase = cv({
      * color. It's the default on colored layers and on layers that a modifier
      * other than `$fade` changes. `null` removes the cap.
      */
-    $chromaMax: (
-      value?: ChromaValues | "auto" | (string & {}) | number | null,
-    ) => {
+    $chromaMax(value?: ChromaValues | "auto" | (string & {}) | number | null) {
       const mapValues = [...CHROMA_VALUES, "auto"] as const;
       if (includes(mapValues, value)) {
         const valueMap = {
@@ -649,7 +647,7 @@ export const controlBarBase = cv({
      * (30) keeps at least a 3:1 contrast ratio, and each further 30 multiplies
      * the ratio by 3. Lower values give a separation without that guarantee.
      */
-    $contrast: (value?: string | number | boolean) => {
+    $contrast(value?: string | number | boolean) {
       return getScaledStyleClass({
         value,
         defaultValue: DEFAULT_CONTRAST_AMOUNT,
@@ -664,7 +662,7 @@ export const controlBarBase = cv({
      * Sets the bar thickness. Numbers are pixels; other values are CSS lengths.
      * High contrast adds 20%. Defaults to 2px, or 3px on a light layer.
      */
-    $width: (value?: number | (string & {})) => {
+    $width(value?: number | (string & {})) {
       if (value == null) return;
       const width = typeof value === "number" ? `${value}px` : value;
       return { style: { "--bar-width": width } };
@@ -798,7 +796,7 @@ export const controlGroup = cv({
      * the pointer outside the round corners of a control is on that control, so
      * a click there reaches it.
      */
-    $gap: (value?: ControlGroupGapStep | GapValue) => {
+    $gap(value?: ControlGroupGapStep | GapValue) {
       // Frameless groups would inherit an outer gap for hit areas. Reset at
       // zero specificity so the group's gap classes still win.
       if (value === "unset") return "ui-base:[--ak-frame-gap:0px]";

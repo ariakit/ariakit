@@ -107,7 +107,6 @@ project.write(
   "package.json",
   '{ "dependencies": { "react": "^19.0.0", "tailwindcss": "^4.3.3" } }',
 );
-project.write("tsconfig.json", "{}");
 project.write("src/index.css", '@import "tailwindcss";\r\n');
 
 function runAdd(...names: string[]) {

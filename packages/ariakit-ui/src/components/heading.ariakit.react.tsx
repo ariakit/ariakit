@@ -41,7 +41,7 @@ export function HeadingDescription(props: HeadingDescriptionProps) {
   return <ak.Role.p {...headingDescription.jsx(variantProps)} {...rest} />;
 }
 
-export type HeadingLevelProps = ak.HeadingLevelProps;
+export interface HeadingLevelProps extends ak.HeadingLevelProps {}
 
 /**
  * Sets the semantic heading level for descendants without adding an element.

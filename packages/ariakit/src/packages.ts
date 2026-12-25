@@ -1,4 +1,3 @@
-import { existsSync } from "node:fs";
 import { join } from "node:path";
 import lt from "semver/functions/lt.js";
 import satisfies from "semver/functions/satisfies.js";
@@ -16,7 +15,6 @@ import type { Manifest, Result } from "./protocol.ts";
 const requirementNames: Record<string, string> = {
   react: "React",
   tailwindcss: "Tailwind CSS",
-  typescript: "TypeScript",
 };
 
 const TAILWIND_UPGRADE_GUIDE = "https://tailwindcss.com/docs/upgrade-guide";
@@ -141,8 +139,6 @@ function getName(name: string) {
  * Checks what a project must have itself. The value has what is there but too
  * old, for the packages of a plan. Only an old React and an older major version
  * of Tailwind CSS are errors, because a new package is not enough for them.
- * TypeScript can be missing when the project has a `tsconfig.json`, such as a
- * new Astro project, because then nothing checks our types.
  */
 export function checkRequirements(
   project: Project,
@@ -150,11 +146,9 @@ export function checkRequirements(
 ): Result<Record<string, string>> {
   const missing: string[] = [];
   const tooOld: Record<string, string> = {};
-  const hasTsConfig = existsSync(join(project.path, "tsconfig.json"));
   for (const [name, range] of Object.entries(requires)) {
     const state = getPackageState(project, name, range);
     if (state === "missing") {
-      if (name === "typescript" && hasTsConfig) continue;
       missing.push(name);
     }
     if (state === "too-old") {

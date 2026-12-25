@@ -68,7 +68,7 @@ export const carousel = cv({
      * spacing token and round to a whole pixel. Defaults to `1` for a row and
      * `0` for slides.
      */
-    $bleed: (value?: string | number) => {
+    $bleed(value?: string | number) {
       if (value == null) return;
       return { style: { "--carousel-overhang": getPaddingValue(value) } };
     },
@@ -78,7 +78,7 @@ export const carousel = cv({
      * them. The row is the viewport without its bleed. Defaults to the middle
      * of the row.
      */
-    $buttonCenter: (value?: string) => {
+    $buttonCenter(value?: string) {
       if (value == null) return;
       // The button area starts at the top of the bleed.
       const top = `calc(var(--carousel-overhang) + ${value} - var(--carousel-button-size) / 2)`;
@@ -95,7 +95,7 @@ export const carousel = cv({
      * strings pass through as raw lengths or expressions. Defaults to `8`, or
      * to the line of a row of controls, which this replaces.
      */
-    $buttonSize: (value?: string | number) => {
+    $buttonSize(value?: string | number) {
       if (value == null) return;
       return { style: { "--carousel-button-size": getPaddingValue(value) } };
     },
@@ -133,7 +133,7 @@ export const carouselFrame = cv({
      * its container, and the root around another frame takes the width of the
      * frame. Defaults to `horizontal`.
      */
-    $layout: (value?: VariantProps<typeof controlGroup>["$layout"]) => {
+    $layout(value?: VariantProps<typeof controlGroup>["$layout"]) {
       if (value === "stretch") return "w-full";
       // Zero specificity lets a width class on the root win.
       return "ui-base:w-fit";
@@ -211,7 +211,7 @@ export const carouselViewport = cv({
      * default, and with `auto` or `true`, it is 2 in a row and 3 between
      * slides. `false` and `0` remove it, and `unset` leaves it to the CSS.
      */
-    $gap: (value?: GapValue) => {
+    $gap(value?: GapValue) {
       const length = getGapLength(value, getSpacingValue);
       if (length == null) return;
       return { style: { "--carousel-gap": length } };

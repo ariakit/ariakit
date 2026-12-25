@@ -7,11 +7,6 @@
     "noEmit": false,
     "emitDeclarationOnly": true
   },
-  "include": [
-    "src/**/*.solid.tsx",
-    "src/**/*.ts",
-    "src/**/*.json",
-    "package.json"
-  ],
+  "include": ["src/**/*.solid.tsx", "src/**/*.ts", "src/**/*.json"],
   "exclude": ["src/**/*.react.ts"]
 }

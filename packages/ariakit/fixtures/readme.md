@@ -22,7 +22,8 @@ New projects of December 2026 from these commands. Tests copy them into a tempor
 
 These things differ from what the commands write:
 
-- The Vite project has TypeScript 6 and the `lib` ES2022, which new Vite projects had at the end of 2025. Our files need at least this `lib`. The Next.js project has TypeScript 5, as its template does. So our files are checked with both versions, and with an older `lib`.
+- The Next.js and React Router projects have TypeScript 6.
+- The Vite project has the `lib` ES2022, as new React Router and TanStack Start projects have. Our files need at least this `lib`.
 - The Vite project has Tailwind CSS, set up as its guide says. A new one does not have it.
 - The TanStack Start project has no devtools.
 - The pages have only a heading, with no images. The Next.js and React Router projects load no fonts from Google, so a build needs no network.

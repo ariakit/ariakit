@@ -121,13 +121,15 @@ export async function runCLIVersionTest({
     checkVite(vite, version.files),
     // It also checks the types.
     checkTool(next, "next", "build"),
-    // The rule asks for the image component of Next.js, and our examples are for
-    // all frameworks.
     checkTool(
       next,
       "eslint",
       "--max-warnings=0",
+      // The rule asks for the image component of Next.js, and our examples are
+      // for all frameworks.
       "--rule=@next/next/no-img-element: off",
+      // Our props are an interface also when they add nothing of their own.
+      '--rule=@typescript-eslint/no-empty-object-type: [error, { allowInterfaces: "with-single-extends" }]',
     ),
   ]);
   const names = getExamples(version.manifest).map(([name]) => name);

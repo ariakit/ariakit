@@ -118,7 +118,6 @@ To change the brand color, set --color-brand in src/index.css after our import.
 test("adds a component without an example, and then more", async () => {
   await using _context = await startSignedInServer();
   using project = createProject("next-src");
-  installPackage(project, "typescript", "7.1.2");
   const before = readAll(project);
   const { exitCode } = await add(project, "ui/button");
   expect(exitCode).toBe(0);
