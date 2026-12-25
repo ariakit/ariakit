@@ -1,6 +1,7 @@
 import { createServer } from "node:http";
 import type { IncomingMessage } from "node:http";
 import { text } from "node:stream/consumers";
+import { setTimeout as wait } from "node:timers/promises";
 import { z } from "zod";
 import { errorExamples } from "../api-examples.ts";
 import type {
@@ -56,6 +57,11 @@ export interface TestServer extends AsyncDisposable {
   latest: Version | null;
   /** Each address under `/api/cli/v1/` answers with this error. */
   error: ServerCode | null;
+  /**
+   * This path, such as `/api/cli/v1/list`, gets no answer until the field
+   * changes.
+   */
+  heldPath: string | null;
   /** Adds a login without the sign-in, and returns its token. */
   addLogin: () => string;
 }
@@ -185,6 +191,7 @@ export async function startServer(): Promise<TestServer> {
     plus: false,
     latest: versions[1] as Version | null,
     error: null as ServerCode | null,
+    heldPath: null as string | null,
     addLogin,
   };
 
@@ -426,6 +433,11 @@ export async function startServer(): Promise<TestServer> {
     state.requests.push({ method, path, headers });
     const { pathname, searchParams } = new URL(path, "http://localhost");
     const address = `${method} ${pathname}`;
+    while (state.heldPath === pathname) {
+      // The client stopped the request.
+      if (response.destroyed) return;
+      await wait(10);
+    }
     const send = (
       status: number,
       answer?: unknown,

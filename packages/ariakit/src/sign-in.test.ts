@@ -2,9 +2,14 @@ import { statSync } from "node:fs";
 import { isAbsolute } from "node:path";
 import { setTimeout as wait } from "node:timers/promises";
 import { expect, test, vi } from "vitest";
-import { getLoginPath, readLogin, writeLogin } from "./login-file.ts";
+import {
+  getLoginPath,
+  lockLogin,
+  readLogin,
+  writeLogin,
+} from "./login-file.ts";
 import type { DeviceCodeAnswer } from "./protocol.ts";
-import { continueSignIn } from "./sign-in.ts";
+import { continueSignIn, signIn } from "./sign-in.ts";
 import { runInProcess, startSignInServer } from "./test-utils/sign-in.ts";
 
 const codePath = "POST /api/auth/device/code";
@@ -365,6 +370,50 @@ test("a call that waits takes the login of another one", async () => {
     wait(1).then(() => continueSignIn("mcp")),
   ]);
   expect(results).toEqual(results.map(() => ({ ok: true, value: session })));
+});
+
+test.each([
+  ["a new code", "/api/auth/device/code", {}],
+  ["the login", "/api/cli/v1/session", { token: "token-1" }],
+])("a stopped call does not wait for %s", async (_name, path, login) => {
+  await using context = await startSignInServer();
+  context.writeLogin(login);
+  context.server.heldPath = path;
+  const controller = new AbortController();
+  const result = signIn("mcp", controller.signal);
+  await expect.poll(() => context.server.requests).toHaveLength(1);
+  const reason = new Error("The editor closed");
+  controller.abort(reason);
+  await expect(result).rejects.toBe(reason);
+});
+
+test("a stopped call does not wait for the lock", async () => {
+  await using _context = await startSignInServer();
+  await using _lock = await lockLogin();
+  const controller = new AbortController();
+  const result = signIn("mcp", controller.signal);
+  // Now it waits. Nothing shows that from the outside.
+  await wait(100);
+  const reason = new Error("The editor closed");
+  controller.abort(reason);
+  await expect(result).rejects.toBe(reason);
+});
+
+test("a stopped call keeps the login that the person just allowed", async () => {
+  await using context = await startSignInServer();
+  const { server, getRequests } = context;
+  await continueSignIn("mcp");
+  server.signIn = "allowed";
+  server.heldPath = "/api/auth/device/token";
+  const controller = new AbortController();
+  const result = signIn("mcp", controller.signal);
+  await expect.poll(getRequests).toContain(tokenPath);
+  const reason = new Error("The editor closed");
+  controller.abort(reason);
+  server.heldPath = null;
+  await expect(result).rejects.toBe(reason);
+  expect(context.readLogin()).toEqual({ token: "token-1" });
+  expect(await continueSignIn("mcp")).toEqual({ ok: true, value: session });
 });
 
 test("each address has a login of its own", async () => {

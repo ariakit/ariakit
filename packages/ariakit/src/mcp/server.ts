@@ -35,6 +35,12 @@ export interface ServerParams {
   readConfig: (project: string) => Result<ProjectConfig | null>;
   /** The address of the site, for the links to its pages. */
   siteUrl: string;
+  /**
+   * In milliseconds. How long a call works, without the time in the window.
+   * Some editors stop a call after a minute, and the agent then gets no text of
+   * ours.
+   */
+  callTimeout?: number;
   /** In milliseconds. How long a call waits for a click in the window. */
   windowTimeout?: number;
 }
@@ -69,6 +75,7 @@ export function createServer(
     getDocs,
     readConfig,
     siteUrl,
+    callTimeout = 45_000,
     windowTimeout = 20_000,
   }: ServerParams,
   { era }: Pick<McpRequestContext, "era">,
@@ -93,7 +100,8 @@ export function createServer(
     tool: Tool;
     project?: string;
     context: ServerContext;
-    getResult: () => Promise<Result<T>>;
+    /** Rejects with the reason of the signal when it aborts. */
+    getResult: (signal: AbortSignal) => Promise<Result<T>>;
     getText: (value: T, notice?: string) => AnswerText;
   }
 
@@ -104,7 +112,23 @@ export function createServer(
     getResult,
     getText,
   }: RunParams<T>): Promise<CallToolResult | InputRequiredResult> => {
-    const result = await signInWindow.run(context, getResult);
+    const { signal } = context.mcpReq;
+    let timeLeft = callTimeout;
+    // The window can come between two of these.
+    const getResultInTime = async (): Promise<Result<T>> => {
+      const start = performance.now();
+      const limit = AbortSignal.timeout(Math.max(0, Math.round(timeLeft)));
+      try {
+        return await getResult(AbortSignal.any([signal, limit]));
+      } catch (error) {
+        if (error !== limit.reason) throw error;
+        const message = `Cannot reach ${siteUrl} (no answer in time).`;
+        return { ok: false, code: "NETWORK", message };
+      } finally {
+        timeLeft -= performance.now() - start;
+      }
+    };
+    const result = await signInWindow.run(context, getResultInTime);
     if (isInputRequiredResult(result)) return result;
     if (result.ok) return getToolResult(getText(result.value, result.notice));
     return getFailureResult({ tool, project }, result);
@@ -146,7 +170,8 @@ export function createServer(
         tool: "list",
         project,
         context,
-        getResult: () => getList({ client: "mcp", group, project }),
+        getResult: (signal) =>
+          getList({ client: "mcp", group, project, signal }),
         getText: (answer, notice) => {
           const config = getConfig(project);
           return {
@@ -173,7 +198,8 @@ export function createServer(
         tool: "read",
         project,
         context,
-        getResult: () => getDocs({ client: "mcp", name, project }),
+        getResult: (signal) =>
+          getDocs({ client: "mcp", name, project, signal }),
         getText: (answer, notice) =>
           getReadText({
             answer,

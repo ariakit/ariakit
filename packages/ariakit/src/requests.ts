@@ -29,6 +29,7 @@ interface RequestAnswerParams<T extends Answer> {
    */
   project?: string;
   schema: z.ZodType<T>;
+  signal?: AbortSignal;
 }
 
 function getPath(name: string, search: Search) {
@@ -47,18 +48,19 @@ async function requestAnswer<T extends Answer>({
   search,
   project,
   schema,
+  signal,
 }: RequestAnswerParams<T>): Promise<Result<T>> {
   // The login can end between the check and the request. The second check then
   // starts a new sign-in.
   for (let i = 0; i < 2; i++) {
-    const login = await signIn(client);
+    const login = await signIn(client, signal);
     if (!login.ok) return login;
     const config = project == null ? undefined : readConfig(project);
     if (config?.ok === false) return config;
     const version = config?.value?.version;
     const path = getPath(name, { version, ...search });
     const { token } = login.value;
-    const answer = await request({ client, path, token }, schema);
+    const answer = await request({ client, path, token, signal }, schema);
     if (answer.ok) return { ...answer, notice: answer.value.notice };
     if (answer.code !== "SIGN_IN") return answer;
   }
@@ -70,20 +72,32 @@ export async function getList({
   client,
   group,
   project,
+  signal,
 }: Parameters<GetList>[0]): ReturnType<GetList> {
-  const search = { group };
-  const schema = listAnswerSchema;
-  return requestAnswer({ client, name: "list", search, project, schema });
+  return requestAnswer({
+    client,
+    name: "list",
+    search: { group },
+    project,
+    schema: listAnswerSchema,
+    signal,
+  });
 }
 
 export async function getDocs({
   client,
   name,
   project,
+  signal,
 }: Parameters<GetDocs>[0]): ReturnType<GetDocs> {
-  const search = { name };
-  const schema = docsAnswerSchema;
-  return requestAnswer({ client, name: "docs", search, project, schema });
+  return requestAnswer({
+    client,
+    name: "docs",
+    search: { name },
+    project,
+    schema: docsAnswerSchema,
+    signal,
+  });
 }
 
 export interface GetFilesParams {
@@ -96,6 +110,8 @@ export interface GetFilesParams {
   from?: string;
   /** False leaves out the files under `examples/`. */
   examples?: boolean;
+  /** When it aborts, the promise rejects with its reason. */
+  signal?: AbortSignal;
 }
 
 export async function getFiles({
@@ -104,6 +120,7 @@ export async function getFiles({
   version,
   from,
   examples = true,
+  signal,
 }: GetFilesParams): Promise<Result<FilesAnswer>> {
   return requestAnswer({
     client,
@@ -115,5 +132,6 @@ export async function getFiles({
       examples: examples ? undefined : "false",
     },
     schema: filesAnswerSchema,
+    signal,
   });
 }
