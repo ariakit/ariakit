@@ -13,7 +13,7 @@ export function getCall(tool: string, input: Record<string, unknown>) {
     .filter(([, value]) => value !== undefined)
     .map(([key, value]) => {
       const text = Array.isArray(value)
-        ? `[${value.map(formatJson).join(", ")}]`
+        ? `[${value.map((item) => formatJson(item)).join(", ")}]`
         : formatJson(value);
       return `${JSON.stringify(key)}: ${text}`;
     });
