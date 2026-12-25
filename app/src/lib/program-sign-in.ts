@@ -17,6 +17,7 @@ import type { BaseSQLiteDatabase } from "drizzle-orm/sqlite-core";
 import { deviceCode, session } from "./auth-schema.ts";
 import { getCountry } from "./offer.ts";
 import { DEVICE_PATH } from "./paths.ts";
+import { getProgramSystem } from "./program.ts";
 
 const HOUR = 60 * 60 * 1000;
 
@@ -26,15 +27,6 @@ const APPROVE_PATH = "/device/approve";
 export interface ProgramPlace {
   system?: string;
   country?: string;
-}
-
-/**
- * Returns the system of a program from a header such as
- * `User-Agent: ariakit/3.0.0 (macOS)`. People read it before they allow a
- * sign-in, and anyone can send the header, so other texts do not count.
- */
-function getProgramSystem(userAgent: string | null | undefined) {
-  return userAgent?.match(/^ariakit\/\S+ \((macOS|Windows|Linux)\)$/)?.[1];
 }
 
 /** All sessions of a person end in these routes, or can end next to them. */

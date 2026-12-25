@@ -7,10 +7,8 @@
  *
  * SPDX-License-Identifier: UNLICENSED
  */
-import type { APIRequestContext, Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
 import { expect } from "@playwright/test";
-import type { DeviceCodeAnswer } from "ariakit/protocol";
-import { CLIENT_ID } from "ariakit/protocol";
 import { test } from "#app/test-utils/fixtures.ts";
 import {
   createVisitor,
@@ -18,33 +16,7 @@ import {
   mockSession,
   signUpTwo,
 } from "./account.e2e-helper.ts";
-
-/** Asks for a code as a program does. */
-async function startProgram(
-  request: APIRequestContext,
-): Promise<DeviceCodeAnswer> {
-  const response = await request.post("/api/auth/device/code", {
-    headers: {
-      "user-agent": "ariakit/3.0.0-beta.1 (Linux)",
-      "cf-ipcountry": "BR",
-    },
-    data: { client_id: CLIENT_ID },
-  });
-  expect(response.status()).toBe(200);
-  return response.json();
-}
-
-/** Asks as a program does whether the person allowed the code. */
-async function getToken(request: APIRequestContext, code: DeviceCodeAnswer) {
-  const response = await request.post("/api/auth/device/token", {
-    data: {
-      grant_type: "urn:ietf:params:oauth:grant-type:device_code",
-      device_code: code.device_code,
-      client_id: CLIENT_ID,
-    },
-  });
-  return response.json();
-}
+import { getToken, startProgram } from "./program.e2e-helper.ts";
 
 function getButtons(page: Page) {
   return {

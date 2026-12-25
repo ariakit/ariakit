@@ -163,6 +163,10 @@ export function createAuth({
       "/get-access-token",
       "/refresh-token",
       "/account-info",
+      // The account page has its own list of programs. These send or take the
+      // token of each session, and no page must get the token of a program.
+      "/list-sessions",
+      "/revoke-session",
     ],
     hooks: {
       // The library deletes an account without a password when the session is

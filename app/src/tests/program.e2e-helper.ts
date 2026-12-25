@@ -1,0 +1,50 @@
+/**
+ * @license
+ * Copyright 2025-present Ariakit FZ-LLC. All Rights Reserved.
+ *
+ * This software is proprietary. See the license.md file in the root of this
+ * package for licensing terms.
+ *
+ * SPDX-License-Identifier: UNLICENSED
+ */
+import type { APIRequestContext } from "@playwright/test";
+import { expect } from "@playwright/test";
+import type { DeviceCodeAnswer } from "ariakit/protocol";
+import { CLIENT_ID } from "ariakit/protocol";
+
+function getUserAgent(system: string) {
+  return `ariakit/3.0.0-beta.1 (${system})`;
+}
+
+/** Asks for a code as a program does. */
+export async function startProgram(
+  request: APIRequestContext,
+  system = "Linux",
+): Promise<DeviceCodeAnswer> {
+  const response = await request.post("/api/auth/device/code", {
+    headers: {
+      "user-agent": getUserAgent(system),
+      "cf-ipcountry": "BR",
+    },
+    data: { client_id: CLIENT_ID },
+  });
+  expect(response.status()).toBe(200);
+  return response.json();
+}
+
+/** Asks as a program does whether the person allowed the code. */
+export async function getToken(
+  request: APIRequestContext,
+  code: DeviceCodeAnswer,
+  system = "Linux",
+) {
+  const response = await request.post("/api/auth/device/token", {
+    headers: { "user-agent": getUserAgent(system) },
+    data: {
+      grant_type: "urn:ietf:params:oauth:grant-type:device_code",
+      device_code: code.device_code,
+      client_id: CLIENT_ID,
+    },
+  });
+  return response.json();
+}
