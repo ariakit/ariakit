@@ -10,16 +10,34 @@ import {
   McpServer,
 } from "@modelcontextprotocol/server";
 import { z } from "zod";
+import type { Failure } from "../api.ts";
 import { getFileFailure } from "../file-failure.ts";
 import type { Project } from "../project.ts";
-import type { GetDocs, GetList, Result } from "../protocol.ts";
+import type {
+  ChangeProject,
+  GetDocs,
+  GetList,
+  PlanAdd,
+  Result,
+} from "../protocol.ts";
 import { removeControls } from "../terminal.ts";
 import { version } from "../version.ts";
 import type { AnswerText } from "./answer.ts";
 import { addNotice } from "./answer.ts";
-import type { ErrorResult, GetErrorTextParams, Tool } from "./error-texts.ts";
-import { getErrorText, getUnknownErrorText } from "./error-texts.ts";
-import { getToolSchema, listInput, parseInput, readInput } from "./inputs.ts";
+import { ADD_DESCRIPTION, getAddCommand, getAddText } from "./change-texts.ts";
+import type { GetErrorTextParams, Tool } from "./error-texts.ts";
+import {
+  getErrorText,
+  getTimeoutText,
+  getUnknownErrorText,
+} from "./error-texts.ts";
+import {
+  addInput,
+  getToolSchema,
+  listInput,
+  parseInput,
+  readInput,
+} from "./inputs.ts";
 import { createSignInWindow } from "./sign-in.ts";
 import {
   getListText,
@@ -34,6 +52,8 @@ export interface ServerParams {
   getList: GetList;
   getDocs: GetDocs;
   readProject: (path: string) => Result<Project>;
+  planAdd: PlanAdd;
+  changeProject: ChangeProject;
   /** The address of the site, for the links to its pages. */
   siteUrl: string;
   /**
@@ -45,8 +65,11 @@ export interface ServerParams {
   callTimeout?: number;
   /** In milliseconds. How long a call waits for a click in the window. */
   windowTimeout?: number;
-  /** Gets the promise of each call, which ends after all that the call does. */
-  onCall?: (call: Promise<unknown>) => void;
+  /**
+   * Gets each promise that the server waits for before it ends: each call, and
+   * each plan, which can go on after its call.
+   */
+  onCall?: (promise: Promise<unknown>) => void;
 }
 
 /**
@@ -67,7 +90,7 @@ function getToolResult({ text, isError }: AnswerText): CallToolResult {
 
 type ToolCall = Pick<GetErrorTextParams, "tool" | "project">;
 
-function getFailureResult({ tool, project }: ToolCall, result: ErrorResult) {
+function getFailureResult({ tool, project }: ToolCall, result: Failure) {
   const error = getErrorText({ result, tool, project, now: Date.now() });
   const text = removeControls(addNotice(error, result.notice));
   return getToolResult({ text, isError: true });
@@ -79,6 +102,8 @@ export function createServer(
     getList,
     getDocs,
     readProject,
+    planAdd,
+    changeProject,
     siteUrl,
     callTimeout = 45_000,
     windowTimeout = 20_000,
@@ -116,6 +141,8 @@ export function createServer(
     /** Rejects with the reason of the signal when it aborts. */
     getResult: (signal: AbortSignal) => Promise<Result<T>>;
     getText: (params: GetTextParams<T>) => AnswerText;
+    /** Does the same in the terminal. Only for a tool that changes files. */
+    command?: string;
   }
 
   const getAnswer = async <T>({
@@ -124,26 +151,25 @@ export function createServer(
     context,
     getResult,
     getText,
+    command,
   }: RunParams<T>): Promise<CallToolResult | InputRequiredResult> => {
     const limit = AbortSignal.timeout(callTimeout);
     // A wrong folder needs no sign-in and no request.
     const found = project == null ? undefined : readProject(project);
     if (found?.ok === false) return getFailureResult({ tool, project }, found);
     const signal = AbortSignal.any([context.mcpReq.signal, limit]);
-    const getResultInTime = async (): Promise<Result<T>> => {
-      try {
-        return await getResult(signal);
-      } catch (error) {
-        if (error !== limit.reason) throw error;
-        const message = `Cannot reach ${siteUrl} (no answer in time).`;
-        return { ok: false, code: "NETWORK", message };
-      }
-    };
-    const result = await signInWindow.run({
-      context,
-      signal,
-      getResult: getResultInTime,
-    });
+    let result: Result<T> | InputRequiredResult;
+    try {
+      result = await signInWindow.run({
+        context,
+        signal,
+        getResult: () => getResult(signal),
+      });
+    } catch (error) {
+      if (error !== limit.reason) throw error;
+      const text = removeControls(getTimeoutText({ siteUrl, command }));
+      return getToolResult({ text, isError: true });
+    }
     if (isInputRequiredResult(result)) return result;
     if (!result.ok) return getFailureResult({ tool, project }, result);
     const { value: answer, notice } = result;
@@ -213,6 +239,49 @@ export function createServer(
         getResult: (signal) =>
           getDocs({ client: "mcp", name, project, signal }),
         getText: (params) => getReadText({ ...params, part, page, siteUrl }),
+      });
+    },
+  );
+
+  server.registerTool(
+    "add",
+    {
+      title: "Add Ariakit components",
+      description: ADD_DESCRIPTION,
+      inputSchema: getToolSchema(addInput),
+      annotations: {
+        readOnlyHint: false,
+        // It never changes the lines of a person. With `openWorldHint: false`
+        // too, some editors would not ask before the tool writes.
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: true,
+      },
+    },
+    async (args, context) => {
+      const input = parseInput(addInput, args);
+      if (!input.ok) return getToolResult({ text: input.text, isError: true });
+      const { project } = input.value;
+      return run({
+        tool: "add",
+        project,
+        context,
+        command: getAddCommand(input.value),
+        // Without `install`, because the agent runs the command of the answer.
+        getResult: (signal) => {
+          const options = { client: "mcp", ...input.value, signal } as const;
+          const plan = () => {
+            const planning = planAdd(options);
+            // A stopped call does not wait for its plan, which can still save a
+            // login.
+            onCall?.(planning);
+            return planning;
+          };
+          return changeProject({ project, plan, signal });
+        },
+        getText: ({ answer, notice }) => ({
+          text: removeControls(getAddText(answer, notice)),
+        }),
       });
     },
   );

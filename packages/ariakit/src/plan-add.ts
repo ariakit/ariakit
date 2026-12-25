@@ -8,7 +8,7 @@ import { catchFileFailure } from "./file-failure.ts";
 import { isInside, readTextFile } from "./files.ts";
 import { getInstallCommand } from "./install-command.ts";
 import { findFilesInWay, readOwnFiles } from "./own-files.ts";
-import { checkRequirements, comparePackages } from "./packages.ts";
+import { checkRanges, checkRequirements, comparePackages } from "./packages.ts";
 import { placeFiles, placeIndexCss, placePath } from "./place-files.ts";
 import { readProject } from "./project.ts";
 import type { Project } from "./project.ts";
@@ -34,6 +34,8 @@ interface PlanFilesParams {
   answer: FilesAnswer;
   /** The names of the examples whose files go into the project. */
   examples: Name[];
+  /** Our files that the project has already. */
+  ownFiles: ReturnType<typeof readOwnFiles>;
 }
 
 interface PlannedFiles {
@@ -59,6 +61,7 @@ function planFiles({
   config,
   answer,
   examples,
+  ownFiles,
 }: PlanFilesParams): PlannedFiles {
   const { manifest } = answer;
   const { folders } = config;
@@ -70,7 +73,7 @@ function planFiles({
     client: config.client,
     packages: Object.keys(project.dependencies),
     examples,
-    existing: readOwnFiles(project.path, config, manifest),
+    existing: ownFiles,
   });
   const ids = new Map(
     getIds(answer.files)
@@ -105,7 +108,7 @@ function planFiles({
 
 /** Plans the two stylesheets and `ariakit.json`. */
 function planSettings(
-  { project, config, answer }: Omit<PlanFilesParams, "examples">,
+  { project, config, answer, ownFiles }: Omit<PlanFilesParams, "examples">,
   taken: string[],
 ): Result<Write[]> {
   const { manifest, files } = answer;
@@ -113,7 +116,6 @@ function planSettings(
   const newIds = getIds(files).filter((id) => !isExampleFile(id));
   const ids = [...new Set([...config.files, ...newIds])].sort();
   // Without the file, an import of its styles would break the stylesheet.
-  const ownFiles = readOwnFiles(project.path, config, manifest);
   const existingIds = ids.filter(
     (id) => newIds.includes(id) || Object.hasOwn(ownFiles, id),
   );
@@ -217,6 +219,8 @@ async function makePlan({
   const { value: answer, notice } = files;
   const { manifest } = answer;
 
+  const wrongRange = checkRanges(manifest);
+  if (wrongRange) return { ...wrongRange, notice };
   const requirements = checkRequirements(project, manifest.requires);
   if (!requirements.ok) return { ...requirements, notice };
   const chosen = chooseConfig({ project, manifest, css, folders });
@@ -225,9 +229,11 @@ async function makePlan({
 
   const items = getItems(answer, config);
   const examples = items.filter((item) => item.example).map(({ name }) => name);
-  const planned = planFiles({ project, config, answer, examples });
+  const ownFiles = readOwnFiles(project.path, config, manifest);
+  const params = { project, config, answer, ownFiles };
+  const planned = planFiles({ ...params, examples });
   const { taken, kept } = planned;
-  const settings = planSettings({ project, config, answer }, taken);
+  const settings = planSettings(params, taken);
   if (!settings.ok) return { ...settings, notice };
   const write = [...planned.files, ...settings.value];
   const outside = write.find((file) => !isInside(project.path, file.path));
@@ -244,6 +250,12 @@ async function makePlan({
   const problems = comparePackages(project, manifest.packages);
   const { missing } = problems;
   const tooOld = { ...requirements.value, ...problems.tooOld };
+  const install = getInstallCommand({
+    project,
+    manifest,
+    packages: { ...missing, ...tooOld },
+  });
+  if (!install.ok) return { ...install, notice };
   const plan: Plan = {
     project: project.path,
     items,
@@ -256,11 +268,7 @@ async function makePlan({
     kept,
     conflicts: [],
     packages: { missing, tooOld },
-    install: getInstallCommand({
-      project,
-      manifest,
-      packages: { ...missing, ...tooOld },
-    }),
+    install: install.value,
     notes: [...notes, ...getNotes(answer, project)],
   };
   const oldNames = Object.keys(tooOld);

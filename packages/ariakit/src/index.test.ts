@@ -1,4 +1,5 @@
 import { execFileSync, spawnSync } from "node:child_process";
+import { once } from "node:events";
 import { cpSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import http from "node:http";
 import { tmpdir } from "node:os";
@@ -7,7 +8,7 @@ import { expect, test } from "vitest";
 import packageJson from "../package.json" with { type: "json" };
 import { buildProgram } from "./build.ts";
 import { getCommand } from "./next-steps.ts";
-import { runProgram } from "./test-utils/program.ts";
+import { runProgram, startProgram } from "./test-utils/program.ts";
 
 const packagePath = join(import.meta.dirname, "..");
 
@@ -87,7 +88,8 @@ test("help says that a command is unknown", async () => {
   expect(await runProgram(["help", "remove"])).toEqual({
     exitCode: 1,
     stdout: "",
-    stderr: "error: unknown command 'remove'\n",
+    stderr:
+      "error: unknown command 'remove'\nFor help, run: npx ariakit@beta --help\n",
   });
 });
 
@@ -138,10 +140,15 @@ test.each(["login", "logout", "add"])("%s has a help text", async (command) => {
   expect(stdout).toContain("--json");
 });
 
+test("the examples of a help text are commands to copy", async () => {
+  const { stdout } = await runProgram(["add", "--help"]);
+  expect(stdout).toContain("\n  npx ariakit@beta add ui/dialog ui/button\n");
+});
+
 test.each(standIns)("%s says that it is not ready", async (command) => {
   const { exitCode, stderr } = await runProgram([command, "dialog", "--yes"]);
   expect(exitCode).toBe(1);
-  expect(stderr).toBe(`error: ${command} is not ready yet\n`);
+  expect(stderr).toContain(`error: ${command} is not ready yet\n`);
 });
 
 test("loads only the commands that are in the arguments", () => {
@@ -163,9 +170,11 @@ test("loads only the commands that are in the arguments", () => {
       { encoding: "utf8" },
     );
     expect(stderr).toContain("src/index.ts");
-    return [...stderr.matchAll(/src\/(.*command.*)\.ts$/gm)].map(
-      ([, path]) => path,
-    );
+    return [
+      ...stderr.matchAll(
+        /src\/(commands\/.+|mcp\/command|update-command)\.ts$/gm,
+      ),
+    ].map(([, path]) => path);
   };
   expect(getLoaded("--help")).toEqual([]);
   expect(getLoaded("list", "--help")).toEqual(["commands/list"]);
@@ -218,3 +227,12 @@ test("the npm package has only the program and its texts", async () => {
   const commanderVersion = packageJson.devDependencies.commander;
   expect(licenses).toContain(`commander ${commanderVersion}`);
 });
+
+test.each([["--help"], ["add", "--help"]])(
+  "%s %s ends as usual when nobody reads the output",
+  async (...args) => {
+    using child = await startProgram(args);
+    child.stdout.destroy();
+    expect(await once(child, "close")).toEqual([0, null]);
+  },
+);

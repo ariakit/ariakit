@@ -6,7 +6,7 @@ import { catchFileFailure } from "./file-failure.ts";
 import { readTextFile } from "./files.ts";
 import { findFormatters } from "./format.ts";
 import { getInstallCommand } from "./install-command.ts";
-import { checkRequirements, comparePackages } from "./packages.ts";
+import { checkRanges, checkRequirements, comparePackages } from "./packages.ts";
 import type { PackageProblems } from "./packages.ts";
 import { LICENSE_TEXT, placeIndexCss } from "./place-files.ts";
 import { readProject } from "./project.ts";
@@ -169,6 +169,8 @@ async function makePlan({
   const { notice } = next;
   const { manifest } = next.value;
 
+  const wrongRange = checkRanges(manifest);
+  if (wrongRange) return { ...wrongRange, notice };
   const requirements = checkRequirements(project, manifest.requires);
   if (!requirements.ok) return { ...requirements, notice };
 
@@ -233,6 +235,12 @@ async function makePlan({
     missing: problems.missing,
     tooOld: { ...problems.tooOld, ...requirements.value },
   };
+  const install = getInstallCommand({
+    project,
+    manifest,
+    packages: { ...packages.missing, ...packages.tooOld },
+  });
+  if (!install.ok) return { ...install, notice };
   const plan: Plan = {
     project: path,
     items: [],
@@ -245,11 +253,7 @@ async function makePlan({
     kept: updated.kept,
     conflicts,
     packages,
-    install: getInstallCommand({
-      project,
-      manifest,
-      packages: { ...packages.missing, ...packages.tooOld },
-    }),
+    install: install.value,
     notes: [...updated.notes, ...others.notes],
   };
   const tooOld = Object.entries(requirements.value);

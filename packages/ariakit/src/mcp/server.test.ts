@@ -2,9 +2,10 @@ import { PassThrough } from "node:stream";
 import { setTimeout as wait } from "node:timers/promises";
 import { StdioServerTransport } from "@modelcontextprotocol/server/stdio";
 import { describe, expect, test, vi } from "vitest";
+import { changeProject } from "../change-project.ts";
 import { formatConfig } from "../config.ts";
 import { readProject } from "../project.ts";
-import type { ProjectConfig } from "../protocol.ts";
+import type { Plan, ProjectConfig, Result } from "../protocol.ts";
 import { getDocs, getList } from "../requests.ts";
 import { continueSignIn } from "../sign-in.ts";
 import { getVersion } from "../test-utils/fixtures.ts";
@@ -12,6 +13,7 @@ import {
   createFolder,
   createProject,
   installPackage,
+  readAll,
 } from "../test-utils/project.ts";
 import { startSignInServer } from "../test-utils/sign-in.ts";
 import { getByteLength, MAX_ANSWER_BYTES } from "./pages.ts";
@@ -19,11 +21,14 @@ import type { ServerParams } from "./server.ts";
 import { startServer } from "./start.ts";
 import type { TestClientOptions } from "./test-client.ts";
 import { standards, TestClient } from "./test-client.ts";
+import { getTestPlan, getTestProject } from "./test-plan.ts";
 
 const functions: ServerParams = {
   getList,
   getDocs,
   readProject,
+  planAdd: async () => ({ ok: true, value: getTestPlan() }),
+  changeProject: ({ plan }) => plan(),
   siteUrl: "https://next.ariakit.com",
 };
 
@@ -79,6 +84,24 @@ describe.for(standards)("with the standard %s", (standard) => {
         inputSchema: {
           properties: { name: {}, part: {}, page: {}, project: {} },
           required: ["name"],
+        },
+      },
+      {
+        name: "add",
+        annotations: {
+          readOnlyHint: false,
+          destructiveHint: false,
+          idempotentHint: true,
+          openWorldHint: true,
+        },
+        inputSchema: {
+          properties: {
+            names: { type: "array", items: { type: "string" } },
+            project: {},
+            css: {},
+            folders: {},
+          },
+          required: ["names", "project"],
         },
       },
     ]);
@@ -279,6 +302,64 @@ test("an agent reads what each tool and each input is for", async () => {
           "name": "read",
           "title": "Read an Ariakit example or component",
         },
+        {
+          "annotations": {
+            "destructiveHint": false,
+            "idempotentHint": true,
+            "openWorldHint": true,
+            "readOnlyHint": false,
+          },
+          "description": "Add Ariakit components to a React project. It creates the component files with everything that they need, and one import in the stylesheet of the project. For the name of an example, it adds the components that the example uses, and not the example. It never replaces a file. It does not install npm packages: the answer has the command, and you run it next.",
+          "inputSchema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "properties": {
+              "css": {
+                "description": "The stylesheet that imports Tailwind CSS, as a path from the project folder. Only when add asks for it.",
+                "type": "string",
+              },
+              "folders": {
+                "additionalProperties": false,
+                "description": "Other folders for the components, styles, utils, or examples, as paths from the project folder, such as { "components": "src/ui" }. Only before the first add.",
+                "properties": {
+                  "components": {
+                    "type": "string",
+                  },
+                  "examples": {
+                    "type": "string",
+                  },
+                  "styles": {
+                    "type": "string",
+                  },
+                  "utils": {
+                    "type": "string",
+                  },
+                },
+                "type": "object",
+              },
+              "names": {
+                "description": "Names from list, such as ["ui/button", "ui/dialog"].",
+                "items": {
+                  "description": "A name from list, such as "dialog/side-sheet" or "ui/button".",
+                  "type": "string",
+                },
+                "minItems": 1,
+                "type": "array",
+              },
+              "project": {
+                "description": "The absolute path of the folder with the package.json of the app. In a monorepo, the folder of the app and not the root. In a Git worktree, the folder of the worktree.",
+                "maxLength": 1000,
+                "type": "string",
+              },
+            },
+            "required": [
+              "names",
+              "project",
+            ],
+            "type": "object",
+          },
+          "name": "add",
+          "title": "Add Ariakit components",
+        },
       ],
     }
   `);
@@ -365,6 +446,229 @@ describe("a site that does not answer", () => {
       // The next call is in time, so it can still show the window.
       await client.callTool("list");
       expect(onWindow).toHaveBeenCalledOnce();
+    },
+  );
+});
+
+describe("the tools that change a project", () => {
+  const project = "/Users/ada/shop";
+  const signal = expect.any(AbortSignal);
+
+  /** Stand-ins, with a record of each call. There is no folder. */
+  const getSpies = () => ({
+    readProject: () => ({ ok: true, value: getTestProject(project) }) as const,
+    planAdd: vi.fn(functions.planAdd),
+    changeProject: vi.fn(functions.changeProject),
+  });
+
+  test("add passes its inputs, and never installs", async () => {
+    const params = getSpies();
+    await using client = await openClient({ standard: "2026-07-28" }, params);
+    const folders = { components: "src/ui" };
+    const { text, isError } = await client.callTool("add", {
+      names: ["ui/Button", "https://next.ariakit.com/react/recipes/dialog/"],
+      project,
+      css: "src/index.css",
+      folders,
+    });
+    expect(isError).toBe(false);
+    expect(text).toContain(`Added ui/button to ${project}`);
+    expect(params.planAdd).toHaveBeenCalledExactlyOnceWith({
+      client: "mcp",
+      names: ["ui/button", "dialog"],
+      project,
+      css: "src/index.css",
+      folders,
+      signal,
+    });
+    const [change] = params.changeProject.mock.lastCall ?? [];
+    expect(change).toMatchObject({ project, signal });
+    expect(change).not.toHaveProperty("install");
+  });
+
+  test("add takes one name as a text", async () => {
+    const params = getSpies();
+    await using client = await openClient({ standard: "2026-07-28" }, params);
+    await client.callTool("add", { names: "ui/button", project });
+    expect(params.planAdd).toHaveBeenCalledExactlyOnceWith({
+      client: "mcp",
+      names: ["ui/button"],
+      project,
+      signal,
+    });
+  });
+
+  test("after its time, the text has a command with all inputs", async () => {
+    const params: Partial<ServerParams> = {
+      ...getSpies(),
+      changeProject({ signal }) {
+        const { promise, reject } = Promise.withResolvers<never>();
+        signal?.addEventListener("abort", () => reject(signal.reason));
+        return promise;
+      },
+      callTimeout: 100,
+    };
+    await using client = await openClient({ standard: "2026-07-28" }, params);
+    const { text } = await client.callTool("add", {
+      names: ["ui/button", "dialog"],
+      project,
+      css: "src/app.css",
+      // The text has no control characters.
+      folders: { components: "src/ui", utils: "src/lib\u001b" },
+    });
+    const command =
+      "npx ariakit@beta add ui/button dialog --cwd /Users/ada/shop --css src/app.css --folder components=src/ui --folder utils=src/lib";
+    // The one with the character has quotes, and Windows has other ones.
+    expect(text.replaceAll(/["']/g, "").endsWith(`: ${command}`)).toBe(true);
+  });
+
+  test("an answer names all files that could not go back", async () => {
+    const files = Array.from({ length: 900 }, (_, i) => `src/ui/file-${i}.tsx`);
+    const paths = files.map(
+      (path) => `${path} (its old text is in ${path}-old)`,
+    );
+    const message = `These files could not be put back: ${paths.join(", ")}.`;
+    const params: Partial<ServerParams> = {
+      ...getSpies(),
+      changeProject: async () => ({ ok: false, code: "WRITE", message }),
+    };
+    await using client = await openClient({ standard: "2026-07-28" }, params);
+    const input = { names: "ui/button", project };
+    const { text, isError } = await client.callTool("add", input);
+    expect(isError).toBe(true);
+    expect(getByteLength(text)).toBeGreaterThan(MAX_ANSWER_BYTES);
+    expect(text.startsWith(`${message}\nIf files could not be`)).toBe(true);
+  });
+
+  test("a plan cannot control a terminal", async () => {
+    const message = "Use Frame.\u001b[2J\u009b";
+    const notes = [{ code: "GONE" as const, message }];
+    const value = getTestPlan({ notes });
+    const planAdd = async () => ({ ok: true, value }) as const;
+    const params = { ...getSpies(), planAdd };
+    await using client = await openClient({ standard: "2026-07-28" }, params);
+    const input = { names: "ui/button", project };
+    const { text } = await client.callTool("add", input);
+    expect(text).toContain("\nUse Frame.[2J\n");
+  });
+
+  test("a wrong input has a text of ours, and nothing runs", async () => {
+    const params = getSpies();
+    await using client = await openClient({ standard: "2026-07-28" }, params);
+    const add = await client.callTool("add", {
+      names: [],
+      project: "shop",
+      css: "../index.css",
+      folders: { lib: "src/lib" },
+    });
+    expect(add.isError).toBe(true);
+    expect(add.text).toMatchInlineSnapshot(`
+      "The input "names" is wrong. Names from list, such as ["ui/button", "ui/dialog"].
+      The input "project" is wrong. The absolute path of the folder with the package.json of the app. In a monorepo, the folder of the app and not the root. In a Git worktree, the folder of the worktree.
+      The input "css" is wrong. The stylesheet that imports Tailwind CSS, as a path from the project folder. Only when add asks for it.
+      The input "folders" is wrong. Other folders for the components, styles, utils, or examples, as paths from the project folder, such as { "components": "src/ui" }. Only before the first add."
+    `);
+    expect(params.planAdd).not.toHaveBeenCalled();
+  });
+});
+
+describe("the changes in a folder", () => {
+  function createProject() {
+    const folder = createFolder();
+    folder.write("package.json", "{}\n");
+    folder.write("src/index.css", "a {}\n");
+    return folder;
+  }
+
+  /** A plan that changes the stylesheet. */
+  function getResult(project: string): Result<Plan> {
+    const write = [{ path: "src/index.css", text: "b {}\n", before: "a {}\n" }];
+    return { ok: true, value: getTestPlan({ project, write }) };
+  }
+
+  test("a call that takes too long changes nothing", async () => {
+    using folder = createProject();
+    const before = readAll(folder);
+    const project = folder.path;
+    // The command has quotes for the path, and Windows has other ones.
+    const getText = ({ text }: { text: string }) =>
+      text
+        .replaceAll(project, "<project>")
+        .replace(/["'](<project>)["']/, "$1");
+    const calls: Array<Promise<unknown>> = [];
+    let isPlanDone = false;
+    // Such as a check of a sign-in code, which no signal stops.
+    const plan = async () => {
+      await wait(600);
+      isPlanDone = true;
+      return getResult(project);
+    };
+    await using client = await openClient(
+      { standard: "2026-07-28" },
+      {
+        changeProject,
+        planAdd: plan,
+        callTimeout: 200,
+        onCall: (call) => calls.push(call),
+      },
+    );
+    const input = { names: ["ui/button", "dialog"], project };
+    const add = await client.callTool("add", input);
+    expect(add.isError).toBe(true);
+    expect(getText(add)).toMatchInlineSnapshot(`
+      "There was no result in time. This tool changed nothing.
+      Call this tool again. If it fails again, ask the user to run this in the terminal, where it can take longer: npx ariakit@beta add ui/button dialog --cwd <project>"
+    `);
+    // The server waits for it before it ends.
+    expect(isPlanDone).toBe(false);
+    await Promise.allSettled(calls);
+    expect(isPlanDone).toBe(true);
+
+    expect(readAll(folder)).toEqual(before);
+  });
+
+  test("a file that a person changes in the meantime stays", async () => {
+    using folder = createProject();
+    const project = folder.path;
+    await using client = await openClient(
+      { standard: "2026-07-28" },
+      {
+        changeProject,
+        async planAdd() {
+          folder.write("src/index.css", "c {}\n");
+          return getResult(project);
+        },
+      },
+    );
+    const input = { names: "ui/button", project };
+    expect(await client.callTool("add", input)).toEqual({
+      text: "src/index.css changed in the meantime, so nothing was written.\nCall this tool again.",
+      isError: true,
+    });
+    expect(folder.read("src/index.css")).toBe("c {}\n");
+  });
+
+  test.for(standards)(
+    "after a call that the person stops, the next one works (%s)",
+    async (standard) => {
+      using folder = createProject();
+      const project = folder.path;
+      const planAdd = vi
+        .fn<ServerParams["planAdd"]>()
+        .mockResolvedValue(getResult(project))
+        .mockReturnValueOnce(new Promise(() => {}));
+      await using client = await openClient(
+        { standard },
+        { changeProject, planAdd },
+      );
+      const input = { names: "ui/button", project };
+      void client.callTool("add", input);
+      await vi.waitFor(() => expect(planAdd).toHaveBeenCalledOnce());
+      client.stopCall();
+      expect(await client.callTool("add", input)).toMatchObject({
+        isError: false,
+      });
+      expect(folder.read("src/index.css")).toBe("b {}\n");
     },
   );
 });

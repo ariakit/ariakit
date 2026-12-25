@@ -1,4 +1,4 @@
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
 import { planAdd } from "./plan-add.ts";
 import type { AddOptions } from "./protocol.ts";
 import {
@@ -103,6 +103,45 @@ test("the license says if an example needs Plus", async () => {
     { name: "ui/dialog", license: "MIT" },
   ]);
 });
+
+test.each([
+  ["packages", "clava", "wrong"],
+  ["requires", "react", "wrong"],
+  // No version fits it.
+  ["requires", "react", "<0"],
+] as const)(
+  "a wrong range in %s is a mistake of the server: %s@%s",
+  async (field, name, range) => {
+    await using _context = await startSignedInServer();
+    using project = createProject("vite");
+    // The range is read only for a package that the project has.
+    const { dependencies, ...rest } = JSON.parse(project.read("package.json"));
+    const text = {
+      ...rest,
+      dependencies: { ...dependencies, clava: "^0.7.0" },
+    };
+    project.write("package.json", JSON.stringify(text));
+    const { fetch } = globalThis;
+    using _spy = vi
+      .spyOn(globalThis, "fetch")
+      .mockImplementation(async (url, init) => {
+        const response = await fetch(url, init);
+        const answer = await response.json();
+        answer.manifest[field][name] = range;
+        return Response.json(answer, response);
+      });
+    const result = await planAdd({
+      client: "cli",
+      names: ["ui/button"],
+      project: project.path,
+    });
+    expect(result).toMatchObject({
+      ok: false,
+      code: "SERVER",
+      message: `The server sent a wrong package: ${name}@${range}.`,
+    });
+  },
+);
 
 test("the signal ends the request", async () => {
   await using context = await startSignedInServer();

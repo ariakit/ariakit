@@ -4,19 +4,12 @@ import { assertDeployOrder } from "./deploy-order.ts";
 import { runPerfBaselineCommit } from "./perf-baseline.ts";
 import { assertPreviewResources } from "./preview-resources.ts";
 import { hasNewBeta, publishBeta } from "./publish-beta.ts";
+import { getEnvironmentVariable } from "./utils.ts";
 
 const betaOptions = {
   dir: "packages/ariakit",
   registry: "https://registry.npmjs.org",
 };
-
-function getEnvironmentVariable(name: string) {
-  const value = process.env[name];
-  if (!value) {
-    throw new Error(`Missing environment variable: ${name}`);
-  }
-  return value;
-}
 
 async function runCICommand(command: string | undefined) {
   if (command === "plan") {

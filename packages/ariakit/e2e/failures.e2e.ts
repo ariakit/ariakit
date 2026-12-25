@@ -90,11 +90,8 @@ for (const name of ["add", "update"] as const) {
       const isDone = output.stdout !== "";
       if (isDone) {
         expect(parseJson(output).result).toMatchObject({ ok: true });
-        // The signal can also come after the result, when the process ends.
-        expect([0, 130]).toContain(output.exitCode);
-      } else {
-        expect(output).toMatchObject({ exitCode: 130 });
       }
+      expect(output).toMatchObject({ exitCode: isDone ? 0 : 130 });
       expect(readFolder(path)).toEqual(isDone ? after : before);
       restoreFolder(path, before);
       return isDone;

@@ -222,9 +222,11 @@ async function changeWithLimit(folder: TestFolder, plan: Plan) {
     const result = await changeProject({ project: value.project, plan });
     console.log(JSON.stringify(result));
   `;
-  const script = 'ulimit -f 16; exec "$0" --input-type=module --eval "$1"';
-  const child = spawn("sh", ["-c", script, process.execPath, code], {
+  const script =
+    'ulimit -f 16; exec "$NODE" --input-type=module --eval "$CODE"';
+  const child = spawn("sh", ["-c", script], {
     cwd: folder.path,
+    env: { ...process.env, NODE: process.execPath, CODE: code },
     stdio: ["ignore", "pipe", "inherit"],
   });
   const result: unknown = JSON.parse(await readText(child.stdout));

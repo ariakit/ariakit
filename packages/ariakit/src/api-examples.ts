@@ -292,7 +292,7 @@ export const errorExamples: {
     answer: {
       code: "REQUEST",
       message:
-        "This example is a folder of pages, so read it and write your own.",
+        "tabs/nextjs: This example is a folder of pages, so read it and write your own.",
     },
   },
   VERSION: {

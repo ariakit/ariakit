@@ -455,7 +455,7 @@ function getGroupTitle(source: string, group: string) {
 }
 
 /** Returns all CSS files in the order in which the site imports them. */
-export function getStyleOrder(source: string): FileId[] {
+function getStyleOrder(source: string): FileId[] {
   const css = fs.readFileSync(join(source, "app/src/styles/base.css"), "utf8");
   const imports = css.matchAll(/^@import "@ariakit\/ui\/styles\/([^"]+)"/gm);
   return Array.from(imports, ([, name]) => `styles/${name}` as const);
@@ -501,7 +501,7 @@ interface GetGoneParams {
  * Returns the entries for the names that the version does not have. Fails for a
  * name that is gone since the last version and has no entry.
  */
-export function getGone({
+function getGone({
   version,
   files,
   previous,

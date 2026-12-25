@@ -206,9 +206,3 @@ export const componentTexts = {
     use: "Use it with a tooltip, for text that can be too long for its place, so that the tooltip shows only while the text is cut off.",
   },
 } satisfies Record<ExportedComponent, ComponentText>;
-
-/**
- * The name of a component file, such as `button` for
- * `button.ariakit.react.tsx`.
- */
-export type ComponentName = keyof typeof componentTexts;

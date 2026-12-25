@@ -329,7 +329,7 @@ test("each error says what to do next", () => {
     What a project needs: https://next.ariakit.com/install/#requirements
 
     CONFIG: ariakit.json is broken. Line 3: "css" is missing.
-    The first add writes ariakit.json, with the version and the folders of the project. Without that file, run add first. Otherwise, check it, and then run the command again.
+    The first add writes ariakit.json, with the version and the folders of the project. Without that file, choose paths in the project: --css <file> for the stylesheet, and --folder components=<path> and --folder examples=<path> for the folders. Otherwise, check it, and then run the command again.
 
     CSS: More than one stylesheet imports Tailwind CSS: src/index.css, src/my admin.css.
     Run the command again with the stylesheet that your app loads:
@@ -385,17 +385,24 @@ For all names, run: npx ariakit@beta list --cwd ../shop`,
   );
 });
 
+test("only add can choose the paths of a project without ariakit.json", () => {
+  const [failure] = failures.CONFIG;
+  if (!failure) throw new Error("There is no example");
+  expect(getNextStep(failure, ["update"])).toBe(
+    "The first add writes ariakit.json, with the version and the folders of the project. Without that file, run add first. Otherwise, check it, and then run the command again.",
+  );
+});
+
 test("paths of the person that differ from ariakit.json can stay away", () => {
   const failure: Failure = {
     ok: false,
     code: "CONFIG",
     message: "ariakit.json already has src/index.css as the stylesheet.",
   };
-  const text = "To use the paths in that file, leave out --css and --folder.";
-  for (const option of ["--css=src/a.css", "--folder", "--folder=styles=a"]) {
-    expect(getNextStep(failure, ["add", "tabs", option])).toContain(text);
-  }
-  expect(getNextStep(failure, ["add", "tabs"])).not.toContain(text);
+  // Not that the file can be broken.
+  expect(getNextStep(failure, ["add", "tabs", "--css=src/a.css"])).toBe(
+    "To use the paths in that file, leave out --css and --folder.",
+  );
 });
 
 test("a path of a monorepo works from the folder of the person", () => {

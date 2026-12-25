@@ -1,6 +1,6 @@
 import { existsSync, symlinkSync } from "node:fs";
 import { join } from "node:path";
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
 import { formatConfig } from "./config.ts";
 import type {
   Conflict,
@@ -702,6 +702,36 @@ test("a request that fails stops the formatters", async () => {
   };
   await expect.poll(isRunning).toBe(false);
 }, 20_000);
+
+test.each([
+  ["clava", "wrong"],
+  // The range is right, but the name is not safe in a command.
+  ["a & b", "^1.0.0"],
+])("a wrong package is a mistake of the server: %s@%s", async (name, range) => {
+  await using _context = await startSignedIn();
+  using project = createUpdateProject({ version: oldVersion, ids });
+  // The range is read only for a package that the project has.
+  const packageJson = JSON.parse(project.read("package.json"));
+  packageJson.dependencies.clava = "^0.7.0";
+  project.write("package.json", JSON.stringify(packageJson));
+  const { fetch } = globalThis;
+  using _spy = vi
+    .spyOn(globalThis, "fetch")
+    .mockImplementation(async (url, init) => {
+      const response = await fetch(url, init);
+      const answer = await response.json();
+      const { manifest } = answer;
+      manifest.packages[name] = range;
+      manifest.files["components/dialog.tsx"].packages = [name];
+      return Response.json(answer, response);
+    });
+  expect(await planUpdate({ client: "mcp", project: project.path })).toEqual({
+    ok: false,
+    code: "SERVER",
+    message: `The server sent a wrong package: ${name}@${range}.`,
+    notice: expect.any(String),
+  });
+});
 
 test("returns the errors of the project and of the server", async () => {
   await using context = await startSignedIn();

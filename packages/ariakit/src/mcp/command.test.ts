@@ -5,9 +5,14 @@ import { createServer } from "node:net";
 import type { AddressInfo } from "node:net";
 import { setTimeout as wait } from "node:timers/promises";
 import { describe, expect, test } from "vitest";
+import type { Folders } from "../protocol.ts";
+import { BETA_NOTICE } from "../protocol.ts";
 import { getProgram, runProgram } from "../test-utils/program.ts";
-import { createFolder } from "../test-utils/project.ts";
-import { startSignInServer } from "../test-utils/sign-in.ts";
+import { createFolder, createProject, readAll } from "../test-utils/project.ts";
+import {
+  startSignedInServer,
+  startSignInServer,
+} from "../test-utils/sign-in.ts";
 import { standards, TestClient } from "./test-client.ts";
 
 /** Starts the program as an editor does, in a folder that is no project. */
@@ -51,7 +56,8 @@ test.for(standards)("the program speaks the standard %s", async (standard) => {
   const client = new TestClient(program.input, program.output, { standard });
   await client.open();
   const { tools } = await client.request("tools/list");
-  expect(tools).toMatchObject([{ name: "list" }, { name: "read" }]);
+  const names = ["list", "read", "add"];
+  expect(tools).toMatchObject(names.map((name) => ({ name })));
   const answers = await Promise.all([
     client.callTool("list"),
     client.callTool("read", { name: "ui/button", part: "source" }),
@@ -196,6 +202,95 @@ test.skipIf(process.platform === "win32")(
     expect(existsSync(`${site.loginPath}.lock`)).toBe(false);
   },
 );
+
+interface AddCase {
+  /** For the tool. */
+  input: { names: string[]; css?: string; folders?: Partial<Folders> };
+  /** For the command. */
+  args: string[];
+}
+
+test.for<AddCase>([
+  {
+    input: { names: ["ui/button", "ui/dialog"] },
+    args: ["ui/button", "ui/dialog"],
+  },
+  {
+    // The tool adds only the components of an example.
+    input: { names: ["dialog"] },
+    args: ["ui/button", "ui/dialog"],
+  },
+  {
+    input: {
+      names: ["ui/dialog"],
+      css: "src/index.css",
+      folders: { components: "src/ui", styles: "src/ui/styles" },
+    },
+    args: [
+      "ui/dialog",
+      "--css=src/index.css",
+      "--folder=components=src/ui",
+      "--folder=styles=src/ui/styles",
+    ],
+  },
+])("add writes the same files as the command: $args", async (params) => {
+  const { input, args } = params;
+  await using _context = await startSignedInServer();
+  using forTool = createProject("vite");
+  using forCommand = createProject("vite");
+  const before = readAll(forTool);
+  using program = await startProgram();
+  const client = new TestClient(program.input, program.output, {
+    standard: "2026-07-28",
+  });
+  await client.open();
+  const project = forTool.path;
+  const answer = await client.callTool("add", { ...input, project });
+  expect(answer).toMatchObject({ isError: false });
+  const { exitCode } = await runProgram(["add", ...args, "--no-install"], {
+    cwd: forCommand.path,
+  });
+  expect(exitCode).toBe(0);
+  const files = readAll(forTool);
+  expect(files).toEqual(readAll(forCommand));
+  expect(files).not.toEqual(before);
+  // It never installs, and the answer has the command.
+  expect(files["package.json"]).toBe(before["package.json"]);
+  expect(answer.text).toMatch(/^npm install "@ariakit\/react@/m);
+  expect(answer.text.endsWith(BETA_NOTICE)).toBe(true);
+
+  const again = await client.callTool("add", {
+    names: input.names,
+    project,
+  });
+  expect(again.text).toMatch(/^Nothing to add\. /);
+  expect(readAll(forTool)).toEqual(files);
+  expect(await program.close()).toBe(0);
+  expect(program.getErrors()).toBe("");
+});
+
+test("two servers add two components to one project at the same time", async () => {
+  await using _context = await startSignedInServer();
+  using folder = createProject("vite");
+  using together = createProject("vite");
+  using first = await startProgram();
+  using second = await startProgram();
+  const clients = [first, second].map(
+    ({ input, output }) =>
+      new TestClient(input, output, { standard: "2026-07-28" }),
+  );
+  await Promise.all(clients.map((client) => client.open()));
+  const names = ["ui/button", "ui/dialog"];
+  const project = folder.path;
+  const answers = await Promise.all(
+    clients.map((client, i) =>
+      client.callTool("add", { names: names.slice(i, i + 1), project }),
+    ),
+  );
+  expect(answers.map(({ isError }) => isError)).toEqual([false, false]);
+  await runProgram(["add", ...names, "--no-install"], { cwd: together.path });
+  expect(readAll(folder)).toEqual(readAll(together));
+});
 
 test("the program starts without a network", async () => {
   await using site = await startSignInServer();

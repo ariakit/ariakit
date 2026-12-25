@@ -325,9 +325,10 @@ export async function startServer(): Promise<TestServer> {
       requested.filter((name) => name !== "ui/*"),
     );
     const items = Object.values(pick(manifest.items, names));
-    const readOnly = items.find((item) => item.readOnly)?.readOnly;
-    if (readOnly) {
-      throw new ServerError({ code: "REQUEST", message: readOnly });
+    const readOnlyName = names.find((name) => manifest.items[name]?.readOnly);
+    if (readOnlyName) {
+      const message = `${readOnlyName}: ${manifest.items[readOnlyName]?.readOnly}`;
+      throw new ServerError({ code: "REQUEST", message });
     }
     const hasExamples = search.get("examples") !== "false";
     const locked = names.filter((name) => manifest.items[name]?.plus);
@@ -524,7 +525,8 @@ export async function startServer(): Promise<TestServer> {
       if (error instanceof ServerError) {
         return send(serverCodes[error.answer.code], error.answer);
       }
-      const message = String(error);
+      console.error(error);
+      const message = "The test server has a problem.";
       return send(500, { code: "SERVER", message } satisfies ErrorAnswer);
     }
   });

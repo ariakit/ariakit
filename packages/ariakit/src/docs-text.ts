@@ -1,12 +1,11 @@
 import { extname } from "node:path";
 import { getCwdArguments } from "./list-text.ts";
-import { getHelpers } from "./mcp/texts.ts";
 import { getCommand } from "./next-steps.ts";
 import { getPackagesText } from "./optional-project.ts";
 import type { OptionalProject } from "./optional-project.ts";
 import type { Project } from "./project.ts";
 import type { DocsAnswer, Manifest, Name } from "./protocol.ts";
-import { placeSource } from "./source.ts";
+import { getHelpers, placeSource } from "./source.ts";
 
 /** What `ariakit docs <name> --json` prints as the value of its result. */
 export interface DocsValue {

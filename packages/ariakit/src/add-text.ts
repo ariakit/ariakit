@@ -75,14 +75,17 @@ export function getAddText(outcome: PlanOutcome) {
   const colorsPath = posix.join(folders.styles, "ui.css");
   const hasNewColors = write.some(({ path }) => path === colorsPath);
   const isCssChanged = write.some(({ path }) => path === css);
-  const examples = items.flatMap(({ example }) => example ?? []);
+  // A file of the person can have the name of an example.
+  const examples = items
+    .flatMap(({ example }) => example ?? [])
+    .filter((path) => !kept.includes(path));
   const urls = items.flatMap(({ url }) => url ?? []);
   const packages = Object.keys(plan.packages.missing).sort();
   const rows = getRows([
     ["Start at", examples.join(", ")],
     [
       "Kept",
-      kept.length ? `${kept.join(", ")} (with your changes)` : undefined,
+      kept.length ? `${kept.join(", ")} (different from ours)` : undefined,
     ],
     ["Styles", isCssChanged ? `imported in ${css}` : undefined],
     ["Packages", isInstalled ? `added: ${packages.join(", ")}` : undefined],
@@ -95,7 +98,7 @@ export function getAddText(outcome: PlanOutcome) {
     ...notes.map(({ message }) => message),
     !isInstalled && getInstallText(outcome),
     hasNewColors &&
-      `To change the brand color, set it in ${css} after our import.`,
+      `To change the brand color, set --color-brand in ${css} after our import.`,
   ];
   return parts.filter(Boolean).join("\n\n");
 }

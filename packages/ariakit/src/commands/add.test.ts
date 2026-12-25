@@ -61,7 +61,7 @@ Examples  ${context.server.url}/react/recipes/dialog/
 Now install the packages:
 npm install "@ariakit/react@^0.4.45" "@ariakit/tailwind@^0.3.0" "clava@^0.7.5"
 
-To change the brand color, set it in src/index.css after our import.
+To change the brand color, set --color-brand in src/index.css after our import.
 `);
   const after = readAll(project);
   expect(getChanges(before, after)).toEqual(
@@ -138,7 +138,9 @@ test("adds a component without an example, and then more", async () => {
   project.write(`${ui}/ariakit-license.txt`, "Mine.\n");
   project.write(`${ui}/index.css`, `${first[`${ui}/index.css`]}/* Mine. */\n`);
   const { stdout } = await add(project, "ui/dialog");
-  expect(stdout).toContain(`Kept      ${ui}/button.tsx (with your changes)\n`);
+  expect(stdout).toContain(
+    `Kept      ${ui}/button.tsx (different from ours)\n`,
+  );
   // Only the first time.
   expect(stdout).not.toContain("brand color");
   const second = readAll(project);
@@ -158,7 +160,8 @@ test("an example file that is there stays", async () => {
   project.write(path, "// Mine.\n");
   const { exitCode, stdout } = await add(project, "dialog");
   expect(exitCode).toBe(0);
-  expect(stdout).toContain(`\nKept      ${path} (with your changes)\n`);
+  expect(stdout).toContain(`\nKept      ${path} (different from ours)\n`);
+  expect(stdout).not.toContain("Start at");
   expect(project.read(path)).toBe("// Mine.\n");
 });
 
@@ -359,7 +362,7 @@ test("does not change a stylesheet that is not UTF-8", async () => {
     exitCode: 1,
     stdout: "",
     stderr: expect.stringContaining(
-      "error: src/index.css is not in UTF-8, so nothing was written. Save it in UTF-8 first.\n",
+      "error: src/index.css is not in UTF-8, so nothing was written. Save it in UTF-8 first.\nThen run the command again.\n",
     ),
   };
   expect(await add(project, "ui/button", "--dry-run")).toEqual(result);
@@ -404,6 +407,22 @@ test("a name that is newer than the project writes nothing", async () => {
   // A name of its version comes from this version.
   expect(await add(project, "ui/dialog")).toMatchObject({ exitCode: 0 });
   expect(project.read("ariakit.json")).toContain('"version": "2026-12-01"');
+});
+
+test.each([
+  "tabs/nextjs",
+  "https://next.ariakit.com/react/recipes/tabs/#nextjs",
+])("names the example that is only to read (%s)", async (name) => {
+  await using _context = await startSignedInServer();
+  using project = createProject("vite");
+  const before = readAll(project);
+  const { exitCode, stderr } = await add(project, "dialog", name);
+  expect(exitCode).toBe(1);
+  expect(stderr).toContain("error: tabs/nextjs: This example is a folder");
+  expect(stderr).toContain(
+    "\nTo read it, run: npx ariakit@beta docs tabs/nextjs\n",
+  );
+  expect(readAll(project)).toEqual(before);
 });
 
 test("a package that is too old writes nothing", async () => {
@@ -516,6 +535,11 @@ test("never writes through a link out of the project", async () => {
   expect(exitCode).toBe(1);
   expect(stderr).toContain("leads out of the project.");
   expect(readAll(project)).toEqual(before);
+  // What the error says to do.
+  const folders = ["components=src/ui", "examples=src/examples"];
+  const args = folders.flatMap((folder) => ["--folder", folder]);
+  expect(await add(project, "dialog", ...args)).toMatchObject({ exitCode: 0 });
+  expect(readAll(project)).toHaveProperty(["src/ui/dialog.tsx"]);
   expect(readAll(other)).toEqual({});
 });
 

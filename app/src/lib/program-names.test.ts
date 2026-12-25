@@ -39,6 +39,25 @@ test.each([
   ["modals", ["dialog", "ui/dialog"]],
   ["listboxes", ["ui/combobox"]],
   ["select", ["ui/combobox"]],
+  // A missing, an extra, and a wrong letter, and two in the wrong order.
+  ["dialg", ["dialog", "ui/dialog", "callout/dialog"]],
+  ["ui/buton", ["ui/button"]],
+  ["buttton", ["ui/button"]],
+  ["tabel", ["table"]],
+  ["bitton", ["ui/button"]],
+  // The same in another word for it.
+  ["modla", ["dialog", "ui/dialog"]],
+  ["tbas", ["tabs"]],
+  // Two mistakes only in a long word.
+  ["cmbobxo", []],
+  ["comboxbo", ["ui/combobox"]],
+  ["hovrecrad", ["ui/hovercard"]],
+  ["hvrecrad", []],
+  ["dailgo", []],
+  // `listbox` is not a long word.
+  ["lightbox", []],
+  // Too short for a guess.
+  ["tbs", []],
   // This version has none of the names for the word.
   ["accordion", []],
   ["constructor", []],
@@ -52,6 +71,20 @@ test.each([
 test("a word without its names has no wrong hint", () => {
   // The groups of the examples.
   expect(getSimilar(["checkbox", "list"], ["listbox"])).toEqual([]);
+});
+
+test("the names with the fewest typos come first", () => {
+  const closeNames = ["ui/closable", "dialog/closeable"];
+  expect(getSimilar(closeNames, ["closeabe"])).toEqual([
+    "dialog/closeable",
+    "ui/closable",
+  ]);
+});
+
+test("a word with a typo leads to the same names as the word", () => {
+  const toggleNames = ["tooltip/toggle", "toggle-button"];
+  expect(getSimilar(toggleNames, ["toggle"])).toEqual(["toggle-button"]);
+  expect(getSimilar(toggleNames, ["togle"])).toEqual(["toggle-button"]);
 });
 
 test("a name that is similar to two unknown ones comes once", () => {

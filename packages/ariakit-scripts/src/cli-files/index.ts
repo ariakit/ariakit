@@ -31,6 +31,7 @@ import os from "node:os";
 import { join, resolve } from "node:path";
 import cloudflareConfig from "../../../../app/cloudflare.config.ts";
 import { readPackages } from "../cli-version-test/packages.ts";
+import { getEnvironmentVariable } from "../utils.ts";
 import { createBucket } from "./bucket.ts";
 import { getVersionHash, readVersionFolder } from "./folder.ts";
 import {
@@ -44,12 +45,6 @@ import { waitForPackages } from "./wait-for-packages.ts";
 import { waitForServer } from "./wait-for-server.ts";
 
 const rootDir = resolve(import.meta.dirname, "../../../..");
-
-function getEnvironmentVariable(name: string) {
-  const value = process.env[name];
-  if (!value) throw new Error(`Missing environment variable: ${name}`);
-  return value;
-}
 
 function getBucketName() {
   const name = process.env.COMPONENT_FILES_BUCKET;

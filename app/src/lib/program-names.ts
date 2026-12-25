@@ -66,6 +66,54 @@ function getWord(name: Name) {
   return part.toLowerCase().replace(/[^a-z0-9]/g, "");
 }
 
+/**
+ * How many typing mistakes are between two words: a wrong, a missing, or an
+ * extra letter, or two letters in the wrong order. Infinity when there are more
+ * than the limit.
+ */
+function countMistakes(a: string, b: string, limit: number): number {
+  if (a === b) return 0;
+  if (!limit) return Infinity;
+  let start = 0;
+  while (a[start] === b[start]) {
+    start++;
+  }
+  // The first mistake is here, so each kind of it is tried.
+  const skip = (inA: number, inB: number) =>
+    1 + countMistakes(a.slice(start + inA), b.slice(start + inB), limit - 1);
+  const isSwapped = a[start] === b[start + 1] && a[start + 1] === b[start];
+  return Math.min(
+    skip(1, 0),
+    skip(0, 1),
+    skip(1, 1),
+    isSwapped ? skip(2, 2) : Infinity,
+  );
+}
+
+/** The names, and the ones for other words, that are the word with a typo. */
+function getNamesWithTypo(names: Name[], word: string) {
+  // Too many short words are close to each other, such as `tab` and `tag`.
+  if (word.length < 4) return [];
+  const namesByKey = Map.groupBy(
+    names.toSorted((a, b) => a.length - b.length),
+    getWord,
+  );
+  // As without a typo, these win over the names that have the word.
+  for (const [key, targets] of Object.entries(namesByWord)) {
+    namesByKey.set(getWord(key), targets);
+  }
+  return Array.from(namesByKey)
+    .flatMap(([key, targets]) => {
+      const limit = Math.min(word.length, key.length) < 8 ? 1 : 2;
+      // Most words end here, and a very long one costs no time.
+      if (Math.abs(key.length - word.length) > limit) return [];
+      const mistakes = countMistakes(word, key, limit);
+      return mistakes > limit ? [] : { mistakes, targets };
+    })
+    .sort((a, b) => a.mistakes - b.mistakes)
+    .flatMap(({ targets }) => targets.filter((name) => names.includes(name)));
+}
+
 function getSimilarToOne(names: Name[], unknown: Name) {
   const word = getWord(unknown);
   if (!word) return [];
@@ -77,15 +125,15 @@ function getSimilarToOne(names: Name[], unknown: Name) {
   if (entry) return entry[1].filter((name) => names.includes(name));
   const getDistance = (name: Name) =>
     Math.abs(getWord(name).length - word.length);
-  return (
-    names
-      .filter((name) => {
-        const other = getWord(name);
-        return other.startsWith(word) || word.startsWith(other);
-      })
-      // The program shows only the first ones, and `dialog` is a better one
-      // than `callout/dialog`.
-      .sort((a, b) => getDistance(a) - getDistance(b) || a.length - b.length)
+  const similar = names.filter((name) => {
+    const other = getWord(name);
+    return other.startsWith(word) || word.startsWith(other);
+  });
+  if (!similar.length) return getNamesWithTypo(names, word);
+  // The program shows only the first ones, and `dialog` is a better one than
+  // `callout/dialog`.
+  return similar.sort(
+    (a, b) => getDistance(a) - getDistance(b) || a.length - b.length,
   );
 }
 

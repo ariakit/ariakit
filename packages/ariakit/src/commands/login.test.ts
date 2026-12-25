@@ -327,7 +327,7 @@ test.skipIf(process.platform === "win32")(
   async () => {
     await using context = await startSignInServer();
     context.writeLogin({ token: context.server.addLogin() });
-    expect(await runProgram(["logout"], { isDiskFull: true })).toEqual({
+    expect(await runProgram(["logout"], { freeBlocks: 0 })).toEqual({
       exitCode: 0,
       stdout: "This machine is signed out.\n",
       stderr: "",
@@ -356,7 +356,7 @@ test.skipIf(process.platform === "win32")(
   "login names the file that a full disk stops",
   async () => {
     await using context = await startSignInServer();
-    expect(await runProgram(["login"], { isDiskFull: true })).toEqual({
+    expect(await runProgram(["login"], { freeBlocks: 0 })).toEqual({
       exitCode: 1,
       stdout: "",
       stderr: `error: Cannot read or write ${context.loginPath}.lock (EFBIG).

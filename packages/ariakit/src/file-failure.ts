@@ -1,6 +1,13 @@
 import type { Failure } from "./api.ts";
 import type { Result } from "./protocol.ts";
 
+/** Whether something is an error with one of these codes, such as `ENOENT`. */
+export function hasErrorCode(error: unknown, codes: string[]) {
+  if (!(error instanceof Error)) return false;
+  if (!("code" in error)) return false;
+  return codes.includes(String(error.code));
+}
+
 /** The result for an error of the file system, or undefined for another one. */
 export function getFileFailure(error: unknown): Failure | undefined {
   if (!(error instanceof Error)) return;

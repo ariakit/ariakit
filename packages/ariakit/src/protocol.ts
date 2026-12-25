@@ -1015,6 +1015,8 @@ export const loginFileSchema = z.object({
 //   files that could not go back means that something changed.
 // - Exit 2: a person must act first. The codes are UPGRADE, SIGN_IN, PLUS, CSS,
 //   PACKAGES, NEEDS_UPDATE, and CONFLICT.
+// - When a full disk takes the output, exit 0 and 2 become 1. Only a command
+//   that already changed something, such as `add`, still ends with 0.
 // - Exit 130: somebody pressed Ctrl+C. All files of the project are as before,
 //   and there is no `Result`. When the last file is there already, the command
 //   ends as usual.

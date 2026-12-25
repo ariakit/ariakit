@@ -2,7 +2,7 @@ import { chooseImports } from "./choose-config.ts";
 import { readOwnFiles } from "./own-files.ts";
 import { placeFiles } from "./place-files.ts";
 import type { Project } from "./project.ts";
-import type { DocsAnswer, ProjectConfig } from "./protocol.ts";
+import type { DocsAnswer, FileId, Item, ProjectConfig } from "./protocol.ts";
 
 /** How the files of a project import each other. */
 export type ImportConfig = Pick<
@@ -72,4 +72,32 @@ export function getLicense({ name, manifest }: DocsAnswer) {
   const own = manifest.items[name]?.own ?? [];
   const licenses = own.flatMap((id) => manifest.files[id]?.license ?? []);
   return [...new Set(licenses)].join(", ");
+}
+
+type ComponentsAnswer = Pick<DocsAnswer, "manifest" | "components">;
+
+/** The files that these components bring, with everything that they import. */
+function getComponentFiles({ manifest, components }: ComponentsAnswer) {
+  const ids = Object.keys(manifest.files) as FileId[];
+  const found = new Set<FileId>();
+  const visit = (id: FileId) => {
+    if (found.has(id)) return;
+    found.add(id);
+    Object.values(manifest.files[id]?.imports ?? {}).forEach(visit);
+  };
+  for (const name of components) {
+    const path = name.replace(/^ui\//, "components/");
+    ids
+      .filter((id) => id === `${path}.tsx` || id === `${path}.styles.ts`)
+      .forEach(visit);
+  }
+  return found;
+}
+
+/** The files of ours that an example needs, and that no component brings. */
+export function getHelpers(answer: ComponentsAnswer, item: Item) {
+  const found = getComponentFiles(answer);
+  return item.files.filter(
+    (id) => !id.startsWith("examples/") && !found.has(id),
+  );
 }

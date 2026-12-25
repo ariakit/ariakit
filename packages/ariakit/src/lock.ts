@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { utimesSync } from "node:fs";
 import { readFile, rm, stat, writeFile } from "node:fs/promises";
 import { setTimeout as wait } from "node:timers/promises";
+import { hasErrorCode } from "./file-failure.ts";
 
 /** How often the holder of a lock shows that it still works. */
 const REFRESH_INTERVAL = 2_000;
@@ -39,17 +40,13 @@ export function refreshLocks() {
   }
 }
 
-function hasCode(error: unknown, code: string) {
-  return error instanceof Error && "code" in error && error.code === code;
-}
-
 /** Creates a file that must not exist. Only one process can do it. */
 async function createFile(path: string, text: string) {
   try {
     await writeFile(path, text, { flag: "wx", mode: 0o600 });
     return true;
   } catch (error) {
-    if (hasCode(error, "EEXIST")) return false;
+    if (hasErrorCode(error, ["EEXIST"])) return false;
     if (!(error instanceof Error)) throw error;
     if ("syscall" in error && error.syscall !== "open") {
       // On a full disk, only the write fails, and then the file is there.

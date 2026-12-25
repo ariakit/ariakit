@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 import http from "node:http";
+import { Socket } from "node:net";
 import { Command, CommanderError } from "commander";
 import type { Failure } from "./api.ts";
 import { exit } from "./exit.ts";
@@ -52,6 +53,15 @@ const commands: Record<string, CommandEntry> = {
 
 const args = process.argv.slice(2);
 
+for (const stream of [process.stdout, process.stderr]) {
+  // The help ends as usual when its reader is gone, such as `head`. For a file,
+  // an error is a full disk, and then the help fails. `getStopSignal` does more
+  // for the commands.
+  if (stream instanceof Socket) {
+    stream.on("error", () => {});
+  }
+}
+
 const program = new Command("ariakit")
   .description("Add Ariakit examples and components to your project")
   .version(version)
@@ -69,11 +79,16 @@ Exit codes:
 
 More: ${installUrl}`,
   )
+  .showHelpAfterError(`For help, run: ${getCommand("--help")}`)
   // Each command copies this setting when it is added.
   .exitOverride();
 
 for (const [name, { summary, load }] of Object.entries(commands)) {
-  const command = program.command(name).summary(summary).description(summary);
+  const command = program
+    .command(name)
+    .summary(summary)
+    .description(summary)
+    .showHelpAfterError(`For help, run: ${getCommand(name, "--help")}`);
   // Load only what this run can need. `ariakit help add` needs `add` too.
   if (!args.includes(name)) continue;
   const { configure } = await load();

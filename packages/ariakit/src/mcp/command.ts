@@ -1,5 +1,7 @@
 import type { Command } from "commander";
 import { getOrigin } from "../api.ts";
+import { changeProject } from "../change-project.ts";
+import { planAdd } from "../plan-add.ts";
 import { readProject } from "../project.ts";
 import { getDocs, getList } from "../requests.ts";
 import { installUrl } from "../version.ts";
@@ -13,6 +15,13 @@ export function configure(command: Command) {
     if (process.stdin.isTTY) {
       console.error(getTerminalText(siteUrl));
     }
-    serveEditor({ getList, getDocs, readProject, siteUrl });
+    serveEditor({
+      getList,
+      getDocs,
+      readProject,
+      planAdd,
+      changeProject,
+      siteUrl,
+    });
   });
 }

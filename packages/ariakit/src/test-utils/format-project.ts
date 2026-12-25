@@ -1,7 +1,7 @@
-import { globSync, mkdirSync, symlinkSync } from "node:fs";
+import { mkdirSync, symlinkSync } from "node:fs";
 import { createRequire } from "node:module";
-import { dirname, join, relative } from "node:path";
-import { createFolder } from "./project.ts";
+import { dirname, join } from "node:path";
+import { createFolder, readAll } from "./project.ts";
 
 const require = createRequire(import.meta.url);
 
@@ -15,7 +15,7 @@ export function createFormatProject(
   installed: string[] = [],
 ) {
   const folder = createFolder();
-  const { path, read, write } = folder;
+  const { path, write } = folder;
   for (const [file, content] of Object.entries(files)) {
     write(
       file,
@@ -30,19 +30,13 @@ export function createFormatProject(
   }
   return {
     path,
-    /** Reads all files, but not the ones of packages. */
-    read: () =>
-      Object.fromEntries(
-        globSync("**/*", {
-          cwd: path,
-          withFileTypes: true,
-          exclude: (entry) => entry.name === "node_modules",
-        })
-          .filter((entry) => entry.isFile())
-          .map((entry) => relative(path, join(entry.parentPath, entry.name)))
-          .sort()
-          .map((file) => [file, read(file)]),
-      ),
+    /** The texts of all files, without the ones of packages. */
+    read() {
+      const files = Object.entries(readAll(folder));
+      return Object.fromEntries(
+        files.filter(([file]) => !file.startsWith("node_modules/")),
+      );
+    },
     [Symbol.dispose]: () => folder[Symbol.dispose](),
   };
 }
