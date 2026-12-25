@@ -7,25 +7,10 @@
  *
  * SPDX-License-Identifier: UNLICENSED
  */
-import type { APIRequestContext, Page } from "@playwright/test";
 import { expect } from "@playwright/test";
 import { test } from "#app/test-utils/fixtures.ts";
 import { createVisitor, mockSession, signUp } from "./account.e2e-helper.ts";
-import { getToken, startProgram } from "./program.e2e-helper.ts";
-
-/** Signs in a program with the account of the page. */
-async function signInProgram(
-  page: Page,
-  request: APIRequestContext,
-  system: string,
-) {
-  const code = await startProgram(request, system);
-  await page.goto(code.verification_uri_complete);
-  await page.getByRole("button", { name: "Allow", exact: true }).click();
-  await expect(page.getByText(/^You allowed it/)).toBeVisible();
-  const answer = await getToken(request, code, system);
-  expect(answer).toHaveProperty("access_token");
-}
+import { signInProgram } from "./program.e2e-helper.ts";
 
 test("a person signs out programs on the account page", async ({
   page,

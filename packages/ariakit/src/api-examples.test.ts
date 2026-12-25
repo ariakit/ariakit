@@ -66,6 +66,12 @@ test("each example answer passes its schema and loses nothing", () => {
   }
 });
 
+test("an error with an unknown code keeps its message", () => {
+  const message = "Something new is wrong.";
+  const answer = { code: "NEW_CODE", message };
+  expect(errorAnswerSchema.parse(answer)).toEqual({ code: "SERVER", message });
+});
+
 test("the test server gives each example answer", async () => {
   await using server = await startServer();
   const { deviceCode, deviceTokenWaiting, deviceToken, ...others } =

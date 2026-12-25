@@ -1,4 +1,3 @@
-import { createServer } from "node:http";
 import { expect, test, vi } from "vitest";
 import packageJson from "../package.json" with { type: "json" };
 import { apiExamples, errorExamples } from "./api-examples.ts";
@@ -7,7 +6,7 @@ import { BETA_NOTICE, serverCodes } from "./protocol.ts";
 import type { ServerCode } from "./protocol.ts";
 import { getDocs, getFiles, getList } from "./requests.ts";
 import { createFolder } from "./test-utils/project.ts";
-import { startSignInServer } from "./test-utils/sign-in.ts";
+import { startFixedServer, startSignInServer } from "./test-utils/sign-in.ts";
 
 async function startSignedIn() {
   const context = await startSignInServer();
@@ -187,26 +186,26 @@ test.each([
   [502, "Bad gateway"],
   [403, '{"code":"PLUS","message":"No url and no command."}'],
   [403, '{"code":"PLUS","message":"A.","url":"https://[a","command":"b"}'],
-  [418, '{"code":"TEAPOT","message":"A new code."}'],
 ])("an answer that nobody can read (%i %s)", async (status, body) => {
-  await using context = await startSignedIn();
-  await using server = createServer((_request, response) => {
-    response.writeHead(status).end(body);
-  });
-  await new Promise<void>((resolve) => {
-    server.listen(0, "127.0.0.1", resolve);
-  });
-  const address = server.address();
-  if (!address || typeof address === "string") throw new Error("No port");
-  const url = `http://127.0.0.1:${address.port}`;
-  vi.stubEnv("ARIAKIT_URL", url);
-  context.home.write(
-    "ariakit/login.json",
-    JSON.stringify({ format: 1, logins: { [url]: { token: "secret" } } }),
-  );
+  await using _server = await startFixedServer(status, body);
   expect(await getList({ client: "cli" })).toEqual({
     ok: false,
     code: "SERVER",
     message: `The server sent an answer that this program cannot read (status ${status}).`,
   });
+});
+
+test("does not read an answer that is far too long", async () => {
+  await using _context = await startSignedIn();
+  const { fetch } = globalThis;
+  const useLength = (length: number) =>
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (url, init) => {
+      const response = await fetch(url, init);
+      const text = await response.text();
+      return new Response(text.padEnd(length), response);
+    });
+  using _spy = useLength(20_000_000);
+  expect(await getList({ client: "cli" })).toMatchObject({ ok: true });
+  using _longSpy = useLength(40_000_000);
+  expect(await getList({ client: "cli" })).toMatchObject({ code: "SERVER" });
 });

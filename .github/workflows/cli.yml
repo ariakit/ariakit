@@ -32,3 +32,34 @@ jobs:
 
       - name: Test the version in new projects
         run: pnpm -F app run cli-version-test --dir .cli-version --packages workspace
+
+  e2e:
+    name: Test the CLI from start to end
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Set up environment
+        uses: ./.github/workflows/setup
+
+      - name: Install Playwright
+        uses: ./.github/workflows/install-playwright
+        with:
+          workspace: ariakit
+          engines: chromium
+
+      - name: Test the program with a local server
+        id: test
+        run: pnpm -F ariakit run test-e2e
+
+      - name: Upload test results to GitHub
+        if: failure() && steps.test.outcome == 'failure'
+        uses: actions/upload-artifact@v7
+        with:
+          name: cli-test-results
+          path: packages/ariakit/test-results
+          retention-days: 7

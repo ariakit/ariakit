@@ -142,6 +142,9 @@ describe("the version of this repository", () => {
       if (name === "code-block/files-loaded-on-tab-change") {
         expect(note, name).toBeUndefined();
         expect(readOnly, name).toBeTruthy();
+        // Our file has no line for the client, but it calls a hook.
+        const file = result.manifest.files[`examples/${name}.tsx`];
+        expect(file?.client).toBe(true);
         continue;
       }
       expect(
@@ -155,6 +158,11 @@ describe("the version of this repository", () => {
     const nextjs = result.manifest.items["tabs/nextjs"];
     expect(nextjs?.entry).toBe("examples/tabs/nextjs/layout.tsx");
     expect(nextjs?.readOnly).toBeTruthy();
+    // Its pages are for the server, and only one file is for the client.
+    const client = nextjs?.own.filter(
+      (id) => result.manifest.files[id]?.client,
+    );
+    expect(client).toEqual(["examples/tabs/nextjs/mail-tabs.tsx"]);
   });
 
   test("has docs for each component with its exports and variants", () => {

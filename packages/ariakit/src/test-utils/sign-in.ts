@@ -1,4 +1,6 @@
 import { spawn } from "node:child_process";
+import { createServer } from "node:http";
+import type { AddressInfo } from "node:net";
 import { join } from "node:path";
 import { text } from "node:stream/consumers";
 import { vi } from "vitest";
@@ -31,6 +33,35 @@ export async function startSignInServer() {
     /** What the program asked the server, such as `GET /api/cli/v1/session`. */
     getRequests: () =>
       server.requests.map(({ method, path }) => `${method} ${path}`),
+    async [Symbol.asyncDispose]() {
+      vi.unstubAllEnvs();
+      home[Symbol.dispose]();
+      await server[Symbol.asyncDispose]();
+    },
+  };
+}
+
+/**
+ * Starts a server that has the same answer for each request, and lets the
+ * program use it with a login.
+ */
+export async function startFixedServer(status: number, body: string) {
+  const server = createServer((_request, response) => {
+    response.writeHead(status).end(body);
+  });
+  await new Promise<void>((resolve) => {
+    server.listen(0, "127.0.0.1", resolve);
+  });
+  // A server with a port has an address of this type.
+  const { port } = server.address() as AddressInfo;
+  const url = `http://127.0.0.1:${port}`;
+  const home = createFolder();
+  const file = { format: 1, logins: { [url]: { token: "token-1" } } };
+  home.write("ariakit/login.json", JSON.stringify(file));
+  vi.stubEnv("ARIAKIT_URL", url);
+  vi.stubEnv("XDG_CONFIG_HOME", home.path);
+  return {
+    url,
     async [Symbol.asyncDispose]() {
       vi.unstubAllEnvs();
       home[Symbol.dispose]();

@@ -29,7 +29,7 @@ import * as authSchema from "./auth-schema.ts";
 import { botCheckedPaths } from "./bot-check.ts";
 import { purchase, team } from "./db-schema.ts";
 import { logError } from "./log-error.ts";
-import { programSignIn } from "./program-sign-in.ts";
+import { hidePrograms, programSignIn } from "./program-sign-in.ts";
 
 const MINUTE = 60;
 const DAY = 24 * 60 * MINUTE;
@@ -141,10 +141,9 @@ export function createAuth({
       // Where a person returns after a problem at GitHub or Google.
       errorURL: `${baseURL}/sign-in/`,
     },
-    database: drizzleAdapter(database, {
-      provider: "sqlite",
-      schema: authSchema,
-    }),
+    database: hidePrograms(
+      drizzleAdapter(database, { provider: "sqlite", schema: authSchema }),
+    ),
     // A code always comes with a password, which replaces the old one. Anyone
     // can sign up with the address of another person, so a code that only
     // confirms the address would keep the password of the stranger.

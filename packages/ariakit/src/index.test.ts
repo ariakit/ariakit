@@ -1,5 +1,6 @@
 import { execFileSync, spawnSync } from "node:child_process";
 import { cpSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import http from "node:http";
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import { expect, test } from "vitest";
@@ -10,6 +11,9 @@ import { runProgram } from "./test-utils/program.ts";
 const packagePath = join(import.meta.dirname, "..");
 
 const commands = ["login", "logout", "list", "docs", "add", "update", "mcp"];
+
+/** The commands that nobody wrote yet. */
+const standIns = ["list", "docs", "add", "update"];
 
 test("prints the version and the commands", async () => {
   expect(await runProgram(["--version"])).toEqual({
@@ -34,19 +38,74 @@ test("an unknown command fails", async () => {
   expect(stderr).toContain("unknown command 'remove'");
 });
 
-test("with --json, a wrong command prints a result", async () => {
-  const { exitCode, stdout } = await runProgram(["remove", "--json"]);
-  expect(exitCode).toBe(1);
-  expect(JSON.parse(stdout)).toEqual({
-    ok: false,
-    code: "REQUEST",
-    message: "unknown command 'remove'",
+test.each([
+  [["remove"], "unknown command 'remove'"],
+  [["help", "remove"], "unknown command 'remove'"],
+  [["login", "--force"], "unknown option '--force'"],
+])(
+  "with --json, wrong arguments print a result (%j)",
+  async (args, message) => {
+    const { exitCode, stdout } = await runProgram([...args, "--json"]);
+    expect(exitCode).toBe(1);
+    expect(JSON.parse(stdout)).toEqual({ ok: false, code: "REQUEST", message });
+  },
+);
+
+test("help says that a command is unknown", async () => {
+  expect(await runProgram(["help", "remove"])).toEqual({
+    exitCode: 1,
+    stdout: "",
+    stderr: "error: unknown command 'remove'\n",
   });
 });
 
-const notReady = commands.filter((command) => command !== "mcp");
+test.each(["nowhere", "localhost:4321"])(
+  "says that ARIAKIT_URL is wrong (%s)",
+  async (url) => {
+    const env = { ARIAKIT_URL: url };
+    const message = "ARIAKIT_URL must start with http:// or https://.";
+    const { exitCode, stdout, stderr } = await runProgram(["login", "--json"], {
+      env,
+    });
+    // It is an unexpected error, and it has no stack.
+    expect({ exitCode, stderr }).toEqual({
+      exitCode: 1,
+      stderr: `error: ${message}\n`,
+    });
+    const failure = { ok: false, code: "REQUEST", message };
+    expect(JSON.parse(stdout)).toEqual(failure);
+  },
+);
 
-test.each(notReady)("%s says that it is not ready", async (command) => {
+test
+  .runIf("setGlobalProxyFromEnv" in http)
+  .each(["ada:secret@127.0.0.1:7890", "http://ada:sec#ret@127.0.0.1:7890"])(
+  "a wrong address of the proxy stops only the commands (%s)",
+  async (url) => {
+    const env = { https_proxy: url };
+    // The address can have a password, so the message must not repeat it.
+    const message =
+      "The address of the proxy in HTTP_PROXY or HTTPS_PROXY is not valid. It must start with http:// or https://. A special character in the password must be encoded, such as %23 for #.";
+    expect(await runProgram(["login"], { env })).toEqual({
+      exitCode: 1,
+      stdout: "",
+      stderr: `error: ${message}\n`,
+    });
+    for (const args of [["--version"], ["login", "--help"]]) {
+      const { exitCode } = await runProgram(args, { env });
+      expect(exitCode, args.join(" ")).toBe(0);
+    }
+  },
+);
+
+test.each(["login", "logout"])("%s has a help text", async (command) => {
+  const { exitCode, stdout } = await runProgram([command, "--help"]);
+  expect(exitCode).toBe(0);
+  expect(stdout).toContain(`Usage: ariakit ${command}`);
+  expect(stdout).toContain("--json");
+});
+
+test.each(standIns)("%s says that it is not ready", async (command) => {
   const { exitCode, stderr } = await runProgram([command, "dialog", "--yes"]);
   expect(exitCode).toBe(1);
   expect(stderr).toBe(`error: ${command} is not ready yet\n`);

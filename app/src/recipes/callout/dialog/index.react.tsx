@@ -45,7 +45,8 @@ export default function Example() {
         <Callout id={calloutId} type="caution">
           <CalloutTitle $show={false} />
           <p>
-            This also removes 12 deployments and 3 domains. You can't undo this.
+            This also removes 12 deployments and 3 domains. You can&apos;t undo
+            this.
           </p>
         </Callout>
         <div className="flex justify-end gap-2">
