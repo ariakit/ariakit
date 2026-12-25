@@ -137,6 +137,7 @@ function getAnswerFailure(answer: ErrorAnswer): ApiFailure | undefined {
   if (code === "PLUS") {
     if (!url) return;
     if (!command) return;
+    if (!URL.canParse(url, getOrigin())) return;
     const { href } = new URL(url, getOrigin());
     return { ok: false, code, message, data: { url: href, command } };
   }

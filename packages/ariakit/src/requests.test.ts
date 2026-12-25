@@ -186,6 +186,7 @@ test.each([
   [200, '{"version":1}'],
   [502, "Bad gateway"],
   [403, '{"code":"PLUS","message":"No url and no command."}'],
+  [403, '{"code":"PLUS","message":"A.","url":"https://[a","command":"b"}'],
   [418, '{"code":"TEAPOT","message":"A new code."}'],
 ])("an answer that nobody can read (%i %s)", async (status, body) => {
   await using context = await startSignedIn();
