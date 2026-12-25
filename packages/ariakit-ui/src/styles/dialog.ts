@@ -56,7 +56,7 @@ export const dialog = cv({
      * room for it. Numbers scale the spacing token, so `100`, the default, is
      * `25rem` in 16px text. Strings are CSS lengths.
      */
-    $maxWidth: (value?: string | number) => {
+    $maxWidth(value?: string | number) {
       if (value == null) return;
       return { style: { "--dialog-max-width": getSpacingValue(value) } };
     },
@@ -67,7 +67,7 @@ export const dialog = cv({
      * then a flex column, so a `DialogScroll` fills it. By default, the dialog
      * fits its content.
      */
-    $height: (value?: string | number) => {
+    $height(value?: string | number) {
       if (value == null) return;
       return {
         class: "ui-dialog-fixed-height",
@@ -142,7 +142,7 @@ export const dialogHeader = cv({
      * of the header, so a large title stays apart from the smaller description.
      * Other values work as in the slot frame `$gapY`.
      */
-    $gapY: (value?: GapValue) => {
+    $gapY(value?: GapValue) {
       // Replace the inherited gap variant instead of adding a competing
       // --gap-y.
       return getGapYClass(

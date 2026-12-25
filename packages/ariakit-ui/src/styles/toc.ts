@@ -99,7 +99,7 @@ export const tocLink = cv({
      * Sets text strength from `0` to `100` for the links whose nested rows hold
      * the current link. The value inherits into slots.
      */
-    $parentInk: (value?: (string & {}) | number | false) => {
+    $parentInk(value?: (string & {}) | number | false) {
       // Read the parent's current-descendant flag with a style query. The item
       // and repeated class match or beat `navLink` ink and weight specificity.
       return getScaledStyleClass({

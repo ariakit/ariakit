@@ -135,7 +135,7 @@ export const frameBase = cv({
      * radius, which it reaches at twice the parent radius, or at the parent
      * radius for a pill.
      */
-    $rounded: (value?: FrameRoundedValue | (string & {})) => {
+    $rounded(value?: FrameRoundedValue | (string & {})) {
       return getFrameRoundedClass(value);
     },
     /**
@@ -169,14 +169,14 @@ export const frameBase = cv({
      * // No padding. The text starts at the edge.
      * <Button $p="none">Add item</Button>
      */
-    $p: (value?: FramePaddingValue) => {
+    $p(value?: FramePaddingValue) {
       return getFramePaddingClass(value);
     },
     /**
      * Sets frame margin. The margin adds to the parent padding and border in
      * the distance that sets the nested corner rounding.
      */
-    $m: (value?: "unset" | (string & {}) | number) => {
+    $m(value?: "unset" | (string & {}) | number) {
       if (value == null) return;
       if (value === "unset") return;
       return {
@@ -192,7 +192,7 @@ export const frameBase = cv({
      * through as raw lengths or expressions. The gap applies only to a flex or
      * grid element, and a gap class on the element replaces it.
      */
-    $gap: (value?: GapValue) => {
+    $gap(value?: GapValue) {
       return getFrameGapClass(value);
     },
     /**
@@ -224,7 +224,7 @@ export const frameBase = cv({
      * layer matches the surface around the parent. `false` removes the border
      * even with an inherited width or explicit `$borderType`.
      */
-    $border: (value?: "inherit" | boolean | (string & {}) | number) => {
+    $border(value?: "inherit" | boolean | (string & {}) | number) {
       if (value == null) return;
       // Reset inherited width so $borderType and descendants cannot restore an
       // ancestor's border.
@@ -250,7 +250,7 @@ export const frameBase = cv({
      * width in pixels; `inherit` uses the parent frame's width and color. Use
      * it in place of `$border`, not with it.
      */
-    $divide: (value?: "inherit" | boolean | number) => {
+    $divide(value?: "inherit" | boolean | number) {
       if (value == null) return;
       if (value === false) return;
       if (value === "inherit") {

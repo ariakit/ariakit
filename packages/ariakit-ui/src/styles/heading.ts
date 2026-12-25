@@ -13,7 +13,7 @@ export const heading = cv({
      * Sets visual size independently of the heading element. Otherwise, h1–h5
      * use their own steps. Use a text-* class for sizes outside this scale.
      */
-    $level: (value?: "auto" | 1 | 2 | 3 | 4 | 5) => {
+    $level(value?: "auto" | 1 | 2 | 3 | 4 | 5) {
       if (!value) return;
       if (value === "auto") return;
       // Inline size overrides the element-based rule regardless of stylesheet

@@ -68,8 +68,6 @@ export function createUpdateProject({
 }: CreateUpdateProjectParams): UpdateProject {
   const folder = createProject(name);
   const packageJson = JSON.parse(folder.read("package.json"));
-  // The template of Next.js has an older one than our files need.
-  packageJson.devDependencies.typescript = "^6.0.0";
   for (const packageName of installed) {
     packageJson.devDependencies[packageName] = "*";
     const link = join(folder.path, "node_modules", packageName);

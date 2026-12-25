@@ -38,7 +38,7 @@ export const callout = cv({
      * any text size. Other values work as in the slot frame `$gapY`.
      * @default "auto"
      */
-    $gapY: (value?: GapValue) => {
+    $gapY(value?: GapValue) {
       // Replace the inherited gap variant instead of adding a competing
       // --gap-y. The content column reads it.
       return getGapYClass(value, "ui-callout--gap-y-auto", "");

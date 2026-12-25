@@ -49,7 +49,7 @@ export interface GetInstallCommandParams {
 
 /**
  * A package that the project has stays where it is. Without that, a package
- * that no code needs is for the types or for the build, such as a TypeScript
+ * that no code needs is for the types or for the build, such as a Tailwind CSS
  * that only the root of a monorepo has.
  */
 function isDevPackage(

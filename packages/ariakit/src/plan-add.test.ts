@@ -1,11 +1,7 @@
 import { expect, test, vi } from "vitest";
 import { planAdd } from "./plan-add.ts";
 import type { AddOptions } from "./protocol.ts";
-import {
-  createProject,
-  installPackage,
-  readAll,
-} from "./test-utils/project.ts";
+import { createProject, readAll } from "./test-utils/project.ts";
 import type { TestFolder } from "./test-utils/project.ts";
 import { startSignedInServer } from "./test-utils/sign-in.ts";
 
@@ -101,7 +97,6 @@ test("says how to use an example with the framework", async () => {
     { code: "NOTE", message: expect.stringMatching(/ on the server, and /) },
   ]);
   using next = createProject("next");
-  installPackage(next, "typescript", "7.1.2");
   expect((await getPlan(next, options)).notes).toEqual([
     { code: "NOTE", message: expect.stringContaining('"use cache"') },
   ]);

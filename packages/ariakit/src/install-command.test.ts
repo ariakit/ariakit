@@ -57,10 +57,10 @@ test("Yarn 1 can change the root of a workspace too", () => {
 
 test("a package that no code needs is for the development", () => {
   // Such as when only the root of a monorepo has it, and it is too old.
-  const tooOld = { typescript: "^5.9.0" };
+  const tooOld = { tailwindcss: "^4.3.3" };
   const params = { project: getProject(), manifest, packages: tooOld };
   expect(getCommands(getInstallCommand(params))).toEqual([
-    'npm install --save-dev "typescript@^5.9.0"',
+    'npm install --save-dev "tailwindcss@^4.3.3"',
   ]);
 });
 

@@ -26,7 +26,7 @@ export const tooltip = cv({
      */
     // The popover reaches the frame `$gap` too. Declaring the slot frame steps
     // here keeps the frame from adding a second gap.
-    $gap: (value?: SlotFrameGapStep | GapValue) => {
+    $gap(value?: SlotFrameGapStep | GapValue) {
       return getSlotFrameGapClass(value);
     },
   },

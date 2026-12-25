@@ -2,11 +2,7 @@ import { expect, test } from "vitest";
 import { quote } from "../next-steps.ts";
 import { getVersion } from "../test-utils/fixtures.ts";
 import { runProgram } from "../test-utils/program.ts";
-import {
-  createFolder,
-  createProject,
-  installPackage,
-} from "../test-utils/project.ts";
+import { createFolder, createProject } from "../test-utils/project.ts";
 import { startSignedInServer } from "../test-utils/sign-in.ts";
 
 test("docs prints an example with the imports that add would write", async () => {
@@ -217,7 +213,6 @@ test("docs takes a title and a link", async () => {
 test("--json has the source as add would write it", async () => {
   await using context = await startSignedInServer();
   using project = createProject("next-src");
-  installPackage(project, "typescript", "7.1.2");
   const options = { cwd: project.path };
   const { exitCode, stdout } = await runProgram(
     ["docs", "dialog", "--json"],

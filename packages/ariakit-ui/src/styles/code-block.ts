@@ -35,7 +35,7 @@ export const codeBlock = cv({
      * not a tab stop, and keyboard users couldn't scroll it down.
      * @default true
      */
-    $maxHeight: (value?: string | boolean) => {
+    $maxHeight(value?: string | boolean) {
       if (value == null) return;
       if (value === false) return;
       // Check only visible panels. Wrapped code has no tab stop for keyboard
@@ -235,7 +235,7 @@ export const codeBlockScroll = cv({
      * digits. `CodeBlockCode` passes the line count of its code. Don't combine
      * it with `$prompt`, which takes the same space before each line.
      */
-    $lineNumbers: (value?: boolean | number) => {
+    $lineNumbers(value?: boolean | number) {
       if (!value) return;
       if (value === true) return lineNumbers;
       const digits = `${Math.max(1, Math.trunc(value))}`.length;
@@ -260,7 +260,7 @@ export const codeBlockScroll = cv({
      * go there. Remove it to show all lines. The `maxLines` prop of the block
      * sets it, with the buttons.
      */
-    $maxLines: (value?: number) => {
+    $maxLines(value?: number) {
       if (value == null) return;
       return {
         class: [
@@ -331,7 +331,7 @@ export const codeBlockSkeletonToken = cv({
       // Show the gutter placeholder only with line numbers.
       number: "ui-code-block-skeleton-token--number",
     },
-    $length: (value?: number) => {
+    $length(value?: number) {
       if (value == null) return;
       return {
         class: "w-[calc(var(--code-block-token-length)*1ch)]",

@@ -88,7 +88,7 @@ function FailedPanel({ tabId, file, onRetry }: FailedPanelProps) {
       render={<TabPanels $lighten={0.5} $frameEnd />}
       className="flex flex-wrap items-center gap-3 text-sm"
     >
-      <span>Couldn&apos;t load {file.name}.</span>
+      <span>Couldn't load {file.name}.</span>
       <Button $size="sm" onClick={onRetry}>
         Try again
       </Button>

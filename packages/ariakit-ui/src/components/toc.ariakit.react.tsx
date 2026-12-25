@@ -477,26 +477,6 @@ function markRangeLinks(previous: TocRangeLinks, next: TocRangeLinks) {
   }
 }
 
-interface TocEntryChangeEvent {
-  navigationType: string | null;
-  from: { url: string | null };
-}
-
-type TocEntryChangeListener = (
-  type: "currententrychange",
-  listener: (event: TocEntryChangeEvent) => void,
-) => void;
-
-/** The part of the Navigation API in use. TypeScript 5 has no types for it. */
-interface TocNavigationWindow {
-  // TypeScript 5 refuses `window` for a type that has none of its properties.
-  location: Location;
-  navigation?: {
-    addEventListener: TocEntryChangeListener;
-    removeEventListener: TocEntryChangeListener;
-  };
-}
-
 interface UseTocSpyParams {
   rootRef: React.RefObject<HTMLElement | null>;
   /** The bar range of the navigation, which the sections on screen set. */
@@ -859,7 +839,7 @@ function useTocSpy({ rootRef, barRange, onCurrentChange }: UseTocSpyParams) {
     };
 
     // The popstate event of the same navigation comes after this one.
-    const onEntryChange = (event: TocEntryChangeEvent) => {
+    const onEntryChange = (event: NavigationCurrentEntryChangeEvent) => {
       const { navigationType, from } = event;
       const { hash } = win.location;
       const sameHash = !!from.url && new URL(from.url).hash === hash;
@@ -886,8 +866,7 @@ function useTocSpy({ rootRef, barRange, onCurrentChange }: UseTocSpyParams) {
     // event. The hashchange event of the same link can come after its heading
     // is in place, and would start again.
     win.addEventListener("popstate", onNavigate);
-    const { navigation }: TocNavigationWindow = win;
-    navigation?.addEventListener("currententrychange", onEntryChange);
+    win.navigation?.addEventListener("currententrychange", onEntryChange);
 
     return () => {
       win.cancelAnimationFrame(frame);
@@ -898,7 +877,7 @@ function useTocSpy({ rootRef, barRange, onCurrentChange }: UseTocSpyParams) {
       doc.removeEventListener("animationend", onAnimationEnd, true);
       win.removeEventListener("resize", scheduleFollow);
       win.removeEventListener("popstate", onNavigate);
-      navigation?.removeEventListener("currententrychange", onEntryChange);
+      win.navigation?.removeEventListener("currententrychange", onEntryChange);
       // On Back, the URL changes long before a client router shows the page, so
       // the links of that page read its hash again.
       if (win.location.pathname !== linksPath) {

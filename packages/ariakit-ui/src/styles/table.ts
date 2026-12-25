@@ -208,7 +208,7 @@ export const table = cv({
      * checkbox in the first column. For a table with controls in its edge
      * columns, keep the default gutter, or use a gutter with room for the ring.
      */
-    $gutter: (value?: "none" | (string & {}) | number) => {
+    $gutter(value?: "none" | (string & {}) | number) {
       if (value == null) return;
       return {
         style: {
@@ -331,7 +331,7 @@ const tableItem = cv({
      * modifiers enable it automatically. Set to `false` to turn it off, `true`
      * for 1px, or a number for a width in pixels. Keyboard focus replaces it.
      */
-    $border: (value?: TableBorderValue) => {
+    $border(value?: TableBorderValue) {
       if (!value) return;
       return {
         style: { "--table-item-border": `${value === true ? 1 : value}px` },

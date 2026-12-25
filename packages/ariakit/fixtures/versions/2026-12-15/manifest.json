@@ -410,8 +410,7 @@
   },
   "requires": {
     "react": ">=19",
-    "tailwindcss": ">=4.3.3",
-    "typescript": ">=6"
+    "tailwindcss": ">=4.3.3"
   },
   "gone": [
     {
