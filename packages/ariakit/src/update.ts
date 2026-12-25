@@ -1,5 +1,6 @@
 // Makes the plan for `update`, which brings our files in a project to another
 // version. It writes nothing.
+import { existsSync } from "node:fs";
 import { join, posix } from "node:path";
 import type { Failure } from "./api.ts";
 import { checkPlan } from "./change-project.ts";
@@ -142,7 +143,16 @@ async function makePlan({
   signal,
 }: UpdateOptions): Promise<Result<Plan>> {
   const projectResult = readProject(path);
-  if (!projectResult.ok) return projectResult;
+  if (!projectResult.ok) {
+    if (projectResult.code !== "PROJECT") return projectResult;
+    const { packages } = projectResult.data;
+    if (!packages) return projectResult;
+    // The other packages have nothing to update.
+    const updatable = packages.filter((name) =>
+      existsSync(join(path, name, CONFIG_FILE)),
+    );
+    return { ...projectResult, data: { packages: updatable } };
+  }
   const project = projectResult.value;
   const { config } = project;
   if (!config) {

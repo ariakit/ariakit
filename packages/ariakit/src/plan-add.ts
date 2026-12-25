@@ -8,7 +8,12 @@ import { catchFileFailure } from "./file-failure.ts";
 import { isInside, readTextFile } from "./files.ts";
 import { getInstallCommand } from "./install-command.ts";
 import { findFilesInWay, readOwnFiles } from "./own-files.ts";
-import { checkRanges, checkRequirements, comparePackages } from "./packages.ts";
+import {
+  anyRequirements,
+  checkRanges,
+  checkRequirements,
+  comparePackages,
+} from "./packages.ts";
 import { getIds, placeFiles, placeIndexCss, placePath } from "./place-files.ts";
 import { readProject } from "./project.ts";
 import type { Project } from "./project.ts";
@@ -126,6 +131,11 @@ function planSettings(
     existing: index ?? undefined,
   });
 
+  // The file would import itself, and the app would get none of our styles.
+  if (project.config && posix.normalize(config.css) === indexPath) {
+    const message = `${CONFIG_FILE} has ${config.css} as the stylesheet, but this is a file of ours. Write the stylesheet that your app loads there.`;
+    return { ok: false, code: "CONFIG", message };
+  }
   const css = readFile(config.css);
   if (css == null) {
     const message = `${CONFIG_FILE} has ${config.css} as the stylesheet, but this file is not there.`;
@@ -228,6 +238,11 @@ async function makePlan({
   const projectResult = readProject(path, client);
   if (!projectResult.ok) return projectResult;
   const project = projectResult.value;
+  if (client === "cli") {
+    // Nobody should sign in first, only to read then that this is missing.
+    const requirements = checkRequirements(project, anyRequirements);
+    if (!requirements.ok) return requirements;
+  }
   const files = await getFiles({
     client,
     names,

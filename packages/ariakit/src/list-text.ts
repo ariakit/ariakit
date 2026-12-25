@@ -46,7 +46,7 @@ export function getListText({ answer, group, cwd, found }: GetListTextParams) {
   }
   if (version !== latest) {
     parts.push(
-      `This project has the version ${version}. The newest version can have more names. They come with an update.`,
+      `This project has the version ${version}. The newest version can have more names. Get it with: ${getCommand("update", ...cwdArguments)}`,
     );
   }
   return parts.join("\n\n");

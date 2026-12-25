@@ -193,13 +193,6 @@ const problems: InstallPart[] = [
     ],
   },
   {
-    id: "other-styles",
-    title: "An example looks different in your app",
-    blocks: [
-      "The stylesheet of a new project can have rules of its own. For example, the one from Vite sets a large font for each `h1`. Such a rule wins over our classes, so remove it.",
-    ],
-  },
-  {
     id: "monorepo",
     title: "The project is a monorepo",
     blocks: [
@@ -233,6 +226,7 @@ export function getInstallGuide(site: string | URL): InstallGuide {
           "Run this in the folder of your app:",
           shell(getCliCommand("add dialog")),
           "The first time, it asks you to [sign in](#sign-in). Then it copies the [Dialog](/react/recipes/dialog/) example, with the components that it uses, into your project.",
+          "In a new Vite project, remove the rule for `h1` from the stylesheet, because it wins over our classes and makes the title of the dialog too large.",
         ],
       },
       agent: {

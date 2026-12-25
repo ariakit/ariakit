@@ -70,15 +70,20 @@ function getHint({ value, manifest, cwd }: GetDocsTextParams) {
   const getAddCommand = (...names: Name[]) =>
     getCommand("add", ...names, ...getCwdArguments(cwd));
   if (item?.type !== "example") return `Add it with: ${getAddCommand(name)}`;
-  const hint = source ? "Read this, and write your own code." : undefined;
   const helpers = source ? getHelpers({ manifest, components }, item) : [];
   // Only the name of the example brings its helpers, and `add` refuses an
   // example that is only to read.
   if (helpers.length && !item.readOnly) {
-    return `${hint} Add the files that it uses with: ${getAddCommand(name)}`;
+    return `Read this, and write your own code. Add the files that it uses with: ${getAddCommand(name)}`;
+  }
+  if (source && !item.readOnly) {
+    const own = components.length
+      ? `Or read it, write your own code, and add only its components with: ${getAddCommand(...components)}`
+      : "Or read it, and write your own code.";
+    return `Copy this example with: ${getAddCommand(name)}\n\n${own}`;
   }
   const parts = [
-    item.readOnly ?? hint,
+    item.readOnly,
     helpers.length > 0 &&
       `The command add does not bring ${helpers.join(", ")}, so write your own.`,
     components.length > 0 &&
@@ -94,7 +99,7 @@ function getListText(title: string, names: string[]) {
 
 /** The docs and the source as Markdown, with the next step at the end. */
 export function getDocsText(params: GetDocsTextParams) {
-  const { value, found } = params;
+  const { value, cwd, found } = params;
   const { docs, source, components, packages, version, latest } = value;
   const packageNames = Object.entries(packages).map(
     ([name, range]) => `${name}@${range}`,
@@ -112,7 +117,7 @@ export function getDocsText(params: GetDocsTextParams) {
     getHint(params),
     getPackagesText(found),
     version !== latest &&
-      `This project has the version ${version}. The newest version is ${latest}.`,
+      `This project has the version ${version}. The newest version is ${latest}. Get it with: ${getCommand("update", ...getCwdArguments(cwd))}`,
   ].filter(Boolean);
   if (footer.length) {
     footer.unshift("---");

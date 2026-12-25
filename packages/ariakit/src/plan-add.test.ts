@@ -102,6 +102,26 @@ test("says how to use an example with the framework", async () => {
   ]);
 });
 
+test("our own stylesheet cannot get our styles", async () => {
+  await using _context = await startSignedInServer();
+  using project = createProject("vite");
+  const options = { client: "cli" as const, names: ["ui/button"] };
+  for (const { path, text } of (await getPlan(project, options)).write) {
+    project.write(path, text);
+  }
+  const config = JSON.parse(project.read("ariakit.json"));
+  const css = "./src/components/ui/index.css";
+  project.write("ariakit.json", JSON.stringify({ ...config, css }));
+  for (const client of ["cli", "mcp"] as const) {
+    const params = { ...options, client, project: project.path };
+    expect(await planAdd(params)).toMatchObject({
+      ok: false,
+      code: "CONFIG",
+      message: `ariakit.json has ${css} as the stylesheet, but this is a file of ours. Write the stylesheet that your app loads there.`,
+    });
+  }
+});
+
 test("the license says if an example needs Plus", async () => {
   await using context = await startSignedInServer();
   using project = createProject("vite");

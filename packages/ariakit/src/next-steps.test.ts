@@ -321,16 +321,16 @@ test("each error says what to do next", () => {
     Without Plus, this works: npx ariakit@latest add ui/button ui/dialog --cwd apps/shop
 
     PROJECT: There is no package.json in /Users/ada or in a folder around it.
-    Your app needs a package.json that works. Run the command in its folder, or name that folder with --cwd.
+    Run the command in the folder of your app, or name that folder with --cwd.
 
     PROJECT: /Users/ada/work is the root of a monorepo, and it has no React.
-    Your app needs a package.json that works. Run the command in its folder, or name that folder with --cwd.
+    Run the command in the folder of your app, or name that folder with --cwd.
     These packages of the monorepo have React:
       --cwd apps/admin
       --cwd apps/shop
 
     PROJECT: The package.json in /Users/ada/shop is broken.
-    Your app needs a package.json that works. Run the command in its folder, or name that folder with --cwd.
+    Fix that file, and then run the command again.
 
     REQUIREMENT: This project has no Tailwind CSS.
     This guide of Tailwind CSS helps: https://tailwindcss.com/docs/installation/using-vite

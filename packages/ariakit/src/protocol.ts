@@ -843,7 +843,10 @@ export interface ErrorData {
   PLUS: { url: string; command: string };
   NAME: { unknown: Name[]; similar: Name[] };
   NEEDS_UPDATE: { names: Name[]; since: string };
-  /** The packages of the monorepo that have React, as paths from `project`. */
+  /**
+   * The packages of the monorepo that have React, as paths from `project`. For
+   * `update`, only the ones with an `ariakit.json`.
+   */
   PROJECT: { packages?: string[] };
   CSS: { found: string[] };
   /**

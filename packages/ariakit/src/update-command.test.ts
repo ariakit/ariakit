@@ -4,6 +4,7 @@ import { expect, test } from "vitest";
 import type { Plan } from "./protocol.ts";
 import { createPackageManager } from "./test-utils/package-manager.ts";
 import { runAndStop, runProgram } from "./test-utils/program.ts";
+import { createFolder } from "./test-utils/project.ts";
 import { startSignedInServer } from "./test-utils/sign-in.ts";
 import { createUpdateProject } from "./test-utils/update-project.ts";
 import type { UpdateProject } from "./test-utils/update-project.ts";
@@ -261,6 +262,24 @@ test("--mine and --new choose a side for more than one file", async () => {
   });
   expect(other.read(button)).not.toContain("ButtonGroup");
   expect(other.read(css)).not.toContain("red");
+});
+
+test("at the root of a monorepo, names only what it can update", async () => {
+  using folder = createFolder();
+  const react = JSON.stringify({ dependencies: { react: "19.0.0" } });
+  folder.write("package.json", '{ "workspaces": ["apps/*", "packages/*"] }');
+  folder.write("package-lock.json", "{}");
+  folder.write("apps/web/package.json", react);
+  folder.write("packages/ui/package.json", react);
+  const message = `error: ${folder.path} is the root of a monorepo, and it has no React.
+Run the command in the folder of your app, or name that folder with --cwd.
+`;
+  const run = () => runProgram(["update"], { cwd: folder.path });
+  expect(await run()).toEqual({ exitCode: 1, stdout: "", stderr: message });
+  folder.write("packages/ui/ariakit.json", "{}");
+  expect((await run()).stderr).toBe(
+    `${message}These packages of the monorepo have an ariakit.json:\n  --cwd packages/ui\n`,
+  );
 });
 
 test("the help says what happens with an edit", async () => {

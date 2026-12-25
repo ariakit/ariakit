@@ -61,11 +61,28 @@ test("the readme has only commands that work", () => {
   expect(readme).toContain(packageJson.homepage);
 });
 
-test("an unknown command fails", async () => {
-  const { exitCode, stdout, stderr } = await runProgram(["remove"]);
-  expect(exitCode).toBe(1);
-  expect(stdout).toBe("");
-  expect(stderr).toContain("unknown command 'remove'");
+test("without a command, it shows the help", async () => {
+  const help = await runProgram(["--help"]);
+  expect(await runProgram([])).toEqual(help);
+  expect(help).toMatchObject({ exitCode: 0, stderr: "" });
+});
+
+const helpLine = "For help, run: npx ariakit@latest --help\n";
+
+test.each([
+  [
+    ["ui/dialog"],
+    `error: unknown command 'ui/dialog'\n${helpLine}If it is an example or a component, run: npx ariakit@latest add ui/dialog\n`,
+  ],
+  // The first word can be another mistake.
+  [["remove", "dialog"], `error: unknown command 'remove'\n${helpLine}`],
+  // Commander guesses too, but this person can mean `ui/link`.
+  [
+    ["link"],
+    `error: unknown command 'link'\n(Did you mean list?)\n${helpLine}If it is an example or a component, run: npx ariakit@latest add link\n`,
+  ],
+])("an unknown command fails (%j)", async (args, stderr) => {
+  expect(await runProgram(args)).toEqual({ exitCode: 1, stdout: "", stderr });
 });
 
 test.each([

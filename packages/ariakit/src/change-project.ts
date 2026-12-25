@@ -297,7 +297,7 @@ async function applyPlan({
     const isInstalled = await install(plan.install);
     signal?.throwIfAborted();
     if (!isInstalled) {
-      const message = `${plan.install.manager} could not install the packages, so nothing was written. One reason can be a setting that refuses new versions of packages.`;
+      const message = `${plan.install.manager} could not install the packages, so nothing was written.`;
       return { ok: false, code: "INSTALL", message };
     }
     const newFailure = checkPlan(plan);

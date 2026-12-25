@@ -9,7 +9,10 @@ import { getList } from "../requests.ts";
 
 export function configure(command: Command) {
   command
-    .argument("[group]", "also say when to use each name of this group")
+    .argument(
+      "[group]",
+      "show only this group, such as dialog, and when to use each name",
+    )
     .option(...cwdOption)
     .option(...jsonOption)
     .action((text: string | undefined, options: CwdOptions & JsonOptions) => {

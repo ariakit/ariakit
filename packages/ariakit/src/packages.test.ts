@@ -1,6 +1,7 @@
 import { join } from "node:path";
 import { expect, test } from "vitest";
 import {
+  anyRequirements,
   checkRequirements,
   comparePackages,
   getInstalledVersion,
@@ -218,6 +219,22 @@ test("names all that is missing", () => {
   expect(checkRequirements(project, requires)).toMatchObject({
     message: "This project has no React and no Tailwind CSS.",
     data: { missing: ["react", "tailwindcss"] },
+  });
+});
+
+test("without the versions of the server, only checks what is missing", () => {
+  using folder = createFolder();
+  const check = (dependencies: Record<string, string>) =>
+    checkRequirements(setDependencies(folder, dependencies), anyRequirements);
+  const old = { react: "18", tailwindcss: "^3.4.0" };
+  expect(check(old)).toEqual({ ok: true, value: {} });
+  expect(check({ react: "19" })).toMatchObject({
+    data: { missing: ["tailwindcss"] },
+  });
+  installPackage(folder, "react", "0.0.0-experimental-f1ecf82b-20241025");
+  expect(check({ ...old, react: "experimental" })).toEqual({
+    ok: true,
+    value: {},
   });
 });
 

@@ -130,12 +130,28 @@ async function fail(failure: Failure) {
   await exit(1);
 }
 
+/** The person can forget the command, as in `ariakit dialog`. */
+function printAddCommand({ code }: CommanderError) {
+  const [name] = args;
+  if (!name || args.length > 1) return;
+  if (code !== "commander.unknownCommand") return;
+  console.error(
+    `If it is an example or a component, run: ${getCommand("add", name)}`,
+  );
+}
+
 try {
   checkHelpName();
-  await program.parseAsync();
+  if (args.length) {
+    await program.parseAsync();
+  } else {
+    // Commander sees a call without a command as an error.
+    program.outputHelp();
+  }
 } catch (error) {
   if (error instanceof CommanderError) {
     // Commander printed the text for a person already.
+    printAddCommand(error);
     if (error.exitCode) {
       await fail(getFailure(error.message.replace(/^error: /, "")));
     }

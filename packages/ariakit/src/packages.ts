@@ -18,6 +18,12 @@ const requirementNames: Record<string, string> = {
   tailwindcss: "Tailwind CSS",
 };
 
+/** For a check before the server says which versions our files need. */
+export const anyRequirements: Manifest["requires"] = {
+  react: "*",
+  tailwindcss: "*",
+};
+
 const TAILWIND_UPGRADE_GUIDE = "https://tailwindcss.com/docs/upgrade-guide";
 const TAILWIND_GUIDES = "https://tailwindcss.com/docs/installation";
 

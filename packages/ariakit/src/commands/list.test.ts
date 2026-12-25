@@ -100,14 +100,14 @@ test("list has the names of the version of the project", async () => {
   });
   // A command to copy looks at the same project.
   const cwd = ` --cwd ${quote(project.path)}`;
-  expect(outside.stdout.replace(cwd, "")).toBe(inside.stdout);
+  expect(outside.stdout.replaceAll(cwd, "")).toBe(inside.stdout);
   expect(outside.stdout).toContain(`list${cwd} <group>`);
   expect(inside.exitCode).toBe(0);
   expect(inside.stdout).not.toContain("ui/button-group");
   expect(
     inside.stdout.endsWith(`
 
-This project has the version 2026-12-01. The newest version can have more names. They come with an update.
+This project has the version 2026-12-01. The newest version can have more names. Get it with: npx ariakit@latest update
 `),
   ).toBe(true);
 });

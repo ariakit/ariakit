@@ -33,7 +33,9 @@ import { Button } from "./ui/button.tsx";
 
 ---
 
-Read this, and write your own code. Add the components with: npx ariakit@latest add ui/button ui/dialog
+Copy this example with: npx ariakit@latest add dialog
+
+Or read it, write your own code, and add only its components with: npx ariakit@latest add ui/button ui/dialog
 `);
 });
 
@@ -160,7 +162,7 @@ Then run the command again.
   const { stdout } = await runProgram(["docs", "ui/button"], options);
   expect(
     stdout.endsWith(
-      "\n\nThis project has the version 2026-12-01. The newest version is 2026-12-15.\n",
+      "\n\nThis project has the version 2026-12-01. The newest version is 2026-12-15. Get it with: npx ariakit@latest update\n",
     ),
   ).toBe(true);
 });
@@ -192,7 +194,15 @@ test("docs of an example without components names none", async () => {
     cwd: folder.path,
   });
   expect(stdout).not.toContain("## Components of");
-  expect(stdout).toMatch(/\n---\n\nRead this, and write your own code\.\n$/);
+  expect(
+    stdout.endsWith(`
+---
+
+Copy this example with: npx ariakit@latest add navigation
+
+Or read it, and write your own code.
+`),
+  ).toBe(true);
 });
 
 test("docs takes a title and a link", async () => {

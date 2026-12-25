@@ -49,13 +49,18 @@ export function getPackagePaths(packages: string[], cwd: string) {
   return packages.map((path) => relative("", join(project, path)) || ".");
 }
 
-function getProjectText({ packages }: ErrorData["PROJECT"], cwd: string) {
+function getProjectText(
+  { packages }: ErrorData["PROJECT"],
+  command: string,
+  cwd: string,
+) {
   const text =
-    "Your app needs a package.json that works. Run the command in its folder, or name that folder with --cwd.";
+    "Run the command in the folder of your app, or name that folder with --cwd.";
   if (!packages?.length) return text;
+  const file = command === "update" ? "an ariakit.json" : "React";
   return joinLines(
     text,
-    "These packages of the monorepo have React:",
+    `These packages of the monorepo have ${file}:`,
     ...getOptionLines("--cwd", getPackagePaths(packages, cwd)),
   );
 }
@@ -184,7 +189,10 @@ export function getNextStep(
     case "VERSION":
       return 'Check the "version" in the ariakit.json of the project.';
     case "PROJECT":
-      return getProjectText(failure.data, folder);
+      if (failure.message.endsWith(" is broken.")) {
+        return "Fix that file, and then run the command again.";
+      }
+      return getProjectText(failure.data, command, folder);
     case "REQUIREMENT":
       return joinLines(
         getRequirementText(failure.data, folder),

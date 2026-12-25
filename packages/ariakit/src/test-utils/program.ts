@@ -4,11 +4,18 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { text as readText } from "node:stream/consumers";
-import { vi } from "vitest";
+import { afterAll, vi } from "vitest";
 import { buildProgram } from "../build.ts";
 import { quote } from "../next-steps.ts";
 
 let program: Promise<string> | undefined;
+let programFolder: string | undefined;
+
+// Vitest ends its workers with a signal, so `exit` of the process never comes.
+afterAll(() => {
+  if (!programFolder) return;
+  rmSync(programFolder, { recursive: true, force: true });
+});
 
 /**
  * Builds the program into a temporary folder and returns its path. It builds
@@ -16,11 +23,8 @@ let program: Promise<string> | undefined;
  */
 export function getProgram() {
   if (!program) {
-    const folder = mkdtempSync(join(tmpdir(), "ariakit-program-"));
-    process.once("exit", () =>
-      rmSync(folder, { recursive: true, force: true }),
-    );
-    program = buildProgram(folder);
+    programFolder = mkdtempSync(join(tmpdir(), "ariakit-program-"));
+    program = buildProgram(programFolder);
   }
   return program;
 }
