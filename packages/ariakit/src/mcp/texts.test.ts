@@ -1,4 +1,5 @@
 import { describe, expect, test } from "vitest";
+import type { Failure } from "../api.ts";
 import type {
   DocsAnswer,
   ErrorData,
@@ -9,7 +10,6 @@ import type {
 import { BETA_NOTICE, CLIENT_HEADER } from "../protocol.ts";
 import { startServer } from "../test-utils/server.ts";
 import { getCall } from "./answer.ts";
-import type { ErrorResult } from "./error-texts.ts";
 import { getErrorText } from "./error-texts.ts";
 import { getByteLength, MAX_ANSWER_BYTES } from "./pages.ts";
 import { getTestProject } from "./test-plan.ts";
@@ -587,7 +587,7 @@ describe("the errors", () => {
     url: "https://next.ariakit.com/device?user_code=BCDFGHJK",
     expiresAt: now + 30 * 60_000,
   };
-  const errors: Array<[string, ErrorResult]> = [
+  const errors: Array<[string, Failure]> = [
     [
       "SIGN_IN",
       {
@@ -844,7 +844,7 @@ describe("the errors", () => {
   });
 
   test("an unknown group has similar groups", () => {
-    const error: ErrorResult = {
+    const error: Failure = {
       ok: false,
       code: "NAME",
       message: "Unknown group: dialogs",

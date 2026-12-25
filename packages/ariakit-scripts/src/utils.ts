@@ -1,3 +1,5 @@
+// `ci-run.ts` imports this file before the packages are installed, so it can
+// import only modules of Node.js.
 import { spawn, spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { readFile } from "node:fs/promises";
@@ -21,6 +23,14 @@ export interface PackageJson {
 
 export function normalizePath(path: string) {
   return path.split(sep).join("/");
+}
+
+export function getEnvironmentVariable(name: string) {
+  const value = process.env[name];
+  if (!value) {
+    throw new Error(`Missing environment variable: ${name}`);
+  }
+  return value;
 }
 
 export function getCommandOutput(command: string, args: string[], cwd: string) {

@@ -399,7 +399,7 @@ function getPropKey({ name, type, docs }: Prop) {
   return JSON.stringify([name, type, docs]);
 }
 
-export interface DocsComponent {
+interface DocsComponent {
   title: string;
   use: string;
   /** The path of the component file. */

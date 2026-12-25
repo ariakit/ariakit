@@ -10,6 +10,7 @@ import {
   McpServer,
 } from "@modelcontextprotocol/server";
 import { z } from "zod";
+import type { Failure } from "../api.ts";
 import { getFileFailure } from "../file-failure.ts";
 import type { Project } from "../project.ts";
 import type {
@@ -24,7 +25,7 @@ import { version } from "../version.ts";
 import type { AnswerText } from "./answer.ts";
 import { addNotice } from "./answer.ts";
 import { ADD_DESCRIPTION, getAddCommand, getAddText } from "./change-texts.ts";
-import type { ErrorResult, GetErrorTextParams, Tool } from "./error-texts.ts";
+import type { GetErrorTextParams, Tool } from "./error-texts.ts";
 import {
   getErrorText,
   getTimeoutText,
@@ -89,7 +90,7 @@ function getToolResult({ text, isError }: AnswerText): CallToolResult {
 
 type ToolCall = Pick<GetErrorTextParams, "tool" | "project">;
 
-function getFailureResult({ tool, project }: ToolCall, result: ErrorResult) {
+function getFailureResult({ tool, project }: ToolCall, result: Failure) {
   const error = getErrorText({ result, tool, project, now: Date.now() });
   const text = removeControls(addNotice(error, result.notice));
   return getToolResult({ text, isError: true });

@@ -1,13 +1,17 @@
 import type { Project } from "../project.ts";
 import type {
   DocsAnswer,
-  FileId,
   Item,
   ListAnswer,
   ListItem,
   Name,
 } from "../protocol.ts";
-import { getImportConfig, getLicense, getSource } from "../source.ts";
+import {
+  getHelpers,
+  getImportConfig,
+  getLicense,
+  getSource,
+} from "../source.ts";
 import { removeControls } from "../terminal.ts";
 import type { AnswerText } from "./answer.ts";
 import {
@@ -115,34 +119,6 @@ export function getListText({
 // -----------------------------------------------------------------------------
 // read
 // -----------------------------------------------------------------------------
-
-type ComponentsAnswer = Pick<DocsAnswer, "manifest" | "components">;
-
-/** The files that these components bring, with everything that they import. */
-function getComponentFiles({ manifest, components }: ComponentsAnswer) {
-  const ids = Object.keys(manifest.files) as FileId[];
-  const found = new Set<FileId>();
-  const visit = (id: FileId) => {
-    if (found.has(id)) return;
-    found.add(id);
-    Object.values(manifest.files[id]?.imports ?? {}).forEach(visit);
-  };
-  for (const name of components) {
-    const path = name.replace(/^ui\//, "components/");
-    ids
-      .filter((id) => id === `${path}.tsx` || id === `${path}.styles.ts`)
-      .forEach(visit);
-  }
-  return found;
-}
-
-/** The files of ours that an example needs, and that no component brings. */
-export function getHelpers(answer: ComponentsAnswer, item: Item) {
-  const found = getComponentFiles(answer);
-  return item.files.filter(
-    (id) => !id.startsWith("examples/") && !found.has(id),
-  );
-}
 
 function getExampleHint(answer: DocsAnswer, item: Item, project?: string) {
   const { name, components } = answer;

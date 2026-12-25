@@ -1,5 +1,6 @@
+import type { Failure } from "../api.ts";
 import { getCommand, getSimilarText } from "../next-steps.ts";
-import type { Code, ErrorData, Result } from "../protocol.ts";
+import type { Code, ErrorData } from "../protocol.ts";
 import { projectPathSchema } from "../protocol.ts";
 import { count, getCall } from "./answer.ts";
 import { MAX_ANSWER_BYTES, splitText } from "./pages.ts";
@@ -7,9 +8,7 @@ import { MAX_ANSWER_BYTES, splitText } from "./pages.ts";
 /** The rest of an answer is for the next step and the notice. */
 const MAX_MESSAGE_BYTES = MAX_ANSWER_BYTES * 0.7;
 
-export type ErrorResult = Extract<Result<never>, { ok: false }>;
-
-type ErrorOf<C extends Code> = Extract<ErrorResult, { code: C }>;
+type ErrorOf<C extends Code> = Extract<Failure, { code: C }>;
 
 function getSignInText({ message, data }: ErrorOf<"SIGN_IN">, now: number) {
   const minutes = Math.max(1, Math.ceil((data.expiresAt - now) / 60_000));
@@ -70,7 +69,7 @@ function getPackagesText({ project, install }: ErrorData["PACKAGES"]) {
 export type Tool = "list" | "read" | "add";
 
 export interface GetErrorTextParams {
-  result: ErrorResult;
+  result: Failure;
   tool: Tool;
   /** The one of the call, for the calls that the text names. */
   project?: string;
@@ -90,7 +89,7 @@ function getUpdateText(tool: Tool, project?: string) {
 
 /** What the agent or the person does next. */
 function getNextStep(
-  result: Exclude<ErrorResult, ErrorOf<"SIGN_IN">>,
+  result: Exclude<Failure, ErrorOf<"SIGN_IN">>,
   tool: Tool,
   project?: string,
 ) {
@@ -148,7 +147,7 @@ function getNextStep(
 }
 
 /** A message can have the paths of many files. */
-function getShortMessage({ code, message }: ErrorResult) {
+function getShortMessage({ code, message }: Failure) {
   // Only this message says which files could not go back, and where their old
   // texts are. So it stays whole, also when an answer is then too long.
   if (code === "WRITE") return message;
@@ -157,7 +156,7 @@ function getShortMessage({ code, message }: ErrorResult) {
 }
 
 /** The message, which also says that a tool for changes did nothing. */
-function getMessage({ code, message }: ErrorResult, tool: Tool) {
+function getMessage({ code, message }: Failure, tool: Tool) {
   if (tool !== "add") return message;
   // Its next step says it, because sometimes a file could not go back.
   if (code === "WRITE") return message;

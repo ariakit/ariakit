@@ -1,8 +1,8 @@
 import { describe, expect, test } from "vitest";
+import type { Failure } from "../api.ts";
 import type { Plan } from "../protocol.ts";
 import { BETA_NOTICE } from "../protocol.ts";
 import { getAddText } from "./change-texts.ts";
-import type { ErrorResult } from "./error-texts.ts";
 import { getErrorText } from "./error-texts.ts";
 import { getByteLength, MAX_ANSWER_BYTES } from "./pages.ts";
 import { getTestPlan } from "./test-plan.ts";
@@ -131,7 +131,7 @@ describe("add", () => {
 describe("the errors", () => {
   const project = "/Users/ada/shop";
 
-  const errors: ErrorResult[] = [
+  const errors: Failure[] = [
     {
       ok: false,
       code: "CSS",
