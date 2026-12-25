@@ -52,9 +52,11 @@
   },
   "scripts": {
     "build": "node src/build.ts",
-    "clean": "rimraf dist"
+    "clean": "rimraf dist",
+    "test-e2e": "playwright test"
   },
   "devDependencies": {
+    "@playwright/test": "1.66.1",
     "commander": "15.1.0",
     "rimraf": "6.1.6",
     "rolldown": "1.5.1",
