@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
-import { readFile, rm, stat, utimes, writeFile } from "node:fs/promises";
+import { utimesSync } from "node:fs";
+import { readFile, rm, stat, writeFile } from "node:fs/promises";
 import { setTimeout as wait } from "node:timers/promises";
 
 /** How often the holder of a lock shows that it still works. */
@@ -23,6 +24,19 @@ export interface AcquireLockOptions {
   /** How long to wait for another holder, in milliseconds. */
   timeout: number;
   signal?: AbortSignal;
+}
+
+/** A function for each lock of this process that shows that it still works. */
+const refreshes = new Set<() => void>();
+
+/**
+ * Refreshes all locks of this process. Work without a promise stops the timer
+ * that does it, so it must call this at least every few seconds.
+ */
+export function refreshLocks() {
+  for (const refresh of refreshes) {
+    refresh();
+  }
 }
 
 function hasCode(error: unknown, code: string) {
@@ -90,8 +104,9 @@ async function removeLock(path: string, lastTime: number) {
  * Makes sure that only one call at a time works on something, also between two
  * processes. Waits while another one holds the lock, and returns null when that
  * takes longer than `timeout`. The lock of a process that ended is free after
- * some seconds. So a holder must not block its process for that long. When the
- * signal aborts, the promise rejects with its reason.
+ * some seconds. So a holder that blocks its process for that long must call
+ * `refreshLocks` meanwhile. When the signal aborts, the promise rejects with
+ * its reason.
  */
 export async function acquireLock(
   path: string,
@@ -118,14 +133,19 @@ export async function acquireLock(
   }
   const refresh = () => {
     const now = new Date();
-    // The lock can be gone when the computer was asleep.
-    utimes(path, now, now).catch(() => {});
+    try {
+      utimesSync(path, now, now);
+    } catch {
+      // The lock can be gone when the computer was asleep.
+    }
   };
   const timer = setInterval(refresh, REFRESH_INTERVAL);
   timer.unref();
+  refreshes.add(refresh);
   const lock = {
     async [Symbol.asyncDispose]() {
       clearInterval(timer);
+      refreshes.delete(refresh);
       const holder = await readFile(path, "utf8").catch(() => null);
       if (holder !== id) return;
       // Such as a virus scanner on Windows that reads the file right now. The

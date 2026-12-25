@@ -6,6 +6,7 @@ import {
   lstatSync,
   mkdirSync,
   openSync,
+  readFileSync,
   readdirSync,
   readlinkSync,
   renameSync,
@@ -944,6 +945,48 @@ test("two projects of a monorepo do not install at once", async () => {
   // The first call puts its file back, and must not remove this line.
   expect(folder.read("package-lock.json")).toBe("\ndocs\n");
   expect(existsSync(join(folder.path, ".ariakit.lock"))).toBe(false);
+});
+
+test("keeps its lock when the files take long", async () => {
+  using folder = createTestProject();
+  const lock = join(folder.path, ".ariakit.lock");
+  const ages: number[] = [];
+  // As if each step took 5 seconds. After 6 seconds, the lock is free.
+  const passTime = () => {
+    ages.push(Date.now() - fs.statSync(lock).mtimeMs);
+    const time = new Date(Date.now() - 5_000);
+    fs.utimesSync(lock, time, time);
+  };
+  using _read = vi.mocked(readFileSync).mockImplementation((...args) => {
+    passTime();
+    return fs.readFileSync(...args);
+  });
+  let lastStep = "ariakit.json";
+  using _write = vi.mocked(writeFileSync).mockImplementation((...args) => {
+    passTime();
+    fs.writeFileSync(...args);
+  });
+  using _remove = vi.mocked(unlinkSync).mockImplementation((path) => {
+    passTime();
+    fs.unlinkSync(path);
+  });
+  using _rename = vi.mocked(renameSync).mockImplementation((from, to) => {
+    passTime();
+    if (lastStep && String(to).endsWith(lastStep)) {
+      throw Object.assign(new Error("EIO"), { code: "EIO", syscall: "rename" });
+    }
+    fs.renameSync(from, to);
+  });
+  const plan = async () => toResult(createPlan(folder));
+  // The last step fails, so all files also go back.
+  const failure = await changeProject({ project: folder.path, plan });
+  expect(failure).toMatchObject({ code: "WRITE" });
+  expect(ages.length).toBeGreaterThan(20);
+
+  lastStep = "";
+  const result = await changeProject({ project: folder.path, plan });
+  expect(result).toMatchObject({ ok: true });
+  expect(Math.max(...ages)).toBeLessThan(3_000);
 });
 
 test("says that another program changes the project", async () => {
