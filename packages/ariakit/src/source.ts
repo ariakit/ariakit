@@ -7,7 +7,7 @@ import type { DocsAnswer, FileId, Item, ProjectConfig } from "./protocol.ts";
 /** How the files of a project import each other. */
 export type ImportConfig = Pick<
   ProjectConfig,
-  "folders" | "endings" | "client"
+  "folders" | "imports" | "endings" | "useClient"
 >;
 
 /** For no project. */
@@ -19,7 +19,7 @@ const defaultConfig: ImportConfig = {
     utils: "src/components/ui/utils",
   },
   endings: "remove",
-  client: false,
+  useClient: false,
 };
 
 /** The imports that `add` writes in this project, also before the first one. */
@@ -39,14 +39,18 @@ export function getImportConfig(
 export function placeSource(answer: DocsAnswer, project?: Project) {
   const { name, manifest, source } = answer;
   if (!source) return null;
-  const { folders, endings, client } = getImportConfig(answer, project);
+  const { folders, imports, endings, useClient } = getImportConfig(
+    answer,
+    project,
+  );
   const config = project?.config;
   const files = placeFiles({
     manifest,
     files: source,
     folders,
+    imports,
     endings,
-    client,
+    useClient,
     packages: Object.keys(project?.dependencies ?? {}),
     examples: manifest.items[name]?.type === "example" ? [name] : [],
     existing: config ? readOwnFiles(project.path, config, manifest) : undefined,

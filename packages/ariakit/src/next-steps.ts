@@ -178,7 +178,7 @@ export function getNextStep(
     case "CONFIG": {
       // The file is fine, but the person named another path.
       if (failure.message.startsWith("ariakit.json already has ")) {
-        return "To use the paths in that file, leave out --css and --folder.";
+        return "To use what is in that file, leave out --css, --folder, --import, --use-client, and --no-use-client.";
       }
       // The first add has no such file yet, but one of its paths can be a link
       // out of the project.
@@ -209,8 +209,14 @@ export function getNextStep(
       return joinLines(
         `Ariakit Plus: ${failure.data.url}`,
         `Without Plus, this works: ${joinCommand(failure.data.command, cwd)}`,
-        ["css", "folder", "dry-run"].some((option) => option in values) &&
-          "Add your other options to it.",
+        [
+          "css",
+          "folder",
+          "import",
+          "use-client",
+          "no-use-client",
+          "dry-run",
+        ].some((option) => option in values) && "Add your other options to it.",
       );
     case "WRITE":
       // This message says what to do already.

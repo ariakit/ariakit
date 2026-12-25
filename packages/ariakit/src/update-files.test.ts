@@ -68,7 +68,7 @@ function getPath(id: string) {
     .replace(/^(?:components|styles)/, "src/ui");
 }
 
-const settings = { folders, endings: "keep", client: false } as const;
+const settings = { folders, endings: "keep", useClient: false } as const;
 
 /** Creates the config of a project that has these files in the version 1. */
 function createConfig(files: Files): ProjectConfig {

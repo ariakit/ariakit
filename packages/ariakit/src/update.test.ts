@@ -9,6 +9,7 @@ import type {
   Result,
   UpdateOptions,
 } from "./protocol.ts";
+import { getVersion } from "./test-utils/fixtures.ts";
 import { createFolder } from "./test-utils/project.ts";
 import { startSignInServer } from "./test-utils/sign-in.ts";
 import { createUpdateProject } from "./test-utils/update-project.ts";
@@ -293,10 +294,11 @@ test("an update follows the settings of the project", async () => {
   const value = getValue(await plan(project));
   expect(value).toMatchObject({ kept: [], notes: [{ code: "EARLIER" }] });
   project.apply(value);
-  const settings = { endings: "remove", client: true };
+  // Only the person or an agent changes `useClient`.
+  const settings = { endings: "remove", useClient: false };
   expect(project.readConfig()).toMatchObject(settings);
   const text = project.read(path);
-  expect(text).toMatch(/^"use client";/);
+  expect(text).not.toContain("use client");
   expect(text).toMatch(/from "\.\/button\.styles"/);
   expect(getValue(await plan(project)).write).toEqual([]);
 });
@@ -569,6 +571,171 @@ test("finds a file that a Git merge brought back", async () => {
   const { notes } = getValue(await plan(project));
   expect(notes).toContainEqual(expect.objectContaining({ code: "EARLIER" }));
   expect(getFileRequests(context)).toHaveLength(11);
+});
+
+test("an update keeps the import paths, also in a new file", async () => {
+  await using _context = await startSignedIn();
+  const params = {
+    name: "next",
+    ids,
+    folders: {
+      examples: "components",
+      components: "components/ui",
+      styles: "components/ui",
+      utils: "lib/ui",
+    },
+    imports: {
+      components: "@/components/ui",
+      utils: "@/lib/ui",
+    },
+  } as const;
+  using project = createUpdateProject({ ...params, version: oldVersion });
+  using other = createUpdateProject({ ...params, version: newVersion });
+  const value = getValue(await plan(project));
+  expect(value).toMatchObject({ kept: [], conflicts: [] });
+  project.apply(value);
+  expect(project.readAll()).toEqual(readNew(other));
+  expect(project.readConfig().imports).toEqual(params.imports);
+  const code = Object.entries(project.readAll())
+    .filter(([path]) => /^(?:components|lib)\/.*\.tsx?$/.test(path))
+    .map(([, text]) => text)
+    .join("\n");
+  expect(code).toContain('from "@/components/ui/button";');
+  expect(code).not.toMatch(/from "\./);
+});
+
+test.each([
+  { components: "src/components/ui", start: "@/components/ui" },
+  { components: "src/components", start: "@acme/ui/components" },
+  { components: "src/ui", start: "#kit" },
+  // The end of the import path is not the end of the folder.
+  { components: "src/components/ui", start: "@acme/kit/components" },
+])(
+  "a name that moves keeps the import path $start in the code of the person",
+  async ({ components, start }) => {
+    await using _context = await startSignedIn();
+    using project = createUpdateProject({
+      version: oldVersion,
+      ids: ["components/button.tsx"],
+      folders: {
+        examples: "src/examples",
+        components,
+        styles: components,
+        utils: `${components}/utils`,
+      },
+      imports: { components: start },
+    });
+    const page = "src/page.tsx";
+    project.write(page, `import { ButtonGroup } from "${start}/button";\n`);
+    project.apply(getValue(await plan(project)));
+    expect(project.read(page)).toBe(
+      `import { ButtonGroup } from "${start}/button-group";\n`,
+    );
+  },
+);
+
+test("an update keeps a file that the person imports from a package", async () => {
+  await using _context = await startSignedIn();
+  const start = "@acme/kit/components";
+  using project = createUpdateProject({
+    version: oldVersion,
+    ids: ["components/button.tsx"],
+    imports: { components: start },
+  });
+  const page = "src/page.tsx";
+  project.write(page, `import { edge } from "${start}/edge";\n`);
+  const value = getValue(await plan(project));
+  expect(value.remove).toEqual([]);
+  expect(value.notes).toContainEqual(
+    expect.objectContaining({ code: "GONE", path: page }),
+  );
+});
+
+test.each(['"use client";\n\n', '"use client";\n', "'use client'\n\n"])(
+  "a person can correct useClient in ariakit.json, with %j in the files",
+  async (line) => {
+    await using _context = await startSignedIn();
+    using project = createUpdateProject({
+      version: oldVersion,
+      ids: [...ids, "utils/use-description.ts"],
+    });
+    const config = project.readConfig();
+    expect(config.useClient).toBe(false);
+    project.write("ariakit.json", formatConfig({ ...config, useClient: true }));
+    const { files } = getVersion(oldVersion).manifest;
+    const clientPaths = config.files
+      .filter((id) => files[id]?.client)
+      .map((id) => project.getPath(id));
+    expect(clientPaths).toContain("src/components/ui/utils/use-description.ts");
+    const needsLine = (path: string) => clientPaths.includes(path);
+    await project.change((text, path) =>
+      needsLine(path) ? line + text : text,
+    );
+    const value = getValue(await plan(project));
+    expect(value.conflicts).toEqual([]);
+    // Only our own two lines are no edit.
+    const isEdit = line !== '"use client";\n\n';
+    expect(value.kept).toEqual(isEdit ? clientPaths : []);
+    project.apply(value);
+    expect(project.readConfig().useClient).toBe(true);
+    for (const [path, text] of Object.entries(project.readAll())) {
+      if (!path.startsWith("src/components/ui/")) continue;
+      const count = text.split("use client").length - 1;
+      expect({ path, count }).toEqual({ path, count: needsLine(path) ? 1 : 0 });
+    }
+    expect(getValue(await plan(project)).write).toEqual([]);
+  },
+);
+
+test("a person can remove the line of useClient from the files", async () => {
+  await using _context = await startSignedIn();
+  using project = createUpdateProject({
+    version: oldVersion,
+    ids,
+    name: "next",
+  });
+  const config = project.readConfig();
+  expect(config.useClient).toBe(true);
+  project.write("ariakit.json", formatConfig({ ...config, useClient: false }));
+  await project.change((text) => text.replace('"use client";\n\n', ""));
+  const value = getValue(await plan(project));
+  expect(value).toMatchObject({ conflicts: [], kept: [] });
+  project.apply(value);
+  for (const text of Object.values(project.readAll())) {
+    expect(text).not.toContain("use client");
+  }
+});
+
+test("an update keeps a file that a kept file of ours imports", async () => {
+  await using _context = await startSignedIn();
+  const start = "@acme/kit/components";
+  using project = createUpdateProject({
+    version: oldVersion,
+    ids: ["components/button.tsx"],
+    imports: { components: start },
+  });
+  const path = project.getPath("components/button.tsx");
+  const line = `import { edge } from "${start}/edge";`;
+  const text = project.read(path);
+  expect(text).toContain(line);
+  project.write(path, text.replace(line, `${line} // Mine`));
+  const value = getValue(await plan(project, { mine: [path] }));
+  expect(value.remove).toEqual([]);
+});
+
+test("an update has the import paths when no file shows them", async () => {
+  await using _context = await startSignedIn();
+  const components = "@/components/ui";
+  using project = createUpdateProject({
+    version: oldVersion,
+    ids: ["components/button.tsx"],
+    imports: { components },
+  });
+  const path = project.getPath("components/button.tsx");
+  project.write(path, "export const Button = () => null;\n");
+  expect(getConflicts(await plan(project))).toMatchObject([{ path }]);
+  project.apply(getValue(await plan(project, { new: [path] })));
+  expect(project.read(path)).toContain(`from "${components}/button.styles";`);
 });
 
 test("says when only the format differs", async () => {

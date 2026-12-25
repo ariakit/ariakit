@@ -158,14 +158,14 @@ const kinds = {
     folders: getFolders("src/components"),
     css: "src/index.css",
     endings: "keep",
-    client: false,
+    useClient: false,
     writePages: writeVitePages,
   },
   next: {
     folders: getFolders("components"),
     css: "app/globals.css",
     endings: "remove",
-    client: true,
+    useClient: true,
     writePages: writeNextPages,
   },
 } as const;
@@ -196,7 +196,7 @@ export function createProject({
   version: { manifest, files },
   archives,
 }: CreateProjectParams): Project {
-  const { folders, css, endings, client, writePages } = kinds[kind];
+  const { folders, css, endings, useClient, writePages } = kinds[kind];
   fs.cpSync(join(templatesDir, kind), dir, { recursive: true });
   // Without it, lint reads the packages too.
   write(dir, ".gitignore", "node_modules\ndist\n.next\n");
@@ -211,7 +211,7 @@ export function createProject({
     files: getAddedFiles(manifest, files),
     folders,
     endings,
-    client,
+    useClient,
     packages: Object.keys({
       ...packageJson.dependencies,
       ...packageJson.devDependencies,

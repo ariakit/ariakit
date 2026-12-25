@@ -1,4 +1,4 @@
-import { expect, test } from "vitest";
+import { describe, expect, test } from "vitest";
 import {
   hideCssComments,
   placeFiles,
@@ -37,7 +37,7 @@ function place({ names, version = "2026-12-01", ...params }: PlaceParams) {
     files: getFiles(version, ids),
     folders,
     endings: "remove",
-    client: false,
+    useClient: false,
     packages: [],
     examples: names.filter((name) => !name.startsWith("ui/")),
     ...params,
@@ -78,12 +78,12 @@ test("places a component in an empty folder without endings", () => {
 });
 
 test.each([
-  { endings: "keep", client: false },
-  { endings: "keep", client: true },
-  { endings: "remove", client: false },
-  { endings: "remove", client: true },
-] as const)("follows the project with %o", ({ endings, client }) => {
-  const result = place({ names: ["ui/dialog"], endings, client });
+  { endings: "keep", useClient: false },
+  { endings: "keep", useClient: true },
+  { endings: "remove", useClient: false },
+  { endings: "remove", useClient: true },
+] as const)("follows the project with %o", ({ endings, useClient }) => {
+  const result = place({ names: ["ui/dialog"], endings, useClient });
   const ending = endings === "keep" ? ".ts" : "";
   const directive = '"use client";\n\n';
   const { files, manifest } = getVersion("2026-12-01");
@@ -100,13 +100,13 @@ test.each([
     const id = (["components", "utils", "styles"] as const)
       .map((kind): FileId => `${kind}/${rest.replace("utils/", "")}`)
       .find((id) => files[id]);
-    const hasDirective = client && !!id && !!manifest.files[id]?.client;
+    const hasDirective = useClient && !!id && !!manifest.files[id]?.client;
     expect(text, path).toBe(`${hasDirective ? directive : ""}${plain[path]}`);
   }
   expect(
     Object.keys(result).filter((path) => result[path]?.startsWith(directive)),
   ).toEqual(
-    client
+    useClient
       ? [
           "src/components/ui/button.tsx",
           "src/components/ui/dialog.tsx",
@@ -119,7 +119,7 @@ test.each([
 test("an example with one file is a file, and others are a folder", () => {
   const result = place({
     names: ["dialog/side-sheet", "navigation/top-bar", "code-block"],
-    client: true,
+    useClient: true,
   });
   expect(
     Object.keys(result).filter((path) => !path.includes("components/ui/")),
@@ -508,6 +508,103 @@ test.each([
   expect(getImportLines(result["src/components/ui/dialog.tsx"])).toContain(
     expected,
   );
+});
+
+describe("with an import path", () => {
+  const imports = {
+    components: "@/components/ui",
+    utils: "@/components/ui/utils",
+  };
+
+  test.each(["remove", "keep"] as const)(
+    "our files use it, and endings: %s changes nothing",
+    (endings) => {
+      const names = ["ui/dialog", "dialog"];
+      const result = place({ names, imports, endings });
+      expect(getImportLines(result["src/components/ui/dialog.tsx"])).toEqual([
+        "@ariakit/react",
+        "@/components/ui/utils/use-description",
+        "@/components/ui/button",
+        "@/components/ui/dialog.styles",
+      ]);
+      expect(
+        getImportLines(result["src/components/dialog-example.tsx"]),
+      ).toEqual(["@/components/ui/button", "@/components/ui/dialog"]);
+      expect(result["src/components/ui/dialog.css"]).toBe(
+        place({ names })["src/components/ui/dialog.css"],
+      );
+    },
+  );
+
+  test("the own files of an example stay relative", () => {
+    const names = ["navigation/top-bar"];
+    const version = "2026-12-15";
+    const result = place({ names, version, imports });
+    const folder = "src/components/navigation-top-bar-example";
+    expect(getImportLines(result[`${folder}/index.tsx`])).toEqual([
+      "@/components/ui/separator.styles",
+      "./router",
+    ]);
+  });
+
+  test("a kind without a path stays relative", () => {
+    const names = ["ui/dialog"];
+    const { components } = imports;
+    const result = place({ names, imports: { components } });
+    expect(getImportLines(result["src/components/ui/dialog.tsx"])).toEqual([
+      "@ariakit/react",
+      "./utils/use-description",
+      "@/components/ui/button",
+      "@/components/ui/dialog.styles",
+    ]);
+  });
+
+  test("a new file follows the import path, and not the other files", () => {
+    // The person changed the path in ariakit.json after the first add.
+    const old = place({
+      names: ["ui/dialog"],
+      imports: { components: "~/ui", utils: "~/ui/utils" },
+    });
+    const path = "src/components/ui/dialog.tsx";
+    const existing = { "components/dialog.tsx": old[path] ?? "" };
+    const names = ["ui/dialog", "ui/separator", "dialog"];
+    for (const packages of [[], ["@acme/ui"]]) {
+      const components = packages[0] ?? "@/components/ui";
+      const result = place({
+        names,
+        imports: { components, utils: `${components}/utils` },
+        existing,
+        packages,
+      });
+      expect(result[path]).toBe(old[path]);
+      expect(
+        getImportLines(result["src/components/ui/separator.tsx"]),
+      ).toContain(`${components}/separator.styles`);
+      expect(
+        getImportLines(result["src/components/dialog-example.tsx"]),
+      ).toEqual([`${components}/button`, `${components}/dialog`]);
+    }
+  });
+
+  test("a file of the person keeps its own imports", () => {
+    const names = ["ui/dialog"];
+    const plain = place({ names })["src/components/ui/dialog.tsx"] ?? "";
+    const path = "src/components/ui/dialog.tsx";
+    for (const text of [
+      // Written before the project had an import path.
+      plain,
+      // Another alias.
+      plain.replaceAll('from "./', 'from "@/ui/'),
+    ]) {
+      const existing = { "components/dialog.tsx": text };
+      expect(place({ names, imports, existing })[path]).toBe(text);
+    }
+    const withEndings = place({ names, imports, endings: "keep" })[path] ?? "";
+    const text = withEndings.replace("ui/button", "ui/button.tsx");
+    const existing = { "components/dialog.tsx": text };
+    const params = { names, imports, existing, endings: "keep" } as const;
+    expect(place(params)[path]).toBe(text);
+  });
 });
 
 test("learns nothing from an example, which belongs to the person", () => {

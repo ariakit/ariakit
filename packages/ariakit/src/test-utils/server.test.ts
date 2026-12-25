@@ -151,7 +151,7 @@ test.each(["files?names=ui/separator", "docs?name=ui/separator"])(
       files: files ?? source,
       folders,
       endings: "remove",
-      client: false,
+      useClient: false,
       packages: [],
       existing: {
         "components/button.tsx":
