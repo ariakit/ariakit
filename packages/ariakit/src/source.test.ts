@@ -50,13 +50,13 @@ test.each([
     const { manifest, files } = answer.value;
     const chosen = chooseConfig({ project: getProject(folder), manifest });
     if (!chosen.ok) throw new Error(chosen.message);
-    const { folders, endings, client } = chosen.value.config;
+    const { folders, endings, useClient } = chosen.value.config;
     const added = placeFiles({
       manifest,
       files,
       folders,
       endings,
-      client,
+      useClient,
       packages: [],
       examples,
     });
@@ -102,7 +102,7 @@ test("the source has the aliases of the project, as add writes them", async () =
       utils: `${components}/utils`,
     },
     endings: "remove",
-    client: false,
+    useClient: false,
     files: ["components/button.styles.ts", "components/button.tsx"],
   };
   folder.write("ariakit.json", formatConfig(config));
@@ -121,6 +121,20 @@ test("the source has the aliases of the project, as add writes them", async () =
   const added = plan.value.write.find((file) => file.path === path);
   expect(added?.text).toContain(`from "@/components/ui/button";`);
   expect(await read("dialog", folder)).toBe(`// ${path}\n\n${added?.text}`);
+});
+
+test("the source has the import paths when no file shows them", async () => {
+  await using _context = await startSignedIn();
+  using folder = createProject("vite");
+  const chosen = chooseConfig({
+    project: getProject(folder),
+    manifest: { version: "2026-12-15", files: {}, items: {} },
+    folders: { components: "src/ui" },
+    imports: { components: "@/ui" },
+  });
+  if (!chosen.ok) throw new Error(chosen.message);
+  folder.write("ariakit.json", formatConfig(chosen.value.config));
+  expect(await read("dialog", folder)).toContain('from "@/ui/button";');
 });
 
 test("without a project, the source has the imports of most projects", async () => {

@@ -511,3 +511,99 @@ const n = "export const o = 1";
 `;
   expect([...getExportedNames(text)].join("")).toBe("abcDEGiJKL");
 });
+
+test("an import path of ariakit.json means its folder", () => {
+  const paths = [
+    button,
+    part,
+    "src/components/button.tsx",
+    "src/lib/button.ts",
+  ];
+  const components = "src/components/ui";
+  const find = createFindImported({
+    paths,
+    // The project can have its own name as a dependency.
+    packages: ["@acme/kit"],
+    folders: {
+      examples: "src/components",
+      components,
+      styles: components,
+      utils: `${components}/utils`,
+    },
+    imports: {
+      components: "@acme/kit/components",
+      utils: "@acme/kit/components/utils/",
+    },
+  });
+  expect(find(page, "@acme/kit/components/button")).toEqual([button]);
+  expect(find(page, "@acme/kit/components/button.tsx")).toEqual([button]);
+  expect(find(page, "@acme/kit/components/utils/button-part")).toEqual([part]);
+  expect(find(page, "@acme/kit/lib/button")).toEqual([]);
+  // Another alias of the person still works.
+  expect(find(page, "@/components/ui/button")).toEqual([button]);
+  expect(find(page, "~/lib/button")).toEqual(["src/lib/button.ts"]);
+});
+
+test("a moved name gets the import path of its new folder", () => {
+  const folders = {
+    components: "src/components",
+    utils: "src/lib",
+    styles: "src/components",
+    examples: "src",
+  };
+  const start = "@acme/ui/components";
+  const files = ["src/components/button.tsx", "src/lib/edge.ts"] as const;
+  const moveEdge = (utils?: string, newFolders = folders) => {
+    const imports = { components: start, utils };
+    const settings = { folders: newFolders, imports };
+    return moveImports({
+      ...settings,
+      path: page,
+      text: `import { edge } from "${start}/button";\n`,
+      findImported: createFindImported({
+        ...settings,
+        paths: [...files],
+        packages: [],
+      }),
+      movedFiles: new Map([
+        [
+          files[0],
+          { names: new Map([["edge", files[1]]]), exportAll: [files[0]] },
+        ],
+      ]),
+    }).text;
+  };
+  expect(moveEdge("@acme/ui/helpers")).toBe(
+    `import { edge } from "@acme/ui/helpers/edge";\n`,
+  );
+  // Nothing says how to import the other folder from the package.
+  expect(moveEdge()).toBe(`import { edge } from "../lib/edge";\n`);
+  // A person can write a folder in another way in `ariakit.json`.
+  const otherFolders = { components: "src/components/", utils: "./src/lib/" };
+  expect(moveEdge("@acme/ui/helpers", { ...folders, ...otherFolders })).toBe(
+    `import { edge } from "@acme/ui/helpers/edge";\n`,
+  );
+  // The folder of the helpers can have the name of a file.
+  const sameName = { ...folders, components: "src", utils: "src/lib/edge" };
+  expect(moveEdge("@acme/ui/helpers", sameName)).toBe(
+    `import { edge } from "@acme/ui/components/lib/edge";\n`,
+  );
+  // The components are in the project folder, and the helpers below it.
+  const root = { ...folders, components: "." };
+  const imports = { components: "@acme/ui", utils: "@acme/ui/lib" };
+  const settings = { folders: root, imports };
+  const { text } = moveImports({
+    ...settings,
+    path: page,
+    text: `import { edge } from "@acme/ui/button";\n`,
+    findImported: createFindImported({
+      ...settings,
+      paths: ["button.tsx", "edge.ts"],
+      packages: [],
+    }),
+    movedFiles: new Map([
+      ["button.tsx", { names: new Map([["edge", "edge.ts"]]), exportAll: [] }],
+    ]),
+  });
+  expect(text).toBe(`import { edge } from "@acme/ui/edge";\n`);
+});

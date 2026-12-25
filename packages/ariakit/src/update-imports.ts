@@ -3,6 +3,8 @@
 // paths start at the project folder.
 import { posix } from "node:path";
 import { getPackageName, removeEnding } from "./place-files.ts";
+import { importKinds } from "./protocol.ts";
+import type { ProjectConfig } from "./protocol.ts";
 
 function getParts(path: string) {
   return path.split("/").filter(Boolean);
@@ -18,13 +20,25 @@ function countSameEnd(a: string[], b: string[]) {
   return count;
 }
 
+type ImportSettings = Partial<Pick<ProjectConfig, "folders" | "imports">>;
+
+/** The import paths in `ariakit.json`, each with the folder that it means. */
+function getKnownPaths({ folders, imports }: ImportSettings) {
+  return importKinds.flatMap((kind) => {
+    // A person can write the path with a slash at the end.
+    const start = getParts(imports?.[kind] ?? "").join("/");
+    const folder = folders?.[kind];
+    return start && folder ? { start, folder } : [];
+  });
+}
+
 /**
  * Returns the files that an import can mean. It has more than one only when an
  * alias is not clear.
  */
 export type FindImported = (path: string, importText: string) => string[];
 
-export interface CreateFindImportedParams {
+export interface CreateFindImportedParams extends ImportSettings {
   /** The files of the project that an import can mean. */
   paths: string[];
   /** The names of all dependencies of the project. */
@@ -32,14 +46,17 @@ export interface CreateFindImportedParams {
 }
 
 /**
- * This does not read the settings of an alias, because TypeScript and each
- * bundler have their own. An alias stands for the first part of a path, and the
- * other parts are nearly always enough to find the file.
+ * Only the import paths in `ariakit.json` say which folder they mean. This does
+ * not read the settings of another alias, because TypeScript and each bundler
+ * have their own. An alias stands for the first part of a path, and the other
+ * parts are nearly always enough to find the file.
  */
 export function createFindImported({
   paths,
   packages,
+  ...settings
 }: CreateFindImportedParams): FindImported {
+  const knownPaths = getKnownPaths(settings);
   const files = new Map<string, { path: string; parts: string[] }[]>();
   for (const path of paths) {
     const parts = getParts(removeEnding(path));
@@ -62,6 +79,13 @@ export function createFindImported({
         .filter((file) => file.parts.join("/") === parts.join("/"))
         .map((file) => file.path);
     }
+    const known = knownPaths.flatMap(({ start, folder }) => {
+      if (!text.startsWith(`${start}/`)) return [];
+      const target = posix.join(folder, text.slice(start.length));
+      return candidates.filter(({ parts }) => parts.join("/") === target);
+    });
+    // The helpers can be below the components, and then both kinds find them.
+    if (known.length) return [...new Set(known.map(({ path }) => path))];
     if (packages.includes(getPackageName(importText))) return [];
     // The alias can be a name such as `@acme/web`, which has two parts.
     const aliasLength = /^@[^/]/.test(importText) ? 2 : 1;
@@ -102,7 +126,7 @@ export function getImportedFiles(
   return imported;
 }
 
-interface GetImportTextParams {
+interface GetImportTextParams extends ImportSettings {
   /** The file with the import. */
   path: string;
   /** The text of today, which means the file `from`. */
@@ -114,12 +138,32 @@ interface GetImportTextParams {
 /**
  * The text that imports another file in the same way, such as with an alias.
  */
-function getImportText({ path, importText, from, to }: GetImportTextParams) {
+function getImportText({
+  path,
+  importText,
+  from,
+  to,
+  ...settings
+}: GetImportTextParams) {
   const oldEnding = importText.slice(removeEnding(importText).length);
   // Some projects write `.js` for a TypeScript file.
   const ending = /js/.test(oldEnding) ? oldEnding : posix.extname(to);
   const target = removeEnding(to) + (oldEnding && ending);
-  if (!importText.startsWith(".")) {
+  const knownPaths = getKnownPaths(settings);
+  const isKnown = knownPaths.some(({ start }) =>
+    importText.startsWith(`${start}/`),
+  );
+  if (isKnown) {
+    // The folder of the helpers can be in the one of the components.
+    const known = knownPaths
+      .map(({ start, folder }) => ({
+        start,
+        rest: posix.relative(folder, target),
+      }))
+      .filter(({ rest }) => rest && !/^\.\.(?:\/|$)/.test(rest))
+      .sort((a, b) => a.rest.length - b.rest.length)[0];
+    if (known) return `${known.start}/${known.rest}`;
+  } else if (!importText.startsWith(".")) {
     // Vite finds such a path in the root of the project.
     const start = importText.startsWith("/") ? "/" : "";
     const parts = getParts(removeEnding(importText));
@@ -157,7 +201,7 @@ export interface MovedImport {
   names: string[];
 }
 
-export interface MoveImportsParams {
+export interface MoveImportsParams extends ImportSettings {
   path: string;
   text: string;
   findImported: FindImported;
@@ -255,6 +299,7 @@ export function moveImports({
   text,
   findImported,
   movedFiles,
+  ...settings
 }: MoveImportsParams): MoveImportsResult {
   const moved: MovedImport[] = [];
   const unsafe: MovedImport[] = [];
@@ -265,7 +310,7 @@ export function moveImports({
     const file = movedFiles.get(from);
     if (!file) return;
     const getText = (to: string) =>
-      getImportText({ path, importText, from, to });
+      getImportText({ path, importText, from, to, ...settings });
     return { ...file, from, getText };
   };
 

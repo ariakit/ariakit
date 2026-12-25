@@ -6,12 +6,7 @@ import type {
   ListItem,
   Name,
 } from "../protocol.ts";
-import {
-  getHelpers,
-  getImportConfig,
-  isPlusSource,
-  getSource,
-} from "../source.ts";
+import { getHelpers, isPlusSource, getSource } from "../source.ts";
 import { removeControls } from "../terminal.ts";
 import type { AnswerText } from "./answer.ts";
 import {
@@ -167,7 +162,6 @@ export function getReadText({
   if (!item) throw new Error(`The answer has no item ${name}`);
   const path = project?.path;
   const hint = getHint(answer, item, path);
-  const config = getImportConfig(answer, project);
   // The source stays as it is, with each of its characters.
   const content =
     part === "docs" ? removeControls(docs) : getSource(answer, project);
@@ -181,6 +175,8 @@ export function getReadText({
   const packages = Object.entries(manifest.packages).map(
     ([packageName, range]) => `${packageName}@${range}`,
   );
+  const { note } = item;
+  const isNext = Object.hasOwn(project?.dependencies ?? {}, "next");
   const getHeader = (partText = "") => {
     const lines = [
       `${getVersionText(answer, project)}. The ${part} of the ${item.type} "${name}"${partText}.`,
@@ -189,7 +185,7 @@ export function getReadText({
       packages.length > 0 && `Packages: ${packages.join(", ")}`,
       part === "source" && isPlusSource(answer) && "License: Ariakit Plus",
       item.readOnly,
-      config.client ? (item.note?.next ?? item.note?.any) : item.note?.any,
+      (isNext && note?.next) || note?.any,
     ];
     return removeControls(lines.filter(Boolean).join("\n"));
   };

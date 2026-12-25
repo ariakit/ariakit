@@ -10,6 +10,12 @@ import { z } from "zod";
 export const kinds = ["examples", "components", "styles", "utils"] as const;
 
 /**
+ * The kinds that can have an import path. No code imports a stylesheet of ours,
+ * and only the files of one example import each other.
+ */
+export const importKinds = ["components", "utils"] as const;
+
+/**
  * The four folders of a project. The style recipe of a component is in the file
  * of the component, `components/button.tsx`. Only when our server code calls
  * it, it has a file of its own, `components/layer.styles.ts`, because
@@ -158,13 +164,13 @@ export interface FileInfo {
   /** The CSS files that it needs. They are in no import. */
   styles?: FileId[];
   /**
-   * The file gets `"use client"` in a project with Next.js. True for each
-   * `.tsx` file, for each other file that calls a hook or `createContext`, and
-   * for each file of `components` or `utils` that uses the code of such a file.
-   * Never for a file that ends with `.server.ts`. A `.tsx` file of a read-only
-   * example can be a page for the server. So it is true there only when the
-   * file has the line in our repository, or calls a hook. The saved text never
-   * has the line.
+   * The file gets `"use client"` when `useClient` in `ariakit.json` is true.
+   * True for each `.tsx` file, for each other file that calls a hook or
+   * `createContext`, and for each file of `components` or `utils` that uses the
+   * code of such a file. Never for a file that ends with `.server.ts`. A `.tsx`
+   * file of a read-only example can be a page for the server. So it is true
+   * there only when the file has the line in our repository, or calls a hook.
+   * The saved text never has the line.
    */
   client?: true;
   /**
@@ -262,6 +268,12 @@ export const versionDocsSchema = z.record(
 /** A path from the project folder, such as `src/components/ui`. */
 export type Folders = Record<Kind, string>;
 
+/**
+ * The start of an import of our files, such as `@/components/ui` for
+ * `@/components/ui/button`. A kind that is not here has relative imports.
+ */
+export type ImportPaths = Partial<Record<(typeof importKinds)[number], string>>;
+
 export interface ProjectConfig {
   format: 1;
   version: string;
@@ -274,11 +286,21 @@ export interface ProjectConfig {
   earlier: string[];
   folders: Folders;
   /**
+   * How our files and the examples import our files. Not there when all imports
+   * are relative. The ones in CSS always are.
+   */
+  imports?: ImportPaths;
+  /**
    * How the files were written. Without it, a new `tsconfig.json` looks like an
    * edit in each file.
    */
   endings: "keep" | "remove";
-  client: boolean;
+  /**
+   * Whether our files that need it start with `"use client"`. The first `add`
+   * writes the answer of the person or the agent. After it, nobody looks at the
+   * packages again, because a shared package for a Next.js app has no `next`.
+   */
+  useClient: boolean;
   /**
    * The component, style, and helper files that we wrote, sorted, one on each
    * line, so that Git can merge two branches. No examples: they belong to the
@@ -308,6 +330,19 @@ export const projectPathSchema = z
     "Expected a path from the project folder, with / and without .. or quotes",
   );
 
+/**
+ * The start of an import, which each of our files gets. The command line and
+ * the MCP server check each of `AddOptions.imports` with it.
+ */
+export const importPathSchema = z
+  .string()
+  .refine(
+    (path) =>
+      projectPathSchema.safeParse(path).success &&
+      /^[^.\s*][^\s*]*$/.test(path),
+    "Expected the start of an import, such as @/components/ui",
+  );
+
 const projectFileIdSchema = fileIdSchema.refine(
   (id) => !id.startsWith("examples/"),
   "An example belongs to the person",
@@ -325,8 +360,14 @@ export const projectConfigSchema = z.strictObject({
     styles: projectPathSchema,
     utils: projectPathSchema,
   }),
+  imports: z
+    .strictObject({
+      components: importPathSchema.optional(),
+      utils: importPathSchema.optional(),
+    })
+    .optional(),
   endings: z.enum(["keep", "remove"]),
-  client: z.boolean(),
+  useClient: z.boolean(),
   files: z.array(projectFileIdSchema),
   mine: z.array(projectFileIdSchema).optional(),
 }) satisfies z.ZodType<ProjectConfig>;
@@ -879,6 +920,18 @@ export interface AddOptions {
   css?: string;
   /** The same rules as for `css`. */
   folders?: Partial<Folders>;
+  /**
+   * The same rules as for `css`, but checked with `importPathSchema`. The first
+   * `add` needs the folder of the same kind too, because the two have to fit.
+   * Helpers in the folder of the components follow the import of the
+   * components.
+   */
+  imports?: ImportPaths;
+  /**
+   * The same rules as for `css`. Without it, the first `add` looks for `next`
+   * in the `package.json`.
+   */
+  useClient?: boolean;
   /** When it aborts, the promise rejects with its reason. */
   signal?: AbortSignal;
 }

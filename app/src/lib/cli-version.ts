@@ -691,7 +691,7 @@ function assertPlaces(manifest: Manifest, files: VersionFiles) {
       utils: "src/utils",
     },
     endings: "remove",
-    client: true,
+    useClient: true,
     packages: [],
     examples: items.flatMap(([name, { type }]) =>
       type === "example" ? name : [],

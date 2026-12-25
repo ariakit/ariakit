@@ -66,7 +66,7 @@ test("asks for the version of the project", async () => {
     earlier: [],
     folders,
     endings: "keep",
-    client: false,
+    useClient: false,
     files: [],
   });
   project.write("ariakit.json", config);

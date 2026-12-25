@@ -49,12 +49,32 @@ const config: ProjectConfig = {
     utils: "src/components/ui/utils",
   },
   endings: "keep",
-  client: false,
+  useClient: false,
   files: ["components/button.tsx", "styles/ui.css"],
 };
 
-test("reads ariakit.json", () => {
-  expect(projectConfigSchema.parse(config)).toEqual(config);
+test.each([
+  undefined,
+  { components: "@/components/ui" },
+  { components: "~/ui", utils: "@acme/ui/lib" },
+])("reads ariakit.json with the import paths %j", (imports) => {
+  const value = imports ? { ...config, imports } : config;
+  expect(projectConfigSchema.parse(value)).toEqual(value);
+});
+
+test.each([
+  { components: '@/ui"kit' },
+  { components: "./ui" },
+  { components: "../ui" },
+  { components: "/src/ui" },
+  { components: "@/ui/*" },
+  { components: "@/my ui" },
+  { components: "" },
+  { examples: "@/examples" },
+  { styles: "@/styles" },
+])("refuses the import paths %j", (imports) => {
+  const value = { ...config, imports };
+  expect(projectConfigSchema.safeParse(value).success).toBe(false);
 });
 
 test.each([

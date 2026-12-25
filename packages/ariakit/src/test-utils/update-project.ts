@@ -33,6 +33,7 @@ export interface CreateUpdateProjectParams {
   /** Each file gets everything that it needs. */
   ids: FileId[];
   folders?: ProjectConfig["folders"];
+  imports?: ProjectConfig["imports"];
   /** Formatters that this package has too. The project gets a link to each. */
   installed?: string[];
 }
@@ -64,6 +65,7 @@ export function createUpdateProject({
     styles: "src/components/ui",
     utils: "src/components/ui/utils",
   },
+  imports,
   installed = [],
 }: CreateUpdateProjectParams): UpdateProject {
   const folder = createProject(name);
@@ -87,8 +89,9 @@ export function createUpdateProject({
     css: "src/index.css",
     earlier: [],
     folders,
+    imports,
     endings: getEndings(folder.path, folders.components),
-    client: project.value.framework === "next",
+    useClient: project.value.framework === "next",
     files,
   };
   const texts = placeFiles({

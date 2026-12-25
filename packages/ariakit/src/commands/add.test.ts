@@ -95,7 +95,7 @@ To change the brand color, set --color-brand in src/index.css after our import.
       utils: `${ui}/utils`,
     },
     endings: "keep",
-    client: false,
+    useClient: false,
     files: [
       "components/button.styles.ts",
       "components/button.tsx",
@@ -238,6 +238,83 @@ Run the command again with the stylesheet that your app loads:
   expect(stdout).toMatch(/^Added ui\/button to src\/styles \(1 file, /);
   expect(readAll(project)).toEqual(after);
 });
+
+test("--import sets the imports of our files, and docs has them too", async () => {
+  await using _context = await startSignedInServer();
+  using project = createProject("next");
+  const folder = ["--folder", "components=components/ui"];
+  const args = [...folder, "--import", "components=@/components/ui"];
+  expect(await add(project, "dialog", ...args)).toMatchObject({ exitCode: 0 });
+  expect(JSON.parse(project.read("ariakit.json"))).toMatchObject({
+    imports: {
+      components: "@/components/ui",
+      utils: "@/components/ui/utils",
+    },
+  });
+  const line = 'import { Button } from "@/components/ui/button";';
+  expect(project.read("components/ui/dialog.tsx")).toContain(
+    'from "@/components/ui/utils/use-description";',
+  );
+  expect(project.read("components/dialog-example.tsx")).toContain(line);
+  expect(project.read("app/globals.css")).toContain(
+    '@import "../components/ui/index.css";',
+  );
+  // A later command needs no option.
+  expect(await add(project, "dialog/side-sheet")).toMatchObject({
+    exitCode: 0,
+  });
+  const path = "components/dialog-side-sheet-example.tsx";
+  expect(project.read(path)).toContain(line);
+  const { stdout } = await runProgram(["docs", "dialog"], {
+    cwd: project.path,
+  });
+  expect(stdout).toContain(line);
+});
+
+test("--use-client is for a package that a Next.js app uses", async () => {
+  await using _context = await startSignedInServer();
+  using shared = createProject("vite");
+  using app = createProject("next");
+  for (const [project, option, useClient] of [
+    [shared, "--use-client", true],
+    [app, "--no-use-client", false],
+  ] as const) {
+    expect(await add(project, "ui/dialog", option)).toMatchObject({
+      exitCode: 0,
+    });
+    // A later command needs no option.
+    expect(await add(project, "ui/separator")).toMatchObject({ exitCode: 0 });
+    const files = readAll(project);
+    expect(JSON.parse(files["ariakit.json"] ?? "")).toHaveProperty(
+      "useClient",
+      useClient,
+    );
+    const starts = Object.keys(files)
+      .filter((path) => path.includes("components/ui/"))
+      .filter((path) => files[path]?.startsWith('"use client";\n'))
+      .map((path) => path.slice(path.lastIndexOf("/") + 1));
+    const names = [
+      "button.tsx",
+      "dialog.tsx",
+      "separator.tsx",
+      "use-description.ts",
+    ];
+    expect(starts.sort()).toEqual(useClient ? names : []);
+  }
+});
+
+test.each(["examples", "styles"])(
+  "--import has no path for %s",
+  async (kind) => {
+    using folder = createFolder();
+    expect(
+      await add(folder, "dialog", "--import", `${kind}=@/a`),
+    ).toMatchObject({
+      exitCode: 1,
+      stderr: expect.stringContaining("The kinds are components, utils."),
+    });
+  },
+);
 
 test.each(["components", "components/", "components=", "other=src"])(
   "--folder %s is wrong",

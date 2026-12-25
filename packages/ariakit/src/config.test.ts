@@ -15,7 +15,7 @@ const config: ProjectConfig = {
     utils: "src/components/ui/utils",
   },
   endings: "keep",
-  client: false,
+  useClient: false,
   files: ["components/button.tsx", "styles/ui.css"],
 };
 
@@ -33,7 +33,7 @@ const text = `{
     "utils": "src/components/ui/utils"
   },
   "endings": "keep",
-  "client": false,
+  "useClient": false,
   "files": [
     "components/button.tsx",
     "styles/ui.css"
@@ -87,7 +87,7 @@ test.each([
   ["an unknown field", '  "css"', '  "color": "red",\n  "css"', 4],
   ["an unknown folder", '    "utils"', '    "pages": "a",\n    "utils"', 12],
   ["a missing field", '  "css": "src/index.css",\n', "", 1],
-  ["a wrong type", '"client": false', '"client": "no"', 15],
+  ["a wrong type", '"useClient": false', '"useClient": "no"', 15],
   ["a folder outside", '"src/components/ui/utils"', '"../utils"', 12],
   ["an absolute folder", '"src/components/ui/utils"', '"/utils"', 12],
   ["a folder with \\", '"src/components/ui/utils"', '"src\\\\utils"', 12],

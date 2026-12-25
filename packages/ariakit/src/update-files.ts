@@ -328,7 +328,11 @@ export async function updateFiles({
   }
   const oldPaths = [...code.keys()];
   // The code of the person means the files from before the update.
-  const findOldImported = createFindImported({ paths: oldPaths, packages });
+  const findOldImported = createFindImported({
+    ...settings,
+    paths: oldPaths,
+    packages,
+  });
 
   // The person can use their own file or a package in place of our file, also
   // one with the same name. This is an edit, and no way to import our file. So
@@ -683,6 +687,7 @@ export async function updateFiles({
   // An updated file can also import our new files.
   const nextPaths = getIds(manifest.files).map((id) => getPath(id, settings));
   const findNewImported = createFindImported({
+    ...settings,
     paths: [...new Set([...oldPaths, ...nextPaths])],
     packages,
   });
@@ -743,6 +748,7 @@ export async function updateFiles({
   for (const path of importers) {
     const before = texts.get(path) ?? "";
     const result = moveImports({
+      ...settings,
       path,
       text: before,
       findImported,

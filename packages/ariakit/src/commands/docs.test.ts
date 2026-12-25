@@ -53,7 +53,7 @@ test("docs follows the folders and the imports of the project", async () => {
       utils: "src/lib",
     },
     endings: "remove",
-    client: true,
+    useClient: true,
     files: ["components/button.styles.ts", "components/button.tsx"],
   };
   project.write("ariakit.json", JSON.stringify(config));
@@ -144,7 +144,7 @@ test("docs says that a name is newer than the project", async () => {
       utils: `${folder}/utils`,
     },
     endings: "keep",
-    client: false,
+    useClient: false,
     files: [],
   };
   project.write("ariakit.json", JSON.stringify(config));
