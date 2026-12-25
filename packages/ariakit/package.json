@@ -55,9 +55,13 @@
     "test-e2e": "playwright test"
   },
   "devDependencies": {
+    "@biomejs/biome": "2.6.12",
     "@playwright/test": "1.66.1",
     "@types/semver": "7.8.0",
     "commander": "15.1.0",
+    "node-diff3": "4.0.0",
+    "oxfmt": "0.83.0",
+    "prettier": "3.8.1",
     "rolldown": "1.5.1",
     "semver": "7.8.6",
     "vitest": "5.1.2",
