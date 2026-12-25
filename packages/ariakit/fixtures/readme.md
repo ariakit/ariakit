@@ -24,6 +24,5 @@ These things differ from what the commands write:
 
 - The Vite project has TypeScript 6 and the `lib` ES2022, which new Vite projects had at the end of 2025. Our files need at least this `lib`. The Next.js project has TypeScript 5, as its template does. So our files are checked with both versions, and with an older `lib`.
 - The Vite project has Tailwind CSS, set up as its guide says. A new one does not have it.
-- The Astro project has TypeScript in its `package.json`. A new one does not have it.
 - The TanStack Start project has no devtools.
 - The pages have only a heading, with no images. The Next.js and React Router projects load no fonts from Google, so a build needs no network.

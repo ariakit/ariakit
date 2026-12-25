@@ -96,7 +96,8 @@ export interface Manifest {
   /**
    * Checked, such as `typescript` with `>=5.9`. A program never installs them
    * itself, but the command in the data of `PACKAGES` raises what is too old.
-   * Only React before 19 is `REQUIREMENT`.
+   * Only React before 19 is `REQUIREMENT`. A project with a `tsconfig.json` can
+   * have no `typescript`, because then nothing checks our types there.
    */
   requires: Record<string, string>;
   /**
@@ -774,7 +775,10 @@ export interface ErrorData {
 export type ProjectCode =
   /** No `package.json`, or the root of a monorepo. */
   | "PROJECT"
-  /** No React, Tailwind CSS, or TypeScript at all, or React before 19. */
+  /**
+   * No React or Tailwind CSS at all, React before 19, or neither `typescript`
+   * nor a `tsconfig.json`. A new Astro project has only the second one.
+   */
   | "REQUIREMENT"
   /**
    * `ariakit.json` is broken or newer, `update` without it, or `css` or
@@ -805,6 +809,12 @@ export type ProjectCode =
   | "BUSY"
   /** The package manager failed, and nothing was written. */
   | "INSTALL"
+  /**
+   * A file could not be read or written. The message has its path and the
+   * reason. What this call changed before is as it was. When that fails too, the
+   * message has these paths.
+   */
+  | "WRITE"
   | "NETWORK";
 
 export type Code = ServerCode | ProjectCode;
@@ -963,7 +973,8 @@ export const loginFileSchema = z.object({
 // - Exit 0: all done.
 // - Exit 1: something is wrong, and nothing was written. The codes are REQUEST,
 //   VERSION, NAME, LIMIT, SERVER, PROJECT, REQUIREMENT, CONFIG, EXISTS,
-//   CHANGED, BUSY, INSTALL, and NETWORK.
+//   CHANGED, BUSY, INSTALL, WRITE, and NETWORK. Only a WRITE with the paths of
+//   files that could not go back means that something changed.
 // - Exit 2: a person must act first. The codes are UPGRADE, SIGN_IN, PLUS, CSS,
 //   PACKAGES, NEEDS_UPDATE, and CONFLICT.
 //

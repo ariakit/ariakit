@@ -193,6 +193,25 @@ test("names all that is missing", () => {
   });
 });
 
+test("TypeScript can be missing when there is a tsconfig.json", () => {
+  using folder = createFolder();
+  const dependencies = { react: "19", tailwindcss: "^4.3.3" };
+  const project = setDependencies(folder, dependencies);
+  expect(checkRequirements(project, requires)).toMatchObject({
+    code: "REQUIREMENT",
+    message: "This project has no TypeScript.",
+  });
+  folder.write("tsconfig.json", "{}");
+  expect(checkRequirements(project, requires)).toEqual({ ok: true, value: {} });
+  // A version that is there must be new enough, also when only another package
+  // brought it.
+  installPackage(folder, "typescript", "5.8.3");
+  expect(checkRequirements(project, requires)).toEqual({
+    ok: true,
+    value: { typescript: ">=5.9" },
+  });
+});
+
 test("an old React is an error, and other old packages are not", () => {
   using folder = createFolder();
   const dependencies = {

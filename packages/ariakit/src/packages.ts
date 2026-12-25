@@ -1,3 +1,4 @@
+import { existsSync } from "node:fs";
 import { join } from "node:path";
 import lt from "semver/functions/lt.js";
 import satisfies from "semver/functions/satisfies.js";
@@ -121,7 +122,9 @@ function getName(name: string) {
 /**
  * Checks what a project must have itself. The value has what is there but too
  * old, for the packages of a plan. Only an old React is an error, because it is
- * no small step for a project.
+ * no small step for a project. TypeScript can be missing when the project has a
+ * `tsconfig.json`, such as a new Astro project, because then nothing checks our
+ * types.
  */
 export function checkRequirements(
   project: Project,
@@ -129,9 +132,11 @@ export function checkRequirements(
 ): Result<Record<string, string>> {
   const missing: string[] = [];
   const tooOld: Record<string, string> = {};
+  const hasTsConfig = existsSync(join(project.path, "tsconfig.json"));
   for (const [name, range] of Object.entries(requires)) {
     const state = getPackageState(project, name, range);
     if (state === "missing") {
+      if (name === "typescript" && hasTsConfig) continue;
       missing.push(name);
     }
     if (state === "too-old") {
