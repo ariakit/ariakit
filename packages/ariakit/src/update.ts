@@ -249,6 +249,7 @@ async function makePlan({
     remove: updated.remove,
     kept: updated.kept,
     conflicts,
+    needs: { ...manifest.requires, ...normal, ...dev },
     packages,
     install: install.value,
     notes: [...updated.notes, ...others.notes],

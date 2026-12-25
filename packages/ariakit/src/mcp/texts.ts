@@ -6,7 +6,12 @@ import type {
   ListItem,
   Name,
 } from "../protocol.ts";
-import { getHelpers, isPlusSource, getSource } from "../source.ts";
+import {
+  defaultImports,
+  getHelpers,
+  isPlusSource,
+  getSource,
+} from "../source.ts";
 import { removeControls } from "../terminal.ts";
 import type { AnswerText } from "./answer.ts";
 import {
@@ -20,13 +25,13 @@ import { getByteLength, MAX_ANSWER_BYTES, splitText } from "./pages.ts";
 
 /** An agent loads it with the list of tools. Codex keeps 512 characters. */
 export const INSTRUCTIONS =
-  "Ariakit has React components and examples, styled with Tailwind CSS. Use these tools when the user wants a part of a user interface, such as a dialog, tabs, a table, a checkbox, a tooltip, or an app shell. Call list first, then read, then add. Read an example, write your own component from it, and add the components that it uses. The first call can answer with a sign-in link. Show the link to the user, and call the tool again after they allowed it.";
+  "Ariakit has React components and examples, styled with Tailwind CSS. Use these tools when the user wants a part of a user interface, such as a dialog, tabs, a table, a checkbox, a tooltip, or an app shell. Call list first, then read, then add. The examples are to read, and add brings the components that they use. The first call can answer with a sign-in link. Show the link to the user, and call the tool again after they allowed it.";
 
 export const LIST_DESCRIPTION =
   'List the Ariakit examples and components for React. Call it first, and once. Without a group, it returns all names and titles. With a group, such as "dialog", it also says when to use each one. The group "ui" has the components alone, without an example. Pass a name from this list to read or add.';
 
 export const READ_DESCRIPTION =
-  'Read one Ariakit example or component for React. The part "docs" explains when to use it, its components and props, and its accessibility. The part "source" is the code. Read the docs before you write your own code with an Ariakit component. To put the components into the project, call add. Do not copy them by hand.';
+  'Read one Ariakit example or component for React. The part "docs" explains when to use it, its components and props, and its accessibility. The part "source" is the code. To put the components into the project, call add, which also brings their styles and helpers.';
 
 /** For a person who starts the server in a terminal, where it only waits. */
 export function getTerminalText(siteUrl: string) {
@@ -34,13 +39,24 @@ export function getTerminalText(siteUrl: string) {
   return `Your editor starts this server. See ${url}`;
 }
 
-function getAddCall(names: Name[], project = "<folder of the app>") {
-  return getCall("add", { names, project });
+/** A project of an agent, of which only `ariakit.json` counts. */
+export type VersionProject = Pick<Project, "path" | "config">;
+
+function getAddCall(names: Name[], project?: VersionProject) {
+  const { path = "<folder of the app>", config } = project ?? {};
+  const isFirst = config === null;
+  return getCall("add", {
+    names,
+    project: path,
+    folders: isFirst ? { components: "<folder>" } : undefined,
+    css: isFirst ? "<stylesheet>" : undefined,
+    useClient: isFirst ? "<true or false>" : undefined,
+  });
 }
 
 function getVersionText(
   { version, latest }: Pick<ListAnswer, "version" | "latest">,
-  project?: Pick<Project, "config">,
+  project?: VersionProject,
 ) {
   if (version !== latest) {
     return `Ariakit ${version}, the version of this project (the newest is ${latest})`;
@@ -66,7 +82,7 @@ function getItemText({ name, title, plus, readOnly, use }: ListItem) {
 export interface GetListTextParams {
   answer: ListAnswer;
   group?: string;
-  project?: Pick<Project, "path" | "config">;
+  project?: VersionProject;
   notice?: string;
 }
 
@@ -115,10 +131,13 @@ export function getListText({
 // read
 // -----------------------------------------------------------------------------
 
-function getExampleHint(answer: DocsAnswer, item: Item, project?: string) {
+function getExampleHint(
+  answer: DocsAnswer,
+  item: Item,
+  project?: VersionProject,
+) {
   const { name, components } = answer;
-  const hint =
-    "This example is for you to read. Write your own component from it.";
+  const hint = "This example is only to read, and add does not write it.";
   const helpers = getHelpers(answer, item);
   // Only the name of the example brings its helpers, and add refuses an example
   // that is only to read.
@@ -126,15 +145,14 @@ function getExampleHint(answer: DocsAnswer, item: Item, project?: string) {
     return `${hint} To get the files that it uses: ${getAddCall([name], project)}`;
   }
   const missing =
-    helpers.length &&
-    `The tool add does not bring ${helpers.join(", ")}, so write your own.`;
+    helpers.length && `It also does not bring ${helpers.join(", ")}.`;
   const add =
     components.length &&
     `To get the components that it uses: ${getAddCall(components, project)}`;
   return [hint, missing, add].filter(Boolean).join(" ");
 }
 
-function getHint(answer: DocsAnswer, item: Item, project?: string) {
+function getHint(answer: DocsAnswer, item: Item, project?: VersionProject) {
   if (item.type === "example") return getExampleHint(answer, item, project);
   return `To get it: ${getAddCall([answer.name], project)}`;
 }
@@ -143,11 +161,18 @@ export interface GetReadTextParams {
   answer: DocsAnswer;
   part: "docs" | "source";
   page: number;
-  /** The code has the imports that `add` writes in it. */
-  project?: Project;
+  /** The code has the imports of its `ariakit.json`. */
+  project?: VersionProject;
   siteUrl: string;
   notice?: string;
 }
+
+/**
+ * More than the head and the end of an answer usually need. An `add` between
+ * two parts makes the head shorter. With its own size, the next part would then
+ * start at another line, and the agent would miss some text.
+ */
+const RESERVED_BYTES = 2500;
 
 export function getReadText({
   answer,
@@ -161,10 +186,11 @@ export function getReadText({
   const item = manifest.items[name];
   if (!item) throw new Error(`The answer has no item ${name}`);
   const path = project?.path;
-  const hint = getHint(answer, item, path);
+  const hint = getHint(answer, item, project);
+  const imports = project?.config ?? defaultImports;
   // The source stays as it is, with each of its characters.
   const content =
-    part === "docs" ? removeControls(docs) : getSource(answer, project);
+    part === "docs" ? removeControls(docs) : getSource(answer, imports);
   if (content == null) {
     const docsCall = getCall("read", { name, project: path });
     const message = `The source of "${name}" needs Ariakit Plus. Its docs are free: ${docsCall}`;
@@ -175,8 +201,6 @@ export function getReadText({
   const packages = Object.entries(manifest.packages).map(
     ([packageName, range]) => `${packageName}@${range}`,
   );
-  const { note } = item;
-  const isNext = Object.hasOwn(project?.dependencies ?? {}, "next");
   const getHeader = (partText = "") => {
     const lines = [
       `${getVersionText(answer, project)}. The ${part} of the ${item.type} "${name}"${partText}.`,
@@ -185,7 +209,8 @@ export function getReadText({
       packages.length > 0 && `Packages: ${packages.join(", ")}`,
       part === "source" && isPlusSource(answer) && "License: Ariakit Plus",
       item.readOnly,
-      (isNext && note?.next) || note?.any,
+      item.note?.any,
+      item.note?.next && `In Next.js: ${item.note.next}`,
     ];
     return removeControls(lines.filter(Boolean).join("\n"));
   };
@@ -204,7 +229,8 @@ export function getReadText({
   );
   const rest = joinBlocks(getHeader(", part 999 of 999"), "-", "-");
   const reserved = getByteLength(addNotice(rest, notice)) + footerBytes;
-  const parts = splitText(content, MAX_ANSWER_BYTES - reserved);
+  const partBytes = MAX_ANSWER_BYTES - Math.max(reserved, RESERVED_BYTES);
+  const parts = splitText(content, partBytes);
   const text = parts[page - 1];
   if (text == null) {
     const lastCall = getNextCall(parts.length);

@@ -2,7 +2,11 @@ import { isAbsolute, resolve } from "node:path";
 import type { StandardSchemaWithJSON } from "@modelcontextprotocol/server";
 import { z } from "zod";
 import { getName, getPageName } from "../names.ts";
-import { projectPathSchema } from "../protocol.ts";
+import {
+  importPathSchema,
+  projectPathSchema,
+  stylesheetPathSchema,
+} from "../protocol.ts";
 
 const name = z
   .string()
@@ -17,13 +21,13 @@ const absolutePath = z
   .transform((path) => resolve(path));
 
 const project = absolutePath.describe(
-  "The absolute path of the folder with the package.json of the app. In a monorepo, the folder of the app and not the root. In a Git worktree, the folder of the worktree.",
+  "The absolute path of the folder with the package.json of the app.",
 );
 
 const versionProject = absolutePath
   .optional()
   .describe(
-    "The absolute path of the folder with the package.json of the app. With it, the answer fits the Ariakit version of the project.",
+    "The absolute path of the folder with the ariakit.json, after the first add. With it, the answer has the Ariakit version and the imports of the project.",
   );
 
 export const listInput = z.object({
@@ -65,21 +69,35 @@ export const addInput = z.object({
     'Names from list, such as ["ui/button", "ui/dialog"].',
   ),
   project,
-  css: projectPathSchema
+  css: stylesheetPathSchema
     .optional()
     .describe(
-      "The stylesheet that imports Tailwind CSS, as a path from the project folder. Only when add asks for it.",
+      'Needed for the first add, which keeps it in ariakit.json: the stylesheet of the app with Tailwind CSS, as a path from the project folder, such as "src/index.css". It gets one import.',
     ),
   folders: z
     .strictObject({
       components: projectPathSchema.optional(),
       styles: projectPathSchema.optional(),
       utils: projectPathSchema.optional(),
-      examples: projectPathSchema.optional(),
     })
     .optional()
     .describe(
-      'Other folders for the components, styles, utils, or examples, as paths from the project folder, such as { "components": "src/ui" }. Only before the first add.',
+      'Needed for the first add, which keeps it in ariakit.json: the folder for the component files, as a path from the project folder, such as { "components": "src/components/ui" }. With "styles" and "utils", the other files get their own folders.',
+    ),
+  useClient: z
+    .boolean()
+    .optional()
+    .describe(
+      'Needed for the first add, which keeps it in ariakit.json: true when an app with React Server Components uses the files, such as Next.js, also when the files are in a shared package, and false for any other app. The files that need it then start with "use client".',
+    ),
+  imports: z
+    .strictObject({
+      components: importPathSchema.optional(),
+      utils: importPathSchema.optional(),
+    })
+    .optional()
+    .describe(
+      'Optional, for the first add, which keeps it in ariakit.json: how the component files import each other, such as { "components": "@/components/ui" } for @/components/ui/button. Without it, they use relative paths. "utils" is for a utils folder outside of the components folder.',
     ),
 });
 
@@ -103,16 +121,22 @@ export function getToolSchema(
 
 type ParsedInput<T> = { ok: true; value: T } | { ok: false; text: string };
 
+/**
+ * Some agents send null for an input that they do not use, also inside of
+ * another one, such as `folders`. JSON leaves out each undefined value.
+ */
+function removeNulls(inputs: Record<string, unknown>): Record<string, unknown> {
+  const text = JSON.stringify(inputs, (_, value) => value ?? undefined);
+  return JSON.parse(text);
+}
+
 /** Checks the inputs of a call. The text says how each wrong one must be. */
 export function parseInput<T extends z.ZodObject>(
   schema: T,
   input: unknown,
 ): ParsedInput<z.output<T>> {
   const inputs = z.record(z.string(), z.unknown()).catch({}).parse(input);
-  // Some agents send null for an input that they do not use.
-  const record = Object.fromEntries(
-    Object.entries(inputs).filter(([, value]) => value !== null),
-  );
+  const record = removeNulls(inputs);
   const { success, data, error } = schema.safeParse(record);
   if (success) return { ok: true, value: data };
   const keys = new Set(error.issues.map(({ path }) => String(path[0])));

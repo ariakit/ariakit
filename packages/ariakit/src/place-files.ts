@@ -518,6 +518,17 @@ export function hideCssComments(css: string) {
   );
 }
 
+/**
+ * The text without its comments, strings, and addresses, and with the same
+ * length. Each of them can have a `;`, such as the address of a font. A string
+ * can follow a word without a space, so it gets no letters.
+ */
+export function hideCssTexts(css: string) {
+  return css.replace(cssCommentPattern, (match) =>
+    (match.startsWith("/*") ? " " : ".").repeat(match.length),
+  );
+}
+
 interface CssLine {
   text: string;
   /** The text without its comments, which can have code in them. */

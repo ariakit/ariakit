@@ -1,7 +1,6 @@
 import type { Failure } from "../api.ts";
 import { getCommand, getSimilarText } from "../next-steps.ts";
 import type { Code, ErrorData } from "../protocol.ts";
-import { projectPathSchema } from "../protocol.ts";
 import { count, getCall } from "./answer.ts";
 import { MAX_ANSWER_BYTES, splitText } from "./pages.ts";
 
@@ -20,18 +19,6 @@ function getSignInText({ message, data }: ErrorOf<"SIGN_IN">, now: number) {
   ].join("\n");
 }
 
-function getProjectText({ nearest, packages }: ErrorData["PROJECT"]) {
-  if (packages?.length) {
-    const names = packages.slice(0, 20).join(", ");
-    const more = packages.length > 20 ? ", and others" : "";
-    return `Pass the folder of one app as "project". These packages have React: ${names}${more}`;
-  }
-  if (nearest) {
-    return `The nearest package.json is in ${nearest}. Pass that folder as "project" if it is the app.`;
-  }
-  return 'Pass the absolute path of the folder with the package.json of the app as "project".';
-}
-
 function getNameText(
   { similar }: ErrorData["NAME"],
   tool: Tool,
@@ -42,30 +29,6 @@ function getNameText(
   return names ? `${names}\n${all}` : all;
 }
 
-function getCssText({ found }: ErrorData["CSS"]) {
-  if (!found.length) {
-    return 'Tailwind CSS needs a stylesheet with @import "tailwindcss" that the app loads. Then call add again.';
-  }
-  const text =
-    'Find out which one the app loads. Then call add again with the same inputs, and with that path as "css".';
-  if (found.every((path) => projectPathSchema.safeParse(path).success)) {
-    return text;
-  }
-  // The input "css" refuses such a path.
-  return `${text} If the path has a quote or a backslash, ask the user to rename it first.`;
-}
-
-function getRequirementText({ missing, url }: ErrorData["REQUIREMENT"]) {
-  const guide = url ? ` The guide of Tailwind CSS: ${url}` : "";
-  return `The project needs: ${missing.join(", ")}. Ask the user before you change this.${guide}`;
-}
-
-function getPackagesText({ project, install }: ErrorData["PACKAGES"]) {
-  if (!install) return "Ask the user to update these packages.";
-  const commands = install.commands.join("\n");
-  return `A newer version can change the app, so ask the user first. Then run this in ${project}, and call this tool again:\n${commands}`;
-}
-
 export type Tool = "list" | "read" | "add";
 
 export interface GetErrorTextParams {
@@ -73,6 +36,8 @@ export interface GetErrorTextParams {
   tool: Tool;
   /** The one of the call, for the calls that the text names. */
   project?: string;
+  /** The project has no `ariakit.json`, so its folders can still change. */
+  isFirstAdd?: boolean;
   /** In milliseconds, as from `Date.now()`. */
   now: number;
 }
@@ -90,8 +55,7 @@ function getUpdateText(tool: Tool, project?: string) {
 /** What the agent or the person does next. */
 function getNextStep(
   result: Exclude<Failure, ErrorOf<"SIGN_IN">>,
-  tool: Tool,
-  project?: string,
+  { tool, project, isFirstAdd }: Omit<GetErrorTextParams, "result">,
 ) {
   switch (result.code) {
     case "UPGRADE":
@@ -115,22 +79,28 @@ function getNextStep(
       }
       return 'With a "project", look at the version in its ariakit.json. Without "project", this tool uses the newest version.';
     case "PROJECT":
-      return getProjectText(result.data);
+      return 'Pass the absolute path of the folder with the package.json of the app as "project".';
     case "CONFIG":
+      // There is no `ariakit.json` yet, but a folder can be a link out of the
+      // project.
+      if (isFirstAdd) {
+        return 'Call add again with other "folders" or another "css".';
+      }
       if (tool === "add") {
-        return 'Look at the ariakit.json of the project. After the first add, call add without "css" and "folders".';
+        return 'Look at the ariakit.json of the project. After the first add, call add with only "names" and "project".';
       }
       return 'Look at the ariakit.json of the project. Without "project", this tool uses the newest version.';
     case "PLUS":
       return `Ariakit Plus: ${result.data.url}\nWithout Plus, this works in the terminal, with the same account:\n${result.data.command}`;
     case "CSS":
-      return getCssText(result.data);
+      return 'Call add again with another "css".';
     case "REQUIREMENT":
-      return getRequirementText(result.data);
+      return "Tell the user that the Ariakit components work only without a prefix.";
     case "EXISTS":
-      return 'Do not delete these files. Before the first add, you can call add again with other "folders". After it, ask the user to move the files.';
-    case "PACKAGES":
-      return getPackagesText(result.data);
+      if (isFirstAdd) {
+        return 'This tool never replaces a file. On the first add, "folders" can name another folder.';
+      }
+      return "This tool never replaces a file. Move or rename these files, or keep them and leave out this name.";
     case "CHANGED":
       return "Call this tool again.";
     case "BUSY":
@@ -166,16 +136,11 @@ function getMessage({ code, message }: Failure, tool: Tool) {
 }
 
 /** What is wrong, and what the agent or the person does next. */
-export function getErrorText({
-  result,
-  tool,
-  project,
-  now,
-}: GetErrorTextParams) {
-  if (result.code === "SIGN_IN") return getSignInText(result, now);
+export function getErrorText({ result, ...params }: GetErrorTextParams) {
+  if (result.code === "SIGN_IN") return getSignInText(result, params.now);
   const message = getShortMessage(result);
-  const text = getMessage({ ...result, message }, tool);
-  return `${text}\n${getNextStep(result, tool, project)}`;
+  const text = getMessage({ ...result, message }, params.tool);
+  return `${text}\n${getNextStep(result, params)}`;
 }
 
 export interface GetTimeoutTextParams {
@@ -191,6 +156,17 @@ export function getTimeoutText({ siteUrl, command }: GetTimeoutTextParams) {
   }
   return `There was no result in time. This tool changed nothing.\nCall this tool again. If it fails again, ask the user to run this in the terminal, where it can take longer: ${command}`;
 }
+
+/**
+ * For the first `add` without the facts that only the agent knows. We never
+ * guess them.
+ */
+export const FIRST_ADD_TEXT = `The first add in a project needs three more inputs:
+"folders": the folder for the component files, as a path from the project folder, such as { "components": "src/components/ui" }
+"css": the stylesheet of the app with Tailwind CSS, as a path from the project folder, such as "src/index.css"
+"useClient": true for an app with React Server Components, such as Next.js, and false for any other
+"imports" is optional, such as { "components": "@/components/ui" }. Without it, the component files import each other by relative paths.
+This tool changed nothing. Call it again with these inputs. ariakit.json keeps them, so later calls need only "names" and "project".`;
 
 /** For an error that we did not expect. */
 export function getUnknownErrorText(error: unknown) {

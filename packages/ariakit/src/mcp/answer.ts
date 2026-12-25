@@ -7,17 +7,18 @@ export interface AnswerText {
   isError?: boolean;
 }
 
+function formatInput(value: unknown): string {
+  if (Array.isArray(value)) return `[${value.map(formatInput).join(", ")}]`;
+  if (typeof value !== "object" || !value) return formatJson(value);
+  const entries = Object.entries(value)
+    .filter(([, value]) => value !== undefined)
+    .map(([key, value]) => `${JSON.stringify(key)}: ${formatInput(value)}`);
+  return entries.length ? `{ ${entries.join(", ")} }` : "{}";
+}
+
 /** A call that an agent can copy, such as `read({ "name": "dialog" })`. */
 export function getCall(tool: string, input: Record<string, unknown>) {
-  const entries = Object.entries(input)
-    .filter(([, value]) => value !== undefined)
-    .map(([key, value]) => {
-      const text = Array.isArray(value)
-        ? `[${value.map((item) => formatJson(item)).join(", ")}]`
-        : formatJson(value);
-      return `${JSON.stringify(key)}: ${text}`;
-    });
-  return entries.length ? `${tool}({ ${entries.join(", ")} })` : `${tool}({})`;
+  return `${tool}(${formatInput(input)})`;
 }
 
 /** Joins the parts of an answer that are there, with an empty line between. */

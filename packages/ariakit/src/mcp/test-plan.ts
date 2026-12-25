@@ -18,7 +18,7 @@ export function getTestProject(path: string): Project {
 /** A made-up plan of the first `add` in a project. */
 export function getTestPlan(changes: Partial<Plan> = {}): Plan {
   return {
-    project: "/Users/ada/shop",
+    project: "/projects/shop",
     items: [{ name: "ui/button", license: "MIT" }],
     from: null,
     to: "2026-12-15",
@@ -38,6 +38,12 @@ export function getTestPlan(changes: Partial<Plan> = {}): Plan {
     remove: [],
     kept: [],
     conflicts: [],
+    needs: {
+      react: ">=19",
+      tailwindcss: ">=4.3.3",
+      "@ariakit/react": "^0.4.45",
+      clava: "^0.7.5",
+    },
     packages: { missing: {}, tooOld: {} },
     install: null,
     notes: [],

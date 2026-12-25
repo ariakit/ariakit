@@ -233,6 +233,29 @@ Run the command again with the stylesheet that your app loads:
   });
   expect(readAll(project)).toEqual(after);
 
+  // Each `add` writes into the stylesheet, so it cannot be another file.
+  using other = createProject("vite");
+  const before = readAll(other);
+  expect(await add(other, "ui/button", "--css", "package.json")).toMatchObject({
+    exitCode: 2,
+    stderr: `error: package.json is not a CSS file.
+Run the command again with the stylesheet that your app loads:
+  --css src/index.css
+`,
+  });
+  expect(readAll(other)).toEqual(before);
+  const config = after["ariakit.json"]?.replace(
+    "src/admin.css",
+    "package.json",
+  );
+  project.write("ariakit.json", config ?? "");
+  expect(await add(project, "ui/tabs")).toMatchObject({
+    exitCode: 1,
+    stderr: expect.stringContaining('"css" is wrong. Expected a CSS file'),
+  });
+  expect(readAll(project)).toEqual({ ...after, "ariakit.json": config });
+  project.write("ariakit.json", after["ariakit.json"] ?? "");
+
   rmSync(join(project.path, "src/styles/button.css"));
   const { stdout } = await add(project, "ui/button");
   expect(stdout).toMatch(/^Added ui\/button to src\/styles \(1 file, /);
@@ -573,20 +596,22 @@ test.each([
 test("says what to do when no stylesheet imports Tailwind CSS", async () => {
   await using _context = await startSignedInServer();
   using project = createProject("vite");
-  project.write("src/index.css", "body {}\n");
+  const css = '@import "@acme/ui/globals.css";\n\nbody {}\n';
+  project.write("src/index.css", css);
   expect(await add(project, "ui/button")).toMatchObject({
     exitCode: 2,
     stderr: expect.stringMatching(
-      /^error: No stylesheet imports Tailwind CSS\.\nAdd @import "tailwindcss";/,
+      /^error: No stylesheet imports Tailwind CSS\.\nAdd @import "tailwindcss";.*\n.* name it with --css\.\n$/,
     ),
   });
-  const chosen = await add(project, "ui/button", "--css", "src/index.css");
-  expect(chosen).toMatchObject({
-    exitCode: 2,
-    stderr: expect.stringMatching(
-      /^error: src\/index\.css does not import Tailwind CSS\.\nAdd @import "tailwindcss";/,
-    ),
-  });
+  const args = ["ui/button", "--css", "src/index.css"];
+  expect(await add(project, ...args)).toMatchObject({ exitCode: 0 });
+  const after = readAll(project);
+  expect(after["src/index.css"]).toBe(
+    '@import "@acme/ui/globals.css";\n@import "./components/ui/index.css";\n\nbody {}\n',
+  );
+  expect(await add(project, "ui/button")).toMatchObject({ exitCode: 0 });
+  expect(readAll(project)).toEqual(after);
 });
 
 test("an older Tailwind CSS 4 needs only the newer package", async () => {

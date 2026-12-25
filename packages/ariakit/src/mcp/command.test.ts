@@ -5,7 +5,7 @@ import { createServer } from "node:net";
 import type { AddressInfo } from "node:net";
 import { setTimeout as wait } from "node:timers/promises";
 import { describe, expect, test } from "vitest";
-import type { Folders } from "../protocol.ts";
+import type { AddOptions } from "../protocol.ts";
 import { BETA_NOTICE } from "../protocol.ts";
 import { getProgram, runProgram } from "../test-utils/program.ts";
 import { createFolder, createProject, readAll } from "../test-utils/project.ts";
@@ -205,19 +205,26 @@ test.skipIf(process.platform === "win32")(
 
 interface AddCase {
   /** For the tool. */
-  input: { names: string[]; css?: string; folders?: Partial<Folders> };
+  input: Omit<AddOptions, "client" | "project" | "signal">;
   /** For the command. */
   args: string[];
 }
 
+/** What the command finds itself in a new project with Vite. */
+const viteInput = {
+  css: "src/index.css",
+  folders: { components: "src/components/ui" },
+  useClient: false,
+};
+
 test.for<AddCase>([
   {
-    input: { names: ["ui/button", "ui/dialog"] },
+    input: { names: ["ui/button", "ui/dialog"], ...viteInput },
     args: ["ui/button", "ui/dialog"],
   },
   {
     // The tool adds only the components of an example.
-    input: { names: ["dialog"] },
+    input: { names: ["dialog"], ...viteInput },
     args: ["ui/button", "ui/dialog"],
   },
   {
@@ -225,12 +232,18 @@ test.for<AddCase>([
       names: ["ui/dialog"],
       css: "src/index.css",
       folders: { components: "src/ui", styles: "src/ui/styles" },
+      useClient: true,
+      imports: { components: "@/ui" },
     },
     args: [
       "ui/dialog",
       "--css=src/index.css",
       "--folder=components=src/ui",
+      // The tool takes the folder around the one of the components.
+      "--folder=examples=src",
       "--folder=styles=src/ui/styles",
+      "--import=components=@/ui",
+      "--use-client",
     ],
   },
 ])("add writes the same files as the command: $args", async (params) => {
@@ -254,9 +267,9 @@ test.for<AddCase>([
   const files = readAll(forTool);
   expect(files).toEqual(readAll(forCommand));
   expect(files).not.toEqual(before);
-  // It never installs, and the answer has the command.
+  // It never installs, and the answer has the packages.
   expect(files["package.json"]).toBe(before["package.json"]);
-  expect(answer.text).toMatch(/^npm install "@ariakit\/react@/m);
+  expect(answer.text).toMatch(/^The files need .* @ariakit\/react@\^\d/m);
   expect(answer.text.endsWith(BETA_NOTICE)).toBe(true);
 
   const again = await client.callTool("add", {
@@ -284,7 +297,11 @@ test("two servers add two components to one project at the same time", async () 
   const project = folder.path;
   const answers = await Promise.all(
     clients.map((client, i) =>
-      client.callTool("add", { names: names.slice(i, i + 1), project }),
+      client.callTool("add", {
+        names: names.slice(i, i + 1),
+        project,
+        ...viteInput,
+      }),
     ),
   );
   expect(answers.map(({ isError }) => isError)).toEqual([false, false]);

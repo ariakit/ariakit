@@ -277,7 +277,7 @@ export type ImportPaths = Partial<Record<(typeof importKinds)[number], string>>;
 export interface ProjectConfig {
   format: 1;
   version: string;
-  /** The stylesheet that imports Tailwind CSS. */
+  /** The stylesheet that gets Tailwind CSS, also from another file. */
   css: string;
   /**
    * Versions that this project had before. `update` adds one. With it, the
@@ -320,8 +320,7 @@ export interface ProjectConfig {
 /**
  * A path in the project. On Windows, `\` goes into another folder too. The path
  * is also in the imports of our files, where a quote would end it. The command
- * line and the MCP server check `AddOptions.css` and each of
- * `AddOptions.folders` with it.
+ * line and the MCP server check each of `AddOptions.folders` with it.
  */
 export const projectPathSchema = z
   .string()
@@ -329,6 +328,15 @@ export const projectPathSchema = z
     (path) => !/["'\\]|^\/|^[a-z]:|(?:^|\/)\.\.(?:\/|$)/i.test(path),
     "Expected a path from the project folder, with / and without .. or quotes",
   );
+
+/**
+ * The stylesheet, which gets our import. Each `add` writes into it, so another
+ * file, such as `src/index.tsx`, would break.
+ */
+export const stylesheetPathSchema = projectPathSchema.refine(
+  (path) => /\.css$/i.test(path),
+  "Expected a CSS file, such as src/index.css",
+);
 
 /**
  * The start of an import, which each of our files gets. The command line and
@@ -352,7 +360,7 @@ const projectFileIdSchema = fileIdSchema.refine(
 export const projectConfigSchema = z.strictObject({
   format: z.literal(1),
   version: z.string(),
-  css: projectPathSchema,
+  css: stylesheetPathSchema,
   earlier: z.array(z.string()),
   folders: z.strictObject({
     examples: projectPathSchema,
@@ -757,7 +765,15 @@ export interface Plan {
    */
   kept: string[];
   conflicts: Conflict[];
-  /** From the npm name to the range that the project needs. */
+  /**
+   * All packages that our files need, also React and Tailwind CSS, from the npm
+   * name to the range. Nothing here is compared with the project.
+   */
+  needs: Record<string, string>;
+  /**
+   * From the npm name to the range that the project needs. Empty for `mcp`,
+   * because an agent compares and installs the packages itself.
+   */
   packages: { missing: Record<string, string>; tooOld: Record<string, string> };
   /**
    * Null when there is nothing to install. For `update`, and in the data of
@@ -825,11 +841,8 @@ export interface ErrorData {
   PLUS: { url: string; command: string };
   NAME: { unknown: Name[]; similar: Name[] };
   NEEDS_UPDATE: { names: Name[]; since: string };
-  /**
-   * The absolute path of the nearest folder with a `package.json`, or the
-   * packages of the monorepo that have React, as paths from `project`.
-   */
-  PROJECT: { nearest?: string; packages?: string[] };
+  /** The packages of the monorepo that have React, as paths from `project`. */
+  PROJECT: { packages?: string[] };
   CSS: { found: string[] };
   /**
    * What is missing. `url` is the guide of Tailwind CSS for the framework of
@@ -915,10 +928,10 @@ export interface AddOptions {
   project: string;
   /**
    * Only for the first `add`. After it, another value than the one in
-   * `ariakit.json` is `CONFIG`. Checked with `projectPathSchema`.
+   * `ariakit.json` is `CONFIG`. Checked with `stylesheetPathSchema`.
    */
   css?: string;
-  /** The same rules as for `css`. */
+  /** The same rules as for `css`, but checked with `projectPathSchema`. */
   folders?: Partial<Folders>;
   /**
    * The same rules as for `css`, but checked with `importPathSchema`. The first

@@ -189,7 +189,7 @@ const problems: InstallPart[] = [
     blocks: [
       "It found more than one file that imports Tailwind CSS. Name the one that your app loads:",
       shell(getCliCommand("add dialog --css src/index.css")),
-      'When it found none, add `@import "tailwindcss";` to that file first.',
+      'When it found none, add `@import "tailwindcss";` to that file. When a shared package brings Tailwind CSS to that file, only name it with `--css`.',
     ],
   },
   {

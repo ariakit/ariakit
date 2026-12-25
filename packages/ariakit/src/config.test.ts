@@ -88,6 +88,7 @@ test.each([
   ["an unknown folder", '    "utils"', '    "pages": "a",\n    "utils"', 12],
   ["a missing field", '  "css": "src/index.css",\n', "", 1],
   ["a wrong type", '"useClient": false', '"useClient": "no"', 15],
+  ["a stylesheet that is no CSS", '"src/index.css"', '"src/index.tsx"', 4],
   ["a folder outside", '"src/components/ui/utils"', '"../utils"', 12],
   ["an absolute folder", '"src/components/ui/utils"', '"/utils"', 12],
   ["a folder with \\", '"src/components/ui/utils"', '"src\\\\utils"', 12],

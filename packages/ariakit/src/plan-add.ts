@@ -14,6 +14,7 @@ import { readProject } from "./project.ts";
 import type { Project } from "./project.ts";
 import type {
   AddOptions,
+  Client,
   FileId,
   FilesAnswer,
   Name,
@@ -126,16 +127,15 @@ function planSettings(
   });
 
   const css = readFile(config.css);
-  const newCss =
-    css == null
-      ? null
-      : addStylesheetImport({ css, path: config.css, target: indexPath });
-  if (newCss == null) {
-    const problem =
-      css == null ? "is not there" : "does not import Tailwind CSS";
-    const message = `${CONFIG_FILE} has ${config.css} as the stylesheet, but this file ${problem}.`;
+  if (css == null) {
+    const message = `${CONFIG_FILE} has ${config.css} as the stylesheet, but this file is not there.`;
     return { ok: false, code: "CONFIG", message };
   }
+  const newCss = addStylesheetImport({
+    css,
+    path: config.css,
+    target: indexPath,
+  });
 
   const { configText: configBefore } = project;
   // A formatter can have another format, so only a new list is a change.
@@ -189,6 +189,32 @@ function getNotes({ manifest, files }: FilesAnswer, project: Project) {
   );
 }
 
+/**
+ * What the project must install. An agent compares and installs the packages
+ * itself, with `Plan.needs`.
+ */
+function checkPackages(
+  client: Client,
+  project: Project,
+  manifest: FilesAnswer["manifest"],
+): Result<Pick<Plan, "packages" | "install">> {
+  if (client === "mcp") {
+    const packages = { missing: {}, tooOld: {} };
+    return { ok: true, value: { packages, install: null } };
+  }
+  const requirements = checkRequirements(project, manifest.requires);
+  if (!requirements.ok) return requirements;
+  const { missing, tooOld } = comparePackages(project, manifest.packages);
+  const packages = { missing, tooOld: { ...requirements.value, ...tooOld } };
+  const install = getInstallCommand({
+    project,
+    manifest,
+    packages: { ...packages.missing, ...packages.tooOld },
+  });
+  if (!install.ok) return install;
+  return { ok: true, value: { packages, install: install.value } };
+}
+
 async function makePlan({
   client,
   names,
@@ -199,7 +225,7 @@ async function makePlan({
   useClient,
   signal,
 }: AddOptions): ReturnType<PlanAdd> {
-  const projectResult = readProject(path);
+  const projectResult = readProject(path, client);
   if (!projectResult.ok) return projectResult;
   const project = projectResult.value;
   const files = await getFiles({
@@ -215,13 +241,14 @@ async function makePlan({
 
   const wrongRange = checkRanges(manifest);
   if (wrongRange) return { ...wrongRange, notice };
-  const requirements = checkRequirements(project, manifest.requires);
-  if (!requirements.ok) return { ...requirements, notice };
+  const packages = checkPackages(client, project, manifest);
+  if (!packages.ok) return { ...packages, notice };
   const ownIds = Object.values(manifest.items).flatMap(({ own }) => own);
   const newFiles = getIds(answer.files).sort(
     (a, b) => Number(ownIds.includes(b)) - Number(ownIds.includes(a)),
   );
   const chosen = chooseConfig({
+    client,
     project,
     manifest,
     newFiles,
@@ -253,15 +280,6 @@ async function makePlan({
     return { ok: false, code: "EXISTS", message, data: { paths }, notice };
   }
 
-  const problems = comparePackages(project, manifest.packages);
-  const { missing } = problems;
-  const tooOld = { ...requirements.value, ...problems.tooOld };
-  const install = getInstallCommand({
-    project,
-    manifest,
-    packages: { ...missing, ...tooOld },
-  });
-  if (!install.ok) return { ...install, notice };
   const plan: Plan = {
     project: project.path,
     items,
@@ -273,11 +291,11 @@ async function makePlan({
     remove: [],
     kept,
     conflicts: [],
-    packages: { missing, tooOld },
-    install: install.value,
+    needs: { ...manifest.requires, ...manifest.packages },
+    ...packages.value,
     notes: [...notes, ...getNotes(answer, project)],
   };
-  const oldNames = Object.keys(tooOld);
+  const oldNames = Object.keys(plan.packages.tooOld);
   if (oldNames.length) {
     const message = `These packages are too old for our files: ${oldNames.join(", ")}.`;
     return { ok: false, code: "PACKAGES", message, data: plan, notice };

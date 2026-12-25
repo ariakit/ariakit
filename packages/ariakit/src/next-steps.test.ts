@@ -26,6 +26,7 @@ const plan: Plan = {
     { path: "src/components/ui/ui.css", kind: "lines", parts: [] },
     { path: "src/components/ui/button.tsx", kind: "removed", parts: [] },
   ],
+  needs: {},
   packages: {
     missing: {},
     tooOld: { clava: "^0.7.5", tailwindcss: ">=4.3.3" },
@@ -137,12 +138,6 @@ const failures: { [C in Code]: Extract<Failure, { code: C }>[] } = {
       message:
         "There is no package.json in /Users/ada or in a folder around it.",
       data: {},
-    },
-    {
-      ok: false,
-      code: "PROJECT",
-      message: "There is no package.json in /Users/ada/shop/src.",
-      data: { nearest: "/Users/ada/shop" },
     },
     {
       ok: false,
@@ -312,9 +307,6 @@ test("each error says what to do next", () => {
     PROJECT: There is no package.json in /Users/ada or in a folder around it.
     Your app needs a package.json that works. Run the command in its folder, or name that folder with --cwd.
 
-    PROJECT: There is no package.json in /Users/ada/shop/src.
-    The nearest package.json is in /Users/ada/shop. If that is your app, run the command there.
-
     PROJECT: /Users/ada/work is the root of a monorepo, and it has no React.
     Your app needs a package.json that works. Run the command in its folder, or name that folder with --cwd.
     These packages of the monorepo have React:
@@ -341,6 +333,7 @@ test("each error says what to do next", () => {
 
     CSS: No stylesheet imports Tailwind CSS.
     Add @import "tailwindcss"; to the stylesheet that your app loads, and then run the command again.
+    If this stylesheet gets Tailwind CSS from another file, name it with --css.
 
     CSS: The path of the stylesheet has a character that is not allowed: src/ada's.css
     Rename that stylesheet or its folder, and then run the command again.

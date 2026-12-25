@@ -10,8 +10,8 @@ export type ImportConfig = Pick<
   "folders" | "imports" | "endings" | "useClient"
 >;
 
-/** For no project. */
-const defaultConfig: ImportConfig = {
+/** For a project without `ariakit.json`, and for no project. */
+export const defaultImports: ImportConfig = {
   folders: {
     examples: "src/components",
     components: "src/components/ui",
@@ -22,13 +22,28 @@ const defaultConfig: ImportConfig = {
   useClient: false,
 };
 
-/** The imports that `add` writes in this project, also before the first one. */
-export function getImportConfig(
-  { manifest }: DocsAnswer,
-  project?: Project,
-): ImportConfig {
-  if (!project) return defaultConfig;
-  return project.config ?? chooseImports({ project, manifest });
+type ImportParams = ImportConfig &
+  Partial<Pick<Parameters<typeof placeFiles>[0], "packages" | "existing">>;
+
+function placeCode(answer: DocsAnswer, params: ImportParams) {
+  const { name, manifest, source } = answer;
+  if (!source) return null;
+  const { packages = [], existing, ...config } = params;
+  const files = placeFiles({
+    manifest,
+    files: source,
+    folders: config.folders,
+    imports: config.imports,
+    endings: config.endings,
+    useClient: config.useClient,
+    packages,
+    examples: manifest.items[name]?.type === "example" ? [name] : [],
+    existing,
+  });
+  const entries = Object.entries(files).filter(([path]) =>
+    /\.tsx?$/.test(path),
+  );
+  return Object.fromEntries(entries);
 }
 
 /**
@@ -37,33 +52,19 @@ export function getImportConfig(
  * needs Plus.
  */
 export function placeSource(answer: DocsAnswer, project?: Project) {
-  const { name, manifest, source } = answer;
-  if (!source) return null;
-  const { folders, imports, endings, useClient } = getImportConfig(
-    answer,
-    project,
-  );
-  const config = project?.config;
-  const files = placeFiles({
-    manifest,
-    files: source,
-    folders,
-    imports,
-    endings,
-    useClient,
-    packages: Object.keys(project?.dependencies ?? {}),
-    examples: manifest.items[name]?.type === "example" ? [name] : [],
-    existing: config ? readOwnFiles(project.path, config, manifest) : undefined,
+  if (!project) return placeCode(answer, defaultImports);
+  const { path, config, dependencies } = project;
+  const { manifest } = answer;
+  return placeCode(answer, {
+    ...(config ?? chooseImports({ project, manifest })),
+    packages: Object.keys(dependencies),
+    existing: config ? readOwnFiles(path, config, manifest) : undefined,
   });
-  const entries = Object.entries(files).filter(([path]) =>
-    /\.tsx?$/.test(path),
-  );
-  return Object.fromEntries(entries);
 }
 
 /** The code as one text, with the path of each file above it. */
-export function getSource(answer: DocsAnswer, project?: Project) {
-  const files = placeSource(answer, project);
+export function getSource(answer: DocsAnswer, imports: ImportConfig) {
+  const files = placeCode(answer, imports);
   if (!files) return null;
   return Object.entries(files)
     .map(([path, text]) => `// ${path}\n\n${text}`)

@@ -37,7 +37,7 @@ export function configure(command: Command) {
       "<names...>",
       "such as dialog for an example, or ui/dialog for a component",
     )
-    .option("--css <file>", "the stylesheet that imports Tailwind CSS")
+    .option("--css <file>", "the stylesheet of the app with Tailwind CSS")
     .option(
       "--folder <kind=path>",
       `where our files go. The kinds are ${kinds.join(", ")}`,

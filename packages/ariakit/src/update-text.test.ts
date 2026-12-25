@@ -23,6 +23,7 @@ const emptyPlan: Plan = {
   remove: [],
   kept: [],
   conflicts: [],
+  needs: {},
   packages: { missing: {}, tooOld: {} },
   install: null,
   notes: [],
