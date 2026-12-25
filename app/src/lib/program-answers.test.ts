@@ -343,15 +343,11 @@ test("there is a clear answer before the first version", async () => {
 
 test("everybody can read the names when the CLI is public", async () => {
   using client = new DatabaseSync(":memory:");
-  const { api, store, ask } = await createProgramApi(client);
+  const { api, ask } = await createProgramApi(client);
   const { request, status, answer } = apiExamples.names;
+  // The check of a release needs the version before that.
   const hidden = await ask(request);
-  expect(await hidden.json()).toEqual({
-    version: null,
-    commit: null,
-    names: {},
-  });
-  expect(store.paths).toEqual([]);
+  expect(await hidden.json()).toEqual({ ...answer, names: {} });
 
   api.isPublic = true;
   const response = await ask(request);

@@ -93,7 +93,7 @@ jobs:
             if [ -n "$first" ]; then
               sed -n "$first,$((first + 59))p" "$log"
             else
-              tail -n 60 "$log"
+              tail -n 120 "$log"
             fi | cut -c 1-500
             echo '~~~'
           } >> "$GITHUB_STEP_SUMMARY"
@@ -140,13 +140,16 @@ jobs:
       # The repository is public, so the files cannot be an artifact of the job
       # that tested them. This builds them again, and compares the hash.
       - name: Build the files for the CLI
+        id: build-files
         if: needs.check-files.result == 'success'
+        # With pipefail, it fails when the command before `tee` fails.
+        shell: bash
         env:
           COMPONENT_FILES_ENDPOINT: https://${{ secrets.CLOUDFLARE_ACCOUNT_ID }}.r2.cloudflarestorage.com
           COMPONENT_FILES_ACCESS_KEY_ID: ${{ secrets.APP_COMPONENT_FILES_ACCESS_KEY_ID }}
           COMPONENT_FILES_SECRET_ACCESS_KEY: ${{ secrets.APP_COMPONENT_FILES_SECRET_ACCESS_KEY }}
           HASH: ${{ needs.check-files.outputs.hash }}
-        run: pnpm -F app run cli-files build --dir .cli-version --hash "$HASH"
+        run: pnpm -F app run cli-files build --dir .cli-version --hash "$HASH" 2>&1 | tee "$RUNNER_TEMP/files.log"
 
       - name: Build app
         run: pnpm run build-app
@@ -282,9 +285,34 @@ jobs:
           CF_SEND_TELEMETRY: "false"
         run: pnpm exec cf deploy --prebuilt --force --secrets-file "$RUNNER_TEMP/admin-secrets.json"
 
+      # The message of an error ends where the list of its functions starts. An
+      # error without such a list has another format, so then the end of the log
+      # has to do. pnpm and the program that starts the build add errors of their
+      # own, which do not say the reason.
       - name: Say what to do
         if: failure() && needs.check-files.result == 'success'
+        env:
+          BUILD: ${{ steps.build-files.outcome }}
         run: |
+          if [ "$BUILD" = failure ]; then
+            log="$RUNNER_TEMP/files.log"
+            message=$(awk '/^[A-Za-z]*Error( \[[A-Z_]+\])?: / && !/ERR_PNPM_|: Command failed: / { found = 1 } found && /^    at / { exit } found' "$log")
+            if [ -z "$message" ]; then
+              message=$(tail -n 60 "$log")
+            fi
+            {
+              cat <<'EOF'
+          ### This try changed nothing in production
+
+          The second build of the files for the CLI failed. Did another release save its files after the check? Then these files must also fit that version.
+
+          ~~~text
+          EOF
+              echo "$message" | head -n 60 | cut -c 1-500
+              echo '~~~'
+              echo
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
           cat >> "$GITHUB_STEP_SUMMARY" <<'EOF'
           ### The deploy did not finish
 

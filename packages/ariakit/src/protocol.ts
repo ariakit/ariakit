@@ -505,7 +505,10 @@ export interface NamesAnswer {
   /** Null before the first saved version. */
   version: string | null;
   commit: string | null;
-  /** `read` means that `add` does not take it. */
+  /**
+   * `read` means that `add` does not take it. Empty before the CLI is public,
+   * also when there is a version.
+   */
   names: Record<Name, "add" | "read">;
 }
 

@@ -39,7 +39,6 @@ import os from "node:os";
 import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import cloudflareConfig from "../../cloudflare.config.ts";
-import { isCliPublic } from "../../src/lib/program.ts";
 import { readPackages } from "../cli-version-test/packages.ts";
 import { createBucket } from "./bucket.ts";
 import { getVersionHash, readVersionFolder } from "./folder.ts";
@@ -153,10 +152,6 @@ async function list(dir: string) {
 }
 
 async function verify(site: string) {
-  if (!isCliPublic) {
-    console.log("The server shows no version before the CLI is public");
-    return;
-  }
   const latest = await readLatestVersion(getBucket());
   await waitForServer(latest, {
     site,
