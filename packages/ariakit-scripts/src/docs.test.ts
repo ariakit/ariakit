@@ -681,7 +681,78 @@ test("includes local private types referenced by public signatures", () => {
   expect(markdown).toContain("interface Options");
   expect(markdown).toContain("value?: $Value<string>;");
   expect(markdown).toContain(
-    "function createValue<T>({ value }: Options = {}): $Value<T>;",
+    "function createValue<T>({ value }?: Options): $Value<T>;",
+  );
+});
+
+test("omits parameter initializers so generated function signatures are valid TypeScript", () => {
+  const root = createPackage();
+  const sourcePath = join(root, "src");
+  writeFileSync(join(sourcePath, "index.ts"), 'export * from "./fn.ts";\n');
+  writeFileSync(
+    join(sourcePath, "fn.ts"),
+    [
+      "interface Options {",
+      "  limit?: number;",
+      "}",
+      "",
+      "/** Creates a manager. */",
+      "export function createManager(",
+      "  { limit = 100 }: Options = {},",
+      "  enabled = false,",
+      "): {",
+      "  canUndo: () => boolean;",
+      "  canRedo: () => boolean;",
+      "  undo: () => Promise<void>;",
+      "  redo: () => Promise<void>;",
+      "} {",
+      "  void limit;",
+      "  void enabled;",
+      "  return {",
+      "    canUndo: () => false,",
+      "    canRedo: () => false,",
+      "    undo: async () => {},",
+      "    redo: async () => {},",
+      "  };",
+      "}",
+      "",
+      "/** Runs with a defaulted parameter before a required parameter. */",
+      "export function runWithFallback(",
+      "  fallback = () => {},",
+      "  [first = 1]: number[] = [],",
+      "  required: string,",
+      ") {",
+      "  void fallback;",
+      "  void first;",
+      "  return required;",
+      "}",
+      "",
+    ].join("\n"),
+  );
+
+  const markdown = generateDocsMarkdown({ rootPath: root });
+
+  expect(markdown).toContain(
+    [
+      "function createManager(",
+      "  { limit }?: Options,",
+      "  enabled?: boolean,",
+      "): {",
+      "  canUndo: () => boolean;",
+      "  canRedo: () => boolean;",
+      "  undo: () => Promise<void>;",
+      "  redo: () => Promise<void>;",
+      "};",
+    ].join("\n"),
+  );
+  expect(markdown).toContain(
+    [
+      "function runWithFallback(",
+      "  fallback: (() => void) | undefined,",
+      "  [first]: number[] | undefined,",
+      "  required: string,",
+      "): string;",
+    ].join("\n"),
   );
 });
 

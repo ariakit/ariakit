@@ -544,12 +544,19 @@ export function useStore<T extends CoreStore, P>(
 
   useSafeLayoutEffect(() => init(store), [store]);
 
+  // Oxlint 1.99 flattens scopes for closures that call a hook, which also
+  // invalidates the downstream store useMemo. Remove if oxlint stops treating
+  // returned hook closures as render-time hook calls.
+  // https://github.com/oxc-project/oxc/pull/31372
+  // https://github.com/oxc-project/oxc/pull/31533
+  // oxlint-disable-next-line react/preserve-manual-memoization -- public hook method
   const useState: UseState<StoreState<T>> = React.useCallback<AnyFunction>(
     // oxlint-disable-next-line react/hooks -- public hook method
     (keyOrSelector) => useStoreState(store, keyOrSelector),
     [store],
   );
 
+  // oxlint-disable-next-line react/preserve-manual-memoization -- depends on useState above
   const memoizedStore = React.useMemo(
     () => ({ ...store, useState }),
     [store, useState],

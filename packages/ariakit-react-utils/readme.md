@@ -415,7 +415,7 @@ Returns an event callback similar to `useEvent`, but this also accepts a boolean
 function useWrapElement<P>(
   props: P & { wrapElement?: WrapElement },
   callback: WrapElement,
-  deps: DependencyList = [],
+  deps?: DependencyList,
 ): P & { wrapElement: WrapElement };
 ```
 
@@ -429,7 +429,7 @@ Returns props with an additional `wrapElement` prop.
 
 ```ts
 function usePortalRef(
-  portalProp = false,
+  portalProp?: boolean,
   portalRefProp?:
     | RefCallback<HTMLElement>
     | MutableRefObject<HTMLElement | null>,
@@ -640,8 +640,8 @@ type StoreProvider<T extends Store> = React.ComponentType<{
 }>;
 
 function createStoreContext<T extends Store>(
-  providers: StoreProvider<T>[] = [],
-  scopedProviders: StoreProvider<T>[] = [],
+  providers?: StoreProvider<T>[],
+  scopedProviders?: StoreProvider<T>[],
 ): {
   context: React.Context<T | undefined>;
   scopedContext: React.Context<T | undefined>;

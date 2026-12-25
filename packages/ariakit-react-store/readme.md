@@ -276,7 +276,7 @@ function useKeyedStoreState<T extends CoreStore, K, V>({
   key,
   subscription,
   getSnapshot,
-  getServerSnapshot = getSnapshot,
+  getServerSnapshot,
 }: UseKeyedStoreStateParams<T, K, V>): V;
 ```
 
