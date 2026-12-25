@@ -64,7 +64,7 @@ test("a person without an account adds a component to a Vite project", async ({
       utils: "src/components/ui/utils",
     },
     endings: "keep",
-    client: false,
+    useClient: false,
     files: getFileIds(manifest, "ui/dialog").sort(),
   });
   expect(readFile(path, "src/index.css")).toMatch(

@@ -1,7 +1,15 @@
 // Writes the paths and the imports of our files. The command line, the MCP
 // server, the site, and the tests all call it, so nobody writes an import in
 // another way. It is pure and reads no file.
-import type { FileId, Folders, Kind, Manifest, Name } from "./protocol.ts";
+import type {
+  FileId,
+  Folders,
+  ImportPaths,
+  Kind,
+  Manifest,
+  Name,
+} from "./protocol.ts";
+import { importKinds } from "./protocol.ts";
 
 /** Two files that cannot be in one project, or a file that nobody can place. */
 export class PlaceError extends Error {
@@ -27,13 +35,15 @@ export interface PlaceFilesParams {
   manifest: Manifest;
   files: Record<FileId, string>;
   folders: Folders;
+  /** Without it, all imports are relative. */
+  imports?: ImportPaths;
   /**
    * `keep` when `allowImportingTsExtensions` is on. Follow `extends` and
    * `references` in `tsconfig.json`.
    */
   endings: "keep" | "remove";
-  /** True when the project has Next.js. */
-  client: boolean;
+  /** Whether our files that need it start with `"use client"`. */
+  useClient: boolean;
   /**
    * The names of all dependencies in the `package.json` of the project, of each
    * type, but not its own name. They tell a component of a package from an
@@ -257,8 +267,12 @@ function learnImports({
     for (const text of imports.keys()) {
       const ending = getEnding(text);
       if (ending && !isTsEnding(ending)) continue;
-      // The project can have other endings now than at the last time.
-      if (removeEnding(text) !== removeEnding(defaultText)) continue;
+      // The project can have other endings now than at the last time. But we
+      // write no ending after an import path, so there it is an edit.
+      const isSame = defaultText.startsWith(".")
+        ? removeEnding(text) === removeEnding(defaultText)
+        : text === defaultText;
+      if (!isSame) continue;
       imports.delete(text);
       known.set(id, defaultText);
     }
@@ -329,8 +343,9 @@ export function placeFiles({
   manifest,
   files,
   folders,
+  imports = {},
   endings,
-  client,
+  useClient,
   packages,
   examples = [],
   existing = {},
@@ -339,12 +354,22 @@ export function placeFiles({
   const importedAs = new Map<string, FileId>();
   const ids = getIds(files).sort();
 
+  const getImportStart = (kind: Kind) => {
+    const importKind = importKinds.find((importKind) => importKind === kind);
+    return importKind && imports[importKind];
+  };
+
   const getImportText = (from: string, id: FileId, example?: Name) => {
+    const kind = getKind(id);
+    const start = getImportStart(kind);
+    if (start) {
+      const parts = [...getParts(start), id.slice(kind.length + 1)];
+      // The `exports` of a package can add the ending, and no bundler needs it.
+      return removeEnding(parts.join("/"));
+    }
     // An example can only import its own copy of an example file.
     const params = { id, manifest, folders };
-    const to = placePath(
-      getKind(id) === "examples" ? { ...params, example } : params,
-    );
+    const to = placePath(kind === "examples" ? { ...params, example } : params);
     const path = getRelativePath(from, to);
     return endings === "keep" ? path : removeEnding(path);
   };
@@ -425,7 +450,10 @@ export function placeFiles({
       if (knownText) return getAliasText(getAlias(knownText), target);
       const kind = getKind(target);
       const hasKind = own && [...own.keys()].some((id) => getKind(id) === kind);
-      const alias = findAlias(hasKind ? [own] : aliasImports.values(), kind);
+      // An import path in `ariakit.json` says more than the other files, which
+      // can still have an earlier one.
+      const others = getImportStart(kind) ? [] : aliasImports.values();
+      const alias = findAlias(hasKind ? [own] : others, kind);
       if (alias) return getAliasText(alias, target);
       return getImportText(path, target, example);
     };
@@ -434,7 +462,7 @@ export function placeFiles({
       const texts = [...missing].join(", ");
       throw new PlaceError(`${id} does not import ${texts}`);
     }
-    if (client && info.client) {
+    if (useClient && info.client) {
       code = `"use client";\n\n${code}`;
     }
     result[path] = code;

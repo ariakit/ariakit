@@ -14,7 +14,7 @@ import { getEndings } from "./tsconfig.ts";
 
 function choose(
   folder: TestFolder,
-  options: Pick<ChooseConfigParams, "css" | "folders" | "newFiles"> = {},
+  options: Omit<ChooseConfigParams, "project" | "manifest"> = {},
 ) {
   const project = readProject(folder.path);
   if (!project.ok) throw new Error(project.message);
@@ -44,7 +44,7 @@ test.each([
   ["vite", "src/components", "src/index.css", "keep", false],
 ] as const)(
   "chooses the settings of a new %s project",
-  (name, components, css, endings, client) => {
+  (name, components, css, endings, useClient) => {
     using folder = createProject(name);
     if (name === "astro") {
       // The setting is in the package of Astro.
@@ -81,7 +81,7 @@ test.each([
           earlier: [],
           folders: getFolders(components),
           endings,
-          client,
+          useClient,
           files: [],
         },
         notes: [],
@@ -226,6 +226,144 @@ test.each([
     });
   },
 );
+
+test.each([
+  {
+    folders: { components: "src/components/ui" },
+    imports: { components: "@/components/ui/" },
+    expected: {
+      components: "@/components/ui",
+      utils: "@/components/ui/utils",
+    },
+  },
+  // A package of a monorepo that imports itself.
+  {
+    folders: { components: "src/components" },
+    imports: { components: "@acme/ui/components" },
+    expected: {
+      components: "@acme/ui/components",
+      utils: "@acme/ui/components/utils",
+    },
+  },
+  // Nobody knows how the import of the other folder starts.
+  {
+    folders: { components: "src/ui", utils: "src/lib", styles: "src/ui2" },
+    imports: { components: "@/ui" },
+    expected: { components: "@/ui" },
+  },
+  {
+    folders: { components: "src/ui", utils: "src/lib" },
+    imports: { components: "@/ui", utils: "@/lib" },
+    expected: { components: "@/ui", utils: "@/lib" },
+  },
+  {
+    folders: { utils: "src/lib" },
+    imports: { utils: "@/lib" },
+    expected: { utils: "@/lib" },
+  },
+  { folders: { components: "src/ui" }, imports: {}, expected: undefined },
+])(
+  "has the import paths $expected for $imports in $folders",
+  ({ folders, imports, expected }) => {
+    using folder = createProject("vite");
+    const result = choose(folder, { folders, imports });
+    if (!result.ok) throw new Error(result.message);
+    expect(result.value.config.imports).toEqual(expected);
+    // The program can read what it writes.
+    folder.write("ariakit.json", formatConfig(result.value.config));
+    expect(readConfig(folder.path)).toEqual({
+      ok: true,
+      value: result.value.config,
+    });
+  },
+);
+
+test("an import path needs its folder, and the right form", () => {
+  using folder = createProject("vite");
+  // The files of the person can be in the folder that the import means.
+  folder.write("src/components/ui/button.tsx", "");
+  expect(
+    choose(folder, { imports: { components: "@/components/ui" } }),
+  ).toEqual({
+    ok: false,
+    code: "REQUEST",
+    message:
+      "The import path for components needs a folder. Choose the folder for components too.",
+  });
+  const folders = { components: "src/ui" };
+  // The helpers would go into `src/ui/utils`.
+  expect(choose(folder, { folders, imports: { utils: "@/lib" } })).toEqual({
+    ok: false,
+    code: "REQUEST",
+    message:
+      "The import path for utils needs a folder. Choose the folder for utils too.",
+  });
+  expect(choose(folder, { folders, imports: { utils: "./ui" } })).toEqual({
+    ok: false,
+    code: "REQUEST",
+    message:
+      "The import path for utils is wrong: ./ui. Expected the start of an import, such as @/components/ui.",
+  });
+});
+
+test.each([
+  { name: "next", useClient: undefined, expected: true },
+  { name: "next", useClient: false, expected: false },
+  { name: "vite", useClient: undefined, expected: false },
+  { name: "vite", useClient: true, expected: true },
+] as const)(
+  "a $name project with the answer $useClient has useClient: $expected",
+  ({ name, useClient, expected }) => {
+    using folder = createProject(name);
+    const first = choose(folder, { useClient });
+    if (!first.ok) throw new Error(first.message);
+    const { config } = first.value;
+    expect(config.useClient).toBe(expected);
+    const { components, examples } = config.folders;
+    config.files.push(
+      "components/button.styles.ts",
+      "components/button.tsx",
+      "utils/use-description.ts",
+    );
+    folder.write("ariakit.json", formatConfig(config));
+    for (const useClient of [undefined, expected]) {
+      expect(choose(folder, { useClient })).toEqual({
+        ok: true,
+        value: { config, notes: [] },
+      });
+    }
+    expect(choose(folder, { useClient: !expected })).toEqual({
+      ok: false,
+      code: "CONFIG",
+      message: expected
+        ? 'ariakit.json already has true for useClient. To change it, write false there, and remove the line "use client"; and the empty line after it from our files.'
+        : `ariakit.json already has false for useClient. To change it, write true there, and start these files with the line "use client"; and an empty line: ${components}/button.tsx, ${components}/utils/use-description.ts, our examples in ${examples}.`,
+    });
+  },
+);
+
+test("a later add can only repeat the import paths", () => {
+  using folder = createProject("vite");
+  const folders = { components: "src/ui", utils: "src/lib" };
+  const first = choose(folder, { folders, imports: { components: "@/ui" } });
+  if (!first.ok) throw new Error(first.message);
+  folder.write("ariakit.json", formatConfig(first.value.config));
+  expect(choose(folder, { imports: { components: "@/ui/" } })).toEqual({
+    ok: true,
+    value: { config: first.value.config, notes: [] },
+  });
+  expect(choose(folder, { imports: { components: "~/ui" } })).toEqual({
+    ok: false,
+    code: "CONFIG",
+    message:
+      "ariakit.json already has @/ui as the import path for components. To change it, write ~/ui there, and replace @/ui in your code.",
+  });
+  expect(choose(folder, { imports: { utils: "@/lib" } })).toEqual({
+    ok: false,
+    code: "CONFIG",
+    message: "ariakit.json already has relative imports for utils.",
+  });
+});
 
 test("other files in ui are no problem", () => {
   using folder = createProject("vite");

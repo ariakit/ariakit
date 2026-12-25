@@ -64,8 +64,9 @@ function planFiles({
     manifest,
     files: answer.files,
     folders,
+    imports: config.imports,
     endings: config.endings,
-    client: config.client,
+    useClient: config.useClient,
     packages: Object.keys(project.dependencies),
     examples,
     existing: ownFiles,
@@ -194,6 +195,8 @@ async function makePlan({
   project: path,
   css,
   folders,
+  imports,
+  useClient,
   signal,
 }: AddOptions): ReturnType<PlanAdd> {
   const projectResult = readProject(path);
@@ -218,7 +221,15 @@ async function makePlan({
   const newFiles = getIds(answer.files).sort(
     (a, b) => Number(ownIds.includes(b)) - Number(ownIds.includes(a)),
   );
-  const chosen = chooseConfig({ project, manifest, newFiles, css, folders });
+  const chosen = chooseConfig({
+    project,
+    manifest,
+    newFiles,
+    css,
+    folders,
+    imports,
+    useClient,
+  });
   if (!chosen.ok) return { ...chosen, notice };
   const { config, notes } = chosen.value;
 

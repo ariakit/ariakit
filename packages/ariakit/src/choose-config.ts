@@ -1,31 +1,39 @@
 import { existsSync, readdirSync } from "node:fs";
 import { join, posix } from "node:path";
 import { hasEqualFolders, normalizeFolder } from "./config.ts";
+import { placePath } from "./place-files.ts";
 import type { Project } from "./project.ts";
 import type {
   AddOptions,
   FileId,
   Folders,
+  ImportPaths,
   Manifest,
   Plan,
   ProjectConfig,
   Result,
 } from "./protocol.ts";
-import { DEFAULT_COMPONENTS, kinds, projectPathSchema } from "./protocol.ts";
+import {
+  DEFAULT_COMPONENTS,
+  importKinds,
+  importPathSchema,
+  kinds,
+  projectPathSchema,
+} from "./protocol.ts";
 import type { ImportConfig } from "./source.ts";
 import { getStylesheet } from "./stylesheet.ts";
 import { getEndings } from "./tsconfig.ts";
 
 export interface ChooseConfigParams extends Pick<
   AddOptions,
-  "css" | "folders"
+  "css" | "folders" | "imports" | "useClient"
 > {
   project: Project;
   /**
    * The version of a project without `ariakit.json`. `files` has all component
    * files of the version, also those that nobody asked for.
    */
-  manifest: Pick<Manifest, "version" | "files">;
+  manifest: Pick<Manifest, "version" | "files" | "items">;
   /**
    * The files that this `add` brings, for the note about another folder. The
    * ones of a component that the person named come first.
@@ -136,8 +144,12 @@ function getFolderMessage(params: FolderMessageParams) {
   return `${reason} To use ours in place of yours, change your imports outside of ${folder}, such as ${from} to ${to}. Some props differ, so run your type check after that.`;
 }
 
+type ChosenPaths = Pick<AddOptions, "css" | "folders" | "imports">;
+
+interface ChosenOptions extends ChosenPaths, Pick<AddOptions, "useClient"> {}
+
 /** Says what is wrong with the paths that a person chose. */
-function getPathProblem({ css, folders }: Pick<AddOptions, "css" | "folders">) {
+function getPathProblem({ css, folders, imports }: ChosenPaths) {
   const paths = { css, ...folders };
   for (const [name, path] of Object.entries(paths)) {
     if (path == null) continue;
@@ -145,13 +157,40 @@ function getPathProblem({ css, folders }: Pick<AddOptions, "css" | "folders">) {
     if (result.success) continue;
     return `The path for ${name} is wrong: ${path}. ${result.error.issues[0]?.message}.`;
   }
+  for (const [name, path] of Object.entries(imports ?? {})) {
+    if (path == null) continue;
+    const result = importPathSchema.safeParse(path);
+    if (result.success) continue;
+    return `The import path for ${name} is wrong: ${path}. ${result.error.issues[0]?.message}.`;
+  }
   return;
 }
 
-/** Says which path of the person is not the one in `ariakit.json`. */
+/** Says what to do for another value of `useClient`. */
+function getClientChange(
+  { files, folders }: ProjectConfig,
+  manifest: ChooseConfigParams["manifest"],
+  useClient: boolean,
+) {
+  // An update sees a file with other first lines than ours as one that the
+  // person changed.
+  if (!useClient) {
+    return ', and remove the line "use client"; and the empty line after it from our files';
+  }
+  // Some helpers without components need the line too.
+  const paths = files
+    .filter((id) => manifest.files[id]?.client)
+    .map((id) => placePath({ id, manifest, folders }));
+  // `ariakit.json` does not know the examples.
+  const examples = `our examples in ${folders.examples}`;
+  return `, and start these files with the line "use client"; and an empty line: ${[...paths, examples].join(", ")}`;
+}
+
+/** Says which option of the person is not the one in `ariakit.json`. */
 function getDifference(
   config: ProjectConfig,
-  { css, folders }: Pick<AddOptions, "css" | "folders">,
+  manifest: ChooseConfigParams["manifest"],
+  { css, folders, imports, useClient }: ChosenOptions,
 ) {
   if (css != null && posix.normalize(css) !== posix.normalize(config.css)) {
     return `ariakit.json already has ${config.css} as the stylesheet.`;
@@ -164,7 +203,49 @@ function getDifference(
     }
     return `ariakit.json already has ${config.folders[kind]} as the folder for ${kind}.`;
   }
+  for (const kind of importKinds) {
+    const path = imports?.[kind];
+    if (path == null) continue;
+    const current = config.imports?.[kind];
+    if (current == null) {
+      return `ariakit.json already has relative imports for ${kind}.`;
+    }
+    if (normalizeFolder(path) === normalizeFolder(current)) continue;
+    return `ariakit.json already has ${current} as the import path for ${kind}. To change it, write ${path} there, and replace ${current} in your code.`;
+  }
+  if (useClient != null && useClient !== config.useClient) {
+    const change = getClientChange(config, manifest, useClient);
+    return `ariakit.json already has ${config.useClient} for useClient. To change it, write ${useClient} there${change}.`;
+  }
   return;
+}
+
+/**
+ * Says which import path has no folder. Without it, we would choose the folder,
+ * and the import could lead to the files of the person in another one.
+ */
+function getMissingFolder({ folders = {}, imports = {} }: ChosenPaths) {
+  const kind = importKinds.find((kind) => imports[kind] && !folders[kind]);
+  if (!kind) return;
+  return `The import path for ${kind} needs a folder. Choose the folder for ${kind} too.`;
+}
+
+/** The import paths of a first `add`, or nothing for relative imports. */
+function chooseImportPaths(folders: Folders, imports: ImportPaths = {}) {
+  const chosen: ImportPaths = {};
+  for (const kind of importKinds) {
+    // Helpers in the folder of the components follow it. In another folder,
+    // nobody knows how the import starts.
+    const rest = posix.relative(folders.components, folders[kind]);
+    const followed =
+      imports.components && !/^\.\.(?:\/|$)/.test(rest)
+        ? posix.join(imports.components, rest)
+        : undefined;
+    const path = imports[kind] ?? followed;
+    if (path == null) continue;
+    chosen[kind] = normalizeFolder(path);
+  }
+  return Object.keys(chosen).length ? chosen : undefined;
 }
 
 /** The folders of a first `add`, with the ones that the person chose. */
@@ -215,10 +296,12 @@ export interface ChosenImports extends ImportConfig {
 export function chooseImports(params: ChooseConfigParams): ChosenImports {
   const { path, dependencies } = params.project;
   const { folders, notes } = chooseFolders(params);
+  const imports = chooseImportPaths(folders, params.imports);
   return {
     folders,
+    ...(imports && { imports }),
     endings: getEndings(path, folders.components),
-    client: Object.hasOwn(dependencies, "next"),
+    useClient: params.useClient ?? Object.hasOwn(dependencies, "next"),
     notes,
   };
 }
@@ -234,9 +317,13 @@ export function chooseConfig(params: ChooseConfigParams): Result<ChosenConfig> {
     return { ok: false, code: "REQUEST", message: pathProblem };
   }
   if (project.config) {
-    const message = getDifference(project.config, params);
+    const message = getDifference(project.config, manifest, params);
     if (message) return { ok: false, code: "CONFIG", message };
     return { ok: true, value: { config: project.config, notes: [] } };
+  }
+  const missingFolder = getMissingFolder(params);
+  if (missingFolder) {
+    return { ok: false, code: "REQUEST", message: missingFolder };
   }
   const { notes, ...imports } = chooseImports(params);
   if (hasEqualFolders(imports.folders)) {

@@ -45,7 +45,7 @@ const projectConfig: ProjectConfig = {
     utils: "app/ui/lib",
   },
   endings: "keep",
-  client: true,
+  useClient: true,
   files: [],
 };
 

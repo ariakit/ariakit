@@ -124,7 +124,6 @@ function planOtherFiles({
     version: next.version,
     earlier,
     endings: settings.endings,
-    client: settings.client,
     files: updated.files,
     mine: updated.mine,
   };
@@ -187,8 +186,9 @@ async function makePlan({
 
   const settings: ImportConfig = {
     folders: config.folders,
+    imports: config.imports,
     endings: getEndings(path, config.folders.components),
-    client: project.framework === "next",
+    useClient: config.useClient,
   };
   // After an error, many texts can still wait for a formatter.
   const controller = new AbortController();

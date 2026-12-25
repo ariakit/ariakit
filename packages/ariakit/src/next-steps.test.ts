@@ -404,7 +404,7 @@ test("paths of the person that differ from ariakit.json can stay away", () => {
   };
   // Not that the file can be broken.
   expect(getNextStep(failure, ["add", "tabs", "--css=src/a.css"])).toBe(
-    "To use the paths in that file, leave out --css and --folder.",
+    "To use what is in that file, leave out --css, --folder, --import, --use-client, and --no-use-client.",
   );
 });
 
@@ -440,7 +440,14 @@ test("the command without Plus needs the other options of the person", () => {
   const [failure] = failures.PLUS;
   if (!failure) throw new Error("There is no example");
   const text = "Add your other options to it.";
-  for (const option of ["--css=src/a.css", "--folder=styles=a", "--dry-run"]) {
+  for (const option of [
+    "--css=src/a.css",
+    "--folder=styles=a",
+    "--import=utils=@/a",
+    "--use-client",
+    "--no-use-client",
+    "--dry-run",
+  ]) {
     expect(getNextStep(failure, ["add", "tabs", option])).toContain(text);
   }
   expect(getNextStep(failure, ["add", "tabs", "--cwd=a"])).not.toContain(text);

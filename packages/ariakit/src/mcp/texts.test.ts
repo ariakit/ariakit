@@ -61,7 +61,7 @@ const config: ProjectConfig = {
     utils: "components/ui/utils",
   },
   endings: "remove",
-  client: false,
+  useClient: false,
   files: [],
 };
 
@@ -264,7 +264,11 @@ describe("read", () => {
   test("an example for a project with Next.js", async () => {
     const { text } = await read("code-block", {
       part: "source",
-      project: { ...newProject, config: { ...config, client: true } },
+      project: {
+        ...newProject,
+        dependencies: { next: "^16.0.0" },
+        config: { ...config, useClient: true },
+      },
     });
     expect(text).toMatchInlineSnapshot(`
       "Ariakit 2026-12-15. The source of the example "code-block".
@@ -296,6 +300,20 @@ describe("read", () => {
 
       This example is for you to read. Write your own component from it. To get the files that it uses: add({ "names": ["code-block"], "project": "/Users/ada/shop" })"
     `);
+  });
+
+  test("the note for Next.js depends on the packages", async () => {
+    const note = "use cache";
+    const shared = { ...newProject, config: { ...config, useClient: true } };
+    expect((await read("code-block", { project: shared })).text).not.toContain(
+      note,
+    );
+    const app = {
+      ...newProject,
+      dependencies: { next: "^16.0.0" },
+      config: { ...config, useClient: false },
+    };
+    expect((await read("code-block", { project: app })).text).toContain(note);
   });
 
   test("the docs of a component", async () => {

@@ -21,7 +21,7 @@ const config: ProjectConfig = {
     utils: "src/components/ui/utils",
   },
   endings: "keep",
-  client: false,
+  useClient: false,
   files: [],
 };
 
