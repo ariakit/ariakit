@@ -75,8 +75,9 @@ interface PreviewMetadata {
   description?: string;
   /**
    * When to use the component of Ariakit UI that has the name of the folder,
-   * for the CLI. A component without an example has a folder with only this
-   * file, and such a folder is no preview, so the site does not show it.
+   * for the CLI. It needs one sentence that starts with "Use it". A component
+   * without an example has a folder with only this file, and such a folder is
+   * no preview, so the site does not show it.
    */
   componentDescription?: string;
   fullscreen?: boolean;
