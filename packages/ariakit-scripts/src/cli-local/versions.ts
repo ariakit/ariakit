@@ -4,7 +4,6 @@
 import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
 import fs from "node:fs";
-import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { promisify } from "node:util";
 import type { VersionList } from "ariakit/protocol";
@@ -40,9 +39,10 @@ const MAX_BUILDS = 3;
 
 const run = promisify(execFile);
 
-async function readSource(path: string) {
+/** Opens one file at a time, because a system can limit the open files. */
+function readSource(path: string) {
   try {
-    return await readFile(path);
+    return fs.readFileSync(path);
   } catch (error) {
     // Git still lists a file that somebody deleted.
     if (error instanceof Error && "code" in error && error.code === "ENOENT") {
@@ -60,12 +60,9 @@ async function getSourceId(rootDir: string) {
     maxBuffer: 100_000_000,
   });
   const paths = [...new Set(stdout.split("\0"))].filter(Boolean).sort();
-  const texts = await Promise.all(
-    paths.map((path) => readSource(join(rootDir, path))),
-  );
   const hash = createHash("sha256");
-  for (const [i, path] of paths.entries()) {
-    const text = texts[i];
+  for (const path of paths) {
+    const text = readSource(join(rootDir, path));
     if (!text) continue;
     hash.update(`${path}\0${text.length}\0`).update(text);
   }
@@ -145,7 +142,7 @@ export function createLocalStore({
   };
 
   const readJson = async (path: string): Promise<unknown> => {
-    const text = await readSource(path);
+    const text = readSource(path);
     return text ? JSON.parse(text.toString()) : null;
   };
 
