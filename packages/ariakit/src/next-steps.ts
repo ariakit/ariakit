@@ -1,0 +1,186 @@
+import { parseArgs } from "node:util";
+import type { Failure } from "./api.ts";
+import type { ErrorData } from "./protocol.ts";
+import { installUrl, version } from "./version.ts";
+
+/** Quotes an argument only when a shell would change it. */
+function quote(argument: string) {
+  if (/^[\w@:,./=+-]+$/.test(argument)) return argument;
+  if (process.platform === "win32") {
+    // A `\` at the end would keep the quote from closing.
+    return `"${argument.replace(/\\+$/, "$&$&")}"`;
+  }
+  return `'${argument.replaceAll("'", `'\\''`)}'`;
+}
+
+function joinCommand(program: string, args: string[]) {
+  return [program, ...args.map(quote)].join(" ");
+}
+
+/** A command to copy, such as `npx ariakit@beta add dialog`, or its start. */
+export function getCommand(...args: string[]) {
+  // During the beta, `latest` is the old package with React components.
+  const tag = version.includes("-") ? "beta" : "latest";
+  return joinCommand(`npx ariakit@${tag}`, args);
+}
+
+/** Shared with the MCP server. Undefined when no name is similar. */
+export function getSimilarText(similar: string[], kind: "names" | "groups") {
+  if (!similar.length) return;
+  return `Similar ${kind}: ${similar.slice(0, 5).join(", ")}`;
+}
+
+function joinLines(...lines: Array<string | false | undefined>) {
+  return lines.filter(Boolean).join("\n");
+}
+
+function getOptionLines(option: string, values: string[]) {
+  return values.map((value) => `  ${option} ${quote(value)}`);
+}
+
+function getProjectText({ nearest, packages }: ErrorData["PROJECT"]) {
+  if (nearest) {
+    return `The nearest package.json is in ${nearest}. If that is your app, run the command there.`;
+  }
+  const text =
+    "Your app needs a package.json that works. Run the command in its folder, or name that folder with --cwd.";
+  if (!packages?.length) return text;
+  const lines = packages.map((path) => `  ${path}`);
+  return joinLines(
+    text,
+    "These packages of the monorepo have React:",
+    ...lines,
+  );
+}
+
+function getCssText({ found }: ErrorData["CSS"]) {
+  if (!found.length) {
+    return 'Add @import "tailwindcss"; to the stylesheet that your app loads, and then run the command again.';
+  }
+  // `ariakit.json` cannot have a path with one of these characters.
+  const paths = found.filter((path) => !/["'\\]/.test(path));
+  if (!paths.length) {
+    return "Rename that stylesheet or its folder, and then run the command again.";
+  }
+  return joinLines(
+    "Run the command again with the stylesheet that your app loads:",
+    ...getOptionLines("--css", paths),
+  );
+}
+
+function getPackagesText({ project, install }: ErrorData["PACKAGES"]) {
+  if (!install) {
+    return "Update these packages, and then run the command again.";
+  }
+  return joinLines(
+    `Run this in ${project}, and then run the command again:`,
+    ...install.commands.map((command) => `  ${command}`),
+  );
+}
+
+function getConflictText({ conflicts }: ErrorData["CONFLICT"]) {
+  const removed = conflicts.filter(({ kind }) => kind === "removed");
+  const removedPaths = removed.map(({ path }) => path).join(", ");
+  return joinLines(
+    "Run the command again with a choice for each of these files, --mine to keep yours or --new to take ours:",
+    ...getOptionLines(
+      "--mine",
+      conflicts.map(({ path }) => path),
+    ),
+    removedPaths &&
+      `The new version does not have these files, so --new deletes them: ${removedPaths}`,
+  );
+}
+
+/**
+ * What a person does next in the terminal, after the message of an error. The
+ * MCP server has its own texts, because an agent calls tools.
+ *
+ * There is no default case, so TypeScript fails when a code has no text.
+ */
+export function getNextStep(
+  failure: Failure,
+  args = process.argv.slice(2),
+): string {
+  const { values, positionals } = parseArgs({
+    args,
+    options: { cwd: { type: "string" } },
+    allowPositionals: true,
+    // Each command has more options, and Commander checked all of them.
+    strict: false,
+  });
+  const [command = "help"] = positionals;
+  // For a command that must look at the same project.
+  const cwd = typeof values.cwd === "string" ? ["--cwd", values.cwd] : [];
+
+  switch (failure.code) {
+    case "SIGN_IN":
+      return "Then run the command again.";
+    case "UPGRADE":
+      // The server knows the tag of the newest version.
+      return `To use the newest version, run: ${joinCommand(failure.data.command, args)}`;
+    case "LIMIT":
+      return "Wait a minute, and then run the command again.";
+    case "REQUEST":
+      return `For help, run: ${getCommand(command, "--help")}`;
+    case "SERVER":
+      return "Run the command again in a minute. If it fails again, tell us: https://github.com/ariakit/ariakit/issues";
+    case "NETWORK":
+      return "Check your network, and then run the command again.";
+    case "NAME":
+      return joinLines(
+        getSimilarText(
+          failure.data.similar,
+          command === "list" ? "groups" : "names",
+        ),
+        `For all names, run: ${getCommand("list", ...cwd)}`,
+      );
+    case "NEEDS_UPDATE":
+      return joinLines(
+        `To update the project, run: ${getCommand("update", ...cwd)}`,
+        "Then run the command again.",
+      );
+    case "VERSION":
+      return 'Check the "version" in the ariakit.json of the project.';
+    case "PROJECT":
+      return getProjectText(failure.data);
+    case "REQUIREMENT":
+      return joinLines(
+        failure.data.url && `To add Tailwind CSS: ${failure.data.url}`,
+        `What a project needs: ${installUrl}#requirements`,
+      );
+    case "CONFIG":
+      return joinLines(
+        "The first add writes ariakit.json, with the version and the folders of the project. Without that file, run add first. Otherwise, check it, and then run the command again.",
+        ("css" in values || "folder" in values) &&
+          "To use the paths in that file, leave out --css and --folder.",
+      );
+    case "CSS":
+      return getCssText(failure.data);
+    case "EXISTS":
+      return "Move or rename what is there, and then run the command again.";
+    case "PACKAGES":
+      return getPackagesText(failure.data);
+    case "CONFLICT":
+      return getConflictText(failure.data);
+    case "CHANGED":
+      return "Run the command again.";
+    case "BUSY":
+      return "Wait until it is done, and then run the command again.";
+    case "INSTALL":
+      return "Look at the output of the package manager, and then run the command again.";
+    case "PLUS":
+      return joinLines(
+        `Ariakit Plus: ${failure.data.url}`,
+        `Without Plus, this works: ${joinCommand(failure.data.command, cwd)}`,
+        ["css", "folder", "dry-run"].some((option) => option in values) &&
+          "Add your other options to it.",
+      );
+    case "WRITE":
+      return joinLines(
+        "Check the permissions and the free space of the disk, and then run the command again.",
+        (command === "add" || command === "update") &&
+          "If the message has files that could not be put back, restore them first, such as with Git.",
+      );
+  }
+}

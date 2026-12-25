@@ -429,6 +429,25 @@ function addFileReasons(plan: CIPlan, file: string) {
   }
 }
 
+/**
+ * The program runs on macOS and Windows only before a release, because we have
+ * few machines with macOS, and when the test for these systems changes.
+ */
+export function needsAllSystems(
+  changedFiles: string[],
+  packageJSONChanges: PackageJSONChange[],
+) {
+  const files = changedFiles.map(normalizeCIPath);
+  if (files.includes("packages/ariakit/src/test-package.ts")) return true;
+  const change = packageJSONChanges.find(({ file }) => {
+    return normalizeCIPath(file) === "packages/ariakit/package.json";
+  });
+  if (!change) return false;
+  const { base, head } = change;
+  // The first release can keep the version, and only remove `private`.
+  return base.version !== head.version || base.private !== head.private;
+}
+
 export function createCIPlan(
   changedFiles: string[],
   options: CreateCIPlanOptions = {},
@@ -894,6 +913,11 @@ export function serializeCIGatePlan(plan: CIPlan) {
 
 export function runCIPlan(options: RunCIPlanOptions) {
   const files = getChangedFiles(options.base, options.head);
+  const packageJSONChanges = getPackageJSONChanges(
+    options.base,
+    options.head,
+    files,
+  );
   const plan = createCIPlan(files, {
     baseRef: options.baseRef,
     changedLockfileImporters: getLockfileImporterChanges(
@@ -901,18 +925,16 @@ export function runCIPlan(options: RunCIPlanOptions) {
       options.head,
       files,
     ),
-    packageJSONChanges: getPackageJSONChanges(
-      options.base,
-      options.head,
-      files,
-    ),
+    packageJSONChanges,
   });
+  const allSystems = needsAllSystems(files, packageJSONChanges);
   for (const workflow of ciWorkflowNames) {
     appendFileSync(
       options.output,
       `${workflow}=${String(plan.workflows[workflow])}\n`,
     );
   }
+  appendFileSync(options.output, `cli_all_systems=${allSystems}\n`);
   appendFileSync(options.output, `plan=${serializeCIGatePlan(plan)}\n`);
 
   console.log(`Changed files (${files.length}):`);

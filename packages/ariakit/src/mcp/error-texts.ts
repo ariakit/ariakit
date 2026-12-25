@@ -1,3 +1,4 @@
+import { getSimilarText } from "../next-steps.ts";
 import type { Code, ErrorData, Result } from "../protocol.ts";
 import { count, getCall } from "./answer.ts";
 
@@ -31,9 +32,8 @@ function getNameText(
   project?: string,
 ) {
   const all = `Call ${getCall("list", { project })} for all names.`;
-  if (!similar.length) return all;
-  const kind = tool === "list" ? "groups" : "names";
-  return `Similar ${kind}: ${similar.slice(0, 5).join(", ")}\n${all}`;
+  const names = getSimilarText(similar, tool === "list" ? "groups" : "names");
+  return names ? `${names}\n${all}` : all;
 }
 
 export type Tool = "list" | "read";

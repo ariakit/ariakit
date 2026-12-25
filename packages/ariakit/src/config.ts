@@ -3,6 +3,7 @@ import type { z } from "zod";
 import { readTextFile } from "./files.ts";
 import { JsonError, parseJson } from "./json.ts";
 import type { JsonDocument } from "./json.ts";
+import { getCommand } from "./next-steps.ts";
 import type { Folders, ProjectConfig, Result } from "./protocol.ts";
 import { projectConfigSchema } from "./protocol.ts";
 
@@ -76,7 +77,8 @@ export function readConfig(project: string): Result<ProjectConfig | null> {
   }
   if (isNewerFormat(document.value)) {
     const message = `A newer version of ariakit wrote ${CONFIG_FILE}.`;
-    return { ok: false, code: "CONFIG", message };
+    const data = { command: getCommand() };
+    return { ok: false, code: "UPGRADE", message, data };
   }
   const config = projectConfigSchema.safeParse(document.value);
   if (!config.success) {

@@ -3,8 +3,9 @@ import http from "node:http";
 import { Command, CommanderError } from "commander";
 import type { Failure } from "./api.ts";
 import { getFileFailure } from "./file-failure.ts";
+import { getCommand, getNextStep } from "./next-steps.ts";
 import { formatJson, removeControls } from "./terminal.ts";
-import { version } from "./version.ts";
+import { installUrl, version } from "./version.ts";
 
 interface CommandModule {
   /** Adds the arguments, the options, and the action. */
@@ -55,10 +56,16 @@ const program = new Command("ariakit")
   .addHelpText(
     "after",
     `
+Start with this command:
+  ${getCommand("add", "dialog")}
+
 Exit codes:
-  0  all done
-  1  something is wrong, and nothing was written
-  2  a person must act first, such as sign in`,
+  0    all done
+  1    something is wrong, and nothing was written
+  2    a person must act first, such as sign in
+  130  you stopped it with Ctrl+C
+
+More: ${installUrl}`,
   )
   // Each command copies this setting when it is added.
   .exitOverride();
@@ -115,10 +122,14 @@ try {
       fail(getFailure(error.message.replace(/^error: /, "")));
     }
   } else {
+    const fileFailure = getFileFailure(error);
     const failure =
-      getFileFailure(error) ??
+      fileFailure ??
       getFailure(error instanceof Error ? error.message : String(error));
     console.error(`error: ${removeControls(failure.message)}`);
+    if (fileFailure) {
+      console.error(getNextStep(fileFailure));
+    }
     fail(failure);
   }
 }

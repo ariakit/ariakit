@@ -29,6 +29,7 @@ jobs:
       docs: ${{ steps.plan.outputs.docs }}
       og_images: ${{ steps.plan.outputs.og_images }}
       cli: ${{ steps.plan.outputs.cli }}
+      cli_all_systems: ${{ steps.plan.outputs.cli_all_systems }}
       plan: ${{ steps.plan.outputs.plan }}
     steps:
       - name: Checkout event history
@@ -155,6 +156,8 @@ jobs:
     permissions:
       contents: read
     uses: ./.github/workflows/cli.yml
+    with:
+      all-systems: ${{ needs.plan.outputs.cli_all_systems == 'true' }}
 
   gate:
     name: Gate

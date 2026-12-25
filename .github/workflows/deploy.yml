@@ -114,6 +114,7 @@ jobs:
       group: deploy
       queue: max
     permissions:
+      actions: read
       contents: read
       deployments: read
     steps:

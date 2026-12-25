@@ -547,7 +547,10 @@ export interface ErrorAnswer {
  * the sentence of a read-only name, also a `REQUEST`, comes after `NAME`.
  */
 export const serverCodes = {
-  /** The program is too old. */
+  /**
+   * The program is too old. Also what the program says about an `ariakit.json`
+   * with a higher `format`.
+   */
   UPGRADE: 426,
   SIGN_IN: 401,
   /** More than `MAX_REQUESTS_PER_MINUTE`. */
@@ -789,8 +792,8 @@ export type ProjectCode =
    */
   | "REQUIREMENT"
   /**
-   * `ariakit.json` is broken or newer, `update` without it, or `css` or
-   * `folders` that differ from it.
+   * `ariakit.json` is broken, `update` without it, or `css` or `folders` that
+   * differ from it. A newer one is `UPGRADE`.
    */
   | "CONFIG"
   /** No stylesheet, or more than one. */

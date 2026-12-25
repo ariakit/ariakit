@@ -62,7 +62,9 @@ test("login says when the server is not there", async () => {
   expect(await runProgram(["login"])).toEqual({
     exitCode: 1,
     stdout: "",
-    stderr: `error: Cannot reach ${context.server.url} (ECONNREFUSED).\n`,
+    stderr: `error: Cannot reach ${context.server.url} (ECONNREFUSED).
+Check your network, and then run the command again.
+`,
   });
 });
 
@@ -73,7 +75,10 @@ test("a text of the server cannot control the terminal", async () => {
   expect(await runProgram(["login"])).toEqual({
     exitCode: 1,
     stdout: "",
-    stderr: "error: ]0;TitleTwo\n\tlines2J\n",
+    stderr: `error: ]0;TitleTwo
+\tlines2J
+For help, run: npx ariakit@beta login --help
+`,
   });
   const { stdout } = await runProgram(["login", "--json"]);
   // Only the end of the line is left.
@@ -91,7 +96,9 @@ test("login names the folder that it cannot write", async () => {
   });
   expect({ exitCode, stderr }).toEqual({
     exitCode: 1,
-    stderr: `error: ${message}\n`,
+    stderr: `error: ${message}
+Check the permissions and the free space of the disk, and then run the command again.
+`,
   });
   expect(JSON.parse(stdout)).toEqual({ ok: false, code: "WRITE", message });
 });
@@ -103,7 +110,9 @@ test("an old program says how to get a new one", async () => {
   context.server.error = "UPGRADE";
   const { exitCode, stderr } = await runProgram(["login"]);
   expect(exitCode).toBe(2);
-  expect(stderr).toMatch(/^error: .+\nRun this command: npx ariakit@.+\n$/);
+  expect(stderr).toMatch(
+    /^error: .+\nTo use the newest version, run: npx ariakit@\w+ login\n$/,
+  );
 });
 
 test.runIf(process.platform === "linux")(
@@ -202,7 +211,9 @@ test("logout names a login file that it cannot read", async () => {
   expect(await runProgram(["logout"])).toEqual({
     exitCode: 1,
     stdout: "",
-    stderr: `error: Cannot read or write ${context.loginPath} (ELOOP).\n`,
+    stderr: `error: Cannot read or write ${context.loginPath} (ELOOP).
+Check the permissions and the free space of the disk, and then run the command again.
+`,
   });
 });
 
