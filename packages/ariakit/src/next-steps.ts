@@ -2,8 +2,9 @@ import { join, relative, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import type { Failure } from "./api.ts";
 import { findPackageFolder, getFolders } from "./files.ts";
+import { programCommand } from "./program-command.ts";
 import type { ErrorData } from "./protocol.ts";
-import { installUrl, version } from "./version.ts";
+import { installUrl } from "./version.ts";
 
 /** Quotes an argument only when a shell would change it. */
 export function quote(argument: string) {
@@ -21,9 +22,7 @@ function joinCommand(program: string, args: string[]) {
 
 /** A command to copy, such as `npx ariakit@beta add dialog`, or its start. */
 export function getCommand(...args: string[]) {
-  // During the beta, `latest` is the old package with React components.
-  const tag = version.includes("-") ? "beta" : "latest";
-  return joinCommand(`npx ariakit@${tag}`, args);
+  return joinCommand(programCommand, args);
 }
 
 /** Shared with the MCP server. Undefined when no name is similar. */

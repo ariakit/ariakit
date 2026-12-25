@@ -818,23 +818,37 @@ test("a program gets a session after the person allows it", async () => {
   expect(program.getSessions()).toHaveLength(1);
 });
 
-test("the page shows where a program asks, and the program cannot change it", async () => {
+test("the page shows which program asks, and the program cannot change it", async () => {
   const program = await createProgram();
   const { client } = program;
-  const getPlace = async (userAgent: string, country: string) => {
+  const getPlace = async (
+    userAgent: string,
+    country: string,
+    clientName: string,
+  ) => {
     const code = await program.start(
       { user_id: "bob", scope: "Your own computer" },
-      { "user-agent": userAgent, "cf-ipcountry": country },
+      {
+        "user-agent": userAgent,
+        "cf-ipcountry": country,
+        [CLIENT_HEADER]: clientName,
+      },
     );
     const { scope } = await (await program.open(code)).json();
     return JSON.parse(scope);
   };
-  expect(await getPlace("ariakit/3.0.0-beta.1 (macOS)", "BR")).toEqual({
-    system: "macOS",
-    country: "BR",
-  });
+  const userAgent = "ariakit/3.0.0-beta.1 (macOS)";
+  for (const clientName of ["cli", "mcp"]) {
+    expect(await getPlace(userAgent, "BR", clientName)).toEqual({
+      client: clientName,
+      system: "macOS",
+      country: "BR",
+    });
+  }
   // Cloudflare writes XX for an unknown country.
-  expect(await getPlace("ariakit/3.0.0 (your own computer)", "XX")).toEqual({});
+  expect(
+    await getPlace("ariakit/3.0.0 (your own computer)", "XX", "website"),
+  ).toEqual({});
 
   // The library reads such a body again after our code.
   const fields = `client_id=${CLIENT_ID}&user_id=bob`;

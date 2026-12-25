@@ -8,8 +8,8 @@
  * SPDX-License-Identifier: UNLICENSED
  */
 import type { APIRequestContext, Page } from "@playwright/test";
-import type { DeviceCodeAnswer } from "ariakit/protocol";
-import { CLIENT_ID } from "ariakit/protocol";
+import type { Client, DeviceCodeAnswer } from "ariakit/protocol";
+import { CLIENT_HEADER, CLIENT_ID } from "ariakit/protocol";
 import { expect } from "./account.e2e-helper.ts";
 
 function getUserAgent(system: string) {
@@ -20,11 +20,13 @@ function getUserAgent(system: string) {
 export async function startProgram(
   request: APIRequestContext,
   system = "Linux",
+  client: Client = "cli",
 ): Promise<DeviceCodeAnswer> {
   const response = await request.post("/api/auth/device/code", {
     headers: {
       "user-agent": getUserAgent(system),
       "cf-ipcountry": "BR",
+      [CLIENT_HEADER]: client,
     },
     data: { client_id: CLIENT_ID },
   });

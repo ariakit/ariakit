@@ -136,6 +136,7 @@ const editors: InstallPart[] = [
     blocks: [
       "Open this link, and choose to install the server:",
       { type: "link", href: getVSCodeLink(), label: "Add to VS Code" },
+      "After that, VS Code can say that customizations need an update. Then choose `Review Migrations`, and `Migrate...` next to `MCP Servers (User)`. This moves all checked servers to the new settings of Copilot.",
       "Or add this to the settings of Copilot, and keep the servers that are there. Copilot in the terminal reads the same file:",
       json(
         { mcpServers: { ariakit: { ...server, tools: ["*"] } } },
@@ -150,7 +151,7 @@ const editors: InstallPart[] = [
     blocks: [
       "Run this in a terminal. With OpenCode 1, leave out `--global`:",
       shell(`opencode mcp add ariakit --global -- ${mcpCommand}`),
-      "Then start a new session. `opencode mcp list` shows if the server runs.",
+      "Then start a new session. `opencode mcp list` shows if the server runs. If it shows no server at first, wait a few seconds, and run it again.",
     ],
   },
 ];
@@ -169,9 +170,9 @@ const problems: InstallPart[] = [
     id: "server-does-not-start",
     title: "The editor does not start the server",
     blocks: [
-      "The first start downloads the program, and some editors do not wait that long. Download it once in a terminal, and then restart the editor:",
+      "The first start downloads the `ariakit` package, and some editors do not wait that long. Download it once in a terminal, and then restart the editor:",
       shell(`npx -y ${CLI_PACKAGE} --version`),
-      "When this fails too, look at `node --version`. The program needs Node.js 22 or later.",
+      "When this fails too, look at `node --version`. The `ariakit` package needs Node.js 22 or later.",
     ],
   },
   {

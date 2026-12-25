@@ -121,23 +121,33 @@ interface RunParams {
   cwd: string;
   input: string;
   timeout: number;
+  signal?: AbortSignal;
 }
 
-/** Returns the output, or undefined when the program fails. */
-function run({ file, args, cwd, input, timeout }: RunParams) {
-  return new Promise<string | undefined>((resolve) => {
+/**
+ * Returns the output, or undefined when the program fails. Rejects when the
+ * signal aborts, and then the program stops.
+ */
+function run({ file, args, cwd, input, timeout, signal }: RunParams) {
+  return new Promise<string | undefined>((resolve, reject) => {
+    // Many texts can still wait, and none of them needs a process then.
+    signal?.throwIfAborted();
     const child = execFile(
       process.execPath,
       [file, ...args],
       {
         cwd,
         timeout,
+        signal,
         // A program can ignore the default signal.
         killSignal: "SIGKILL",
         maxBuffer: MAX_OUTPUT,
         windowsHide: true,
       },
-      (error, stdout) => resolve(error ? undefined : stdout),
+      (error, stdout) => {
+        if (signal?.aborted) return reject(signal.reason);
+        resolve(error ? undefined : stdout);
+      },
     );
     // A program that ends before it reads the text closes the pipe. The
     // callback above has the result then.
@@ -173,6 +183,8 @@ function createLimit(max: number) {
 export interface FindFormattersOptions {
   /** How long one run can take, in milliseconds. */
   timeout?: number;
+  /** When it aborts, each format rejects with its reason. */
+  signal?: AbortSignal;
 }
 
 /**
@@ -183,7 +195,7 @@ export interface FindFormattersOptions {
  */
 export function findFormatters(
   project: string,
-  { timeout = DEFAULT_TIMEOUT }: FindFormattersOptions = {},
+  { timeout = DEFAULT_TIMEOUT, signal }: FindFormattersOptions = {},
 ) {
   const limit = createLimit(MAX_PROCESSES);
   const dirs = getRepositoryFolders(project);
@@ -198,7 +210,9 @@ export function findFormatters(
     const createFormat =
       (args: string[]): FormatText =>
       async (path, text) => {
-        const filePath = relative(cwd, join(project, path));
+        // The project can be a link, but the folders are not.
+        const [folder = project] = dirs;
+        const filePath = relative(cwd, join(folder, path));
         const output = await limit(() =>
           run({
             file,
@@ -206,6 +220,7 @@ export function findFormatters(
             cwd,
             input: text,
             timeout,
+            signal,
           }),
         );
         return output || undefined;

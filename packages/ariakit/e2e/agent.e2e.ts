@@ -36,7 +36,7 @@ test("an agent adds a component for a person without an account", async ({
   expect(refused.text).toContain(url);
   expect(refused.text).toMatch(getCodePattern(userCode));
   await signUp(page, url);
-  await allowCode(page, userCode);
+  await allowCode(page, userCode, "Ariakit MCP server");
   await runWhenAllowed(login);
 
   const list = await oldEditor.callTool("list", {});

@@ -7,7 +7,8 @@
  *
  * SPDX-License-Identifier: UNLICENSED
  */
-import { CLIENT_ID } from "ariakit/protocol";
+import type { Client } from "ariakit/protocol";
+import { CLIENT_HEADER, CLIENT_ID, clientSchema } from "ariakit/protocol";
 import type {
   BetterAuthOptions,
   BetterAuthPlugin,
@@ -27,8 +28,9 @@ const HOUR = 60 * 60 * 1000;
 
 const APPROVE_PATH = "/device/approve";
 
-/** Where a program asks for a sign-in, for the page that allows it. */
+/** Which program asks for a sign-in, for the page that allows it. */
 export interface ProgramPlace {
+  client?: Client;
   system?: string;
   country?: string;
 }
@@ -106,7 +108,9 @@ export function programSignIn(database: BaseSQLiteDatabase<"async", unknown>) {
                 error_description: "Send the fields as JSON",
               });
             }
+            const client = clientSchema.safeParse(headers?.get(CLIENT_HEADER));
             const place: ProgramPlace = {
+              client: client.data,
               system: getProgramSystem(headers?.get("user-agent")),
               country: (request && getCountry(request)) ?? undefined,
             };
