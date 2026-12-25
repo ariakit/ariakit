@@ -41,7 +41,7 @@ interface Server {
   [Symbol.dispose]: () => void;
 }
 
-async function getFreePort() {
+export async function getFreePort() {
   const server = createServer();
   await new Promise<void>((done) => {
     server.listen(0, "127.0.0.1", done);
@@ -64,7 +64,7 @@ function getServerArgs(kind: ProjectKind, port: string) {
 }
 
 /** Serves the build of a project. */
-async function startServer({ kind, dir }: Project): Promise<Server> {
+export async function startServer({ kind, dir }: Project): Promise<Server> {
   const port = await getFreePort();
   const [bin = "", ...args] = getServerArgs(kind, `${port}`);
   const child = spawn(
