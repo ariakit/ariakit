@@ -1,4 +1,5 @@
 import { getFailure, send } from "./api.ts";
+import { hasErrorCode } from "./file-failure.ts";
 import {
   LOGIN_REQUEST_TIMEOUT,
   lockLogin,
@@ -16,12 +17,6 @@ export interface SignOutValue {
 
 // The disk is full, the person used all of their space, or a file is too large.
 const spaceCodes = ["ENOSPC", "EDQUOT", "EFBIG"];
-
-function hasNoSpace(error: unknown) {
-  if (!(error instanceof Error)) return false;
-  if (!("code" in error)) return false;
-  return spaceCodes.includes(String(error.code));
-}
 
 /** Returns the problem, or undefined when the server ended the login. */
 async function endLogin(
@@ -58,7 +53,7 @@ export async function signOut(
   // The login can go away without space for the lock. After any other error, it
   // would maybe stay here, but the server would not know it any more.
   await using _lock = await lockLogin(signal).catch((error: unknown) => {
-    if (hasNoSpace(error)) return null;
+    if (hasErrorCode(error, spaceCodes)) return null;
     throw error;
   });
   // Another process can have finished the sign-in while this one waited.

@@ -19,7 +19,7 @@ const LIFETIME = 30 * DAY;
 const UPDATE_AGE = DAY;
 
 /** A person whose account a program uses. */
-export interface ProgramUser {
+interface ProgramUser {
   id: string;
   email: string;
 }

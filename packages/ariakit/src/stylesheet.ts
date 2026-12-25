@@ -1,13 +1,9 @@
 import { existsSync } from "node:fs";
 import { join, posix } from "node:path";
 import { getSourceFolders, readFolder, readTextFile } from "./files.ts";
+import { hideCssComments } from "./place-files.ts";
 import type { Result } from "./protocol.ts";
 import { projectPathSchema } from "./protocol.ts";
-
-// A comment, or a string or an address, which can have `/*` in it, such as
-// `@source "../emails/*.tsx"`.
-const commentPattern =
-  /\/\*[\s\S]*?(?:\*\/|$)|"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'|url\([^)"'\n]*\)/g;
 
 // The import of Tailwind CSS, or only of its classes. The import of its theme
 // alone brings none of our classes.
@@ -24,16 +20,9 @@ export interface TailwindImport {
   hasPrefix: boolean;
 }
 
-/** The text without its comments, and with the same length. */
-function hideComments(css: string) {
-  return css.replace(commentPattern, (match) =>
-    match.startsWith("/*") ? " ".repeat(match.length) : match,
-  );
-}
-
 /** Finds the import of Tailwind CSS in the text of a stylesheet. */
 export function findTailwindImport(css: string): TailwindImport | null {
-  const match = [...hideComments(css).matchAll(importPattern)].at(-1);
+  const match = [...hideCssComments(css).matchAll(importPattern)].at(-1);
   if (!match) return null;
   const text = match[0].trimEnd();
   return {
@@ -61,7 +50,7 @@ export function addStylesheetImport({
   target,
 }: AddStylesheetImportParams) {
   const folder = posix.dirname(path);
-  const imports = [...hideComments(css).matchAll(anyImportPattern)];
+  const imports = [...hideCssComments(css).matchAll(anyImportPattern)];
   const hasImport = imports.some(([, double, single, bare = ""]) => {
     const importedPath = double ?? single ?? bare;
     return posix.join(folder, importedPath) === posix.normalize(target);

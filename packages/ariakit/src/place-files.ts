@@ -510,6 +510,13 @@ interface CssStatement {
 const cssCommentPattern =
   /\/\*[\s\S]*?(?:\*\/|$)|"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'|url\([^)"'\n]*\)/g;
 
+/** The text without its comments, and with the same length. */
+export function hideCssComments(css: string) {
+  return css.replace(cssCommentPattern, (match) =>
+    match.startsWith("/*") ? " ".repeat(match.length) : match,
+  );
+}
+
 interface CssLine {
   text: string;
   /** The text without its comments, which can have code in them. */
@@ -521,9 +528,7 @@ interface CssLine {
  * new line into one.
  */
 function getCssLines(text: string) {
-  const code = text.replace(cssCommentPattern, (match) =>
-    match.startsWith("/*") ? " ".repeat(match.length) : match,
-  );
+  const code = hideCssComments(text);
   let start = 0;
   return code.split("\n").map((line): CssLine => {
     const lineStart = start;

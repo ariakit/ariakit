@@ -12,6 +12,7 @@ import type {
   Result,
 } from "./protocol.ts";
 import { DEFAULT_COMPONENTS, kinds, projectPathSchema } from "./protocol.ts";
+import type { ImportConfig } from "./source.ts";
 import { getStylesheet } from "./stylesheet.ts";
 import { getEndings } from "./tsconfig.ts";
 
@@ -157,10 +158,7 @@ function chooseFolders({
 }
 
 /** What the imports of our files need. */
-export interface ChosenImports extends Pick<
-  ProjectConfig,
-  "folders" | "endings" | "client"
-> {
+export interface ChosenImports extends ImportConfig {
   notes: Plan["notes"];
 }
 

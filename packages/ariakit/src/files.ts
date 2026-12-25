@@ -16,6 +16,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
+import { hasErrorCode } from "./file-failure.ts";
 import { refreshLocks } from "./lock.ts";
 
 /** From the lock file to its package manager. The first one wins. */
@@ -42,9 +43,7 @@ export function readBytes(path: string) {
   try {
     return readFileSync(path);
   } catch (error) {
-    if (!(error instanceof Error)) throw error;
-    if (!("code" in error)) throw error;
-    if (!noFileCodes.includes(String(error.code))) throw error;
+    if (!hasErrorCode(error, noFileCodes)) throw error;
     return null;
   }
 }
@@ -119,9 +118,7 @@ const RENAME_INTERVAL = 50;
 const openFileCodes = ["EPERM", "EBUSY", "EACCES"];
 
 function isOpenFileError(error: unknown) {
-  if (process.platform !== "win32") return false;
-  if (!(error instanceof Error)) return false;
-  return "code" in error && openFileCodes.includes(String(error.code));
+  return process.platform === "win32" && hasErrorCode(error, openFileCodes);
 }
 
 function renameFile(path: string, newPath: string) {
@@ -208,9 +205,7 @@ export function removeFile(path: string) {
   try {
     unlinkSync(path);
   } catch (error) {
-    if (!(error instanceof Error)) throw error;
-    if (!("code" in error)) throw error;
-    if (error.code !== "ENOENT") throw error;
+    if (!hasErrorCode(error, ["ENOENT"])) throw error;
   }
 }
 
@@ -262,9 +257,7 @@ export function readFolder(path: string) {
   try {
     return readdirSync(path, { withFileTypes: true });
   } catch (error) {
-    if (!(error instanceof Error)) throw error;
-    if (!("code" in error)) throw error;
-    if (!noFolderCodes.includes(String(error.code))) throw error;
+    if (!hasErrorCode(error, noFolderCodes)) throw error;
     return [];
   }
 }
