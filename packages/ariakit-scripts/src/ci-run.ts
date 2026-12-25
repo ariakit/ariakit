@@ -1,6 +1,8 @@
+import { readFileSync } from "node:fs";
 import { runCIGate, runCIPlan } from "./ci.ts";
 import { assertDeployOrder } from "./deploy-order.ts";
 import { runPerfBaselineCommit } from "./perf-baseline.ts";
+import { assertPreviewResources } from "./preview-resources.ts";
 
 function getEnvironmentVariable(name: string) {
   const value = process.env[name];
@@ -46,6 +48,15 @@ async function runCICommand(command: string | undefined) {
       commit: getEnvironmentVariable("GITHUB_SHA"),
       repository: getEnvironmentVariable("GITHUB_REPOSITORY"),
       token: getEnvironmentVariable("GITHUB_TOKEN"),
+    });
+    return;
+  }
+
+  if (command === "preview-resources") {
+    const path = getEnvironmentVariable("WORKER_CONFIG");
+    assertPreviewResources(JSON.parse(readFileSync(path, "utf8")), {
+      database: getEnvironmentVariable("STAGING_DATABASE_ID"),
+      bucket: process.env.STAGING_BUCKET,
     });
     return;
   }
