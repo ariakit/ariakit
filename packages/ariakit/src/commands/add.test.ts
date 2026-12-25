@@ -138,7 +138,9 @@ test("adds a component without an example, and then more", async () => {
   project.write(`${ui}/ariakit-license.txt`, "Mine.\n");
   project.write(`${ui}/index.css`, `${first[`${ui}/index.css`]}/* Mine. */\n`);
   const { stdout } = await add(project, "ui/dialog");
-  expect(stdout).toContain(`Kept      ${ui}/button.tsx (with your changes)\n`);
+  expect(stdout).toContain(
+    `Kept      ${ui}/button.tsx (different from ours)\n`,
+  );
   // Only the first time.
   expect(stdout).not.toContain("brand color");
   const second = readAll(project);
@@ -158,7 +160,8 @@ test("an example file that is there stays", async () => {
   project.write(path, "// Mine.\n");
   const { exitCode, stdout } = await add(project, "dialog");
   expect(exitCode).toBe(0);
-  expect(stdout).toContain(`\nKept      ${path} (with your changes)\n`);
+  expect(stdout).toContain(`\nKept      ${path} (different from ours)\n`);
+  expect(stdout).not.toContain("Start at");
   expect(project.read(path)).toBe("// Mine.\n");
 });
 
@@ -404,6 +407,16 @@ test("a name that is newer than the project writes nothing", async () => {
   // A name of its version comes from this version.
   expect(await add(project, "ui/dialog")).toMatchObject({ exitCode: 0 });
   expect(project.read("ariakit.json")).toContain('"version": "2026-12-01"');
+});
+
+test("names the example that is only to read", async () => {
+  await using _context = await startSignedInServer();
+  using project = createProject("vite");
+  const before = readAll(project);
+  const { exitCode, stderr } = await add(project, "dialog", "tabs/nextjs");
+  expect(exitCode).toBe(1);
+  expect(stderr).toContain("error: tabs/nextjs: This example is a folder");
+  expect(readAll(project)).toEqual(before);
 });
 
 test("a package that is too old writes nothing", async () => {

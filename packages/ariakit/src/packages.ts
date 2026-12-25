@@ -7,6 +7,7 @@ import intersects from "semver/ranges/intersects.js";
 import minVersion from "semver/ranges/min-version.js";
 import validRange from "semver/ranges/valid.js";
 import { z } from "zod";
+import type { Failure } from "./api.ts";
 import { getRepositoryFolders, readTextFile } from "./files.ts";
 import type { Project } from "./project.ts";
 import type { Manifest, Result } from "./protocol.ts";
@@ -52,6 +53,24 @@ export function getInstalledVersion(project: string, name: string) {
     if (text != null) return getVersion(text);
   }
   return;
+}
+
+/**
+ * A failure when the server sent a range that nobody can read, or that no
+ * version fits. The functions below throw for such a range, and the person did
+ * nothing wrong.
+ */
+export function checkRanges({
+  packages,
+  requires,
+}: Pick<Manifest, "packages" | "requires">): Failure | undefined {
+  const ranges = [...Object.entries(requires), ...Object.entries(packages)];
+  const wrong = ranges.find(
+    ([, range]) => !validRange(range) || !minVersion(range),
+  );
+  if (!wrong) return;
+  const message = `The server sent a wrong package: ${wrong.join("@")}.`;
+  return { ok: false, code: "SERVER", message };
 }
 
 /** The lowest version of a range. A version before a release counts as it. */

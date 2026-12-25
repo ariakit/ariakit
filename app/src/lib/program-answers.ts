@@ -334,9 +334,12 @@ export async function getFilesAnswer(
   const otherNames = askedNames.filter((name) => name !== "ui/*");
   const names = Array.from(new Set(await findNames(asked, otherNames)));
   const items = names.map((name) => getItem(manifest, name));
-  const readOnly = items.find((item) => item.readOnly)?.readOnly;
-  if (readOnly) {
-    throw new ProgramError({ code: "REQUEST", message: readOnly });
+  const readOnlyName = names.find((name) => getItem(manifest, name).readOnly);
+  if (readOnlyName) {
+    const { readOnly } = getItem(manifest, readOnlyName);
+    // Without the name, a person who asked for several must guess which one.
+    const message = `${readOnlyName}: ${readOnly}`;
+    throw new ProgramError({ code: "REQUEST", message });
   }
   const hasExamples = search.get("examples") !== "false";
   const needsPlus = hasExamples && items.some(({ plus }) => plus);
