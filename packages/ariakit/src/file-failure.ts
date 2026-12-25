@@ -1,10 +1,7 @@
 import type { Failure } from "./api.ts";
+import type { Result } from "./protocol.ts";
 
-/**
- * The result for an error of the file system, or undefined for another error.
- * The functions of this program throw such an error as it is, because only a
- * command knows what it changed before.
- */
+/** The result for an error of the file system, or undefined for another one. */
 export function getFileFailure(error: unknown): Failure | undefined {
   if (!(error instanceof Error)) return;
   if (!("code" in error)) return;
@@ -15,4 +12,17 @@ export function getFileFailure(error: unknown): Failure | undefined {
   const path = "path" in error ? String(error.path) : "a file";
   const message = `Cannot read or write ${path} (${String(error.code)}).`;
   return { ok: false, code: "WRITE", message };
+}
+
+/** Runs something, and returns an error of the file system as a result. */
+export async function catchFileFailure<T>(
+  run: () => Promise<Result<T>>,
+): Promise<Result<T>> {
+  try {
+    return await run();
+  } catch (error) {
+    const failure = getFileFailure(error);
+    if (!failure) throw error;
+    return failure;
+  }
 }
