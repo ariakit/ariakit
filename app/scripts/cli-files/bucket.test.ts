@@ -60,6 +60,17 @@ test("refuses an address with the name of the bucket", async () => {
   expect(requests[0]?.request.url).toBe(`${endpoint}/files/a.json`);
 });
 
+test("refuses an address without HTTPS, except on this computer", async () => {
+  const requests = stubFetch(() => new Response("{}"));
+  const { host } = new URL(options.endpoint);
+  expect(() =>
+    createBucket({ ...options, endpoint: `http://${host}` }),
+  ).toThrow("The S3 address must start with https:");
+  const endpoint = "http://localhost:9000";
+  await createBucket({ ...options, endpoint }).read("a.json");
+  expect(requests[0]?.request.url).toBe(`${endpoint}/files/a.json`);
+});
+
 test("returns null only for a file that is not there", async () => {
   stubFetch(() => createError(404, "NoSuchKey"));
   expect(await bucket.read("versions.json")).toBeNull();
