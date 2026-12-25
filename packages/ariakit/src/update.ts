@@ -81,9 +81,7 @@ function planOtherFiles({
 }: PlanTextsParams) {
   const write: Plan["write"] = [];
   const notes: Plan["notes"] = [];
-  const read = (path: string) => readTextFile(join(project.path, path));
-  const add = (path: string, text: string) => {
-    const before = read(path);
+  const add = ({ path, text, before }: Plan["write"][number]) => {
     const newText =
       hasCrlf(before) && !hasCrlf(text) ? text.replaceAll("\n", "\r\n") : text;
     if (newText === before) return;
@@ -94,7 +92,7 @@ function planOtherFiles({
   const { addedStyles, removedStyles } = updated;
   if (addedStyles.length || removedStyles.length) {
     const path = posix.join(folders.styles, "index.css");
-    const existing = read(path);
+    const existing = readTextFile(join(project.path, path));
     if (existing == null) {
       const message = `${path} is not there, so it is not updated.`;
       notes.push({ code: "NOT_FOUND", path, message });
@@ -106,7 +104,7 @@ function planOtherFiles({
         existing,
         removed: removedStyles,
       });
-      add(path, text);
+      add({ path, text, before: existing });
     }
   }
 
@@ -128,8 +126,9 @@ function planOtherFiles({
     mine: updated.mine,
   };
   // The person can write this file in another format.
-  if (formatConfig(newConfig) !== formatConfig(config)) {
-    add(CONFIG_FILE, formatConfig(newConfig));
+  const text = formatConfig(newConfig);
+  if (text !== formatConfig(config)) {
+    add({ path: CONFIG_FILE, text, before: project.configText });
   }
   return { write, notes };
 }

@@ -1,7 +1,7 @@
 import { existsSync } from "node:fs";
 import { isAbsolute, join, relative, sep } from "node:path";
 import { z } from "zod";
-import { readConfig } from "./config.ts";
+import { CONFIG_FILE, parseConfig } from "./config.ts";
 import {
   findPackageFolder,
   getFolders,
@@ -37,6 +37,11 @@ export interface Project {
   hasYarn1: boolean;
   /** Null before the first `add`. */
   config: ProjectConfig | null;
+  /**
+   * The text that `config` comes from. A plan needs it as the old text, because
+   * a person can save an edit while the program waits for the server.
+   */
+  configText: string | null;
 }
 
 const dependenciesSchema = z.record(z.string(), z.string()).optional();
@@ -204,7 +209,8 @@ export function readProject(project: string): Result<Project> {
     const packages = findReactPackages(project);
     return { ok: false, code: "PROJECT", message, data: { packages } };
   }
-  const config = readConfig(project);
+  const configText = readTextFile(join(project, CONFIG_FILE));
+  const config = parseConfig(configText);
   if (!config.ok) return config;
   const { devDependencies = {}, optionalDependencies } = packageJson;
   const usedPackages = { ...packageJson.dependencies, ...optionalDependencies };
@@ -220,6 +226,7 @@ export function readProject(project: string): Result<Project> {
       packageManager: getPackageManager(project),
       hasYarn1: getHasYarn1(project),
       config: config.value,
+      configText,
     },
   };
 }

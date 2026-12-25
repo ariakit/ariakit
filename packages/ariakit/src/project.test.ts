@@ -40,6 +40,7 @@ test("a project can have no framework that we know", () => {
       packageManager: "npm",
       hasYarn1: false,
       config: null,
+      configText: null,
     },
   });
 });

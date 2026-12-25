@@ -653,6 +653,35 @@ test("two at once both work", async () => {
   expect(index).toContain("dialog.css");
 });
 
+test.each([
+  ["an edit of ariakit.json", ["ui/button"]],
+  ["a new ariakit.json", []],
+])("%s during the request stays", async (_name, names) => {
+  await using context = await startSignedInServer();
+  using project = createProject("vite");
+  if (names.length) {
+    expect(await add(project, ...names)).toMatchObject({ exitCode: 0 });
+  }
+  const text = "{}\n";
+  const before = readAll(project);
+  const { server } = context;
+  server.requests.length = 0;
+  server.heldPath = "/api/cli/v1/files";
+  const adding = add(project, "ui/dialog");
+  // The program must start first, which is slow on a busy machine.
+  await expect.poll(() => server.requests, { timeout: 5_000 }).toHaveLength(1);
+  project.write("ariakit.json", text);
+  server.heldPath = null;
+  expect(await adding).toEqual({
+    exitCode: 1,
+    stdout: "",
+    stderr: `error: ariakit.json changed in the meantime, so nothing was written.
+Run the command again.
+`,
+  });
+  expect(readAll(project)).toEqual({ ...before, "ariakit.json": text });
+});
+
 // Windows has no such signal for one process.
 test.skipIf(process.platform === "win32").each([
   ["SIGINT", 130],

@@ -137,7 +137,7 @@ function planSettings(
     return { ok: false, code: "CONFIG", message };
   }
 
-  const configBefore = readFile(CONFIG_FILE);
+  const { configText: configBefore } = project;
   // A formatter can have another format, so only a new list is a change.
   const isConfigSame =
     configBefore != null && ids.every((id) => config.files.includes(id));
