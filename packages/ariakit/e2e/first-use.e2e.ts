@@ -25,7 +25,7 @@ test("a person without an account adds a component to a Vite project", async ({
   folder,
   machine,
 }) => {
-  waitForAreas("CLI", "Server");
+  waitForAreas("CLI");
   await saveVersions("second");
   const project = await createProject({
     kind: "vite",
@@ -88,7 +88,7 @@ test("a server component of Next.js calls a style recipe", async ({
   folder,
   machine,
 }) => {
-  waitForAreas("CLI", "Server");
+  waitForAreas("CLI");
   await saveVersions("second");
   const project = await createProject({
     kind: "next",
@@ -133,7 +133,7 @@ test("add installs the packages that a project does not have", async ({
   folder,
   machine,
 }) => {
-  waitForAreas("CLI", "Server");
+  waitForAreas("CLI");
   await saveVersions("second");
   const project = await createProject({
     kind: "vite",

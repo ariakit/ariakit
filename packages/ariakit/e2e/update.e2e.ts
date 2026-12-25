@@ -76,7 +76,7 @@ async function checkSameFiles(path: string, newPath: string) {
 }
 
 test("an update keeps five edits", async ({ page, folder, machine }) => {
-  waitForAreas("CLI", "Server", "Update");
+  waitForAreas("CLI", "Update");
   const edits = getSafeEdits();
   expect(edits).toHaveLength(5);
   await saveVersions("first");
@@ -107,7 +107,7 @@ test("a person chooses a side for a conflict", async ({
   folder,
   machine,
 }) => {
-  waitForAreas("CLI", "Server", "Update");
+  waitForAreas("CLI", "Update");
   const edit = getConflictEdit();
   await saveVersions("first");
   await signIn({ page, machine, path: folder });

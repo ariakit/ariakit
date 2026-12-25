@@ -513,7 +513,8 @@ export interface ErrorAnswer {
   url?: string;
   /**
    * Always there for `UPGRADE` and `PLUS`. For `PLUS`, it adds all names of the
-   * request, with the components in place of each Plus example.
+   * request, with the components in place of each Plus example. An example
+   * without a component leaves nothing to add, so the command is then `list`.
    */
   command?: string;
   /**

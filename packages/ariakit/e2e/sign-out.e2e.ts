@@ -54,7 +54,7 @@ test("a machine that is signed out must sign in again", async ({
   folder,
   machine,
 }) => {
-  waitForAreas("CLI", "Server");
+  waitForAreas("CLI");
   await saveVersions("second");
   const otherMachine = createMachine(join(folder, "other config"));
   await signIn({ page, machine, path: folder });

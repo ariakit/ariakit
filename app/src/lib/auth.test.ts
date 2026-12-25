@@ -17,6 +17,7 @@ import { BOT_CHECK_HEADER } from "./bot-check.ts";
 import { createDatabase } from "./database.test-helper.ts";
 import { answerProgram } from "./program-api.ts";
 import { passTeam } from "./teams.ts";
+import { createBucketStore } from "./versions.ts";
 
 const origin = "https://next.ariakit.com";
 const email = "ada@example.com";
@@ -1016,7 +1017,7 @@ test("the token of a program never opens the website", async () => {
     };
     const answer = await answerProgram(
       new Request(`${origin}/api/cli/v1/session`, { headers }),
-      { database: client.database },
+      { database: client.database, store: createBucketStore(undefined) },
     );
     expect(await answer.json()).toEqual({ email, plus: false });
     expect(Object.fromEntries(answer.headers)).toEqual({

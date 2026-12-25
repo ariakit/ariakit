@@ -106,6 +106,17 @@
       "own": ["examples/navigation.tsx", "examples/navigation/router.tsx"],
       "files": ["examples/navigation.tsx", "examples/navigation/router.tsx"]
     },
+    "navigation/steps": {
+      "type": "example",
+      "title": "Steps",
+      "group": "navigation",
+      "use": "Use it to show the steps of a long form.",
+      "plus": true,
+      "url": "/react/recipes/navigation/",
+      "entry": "examples/navigation/steps.tsx",
+      "own": ["examples/navigation/steps.tsx"],
+      "files": ["examples/navigation/steps.tsx"]
+    },
     "navigation/top-bar": {
       "type": "example",
       "title": "Top bar",
@@ -316,6 +327,13 @@
       "client": true,
       "exports": ["Link", "Router"],
       "license": "MIT"
+    },
+    "examples/navigation/steps.tsx": {
+      "hash": "7dabc31352613680e6027225cd62c7a321f0f4819114f2ca9a239c0bddf98162",
+      "imports": {},
+      "client": true,
+      "exports": ["default"],
+      "license": "Ariakit Plus"
     },
     "examples/navigation/top-bar.tsx": {
       "hash": "260738a5b736d1f43fade724c8b8d14573e1af84526c18e3b48c42a1e748454d",

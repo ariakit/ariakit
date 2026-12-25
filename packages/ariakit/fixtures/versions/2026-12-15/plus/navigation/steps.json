@@ -1,0 +1,3 @@
+{
+  "examples/navigation/steps.tsx": "const steps = [\"Account\", \"Project\", \"Team\"];\n\nexport default function Example() {\n  return (\n    <nav aria-label=\"Steps\">\n      <ol className=\"flex gap-4\">\n        {steps.map((step) => (\n          <li key={step}>\n            <a href={`#${step.toLowerCase()}`}>{step}</a>\n          </li>\n        ))}\n      </ol>\n    </nav>\n  );\n}\n"
+}

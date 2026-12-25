@@ -13,7 +13,7 @@ test("two processes add two components to one project", async ({
   folder,
   machine,
 }) => {
-  waitForAreas("CLI", "Server");
+  waitForAreas("CLI");
   await saveVersions("second");
   // Without the packages, both also want to change `package.json`.
   const project = await createProject({

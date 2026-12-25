@@ -312,11 +312,14 @@ export async function startServer(): Promise<TestServer> {
       const free = names.flatMap((name) =>
         locked.includes(name) ? getImportedComponents(manifest, name) : name,
       );
+      const command = free.length
+        ? `add ${[...new Set(free)].join(" ")}`
+        : "list";
       throw new ServerError({
         code: "PLUS",
         message: `${locked.join(", ")} needs Ariakit Plus.`,
         url: "/plus",
-        command: `npx ariakit@beta add ${[...new Set(free)].join(" ")}`,
+        command: `npx ariakit@beta ${command}`,
       });
     }
     const ids = new Set(items.flatMap((item) => item.files));
