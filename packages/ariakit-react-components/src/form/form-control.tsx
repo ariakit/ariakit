@@ -1,5 +1,5 @@
 import type { StringLike } from "@ariakit/components/form/types";
-import { useStoreStateObject } from "@ariakit/react-store";
+import { useKeyedStoreState, useStoreStateObject } from "@ariakit/react-store";
 import {
   useBooleanEvent,
   useEvent,
@@ -16,7 +16,7 @@ import type { ElementType, FocusEvent, RefObject } from "react";
 import type { CollectionItemOptions } from "../collection/collection-item.tsx";
 import { useCollectionItem } from "../collection/collection-item.tsx";
 import { getFieldItems } from "./__field-items.ts";
-import { useFieldState } from "./__field-state.ts";
+import { validitySubscription } from "./__field-state.ts";
 import { useFormItem } from "./form-context.tsx";
 import { useFormValidate } from "./form-store.ts";
 import type { FormStore } from "./form-store.ts";
@@ -24,8 +24,6 @@ import type { FormStore } from "./form-store.ts";
 const TagName = "input" satisfies ElementType;
 type TagName = typeof TagName;
 type HTMLType = HTMLElementTagNameMap[TagName];
-
-const validityKeys = ["errors", "touched"] as const;
 
 function getNamedElement(
   ref: RefObject<HTMLInputElement | null>,
@@ -47,12 +45,12 @@ function useControlState(form: FormStore, name: string) {
     errorId: (state) => getFieldItems(state.items, name)?.error?.id,
     descriptionId: (state) => getFieldItems(state.items, name)?.description?.id,
   });
-  const invalid = useFieldState(
-    form,
-    name,
-    validityKeys,
-    () => !!form.getError(name) && form.getFieldTouched(name),
-  );
+  const invalid = useKeyedStoreState({
+    store: form,
+    key: name,
+    subscription: validitySubscription,
+    getSnapshot: () => !!form.getError(name) && form.getFieldTouched(name),
+  });
   return { ...ids, invalid };
 }
 

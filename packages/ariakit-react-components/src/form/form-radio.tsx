@@ -1,3 +1,4 @@
+import { useKeyedStoreState } from "@ariakit/react-store";
 import {
   useEvent,
   createElement,
@@ -9,15 +10,13 @@ import type { Props } from "@ariakit/react-utils";
 import type { ChangeEvent, ElementType } from "react";
 import type { RadioOptions } from "../radio/radio.tsx";
 import { useRadio } from "../radio/radio.tsx";
-import { useFieldState } from "./__field-state.ts";
+import { valueSubscription } from "./__field-state.ts";
 import { useFormItemContext } from "./form-context.tsx";
 import type { FormControlOptions } from "./form-control.tsx";
 import { useFormControl } from "./form-control.tsx";
 
 const TagName = "input" satisfies ElementType;
 type TagName = typeof TagName;
-
-const valueKeys = ["values"] as const;
 
 /**
  * Returns props to create a `FormRadio` component.
@@ -54,12 +53,12 @@ export const useFormRadio = createHook<TagName, FormRadioOptions>(
     });
 
     const checkedProp = props.checked;
-    const checked = useFieldState(
-      form,
-      name,
-      valueKeys,
-      () => checkedProp ?? form.getValue(name) === value,
-    );
+    const checked = useKeyedStoreState({
+      store: form,
+      key: name,
+      subscription: valueSubscription,
+      getSnapshot: () => checkedProp ?? form.getValue(name) === value,
+    });
 
     props = {
       ...props,

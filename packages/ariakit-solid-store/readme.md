@@ -36,6 +36,8 @@ This package is ESM-only and exposes a single public entrypoint.
 - [`subscribe`](#subscribe)
 - [`sync`](#sync)
 - [`batch`](#batch)
+- [`unstable_KeyedSubscription`](#unstable_keyedsubscription)
+- [`unstable_createKeyedSubscription`](#unstable_createkeyedsubscription)
 - [`omit`](#omit)
 - [`pick`](#pick)
 - [`mergeStore`](#mergestore)
@@ -162,6 +164,86 @@ function batch<T extends Store, K extends keyof StoreState<T>>(
 ```
 
 Registers a listener function that's called immediately and after a batch of state changes in the store.
+
+<div align="right">
+  <a href="#api-reference">&uarr; back to top</a>
+</div>
+
+### `unstable_KeyedSubscription`
+
+```ts
+interface unstable_KeyedSubscription<T extends Store, K> {
+  /**
+   * Registers a listener that's called after the value of the key changes in
+   * the store.
+   */
+  subscribe: (store: T, key: K, listener: () => void) => () => void;
+  /**
+   * Call it when something reads the store outside a listener, such as a
+   * component that renders. It can read a value that the subscription never
+   * gets, because the store changes again before the subscription runs. The
+   * next update then calls the listeners of the key.
+   */
+  track: (store: T, key: K) => void;
+}
+```
+
+The result of `unstable_createKeyedSubscription`.
+
+<div align="right">
+  <a href="#api-reference">&uarr; back to top</a>
+</div>
+
+### `unstable_createKeyedSubscription`
+
+```ts
+interface KeyedSubscriptionOptions<T extends Store, K, S> {
+  /**
+   * The store keys that `getState` reads.
+   */
+  storeKeys: Array<keyof StoreState<T>>;
+  /**
+   * Returns the state that all the keys share. Each store update calls it once,
+   * not once for each key.
+   */
+  getState: (store: T) => S;
+  /**
+   * Returns the function that selects the value of a key from the state. Each
+   * store update calls this function for the subscribed keys, and compares the
+   * values with `Object.is`.
+   */
+  getSelector: (key: K) => (state: S) => unknown;
+  /**
+   * Returns all the keys whose value can differ between the two states, so that
+   * a store update doesn't compare the values of the other keys. It can return
+   * `undefined` to compare all of them, which is also the default.
+   */
+  getChangedKeys?: (state: S, prevState: S) => K[] | undefined;
+}
+
+function unstable_createKeyedSubscription<T extends Store, K, S>({
+  storeKeys,
+  getState,
+  getSelector,
+  getChangedKeys,
+}: KeyedSubscriptionOptions<T, K, S>): unstable_KeyedSubscription<T, K>;
+```
+
+Creates a subscription for state that belongs to many keys, such as the items of a list. All the listeners of a store share one store subscription, and each update only calls the listeners of the keys whose value changed.
+
+Example:
+
+```ts
+const selection = unstable_createKeyedSubscription({
+  storeKeys: ["selectedId"],
+  getState: (store: Store<{ selectedId: string }>) =>
+    store.getState().selectedId,
+  getSelector: (id: string) => (selectedId) => id === selectedId,
+});
+const unsubscribe = selection.subscribe(store, "item-1", () => {
+  console.log("item-1 was selected or deselected");
+});
+```
 
 <div align="right">
   <a href="#api-reference">&uarr; back to top</a>

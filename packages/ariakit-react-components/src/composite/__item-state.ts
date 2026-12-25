@@ -1,17 +1,12 @@
-import { subscribe } from "@ariakit/store";
+import { useKeyedStoreState } from "@ariakit/react-store";
+import { unstable_createKeyedSubscription, subscribe } from "@ariakit/store";
 import { chain, noop } from "@ariakit/utils";
 import type { ContextType } from "react";
 import * as React from "react";
 import { createContext, useCallback, useContext } from "react";
 import { useSyncExternalStore } from "use-sync-external-store/shim";
 import type { CompositeRowContext } from "./composite-context.tsx";
-import type {
-  CompositeStore,
-  CompositeStoreItem,
-  CompositeStoreState,
-} from "./composite-store.ts";
-
-type ActiveId = CompositeStoreState["activeId"];
+import type { CompositeStore, CompositeStoreItem } from "./composite-store.ts";
 
 // React 17 doesn't have this hook, and the shim ignores the server snapshot
 // there, so the items can't tell that they render on the server or hydrate.
@@ -104,89 +99,27 @@ function getPendingItemMode({
   return "all";
 }
 
-interface ItemObserver {
-  activeId: ActiveId;
-  mode?: TabbableMode;
-  listeners: Map<ActiveId, Set<() => void>>;
-  unsubscribe: () => void;
-}
-
-const itemObservers = new WeakMap<CompositeStore["getState"], ItemObserver>();
-
-function getItemObserver(store: CompositeStore) {
-  // Wrapper objects of the same core store share the observer.
-  // oxlint-disable-next-line typescript/unbound-method -- identity key, never called
-  return itemObservers.get(store.getState);
-}
-
-function createItemObserver(store: CompositeStore) {
-  const listeners: ItemObserver["listeners"] = new Map();
-  const notify = (id: ActiveId) => {
-    const itemListeners = listeners.get(id);
-    if (!itemListeners) return;
-    for (const listener of itemListeners) {
-      listener();
-    }
-  };
-  const observer: ItemObserver = {
+const itemSubscription = unstable_createKeyedSubscription({
+  storeKeys: [
+    "activeId",
+    "compositeElement",
+    "renderedItems",
+    "virtualFocus",
+    "items",
+  ],
+  getState: (store: CompositeStore) => ({
     activeId: store.getState().activeId,
     mode: getTabbableMode(store),
-    listeners,
-    unsubscribe: subscribe(
-      store,
-      [
-        "activeId",
-        "compositeElement",
-        "renderedItems",
-        "virtualFocus",
-        "items",
-      ],
-      ({ activeId }) => {
-        const { activeId: previousActiveId, mode: previousMode } = observer;
-        observer.activeId = activeId;
-        observer.mode = getTabbableMode(store);
-        if (observer.mode !== previousMode) {
-          for (const id of listeners.keys()) {
-            notify(id);
-          }
-          return;
-        }
-        if (activeId === previousActiveId) return;
-        notify(previousActiveId);
-        notify(activeId);
-      },
-    ),
-  };
-  // oxlint-disable-next-line typescript/unbound-method -- identity key, never called
-  itemObservers.set(store.getState, observer);
-  return observer;
-}
-
-/**
- * Calls the listener when the state of the item with the given id may have
- * changed. All the items share one store subscription. Otherwise, each move
- * would call every item, although it only changes two of them.
- */
-function observeItem(
-  store: CompositeStore,
-  id: string | undefined,
-  listener: () => void,
-) {
-  const observer = getItemObserver(store) ?? createItemObserver(store);
-  const { listeners, unsubscribe } = observer;
-  const itemListeners = listeners.get(id) ?? new Set();
-  listeners.set(id, itemListeners);
-  itemListeners.add(listener);
-  return () => {
-    itemListeners.delete(listener);
-    if (itemListeners.size) return;
-    listeners.delete(id);
-    if (listeners.size) return;
-    unsubscribe();
-    // oxlint-disable-next-line typescript/unbound-method -- identity key, never called
-    itemObservers.delete(store.getState);
-  };
-}
+  }),
+  getSelector: (id: string | null | undefined) => (state) =>
+    state.activeId === id ? `active-${state.mode}` : state.mode,
+  // Moving to another item only changes the values of two items, while another
+  // mode changes all of them.
+  getChangedKeys: (state, prevState) => {
+    if (state.mode !== prevState.mode) return;
+    return [prevState.activeId, state.activeId];
+  },
+});
 
 const activeFlag = 1;
 const tabbableFlag = 2;
@@ -209,29 +142,11 @@ export function useItemState({
 }: UseItemStateParams) {
   const pendingElement = useContext(PendingCompositeElementContext);
 
-  const subscribeItem = useCallback(
-    (listener: () => void) => {
-      if (!store) return noop;
-      return observeItem(store, id, listener);
-    },
-    [store, id],
-  );
-
   // A number, so the snapshot is stable without caching an object.
   const getItemFlags = (isServerSnapshot: boolean) => {
     if (!store) return tabbableFlag;
     const { activeId } = store.getState();
     let mode = getTabbableMode(store);
-    const observer = getItemObserver(store);
-    const isObserverStale =
-      observer?.mode !== mode || observer.activeId !== activeId;
-    if (observer && isObserverStale) {
-      // This item can render with a state that the observer hasn't seen, such
-      // as when another store listener renders first, or when an item registers
-      // before the store publishes it. Make the next store update notify all
-      // items in case the state changes again in the meantime.
-      observer.mode = undefined;
-    }
     if (isServerSnapshot) {
       // The HTML from the server has all the items in the tab order. Items that
       // hydrate after the composite, such as inside a Suspense boundary, must
@@ -248,11 +163,13 @@ export function useItemState({
     return (isActive ? activeFlag : 0) | (isTabbable ? tabbableFlag : 0);
   };
 
-  const flags = useSyncExternalStore(
-    subscribeItem,
-    () => getItemFlags(false),
-    () => getItemFlags(true),
-  );
+  const flags = useKeyedStoreState({
+    store,
+    key: id,
+    subscription: itemSubscription,
+    getSnapshot: () => getItemFlags(false),
+    getServerSnapshot: () => getItemFlags(true),
+  });
 
   return {
     isActiveItem: !!(flags & activeFlag),
