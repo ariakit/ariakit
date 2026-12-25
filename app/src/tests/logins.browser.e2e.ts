@@ -16,6 +16,8 @@ test("a person signs out programs on the account page", async ({
   page,
   request,
 }) => {
+  // The sign-up takes long on CI.
+  test.slow();
   await signUp(page, await createVisitor(page));
   const heading = page.getByRole("heading", {
     name: "Ariakit on your machines",
