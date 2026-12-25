@@ -16,6 +16,7 @@ import { and, eq, inArray, isNotNull, lt, sql } from "drizzle-orm";
 import type { BaseSQLiteDatabase } from "drizzle-orm/sqlite-core";
 import { deviceCode, session } from "./auth-schema.ts";
 import { getCountry } from "./offer.ts";
+import { DEVICE_PATH } from "./paths.ts";
 
 const HOUR = 60 * 60 * 1000;
 
@@ -179,7 +180,7 @@ export function programSignIn(database: BaseSQLiteDatabase<"async", unknown>) {
 
   const deviceCodes = {
     ...deviceAuthorization({
-      verificationUri: "/device/",
+      verificationUri: DEVICE_PATH,
       validateClient: (id) => id === CLIENT_ID,
       // The library deletes a code only when its program asks for it again.
       // There is no index for the time, and anyone can ask for many codes, so

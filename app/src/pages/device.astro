@@ -1,0 +1,25 @@
+---
+/**
+ * @license
+ * Copyright 2025-present Ariakit FZ-LLC. All Rights Reserved.
+ *
+ * This software is proprietary. See the license.md file in the root of this
+ * package for licensing terms.
+ *
+ * SPDX-License-Identifier: UNLICENSED
+ */
+
+import { Device } from "#app/components/device.react.tsx";
+import AccountLayout from "./_account-layout.astro";
+---
+
+<AccountLayout
+  title="Allow a sign-in"
+  description="A program asks to use your Ariakit account."
+>
+  <Device client:only="react">
+    <p slot="fallback" role="status">
+      Loading…
+    </p>
+  </Device>
+</AccountLayout>
