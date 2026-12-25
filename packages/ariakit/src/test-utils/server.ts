@@ -1,6 +1,7 @@
 import { createServer } from "node:http";
 import type { IncomingMessage } from "node:http";
 import { text } from "node:stream/consumers";
+import { z } from "zod";
 import { errorExamples } from "../api-examples.ts";
 import type {
   Client,
@@ -57,6 +58,20 @@ export interface TestServer extends AsyncDisposable {
   error: ServerCode | null;
   /** Adds a login without the sign-in, and returns its token. */
   addLogin: () => string;
+}
+
+/** What the sign-in takes. */
+const deviceBodySchema = z.object({
+  client_id: z.string().optional(),
+  device_code: z.string().optional(),
+});
+
+function parseDeviceBody(body: string) {
+  try {
+    return deviceBodySchema.parse(JSON.parse(body));
+  } catch {
+    return null;
+  }
 }
 
 class ServerError extends Error {
@@ -421,10 +436,18 @@ export async function startServer(): Promise<TestServer> {
     };
 
     if (pathname.startsWith("/api/auth/device/")) {
-      const body = JSON.parse((await text(request)) || "{}");
       if (state.signIn === "limited") {
         const message = "Too many requests. Please try again later.";
         return send(429, { message }, { "x-retry-after": "10" });
+      }
+      const [contentType = ""] = (headers["content-type"] ?? "").split(";");
+      if (contentType.trim().toLowerCase() !== "application/json") {
+        const message = `Content-Type "${contentType}" is not allowed.`;
+        return send(415, { message });
+      }
+      const body = parseDeviceBody(await text(request));
+      if (!body) {
+        return send(400, { message: "Invalid JSON in request body" });
       }
       if (body.client_id !== CLIENT_ID) {
         return send(400, { error: "invalid_grant" });

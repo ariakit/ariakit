@@ -1,0 +1,160 @@
+import { existsSync } from "node:fs";
+import { join } from "node:path";
+import lt from "semver/functions/lt.js";
+import satisfies from "semver/functions/satisfies.js";
+import valid from "semver/functions/valid.js";
+import intersects from "semver/ranges/intersects.js";
+import minVersion from "semver/ranges/min-version.js";
+import validRange from "semver/ranges/valid.js";
+import { z } from "zod";
+import { getRepositoryFolders, readTextFile } from "./files.ts";
+import type { Project } from "./project.ts";
+import type { Manifest, Result } from "./protocol.ts";
+
+/** The packages that a project must have itself, with their names in a text. */
+const requirementNames: Record<string, string> = {
+  react: "React",
+  tailwindcss: "Tailwind CSS",
+  typescript: "TypeScript",
+};
+
+const TAILWIND_GUIDES = "https://tailwindcss.com/docs/installation";
+
+const tailwindGuides: Record<Project["framework"], string> = {
+  next: `${TAILWIND_GUIDES}/framework-guides/nextjs`,
+  vite: `${TAILWIND_GUIDES}/using-vite`,
+  astro: `${TAILWIND_GUIDES}/framework-guides/astro`,
+  "react-router": `${TAILWIND_GUIDES}/framework-guides/react-router`,
+  "tanstack-start": `${TAILWIND_GUIDES}/framework-guides/tanstack-start`,
+  other: TAILWIND_GUIDES,
+};
+
+const versionSchema = z.object({ version: z.string() });
+
+/** Undefined for a broken file, such as after an install that stopped. */
+function getVersion(text: string) {
+  try {
+    return versionSchema.parse(JSON.parse(text)).version;
+  } catch {
+    return;
+  }
+}
+
+/**
+ * The version of an installed package. It can be in a folder around the project
+ * too, because a monorepo has most packages at its root.
+ */
+export function getInstalledVersion(project: string, name: string) {
+  for (const folder of getRepositoryFolders(project)) {
+    const path = join(folder, "node_modules", name, "package.json");
+    const text = readTextFile(path);
+    if (text == null) continue;
+    const version = getVersion(text);
+    if (version) return version;
+  }
+  return;
+}
+
+/** The lowest version of a range. A version before a release counts as it. */
+function getLowestVersion(range: string) {
+  const lowest = minVersion(range);
+  if (!lowest) throw new Error(`The range ${range} has no version`);
+  if (lowest.prerelease.length) return lowest.version;
+  return `${lowest.version}-0`;
+}
+
+/**
+ * Whether the package fits the range. A newer version than the range is no
+ * problem here: the project chose it, and nobody can go back for our files.
+ */
+export function getPackageState(
+  { path, dependencies }: Pick<Project, "path" | "dependencies">,
+  name: string,
+  range: string,
+): "missing" | "too-old" | "ok" {
+  const options = { includePrerelease: true };
+  const lowest = getLowestVersion(range);
+  const installed = getInstalledVersion(path, name);
+  const declared = Object.hasOwn(dependencies, name) && dependencies[name];
+  // `workspace:*`, `catalog:`, and `latest` say nothing about the version.
+  const isRange = declared && validRange(declared);
+  if (installed && valid(installed)) {
+    if (!lt(installed, lowest)) return "ok";
+    if (!isRange) return "too-old";
+    // Else the next install brings another version, such as after `git pull`.
+    if (satisfies(installed, declared, options)) return "too-old";
+  }
+  if (!declared) return "missing";
+  if (!isRange) return "ok";
+  return intersects(declared, `>=${lowest}`, options) ? "ok" : "too-old";
+}
+
+export interface PackageProblems {
+  missing: Record<string, string>;
+  tooOld: Record<string, string>;
+}
+
+/**
+ * Compares the packages that our files need with the ones of the project. A
+ * package that only another package brought is missing too, because it can go
+ * away with that one.
+ */
+export function comparePackages(
+  project: Pick<Project, "path" | "dependencies">,
+  packages: Record<string, string>,
+) {
+  const result: PackageProblems = { missing: {}, tooOld: {} };
+  for (const [name, range] of Object.entries(packages)) {
+    if (!Object.hasOwn(project.dependencies, name)) {
+      result.missing[name] = range;
+      continue;
+    }
+    if (getPackageState(project, name, range) !== "too-old") continue;
+    result.tooOld[name] = range;
+  }
+  return result;
+}
+
+function getName(name: string) {
+  return requirementNames[name] ?? name;
+}
+
+/**
+ * Checks what a project must have itself. The value has what is there but too
+ * old, for the packages of a plan. Only an old React is an error, because it is
+ * no small step for a project. TypeScript can be missing when the project has a
+ * `tsconfig.json`, such as a new Astro project, because then nothing checks our
+ * types.
+ */
+export function checkRequirements(
+  project: Project,
+  requires: Manifest["requires"],
+): Result<Record<string, string>> {
+  const missing: string[] = [];
+  const tooOld: Record<string, string> = {};
+  const hasTsConfig = existsSync(join(project.path, "tsconfig.json"));
+  for (const [name, range] of Object.entries(requires)) {
+    const state = getPackageState(project, name, range);
+    if (state === "missing") {
+      if (name === "typescript" && hasTsConfig) continue;
+      missing.push(name);
+    }
+    if (state === "too-old") {
+      tooOld[name] = range;
+    }
+  }
+  if (missing.length) {
+    const url = missing.includes("tailwindcss")
+      ? tailwindGuides[project.framework]
+      : undefined;
+    const message = `This project has no ${missing.map(getName).join(" and no ")}.`;
+    return { ok: false, code: "REQUIREMENT", message, data: { missing, url } };
+  }
+  const { react } = tooOld;
+  if (react) {
+    const message = `The React of this project is too old. Our files need ${react}.`;
+    const data = { missing: ["react"] };
+    return { ok: false, code: "REQUIREMENT", message, data };
+  }
+  return { ok: true, value: tooOld };
+}

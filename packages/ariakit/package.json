@@ -52,14 +52,14 @@
   },
   "scripts": {
     "build": "node src/build.ts",
-    "clean": "rimraf dist",
     "test-e2e": "playwright test"
   },
   "devDependencies": {
     "@playwright/test": "1.66.1",
+    "@types/semver": "7.8.0",
     "commander": "15.1.0",
-    "rimraf": "6.1.6",
     "rolldown": "1.5.1",
+    "semver": "7.8.6",
     "vitest": "5.1.2",
     "zod": "4.6.7"
   },
