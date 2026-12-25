@@ -363,7 +363,12 @@ test("rejects unknown preview metadata keys", async () => {
 
 test("reads what the CLI needs to know about an example", async () => {
   const dir = await createDir();
-  const metadata = { title: "Menu", plus: true, aliases: ["old-menu"] };
+  const metadata = {
+    title: "Menu",
+    keywords: ["dropdown"],
+    plus: true,
+    aliases: ["old-menu"],
+  };
   await writeFile(join(dir, "recipes/menu/index.react.tsx"));
   await writeFile(
     join(dir, "recipes/menu/preview.json"),
@@ -376,6 +381,8 @@ test("reads what the CLI needs to know about an example", async () => {
 });
 
 test.each([
+  ["keywords", "dropdown"],
+  ["keywords", ["dropdown", 1]],
   ["plus", "yes"],
   ["aliases", "old-menu"],
   ["aliases", ["old-menu", 1]],

@@ -73,6 +73,12 @@ type PreviewOpen = boolean | "hover";
 interface PreviewMetadata {
   title?: string;
   description?: string;
+  /**
+   * Other words that people use for the example, the best ones first. The CLI
+   * leads from them to its name. A word is only necessary when no name starts
+   * like it, or when the ones that do are about something else.
+   */
+  keywords?: string[];
   fullscreen?: boolean;
   open?: PreviewOpen;
   minHeight?: string;
@@ -86,6 +92,7 @@ interface PreviewMetadata {
 const PREVIEW_METADATA_KEYS = [
   "title",
   "description",
+  "keywords",
   "fullscreen",
   "open",
   "minHeight",
@@ -171,6 +178,15 @@ function parseFrameworks(value: unknown, id: string) {
   return frameworks;
 }
 
+function parseStrings(value: unknown, key: string, id: string) {
+  if (value === undefined) return undefined;
+  invariant(
+    Array.isArray(value) && value.every((item) => typeof item === "string"),
+    `Invalid ${key} metadata for ${id}`,
+  );
+  return value;
+}
+
 function parsePreviewMetadata(value: unknown, id: string) {
   invariant(isRecord(value), `Invalid preview metadata for ${id}`);
   for (const key of Object.keys(value)) {
@@ -180,8 +196,7 @@ function parsePreviewMetadata(value: unknown, id: string) {
     );
   }
   const metadata: PreviewMetadata = {};
-  const { title, description, fullscreen, open, minHeight, plus, aliases } =
-    value;
+  const { title, description, fullscreen, open, minHeight, plus } = value;
   if (title !== undefined) {
     invariant(typeof title === "string", `Invalid title metadata for ${id}`);
     metadata.title = title;
@@ -192,6 +207,10 @@ function parsePreviewMetadata(value: unknown, id: string) {
       `Invalid description metadata for ${id}`,
     );
     metadata.description = description;
+  }
+  const keywords = parseStrings(value.keywords, "keywords", id);
+  if (keywords) {
+    metadata.keywords = keywords;
   }
   if (fullscreen !== undefined) {
     invariant(
@@ -222,12 +241,8 @@ function parsePreviewMetadata(value: unknown, id: string) {
     invariant(typeof plus === "boolean", `Invalid plus metadata for ${id}`);
     metadata.plus = plus;
   }
-  if (aliases !== undefined) {
-    invariant(
-      Array.isArray(aliases) &&
-        aliases.every((alias) => typeof alias === "string"),
-      `Invalid aliases metadata for ${id}`,
-    );
+  const aliases = parseStrings(value.aliases, "aliases", id);
+  if (aliases) {
     metadata.aliases = aliases;
   }
   return metadata;

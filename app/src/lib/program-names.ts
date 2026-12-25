@@ -7,63 +7,39 @@
  *
  * SPDX-License-Identifier: UNLICENSED
  */
-import type { Name } from "ariakit/protocol";
+import type { Manifest, Name } from "ariakit/protocol";
 
-/**
- * What people call a component, and the names that we have for it, the best one
- * first. A word needs a line only when no name starts like it, or when the ones
- * that do are about something else.
- */
-export const namesByWord: Record<string, Name[]> = {
-  accordion: ["ui/disclosure", "navigation/accordion-sections"],
-  alert: ["ui/callout"],
-  "alert-dialog": ["dialog/destructive-confirmation"],
-  autocomplete: ["ui/combobox"],
-  banner: ["ui/callout"],
-  card: ["ui/frame"],
-  chip: ["ui/badge", "checkbox/filter-chips"],
-  collapsible: ["ui/disclosure"],
-  confirm: ["dialog/destructive-confirmation"],
-  "confirm-dialog": ["dialog/destructive-confirmation"],
-  copy: ["copy-button", "ui/copy-button"],
-  "data-grid": ["ui/table"],
-  "data-table": ["ui/table"],
-  details: ["ui/disclosure"],
-  divider: ["ui/separator"],
-  drawer: ["dialog/side-sheet"],
-  dropdown: ["ui/combobox", "ui/popover"],
-  field: ["text-field", "ui/input"],
-  form: ["ui/input", "text-field/controls"],
-  "icon-button": ["ui/button"],
-  label: ["ui/input"],
-  layout: ["ui/shell"],
-  listbox: ["ui/combobox"],
-  loader: ["ui/progress", "ui/skeleton"],
-  loading: ["ui/progress", "ui/skeleton"],
-  modal: ["dialog", "ui/dialog"],
-  navbar: ["navigation/top-bar", "ui/nav"],
-  pill: ["ui/badge"],
-  popup: ["ui/popover", "ui/dialog"],
-  quote: ["blockquote", "ui/blockquote"],
-  range: ["ui/slider"],
-  select: ["ui/combobox"],
-  sheet: ["dialog/side-sheet"],
-  sidebar: ["app-shell", "ui/shell", "ui/nav"],
-  spinner: ["ui/progress"],
-  step: ["list/horizontal-steps", "list/ordered-steps"],
-  stepper: ["list/horizontal-steps", "list/ordered-steps"],
-  tag: ["ui/badge"],
-  "text-input": ["text-field", "ui/input"],
-  textarea: ["ui/input", "text-field/auto-growing-textarea"],
-  timeline: ["list/activity-timeline"],
-  toggle: ["toggle-button"],
-  "toggle-group": ["radio/segmented-control", "toggle-button"],
-};
+type Items = Manifest["items"];
 
 /** The last part of a name as one word: `ui/Alert-Dialog` is `alertdialog`. */
 function getWord(name: Name) {
   const part = name.slice(name.lastIndexOf("/") + 1);
   return part.toLowerCase().replace(/[^a-z0-9]/g, "");
+}
+
+/** The best kind of name for a word that is no name has the lowest number. */
+function getKind(name: Name) {
+  // The first example of a recipe explains the parts of its other ones.
+  if (!name.includes("/")) return 0;
+  return name.startsWith("ui/") ? 1 : 2;
+}
+
+/**
+ * The names for each keyword of the items, the best one first: by their kind,
+ * and then by the place of the word in the keywords of the item.
+ */
+function getNamesByWord(items: Items) {
+  const entries = Object.entries(items).flatMap(([name, { keywords = [] }]) =>
+    keywords.map((keyword, place) => ({ name, word: getWord(keyword), place })),
+  );
+  entries.sort(
+    (a, b) => getKind(a.name) - getKind(b.name) || a.place - b.place,
+  );
+  const namesByWord = new Map<string, Name[]>();
+  for (const { word, name } of entries) {
+    namesByWord.set(word, [...(namesByWord.get(word) ?? []), name]);
+  }
+  return namesByWord;
 }
 
 /**
@@ -91,7 +67,11 @@ function countMistakes(a: string, b: string, limit: number): number {
 }
 
 /** The names, and the ones for other words, that are the word with a typo. */
-function getNamesWithTypo(names: Name[], word: string) {
+function getNamesWithTypo(
+  names: Name[],
+  word: string,
+  namesByWord: Map<string, Name[]>,
+) {
   // Too many short words are close to each other, such as `tab` and `tag`.
   if (word.length < 4) return [];
   const namesByKey = Map.groupBy(
@@ -99,8 +79,8 @@ function getNamesWithTypo(names: Name[], word: string) {
     getWord,
   );
   // As without a typo, these win over the names that have the word.
-  for (const [key, targets] of Object.entries(namesByWord)) {
-    namesByKey.set(getWord(key), targets);
+  for (const [key, targets] of namesByWord) {
+    namesByKey.set(key, targets);
   }
   return Array.from(namesByKey)
     .flatMap(([key, targets]) => {
@@ -114,14 +94,18 @@ function getNamesWithTypo(names: Name[], word: string) {
     .flatMap(({ targets }) => targets.filter((name) => names.includes(name)));
 }
 
-function getSimilarToOne(names: Name[], unknown: Name) {
+function getSimilarToOne(
+  names: Name[],
+  unknown: Name,
+  namesByWord: Map<string, Name[]>,
+) {
   const word = getWord(unknown);
   if (!word) return [];
-  const entry = Object.entries(namesByWord).find(([key]) =>
-    ["", "s", "es"].some((ending) => `${getWord(key)}${ending}` === word),
+  const entry = Array.from(namesByWord).find(([key]) =>
+    ["", "s", "es"].some((ending) => `${key}${ending}` === word),
   );
-  // The version that the person asks for can miss some of them. The names that
-  // start like the word stay wrong then, so there is no hint.
+  // The names can be the groups, which miss most of them. The ones that start
+  // like the word stay wrong then, so there is no hint.
   if (entry) return entry[1].filter((name) => names.includes(name));
   const getDistance = (name: Name) =>
     Math.abs(getWord(name).length - word.length);
@@ -129,7 +113,7 @@ function getSimilarToOne(names: Name[], unknown: Name) {
     const other = getWord(name);
     return other.startsWith(word) || word.startsWith(other);
   });
-  if (!similar.length) return getNamesWithTypo(names, word);
+  if (!similar.length) return getNamesWithTypo(names, word, namesByWord);
   // The program shows only the first ones, and `dialog` is a better one than
   // `callout/dialog`.
   return similar.sort(
@@ -137,8 +121,14 @@ function getSimilarToOne(names: Name[], unknown: Name) {
   );
 }
 
-/** The names that a person can mean with the unknown ones. */
-export function getSimilar(names: Name[], unknown: Name[]) {
-  const similar = unknown.flatMap((name) => getSimilarToOne(names, name));
+/**
+ * The names that a person can mean with the unknown ones. The names are the
+ * ones of the items, or of their groups.
+ */
+export function getSimilar(names: Name[], unknown: Name[], items: Items) {
+  const namesByWord = getNamesByWord(items);
+  const similar = unknown.flatMap((name) =>
+    getSimilarToOne(names, name, namesByWord),
+  );
   return Array.from(new Set(similar));
 }

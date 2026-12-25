@@ -10,7 +10,6 @@
 import { createHash } from "node:crypto";
 import fs from "node:fs";
 import { basename, join, posix, relative } from "node:path";
-import { pathToFileURL } from "node:url";
 import { placeFiles, placePath } from "ariakit/place-files";
 import { manifestSchema, nameSchema } from "ariakit/protocol";
 import type {
@@ -24,6 +23,7 @@ import type {
   VersionDocs,
   VersionFiles,
 } from "ariakit/protocol";
+import { z } from "astro/zod";
 import { format } from "oxfmt";
 import {
   readCode,
@@ -114,7 +114,9 @@ interface Example extends Entry {
 }
 
 interface Component extends Entry {
-  text: ComponentText;
+  metadata: ComponentMetadata;
+  /** The sentence of the description that says when to use it. */
+  use: string;
 }
 
 /** Compares by characters. `localeCompare` depends on the computer. */
@@ -370,33 +372,61 @@ async function getExamples(source: string) {
   return examples;
 }
 
-interface ComponentText {
-  title: string;
-  use: string;
+// The same fields as in the `preview.json` file of an example.
+const componentMetadataSchema = z.strictObject({
+  title: z.string(),
+  description: z.string(),
+  keywords: z.array(z.string()).optional(),
+});
+
+type ComponentMetadata = z.infer<typeof componentMetadataSchema>;
+
+/** Reads the texts of a component from the JSON file next to it. */
+function readComponentMetadata(source: string, path: string) {
+  const file = join(source, path);
+  if (!fs.existsSync(file)) {
+    throw new Error(
+      `${path} is missing. Add it with the title and the description of the component.`,
+    );
+  }
+  const parseFile = (): unknown => {
+    try {
+      return JSON.parse(fs.readFileSync(file, "utf8"));
+    } catch (error) {
+      throw new Error(`${path} is not valid JSON`, { cause: error });
+    }
+  };
+  const result = componentMetadataSchema.safeParse(parseFile());
+  if (result.success) return result.data;
+  throw new Error(`${path} is wrong:\n${z.prettifyError(result.error)}`);
 }
 
-async function getComponentTexts(source: string) {
-  const path = join(source, "packages/ariakit-ui/src/component-texts.ts");
-  const { componentTexts } = await import(pathToFileURL(path).href);
-  // The type check of that file says that each value has both texts.
-  return new Map(Object.entries<ComponentText>(componentTexts));
+/** Fails for a file that stayed when its component went away. */
+function assertComponentMetadata(source: string, stems: string[]) {
+  const pattern = "packages/ariakit-ui/src/components/*.json";
+  for (const file of fs.globSync(pattern, { cwd: source })) {
+    if (stems.includes(basename(file, ".json"))) continue;
+    throw new Error(`${toPosixPath(file)} has the texts of no component`);
+  }
 }
 
 async function getComponents(source: string) {
   const sourceDir = join(source, "packages/ariakit-ui/src");
   const pattern = "components/*.ariakit.react.tsx";
   const files = fs.globSync(pattern, { cwd: sourceDir });
-  const texts = await getComponentTexts(source);
+  const getStem = (file: string) => basename(file, ".ariakit.react.tsx");
+  assertComponentMetadata(source, files.map(getStem));
   const components: Component[] = [];
   for (const file of files.sort(compare)) {
-    const stem = basename(file, ".ariakit.react.tsx");
-    const text = texts.get(stem);
-    if (!text) throw new Error(`The component ${stem} has no texts`);
+    const stem = getStem(file);
+    const path = `packages/ariakit-ui/src/components/${stem}.json`;
+    const metadata = readComponentMetadata(source, path);
     const entry = join(sourceDir, file);
     const styles = join(sourceDir, "styles", `${stem}.ts`);
     components.push({
       name: `ui/${stem}`,
-      text,
+      metadata,
+      use: getUse(metadata.description, path),
       own: fs.existsSync(styles) ? [entry, styles] : [entry],
       source: await collectSource({ entry, separateFiles: true }),
     });
@@ -404,8 +434,8 @@ async function getComponents(source: string) {
   return components;
 }
 
-/** Returns the sentence that says when to use an example. */
-function getUse(name: Name, description = "") {
+/** Returns the sentence that says when to use an example or a component. */
+function getUse(description: string, path: string) {
   // Not at each dot, because a name such as Next.js has one.
   const sentences = description.split(/(?<=\.)\s+(?=[A-Z$`])/);
   const [use, ...others] = sentences.filter((sentence) =>
@@ -413,8 +443,14 @@ function getUse(name: Name, description = "") {
   );
   if (use?.endsWith(".") && !others.length) return use;
   throw new Error(
-    `The description of ${name} needs one sentence that starts with "Use it" and ends with a period`,
+    `The description in ${path} needs one sentence that starts with "Use it" and ends with a period`,
   );
+}
+
+/** The path of the file with the texts of an example. */
+function getPreviewPath(name: Name) {
+  const dir = name.startsWith("components/") ? "docs" : "recipes";
+  return `app/src/${dir}/${name}/preview.json`;
 }
 
 function getGroup(name: Name) {
@@ -619,7 +655,7 @@ export async function buildVersion({
   const freeFiles = new Set<FileId>();
   for (const { name, own, preview } of examples) {
     const { title, metadata } = preview;
-    const { description = "", plus, aliases } = metadata;
+    const { description = "", keywords, plus, aliases } = metadata;
     const readOnly = readOnlyExamples[name];
     if (!readOnly && !preview.entryFiles.react) {
       throw new Error(
@@ -634,7 +670,8 @@ export async function buildVersion({
       type: "example",
       title,
       group,
-      use: getUse(name, description),
+      use: getUse(description, getPreviewPath(name)),
+      ...(keywords?.length ? { keywords } : {}),
       ...(plus ? { plus: true } : {}),
       ...(readOnly ? { readOnly } : {}),
       ...(hasNote && !readOnly ? { note: serverFileNote } : {}),
@@ -655,21 +692,23 @@ export async function buildVersion({
     });
   }
 
-  for (const { name, own, text } of components) {
+  for (const { name, own, metadata, use } of components) {
+    const { title, keywords } = metadata;
     const url = getComponentUrl(source, name);
     items[name] = {
       type: "component",
-      title: text.title,
+      title,
       group: "ui",
-      use: text.use,
+      use,
+      ...(keywords?.length ? { keywords } : {}),
       ...(url ? { url } : {}),
       ...fileSet.getItemFiles(own),
     };
   }
   const componentDocs = getComponentDocs(
     source,
-    components.map(({ own, text }) => ({
-      ...text,
+    components.map(({ own, metadata }) => ({
+      ...metadata,
       file: own[0],
       examples: examples.flatMap((example) => {
         const item = items[example.name];

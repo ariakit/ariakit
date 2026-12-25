@@ -122,6 +122,11 @@ export interface Item {
   group: string;
   /** One sentence that says when to use it. */
   use: string;
+  /**
+   * Other words that people use for it, the best ones first, such as `modal`
+   * for `dialog`. The server finds the names for an unknown one with them.
+   */
+  keywords?: string[];
   plus?: true;
   /** `list` and `docs` show it, and `add` refuses it with this sentence. */
   readOnly?: string;
@@ -203,6 +208,7 @@ export const itemSchema = z.object({
   title: z.string(),
   group: z.string(),
   use: z.string(),
+  keywords: z.array(z.string()).optional(),
   plus: z.literal(true).optional(),
   readOnly: z.string().optional(),
   note: z.object({ any: z.string(), next: z.string().optional() }).optional(),
