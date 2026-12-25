@@ -3,6 +3,7 @@
 import { spawn } from "node:child_process";
 import {
   cpSync,
+  existsSync,
   mkdirSync,
   mkdtempSync,
   openSync,
@@ -33,16 +34,21 @@ const secret = "a secret that only these tests use";
 /**
  * Writes the texts of the first commit to where the builder reads them today.
  * That commit has them in one list. Remove this when the first commit has a
- * JSON file next to each component.
+ * `componentDescription` in the `preview.json` file of each component.
  */
 async function writeComponentTexts(path: string) {
-  const source = join(path, "packages/ariakit-ui/src");
-  const url = pathToFileURL(join(source, "component-texts.ts")).href;
-  const { componentTexts } = await import(url);
+  const list = join(path, "packages/ariakit-ui/src/component-texts.ts");
+  const { componentTexts } = await import(pathToFileURL(list).href);
   const texts = Object.entries<{ title: string; use: string }>(componentTexts);
   for (const [name, { title, use }] of texts) {
-    const file = join(source, "components", `${name}.json`);
-    writeFileSync(file, JSON.stringify({ title, description: use }));
+    const folder = join(path, "app/src/recipes", name);
+    const file = join(folder, "preview.json");
+    mkdirSync(folder, { recursive: true });
+    const metadata = existsSync(file)
+      ? JSON.parse(readFileSync(file, "utf8"))
+      : { title };
+    metadata.componentDescription = use;
+    writeFileSync(file, JSON.stringify(metadata));
   }
 }
 

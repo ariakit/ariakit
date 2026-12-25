@@ -74,11 +74,11 @@ interface PreviewMetadata {
   title?: string;
   description?: string;
   /**
-   * Other words that people use for the example, the best ones first. The CLI
-   * leads from them to its name. A word is only necessary when no name starts
-   * like it, or when the ones that do are about something else.
+   * When to use the component of Ariakit UI that has the name of the folder,
+   * for the CLI. A component without an example has a folder with only this
+   * file, and such a folder is no preview, so the site does not show it.
    */
-  keywords?: string[];
+  componentDescription?: string;
   fullscreen?: boolean;
   open?: PreviewOpen;
   minHeight?: string;
@@ -92,7 +92,7 @@ interface PreviewMetadata {
 const PREVIEW_METADATA_KEYS = [
   "title",
   "description",
-  "keywords",
+  "componentDescription",
   "fullscreen",
   "open",
   "minHeight",
@@ -196,7 +196,8 @@ function parsePreviewMetadata(value: unknown, id: string) {
     );
   }
   const metadata: PreviewMetadata = {};
-  const { title, description, fullscreen, open, minHeight, plus } = value;
+  const { title, description, componentDescription } = value;
+  const { fullscreen, open, minHeight, plus } = value;
   if (title !== undefined) {
     invariant(typeof title === "string", `Invalid title metadata for ${id}`);
     metadata.title = title;
@@ -208,9 +209,12 @@ function parsePreviewMetadata(value: unknown, id: string) {
     );
     metadata.description = description;
   }
-  const keywords = parseStrings(value.keywords, "keywords", id);
-  if (keywords) {
-    metadata.keywords = keywords;
+  if (componentDescription !== undefined) {
+    invariant(
+      typeof componentDescription === "string",
+      `Invalid componentDescription metadata for ${id}`,
+    );
+    metadata.componentDescription = componentDescription;
   }
   if (fullscreen !== undefined) {
     invariant(
@@ -248,7 +252,7 @@ function parsePreviewMetadata(value: unknown, id: string) {
   return metadata;
 }
 
-async function readPreviewMetadata(file: string, id: string) {
+export async function readPreviewMetadata(file: string, id: string) {
   let json: string;
   try {
     json = await fs.readFile(file, "utf8");
@@ -257,8 +261,13 @@ async function readPreviewMetadata(file: string, id: string) {
     if (code === "ENOENT") return undefined;
     throw error;
   }
-  const parsed: unknown = JSON.parse(json);
-  return parsePreviewMetadata(parsed, id);
+  try {
+    return parsePreviewMetadata(JSON.parse(json), id);
+  } catch (error) {
+    throw new Error(`Error in ${file}: ${getErrorMessage(error)}`, {
+      cause: error,
+    });
+  }
 }
 
 function isDirectoryIgnored(name: string) {

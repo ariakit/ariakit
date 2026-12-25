@@ -168,7 +168,7 @@ async function findNames(asked: AskedVersion, names: Name[]) {
       code: "NAME",
       message: `Unknown name: ${unknown.join(", ")}`,
       names: unknown,
-      similar: getSimilar(Object.keys(manifest.items), unknown, manifest.items),
+      similar: getSimilar(Object.keys(manifest.items), unknown),
     });
   }
   throw new ProgramError({
@@ -246,7 +246,7 @@ export async function getListAnswer(params: AnswerParams): Promise<ListAnswer> {
       code: "NAME",
       message: `Unknown group: ${group}`,
       names: [group],
-      similar: getSimilar(Object.keys(groups), [group], manifest.items),
+      similar: getSimilar(Object.keys(groups), [group]),
     });
   }
   const items = Object.entries(manifest.items)

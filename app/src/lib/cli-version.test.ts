@@ -16,7 +16,6 @@ import { beforeAll, describe, expect, onTestFinished, test, vi } from "vitest";
 import type { GoneEntry } from "./cli-version-gone.ts";
 import { buildVersion, VersionFileSet } from "./cli-version.ts";
 import type { Version } from "./cli-version.ts";
-import { getSimilar } from "./program-names.ts";
 
 const rootDir = resolve(import.meta.dirname, "../../..");
 const version = "2027-01-14";
@@ -103,30 +102,6 @@ describe("the version of this repository", () => {
       );
     expect(components.length).toBeGreaterThan(40);
     expect(names).toEqual([...examples, ...components].sort());
-  });
-
-  test("finds each item by its keywords", () => {
-    const { items } = result.manifest;
-    const names = Object.keys(items);
-    for (const [name, { keywords = [] }] of Object.entries(items)) {
-      for (const word of keywords) {
-        expect(getSimilar(names, [word], items), word).toContain(name);
-        // With an item of this name, nobody needs the word.
-        expect(names, name).not.toContain(word);
-        expect(names, name).not.toContain(`ui/${word}`);
-      }
-    }
-  });
-
-  test.each([
-    ["accordion", ["ui/disclosure", "navigation/accordion-sections"]],
-    ["dropdown", ["ui/combobox", "ui/popover"]],
-    ["modal", ["dialog", "ui/dialog"]],
-    ["popup", ["ui/popover", "ui/dialog"]],
-    ["sidebar", ["app-shell", "ui/shell", "ui/nav"]],
-  ])("leads from %s to the best names first", (word, targets) => {
-    const { items } = result.manifest;
-    expect(getSimilar(Object.keys(items), [word], items)).toEqual(targets);
   });
 
   test("has the CSS files in the order of the site", () => {
@@ -230,15 +205,16 @@ const linkedPackages = [
   "react-dom",
 ];
 const packageJson = JSON.stringify({ type: "module", exports: {} });
+const cardPreview = {
+  title: "Card",
+  description: "A card. Use it for Next.js pages. $size sets its size.",
+  componentDescription: "Use it for a box.",
+};
 const previews: Record<string, object> = {
-  "recipes/card": {
-    title: "Card",
-    description: "A card. Use it for Next.js pages. $size sets its size.",
-  },
+  "recipes/card": cardPreview,
   "recipes/card/two-files": {
     title: "Two Files",
     description: "A card with a helper. Use it for more.",
-    keywords: ["pair"],
     aliases: ["card/old-name"],
   },
   "recipes/card/paid": {
@@ -251,8 +227,6 @@ const previews: Record<string, object> = {
     description: "The page of the card. Use it to read about it.",
   },
 };
-
-const cardMetadata = "packages/ariakit-ui/src/components/card.json";
 
 /** A small repository with one component, `card`, and one style, `edge`. */
 const repository: Record<string, string> = {
@@ -329,11 +303,6 @@ export default function Example() {
       strict: true,
     },
     include: ["src"],
-  }),
-  [cardMetadata]: JSON.stringify({
-    title: "Card",
-    description: "Use it for a box.",
-    keywords: ["panel", "box"],
   }),
   "packages/ariakit-ui/src/components/card.ariakit.react.tsx": `import type { ComponentProps } from "react";
 import { cardClass } from "../styles/card.ts";
@@ -449,7 +418,6 @@ describe("a small repository", () => {
       title: "Card",
       group: "ui",
       use: "Use it for a box.",
-      keywords: ["panel", "box"],
       url: "/react/components/card/",
       entry: "components/card.tsx",
       own: ["components/card.tsx", "components/card.styles.ts"],
@@ -463,8 +431,6 @@ describe("a small repository", () => {
       use: "Use it for Next.js pages.",
       url: "/react/recipes/card/",
     });
-    expect(manifest.items.card).not.toHaveProperty("keywords");
-    expect(manifest.items["card/two-files"]?.keywords).toEqual(["pair"]);
     expect(manifest.groups).toEqual({
       card: { title: "Card" },
       components: { title: "Component pages" },
@@ -721,7 +687,7 @@ export type CardSize = "small" | "large";
 });
 
 describe("stops for", () => {
-  test.each<[string, CreateRepositoryParams, string]>([
+  test.each<[string, CreateRepositoryParams, string | RegExp]>([
     [
       "an import of a missing file",
       { files: { [example]: `import "./missing.ts";\n` } },
@@ -784,38 +750,66 @@ export const cardClass = \`ui-card \${other}\`;
     ],
     [
       "a component without its texts",
-      { files: { [cardMetadata]: null } },
-      `${cardMetadata} is missing`,
-    ],
-    [
-      "a component whose texts are broken",
-      { files: { [cardMetadata]: `{ "title": "Card", }` } },
-      `${cardMetadata} is not valid JSON`,
-    ],
-    [
-      "a component without a title",
       {
-        files: { [cardMetadata]: `{ "description": "Use it for a box." }` },
+        files: {
+          "packages/ariakit-ui/src/components/new.ariakit.react.tsx": "",
+        },
       },
-      `${cardMetadata} is wrong`,
+      'app/src/recipes/new/preview.json needs a "title" and a "componentDescription" for the component ui/new',
+    ],
+    [
+      "a component with only the texts of its example",
+      {
+        previews: {
+          "recipes/card": { title: "Card", description: "Use it in a page." },
+        },
+      },
+      'app/src/recipes/card/preview.json needs a "title" and a "componentDescription" for the component ui/card',
+    ],
+    [
+      "texts that are not valid JSON",
+      { files: { "app/src/recipes/new/preview.json": `{ "title": "New", }` } },
+      /^Error in .*new[\\/]preview\.json: /,
+    ],
+    [
+      "a component with a list of sentences",
+      {
+        previews: {
+          "recipes/new": { title: "New", componentDescription: ["Use it."] },
+        },
+      },
+      /^Error in .*new[\\/]preview\.json: .*componentDescription/,
     ],
     [
       "a component without the sentence",
       {
-        files: {
-          [cardMetadata]: `{ "title": "Card", "description": "A box." }`,
+        previews: {
+          "recipes/card": { ...cardPreview, componentDescription: "A box." },
         },
       },
-      `The description in ${cardMetadata} needs one sentence that starts with "Use it"`,
+      'The componentDescription in app/src/recipes/card/preview.json needs one sentence that starts with "Use it"',
     ],
     [
       "the texts of a component that is gone",
       {
-        files: {
-          "packages/ariakit-ui/src/components/old.json": `{ "title": "Old", "description": "Use it." }`,
+        previews: {
+          "recipes/old": { title: "Old", componentDescription: "Use it." },
         },
       },
-      "packages/ariakit-ui/src/components/old.json has the texts of no component",
+      'app/src/recipes/old/preview.json has a "componentDescription", but it is not the file of a component',
+    ],
+    [
+      "the text of a component in the folder of its page",
+      {
+        previews: {
+          "docs/components/card": {
+            title: "Card",
+            description: "The page of the card. Use it to read about it.",
+            componentDescription: "Use it.",
+          },
+        },
+      },
+      'app/src/docs/components/card/preview.json has a "componentDescription", but it is not the file of a component',
     ],
     [
       "an example of Next.js pages without the reason",
@@ -838,7 +832,7 @@ export const cardClass = \`ui-card \${other}\`;
       "an example without the sentence",
       {
         previews: {
-          "recipes/card": { title: "Card", description: "A card." },
+          "recipes/card": { ...cardPreview, description: "A card." },
         },
       },
       'The description in app/src/recipes/card/preview.json needs one sentence that starts with "Use it"',
@@ -848,7 +842,7 @@ export const cardClass = \`ui-card \${other}\`;
       {
         previews: {
           "recipes/card": {
-            title: "Card",
+            ...cardPreview,
             description: "Use it here. Use it there.",
           },
         },

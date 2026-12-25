@@ -283,20 +283,6 @@ test("the error for an example that is only to read names it", async () => {
   expect(answer).toEqual(REQUEST.answer);
 });
 
-test("a common word leads to the names of the version", async () => {
-  using client = new DatabaseSync(":memory:");
-  const { store, get } = await createProgramApi(client);
-  const { manifest } = getVersion(newVersion);
-  const item = manifest.items.dialog;
-  if (!item) throw new Error("The fixtures have no dialog example");
-  item.keywords = ["modal"];
-  store.files[`versions/${newVersion}/manifest.json`] = manifest;
-  for (const path of ["docs?name=modal", "list?group=modal"]) {
-    const { answer } = await get(path);
-    expect(answer, path).toMatchObject({ code: "NAME", similar: ["dialog"] });
-  }
-});
-
 test("a new version does not change the old ones", async () => {
   using client = new DatabaseSync(":memory:");
   const { store, get } = await createProgramApi(client);
