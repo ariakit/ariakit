@@ -5,6 +5,7 @@ import {
   assertCIGate,
   ciWorkflowNames,
   createCIPlan,
+  needsAllSystems,
   parseLockfileImporterChanges,
   parseChangedFiles,
   runCIGate,
@@ -1078,6 +1079,32 @@ test("passes the gate when planned workflows succeed", async () => {
   expect(log).toHaveBeenCalledWith(
     "All planned CI workflows completed with the expected result.",
   );
+});
+
+test("runs the CLI on all systems before a release", () => {
+  const file = "packages/ariakit/package.json";
+  const base = { version: "3.0.0-beta.1", dependencies: {} };
+  const release = { ...base, version: "3.0.0-beta.2" };
+  const other = { ...base, dependencies: { zod: "4.0.0" } };
+  const unpublished = { ...base, private: true };
+  expect(needsAllSystems([file], [{ file, base, head: release }])).toBe(true);
+  expect(
+    needsAllSystems([file], [{ file, base: unpublished, head: base }]),
+  ).toBe(true);
+  expect(needsAllSystems([file], [{ file, base, head: other }])).toBe(false);
+  // The package is new or gone.
+  expect(needsAllSystems([file], [])).toBe(false);
+  const otherFile = "packages/ariakit-react/package.json";
+  expect(
+    needsAllSystems([otherFile], [{ file: otherFile, base, head: release }]),
+  ).toBe(false);
+});
+
+test("runs the CLI on all systems when their test changes", () => {
+  expect(needsAllSystems(["packages/ariakit/src/test-package.ts"], [])).toBe(
+    true,
+  );
+  expect(needsAllSystems(["packages/ariakit/src/index.ts"], [])).toBe(false);
 });
 
 test("passes the gate when the base branch does not plan the CLI", async () => {
