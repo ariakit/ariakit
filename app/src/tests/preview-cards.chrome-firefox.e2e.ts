@@ -6,6 +6,7 @@ import {
   getPreviewViewport,
   getViewportEdge,
   waitForFrameHydration,
+  waitForShownFrame,
 } from "./preview-cards.e2e-helper.ts";
 
 // Chrome and Firefox clear a search field with an Escape that the page doesn't
@@ -114,4 +115,24 @@ test("Escape keeps inline previews active while it clears a search field", async
   await page.keyboard.press("Escape");
   await expect.poll(() => getViewportEdge(viewport)).toBe(inactiveEdge);
   await expect(readOnlySearch).toHaveValue("query");
+});
+
+test("preview cards keep the docs page in place while their examples open dialogs", async ({
+  page,
+}) => {
+  // Safari doesn't run this test. It runs the animation frames of a frame below
+  // the screen only every few seconds, so its card takes long to show it.
+  await page.setViewportSize({ width: 1440, height: 800 });
+  await gotoAndSettle(page, "/react/recipes/dialog/");
+  // The elements that these dialogs focus are below the screen. A card shows
+  // its frame once the dialog opens, and this wait doesn't scroll to the card.
+  for (const title of ["Header with Icon", "Destructive Confirmation"]) {
+    const iframe = await waitForShownFrame(page, title);
+    const dialog = iframe.contentFrame().locator("[role$=dialog]");
+    await expect(dialog).toBeVisible();
+  }
+  // A dialog scrolls the element that it focuses into view right after it
+  // shows, which no page state reports.
+  await flushFrames(page);
+  expect(await page.evaluate(() => window.scrollY)).toBe(0);
 });
