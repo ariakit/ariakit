@@ -1,0 +1,278 @@
+import { z } from "zod";
+import { getUnreadable, request, send } from "./api.ts";
+import type { ApiResponse, Failure } from "./api.ts";
+import { acquireLock } from "./lock.ts";
+import {
+  createLoginFolder,
+  getLoginPath,
+  readLogin,
+  writeLogin,
+} from "./login-file.ts";
+import type {
+  Client,
+  ContinueSignIn,
+  PendingSignIn,
+  Result,
+  SessionAnswer,
+} from "./protocol.ts";
+import {
+  CLIENT_ID,
+  deviceCodeAnswerSchema,
+  deviceTokenAnswerSchema,
+  deviceTokenErrorSchema,
+  sessionAnswerSchema,
+} from "./protocol.ts";
+
+const GRANT_TYPE = "urn:ietf:params:oauth:grant-type:device_code";
+
+/** The answers of the sign-in are small. */
+const REQUEST_TIMEOUT = 10_000;
+
+/** The process that has the lock sends at most three requests in a row. */
+const LOCK_TIMEOUT = 3.5 * REQUEST_TIMEOUT;
+
+/**
+ * The longest time until the next check. A longer one in the login file means
+ * that the clock of the computer was wrong when this program saved it.
+ */
+const MAX_CHECK_DELAY = 2 * 60 * 1000;
+
+/** What `slow_down` adds to the interval, in seconds, by RFC 8628. */
+const SLOW_DOWN = 5;
+
+export interface SignedIn {
+  token: string;
+  session: SessionAnswer;
+}
+
+const limitSchema = z.object({ message: z.string() });
+
+/**
+ * The library that signs people in has its own answer for too many requests.
+ */
+function getRetryAfter({ status, headers }: ApiResponse) {
+  if (status !== 429) return;
+  return Number(headers.get("X-Retry-After")) || SLOW_DOWN;
+}
+
+function getDeviceFailure(response: ApiResponse): Failure {
+  const limit = limitSchema.safeParse(response.body);
+  const seconds = getRetryAfter(response);
+  if (limit.success && seconds) {
+    const message = `Too many sign-ins. Try again in ${seconds} seconds.`;
+    return { ok: false, code: "LIMIT", message };
+  }
+  return getUnreadable(response);
+}
+
+function getWaiting(
+  { userCode, url, expiresAt }: PendingSignIn,
+  message: string,
+): Failure {
+  const data = { userCode, url, expiresAt };
+  return { ok: false, code: "SIGN_IN", message, data };
+}
+
+type SignInStep = { ok: true; token: string } | Failure;
+
+interface SavePendingParams {
+  pending: PendingSignIn;
+  message: string;
+  /** A token that the server refused. */
+  refusedToken?: string;
+}
+
+/**
+ * Saves an open sign-in. When another process finished it in the meantime, the
+ * login file has a new token. Then the result is this token, and the file stays
+ * as it is. This is only possible when one of them did not get the lock.
+ */
+function savePending({
+  pending,
+  message,
+  refusedToken,
+}: SavePendingParams): SignInStep {
+  const { token } = readLogin();
+  if (token && token !== refusedToken) return { ok: true, token };
+  writeLogin({ pending });
+  return getWaiting(pending, message);
+}
+
+/** Starts a sign-in with a new code. */
+async function startSignIn(
+  client: Client,
+  message: string,
+  refusedToken?: string,
+): Promise<SignInStep> {
+  const result = await send({
+    client,
+    path: "/api/auth/device/code",
+    method: "POST",
+    body: { client_id: CLIENT_ID },
+    timeout: REQUEST_TIMEOUT,
+  });
+  if (!result.ok) return result;
+  const response = result.value;
+  if (response.status !== 200) return getDeviceFailure(response);
+  const answer = deviceCodeAnswerSchema.safeParse(response.body);
+  if (!answer.success) return getUnreadable(response);
+  const { device_code, user_code, expires_in, interval } = answer.data;
+  const now = Date.now();
+  const pending: PendingSignIn = {
+    deviceCode: device_code,
+    userCode: user_code,
+    url: answer.data.verification_uri_complete,
+    expiresAt: now + expires_in * 1000,
+    interval,
+    nextCheckAt: now + interval * 1000,
+  };
+  return savePending({ pending, message, refusedToken });
+}
+
+/** Asks one time if the person allowed the code. */
+async function checkSignIn(
+  client: Client,
+  pending: PendingSignIn,
+): Promise<SignInStep> {
+  const { userCode, deviceCode, interval } = pending;
+  const oldCode = `The code ${userCode} is too old, so there is a new one.`;
+  if (Date.now() >= pending.expiresAt) return startSignIn(client, oldCode);
+
+  const waitAgain = (interval: number, seconds = interval) => {
+    const delay = Math.min(seconds * 1000, MAX_CHECK_DELAY);
+    const nextCheckAt = Date.now() + delay;
+    const message = `Nobody allowed the code ${userCode} yet.`;
+    return savePending({
+      pending: { ...pending, interval, nextCheckAt },
+      message,
+    });
+  };
+
+  const result = await send({
+    client,
+    path: "/api/auth/device/token",
+    method: "POST",
+    body: {
+      grant_type: GRANT_TYPE,
+      device_code: deviceCode,
+      client_id: CLIENT_ID,
+    },
+    timeout: REQUEST_TIMEOUT,
+  });
+  if (!result.ok) {
+    // RFC 8628 asks for fewer checks after a timeout.
+    const step = waitAgain(interval, interval + SLOW_DOWN);
+    return step.ok ? step : result;
+  }
+  const response = result.value;
+  if (response.status === 200) {
+    const answer = deviceTokenAnswerSchema.safeParse(response.body);
+    if (!answer.success) return getUnreadable(response);
+    const token = answer.data.access_token;
+    writeLogin({ token });
+    return { ok: true, token };
+  }
+
+  const retryAfter = getRetryAfter(response);
+  if (retryAfter) return waitAgain(interval, Math.max(retryAfter, interval));
+  const answer = deviceTokenErrorSchema.safeParse(response.body);
+  switch (answer.data?.error) {
+    case "authorization_pending":
+      return waitAgain(interval);
+    case "slow_down":
+      return waitAgain(interval + SLOW_DOWN);
+    case "access_denied":
+      return startSignIn(
+        client,
+        `Somebody refused the code ${userCode}, so there is a new one.`,
+      );
+    case "expired_token":
+    case "invalid_grant": {
+      // A code works only one time. Another process can have the token already.
+      const { token } = readLogin();
+      if (token) return { ok: true, token };
+      return startSignIn(client, oldCode);
+    }
+    default:
+      return getDeviceFailure(response);
+  }
+}
+
+function isTooEarly({ nextCheckAt, expiresAt }: PendingSignIn) {
+  const delay = Math.min(nextCheckAt, expiresAt) - Date.now();
+  return delay > 0 && delay <= MAX_CHECK_DELAY;
+}
+
+function getSession(client: Client, token: string) {
+  const path = "/api/cli/v1/session";
+  const timeout = REQUEST_TIMEOUT;
+  return request({ client, path, token, timeout }, sessionAnswerSchema);
+}
+
+/**
+ * Returns the token and the account. Without a login, it checks the open
+ * sign-in one time, or starts one.
+ *
+ * The command line and the MCP server share the login file, and an agent can
+ * run two commands at once. A code works only one time, and a second code would
+ * make the first one useless. So only one process at a time asks for them.
+ */
+export async function signIn(client: Client): Promise<Result<SignedIn>> {
+  let refusedToken: string | undefined;
+
+  const checkLogin = async (): Promise<Result<SignedIn> | undefined> => {
+    const { token, pending } = readLogin();
+    if (token && token !== refusedToken) {
+      const session = await getSession(client, token);
+      if (session.ok) {
+        return { ok: true, value: { token, session: session.value } };
+      }
+      if (session.code !== "SIGN_IN") return session;
+      refusedToken = token;
+    }
+    if (token) return;
+    if (!pending) return;
+    if (!isTooEarly(pending)) return;
+    return getWaiting(
+      pending,
+      `Nobody allowed the code ${pending.userCode} yet.`,
+    );
+  };
+
+  const takeStep = () => {
+    const { token, pending } = readLogin();
+    if (token) {
+      const message = "Your login ended, so sign in again.";
+      return startSignIn(client, message, token);
+    }
+    if (pending) return checkSignIn(client, pending);
+    return startSignIn(client, "You are not signed in.");
+  };
+
+  // A home folder that nobody can write to is no problem for this part.
+  const login = await checkLogin();
+  if (login) return login;
+
+  createLoginFolder();
+  // Without the lock, two processes can get two codes. That is better than no
+  // sign-in at all.
+  await using _lock = await acquireLock(`${getLoginPath()}.lock`, {
+    timeout: LOCK_TIMEOUT,
+  });
+  while (true) {
+    // Another process can have changed the file while this one waited. After a
+    // step that worked, the file has a new token.
+    const newLogin = await checkLogin();
+    if (newLogin) return newLogin;
+    const step = await takeStep();
+    if (!step.ok) return step;
+  }
+}
+
+export async function continueSignIn(
+  client: Client,
+): ReturnType<ContinueSignIn> {
+  const result = await signIn(client);
+  if (!result.ok) return result;
+  return { ok: true, value: result.value.session };
+}

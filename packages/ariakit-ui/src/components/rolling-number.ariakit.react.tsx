@@ -83,7 +83,6 @@ interface GetNextStateParams {
   formatted: RollingNumberParts;
   trend?: number;
   timing: RollingTiming;
-  time: number;
   /** Whether the page is hidden, so its styles don't update. */
   hidden: boolean;
 }
@@ -225,9 +224,11 @@ function getNextState({
   formatted,
   trend,
   timing,
-  time,
   hidden,
 }: GetNextStateParams): RollingState {
+  // The state keeps the time of a change, so a later render does not read it
+  // again.
+  const time = performance.now();
   // The parts on the page, with the parts that are leaving, so a part that
   // comes back rolls from the digit that it shows.
   const shown = {
@@ -439,8 +440,6 @@ export function RollingNumber({
       typeof trend === "function"
         ? trend(Number(previous), Number(value))
         : trend;
-    // oxlint-disable-next-line react/purity -- The time of a change is kept in state, so a later render does not read it again.
-    const time = performance.now();
     current = {
       signature,
       rolling: getNextState({
@@ -448,7 +447,6 @@ export function RollingNumber({
         formatted,
         trend: nextTrend,
         timing,
-        time,
         // The page of a frame is hidden when its top-level page is.
         hidden: document.visibilityState === "hidden",
       }),

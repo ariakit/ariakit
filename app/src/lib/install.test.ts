@@ -8,6 +8,7 @@
  * SPDX-License-Identifier: UNLICENSED
  */
 import { expect, test } from "vitest";
+import { requires } from "./cli-version.ts";
 import { CLI_PACKAGE, MCP_COMMAND } from "./cli.ts";
 import type { InstallBlock, InstallSection } from "./install.ts";
 import { getInstallGuide, getInstallMarkdown } from "./install.ts";
@@ -64,6 +65,18 @@ test("the links of the editors hold the same server", () => {
   expect(JSON.parse(atob(config))).toEqual(server);
   const query = decodeURIComponent(vsCode?.search.slice(1) ?? "");
   expect(JSON.parse(query)).toEqual({ name: "ariakit", ...server });
+});
+
+test("the page names the versions that the CLI needs", () => {
+  const titles = new Map([
+    ["react", "React"],
+    ["tailwindcss", "Tailwind CSS"],
+    ["typescript", "TypeScript"],
+  ]);
+  for (const [name, range] of Object.entries(requires)) {
+    const version = range.replace(">=", "");
+    expect(markdown).toContain(`- ${titles.get(name)} ${version} or later\n`);
+  }
 });
 
 test("ids are unique, and the page links to ids that exist", () => {

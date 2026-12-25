@@ -50,8 +50,8 @@ export default function Example() {
             <DialogHeaderContent>
               <DialogHeading>Delete “Website redesign”?</DialogHeading>
               <DialogDescription>
-                The project and its 48 tasks go away for all members. You can't
-                undo this.
+                The project and its 48 tasks go away for all members. You
+                can&apos;t undo this.
               </DialogDescription>
             </DialogHeaderContent>
           </DialogHeader>

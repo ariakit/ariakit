@@ -18,6 +18,7 @@ async function get(server: TestServer, path: string, client: Client = "cli") {
 async function post(server: TestServer, path: string, deviceCode?: string) {
   const response = await fetch(`${server.url}/api/auth/device/${path}`, {
     method: "POST",
+    headers: { "content-type": "application/json" },
     body: JSON.stringify({ client_id: CLIENT_ID, device_code: deviceCode }),
   });
   return response.json();
@@ -65,6 +66,27 @@ test("a sign-in ends in each way", async () => {
     message: "Too many requests. Please try again later.",
   });
 });
+
+test("the sign-in takes only JSON", async () => {
+  await using server = await startServer();
+  const url = `${server.url}/api/auth/device/code`;
+  const body = new URLSearchParams({ client_id: CLIENT_ID });
+  const response = await fetch(url, { method: "POST", body });
+  expect(response.status).toBe(415);
+});
+
+test.each(["", "{", "null"])(
+  "the sign-in answers a broken body (%j)",
+  async (body) => {
+    await using server = await startServer();
+    const response = await fetch(`${server.url}/api/auth/device/code`, {
+      method: "POST",
+      headers: { "content-type": "application/json; charset=utf-8" },
+      body,
+    });
+    expect(response.status).toBe(400);
+  },
+);
 
 test("the newest version is never older than the asked one", async () => {
   await using server = await startServer();

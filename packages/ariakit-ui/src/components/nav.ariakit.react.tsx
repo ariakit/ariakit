@@ -400,7 +400,7 @@ export function Nav({
     // Paint the frame on the carousel so the fades affect only the links. Keep
     // the buttons outside the navigation landmark and apply the gap between
     // links.
-    const [{ $gap: _gap, ...surfaceProps }] = splitProps(variants, frame);
+    const [surfaceProps] = splitProps({ ...variants, $gap: undefined }, frame);
     const { className, style, ...navProps } = variantProps;
     return (
       <Carousel
@@ -1117,10 +1117,10 @@ export function NavDisclosure({
 
 // The button content box clips, so a bar inside it could never show. Nav rows
 // stack vertically, where control separators don't show.
-export interface NavButtonProps extends Omit<
+export type NavButtonProps = Omit<
   ButtonProps<typeof navButton>,
   "recipe" | "bar" | "separator"
-> {}
+>;
 
 /**
  * Renders a standalone nav row. Use `NavSlot` for its icon, badge, avatar, or
@@ -1135,7 +1135,7 @@ export function NavButton(props: NavButtonProps) {
   return <Button recipe={navButton} {...props} />;
 }
 
-export interface NavButtonContentProps extends ak.RoleProps<"span"> {}
+export type NavButtonContentProps = ak.RoleProps<"span">;
 
 /**
  * The label of a nav row.
@@ -1152,10 +1152,10 @@ export function NavButtonContent(props: NavButtonContentProps) {
   return <ak.Role.span {...navButtonContent.jsx(variantProps)} {...rest} />;
 }
 
-export interface NavDisclosureButtonProps extends Omit<
+export type NavDisclosureButtonProps = Omit<
   DisclosureButtonProps<typeof navDisclosureButton>,
   "recipe"
-> {}
+>;
 
 /**
  * Renders the button of a `NavDisclosure`. Its `icon` leads the label on the
@@ -1241,10 +1241,10 @@ export function NavDisclosureContent(props: NavDisclosureContentProps) {
   );
 }
 
-export interface NavDisclosureContentBodyProps extends Omit<
+export type NavDisclosureContentBodyProps = Omit<
   DisclosureContentBodyProps<typeof navDisclosureContentBody>,
   "recipe"
-> {}
+>;
 
 /**
  * Aligns nested navigation rows and applies their spacing. Created by

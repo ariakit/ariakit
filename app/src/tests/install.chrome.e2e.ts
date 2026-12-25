@@ -65,11 +65,21 @@ test("copies the command of an editor from its tab", async ({
   );
 });
 
-// Remove this test with the first beta, when other pages link to the page.
+// Remove the next two tests with the first beta, when other pages link to the
+// page.
 test("search engines leave the page out", async ({ page }) => {
   await page.goto("/install/");
   await expect(page.locator("meta[name=robots]")).toHaveAttribute(
     "content",
     "noindex",
   );
+});
+
+test("search engines leave the Markdown out", async ({ request }) => {
+  const response = await request.get("/install.md");
+  const headers = response.headers();
+  // Each file of the built site has this header. The dev server doesn't read
+  // `public/_headers`.
+  test.skip(!process.env.CI && !headers["x-frame-options"], "No built site");
+  expect(headers["x-robots-tag"]).toBe("noindex");
 });

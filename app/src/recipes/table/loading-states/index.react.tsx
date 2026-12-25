@@ -145,7 +145,7 @@ export default function Example() {
                     <TriangleAlert aria-hidden className="size-6" />
                   </Text>
                   <Text $weight="semibold" render={<p />}>
-                    Couldn't load the API keys
+                    Couldn&apos;t load the API keys
                   </Text>
                   <Text
                     $size="sm"

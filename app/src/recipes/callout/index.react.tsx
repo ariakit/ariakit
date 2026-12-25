@@ -13,7 +13,7 @@ export default function Example() {
       </p>
       <Callout type="warning">
         <p>
-          Don't commit the <Code>.env</Code> file. Anyone who can read the
+          Don&apos;t commit the <Code>.env</Code> file. Anyone who can read the
           repository can use the key.
         </p>
       </Callout>

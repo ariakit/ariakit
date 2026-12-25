@@ -135,7 +135,7 @@ export function createRender<P extends object>(
   if (React.isValidElement(props) && props.type === React.Fragment) {
     return React.createElement(Component, defaultProps, props);
   }
-  if (React.isValidElement<any>(props)) {
+  if (React.isValidElement(props)) {
     const element = props as React.ReactElement<P>;
     if (defaultProps) {
       const mergedProps = mergeProps(defaultProps, element.props);

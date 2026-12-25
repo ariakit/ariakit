@@ -40,7 +40,7 @@ export default function Example() {
         </HeadingLevel>
         <Text render={<p />} $ink={70}>
           Deleting this project removes its deployments, domains, and
-          environment variables. You can't undo it.
+          environment variables. You can&apos;t undo it.
         </Text>
       </div>
       <Button $layer="danger">Delete project</Button>

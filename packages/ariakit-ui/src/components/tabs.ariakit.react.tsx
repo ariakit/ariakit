@@ -590,7 +590,7 @@ export function Tabs({
   );
 }
 
-export interface TabProviderProps extends ak.TabProviderProps {}
+export type TabProviderProps = ak.TabProviderProps;
 
 /**
  * Shares tab selection and keyboard navigation state without a wrapper element.
@@ -958,8 +958,8 @@ export function TabList({
     // Paint the padded segmented list's frame on the carousel so the strip
     // fades without fading the surface. Keep the layer fade separate and apply
     // the gap between tabs.
-    const [{ $fade: _fade, $gap: _gap, ...surfaceProps }] = splitProps(
-      variants,
+    const [surfaceProps] = splitProps(
+      { ...variants, $fade: undefined, $gap: undefined },
       frame,
     );
     const { className, style, ...listProps } = variantProps;
@@ -1022,7 +1022,7 @@ export function TabList({
   );
 }
 
-export interface TabRowProps extends Omit<
+export type TabRowProps = Omit<
   CarouselProps<typeof tabRow>,
   | "recipe"
   | "buttons"
@@ -1031,7 +1031,7 @@ export interface TabRowProps extends Omit<
   | "selectedId"
   | "defaultSelectedId"
   | "setSelectedId"
-> {}
+>;
 
 /**
  * Renders a row for a `TabList` and the controls beside it, such as a button
