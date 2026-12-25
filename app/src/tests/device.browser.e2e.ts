@@ -16,7 +16,7 @@ import {
   mockSession,
   signUpTwo,
 } from "./account.e2e-helper.ts";
-import { getToken, startProgram } from "./program.e2e-helper.ts";
+import { getToken, startCliSignIn } from "./cli.e2e-helper.ts";
 
 function getButtons(page: Page) {
   return {
@@ -41,7 +41,7 @@ test("a person without an account allows a program", async ({
   // The sign-up takes long on CI.
   test.slow();
   const email = await createVisitor(page);
-  const code = await startProgram(request);
+  const code = await startCliSignIn(request);
   await page.goto(code.verification_uri_complete);
   await page.getByRole("link", { name: "Create an account" }).click();
   await expect(
@@ -88,7 +88,7 @@ test("only the account that opens a code first can answer it", async ({
   await using context = await browser.newContext();
   const otherPage = await context.newPage();
   const [email] = await signUpTwo(page, otherPage);
-  const code = await startProgram(request, "Linux", "mcp");
+  const code = await startCliSignIn(request, "Linux", "mcp");
   // A person who types the code can write it like this. The form opens a link
   // with the same text, and a link of a stranger can have other signs too.
   const { user_code } = code;

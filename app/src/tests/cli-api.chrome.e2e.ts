@@ -12,7 +12,7 @@ import { errorExamples } from "ariakit/api-examples";
 import { CLIENT_HEADER } from "ariakit/protocol";
 import { test } from "#app/test-utils/fixtures.ts";
 import { createVisitor, signUp } from "./account.e2e-helper.ts";
-import { signInProgram } from "./program.e2e-helper.ts";
+import { signInCli } from "./cli.e2e-helper.ts";
 
 test("a program uses the account until it signs out", async ({
   page,
@@ -20,7 +20,7 @@ test("a program uses the account until it signs out", async ({
 }) => {
   const email = await createVisitor(page);
   await signUp(page, email);
-  const token = await signInProgram(page, request);
+  const token = await signInCli(page, request);
   const headers = {
     authorization: `Bearer ${token}`,
     [CLIENT_HEADER]: "cli",

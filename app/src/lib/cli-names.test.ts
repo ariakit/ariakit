@@ -8,7 +8,7 @@
  * SPDX-License-Identifier: UNLICENSED
  */
 import { expect, test } from "vitest";
-import { getSimilar } from "./program-names.ts";
+import { getSimilar } from "./cli-names.ts";
 
 const names = [
   "callout/dialog",

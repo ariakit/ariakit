@@ -31,11 +31,14 @@ import {
   authClient,
   getAuthErrorText,
 } from "#app/lib/auth-client.react.ts";
-import { getCliCommand } from "#app/lib/cli.ts";
+import type { CliPlace } from "#app/lib/cli-sign-in.ts";
+import {
+  getCliCommand,
+  getClientName,
+  getClientNameOnSystem,
+} from "#app/lib/cli.ts";
 import { DEVICE_PATH } from "#app/lib/paths.ts";
 import { useAnswer } from "#app/lib/plus-client.react.ts";
-import type { ProgramPlace } from "#app/lib/program-sign-in.ts";
-import { getClientName, getProgramName } from "#app/lib/program.ts";
 
 // The sign-in library adds this parameter to the link of the program.
 const CODE_PARAM = "user_code";
@@ -127,7 +130,7 @@ function DeviceCodeForm() {
 interface DeviceData {
   /** `pending`, or the answer of the person. */
   status: string;
-  /** Only for the owner of the code: the JSON of a `ProgramPlace`. */
+  /** Only for the owner of the code: the JSON of a `CliPlace`. */
   scope?: string;
 }
 
@@ -191,7 +194,7 @@ function DeviceRequest({ code, email }: DeviceRequestProps) {
 }
 
 interface DeviceDetailsProps extends DeviceRequestProps {
-  place: ProgramPlace;
+  place: CliPlace;
 }
 
 const countryNames = new Intl.DisplayNames("en", { type: "region" });
@@ -218,7 +221,7 @@ function DeviceDetails({ code, email, place }: DeviceDetailsProps) {
       </p>
       <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-1">
         <Text {...labelProps}>App</Text>
-        <dd>{getProgramName(system, client)}</dd>
+        <dd>{getClientNameOnSystem(system, client)}</dd>
         {country && (
           <>
             <Text {...labelProps}>Country</Text>

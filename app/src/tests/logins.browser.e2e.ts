@@ -14,7 +14,7 @@ import {
   mockSession,
   signUp,
 } from "./account.e2e-helper.ts";
-import { signInProgram } from "./program.e2e-helper.ts";
+import { signInCli } from "./cli.e2e-helper.ts";
 
 test("a person signs out programs on the account page", async ({
   page,
@@ -28,8 +28,8 @@ test("a person signs out programs on the account page", async ({
   });
   // The licenses show here, so the machines had their time too.
   await expect(heading).toBeHidden();
-  await signInProgram(page, request, "Linux");
-  await signInProgram(page, request, "macOS");
+  await signInCli(page, request, "Linux");
+  await signInCli(page, request, "macOS");
   await page.goto("/plus/");
   await expect(heading).toBeVisible();
   const getMachine = (name: string) =>

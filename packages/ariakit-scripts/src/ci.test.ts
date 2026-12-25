@@ -628,7 +628,6 @@ test("runs CLI checks for the server and the files of the CLI", () => {
     "app/src/lib/preview-config.ts",
     "app/src/lib/preview-discovery.ts",
     "app/src/lib/private-route.ts",
-    "app/src/lib/program.ts",
     "app/src/lib/source.ts",
     "app/src/lib/versions.ts",
     "app/src/recipes/callout/preview.json",

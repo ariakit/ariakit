@@ -19,9 +19,9 @@ import type {
   VersionFiles,
 } from "ariakit/protocol";
 import { MAX_NAMES } from "ariakit/protocol";
+import { CliError } from "./cli-error.ts";
+import { getSimilar } from "./cli-names.ts";
 import { getCliCommand } from "./cli.ts";
-import { ProgramError } from "./program-error.ts";
-import { getSimilar } from "./program-names.ts";
 import type { VersionStore } from "./versions.ts";
 import {
   findManifest,
@@ -50,7 +50,7 @@ interface AskedVersion {
 
 function getVersionError(version: string) {
   const message = `The version ${version} does not exist.`;
-  return new ProgramError({ code: "VERSION", message });
+  return new CliError({ code: "VERSION", message });
 }
 
 function getVersionIndex(ids: string[], version: string) {
@@ -66,7 +66,7 @@ async function getAskedVersion({
   const list = await readVersionList(store);
   if (!list) {
     const message = "There is no version yet.";
-    throw new ProgramError({ code: "VERSION", message });
+    throw new CliError({ code: "VERSION", message });
   }
   const ids = list.versions.map(({ id }) => id);
   const named = search.get("version");
@@ -164,14 +164,14 @@ async function findNames(asked: AskedVersion, names: Name[]) {
     latest === version ? manifest : await readManifest(store, latest);
   const unknown = missing.filter((name) => !findName(latestManifest, name));
   if (unknown.length) {
-    throw new ProgramError({
+    throw new CliError({
       code: "NAME",
       message: `Unknown name: ${unknown.join(", ")}`,
       names: unknown,
       similar: getSimilar(Object.keys(manifest.items), unknown),
     });
   }
-  throw new ProgramError({
+  throw new CliError({
     code: "NAME",
     message: `Unknown name: ${missing.join(", ")}`,
     names: missing,
@@ -242,7 +242,7 @@ export async function getListAnswer(params: AnswerParams): Promise<ListAnswer> {
   const { groups } = manifest;
   const group = params.search.get("group");
   if (group && !Object.hasOwn(groups, group)) {
-    throw new ProgramError({
+    throw new CliError({
       code: "NAME",
       message: `Unknown group: ${group}`,
       names: [group],
@@ -267,7 +267,7 @@ export async function getDocsAnswer(params: AnswerParams): Promise<DocsAnswer> {
   const askedName = params.search.get("name");
   if (!askedName) {
     const message = "The name is missing.";
-    throw new ProgramError({ code: "REQUEST", message });
+    throw new CliError({ code: "REQUEST", message });
   }
   const asked = await getAskedVersion(params);
   const { store, version, latest, manifest } = asked;
@@ -305,7 +305,7 @@ function getPlusError(manifest: Manifest, names: Name[], hasAll: boolean) {
   // Without the quotes, a shell looks for files with such a name.
   const allNames = hasAll ? ['"ui/*"', ...otherNames] : otherNames;
   const args = Array.from(new Set(allNames)).join(" ");
-  return new ProgramError({
+  return new CliError({
     code: "PLUS",
     message: `${names.filter(isPlus).join(", ")} needs Ariakit Plus.`,
     url: "/plus",
@@ -321,14 +321,14 @@ export async function getFilesAnswer(
   const askedNames = (search.get("names") ?? "").split(",").filter(Boolean);
   if (!askedNames.length || askedNames.length > MAX_NAMES) {
     const message = `Ask for 1 to ${MAX_NAMES} names.`;
-    throw new ProgramError({ code: "REQUEST", message });
+    throw new CliError({ code: "REQUEST", message });
   }
   const asked = await getAskedVersion(params);
   const { version, latest, ids, manifest } = asked;
   const from = search.get("from");
   if (from && getVersionIndex(ids, from) > ids.indexOf(version)) {
     const message = `The project already has the version ${from}.`;
-    throw new ProgramError({ code: "REQUEST", message });
+    throw new CliError({ code: "REQUEST", message });
   }
   const hasAll = askedNames.includes("ui/*");
   const otherNames = askedNames.filter((name) => name !== "ui/*");
@@ -339,7 +339,7 @@ export async function getFilesAnswer(
     const { readOnly } = getItem(manifest, readOnlyName);
     // Without the name, a person who asked for several must guess which one.
     const message = `${readOnlyName}: ${readOnly}`;
-    throw new ProgramError({ code: "REQUEST", message });
+    throw new CliError({ code: "REQUEST", message });
   }
   const hasExamples = search.get("examples") !== "false";
   const needsPlus = hasExamples && items.some(({ plus }) => plus);

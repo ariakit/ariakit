@@ -20,23 +20,23 @@ import { deviceAuthorization } from "better-auth/plugins/device-authorization";
 import { and, eq, inArray, isNotNull, lt, sql } from "drizzle-orm";
 import type { BaseSQLiteDatabase } from "drizzle-orm/sqlite-core";
 import { deviceCode, session } from "./auth-schema.ts";
+import { getCliSystem } from "./cli.ts";
 import { getCountry } from "./offer.ts";
 import { DEVICE_PATH } from "./paths.ts";
-import { getProgramSystem } from "./program.ts";
 
 const HOUR = 60 * 60 * 1000;
 
 const APPROVE_PATH = "/device/approve";
 
 /** Which program asks for a sign-in, for the page that allows it. */
-export interface ProgramPlace {
+export interface CliPlace {
   client?: Client;
   system?: string;
   country?: string;
 }
 
 /** All sessions of a person end in these routes, or can end next to them. */
-function endsPrograms({ path }: { path?: string }) {
+function endsCliSessions({ path }: { path?: string }) {
   if (path === "/revoke-sessions") return true;
   if (path === "/revoke-other-sessions") return true;
   return path === APPROVE_PATH;
@@ -50,7 +50,7 @@ type CreateAdapter = (options: BetterAuthOptions) => DBAdapter;
  * website accepts the token of a program. A list of sessions still has them, so
  * that "Sign out on all devices" ends them too.
  */
-export function hidePrograms(createAdapter: CreateAdapter): CreateAdapter {
+export function hideCliSessions(createAdapter: CreateAdapter): CreateAdapter {
   return (options) => {
     const adapter = createAdapter(options);
     return {
@@ -69,12 +69,12 @@ export function hidePrograms(createAdapter: CreateAdapter): CreateAdapter {
  * code, a signed-in person allows it on the page `/device/`, and the program
  * then gets the token of a new session of that person.
  */
-export function programSignIn(database: BaseSQLiteDatabase<"async", unknown>) {
+export function cliSignIn(database: BaseSQLiteDatabase<"async", unknown>) {
   // The site calls this for each request, so this belongs to one request.
   let claimId: string | undefined;
 
-  const programs = {
-    id: "programs",
+  const cliSessions = {
+    id: "cli-sessions",
     schema: {
       session: {
         fields: { program: { type: "string", required: false, input: false } },
@@ -109,9 +109,9 @@ export function programSignIn(database: BaseSQLiteDatabase<"async", unknown>) {
               });
             }
             const client = clientSchema.safeParse(headers?.get(CLIENT_HEADER));
-            const place: ProgramPlace = {
+            const place: CliPlace = {
               client: client.data,
-              system: getProgramSystem(headers?.get("user-agent")),
+              system: getCliSystem(headers?.get("user-agent")),
               country: (request && getCountry(request)) ?? undefined,
             };
             // The library has no field for this, and nothing here uses scopes.
@@ -122,7 +122,7 @@ export function programSignIn(database: BaseSQLiteDatabase<"async", unknown>) {
       ],
       after: [
         {
-          matcher: endsPrograms,
+          matcher: endsCliSessions,
           // A code that the person allowed before, or allows while the sessions
           // end, would give a program a new session. A program that is already
           // past the check of its claim has its session, so the codes go first.
@@ -244,5 +244,5 @@ export function programSignIn(database: BaseSQLiteDatabase<"async", unknown>) {
     ],
   } satisfies BetterAuthPlugin;
 
-  return [programs, deviceCodes] as const;
+  return [cliSessions, deviceCodes] as const;
 }

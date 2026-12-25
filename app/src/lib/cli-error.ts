@@ -10,7 +10,7 @@
 import type { ErrorAnswer } from "ariakit/protocol";
 
 /** Ends a request of a program with an error of the contract. */
-export class ProgramError extends Error {
+export class CliError extends Error {
   readonly answer: ErrorAnswer;
   readonly headers?: Record<string, string>;
 

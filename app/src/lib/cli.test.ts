@@ -8,7 +8,7 @@
  * SPDX-License-Identifier: UNLICENSED
  */
 import { expect, test } from "vitest";
-import { isOlderProgram } from "./program.ts";
+import { isOlderCli } from "./cli.ts";
 
 test.each([
   ["ariakit/3.0.0-beta.9 (macOS)", "3.0.0-beta.10", true],
@@ -24,5 +24,5 @@ test.each([
   ["node", "3.0.0", false],
   [null, "3.0.0", false],
 ])("%s is before %s: %s", (userAgent, version, expected) => {
-  expect(isOlderProgram(userAgent, version)).toBe(expected);
+  expect(isOlderCli(userAgent, version)).toBe(expected);
 });

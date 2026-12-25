@@ -7,9 +7,9 @@ import {
   getDocsAnswer,
   getFilesAnswer,
   getListAnswer,
-} from "../../../../app/src/lib/program-answers.ts";
-import type { AnswerParams } from "../../../../app/src/lib/program-answers.ts";
-import { ProgramError } from "../../../../app/src/lib/program-error.ts";
+} from "../../../../app/src/lib/cli-answers.ts";
+import type { AnswerParams } from "../../../../app/src/lib/cli-answers.ts";
+import { CliError } from "../../../../app/src/lib/cli-error.ts";
 import { programCommand } from "./program-command.ts";
 import type { LocalStore } from "./versions.ts";
 
@@ -34,7 +34,7 @@ async function prepareFor(client: string | null, api: LocalApi) {
   // A later call gets the error of the build.
   version.catch(() => {});
   const message = "This checkout is still building its files.";
-  throw new ProgramError({ code: "LIMIT", message });
+  throw new CliError({ code: "LIMIT", message });
 }
 
 async function getAnswer(request: Request, api: LocalApi) {
@@ -50,7 +50,7 @@ async function getAnswer(request: Request, api: LocalApi) {
   }
   if (!Object.hasOwn(getAnswers, name)) {
     const message = `The local version has no ${pathname}.`;
-    throw new ProgramError({ code: "REQUEST", message });
+    throw new CliError({ code: "REQUEST", message });
   }
   await prepareFor(request.headers.get(CLIENT_HEADER), api);
   const params: AnswerParams = {
@@ -69,7 +69,7 @@ async function getAnswer(request: Request, api: LocalApi) {
 }
 
 /** Says more than the site when a project has a version that is not here. */
-function getErrorAnswer({ answer }: ProgramError): ErrorAnswer {
+function getErrorAnswer({ answer }: CliError): ErrorAnswer {
   if (answer.code !== "VERSION") return answer;
   const message = `${answer.message} It comes from another checkout, or it is too old. Use a new project for this one.`;
   return { ...answer, message };
@@ -88,7 +88,7 @@ export async function answerLocally(request: Request, api: LocalApi) {
     if (request.method === "DELETE") return new Response(null, { status: 204 });
     return Response.json(await getAnswer(request, api));
   } catch (error) {
-    if (error instanceof ProgramError) {
+    if (error instanceof CliError) {
       const answer = getErrorAnswer(error);
       return Response.json(answer, { status: serverCodes[answer.code] });
     }

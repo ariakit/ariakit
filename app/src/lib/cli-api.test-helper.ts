@@ -12,9 +12,9 @@ import type { ApiExample } from "ariakit/api-examples";
 import { CLIENT_HEADER, CLIENT_ID } from "ariakit/protocol";
 import { vi } from "vitest";
 import { session, user } from "./auth-schema.ts";
+import type { CliApi } from "./cli-api.ts";
+import { answerCli } from "./cli-api.ts";
 import { createDatabase } from "./database.test-helper.ts";
-import type { ProgramApi } from "./program-api.ts";
-import { answerProgram } from "./program-api.ts";
 import { createTestStore } from "./versions.test-helper.ts";
 
 export const DAY = 24 * 60 * 60 * 1000;
@@ -25,7 +25,7 @@ export const now = Date.UTC(2027, 0, 14);
  * of a program. The first program of Ada sends them by default. The caller owns
  * the client and must restore the clock.
  */
-export async function createProgramApi(client: DatabaseSync) {
+export async function createCliApi(client: DatabaseSync) {
   vi.useFakeTimers({ toFake: ["Date"], now });
   let isDown = false;
   const database = createDatabase(client, async () => {
@@ -52,13 +52,13 @@ export async function createProgramApi(client: DatabaseSync) {
     });
   }
   const store = createTestStore();
-  const api: ProgramApi = { database, store };
+  const api: CliApi = { database, store };
 
   const ask = (
     { method, path, signedIn }: ApiExample<unknown>["request"],
     headers: Record<string, string> = {},
   ) =>
-    answerProgram(
+    answerCli(
       new Request(`https://next.ariakit.com${path}`, {
         method,
         headers: {

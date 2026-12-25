@@ -8,14 +8,14 @@
  * SPDX-License-Identifier: UNLICENSED
  */
 import type { APIRoute } from "astro";
+import { answerCli } from "#app/lib/cli-api.ts";
 import { getDatabase, getVersionStore } from "#app/lib/plus.server.ts";
-import { answerProgram } from "#app/lib/program-api.ts";
 
 export const prerender = false;
 
 /** All addresses for programs, so that an unknown one also gets our error. */
 export const ALL: APIRoute = ({ request }) =>
-  answerProgram(request, {
+  answerCli(request, {
     database: getDatabase(),
     store: getVersionStore(),
   });

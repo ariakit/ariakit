@@ -22,37 +22,38 @@ import {
   serverCodes,
 } from "ariakit/protocol";
 import type { BaseSQLiteDatabase } from "drizzle-orm/sqlite-core";
-import { CLI_PACKAGE, getCliCommand } from "./cli.ts";
-import { logError } from "./log-error.ts";
-import { hasPlus } from "./plus.ts";
-import { privateJson } from "./private-route.ts";
-import type { AnswerParams } from "./program-answers.ts";
+import type { AnswerParams } from "./cli-answers.ts";
 import {
   getDocsAnswer,
   getFilesAnswer,
   getListAnswer,
   getNamesAnswer,
-} from "./program-answers.ts";
-import { ProgramError } from "./program-error.ts";
-import { countRequest } from "./program-limit.ts";
-import { endProgram, getProgramUser } from "./program-user.ts";
+} from "./cli-answers.ts";
+import { CliError } from "./cli-error.ts";
+import { countRequest } from "./cli-limit.ts";
+import { endCliSession, getCliUser } from "./cli-user.ts";
 import {
+  CLI_PACKAGE,
+  getCliCommand,
   isCliPublic,
-  isOlderProgram,
+  isOlderCli,
   mcpNeedsPlus,
-  OLDEST_PROGRAM,
-} from "./program.ts";
+  OLDEST_CLI,
+} from "./cli.ts";
+import { logError } from "./log-error.ts";
+import { hasPlus } from "./plus.ts";
+import { privateJson } from "./private-route.ts";
 import type { VersionStore } from "./versions.ts";
 
 /** The path of all addresses for programs. */
 const API_PATH = "/api/cli/v1/";
 
-export interface ProgramApi {
+export interface CliApi {
   database: BaseSQLiteDatabase<"async", unknown>;
   store: VersionStore;
-  /** A test can change the constant of `program.ts`. */
+  /** A test can change the constant of `cli.ts`. */
   isPublic?: boolean;
-  /** A test can change the constant of `program.ts`. */
+  /** A test can change the constant of `cli.ts`. */
   needsPlusForMCP?: boolean;
 }
 
@@ -69,36 +70,36 @@ function getVersionAnswer(
       return getFilesAnswer(params);
   }
   const message = `There is no address ${address}`;
-  throw new ProgramError({ code: "REQUEST", message });
+  throw new CliError({ code: "REQUEST", message });
 }
 
 /** The checks have the order of `serverCodes`. */
 async function getAnswer(
   request: Request,
-  { database, store, needsPlusForMCP = mcpNeedsPlus }: ProgramApi,
+  { database, store, needsPlusForMCP = mcpNeedsPlus }: CliApi,
 ): Promise<ListAnswer | DocsAnswer | FilesAnswer | SessionAnswer> {
-  if (isOlderProgram(request.headers.get("user-agent"), OLDEST_PROGRAM)) {
-    throw new ProgramError({
+  if (isOlderCli(request.headers.get("user-agent"), OLDEST_CLI)) {
+    throw new CliError({
       code: "UPGRADE",
       message: "This version of ariakit is too old.",
       command: `npx ${CLI_PACKAGE}`,
     });
   }
-  const user = await getProgramUser(database, request);
+  const user = await getCliUser(database, request);
   if (!user) {
     const message = "Sign in to your Ariakit account.";
-    throw new ProgramError({ code: "SIGN_IN", message });
+    throw new CliError({ code: "SIGN_IN", message });
   }
   const seconds = await countRequest(database, user.id);
   if (seconds) {
     const message = `Your account can make ${MAX_REQUESTS_PER_MINUTE} requests in a minute.`;
     const headers = { "retry-after": `${seconds}` };
-    throw new ProgramError({ code: "LIMIT", message }, headers);
+    throw new CliError({ code: "LIMIT", message }, headers);
   }
   const client = clientSchema.safeParse(request.headers.get(CLIENT_HEADER));
   if (!client.success) {
     const message = `The header ${CLIENT_HEADER} is missing.`;
-    throw new ProgramError({ code: "REQUEST", message });
+    throw new CliError({ code: "REQUEST", message });
   }
   const { pathname, searchParams: search } = new URL(request.url);
   const address = `${request.method} ${pathname}`;
@@ -112,7 +113,7 @@ async function getAnswer(
   if (!needsPlusForMCP) return { ...answer, notice: BETA_NOTICE };
   // After the answer, because all other errors come first.
   if (await askPlus()) return answer;
-  throw new ProgramError({
+  throw new CliError({
     code: "PLUS",
     message: "The MCP server needs Ariakit Plus.",
     url: "/plus",
@@ -124,12 +125,12 @@ async function getAnswer(
  * Answers a program such as `ariakit`. `ariakit/protocol` has the addresses,
  * the answers, and the errors.
  */
-export async function answerProgram(request: Request, api: ProgramApi) {
+export async function answerCli(request: Request, api: CliApi) {
   const address = `${request.method} ${new URL(request.url).pathname}`;
   try {
     // This has no checks, so a person can always sign out.
     if (address === `DELETE ${API_PATH}session`) {
-      await endProgram(api.database, request);
+      await endCliSession(api.database, request);
       return new Response(null, { status: 204 });
     }
     // Not for a program, but for the site and for a release.
@@ -142,7 +143,7 @@ export async function answerProgram(request: Request, api: ProgramApi) {
     }
     return privateJson(await getAnswer(request, api));
   } catch (error) {
-    if (error instanceof ProgramError) {
+    if (error instanceof CliError) {
       const { answer, headers } = error;
       return privateJson(answer, {
         status: serverCodes[answer.code],

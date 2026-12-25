@@ -20,15 +20,15 @@ import { startServer } from "ariakit/test-utils/server";
 import { eq } from "drizzle-orm";
 import { afterEach, expect, test, vi } from "vitest";
 import { user } from "./auth-schema.ts";
+import { createCliApi, DAY, now } from "./cli-api.test-helper.ts";
 import { purchase, seat, team } from "./db-schema.ts";
-import { createProgramApi, DAY, now } from "./program-api.test-helper.ts";
 import { createBucketStore } from "./versions.ts";
 
 const [oldVersion, newVersion] = versions;
 const mcp = { [CLIENT_HEADER]: "mcp" };
 const plusFile = "examples/dialog/wizard.tsx";
 
-type Api = Awaited<ReturnType<typeof createProgramApi>>;
+type Api = Awaited<ReturnType<typeof createCliApi>>;
 
 afterEach(() => {
   vi.useRealTimers();
@@ -76,7 +76,7 @@ test.each(Object.entries(answers))(
   "the answer of the example %s",
   async (_name, { request, status, answer }) => {
     using client = new DatabaseSync(":memory:");
-    const { send } = await createProgramApi(client);
+    const { send } = await createCliApi(client);
     expect(await send(request)).toEqual({ status, answer });
   },
 );
@@ -129,7 +129,7 @@ test.each([
   "all answers are the ones of the server of the contract: %o",
   async ({ plus, client: clientName, latest }) => {
     using client = new DatabaseSync(":memory:");
-    const api = await createProgramApi(client);
+    const api = await createCliApi(client);
     if (plus) await givePlus(api);
     const list = await api.store.read("versions.json");
     api.store.files["versions.json"] = Object.assign({}, list, { latest });
@@ -180,7 +180,7 @@ test.each(Object.entries(people))(
   "%s gets the right examples",
   async (_name, { canRead, change }) => {
     using client = new DatabaseSync(":memory:");
-    const api = await createProgramApi(client);
+    const api = await createCliApi(client);
     await change?.(api);
     const free = await api.get("files?names=dialog");
     expect(free.answer.files).toHaveProperty(["examples/dialog.tsx"]);
@@ -196,7 +196,7 @@ test.each(Object.entries(people))(
 
 test("a person without an account gets nothing", async () => {
   using client = new DatabaseSync(":memory:");
-  const { database, store, get } = await createProgramApi(client);
+  const { database, store, get } = await createCliApi(client);
   await database.delete(user).where(eq(user.id, "ada"));
   for (const path of [
     "list",
@@ -212,7 +212,7 @@ test("a person without an account gets nothing", async () => {
 
 test("no answer for a free person has the text of a Plus example", async () => {
   using client = new DatabaseSync(":memory:");
-  const api = await createProgramApi(client);
+  const api = await createCliApi(client);
   const { store, get } = api;
   const marker = "only for Plus";
   const oldName = "dialog/old-wizard";
@@ -244,7 +244,7 @@ test("no answer for a free person has the text of a Plus example", async () => {
 
 test("no address answers with a cookie or a token", async () => {
   using client = new DatabaseSync(":memory:");
-  const { api, ask } = await createProgramApi(client);
+  const { api, ask } = await createCliApi(client);
   api.isPublic = true;
   // The sign-in library renews a session after a day, with a cookie.
   vi.setSystemTime(now + 2 * DAY);
@@ -261,7 +261,7 @@ test("no address answers with a cookie or a token", async () => {
 
 test("the CSS of an example comes also without the example", async () => {
   using client = new DatabaseSync(":memory:");
-  const { store, get } = await createProgramApi(client);
+  const { store, get } = await createCliApi(client);
   const { manifest } = getVersion(newVersion);
   const file = manifest.files["examples/navigation.tsx"];
   if (!file) throw new Error("The fixtures have no navigation example");
@@ -273,7 +273,7 @@ test("the CSS of an example comes also without the example", async () => {
 
 test("the error for an example that is only to read names it", async () => {
   using client = new DatabaseSync(":memory:");
-  const { store, get } = await createProgramApi(client);
+  const { store, get } = await createCliApi(client);
   const { manifest } = getVersion(newVersion);
   const item = manifest.items["tabs/nextjs"];
   if (!item) throw new Error("The fixtures have no tabs/nextjs example");
@@ -285,7 +285,7 @@ test("the error for an example that is only to read names it", async () => {
 
 test("a new version does not change the old ones", async () => {
   using client = new DatabaseSync(":memory:");
-  const { store, get } = await createProgramApi(client);
+  const { store, get } = await createCliApi(client);
   const middleVersion = "2026-12-15-2";
   const lastVersion = "2026-12-15-3";
   const { manifest, docs, files } = getVersion(newVersion);
@@ -378,7 +378,7 @@ function saveHistory(
 test("reads only a few versions to find the first one with a name", async () => {
   for (const first of [1, 2, 24, 25, 26, 48, 49]) {
     using client = new DatabaseSync(":memory:");
-    const { store, get } = await createProgramApi(client);
+    const { store, get } = await createCliApi(client);
     const { getPath, getIndex, getReads } = saveHistory(store, {
       length: 50,
       first,
@@ -403,7 +403,7 @@ test.each([
   "names a version that has its files: $title is gone",
   async ({ first, gone, since }) => {
     using client = new DatabaseSync(":memory:");
-    const { store, get } = await createProgramApi(client);
+    const { store, get } = await createCliApi(client);
     const history = saveHistory(store, { length: 6, first, gone });
     const { status, answer } = await get(history.getPath(0));
     expect({ status, code: answer.code }).toEqual({
@@ -416,7 +416,7 @@ test.each([
 
 test("names no version that an update does not reach", async () => {
   using client = new DatabaseSync(":memory:");
-  const { store, get } = await createProgramApi(client);
+  const { store, get } = await createCliApi(client);
   const history = saveHistory(store, { length: 6, first: 4, latest: 2 });
   // The asked version is older than the latest one, the same, and newer.
   for (const index of [0, 2, 3]) {
@@ -429,7 +429,7 @@ test("names no version that an update does not reach", async () => {
 
 test("a version whose files are gone does not exist", async () => {
   using client = new DatabaseSync(":memory:");
-  const { store, get } = await createProgramApi(client);
+  const { store, get } = await createCliApi(client);
   const log = vi.spyOn(console, "error").mockImplementation(() => {});
   store.files[`versions/${oldVersion}/manifest.json`] = null;
   for (const path of ["list?", "docs?name=dialog", "files?names=dialog"]) {
@@ -462,7 +462,7 @@ test("a version whose files are gone does not exist", async () => {
 
 test("a problem with a version between is an error", async () => {
   using client = new DatabaseSync(":memory:");
-  const { store, get } = await createProgramApi(client);
+  const { store, get } = await createCliApi(client);
   const log = vi.spyOn(console, "error").mockImplementation(() => {});
   const { getPath } = saveHistory(store, { length: 3, first: 2 });
   const path = "versions/2027-01-14-2/manifest.json";
@@ -486,7 +486,7 @@ test("a problem with a version between is an error", async () => {
 
 test("there is a clear answer before the first version", async () => {
   using client = new DatabaseSync(":memory:");
-  const { api, send, get } = await createProgramApi(client);
+  const { api, send, get } = await createCliApi(client);
   const error = { code: "VERSION", message: "There is no version yet." };
   const bucket = { get: async () => null };
   for (const store of [
@@ -506,7 +506,7 @@ test("there is a clear answer before the first version", async () => {
 
 test("everybody can read the names when the CLI is public", async () => {
   using client = new DatabaseSync(":memory:");
-  const { api, ask } = await createProgramApi(client);
+  const { api, ask } = await createCliApi(client);
   const { request, status, answer } = apiExamples.names;
   // The check of a release needs the version before that.
   const hidden = await ask(request);
@@ -521,7 +521,7 @@ test("everybody can read the names when the CLI is public", async () => {
 
 test("the MCP server can need Plus", async () => {
   using client = new DatabaseSync(":memory:");
-  const api = await createProgramApi(client);
+  const api = await createCliApi(client);
   const { get } = api;
   const paths = ["list", "docs?name=dialog", "files?names=dialog"];
   for (const path of paths) {

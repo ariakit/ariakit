@@ -14,10 +14,10 @@ import {
   StatusNotice,
 } from "#app/components/account-parts.react.tsx";
 import { ActionButton } from "#app/components/action-button.react.tsx";
+import { getClientNameOnSystem } from "#app/lib/cli.ts";
 import type { Login } from "#app/lib/logins.ts";
 import type { Notice } from "#app/lib/plus-client.react.ts";
 import { useAnswer } from "#app/lib/plus-client.react.ts";
-import { getProgramName } from "#app/lib/program.ts";
 
 const LOGINS_URL = "/api/plus/logins";
 
@@ -53,7 +53,7 @@ const timeFormat = new Intl.DateTimeFormat("en", {
 /** The name of a machine with a time, because two can have the same system. */
 function getLoginName({ system, createdAt }: Login) {
   const time = timeFormat.format(createdAt);
-  return `${getProgramName(system)} (signed in on ${time})`;
+  return `${getClientNameOnSystem(system)} (signed in on ${time})`;
 }
 
 /**
@@ -115,7 +115,7 @@ function LoginRow({ login, onSignOut }: LoginRowProps) {
   return (
     <li className="grid gap-2">
       <div>
-        <strong>{getProgramName(login.system)}</strong>
+        <strong>{getClientNameOnSystem(login.system)}</strong>
         <p>Signed in on {timeFormat.format(login.createdAt)}</p>
         <p>Last used on {dayFormat.format(login.lastUsedAt)}</p>
       </div>

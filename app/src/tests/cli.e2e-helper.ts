@@ -17,7 +17,7 @@ function getUserAgent(system: string) {
 }
 
 /** Asks for a code as a program does. */
-export async function startProgram(
+export async function startCliSignIn(
   request: APIRequestContext,
   system = "Linux",
   client: Client = "cli",
@@ -52,12 +52,12 @@ export async function getToken(
 }
 
 /** Signs in a program with the account of the page, and returns its token. */
-export async function signInProgram(
+export async function signInCli(
   page: Page,
   request: APIRequestContext,
   system = "Linux",
 ): Promise<string> {
-  const code = await startProgram(request, system);
+  const code = await startCliSignIn(request, system);
   await page.goto(code.verification_uri_complete);
   await page.getByRole("button", { name: "Allow", exact: true }).click();
   await expect(page.getByText(/^You allowed it/)).toBeVisible();

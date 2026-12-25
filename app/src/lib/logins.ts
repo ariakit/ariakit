@@ -11,7 +11,7 @@ import { and, desc, eq, gt, isNotNull } from "drizzle-orm";
 import type { BaseSQLiteDatabase } from "drizzle-orm/sqlite-core";
 import { z } from "zod";
 import { session } from "./auth-schema.ts";
-import { getProgramSystem } from "./program.ts";
+import { getCliSystem } from "./cli.ts";
 
 type Database = BaseSQLiteDatabase<"async", unknown>;
 
@@ -50,7 +50,7 @@ export async function getLogins(
     .orderBy(desc(session.updatedAt), desc(session.createdAt));
   return sessions.map(({ id, userAgent, createdAt, updatedAt }) => ({
     id,
-    system: getProgramSystem(userAgent),
+    system: getCliSystem(userAgent),
     createdAt: createdAt.getTime(),
     lastUsedAt: updatedAt.getTime(),
   }));

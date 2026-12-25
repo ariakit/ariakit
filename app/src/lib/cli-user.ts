@@ -19,7 +19,7 @@ const LIFETIME = 30 * DAY;
 const UPDATE_AGE = DAY;
 
 /** A person whose account a program uses. */
-interface ProgramUser {
+interface CliUser {
   id: string;
   email: string;
 }
@@ -35,14 +35,14 @@ function getToken(request: Request) {
  * no token of a program that is signed in. The token of a session of the
  * website does not count.
  *
- * This does not ask the sign-in library, because `hidePrograms` hides these
+ * This does not ask the sign-in library, because `hideCliSessions` hides these
  * sessions from it. The library also reads only cookies, and it answers with a
  * new cookie when it renews a session.
  */
-export async function getProgramUser(
+export async function getCliUser(
   database: Database,
   request: Request,
-): Promise<ProgramUser | null> {
+): Promise<CliUser | null> {
   const token = getToken(request);
   if (!token) return null;
   const now = Date.now();
@@ -75,7 +75,7 @@ export async function getProgramUser(
 }
 
 /** Ends the session of the program that sends the request, if it has one. */
-export async function endProgram(database: Database, request: Request) {
+export async function endCliSession(database: Database, request: Request) {
   const token = getToken(request);
   if (!token) return;
   await database

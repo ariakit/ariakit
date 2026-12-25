@@ -11,8 +11,8 @@ import { DatabaseSync } from "node:sqlite";
 import { apiExamples, errorExamples } from "ariakit/api-examples";
 import { CLIENT_HEADER } from "ariakit/protocol";
 import { afterEach, expect, test, vi } from "vitest";
+import { createCliApi, DAY, now } from "./cli-api.test-helper.ts";
 import { purchase } from "./db-schema.ts";
-import { createProgramApi, DAY, now } from "./program-api.test-helper.ts";
 
 afterEach(() => {
   vi.useRealTimers();
@@ -27,7 +27,7 @@ const signInError = {
 
 test("a program reads whose account it uses", async () => {
   using client = new DatabaseSync(":memory:");
-  const { database, send } = await createProgramApi(client);
+  const { database, send } = await createCliApi(client);
   expect(await send(request)).toEqual({ status, answer });
   // HTTP does not care about the letters of this word.
   const headers = { authorization: "bearer token-mac" };
@@ -48,7 +48,7 @@ test("a program reads whose account it uses", async () => {
 
 test("only the token of a program that is signed in counts", async () => {
   using client = new DatabaseSync(":memory:");
-  const { send, getSession } = await createProgramApi(client);
+  const { send, getSession } = await createCliApi(client);
   expect(await send(errorExamples.SIGN_IN.request)).toEqual(signInError);
   const forms: Record<string, string>[] = [
     { authorization: "Bearer another-token" },
@@ -84,7 +84,7 @@ test("only the token of a program that is signed in counts", async () => {
 
 test("a program signs out only itself", async () => {
   using client = new DatabaseSync(":memory:");
-  const { send, getSession } = await createProgramApi(client);
+  const { send, getSession } = await createCliApi(client);
   const { request: end, status, answer } = apiExamples.endSession;
   const browser = { authorization: "Bearer token-browser" };
   expect(await send(end, browser)).toEqual({ status, answer });
@@ -102,7 +102,7 @@ test("a program signs out only itself", async () => {
 
 test("an account can make 60 requests in a minute", async () => {
   using client = new DatabaseSync(":memory:");
-  const { ask, send } = await createProgramApi(client);
+  const { ask, send } = await createCliApi(client);
   const linux = { authorization: "Bearer token-linux" };
   // All machines of a person count together.
   for (let i = 0; i < 30; i++) {
@@ -133,7 +133,7 @@ test("an account can make 60 requests in a minute", async () => {
 
 test("a program that is too old learns how to update", async () => {
   using client = new DatabaseSync(":memory:");
-  const { send, getSession } = await createProgramApi(client);
+  const { send, getSession } = await createCliApi(client);
   const old = { "user-agent": "ariakit/2.0.4 (macOS)" };
   const { status, answer } = errorExamples.UPGRADE;
   expect(await send(request, old)).toEqual({ status, answer });
@@ -146,7 +146,7 @@ test("a program that is too old learns how to update", async () => {
 
 test("each problem has an answer of the contract", async () => {
   using client = new DatabaseSync(":memory:");
-  const { send, stop } = await createProgramApi(client);
+  const { send, stop } = await createCliApi(client);
   expect(await send(request, { [CLIENT_HEADER]: "website" })).toEqual({
     status: 400,
     answer: {
