@@ -7,6 +7,7 @@
  *
  * SPDX-License-Identifier: UNLICENSED
  */
+import type { Client } from "ariakit/protocol";
 
 /**
  * Whether everybody can use the CLI. While it is off, the list of names for the
@@ -29,9 +30,20 @@ export function getProgramSystem(userAgent: string | null | undefined) {
   return userAgent?.match(/^ariakit\/\S+ \((macOS|Windows|Linux)\)$/)?.[1];
 }
 
-/** The name of a program on a machine, as people read it. */
-export function getProgramName(system: string | undefined) {
-  return system ? `Ariakit CLI on ${system}` : "Ariakit CLI";
+/** The name of a client, as people read it. */
+export function getClientName(client?: Client) {
+  if (client === "cli") return "Ariakit CLI";
+  if (client === "mcp") return "Ariakit MCP server";
+  return "Ariakit";
+}
+
+/**
+ * The name of a program on a machine, as people read it. All clients on a
+ * machine share one login, so a login has no client.
+ */
+export function getProgramName(system?: string, client?: Client) {
+  const name = getClientName(client);
+  return system ? `${name} on ${system}` : name;
 }
 
 /** The numbers of a version. A version comes after all of its betas. */

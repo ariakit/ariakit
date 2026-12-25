@@ -13,7 +13,8 @@ import { Code } from "@ariakit/ui/components/code.ariakit.react";
 import { Frame } from "@ariakit/ui/components/frame.ariakit.react";
 import { Link } from "@ariakit/ui/components/link.ariakit.react";
 import { Text } from "@ariakit/ui/components/text.ariakit.react";
-import { useRef, useState } from "react";
+import type { Client } from "ariakit/protocol";
+import { useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import {
   LoadError,
   SignedIn,
@@ -34,7 +35,7 @@ import { getCliCommand } from "#app/lib/cli.ts";
 import { DEVICE_PATH } from "#app/lib/paths.ts";
 import { useAnswer } from "#app/lib/plus-client.react.ts";
 import type { ProgramPlace } from "#app/lib/program-sign-in.ts";
-import { getProgramName } from "#app/lib/program.ts";
+import { getClientName, getProgramName } from "#app/lib/program.ts";
 
 // The sign-in library adds this parameter to the link of the program.
 const CODE_PARAM = "user_code";
@@ -44,6 +45,36 @@ const LOGIN_COMMAND = getCliCommand("login");
 function getDevicePath(code: string) {
   if (!code) return DEVICE_PATH;
   return `${DEVICE_PATH}?${new URLSearchParams({ [CODE_PARAM]: code })}`;
+}
+
+// The client of the code on the page. The line under the title is an island of
+// its own, so both share this.
+let shownClient: Client | undefined;
+const listeners = new Set<() => void>();
+
+function showClient(client?: Client) {
+  shownClient = client;
+  for (const listener of listeners) {
+    listener();
+  }
+}
+
+function subscribe(listener: () => void) {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
+}
+
+/** Says who asks, as soon as the page knows it. */
+export function DeviceDescription() {
+  const client = useSyncExternalStore(
+    subscribe,
+    () => shownClient,
+    () => undefined,
+  );
+  const name = getClientName(client);
+  return <>{client ? `The ${name}` : name} asks to use your account.</>;
 }
 
 /**
@@ -82,7 +113,7 @@ function DeviceCodeForm() {
       <AuthField
         name={form.names.code}
         label="Code"
-        description="The 8 letters and digits that your terminal or editor shows."
+        description="The 8 letters and digits that your terminal or agent shows."
         autoComplete="off"
         autoCapitalize="characters"
         spellCheck={false}
@@ -167,19 +198,27 @@ const countryNames = new Intl.DisplayNames("en", { type: "region" });
 
 /** What the person compares with the program before the answer. */
 function DeviceDetails({ code, email, place }: DeviceDetailsProps) {
-  const { system, country } = place;
+  const { client, system, country } = place;
+  // Before the paint, because the line can take two rows on a phone.
+  useLayoutEffect(() => {
+    showClient(client);
+    return () => showClient();
+  }, [client]);
   const labelProps = { $ink: 60, render: <dt /> } as const;
   return (
     <Frame $layer $border $rounded="xl" $p={5} className="grid gap-5">
       <p className="grid justify-items-center gap-1 text-center">
         <Text $size={0.875} $ink={60}>
-          Your terminal or editor must show this code
+          {/* The client does not tell which one: an agent can run the CLI, and
+              a terminal can run the MCP server. After one of them started a
+              sign-in, the other one shows the same code. */}
+          Your terminal or agent must show this code
         </Text>
         <strong className="font-mono text-3xl tracking-widest">{code}</strong>
       </p>
       <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-1">
         <Text {...labelProps}>App</Text>
-        <dd>{getProgramName(system)}</dd>
+        <dd>{getProgramName(system, client)}</dd>
         {country && (
           <>
             <Text {...labelProps}>Country</Text>
@@ -268,18 +307,16 @@ function DeviceQuestion({ code, onAnswer, onChange }: DeviceQuestionProps) {
 
 const resultNotices = {
   approved: {
-    text: "You allowed it. Go back to your terminal or editor. You can close this page.",
+    text: "You allowed it. Go back to your terminal or agent. You can close this page.",
   },
-  denied: {
-    text: "You did not allow it, so the Ariakit CLI cannot use your account. You can close this page.",
-  },
+  denied: { text: "You did not allow it. You can close this page." },
   // A used code is deleted, so the server cannot tell it from a mistake.
   gone: {
     text: "This code does not work. It was used, it is too old, or it has a mistake.",
   },
   taken: { text: "This code is open in another account." },
   answered: {
-    text: "This code was answered in another account. Go back to your terminal or editor.",
+    text: "This code was answered in another account. Go back to your terminal or agent.",
   },
 };
 
@@ -294,9 +331,9 @@ function DeviceResult({ result }: DeviceResultProps) {
       <StatusNotice notice={resultNotices[result]} />
       {result === "gone" && (
         <p>
-          If your terminal or editor still waits, look at the code there and{" "}
+          If your terminal or agent still waits, look at the code there and{" "}
           <Link href={DEVICE_PATH}>type it again</Link>. If not, run{" "}
-          <Code>{LOGIN_COMMAND}</Code> again.
+          <Code>{LOGIN_COMMAND}</Code> to get a new code.
         </p>
       )}
       {/* Until then, the program goes on with the same code. */}

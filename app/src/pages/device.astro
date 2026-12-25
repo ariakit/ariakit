@@ -9,14 +9,12 @@
  * SPDX-License-Identifier: UNLICENSED
  */
 
-import { Device } from "#app/components/device.react.tsx";
+import { Device, DeviceDescription } from "#app/components/device.react.tsx";
 import AccountLayout from "./_account-layout.astro";
 ---
 
-<AccountLayout
-  title="Allow a sign-in"
-  description="The Ariakit CLI asks to use your account."
->
+<AccountLayout title="Allow a sign-in">
+  <DeviceDescription slot="description" client:load />
   <Device client:only="react">
     <p slot="fallback" role="status">
       Loading…

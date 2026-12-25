@@ -165,7 +165,7 @@ export function getUnreadable({ status }: ApiResponse) {
   return {
     ok: false,
     code: "SERVER",
-    message: `The server sent an answer that the Ariakit CLI cannot read (status ${status}).`,
+    message: `Cannot read the answer of the server (status ${status}).`,
   } as const;
 }
 

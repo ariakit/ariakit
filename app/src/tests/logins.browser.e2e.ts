@@ -24,7 +24,7 @@ test("a person signs out programs on the account page", async ({
   test.slow();
   await signUp(page, await createVisitor(page));
   const heading = page.getByRole("heading", {
-    name: "Ariakit CLI on your machines",
+    name: "Ariakit on your machines",
   });
   // The licenses show here, so the machines had their time too.
   await expect(heading).toBeHidden();
@@ -34,8 +34,8 @@ test("a person signs out programs on the account page", async ({
   await expect(heading).toBeVisible();
   const getMachine = (name: string) =>
     page.getByRole("listitem").filter({ hasText: name });
-  const linux = getMachine("Ariakit CLI on Linux");
-  const mac = getMachine("Ariakit CLI on macOS");
+  const linux = getMachine("Ariakit on Linux");
+  const mac = getMachine("Ariakit on macOS");
   await expect(mac).toBeVisible();
   await expect(linux).toContainText(/Signed in on \w+ \d+, \d{4}/);
   await expect(linux).toContainText(/Last used on \w+ \d+, \d{4}/);
@@ -55,7 +55,7 @@ test("a person signs out programs on the account page", async ({
   await linux.getByRole("button", { name: "Sign out" }).click();
   // The button is gone, so the result has the focus.
   await expect(
-    page.getByText(/^Ariakit CLI on Linux \(.+\) is signed out\.$/),
+    page.getByText(/^Ariakit on Linux \(.+\) is signed out\.$/),
   ).toBeFocused();
   await expect(linux).toBeHidden();
   await page.reload();
@@ -64,7 +64,7 @@ test("a person signs out programs on the account page", async ({
 
   await mac.getByRole("button", { name: "Sign out" }).click();
   await expect(
-    page.getByText(/^Ariakit CLI on macOS \(.+\) is signed out\.$/),
+    page.getByText(/^Ariakit on macOS \(.+\) is signed out\.$/),
   ).toBeFocused();
   await expect(mac).toBeHidden();
 });
@@ -96,15 +96,14 @@ test("a person tells apart two machines with the same system", async ({
     return route.fulfill({ json: {} });
   });
   await page.goto("/plus/");
-  const second =
-    "Ariakit CLI on macOS (signed in on December 1, 2026 at 4:30 PM)";
+  const second = "Ariakit on macOS (signed in on December 1, 2026 at 4:30 PM)";
   const machines = page
     .getByRole("listitem")
-    .filter({ hasText: "Ariakit CLI on macOS" });
+    .filter({ hasText: "Ariakit on macOS" });
   await expect(machines).toHaveCount(2);
   await page.getByRole("button", { name: `Sign out ${second}` }).click();
   await expect(page.getByText(`${second} is signed out.`)).toBeFocused();
   await expect(machines).toHaveText(
-    /^Ariakit CLI on macOSSigned in on December 1, 2026 at 9:30 AM/,
+    /^Ariakit on macOSSigned in on December 1, 2026 at 9:30 AM/,
   );
 });
