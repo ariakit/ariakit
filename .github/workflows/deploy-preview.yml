@@ -108,16 +108,16 @@ jobs:
           path: app/.cloudflare/output/v1
 
       # A preview runs code that nobody has reviewed yet, so it must never reach
-      # the production database. The ID is repeated in this file on purpose, so
-      # one wrong edit in cloudflare.config.ts is not enough.
-      - name: Check the database of the app build
+      # the database or the bucket of production. The ID of the database is
+      # repeated in this file on purpose, so one wrong edit in
+      # cloudflare.config.ts is not enough. Previews have no bucket yet, so the
+      # check refuses every bucket. When they have one, its name goes into
+      # STAGING_BUCKET, next to STAGING_DATABASE_ID.
+      - name: Check the database and the bucket of the app build
         if: steps.download-app-artifact.outcome == 'success'
-        run: |
-          if ! jq -e '[.env[] | select(.type == "d1") | .id] | all(. == $ENV.STAGING_DATABASE_ID)' \
-            app/.cloudflare/output/v1/workers/default/worker.config.json; then
-            echo "The app build names a database other than the staging one." >&2
-            exit 1
-          fi
+        env:
+          WORKER_CONFIG: app/.cloudflare/output/v1/workers/default/worker.config.json
+        run: node packages/ariakit-scripts/src/ci-run.ts preview-resources
 
       - name: Deploy Next.js preview
         id: nextjs-preview
