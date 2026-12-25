@@ -825,7 +825,8 @@ async function buildInlinedCodeFiles(
     if (!data) continue;
     const fileName = getFileName(id);
     const parts = groups.get(fileName) ?? [];
-    const [previous] = parts;
+    const companions = getInlinedCompanionFiles(id, options);
+    const previous = parts.find((part) => !companions.includes(part.id));
     if (options.separateFiles && previous) {
       throw new Error(
         `Duplicate filename: ${fileName} (from ${previous.id} and ${id})`,

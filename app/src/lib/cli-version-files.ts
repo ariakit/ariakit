@@ -20,6 +20,9 @@ import {
 import { resolvePreviewRoots } from "./preview-discovery.ts";
 import { getInlinedFileName, isInlinedFile } from "./source-inline.ts";
 
+/** A version has only the React components. */
+export const inlineOptions = { styleComponents: true, separateFiles: true };
+
 const exampleKinds: string[] = [RECIPES_PREVIEW_KIND, COMPONENTS_PREVIEW_KIND];
 
 /** The folders of the examples that a version has. */
@@ -36,8 +39,8 @@ function getInlinedKind(id: string) {
   const folder = basename(dirname(id));
   if (folder === "components") return "components";
   if (folder !== "styles") return "utils";
-  // A style recipe is next to its component, because both are code that a
-  // person edits.
+  // A style recipe is in the file of its component or next to the components,
+  // because both are code that a person edits.
   return id.endsWith(".css") ? "styles" : "components";
 }
 
@@ -62,8 +65,7 @@ function getExamplePath(source: string, id: string) {
 export function getFileId(source: string, id: string): FileId {
   const getName = () => {
     if (isInlinedFile(id)) {
-      const options = { styleComponents: true, separateFiles: true };
-      return `${getInlinedKind(id)}/${getInlinedFileName(id, options)}`;
+      return `${getInlinedKind(id)}/${getInlinedFileName(id, inlineOptions)}`;
     }
     const path = removeFrameworkSuffix(getExamplePath(source, id));
     // `dialog/index.tsx` becomes `dialog.tsx`.

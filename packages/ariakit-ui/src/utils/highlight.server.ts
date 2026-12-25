@@ -23,7 +23,7 @@ import { createJavaScriptRegexEngine } from "shiki/engine/javascript";
 import {
   codeBlockMarkedLine,
   codeBlockMarkedText,
-} from "../styles/code-block.ts";
+} from "../styles/code-mark.ts";
 
 // Import this module only on the server or at build time to keep Shiki out of
 // browser bundles. Type-only imports are safe anywhere.

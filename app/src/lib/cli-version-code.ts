@@ -8,10 +8,11 @@
  * SPDX-License-Identifier: UNLICENSED
  */
 import { ts } from "ts-morph";
-import { getDeclaredNames, parseCode } from "./source-inline.ts";
+import { getDeclaredNames, isTypeImport, parseCode } from "./source-inline.ts";
 
 interface CodeImport {
   path: string;
+  isType: boolean;
   /** The place of the path with its quotes. */
   start: number;
   end: number;
@@ -87,7 +88,13 @@ export function readCode(name: string, code: string): CodeFacts {
         throw new Error(`${name} has an import without a fixed path`);
       }
       const start = literal.getStart(file);
-      imports.push({ path: literal.text, start, end: literal.getEnd() });
+      const isType = isTypeImport(node);
+      imports.push({
+        path: literal.text,
+        isType,
+        start,
+        end: literal.getEnd(),
+      });
     }
     callsHook ||= isHookCall(node);
     ts.forEachChild(node, visit);

@@ -10,9 +10,10 @@ import { z } from "zod";
 export const kinds = ["examples", "components", "styles", "utils"] as const;
 
 /**
- * The four folders of a project. The style recipe of a component is in a file
- * of its own, `components/button.styles.ts`, because server code calls it and
- * `button.tsx` is a client file. A style recipe without a component is in
+ * The four folders of a project. The style recipe of a component is in the file
+ * of the component, `components/button.tsx`. Only when our server code calls
+ * it, it has a file of its own, `components/layer.styles.ts`, because
+ * `layer.tsx` is a client file. A style recipe without a component is in
  * `components` too, but it is no item.
  *
  * Only `examples` has folders inside.
@@ -137,7 +138,7 @@ export interface Item {
   /**
    * For an example, its own files, the entry first. Two examples can have the
    * same file here, and each one gets its own copy in a project. For a
-   * component, its `.tsx` file and then its `.styles.ts` file.
+   * component, its `.tsx` file and then its `.styles.ts` file, if it has one.
    */
   own: FileId[];
   /**
@@ -159,7 +160,8 @@ export interface FileInfo {
   styles?: FileId[];
   /**
    * The file gets `"use client"` in a project with Next.js. True for each
-   * `.tsx` file, and for each other file that calls a hook or `createContext`.
+   * `.tsx` file, for each other file that calls a hook or `createContext`, and
+   * for each file of `components` or `utils` that uses the code of such a file.
    * Never for a file that ends with `.server.ts`. A `.tsx` file of a read-only
    * example can be a page for the server. So it is true there only when the
    * file has the line in our repository, or calls a hook. The saved text never
@@ -499,7 +501,7 @@ export interface DocsAnswer extends Answer {
   manifest: Manifest;
   /**
    * The other `ui/` names with a file in their `own` that a file in the `own`
-   * of this item imports, sorted. It can be only the `.styles.ts` file.
+   * of this item imports, sorted. It can be only a `.styles.ts` file.
    */
   components: Name[];
 }

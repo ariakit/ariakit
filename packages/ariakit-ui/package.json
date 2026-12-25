@@ -107,6 +107,7 @@
     "./styles/code": "./src/styles/code.ts",
     "./styles/code-block": "./src/styles/code-block.ts",
     "./styles/code-block.css": "./src/styles/code-block.css",
+    "./styles/code-mark": "./src/styles/code-mark.ts",
     "./styles/code.css": "./src/styles/code.css",
     "./styles/combobox": "./src/styles/combobox.ts",
     "./styles/combobox.css": "./src/styles/combobox.css",

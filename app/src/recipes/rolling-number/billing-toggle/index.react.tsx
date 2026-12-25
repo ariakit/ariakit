@@ -67,9 +67,8 @@ interface PriceProps {
 
 /**
  * A price that rolls when the --yearly flag of an ancestor changes from 0 to
- * 1. It has no state, so it works before the page hydrates, and it can render
- * in a Server Component. Both prices must have the same parts, such as two
- * digits after the currency symbol.
+ * 1. It has no state, so it works before the page hydrates. Both prices must
+ * have the same parts, such as two digits after the currency symbol.
  */
 function Price({ monthly, yearly }: PriceProps) {
   const from = getRollingNumberParts(monthly, {
