@@ -1,15 +1,6 @@
-/**
- * @license
- * Copyright 2025-present Ariakit FZ-LLC. All Rights Reserved.
- *
- * This software is proprietary. See the license.md file in the root of this
- * package for licensing terms.
- *
- * SPDX-License-Identifier: UNLICENSED
- */
 import type { VersionList } from "ariakit/protocol";
 import { manifestSchema } from "ariakit/protocol";
-import { readVersionList } from "../../src/lib/versions.ts";
+import { readVersionList } from "../../../../app/src/lib/versions.ts";
 import type { Bucket } from "./bucket.ts";
 import type { VersionFolder } from "./folder.ts";
 

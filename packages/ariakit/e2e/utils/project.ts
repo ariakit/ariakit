@@ -1,7 +1,7 @@
 import { cpSync } from "node:fs";
 import { join } from "node:path";
-import { startServer } from "../../../../app/scripts/cli-version-test/pages.ts";
-import { run } from "../../../../app/scripts/cli-version-test/run.ts";
+import { startServer } from "../../../ariakit-scripts/src/cli-version-test/pages.ts";
+import { run } from "../../../ariakit-scripts/src/cli-version-test/run.ts";
 import { getContext, rootPath } from "./context.ts";
 import { readFile, writeFile, writeJson } from "./files.ts";
 import { readVersion } from "./versions.ts";

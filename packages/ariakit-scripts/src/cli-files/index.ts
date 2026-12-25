@@ -1,12 +1,3 @@
-/**
- * @license
- * Copyright 2025-present Ariakit FZ-LLC. All Rights Reserved.
- *
- * This software is proprietary. See the license.md file in the root of this
- * package for licensing terms.
- *
- * SPDX-License-Identifier: UNLICENSED
- */
 // Saves a version of our files for the CLI. A release runs these commands with
 // `pnpm -F app run`, in this order:
 //
@@ -30,15 +21,14 @@
 // - `COMPONENT_FILES_ACCESS_KEY_ID` and `COMPONENT_FILES_SECRET_ACCESS_KEY`.
 //   For `build`, a key that can only read is enough.
 //
-// The name of the bucket is the one of production in `cloudflare.config.ts`.
-// `COMPONENT_FILES_BUCKET` is another one, and `NPM_REGISTRY` is another
-// address for npm, for tests.
+// The name of the bucket is the one of production in
+// `app/cloudflare.config.ts`. `COMPONENT_FILES_BUCKET` is another one, and
+// `NPM_REGISTRY` is another address for npm, for tests.
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import { join, resolve } from "node:path";
-import { parseArgs } from "node:util";
-import cloudflareConfig from "../../cloudflare.config.ts";
+import cloudflareConfig from "../../../../app/cloudflare.config.ts";
 import { readPackages } from "../cli-version-test/packages.ts";
 import { createBucket } from "./bucket.ts";
 import { getVersionHash, readVersionFolder } from "./folder.ts";
@@ -52,7 +42,7 @@ import {
 import { waitForPackages } from "./wait-for-packages.ts";
 import { waitForServer } from "./wait-for-server.ts";
 
-const rootDir = resolve(import.meta.dirname, "../../..");
+const rootDir = resolve(import.meta.dirname, "../../../..");
 
 function getEnvironmentVariable(name: string) {
   const value = process.env[name];
@@ -96,7 +86,7 @@ function getCommit() {
   return { commit, date: new Date(date) };
 }
 
-async function wait() {
+export async function wait() {
   const packages = Array.from(readPackages().values()).filter(
     ({ name, private: isPrivate }) =>
       name.startsWith("@ariakit/") && !isPrivate,
@@ -109,7 +99,7 @@ async function wait() {
   console.log(`npm has all ${packages.length} packages`);
 }
 
-async function build(dir: string, expectedHash?: string) {
+export async function build(dir: string, expectedHash?: string) {
   // A saved version never changes, so its files must be the ones of the commit.
   if (git("status", "--porcelain")) {
     throw new Error("The checkout has changes without a commit");
@@ -118,14 +108,14 @@ async function build(dir: string, expectedHash?: string) {
   const commit = getCommit();
   const id = await findVersionId(bucket, commit);
   const previous = await readPreviousManifest(bucket, commit.commit);
-  const args = ["--version", id, "--out", dir];
+  const args = ["cli-version", "--version", id, "--out", dir];
   using tempDir = fs.mkdtempDisposableSync(join(os.tmpdir(), "cli-files-"));
   if (previous) {
     const path = join(tempDir.path, "manifest.json");
     fs.writeFileSync(path, JSON.stringify(previous));
     args.push("--previous", tempDir.path);
   }
-  const script = resolve(import.meta.dirname, "../cli-version.ts");
+  const script = resolve(import.meta.dirname, "../index.ts");
   execFileSync(process.execPath, [script, ...args], { stdio: "inherit" });
   const hash = getVersionHash(readVersionFolder(dir));
   if (expectedHash !== undefined && hash !== expectedHash) {
@@ -139,19 +129,19 @@ async function build(dir: string, expectedHash?: string) {
   fs.appendFileSync(output, `hash=${hash}\n`);
 }
 
-async function upload(dir: string) {
+export async function upload(dir: string) {
   const version = readVersionFolder(dir);
   await uploadVersion(getBucket(), version);
   console.log(`Saved the files of version ${version.id}`);
 }
 
-async function list(dir: string) {
+export async function list(dir: string) {
   const { id } = readVersionFolder(dir);
   await listVersion(getBucket(), id);
   console.log(`Version ${id} is in the list`);
 }
 
-async function verify(site: string) {
+export async function verify(site: string) {
   const latest = await readLatestVersion(getBucket());
   await waitForServer(latest, {
     site,
@@ -159,35 +149,4 @@ async function verify(site: string) {
     interval: 15 * 1000,
   });
   console.log(`${site} has version ${latest.id}`);
-}
-
-const { values, positionals } = parseArgs({
-  allowPositionals: true,
-  options: {
-    dir: { type: "string" },
-    hash: { type: "string" },
-    site: { type: "string" },
-  },
-});
-
-function getDir() {
-  if (!values.dir) throw new Error("--dir needs the folder of a version");
-  // pnpm runs this in the folder of the app, and the person can be elsewhere.
-  return resolve(process.env.INIT_CWD ?? process.cwd(), values.dir);
-}
-
-const [command] = positionals;
-if (command === "wait") {
-  await wait();
-} else if (command === "build") {
-  await build(getDir(), values.hash);
-} else if (command === "upload") {
-  await upload(getDir());
-} else if (command === "list") {
-  await list(getDir());
-} else if (command === "verify") {
-  if (!values.site) throw new Error("--site needs the address of the site");
-  await verify(values.site);
-} else {
-  throw new Error("Expected the command wait, build, upload, list, or verify");
 }

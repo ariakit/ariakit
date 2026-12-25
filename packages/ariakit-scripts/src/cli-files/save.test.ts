@@ -1,12 +1,3 @@
-/**
- * @license
- * Copyright 2025-present Ariakit FZ-LLC. All Rights Reserved.
- *
- * This software is proprietary. See the license.md file in the root of this
- * package for licensing terms.
- *
- * SPDX-License-Identifier: UNLICENSED
- */
 import { join } from "node:path";
 import { getVersion } from "ariakit/test-utils/fixtures";
 import { expect, test } from "vitest";
@@ -17,7 +8,7 @@ import {
   readManifest,
   readPlusFiles,
   readVersionList,
-} from "../../src/lib/versions.ts";
+} from "../../../../app/src/lib/versions.ts";
 import type { Bucket } from "./bucket.ts";
 import type { VersionFolder } from "./folder.ts";
 import { readVersionFolder } from "./folder.ts";
@@ -49,7 +40,7 @@ class MemoryBucket implements Bucket {
 
 const fixtures = join(
   import.meta.dirname,
-  "../../../packages/ariakit/fixtures/versions",
+  "../../../ariakit/fixtures/versions",
 );
 
 function createVersion(id: string, commit: string): VersionFolder {

@@ -1,4 +1,4 @@
-import { run } from "../../../../app/scripts/cli-version-test/run.ts";
+import { run } from "../../../ariakit-scripts/src/cli-version-test/run.ts";
 import type { FileId, Manifest, Name } from "../../src/protocol.ts";
 import { manifestSchema, versionFilesSchema } from "../../src/protocol.ts";
 import type { VersionName } from "./context.ts";

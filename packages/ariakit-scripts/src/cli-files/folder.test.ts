@@ -1,12 +1,3 @@
-/**
- * @license
- * Copyright 2025-present Ariakit FZ-LLC. All Rights Reserved.
- *
- * This software is proprietary. See the license.md file in the root of this
- * package for licensing terms.
- *
- * SPDX-License-Identifier: UNLICENSED
- */
 import { join } from "node:path";
 import { getVersion } from "ariakit/test-utils/fixtures";
 import { expect, test } from "vitest";
@@ -14,10 +5,7 @@ import type { VersionFolder } from "./folder.ts";
 import { getVersionHash, readVersionFolder } from "./folder.ts";
 
 const version = readVersionFolder(
-  join(
-    import.meta.dirname,
-    "../../../packages/ariakit/fixtures/versions/2026-12-15",
-  ),
+  join(import.meta.dirname, "../../../ariakit/fixtures/versions/2026-12-15"),
 );
 const { manifest } = getVersion("2026-12-15");
 

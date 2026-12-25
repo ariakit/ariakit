@@ -596,9 +596,6 @@ test("runs app checks for the CLI files that the app imports", () => {
 test("runs CLI checks for the server and the files of the CLI", () => {
   for (const file of [
     "app/migrations/0009_device_code.sql",
-    "app/scripts/cli-files-local.ts",
-    "app/scripts/cli-version.ts",
-    "app/scripts/cli-version-test/index.ts",
     "app/src/docs/components/button/index.react.tsx",
     "app/src/components/action-button.react.tsx",
     "app/src/components/auth-emails.react.tsx",
@@ -660,6 +657,31 @@ test("runs CLI checks for the server and the files of the CLI", () => {
   ]) {
     expect(createCIPlan([file]).workflows.cli, file).toBe(false);
   }
+});
+
+test("runs app, performance, and CLI checks for the scripts of the CLI", () => {
+  for (const file of [
+    "packages/ariakit-scripts/src/cli-files-local.ts",
+    "packages/ariakit-scripts/src/cli-files/index.ts",
+    "packages/ariakit-scripts/src/cli-version.ts",
+    "packages/ariakit-scripts/src/cli-version-test/index.ts",
+  ]) {
+    expectSelectedWorkflows(createCIPlan([file]), [
+      "main",
+      "app",
+      "perf",
+      "cli",
+    ]);
+  }
+  expectSelectedWorkflows(
+    createCIPlan(["packages/ariakit-scripts/src/cli-files/save.test.ts"]),
+    ["main", "app"],
+  );
+  // The command line of all scripts.
+  expectSelectedWorkflows(
+    createCIPlan(["packages/ariakit-scripts/src/index.ts"]),
+    ciWorkflowNames,
+  );
 });
 
 test("keeps checks required by other files alongside the CLI package", () => {
