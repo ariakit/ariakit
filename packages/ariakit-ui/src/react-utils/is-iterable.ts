@@ -2,6 +2,8 @@
  * Returns whether a value safely implements the iterable protocol.
  */
 export function isIterable(value: unknown): value is Iterable<unknown> {
-  // `Object` makes a property lookup safe for any value, such as `null`.
-  return typeof Object(value)[Symbol.iterator] === "function";
+  if (value == null) return false;
+  // Any other value allows a property lookup, even a string or a number.
+  const maybeIterable = value as Partial<Iterable<unknown>>;
+  return typeof maybeIterable[Symbol.iterator] === "function";
 }
