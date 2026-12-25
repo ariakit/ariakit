@@ -6,6 +6,9 @@ import type { InstallCommand } from "./protocol.ts";
 /** How long a package manager can take to stop. */
 const STOP_TIMEOUT = 5_000;
 
+/** How long to read the last output after the package manager ended. */
+const OUTPUT_TIMEOUT = 1_000;
+
 export interface InstallPackagesParams {
   command: InstallCommand;
   /** The folder of the project. */
@@ -51,10 +54,11 @@ async function waitForGroup(pid: number, killed: AbortSignal) {
 }
 
 /**
- * Runs one command, shows what it prints, and returns if it worked. It ends
- * only after the last program of the command when it failed or the signal
- * aborts, because this program then puts files back that a package manager
- * could still change.
+ * Runs one command, shows what it prints, and returns if it worked. When it
+ * failed or the signal aborts, this stops all of its programs and waits for
+ * them, because our program then puts files back that they could still change.
+ * A program that stays after a command that worked can go on, because a package
+ * can need it, such as a server.
  */
 async function run(
   command: string,
@@ -76,6 +80,11 @@ async function run(
     // manager would then wait forever.
     stream.on("data", (chunk: Buffer) => process.stderr.write(chunk));
   }
+  const closeOutput = () => {
+    child.stdout.destroy();
+    child.stderr.destroy();
+  };
+  let outputTimer: NodeJS.Timeout | undefined;
   let timer: NodeJS.Timeout | undefined;
   let stopping: Promise<void> | undefined;
   const killed = new AbortController();
@@ -87,19 +96,26 @@ async function run(
     timer = setTimeout(() => {
       void stop(pid, "SIGKILL");
       killed.abort();
-      // A program that left the group can keep them open.
-      child.stdout.destroy();
-      child.stderr.destroy();
+      // A program that left the group can keep it open.
+      closeOutput();
     }, STOP_TIMEOUT);
   };
   signal?.addEventListener("abort", stopAll);
+  const closed = once(child, "close");
+  // An error also comes from the wait for the exit, which is the first one.
+  closed.catch(() => {});
   try {
-    await once(child, "close");
+    await once(child, "exit");
     if (child.exitCode !== 0 && process.platform !== "win32") {
       // npm does not wait for the other scripts when one fails. On Windows,
       // nothing finds the programs of a shell that ended.
       stopAll();
     }
+    if (!stopping) {
+      // A program that stays can keep the output open for as long as it runs.
+      outputTimer = setTimeout(closeOutput, OUTPUT_TIMEOUT);
+    }
+    await closed;
     await stopping;
     if (stopping && child.pid != null) {
       await waitForGroup(child.pid, killed.signal);
@@ -109,6 +125,7 @@ async function run(
     console.error(String(error));
   } finally {
     signal?.removeEventListener("abort", stopAll);
+    clearTimeout(outputTimer);
     clearTimeout(timer);
   }
   return child.exitCode === 0;

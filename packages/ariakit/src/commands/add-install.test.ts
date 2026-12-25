@@ -218,6 +218,60 @@ test.skipIf(process.platform === "win32")(
   },
 );
 
+/** A package manager that ends and leaves a script with its output open. */
+function getUnfinishedInstall(exitCode: number) {
+  const code = `
+    setTimeout(() => {
+      require("node:fs").writeFileSync("still-runs", "");
+    }, 3_000);
+    // Longer than the test, and so that nobody must stop it.
+    setTimeout(() => {}, 12_000);`;
+  return `const { spawn } = await import("node:child_process");
+    const childArgs = ["-e", ${JSON.stringify(code)}];
+    spawn(process.execPath, childArgs, { stdio: "inherit" });
+    const output = "x".repeat(100_000) + "last line\\n";
+    process.stdout.write(output, () => process.exit(${exitCode}));`;
+}
+
+test.skipIf(process.platform === "win32")(
+  "a failed install does not wait for a script that prints",
+  async () => {
+    await using _context = await startSignedInServer();
+    using project = createProject("vite");
+    const before = readAll(project);
+    using _npm = createPackageManager("npm", getUnfinishedInstall(1));
+    const start = performance.now();
+    const { exitCode, stderr } = await add(project, "ui/button");
+    expect(performance.now() - start).toBeLessThan(8_000);
+    expect(exitCode).toBe(1);
+    expect(stderr).toContain("last line\nerror: npm could not install");
+    // The script is gone too.
+    await wait(3_500);
+    expect(readAll(project)).toEqual(before);
+  },
+  20_000,
+);
+
+test.skipIf(process.platform === "win32")(
+  "an install that worked does not wait for a program that it leaves",
+  async () => {
+    await using _context = await startSignedInServer();
+    using project = createProject("vite");
+    using _npm = createPackageManager("npm", getUnfinishedInstall(0));
+    const start = performance.now();
+    const { exitCode, stderr } = await add(project, "ui/button");
+    expect(performance.now() - start).toBeLessThan(8_000);
+    expect(exitCode).toBe(0);
+    expect(stderr).toMatch(/last line\n$/);
+    expect(project.read("ariakit.json")).toContain("components/button.tsx");
+    // It can be a server that a package needs, so it can go on.
+    await expect
+      .poll(() => readAll(project), { timeout: 5_000 })
+      .toHaveProperty("still-runs");
+  },
+  20_000,
+);
+
 test("goes on when nobody reads its output any more", async () => {
   await using _context = await startSignedInServer();
   using project = createProject("vite");
