@@ -72,6 +72,8 @@ test.each([
 
 test.each([
   "../ui",
+  'src/ui"kit',
+  "src/ui'kit",
   "src/../../ui",
   "src/..",
   "..",
