@@ -3,13 +3,14 @@ import {
   mkdirSync,
   mkdtempSync,
   readFileSync,
+  readdirSync,
   realpathSync,
   renameSync,
   rmSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { dirname, join, relative } from "node:path";
 import { fixturesPath } from "./fixtures.ts";
 
 export type TestProjectName =
@@ -43,6 +44,21 @@ export function createFolder(): TestFolder {
       rmSync(path, { recursive: true, force: true });
     },
   };
+}
+
+/** The texts of all files in a folder, to compare it before and after. */
+export function readAll({ path }: TestFolder) {
+  const entries = readdirSync(path, { recursive: true, withFileTypes: true });
+  const files = entries
+    .filter((entry) => entry.isFile())
+    .map((entry) => join(entry.parentPath, entry.name))
+    .sort();
+  return Object.fromEntries(
+    files.map((file) => [
+      relative(path, file).replaceAll("\\", "/"),
+      readFileSync(file, "utf8"),
+    ]),
+  );
 }
 
 /** Copies a new project of `fixtures/projects`, without its packages. */

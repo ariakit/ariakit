@@ -1,6 +1,6 @@
 import { spawn } from "node:child_process";
 import { once } from "node:events";
-import { expect, test } from "vitest";
+import { describe, expect, test } from "vitest";
 import { getProgram, runProgram } from "../test-utils/program.ts";
 import { startSignInServer } from "../test-utils/sign-in.ts";
 import { standards, TestClient } from "./test-client.ts";
@@ -52,6 +52,32 @@ test.for(standards)("the program speaks the standard %s", async (standard) => {
   expect(program.getErrors()).toBe("");
   // `TestClient` fails for a line that is no message.
   expect(client.lines.join()).not.toContain(token);
+});
+
+describe.for(standards)("with the standard %s", (standard) => {
+  test.for(["runs", "was stopped"])(
+    "the program ends when the editor closes it while a call %s",
+    async (state) => {
+      await using site = await startSignInServer();
+      site.writeLogin({ token: site.server.addLogin() });
+      site.server.heldPath = "/api/cli/v1/list";
+      using program = await startProgram();
+      const client = new TestClient(program.input, program.output, {
+        standard,
+      });
+      await client.open();
+      // Nobody gets the answer.
+      void client.callTool("list");
+      await expect
+        .poll(() => site.getRequests())
+        .toContain("GET /api/cli/v1/list?");
+      if (state === "was stopped") {
+        client.stopCall();
+      }
+      expect(await program.close()).toBe(0);
+      expect(program.getErrors()).toBe("");
+    },
+  );
 });
 
 test("the program starts without a network", async () => {

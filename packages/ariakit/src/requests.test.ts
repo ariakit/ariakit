@@ -1,6 +1,7 @@
 import { expect, test, vi } from "vitest";
 import packageJson from "../package.json" with { type: "json" };
 import { apiExamples, errorExamples } from "./api-examples.ts";
+import { send } from "./api.ts";
 import { formatConfig } from "./config.ts";
 import { BETA_NOTICE, serverCodes } from "./protocol.ts";
 import type { ServerCode } from "./protocol.ts";
@@ -192,6 +193,41 @@ test.each([
     ok: false,
     code: "SERVER",
     message: `The server sent an answer that this program cannot read (status ${status}).`,
+  });
+});
+
+const stoppedRequests = {
+  list: (signal: AbortSignal) => getList({ client: "mcp", signal }),
+  docs: (signal: AbortSignal) =>
+    getDocs({ client: "mcp", name: "dialog", signal }),
+  files: (signal: AbortSignal) =>
+    getFiles({ client: "mcp", names: ["dialog"], signal }),
+};
+
+test.each(Object.entries(stoppedRequests))(
+  "a stopped request is no problem of the network (%s)",
+  async (name, run) => {
+    await using context = await startSignedIn();
+    context.server.heldPath = `/api/cli/v1/${name}`;
+    const controller = new AbortController();
+    const result = run(controller.signal);
+    await expect.poll(() => context.server.requests).toHaveLength(2);
+    const reason = new Error("The editor closed");
+    controller.abort(reason);
+    await expect(result).rejects.toBe(reason);
+  },
+);
+
+test("a request with a signal still has its own limit", async () => {
+  await using context = await startSignedIn();
+  const path = "/api/cli/v1/list";
+  context.server.heldPath = path;
+  const { signal } = new AbortController();
+  const params = { client: "mcp", path, timeout: 50, signal } as const;
+  expect(await send(params)).toEqual({
+    ok: false,
+    code: "NETWORK",
+    message: `Cannot reach ${context.server.url} (no answer in time).`,
   });
 });
 

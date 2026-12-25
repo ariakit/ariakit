@@ -34,6 +34,8 @@ export interface RequestParams {
   body?: Record<string, string>;
   /** In milliseconds. */
   timeout?: number;
+  /** When it aborts, the promise rejects with its reason. */
+  signal?: AbortSignal;
 }
 
 export interface ApiResponse {
@@ -110,6 +112,7 @@ export async function send({
   token,
   body,
   timeout = REQUEST_TIMEOUT,
+  signal,
 }: RequestParams): Promise<
   { ok: true; value: ApiResponse } | Extract<Failure, { code: "NETWORK" }>
 > {
@@ -125,12 +128,13 @@ export async function send({
   if (body) {
     headers["Content-Type"] = "application/json";
   }
+  const limit = AbortSignal.timeout(timeout);
   try {
     const response = await fetch(new URL(path, origin), {
       method,
       headers,
       body: body && JSON.stringify(body),
-      signal: AbortSignal.timeout(timeout),
+      signal: signal ? AbortSignal.any([limit, signal]) : limit,
     });
     const { status, headers: answerHeaders } = response;
     const answer = await readBody(response);
@@ -139,6 +143,8 @@ export async function send({
       value: { status, headers: answerHeaders, body: answer },
     };
   } catch (error) {
+    // Somebody stopped the request, so this is no problem of the network.
+    signal?.throwIfAborted();
     const reason = getReason(error);
     const message = `Cannot reach ${origin}${reason ? ` (${reason})` : ""}.`;
     return { ok: false, code: "NETWORK", message };

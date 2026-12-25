@@ -1,4 +1,5 @@
 import { PassThrough } from "node:stream";
+import { setTimeout as wait } from "node:timers/promises";
 import { StdioServerTransport } from "@modelcontextprotocol/server/stdio";
 import { describe, expect, test, vi } from "vitest";
 import { formatConfig, readConfig } from "../config.ts";
@@ -150,6 +151,24 @@ describe.for(standards)("with the standard %s", (standard) => {
     expect(windows).toBe(1);
   });
 
+  test("a call that the editor stops ends its requests", async () => {
+    let signal: AbortSignal | undefined;
+    await using client = await openClient(
+      { standard },
+      {
+        getList(options) {
+          signal = options.signal;
+          return new Promise(() => {});
+        },
+      },
+    );
+    // Nobody gets the answer.
+    void client.callTool("list");
+    await expect.poll(() => signal?.aborted).toBe(false);
+    client.stopCall();
+    await expect.poll(() => signal?.aborted).toBe(true);
+  });
+
   test("a wrong input has a text of ours", async () => {
     await using client = await openClient({
       standard,
@@ -239,6 +258,51 @@ test("an agent reads what each tool and each input is for", async () => {
       ],
     }
   `);
+});
+
+describe("a site that does not answer", () => {
+  test("the call ends before the editor gives up", async () => {
+    await using site = await startSignInServer();
+    site.writeLogin({ token: site.server.addLogin() });
+    site.server.heldPath = "/api/cli/v1/list";
+    await using client = await openClient(
+      { standard: "2026-07-28" },
+      { callTimeout: 100 },
+    );
+    const { text, isError } = await client.callTool("list");
+    expect(isError).toBe(true);
+    expect(text).toMatchInlineSnapshot(`
+      "Cannot reach https://next.ariakit.com (no answer in time).
+      Ariakit needs the network. Call this tool again. If it fails again, tell the user."
+    `);
+  });
+
+  test("the requests share the time, and the window has its own", async () => {
+    await using site = await startSignInServer();
+    const { server } = site;
+    server.heldPath = "/api/auth/device/code";
+    await using client = await openClient(
+      {
+        standard: "2025-11-25",
+        async onWindow() {
+          await wait(1000);
+          server.signIn = "allowed";
+          server.heldPath = "/api/cli/v1/list";
+          return "accept";
+        },
+      },
+      { callTimeout: 1500 },
+    );
+    const start = performance.now();
+    const answer = client.callTool("list");
+    await wait(1000);
+    server.heldPath = null;
+    expect((await answer).text).toContain("no answer in time");
+    // 1000 for the code, 1000 in the window, and the last 500 for the list.
+    const time = performance.now() - start;
+    expect(time).toBeGreaterThan(2300);
+    expect(time).toBeLessThan(3300);
+  });
 });
 
 test("a window that nobody clicks does not hold the call", async () => {
