@@ -551,6 +551,19 @@ Coding agents get the same from the MCP server `ariakit-local`. The setup is in 
 - A project keeps the version of the files that it got first, as with the published package. Use a new project to test the newest ones.
 - Packages such as `@ariakit/react` still come from npm, not from your checkout.
 
+For each recipe example and each Ariakit UI component, `list` with a group, such as `pnpm -w ariakit list ui`, shows a sentence that starts with "Use it". It comes from `app/src/recipes/<name>/preview.json`. In this file, `description` is the text of the example, and `componentDescription` is the text of the component with the name of the folder:
+
+`app/src/recipes/button/preview.json`
+
+```json
+{
+  "title": "Button",
+  "componentDescription": "Use it for an action on the page, such as saving a form or opening a dialog, and use a link to go to another page."
+}
+```
+
+A new component needs this file even when it has no example. A folder with only this file isn't on the site.
+
 <div align="right">
     <a href="#advanced-tutorial">&uarr; back to top</a></b>
 </div>
@@ -581,6 +594,8 @@ Added `MyComponent` component.
 ```
 
 Once the change lands on `main`, the `Publish` PR will be automatically created/updated with the new changes. Once we merge this PR, the affected packages will be automatically published to npm and the [changelog](packages/ariakit-react/CHANGELOG.md) will be updated.
+
+The `ariakit` package in `packages/ariakit` is a beta. Don't add a changeset for it, because that would release version `3.0.0`.
 
 <div align="right">
     <a href="#advanced-tutorial">&uarr; back to top</a></b>
