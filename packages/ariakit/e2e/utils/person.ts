@@ -93,7 +93,7 @@ export async function signOutOneMachine(page: Page, count: number) {
   await page.goto(`${getContext().url}/plus/`);
   const machines = page
     .getByRole("listitem")
-    .filter({ hasText: "Ariakit on Linux" });
+    .filter({ hasText: "Ariakit CLI on Linux" });
   await expect(machines).toHaveCount(count);
   await machines.first().getByRole("button", { name: "Sign out" }).click();
   await expect(machines).toHaveCount(count - 1);

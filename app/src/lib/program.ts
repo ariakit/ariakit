@@ -31,7 +31,7 @@ export function getProgramSystem(userAgent: string | null | undefined) {
 
 /** The name of a program on a machine, as people read it. */
 export function getProgramName(system: string | undefined) {
-  return system ? `Ariakit on ${system}` : "Ariakit";
+  return system ? `Ariakit CLI on ${system}` : "Ariakit CLI";
 }
 
 /** The numbers of a version. A version comes after all of its betas. */

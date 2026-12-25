@@ -213,7 +213,7 @@ test.each([
   expect(await getList({ client: "cli" })).toEqual({
     ok: false,
     code: "SERVER",
-    message: `The server sent an answer that this program cannot read (status ${status}).`,
+    message: `The server sent an answer that the Ariakit CLI cannot read (status ${status}).`,
   });
 });
 

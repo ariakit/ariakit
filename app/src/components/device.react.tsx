@@ -82,7 +82,7 @@ function DeviceCodeForm() {
       <AuthField
         name={form.names.code}
         label="Code"
-        description="The 8 letters and digits that the program shows."
+        description="The 8 letters and digits that your terminal or editor shows."
         autoComplete="off"
         autoCapitalize="characters"
         spellCheck={false}
@@ -173,12 +173,12 @@ function DeviceDetails({ code, email, place }: DeviceDetailsProps) {
     <Frame $layer $border $rounded="xl" $p={5} className="grid gap-5">
       <p className="grid justify-items-center gap-1 text-center">
         <Text $size={0.875} $ink={60}>
-          Your program must show this code
+          Your terminal or editor must show this code
         </Text>
         <strong className="font-mono text-3xl tracking-widest">{code}</strong>
       </p>
       <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-1">
-        <Text {...labelProps}>Program</Text>
+        <Text {...labelProps}>App</Text>
         <dd>{getProgramName(system)}</dd>
         {country && (
           <>
@@ -268,10 +268,10 @@ function DeviceQuestion({ code, onAnswer, onChange }: DeviceQuestionProps) {
 
 const resultNotices = {
   approved: {
-    text: "You allowed it. Go back to your program. You can close this page.",
+    text: "You allowed it. Go back to your terminal or editor. You can close this page.",
   },
   denied: {
-    text: "You did not allow it, so the program cannot use your account. You can close this page.",
+    text: "You did not allow it, so the Ariakit CLI cannot use your account. You can close this page.",
   },
   // A used code is deleted, so the server cannot tell it from a mistake.
   gone: {
@@ -279,7 +279,7 @@ const resultNotices = {
   },
   taken: { text: "This code is open in another account." },
   answered: {
-    text: "This code was answered in another account. Go back to your program.",
+    text: "This code was answered in another account. Go back to your terminal or editor.",
   },
 };
 
@@ -294,7 +294,7 @@ function DeviceResult({ result }: DeviceResultProps) {
       <StatusNotice notice={resultNotices[result]} />
       {result === "gone" && (
         <p>
-          If your program still waits, look at its code and{" "}
+          If your terminal or editor still waits, look at the code there and{" "}
           <Link href={DEVICE_PATH}>type it again</Link>. If not, run{" "}
           <Code>{LOGIN_COMMAND}</Code> again.
         </p>

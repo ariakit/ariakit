@@ -80,7 +80,7 @@ export function Logins() {
   // The result stays after the last machine is gone.
   if (state.type === "ready" && !logins.length && !notice) return null;
   return (
-    <AccountSection title="Ariakit on your machines">
+    <AccountSection title="Ariakit CLI on your machines">
       <StatusNotice notice={notice} />
       {state.type === "error" && (
         <LoadError onRetry={retry}>We could not load your machines.</LoadError>

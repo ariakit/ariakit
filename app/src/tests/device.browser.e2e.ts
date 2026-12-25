@@ -48,7 +48,7 @@ test("a person without an account allows a program", async ({
   await expect(page).toHaveURL(code.verification_uri_complete);
   await expect(page.getByText(code.user_code)).toBeVisible();
   await expect(page.getByRole("definition")).toHaveText([
-    "Ariakit on Linux",
+    "Ariakit CLI on Linux",
     "Brazil",
     email,
   ]);
@@ -99,7 +99,7 @@ test("only the account that opens a code first can answer it", async ({
   await expect(
     otherPage.getByText("This code is open in another account."),
   ).toBeVisible();
-  await expect(otherPage.getByText("Ariakit on Linux")).toBeHidden();
+  await expect(otherPage.getByText("Ariakit CLI on Linux")).toBeHidden();
   await expect(getButtons(otherPage).allow).toBeHidden();
 
   // The person answers in one tab, and then in the other one.
@@ -138,7 +138,7 @@ test("the page says what to do after each problem", async ({ page }) => {
   status = 200;
   await page.getByRole("button", { name: "Try again" }).click();
   await expect(page.getByRole("definition")).toHaveText([
-    "Ariakit",
+    "Ariakit CLI",
     "ada@example.com",
   ]);
 
