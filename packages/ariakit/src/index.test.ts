@@ -37,7 +37,7 @@ test("the help says how to start", async () => {
   const { stdout } = await runProgram(["--help"]);
   expect(stdout.slice(stdout.indexOf("Start with")))
     .toBe(`Start with this command:
-  npx ariakit@beta add dialog
+  npx ariakit@latest add dialog
 
 Exit codes:
   0    all done
@@ -89,7 +89,7 @@ test("help says that a command is unknown", async () => {
     exitCode: 1,
     stdout: "",
     stderr:
-      "error: unknown command 'remove'\nFor help, run: npx ariakit@beta --help\n",
+      "error: unknown command 'remove'\nFor help, run: npx ariakit@latest --help\n",
   });
 });
 
@@ -142,7 +142,7 @@ test.each(["login", "logout", "add"])("%s has a help text", async (command) => {
 
 test("the examples of a help text are commands to copy", async () => {
   const { stdout } = await runProgram(["add", "--help"]);
-  expect(stdout).toContain("\n  npx ariakit@beta add ui/dialog ui/button\n");
+  expect(stdout).toContain("\n  npx ariakit@latest add ui/dialog ui/button\n");
 });
 
 test.each(standIns)("%s says that it is not ready", async (command) => {

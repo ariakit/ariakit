@@ -37,7 +37,7 @@ import { Button } from "./ui/button.tsx";
 
 ---
 
-Read this, and write your own code. Add the components with: npx ariakit@beta add ui/button ui/dialog
+Read this, and write your own code. Add the components with: npx ariakit@latest add ui/button ui/dialog
 `);
 });
 
@@ -100,7 +100,7 @@ test("docs prints the code of a component without its stylesheet", async () => {
     "src/components/ui/button.tsx",
   ]);
   expect(stdout).toContain(`import { button } from "./button.styles";`);
-  expect(stdout).toMatch(/\nAdd it with: npx ariakit@beta add ui\/button\n$/);
+  expect(stdout).toMatch(/\nAdd it with: npx ariakit@latest add ui\/button\n$/);
 });
 
 test("docs of a Plus example has no source", async () => {
@@ -157,7 +157,7 @@ test("docs says that a name is newer than the project", async () => {
     exitCode: 2,
     stdout: "",
     stderr: `error: Only the version 2026-12-15 or a newer one has ui/button-group.
-To update the project, run: npx ariakit@beta update
+To update the project, run: npx ariakit@latest update
 Then run the command again.
 `,
   });
@@ -173,7 +173,7 @@ test("docs needs a name", async () => {
   const { exitCode, stderr } = await runProgram(["docs"]);
   expect(exitCode).toBe(1);
   expect(stderr).toBe(
-    "error: missing required argument 'name'\nFor help, run: npx ariakit@beta docs --help\n",
+    "error: missing required argument 'name'\nFor help, run: npx ariakit@latest docs --help\n",
   );
 });
 
@@ -184,7 +184,7 @@ test("docs names the example when its files come with no component", async () =>
   const { stdout } = await runProgram(args);
   expect(
     stdout.endsWith(
-      `Read this, and write your own code. Add the files that it uses with: npx ariakit@beta add code-block --cwd ${quote(project.path)}\n`,
+      `Read this, and write your own code. Add the files that it uses with: npx ariakit@latest add code-block --cwd ${quote(project.path)}\n`,
     ),
   ).toBe(true);
 });

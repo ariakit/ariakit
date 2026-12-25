@@ -46,7 +46,7 @@ test("list prints all names and titles", async () => {
   // Each group has its own names, and each name is there once.
   const { groups, items } = getVersion("2026-12-15").manifest;
   const blocks = stdout.trimEnd().split("\n\n");
-  const hint = "See when to use each one with: npx ariakit@beta list <group>";
+  const hint = "See when to use each one with: npx ariakit@latest list <group>";
   expect(blocks.pop()).toBe(hint);
   const names = blocks.map((block) => {
     const [title = "", ...lines] = block.split("\n");
@@ -80,7 +80,7 @@ test("list says when to use each name of a group", async () => {
   dialog/wizard: Wizard (Ariakit Plus)
     Use it for a long form with several steps.
 
-Read one with: npx ariakit@beta docs <name>
+Read one with: npx ariakit@latest docs <name>
 `);
 });
 
@@ -136,7 +136,7 @@ test("list names similar groups", async () => {
     stdout: "",
     stderr: `error: Unknown group: dia
 Similar groups: dialog
-For all names, run: npx ariakit@beta list
+For all names, run: npx ariakit@latest list
 `,
   });
 });
@@ -149,8 +149,8 @@ test("list names the command for a name that is no group", async () => {
     exitCode: 1,
     stdout: "",
     stderr: `error: Unknown group: dialog/settings
-To read an example or a component, run: npx ariakit@beta docs --cwd . dialog/settings
-For all names, run: npx ariakit@beta list --cwd .
+To read an example or a component, run: npx ariakit@latest docs --cwd . dialog/settings
+For all names, run: npx ariakit@latest list --cwd .
 `,
   });
 });
@@ -197,7 +197,9 @@ test("list shows the newest version at the root of a monorepo", async () => {
     expect(stdout).not.toContain("ui/button-group");
     expect(stdout).toContain("This project has the version 2026-12-01.");
   }
-  expect(named.stdout).toContain("ariakit@beta list --cwd apps/web <group>\n");
+  expect(named.stdout).toContain(
+    "ariakit@latest list --cwd apps/web <group>\n",
+  );
   const docs = await runProgram(["docs", "ui/button"], { cwd: path });
   expect(docs.exitCode).toBe(0);
   expect(docs.stdout.endsWith(hint)).toBe(true);

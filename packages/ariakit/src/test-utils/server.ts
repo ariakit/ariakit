@@ -343,7 +343,7 @@ export async function startServer(): Promise<TestServer> {
         code: "PLUS",
         message: `${locked.join(", ")} needs Ariakit Plus.`,
         url: "/plus",
-        command: `npx ariakit@beta ${command}`,
+        command: `npx ariakit@latest ${command}`,
       });
     }
     const ids = new Set(items.flatMap((item) => item.files));

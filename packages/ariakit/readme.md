@@ -2,14 +2,14 @@
 
 Ariakit has accessible React components and examples, styled with Tailwind CSS. This package copies them into your project, from the terminal or with your coding agent. The files are yours to change, and an update keeps your edits.
 
-This version is a beta, so each command has `@beta` in it.
+This version is a beta. Always write `@latest`, because without it, `npx` can use an older version that your project has.
 
 ## Start
 
 Run this in the folder of your app:
 
 ```sh
-npx ariakit@beta add dialog
+npx ariakit@latest add dialog
 ```
 
 The first time, it asks you to sign in. An Ariakit account is free. Then it copies the [Dialog](https://next.ariakit.com/react/recipes/dialog/) example into your project, with the components that it uses, and installs the npm packages that they need.
@@ -31,10 +31,10 @@ Install the Ariakit MCP server for me. Follow https://next.ariakit.com/install.m
 
 ## Commands
 
-- `npx ariakit@beta list` shows the names of all examples and components.
-- `npx ariakit@beta docs dialog` prints the docs and the source of an example.
-- `npx ariakit@beta add ui/dialog` adds only the component, without an example.
-- `npx ariakit@beta update` moves the components to the newest version, and keeps your edits.
+- `npx ariakit@latest list` shows the names of all examples and components.
+- `npx ariakit@latest docs dialog` prints the docs and the source of an example.
+- `npx ariakit@latest add ui/dialog` adds only the component, without an example.
+- `npx ariakit@latest update` moves the components to the newest version, and keeps your edits.
 
 The [install page](https://next.ariakit.com/install/) has the steps for each editor, and help for problems.
 

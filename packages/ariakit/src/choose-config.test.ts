@@ -5,6 +5,7 @@ import { chooseConfig } from "./choose-config.ts";
 import type { ChooseConfigParams } from "./choose-config.ts";
 import { formatConfig, readConfig } from "./config.ts";
 import { readProject } from "./project.ts";
+import type { FileId } from "./protocol.ts";
 import { findTailwindImport } from "./stylesheet.ts";
 import { getVersion } from "./test-utils/fixtures.ts";
 import { createProject } from "./test-utils/project.ts";
@@ -13,7 +14,7 @@ import { getEndings } from "./tsconfig.ts";
 
 function choose(
   folder: TestFolder,
-  options: Pick<ChooseConfigParams, "css" | "folders"> = {},
+  options: Pick<ChooseConfigParams, "css" | "folders" | "newFiles"> = {},
 ) {
   const project = readProject(folder.path);
   if (!project.ok) throw new Error(project.message);
@@ -143,6 +144,88 @@ test.each([
     value: { config: { folders: getFolders("src/components") }, notes: [] },
   });
 });
+
+test.each([
+  {
+    files: ["button.tsx"],
+    newFiles: ["components/button.tsx", "components/button.styles.ts"],
+    list: "button.tsx",
+    change: "ui/button to ariakit/button",
+  },
+  {
+    files: ["Dialog.tsx"],
+    newFiles: ["components/dialog.tsx"],
+    list: "Dialog.tsx",
+    change: "ui/Dialog to ariakit/dialog",
+  },
+  {
+    files: ["button/index.tsx"],
+    newFiles: ["components/button.tsx"],
+    list: "button",
+    change: "ui/button to ariakit/button",
+  },
+  {
+    files: ["button-group.tsx", "button.tsx", "dialog.tsx", "separator.tsx"],
+    newFiles: ["components/separator.tsx"],
+    list: "separator.tsx, button-group.tsx, button.tsx, and 1 more",
+    change: "ui/separator to ariakit/separator",
+  },
+  {
+    // The person has no button.
+    files: ["dialog.tsx"],
+    newFiles: ["components/button.tsx", "components/dialog.tsx"],
+    list: "dialog.tsx",
+    change: "ui/dialog to ariakit/dialog",
+  },
+  {
+    // The first one is the one that the person asked for.
+    files: ["button.tsx", "dialog.tsx"],
+    newFiles: ["components/dialog.tsx", "components/button.tsx"],
+    list: "dialog.tsx, button.tsx",
+    change: "ui/dialog to ariakit/dialog",
+  },
+  {
+    // Only a style recipe comes, as with the real `layer.styles.ts`.
+    files: ["button.tsx", "dialog.tsx"],
+    newFiles: ["components/button.styles.ts", "components/dialog.tsx"],
+    list: "dialog.tsx, button.tsx",
+    change: "ui/dialog to ariakit/dialog",
+  },
+] satisfies {
+  files: string[];
+  newFiles: FileId[];
+  list: string;
+  change: string;
+}[])(
+  "says how to use our file in place of $files",
+  ({ files, newFiles, list, change }) => {
+    using folder = createProject("next");
+    for (const file of files) {
+      folder.write(`components/ui/${file}`, "");
+    }
+    const message = `components/ui already has ${list}, so our files go into components/ariakit. To use ours in place of yours, change your imports outside of components/ui, such as ${change}. Some props differ, so run your type check after that.`;
+    expect(choose(folder, { newFiles })).toMatchObject({
+      value: { notes: [{ message }] },
+    });
+  },
+);
+
+test.each([
+  { file: "button.tsx", newFiles: ["components/dialog.tsx"] },
+  { file: "button.tsx", newFiles: ["components/button.styles.ts"] },
+  { file: "button.css", newFiles: ["components/button.tsx"] },
+  { file: "ui.css", newFiles: ["components/button.tsx", "styles/ui.css"] },
+] satisfies { file: string; newFiles: FileId[] }[])(
+  "$file has no import to change when add brings $newFiles",
+  ({ file, newFiles }) => {
+    using folder = createProject("next");
+    folder.write(`components/ui/${file}`, "");
+    const message = `components/ui already has ${file}, so our files go into components/ariakit.`;
+    expect(choose(folder, { newFiles })).toMatchObject({
+      value: { notes: [{ message }] },
+    });
+  },
+);
 
 test("other files in ui are no problem", () => {
   using folder = createProject("vite");

@@ -26,6 +26,11 @@ export interface ChooseConfigParams extends Pick<
    * files of the version, also those that nobody asked for.
    */
   manifest: Pick<Manifest, "version" | "files">;
+  /**
+   * The files that this `add` brings, for the note about another folder. The
+   * ones of a component that the person named come first.
+   */
+  newFiles?: FileId[];
 }
 
 export interface ChosenConfig {
@@ -57,9 +62,15 @@ function getComponentsFolder(project: Project) {
   return folders.find((path) => existsSync(join(project.path, path))) ?? folder;
 }
 
-/** The name of a file without its endings: `button` for `button.styles.ts`. */
+/** The name of a file without its endings: `layer` for `layer.styles.ts`. */
 function getStem(name: string) {
   return name.split(".")[0] ?? name;
+}
+
+/** The names of our components, such as `layer` for `layer.styles.ts`. */
+function getComponentStems(files: FileId[]) {
+  const components = files.filter((id) => id.startsWith("components/"));
+  return new Set(components.map((id) => getStem(posix.basename(id))));
 }
 
 /**
@@ -69,15 +80,10 @@ function getStem(name: string) {
 function findSameNames(folder: string, files: FileId[]) {
   if (!existsSync(folder)) return [];
   const names = new Set(["index.css"]);
-  const stems = new Set<string>();
+  const stems = getComponentStems(files);
   for (const id of files) {
-    const name = posix.basename(id);
-    if (id.startsWith("styles/")) {
-      names.add(name);
-    }
-    if (id.startsWith("components/")) {
-      stems.add(getStem(name));
-    }
+    if (!id.startsWith("styles/")) continue;
+    names.add(posix.basename(id));
   }
   return readdirSync(folder)
     .filter((file) => {
@@ -89,6 +95,45 @@ function findSameNames(folder: string, files: FileId[]) {
       return !name.endsWith(".css") && stems.has(getStem(name));
     })
     .sort();
+}
+
+interface FolderMessageParams {
+  /** The folder that has the files of the person, such as `components/ui`. */
+  folder: string;
+  /** The folder for our files, which is next to the other one. */
+  other: string;
+  sameNames: string[];
+  newFiles: FileId[];
+}
+
+/**
+ * Says why our files go into another folder, and how to use them in place of
+ * the ones that are there.
+ */
+function getFolderMessage(params: FolderMessageParams) {
+  const { folder, other, sameNames, newFiles } = params;
+  // Many components bring `layer.styles.ts` without `layer.tsx`, and then there
+  // is no component to import.
+  const components = newFiles.filter((id) => id.endsWith(".tsx"));
+  const files = sameNames.filter((name) => !name.endsWith(".css"));
+  const replaced = [...getComponentStems(components)].flatMap((stem) =>
+    files.filter((name) => getStem(name.toLowerCase()) === stem),
+  );
+  // The names of this `add` come first, because a project can have many more.
+  const names = [...new Set([...replaced, ...sameNames])];
+  const list = names.slice(0, 3);
+  if (names.length > list.length) {
+    list.push(`and ${names.length - list.length} more`);
+  }
+  const reason = `${folder} already has ${list.join(", ")}, so our files go into ${other}.`;
+  const [example] = replaced;
+  if (!example) return reason;
+  // An import has an alias or a relative path before these two names. The files
+  // next to the one of the person can need their own version.
+  const stem = getStem(example);
+  const from = `${posix.basename(folder)}/${stem}`;
+  const to = `${posix.basename(other)}/${stem.toLowerCase()}`;
+  return `${reason} To use ours in place of yours, change your imports outside of ${folder}, such as ${from} to ${to}. Some props differ, so run your type check after that.`;
 }
 
 /** Says what is wrong with the paths that a person chose. */
@@ -126,6 +171,7 @@ function getDifference(
 function chooseFolders({
   project,
   manifest,
+  newFiles = [],
   folders = {},
 }: ChooseConfigParams): {
   folders: Folders;
@@ -140,7 +186,7 @@ function chooseFolders({
     const sameNames = findSameNames(join(project.path, folder), files);
     if (!sameNames.length) return folder;
     const other = `${base}/ariakit`;
-    const message = `${folder} already has ${sameNames.join(", ")}, so our files go into ${other}.`;
+    const message = getFolderMessage({ folder, other, sameNames, newFiles });
     notes.push({ code: "FOLDER", path: other, message });
     return other;
   };
