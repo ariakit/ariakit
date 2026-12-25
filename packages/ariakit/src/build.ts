@@ -1,4 +1,4 @@
-import { globSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, globSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { build } from "rolldown";
 
@@ -16,15 +16,54 @@ function getPackagePaths(moduleIds: string[]) {
   return [...paths].sort();
 }
 
-function getLicense(path: string) {
+function getTitle(path: string) {
   const text = readFileSync(join(path, "package.json"), "utf8");
   const { name, version } = JSON.parse(text);
+  return `${name} ${version}`;
+}
+
+function getLicense(path: string) {
   const [file] = globSync("{LICENSE,LICENCE,license,licence}*", { cwd: path });
   if (!file) {
-    throw new Error(`The package ${name} has no license file: ${path}`);
+    throw new Error(
+      `The package ${getTitle(path)} has no license file: ${path}`,
+    );
   }
-  const license = readFileSync(join(path, file), "utf8").trim();
-  return `${name} ${version}\n\n${license}\n`;
+  return readFileSync(join(path, file), "utf8").trim();
+}
+
+/**
+ * The names of the npm packages that are built into the files of another one.
+ * The program that built them wrote the path of each file into a comment, such
+ * as `//#region ../../node_modules/ajv/dist/core.js`.
+ */
+function getInnerPackages(code: string) {
+  const pattern = /^\s*\/\/.*\bnode_modules\/((?:@[^/\s]+\/)?[^/\s]+)\//gm;
+  return Array.from(code.matchAll(pattern), ([, name]) => name ?? "");
+}
+
+/** The licenses of the packages in these modules, by their titles. */
+function getLicenses(moduleIds: string[]) {
+  const licenses = new Map<string, string>();
+  for (const path of getPackagePaths(moduleIds)) {
+    const title = getTitle(path);
+    licenses.set(title, getLicense(path));
+    const ids = moduleIds.filter((id) => getPackagePaths([id]).includes(path));
+    const names = ids.flatMap((id) =>
+      getInnerPackages(readFileSync(id, "utf8")),
+    );
+    for (const name of names.sort()) {
+      // These have no license in the files of the other package.
+      const innerPath = join(packagePath, "node_modules", name);
+      if (!existsSync(innerPath)) {
+        throw new Error(
+          `${title} contains ${name}. Add it to the devDependencies of this package for its license.`,
+        );
+      }
+      licenses.set(`${name}, in ${title}`, getLicense(innerPath));
+    }
+  }
+  return licenses;
 }
 
 /**
@@ -42,7 +81,10 @@ export async function buildProgram(outDir: string) {
   const moduleIds = output.flatMap((chunk) =>
     chunk.type === "chunk" ? chunk.moduleIds : [],
   );
-  const licenses = getPackagePaths(moduleIds).map(getLicense);
+  const licenses = Array.from(
+    getLicenses(moduleIds),
+    ([title, license]) => `${title}\n\n${license}\n`,
+  );
   const separator = `\n${"-".repeat(80)}\n\n`;
   writeFileSync(join(outDir, "licenses.txt"), licenses.join(separator));
   return file;
