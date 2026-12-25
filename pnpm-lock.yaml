@@ -197,6 +197,7 @@ overrides:
 
 patchedDependencies:
   '@changesets/apply-release-plan': c487e25d22cbc0bccc1e448bb4b78d376e0ac7f747e4f84d9f4dc273d5d02257
+  '@changesets/assemble-release-plan': 44d5caf20b77363c032cea5ce41a14d92f20fbe460b7e8c9d3ccc8628e71ebf0
   '@opennextjs/cloudflare': 527a3978341b20c15babfdaa00d7c8c70cc8e9000dde5b559744187243049c6d
   '@vitest/browser@5.1.2': e5c97466ec3194debcd92c44a71bf85a44c1d4de3affde19b0f32b880df75737
 
@@ -13035,7 +13036,7 @@ snapshots:
       jsonc-parser: 3.3.1
       semver: 7.8.6
 
-  '@changesets/assemble-release-plan@7.1.0':
+  '@changesets/assemble-release-plan@7.1.0(patch_hash=44d5caf20b77363c032cea5ce41a14d92f20fbe460b7e8c9d3ccc8628e71ebf0)':
     dependencies:
       '@changesets/errors': 1.0.0
       '@changesets/get-dependents-graph': 3.0.1
@@ -13050,7 +13051,7 @@ snapshots:
   '@changesets/cli@3.2.0':
     dependencies:
       '@changesets/apply-release-plan': 8.2.0(patch_hash=c487e25d22cbc0bccc1e448bb4b78d376e0ac7f747e4f84d9f4dc273d5d02257)
-      '@changesets/assemble-release-plan': 7.1.0
+      '@changesets/assemble-release-plan': 7.1.0(patch_hash=44d5caf20b77363c032cea5ce41a14d92f20fbe460b7e8c9d3ccc8628e71ebf0)
       '@changesets/changelog-git': 1.0.1
       '@changesets/config': 4.1.0
       '@changesets/errors': 1.0.0
