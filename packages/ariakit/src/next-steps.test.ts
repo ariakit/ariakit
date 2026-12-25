@@ -12,6 +12,7 @@ const plan: Plan = {
   items: [],
   from: "2026-12-01",
   to: "2026-12-15",
+  latest: "2026-12-15",
   css: "src/index.css",
   folders: {
     examples: "src/components",

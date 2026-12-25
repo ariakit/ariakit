@@ -12,6 +12,7 @@ const emptyPlan: Plan = {
   items: [],
   from: "1",
   to: "2",
+  latest: "2",
   css: "src/index.css",
   folders: {
     examples: "src",

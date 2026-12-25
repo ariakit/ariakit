@@ -33,6 +33,7 @@ const versionProject = absolutePath
 export const listInput = z.object({
   group: z
     .string()
+    .max(1000)
     .transform(getPageName)
     .optional()
     .describe('The first part of a name, such as "dialog", "tabs", or "ui".'),
@@ -101,6 +102,33 @@ export const addInput = z.object({
     ),
 });
 
+const conflictPaths = getListSchema(z.array(z.string())).optional();
+
+export const updateInput = z
+  .object({
+    project,
+    apply: z
+      .boolean()
+      .default(false)
+      .describe("true writes the plan. Without it, nothing changes."),
+    mine: conflictPaths.describe(
+      "The files with a conflict in which the user wants to keep their own lines. Only after the user chose it.",
+    ),
+    new: conflictPaths.describe(
+      "The files with a conflict in which the user wants the new lines. It deletes the lines of the user. Only after the user chose it.",
+    ),
+    version: z
+      .string()
+      .optional()
+      .describe(
+        'The version of the plan that the user saw. "apply" needs it. To get a plan, call update without "apply".',
+      ),
+  })
+  // So that no agent writes a plan that nobody saw.
+  .refine(({ apply, version }) => !apply || version != null, {
+    path: ["version"],
+  });
+
 /**
  * The schema for the list of tools. It lets all values through, because the
  * library answers a wrong one with the words of Zod. `parseInput` checks them.
@@ -122,11 +150,17 @@ export function getToolSchema(
 type ParsedInput<T> = { ok: true; value: T } | { ok: false; text: string };
 
 /**
- * Some agents send null for an input that they do not use, also inside of
- * another one, such as `folders`. JSON leaves out each undefined value.
+ * Some agents send null or an empty text for an input that they do not use,
+ * also inside of another one, such as `folders`.
  */
-function removeNulls(inputs: Record<string, unknown>): Record<string, unknown> {
-  const text = JSON.stringify(inputs, (_, value) => value ?? undefined);
+function removeEmpty(inputs: Record<string, unknown>): Record<string, unknown> {
+  const isGiven = (value: unknown) =>
+    typeof value === "string" ? value.trim() !== "" : value !== null;
+  const text = JSON.stringify(inputs, (_, value) => {
+    // JSON leaves out an undefined value, but not in a list.
+    if (Array.isArray(value)) return value.filter(isGiven);
+    return isGiven(value) ? value : undefined;
+  });
   return JSON.parse(text);
 }
 
@@ -136,7 +170,7 @@ export function parseInput<T extends z.ZodObject>(
   input: unknown,
 ): ParsedInput<z.output<T>> {
   const inputs = z.record(z.string(), z.unknown()).catch({}).parse(input);
-  const record = removeNulls(inputs);
+  const record = removeEmpty(inputs);
   const { success, data, error } = schema.safeParse(record);
   if (success) return { ok: true, value: data };
   const keys = new Set(error.issues.map(({ path }) => String(path[0])));

@@ -453,6 +453,39 @@ import { ButtonGroup } from "./components/ui/button-group";
   expect(project.read(newFile)).toContain("function ButtonGroup");
 });
 
+test("an agent changes the imports itself", async () => {
+  await using _context = await startSignedIn();
+  using project = createUpdateProject({ version: oldVersion, ids });
+  const app = `import { edge } from "./components/ui/edge";
+import { ButtonGroup } from "./components/ui/button";
+`;
+  project.write("src/App.tsx", app);
+  const value = getValue(await plan(project, { client: "mcp" }));
+  const button = project.getPath("components/button.tsx");
+  const group = project.getPath("components/button-group.tsx");
+  const edge = project.getPath("components/edge.ts");
+  expect(value.notes).toEqual([
+    {
+      code: "MOVED",
+      path: button,
+      message: `ButtonGroup from ${button} is in ${group} now.`,
+    },
+    {
+      code: "GONE",
+      path: edge,
+      message: `edge from ${edge} is gone. Use the classes border and border-current/20.`,
+    },
+  ]);
+  expect(value.latest).toBe(newVersion);
+  project.apply(value);
+  const files = project.readAll();
+  expect(files["src/App.tsx"]).toBe(app);
+  expect(files).toHaveProperty([group]);
+  expect(files).not.toHaveProperty([edge]);
+  const next = getValue(await plan(project, { client: "mcp" }));
+  expect(next).toMatchObject({ write: [], remove: [], notes: [] });
+});
+
 test("a removed file stays when the project still imports it", async () => {
   await using _context = await startSignedIn();
   using project = createUpdateProject({ version: oldVersion, ids });
@@ -857,6 +890,12 @@ test("raises old packages, and stops for old Tailwind CSS", async () => {
       "This project has a package that is too old. Our files need tailwindcss >=4.3.3.",
     data: { packages: { tooOld: { tailwindcss: ">=4.3.3" } } },
   });
+  // An agent knows which packages the project has.
+  expect(getValue(await plan(project, { client: "mcp" }))).toMatchObject({
+    needs: { tailwindcss: ">=4.3.3", "@ariakit/react": "^0.4.45" },
+    packages: { missing: {}, tooOld: {} },
+    install: null,
+  });
 });
 
 test("another package can bring React and Tailwind CSS", async () => {
@@ -999,11 +1038,10 @@ test.each([
       manifest.files["components/dialog.tsx"].packages = [name];
       return Response.json(answer, response);
     });
-  expect(await planUpdate({ client: "mcp", project: project.path })).toEqual({
+  expect(await plan(project)).toEqual({
     ok: false,
     code: "SERVER",
     message: `The server sent a wrong package: ${name}@${range}.`,
-    notice: expect.any(String),
   });
 });
 

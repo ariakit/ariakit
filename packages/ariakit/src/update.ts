@@ -142,7 +142,7 @@ async function makePlan({
   new: newSide = [],
   signal,
 }: UpdateOptions): Promise<Result<Plan>> {
-  const projectResult = readProject(path);
+  const projectResult = readProject(path, client);
   if (!projectResult.ok) {
     if (projectResult.code !== "PROJECT") return projectResult;
     const { packages } = projectResult.data;
@@ -177,7 +177,11 @@ async function makePlan({
 
   const wrongRange = checkRanges(manifest);
   if (wrongRange) return { ...wrongRange, notice };
-  const requirements = checkRequirements(project, manifest.requires);
+  // An agent compares and installs the packages itself, as for `add`.
+  const requirements =
+    client === "cli"
+      ? checkRequirements(project, manifest.requires)
+      : ({ ok: true, value: {} } as const);
   if (!requirements.ok) return { ...requirements, notice };
 
   const getEarlier = async () => {
@@ -205,6 +209,7 @@ async function makePlan({
   let result: Result<UpdatedFiles>;
   try {
     result = await updateFiles({
+      client,
       project: path,
       config,
       settings,
@@ -237,7 +242,10 @@ async function makePlan({
     updated,
   });
   const { normal, dev } = getPackages(updated.presentFiles, manifest);
-  const problems = comparePackages(project, { ...normal, ...dev });
+  const problems =
+    client === "cli"
+      ? comparePackages(project, { ...normal, ...dev })
+      : { missing: {}, tooOld: {} };
   const packages: PackageProblems = {
     missing: problems.missing,
     tooOld: { ...problems.tooOld, ...requirements.value },
@@ -253,6 +261,7 @@ async function makePlan({
     items: [],
     from: config.version,
     to: next.value.version,
+    latest: next.value.latest,
     css: config.css,
     folders: config.folders,
     write: [...updated.write, ...others.write],

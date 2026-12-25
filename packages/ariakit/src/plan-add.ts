@@ -300,6 +300,7 @@ async function makePlan({
     items,
     from: project.config?.version ?? null,
     to: manifest.version,
+    latest: answer.latest,
     css: config.css,
     folders: config.folders,
     write: write.filter((file) => file.text !== file.before),

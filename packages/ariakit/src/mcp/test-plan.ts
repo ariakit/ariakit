@@ -22,6 +22,7 @@ export function getTestPlan(changes: Partial<Plan> = {}): Plan {
     items: [{ name: "ui/button", license: "MIT" }],
     from: null,
     to: "2026-12-15",
+    latest: "2026-12-15",
     css: "src/index.css",
     folders: {
       components: "src/components/ui",

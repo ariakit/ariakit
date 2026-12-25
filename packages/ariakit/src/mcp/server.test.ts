@@ -8,7 +8,14 @@ import { changeProject } from "../change-project.ts";
 import { formatConfig } from "../config.ts";
 import { planAdd } from "../plan-add.ts";
 import { readProject } from "../project.ts";
-import type { Plan, ProjectConfig, Result } from "../protocol.ts";
+import type {
+  Conflict,
+  PlanUpdate,
+  Plan,
+  ProjectConfig,
+  Result,
+} from "../protocol.ts";
+import { BETA_NOTICE } from "../protocol.ts";
 import { getDocs, getList } from "../requests.ts";
 import { continueSignIn } from "../sign-in.ts";
 import { getVersion } from "../test-utils/fixtures.ts";
@@ -19,6 +26,7 @@ import {
   readAll,
 } from "../test-utils/project.ts";
 import { startSignInServer } from "../test-utils/sign-in.ts";
+import { planUpdate } from "../update.ts";
 import { getByteLength, MAX_ANSWER_BYTES } from "./pages.ts";
 import type { ServerParams } from "./server.ts";
 import { startServer } from "./start.ts";
@@ -31,6 +39,7 @@ const functions: ServerParams = {
   getDocs,
   readProject,
   planAdd: async () => ({ ok: true, value: getTestPlan() }),
+  planUpdate: async () => ({ ok: true, value: getTestPlan() }),
   changeProject: ({ plan }) => plan(),
   siteUrl: "https://next.ariakit.com",
 };
@@ -112,6 +121,25 @@ describe.for(standards)("with the standard %s", (standard) => {
             folders: {},
           },
           required: ["names", "project"],
+        },
+      },
+      {
+        name: "update",
+        annotations: {
+          readOnlyHint: false,
+          destructiveHint: true,
+          idempotentHint: true,
+          openWorldHint: true,
+        },
+        inputSchema: {
+          properties: {
+            project: {},
+            apply: { type: "boolean" },
+            mine: { type: "array", items: { type: "string" } },
+            new: { type: "array", items: { type: "string" } },
+            version: {},
+          },
+          required: ["project"],
         },
       },
     ]);
@@ -256,6 +284,7 @@ test("an agent reads what each tool and each input is for", async () => {
             "properties": {
               "group": {
                 "description": "The first part of a name, such as "dialog", "tabs", or "ui".",
+                "maxLength": 1000,
                 "type": "string",
               },
               "project": {
@@ -384,6 +413,54 @@ test("an agent reads what each tool and each input is for", async () => {
           "name": "add",
           "title": "Add Ariakit components",
         },
+        {
+          "annotations": {
+            "destructiveHint": true,
+            "idempotentHint": true,
+            "openWorldHint": true,
+            "readOnlyHint": false,
+          },
+          "description": "Update the Ariakit component files of a React project to the newest version, and keep the edits of the user. It changes only the Ariakit files: when a name moves to another file, the answer says it, and you change the imports in your other files. It runs the formatter that the project has installed. Call it when the user wants the newest version, or after they said yes to an update, such as for a component that only the newest version has. You do not need the number of a version. Without apply, it changes nothing and returns the plan. Show the plan to the user, and then call it again with apply: true. When the user and Ariakit changed the same lines, it changes nothing, and the user chooses which ones to keep.",
+          "inputSchema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "properties": {
+              "apply": {
+                "default": false,
+                "description": "true writes the plan. Without it, nothing changes.",
+                "type": "boolean",
+              },
+              "mine": {
+                "description": "The files with a conflict in which the user wants to keep their own lines. Only after the user chose it.",
+                "items": {
+                  "type": "string",
+                },
+                "type": "array",
+              },
+              "new": {
+                "description": "The files with a conflict in which the user wants the new lines. It deletes the lines of the user. Only after the user chose it.",
+                "items": {
+                  "type": "string",
+                },
+                "type": "array",
+              },
+              "project": {
+                "description": "The absolute path of the folder with the package.json of the app.",
+                "maxLength": 1000,
+                "type": "string",
+              },
+              "version": {
+                "description": "The version of the plan that the user saw. "apply" needs it. To get a plan, call update without "apply".",
+                "type": "string",
+              },
+            },
+            "required": [
+              "project",
+            ],
+            "type": "object",
+          },
+          "name": "update",
+          "title": "Update Ariakit components",
+        },
       ],
     }
   `);
@@ -482,6 +559,7 @@ describe("the tools that change a project", () => {
   const getSpies = () => ({
     readProject: () => ({ ok: true, value: getTestProject(project) }) as const,
     planAdd: vi.fn(functions.planAdd),
+    planUpdate: vi.fn(functions.planUpdate),
     changeProject: vi.fn(functions.changeProject),
   });
 
@@ -525,31 +603,46 @@ describe("the tools that change a project", () => {
     });
   });
 
-  test("after its time, the text has a command with all inputs", async () => {
-    const params: Partial<ServerParams> = {
-      ...getSpies(),
-      changeProject({ signal }) {
+  test.for([
+    {
+      tool: "add",
+      input: {
+        names: "ui/button",
+        css: "src/app.css",
+        folders: { components: "src/ui", utils: "src/lib\u001b" },
+        useClient: true,
+        imports: { components: "@/ui", utils: "@/lib" },
+      },
+      command:
+        "add ui/button --cwd /projects/shop --css src/app.css --folder components=src/ui --folder utils=src/lib --import components=@/ui --import utils=@/lib --use-client",
+    },
+    {
+      tool: "update",
+      input: { mine: ["src/a.tsx"], new: ["src/b.tsx", "src/c.tsx"] },
+      command:
+        "update --cwd /projects/shop --mine src/a.tsx --new src/b.tsx --new src/c.tsx --dry-run\nThe same command without --dry-run writes the update. It also changes imports in the other files, and installs the packages.",
+    },
+  ])(
+    "after its time, $tool names the same command",
+    async ({ tool, input, command }) => {
+      const waitForStop = ({ signal }: { signal?: AbortSignal }) => {
         const { promise, reject } = Promise.withResolvers<never>();
         signal?.addEventListener("abort", () => reject(signal.reason));
         return promise;
-      },
-      callTimeout: 100,
-    };
-    await using client = await openClient({ standard: "2026-07-28" }, params);
-    const { text } = await client.callTool("add", {
-      names: ["ui/button", "dialog"],
-      project,
-      css: "src/app.css",
-      // The text has no control characters.
-      folders: { components: "src/ui", utils: "src/lib\u001b" },
-      useClient: true,
-      imports: { components: "@/ui", utils: "@/lib" },
-    });
-    const command =
-      "npx ariakit@latest add ui/button dialog --cwd /projects/shop --css src/app.css --folder components=src/ui --folder utils=src/lib --import components=@/ui --import utils=@/lib --use-client";
-    // The one with the character has quotes, and Windows has other ones.
-    expect(text.replaceAll(/["']/g, "").endsWith(`: ${command}`)).toBe(true);
-  });
+      };
+      const params = {
+        ...getSpies(),
+        changeProject: waitForStop,
+        planUpdate: waitForStop,
+        callTimeout: 100,
+      };
+      await using client = await openClient({ standard: "2026-07-28" }, params);
+      const { text } = await client.callTool(tool, { project, ...input });
+      // A path with a control character has quotes, and Windows has other ones.
+      const plainText = text.replaceAll(/["']/g, "");
+      expect(plainText.endsWith(`: npx ariakit@latest ${command}`)).toBe(true);
+    },
+  );
 
   test("an answer names all files that could not go back", async () => {
     const files = Array.from({ length: 900 }, (_, i) => `src/ui/file-${i}.tsx`);
@@ -572,13 +665,62 @@ describe("the tools that change a project", () => {
   test("a plan cannot control a terminal", async () => {
     const message = "Use Frame.\u001b[2J\u009b";
     const notes = [{ code: "GONE" as const, message }];
-    const value = getTestPlan({ notes });
-    const planAdd = async () => ({ ok: true, value }) as const;
-    const params = { ...getSpies(), planAdd };
+    const plan = async () =>
+      ({ ok: true, value: getTestPlan({ notes }) }) as const;
+    const changeProject = plan;
+    const params = { ...getSpies(), changeProject, planUpdate: plan };
     await using client = await openClient({ standard: "2026-07-28" }, params);
-    const input = { names: "ui/button", project, ...firstInput };
-    const { text } = await client.callTool("add", input);
-    expect(text).toContain("\nUse Frame.[2J\n");
+    const add = await client.callTool("add", {
+      names: "ui/button",
+      project,
+      ...firstInput,
+    });
+    const update = await client.callTool("update", { project });
+    for (const { text } of [add, update]) {
+      expect(text).toContain("\nUse Frame.[2J\n");
+    }
+  });
+
+  test("update writes only with apply", async () => {
+    const params = getSpies();
+    await using client = await openClient({ standard: "2026-07-28" }, params);
+    const choices = { mine: ["src/components/ui/ui.css"], new: [] };
+    const plan = await client.callTool("update", { project, ...choices });
+    expect(plan.isError).toBe(false);
+    expect(plan.text).toContain("Nothing changed yet.");
+    expect(params.changeProject).not.toHaveBeenCalled();
+
+    const input = { project, ...choices, version: "2026-12-15" };
+    const done = await client.callTool("update", { ...input, apply: true });
+    expect(done.isError).toBe(false);
+    expect(done.text).toContain(`Updated ${project}`);
+    expect(params.changeProject).toHaveBeenCalledOnce();
+    expect(params.planUpdate.mock.calls).toEqual([
+      [{ client: "mcp", project, ...choices, signal }],
+      [{ client: "mcp", ...input, signal }],
+    ]);
+  });
+
+  test("an older version can hide that there is a newer one", async () => {
+    const params = getSpies();
+    params.planUpdate.mockResolvedValue({
+      ok: true,
+      value: getTestPlan({ project, write: [], latest: "2027-01-14" }),
+    });
+    await using client = await openClient({ standard: "2026-07-28" }, params);
+    const hint = 'For the newest version, call update without "version".';
+    const input = { project, version: "2026-12-15" };
+    const { text } = await client.callTool("update", input);
+    expect(text).toContain(`Nothing to update. ${project} has Ariakit`);
+    expect(text).toContain(hint);
+    // The same call again after an update is no reason to look for a newer one.
+    params.planUpdate.mockResolvedValue({
+      ok: true,
+      value: getTestPlan({ project, write: [] }),
+    });
+    const newest = await client.callTool("update", input);
+    expect(newest.text).toContain(`Nothing to update. ${project} has Ariakit`);
+    expect(newest.text).not.toContain(hint);
   });
 
   test("a wrong input has a text of ours, and nothing runs", async () => {
@@ -601,7 +743,26 @@ describe("the tools that change a project", () => {
       The input "useClient" is wrong. Needed for the first add, which keeps it in ariakit.json: true when an app with React Server Components uses the files, such as Next.js, also when the files are in a shared package, and false for any other app. The files that need it then start with "use client".
       The input "imports" is wrong. Optional, for the first add, which keeps it in ariakit.json: how the component files import each other, such as { "components": "@/components/ui" } for @/components/ui/button. Without it, they use relative paths. "utils" is for a utils folder outside of the components folder."
     `);
+    // The answer repeats it, and an answer has a limit.
+    const list = await client.callTool("list", { group: "a".repeat(1001) });
+    expect(list.text).toMatch(/^The input "group" is wrong\. /);
+    const update = await client.callTool("update", { apply: "yes" });
+    expect(update.isError).toBe(true);
+    expect(update.text).toMatchInlineSnapshot(`
+      "The input "project" is missing. The absolute path of the folder with the package.json of the app.
+      The input "apply" is wrong. true writes the plan. Without it, nothing changes."
+    `);
+    // The site takes an empty version as the newest one.
+    for (const version of [undefined, null, "", " "]) {
+      const input = { project, apply: true, version };
+      const { text, isError } = await client.callTool("update", input);
+      expect(isError).toBe(true);
+      expect(text).toBe(
+        'The input "version" is missing. The version of the plan that the user saw. "apply" needs it. To get a plan, call update without "apply".',
+      );
+    }
     expect(params.planAdd).not.toHaveBeenCalled();
+    expect(params.planUpdate).not.toHaveBeenCalled();
   });
 });
 
@@ -618,6 +779,60 @@ describe("the changes in a folder", () => {
     const write = [{ path: "src/index.css", text: "b {}\n", before: "a {}\n" }];
     return { ok: true, value: getTestPlan({ project, write }) };
   }
+
+  test("a conflict changes nothing until the user chose", async () => {
+    using folder = createProject();
+    const before = readAll(folder);
+    const project = folder.path;
+    const path = "src/index.css";
+    const otherPath = "src/other.css";
+    const conflicts = [path, otherPath].map((path): Conflict => {
+      const parts = [{ line: 1, mine: "a {}\n", new: "b {}\n" }];
+      return { path, kind: "lines", parts };
+    });
+    const planUpdate: PlanUpdate = async (options) => {
+      const result = getResult(project);
+      const chosen = [...(options.mine ?? []), ...(options.new ?? [])];
+      const left = conflicts.filter(({ path }) => !chosen.includes(path));
+      if (!result.ok || !left.length) return result;
+      const message = "The edits do not fit the new version.";
+      const data = { ...result.value, conflicts: left };
+      const notice = BETA_NOTICE;
+      return { ok: false, code: "CONFLICT", message, data, notice };
+    };
+    await using client = await openClient(
+      { standard: "2026-07-28" },
+      { changeProject, planUpdate },
+    );
+    // An agent copies the call of the text.
+    const getNextInput = (text: string) =>
+      JSON.parse(text.match(/update\((\{.*\})\)/)?.[1] ?? "");
+    const version = "2026-12-15";
+    const first = await client.callTool("update", { project });
+    expect(first.isError).toBe(true);
+    const next = getNextInput(first.text);
+    expect(next).toEqual({ project, version });
+    // Without a choice, no call gets past the conflict.
+    for (const input of [next, { ...next, apply: true }]) {
+      expect(await client.callTool("update", input)).toEqual(first);
+    }
+    // A choice for one file stays, and the answer asks for the other one.
+    const input = { ...next, mine: [otherPath] };
+    const second = await client.callTool("update", input);
+    expect(second.isError).toBe(true);
+    expect(getNextInput(second.text)).toEqual(input);
+    expect(second.text.endsWith(`\n\n${BETA_NOTICE}`)).toBe(true);
+    const plan = await client.callTool("update", { ...input, new: [path] });
+    expect(plan.isError).toBe(false);
+    expect(plan.text).toContain(
+      `Files that lose lines of the user, because of "new":\n${path}\n`,
+    );
+    expect(readAll(folder)).toEqual(before);
+    const last = getNextInput(plan.text);
+    expect(last).toEqual({ ...input, new: [path], apply: true });
+    await client.callTool("update", last);
+    expect(readAll(folder)).toEqual({ ...before, [path]: "b {}\n" });
+  });
 
   test("a call that takes too long changes nothing", async () => {
     using folder = createProject();
@@ -641,6 +856,7 @@ describe("the changes in a folder", () => {
       {
         changeProject,
         planAdd: plan,
+        planUpdate: plan,
         callTimeout: 200,
         onCall: (call) => calls.push(call),
       },
@@ -657,6 +873,23 @@ describe("the changes in a folder", () => {
     await Promise.allSettled(calls);
     expect(isPlanDone).toBe(true);
 
+    isPlanDone = false;
+    const mine = ["src/index.css"];
+    const update = await client.callTool("update", {
+      project,
+      mine,
+      version: "2026-12-15",
+      apply: true,
+    });
+    expect(update.isError).toBe(true);
+    expect(getText(update)).toMatchInlineSnapshot(`
+      "There was no result in time. This tool changed nothing.
+      Call this tool again. If it fails again, ask the user to run this in the terminal, where it can take longer: npx ariakit@latest update --cwd <project> --mine src/index.css
+      This command takes the newest version of Ariakit. It also changes imports in the other files, and installs the packages."
+    `);
+    expect(isPlanDone).toBe(false);
+    await Promise.allSettled(calls);
+    expect(isPlanDone).toBe(true);
     expect(readAll(folder)).toEqual(before);
   });
 
@@ -803,6 +1036,67 @@ test("a project gets its version and its imports", async () => {
   const broken = await client.callTool("list", { project });
   expect(broken.isError).toBe(true);
   expect(broken.text).toContain("ariakit.json is broken. Line 1: ");
+});
+
+test("the first answer for an older project suggests an update", async () => {
+  await using site = await startSignInServer();
+  site.writeLogin({ token: site.server.addLogin() });
+  const value = getTestPlan({ from: "2026-12-01", to: "2026-12-01" });
+  const changeProject = async () => ({ ok: true, value }) as const;
+  const params = { changeProject };
+  await using client = await openClient({ standard: "2026-07-28" }, params);
+  using folder = createProject("next");
+  using other = createProject("next");
+  using third = createProject("next");
+  using newest = createProject("next");
+  const suggestion = "Ariakit has a newer version than this project.";
+  const hasSuggestion = async (
+    tool: string,
+    input: Record<string, unknown>,
+  ) => {
+    const { text } = await client.callTool(tool, input);
+    return text.includes(suggestion);
+  };
+  folder.write("ariakit.json", formatConfig(projectConfig));
+  other.write("ariakit.json", formatConfig(projectConfig));
+  third.write("ariakit.json", formatConfig(projectConfig));
+  expect(await hasSuggestion("list", {})).toBe(false);
+  expect(await hasSuggestion("list", { project: newest.path })).toBe(false);
+  expect(await hasSuggestion("list", { project: folder.path })).toBe(true);
+  expect(await hasSuggestion("list", { project: folder.path })).toBe(false);
+  const dialog = { name: "dialog" };
+  const input = { ...dialog, project: folder.path };
+  expect(await hasSuggestion("read", input)).toBe(false);
+  const otherInput = { ...dialog, project: other.path };
+  expect(await hasSuggestion("read", otherInput)).toBe(true);
+  expect(await hasSuggestion("read", otherInput)).toBe(false);
+  const names = ["ui/button"];
+  const thirdInput = { names, project: third.path };
+  expect(await hasSuggestion("add", thirdInput)).toBe(true);
+  expect(await hasSuggestion("add", thirdInput)).toBe(false);
+});
+
+test("nobody suggests an update again after the agent had to ask", async () => {
+  await using site = await startSignInServer();
+  site.writeLogin({ token: site.server.addLogin() });
+  await using client = await openClient(
+    { standard: "2026-07-28" },
+    { planAdd, planUpdate, changeProject },
+  );
+  // Only the newest version has this one.
+  const add = { tool: "add", input: { names: "ui/button-group" } };
+  const update = { tool: "update", input: {} };
+  for (const { tool, input } of [add, update]) {
+    using folder = createProject("next");
+    folder.write("ariakit.json", formatConfig(projectConfig));
+    folder.write("app/globals.css", '@import "tailwindcss";\n');
+    const project = folder.path;
+    const { text } = await client.callTool(tool, { ...input, project });
+    expect(text).toMatch(/Ask the user if you can|Show this plan to the user/);
+    const list = await client.callTool("list", { project });
+    expect(list.isError).toBe(false);
+    expect(list.text).not.toContain("Ariakit has a newer version");
+  }
 });
 
 test("the docs never fail because of a project", async () => {
@@ -1175,7 +1469,7 @@ test("null is an input that the agent does not use", async () => {
   expect(error).toContain('The input "name" is missing.');
 });
 
-test("null inside of an input is the same", async () => {
+test("null and empty texts inside of an input are the same", async () => {
   const project = "/projects/shop";
   const params = {
     readProject: () => ({ ok: true, value: getTestProject(project) }) as const,
@@ -1184,13 +1478,14 @@ test("null inside of an input is the same", async () => {
   await using client = await openClient({ standard: "2026-07-28" }, params);
   await client.callTool("add", {
     ...firstInput,
-    names: "ui/button",
+    names: ["", "ui/button", null],
     project,
-    folders: { components: "src/ui", styles: null, utils: null },
-    imports: { components: "@/ui", utils: null },
+    folders: { components: "src/ui", styles: "", utils: null },
+    imports: { components: "@/ui", utils: " " },
   });
   expect(params.planAdd).toHaveBeenCalledExactlyOnceWith(
     expect.objectContaining({
+      names: ["ui/button"],
       folders: { components: "src/ui" },
       imports: { components: "@/ui" },
     }),

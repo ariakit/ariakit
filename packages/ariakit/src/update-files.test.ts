@@ -1,4 +1,4 @@
-import { expect, test } from "vitest";
+import { describe, expect, test } from "vitest";
 import type { Formatter } from "./format.ts";
 import type { FileId, FileInfo, Manifest, ProjectConfig } from "./protocol.ts";
 import { createFolder } from "./test-utils/project.ts";
@@ -83,7 +83,7 @@ function createConfig(files: Files): ProjectConfig {
 }
 
 interface RunUpdateParams extends Partial<
-  Pick<UpdateFilesParams, "formatters" | "packages" | "sides">
+  Pick<UpdateFilesParams, "client" | "formatters" | "packages" | "sides">
 > {
   config: ProjectConfig;
   /** All code of the project. */
@@ -96,6 +96,7 @@ interface RunUpdateParams extends Partial<
 
 /** Returns the plan, and the project after it. */
 async function runUpdate({
+  client = "cli",
   config,
   texts: before,
   versions: allFiles,
@@ -116,6 +117,7 @@ async function runUpdate({
   if (!current || !next) throw new Error(`No version ${config.version}`);
   next.manifest.gone = gone;
   const result = await updateFiles({
+    client,
     project: folder.path,
     config,
     settings: { ...settings, folders: config.folders },
@@ -151,7 +153,7 @@ async function runUpdate({
 
 interface UpdateParams extends Pick<
   RunUpdateParams,
-  "formatters" | "packages" | "sides" | "gone"
+  "client" | "formatters" | "packages" | "sides" | "gone"
 > {
   /** Our files in the first and in the second version. */
   old: Files;
@@ -1632,5 +1634,320 @@ test("the kept lines import no name that the file declares now", async () => {
   const { texts } = await update({ old, next, project, sides });
   expect(texts).toEqual({
     [path]: `import { a } from "a";\n\nexport const size = 2;\n${code}`,
+  });
+});
+
+describe("an update for an agent", () => {
+  const button = "components/button.tsx";
+  const path = "src/ui/button.tsx";
+  const buttonText = `export const Button = 1;
+
+// The names below can go to other files.
+
+export const Group = 1;
+export const GroupLabel = 1;
+`;
+  const buttonOnly = "export const Button = 1;\n";
+  const group = {
+    "components/group.tsx": `export const Group = 1;
+export const GroupLabel = 1;
+`,
+  } satisfies Files;
+  const app = `import { Button, Group } from "./ui/button";\n`;
+  const place = `Group, GroupLabel from ${path} are in src/ui/group.tsx now.`;
+
+  test("says where a name is, and leaves the code of the person", async () => {
+    // Our own files with an edit get the new import.
+    const dialog = (group: string) =>
+      `import { Group } from "./${group}.tsx";\n\nexport const Dialog = Group;\n`;
+    const edit = (text: string) => `${text}\n// mine\n`;
+    const { texts, notes, config } = await update({
+      client: "mcp",
+      old: { [button]: buttonText, "components/dialog.tsx": dialog("button") },
+      next: {
+        [button]: buttonOnly,
+        "components/dialog.tsx": dialog("group"),
+        ...group,
+      },
+      project: {
+        "src/app.tsx": app,
+        "src/ui/dialog.tsx": edit(dialog("button")),
+      },
+    });
+    expect(texts).toEqual({
+      "src/app.tsx": app,
+      [path]: buttonOnly,
+      "src/ui/dialog.tsx": edit(dialog("group")),
+      "src/ui/group.tsx": group["components/group.tsx"],
+    });
+    expect(notes).toEqual([{ code: "MOVED", path, message: place }]);
+    expect(config.files).toContain("components/group.tsx");
+  });
+
+  test("the project gets the new file of a name that it had", async () => {
+    const params = { old: { [button]: buttonText }, client: "mcp" } as const;
+    const split = await update({
+      ...params,
+      next: { [button]: buttonOnly, ...group },
+    });
+    expect(Object.keys(split.texts).sort()).toEqual([path, "src/ui/group.tsx"]);
+    // Also when the old file goes away, and the person still imports it.
+    const removed = await update({
+      ...params,
+      next: group,
+      project: { "src/app.tsx": app },
+      gone: [{ file: button, names: ["Button"], hint: "Use a.", since: "2" }],
+    });
+    expect(removed.texts).toEqual({
+      "src/app.tsx": app,
+      "src/ui/group.tsx": group["components/group.tsx"],
+    });
+    expect(removed.notes).toEqual([
+      {
+        code: "GONE",
+        path,
+        message: `Button from ${path} is gone. Use a.`,
+      },
+      { code: "MOVED", path, message: place },
+    ]);
+  });
+
+  test("a name that the file still has needs no note", async () => {
+    const mine = `${buttonText}\n// mine\n`;
+    const params = {
+      client: "mcp",
+      old: { [button]: buttonText },
+      next: { ...group, "components/other.tsx": buttonOnly },
+      project: { [path]: mine },
+    } as const;
+    const sides = { mine: [path], new: [] };
+    const { texts, notes } = await update({ ...params, sides });
+    expect(texts).toEqual({ [path]: mine });
+    expect(notes).toEqual([]);
+  });
+
+  test("a name of the person is gone with their lines", async () => {
+    const mine = buttonText.replace("Button = 1;", "MyButton = 1;");
+    const { notes } = await update({
+      client: "mcp",
+      old: { [button]: buttonText },
+      next: { [button]: buttonText.replace("Button = 1", "Button = 2") },
+      project: { [path]: mine },
+      sides: { mine: [], new: [path] },
+    });
+    expect(notes).toEqual([
+      {
+        code: "GONE",
+        path,
+        message: `MyButton from ${path} is gone.`,
+      },
+    ]);
+  });
+
+  test("a file of the person in the place of a new one stays", async () => {
+    const other = "src/ui/group.tsx";
+    const params: UpdateParams = {
+      client: "mcp",
+      old: { [button]: buttonText },
+      next: { [button]: buttonOnly, ...group },
+      project: { [other]: "export const Mine = 1;\n" },
+    };
+    const { inWay, texts, notes } = await update(params);
+    expect(inWay).toEqual([]);
+    expect(texts).toEqual({ [path]: buttonOnly, ...params.project });
+    const message = `Group, GroupLabel from ${path} are gone, because these files are in the way of new ones: ${other}.`;
+    expect(notes).toEqual([{ code: "GONE", path, message }]);
+    // The same when the new file needs the one with the name of theirs.
+    const label = "src/ui/label.tsx";
+    const nested = await update({
+      ...params,
+      next: {
+        [button]: buttonOnly,
+        "components/group.tsx": `import { a } from "./label.tsx";\n${group["components/group.tsx"]}`,
+        "components/label.tsx": "export const a = 1;\n",
+      },
+      project: { [label]: "export const Mine = 1;\n" },
+    });
+    expect(nested.inWay).toEqual([]);
+    expect(Object.keys(nested.texts).sort()).toEqual([path, label]);
+    expect(nested.notes).toEqual([
+      {
+        code: "GONE",
+        path,
+        message: message.replace(`: ${other}`, `: ${label}`),
+      },
+    ]);
+    // Not when another file of ours needs the new one.
+    const dialog = "components/dialog.tsx";
+    const dialogText = `import { Group } from "./group.tsx";\n`;
+    const needed = await update({
+      ...params,
+      old: { ...params.old, [dialog]: "export {};\n" },
+      next: { ...params.next, [dialog]: dialogText },
+    });
+    expect(needed.inWay).toEqual([other]);
+  });
+
+  test("our new file is not in the way when it is there already", async () => {
+    const other = "src/ui/group.tsx";
+    const text = group["components/group.tsx"];
+    const formatter: Formatter = {
+      name: "Prettier",
+      format: async (_path, text) => text.replaceAll(";", ""),
+    };
+    const crlfText = text.replaceAll("\n", "\r\n");
+    for (const [there, formatters] of [
+      [text, []],
+      [crlfText, []],
+      [text.replaceAll(";", ""), [formatter]],
+    ] as const) {
+      const { texts, notes, config } = await update({
+        client: "mcp",
+        old: { [button]: buttonText },
+        next: { [button]: buttonOnly, ...group },
+        project: { [other]: there },
+        formatters: [...formatters],
+      });
+      expect(texts[other]).toBe(there);
+      expect(notes).toEqual([{ code: "MOVED", path, message: place }]);
+      expect(config.files).toContain("components/group.tsx");
+    }
+  });
+
+  test("a name can move to a file that the project has", async () => {
+    const other = "src/ui/group.tsx";
+    const row = "export const Row = 1;\n";
+    const groupId = "components/group.tsx";
+    const nextGroup = `${row}\n// The names below are new.\n\n${group[groupId]}`;
+    const params: UpdateParams = {
+      client: "mcp",
+      old: { [button]: buttonText, [groupId]: row },
+      next: { [button]: buttonOnly, [groupId]: nextGroup },
+    };
+    const moved = { code: "MOVED", path, message: place };
+    const unedited = await update(params);
+    expect(unedited.texts).toEqual({ [path]: buttonOnly, [other]: nextGroup });
+    expect(unedited.notes).toEqual([moved]);
+    const project = { [other]: row.replace("1", "5") };
+    const edited = await update({ ...params, project });
+    expect(edited.texts[other]).toBe(nextGroup.replace("Row = 1", "Row = 5"));
+    expect(edited.notes).toEqual([moved]);
+
+    // The lines of the person are where the new names are.
+    const mine = `${row}\nexport const Mine = 1;\n`;
+    const conflict = { ...params, project: { [other]: mine } };
+    const chosen = await update({
+      ...conflict,
+      sides: { mine: [other], new: [] },
+    });
+    expect(chosen.texts[other]).toBe(mine);
+    expect(chosen.notes).toEqual(
+      ["Group", "GroupLabel"].map((name) => ({
+        code: "GONE",
+        path,
+        message: `${name} from ${path} is gone, because ${other} has the lines of the user.`,
+      })),
+    );
+    const next = await update({
+      ...conflict,
+      sides: { mine: [], new: [other] },
+    });
+    expect(next.notes).toContainEqual(moved);
+  });
+
+  test("a name is gone when its new file has the lines of the user", async () => {
+    const other = "src/ui/group.tsx";
+    const row = "export const Row = 1;\n";
+    const groupId = "components/group.tsx";
+    const dialogId = "components/dialog.tsx";
+    const mine = `${row}\nexport const Mine = 1;\n`;
+    const dialog = `import { Group } from "./button.tsx";\nexport {};\n`;
+    const { notes, texts } = await update({
+      client: "mcp",
+      old: { [button]: buttonText, [groupId]: row, [dialogId]: "export {};\n" },
+      // The old file is gone, too.
+      next: {
+        [groupId]: `${row}\n${group[groupId]}`,
+        [dialogId]: "export {};\n",
+      },
+      project: {
+        [path]: buttonText.replace(/export const Button.*\n/, ""),
+        [other]: mine,
+        "src/ui/dialog.tsx": dialog,
+      },
+      sides: { mine: [other], new: [path] },
+    });
+    expect(texts[other]).toBe(mine);
+    const names = notes.filter((note) => note.path === path);
+    expect(names).toEqual(
+      ["Group", "GroupLabel"].map((name) => ({
+        code: "GONE",
+        path,
+        message: `${name} from ${path} is gone, because ${other} has the lines of the user.`,
+      })),
+    );
+    // No other note says that the names are in the new file.
+    expect(notes.filter(({ code }) => code === "MOVED")).toEqual([]);
+    expect(texts["src/ui/dialog.tsx"]).toBe(dialog);
+  });
+
+  test("a name can have moved in an earlier version", async () => {
+    const versions: Files[] = [
+      { [button]: buttonText },
+      { [button]: buttonOnly, ...group },
+      { [button]: `${buttonOnly}\nexport const Icon = 1;\n`, ...group },
+    ];
+    const [first = {}] = versions;
+    const project = {
+      [path]: buttonText.replace("GroupLabel = 1", "GroupLabel = 2"),
+    };
+    const kept = await runUpdate({
+      client: "mcp",
+      config: createConfig(first),
+      texts: project,
+      versions: versions.slice(0, 2),
+      sides: { mine: [path], new: [] },
+    });
+    expect(kept.config.mine).toEqual([button]);
+    const { notes, texts } = await runUpdate({
+      client: "mcp",
+      config: kept.config,
+      texts: kept.texts,
+      versions,
+      sides: { mine: [], new: [path] },
+    });
+    expect(notes).toEqual([{ code: "MOVED", path, message: place }]);
+    expect(texts["src/ui/group.tsx"]).toBe(group["components/group.tsx"]);
+  });
+
+  test("the edits of a renamed file are in its new file", async () => {
+    const oldPath = "src/ui/utils/number.ts";
+    const newPath = "src/ui/utils/number-parts.ts";
+    const params: UpdateParams = {
+      client: "mcp",
+      old: { "utils/number.ts": numberText },
+      next: {
+        "utils/number-parts.ts": numberText.replace("space = 2", "space = 3"),
+      },
+    };
+    const helper = numberText.replace("1;\n", "1;\nexport const helper = 1;\n");
+    const { texts, notes } = await update({
+      ...params,
+      project: { [oldPath]: helper },
+    });
+    expect(texts[newPath]).toContain("export const helper = 1;");
+    const message = `size, helper, space from ${oldPath} are in ${newPath} now.`;
+    expect(notes).toEqual([{ code: "MOVED", path: oldPath, message }]);
+    // The answer cannot name the new file for a chosen side.
+    const chosen = await update({
+      ...params,
+      project: { [oldPath]: numberText.replace("space = 2", "space = 4") },
+      sides: { mine: [oldPath], new: [] },
+    });
+    expect(chosen.notes[0]).toEqual({
+      code: "MOVED",
+      path: oldPath,
+      message: `${oldPath} is ${newPath} now. Imports can be missing or double in it.`,
+    });
   });
 });

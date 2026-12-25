@@ -11,6 +11,7 @@ import type { MergeResult, Side, VersionText } from "./merge.ts";
 import { findFilesInWay, readOwnFiles } from "./own-files.ts";
 import { getIds, placeFiles, placePath, removeEnding } from "./place-files.ts";
 import type {
+  Client,
   Conflict,
   FileId,
   FilesAnswer,
@@ -234,6 +235,11 @@ function chooseSides(
 }
 
 export interface UpdateFilesParams {
+  /**
+   * For `mcp`, only our files change. The notes say where each name is now, and
+   * the agent changes the other code.
+   */
+  client: Client;
   /** The absolute path of the project. */
   project: string;
   config: ProjectConfig;
@@ -287,6 +293,7 @@ interface GoneFile {
 }
 
 export async function updateFiles({
+  client,
   project,
   config,
   settings,
@@ -447,7 +454,10 @@ export async function updateFiles({
       }),
     );
   };
-  if (!earlierVersions && hasUnknownImport()) {
+  // A file with the lines of the person can still have a name that moved in an
+  // earlier version, and an agent gets a note for each name.
+  const hasOldNames = client === "mcp" && chosenIds.size > 0;
+  if (!earlierVersions && (hasOldNames || hasUnknownImport())) {
     await getEarlierVersions();
   }
 
@@ -597,6 +607,10 @@ export async function updateFiles({
       addFormatNote(file.path);
     }
     if (!side) continue;
+    if (client === "mcp" && path !== file.path) {
+      const message = `${file.path} is ${path} now. Imports can be missing or double in it.`;
+      addNote("MOVED", file.path, message);
+    }
     const nextText = getNextText(id) ?? "";
     const ourTexts = [nextText, ...(await getFormats(path, nextText))];
     // The file can have more edits than the one in the conflict.
@@ -658,7 +672,8 @@ export async function updateFiles({
     // The person can have kept their own lines in the new file, without this
     // name. The imports then still need the old file.
     const isLeft = (name: string, homePath: string) => {
-      if (!canStay) return false;
+      // An agent gets a note that the name is gone, so no import changes.
+      if (!canStay && client === "cli") return false;
       if (!updatedPaths.has(homePath)) return false;
       return !getExportedNames(texts.get(homePath) ?? "").has(name);
     };
@@ -753,9 +768,12 @@ export async function updateFiles({
     importedPaths.add(path);
   }
   // A file that stays can import another one, so the list can grow.
-  const importers = [...texts.keys()].filter(
-    (path) => !unused.has(path) && path !== indexCss,
-  );
+  const importers = [...texts.keys()].filter((path) => {
+    if (unused.has(path)) return false;
+    if (path === indexCss) return false;
+    if (client === "cli") return true;
+    return updatedPaths.has(path) || ownedPaths.has(path);
+  });
   for (const path of importers) {
     const before = texts.get(path) ?? "";
     const result = moveImports({
@@ -822,10 +840,95 @@ export async function updateFiles({
     // A file of ours that goes away is not in the way.
     return paths.filter((path) => texts.has(path) || !code.has(path));
   };
+  /** Returns true when the project has our new text there already. */
+  const hasNewText = async (path: string, ourText: string) => {
+    const other = readTextFile(join(project, path));
+    if (other == null) return false;
+    const ourTexts = [ourText, ...(await getFormats(path, ourText))];
+    return ourTexts.includes(getText(other));
+  };
+  // The person can have moved the file, such as to a folder with its name.
+  const isLeftOut = (id: FileId) =>
+    missing.has(id) && findInWay(getPath(id, settings), "").length > 0;
+  /**
+   * Returns the files of somebody else that are in the way of a new file, or of
+   * one that it needs.
+   */
+  const findObstacles = async (id: FileId, visited = new Set(updatedIds)) => {
+    if (visited.has(id)) return [];
+    visited.add(id);
+    const path = getPath(id, settings);
+    const ourText = getNextText(id) ?? "";
+    const obstacles = (await hasNewText(path, ourText))
+      ? []
+      : findInWay(path, ourText);
+    for (const other of getNeededFiles(id, manifest)) {
+      if (isLeftOut(other)) continue;
+      obstacles.push(...(await findObstacles(other, visited)));
+    }
+    return obstacles;
+  };
+  /**
+   * Says where the names of a file are now. The project gets their new files
+   * too, because we do not look if its code uses them. So a file of the person
+   * in the place of a new one does not stop the update.
+   */
+  const addNameNotes = async ({ id, path }: ProjectFile) => {
+    const names = getExportedNames(texts.get(path) ?? "");
+    const oldNames = [...getExportedNames(code.get(path) ?? "")];
+    const update = updates.find(({ file }) => file.path === path);
+    // A name of the person goes with the file when only the file is renamed.
+    const newPath = update && update.path !== path ? update.path : undefined;
+    const newNames = getExportedNames((newPath && texts.get(newPath)) ?? "");
+    const movedNames = new Map<string, string[]>();
+    for (const name of oldNames.filter((name) => !names.has(name))) {
+      const movedId = nameMoves.get(id)?.moved.get(name);
+      const home = movedId
+        ? getPath(movedId, settings)
+        : newNames.has(name) && newPath;
+      if (!home) {
+        const hint = manifest.gone.findLast(
+          (gone) => gone.file === id && gone.names.includes(name),
+        )?.hint;
+        const message = `${name} from ${path} is gone.`;
+        addNote("GONE", path, hint ? `${message} ${hint}` : message);
+        continue;
+      }
+      // With the lines of the person, that file can be without the name.
+      const isLost =
+        updatedPaths.has(home) &&
+        !getExportedNames(texts.get(home) ?? "").has(name);
+      if (isLost) {
+        const message = `${name} from ${path} is gone, because ${home} has the lines of the user.`;
+        addNote("GONE", path, message);
+        continue;
+      }
+      movedNames.set(home, [...(movedNames.get(home) ?? []), name]);
+    }
+    for (const [home, names] of movedNames) {
+      const what = `${names.join(", ")} from ${path}`;
+      const verb = names.length > 1 ? "are" : "is";
+      const homeId = ids.get(home);
+      if (homeId) {
+        const obstacles = new Set(await findObstacles(homeId));
+        if (obstacles.size) {
+          const message = `${what} ${verb} gone, because these files are in the way of new ones: ${[...obstacles].join(", ")}.`;
+          addNote("GONE", path, message);
+          continue;
+        }
+        neededIds.add(homeId);
+      }
+      addNote("MOVED", path, `${what} ${verb} in ${home} now.`);
+    }
+  };
+  if (client === "mcp") {
+    for (const file of ourFiles) {
+      await addNameNotes(file);
+    }
+  }
   const addFile = (id: FileId) => {
     if (allIds.has(id)) return;
-    // The person can have moved the file, such as to a folder with its name.
-    if (missing.has(id) && findInWay(getPath(id, settings), "").length) return;
+    if (isLeftOut(id)) return;
     allIds.add(id);
     for (const other of getNeededFiles(id, manifest)) {
       addFile(other);
@@ -871,13 +974,11 @@ export async function updateFiles({
   }
   const newIds = [...allIds].filter((id) => !updatedIds.has(id)).sort();
   const inWay: string[] = [];
-  /** Returns true when the project has our new text there already. */
+  /**
+   * Does what `hasNewText` does, and collects the files that are in the way.
+   */
   const checkNewPath = async (path: string, ourText: string) => {
-    const other = readTextFile(join(project, path));
-    if (other != null) {
-      const ourTexts = [ourText, ...(await getFormats(path, ourText))];
-      if (ourTexts.includes(getText(other))) return true;
-    }
+    if (await hasNewText(path, ourText)) return true;
     inWay.push(...findInWay(path, ourText));
     return false;
   };

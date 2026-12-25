@@ -56,6 +56,7 @@ function createPlan(folder: TestFolder, changes: Partial<Plan> = {}): Plan {
     items: [],
     from: null,
     to: "2026-12-15",
+    latest: "2026-12-15",
     css: "src/index.css",
     folders: { examples: "", components: "", styles: "", utils: "" },
     write: [

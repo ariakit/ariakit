@@ -1,7 +1,9 @@
 import type { Failure } from "../api.ts";
-import { getCommand, getSimilarText, isGitConflict } from "../next-steps.ts";
+import { getSimilarText, isGitConflict } from "../next-steps.ts";
 import type { Code, ErrorData } from "../protocol.ts";
-import { count, getCall } from "./answer.ts";
+import { addNotice, count, getCall } from "./answer.ts";
+import type { UpdateChoices } from "./change-texts.ts";
+import { getConflictsText } from "./change-texts.ts";
 import { MAX_ANSWER_BYTES, splitText } from "./pages.ts";
 
 /** The rest of an answer is for the next step and the notice. */
@@ -20,16 +22,53 @@ function getSignInText({ message, data }: ErrorOf<"SIGN_IN">, now: number) {
 }
 
 function getNameText(
-  { similar }: ErrorData["NAME"],
+  { unknown, similar }: ErrorData["NAME"],
   tool: Tool,
   project?: string,
 ) {
-  const all = `Call ${getCall("list", { project })} for all names.`;
-  const names = getSimilarText(similar, tool === "list" ? "groups" : "names");
-  return names ? `${names}\n${all}` : all;
+  const isList = tool === "list";
+  const lines = [
+    getSimilarText(similar, isList ? "groups" : "names"),
+    `Call ${getCall("list", { project })} for all names.`,
+  ];
+  // No group has a slash, so this is a name such as `dialog/settings`.
+  const name = unknown.find((name) => name.includes("/"));
+  if (isList && name) {
+    const call = getCall("read", { name, project });
+    lines.unshift(`To read an example or a component, call ${call}`);
+  }
+  return lines.filter(Boolean).join("\n");
 }
 
-export type Tool = "list" | "read" | "add";
+function getRequestText(message: string, tool: Tool, project?: string) {
+  if (tool === "update") {
+    return 'Call update again without "apply" and "version". In "mine" and "new", pass only the paths of files with a conflict.';
+  }
+  // The message about an example that is only to read starts with its name.
+  const [, name] = /^([a-z\d/-]+): /.exec(message) ?? [];
+  if (tool === "add" && name) {
+    const call = getCall("read", { name, part: "source", project });
+    return `To read it, call ${call}. For the other names, call add again without it.`;
+  }
+  // The message can also say that the tool does not have this at all.
+  return "Follow this message. Call this tool again only with other inputs.";
+}
+
+function getUpdateRequest(project?: string) {
+  const call = getCall("update", { project });
+  return `Ask the user if you can update the Ariakit files of the project. Only after a yes, call ${call}`;
+}
+
+function getVersionText(tool: Tool, project?: string) {
+  // Only an `ariakit.json` or a plan can name a wrong version.
+  if (!project) return "Tell the user.";
+  const text =
+    "The version in the ariakit.json of the project is wrong. The Git history of this file has the one from before.";
+  if (tool !== "update") return text;
+  return `Call update again without "version". If it fails again: ${text}`;
+}
+
+export type Tool = "list" | "read" | "add" | "update";
 
 export interface GetErrorTextParams {
   result: Failure;
@@ -40,25 +79,21 @@ export interface GetErrorTextParams {
   isFirstAdd?: boolean;
   /** In milliseconds, as from `Date.now()`. */
   now: number;
+  /** The ones of a call of `update`. */
+  choices?: UpdateChoices;
+  notice?: string;
 }
 
-function getUpdateCommand(project?: string) {
-  return getCommand("update", ...(project ? ["--cwd", project] : []));
+function isChangeTool(tool: Tool) {
+  return tool === "add" || tool === "update";
 }
 
-/** What the agent asks the user, because no tool does this. */
-function getUpdateText(tool: Tool, project?: string) {
-  const command = getUpdateCommand(project);
-  const text = `ask the user to run this in the terminal, which updates the project: ${command}`;
-  if (tool === "add") {
-    return `First ${text}\nThen call this tool again.`;
-  }
-  return `To read the newest version, call this tool again without "project". Before you add it, ${text}`;
-}
+/** The errors with more than a next step. */
+type LongError = ErrorOf<"SIGN_IN"> | ErrorOf<"CONFLICT">;
 
 /** What the agent or the person does next. */
 function getNextStep(
-  result: Exclude<Failure, ErrorOf<"SIGN_IN">>,
+  result: Exclude<Failure, LongError>,
   { tool, project, isFirstAdd }: Omit<GetErrorTextParams, "result">,
 ) {
   switch (result.code) {
@@ -67,8 +102,7 @@ function getNextStep(
     case "LIMIT":
       return "Wait a minute, and then call this tool again.";
     case "REQUEST":
-      // The message can also say that the tool does not have this at all.
-      return "Follow this message. Call this tool again only with other inputs.";
+      return getRequestText(result.message, tool, project);
     case "SERVER":
       return "Call this tool again in a minute. If it fails again, tell the user.";
     case "NETWORK":
@@ -76,17 +110,18 @@ function getNextStep(
     case "NAME":
       return getNameText(result.data, tool, project);
     case "NEEDS_UPDATE":
-      return getUpdateText(tool, project);
+      if (isChangeTool(tool)) return getUpdateRequest(project);
+      return `To read the newest version, call this tool again without "project". To add it, the project needs an update. ${getUpdateRequest(project)}`;
     case "VERSION":
-      if (tool === "add") {
-        return "Look at the version in the ariakit.json of the project.";
-      }
-      return 'With a "project", look at the version in its ariakit.json. Without "project", this tool uses the newest version.';
+      return getVersionText(tool, project);
     case "PROJECT":
       return 'Pass the absolute path of the folder with the package.json of the app as "project".';
     case "CONFIG":
       if (isGitConflict(result)) {
-        return `Ask the user before you change this file. To update the project, the user runs this in the terminal: ${getUpdateCommand(project)}\nThen call this tool again.`;
+        const text = "Ask the user before you change this file.";
+        if (tool === "update") return `${text} Then call this tool again.`;
+        const call = getCall("update", { project });
+        return `${text} If the versions were different, then call ${call}\nAfter that, call this tool again.`;
       }
       // There is no `ariakit.json` yet, but a folder can be a link out of the
       // project.
@@ -96,6 +131,9 @@ function getNextStep(
       if (tool === "add") {
         return 'Look at the ariakit.json of the project. After the first add, call add with only "names" and "project".';
       }
+      if (tool === "update") {
+        return "Look at the ariakit.json of the project. Without that file, call add first.";
+      }
       return 'Look at the ariakit.json of the project. Without "project", this tool uses the newest version.';
     case "PLUS":
       return `Ariakit Plus: ${result.data.url}\nWithout Plus, this works in the terminal, with the same account:\n${result.data.command}`;
@@ -104,16 +142,22 @@ function getNextStep(
     case "REQUIREMENT":
       return "Tell the user that the Ariakit components work only without a prefix.";
     case "EXISTS":
+      if (tool === "update") {
+        return "This tool replaces only the Ariakit files. Move or rename these files, and then call update again.";
+      }
       if (isFirstAdd) {
         return 'This tool never replaces a file. On the first add, "folders" can name another folder.';
       }
       return "This tool never replaces a file. Move or rename these files, or keep them and leave out this name.";
     case "CHANGED":
+      if (tool === "update") {
+        return "Call update again without apply, because the plan can be a different one now.";
+      }
       return "Call this tool again.";
     case "BUSY":
       return "Call this tool again in a few seconds.";
     case "WRITE":
-      if (tool === "add") {
+      if (isChangeTool(tool)) {
         return "If files could not be put back, the message names them. Otherwise, this tool changed nothing. Ask the user to look at this. Then call this tool again.";
       }
       return "Ask the user to look at this. Then call this tool again.";
@@ -134,7 +178,7 @@ function getShortMessage({ code, message }: Failure) {
 
 /** The message, which also says that a tool for changes did nothing. */
 function getMessage({ code, message }: Failure, tool: Tool) {
-  if (tool !== "add") return message;
+  if (!isChangeTool(tool)) return message;
   // Its next step says it, because sometimes a file could not go back.
   if (code === "WRITE") return message;
   if (message.endsWith("nothing was written.")) return message;
@@ -144,24 +188,39 @@ function getMessage({ code, message }: Failure, tool: Tool) {
 
 /** What is wrong, and what the agent or the person does next. */
 export function getErrorText({ result, ...params }: GetErrorTextParams) {
-  if (result.code === "SIGN_IN") return getSignInText(result, params.now);
+  const { tool, now, choices = {}, notice } = params;
+  if (result.code === "SIGN_IN") {
+    return addNotice(getSignInText(result, now), notice);
+  }
   const message = getShortMessage(result);
-  const text = getMessage({ ...result, message }, params.tool);
-  return `${text}\n${getNextStep(result, params)}`;
+  const text = getMessage({ ...result, message }, tool);
+  if (result.code === "CONFLICT") {
+    const plan = result.data;
+    return getConflictsText({ message: text, plan, choices, notice });
+  }
+  return addNotice(`${text}\n${getNextStep(result, params)}`, notice);
 }
 
 export interface GetTimeoutTextParams {
   siteUrl: string;
   /** Does the same in the terminal. */
   command?: string;
+  /** What a person must know about the command. */
+  commandHint?: string;
 }
 
 /** For a call that has no result when its time is over. */
-export function getTimeoutText({ siteUrl, command }: GetTimeoutTextParams) {
+export function getTimeoutText({
+  siteUrl,
+  command,
+  commandHint,
+}: GetTimeoutTextParams) {
   if (!command) {
     return `Cannot reach ${siteUrl} (no answer in time).\nAriakit needs the network. Call this tool again. If it fails again, tell the user.`;
   }
-  return `There was no result in time. This tool changed nothing.\nCall this tool again. If it fails again, ask the user to run this in the terminal, where it can take longer: ${command}`;
+  // The formatter of a large project can be the reason too.
+  const text = `There was no result in time. This tool changed nothing.\nCall this tool again. If it fails again, ask the user to run this in the terminal, where it can take longer: ${command}`;
+  return commandHint ? `${text}\n${commandHint}` : text;
 }
 
 /**

@@ -1,3 +1,5 @@
+import type { Project } from "../project.ts";
+import type { Answer } from "../protocol.ts";
 import { formatJson } from "../terminal.ts";
 import { getByteLength, MAX_ANSWER_BYTES, splitText } from "./pages.ts";
 
@@ -19,6 +21,17 @@ function formatInput(value: unknown): string {
 /** A call that an agent can copy, such as `read({ "name": "dialog" })`. */
 export function getCall(tool: string, input: Record<string, unknown>) {
   return `${tool}(${formatInput(input)})`;
+}
+
+/** For the agent, because nobody else sees that a project is older. */
+export function getUpdateSuggestion(
+  { version, latest }: Answer,
+  project?: Pick<Project, "path">,
+) {
+  if (!project) return;
+  if (version === latest) return;
+  const call = getCall("update", { project: project.path });
+  return `Ariakit has a newer version than this project. Tell the user once, in one sentence, and ask if you can update it. Only after a yes, call ${call}`;
 }
 
 /** Joins the parts of an answer that are there, with an empty line between. */

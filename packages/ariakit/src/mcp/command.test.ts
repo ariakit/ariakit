@@ -5,6 +5,7 @@ import { createServer } from "node:net";
 import type { AddressInfo } from "node:net";
 import { setTimeout as wait } from "node:timers/promises";
 import { describe, expect, test } from "vitest";
+import { changeProject } from "../change-project.ts";
 import type { AddOptions } from "../protocol.ts";
 import { BETA_NOTICE } from "../protocol.ts";
 import { getProgram, runProgram } from "../test-utils/program.ts";
@@ -13,6 +14,8 @@ import {
   startSignedInServer,
   startSignInServer,
 } from "../test-utils/sign-in.ts";
+import { createUpdateProject } from "../test-utils/update-project.ts";
+import { planUpdate } from "../update.ts";
 import { standards, TestClient } from "./test-client.ts";
 
 /** Starts the program as an editor does, in a folder that is no project. */
@@ -56,7 +59,7 @@ test.for(standards)("the program speaks the standard %s", async (standard) => {
   const client = new TestClient(program.input, program.output, { standard });
   await client.open();
   const { tools } = await client.request("tools/list");
-  const names = ["list", "read", "add"];
+  const names = ["list", "read", "add", "update"];
   expect(tools).toMatchObject(names.map((name) => ({ name })));
   const answers = await Promise.all([
     client.callTool("list"),
@@ -307,6 +310,96 @@ test("two servers add two components to one project at the same time", async () 
   expect(answers.map(({ isError }) => isError)).toEqual([false, false]);
   await runProgram(["add", ...names, "--no-install"], { cwd: together.path });
   expect(readAll(folder)).toEqual(readAll(together));
+});
+
+/** A project of the first version with an edit that is in the way. */
+function createConflictProject() {
+  const project = createUpdateProject({
+    version: "2026-12-01",
+    ids: ["components/dialog.tsx", "components/separator.tsx"],
+  });
+  const path = project.getPath("components/button.tsx");
+  const text = project.read(path);
+  const mine = text.replace(`role="group"`, `role="toolbar"`);
+  expect(mine).not.toBe(text);
+  project.write(path, mine);
+  return { project, path };
+}
+
+test("update shows a conflict, a plan, and then writes the files", async () => {
+  await using _context = await startSignedInServer();
+  const { project: forTool, path } = createConflictProject();
+  using _forTool = forTool;
+  using forPlan = createConflictProject().project;
+  const before = forTool.readAll();
+  using program = await startProgram();
+  const client = new TestClient(program.input, program.output, {
+    standard: "2026-07-28",
+  });
+  await client.open();
+  const project = forTool.path;
+
+  const conflict = await client.callTool("update", { project });
+  expect(conflict.isError).toBe(true);
+  expect(conflict.text).toContain(`role="toolbar"`);
+  expect(forTool.readAll()).toEqual(before);
+
+  const input = { project, version: "2026-12-15", mine: [path] };
+  const plan = await client.callTool("update", input);
+  expect(plan.isError).toBe(false);
+  expect(forTool.readAll()).toEqual(before);
+
+  const answer = await client.callTool("update", { ...input, apply: true });
+  expect(answer.isError).toBe(false);
+  const result = await changeProject({
+    project: forPlan.path,
+    plan: () =>
+      planUpdate({ client: "mcp", project: forPlan.path, mine: [path] }),
+  });
+  expect(result.ok).toBe(true);
+  const files = forTool.readAll();
+  expect(files).toEqual(forPlan.readAll());
+  expect(files[path]).toContain(`role="toolbar"`);
+  expect(files["package.json"]).toBe(before["package.json"]);
+
+  const again = await client.callTool("update", { project });
+  expect(again.text).toMatch(/^Nothing to update\. /);
+  expect(await program.close()).toBe(0);
+  expect(program.getErrors()).toBe("");
+});
+
+test("the output of a formatter does not get into an answer", async () => {
+  await using _context = await startSignedInServer();
+  using folder = createUpdateProject({
+    version: "2026-12-01",
+    ids: ["components/button.tsx"],
+  });
+  const packageJson = JSON.parse(folder.read("package.json"));
+  packageJson.devDependencies.prettier = "*";
+  folder.write("package.json", JSON.stringify(packageJson));
+  const formatter = "node_modules/prettier";
+  folder.write(`${formatter}/package.json`, `{ "bin": "./run.cjs" }`);
+  folder.write(
+    `${formatter}/run.cjs`,
+    `require("node:fs").writeFileSync(__dirname + "/ran.txt", "yes");
+    console.error("A warning");
+    process.stdin.pipe(process.stdout);`,
+  );
+  const path = folder.getPath("components/button.tsx");
+  folder.write(path, `/* mine */\n${folder.read(path)}`);
+  using program = await startProgram();
+  const client = new TestClient(program.input, program.output, {
+    standard: "2025-11-25",
+  });
+  await client.open();
+  const project = folder.path;
+  const { text, isError } = await client.callTool("update", { project });
+  expect(isError).toBe(false);
+  expect(text).toMatch(/^The plan for /);
+  expect(folder.read(`${formatter}/ran.txt`)).toBe("yes");
+  // `TestClient` fails for a line that is no message.
+  expect(client.lines.join()).not.toContain("A warning");
+  expect(program.getErrors()).toBe("");
 });
 
 test("the program starts without a network", async () => {

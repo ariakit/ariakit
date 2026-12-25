@@ -9,7 +9,7 @@ import type {
 } from "../protocol.ts";
 import { BETA_NOTICE, CLIENT_HEADER } from "../protocol.ts";
 import { startServer } from "../test-utils/server.ts";
-import { getCall } from "./answer.ts";
+import { getCall, getUpdateSuggestion } from "./answer.ts";
 import { getErrorText } from "./error-texts.ts";
 import { getByteLength, MAX_ANSWER_BYTES } from "./pages.ts";
 import { getTestProject } from "./test-plan.ts";
@@ -141,6 +141,9 @@ describe("list", () => {
 
       To read one: read({ "name": "ui/button", "project": "/projects/shop" })"
     `);
+    expect(getUpdateSuggestion(answer, project)).toMatchInlineSnapshot(
+      `"Ariakit has a newer version than this project. Tell the user once, in one sentence, and ask if you can update it. Only after a yes, call update({ "project": "/projects/shop" })"`,
+    );
   });
 
   test("a project without a version", async () => {
@@ -476,10 +479,14 @@ describe("a long text", () => {
   test.for([
     { name: "a short path", path: newProject.path },
     { name: "the longest path", path: longPath },
+    { name: "an older project", path: newProject.path, isOlder: true },
+    { name: "the longest older one", path: longPath, isOlder: true },
   ])(
     "all parts fit the limit, and together they are the text, with $name",
-    async ({ path }) => {
+    async ({ path, isOlder }) => {
       const answer = { ...(await getDocs("dialog")), docs };
+      if (isOlder) answer.version = "2026-12-01";
+      const suggestion = getUpdateSuggestion(answer, { path });
       const parts: string[] = [];
       let page: number | undefined = 1;
       while (page) {
@@ -489,8 +496,12 @@ describe("a long text", () => {
           page,
           project: { ...newProject, path },
           siteUrl,
+          // The server puts it into the first answer.
+          suggestion: page === 1 ? suggestion : undefined,
           notice: BETA_NOTICE,
         });
+        const hasSuggestion = !!suggestion && text.includes(suggestion);
+        expect(hasSuggestion).toBe(!!isOlder && page === 1);
         expect(isError).toBeUndefined();
         expect(getByteLength(text)).toBeLessThanOrEqual(MAX_ANSWER_BYTES);
         const [header = "", ...blocks] = text.split("\n\n");
@@ -710,7 +721,8 @@ describe("the errors", () => {
       {
         ok: false,
         code: "CONFIG",
-        message: "ariakit.json has a Git conflict in line 3.",
+        message:
+          'ariakit.json has a Git conflict in line 3. Keep the "files" of both sides. If the "version" is different too, keep the older one, and then run update.',
       },
     ],
     [
@@ -740,9 +752,10 @@ describe("the errors", () => {
   ];
 
   test("each one says what to do next", () => {
+    const { path: project } = newProject;
     const texts = errors.map(
       ([title, error]) =>
-        `${title}\n${getErrorText({ result: error, tool: "read", now })}\n`,
+        `${title}\n${getErrorText({ result: error, tool: "read", project, now })}\n`,
     );
     expect(texts.join("\n")).toMatchInlineSnapshot(`
       "SIGN_IN
@@ -780,28 +793,28 @@ describe("the errors", () => {
       NAME
       Unknown name: dialogs
       Similar names: dialog, ui/dialog, a, b, c
-      Call list({}) for all names.
+      Call list({ "project": "/projects/shop" }) for all names.
 
       NAME, with nothing like it
       Unknown name: modal
-      Call list({}) for all names.
+      Call list({ "project": "/projects/shop" }) for all names.
 
       NEEDS_UPDATE
       ui/button-group is new in 2026-12-15.
-      To read the newest version, call this tool again without "project". Before you add it, ask the user to run this in the terminal, which updates the project: npx ariakit@latest update
+      To read the newest version, call this tool again without "project". To add it, the project needs an update. Ask the user if you can update the Ariakit files of the project. Only after a yes, call update({ "project": "/projects/shop" })
 
       VERSION
       The version 2020-01-01 does not exist.
-      With a "project", look at the version in its ariakit.json. Without "project", this tool uses the newest version.
+      The version in the ariakit.json of the project is wrong. The Git history of this file has the one from before.
 
       CONFIG
       ariakit.json is not valid JSON.
       Look at the ariakit.json of the project. Without "project", this tool uses the newest version.
 
       CONFIG, a Git conflict
-      ariakit.json has a Git conflict in line 3.
-      Ask the user before you change this file. To update the project, the user runs this in the terminal: npx ariakit@latest update
-      Then call this tool again.
+      ariakit.json has a Git conflict in line 3. Keep the "files" of both sides. If the "version" is different too, keep the older one, and then run update.
+      Ask the user before you change this file. If the versions were different, then call update({ "project": "/projects/shop" })
+      After that, call this tool again.
 
       INSTALL, which only a command has
       pnpm add did not work.
@@ -834,5 +847,16 @@ describe("the errors", () => {
       Similar groups: dialog
       Call list({ "project": "/projects/shop" }) for all names."
     `);
+    const name = "dialog/settings";
+    const message = `Unknown group: ${name}`;
+    const data = { unknown: [name], similar: ["dialog"] };
+    const result = { ...error, message, data };
+    expect(getErrorText({ result, tool: "list", project, now }))
+      .toMatchInlineSnapshot(`
+        "Unknown group: dialog/settings
+        To read an example or a component, call read({ "name": "dialog/settings", "project": "/projects/shop" })
+        Similar groups: dialog
+        Call list({ "project": "/projects/shop" }) for all names."
+      `);
   });
 });

@@ -19,6 +19,7 @@ import {
   count,
   getCall,
   getLimitedText,
+  getUpdateSuggestion,
   joinBlocks,
 } from "./answer.ts";
 import { getByteLength, MAX_ANSWER_BYTES, splitText } from "./pages.ts";
@@ -164,6 +165,8 @@ export interface GetReadTextParams {
   /** The code has the imports of its `ariakit.json`. */
   project?: VersionProject;
   siteUrl: string;
+  /** The one of `getUpdateSuggestion`, when this answer has it. */
+  suggestion?: string;
   notice?: string;
 }
 
@@ -180,7 +183,8 @@ export function getReadText({
   page,
   project,
   siteUrl,
-  notice,
+  suggestion,
+  notice: ownNotice,
 }: GetReadTextParams): AnswerText {
   const { name, manifest, docs } = answer;
   const item = manifest.items[name];
@@ -188,6 +192,11 @@ export function getReadText({
   const path = project?.path;
   const hint = getHint(answer, item, project);
   const imports = project?.config ?? defaultImports;
+  const notice = joinBlocks(suggestion, ownNotice);
+  const longNotice = joinBlocks(
+    getUpdateSuggestion(answer, project),
+    ownNotice,
+  );
   // The source stays as it is, with each of its characters.
   const content =
     part === "docs" ? removeControls(docs) : getSource(answer, imports);
@@ -228,7 +237,8 @@ export function getReadText({
     getByteLength(longFooter),
   );
   const rest = joinBlocks(getHeader(", part 999 of 999"), "-", "-");
-  const reserved = getByteLength(addNotice(rest, notice)) + footerBytes;
+  // The next part has no suggestion, and it must start where this one ends.
+  const reserved = getByteLength(addNotice(rest, longNotice)) + footerBytes;
   const partBytes = MAX_ANSWER_BYTES - Math.max(reserved, RESERVED_BYTES);
   const parts = splitText(content, partBytes);
   const text = parts[page - 1];

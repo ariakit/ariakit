@@ -750,6 +750,8 @@ export interface Plan {
   items: PlanItem[];
   from: string | null;
   to: string;
+  /** The newest version, as `Answer.latest`. */
+  latest: string;
   css: string;
   /** From `ariakit.json`, or as the first `add` chose them. */
   folders: Folders;
@@ -796,7 +798,8 @@ export interface PlanItem {
 export type NoteCode =
   /**
    * A name is in another file now. The message says that the import line is
-   * different, or that the person must check it by hand.
+   * different, or that the person must check it by hand. For `mcp`, it only
+   * says where the name is.
    */
   | "MOVED"
   /** A name is gone. The message has the hint of the manifest. */

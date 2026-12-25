@@ -4,6 +4,7 @@ import { changeProject } from "../change-project.ts";
 import { planAdd } from "../plan-add.ts";
 import { readProject } from "../project.ts";
 import { getDocs, getList } from "../requests.ts";
+import { planUpdate } from "../update.ts";
 import { installUrl } from "../version.ts";
 import { serveEditor } from "./start.ts";
 import { getTerminalText } from "./texts.ts";
@@ -20,6 +21,7 @@ export function configure(command: Command) {
       getDocs,
       readProject,
       planAdd,
+      planUpdate,
       changeProject,
       siteUrl,
     });

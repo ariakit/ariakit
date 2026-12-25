@@ -1,7 +1,9 @@
+import { cpSync } from "node:fs";
 import { join } from "node:path";
 import { run } from "../../ariakit-scripts/src/cli-version-test/run.ts";
 import { BETA_NOTICE } from "../src/protocol.ts";
 import { checkDialog, viteApp } from "./utils/dialog.ts";
+import { applyEdits, getConflictEdit, getEditPath } from "./utils/edits.ts";
 import { readFile, readFolder, writeFile } from "./utils/files.ts";
 import { expect, test } from "./utils/fixtures.ts";
 import { startMcp } from "./utils/mcp.ts";
@@ -11,8 +13,9 @@ import {
   readPackageJson,
   serveProject,
 } from "./utils/project.ts";
-import { getSignIn, runWhenAllowed } from "./utils/results.ts";
-import { saveVersions } from "./utils/versions.ts";
+import { getSignIn, getValue, runWhenAllowed } from "./utils/results.ts";
+import { signIn } from "./utils/sign-in.ts";
+import { readVersion, saveVersions } from "./utils/versions.ts";
 
 test("an agent adds a component for a person without an account", async ({
   page,
@@ -30,7 +33,12 @@ test("an agent adds a component for a person without an account", async ({
 
   using oldEditor = await startMcp(machine, "2025-11-25");
   const tools = await oldEditor.listTools();
-  expect(tools.map(({ name }) => name).sort()).toEqual(["add", "list", "read"]);
+  expect(tools.map(({ name }) => name).sort()).toEqual([
+    "add",
+    "list",
+    "read",
+    "update",
+  ]);
   const refused = await oldEditor.callTool("list", {});
   expect(refused.isError).toBe(true);
 
@@ -82,4 +90,48 @@ test("an agent adds a component for a person without an account", async ({
   writeFile(path, "src/App.tsx", viteApp);
   using server = await serveProject(project);
   await checkDialog(page, server.url);
+});
+
+test("an agent updates a project as the command does", async ({
+  page,
+  folder,
+  machine,
+}) => {
+  await saveVersions("first");
+  await signIn({ page, machine, path: folder });
+  const path = join(folder, "My project");
+  await createProject({ kind: "vite", path });
+  getValue(await machine.runJson(path, "add", "ui/dialog"));
+  const edit = getConflictEdit();
+  applyEdits(path, [edit]);
+  const file = getEditPath(path, edit);
+  const files = readFolder(path);
+  const copyPath = join(folder, "My second project");
+  cpSync(path, copyPath, { recursive: true, verbatimSymlinks: true });
+  await saveVersions("first", "second");
+  const { version } = readVersion("second").manifest;
+
+  using editor = await startMcp(machine, "2026-07-28");
+  const project = { project: path };
+  const suggestion = "Ariakit has a newer version than this project.";
+  const list = await editor.callTool("list", project);
+  expect(list.text).toContain(suggestion);
+  const secondList = await editor.callTool("list", project);
+  expect(secondList.text).not.toContain(suggestion);
+
+  const conflict = await editor.callTool("update", project);
+  expect(conflict.isError).toBe(true);
+  expect(conflict.text).toContain(`\n${file}\n`);
+  expect(conflict.text).toContain("/* mine */");
+  const input = { ...project, version, mine: [file] };
+  const plan = await editor.callTool("update", input);
+  expect(plan.isError).toBe(false);
+  expect(readFolder(path)).toEqual(files);
+
+  const done = await editor.callTool("update", { ...input, apply: true });
+  expect(done.isError).toBe(false);
+  expect(done.text).toContain(`Imports can be missing or double in ${file}.`);
+  expect(await editor.close()).toEqual({ code: 0, wrongLines: [] });
+  getValue(await machine.runJson(copyPath, "update", "--mine", file));
+  expect(readFolder(path)).toEqual(readFolder(copyPath));
 });

@@ -15,18 +15,29 @@ import { readConfig } from "../config.ts";
 import { getFileFailure } from "../file-failure.ts";
 import type { Project } from "../project.ts";
 import type {
+  Answer,
   ChangeProject,
   GetDocs,
   GetList,
   PlanAdd,
+  PlanUpdate,
   ProjectConfig,
   Result,
 } from "../protocol.ts";
 import { removeControls } from "../terminal.ts";
 import { version } from "../version.ts";
 import type { AnswerText } from "./answer.ts";
-import { addNotice } from "./answer.ts";
-import { ADD_DESCRIPTION, getAddCommand, getAddText } from "./change-texts.ts";
+import { getUpdateSuggestion, joinBlocks } from "./answer.ts";
+import type { UpdateChoices } from "./change-texts.ts";
+import {
+  ADD_DESCRIPTION,
+  getAddCommand,
+  getAddText,
+  getUpdateCommand,
+  getUpdateCommandHint,
+  getUpdateText,
+  UPDATE_DESCRIPTION,
+} from "./change-texts.ts";
 import type { GetErrorTextParams, Tool } from "./error-texts.ts";
 import {
   FIRST_ADD_TEXT,
@@ -40,6 +51,7 @@ import {
   listInput,
   parseInput,
   readInput,
+  updateInput,
 } from "./inputs.ts";
 import { createSignInWindow } from "./sign-in.ts";
 import {
@@ -57,6 +69,7 @@ export interface ServerParams {
   getDocs: GetDocs;
   readProject: (path: string, client: "mcp") => Result<Project>;
   planAdd: PlanAdd;
+  planUpdate: PlanUpdate;
   changeProject: ChangeProject;
   /** The address of the site, for the links to its pages. */
   siteUrl: string;
@@ -92,13 +105,12 @@ function getToolResult({ text, isError }: AnswerText): CallToolResult {
   return { content: [{ type: "text", text }], ...(isError && { isError }) };
 }
 
-type ToolCall = Omit<GetErrorTextParams, "result" | "now">;
+type ToolCall = Omit<GetErrorTextParams, "result" | "now" | "notice">;
 
 function getFailureResult(call: ToolCall, result: Failure) {
-  const { tool, project, isFirstAdd } = call;
-  const now = Date.now();
-  const error = getErrorText({ result, tool, project, isFirstAdd, now });
-  const text = removeControls(addNotice(error, result.notice));
+  const { notice } = result;
+  const error = getErrorText({ ...call, result, now: Date.now(), notice });
+  const text = removeControls(error);
   return getToolResult({ text, isError: true });
 }
 
@@ -109,6 +121,7 @@ export function createServer(
     getDocs,
     readProject,
     planAdd,
+    planUpdate,
     changeProject,
     siteUrl,
     callTimeout = 45_000,
@@ -133,6 +146,18 @@ export function createServer(
     },
   });
 
+  // The paths of the projects. An agent must not ask a person again and again,
+  // also not after an error that says to ask, or after a plan.
+  const suggested = new Set<string>();
+
+  /** The suggestion of an update, for the first answer about a project. */
+  const takeSuggestion = (answer: Answer, project?: VersionProject) => {
+    if (!project || suggested.has(project.path)) return;
+    const suggestion = getUpdateSuggestion(answer, project);
+    if (suggestion) suggested.add(project.path);
+    return suggestion;
+  };
+
   interface GetTextParams<T> {
     answer: T;
     project?: VersionProject;
@@ -155,8 +180,10 @@ export function createServer(
     getConfig?: (project: string) => Result<ProjectConfig | null>;
     /** Says which inputs are missing in a project with these settings. */
     getProblem?: (config: ProjectConfig | null) => string | undefined;
+    choices?: UpdateChoices;
     /** Does the same in the terminal. Only for a tool that changes files. */
     command?: string;
+    commandHint?: string;
   }
 
   const getAnswer = async <T>({
@@ -167,7 +194,9 @@ export function createServer(
     getText,
     getConfig = readConfig,
     getProblem,
+    choices,
     command,
+    commandHint,
   }: RunParams<T>): Promise<CallToolResult | InputRequiredResult> => {
     const limit = AbortSignal.timeout(callTimeout);
     let found: VersionProject | undefined;
@@ -188,7 +217,9 @@ export function createServer(
       });
     } catch (error) {
       if (error !== limit.reason) throw error;
-      const text = removeControls(getTimeoutText({ siteUrl, command }));
+      const text = removeControls(
+        getTimeoutText({ siteUrl, command, commandHint }),
+      );
       return getToolResult({ text, isError: true });
     }
     if (isInputRequiredResult(result)) return result;
@@ -196,7 +227,10 @@ export function createServer(
       // Another call of `add` can write the settings while this one waits.
       const config = project == null ? undefined : getConfig(project);
       const isFirstAdd = tool === "add" && !!config?.ok && !config.value;
-      return getFailureResult({ tool, project, isFirstAdd }, result);
+      if (project != null && result.code === "NEEDS_UPDATE") {
+        suggested.add(project);
+      }
+      return getFailureResult({ tool, project, isFirstAdd, choices }, result);
     }
     const { value: answer, notice } = result;
     return getToolResult(getText({ answer, project: found, notice }));
@@ -215,6 +249,14 @@ export function createServer(
       const text = removeControls(getUnknownErrorText(error));
       return getToolResult({ text, isError: true });
     }
+  };
+
+  /**
+   * A stopped call does not wait for its plan, which can still save a login.
+   */
+  const trackPlan = (plan: ReturnType<PlanAdd>) => {
+    onCall?.(plan);
+    return plan;
   };
 
   const run = <T>(params: RunParams<T>) => {
@@ -241,7 +283,17 @@ export function createServer(
         context,
         getResult: (signal) =>
           getList({ client: "mcp", group, project, signal }),
-        getText: (params) => ({ text: getListText({ ...params, group }) }),
+        getText: ({ answer, project, notice }) => {
+          const suggestion = takeSuggestion(answer, project);
+          return {
+            text: getListText({
+              answer,
+              group,
+              project,
+              notice: joinBlocks(suggestion, notice),
+            }),
+          };
+        },
       });
     },
   );
@@ -264,7 +316,10 @@ export function createServer(
         context,
         getResult: (signal) =>
           getDocs({ client: "mcp", name, project, signal }),
-        getText: (params) => getReadText({ ...params, part, page, siteUrl }),
+        getText: (params) => {
+          const suggestion = takeSuggestion(params.answer, params.project);
+          return getReadText({ ...params, part, page, siteUrl, suggestion });
+        },
       });
     },
   );
@@ -305,17 +360,61 @@ export function createServer(
         // Without `install`, because the agent installs the packages.
         getResult: (signal) => {
           const options = { client: "mcp", ...input.value, signal } as const;
-          const plan = () => {
-            const planning = planAdd(options);
-            // A stopped call does not wait for its plan, which can still save a
-            // login.
-            onCall?.(planning);
-            return planning;
-          };
+          const plan = () => trackPlan(planAdd(options));
           return changeProject({ project, plan, signal });
         },
-        getText: ({ answer, notice }) => ({
-          text: removeControls(getAddText(answer, notice)),
+        getText: ({ answer: plan, project, notice }) => {
+          const { to: version, latest } = plan;
+          const suggestion = takeSuggestion({ version, latest }, project);
+          const text = getAddText(plan, joinBlocks(suggestion, notice));
+          return { text: removeControls(text) };
+        },
+      });
+    },
+  );
+
+  server.registerTool(
+    "update",
+    {
+      title: "Update Ariakit components",
+      description: UPDATE_DESCRIPTION,
+      inputSchema: getToolSchema(updateInput),
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: true,
+        idempotentHint: true,
+        openWorldHint: true,
+      },
+    },
+    async (args, context) => {
+      const input = parseInput(updateInput, args);
+      if (!input.ok) return getToolResult({ text: input.text, isError: true });
+      const { apply, ...options } = input.value;
+      const { project } = options;
+      const choices = { mine: options.mine, new: options.new };
+      suggested.add(project);
+      return run({
+        tool: "update",
+        project,
+        context,
+        choices,
+        command: getUpdateCommand({ project, choices, isDryRun: !apply }),
+        commandHint: getUpdateCommandHint(apply),
+        getResult: (signal) => {
+          const plan = () =>
+            trackPlan(planUpdate({ client: "mcp", ...options, signal }));
+          if (!apply) return plan();
+          return changeProject({ project, plan, signal });
+        },
+        getText: ({ answer: plan, notice }) => ({
+          text: removeControls(
+            getUpdateText({
+              plan,
+              isApplied: apply,
+              choices,
+              notice,
+            }),
+          ),
         }),
       });
     },
