@@ -1,4 +1,4 @@
-import { mkdirSync } from "node:fs";
+import { chmodSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { expect, test } from "vitest";
 import { chooseConfig } from "./choose-config.ts";
@@ -301,6 +301,8 @@ test.skipIf(process.platform === "win32" || process.getuid?.() === 0)(
     using folder = createProject("vite");
     const path = join(folder.path, "database");
     mkdirSync(path, { mode: 0o000 });
+    // Otherwise, nobody can remove the folder at the end of the test.
+    using _access = { [Symbol.dispose]: () => chmodSync(path, 0o700) };
     expect(choose(folder)).toMatchObject({
       value: { config: { css: "src/index.css" } },
     });
