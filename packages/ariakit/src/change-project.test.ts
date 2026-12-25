@@ -25,6 +25,9 @@ vi.mock("node:fs", { spy: true });
 vi.mock("node:fs/promises", { spy: true });
 vi.mock("./lock.ts", { spy: true });
 
+// A folder has no such setting on Windows, and root can write everywhere.
+const canLockFolder = process.platform !== "win32" && process.getuid?.() !== 0;
+
 /**
  * A project with one file that changes, one that goes away, and a lock file.
  */
@@ -260,30 +263,131 @@ test.skipIf(process.platform === "win32")(
 );
 
 test.skipIf(process.platform === "win32")(
-  "changes nothing at the target of a link that the install made",
+  "puts back the mode of the file that a link leads to",
   async () => {
     using folder = createTestProject();
     using other = createFolder();
-    other.write("private.json", "private\n");
-    const target = join(other.path, "private.json");
+    other.write("a", "a\n");
+    const target = join(other.path, "a");
     chmodSync(target, 0o600);
-    const before = readAll(folder);
+    symlinkSync(target, join(folder.path, "npm-shrinkwrap.json"));
+    const result = await changeProject({
+      project: folder.path,
+      plan: async () => toResult(createPlan(folder)),
+      async install() {
+        rmSync(target);
+        other.write("a", "new\n");
+        chmodSync(target, 0o644);
+        return false;
+      },
+    });
+    expect(result).toMatchObject({ code: "INSTALL" });
+    expect(readAll(other)).toEqual({ a: "a\n" });
+    expect(statSync(target).mode & 0o777).toBe(0o600);
+  },
+);
+
+test.skipIf(process.platform === "win32")(
+  "names a file when its mode cannot go back",
+  async () => {
+    using folder = createTestProject();
+    const path = join(folder.path, "package.json");
+    const result = await changeProject({
+      project: folder.path,
+      plan: async () => toResult(createPlan(folder)),
+      async install() {
+        chmodSync(path, 0o400);
+        // Such as when the file belongs to somebody else now.
+        vi.mocked(chmodSync).mockImplementationOnce(() => {
+          throw new Error("EPERM");
+        });
+        return false;
+      },
+    });
+    expect(result).toMatchObject({
+      code: "WRITE",
+      message: `Something went wrong. These files could not be put back: ${path}.`,
+    });
+  },
+);
+
+// The path is nothing, a file, a link to `a`, or a link to `b`.
+const states = ["nothing", "file", "a", "b"] as const;
+
+// On Windows, a link needs special rights.
+test
+  .skipIf(process.platform === "win32")
+  .each(states.flatMap((before) => states.map((after) => ({ before, after }))))(
+  "puts back what was there before the install ($before to $after)",
+  async ({ before, after }) => {
+    using folder = createTestProject();
+    using other = createFolder();
     const path = join(folder.path, "package-lock.json");
-    const { mode } = statSync(path);
+    const setState = (state: (typeof states)[number], text: string) => {
+      rmSync(path, { force: true });
+      if (state === "nothing") return;
+      if (state !== "file") return symlinkSync(join(other.path, state), path);
+      folder.write("package-lock.json", text);
+      chmodSync(path, text === "before\n" ? 0o640 : 0o600);
+    };
+    const getState = () => ({
+      files: readAll(folder),
+      mode: lstatSync(path, { throwIfNoEntry: false })?.mode,
+      link: lstatSync(path, { throwIfNoEntry: false })?.isSymbolicLink()
+        ? readlinkSync(path)
+        : undefined,
+      targets: readAll(other),
+      targetModes: ["a", "b"].map((name) => {
+        return statSync(join(other.path, name)).mode & 0o777;
+      }),
+    });
+    other.write("a", "a\n");
+    other.write("b", "b\n");
+    chmodSync(join(other.path, "a"), 0o600);
+    chmodSync(join(other.path, "b"), 0o444);
+    setState(before, "before\n");
+    const expected = getState();
+    const result = await changeProject({
+      project: folder.path,
+      plan: async () => toResult(createPlan(folder)),
+      async install() {
+        setState(after, "after\n");
+        return false;
+      },
+    });
+    expect(result).toMatchObject({ code: "INSTALL" });
+    expect(getState()).toEqual(expected);
+  },
+);
+
+test.runIf(canLockFolder)(
+  "writes nothing through a link that it cannot remove",
+  async () => {
+    using folder = createTestProject();
+    using other = createFolder();
+    other.write("a", "a\n");
+    other.write("b", "b\n");
+    const path = join(folder.path, "package-lock.json");
+    rmSync(path);
+    symlinkSync(join(other.path, "a"), path);
+    using _access = {
+      [Symbol.dispose]: () => chmodSync(folder.path, 0o700),
+    };
     const result = await changeProject({
       project: folder.path,
       plan: async () => toResult(createPlan(folder)),
       async install() {
         rmSync(path);
-        symlinkSync(target, path);
+        symlinkSync(join(other.path, "b"), path);
+        chmodSync(folder.path, 0o500);
         return false;
       },
     });
-    expect(result).toMatchObject({ code: "INSTALL" });
-    expect(readAll(folder)).toEqual(before);
-    expect(lstatSync(path).mode).toBe(mode);
-    expect(readAll(other)).toEqual({ "private.json": "private\n" });
-    expect(statSync(target).mode & 0o777).toBe(0o600);
+    expect(result).toMatchObject({
+      code: "WRITE",
+      message: `Something went wrong. These files could not be put back: ${path}.`,
+    });
+    expect(readAll(other)).toEqual({ a: "a\n", b: "b\n" });
   },
 );
 
@@ -609,9 +713,6 @@ test.each(["src/ui", "src/ui/utils/new.ts"])(
     expect(readAll(folder)).toEqual(before);
   },
 );
-
-// A folder has no such setting on Windows, and root can write everywhere.
-const canLockFolder = process.platform !== "win32" && process.getuid?.() !== 0;
 
 test.runIf(canLockFolder).each<[string, Partial<Plan>]>([
   ["write", { remove: [] }],

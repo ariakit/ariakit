@@ -5,6 +5,7 @@ import {
   readlinkSync,
   rmSync,
   rmdirSync,
+  statSync,
   symlinkSync,
   writeFileSync,
 } from "node:fs";
@@ -50,28 +51,33 @@ const packageFiles = [
 interface SavedFile {
   /** Null when there was no file. */
   bytes: Buffer | null;
-  /** Undefined for a link, because it has none of its own. */
+  /** For a link, the one of its target. */
   mode?: number;
   /** The target when the file is a link. */
   link?: string;
 }
 
+/** The target of a link, or undefined for everything else. */
+function getLink(path: string) {
+  return getPathInfo(path)?.isSymbolicLink() ? readlinkSync(path) : undefined;
+}
+
+function getMode(path: string) {
+  return existsSync(path) ? statSync(path).mode : undefined;
+}
+
 function saveFile(path: string): SavedFile {
-  const info = getPathInfo(path);
-  const link = info?.isSymbolicLink() ? readlinkSync(path) : undefined;
   return {
     bytes: readBytes(path),
-    mode: link == null ? info?.mode : undefined,
-    link,
+    mode: getMode(path),
+    link: getLink(path),
   };
 }
 
 /** Returns whether the file is as before. */
 function restoreFile(path: string, { bytes, mode, link }: SavedFile) {
-  const hasLink = () => !!getPathInfo(path)?.isSymbolicLink();
   try {
-    // Without this, the rest would change the target of a new link.
-    if ((link != null) !== hasLink()) {
+    if (getLink(path) !== link) {
       rmSync(path, { force: true });
       if (link != null) {
         symlinkSync(link, path);
@@ -80,6 +86,9 @@ function restoreFile(path: string, { bytes, mode, link }: SavedFile) {
   } catch {
     // On Windows, a link needs special rights. The text can go back anyway.
   }
+  const currentLink = getLink(path);
+  // The text would go through a wrong link into a file of somebody else.
+  if (currentLink != null && currentLink !== link) return false;
   try {
     if (bytes && !readBytes(path)?.equals(bytes)) {
       writeFileSync(path, bytes);
@@ -87,14 +96,14 @@ function restoreFile(path: string, { bytes, mode, link }: SavedFile) {
     if (!bytes && link == null) {
       rmSync(path, { force: true });
     }
-    if (mode != null && getPathInfo(path)?.mode !== mode) {
+    if (mode != null && getMode(path) !== mode) {
       chmodSync(path, mode & 0o7777);
     }
   } catch {
     // The file can be as before anyway.
   }
-  if (link != null && !hasLink()) return false;
-  if (link == null && getPathInfo(path)?.mode !== mode) return false;
+  if (currentLink !== link) return false;
+  if (getMode(path) !== mode) return false;
   try {
     const current = readBytes(path);
     return bytes ? !!current?.equals(bytes) : !current;
