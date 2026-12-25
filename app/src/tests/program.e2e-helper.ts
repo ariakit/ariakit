@@ -7,7 +7,7 @@
  *
  * SPDX-License-Identifier: UNLICENSED
  */
-import type { APIRequestContext } from "@playwright/test";
+import type { APIRequestContext, Page } from "@playwright/test";
 import { expect } from "@playwright/test";
 import type { DeviceCodeAnswer } from "ariakit/protocol";
 import { CLIENT_ID } from "ariakit/protocol";
@@ -47,4 +47,19 @@ export async function getToken(
     },
   });
   return response.json();
+}
+
+/** Signs in a program with the account of the page, and returns its token. */
+export async function signInProgram(
+  page: Page,
+  request: APIRequestContext,
+  system = "Linux",
+): Promise<string> {
+  const code = await startProgram(request, system);
+  await page.goto(code.verification_uri_complete);
+  await page.getByRole("button", { name: "Allow", exact: true }).click();
+  await expect(page.getByText(/^You allowed it/)).toBeVisible();
+  const answer = await getToken(request, code, system);
+  expect(answer).toHaveProperty("access_token");
+  return answer.access_token;
 }

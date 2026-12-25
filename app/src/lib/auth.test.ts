@@ -9,12 +9,13 @@
  */
 import { DatabaseSync } from "node:sqlite";
 import type { DeviceCodeAnswer, DeviceTokenError } from "ariakit/protocol";
-import { CLIENT_ID } from "ariakit/protocol";
+import { CLIENT_HEADER, CLIENT_ID } from "ariakit/protocol";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import type { EmailMessage } from "./auth.ts";
 import { createAuth, handleAuthRequest } from "./auth.ts";
 import { BOT_CHECK_HEADER } from "./bot-check.ts";
 import { createDatabase } from "./database.test-helper.ts";
+import { answerProgram } from "./program-api.ts";
 import { passTeam } from "./teams.ts";
 
 const origin = "https://next.ariakit.com";
@@ -24,6 +25,7 @@ const leakedPassword = "a password from a leak";
 // The SHA-1 hash of that password, without the first five characters.
 const leakedHashEnd = "A892A57A50C925481EB469649A95C8AC03C";
 const botToken = "a token of a person";
+const secret = "a secret that only this test uses";
 
 // Answers for the services that the server asks. At GitHub, the code of a
 // sign-in is the address of the person.
@@ -105,7 +107,7 @@ function createClient() {
     // Each request gets its own instance, as on the site.
     const auth = createAuth({
       baseURL: origin,
-      secret: "a secret that only this test uses",
+      secret,
       turnstileSecretKey: "a secret key that only this test uses",
       github: { clientId: "github", clientSecret: "not a secret" },
       google: { clientId: "google", clientSecret: "not a secret" },
@@ -974,6 +976,75 @@ test.each(["/revoke-sessions", "/revoke-other-sessions"])(
     }
   },
 );
+
+/** Signs a cookie as the library does. */
+async function signCookie(name: string, value: string) {
+  const encoder = new TextEncoder();
+  const key = await crypto.subtle.importKey(
+    "raw",
+    encoder.encode(secret),
+    { name: "HMAC", hash: "SHA-256" },
+    false,
+    ["sign"],
+  );
+  const text = encoder.encode(value);
+  const signature = await crypto.subtle.sign("HMAC", key, text);
+  const base64 = Buffer.from(signature).toString("base64");
+  return `${name}=${encodeURIComponent(`${value}.${base64}`)}`;
+}
+
+test("the token of a program never opens the website", async () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  const program = await createProgram();
+  const { client } = program;
+  const code = await program.start();
+  await program.answer(code);
+  const { access_token: token } = await (await program.getToken(code)).json();
+  const [name = ""] = program.cookie.split("=");
+  const [browser] = client.query(
+    "SELECT token FROM session WHERE program IS NULL",
+  );
+  // So the signature below is a good one.
+  expect(await signCookie(name, String(browser?.token))).toBe(program.cookie);
+
+  // The library renews a session after a day.
+  for (const days of [0, 2]) {
+    vi.setSystemTime(Date.now() + days * 24 * 60 * 60 * 1000);
+    const headers = {
+      authorization: `Bearer ${token}`,
+      [CLIENT_HEADER]: "cli",
+    };
+    const answer = await answerProgram(
+      new Request(`${origin}/api/cli/v1/session`, { headers }),
+      { database: client.database },
+    );
+    expect(await answer.json()).toEqual({ email, plus: false });
+    expect(Object.fromEntries(answer.headers)).toEqual({
+      "cache-control": "private, no-store",
+      "content-type": "application/json",
+    });
+
+    const { user_code } = await program.start();
+    for (const headers of [
+      { authorization: `Bearer ${token}` },
+      { cookie: `${name}=${token}` },
+      { cookie: await signCookie(name, token) },
+    ]) {
+      const session = await client.request("/get-session", undefined, headers);
+      expect(await session.json()).toBeNull();
+      for (const [path, body] of [
+        ["/revoke-sessions", {}],
+        ["/delete-user", { password }],
+        ["/device/approve", { userCode: user_code }],
+      ] as const) {
+        const response = await client.request(path, body, headers);
+        expect(response.status).toBe(401);
+      }
+    }
+  }
+  expect(program.getSessions()).toHaveLength(1);
+  expect(await client.getUser(await client.signIn(password))).toBeDefined();
+});
 
 test("20 people in one office sign in at the same time", async () => {
   vi.useFakeTimers({ toFake: ["Date"] });
