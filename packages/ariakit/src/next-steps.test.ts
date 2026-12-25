@@ -123,7 +123,7 @@ const failures: { [C in Code]: Extract<Failure, { code: C }>[] } = {
       message: "dialog/wizard needs Ariakit Plus.",
       data: {
         url: "https://next.ariakit.com/plus",
-        command: "npx ariakit@beta add ui/button ui/dialog",
+        command: "npx ariakit@latest add ui/button ui/dialog",
       },
     },
   ],
@@ -280,7 +280,7 @@ test("each error says what to do next", () => {
     Wait a minute, and then run the command again.
 
     REQUEST: The components and the utils need two folders.
-    For help, run: npx ariakit@beta add --help
+    For help, run: npx ariakit@latest add --help
 
     SERVER: Something went wrong on our side.
     Run the command again in a minute. If it fails again, tell us: https://github.com/ariakit/ariakit/issues
@@ -293,18 +293,18 @@ test("each error says what to do next", () => {
 
     NAME: Unknown name: dialogs
     Similar names: dialog, ui/dialog, a, b, c
-    For all names, run: npx ariakit@beta list --cwd apps/shop
+    For all names, run: npx ariakit@latest list --cwd apps/shop
 
     NAME: Unknown name: xyz
-    For all names, run: npx ariakit@beta list --cwd apps/shop
+    For all names, run: npx ariakit@latest list --cwd apps/shop
 
     NEEDS_UPDATE: Only the version 2026-12-15 or a newer one has tabs.
-    To update the project, run: npx ariakit@beta update --cwd apps/shop
+    To update the project, run: npx ariakit@latest update --cwd apps/shop
     Then run the command again.
 
     PLUS: dialog/wizard needs Ariakit Plus.
     Ariakit Plus: https://next.ariakit.com/plus
-    Without Plus, this works: npx ariakit@beta add ui/button ui/dialog --cwd apps/shop
+    Without Plus, this works: npx ariakit@latest add ui/button ui/dialog --cwd apps/shop
 
     PROJECT: There is no package.json in /Users/ada or in a folder around it.
     Your app needs a package.json that works. Run the command in its folder, or name that folder with --cwd.
@@ -381,7 +381,7 @@ test("list has groups, and the other commands have names", () => {
   if (!failure) throw new Error("There is no example");
   expect(getNextStep(failure, ["list", "dialogs", "--cwd=../shop"])).toBe(
     `Similar groups: dialog, ui/dialog, a, b, c
-For all names, run: npx ariakit@beta list --cwd ../shop`,
+For all names, run: npx ariakit@latest list --cwd ../shop`,
   );
 });
 
@@ -473,7 +473,7 @@ test.runIf(process.platform !== "win32")(
       "",
     ];
     const command = getCommand(...args).replace(
-      /^npx ariakit@beta /,
+      /^npx ariakit@latest /,
       "printf '%s\\n' ",
     );
     const output = execFileSync("sh", ["-c", command], { encoding: "utf8" });
@@ -487,6 +487,6 @@ test("a command has the quotes of Windows there", () => {
     vi.unstubAllGlobals();
   });
   expect(getCommand("add", "--cwd", "C:\\my shop\\")).toBe(
-    'npx ariakit@beta add --cwd "C:\\my shop\\\\"',
+    'npx ariakit@latest add --cwd "C:\\my shop\\\\"',
   );
 });

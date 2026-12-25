@@ -281,7 +281,7 @@ describe("the errors", () => {
       NEEDS_UPDATE
       ui/button-group is new in 2026-12-15.
       This tool changed nothing.
-      First ask the user to run this in the terminal, which updates the project: npx ariakit@beta update --cwd /Users/ada/shop
+      First ask the user to run this in the terminal, which updates the project: npx ariakit@latest update --cwd /Users/ada/shop
       Then call this tool again.
 
       CONFIG

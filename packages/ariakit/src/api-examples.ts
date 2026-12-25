@@ -266,7 +266,7 @@ export const errorExamples: {
     answer: {
       code: "UPGRADE",
       message: "This version of ariakit is too old.",
-      command: "npx ariakit@beta",
+      command: "npx ariakit@latest",
     },
   },
   SIGN_IN: {
@@ -332,7 +332,7 @@ export const errorExamples: {
       code: "PLUS",
       message: "dialog/wizard needs Ariakit Plus.",
       url: "/plus",
-      command: "npx ariakit@beta add ui/button ui/dialog",
+      command: "npx ariakit@latest add ui/button ui/dialog",
     },
   },
   SERVER: {
@@ -358,6 +358,6 @@ export const plusWithoutComponents: ApiExample<ErrorAnswer & { code: "PLUS" }> =
       code: "PLUS",
       message: "navigation/steps needs Ariakit Plus.",
       url: "/plus",
-      command: "npx ariakit@beta list",
+      command: "npx ariakit@latest list",
     },
   };

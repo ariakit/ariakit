@@ -114,7 +114,7 @@ test("refuses a file of a newer program", () => {
     ok: false,
     code: "UPGRADE",
     message: "A newer version of ariakit wrote ariakit.json.",
-    data: { command: "npx ariakit@beta" },
+    data: { command: "npx ariakit@latest" },
   });
 });
 

@@ -538,7 +538,7 @@ test("the MCP server can need Plus", async () => {
         code: "PLUS",
         message: "The MCP server needs Ariakit Plus.",
         url: "/plus",
-        command: "npx ariakit@beta list",
+        command: "npx ariakit@latest list",
       },
     });
   }

@@ -85,7 +85,7 @@ test("a text of the server cannot control the terminal", async () => {
     stdout: "",
     stderr: `error: ]0;TitleTwo
 \tlines2J
-For help, run: npx ariakit@beta login --help
+For help, run: npx ariakit@latest login --help
 `,
   });
   const { stdout } = await runProgram(["login", "--json"]);

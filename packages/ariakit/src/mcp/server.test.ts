@@ -517,7 +517,7 @@ describe("the tools that change a project", () => {
       folders: { components: "src/ui", utils: "src/lib\u001b" },
     });
     const command =
-      "npx ariakit@beta add ui/button dialog --cwd /Users/ada/shop --css src/app.css --folder components=src/ui --folder utils=src/lib";
+      "npx ariakit@latest add ui/button dialog --cwd /Users/ada/shop --css src/app.css --folder components=src/ui --folder utils=src/lib";
     // The one with the character has quotes, and Windows has other ones.
     expect(text.replaceAll(/["']/g, "").endsWith(`: ${command}`)).toBe(true);
   });
@@ -617,7 +617,7 @@ describe("the changes in a folder", () => {
     expect(add.isError).toBe(true);
     expect(getText(add)).toMatchInlineSnapshot(`
       "There was no result in time. This tool changed nothing.
-      Call this tool again. If it fails again, ask the user to run this in the terminal, where it can take longer: npx ariakit@beta add ui/button dialog --cwd <project>"
+      Call this tool again. If it fails again, ask the user to run this in the terminal, where it can take longer: npx ariakit@latest add ui/button dialog --cwd <project>"
     `);
     // The server waits for it before it ends.
     expect(isPlanDone).toBe(false);

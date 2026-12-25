@@ -185,12 +185,12 @@ test("the command for a Plus example keeps the other names", async () => {
   const path = "files?names=dialog,dialog/wizard,ui/separator,ui/button";
   expect(await get(server, path)).toMatchObject({
     code: "PLUS",
-    command: "npx ariakit@beta add dialog ui/button ui/dialog ui/separator",
+    command: "npx ariakit@latest add dialog ui/button ui/dialog ui/separator",
   });
   // `ui/*` has the other components already.
   expect(await get(server, `${path},ui/*`)).toMatchObject({
     code: "PLUS",
-    command: 'npx ariakit@beta add "ui/*" dialog',
+    command: 'npx ariakit@latest add "ui/*" dialog',
   });
 });
 
