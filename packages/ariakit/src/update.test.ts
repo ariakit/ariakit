@@ -377,6 +377,43 @@ test("refuses a side that fits no conflict", async () => {
   }
 });
 
+test("the code of the person stays when an import is not ours", async () => {
+  await using _context = await startSignedIn();
+  using project = createUpdateProject({ version: oldVersion, ids });
+  const packageJson = JSON.parse(project.read("package.json"));
+  packageJson.imports = { "#design/button": "./src/controls.ts" };
+  project.write("package.json", JSON.stringify(packageJson));
+  const files = {
+    "src/controls.ts": `export const ButtonGroup = "div";\n`,
+    "src/App.tsx": `import { ButtonGroup } from "#design/button";\n`,
+    "src/guide.ts": `export const before = \`
+import { ButtonGroup } from "./components/ui/button";
+\`;
+`,
+    "src/other.tsx": `import { ButtonGroup } from "#kit/button";\n`,
+  };
+  for (const [path, text] of Object.entries(files)) {
+    project.write(path, text);
+  }
+  const value = getValue(await plan(project));
+  project.apply(value);
+  expect(project.readAll()).toMatchObject(files);
+  const newFile = project.getPath("components/button-group.tsx");
+  const place = `ButtonGroup from ${project.getPath("components/button.tsx")} is in ${newFile} now.`;
+  expect(value.notes).toEqual([
+    {
+      code: "MOVED",
+      path: "src/guide.ts",
+      message: `${place} Check "./components/ui/button" in src/guide.ts by hand.`,
+    },
+    {
+      code: "MOVED",
+      path: "src/other.tsx",
+      message: `${place} Check "#kit/button" in src/other.tsx by hand.`,
+    },
+  ]);
+});
+
 test("changes the imports of a name that is in another file now", async () => {
   await using _context = await startSignedIn();
   using project = createUpdateProject({ version: oldVersion, ids });
@@ -404,7 +441,7 @@ export const Group = ui.ButtonGroup;
     {
       code: "MOVED",
       path: "src/pages/home.tsx",
-      message: `${place} Check the imports of the old file in src/pages/home.tsx by hand, also in a mock.`,
+      message: `${place} Check "../components/ui/button" in src/pages/home.tsx by hand.`,
     },
   ]);
   expect(project.read("src/App.tsx"))
@@ -571,6 +608,28 @@ test("finds a file that a Git merge brought back", async () => {
   const { notes } = getValue(await plan(project));
   expect(notes).toContainEqual(expect.objectContaining({ code: "EARLIER" }));
   expect(getFileRequests(context)).toHaveLength(11);
+});
+
+test("the older version and all files solve a Git conflict of ariakit.json", async () => {
+  await using _context = await startSignedIn();
+  const base: CreateUpdateProjectParams = { version: oldVersion, ids: fewIds };
+  using start = createUpdateProject(base);
+  // One branch only updates. The other one only adds two components.
+  using project = createUpdateProject({ ...base, version: newVersion });
+  using added = createUpdateProject({ ...base, ids });
+  const startFiles = start.readAll();
+  // Without a conflict, Git takes each file from the branch that changed it.
+  for (const [path, text] of Object.entries(added.readAll())) {
+    if (startFiles[path] === text) continue;
+    project.write(path, text);
+  }
+  const config = added.readConfig();
+  const files = [...new Set([...project.readConfig().files, ...config.files])];
+  project.write("ariakit.json", formatConfig({ ...config, files }));
+
+  project.apply(getValue(await plan(project)));
+  using other = createUpdateProject({ version: newVersion, ids });
+  expect(project.readAll()).toEqual(readNew(other));
 });
 
 test("an update keeps the import paths, also in a new file", async () => {

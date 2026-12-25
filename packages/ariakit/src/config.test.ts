@@ -1,5 +1,6 @@
 import { expect, test } from "vitest";
 import { formatConfig, normalizeFolder, readConfig } from "./config.ts";
+import { isGitConflict } from "./next-steps.ts";
 import type { ProjectConfig } from "./protocol.ts";
 import { createFolder } from "./test-utils/project.ts";
 
@@ -83,7 +84,6 @@ test("a project without ariakit.json is no error", () => {
 test.each([
   ["a missing comma", '"format": 1,', '"format": 1', 3],
   ["a comment", '  "css"', '  // Mine.\n  "css"', 4],
-  ["a conflict from Git", '  "css"', '<<<<<<< HEAD\n  "css"', 4],
   ["an unknown field", '  "css"', '  "color": "red",\n  "css"', 4],
   ["an unknown folder", '    "utils"', '    "pages": "a",\n    "utils"', 12],
   ["a missing field", '  "css": "src/index.css",\n', "", 1],
@@ -105,6 +105,29 @@ test.each([
   expect(result.message).toMatch(
     new RegExp(`^ariakit\\.json is broken\\. Line ${line}: .+\\.$`),
   );
+});
+
+test("says what to keep in a Git conflict", () => {
+  using folder = createFolder();
+  const version = '  "version": "2026-12-15",';
+  expect(text).toContain(version);
+  const conflict = [
+    "<<<<<<< HEAD",
+    version.replace("15", "01"),
+    "=======",
+    version,
+    ">>>>>>> menu",
+  ].join("\n");
+  folder.write("ariakit.json", text.replace(version, conflict));
+  const failure = readConfig(folder.path);
+  if (failure.ok) throw new Error("The file has a conflict");
+  expect(failure).toEqual({
+    ok: false,
+    code: "CONFIG",
+    message:
+      'ariakit.json has a Git conflict in line 3. Keep the "files" of both sides. If the "version" is different too, keep the older one, and then run update.',
+  });
+  expect(isGitConflict(failure)).toBe(true);
 });
 
 test("refuses a file of a newer program", () => {

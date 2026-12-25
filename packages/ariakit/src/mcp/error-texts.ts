@@ -1,5 +1,5 @@
 import type { Failure } from "../api.ts";
-import { getCommand, getSimilarText } from "../next-steps.ts";
+import { getCommand, getSimilarText, isGitConflict } from "../next-steps.ts";
 import type { Code, ErrorData } from "../protocol.ts";
 import { count, getCall } from "./answer.ts";
 import { MAX_ANSWER_BYTES, splitText } from "./pages.ts";
@@ -42,9 +42,13 @@ export interface GetErrorTextParams {
   now: number;
 }
 
+function getUpdateCommand(project?: string) {
+  return getCommand("update", ...(project ? ["--cwd", project] : []));
+}
+
 /** What the agent asks the user, because no tool does this. */
 function getUpdateText(tool: Tool, project?: string) {
-  const command = getCommand("update", ...(project ? ["--cwd", project] : []));
+  const command = getUpdateCommand(project);
   const text = `ask the user to run this in the terminal, which updates the project: ${command}`;
   if (tool === "add") {
     return `First ${text}\nThen call this tool again.`;
@@ -81,6 +85,9 @@ function getNextStep(
     case "PROJECT":
       return 'Pass the absolute path of the folder with the package.json of the app as "project".';
     case "CONFIG":
+      if (isGitConflict(result)) {
+        return `Ask the user before you change this file. To update the project, the user runs this in the terminal: ${getUpdateCommand(project)}\nThen call this tool again.`;
+      }
       // There is no `ariakit.json` yet, but a folder can be a link out of the
       // project.
       if (isFirstAdd) {

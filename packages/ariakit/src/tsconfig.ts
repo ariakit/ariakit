@@ -1,7 +1,8 @@
 import { createRequire } from "node:module";
-import { dirname, isAbsolute, join, resolve, sep } from "node:path";
+import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { z } from "zod";
 import { getFolders, readTextFile } from "./files.ts";
+import type { ImportMapping } from "./import-mappings.ts";
 import { parseJson } from "./json.ts";
 import type { ProjectConfig } from "./protocol.ts";
 
@@ -12,7 +13,14 @@ const tsConfigSchema = z.object({
   exclude: z.array(z.string()).optional(),
   references: z.array(z.object({ path: z.string() })).optional(),
   compilerOptions: z
-    .object({ allowImportingTsExtensions: z.boolean().optional() })
+    .object({
+      allowImportingTsExtensions: z.boolean().optional(),
+      baseUrl: z.string().optional().catch(undefined),
+      paths: z
+        .record(z.string(), z.array(z.string()))
+        .optional()
+        .catch(undefined),
+    })
     .optional(),
 });
 
@@ -26,6 +34,10 @@ interface TsConfig {
   exclude?: string[];
   /** Absolute. */
   references: string[];
+  /** Absolute, with `/`. */
+  baseUrl?: string;
+  /** The targets start at `baseUrl`, or at this folder without one. */
+  paths?: { folder: string; targets: Map<string, string[]> };
 }
 
 /** Undefined when a package is not installed. */
@@ -64,7 +76,7 @@ function readTsConfig(path: string, seen: string[] = []): TsConfig | null {
     const basePath = resolveExtends(path, name);
     const base = basePath && readTsConfig(basePath, [...seen, path]);
     if (!base) continue;
-    const { allowsEndings, hasFiles, include, exclude } = base;
+    const { allowsEndings, hasFiles, include, exclude, baseUrl, paths } = base;
     // A later one replaces only what it has itself.
     if (allowsEndings != null) {
       result.allowsEndings = allowsEndings;
@@ -78,9 +90,19 @@ function readTsConfig(path: string, seen: string[] = []): TsConfig | null {
     if (exclude) {
       result.exclude = exclude;
     }
+    if (baseUrl != null) {
+      result.baseUrl = baseUrl;
+    }
+    if (paths) {
+      result.paths = paths;
+    }
   }
   const { files, include, exclude, references = [], compilerOptions } = config;
-  const allowsEndings = compilerOptions?.allowImportingTsExtensions;
+  const {
+    allowImportingTsExtensions: allowsEndings,
+    baseUrl,
+    paths,
+  } = compilerOptions ?? {};
   if (allowsEndings != null) {
     result.allowsEndings = allowsEndings;
   }
@@ -88,15 +110,25 @@ function readTsConfig(path: string, seen: string[] = []): TsConfig | null {
     result.hasFiles = true;
   }
   const [project = path] = seen;
-  const getPattern = (pattern: string) => {
-    const name = pattern.replace("${configDir}", dirname(project));
-    return resolve(dirname(path), name).split(sep).join("/");
-  };
+  const getName = (text: string) =>
+    text.replace("${configDir}", dirname(project));
+  const getPattern = (pattern: string) =>
+    resolve(dirname(path), getName(pattern)).split(sep).join("/");
   if (include) {
     result.include = include.map(getPattern);
   }
   if (exclude) {
     result.exclude = exclude.map(getPattern);
+  }
+  if (baseUrl != null) {
+    result.baseUrl = getPattern(baseUrl);
+  }
+  if (paths) {
+    const entries = Object.entries(paths);
+    const targets = new Map(
+      entries.map(([name, targets]) => [name, targets.map(getName)]),
+    );
+    result.paths = { folder: dirname(path), targets };
   }
   // Without both, TypeScript takes all files in the folder of the project.
   if (path === project && !result.include && !result.hasFiles) {
@@ -132,6 +164,13 @@ function hasFile({ include = [], exclude = [] }: TsConfig, file: string) {
   );
 }
 
+/** The `tsconfig.json` of a project, and the ones in its `references`. */
+function readTsConfigs(project: string) {
+  const root = readTsConfig(join(project, "tsconfig.json"));
+  const others = root?.references.map((path) => readTsConfig(path)) ?? [];
+  return [root, ...others].filter((config) => config != null);
+}
+
 /**
  * Whether the imports of our files keep their endings, such as
  * `./button.tsx`. Only the `tsconfig.json` that has the folder of our files
@@ -141,16 +180,27 @@ export function getEndings(
   project: string,
   folder: string,
 ): ProjectConfig["endings"] {
-  const root = readTsConfig(join(project, "tsconfig.json"));
-  // Without endings, the imports work with each bundler.
-  if (!root) return "remove";
+  const configs = readTsConfigs(project);
   const file = resolve(project, folder, "button.tsx").split(sep).join("/");
-  const configs = [root];
-  for (const path of root.references) {
-    const config = readTsConfig(path);
-    if (!config) continue;
-    configs.push(config);
-  }
-  const config = configs.find((config) => hasFile(config, file)) ?? root;
-  return config.allowsEndings ? "keep" : "remove";
+  const config = configs.find((config) => hasFile(config, file)) ?? configs[0];
+  // Without endings, the imports work with each bundler.
+  return config?.allowsEndings ? "keep" : "remove";
+}
+
+/** The `paths` of a project. */
+export function readPaths(project: string): ImportMapping[] {
+  return readTsConfigs(project).flatMap(({ baseUrl, paths }) => {
+    if (!paths) return [];
+    const folder = baseUrl ?? paths.folder;
+    const getTarget = (target: string) => {
+      const path = relative(project, resolve(folder, target));
+      // On Windows, another drive has no relative path.
+      if (path.startsWith("..") || isAbsolute(path)) return null;
+      return path.split(sep).join("/");
+    };
+    return [...paths.targets].map(([name, targets]) => ({
+      name,
+      targets: targets.map(getTarget),
+    }));
+  });
 }

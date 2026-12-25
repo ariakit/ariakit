@@ -102,6 +102,11 @@ function getConflictText({ conflicts }: ErrorData["CONFLICT"]) {
   );
 }
 
+/** Whether a `CONFIG` error is about a Git conflict in `ariakit.json`. */
+export function isGitConflict({ message }: Failure) {
+  return message.startsWith("ariakit.json has a Git conflict ");
+}
+
 /**
  * What a person does next in the terminal, after the message of an error. The
  * MCP server has its own texts, because an agent calls tools.
@@ -176,6 +181,9 @@ export function getNextStep(
       // The file is fine, but the person named another path.
       if (failure.message.startsWith("ariakit.json already has ")) {
         return "To use what is in that file, leave out --css, --folder, --import, --use-client, and --no-use-client.";
+      }
+      if (isGitConflict(failure)) {
+        return `To update the project, run: ${getCommand("update", ...cwd)}`;
       }
       // The first add has no such file yet, but one of its paths can be a link
       // out of the project.

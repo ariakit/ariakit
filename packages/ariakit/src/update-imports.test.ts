@@ -133,11 +133,17 @@ test("an alias that stands for our folder does not fit another folder", () => {
       },
     ],
   ]);
-  const findImported = createFindImported({ paths: [button], packages: [] });
+  const mappings = [{ name: "@ui/*", targets: ["src/components/ui/*"] }];
+  const findImported = createFindImported({
+    mappings,
+    paths: [button],
+    packages: [],
+  });
   const text = `import { read } from "@ui/button";`;
-  expect(
-    moveImports({ path: page, text, findImported, movedFiles: files }).text,
-  ).toBe(`import { read } from "../lib/read";`);
+  const params = { path: page, text, findImported, movedFiles: files };
+  expect(moveImports({ ...params, mappings }).text).toBe(
+    `import { read } from "../lib/read";`,
+  );
 });
 
 test("the lines keep the style of the person", () => {
@@ -242,7 +248,7 @@ export * from "./components/ui/button-group";
 
   // The comment of a line stays.
   const comment = `${oldLine.trimEnd()} // ours\n`;
-  expect(move(comment + lines, path, files).text).toBe(` // ours\n${lines}`);
+  expect(move(comment + lines, path, files).text).toBe(`// ours\n${lines}`);
   // Two files can have names in the same new file.
   const twoFiles = new Map(files).set(part, {
     names: new Map([["getPart", group]]),
@@ -356,7 +362,6 @@ export function ButtonGroup() {}
 });
 
 test("says which names a person has to change", () => {
-  const unsafe = [{ from: button, to: group, names: ["ButtonGroup"] }];
   const texts = [
     `import * as ui from "../components/ui/button";
 export const element = <ui.ButtonGroup />;
@@ -377,10 +382,194 @@ export const element = <ui.ButtonGroup />;
 `,
     `vi.mock("../components/ui/button", () => ({ ButtonGroup: "div" }));\n`,
     `jest.doMock("../components/ui/button", () => ({ ButtonGroup: "div" }));\n`,
+    // An example for the readers of a guide, or the text of a new file.
+    `const example = \`
+import { ButtonGroup } from "../components/ui/button";
+\`;
+`,
+    `const example = \`\${start}
+  import { ButtonGroup } from "../components/ui/button";\`;
+`,
+    `const example = 'import { ButtonGroup } from "../components/ui/button";';\n`,
+    `const example = (
+  <code>
+    import {"{ ButtonGroup }"} from "../components/ui/button";
+  </code>
+);
+`,
+    `const label = <>Sorry :(</>;
+import { ButtonGroup } from "../components/ui/button";
+`,
+    `import { ButtonGroup, Button } from
+  // @ts-expect-error No types
+  "../components/ui/button";
+`,
+    `declare module "./orders" {
+  import { ButtonGroup } from "../components/ui/button";
+}
+`,
+  ];
+  const importText = "../components/ui/button";
+  const names = ["ButtonGroup"];
+  for (const text of texts) {
+    expect(move(text)).toEqual({
+      text,
+      moved: [],
+      unsafe: [{ from: button, to: group, names, importText }],
+    });
+  }
+});
+
+test("says which names an `export *` leaves out", () => {
+  const importText = "../components/ui/button";
+  const star = `export * from "${importText}";`;
+  const names = ["ButtonGroup", "ButtonGroupProps"];
+  const unsafe = [
+    { from: button, to: group, names, importText },
+    { from: button, to: part, names: ["getPart"], importText },
+  ];
+  const texts = [
+    `const example = \`\n${star}\n\`;`,
+    // The bracket looks open up to the end of the file.
+    `const label = <>Sorry :(</>;\n${star}`,
   ];
   for (const text of texts) {
     expect(move(text)).toEqual({ text, moved: [], unsafe });
   }
+});
+
+test("an alias with only the name of the file can be another file", () => {
+  const names = ["ButtonGroup"];
+  // One of these is our file, and the other one is in `src/lib`.
+  for (const importText of ["@ui/button", "#design/button", "~/button"]) {
+    const unsafe = [{ from: button, to: group, names, importText }];
+    const text = `import { ButtonGroup, mine } from "${importText}";`;
+    expect(move(text)).toEqual({ text, moved: [], unsafe });
+    const other = `import { mine } from "${importText}";`;
+    expect(move(other)).toEqual({ text: other, moved: [], unsafe: [] });
+    // All names of the old file, and each file that has one of them now.
+    const star = `export * from "${importText}";`;
+    expect(move(star)).toEqual({
+      text: star,
+      moved: [],
+      unsafe: [
+        { ...unsafe[0], names: ["ButtonGroup", "ButtonGroupProps"] },
+        { from: button, to: part, names: ["getPart"], importText },
+      ],
+    });
+  }
+});
+
+test("the settings of the project say what an import means", () => {
+  const paths = [page, button, "src/controls.ts", "src/lib/button.ts"];
+  const mappings = [
+    { name: "#design/button", targets: ["src/controls.ts"] },
+    { name: "#design/*", targets: ["src/components/ui/*.tsx"] },
+    { name: "#ours", targets: ["src/components/ui/button.tsx"] },
+    { name: "#built/*", targets: ["dist/*.js"] },
+    { name: "#both/*", targets: ["src/components/ui/*", "src/lib/*"] },
+    { name: "#other/ui/button", targets: [] },
+    { name: "#kit/*", targets: [null] },
+    { name: "#maybe/*", targets: [null, "src/components/ui/*"] },
+    { name: "@/*", targets: ["src/*"] },
+    { name: "@/ui/*", targets: ["src/components/ui/*"] },
+    { name: "*", targets: ["src/components/*"] },
+  ];
+  const params = { paths, packages: ["ui"], mappings };
+  const findImported = createFindImported(params);
+  const find = (importText: string) => findImported(page, importText);
+  const expectFile = (importText: string, path: string) => {
+    expect(find(importText)).toEqual({ paths: [path], isSure: true });
+  };
+  // An exact name wins, and then the longest start.
+  expectFile("#design/button", "src/controls.ts");
+  expectFile("#ours", button);
+  expectFile("@/ui/button", button);
+  expectFile("@/ui/button.js", button);
+  expectFile("@/lib/button", "src/lib/button.ts");
+  // This wins over the package.
+  expectFile("ui/button", button);
+  expect(find("#other/ui/button")).toMatchObject({ paths: [] });
+  expect(find("#kit/ui/button")).toMatchObject({ paths: [] });
+  // The code of a build is not there, so the source is only a guess.
+  const guess = { paths: [button], isSure: false };
+  expect(find("#built/ui/button")).toEqual(guess);
+  // The other place is not in the project, and it can have a file too.
+  expect(find("#maybe/button")).toEqual(guess);
+  expect(find("#both/button")).toEqual({
+    paths: [button, "src/lib/button.ts"],
+    isSure: false,
+  });
+
+  const move = (importText: string) => {
+    const text = `import { ButtonGroup, getPart } from "${importText}";`;
+    return moveImports({
+      path: page,
+      text,
+      findImported,
+      movedFiles,
+      mappings,
+    });
+  };
+  expect(move("@/ui/button").text).toBe(
+    `import { ButtonGroup } from "@/ui/button-group";
+import { getPart } from "@/ui/utils/button-part";`,
+  );
+  // This name says nothing about the new files.
+  expect(move("#ours").text).toBe(
+    `import { ButtonGroup } from "../components/ui/button-group";
+import { getPart } from "../components/ui/utils/button-part";`,
+  );
+  expect(move("#design/button").unsafe).toEqual([]);
+  expect(move("#design/button").moved).toEqual([]);
+});
+
+test("an import path has the ending of its mapping", () => {
+  const mappings = [{ name: "#ui/*", targets: ["src/components/ui/*.tsx"] }];
+  const params = { mappings, paths: [button], packages: [] };
+  const findImported = createFindImported(params);
+  const text = `import { ButtonGroup, getPart } from "#ui/button";`;
+  // The other file ends with `.ts`, so `#ui/` cannot lead to it.
+  expect(
+    moveImports({ path: page, text, findImported, movedFiles, mappings }).text,
+  ).toBe(`import { ButtonGroup } from "#ui/button-group";
+import { getPart } from "../components/ui/utils/button-part";`);
+});
+
+test("the imports of other kinds of files change", () => {
+  const ours = `import { ButtonGroup } from "../components/ui/button";`;
+  const texts = [
+    `---\n${ours}\n---\n<p>It's {"ours"}</p>\n`,
+    `<template>\n  <p>It's {{ ours }} :)</p>\n</template>\n<script setup>\n${ours}\n</script>\n`,
+    `${ours}\n\n# It's \`ours\`\n\n<ButtonGroup />\n`,
+  ];
+  for (const text of texts) {
+    expect(move(text).text).toBe(text.replace("ui/button", "ui/button-group"));
+  }
+});
+
+test("each import on a line changes", () => {
+  const ours = `import { ButtonGroup } from "../components/ui/button";`;
+  const newOurs = ours.replace("ui/button", "ui/button-group");
+  const mine = `import { useMemo } from "react";`;
+  expectMove(`${mine} ${ours}`, `${mine} ${newOurs}`);
+  expectMove(`${ours} ${mine} ${ours}`, `${newOurs} ${mine} ${newOurs}`);
+  expectMove(`/* Ours */ ${ours}`, `/* Ours */ ${newOurs}`);
+  expectMove(
+    `${mine} export * from "../components/ui/button";`,
+    `${mine} export * from "../components/ui/button";
+export * from "../components/ui/button-group";
+export * from "../components/ui/utils/button-part";`,
+  );
+  // The other code does not go to another line than its own.
+  const both = `import { Button, ButtonGroup } from "../components/ui/button";`;
+  const newBoth = `import { Button } from "../components/ui/button";\n${newOurs}`;
+  expectMove(`${both} ${mine}`, `${newBoth} ${mine}`);
+  expectMove(`${both} const text = \`\n\`;`, `${newBoth} const text = \`\n\`;`);
+  expectMove(
+    `${both} /* Ours\nand mine */`,
+    newBoth.replace("\n", " /* Ours\nand mine */\n"),
+  );
 });
 
 test("does not change an import that is not ours or not clear", () => {
@@ -388,13 +577,16 @@ test("does not change an import that is not ours or not clear", () => {
     `import { ButtonGroup } from "@acme/ui/button";`,
     `import { ButtonGroup } from "../lib/button";`,
     `import { ButtonGroup } from "./button";`,
-    // Our file or the one in `src/lib`.
-    `import { ButtonGroup } from "@ui/button";`,
     `import { Button } from "../components/ui/button";`,
     `import { Button as ButtonGroup } from "../components/ui/button";`,
     `import * as ui from "../components/ui/button";
 const ButtonGroup = ui.Button;`,
+    `import ui from "../components/ui/button";
+const ButtonGroup = ui;`,
     `// import { ButtonGroup } from "../components/ui/button";`,
+    `/*
+import { ButtonGroup } from "../components/ui/button";
+*/`,
   ];
   for (const text of texts) {
     expect(move(text)).toEqual({ text, moved: [], unsafe: [] });
@@ -462,14 +654,14 @@ test("reads long lines", () => {
   );
   const both = `import { Button, ButtonGroup } from "../components/ui/button";`;
   expect(move(both + rest).text).toBe(
-    `import { Button } from "../components/ui/button";${rest}
-import { ButtonGroup } from "../components/ui/button-group";`,
+    `import { Button } from "../components/ui/button";
+import { ButtonGroup } from "../components/ui/button-group";${rest}`,
   );
   const star = `export * from "../components/ui/button";${rest}`;
   expect(move(star).text).toBe(
-    `${star}
+    `export * from "../components/ui/button";
 export * from "../components/ui/button-group";
-export * from "../components/ui/utils/button-part";`,
+export * from "../components/ui/utils/button-part";${rest}`,
   );
   const names = `ButtonGroup,${spaces}Button,\n`;
   expect(move(`import { ${names}} from "../components/ui/button";`).text).toBe(
@@ -520,7 +712,7 @@ test("an import path of ariakit.json means its folder", () => {
     "src/lib/button.ts",
   ];
   const components = "src/components/ui";
-  const find = createFindImported({
+  const findImported = createFindImported({
     paths,
     // The project can have its own name as a dependency.
     packages: ["@acme/kit"],
@@ -534,8 +726,15 @@ test("an import path of ariakit.json means its folder", () => {
       components: "@acme/kit/components",
       utils: "@acme/kit/components/utils/",
     },
+    // This alone is not sure, because the other place can have a file too.
+    mappings: [
+      { name: "@acme/kit/components/*", targets: [null, `${components}/*`] },
+    ],
   });
-  expect(find(page, "@acme/kit/components/button")).toEqual([button]);
+  const ours = { paths: [button], isSure: true };
+  expect(findImported(page, "@acme/kit/components/button")).toEqual(ours);
+  const find = (path: string, importText: string) =>
+    findImported(path, importText).paths;
   expect(find(page, "@acme/kit/components/button.tsx")).toEqual([button]);
   expect(find(page, "@acme/kit/components/utils/button-part")).toEqual([part]);
   expect(find(page, "@acme/kit/lib/button")).toEqual([]);

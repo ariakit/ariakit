@@ -5,6 +5,7 @@ import { join, posix } from "node:path";
 import { diffIndices } from "node-diff3";
 import { getSourceFolders, readFolder, readTextFile } from "./files.ts";
 import type { FormatText, Formatter } from "./format.ts";
+import { readImportMappings } from "./import-mappings.ts";
 import { mergeFile, readText, writeText } from "./merge.ts";
 import type { MergeResult, Side, VersionText } from "./merge.ts";
 import { findFilesInWay, readOwnFiles } from "./own-files.ts";
@@ -328,8 +329,10 @@ export async function updateFiles({
   }
   const oldPaths = [...code.keys()];
   // The code of the person means the files from before the update.
+  const mappings = readImportMappings(project);
   const findOldImported = createFindImported({
     ...settings,
+    mappings,
     paths: oldPaths,
     packages,
   });
@@ -339,7 +342,7 @@ export async function updateFiles({
   // an import that can mean something else counts as an edit too.
   for (const { id, path, text } of ourFiles) {
     existing[id] = hideImports(text, (importText) => {
-      const paths = findOldImported(path, importText);
+      const { paths } = findOldImported(path, importText);
       return !paths.length || paths.some((path) => !ourPaths.has(path));
     });
   }
@@ -438,7 +441,7 @@ export async function updateFiles({
     };
     return [...code].some(([path, text]) =>
       getNamedImports(text).some(({ name, importText }) => {
-        const [from, other] = findOldImported(path, importText);
+        const [from, other] = findOldImported(path, importText).paths;
         if (!from || other) return false;
         return ourPaths.has(from) && isUnknown(from, name);
       }),
@@ -688,6 +691,7 @@ export async function updateFiles({
   const nextPaths = getIds(manifest.files).map((id) => getPath(id, settings));
   const findNewImported = createFindImported({
     ...settings,
+    mappings,
     paths: [...new Set([...oldPaths, ...nextPaths])],
     packages,
   });
@@ -702,14 +706,15 @@ export async function updateFiles({
   const addMovedNote = (
     path: string,
     { from, to, names }: MovedImport,
-    isSafe: boolean,
+    /** The import that the person must check. */
+    importText?: string,
   ) => {
     const what = names.length ? `${names.join(", ")} from` : "All of";
     const verb = names.length > 1 ? "are" : "is";
     const place = `${what} ${from} ${verb} in ${to} now.`;
-    const message = isSafe
-      ? `${place} The import in ${path} is different.`
-      : `${place} Check the imports of the old file in ${path} by hand, also in a mock.`;
+    const message = importText
+      ? `${place} Check "${importText}" in ${path} by hand.`
+      : `${place} The import in ${path} is different.`;
     addNote("MOVED", path, message);
   };
 
@@ -717,7 +722,7 @@ export async function updateFiles({
   const addGoneNotes = (path: string, text: string) => {
     const files = new Set<string>();
     for (const { name, importText } of getNamedImports(text)) {
-      const [from, other] = findImported(path, importText);
+      const [from, other] = findImported(path, importText).paths;
       if (!from || other) continue;
       const id = ids.get(from);
       if (!id || !nameMoves.get(id)?.gone.has(name)) continue;
@@ -749,6 +754,7 @@ export async function updateFiles({
     const before = texts.get(path) ?? "";
     const result = moveImports({
       ...settings,
+      mappings,
       path,
       text: before,
       findImported,
@@ -765,10 +771,10 @@ export async function updateFiles({
       neededIds.add(id);
     }
     for (const moved of result.moved) {
-      addMovedNote(path, moved, true);
+      addMovedNote(path, moved);
     }
     for (const moved of result.unsafe) {
-      addMovedNote(path, moved, false);
+      addMovedNote(path, moved, moved.importText);
     }
     const explained = addGoneNotes(path, before);
     const imported = getImportedFiles(path, result.text, findImported);

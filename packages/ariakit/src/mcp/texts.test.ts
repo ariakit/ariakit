@@ -706,6 +706,14 @@ describe("the errors", () => {
       { ok: false, code: "CONFIG", message: "ariakit.json is not valid JSON." },
     ],
     [
+      "CONFIG, a Git conflict",
+      {
+        ok: false,
+        code: "CONFIG",
+        message: "ariakit.json has a Git conflict in line 3.",
+      },
+    ],
+    [
       "INSTALL, which only a command has",
       { ok: false, code: "INSTALL", message: "pnpm add did not work." },
     ],
@@ -789,6 +797,11 @@ describe("the errors", () => {
       CONFIG
       ariakit.json is not valid JSON.
       Look at the ariakit.json of the project. Without "project", this tool uses the newest version.
+
+      CONFIG, a Git conflict
+      ariakit.json has a Git conflict in line 3.
+      Ask the user before you change this file. To update the project, the user runs this in the terminal: npx ariakit@latest update
+      Then call this tool again.
 
       INSTALL, which only a command has
       pnpm add did not work.

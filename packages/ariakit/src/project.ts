@@ -50,6 +50,7 @@ const dependenciesSchema = z.record(z.string(), z.string()).optional();
 const packageManagerSchema = z.enum(["npm", "pnpm", "yarn", "bun"]);
 
 const packageJsonSchema = z.object({
+  imports: z.record(z.string(), z.unknown()).optional().catch(undefined),
   dependencies: dependenciesSchema,
   devDependencies: dependenciesSchema,
   optionalDependencies: dependenciesSchema,
@@ -82,7 +83,9 @@ const frameworkPackages: [name: string, framework: Framework][] = [
 const MAX_PACKAGE_DEPTH = 4;
 
 /** Undefined without a file, and null when nobody can read it. */
-function readPackageJson(folder: string): PackageJson | null | undefined {
+export function readPackageJson(
+  folder: string,
+): PackageJson | null | undefined {
   const text = readTextFile(join(folder, "package.json"));
   if (text == null) return;
   try {

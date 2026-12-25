@@ -31,6 +31,12 @@ function getConfigFailure(line: number, problem: string) {
   return { ok: false, code: "CONFIG", message } as const;
 }
 
+/** Says how to solve the conflict, so that no file of ours stays old. */
+function getConflictFailure(line: number) {
+  const message = `${CONFIG_FILE} has a Git conflict in line ${line}. Keep the "files" of both sides. If the "version" is different too, keep the older one, and then run update.`;
+  return { ok: false, code: "CONFIG", message } as const;
+}
+
 function getValue(value: unknown, path: readonly PropertyKey[]) {
   let result = value;
   for (const key of path) {
@@ -73,6 +79,7 @@ export function parseConfig(text: string | null): Result<ProjectConfig | null> {
     document = parseJson(text);
   } catch (error) {
     if (!(error instanceof JsonError)) throw error;
+    if (error.isConflict) return getConflictFailure(error.line);
     return getConfigFailure(error.line, error.message);
   }
   if (isNewerFormat(document.value)) {

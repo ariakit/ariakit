@@ -2,9 +2,12 @@
 export class JsonError extends Error {
   override name = "JsonError";
   readonly line: number;
-  constructor(message: string, line: number) {
+  /** Whether the line is a mark of a Git conflict. */
+  readonly isConflict: boolean;
+  constructor(message: string, line: number, isConflict = false) {
     super(message);
     this.line = line;
+    this.isConflict = isConflict;
   }
 }
 
@@ -46,7 +49,7 @@ function getTokens(text: string, comments: boolean) {
       throw new JsonError("A comment is not allowed", line);
     }
     if (conflictPattern.test(token)) {
-      throw new JsonError("There is a conflict from Git", line);
+      throw new JsonError("There is a conflict from Git", line, true);
     }
     if (!space && !comment) {
       tokens.push({ text: token, line });
