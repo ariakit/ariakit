@@ -37,8 +37,12 @@ export async function startInTerminal(
     exitCode,
     /** What the terminal shows until now. */
     getOutput: () => output,
+    pressCtrlC() {
+      child.stdin.write("\x03");
+    },
     async [Symbol.asyncDispose]() {
-      child.kill();
+      // Otherwise, `script` waits for a program that does not stop.
+      child.kill("SIGKILL");
       await exitCode;
     },
   };

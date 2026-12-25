@@ -1,5 +1,5 @@
 import type { Command } from "commander";
-import { jsonOption, printResult } from "../output.ts";
+import { jsonOption, runCommand } from "../output.ts";
 import type { JsonOptions } from "../output.ts";
 import { signOut } from "../sign-out.ts";
 import type { SignOutValue } from "../sign-out.ts";
@@ -12,8 +12,14 @@ Without use, it ends there after 30 days.`;
 }
 
 export function configure(command: Command) {
-  command.option(...jsonOption).action(async ({ json }: JsonOptions) => {
-    const value = await signOut("cli");
-    printResult({ result: { ok: true, value }, getText, json });
-  });
+  command.option(...jsonOption).action(({ json }: JsonOptions) =>
+    runCommand({
+      json,
+      run: async (signal) => {
+        const value = await signOut("cli", signal);
+        return { ok: true, value };
+      },
+      getText,
+    }),
+  );
 }

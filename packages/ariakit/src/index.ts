@@ -2,8 +2,10 @@
 import http from "node:http";
 import { Command, CommanderError } from "commander";
 import type { Failure } from "./api.ts";
+import { exit } from "./exit.ts";
 import { getFileFailure } from "./file-failure.ts";
 import { getCommand, getNextStep } from "./next-steps.ts";
+import { StopError } from "./stop-signal.ts";
 import { formatJson, removeControls } from "./terminal.ts";
 import { installUrl, version } from "./version.ts";
 
@@ -106,10 +108,11 @@ function getFailure(message: string): Failure {
   return { ok: false, code: "REQUEST", message };
 }
 
-function fail(failure: Failure) {
-  process.exitCode = 1;
-  if (!args.includes("--json")) return;
-  console.log(formatJson(failure));
+async function fail(failure: Failure) {
+  if (args.includes("--json")) {
+    console.log(formatJson(failure));
+  }
+  await exit(1);
 }
 
 try {
@@ -119,8 +122,12 @@ try {
   if (error instanceof CommanderError) {
     // Commander printed the text for a person already.
     if (error.exitCode) {
-      fail(getFailure(error.message.replace(/^error: /, "")));
+      await fail(getFailure(error.message.replace(/^error: /, "")));
     }
+  } else if (error instanceof StopError) {
+    // Without a `Result`, because nothing happened.
+    console.error(error.message);
+    await exit(error.exitCode);
   } else {
     const fileFailure = getFileFailure(error);
     const failure =
@@ -130,6 +137,6 @@ try {
     if (fileFailure) {
       console.error(getNextStep(fileFailure));
     }
-    fail(failure);
+    await fail(failure);
   }
 }

@@ -2,7 +2,7 @@ import { join } from "node:path";
 import { projectConfigSchema } from "../src/protocol.ts";
 import { checkDialog, viteApp } from "./utils/dialog.ts";
 import { readJson, writeFile } from "./utils/files.ts";
-import { expect, test, waitForAreas } from "./utils/fixtures.ts";
+import { expect, test } from "./utils/fixtures.ts";
 import { createProject, serveProject } from "./utils/project.ts";
 import { getValue } from "./utils/results.ts";
 import { signIn } from "./utils/sign-in.ts";
@@ -13,7 +13,6 @@ test("two processes add two components to one project", async ({
   folder,
   machine,
 }) => {
-  waitForAreas("CLI");
   await saveVersions("second");
   // Without the packages, both also want to change `package.json`.
   const project = await createProject({

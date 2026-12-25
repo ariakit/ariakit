@@ -9,7 +9,8 @@ import http, { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { dirname } from "node:path";
 import { expect, test, vi } from "vitest";
-import { runProgram } from "../test-utils/program.ts";
+import { runAndStop, runProgram } from "../test-utils/program.ts";
+import { createProject } from "../test-utils/project.ts";
 import { startFixedServer, startSignInServer } from "../test-utils/sign-in.ts";
 import { startInTerminal } from "../test-utils/terminal.ts";
 
@@ -184,6 +185,89 @@ test.runIf(process.platform === "linux").each(["CLAUDECODE", "CI"])(
     await using terminal = await startInTerminal(["login"], { [name]: "1" });
     expect(await terminal.exitCode).toBe(2);
     expect(terminal.getOutput()).toContain("Then run the command again.");
+  },
+);
+
+const stoppedCommands: [command: string, path: string][] = [
+  ["login", "/api/auth/device/code"],
+  ["logout", "/api/cli/v1/session"],
+];
+
+// Windows has no such signal for one process.
+test.skipIf(process.platform === "win32").each(stoppedCommands)(
+  "Ctrl+C stops %s, and the next command does not wait for its lock",
+  async (command, path) => {
+    await using context = await startSignInServer();
+    const { server } = context;
+    const login = command === "logout" ? { token: server.addLogin() } : {};
+    context.writeLogin(login);
+    server.heldPath = path;
+    const result = await runAndStop([command, "--json"], {
+      isReady: () => server.requests.some((request) => request.path === path),
+    });
+    expect(result).toEqual({
+      exitCode: 130,
+      stdout: "",
+      stderr: "Stopped.\n",
+    });
+    expect(existsSync(`${context.loginPath}.lock`)).toBe(false);
+    expect(context.readLogin()).toEqual(login);
+  },
+);
+
+// A code works only one time, so its check must end first.
+test.skipIf(process.platform === "win32").each([
+  ["login --json", "allowed"],
+  ["login --json", "waiting"],
+  ["login --json", "broken"],
+  ["add dialog --json", "allowed"],
+  ["add dialog --json --dry-run", "waiting"],
+] as const)(
+  "Ctrl+C stops %s while it checks a code that is %s",
+  async (command, signIn) => {
+    await using context = await startSignInServer();
+    using project = createProject("vite");
+    const { server } = context;
+    const options = { cwd: project.path };
+    await runProgram(["login"], options);
+    const path = "/api/auth/device/token";
+    server.signIn = signIn;
+    server.heldPath = path;
+    const result = await runAndStop(command.split(" "), {
+      ...options,
+      isReady() {
+        if (!server.requests.some((request) => request.path === path)) {
+          return false;
+        }
+        setTimeout(() => {
+          server.heldPath = null;
+        }, 500);
+        return true;
+      },
+    });
+    expect(result).toEqual({
+      exitCode: 130,
+      stdout: "",
+      stderr: expect.stringMatching(/^Stopped.*\.\n$/),
+    });
+    expect(existsSync(`${context.loginPath}.lock`)).toBe(false);
+    expect(context.readLogin()).toEqual(
+      signIn === "allowed"
+        ? { token: expect.any(String) }
+        : { pending: expect.anything() },
+    );
+  },
+);
+
+test.runIf(process.platform === "linux")(
+  "Ctrl+C ends login while it waits for the person",
+  async () => {
+    await using _context = await startSignInServer();
+    await using terminal = await startInTerminal(["login"]);
+    await vi.waitFor(() => expect(terminal.getOutput()).toContain("Waiting"));
+    terminal.pressCtrlC();
+    expect(await terminal.exitCode).toBe(130);
+    expect(terminal.getOutput()).toMatch(/Stopped\.\n$/);
   },
 );
 

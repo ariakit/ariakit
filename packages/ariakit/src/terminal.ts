@@ -29,12 +29,14 @@ export function removeControls(text: string) {
   return text.replace(/(?![\n\t])\p{Cc}/gu, "");
 }
 
+export type JsonReplacer = (key: string, value: unknown) => unknown;
+
 /**
  * One line of JSON that cannot control a terminal. `JSON.stringify` escapes
  * only the control characters below U+0020.
  */
-export function formatJson(value: unknown) {
-  return JSON.stringify(value).replace(
+export function formatJson(value: unknown, replacer?: JsonReplacer) {
+  return JSON.stringify(value, replacer).replace(
     /[\u007f-\u009f]/g,
     (character) => `\\u00${character.charCodeAt(0).toString(16)}`,
   );

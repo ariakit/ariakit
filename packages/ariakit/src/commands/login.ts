@@ -17,7 +17,7 @@ export function configure(command: Command) {
     .action(({ json }: JsonOptions) =>
       runCommand({
         json,
-        run: () => continueSignIn("cli"),
+        run: (signal) => continueSignIn("cli", signal),
         getText: ({ email }) => `You are signed in as ${email}.`,
       }),
     );

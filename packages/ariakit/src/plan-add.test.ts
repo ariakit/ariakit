@@ -1,0 +1,123 @@
+import { expect, test } from "vitest";
+import { planAdd } from "./plan-add.ts";
+import type { AddOptions } from "./protocol.ts";
+import {
+  createProject,
+  installPackage,
+  readAll,
+} from "./test-utils/project.ts";
+import type { TestFolder } from "./test-utils/project.ts";
+import { startSignedInServer } from "./test-utils/sign-in.ts";
+
+/** Makes a plan that must work, and checks that nothing changes. */
+async function getPlan(
+  { path: project }: TestFolder,
+  options: Pick<AddOptions, "client" | "names">,
+) {
+  const result = await planAdd({ ...options, project });
+  if (!result.ok) throw new Error(result.message);
+  return result.value;
+}
+
+test("changes nothing, and has the texts of all files", async () => {
+  await using _context = await startSignedInServer();
+  using project = createProject("vite");
+  const before = readAll(project);
+  const plan = await getPlan(project, { client: "cli", names: ["dialog"] });
+  expect(readAll(project)).toEqual(before);
+  expect(plan).toMatchObject({ from: null, to: "2026-12-15", remove: [] });
+  expect(plan.write).toContainEqual({
+    path: "src/index.css",
+    text: expect.stringContaining('@import "./components/ui/index.css";'),
+    before: before["src/index.css"],
+  });
+});
+
+test("needs one request, and asks for the version of the project", async () => {
+  await using context = await startSignedInServer();
+  using project = createProject("vite");
+  const names = ["ui/button"];
+  const getPaths = async () => {
+    context.server.requests.length = 0;
+    const plan = await getPlan(project, { client: "cli", names });
+    const paths = context.server.requests.map(({ path }) => path);
+    return { plan, paths };
+  };
+  const files = "/api/cli/v1/files?";
+  const search = "names=ui%2Fbutton";
+  const { plan, paths } = await getPaths();
+  expect(paths).toEqual([`${files}${search}`]);
+  for (const { path, text } of plan.write) {
+    project.write(path, text);
+  }
+  const second = await getPaths();
+  expect(second.paths).toEqual([`${files}version=2026-12-15&${search}`]);
+  expect(second.plan).toMatchObject({ from: "2026-12-15", write: [] });
+});
+
+test("an example of the MCP server is only for its components", async () => {
+  await using _context = await startSignedInServer();
+  using project = createProject("vite");
+  const names = ["dialog", "code-block"];
+  const plan = await getPlan(project, { client: "mcp", names });
+  const paths = plan.write.map(({ path }) => path);
+  expect(paths).toContain("src/components/ui/dialog.tsx");
+  expect(paths.filter((path) => path.includes("example"))).toEqual([]);
+  expect(plan.items.map((item) => item.example)).toEqual([
+    undefined,
+    undefined,
+  ]);
+  // The note is about the file of the example.
+  expect(plan.notes).toEqual([]);
+});
+
+test("says how to use an example with the framework", async () => {
+  await using _context = await startSignedInServer();
+  const options = { client: "cli" as const, names: ["code-block"] };
+  using vite = createProject("vite");
+  expect((await getPlan(vite, options)).notes).toEqual([
+    { code: "NOTE", message: expect.stringMatching(/ on the server, and /) },
+  ]);
+  using next = createProject("next");
+  installPackage(next, "typescript", "7.1.2");
+  expect((await getPlan(next, options)).notes).toEqual([
+    { code: "NOTE", message: expect.stringContaining('"use cache"') },
+  ]);
+});
+
+test("the license says if an example needs Plus", async () => {
+  await using context = await startSignedInServer();
+  using project = createProject("vite");
+  const options = {
+    names: ["dialog/wizard", "ui/dialog"],
+    project: project.path,
+  };
+  expect(await planAdd({ ...options, client: "cli" })).toMatchObject({
+    ok: false,
+    code: "PLUS",
+  });
+  context.server.plus = true;
+  const { items } = await getPlan(project, { ...options, client: "cli" });
+  expect(items).toMatchObject([
+    { name: "dialog/wizard", license: "Ariakit Plus" },
+    { name: "ui/dialog", license: "MIT" },
+  ]);
+});
+
+test("the signal ends the request", async () => {
+  await using context = await startSignedInServer();
+  using project = createProject("vite");
+  const { server } = context;
+  server.heldPath = "/api/cli/v1/files";
+  const controller = new AbortController();
+  const plan = planAdd({
+    client: "mcp",
+    names: ["dialog"],
+    project: project.path,
+    signal: controller.signal,
+  });
+  await expect.poll(() => server.requests).toHaveLength(1);
+  const reason = new Error("The editor closed");
+  controller.abort(reason);
+  await expect(plan).rejects.toBe(reason);
+});
