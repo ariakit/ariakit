@@ -80,7 +80,7 @@ Generates a unique ID.
 function extractTagName(
   element?: MaybeAccessor<HTMLElement | undefined>,
   fallback?: ValidComponent,
-): () => any;
+): () => string | undefined;
 ```
 
 Returns the tag name by parsing an element.
