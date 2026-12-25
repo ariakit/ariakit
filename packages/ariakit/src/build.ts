@@ -33,13 +33,24 @@ function getLicense(path: string) {
 }
 
 /**
- * The names of the npm packages that are built into the files of another one.
- * The program that built them wrote the path of each file into a comment, such
- * as `//#region ../../node_modules/ajv/dist/core.js`.
+ * The npm packages that are built into the files of another one, such as
+ * `ajv 8.18.0`. The program that built them wrote the path of each file into a
+ * comment, such as
+ * `//#region ../../node_modules/.pnpm/ajv@8.18.0/node_modules/ajv/dist/core.js`.
  */
 function getInnerPackages(code: string) {
-  const pattern = /^\s*\/\/.*\bnode_modules\/((?:@[^/\s]+\/)?[^/\s]+)\//gm;
-  return Array.from(code.matchAll(pattern), ([, name]) => name ?? "");
+  const pattern = /^\s*\/\/(.*)\bnode_modules\/((?:@[^/\s]+\/)?[^/\s]+)\//gm;
+  return Array.from(
+    code.matchAll(pattern),
+    ([text, folder = "", name = ""]) => {
+      // A package can have others after its version: `a@1.0.0_b@2.0.0`.
+      const [, version] = /@(\d[^/_(]*)[^/]*\/$/.exec(folder) ?? [];
+      if (!version) {
+        throw new Error(`This path has no version of ${name}: ${text.trim()}`);
+      }
+      return { name, title: `${name} ${version}` };
+    },
+  );
 }
 
 /** The licenses of the packages in these modules, by their titles. */
@@ -49,18 +60,19 @@ function getLicenses(moduleIds: string[]) {
     const title = getTitle(path);
     licenses.set(title, getLicense(path));
     const ids = moduleIds.filter((id) => getPackagePaths([id]).includes(path));
-    const names = ids.flatMap((id) =>
+    const inner = ids.flatMap((id) =>
       getInnerPackages(readFileSync(id, "utf8")),
     );
-    for (const name of names.sort()) {
+    inner.sort((a, b) => a.name.localeCompare(b.name));
+    for (const { name, title: innerTitle } of inner) {
       // These have no license in the files of the other package.
       const innerPath = join(packagePath, "node_modules", name);
-      if (!existsSync(innerPath)) {
+      if (!existsSync(innerPath) || getTitle(innerPath) !== innerTitle) {
         throw new Error(
-          `${title} contains ${name}. Add it to the devDependencies of this package for its license.`,
+          `${title} contains ${innerTitle}. Set this version in the devDependencies of this package, for its license.`,
         );
       }
-      licenses.set(`${name}, in ${title}`, getLicense(innerPath));
+      licenses.set(`${innerTitle}, in ${title}`, getLicense(innerPath));
     }
   }
   return licenses;
