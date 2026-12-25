@@ -106,7 +106,7 @@ jobs:
     runs-on: ubuntu-latest
     environment: Production
     outputs:
-      listed-files: ${{ steps.list-files.outcome == 'success' }}
+      listed-version: ${{ steps.list-files.outputs.version }}
     # Two runs at the same time could deploy older code after newer migrations.
     # Without the queue, a third run would cancel the one that waits, which can
     # be the deploy of a release.
@@ -328,7 +328,7 @@ jobs:
     name: Check that the site has the new files
     needs: deploy-production
     # Also when the dashboard failed.
-    if: ${{ !cancelled() && needs.deploy-production.outputs.listed-files == 'true' }}
+    if: ${{ !cancelled() && needs.deploy-production.outputs.listed-version }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     environment:
@@ -353,4 +353,5 @@ jobs:
           COMPONENT_FILES_ENDPOINT: https://${{ secrets.CLOUDFLARE_ACCOUNT_ID }}.r2.cloudflarestorage.com
           COMPONENT_FILES_ACCESS_KEY_ID: ${{ secrets.APP_COMPONENT_FILES_ACCESS_KEY_ID }}
           COMPONENT_FILES_SECRET_ACCESS_KEY: ${{ secrets.APP_COMPONENT_FILES_SECRET_ACCESS_KEY }}
-        run: pnpm -F app run cli-files verify --site https://next.ariakit.com
+          VERSION: ${{ needs.deploy-production.outputs.listed-version }}
+        run: pnpm -F app run cli-files verify --version "$VERSION" --site https://next.ariakit.com

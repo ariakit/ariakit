@@ -7,7 +7,8 @@
 // - `cli-files upload --dir <folder>` saves its files. No program sees them
 //   yet.
 // - `cli-files list --dir <folder>` makes it the newest version for everybody.
-// - `cli-files verify --site <address>` waits until the live server has it.
+// - `cli-files verify --version <id> --site <address>` waits until the live
+//   server has it, or a version that took over.
 //
 // `build` prints a hash, and `build --hash <hash>` fails when the hash is
 // another one. So a job can build the files again that another job tested,
@@ -35,7 +36,7 @@ import { getVersionHash, readVersionFolder } from "./folder.ts";
 import {
   findVersionId,
   listVersion,
-  readLatestVersion,
+  readListedVersions,
   readPreviousManifest,
   uploadVersion,
 } from "./save.ts";
@@ -86,6 +87,13 @@ function getCommit() {
   return { commit, date: new Date(date) };
 }
 
+/** Gives a value to the next steps and jobs of a workflow. */
+function writeOutput(name: string, value: string) {
+  const output = process.env.GITHUB_OUTPUT;
+  if (!output) return;
+  fs.appendFileSync(output, `${name}=${value}\n`);
+}
+
 export async function wait() {
   const packages = Array.from(readPackages().values()).filter(
     ({ name, private: isPrivate }) =>
@@ -124,9 +132,7 @@ export async function build(dir: string, expectedHash?: string) {
     );
   }
   console.log(`The hash of the files is ${hash}`);
-  const output = process.env.GITHUB_OUTPUT;
-  if (!output) return;
-  fs.appendFileSync(output, `hash=${hash}\n`);
+  writeOutput("hash", hash);
 }
 
 export async function upload(dir: string) {
@@ -139,14 +145,20 @@ export async function list(dir: string) {
   const { id } = readVersionFolder(dir);
   await listVersion(getBucket(), id);
   console.log(`Version ${id} is in the list`);
+  writeOutput("version", id);
 }
 
-export async function verify(site: string) {
-  const latest = await readLatestVersion(getBucket());
-  await waitForServer(latest, {
+export async function verify(id: string, site: string) {
+  const bucket = getBucket();
+  const readVersions = () => readListedVersions(bucket, id);
+  // A wrong key or id stays wrong, so it fails before the first try.
+  await readVersions();
+  const live = await waitForServer(readVersions, {
     site,
     timeout: 10 * 60 * 1000,
     interval: 15 * 1000,
   });
-  console.log(`${site} has version ${latest.id}`);
+  console.log(`${site} has version ${live.id}`);
+  if (live.id === id) return;
+  console.log(`It took over from version ${id}, so nothing is wrong`);
 }

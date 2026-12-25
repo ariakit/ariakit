@@ -1,12 +1,16 @@
+import fs from "node:fs";
+import os from "node:os";
 import { join } from "node:path";
 import { getVersion } from "ariakit/test-utils/fixtures";
 import { expect, test } from "vitest";
 import type { VersionFolder } from "./folder.ts";
 import { getVersionHash, readVersionFolder } from "./folder.ts";
 
-const version = readVersionFolder(
-  join(import.meta.dirname, "../../../ariakit/fixtures/versions/2026-12-15"),
+const versionDir = join(
+  import.meta.dirname,
+  "../../../ariakit/fixtures/versions/2026-12-15",
 );
+const version = readVersionFolder(versionDir);
 const { manifest } = getVersion("2026-12-15");
 
 function withFile(name: string, text: string): VersionFolder {
@@ -34,4 +38,69 @@ test("has another hash when a file changed", () => {
     hashes.add(getVersionHash(withFile(name, `${text}\n`)));
   }
   expect(hashes.size).toBe(version.files.size + 1);
+});
+
+test("has the manifest as the last file", () => {
+  expect([...version.files.keys()]).toEqual([
+    "files.json",
+    "plus/dialog/wizard.json",
+    "plus/navigation/steps.json",
+    "docs.json",
+    "manifest.json",
+  ]);
+});
+
+test.each([
+  ["files.json", "examples/dialog.tsx", "examples/other.tsx"],
+  ["files.json", "components/dialog.tsx", "components/other.tsx"],
+  ["plus/dialog/wizard.json", "examples/dialog/wizard.tsx", "examples/x.tsx"],
+  ["docs.json", "dialog", "other"],
+])(
+  "refuses a folder when %s does not fit the manifest",
+  (file, name, other) => {
+    using tempDir = fs.mkdtempDisposableSync(join(os.tmpdir(), "folder-test-"));
+    const dir = tempDir.path;
+    fs.cpSync(versionDir, dir, { recursive: true });
+    expect(readVersionFolder(dir)).toEqual(version);
+    const path = join(dir, file);
+    const content = JSON.parse(fs.readFileSync(path, "utf8"));
+
+    const { [name]: removed, ...rest } = content;
+    expect(removed).toBeTypeOf("string");
+    fs.writeFileSync(path, JSON.stringify(rest));
+    expect(() => readVersionFolder(dir)).toThrow(
+      `${file} does not have ${name}`,
+    );
+
+    fs.writeFileSync(path, JSON.stringify({ ...content, [other]: "" }));
+    expect(() => readVersionFolder(dir)).toThrow(
+      `${file} has ${other}, which the manifest does not have there`,
+    );
+
+    fs.rmSync(path);
+    expect(() => readVersionFolder(dir)).toThrow("ENOENT");
+  },
+);
+
+test("refuses a file of a Plus example among the free files", () => {
+  using tempDir = fs.mkdtempDisposableSync(join(os.tmpdir(), "folder-test-"));
+  const dir = tempDir.path;
+  fs.cpSync(versionDir, dir, { recursive: true });
+  const path = join(dir, "files.json");
+  const content = JSON.parse(fs.readFileSync(path, "utf8"));
+  const id = "examples/dialog/wizard.tsx";
+  fs.writeFileSync(path, JSON.stringify({ ...content, [id]: "" }));
+  expect(() => readVersionFolder(dir)).toThrow(`files.json has ${id}`);
+});
+
+test("accepts a Plus example that shares a file with a free one", () => {
+  using tempDir = fs.mkdtempDisposableSync(join(os.tmpdir(), "folder-test-"));
+  const dir = tempDir.path;
+  fs.cpSync(versionDir, dir, { recursive: true });
+  const { "dialog/wizard": item } = manifest.items;
+  const own = [...(item?.own ?? []), "examples/dialog.tsx"];
+  const items = { ...manifest.items, "dialog/wizard": { ...item, own } };
+  const text = JSON.stringify({ ...manifest, items });
+  fs.writeFileSync(join(dir, "manifest.json"), text);
+  expect(readVersionFolder(dir).files.get("manifest.json")).toBe(text);
 });

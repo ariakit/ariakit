@@ -259,11 +259,12 @@ cliFiles
 
 cliFiles
   .command("verify")
-  .description("Wait until the server has the newest version")
+  .description("Wait until the server has a saved version, or its successor")
+  .requiredOption("--version <id>", "Id of the version")
   .requiredOption("--site <url>", "Address of the site")
-  .action(async ({ site }) => {
+  .action(async ({ version, site }) => {
     const { verify } = await import("./cli-files/index.ts");
-    await verify(site);
+    await verify(version, site);
   });
 
 program

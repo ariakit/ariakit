@@ -116,5 +116,7 @@ jobs:
       actions: read
       contents: read
       deployments: read
+    # On purpose without `save-files`, until production has a bucket for the
+    # files of the CLI.
     uses: ./.github/workflows/deploy.yml
     secrets: inherit
