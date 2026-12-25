@@ -1,6 +1,7 @@
 // Makes the plan for `update`, which brings our files in a project to another
 // version. It writes nothing.
 import { join, posix } from "node:path";
+import type { Failure } from "./api.ts";
 import { CONFIG_FILE, formatConfig } from "./config.ts";
 import { catchFileFailure } from "./file-failure.ts";
 import { readTextFile } from "./files.ts";
@@ -13,7 +14,6 @@ import { readProject } from "./project.ts";
 import type { Project } from "./project.ts";
 import type {
   FileId,
-  FilesAnswer,
   Manifest,
   Plan,
   PlanUpdate,
@@ -23,17 +23,16 @@ import type {
 } from "./protocol.ts";
 import { getFiles } from "./requests.ts";
 import type { GetFilesParams } from "./requests.ts";
+import type { ImportConfig } from "./source.ts";
 import { getEndings } from "./tsconfig.ts";
 import { updateFiles } from "./update-files.ts";
-import type { Settings, UpdatedFiles, Version } from "./update-files.ts";
+import type { UpdatedFiles, Version } from "./update-files.ts";
 
 /**
  * How many earlier versions the program asks for. Each one is a request, and
  * the server allows `MAX_REQUESTS_PER_MINUTE`.
  */
 const MAX_EARLIER = 10;
-
-type Failure = Extract<Result<FilesAnswer>, { ok: false }>;
 
 /** A request that failed while the program merged the files. */
 class RequestError extends Error {
@@ -66,7 +65,7 @@ function hasCrlf(text: string | null) {
 interface PlanTextsParams {
   project: Project;
   config: ProjectConfig;
-  settings: Settings;
+  settings: ImportConfig;
   next: Version;
   updated: UpdatedFiles;
 }
@@ -185,7 +184,7 @@ async function makePlan({
     });
   };
 
-  const settings: Settings = {
+  const settings: ImportConfig = {
     folders: config.folders,
     endings: getEndings(path, config.folders.components),
     client: project.framework === "next",

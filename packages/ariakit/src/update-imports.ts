@@ -2,10 +2,7 @@
 // when a name is in another file of ours now. It is pure and reads no file. All
 // paths start at the project folder.
 import { posix } from "node:path";
-
-export function removeEnding(path: string) {
-  return path.replace(/\.[cm]?[jt]sx?$/, "");
-}
+import { getPackageName, removeEnding } from "./place-files.ts";
 
 function getParts(path: string) {
   return path.split("/").filter(Boolean);
@@ -19,12 +16,6 @@ function countSameEnd(a: string[], b: string[]) {
     count++;
   }
   return count;
-}
-
-/** The package of an import text, such as `@acme/ui` for `@acme/ui/button`. */
-export function getPackageName(importText: string) {
-  const parts = importText.split("/");
-  return parts.slice(0, importText.startsWith("@") ? 2 : 1).join("/");
 }
 
 /**

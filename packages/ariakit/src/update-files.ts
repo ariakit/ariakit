@@ -8,7 +8,7 @@ import type { FormatText, Formatter } from "./format.ts";
 import { mergeFile, readText, writeText } from "./merge.ts";
 import type { MergeResult, Side, VersionText } from "./merge.ts";
 import { findFilesInWay, readOwnFiles } from "./own-files.ts";
-import { placeFiles, placePath } from "./place-files.ts";
+import { getIds, placeFiles, placePath, removeEnding } from "./place-files.ts";
 import type {
   Conflict,
   FileId,
@@ -19,6 +19,7 @@ import type {
   ProjectConfig,
   Result,
 } from "./protocol.ts";
+import type { ImportConfig } from "./source.ts";
 import {
   createFindImported,
   getExportedNames,
@@ -26,14 +27,10 @@ import {
   getNamedImports,
   hideImports,
   moveImports,
-  removeEnding,
 } from "./update-imports.ts";
 import type { FindImported, MovedFile, MovedImport } from "./update-imports.ts";
 
 export type Version = Pick<FilesAnswer, "version" | "manifest" | "files">;
-
-/** How our files are written in the project. */
-export type Settings = Pick<ProjectConfig, "folders" | "endings" | "client">;
 
 /** One of our files, as the project has it now. */
 interface ProjectFile {
@@ -72,19 +69,17 @@ function readCode(project: string) {
   return texts;
 }
 
-/** The ids of a record, whose keys are strings for TypeScript. */
-export function getIds(record: Record<FileId, unknown>) {
-  return Object.keys(record) as FileId[];
-}
-
 /** The path of a file that is not under `examples/`. */
-export function getPath(id: FileId, { folders }: Pick<Settings, "folders">) {
+export function getPath(
+  id: FileId,
+  { folders }: Pick<ImportConfig, "folders">,
+) {
   return placePath({ id, folders, manifest: { items: {} } });
 }
 
 interface PlaceVersionParams {
   version: Version;
-  settings: Settings;
+  settings: ImportConfig;
   packages: string[];
   existing: Record<FileId, string>;
 }
@@ -242,7 +237,7 @@ export interface UpdateFilesParams {
   project: string;
   config: ProjectConfig;
   /** How our files are written after the update. */
-  settings: Settings;
+  settings: ImportConfig;
   /** The names of all dependencies of the project. */
   packages: string[];
   /** The version of `config`. */
@@ -345,7 +340,7 @@ export async function updateFiles({
     });
   }
 
-  const place = (version: Version, settings: Settings) =>
+  const place = (version: Version, settings: ImportConfig) =>
     placeVersion({ version, settings, packages, existing });
   const getCurrentText = place(current, config);
   const getNextText = place(next, settings);
