@@ -5,8 +5,7 @@
 @theme default {
   --color-canvas: oklch(99.33% 0.0011 197.14);
   --color-brand: oklch(56.7% 0.1546 248.5156);
-  /* Also works when --color-brand comes from a JavaScript config. */
-  --color-primary: --theme(--color-brand);
+  --color-primary: var(--color-brand);
   --color-secondary: oklch(65.59% 0.2118 354.31);
   --color-success: var(--color-green-700);
   --color-warning: var(--color-yellow-500);
