@@ -1,5 +1,7 @@
+import { randomUUID } from "node:crypto";
 import {
   accessSync,
+  chmodSync,
   closeSync,
   constants,
   existsSync,
@@ -8,6 +10,9 @@ import {
   readFileSync,
   readdirSync,
   realpathSync,
+  renameSync,
+  rmSync,
+  writeFileSync,
 } from "node:fs";
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 
@@ -80,6 +85,11 @@ export function isInside(folder: string, path: string) {
   return result !== ".." && !result.startsWith(`..${sep}`);
 }
 
+/** The path of the file itself when the path is a link. */
+export function getTarget(path: string) {
+  return existsSync(path) ? realpathSync(path) : path;
+}
+
 /** Throws when nobody can make or remove something in a folder. */
 export function checkFolderAccess(path: string) {
   // The write makes the missing folders in this one.
@@ -91,9 +101,102 @@ export function checkFolderAccess(path: string) {
 
 /** Throws when nobody can write a file, or make it with its folders. */
 export function checkFileAccess(path: string) {
-  if (!existsSync(path)) return checkFolderAccess(dirname(path));
-  // Throws for a folder in the place of the file, and changes nothing.
-  closeSync(openSync(path, "r+"));
+  // A new file in its place needs only the folder. But a file that nobody can
+  // write must stay as it is. Throws for a folder too, and changes nothing.
+  if (existsSync(path)) {
+    closeSync(openSync(path, "r+"));
+  }
+  checkFolderAccess(dirname(getTarget(path)));
+}
+
+/** On Windows, another program can have a file open for a moment. */
+const RENAME_TIMEOUT = 1_000;
+const RENAME_INTERVAL = 50;
+const openFileCodes = ["EPERM", "EBUSY", "EACCES"];
+
+function isOpenFileError(error: unknown) {
+  if (process.platform !== "win32") return false;
+  if (!(error instanceof Error)) return false;
+  return "code" in error && openFileCodes.includes(String(error.code));
+}
+
+function renameFile(path: string, newPath: string) {
+  const end = performance.now() + RENAME_TIMEOUT;
+  while (true) {
+    try {
+      return renameSync(path, newPath);
+    } catch (error) {
+      if (!isOpenFileError(error)) throw error;
+      if (performance.now() >= end) throw error;
+    }
+    // Waits without a promise, because no signal may stop a change here.
+    const array = new Int32Array(new SharedArrayBuffer(4));
+    Atomics.wait(array, 0, 0, RENAME_INTERVAL);
+  }
+}
+
+/** Creates a file with exactly this mode, or with the normal one. */
+export function createFile(path: string, data: string | Buffer, mode?: number) {
+  writeFileSync(path, data, { flag: "wx", mode });
+  if (mode == null) return;
+  // The mode of a new file has fewer rights in the shell of some people.
+  chmodSync(path, mode & 0o7777);
+}
+
+export interface PreparedFile extends Disposable {
+  /** Where the new file is until it goes to its place. */
+  path: string;
+  /** Puts the new file in its place. This needs no space on the disk. */
+  replace: () => void;
+}
+
+/**
+ * Creates a new file next to its place. So the old one is never empty or half
+ * written, also when the disk is full. `replace` replaces a link too, so use
+ * `getTarget` to keep it.
+ */
+export function prepareFile(
+  path: string,
+  create: (newPath: string) => void,
+): PreparedFile {
+  // A person sees where it comes from, and tools ignore a name without an
+  // ending that they know.
+  const newPath = join(dirname(path), `.ariakit-${randomUUID()}`);
+  const dispose = () => {
+    try {
+      rmSync(newPath, { force: true });
+    } catch {
+      // On Windows, another program can have it open. Nobody needs this file.
+    }
+  };
+  const run = (step: () => void) => {
+    try {
+      step();
+    } catch (error) {
+      if (error instanceof Error && "syscall" in error) {
+        // A person does not know the new path, and a full disk has no path.
+        Object.assign(error, { path });
+      }
+      throw error;
+    }
+  };
+  try {
+    run(() => create(newPath));
+  } catch (error) {
+    dispose();
+    throw error;
+  }
+  return {
+    path: newPath,
+    replace: () => run(() => renameFile(newPath, path)),
+    [Symbol.dispose]: dispose,
+  };
+}
+
+/** Writes a file in one step, so that nobody ever sees a half one. */
+export function replaceFile(path: string, data: string, mode?: number) {
+  using file = prepareFile(path, (newPath) => createFile(newPath, data, mode));
+  file.replace();
 }
 
 /** The folder and all folders around it, from the inside to the outside. */

@@ -1,17 +1,23 @@
+import { spawn } from "node:child_process";
 import {
   chmodSync,
+  closeSync,
   existsSync,
   lstatSync,
   mkdirSync,
+  openSync,
   readdirSync,
   readlinkSync,
+  renameSync,
   rmSync,
   statSync,
   symlinkSync,
   writeFileSync,
 } from "node:fs";
+import type * as NodeFs from "node:fs";
 import { rm } from "node:fs/promises";
 import { dirname, join } from "node:path";
+import { text as readText } from "node:stream/consumers";
 import { setTimeout as wait } from "node:timers/promises";
 import { expect, test, vi } from "vitest";
 import { changeProject } from "./change-project.ts";
@@ -24,6 +30,8 @@ import type { TestFolder } from "./test-utils/project.ts";
 vi.mock("node:fs", { spy: true });
 vi.mock("node:fs/promises", { spy: true });
 vi.mock("./lock.ts", { spy: true });
+
+const fs = await vi.importActual<typeof NodeFs>("node:fs");
 
 // A folder has no such setting on Windows, and root can write everywhere.
 const canLockFolder = process.platform !== "win32" && process.getuid?.() !== 0;
@@ -85,6 +93,14 @@ test("installs, and then writes all files", async () => {
       expect(command.commands).toEqual(['npm install "a@^1"']);
       const { ".ariakit.lock": lock, ...files } = readAll(folder);
       expect(lock).toBeTruthy();
+      // The copies have names that no tool knows.
+      const copies = Object.keys(files).filter((path) =>
+        /^\.ariakit-[^.]+$/.test(path),
+      );
+      expect(copies).toHaveLength(2);
+      for (const path of copies) {
+        delete files[path];
+      }
       expect(files).toEqual(before);
       changePackages(folder);
       return true;
@@ -120,20 +136,220 @@ test("a lock that stays is no error after the last file", async () => {
   expect(existsSync(join(folder.path, ".ariakit.lock"))).toBe(true);
 });
 
-test("writes ariakit.json at the end", async () => {
+test("only renames after the first change, with ariakit.json at the end", async () => {
   using folder = createTestProject();
-  const plan = createPlan(folder);
-  const paths = plan.write.map(({ path }) => join(folder.path, path));
-  vi.mocked(writeFileSync).mockClear();
+  const write = vi.mocked(writeFileSync).mockClear();
+  const rename = vi.mocked(renameSync).mockClear();
   await changeProject({
     project: folder.path,
-    plan: async () => toResult(plan),
+    plan: async () => toResult(createPlan(folder)),
   });
-  const written = vi.mocked(writeFileSync).mock.calls.map(([path]) => path);
-  expect(written).toHaveLength(paths.length);
-  expect(new Set(written)).toEqual(new Set(paths));
-  expect(written.at(-1)).toBe(join(folder.path, "ariakit.json"));
+  expect(rename.mock.calls.map(([, path]) => path)).toEqual(
+    ["src/ui/utils/new.ts", "src/index.css", "ariakit.json"].map((path) =>
+      join(folder.path, path),
+    ),
+  );
+  // The three new files, and the copies of the two old ones.
+  expect(write).toHaveBeenCalledTimes(5);
+  const lastWrite = write.mock.invocationCallOrder.at(-1);
+  expect(lastWrite).toBeLessThan(rename.mock.invocationCallOrder[0] ?? 0);
 });
+
+/** Lets each write fail in the middle, as on a full disk. */
+function fillDisk() {
+  const mock = vi.mocked(writeFileSync).mockImplementation((path) => {
+    closeSync(openSync(String(path), "w"));
+    const error = new Error("ENOSPC: no space left on device, write");
+    throw Object.assign(error, { code: "ENOSPC", syscall: "write" });
+  });
+  return { [Symbol.dispose]: () => void mock.mockReset() };
+}
+
+test.each([true, false])(
+  "needs no space after the install (installed: %s)",
+  async (isInstalled) => {
+    using folder = createTestProject();
+    const before = readAll(folder);
+    using stack = new DisposableStack();
+    const result = await changeProject({
+      project: folder.path,
+      plan: async () => toResult(createPlan(folder)),
+      async install() {
+        changePackages(folder);
+        stack.use(fillDisk());
+        return isInstalled;
+      },
+    });
+    const path = join(folder.path, "src/index.css");
+    // The copy of this one is the first file after the install.
+    expect(result).toMatchObject(
+      isInstalled
+        ? { code: "WRITE", message: `Cannot read or write ${path} (ENOSPC).` }
+        : { code: "INSTALL" },
+    );
+    expect(readAll(folder)).toEqual(before);
+  },
+);
+
+test("installs nothing when there is no space for the copies", async () => {
+  using folder = createTestProject();
+  const before = readAll(folder);
+  const install = vi.fn(async () => true);
+  using _disk = fillDisk();
+  const plan = async () => toResult(createPlan(folder));
+  const params = { project: folder.path, plan, install };
+  const path = join(folder.path, "package.json");
+  expect(await changeProject(params)).toMatchObject({
+    code: "WRITE",
+    message: `Cannot read or write ${path} (ENOSPC).`,
+  });
+  expect(install).not.toHaveBeenCalled();
+  expect(readAll(folder)).toEqual(before);
+});
+
+/**
+ * Runs `changeProject` in a process that can write only some kilobytes into a
+ * file. So a write really stops in the middle, as on a full disk.
+ */
+async function changeWithLimit(folder: TestFolder, plan: Plan) {
+  const { href } = new URL("./change-project.ts", import.meta.url);
+  const code = `
+    const { changeProject } = await import(${JSON.stringify(href)});
+    const value = ${JSON.stringify(plan)};
+    const plan = async () => ({ ok: true, value });
+    const result = await changeProject({ project: value.project, plan });
+    console.log(JSON.stringify(result));
+  `;
+  const script = 'ulimit -f 16; exec "$0" --input-type=module --eval "$1"';
+  const child = spawn("sh", ["-c", script, process.execPath, code], {
+    cwd: folder.path,
+    stdio: ["ignore", "pipe", "inherit"],
+  });
+  const result: unknown = JSON.parse(await readText(child.stdout));
+  return result;
+}
+
+test.skipIf(process.platform === "win32").each([
+  ["the new file is too large", "a {}\n", "b".repeat(100_000)],
+  ["the copy of the old file is too large", "a".repeat(100_000), "b {}\n"],
+])("no file changes when %s", async (_name, before, text) => {
+  using folder = createTestProject();
+  folder.write("shared.css", before);
+  const link = join(folder.path, "src/link.css");
+  symlinkSync("../shared.css", link);
+  folder.write("src/index.css", before);
+  const files = readAll(folder);
+  for (const path of ["src/index.css", "src/link.css"]) {
+    const plan = createPlan(folder);
+    plan.write = [
+      { path: "src/ui/new.ts", text: "new\n", before: null },
+      { path, text, before },
+    ];
+    expect(await changeWithLimit(folder, plan)).toEqual({
+      ok: false,
+      code: "WRITE",
+      message: `Cannot read or write ${join(folder.path, path === "src/link.css" ? "shared.css" : path)} (EFBIG).`,
+    });
+    expect(readAll(folder)).toEqual(files);
+    expect(existsSync(join(folder.path, "src/ui"))).toBe(false);
+  }
+  expect(readlinkSync(link)).toBe("../shared.css");
+});
+
+test.skipIf(process.platform === "win32")(
+  "keeps a link and the mode of a file that it writes",
+  async () => {
+    using folder = createTestProject();
+    folder.write("shared.css", "a {}\n");
+    const link = join(folder.path, "src/link.css");
+    symlinkSync("../shared.css", link);
+    chmodSync(join(folder.path, "shared.css"), 0o600);
+    chmodSync(join(folder.path, "src/index.css"), 0o666);
+    folder.write("normal.ts", "");
+    const plan = createPlan(folder);
+    plan.write.push({ path: "src/link.css", text: "c {}\n", before: "a {}\n" });
+    const getMode = (path: string) =>
+      statSync(join(folder.path, path)).mode & 0o777;
+    expect(
+      await changeProject({
+        project: folder.path,
+        plan: async () => toResult(plan),
+      }),
+    ).toMatchObject({ ok: true });
+    expect(readlinkSync(link)).toBe("../shared.css");
+    expect(folder.read("shared.css")).toBe("c {}\n");
+    expect(getMode("shared.css")).toBe(0o600);
+    expect(folder.read("src/index.css")).toBe("b {}\n");
+    expect(getMode("src/index.css")).toBe(0o666);
+    expect(getMode("src/ui/utils/new.ts")).toBe(getMode("normal.ts"));
+  },
+);
+
+function mockPlatform(name: NodeJS.Platform) {
+  const mock = vi.spyOn(process, "platform", "get").mockReturnValue(name);
+  return { [Symbol.dispose]: () => mock.mockRestore() };
+}
+
+/** Lets the first renames to a path fail, as when it is in use. */
+function blockPath(path: string, times: number) {
+  let count = 0;
+  const mock = vi.mocked(renameSync).mockImplementation((from, to) => {
+    if (to !== path || count >= times) return fs.renameSync(from, to);
+    count += 1;
+    const error = new Error("EBUSY: resource busy or locked, rename");
+    throw Object.assign(error, { code: "EBUSY", syscall: "rename" });
+  });
+  return {
+    getCount: () => count,
+    [Symbol.dispose]: () => void mock.mockReset(),
+  };
+}
+
+test("puts all files back when nobody can replace one of them", async () => {
+  using folder = createTestProject();
+  const before = readAll(folder);
+  using _platform = mockPlatform("linux");
+  // Such as a file that is mounted alone into a container.
+  const path = join(folder.path, "src/index.css");
+  using block = blockPath(path, Infinity);
+  const result = await changeProject({
+    project: folder.path,
+    plan: async () => toResult(createPlan(folder)),
+  });
+  expect(result).toMatchObject({
+    code: "WRITE",
+    message: `Cannot read or write ${path} (EBUSY).`,
+  });
+  expect(block.getCount()).toBe(1);
+  expect(readAll(folder)).toEqual(before);
+});
+
+test.each([
+  ["waits for", 3, true],
+  ["does not wait too long for", Infinity, false],
+])(
+  "on Windows, %s a program that has a file open",
+  async (_name, times, isWritten) => {
+    using folder = createTestProject();
+    const before = readAll(folder);
+    const path = join(folder.path, "src/index.css");
+    using block = blockPath(path, times);
+    using _platform = mockPlatform("win32");
+    const start = performance.now();
+    const result = await changeProject({
+      project: folder.path,
+      plan: async () => toResult(createPlan(folder)),
+    });
+    expect(result.ok).toBe(isWritten);
+    expect(block.getCount()).toBeGreaterThanOrEqual(3);
+    expect(performance.now() - start).toBeLessThan(3_000);
+    if (isWritten) {
+      expect(folder.read("src/index.css")).toBe("b {}\n");
+    } else {
+      expect(readAll(folder)).toEqual(before);
+    }
+  },
+);
 
 test("puts all files back when the install fails", async () => {
   using folder = createTestProject();
@@ -287,30 +503,6 @@ test.skipIf(process.platform === "win32")(
   },
 );
 
-test.skipIf(process.platform === "win32")(
-  "names a file when its mode cannot go back",
-  async () => {
-    using folder = createTestProject();
-    const path = join(folder.path, "package.json");
-    const result = await changeProject({
-      project: folder.path,
-      plan: async () => toResult(createPlan(folder)),
-      async install() {
-        chmodSync(path, 0o400);
-        // Such as when the file belongs to somebody else now.
-        vi.mocked(chmodSync).mockImplementationOnce(() => {
-          throw new Error("EPERM");
-        });
-        return false;
-      },
-    });
-    expect(result).toMatchObject({
-      code: "WRITE",
-      message: `Something went wrong. These files could not be put back: ${path}.`,
-    });
-  },
-);
-
 // The path is nothing, a file, a link to `a`, or a link to `b`.
 const states = ["nothing", "file", "a", "b"] as const;
 
@@ -342,11 +534,13 @@ test
       }),
     });
     other.write("a", "a\n");
-    other.write("b", "b\n");
+    // The same text as the file, so only the link shows the difference.
+    other.write("b", "before\n");
     chmodSync(join(other.path, "a"), 0o600);
     chmodSync(join(other.path, "b"), 0o444);
     setState(before, "before\n");
     const expected = getState();
+    const names = readdirSync(folder.path);
     const result = await changeProject({
       project: folder.path,
       plan: async () => toResult(createPlan(folder)),
@@ -357,6 +551,8 @@ test
     });
     expect(result).toMatchObject({ code: "INSTALL" });
     expect(getState()).toEqual(expected);
+    // The copy of a link is a link too.
+    expect(readdirSync(folder.path)).toEqual(names);
   },
 );
 
@@ -391,6 +587,72 @@ test.runIf(canLockFolder)(
   },
 );
 
+test("keeps the copy of a file that it cannot put back", async () => {
+  using folder = createTestProject();
+  const names = readdirSync(folder.path);
+  // An install writes into this file, so only our rename fails.
+  const path = join(folder.path, "package.json");
+  using _platform = mockPlatform("linux");
+  using _block = blockPath(path, Infinity);
+  const result = await changeProject({
+    project: folder.path,
+    plan: async () => toResult(createPlan(folder)),
+    async install() {
+      changePackages(folder);
+      return false;
+    },
+  });
+  const [copy = "", ...others] = readdirSync(folder.path).filter(
+    (name) => !names.includes(name),
+  );
+  expect(others).toEqual([]);
+  expect(folder.read(copy)).toBe("{}\n");
+  expect(result).toMatchObject({
+    code: "WRITE",
+    message: `Something went wrong. These files could not be put back: ${path} (its old text is in ${join(folder.path, copy)}).`,
+  });
+});
+
+test("never removes a file that it could not copy", async () => {
+  using folder = createTestProject();
+  vi.mocked(writeFileSync).mockImplementationOnce(() => {
+    // Somebody saves the file at the same moment.
+    folder.write("package.json", "edited\n");
+    const error = new Error("ENOSPC: no space left on device, write");
+    throw Object.assign(error, { code: "ENOSPC", syscall: "write" });
+  });
+  const path = join(folder.path, "package.json");
+  const result = await changeProject({
+    project: folder.path,
+    plan: async () => toResult(createPlan(folder)),
+    install: async () => true,
+  });
+  expect(result).toMatchObject({
+    code: "WRITE",
+    message: `Cannot read or write ${path} (ENOSPC). These files could not be put back: ${path}.`,
+  });
+  expect(folder.read("package.json")).toBe("edited\n");
+});
+
+test("removes a new folder when the next one cannot be made", async () => {
+  using folder = createTestProject();
+  vi.mocked(mkdirSync).mockImplementationOnce((path) => {
+    fs.mkdirSync(dirname(String(path)), { recursive: true });
+    const error = new Error("ENOSPC: no space left on device, mkdir");
+    throw Object.assign(error, { code: "ENOSPC", syscall: "mkdir", path });
+  });
+  const names = readdirSync(join(folder.path, "src"));
+  const result = await changeProject({
+    project: folder.path,
+    plan: async () => toResult(createPlan(folder)),
+  });
+  expect(result).toMatchObject({
+    code: "WRITE",
+    message: `Cannot read or write ${join(folder.path, "src/ui/utils")} (ENOSPC).`,
+  });
+  expect(readdirSync(join(folder.path, "src"))).toEqual(names);
+});
+
 test("names a file that it cannot put back", async () => {
   using folder = createTestProject();
   const promise = changeProject({
@@ -404,10 +666,12 @@ test("names a file that it cannot put back", async () => {
       throw new Error("No npm");
     },
   });
+  const path = join(folder.path, "package-lock.json");
+  const start = `Something went wrong. These files could not be put back: ${path} (its old text`;
   expect(await promise).toEqual({
     ok: false,
     code: "WRITE",
-    message: `Something went wrong. These files could not be put back: ${join(folder.path, "package-lock.json")}.`,
+    message: expect.stringContaining(start),
     notice: "Hello",
   });
   // The others are as before.
@@ -477,38 +741,29 @@ test("rejects with the reason of the signal when the install does not", async ()
   expect(readAll(folder)).toEqual(before);
 });
 
-test.skipIf(process.platform === "win32")(
-  "puts back the text of a link that it cannot make again",
-  async () => {
-    using folder = createTestProject();
-    const path = join(folder.path, "package-lock.json");
-    rmSync(path);
-    folder.write("shared.json", "shared\n");
-    symlinkSync("shared.json", path);
-    const before = readAll(folder);
-    const result = await changeProject({
-      project: folder.path,
-      plan: async () => toResult(createPlan(folder)),
-      async install() {
-        rmSync(path);
-        folder.write("package-lock.json", "changed\n");
-        // Such as on Windows without the rights for a link.
-        vi.mocked(symlinkSync).mockImplementationOnce(() => {
-          throw new Error("EPERM");
-        });
-        return false;
-      },
-    });
-    expect(result).toMatchObject({
-      code: "WRITE",
-      message: `Something went wrong. These files could not be put back: ${path}.`,
-    });
-    expect(readAll(folder)).toEqual({
-      ...before,
-      "package-lock.json": "shared\n",
-    });
-  },
-);
+test("installs nothing when it cannot copy a link", async () => {
+  using folder = createTestProject();
+  using other = createFolder();
+  other.write("a/file", "");
+  const path = join(folder.path, "package-lock.json");
+  rmSync(path);
+  symlinkSync(join(other.path, "a"), path, "junction");
+  const before = readAll(folder);
+  // Such as on Windows without the rights for a link.
+  vi.mocked(symlinkSync).mockImplementationOnce(() => {
+    const error = new Error("EPERM: operation not permitted, symlink");
+    throw Object.assign(error, { code: "EPERM", syscall: "symlink" });
+  });
+  const install = vi.fn(async () => true);
+  const plan = async () => toResult(createPlan(folder));
+  const params = { project: folder.path, plan, install };
+  expect(await changeProject(params)).toMatchObject({
+    code: "WRITE",
+    message: `Cannot read or write ${path} (EPERM).`,
+  });
+  expect(install).not.toHaveBeenCalled();
+  expect(readAll(folder)).toEqual(before);
+});
 
 test("makes no plan when the signal aborts before it", async () => {
   using folder = createTestProject();
@@ -734,6 +989,25 @@ test.runIf(canLockFolder).each<[string, Partial<Plan>]>([
   expect(install).not.toHaveBeenCalled();
   expect(readAll(folder)).toEqual(before);
 });
+
+test.runIf(canLockFolder)(
+  "does not replace a file that nobody can write",
+  async () => {
+    using folder = createTestProject();
+    const before = readAll(folder);
+    const path = join(folder.path, "src/index.css");
+    chmodSync(path, 0o444);
+    const plan = async () => toResult(createPlan(folder));
+    const install = vi.fn(async () => true);
+    const params = { project: folder.path, plan, install };
+    expect(await changeProject(params)).toMatchObject({
+      code: "WRITE",
+      message: `Cannot read or write ${path} (EACCES).`,
+    });
+    expect(install).not.toHaveBeenCalled();
+    expect(readAll(folder)).toEqual(before);
+  },
+);
 
 test("a file error of the plan is a result too", async () => {
   using folder = createTestProject();

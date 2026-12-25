@@ -1,5 +1,4 @@
 import {
-  chmodSync,
   existsSync,
   mkdirSync,
   readlinkSync,
@@ -7,23 +6,27 @@ import {
   rmdirSync,
   statSync,
   symlinkSync,
-  writeFileSync,
 } from "node:fs";
 import { dirname, join } from "node:path";
+import { isDeepStrictEqual } from "node:util";
 import type { Failure } from "./api.ts";
 import { CONFIG_FILE } from "./config.ts";
 import { catchFileFailure, getFileFailure } from "./file-failure.ts";
 import {
   checkFileAccess,
   checkFolderAccess,
+  createFile,
   getFolders,
   getPathInfo,
   getRepositoryFolders,
+  getTarget,
   isInside,
   lockFiles,
+  prepareFile,
   readBytes,
   readTextFile,
 } from "./files.ts";
+import type { PreparedFile } from "./files.ts";
 import { acquireLock } from "./lock.ts";
 import type { AcquireLockOptions } from "./lock.ts";
 import { readProject } from "./project.ts";
@@ -47,109 +50,121 @@ const packageFiles = [
   ".pnp.loader.mjs",
 ];
 
-/** How a file was before. */
-interface SavedFile {
-  /** Null when there was no file. */
-  bytes: Buffer | null;
-  /** For a link, the one of its target. */
-  mode?: number;
-  /** The target when the file is a link. */
-  link?: string;
-}
-
-/** The target of a link, or undefined for everything else. */
-function getLink(path: string) {
-  return getPathInfo(path)?.isSymbolicLink() ? readlinkSync(path) : undefined;
-}
-
-function getMode(path: string) {
-  return existsSync(path) ? statSync(path).mode : undefined;
-}
-
-function saveFile(path: string): SavedFile {
+/** What is at a path. */
+function readState(path: string) {
+  const isLink = getPathInfo(path)?.isSymbolicLink();
   return {
+    /** Null without a file. */
     bytes: readBytes(path),
-    mode: getMode(path),
-    link: getLink(path),
+    /** For a link, the one of its target. */
+    mode: existsSync(path) ? statSync(path).mode : undefined,
+    /** What the link has as its target, if it is one. */
+    link: isLink ? readlinkSync(path) : undefined,
   };
 }
 
-/** Returns whether the file is as before. */
-function restoreFile(path: string, { bytes, mode, link }: SavedFile) {
+type FileState = ReturnType<typeof readState>;
+
+function hasState(path: string, state: FileState) {
   try {
-    if (getLink(path) !== link) {
-      rmSync(path, { force: true });
-      if (link != null) {
-        symlinkSync(link, path);
-      }
-    }
+    return isDeepStrictEqual(readState(path), state);
   } catch {
-    // On Windows, a link needs special rights. The text can go back anyway.
-  }
-  const currentLink = getLink(path);
-  // The text would go through a wrong link into a file of somebody else.
-  if (currentLink != null && currentLink !== link) return false;
-  try {
-    if (bytes && !readBytes(path)?.equals(bytes)) {
-      writeFileSync(path, bytes);
-    }
-    if (!bytes && link == null) {
-      rmSync(path, { force: true });
-    }
-    if (mode != null && getMode(path) !== mode) {
-      chmodSync(path, mode & 0o7777);
-    }
-  } catch {
-    // The file can be as before anyway.
-  }
-  if (currentLink !== link) return false;
-  if (getMode(path) !== mode) return false;
-  try {
-    const current = readBytes(path);
-    return bytes ? !!current?.equals(bytes) : !current;
-  } catch {
+    // Nobody can read it any more.
     return false;
   }
 }
 
-/** Writes and removes files, and remembers how they were before. */
+/** How a path was before, with copies to put it back. */
+interface SavedFile {
+  state: FileState;
+  /** Undefined when the path is no link. */
+  link?: PreparedFile;
+  /** For a link, the copy of its target. */
+  file?: PreparedFile;
+}
+
+function restoreFile(path: string, { state, link, file }: SavedFile) {
+  if (hasState(path, state)) return;
+  const steps = [
+    () => {
+      // Not only without copies, because making a copy can fail.
+      if (state.bytes || state.link != null) return;
+      rmSync(path, { force: true });
+    },
+    // A path that was no link can be one now, and then this replaces it too.
+    () => link?.replace(),
+    () => file?.replace(),
+  ];
+  for (const step of steps) {
+    try {
+      step();
+    } catch {
+      // `putBack` looks at the path again. The next step can work anyway.
+    }
+  }
+}
+
+/**
+ * Changes files, and can put them back. All that needs space on the disk comes
+ * first: a copy of each old file, and the new files. The rest only renames or
+ * removes files, so a full disk cannot stop it in the middle.
+ */
 function startChange(project: string) {
   const saved = new Map<string, SavedFile>();
   const newFolders: string[] = [];
+  const newFiles: PreparedFile[] = [];
 
+  /** Makes the copies of a path. */
   const save = (path: string) => {
     if (saved.has(path)) return;
-    saved.set(path, saveFile(path));
+    const state = readState(path);
+    const { bytes, mode, link } = state;
+    const file: SavedFile = { state };
+    // The copy of the link must go away too when the other one cannot be made.
+    saved.set(path, file);
+    if (link != null) {
+      file.link = prepareFile(path, (newPath) => symlinkSync(link, newPath));
+    }
+    if (bytes) {
+      file.file = prepareFile(getTarget(path), (newPath) =>
+        createFile(newPath, bytes, mode),
+      );
+    }
   };
 
   return {
     save,
+    /**
+     * Makes a new file, and returns a function that puts it in its place. The
+     * path must be saved before.
+     */
     write(path: string, text: string) {
       const target = join(project, path);
-      save(target);
       const folder = dirname(target);
-      const first = mkdirSync(folder, { recursive: true });
-      if (first) {
-        const folders = getFolders(folder);
-        newFolders.push(...folders.slice(0, folders.indexOf(first) + 1));
-      }
-      writeFileSync(target, text);
+      // A full disk can stop this after the first folder.
+      newFolders.push(
+        ...getFolders(folder).filter((path) => !existsSync(path)),
+      );
+      mkdirSync(folder, { recursive: true });
+      const mode = saved.get(target)?.state.mode;
+      const file = prepareFile(getTarget(target), (newPath) =>
+        createFile(newPath, text, mode),
+      );
+      newFiles.push(file);
+      return file.replace;
     },
-    remove(path: string) {
-      const target = join(project, path);
-      save(target);
-      rmSync(target, { force: true });
-    },
-    /** Puts all files back. When this fails, the result names the files. */
+    /**
+     * Puts all files back. When this fails, the result names the files, and the
+     * copies with their old texts.
+     */
     putBack(error?: unknown): Failure | undefined {
-      const files = [...saved];
-      const isNew = ([, { bytes }]: (typeof files)[number]) => !bytes;
-      // First the new ones, so that a full disk has space for the others.
-      const sorted = [
-        ...files.filter((file) => isNew(file)),
-        ...files.filter((file) => !isNew(file)),
-      ];
-      const broken = sorted.filter(([path, file]) => !restoreFile(path, file));
+      for (const [path, file] of saved) {
+        restoreFile(path, file);
+      }
+      // Some of them are in the new folders.
+      for (const file of newFiles) {
+        file[Symbol.dispose]();
+      }
       // The inner ones have the longer paths.
       for (const folder of newFolders.sort((a, b) => b.length - a.length)) {
         try {
@@ -158,11 +173,29 @@ function startChange(project: string) {
           // Somebody else put a file into it.
         }
       }
+      const broken = [...saved]
+        .filter(([path, { state }]) => !hasState(path, state))
+        .map(([path, savedFile]) => {
+          const copy = savedFile.file?.path;
+          if (!copy || !existsSync(copy)) return path;
+          // Nothing else has the old text now, so the copy stays.
+          savedFile.file = undefined;
+          return `${path} (its old text is in ${copy})`;
+        });
       if (!broken.length) return;
-      const paths = broken.map(([path]) => path).join(", ");
       const reason = getFileFailure(error)?.message ?? "Something went wrong.";
-      const message = `${reason} These files could not be put back: ${paths}.`;
+      const message = `${reason} These files could not be put back: ${broken.join(", ")}.`;
       return { ok: false, code: "WRITE", message };
+    },
+    /** Removes the copies and the new files that are left. */
+    [Symbol.dispose]() {
+      const copies = [...saved.values()].flatMap(({ link, file }) => [
+        link,
+        file,
+      ]);
+      for (const file of [...newFiles, ...copies]) {
+        file?.[Symbol.dispose]();
+      }
     },
   };
 }
@@ -247,20 +280,27 @@ async function applyPlan({
     const newFailure = checkPlan(plan);
     if (newFailure) return newFailure;
   }
-  // No signal can stop this in the middle, because nothing here waits. The new
-  // files are the first ones, because the others use them.
+  // No signal can stop the rest in the middle, because nothing here waits. The
+  // new files are the first ones, because the others use them.
+  for (const { path } of [...write, ...remove]) {
+    change.save(join(project, path));
+  }
   const settings = write.filter(({ path }) => path === CONFIG_FILE);
   const others = write.filter(({ path }) => path !== CONFIG_FILE);
   const newFiles = others.filter(({ before }) => before == null);
   const oldFiles = others.filter(({ before }) => before != null);
-  for (const { path, text } of [...newFiles, ...oldFiles]) {
+  const prepareWrite = ({ path, text }: Plan["write"][number]) =>
     change.write(path, text);
-  }
-  for (const { path } of remove) {
-    change.remove(path);
-  }
-  for (const { path, text } of settings) {
-    change.write(path, text);
+  const prepareRemove = ({ path }: Plan["remove"][number]) => {
+    return () => rmSync(join(project, path), { force: true });
+  };
+  const steps = [
+    ...[...newFiles, ...oldFiles].map(prepareWrite),
+    ...remove.map(prepareRemove),
+    ...settings.map(prepareWrite),
+  ];
+  for (const step of steps) {
+    step();
   }
   return;
 }
@@ -290,7 +330,7 @@ async function runChange({
   const result = await runUntilAbort(makePlan, signal);
   if (!result.ok) return result;
   const { value: plan, notice } = result;
-  const change = startChange(plan.project);
+  using change = startChange(plan.project);
   try {
     const failure = await applyPlan({ plan, change, install, signal });
     if (!failure) return result;

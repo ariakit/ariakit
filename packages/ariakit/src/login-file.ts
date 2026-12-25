@@ -1,9 +1,8 @@
-import { randomUUID } from "node:crypto";
-import { mkdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, rmSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, isAbsolute, join } from "node:path";
 import { getAccountOrigin } from "./api.ts";
-import { readTextFile } from "./files.ts";
+import { readTextFile, replaceFile } from "./files.ts";
 import { acquireLock } from "./lock.ts";
 import type { LoginFile } from "./protocol.ts";
 import { loginFileSchema } from "./protocol.ts";
@@ -60,21 +59,10 @@ export function lockLogin() {
   return acquireLock(`${getLoginPath()}.lock`, { timeout: LOCK_TIMEOUT });
 }
 
-/**
- * Another process never sees a half file, because the new one replaces it in
- * one step.
- */
+/** Another process never sees a half file. */
 function writeLoginFile(file: LoginFile) {
-  const path = getLoginPath();
-  const newPath = `${path}.${randomUUID()}`;
   createLoginFolder();
-  try {
-    const text = `${JSON.stringify(file, null, 2)}\n`;
-    writeFileSync(newPath, text, { flag: "wx", mode: 0o600 });
-    renameSync(newPath, path);
-  } finally {
-    rmSync(newPath, { force: true });
-  }
+  replaceFile(getLoginPath(), `${JSON.stringify(file, null, 2)}\n`, 0o600);
 }
 
 /** Saves the login for the address of the server. */
