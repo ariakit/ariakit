@@ -9,7 +9,7 @@ import type {
 import {
   getHelpers,
   getImportConfig,
-  getLicense,
+  isPlusSource,
   getSource,
 } from "../source.ts";
 import { removeControls } from "../terminal.ts";
@@ -187,7 +187,7 @@ export function getReadText({
       item.use,
       item.url && `Page: ${new URL(item.url, siteUrl)}`,
       packages.length > 0 && `Packages: ${packages.join(", ")}`,
-      part === "source" && `License: ${getLicense(answer)}`,
+      part === "source" && isPlusSource(answer) && "License: Ariakit Plus",
       item.readOnly,
       config.client ? (item.note?.next ?? item.note?.any) : item.note?.any,
     ];

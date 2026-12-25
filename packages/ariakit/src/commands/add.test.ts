@@ -26,7 +26,6 @@ function add(folder: TestFolder, ...args: string[]) {
 const ui = "src/components/ui";
 
 const buttonFiles = [
-  `${ui}/ariakit-license.txt`,
   `${ui}/button.css`,
   `${ui}/button.styles.ts`,
   `${ui}/button.tsx`,
@@ -52,10 +51,9 @@ test("adds an example with its components", async () => {
   const { exitCode, stdout, stderr } = await add(project, "dialog");
   expect({ exitCode, stderr }).toEqual({ exitCode: 0, stderr: "" });
   expect(stdout)
-    .toBe(`Added dialog to src/components/ui (11 files, version 2026-12-15)
+    .toBe(`Added dialog to src/components/ui (10 files, version 2026-12-15)
 Start at  src/components/dialog-example.tsx
 Styles    imported in src/index.css
-License   MIT, in src/components/ui/ariakit-license.txt
 Examples  ${context.server.url}/react/recipes/dialog/
 
 Now install the packages:
@@ -133,9 +131,8 @@ test("adds a component without an example, and then more", async () => {
     '@import "tailwindcss";\n@import "../components/ui/index.css";\n',
   );
 
-  // Edits of the person stay, but not in the license.
+  // Edits of the person stay.
   project.write(`${ui}/button.tsx`, "// Mine.\n");
-  project.write(`${ui}/ariakit-license.txt`, "Mine.\n");
   project.write(`${ui}/index.css`, `${first[`${ui}/index.css`]}/* Mine. */\n`);
   const { stdout } = await add(project, "ui/dialog");
   expect(stdout).toContain(
@@ -144,8 +141,6 @@ test("adds a component without an example, and then more", async () => {
   // Only the first time.
   expect(stdout).not.toContain("brand color");
   const second = readAll(project);
-  const licensePath = `${ui}/ariakit-license.txt`;
-  expect(second[licensePath]).toBe(first[licensePath]);
   expect(second[`${ui}/button.tsx`]).toBe("// Mine.\n");
   expect(second[`${ui}/index.css`]).toMatch(
     /button\.css";\n@import "\.\/dialog\.css";[^]*\/\* Mine\. \*\/\n$/,
@@ -289,6 +284,19 @@ test("the first add with --folder does not take an index.css", async () => {
   expect(readAll(project)).toEqual(before);
 });
 
+test("names the folder of an example that brings only a helper", async () => {
+  await using _context = await startSignedInServer();
+  using project = createProject("vite");
+  const { stdout } = await add(project, "code-block");
+  expect(stdout).toMatch(/^Added code-block to src\/components \(/);
+  const helper = `${ui}/utils/highlight.server.ts`;
+  rmSync(join(project.path, helper));
+  const again = await add(project, "code-block");
+  expect(again.stdout).toMatch(
+    /^Added code-block to src\/components\/ui\/utils \(1 file, /,
+  );
+});
+
 test("does not import the styles of a component that is gone", async () => {
   await using _context = await startSignedInServer();
   using project = createProject("vite");
@@ -377,17 +385,16 @@ test("says which license is for an example of Ariakit Plus", async () => {
   using project = createProject("vite");
   const args = ["dialog/wizard", "dialog"];
   const dryRun = await add(project, ...args, "--dry-run");
-  const line = `License   Ariakit Plus for dialog/wizard. MIT for all other files, in ${ui}/ariakit-license.txt\n`;
+  const line = "License   Ariakit Plus for dialog/wizard\n";
   expect(dryRun.stdout).toContain(line);
   expect((await add(project, ...args)).stdout).toContain(line);
-  // This one has no component, so the file with the MIT license is not there.
   using other = createProject("vite");
   const plus = await add(other, "navigation/steps");
   expect(plus.stdout).toContain(
     "License   Ariakit Plus for navigation/steps\n",
   );
   const free = await add(other, "navigation");
-  expect(free.stdout).toContain("License   MIT\n");
+  expect(free.stdout).not.toContain("License");
   expect(plus.stdout).toMatch(/^Added navigation\/steps to src\/components \(/);
   expect(plus.stdout).not.toContain("brand color");
 });

@@ -232,7 +232,6 @@ describe("read", () => {
       Use it to ask a person before you delete something.
       Page: https://next.ariakit.com/react/recipes/dialog/
       Packages: @ariakit/react@^0.4.45, clava@^0.7.5
-      License: MIT
 
       // src/components/dialog-example.tsx
 
@@ -272,7 +271,6 @@ describe("read", () => {
       Use it to show code with colors that the server prepared.
       Page: https://next.ariakit.com/react/recipes/code-block/
       Packages: @types/hast@^3.0.5, hast-util-to-html@^9.0.7
-      License: MIT
       Call load() of index.server.ts in a function with "use cache", and pass its result to the example as props.
 
       // components/code-block-example/index.tsx
@@ -324,7 +322,6 @@ describe("read", () => {
       Use it for an action on the page.
       Page: https://next.ariakit.com/react/components/button/
       Packages: @ariakit/react@^0.4.45, clava@^0.7.5
-      License: MIT
 
       // src/components/ui/button.styles.ts
 
@@ -372,7 +369,6 @@ describe("read", () => {
       Use it to show code with colors that the server prepared.
       Page: https://next.ariakit.com/react/recipes/code-block/
       Packages: @types/hast@^3.0.5, hast-util-to-html@^9.0.7
-      License: MIT
       Call load() of index.server.ts on the server, and pass its result to the example as props.
 
       // src/components/code-block-example/index.tsx

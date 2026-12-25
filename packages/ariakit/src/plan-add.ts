@@ -80,10 +80,6 @@ function planFiles({
       .filter((id) => !isExampleFile(id))
       .map((id) => [placePath({ id, manifest, folders }), id]),
   );
-  const licensePath = posix.join(
-    posix.normalize(folders.components),
-    "ariakit-license.txt",
-  );
   const files: Write[] = [];
   const newFiles: Write[] = [];
   const kept: string[] = [];
@@ -97,7 +93,7 @@ function planFiles({
     const id = ids.get(path);
     if (id && !(isThere && config.files.includes(id))) {
       newFiles.push(file);
-    } else if (isThere && file.before !== text && path !== licensePath) {
+    } else if (isThere && file.before !== text) {
       kept.push(path);
       continue;
     }

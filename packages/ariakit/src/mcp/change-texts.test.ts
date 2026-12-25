@@ -31,7 +31,7 @@ describe("add", () => {
   test("a component in a new project", () => {
     const plan = getTestPlan({ install });
     expect(getAddText(plan, BETA_NOTICE)).toMatchInlineSnapshot(`
-      "Added ui/button to /Users/ada/shop (Ariakit 2026-12-15, license: MIT).
+      "Added ui/button to /Users/ada/shop (Ariakit 2026-12-15).
 
       New files:
       src/components/ui/button.tsx
@@ -72,7 +72,7 @@ describe("add", () => {
       ],
     });
     expect(getAddText(plan)).toMatchInlineSnapshot(`
-      "Added ui/separator and the components of dialog to /Users/ada/shop (Ariakit 2026-12-15, license: MIT).
+      "Added ui/separator and the components of dialog to /Users/ada/shop (Ariakit 2026-12-15).
 
       Our files go into ariakit, because ui has a button.tsx.
 

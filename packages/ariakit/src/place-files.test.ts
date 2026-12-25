@@ -1,10 +1,5 @@
 import { expect, test } from "vitest";
-import {
-  LICENSE_TEXT,
-  placeFiles,
-  placeIndexCss,
-  placePath,
-} from "./place-files.ts";
+import { placeFiles, placeIndexCss, placePath } from "./place-files.ts";
 import type { PlaceFilesParams } from "./place-files.ts";
 import type { FileId, Folders, Name } from "./protocol.ts";
 import { getFiles, getVersion } from "./test-utils/fixtures.ts";
@@ -58,7 +53,6 @@ test("places a component in an empty folder without endings", () => {
       ?.replace('"../utils/use-description.ts"', '"./utils/use-description"')
       .replace(/"(\.\/[\w.-]+)\.tsx?"/g, '"$1"');
   expect(result).toEqual({
-    "src/components/ui/ariakit-license.txt": LICENSE_TEXT,
     "src/components/ui/button.css": files["styles/button.css"],
     "src/components/ui/button.styles.ts": files["components/button.styles.ts"],
     "src/components/ui/button.tsx": removeEndings("components/button.tsx"),
@@ -156,12 +150,6 @@ test("two examples each get a copy of the file that they share", () => {
   expect(
     getImportLines(result["src/components/navigation-example/index.tsx"]),
   ).toEqual(["./router"]);
-});
-
-test("only examples bring no license file", () => {
-  expect(place({ names: ["navigation"] })).not.toHaveProperty([
-    "src/components/ui/ariakit-license.txt",
-  ]);
 });
 
 test("keeps an alias that the person wrote for one kind of file", () => {

@@ -92,9 +92,8 @@ export function getAddText(plan: Plan, notice?: string) {
     );
     return addNotice(text, notice);
   }
-  const licenses = new Set(items.map(({ license }) => license));
   return getLimitedText({
-    header: `Added ${names} to ${project} (Ariakit ${to}, license: ${[...licenses].join(", ")}).`,
+    header: `Added ${names} to ${project} (Ariakit ${to}).`,
     body: joinBlocks(
       getChanges(plan),
       getPathList("Files that were there, and did not change:", kept),

@@ -8,7 +8,7 @@ import { findFormatters } from "./format.ts";
 import { getInstallCommand } from "./install-command.ts";
 import { checkRanges, checkRequirements, comparePackages } from "./packages.ts";
 import type { PackageProblems } from "./packages.ts";
-import { LICENSE_TEXT, placeIndexCss } from "./place-files.ts";
+import { placeIndexCss } from "./place-files.ts";
 import { readProject } from "./project.ts";
 import type { Project } from "./project.ts";
 import type {
@@ -71,7 +71,7 @@ interface PlanTextsParams {
   updated: UpdatedFiles;
 }
 
-/** The files that are in no version: `index.css`, the license, the config. */
+/** The files that are in no version: `index.css` and the config. */
 function planOtherFiles({
   project,
   config,
@@ -109,8 +109,6 @@ function planOtherFiles({
       add(path, text);
     }
   }
-
-  add(posix.join(folders.components, "ariakit-license.txt"), LICENSE_TEXT);
 
   const isNewVersion = next.version !== config.version;
   const earlier = isNewVersion
