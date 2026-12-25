@@ -1,4 +1,5 @@
 import { execFileSync, spawnSync } from "node:child_process";
+import { once } from "node:events";
 import { cpSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import http from "node:http";
 import { tmpdir } from "node:os";
@@ -7,7 +8,7 @@ import { expect, test } from "vitest";
 import packageJson from "../package.json" with { type: "json" };
 import { buildProgram } from "./build.ts";
 import { getCommand } from "./next-steps.ts";
-import { runProgram } from "./test-utils/program.ts";
+import { runProgram, startProgram } from "./test-utils/program.ts";
 
 const packagePath = join(import.meta.dirname, "..");
 
@@ -220,3 +221,12 @@ test("the npm package has only the program and its texts", async () => {
   const commanderVersion = packageJson.devDependencies.commander;
   expect(licenses).toContain(`commander ${commanderVersion}`);
 });
+
+test.each([["--help"], ["add", "--help"]])(
+  "%s %s ends as usual when nobody reads the output",
+  async (...args) => {
+    using child = await startProgram(args);
+    child.stdout.destroy();
+    expect(await once(child, "close")).toEqual([0, null]);
+  },
+);

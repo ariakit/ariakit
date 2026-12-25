@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { text as readText } from "node:stream/consumers";
 import { vi } from "vitest";
 import { buildProgram } from "../build.ts";
+import { quote } from "../next-steps.ts";
 
 let program: Promise<string> | undefined;
 
@@ -32,19 +33,26 @@ export interface RunProgramOptions {
   /** Added to the environment of the test. */
   env?: Record<string, string>;
   /**
-   * The program cannot write into a file, as on a full disk. Not on Windows.
+   * How much the program can write into a file, as on a full disk. In blocks of
+   * 512 bytes, or 1024 in some shells. Not on Windows.
    */
-  isDiskFull?: boolean;
+  freeBlocks?: number;
+  /** A file that gets the output, as with `>` in a shell. Not on Windows. */
+  outputPath?: string;
 }
 
 /** Runs the built program without a terminal, as an agent does. */
 export async function runProgram(
   args: string[],
-  { cwd, env, isDiskFull }: RunProgramOptions = {},
+  { cwd, env, freeBlocks, outputPath }: RunProgramOptions = {},
 ) {
   const program = [process.execPath, await getProgram(), ...args];
-  const shell = ["sh", "-c", 'ulimit -f 0; exec "$@"', "sh"];
-  const [file = "", ...fileArgs] = isDiskFull
+  const script = [
+    freeBlocks != null && `ulimit -f ${freeBlocks};`,
+    outputPath && `exec > ${quote(outputPath)};`,
+  ].filter(Boolean);
+  const shell = ["sh", "-c", `${script.join(" ")} exec "$@"`, "sh"];
+  const [file = "", ...fileArgs] = script.length
     ? [...shell, ...program]
     : program;
   return new Promise<{ exitCode: number; stdout: string; stderr: string }>(

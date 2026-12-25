@@ -10,7 +10,7 @@ test("licenses.txt has the license of each package in the program", async () => 
   const text = readFileSync(join(folder.path, "licenses.txt"), "utf8");
   const licenses = text.split(`\n${"-".repeat(80)}\n\n`);
   const names = licenses.map((license) =>
-    license.split("\n")[0]?.replace(/ \d\S*$/, ""),
+    license.split("\n")[0]?.replace(/ \d[\w.+-]*/g, ""),
   );
   expect(names).toEqual([
     "@modelcontextprotocol/core",

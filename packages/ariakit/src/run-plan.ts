@@ -102,5 +102,6 @@ export function runPlan({ options, makePlan, getText }: RunPlanParams) {
     getText: (plan) => getText({ plan, isDryRun, canInstall, isInstalled }),
     replacer: isDryRun ? undefined : hideFileTexts,
     stopText: "Stopped, and nothing was written.",
+    isReadOnly: isDryRun,
   });
 }

@@ -1,3 +1,5 @@
+import { writeFileSync } from "node:fs";
+import { Socket } from "node:net";
 import type { Failure } from "./api.ts";
 import { exit } from "./exit.ts";
 import { getNextStep } from "./next-steps.ts";
@@ -57,14 +59,33 @@ function getFailureText(failure: Failure) {
   return `${text}\n${getNextStep(failure)}`;
 }
 
-/** Prints the result of a command. A text can come from the server. */
-function printOutput(text: string) {
-  console.log(removeControls(text));
-}
-
 /** Prints what is not the result, such as an error or a note. */
 export function printNote(text: string) {
   console.error(removeControls(text));
+}
+
+/**
+ * Prints the result of a command, and returns if it worked. A pipe or a
+ * terminal always counts, because then only the reader can be gone.
+ */
+function printOutput(text: string) {
+  // Everything but a file is one of these.
+  if (process.stdout instanceof Socket) {
+    console.log(text);
+    return true;
+  }
+  try {
+    // When a full disk takes only a part of the text, the stream of Node.js
+    // says nothing.
+    writeFileSync(1, `${text}\n`);
+    return true;
+  } catch (error) {
+    const code = error instanceof Error && "code" in error && error.code;
+    printNote(
+      `error: Cannot write the output (${String(code)}). Check the free space of the disk.`,
+    );
+    return false;
+  }
 }
 
 export interface PrintResultParams<T> extends JsonOptions {
@@ -75,6 +96,7 @@ export interface PrintResultParams<T> extends JsonOptions {
   replacer?: JsonReplacer;
 }
 
+/** Returns if the output is there. */
 function printResult<T>({
   result,
   getText,
@@ -82,17 +104,19 @@ function printResult<T>({
   json,
 }: PrintResultParams<T>) {
   if (json) {
-    console.log(formatJson(result, replacer));
-    return;
+    return printOutput(formatJson(result, replacer));
   }
+  let isPrinted = true;
   if (result.ok) {
-    printOutput(getText(result.value));
+    // A text can come from the server.
+    isPrinted = printOutput(removeControls(getText(result.value)));
   } else {
     printNote(getFailureText(result));
   }
   if (result.notice) {
     printNote(result.notice);
   }
+  return isPrinted;
 }
 
 export interface RunCommandParams<T> extends Omit<
@@ -103,6 +127,8 @@ export interface RunCommandParams<T> extends Omit<
   run: (signal: AbortSignal) => Promise<Result<T>>;
   /** What the program says after Ctrl+C. */
   stopText?: string;
+  /** The command changes nothing, so it fails when its output is lost. */
+  isReadOnly?: boolean;
 }
 
 /**
@@ -113,6 +139,7 @@ export interface RunCommandParams<T> extends Omit<
 export async function runCommand<T>({
   run,
   stopText = "Stopped.",
+  isReadOnly = false,
   ...options
 }: RunCommandParams<T>) {
   const signal = getStopSignal(stopText);
@@ -128,6 +155,7 @@ Waiting for you. Press Ctrl+C to stop.`);
     // `WRITE` can name files that could not go back, so it is always printed.
     signal.throwIfAborted();
   }
-  printResult({ result, ...options });
-  await exit(getExitCode(result));
+  const isPrinted = printResult({ result, ...options });
+  const isDone = isPrinted || (result.ok && !isReadOnly);
+  await exit(isDone ? getExitCode(result) : 1);
 }
