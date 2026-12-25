@@ -137,35 +137,51 @@ test.skipIf(process.platform === "win32")(
   },
 );
 
-// Such as a script of a package that npm started.
-test.skipIf(process.platform === "win32").each([
-  ["needs some time to stop", "writeFileSync('package.json', '[]');", false],
-  ["does not want to stop", "return;", false],
+/** A script of a package that npm starts. */
+interface InstallScript {
+  /** Without it, the script has no output. */
+  stdio?: "inherit";
+  detached?: boolean;
+  ignoresStop?: boolean;
+}
+
+test.skipIf(process.platform === "win32").each<[string, InstallScript]>([
+  ["needs some time to stop", { stdio: "inherit" }],
+  ["needs some time to stop, and has no output", {}],
+  ["does not want to stop", { stdio: "inherit", ignoresStop: true }],
+  ["does not want to stop, and has no output", { ignoresStop: true }],
   // Then it gets no signal, but its output is still open.
-  ["has a group of its own", "", true],
+  ["has a group of its own", { stdio: "inherit", detached: true }],
 ])(
   "Ctrl+C ends an install with a program that %s",
-  async (_name, onStop, detached) => {
+  async (_name, options) => {
+    const { stdio = "ignore", detached = false, ignoresStop = false } = options;
     await using _context = await startSignedInServer();
     using project = createProject("vite");
     const before = readAll(project);
     const code = `
       const { writeFileSync } = require("node:fs");
-      process.on("SIGTERM", () => setTimeout(() => {
-        ${onStop}
-        process.exit();
-      }, 500));
+      const change = () => writeFileSync("package.json", "[]");
+      process.on("SIGTERM", () => {
+        if (${ignoresStop}) return setInterval(change, 100);
+        setTimeout(() => {
+          change();
+          process.exit();
+        }, 500);
+      });
       // Longer than the test, and so that nobody must stop it.
       setTimeout(() => process.exit(), 12_000);
-      console.log("ready");`;
+      process.send("ready");`;
     using _npm = createPackageManager(
       "npm",
       `const { spawn } = await import("node:child_process");
       const childArgs = ["-e", ${JSON.stringify(code)}];
-      spawn(process.execPath, childArgs, {
-        stdio: "inherit",
+      const stdio = Array(3).fill(${JSON.stringify(stdio)});
+      const child = spawn(process.execPath, childArgs, {
+        stdio: [...stdio, "ipc"],
         detached: ${detached},
-      });`,
+      });
+      child.on("message", (message) => console.log(message));`,
     );
     const { exitCode } = await runAndStop(["add", "ui/button"], {
       cwd: project.path,
@@ -177,6 +193,30 @@ test.skipIf(process.platform === "win32").each([
     expect(readAll(project)).toEqual(before);
   },
   10_000,
+);
+
+test.skipIf(process.platform === "win32")(
+  "stops the other scripts when one fails",
+  async () => {
+    await using _context = await startSignedInServer();
+    using project = createProject("vite");
+    const before = readAll(project);
+    const code = `setTimeout(() => {
+      require("node:fs").writeFileSync("package.json", "[]");
+    }, 1_000);`;
+    using _npm = createPackageManager(
+      "npm",
+      `const { spawn } = await import("node:child_process");
+      const childArgs = ["-e", ${JSON.stringify(code)}];
+      spawn(process.execPath, childArgs, { stdio: "ignore" });
+      process.exit(1);`,
+    );
+    const { exitCode, stderr } = await add(project, "ui/button");
+    expect(exitCode).toBe(1);
+    expect(stderr).toContain("error: npm could not install the packages");
+    await wait(1_500);
+    expect(readAll(project)).toEqual(before);
+  },
 );
 
 test("goes on when nobody reads its output any more", async () => {
