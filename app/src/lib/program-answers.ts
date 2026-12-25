@@ -48,11 +48,15 @@ interface AskedVersion {
   manifest: Manifest;
 }
 
+function getVersionError(version: string) {
+  const message = `The version ${version} does not exist.`;
+  return new ProgramError({ code: "VERSION", message });
+}
+
 function getVersionIndex(ids: string[], version: string) {
   const index = ids.indexOf(version);
-  if (index >= 0) return index;
-  const message = `The version ${version} does not exist.`;
-  throw new ProgramError({ code: "VERSION", message });
+  if (index < 0) throw getVersionError(version);
+  return index;
 }
 
 async function getAskedVersion({
@@ -65,15 +69,22 @@ async function getAskedVersion({
     throw new ProgramError({ code: "VERSION", message });
   }
   const ids = list.versions.map(({ id }) => id);
-  const version = search.get("version") || list.latest;
+  const named = search.get("version");
+  const version = named || list.latest;
   // After a rollback, the asked version can be newer than the latest one.
   const isNewer = getVersionIndex(ids, version) > ids.indexOf(list.latest);
+  // Without a name, a missing manifest is our mistake, and not one of the
+  // request.
+  const manifest = named
+    ? await findManifest(store, version)
+    : await readManifest(store, version);
+  if (!manifest) throw getVersionError(version);
   return {
     store,
     version,
     latest: isNewer ? version : list.latest,
     ids,
-    manifest: await readManifest(store, version),
+    manifest,
   };
 }
 
