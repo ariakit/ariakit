@@ -346,15 +346,20 @@ export function setupPreviewEmbed() {
     for (let element = frame; element; element = element.parentElement) {
       const target = element;
       const { scrollLeft: left, scrollTop: top } = target;
-      restores.push(() => target.scrollTo({ left, top, behavior: "instant" }));
+      restores.push(() => {
+        // A scroll to the same place would stop a smooth scroll of the person.
+        if (target.scrollLeft === left && target.scrollTop === top) return;
+        target.scrollTo({ left, top, behavior: "instant" });
+      });
     }
     for (let outer: Window = window; outer !== outer.parent;) {
       const parent: Window = outer.parent;
       try {
         const { scrollX: left, scrollY: top } = parent;
-        restores.push(() =>
-          parent.scrollTo({ left, top, behavior: "instant" }),
-        );
+        restores.push(() => {
+          if (parent.scrollX === left && parent.scrollY === top) return;
+          parent.scrollTo({ left, top, behavior: "instant" });
+        });
         windows.push(parent);
       } catch {
         // A docs page from another origin can't be read, and a frame can't
@@ -370,6 +375,29 @@ export function setupPreviewEmbed() {
     };
     return { restore, windows };
   };
+
+  // Components also scroll the element that they focus into view, such as a
+  // dialog that opens once the page hydrates. An inactive page ignores the
+  // focus, so its scroll doesn't move the docs page either. Firefox would
+  // scroll it even to an element in a fixed dialog. A smooth scroll would move
+  // the docs page after the restore, but examples ask for one only after a
+  // click in them, which makes the page active.
+  const scrollIntoView: unknown = Object.getOwnPropertyDescriptor(
+    Element.prototype,
+    "scrollIntoView",
+  )?.value;
+  if (typeof scrollIntoView === "function") {
+    Element.prototype.scrollIntoView = function (options) {
+      if (isActive()) {
+        Reflect.apply(scrollIntoView, this, [options]);
+        return;
+      }
+      const { restore } = keepOuterScroll();
+      Reflect.apply(scrollIntoView, this, [options]);
+      restore();
+    };
+  }
+
   document.addEventListener("click", (event) => {
     if (event.defaultPrevented) return;
     if (event.button !== 0) return;
