@@ -67,9 +67,10 @@ jobs:
           If not, wait 5 minutes, because npm needs time to show a new version. Then start this job again. It publishes what npm does not have yet, and then the deploy starts. If npm has all versions already, no deploy starts. Then start the workflow "deploy" by hand.
           EOF
 
-  # Changesets ignores `packages/ariakit` until 3.0.0, because it would publish
-  # the beta with the tag `latest`. No other job waits for this one, so a beta
-  # that fails does not stop the other packages.
+  # Changesets ignores `packages/ariakit` until 3.0.0. Its beta mode is for the
+  # whole repository, so `@ariakit/react` would get betas too. Without that mode,
+  # it publishes a beta with the tag `latest`. No other job waits for this one,
+  # so a beta that fails does not stop the other packages.
   beta:
     name: Publish the beta of ariakit
     runs-on: ubuntu-latest
