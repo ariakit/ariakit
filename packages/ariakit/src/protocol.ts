@@ -284,15 +284,16 @@ export interface ProjectConfig {
 }
 
 /**
- * A path in the project. On Windows, `\` goes into another folder too. The
- * command line and the MCP server check `AddOptions.css` and each of
+ * A path in the project. On Windows, `\` goes into another folder too. The path
+ * is also in the imports of our files, where a quote would end it. The command
+ * line and the MCP server check `AddOptions.css` and each of
  * `AddOptions.folders` with it.
  */
 export const projectPathSchema = z
   .string()
   .refine(
-    (path) => !/\\|^\/|^[a-z]:|(?:^|\/)\.\.(?:\/|$)/i.test(path),
-    "Expected a path from the project folder, with / and without ..",
+    (path) => !/["'\\]|^\/|^[a-z]:|(?:^|\/)\.\.(?:\/|$)/i.test(path),
+    "Expected a path from the project folder, with / and without .. or quotes",
   );
 
 // Strict, because a person can edit this file.

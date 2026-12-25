@@ -164,6 +164,8 @@ function isCLIServerPath(file: string) {
   if (isMarkdown(file)) return false;
   if (isTestFile(file)) return false;
   return (
+    // The order of the styles.
+    file === "app/src/styles/base.css" ||
     file.startsWith("app/scripts/cli-version") ||
     file.startsWith("app/src/docs/components/") ||
     file.startsWith("app/src/pages/api/cli/") ||

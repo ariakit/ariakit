@@ -65,8 +65,11 @@ function readManifest(dir: string) {
 function clearVersion(dir: string) {
   if (!fs.existsSync(dir)) return;
   if (!fs.readdirSync(dir).length) return;
-  if (!fs.existsSync(join(dir, "manifest.json"))) {
-    throw new Error(`${dir} has files that are not a version`);
+  try {
+    readManifest(dir);
+  } catch (cause) {
+    // Another program can have a file with this name too.
+    throw new Error(`${dir} has files that are not a version`, { cause });
   }
   for (const name of ["manifest.json", "files.json", "docs.json", "plus"]) {
     fs.rmSync(join(dir, name), { recursive: true, force: true });

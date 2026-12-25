@@ -92,6 +92,11 @@ interface ComponentExport {
 const elementPropsPattern =
   /^(?:ak\.Role|ak\.Focusable|(?:React\.)?Component)Props$/;
 
+function isStringIntersection(type: ts.Type) {
+  if (!type.isIntersection()) return false;
+  return type.types.some((part) => part.flags & ts.TypeFlags.String);
+}
+
 /** Each value of a type, because `GapValue` and others are not exported. */
 function getTypeText(checker: ts.TypeChecker, type: ts.Type) {
   const members = type.isUnion() ? type.types : [type];
@@ -99,7 +104,7 @@ function getTypeText(checker: ts.TypeChecker, type: ts.Type) {
     if (member.flags & ts.TypeFlags.Undefined) return "";
     if (member.flags & ts.TypeFlags.BooleanLiteral) return "boolean";
     // `string & {}` is a string that keeps the suggestions of an editor.
-    if (member.isIntersection()) return "string";
+    if (isStringIntersection(member)) return "string";
     return checker.typeToString(
       member,
       undefined,
@@ -226,6 +231,48 @@ class ComponentReader {
     return values === name ? text : `export type ${name} = ${values};`;
   }
 
+  /**
+   * The text of the author, with names such as `ButtonProps`. A type that no
+   * component exports is not in the docs, so its content replaces its name,
+   * also in a union and in `Exclude`.
+   */
+  #getPropTypeText(node: ts.TypeNode): string {
+    const alias = this.#getPrivateAlias(node);
+    if (alias) return this.#getPropTypeText(alias.type);
+    if (/\btypeof\b/.test(node.getText()) || this.#hasPrivateAlias(node)) {
+      const type = this.#checker.getTypeFromTypeNode(node);
+      return getTypeText(this.#checker, type);
+    }
+    return oneLine(node.getText()).replace(/^\| /, "");
+  }
+
+  #hasPrivateAlias(node: ts.Node): boolean {
+    if (this.#getPrivateAlias(node)) return true;
+    return (
+      ts.forEachChild(node, (child) => this.#hasPrivateAlias(child)) === true
+    );
+  }
+
+  #getPrivateAlias(node: ts.Node) {
+    if (!ts.isTypeReferenceNode(node)) return;
+    if (node.typeArguments) return;
+    const symbol = this.#checker.getSymbolAtLocation(node.typeName);
+    if (!symbol) return;
+    const { declarations } = this.#resolve(symbol);
+    const alias = declarations?.find(ts.isTypeAliasDeclaration);
+    if (!alias || this.#isInDocs(alias)) return;
+    return alias;
+  }
+
+  #isInDocs(declaration: ts.TypeAliasDeclaration) {
+    const file = declaration.getSourceFile().fileName;
+    // People know the types of React and of other packages.
+    if (!isInlinedFile(file)) return true;
+    if (!file.includes("/packages/ariakit-ui/src/components/")) return false;
+    const flags = ts.getCombinedModifierFlags(declaration);
+    return Boolean(flags & ts.ModifierFlags.Export);
+  }
+
   #getProps(parameter: ts.ParameterDeclaration) {
     const type = this.#checker.getTypeAtLocation(parameter);
     const props = type.getProperties().flatMap((symbol): Prop[] => {
@@ -237,10 +284,9 @@ class ComponentReader {
         symbol,
         parameter,
       );
-      // A prop has the text of its author, with names such as `ButtonProps`.
       const type = isVariant
         ? getTypeText(this.#checker, symbolType)
-        : oneLine(declaration.type?.getText() ?? "").replace(/^\| /, "");
+        : declaration.type && this.#getPropTypeText(declaration.type);
       // The component turns this variant of another one off.
       if (!type) return [];
       return [
