@@ -3,7 +3,7 @@ import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import { formatConfig } from "../config.ts";
 import { findFormatters } from "../format.ts";
-import { LICENSE_TEXT, placeFiles, placeIndexCss } from "../place-files.ts";
+import { placeFiles, placeIndexCss } from "../place-files.ts";
 import { readProject } from "../project.ts";
 import type { FileId, Manifest, Plan, ProjectConfig } from "../protocol.ts";
 import { projectConfigSchema } from "../protocol.ts";
@@ -104,7 +104,6 @@ export function createUpdateProject({
   }
   const indexCss = placeIndexCss({ manifest, files, folders });
   folder.write(`${folders.styles}/index.css`, indexCss);
-  folder.write(`${folders.components}/ariakit-license.txt`, LICENSE_TEXT);
   folder.write("ariakit.json", formatConfig(config));
 
   const getPath = (id: FileId) => {

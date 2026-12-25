@@ -51,7 +51,6 @@ export function placeSource(answer: DocsAnswer, project?: Project) {
     examples: manifest.items[name]?.type === "example" ? [name] : [],
     existing: config ? readOwnFiles(project.path, config, manifest) : undefined,
   });
-  // Without the license.
   const entries = Object.entries(files).filter(([path]) =>
     /\.tsx?$/.test(path),
   );
@@ -67,11 +66,10 @@ export function getSource(answer: DocsAnswer, project?: Project) {
     .join("\n");
 }
 
-/** Such as `MIT`. */
-export function getLicense({ name, manifest }: DocsAnswer) {
+/** Whether the code of an example is under the license of Ariakit Plus. */
+export function isPlusSource({ name, manifest }: DocsAnswer) {
   const own = manifest.items[name]?.own ?? [];
-  const licenses = own.flatMap((id) => manifest.files[id]?.license ?? []);
-  return [...new Set(licenses)].join(", ");
+  return own.some((id) => manifest.files[id]?.license === "Ariakit Plus");
 }
 
 type ComponentsAnswer = Pick<DocsAnswer, "manifest" | "components">;

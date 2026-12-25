@@ -63,30 +63,6 @@ export interface PlaceIndexCssParams {
   removed?: FileId[];
 }
 
-/** The license of the files that `placeFiles` writes. */
-export const LICENSE_TEXT = `MIT License
-
-Copyright (c) 2025-present Ariakit FZ-LLC
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
-`;
-
 /** The names come from a person, and `constructor` is a valid one. */
 function getOwn<T>(record: Record<string, T>, key: string) {
   return Object.hasOwn(record, key) ? record[key] : undefined;
@@ -341,10 +317,6 @@ function findAlias(maps: Iterable<KnownImports>, kind: Kind) {
 /**
  * Returns the text for each path from the project folder.
  *
- * With at least one file that is not under `examples/`, the result also has
- * `<components>/ariakit-license.txt`. That file is written again each time, is
- * not in `ariakit.json`, and is never a file in the way.
- *
  * @throws {PlaceError} When two files get the same path or the same import,
  *   when a file has no place, or when an import is not in the text.
  */
@@ -468,10 +440,6 @@ export function placeFiles({
   for (const id of ids) {
     if (getKind(id) === "examples") continue;
     place(id);
-  }
-  if (Object.keys(result).length) {
-    const path = joinPath(folders.components, "ariakit-license.txt");
-    result[path] = LICENSE_TEXT;
   }
   const placedExamples = new Set<FileId>();
   for (const example of new Set(examples)) {

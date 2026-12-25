@@ -175,7 +175,7 @@ function editGroup(project: UpdateProject) {
   return path;
 }
 
-test("changes index.css with the styles, and writes the license", async () => {
+test("changes index.css with the styles", async () => {
   await using _context = await startSignedIn();
   using project = createUpdateProject({ version: oldVersion, ids });
   using other = createUpdateProject({ version: newVersion, ids });
@@ -194,7 +194,6 @@ test("changes index.css with the styles, and writes the license", async () => {
     files: [...files.filter((id) => id !== button), "styles/old.css"],
   };
   project.write("ariakit.json", formatConfig(newConfig));
-  project.write("src/components/ui/ariakit-license.txt", "");
 
   const value = getValue(await plan(project, { new: ["old.css"] }));
   project.apply(value);
