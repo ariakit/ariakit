@@ -43,6 +43,11 @@ patchedDependencies:
   # its custom changelog layout. Keep the key versionless so compatible updates
   # reuse the patch and pnpm install fails loudly if upstream dist drifts.
   "@changesets/apply-release-plan": patches/@changesets__apply-release-plan.patch
+  # Changesets has betas only for the whole repository. With this patch, a patch
+  # or minor changeset for a package with a version such as 3.0.0-beta.1 makes
+  # the next beta, and a major one ends the beta. .changeset/beta-version.test.ts
+  # tests it. Keep the key versionless here too.
+  "@changesets/assemble-release-plan": patches/@changesets__assemble-release-plan.patch
   # Cache Components renders hang or lose content on workerd without
   # https://github.com/opennextjs/opennextjs-cloudflare/pull/1318. The patch
   # applies that PR's compiled output to the published dist. Remove it once a

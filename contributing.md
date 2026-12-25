@@ -595,7 +595,7 @@ Added `MyComponent` component.
 
 Once the change lands on `main`, the `Publish` PR will be automatically created/updated with the new changes. Once we merge this PR, the affected packages will be automatically published to npm and the [changelog](packages/ariakit-react/CHANGELOG.md) will be updated.
 
-The `ariakit` package in `packages/ariakit` is a beta. Don't add a changeset for it, because that would release version `3.0.0`.
+The `ariakit` package in `packages/ariakit` is a beta. It gets changesets as every other package, but there, `patch` and `minor` both make the next beta, such as `3.0.0-beta.2`. A `major` changeset ends the beta and releases version `3.0.0`.
 
 <div align="right">
     <a href="#advanced-tutorial">&uarr; back to top</a></b>
