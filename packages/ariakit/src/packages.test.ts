@@ -132,6 +132,16 @@ test.each(["", "{", "[]", '{"version":1}'])(
   },
 );
 
+test("a broken package hides the one at the root of a monorepo", () => {
+  using folder = createFolder();
+  folder.write("pnpm-lock.yaml", "");
+  installPackage(folder, "a", "1.0.0");
+  // Node.js does not look at the root either.
+  folder.write("apps/web/node_modules/a/package.json", "{");
+  const project = join(folder.path, "apps/web");
+  expect(getInstalledVersion(project, "a")).toBeUndefined();
+});
+
 test("a package that the project does not name is missing", () => {
   using folder = createFolder();
   installPackage(folder, "clava", "0.7.5");

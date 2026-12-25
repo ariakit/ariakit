@@ -183,6 +183,16 @@ test("the styles and the helpers follow the folder of the components", () => {
   });
 });
 
+test("the components can be in the folder of the project", () => {
+  using folder = createProject("vite");
+  for (const components of ["", ".", "./"]) {
+    const folders = { components: ".", styles: ".", utils: "utils" };
+    expect(choose(folder, { folders: { components } })).toMatchObject({
+      value: { config: { folders } },
+    });
+  }
+});
+
 test.each([
   [{ folders: { components: "../ui" } }, "components"],
   [{ folders: { utils: "/tmp" } }, "utils"],

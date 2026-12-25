@@ -36,6 +36,13 @@ async function createFile(path: string, text: string) {
     return true;
   } catch (error) {
     if (hasCode(error, "EEXIST")) return false;
+    if (!(error instanceof Error)) throw error;
+    if ("syscall" in error && error.syscall !== "open") {
+      // On a full disk, only the write fails, and then the file is there.
+      await rm(path, { force: true }).catch(() => {});
+      // The error is about an open file, so Node.js does not name it.
+      Object.assign(error, { path });
+    }
     throw error;
   }
 }
@@ -103,7 +110,10 @@ export async function acquireLock(
     if (time != null && sameLooks >= MAX_SAME_LOOKS) {
       if (await removeLock(path, time)) continue;
     }
-    if (performance.now() >= end) return null;
+    if (performance.now() >= end) {
+      signal?.throwIfAborted();
+      return null;
+    }
     await wait(RETRY_INTERVAL);
   }
   const refresh = () => {
@@ -113,7 +123,7 @@ export async function acquireLock(
   };
   const timer = setInterval(refresh, REFRESH_INTERVAL);
   timer.unref();
-  return {
+  const lock = {
     async [Symbol.asyncDispose]() {
       clearInterval(timer);
       const holder = await readFile(path, "utf8").catch(() => null);
@@ -124,4 +134,10 @@ export async function acquireLock(
       await rm(path, { force: true }).catch(() => {});
     },
   };
+  // It can abort while this call creates the file.
+  if (signal?.aborted) {
+    await lock[Symbol.asyncDispose]();
+    throw signal.reason;
+  }
+  return lock;
 }

@@ -1,8 +1,8 @@
-import { mkdirSync, rmSync } from "node:fs";
+import { mkdirSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, isAbsolute, join } from "node:path";
 import { getAccountOrigin } from "./api.ts";
-import { readTextFile, replaceFile } from "./files.ts";
+import { readTextFile, removeFile, replaceFile } from "./files.ts";
 import { acquireLock } from "./lock.ts";
 import type { LoginFile } from "./protocol.ts";
 import { loginFileSchema } from "./protocol.ts";
@@ -55,7 +55,7 @@ function createLoginFolder() {
  * others take too long. Then it is better to go on without the lock. When the
  * signal aborts, the promise rejects with its reason.
  */
-export function lockLogin(signal?: AbortSignal) {
+export async function lockLogin(signal?: AbortSignal) {
   createLoginFolder();
   const path = `${getLoginPath()}.lock`;
   return acquireLock(path, { timeout: LOCK_TIMEOUT, signal });
@@ -81,6 +81,6 @@ export function removeLogin() {
   if (Object.keys(logins).length) {
     writeLoginFile({ ...file, logins });
   } else {
-    rmSync(getLoginPath(), { force: true });
+    removeFile(getLoginPath());
   }
 }

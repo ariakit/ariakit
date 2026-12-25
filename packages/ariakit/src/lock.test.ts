@@ -215,3 +215,49 @@ test("stops to wait when the signal aborts", async () => {
   await expect(promise).rejects.toBe(reason);
   expect(existsSync(path)).toBe(true);
 });
+
+/** Runs something directly after the program created its next file. */
+async function runAfterCreate(run: () => void) {
+  const { writeFile } =
+    await vi.importActual<typeof promises>("node:fs/promises");
+  vi.mocked(promises.writeFile).mockImplementationOnce(async (...args) => {
+    try {
+      await writeFile(...args);
+    } finally {
+      run();
+    }
+  });
+}
+
+test("gives no lock when the signal aborts while it takes one", async () => {
+  using folder = createFolder();
+  const path = join(folder.path, "lock");
+  const reason = new Error("Stopped");
+  const acquire = async () => {
+    const controller = new AbortController();
+    await runAfterCreate(() => controller.abort(reason));
+    return acquireLock(path, { timeout: 0, signal: controller.signal });
+  };
+  await expect(acquire()).rejects.toBe(reason);
+  expect(readdirSync(folder.path)).toEqual([]);
+  // Now another one has it, and there is no time to wait.
+  await using _lock = await acquireLock(path, { timeout: 0 });
+  await expect(acquire()).rejects.toBe(reason);
+  expect(readdirSync(folder.path)).toEqual(["lock"]);
+});
+
+test("a full disk leaves no lock behind", async () => {
+  using folder = createFolder();
+  const path = join(folder.path, "lock");
+  // The new file needs no space, but its text does.
+  const error = Object.assign(new Error("ENOSPC: no space left on device"), {
+    code: "ENOSPC",
+    syscall: "write",
+  });
+  await runAfterCreate(() => {
+    throw error;
+  });
+  const promise = acquireLock(path, { timeout: 0 });
+  await expect(promise).rejects.toMatchObject({ code: "ENOSPC", path });
+  expect(readdirSync(folder.path)).toEqual([]);
+});

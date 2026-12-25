@@ -91,11 +91,12 @@ test("help says that a command is unknown", async () => {
   });
 });
 
-test.each(["nowhere", "localhost:4321"])(
+test.each(["nowhere", "localhost:4321", "http://192.168.0.2:4321"])(
   "says that ARIAKIT_URL is wrong (%s)",
   async (url) => {
     const env = { ARIAKIT_URL: url };
-    const message = "ARIAKIT_URL must start with http:// or https://.";
+    const message =
+      "ARIAKIT_URL must start with https://. For a server on this computer, http://localhost works too.";
     const { exitCode, stdout, stderr } = await runProgram(["login", "--json"], {
       env,
     });

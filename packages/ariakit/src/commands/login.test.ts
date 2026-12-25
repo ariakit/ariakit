@@ -1,6 +1,13 @@
-import { existsSync, rmSync, symlinkSync } from "node:fs";
+import {
+  chmodSync,
+  existsSync,
+  readdirSync,
+  rmSync,
+  symlinkSync,
+} from "node:fs";
 import http, { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
+import { dirname } from "node:path";
 import { expect, test, vi } from "vitest";
 import { runProgram } from "../test-utils/program.ts";
 import { startFixedServer, startSignInServer } from "../test-utils/sign-in.ts";
@@ -231,6 +238,51 @@ test("logout works without the server, and says so", async () => {
   expect(existsSync(context.loginPath)).toBe(false);
 });
 
+test.skipIf(process.platform === "win32")(
+  "logout works on a full disk",
+  async () => {
+    await using context = await startSignInServer();
+    context.writeLogin({ token: context.server.addLogin() });
+    expect(await runProgram(["logout"], { isDiskFull: true })).toEqual({
+      exitCode: 0,
+      stdout: "This machine is signed out.\n",
+      stderr: "",
+    });
+    expect(context.getRequests()).toEqual(["DELETE /api/cli/v1/session"]);
+    expect(readdirSync(dirname(context.loginPath))).toEqual([]);
+  },
+);
+
+test.skipIf(process.platform === "win32" || process.getuid?.() === 0)(
+  "logout ends no login that it cannot remove",
+  async () => {
+    await using context = await startSignInServer();
+    context.writeLogin({ token: context.server.addLogin() });
+    const folder = dirname(context.loginPath);
+    chmodSync(folder, 0o500);
+    const { exitCode, stderr } = await runProgram(["logout"]);
+    chmodSync(folder, 0o700);
+    expect(exitCode).toBe(1);
+    expect(stderr).toContain(`${context.loginPath}.lock (EACCES).\n`);
+    expect(context.getRequests()).toEqual([]);
+  },
+);
+
+test.skipIf(process.platform === "win32")(
+  "login names the file that a full disk stops",
+  async () => {
+    await using context = await startSignInServer();
+    expect(await runProgram(["login"], { isDiskFull: true })).toEqual({
+      exitCode: 1,
+      stdout: "",
+      stderr: `error: Cannot read or write ${context.loginPath}.lock (EFBIG).
+Check the permissions and the free space of the disk, and then run the command again.
+`,
+    });
+    expect(readdirSync(dirname(context.loginPath))).toEqual([]);
+  },
+);
+
 test("logout keeps the logins of other addresses", async () => {
   await using context = await startSignInServer();
   const { server, home } = context;
@@ -276,15 +328,15 @@ test.runIf("setGlobalProxyFromEnv" in http)(
     });
     const { port } = proxy.address() as AddressInfo;
     const env = {
-      ARIAKIT_URL: "http://ariakit.test",
-      http_proxy: `http://127.0.0.1:${port}`,
+      ARIAKIT_URL: "https://ariakit.test",
+      https_proxy: `http://127.0.0.1:${port}`,
     };
     const { exitCode } = await runProgram(["login"], { env });
     proxy.close();
     expect(exitCode).toBe(1);
     expect(addresses.length).toBeGreaterThan(0);
     for (const address of addresses) {
-      expect(address).toMatch(/^ariakit\.test(?::80)?$/);
+      expect(address).toMatch(/^ariakit\.test(?::443)?$/);
     }
   },
 );

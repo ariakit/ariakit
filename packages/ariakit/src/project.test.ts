@@ -48,7 +48,8 @@ test("reads the dependencies of each type", () => {
   using folder = createFolder();
   writePackage(folder, "", {
     name: "own-name",
-    dependencies: { react: "^19.0.0" },
+    // `optionalDependencies` wins, as in npm.
+    dependencies: { react: "^19.0.0", sharp: "2.0.0" },
     devDependencies: { react: "19.1.0", "@acme/ui": "workspace:*" },
     optionalDependencies: { sharp: "1.0.0" },
     peerDependencies: { react: ">=18", clava: "0.7.5" },

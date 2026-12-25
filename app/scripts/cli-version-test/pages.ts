@@ -8,6 +8,7 @@
  * SPDX-License-Identifier: UNLICENSED
  */
 import { spawn } from "node:child_process";
+import { randomInt } from "node:crypto";
 import { createServer } from "node:net";
 import { availableParallelism } from "node:os";
 import { join } from "node:path";
@@ -41,19 +42,40 @@ interface Server {
   [Symbol.dispose]: () => void;
 }
 
-export async function getFreePort() {
-  const server = createServer();
-  await new Promise<void>((done) => {
-    server.listen(0, "127.0.0.1", done);
+// On macOS, a server on one of these does not stop a server on another one.
+const hosts = ["::", "0.0.0.0", "::1", "127.0.0.1"];
+
+function isInUse(port: number, host: string) {
+  return new Promise<boolean>((done) => {
+    const server = createServer();
+    // Windows says EACCES for a port that it keeps for itself. Another error
+    // means that this machine has no such address, as in a container without
+    // IPv6.
+    server.once("error", (error: NodeJS.ErrnoException) => {
+      done(error.code === "EADDRINUSE" || error.code === "EACCES");
+    });
+    server.listen(port, host, () => {
+      server.close(() => done(false));
+    });
   });
-  const address = server.address();
-  await new Promise((done) => {
-    server.close(done);
-  });
-  if (!address || typeof address === "string") {
-    throw new Error("There is no free port");
+}
+
+async function isFree(port: number) {
+  for (const host of hosts) {
+    if (await isInUse(port, host)) return false;
   }
-  return address.port;
+  return true;
+}
+
+export async function getFreePort() {
+  for (let i = 0; i < 100; i++) {
+    // The system gives out ports from 32768 on Linux, and from 49152 on macOS
+    // and Windows. One of these could go to another program before our server
+    // starts, such as to workerd, which asks for ports of its own.
+    const port = randomInt(20_000, 30_000);
+    if (await isFree(port)) return port;
+  }
+  throw new Error("There is no free port");
 }
 
 function getServerArgs(kind: ProjectKind, port: string) {

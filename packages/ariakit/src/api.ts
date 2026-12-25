@@ -56,11 +56,20 @@ export function parseWebAddress(text: string, base?: string) {
   return isWebAddress ? url : undefined;
 }
 
+const localHosts = ["localhost", "127.0.0.1", "[::1]"];
+
+/** Without encryption, everybody in the network could read the token. */
+function isSafe({ protocol, hostname }: URL) {
+  return protocol === "https:" || localHosts.includes(hostname);
+}
+
 /** The address of the server. A token never goes to another one. */
 export function getOrigin() {
   const url = parseWebAddress(process.env.ARIAKIT_URL || DEFAULT_ORIGIN);
-  if (!url) {
-    throw new Error("ARIAKIT_URL must start with http:// or https://.");
+  if (!url || !isSafe(url)) {
+    throw new Error(
+      "ARIAKIT_URL must start with https://. For a server on this computer, http://localhost works too.",
+    );
   }
   return url.origin;
 }

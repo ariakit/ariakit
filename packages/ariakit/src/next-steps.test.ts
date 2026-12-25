@@ -1,8 +1,11 @@
 import { execFileSync } from "node:child_process";
+import { basename, dirname, join } from "node:path";
 import { expect, onTestFinished, test, vi } from "vitest";
 import type { Failure } from "./api.ts";
 import { getCommand, getNextStep } from "./next-steps.ts";
+import { readProject } from "./project.ts";
 import type { Code, Plan } from "./protocol.ts";
+import { createFolder } from "./test-utils/project.ts";
 
 const plan: Plan = {
   project: "/Users/ada/shop",
@@ -312,14 +315,14 @@ test("each error says what to do next", () => {
     PROJECT: /Users/ada/work is the root of a monorepo, and it has no React.
     Your app needs a package.json that works. Run the command in its folder, or name that folder with --cwd.
     These packages of the monorepo have React:
-      apps/admin
-      apps/shop
+      --cwd apps/admin
+      --cwd apps/shop
 
     PROJECT: The package.json in /Users/ada/shop is broken.
     Your app needs a package.json that works. Run the command in its folder, or name that folder with --cwd.
 
     REQUIREMENT: This project has no Tailwind CSS.
-    To add Tailwind CSS: https://tailwindcss.com/docs/installation/using-vite
+    This guide of Tailwind CSS helps: https://tailwindcss.com/docs/installation/using-vite
     What a project needs: https://next.ariakit.com/install/#requirements
 
     REQUIREMENT: The React of this project is too old. Our files need >=19.
@@ -364,10 +367,11 @@ test("each error says what to do next", () => {
 
     INSTALL: npm could not install the packages, so nothing was written.
     Look at the output of the package manager, and then run the command again.
+    With --no-install, the command only writes the files and shows what to install.
 
     WRITE: Cannot read or write /Users/ada/shop/ariakit.json (EACCES).
     Check the permissions and the free space of the disk, and then run the command again.
-    If the message has files that could not be put back, restore them first, such as with Git.
+    If files could not be put back, restore them first. Use the copies that the message names. For a file without a copy, use Git.
     "
   `);
 });
@@ -392,6 +396,34 @@ test("paths of the person that differ from ariakit.json can stay away", () => {
     expect(getNextStep(failure, ["add", "tabs", option])).toContain(text);
   }
   expect(getNextStep(failure, ["add", "tabs"])).not.toContain(text);
+});
+
+test("a path of a monorepo works from the folder of the person", () => {
+  using repository = createFolder();
+  repository.write("package.json", `{ "workspaces": ["apps/*"] }`);
+  repository.write("docs/readme.md", "");
+  repository.write(
+    "apps/my shop/package.json",
+    `{ "dependencies": { "react": "19" } }`,
+  );
+  const failure = readProject(repository.path);
+  if (failure.ok) throw new Error("The root has no React");
+  const quote = process.platform === "win32" ? '"' : "'";
+  const getPath = (...args: string[]) =>
+    getNextStep(failure, ["add", "tabs", ...args])
+      .split(quote)
+      .at(-2);
+  const cwd = vi.spyOn(process, "cwd");
+  onTestFinished(() => {
+    cwd.mockRestore();
+  });
+  // The program finds the root of the monorepo from each folder in it.
+  cwd.mockReturnValue(join(repository.path, "docs"));
+  expect(getPath()).toBe(join("..", "apps", "my shop"));
+  expect(getPath("--cwd", "..")).toBe(join("..", "apps", "my shop"));
+  cwd.mockReturnValue(dirname(repository.path));
+  const name = basename(repository.path);
+  expect(getPath("--cwd", name)).toBe(join(name, "apps", "my shop"));
 });
 
 test("the command without Plus needs the other options of the person", () => {

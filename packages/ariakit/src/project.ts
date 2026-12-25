@@ -3,6 +3,7 @@ import { isAbsolute, join, relative, sep } from "node:path";
 import { z } from "zod";
 import { readConfig } from "./config.ts";
 import {
+  findPackageFolder,
   getFolders,
   getRepositoryFolders,
   getSourceFolders,
@@ -88,9 +89,10 @@ function readPackageJson(folder: string): PackageJson | null | undefined {
 function getDependencies(packageJson: PackageJson) {
   return {
     ...packageJson.peerDependencies,
-    ...packageJson.optionalDependencies,
     ...packageJson.devDependencies,
     ...packageJson.dependencies,
+    // npm and pnpm also prefer these to `dependencies`.
+    ...packageJson.optionalDependencies,
   };
 }
 
@@ -161,10 +163,6 @@ function hasPackages(project: string, { workspaces }: PackageJson) {
   if (workspaces) return true;
   const text = readTextFile(join(project, "pnpm-workspace.yaml"));
   return !!text && /^packages\s*:/m.test(text);
-}
-
-function findPackageFolder(folders: string[]) {
-  return folders.find((folder) => existsSync(join(folder, "package.json")));
 }
 
 /**

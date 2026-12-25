@@ -12,6 +12,7 @@ import {
   realpathSync,
   renameSync,
   rmSync,
+  unlinkSync,
   writeFileSync,
 } from "node:fs";
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
@@ -193,6 +194,20 @@ export function prepareFile(
   };
 }
 
+/**
+ * Removes a file, if there is one. For a file that is in use, the error of
+ * `rmSync` has no reason.
+ */
+export function removeFile(path: string) {
+  try {
+    unlinkSync(path);
+  } catch (error) {
+    if (!(error instanceof Error)) throw error;
+    if (!("code" in error)) throw error;
+    if (error.code !== "ENOENT") throw error;
+  }
+}
+
 /** Writes a file in one step, so that nobody ever sees a half one. */
 export function replaceFile(path: string, data: string, mode?: number) {
   using file = prepareFile(path, (newPath) => createFile(newPath, data, mode));
@@ -208,6 +223,11 @@ export function getFolders(path: string) {
     folders.push(folder);
   }
   return folders;
+}
+
+/** The first of these folders that has a `package.json`. */
+export function findPackageFolder(folders: string[]) {
+  return folders.find((folder) => existsSync(join(folder, "package.json")));
 }
 
 /**
