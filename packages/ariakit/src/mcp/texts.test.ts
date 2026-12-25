@@ -9,6 +9,7 @@ import type {
 } from "../protocol.ts";
 import { BETA_NOTICE, CLIENT_HEADER } from "../protocol.ts";
 import { startServer } from "../test-utils/server.ts";
+import { getCall } from "./answer.ts";
 import type { ErrorResult } from "./error-texts.ts";
 import { getErrorText } from "./error-texts.ts";
 import { getByteLength, MAX_ANSWER_BYTES } from "./pages.ts";
@@ -475,34 +476,44 @@ describe("a long text", () => {
   const lines = Array.from({ length: 1200 }, (_, i) => "ä b😀".repeat(i % 12));
   const docs = `# Dialog\n${lines.join("\n")}\n`;
 
-  test("all parts fit the limit, and together they are the text", async () => {
-    const answer = { ...(await getDocs("dialog")), docs };
-    const parts: string[] = [];
-    let page: number | undefined = 1;
-    while (page) {
-      const { text, isError } = getReadText({
-        answer,
-        part: "docs",
-        page,
-        project: newProject,
-        siteUrl,
-        notice: BETA_NOTICE,
-      });
-      expect(isError).toBeUndefined();
-      expect(getByteLength(text)).toBeLessThanOrEqual(MAX_ANSWER_BYTES);
-      const [header = "", ...blocks] = text.split("\n\n");
-      const next = /\nNext part: read\(.*"page": (\d+)/.exec(text);
-      const footer = next
-        ? next.index
-        : text.indexOf("\nThis example is for you");
-      parts.push(text.slice(header.length + 2, footer));
-      expect(blocks.at(-1)).toBe(BETA_NOTICE);
-      page = next ? Number(next[1]) : undefined;
-    }
-    expect(parts.length).toBeGreaterThan(2);
-    expect(parts.join("")).toBe(docs);
-    expect(parts.every((part) => part.endsWith("\n"))).toBe(true);
-  });
+  // The longest one that a call can have. In a call, JSON writes each of these
+  // characters with six.
+  const longPath = `/${"\u0001".repeat(199)}`.repeat(5);
+
+  test.for([
+    { name: "a short path", path: newProject.path },
+    { name: "the longest path", path: longPath },
+  ])(
+    "all parts fit the limit, and together they are the text, with $name",
+    async ({ path }) => {
+      const answer = { ...(await getDocs("dialog")), docs };
+      const parts: string[] = [];
+      let page: number | undefined = 1;
+      while (page) {
+        const { text, isError } = getReadText({
+          answer,
+          part: "docs",
+          page,
+          project: { ...newProject, path },
+          siteUrl,
+          notice: BETA_NOTICE,
+        });
+        expect(isError).toBeUndefined();
+        expect(getByteLength(text)).toBeLessThanOrEqual(MAX_ANSWER_BYTES);
+        const [header = "", ...blocks] = text.split("\n\n");
+        const next = /\nNext part: read\(.*"page": (\d+)/.exec(text);
+        const footer = next
+          ? next.index
+          : text.indexOf("\nThis example is for you");
+        parts.push(text.slice(header.length + 2, footer));
+        expect(blocks.at(-1)).toBe(BETA_NOTICE);
+        page = next ? Number(next[1]) : undefined;
+      }
+      expect(parts.length).toBeGreaterThan(2);
+      expect(parts.join("")).toBe(docs);
+      expect(parts.every((part) => part.endsWith("\n"))).toBe(true);
+    },
+  );
 
   test("a part says which one it is, and how to read the next", async () => {
     const answer = { ...(await getDocs("dialog")), docs };
@@ -521,6 +532,60 @@ describe("a long text", () => {
         "text": "There is no part 9 of the docs of "dialog". The last one: read({ "name": "dialog", "part": "docs", "page": 3 })",
       }
     `);
+  });
+});
+
+describe("control characters", () => {
+  // The escape character starts a command of a terminal, and U+009B is the same
+  // in one character.
+  const controls = "\u001b[2J\u009b\r";
+  const anyControl = /(?![\n\t])\p{Cc}/u;
+  const notice = `A notice.${controls}`;
+
+  test("a list does not have them", async () => {
+    const answer = await getShortList();
+    const items = answer.items.map((item) => {
+      return { ...item, title: `${item.title}${controls}` };
+    });
+    const text = getListText({ answer: { ...answer, items }, notice });
+    expect(text).not.toMatch(anyControl);
+    expect(text).toContain("ui/button: Button[2J\n");
+    expect(text).toMatch(/A notice\.\[2J$/);
+  });
+
+  test("the docs do not have them, and the source is as it is", async () => {
+    const answer = await getDocs("ui/button");
+    const item = answer.manifest.items["ui/button"];
+    if (!item) throw new Error("No ui/button");
+    const items = { "ui/button": { ...item, use: `Use it.${controls}` } };
+    const file = `// ${controls}\texport {};\r\n`;
+    const params = {
+      answer: {
+        ...answer,
+        manifest: { ...answer.manifest, items },
+        docs: `# Button${controls}\n\tText\n`,
+        source: { "components/button.styles.ts": file },
+      },
+      page: 1,
+      siteUrl,
+      notice,
+    };
+    const docs = getReadText({ ...params, part: "docs" }).text;
+    expect(docs).not.toMatch(anyControl);
+    expect(docs).toContain("# Button[2J\n\tText\n");
+    const source = getReadText({ ...params, part: "source" }).text;
+    const [header, footer] = source.split(file);
+    expect(header).toContain("Use it.[2J\n");
+    expect(footer).toContain("A notice.[2J");
+    expect(`${header}${footer}`).not.toMatch(anyControl);
+  });
+
+  test("a call has the same project", () => {
+    const project = `/shop${controls}`;
+    const call = getCall("add", { names: ["ui/button"], project });
+    expect(call).toBe(
+      String.raw`add({ "names": ["ui/button"], "project": "/shop\u001b[2J\u009b\r" })`,
+    );
   });
 });
 
