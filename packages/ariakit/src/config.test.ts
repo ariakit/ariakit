@@ -90,8 +90,9 @@ test("refuses a file of a newer program", () => {
   folder.write("ariakit.json", newText.replace("endings", "imports"));
   expect(readConfig(folder.path)).toEqual({
     ok: false,
-    code: "CONFIG",
+    code: "UPGRADE",
     message: "A newer version of ariakit wrote ariakit.json.",
+    data: { command: "npx ariakit@beta" },
   });
 });
 
