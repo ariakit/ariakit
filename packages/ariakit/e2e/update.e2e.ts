@@ -158,9 +158,16 @@ test("a person chooses a side for a conflict", async ({
   await checkSameFiles(copyPath, newPath);
 
   getValue(await machine.runJson(path, "update", "--mine", file));
-  const newParts = readFile(newPath, file).split(part.new);
-  expect(newParts).toHaveLength(2);
-  writeFile(newPath, file, newParts.join(part.mine));
+  // With our lines in place of theirs, the file is ours again. One more line
+  // end, because the lines can be the last ones of the file.
+  const otherParts = `${readFile(path, file)}\n`.split(`${part.mine}\n`);
+  expect(otherParts).toHaveLength(2);
+  // Our version can also remove the lines, and then the file is in `mine`.
+  const text = otherParts.join(part.new && `${part.new}\n`);
+  writeFile(path, file, text.slice(0, -1));
+  const config = projectConfigSchema.parse(readJson(path, "ariakit.json"));
+  expect(config.mine ?? [edit.id]).toEqual([edit.id]);
+  writeJson(path, "ariakit.json", { ...config, mine: undefined });
   await checkSameFiles(path, newPath);
 });
 
