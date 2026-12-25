@@ -1025,11 +1025,12 @@ test("the token of a program never opens the website", async () => {
     });
 
     const { user_code } = await program.start();
-    for (const headers of [
+    const forms: Record<string, string>[] = [
       { authorization: `Bearer ${token}` },
       { cookie: `${name}=${token}` },
       { cookie: await signCookie(name, token) },
-    ]) {
+    ];
+    for (const headers of forms) {
       const session = await client.request("/get-session", undefined, headers);
       expect(await session.json()).toBeNull();
       for (const [path, body] of [

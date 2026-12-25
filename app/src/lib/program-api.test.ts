@@ -111,7 +111,7 @@ test("only the token of a program that is signed in counts", async () => {
   using client = new DatabaseSync(":memory:");
   const { send, getSession } = await createApi(client);
   expect(await send(errorExamples.SIGN_IN.request)).toEqual(signInError);
-  for (const headers of [
+  const forms: Record<string, string>[] = [
     { authorization: "Bearer another-token" },
     { authorization: token },
     { authorization: `Basic ${token}` },
@@ -119,7 +119,8 @@ test("only the token of a program that is signed in counts", async () => {
     { authorization: "Bearer token-browser" },
     { authorization: "", cookie: "better-auth.session_token=token-browser" },
     { authorization: "", cookie: `better-auth.session_token=${token}` },
-  ]) {
+  ];
+  for (const headers of forms) {
     expect(await send(request, headers)).toEqual(signInError);
   }
 
