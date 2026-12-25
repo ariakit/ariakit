@@ -148,7 +148,7 @@ function chooseFolders({
     examples: folders.examples ?? base,
     components,
     styles: folders.styles ?? components,
-    utils: folders.utils ?? `${components}/utils`,
+    utils: folders.utils ?? posix.join(components, "utils"),
   };
   for (const kind of kinds) {
     chosen[kind] = normalizeFolder(chosen[kind]);

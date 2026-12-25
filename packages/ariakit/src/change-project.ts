@@ -2,10 +2,10 @@ import {
   existsSync,
   mkdirSync,
   readlinkSync,
-  rmSync,
   rmdirSync,
   statSync,
   symlinkSync,
+  writeFileSync,
 } from "node:fs";
 import { dirname, join } from "node:path";
 import { isDeepStrictEqual } from "node:util";
@@ -25,6 +25,7 @@ import {
   prepareFile,
   readBytes,
   readTextFile,
+  removeFile,
 } from "./files.ts";
 import type { PreparedFile } from "./files.ts";
 import { acquireLock } from "./lock.ts";
@@ -77,23 +78,34 @@ function hasState(path: string, state: FileState) {
 /** How a path was before, with copies to put it back. */
 interface SavedFile {
   state: FileState;
+  /** The path of the file itself, which is another one for a link. */
+  target: string;
   /** Undefined when the path is no link. */
   link?: PreparedFile;
   /** For a link, the copy of its target. */
   file?: PreparedFile;
 }
 
-function restoreFile(path: string, { state, link, file }: SavedFile) {
+function restoreFile(path: string, { state, target, link, file }: SavedFile) {
   if (hasState(path, state)) return;
   const steps = [
     () => {
       // Not only without copies, because making a copy can fail.
       if (state.bytes || state.link != null) return;
-      rmSync(path, { force: true });
+      removeFile(path);
     },
     // A path that was no link can be one now, and then this replaces it too.
     () => link?.replace(),
     () => file?.replace(),
+    () => {
+      // Nobody can replace a file that is mounted alone into a container, but a
+      // package manager can write into it. When this fails too, the copy stays.
+      if (!file || !state.bytes) return;
+      if (!existsSync(file.path)) return;
+      // A link in its place leads to a file of somebody else.
+      if (!getPathInfo(target)?.isFile()) return;
+      writeFileSync(target, state.bytes);
+    },
   ];
   for (const step of steps) {
     try {
@@ -119,14 +131,15 @@ function startChange(project: string) {
     if (saved.has(path)) return;
     const state = readState(path);
     const { bytes, mode, link } = state;
-    const file: SavedFile = { state };
+    const target = getTarget(path);
+    const file: SavedFile = { state, target };
     // The copy of the link must go away too when the other one cannot be made.
     saved.set(path, file);
     if (link != null) {
       file.link = prepareFile(path, (newPath) => symlinkSync(link, newPath));
     }
     if (bytes) {
-      file.file = prepareFile(getTarget(path), (newPath) =>
+      file.file = prepareFile(target, (newPath) =>
         createFile(newPath, bytes, mode),
       );
     }
@@ -154,10 +167,10 @@ function startChange(project: string) {
       return file.replace;
     },
     /**
-     * Puts all files back. When this fails, the result names the files, and the
-     * copies with their old texts.
+     * Puts all files back. When this fails, the result has the reason of the
+     * change, and names the files and the copies with their old texts.
      */
-    putBack(error?: unknown): Failure | undefined {
+    putBack(reason = "Something went wrong."): Failure | undefined {
       for (const [path, file] of saved) {
         restoreFile(path, file);
       }
@@ -183,7 +196,6 @@ function startChange(project: string) {
           return `${path} (its old text is in ${copy})`;
         });
       if (!broken.length) return;
-      const reason = getFileFailure(error)?.message ?? "Something went wrong.";
       const message = `${reason} These files could not be put back: ${broken.join(", ")}.`;
       return { ok: false, code: "WRITE", message };
     },
@@ -292,7 +304,7 @@ async function applyPlan({
   const prepareWrite = ({ path, text }: Plan["write"][number]) =>
     change.write(path, text);
   const prepareRemove = ({ path }: Plan["remove"][number]) => {
-    return () => rmSync(join(project, path), { force: true });
+    return () => removeFile(join(project, path));
   };
   const steps = [
     ...[...newFiles, ...oldFiles].map(prepareWrite),
@@ -334,13 +346,13 @@ async function runChange({
   try {
     const failure = await applyPlan({ plan, change, install, signal });
     if (!failure) return result;
-    return { ...(change.putBack() ?? failure), notice };
+    return { ...(change.putBack(failure.message) ?? failure), notice };
   } catch (error) {
-    const failure = change.putBack(error);
+    const fileFailure = getFileFailure(error);
+    const failure = change.putBack(fileFailure?.message);
     if (failure) return { ...failure, notice };
     // The install can end with an error of its own because of the signal.
     signal?.throwIfAborted();
-    const fileFailure = getFileFailure(error);
     if (!fileFailure) throw error;
     return { ...fileFailure, notice };
   }

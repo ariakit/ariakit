@@ -85,11 +85,17 @@ export async function startMcp(machine: Machine, standard: Standard) {
   };
 
   if (standard === "2025-11-25") {
-    await request("initialize", {
-      protocolVersion: standard,
-      capabilities: {},
-      clientInfo,
-    });
+    try {
+      await request("initialize", {
+        protocolVersion: standard,
+        capabilities: {},
+        clientInfo,
+      });
+    } catch (error) {
+      // The test gets nothing that could stop the server.
+      child.kill();
+      throw error;
+    }
     send({ method: "notifications/initialized" });
   }
 

@@ -12,6 +12,7 @@ import {
   rmSync,
   statSync,
   symlinkSync,
+  unlinkSync,
   writeFileSync,
 } from "node:fs";
 import type * as NodeFs from "node:fs";
@@ -324,6 +325,25 @@ test("puts all files back when nobody can replace one of them", async () => {
   expect(readAll(folder)).toEqual(before);
 });
 
+test("names the reason when it cannot remove a file", async () => {
+  using folder = createTestProject();
+  const before = readAll(folder);
+  const path = join(folder.path, "src/old.tsx");
+  vi.mocked(unlinkSync).mockImplementationOnce(() => {
+    const error = new Error("EBUSY: resource busy or locked, unlink");
+    throw Object.assign(error, { code: "EBUSY", syscall: "unlink", path });
+  });
+  const result = await changeProject({
+    project: folder.path,
+    plan: async () => toResult(createPlan(folder)),
+  });
+  expect(result).toMatchObject({
+    code: "WRITE",
+    message: `Cannot read or write ${path} (EBUSY).`,
+  });
+  expect(readAll(folder)).toEqual(before);
+});
+
 test.each([
   ["waits for", 3, true],
   ["does not wait too long for", Infinity, false],
@@ -581,16 +601,35 @@ test.runIf(canLockFolder)(
     });
     expect(result).toMatchObject({
       code: "WRITE",
-      message: `Something went wrong. These files could not be put back: ${path}.`,
+      message: `npm could not install the packages, so nothing was written. These files could not be put back: ${path}.`,
     });
     expect(readAll(other)).toEqual({ a: "a\n", b: "b\n" });
   },
 );
 
+test("puts back a file that nobody can replace", async () => {
+  using folder = createTestProject();
+  const before = readAll(folder);
+  // It is mounted alone into a container. An install can still write into it.
+  using _platform = mockPlatform("linux");
+  using block = blockPath(join(folder.path, "package.json"), Infinity);
+  const result = await changeProject({
+    project: folder.path,
+    plan: async () => toResult(createPlan(folder)),
+    async install() {
+      changePackages(folder);
+      return false;
+    },
+  });
+  expect(block.getCount()).toBe(1);
+  expect(result).toMatchObject({ code: "INSTALL" });
+  // There is no copy any more.
+  expect(readAll(folder)).toEqual(before);
+});
+
 test("keeps the copy of a file that it cannot put back", async () => {
   using folder = createTestProject();
   const names = readdirSync(folder.path);
-  // An install writes into this file, so only our rename fails.
   const path = join(folder.path, "package.json");
   using _platform = mockPlatform("linux");
   using _block = blockPath(path, Infinity);
@@ -599,6 +638,12 @@ test("keeps the copy of a file that it cannot put back", async () => {
     plan: async () => toResult(createPlan(folder)),
     async install() {
       changePackages(folder);
+      // The rename fails, and then the disk is full too.
+      vi.mocked(writeFileSync).mockImplementationOnce((file) => {
+        fs.writeFileSync(file, "");
+        const error = new Error("ENOSPC: no space left on device, write");
+        throw Object.assign(error, { code: "ENOSPC", syscall: "write" });
+      });
       return false;
     },
   });
@@ -609,7 +654,7 @@ test("keeps the copy of a file that it cannot put back", async () => {
   expect(folder.read(copy)).toBe("{}\n");
   expect(result).toMatchObject({
     code: "WRITE",
-    message: `Something went wrong. These files could not be put back: ${path} (its old text is in ${join(folder.path, copy)}).`,
+    message: `npm could not install the packages, so nothing was written. These files could not be put back: ${path} (its old text is in ${join(folder.path, copy)}).`,
   });
 });
 

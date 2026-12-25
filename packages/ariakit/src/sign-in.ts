@@ -124,6 +124,8 @@ async function startSignIn(
   const answer = deviceCodeAnswerSchema.safeParse(response.body);
   if (!answer.success) return getUnreadable(response);
   const { device_code, user_code, expires_in, interval } = answer.data;
+  // A person reads it in a terminal, and an agent repeats it.
+  if (!/^[A-Z0-9]+$/.test(user_code)) return getUnreadable(response);
   const url = getSignInUrl(answer.data.verification_uri_complete);
   if (!url) {
     const message = "The server sent a sign-in link to another site.";

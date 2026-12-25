@@ -1,5 +1,7 @@
+import { join, relative, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import type { Failure } from "./api.ts";
+import { findPackageFolder, getFolders } from "./files.ts";
 import type { ErrorData } from "./protocol.ts";
 import { installUrl, version } from "./version.ts";
 
@@ -38,18 +40,30 @@ function getOptionLines(option: string, values: string[]) {
   return values.map((value) => `  ${option} ${quote(value)}`);
 }
 
-function getProjectText({ nearest, packages }: ErrorData["PROJECT"]) {
+/**
+ * The packages are paths from the root of the monorepo, but `--cwd` starts at
+ * the current folder.
+ */
+function getPackagePaths(packages: string[], cwd: string) {
+  const root = findPackageFolder(getFolders(resolve(cwd)));
+  if (!root) return packages;
+  return packages.map((path) => relative("", join(root, path)) || ".");
+}
+
+function getProjectText(
+  { nearest, packages }: ErrorData["PROJECT"],
+  cwd: string,
+) {
   if (nearest) {
     return `The nearest package.json is in ${nearest}. If that is your app, run the command there.`;
   }
   const text =
     "Your app needs a package.json that works. Run the command in its folder, or name that folder with --cwd.";
   if (!packages?.length) return text;
-  const lines = packages.map((path) => `  ${path}`);
   return joinLines(
     text,
     "These packages of the monorepo have React:",
-    ...lines,
+    ...getOptionLines("--cwd", getPackagePaths(packages, cwd)),
   );
 }
 
@@ -111,7 +125,8 @@ export function getNextStep(
   });
   const [command = "help"] = positionals;
   // For a command that must look at the same project.
-  const cwd = typeof values.cwd === "string" ? ["--cwd", values.cwd] : [];
+  const folder = typeof values.cwd === "string" ? values.cwd : "";
+  const cwd = folder ? ["--cwd", folder] : [];
 
   switch (failure.code) {
     case "SIGN_IN":
@@ -143,10 +158,11 @@ export function getNextStep(
     case "VERSION":
       return 'Check the "version" in the ariakit.json of the project.';
     case "PROJECT":
-      return getProjectText(failure.data);
+      return getProjectText(failure.data, folder);
     case "REQUIREMENT":
       return joinLines(
-        failure.data.url && `To add Tailwind CSS: ${failure.data.url}`,
+        failure.data.url &&
+          `This guide of Tailwind CSS helps: ${failure.data.url}`,
         `What a project needs: ${installUrl}#requirements`,
       );
     case "CONFIG":
@@ -168,7 +184,10 @@ export function getNextStep(
     case "BUSY":
       return "Wait until it is done, and then run the command again.";
     case "INSTALL":
-      return "Look at the output of the package manager, and then run the command again.";
+      return joinLines(
+        "Look at the output of the package manager, and then run the command again.",
+        "With --no-install, the command only writes the files and shows what to install.",
+      );
     case "PLUS":
       return joinLines(
         `Ariakit Plus: ${failure.data.url}`,
@@ -180,7 +199,7 @@ export function getNextStep(
       return joinLines(
         "Check the permissions and the free space of the disk, and then run the command again.",
         (command === "add" || command === "update") &&
-          "If the message has files that could not be put back, restore them first, such as with Git.",
+          "If files could not be put back, restore them first. Use the copies that the message names. For a file without a copy, use Git.",
       );
   }
 }

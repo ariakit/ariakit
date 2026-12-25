@@ -162,6 +162,7 @@ test("a wrong address of the site ends the program with a text", async () => {
   expect(await runProgram(["mcp"], { env })).toEqual({
     exitCode: 1,
     stdout: "",
-    stderr: "error: ARIAKIT_URL must start with http:// or https://.\n",
+    stderr:
+      "error: ARIAKIT_URL must start with https://. For a server on this computer, http://localhost works too.\n",
   });
 });

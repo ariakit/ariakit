@@ -52,6 +52,18 @@ test("goes on with the same code until the person allows it", async () => {
   expect(getRequests().slice(4)).toEqual([sessionPath]);
 });
 
+function createCodeAnswer(changes: Partial<DeviceCodeAnswer>) {
+  return Response.json({
+    device_code: "device-code",
+    user_code: "BCDFGHJK",
+    verification_uri: "https://next.ariakit.com/device",
+    verification_uri_complete: "https://next.ariakit.com/device?user_code=A",
+    expires_in: 1800,
+    interval: 5,
+    ...changes,
+  } satisfies DeviceCodeAnswer);
+}
+
 test.each([
   ["https://next.ariakit.com/device?user_code=A", true],
   // The other address of the site.
@@ -64,19 +76,30 @@ test.each([
 ])("shows only a link to our own site (%s)", async (link, isOwn) => {
   await using _context = await startSignInServer();
   vi.stubEnv("ARIAKIT_URL", "https://next.ariakit.com");
-  const answer = Response.json({
-    device_code: "device-code",
-    user_code: "BCDFGHJK",
-    verification_uri: link,
-    verification_uri_complete: link,
-    expires_in: 1800,
-    interval: 5,
-  } satisfies DeviceCodeAnswer);
+  const answer = createCodeAnswer({ verification_uri_complete: link });
   using _spy = vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(answer);
   expect(await continueSignIn("cli")).toMatchObject(
     isOwn ? { code: "SIGN_IN", data: { url: link } } : { code: "SERVER" },
   );
   expect(!!readLogin().pending).toBe(isOwn);
+});
+
+test.each([
+  ["ABC123", true],
+  ["abc123", false],
+  ["ABC-123", false],
+  ["ABC\n123", false],
+  ["ABC\u001b[31m", false],
+  ["", false],
+])("shows only a normal code (%j)", async (code, isNormal) => {
+  await using _context = await startSignInServer();
+  vi.stubEnv("ARIAKIT_URL", "https://next.ariakit.com");
+  const answer = createCodeAnswer({ user_code: code });
+  using _spy = vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(answer);
+  expect(await continueSignIn("cli")).toMatchObject(
+    isNormal ? { data: { userCode: code } } : { code: "SERVER" },
+  );
+  expect(!!readLogin().pending).toBe(isNormal);
 });
 
 test("only the person can read the login file", async () => {

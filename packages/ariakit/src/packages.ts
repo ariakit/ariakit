@@ -48,9 +48,7 @@ export function getInstalledVersion(project: string, name: string) {
   for (const folder of getRepositoryFolders(project)) {
     const path = join(folder, "node_modules", name, "package.json");
     const text = readTextFile(path);
-    if (text == null) continue;
-    const version = getVersion(text);
-    if (version) return version;
+    if (text != null) return getVersion(text);
   }
   return;
 }

@@ -14,6 +14,15 @@ export interface SignOutValue {
   problem?: string;
 }
 
+// The disk is full, the person used all of their space, or a file is too large.
+const spaceCodes = ["ENOSPC", "EDQUOT", "EFBIG"];
+
+function hasNoSpace(error: unknown) {
+  if (!(error instanceof Error)) return false;
+  if (!("code" in error)) return false;
+  return spaceCodes.includes(String(error.code));
+}
+
 /** Returns the problem, or undefined when the server ended the login. */
 async function endLogin(client: Client, token: string) {
   const result = await send({
@@ -35,7 +44,12 @@ async function endLogin(client: Client, token: string) {
 export async function signOut(client: Client): Promise<SignOutValue> {
   const { token, pending } = readLogin();
   if (!token && !pending) return { wasSignedIn: false };
-  await using _lock = await lockLogin();
+  // The login can go away without space for the lock. After any other error, it
+  // would maybe stay here, but the server would not know it any more.
+  await using _lock = await lockLogin().catch((error: unknown) => {
+    if (hasNoSpace(error)) return null;
+    throw error;
+  });
   // Another process can have finished the sign-in while this one waited.
   const login = readLogin();
   const problem = login.token && (await endLogin(client, login.token));
