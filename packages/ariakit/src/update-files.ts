@@ -338,13 +338,10 @@ export async function updateFiles({
   // The person can use their own file or a package in place of our file, also
   // one with the same name. This is an edit, and no way to import our file. So
   // an import that can mean something else counts as an edit too.
-  const getImportName = (path: string) =>
-    removeEnding(path).replace(/\/index$/, "");
-  const ourNames = new Set([...ourPaths].map(getImportName));
   for (const { id, path, text } of ourFiles) {
     existing[id] = hideImports(text, (importText) => {
-      const names = findOldImported(path, importText).map(getImportName);
-      return !names.length || names.some((name) => !ourNames.has(name));
+      const paths = findOldImported(path, importText);
+      return !paths.length || paths.some((path) => !ourPaths.has(path));
     });
   }
 

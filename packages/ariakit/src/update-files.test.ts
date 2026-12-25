@@ -548,6 +548,21 @@ test.each<{ importText: string } & Pick<UpdateParams, "packages" | "project">>([
   // The file is not in the project.
   { importText: "../../../shared/number.ts" },
   { importText: "@acme/ui/number", packages: ["@acme/ui"] },
+  // The file of the person has the name of ours, but another ending.
+  {
+    importText: "./utils/number.js",
+    project: { "src/ui/utils/number.js": "" },
+  },
+  // Vite takes the file of the person here, and TypeScript takes ours.
+  {
+    importText: "@/ui/utils/number",
+    project: { "src/ui/utils/number.js": "" },
+  },
+  // TypeScript and Vite take the file of the person.
+  {
+    importText: "./utils/number.mjs",
+    project: { "src/ui/utils/number.mts": "" },
+  },
 ])("the import $importText in our file is an edit", async (params) => {
   const { importText, packages, project } = params;
   const card = `import { size } from "../utils/number.ts";\nexport const card = size;\n`;
@@ -584,24 +599,30 @@ test.each<{ importText: string } & Pick<UpdateParams, "packages" | "project">>([
   expect(renamed.texts).toHaveProperty(["src/ui/panel.tsx"], mine + added);
 });
 
-test("an import of our file that the person moved is no edit", async () => {
+test.each([
+  // The project can have compiled files next to ours.
+  {
+    importText: "./utils/number.ts",
+    project: { "src/ui/utils/number.js": "" },
+  },
+  // Some projects write `.js` for a TypeScript file.
+  { importText: "./utils/number.js" },
+  { importText: "@/ui/utils/number" },
+])("the import $importText of our file is no edit", async (params) => {
+  const { importText, project } = params;
   const card = `import { size } from "../utils/number.ts";\nexport const card = size;\n`;
   const old: Files = {
     "components/card.tsx": card,
     "utils/number.ts": numberText,
   };
-  const { kept } = await runUpdate({
-    config: createConfig(old),
-    texts: {
-      "src/ui/card.tsx": card.replace(
-        "../utils/number.ts",
-        "@/ui/utils/number",
-      ),
-      "src/ui/utils/number/index.ts": numberText,
-    },
-    versions: [old, old],
+  const text = card.replace("../utils/number.ts", importText);
+  const { kept, conflicts } = await update({
+    old,
+    next: { ...old, "components/card.tsx": `${card}\nexport const a = 1;\n` },
+    project: { ...project, "src/ui/card.tsx": text },
   });
   expect(kept).toEqual([]);
+  expect(conflicts).toEqual([]);
 });
 
 test("a deleted file that the new version does not have needs no note", async () => {
