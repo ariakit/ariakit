@@ -301,7 +301,7 @@ describe("a site that does not answer", () => {
     `);
   });
 
-  test("the requests share the time, and the window has its own", async () => {
+  test("the window and the requests share the time", async () => {
     await using site = await startSignInServer();
     const { server } = site;
     server.heldPath = "/api/auth/device/code";
@@ -315,18 +315,58 @@ describe("a site that does not answer", () => {
           return "accept";
         },
       },
-      { callTimeout: 1500 },
+      { callTimeout: 2500 },
     );
     const start = performance.now();
     const answer = client.callTool("list");
-    await wait(1000);
+    await wait(500);
     server.heldPath = null;
     expect((await answer).text).toContain("no answer in time");
-    // 1000 for the code, 1000 in the window, and the last 500 for the list.
+    // 500 for the code, 1000 in the window, and the last 1000 for the list.
     const time = performance.now() - start;
-    expect(time).toBeGreaterThan(2300);
+    expect(time).toBeGreaterThan(2400);
     expect(time).toBeLessThan(3300);
   });
+
+  test("the window closes when the time is over", async () => {
+    await using _site = await startSignInServer();
+    const onWindow = vi.fn(() => new Promise<string>(() => {}));
+    await using client = await openClient(
+      { standard: "2025-11-25", onWindow },
+      { callTimeout: 1000 },
+    );
+    const { text } = await client.callTool("list");
+    expect(onWindow).toHaveBeenCalledOnce();
+    expect(text).toContain("BCDFGHJK");
+  });
+
+  // The check of a code goes on after the end of the time, so that no login is
+  // lost.
+  test.for(standards)(
+    "no window opens when the time is over, with %s",
+    async (standard) => {
+      await using site = await startSignInServer();
+      await using first = await openClient({ standard });
+      await first.callTool("list");
+      site.server.heldPath = "/api/auth/device/token";
+      const onWindow = vi.fn(() => "decline");
+      await using client = await openClient(
+        { standard, onWindow },
+        { callTimeout: 1000 },
+      );
+      const answer = client.callTool("list");
+      await expect
+        .poll(() => site.getRequests())
+        .toContain("POST /api/auth/device/token");
+      await wait(1300);
+      site.server.heldPath = null;
+      expect((await answer).text).toContain("BCDFGHJK");
+      expect(onWindow).not.toHaveBeenCalled();
+      // The next call is in time, so it can still show the window.
+      await client.callTool("list");
+      expect(onWindow).toHaveBeenCalledOnce();
+    },
+  );
 });
 
 test("a window that nobody clicks does not hold the call", async () => {
@@ -343,7 +383,8 @@ test("a window that nobody clicks does not hold the call", async () => {
 
 test("an error that we did not expect has a text too", async () => {
   using consoleError = vi.spyOn(console, "error").mockReturnValue();
-  const error = new Error("The list is not iterable");
+  // Such as one with a part of an answer of our server.
+  const error = new Error("The list is not iterable\u001b[2J\u009b");
   await using client = await openClient(
     { standard: "2026-07-28" },
     { getList: () => Promise.reject(error) },
@@ -351,10 +392,24 @@ test("an error that we did not expect has a text too", async () => {
   const { text, isError } = await client.callTool("list");
   expect(isError).toBe(true);
   expect(text).toMatchInlineSnapshot(`
-    "The Ariakit MCP server has a problem: The list is not iterable
+    "The Ariakit MCP server has a problem: The list is not iterable[2J
     Call this tool again. If it fails again, tell the user."
   `);
   expect(consoleError).toHaveBeenCalledExactlyOnceWith(error);
+});
+
+test("an error of the server cannot control a terminal", async () => {
+  const message = "Something\u001b[2J\u009b went wrong.\r";
+  await using client = await openClient(
+    { standard: "2026-07-28" },
+    { getList: async () => ({ ok: false, code: "SERVER", message }) },
+  );
+  const { text, isError } = await client.callTool("list");
+  expect(isError).toBe(true);
+  expect(text).toMatchInlineSnapshot(`
+    "Something[2J went wrong.
+    Call this tool again in a minute. If it fails again, tell the user."
+  `);
 });
 
 test("a login file that nobody can write has a text of its own", async () => {

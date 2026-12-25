@@ -1,3 +1,4 @@
+import { formatJson } from "../terminal.ts";
 import { getByteLength, MAX_ANSWER_BYTES, splitText } from "./pages.ts";
 
 export interface AnswerText {
@@ -12,8 +13,8 @@ export function getCall(tool: string, input: Record<string, unknown>) {
     .filter(([, value]) => value !== undefined)
     .map(([key, value]) => {
       const text = Array.isArray(value)
-        ? `[${value.map((item) => JSON.stringify(item)).join(", ")}]`
-        : JSON.stringify(value);
+        ? `[${value.map(formatJson).join(", ")}]`
+        : formatJson(value);
       return `${JSON.stringify(key)}: ${text}`;
     });
   return entries.length ? `${tool}({ ${entries.join(", ")} })` : `${tool}({})`;

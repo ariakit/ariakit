@@ -32,7 +32,11 @@ export function startServer(params: ServerParams, transport: Transport) {
   });
 }
 
-/** Serves the editor that started this process, and ends with it. */
+/**
+ * Serves the editor that started this process. It ends when the editor closes
+ * stdin or stdout, or sends a signal. Each way first stops all calls, so that
+ * none of them leaves the lock of the login file behind.
+ */
 export function serveEditor(params: Omit<ServerParams, "onCall">) {
   const calls = new Set<Promise<unknown>>();
   const onCall = async (call: Promise<unknown>) => {
@@ -54,4 +58,15 @@ export function serveEditor(params: Omit<ServerParams, "onCall">) {
     // exit too early loses the answers that the editor did not read yet.
     output.end(() => process.exit());
   };
+  const stop = async () => {
+    await transport.close();
+    await Promise.allSettled(calls);
+    // Some editors send a signal because the server still waits for them to
+    // read the last answers.
+    process.exit();
+  };
+  // Not `once`, because npx can pass on a signal that the editor sends here
+  // too. The second one would end the process before the calls are done.
+  process.on("SIGINT", stop);
+  process.on("SIGTERM", stop);
 }

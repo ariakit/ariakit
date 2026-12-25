@@ -1,5 +1,6 @@
 import { spawn } from "node:child_process";
 import { once } from "node:events";
+import { existsSync } from "node:fs";
 import { createServer } from "node:net";
 import type { AddressInfo } from "node:net";
 import { setTimeout as wait } from "node:timers/promises";
@@ -32,7 +33,13 @@ async function startProgram(env: Record<string, string> = {}) {
       const [exitCode] = await exit;
       return exitCode;
     },
-    [Symbol.dispose]: () => child.kill(),
+    /** Ends the server with a signal, as some editors do. */
+    async stop(signal: NodeJS.Signals) {
+      child.kill(signal);
+      const [exitCode] = await exit;
+      return exitCode;
+    },
+    [Symbol.dispose]: () => child.kill("SIGKILL"),
   };
 }
 
@@ -137,6 +144,58 @@ test("the program saves a login that comes after the editor closed it", async ()
   expect(await exitCode).toBe(0);
   expect(site.readLogin()).toMatchObject({ token: expect.any(String) });
 });
+
+// On Windows, a signal ends a program at once.
+test.skipIf(process.platform === "win32").for(["SIGINT", "SIGTERM"] as const)(
+  "the program leaves no lock when %s ends it during a sign-in",
+  async (signal) => {
+    await using site = await startSignInServer();
+    site.server.heldPath = "/api/auth/device/code";
+    using program = await startProgram();
+    const client = new TestClient(program.input, program.output, {
+      standard: "2025-11-25",
+    });
+    await client.open();
+    void client.callTool("list");
+    await expect
+      .poll(() => site.getRequests())
+      .toContain("POST /api/auth/device/code");
+    const lockPath = `${site.loginPath}.lock`;
+    expect(existsSync(lockPath)).toBe(true);
+    expect(await program.stop(signal)).toBe(0);
+    expect(existsSync(lockPath)).toBe(false);
+  },
+);
+
+// With npx, a signal to all processes of an editor comes two times: from the
+// editor, and from npm, which passes its own on.
+test.skipIf(process.platform === "win32")(
+  "the program saves a login that comes after the same signal came twice",
+  async () => {
+    await using site = await startSignInServer();
+    using program = await startProgram();
+    const client = new TestClient(program.input, program.output, {
+      standard: "2025-11-25",
+    });
+    await client.open();
+    await client.callTool("list");
+    site.server.signIn = "allowed";
+    site.server.heldPath = "/api/auth/device/token";
+    void client.callTool("list");
+    await expect
+      .poll(() => site.getRequests())
+      .toContain("POST /api/auth/device/token");
+    void program.stop("SIGTERM");
+    // Two signals at the same moment are only one for the program.
+    await wait(300);
+    const exitCode = program.stop("SIGTERM");
+    await wait(300);
+    site.server.heldPath = null;
+    expect(await exitCode).toBe(0);
+    expect(site.readLogin()).toMatchObject({ token: expect.any(String) });
+    expect(existsSync(`${site.loginPath}.lock`)).toBe(false);
+  },
+);
 
 test("the program starts without a network", async () => {
   await using site = await startSignInServer();

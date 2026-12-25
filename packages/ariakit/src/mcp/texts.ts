@@ -8,6 +8,7 @@ import type {
   Name,
 } from "../protocol.ts";
 import { getImportConfig, getLicense, getSource } from "../source.ts";
+import { removeControls } from "../terminal.ts";
 import type { AnswerText } from "./answer.ts";
 import {
   addNotice,
@@ -101,13 +102,14 @@ export function getListText({
   const next = group
     ? "Call list without a group for all names."
     : `Call list with a group to see the rest: ${groupNames}`;
-  return getLimitedText({
+  const text = getLimitedText({
     header: header.filter(Boolean).join("\n"),
     body: items.map(getItemText).join(""),
     cut: `The list is longer than one answer. ${next}`,
     footer: group ? `To read one: ${firstCall}` : undefined,
     notice,
   });
+  return removeControls(text);
 }
 
 // -----------------------------------------------------------------------------
@@ -188,11 +190,14 @@ export function getReadText({
   const path = project?.path;
   const hint = getHint(answer, item, path);
   const config = getImportConfig(answer, project);
-  const content = part === "docs" ? docs : getSource(answer, config);
+  // The source stays as it is, with each of its characters.
+  const content =
+    part === "docs" ? removeControls(docs) : getSource(answer, config);
   if (content == null) {
     const docsCall = getCall("read", { name, project: path });
-    const text = `The source of "${name}" needs Ariakit Plus. Its docs are free: ${docsCall}`;
-    return { text: addNotice(joinBlocks(text, hint), notice), isError: true };
+    const message = `The source of "${name}" needs Ariakit Plus. Its docs are free: ${docsCall}`;
+    const text = removeControls(addNotice(joinBlocks(message, hint), notice));
+    return { text, isError: true };
   }
 
   const packages = Object.entries(manifest.packages).map(
@@ -208,7 +213,7 @@ export function getReadText({
       item.readOnly,
       config.client ? (item.note?.next ?? item.note?.any) : item.note?.any,
     ];
-    return lines.filter(Boolean).join("\n");
+    return removeControls(lines.filter(Boolean).join("\n"));
   };
   const getNextCall = (nextPage: number) =>
     getCall("read", { name, part, page: nextPage, project: path });
@@ -230,7 +235,7 @@ export function getReadText({
   if (text == null) {
     const lastCall = getNextCall(parts.length);
     const message = `There is no part ${page} of the ${part} of "${name}". The last one: ${lastCall}`;
-    return { text: addNotice(message, notice), isError: true };
+    return { text: removeControls(addNotice(message, notice)), isError: true };
   }
   const header = getHeader(
     parts.length > 1 ? `, part ${page} of ${parts.length}` : "",
@@ -238,5 +243,6 @@ export function getReadText({
   const footer =
     page < parts.length ? `Next part: ${getNextCall(page + 1)}` : lastFooter;
   // The text keeps its own end, so that all parts together are the content.
-  return { text: `${header}\n\n${text}\n${addNotice(footer, notice)}` };
+  const end = removeControls(addNotice(footer, notice));
+  return { text: `${header}\n\n${text}\n${end}` };
 }

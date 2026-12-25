@@ -83,3 +83,31 @@ test("an editor gets the last answers after it closed the input", async () => {
   // One more for the first message.
   expect(client.lines).toHaveLength(calls.length + 1);
 });
+
+// On Windows, a signal ends a program at once.
+test.skipIf(process.platform === "win32")(
+  "a signal ends a server whose answers nobody reads",
+  async () => {
+    const { child, getErrors } = startProgram();
+    const client = new TestClient(child.stdin, child.stdout, {
+      standard: "2025-11-25",
+    });
+    await client.open();
+    // Together, the answers are longer than what a pipe holds.
+    child.stdout.pause();
+    for (let i = 0; i < 100; i++) {
+      void client.callTool("list");
+    }
+    await expect
+      .poll(() => getErrors().match(/a line during a call/g))
+      .toHaveLength(100);
+    // An editor first closes the input, and sends a signal when that is not
+    // enough.
+    child.stdin.end();
+    await wait(300);
+    expect(child.exitCode).toBe(null);
+    const exit = once(child, "exit");
+    child.kill("SIGTERM");
+    expect(await exit).toEqual([0, null]);
+  },
+);

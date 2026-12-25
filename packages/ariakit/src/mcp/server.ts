@@ -13,6 +13,7 @@ import { z } from "zod";
 import { getFileFailure } from "../file-failure.ts";
 import type { Project } from "../project.ts";
 import type { GetDocs, GetList, Result } from "../protocol.ts";
+import { removeControls } from "../terminal.ts";
 import { version } from "../version.ts";
 import type { AnswerText } from "./answer.ts";
 import { addNotice } from "./answer.ts";
@@ -36,9 +37,10 @@ export interface ServerParams {
   /** The address of the site, for the links to its pages. */
   siteUrl: string;
   /**
-   * In milliseconds. How long a call works, without the time in the window.
-   * Some editors stop a call after a minute, and the agent then gets no text of
-   * ours.
+   * In milliseconds. How long a call works, with the time in the window. After
+   * it, only the check of a sign-in code can go on, for `LOGIN_REQUEST_TIMEOUT`
+   * at most. Some editors stop a call after a minute, and the agent then gets
+   * no text of ours.
    */
   callTimeout?: number;
   /** In milliseconds. How long a call waits for a click in the window. */
@@ -66,8 +68,9 @@ function getToolResult({ text, isError }: AnswerText): CallToolResult {
 type ToolCall = Pick<GetErrorTextParams, "tool" | "project">;
 
 function getFailureResult({ tool, project }: ToolCall, result: ErrorResult) {
-  const text = getErrorText({ result, tool, project, now: Date.now() });
-  return getToolResult({ text: addNotice(text, result.notice), isError: true });
+  const error = getErrorText({ result, tool, project, now: Date.now() });
+  const text = removeControls(addNotice(error, result.notice));
+  return getToolResult({ text, isError: true });
 }
 
 /** Creates the server of one connection. */
@@ -122,26 +125,25 @@ export function createServer(
     getResult,
     getText,
   }: RunParams<T>): Promise<CallToolResult | InputRequiredResult> => {
+    const limit = AbortSignal.timeout(callTimeout);
     // A wrong folder needs no sign-in and no request.
     const found = project == null ? undefined : readProject(project);
     if (found?.ok === false) return getFailureResult({ tool, project }, found);
-    const { signal } = context.mcpReq;
-    let timeLeft = callTimeout;
-    // The window can come between two of these.
+    const signal = AbortSignal.any([context.mcpReq.signal, limit]);
     const getResultInTime = async (): Promise<Result<T>> => {
-      const start = performance.now();
-      const limit = AbortSignal.timeout(Math.max(0, Math.round(timeLeft)));
       try {
-        return await getResult(AbortSignal.any([signal, limit]));
+        return await getResult(signal);
       } catch (error) {
         if (error !== limit.reason) throw error;
         const message = `Cannot reach ${siteUrl} (no answer in time).`;
         return { ok: false, code: "NETWORK", message };
-      } finally {
-        timeLeft -= performance.now() - start;
       }
     };
-    const result = await signInWindow.run(context, getResultInTime);
+    const result = await signInWindow.run({
+      context,
+      signal,
+      getResult: getResultInTime,
+    });
     if (isInputRequiredResult(result)) return result;
     if (!result.ok) return getFailureResult({ tool, project }, result);
     const { value: answer, notice } = result;
@@ -158,7 +160,8 @@ export function createServer(
       const failure = getFileFailure(error);
       if (failure) return getFailureResult(params, failure);
       console.error(error);
-      return getToolResult({ text: getUnknownErrorText(error), isError: true });
+      const text = removeControls(getUnknownErrorText(error));
+      return getToolResult({ text, isError: true });
     }
   };
 
