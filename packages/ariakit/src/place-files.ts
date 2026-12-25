@@ -190,8 +190,11 @@ const importPattern =
 
 /** The names in the braces of `import { button as b, type Button } from`. */
 function getImportedNames(clause: string) {
-  const names = /\{([^}]*)\}/.exec(clause)?.[1]?.split(",") ?? [];
-  return names.map((name) => name.trim().replace(/^type\s+|\s+as\s.*$/g, ""));
+  const [, inBraces = ""] = clause.split(/[{}]/);
+  return inBraces.split(",").map((name) => {
+    const [first = "", second] = name.trim().split(/\s+/);
+    return first === "type" && second ? second : first;
+  });
 }
 
 /** Each import text of a file, with the names that it imports. */
