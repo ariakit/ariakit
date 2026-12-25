@@ -2,6 +2,7 @@
 // version. It writes nothing.
 import { join, posix } from "node:path";
 import type { Failure } from "./api.ts";
+import { checkPlan } from "./change-project.ts";
 import { CONFIG_FILE, formatConfig } from "./config.ts";
 import { catchFileFailure } from "./file-failure.ts";
 import { readTextFile } from "./files.ts";
@@ -265,6 +266,9 @@ async function makePlan({
     const message = `The edits in ${files} do not fit the new version.`;
     return { ok: false, code: "CONFLICT", message, data: plan, notice };
   }
+  // Without it, `--dry-run` would show a plan that nobody can write.
+  const failure = checkPlan(plan);
+  if (failure) return { ...failure, notice };
   return { ok: true, value: plan, notice };
 }
 

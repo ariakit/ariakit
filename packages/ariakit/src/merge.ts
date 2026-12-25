@@ -164,16 +164,22 @@ function getCommonChanges(a: string, base: string, b: string) {
  */
 function hasChange(text: string, from: string, to: string) {
   const fromWords = getWords(from);
-  return getCommonChanges(text, from, to).some(({ a, b }) => {
+  return getCommonChanges(text, from, to).some(({ a, b, o }) => {
     if (a.length === b.length && countSameLines(a, b) === a.length) return true;
-    // An edited change still has most of its new words. A few of them prove
-    // nothing, because a person can write them too.
     const words = getWords(a.join("\n"));
+    const hasWord = (word: string) => words.has(word);
+    const oldWords = getWords(o.join("\n"));
     const newWords = [...getWords(b.join("\n"))].filter(
-      (word) => !fromWords.has(word),
+      (word) => !oldWords.has(word),
     );
-    const kept = newWords.filter((word) => words.has(word));
-    return kept.length > 0 && kept.length >= newWords.length / 2;
+    // An edited change still has our new words. One of them can be a word that
+    // the file also has in other places, such as a number.
+    if (newWords.length && newWords.every(hasWord)) return true;
+    // A person can take out some of them. A few that are left prove nothing,
+    // because a person can write them too.
+    const rareWords = newWords.filter((word) => !fromWords.has(word));
+    const keptWords = rareWords.filter(hasWord);
+    return keptWords.length > 0 && keptWords.length >= rareWords.length / 2;
   });
 }
 

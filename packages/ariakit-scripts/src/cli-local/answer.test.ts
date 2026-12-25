@@ -33,7 +33,7 @@ test("answers with the notice of the local version", async () => {
   expect(body).toMatchObject({ version: latest, latest, notice: "local" });
   const older = await ask("/api/cli/v1/list?version=2026-12-01", createApi());
   expect(older.body.notice).toBe(
-    "local The project still has an older version of this checkout. To get the newest one, use a new project.",
+    "local The project still has an older version of this checkout. To get the newest one, run: pnpm -w ariakit update --cwd <project>",
   );
 });
 
