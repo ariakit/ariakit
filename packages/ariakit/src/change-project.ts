@@ -50,6 +50,7 @@ const packageFiles = [
 interface SavedFile {
   /** Null when there was no file. */
   bytes: Buffer | null;
+  /** Undefined for a link, because it has none of its own. */
   mode?: number;
   /** The target when the file is a link. */
   link?: string;
@@ -57,10 +58,11 @@ interface SavedFile {
 
 function saveFile(path: string): SavedFile {
   const info = getPathInfo(path);
+  const link = info?.isSymbolicLink() ? readlinkSync(path) : undefined;
   return {
     bytes: readBytes(path),
-    mode: info?.mode,
-    link: info?.isSymbolicLink() ? readlinkSync(path) : undefined,
+    mode: link == null ? info?.mode : undefined,
+    link,
   };
 }
 
@@ -68,28 +70,31 @@ function saveFile(path: string): SavedFile {
 function restoreFile(path: string, { bytes, mode, link }: SavedFile) {
   const hasLink = () => !!getPathInfo(path)?.isSymbolicLink();
   try {
-    if (link != null && !hasLink()) {
+    // Without this, the rest would change the target of a new link.
+    if ((link != null) !== hasLink()) {
       rmSync(path, { force: true });
-      symlinkSync(link, path);
+      if (link != null) {
+        symlinkSync(link, path);
+      }
     }
   } catch {
     // On Windows, a link needs special rights. The text can go back anyway.
   }
   try {
     if (bytes && !readBytes(path)?.equals(bytes)) {
-      const isMissing = !getPathInfo(path);
       writeFileSync(path, bytes);
-      if (isMissing && mode != null) {
-        chmodSync(path, mode & 0o777);
-      }
     }
     if (!bytes && link == null) {
       rmSync(path, { force: true });
+    }
+    if (mode != null && getPathInfo(path)?.mode !== mode) {
+      chmodSync(path, mode & 0o7777);
     }
   } catch {
     // The file can be as before anyway.
   }
   if (link != null && !hasLink()) return false;
+  if (link == null && getPathInfo(path)?.mode !== mode) return false;
   try {
     const current = readBytes(path);
     return bytes ? !!current?.equals(bytes) : !current;
@@ -189,7 +194,10 @@ async function runUntilAbort<T>(
   const onAbort = () => reject(signal.reason);
   signal.addEventListener("abort", onAbort);
   try {
-    return await Promise.race([run(), aborted]);
+    const result = await Promise.race([run(), aborted]);
+    // It can end at the same time as the signal aborts, and then it wins.
+    signal.throwIfAborted();
+    return result;
   } finally {
     signal.removeEventListener("abort", onAbort);
   }

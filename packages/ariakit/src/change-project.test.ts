@@ -1,6 +1,7 @@
 import {
   chmodSync,
   existsSync,
+  lstatSync,
   mkdirSync,
   readdirSync,
   readlinkSync,
@@ -232,6 +233,60 @@ test.skipIf(process.platform === "win32")(
   },
 );
 
+test.skipIf(process.platform === "win32")(
+  "puts back the mode of a file that the install replaced",
+  async () => {
+    using folder = createTestProject();
+    const text = folder.read("package.json");
+    const changed = join(folder.path, "package.json");
+    const same = join(folder.path, "package-lock.json");
+    chmodSync(changed, 0o640);
+    chmodSync(same, 0o640);
+    const result = await changeProject({
+      project: folder.path,
+      plan: async () => toResult(createPlan(folder)),
+      async install() {
+        folder.write("package.json", "changed\n");
+        chmodSync(changed, 0o600);
+        chmodSync(same, 0o600);
+        return false;
+      },
+    });
+    expect(result).toMatchObject({ code: "INSTALL" });
+    expect(folder.read("package.json")).toBe(text);
+    expect(statSync(changed).mode & 0o777).toBe(0o640);
+    expect(statSync(same).mode & 0o777).toBe(0o640);
+  },
+);
+
+test.skipIf(process.platform === "win32")(
+  "changes nothing at the target of a link that the install made",
+  async () => {
+    using folder = createTestProject();
+    using other = createFolder();
+    other.write("private.json", "private\n");
+    const target = join(other.path, "private.json");
+    chmodSync(target, 0o600);
+    const before = readAll(folder);
+    const path = join(folder.path, "package-lock.json");
+    const { mode } = statSync(path);
+    const result = await changeProject({
+      project: folder.path,
+      plan: async () => toResult(createPlan(folder)),
+      async install() {
+        rmSync(path);
+        symlinkSync(target, path);
+        return false;
+      },
+    });
+    expect(result).toMatchObject({ code: "INSTALL" });
+    expect(readAll(folder)).toEqual(before);
+    expect(lstatSync(path).mode).toBe(mode);
+    expect(readAll(other)).toEqual({ "private.json": "private\n" });
+    expect(statSync(target).mode & 0o777).toBe(0o600);
+  },
+);
+
 test("names a file that it cannot put back", async () => {
   using folder = createTestProject();
   const promise = changeProject({
@@ -260,7 +315,7 @@ test("puts all files back when the signal aborts", async () => {
   using folder = createTestProject();
   const before = readAll(folder);
   const reason = new Error("Stopped");
-  for (const step of ["wait", "plan", "install"]) {
+  for (const step of ["wait", "plan", "end of the plan", "install"]) {
     const controller = new AbortController();
     const abort = () => controller.abort(reason);
     const lock =
@@ -279,13 +334,19 @@ test("puts all files back when the signal aborts", async () => {
           // Such as a request without an answer.
           await wait(60_000, undefined, { ref: false });
         }
+        if (step === "end of the plan") {
+          abort();
+        }
         return toResult(createPlan(folder));
       },
-      async install() {
-        changePackages(folder);
-        abort();
-        return true;
-      },
+      install:
+        step === "install"
+          ? async () => {
+              changePackages(folder);
+              abort();
+              return true;
+            }
+          : undefined,
     });
     await expect(promise, step).rejects.toBe(reason);
     await lock?.[Symbol.asyncDispose]();
