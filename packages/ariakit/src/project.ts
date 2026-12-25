@@ -29,7 +29,11 @@ export interface Project {
    * are the `packages` of `placeFiles`.
    */
   dependencies: Record<string, string>;
+  /** The names that are only in `devDependencies`. */
+  devPackages: string[];
   packageManager: PackageManager;
+  /** Yarn 1 needs another command than the later versions. */
+  hasYarn1: boolean;
   /** Null before the first `add`. */
   config: ProjectConfig | null;
 }
@@ -118,6 +122,20 @@ function getPackageManager(project: string): PackageManager {
   return "npm";
 }
 
+function getHasYarn1(project: string) {
+  const folders = getRepositoryFolders(project);
+  for (const folder of folders) {
+    const { packageManager } = readPackageJson(folder) ?? {};
+    if (!packageManager?.startsWith("yarn@")) continue;
+    return packageManager.startsWith("yarn@1.");
+  }
+  for (const folder of folders) {
+    const text = readTextFile(join(folder, "yarn.lock"));
+    if (text != null) return text.includes("# yarn lockfile v1");
+  }
+  return false;
+}
+
 /** The packages in a folder that have React, as paths from it. */
 function findReactPackages(root: string) {
   const packages: string[] = [];
@@ -196,7 +214,11 @@ export function readProject(project: string): Result<Project> {
       path: project,
       framework: getFramework(dependencies),
       dependencies,
+      devPackages: Object.keys(packageJson.devDependencies ?? {}).filter(
+        (name) => !Object.hasOwn(packageJson.dependencies ?? {}, name),
+      ),
       packageManager: getPackageManager(project),
+      hasYarn1: getHasYarn1(project),
       config: config.value,
     },
   };

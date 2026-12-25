@@ -1,4 +1,4 @@
-import { mkdirSync } from "node:fs";
+import { mkdirSync, symlinkSync } from "node:fs";
 import { join } from "node:path";
 import { expect, test } from "vitest";
 import { findProject, readProject } from "./project.ts";
@@ -36,7 +36,9 @@ test("a project can have no framework that we know", () => {
       path: folder.path,
       framework: "other",
       dependencies: { react: "^19.0.0" },
+      devPackages: [],
       packageManager: "npm",
+      hasYarn1: false,
       config: null,
     },
   });
@@ -59,6 +61,7 @@ test("reads the dependencies of each type", () => {
         react: "^19.0.0",
         sharp: "1.0.0",
       },
+      devPackages: ["@acme/ui"],
     },
   });
 });
@@ -186,6 +189,40 @@ test("the package manager in package.json comes before a lock file", () => {
   // Nobody can install with these.
   writePackage(folder, "", { packageManager: "other@1.0.0" });
   expectManager("yarn");
+});
+
+test("knows Yarn 1 from package.json or from its lock file", () => {
+  using folder = createFolder();
+  folder.write(".git/HEAD", "");
+  writePackage(folder, "app", react);
+  const expectYarn1 = (hasYarn1: boolean) => {
+    const result = readProject(join(folder.path, "app"));
+    expect(result).toMatchObject({ value: { hasYarn1 } });
+  };
+  expectYarn1(false);
+  folder.write("app/yarn.lock", "# THIS IS A FILE.\n# yarn lockfile v1\n");
+  expectYarn1(true);
+  // The root of the monorepo says it for all packages.
+  writePackage(folder, "", { packageManager: "yarn@4.19.0" });
+  expectYarn1(false);
+  writePackage(folder, "", {});
+  folder.write("app/yarn.lock", "__metadata:\n  version: 8\n");
+  expectYarn1(false);
+  writePackage(folder, "", { packageManager: "yarn@1.22.22" });
+  expectYarn1(true);
+});
+
+test("a project that is a link has the package manager of its target", () => {
+  using folder = createFolder();
+  using other = createFolder();
+  folder.write(".git/HEAD", "");
+  folder.write("pnpm-lock.yaml", "");
+  writePackage(folder, "app", react);
+  const project = join(other.path, "app");
+  symlinkSync(join(folder.path, "app"), project, "junction");
+  expect(readProject(project)).toMatchObject({
+    value: { path: project, packageManager: "pnpm" },
+  });
 });
 
 test("a lock file outside of the repository does not count", () => {

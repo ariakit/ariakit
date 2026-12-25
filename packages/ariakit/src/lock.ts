@@ -118,7 +118,10 @@ export async function acquireLock(
       clearInterval(timer);
       const holder = await readFile(path, "utf8").catch(() => null);
       if (holder !== id) return;
-      await rm(path, { force: true });
+      // Such as a virus scanner on Windows that reads the file right now. The
+      // work is done, and nobody refreshes this lock any more, so it is free
+      // after some seconds.
+      await rm(path, { force: true }).catch(() => {});
     },
   };
 }
