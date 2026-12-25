@@ -409,7 +409,7 @@ test("a name that is newer than the project writes nothing", async () => {
   expect(before["ariakit.json"]).toContain('"version": "2026-12-01"');
   const { exitCode, stderr } = await add(project, "ui/button-group");
   expect(exitCode).toBe(2);
-  expect(stderr).toContain("run: npx ariakit@beta update\n");
+  expect(stderr).toContain("run: npx ariakit@latest update\n");
   expect(readAll(project)).toEqual(before);
   // A name of its version comes from this version.
   expect(await add(project, "ui/dialog")).toMatchObject({ exitCode: 0 });
@@ -427,7 +427,7 @@ test.each([
   expect(exitCode).toBe(1);
   expect(stderr).toContain("error: tabs/nextjs: This example is a folder");
   expect(stderr).toContain(
-    "\nTo read it, run: npx ariakit@beta docs tabs/nextjs\n",
+    "\nTo read it, run: npx ariakit@latest docs tabs/nextjs\n",
   );
   expect(readAll(project)).toEqual(before);
 });

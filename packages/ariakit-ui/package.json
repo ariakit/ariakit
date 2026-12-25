@@ -26,7 +26,6 @@
     "clean": "ariakit-scripts clean"
   },
   "exports": {
-    "./component-texts": "./src/component-texts.ts",
     "./components/avatar.ariakit.react": "./src/components/avatar.ariakit.react.tsx",
     "./components/badge.ariakit.react": "./src/components/badge.ariakit.react.tsx",
     "./components/blockquote.ariakit.react": "./src/components/blockquote.ariakit.react.tsx",
@@ -107,6 +106,7 @@
     "./styles/code": "./src/styles/code.ts",
     "./styles/code-block": "./src/styles/code-block.ts",
     "./styles/code-block.css": "./src/styles/code-block.css",
+    "./styles/code-mark": "./src/styles/code-mark.ts",
     "./styles/code.css": "./src/styles/code.css",
     "./styles/combobox": "./src/styles/combobox.ts",
     "./styles/combobox.css": "./src/styles/combobox.css",

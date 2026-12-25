@@ -13,10 +13,10 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import type { FileId, Manifest } from "ariakit/protocol";
 import { beforeAll, describe, expect, onTestFinished, test, vi } from "vitest";
+import { readCode } from "./cli-version-code.ts";
 import type { GoneEntry } from "./cli-version-gone.ts";
 import { buildVersion, VersionFileSet } from "./cli-version.ts";
 import type { Version } from "./cli-version.ts";
-import { getSimilar, namesByWord } from "./program-names.ts";
 
 const rootDir = resolve(import.meta.dirname, "../../..");
 const version = "2027-01-14";
@@ -105,16 +105,6 @@ describe("the version of this repository", () => {
     expect(names).toEqual([...examples, ...components].sort());
   });
 
-  test("has the names that a common word leads to", () => {
-    const names = Object.keys(result.manifest.items);
-    for (const [word, targets] of Object.entries(namesByWord)) {
-      expect(getSimilar(names, [word]), word).toEqual(targets);
-      // With a component of this name, the word needs no line there.
-      expect(names, word).not.toContain(word);
-      expect(names, word).not.toContain(`ui/${word}`);
-    }
-  });
-
   test("has the CSS files in the order of the site", () => {
     const css = fs.readFileSync(
       join(rootDir, "app/src/styles/base.css"),
@@ -177,10 +167,14 @@ describe("the version of this repository", () => {
   });
 
   test("has docs for each component with its exports and variants", () => {
-    const { items, files } = result.manifest;
-    for (const [name, { type, entry }] of Object.entries(items)) {
+    const { items } = result.manifest;
+    const dir = join(rootDir, "packages/ariakit-ui/src/components");
+    for (const [name, { type }] of Object.entries(items)) {
       if (type !== "component") continue;
-      for (const exported of files[entry]?.exports ?? []) {
+      // The file of a version also has the exports of the style recipe.
+      const file = `${name.replace("ui/", "")}.ariakit.react.tsx`;
+      const code = fs.readFileSync(join(dir, file), "utf8");
+      for (const exported of readCode(file, code).exports) {
         if (exported.endsWith("Props")) continue;
         const pattern = new RegExp(`^(?:## |export type )${exported}\\b`, "m");
         expect(result.docs[name], name).toMatch(pattern);
@@ -216,11 +210,13 @@ const linkedPackages = [
   "react-dom",
 ];
 const packageJson = JSON.stringify({ type: "module", exports: {} });
+const cardPreview = {
+  title: "Card",
+  description: "A card. Use it for Next.js pages. $size sets its size.",
+  componentDescription: "Use it for a box.",
+};
 const previews: Record<string, object> = {
-  "recipes/card": {
-    title: "Card",
-    description: "A card. Use it for Next.js pages. $size sets its size.",
-  },
+  "recipes/card": cardPreview,
   "recipes/card/two-files": {
     title: "Two Files",
     description: "A card with a helper. Use it for more.",
@@ -301,6 +297,7 @@ export default function Example() {
       "./components/*": "./src/components/*.tsx",
       "./styles/*.css": "./src/styles/*.css",
       "./styles/*": "./src/styles/*.ts",
+      "./utils/*": "./src/utils/*.ts",
     },
   }),
   "packages/ariakit-ui/tsconfig.react.json": JSON.stringify({
@@ -313,10 +310,6 @@ export default function Example() {
     },
     include: ["src"],
   }),
-  "packages/ariakit-ui/src/component-texts.ts": `export const componentTexts = {
-  card: { title: "Card", use: "Use it for a box." },
-};
-`,
   "packages/ariakit-ui/src/components/card.ariakit.react.tsx": `import type { ComponentProps } from "react";
 import { cardClass } from "../styles/card.ts";
 
@@ -414,7 +407,6 @@ describe("a small repository", () => {
     expectComplete(result);
     const { manifest, files, docs } = result;
     expect(Object.keys(manifest.files)).toEqual([
-      "components/card.styles.ts",
       "components/card.tsx",
       "components/edge.ts",
       "examples/card.tsx",
@@ -433,12 +425,8 @@ describe("a small repository", () => {
       use: "Use it for a box.",
       url: "/react/components/card/",
       entry: "components/card.tsx",
-      own: ["components/card.tsx", "components/card.styles.ts"],
-      files: [
-        "components/card.styles.ts",
-        "components/card.tsx",
-        "components/edge.ts",
-      ],
+      own: ["components/card.tsx"],
+      files: ["components/card.tsx", "components/edge.ts"],
     });
     expect(manifest.items.card).toMatchObject({
       use: "Use it for Next.js pages.",
@@ -449,11 +437,15 @@ describe("a small repository", () => {
       components: { title: "Component pages" },
       ui: { title: "Components" },
     });
-    expect(manifest.files["components/card.styles.ts"]).toMatchObject({
+    expect(manifest.files["components/card.tsx"]).toMatchObject({
       imports: { "./edge.ts": "components/edge.ts" },
       styles: ["styles/ui.css", "styles/card.css"],
-      exports: ["cardClass"],
+      exports: ["cardClass", "CardProps", "Card"],
     });
+    // The style recipe comes first, because the component uses it.
+    expect(files["components/card.tsx"]).toMatch(
+      /^import type \{ ComponentProps \} from "react";\nimport \{ edgeClass \} from "\.\/edge\.ts";\n\nexport const cardClass = [^;]+;\n\nexport interface CardProps /,
+    );
     expect(manifest.files["components/edge.ts"]?.styles).toEqual([
       "styles/ui.css",
     ]);
@@ -467,7 +459,7 @@ export default function Example() {
 }
 `,
     );
-    expect(files["styles/card.css"]).toContain("The CSS of card.styles.ts.");
+    expect(files["styles/card.css"]).toContain("The CSS of card.tsx.");
     expect(docs).toMatchInlineSnapshot(`
       {
         "card": "# Card
@@ -536,12 +528,40 @@ export function load() {
   return { useState: String(useState) };
 }
 `,
+        "packages/ariakit-ui/src/styles/panel.ts": `import { cardClass } from "./card.ts";
+
+export const panelClass = \`ui-panel \${cardClass}\`;
+`,
+        "packages/ariakit-ui/src/styles/pile.ts": `import { panelClass } from "./panel.ts";
+
+export const pileClass = \`ui-pile \${panelClass}\`;
+`,
+        "packages/ariakit-ui/src/utils/tones.ts": `import type { CardProps } from "../components/card.ariakit.react.tsx";
+
+export const tones: CardProps["tone"][] = ["calm", "loud"];
+`,
+        [example]: `import { Card } from "@ariakit/ui/components/card.ariakit.react";
+import { pileClass } from "@ariakit/ui/styles/pile";
+import { tones } from "@ariakit/ui/utils/tones";
+import { load } from "./index.server.ts";
+
+export default function Example() {
+  return (
+    <Card tone={tones[0]} className={pileClass}>
+      {load().useState}
+    </Card>
+  );
+}
+`,
       },
     });
     const files = Object.entries(manifest.files);
     const client = files.flatMap(([id, info]) => (info.client ? id : []));
     expect(client).toEqual([
       "components/card.tsx",
+      // They use the style recipe of the card.
+      "components/panel.ts",
+      "components/pile.ts",
       "examples/card.tsx",
       "examples/card/paid.tsx",
       // It calls a hook.
@@ -679,8 +699,67 @@ export type CardSize = "small" | "large";
       },
     });
     expect(docs.card).toContain(
-      "`@/components/ui/card.styles`, `@/components/ui/card.css`, and `@/components/ui/edge`",
+      "`@/components/ui/card`, `@/components/ui/card.css`, and `@/components/ui/edge`",
     );
+  });
+
+  test("keeps a style recipe apart that our server code needs", async () => {
+    const { manifest, files } = await build({
+      files: {
+        "packages/ariakit-ui/src/utils/mark.server.ts": `import type { CardProps } from "../components/card.ariakit.react.tsx";
+import { cardClass } from "../styles/card.ts";
+
+export function getMark(tone: CardProps["tone"]) {
+  return \`<p class="\${cardClass}" data-tone="\${tone}"></p>\`;
+}
+`,
+        "app/src/recipes/card/index.server.ts": `import { getMark } from "@ariakit/ui/utils/mark.server";
+
+export const mark = getMark("calm");
+`,
+        [example]: `import { Card } from "@ariakit/ui/components/card.ariakit.react";
+import { cardClass } from "@ariakit/ui/styles/card";
+import { mark } from "./index.server.ts";
+
+export default function Example() {
+  return <Card className={cardClass}>{mark}</Card>;
+}
+`,
+      },
+    });
+    const { own } = manifest.items["ui/card"] ?? {};
+    expect(own).toEqual(["components/card.tsx", "components/card.styles.ts"]);
+    expect(manifest.files["components/card.styles.ts"]).toMatchObject({
+      styles: ["styles/ui.css", "styles/card.css"],
+      exports: ["cardClass"],
+    });
+    expect(manifest.files["components/card.styles.ts"]?.client).toBeUndefined();
+    expect(manifest.files["components/card.tsx"]?.styles).toBeUndefined();
+    expect(files["components/card.tsx"]).toContain(
+      'import { cardClass } from "./card.styles.ts";',
+    );
+    expect(files["examples/card.tsx"]).toContain(
+      'import { cardClass } from "../components/card.styles.ts";',
+    );
+  });
+
+  test("a server file can use a type of a component", async () => {
+    const { manifest } = await build({
+      files: {
+        "packages/ariakit-ui/src/utils/tone.server.ts": `import type { CardProps } from "../components/card.ariakit.react.tsx";
+
+export const tone: CardProps["tone"] = "calm";
+`,
+        [example]: `import { Card } from "@ariakit/ui/components/card.ariakit.react";
+import { tone } from "@ariakit/ui/utils/tone.server";
+
+export default function Example() {
+  return <Card tone={tone} />;
+}
+`,
+      },
+    });
+    expect(manifest.items["ui/card"]?.own).toEqual(["components/card.tsx"]);
   });
 
   test("keeps the old names of an example", async () => {
@@ -700,7 +779,7 @@ export type CardSize = "small" | "large";
 });
 
 describe("stops for", () => {
-  test.each<[string, CreateRepositoryParams, string]>([
+  test.each<[string, CreateRepositoryParams, string | RegExp]>([
     [
       "an import of a missing file",
       { files: { [example]: `import "./missing.ts";\n` } },
@@ -762,14 +841,67 @@ export const cardClass = \`ui-card \${other}\`;
       "components/card.tsx and utils/card.ts have the same name",
     ],
     [
-      "a component without texts",
+      "a component without its texts",
       {
         files: {
-          "packages/ariakit-ui/src/component-texts.ts":
-            "export const componentTexts = {};\n",
+          "packages/ariakit-ui/src/components/new.ariakit.react.tsx": "",
         },
       },
-      "The component card has no texts",
+      'app/src/recipes/new/preview.json needs a "title" and a "componentDescription" for the component ui/new',
+    ],
+    [
+      "a component with only the texts of its example",
+      {
+        previews: {
+          "recipes/card": { title: "Card", description: "Use it in a page." },
+        },
+      },
+      'app/src/recipes/card/preview.json needs a "title" and a "componentDescription" for the component ui/card',
+    ],
+    [
+      "texts that are not valid JSON",
+      { files: { "app/src/recipes/new/preview.json": `{ "title": "New", }` } },
+      /^Error in .*new[\\/]preview\.json: /,
+    ],
+    [
+      "a component with a list of sentences",
+      {
+        previews: {
+          "recipes/new": { title: "New", componentDescription: ["Use it."] },
+        },
+      },
+      /^Error in .*new[\\/]preview\.json: .*componentDescription/,
+    ],
+    [
+      "a component without the sentence",
+      {
+        previews: {
+          "recipes/card": { ...cardPreview, componentDescription: "A box." },
+        },
+      },
+      'The componentDescription in app/src/recipes/card/preview.json needs one sentence that starts with "Use it"',
+    ],
+    [
+      "the texts of a component that is gone",
+      {
+        previews: {
+          "recipes/old": { title: "Old", componentDescription: "Use it." },
+        },
+      },
+      'app/src/recipes/old/preview.json has a "componentDescription", but it is not the file of a component',
+    ],
+    [
+      "the text of a component in the folder of its page",
+      {
+        previews: {
+          "docs/components/card": {
+            title: "Card",
+            description: "The page of the card. Use it to read about it.",
+            componentDescription: "Use it.",
+          },
+        },
+      },
+      'app/src/docs/components/card/preview.json has a "componentDescription", but it is not the file of a component',
     ],
     [
       "an example of Next.js pages without the reason",
@@ -792,22 +924,29 @@ export const cardClass = \`ui-card \${other}\`;
       "an example without the sentence",
       {
         previews: {
-          "recipes/card": { title: "Card", description: "A card." },
+          "recipes/card": { ...cardPreview, description: "A card." },
         },
       },
-      'The description of card needs one sentence that starts with "Use it"',
+      'The description in app/src/recipes/card/preview.json needs one sentence that starts with "Use it"',
     ],
     [
       "an example with two of these sentences",
       {
         previews: {
           "recipes/card": {
-            title: "Card",
+            ...cardPreview,
             description: "Use it here. Use it there.",
           },
         },
       },
-      'The description of card needs one sentence that starts with "Use it"',
+      'The description in app/src/recipes/card/preview.json needs one sentence that starts with "Use it"',
+    ],
+    [
+      "an example of a component page without the sentence",
+      {
+        previews: { "docs/components/card": { title: "Card" } },
+      },
+      "The description in app/src/docs/components/card/preview.json needs",
     ],
     [
       "a CSS file that the site does not import",
@@ -826,6 +965,111 @@ export const cardClass = \`ui-card \${other}\`;
         },
       },
       "components/card.tsx has an export without names",
+    ],
+    [
+      "files of components that import each other",
+      {
+        files: {
+          "packages/ariakit-ui/src/component-texts.ts": `export const componentTexts = {
+  box: { title: "Box", use: "Use it for a card." },
+  card: { title: "Card", use: "Use it for a box." },
+};
+`,
+          // Our four files have no circle, but the two files of a project do.
+          "packages/ariakit-ui/src/components/box.ariakit.react.tsx": `import { cardClass } from "../styles/card.ts";
+
+export function Box() {
+  return <div className={cardClass} />;
+}
+`,
+          "packages/ariakit-ui/src/styles/box.ts": `export const boxClass = "ui-box";\n`,
+          "packages/ariakit-ui/src/styles/card.ts": `import { boxClass } from "./box.ts";
+
+export const cardClass = \`ui-card \${boxClass}\`;
+`,
+        },
+      },
+      "import each other in a loop: box.tsx → card.tsx → box.tsx",
+    ],
+    [
+      "a style recipe with a name of its component",
+      {
+        files: {
+          "packages/ariakit-ui/src/styles/card.ts": `const Card = "ui-card";
+
+export const cardClass = Card;
+`,
+        },
+      },
+      "card.tsx would have two top-level Card names, from styles/card.ts and components/card.ariakit.react.tsx",
+    ],
+    [
+      "a server file that needs a file for the client",
+      {
+        files: {
+          "packages/ariakit-ui/src/styles/panel.ts": `import { cardClass } from "./card.ts";
+
+export const panelClass = \`ui-panel \${cardClass}\`;
+`,
+          "app/src/recipes/card/index.server.ts": `import { panelClass } from "@ariakit/ui/styles/panel";
+
+export const mark = panelClass;
+`,
+          [example]: `import { mark } from "./index.server.ts";
+
+export default function Example() {
+  return <p>{mark}</p>;
+}
+`,
+        },
+      },
+      "examples/card.server.ts needs components/panel.ts, which is for the client",
+    ],
+    [
+      "a server file whose helper needs a file for the client",
+      {
+        files: {
+          "app/src/recipes/card/helper.ts": `import { cardClass } from "@ariakit/ui/styles/card";
+
+export const mark = cardClass.toUpperCase();
+`,
+          "app/src/recipes/card/index.server.ts": `export { mark } from "./helper.ts";
+`,
+          [example]: `import { mark } from "./index.server.ts";
+
+export default function Example() {
+  return <p>{mark}</p>;
+}
+`,
+        },
+      },
+      "examples/card/helper.ts needs components/card.tsx, which is for the client",
+    ],
+    [
+      "a server util that needs a file for the client",
+      {
+        files: {
+          "packages/ariakit-ui/src/utils/use-tone.ts": `import { useState } from "react";
+
+export function useTone() {
+  return useState("calm");
+}
+`,
+          "packages/ariakit-ui/src/utils/mark.server.ts": `import { useTone } from "./use-tone.ts";
+
+export const mark = String(useTone);
+`,
+          "app/src/recipes/card/index.server.ts": `export { mark } from "@ariakit/ui/utils/mark.server";
+`,
+          [example]: `import { mark } from "./index.server.ts";
+
+export default function Example() {
+  return <p>{mark}</p>;
+}
+`,
+        },
+      },
+      "utils/mark.server.ts needs utils/use-tone.ts, which is for the client",
     ],
     [
       "docs that name the private package",

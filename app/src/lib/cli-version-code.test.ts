@@ -31,6 +31,8 @@ void import("./q.ts");
 
 test("reads all forms of imports and exports", () => {
   const { imports, exports, callsHook } = readCode("file.ts", code);
+  const types = imports.filter(({ isType }) => isType);
+  expect(types.map(({ path }) => path)).toEqual(["./a.ts", "./n.ts"]);
   expect(imports.map(({ path }) => path)).toEqual([
     "./a.ts",
     "b",

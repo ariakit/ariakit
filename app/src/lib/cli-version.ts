@@ -10,7 +10,6 @@
 import { createHash } from "node:crypto";
 import fs from "node:fs";
 import { basename, join, posix, relative } from "node:path";
-import { pathToFileURL } from "node:url";
 import { placeFiles, placePath } from "ariakit/place-files";
 import { manifestSchema, nameSchema } from "ariakit/protocol";
 import type {
@@ -40,14 +39,20 @@ import {
   examplePreviewConfig,
   getFileId,
   getNextjsExamplesDir,
+  inlineOptions,
 } from "./cli-version-files.ts";
 import { goneNames } from "./cli-version-gone.ts";
 import type { GoneEntry } from "./cli-version-gone.ts";
 import { readOnlyExamples, serverFileNote } from "./cli-version-notes.ts";
 import { toPosixPath } from "./path.ts";
-import { discoverPreviews } from "./preview-discovery.ts";
+import { discoverPreviews, readPreviewMetadata } from "./preview-discovery.ts";
 import type { DiscoveredPreview } from "./preview-discovery.ts";
-import { getInlinedCssFile, isInlinedStyleFile } from "./source-inline.ts";
+import {
+  getInlinedCompanionFiles,
+  getInlinedCssFile,
+  isInlinedFile,
+  isInlinedStyleFile,
+} from "./source-inline.ts";
 import { collectSource, FORMAT_OPTIONS } from "./source.ts";
 import type { CollectedSource, SourceFile } from "./source.ts";
 
@@ -114,7 +119,10 @@ interface Example extends Entry {
 }
 
 interface Component extends Entry {
-  text: ComponentText;
+  title: string;
+  description: string;
+  /** The sentence of the description that says when to use it. */
+  use: string;
 }
 
 /** Compares by characters. `localeCompare` depends on the computer. */
@@ -206,9 +214,16 @@ export class VersionFileSet {
     };
   }
 
+  /** Returns the files of the repository that are in one file of a version. */
+  #getSources(path: string) {
+    if (!isInlinedFile(path)) return [path];
+    return [path, ...getInlinedCompanionFiles(path, inlineOptions)];
+  }
+
   #getStyles(file: SourceFile): Pick<FileInfo, "styles"> {
-    if (!isInlinedStyleFile(file.id)) return {};
-    const cssFile = getInlinedCssFile(file.id);
+    const recipe = this.#getSources(file.id).find(isInlinedStyleFile);
+    if (!recipe) return {};
+    const cssFile = getInlinedCssFile(recipe);
     if (!cssFile) return { styles: [BASE_STYLE] };
     return { styles: [BASE_STYLE, this.getId(cssFile)] };
   }
@@ -276,9 +291,11 @@ export class VersionFileSet {
     const paths = new Map<string, string>();
     for (const [id, { source }] of this.files) {
       if (id.startsWith("examples/")) continue;
-      const path = toPosixPath(relative(sourceDir, source));
       const target = placePath({ id, manifest: { items: {} }, folders });
-      paths.set(`@ariakit/ui/${removeTsEnding(path)}`, removeTsEnding(target));
+      for (const file of this.#getSources(source)) {
+        const path = removeTsEnding(toPosixPath(relative(sourceDir, file)));
+        paths.set(`@ariakit/ui/${path}`, removeTsEnding(target));
+      }
     }
     return paths;
   }
@@ -291,7 +308,10 @@ export class VersionFileSet {
 
   /** Returns the files of an item, from the paths of its own ones. */
   getItemFiles([entry, ...others]: Entry["own"]) {
-    const own = [entry, ...others].map((path) => this.getId(path));
+    // A component and its style recipe are often one file.
+    const own = [
+      ...new Set([entry, ...others].map((path) => this.getId(path))),
+    ];
     const files = new Set(own);
     // A set also visits what the loop adds.
     for (const id of files) {
@@ -370,33 +390,56 @@ async function getExamples(source: string) {
   return examples;
 }
 
-interface ComponentText {
-  title: string;
-  use: string;
+/**
+ * Reads the texts of a component. They are in the folder of the recipe with its
+ * name, also when it has no recipe.
+ */
+async function getComponentTexts(source: string, stem: string) {
+  const path = getPreviewPath(stem);
+  const metadata = await readPreviewMetadata(join(source, path), path);
+  const { title, componentDescription } = metadata ?? {};
+  if (title && componentDescription) {
+    return { title, description: componentDescription };
+  }
+  throw new Error(
+    `${path} needs a "title" and a "componentDescription" for the component ui/${stem}`,
+  );
 }
 
-async function getComponentTexts(source: string) {
-  const path = join(source, "packages/ariakit-ui/src/component-texts.ts");
-  const { componentTexts } = await import(pathToFileURL(path).href);
-  // The type check of that file says that each value has both texts.
-  return new Map(Object.entries<ComponentText>(componentTexts));
+/** Fails for a text that is in no file of a component, so nobody reads it. */
+async function assertComponentTexts(source: string, stems: string[]) {
+  const paths = stems.map(getPreviewPath);
+  const pattern = "app/src/{recipes,docs/components}/**/preview.json";
+  for (const file of fs.globSync(pattern, { cwd: source })) {
+    const path = toPosixPath(file);
+    if (paths.includes(path)) continue;
+    const metadata = await readPreviewMetadata(join(source, path), path);
+    if (!metadata?.componentDescription) continue;
+    throw new Error(
+      `${path} has a "componentDescription", but it is not the file of a component`,
+    );
+  }
 }
 
 async function getComponents(source: string) {
   const sourceDir = join(source, "packages/ariakit-ui/src");
   const pattern = "components/*.ariakit.react.tsx";
   const files = fs.globSync(pattern, { cwd: sourceDir });
-  const texts = await getComponentTexts(source);
+  const getStem = (file: string) => basename(file, ".ariakit.react.tsx");
+  await assertComponentTexts(source, files.map(getStem));
   const components: Component[] = [];
   for (const file of files.sort(compare)) {
-    const stem = basename(file, ".ariakit.react.tsx");
-    const text = texts.get(stem);
-    if (!text) throw new Error(`The component ${stem} has no texts`);
+    const stem = getStem(file);
+    const texts = await getComponentTexts(source, stem);
     const entry = join(sourceDir, file);
     const styles = join(sourceDir, "styles", `${stem}.ts`);
     components.push({
       name: `ui/${stem}`,
-      text,
+      ...texts,
+      use: getUse(
+        texts.description,
+        `componentDescription in ${getPreviewPath(stem)}`,
+      ),
       own: fs.existsSync(styles) ? [entry, styles] : [entry],
       source: await collectSource({ entry, separateFiles: true }),
     });
@@ -404,8 +447,8 @@ async function getComponents(source: string) {
   return components;
 }
 
-/** Returns the sentence that says when to use an example. */
-function getUse(name: Name, description = "") {
+/** Returns the sentence that says when to use an example or a component. */
+function getUse(description: string, place: string) {
   // Not at each dot, because a name such as Next.js has one.
   const sentences = description.split(/(?<=\.)\s+(?=[A-Z$`])/);
   const [use, ...others] = sentences.filter((sentence) =>
@@ -413,8 +456,14 @@ function getUse(name: Name, description = "") {
   );
   if (use?.endsWith(".") && !others.length) return use;
   throw new Error(
-    `The description of ${name} needs one sentence that starts with "Use it" and ends with a period`,
+    `The ${place} needs one sentence that starts with "Use it" and ends with a period`,
   );
+}
+
+/** The path of the file with the texts of an example. */
+function getPreviewPath(name: Name) {
+  const dir = name.startsWith("components/") ? "docs" : "recipes";
+  return `app/src/${dir}/${name}/preview.json`;
 }
 
 function getGroup(name: Name) {
@@ -572,6 +621,64 @@ function assertStyleOrder({ files, styleOrder }: Manifest) {
   }
 }
 
+/** Returns the files whose code a file uses, and not only their types. */
+function getUsedFiles({ imports }: FileInfo, id: FileId, texts: VersionFiles) {
+  return readCode(id, texts[id] ?? "").imports.flatMap(({ path, isType }) => {
+    const target = imports[path];
+    return target && !isType ? target : [];
+  });
+}
+
+/**
+ * Marks our files that use a file for the client, such as a style recipe that
+ * extends the one of a component. On the server, that code has no values of the
+ * component file, so it would throw as soon as something imports it.
+ */
+function markClientFiles(files: Manifest["files"], texts: VersionFiles) {
+  const clientFiles = new Set<FileId>();
+  const usedFiles = new Map<FileId, FileId[]>();
+  // The keys of a record are strings for TypeScript.
+  for (const id of Object.keys(files) as FileId[]) {
+    const file = files[id];
+    if (!file) continue;
+    if (file.client) {
+      clientFiles.add(id);
+    } else if (!id.startsWith("examples/") && !id.endsWith(".server.ts")) {
+      usedFiles.set(id, getUsedFiles(file, id, texts));
+    }
+  }
+  // A set also visits what the loop adds.
+  for (const clientFile of clientFiles) {
+    for (const [id, used] of usedFiles) {
+      const file = files[id];
+      if (!file || !used.includes(clientFile)) continue;
+      file.client = true;
+      clientFiles.add(id);
+    }
+  }
+}
+
+/**
+ * Fails when a server file uses a file for the client, also through others. On
+ * the server, that file has no values, so the call of a function throws.
+ */
+function assertServerFiles({ files }: Manifest, texts: VersionFiles) {
+  const ids = Object.keys(files) as FileId[];
+  const serverFiles = new Set(ids.filter((id) => id.endsWith(".server.ts")));
+  // A set also visits what the loop adds.
+  for (const id of serverFiles) {
+    const file = files[id];
+    if (!file) continue;
+    for (const target of getUsedFiles(file, id, texts)) {
+      serverFiles.add(target);
+      if (!files[target]?.client) continue;
+      throw new Error(
+        `${id} needs ${target}, which is for the client. Move the code that it needs to another file.`,
+      );
+    }
+  }
+}
+
 /** Fails when a program could not write a file into a project. */
 function assertPlaces(manifest: Manifest, files: VersionFiles) {
   const items = Object.entries(manifest.items);
@@ -634,7 +741,7 @@ export async function buildVersion({
       type: "example",
       title,
       group,
-      use: getUse(name, description),
+      use: getUse(description, `description in ${getPreviewPath(name)}`),
       ...(plus ? { plus: true } : {}),
       ...(readOnly ? { readOnly } : {}),
       ...(hasNote && !readOnly ? { note: serverFileNote } : {}),
@@ -655,21 +762,22 @@ export async function buildVersion({
     });
   }
 
-  for (const { name, own, text } of components) {
+  for (const { name, own, title, use } of components) {
     const url = getComponentUrl(source, name);
     items[name] = {
       type: "component",
-      title: text.title,
+      title,
       group: "ui",
-      use: text.use,
+      use,
       ...(url ? { url } : {}),
       ...fileSet.getItemFiles(own),
     };
   }
   const componentDocs = getComponentDocs(
     source,
-    components.map(({ own, text }) => ({
-      ...text,
+    components.map(({ own, title, description }) => ({
+      title,
+      description,
       file: own[0],
       examples: examples.flatMap((example) => {
         const item = items[example.name];
@@ -702,6 +810,7 @@ export async function buildVersion({
     files[id] = { ...file.info, license: isPlus ? "Ariakit Plus" : "MIT" };
     texts[id] = file.text;
   }
+  markClientFiles(files, texts);
   const groups = new Set(Object.values(items).map(({ group }) => group));
   const manifest: Manifest = {
     format: 1,
@@ -722,6 +831,7 @@ export async function buildVersion({
   manifestSchema.parse(manifest);
   assertAliases(items);
   assertStyleOrder(manifest);
+  assertServerFiles(manifest, texts);
   assertPlaces(manifest, texts);
 
   const plus: Version["plus"] = {};
