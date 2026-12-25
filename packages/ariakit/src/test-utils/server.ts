@@ -334,9 +334,9 @@ export async function startServer(): Promise<TestServer> {
       const free = names.flatMap((name) =>
         locked.includes(name) ? getImportedComponents(manifest, name) : name,
       );
-      const command = free.length
-        ? `add ${[...new Set(free)].join(" ")}`
-        : "list";
+      const others = free.filter((name) => !hasAll || !name.startsWith("ui/"));
+      const all = [...new Set(hasAll ? ['"ui/*"', ...others] : others)];
+      const command = all.length ? `add ${all.join(" ")}` : "list";
       throw new ServerError({
         code: "PLUS",
         message: `${locked.join(", ")} needs Ariakit Plus.`,

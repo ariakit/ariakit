@@ -170,16 +170,23 @@ function isCLIServerPath(file: string) {
   return (
     // The order of the styles.
     file === "app/src/styles/base.css" ||
+    file === "app/src/pages/api/plus/logins.ts" ||
+    // Each request goes through this file.
+    file === "app/src/worker.ts" ||
+    file.startsWith("app/migrations/") ||
     file.startsWith("app/scripts/cli-") ||
     file.startsWith("app/src/docs/components/") ||
+    file.startsWith("app/src/pages/api/auth/") ||
     file.startsWith("app/src/pages/api/cli/") ||
     file.startsWith("app/src/recipes/") ||
-    /^app\/src\/(?:components|pages)\/(?:_account-layout|account|auth-form|bot-check|device|plus|provider-sign-in|sign-in|sign-up)[^/]*$/.test(
+    /^app\/src\/(?:components|pages)\/(?:_account-layout|account|action-button|auth-|bot-check|device|logins|plus|provider-sign-in|sign-in|sign-up)[^/]*$/.test(
       file,
     ) ||
-    /^app\/src\/lib\/(?:auth|cli-version|framework|nextjs|path|preview-config|preview-discovery|program|source|versions)[^/]*$/.test(
+    /^app\/src\/lib\/(?:auth|bot-check|cli|db-schema|email|framework|license|log-error|logins|nextjs|offer|path|plus|preview-config|preview-discovery|private-route|program|source|versions)[^/]*$/.test(
       file,
     ) ||
+    // The examples that are pages of a Next.js app.
+    /^nextjs\/app\/[^/]+\/nextjs\//.test(file) ||
     /^packages\/ariakit-(?:components|react|react-components|react-store|react-utils|store|tailwind|ui|utils)\/src\//.test(
       file,
     )

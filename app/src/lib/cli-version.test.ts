@@ -16,6 +16,7 @@ import { beforeAll, describe, expect, onTestFinished, test, vi } from "vitest";
 import type { GoneEntry } from "./cli-version-gone.ts";
 import { buildVersion, VersionFileSet } from "./cli-version.ts";
 import type { Version } from "./cli-version.ts";
+import { getSimilar, namesByWord } from "./program-names.ts";
 
 const rootDir = resolve(import.meta.dirname, "../../..");
 const version = "2027-01-14";
@@ -102,6 +103,16 @@ describe("the version of this repository", () => {
       );
     expect(components.length).toBeGreaterThan(40);
     expect(names).toEqual([...examples, ...components].sort());
+  });
+
+  test("has the names that a common word leads to", () => {
+    const names = Object.keys(result.manifest.items);
+    for (const [word, targets] of Object.entries(namesByWord)) {
+      expect(getSimilar(names, [word]), word).toEqual(targets);
+      // With a component of this name, the word needs no line there.
+      expect(names, word).not.toContain(word);
+      expect(names, word).not.toContain(`ui/${word}`);
+    }
   });
 
   test("has the CSS files in the order of the site", () => {

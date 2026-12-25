@@ -255,7 +255,7 @@ export function getInstallGuide(site: string | URL): InstallGuide {
               "Node.js 22 or later, which runs the command",
             ],
           },
-          "It works with Vite, Next.js, Astro, React Router, TanStack Start, and others. A new project can come without Tailwind CSS. Then follow the [Tailwind CSS guide](https://tailwindcss.com/docs/installation/framework-guides) of your framework first.",
+          "It works with Vite, Next.js, Astro, React Router, TanStack Start, and others. A new project can come without Tailwind CSS. Then follow the [Tailwind CSS guide](https://tailwindcss.com/docs/installation/framework-guides) of your framework first. Our classes have no prefix, so your Tailwind CSS cannot have one.",
         ],
       },
       {
@@ -276,6 +276,7 @@ export function getInstallGuide(site: string | URL): InstallGuide {
             type: "list",
             items: [
               `\`${getCliCommand("list")}\` shows the names of all examples and components.`,
+              `\`${getCliCommand("docs dialog")}\` prints the docs and the source of an example.`,
               `\`${getCliCommand("add ui/dialog")}\` adds only the component, without an example.`,
               `\`${getCliCommand("update")}\` moves the components to the newest version, and keeps your edits.`,
             ],
