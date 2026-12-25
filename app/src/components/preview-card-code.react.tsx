@@ -46,6 +46,10 @@ import {
   useRef,
   useState,
 } from "react";
+import {
+  cliNamesQuery,
+  PreviewCardCommand,
+} from "#app/components/preview-card-command.react.tsx";
 import type { PreviewCodeFile } from "#app/lib/preview-code.ts";
 import { getViewTransitionEnd } from "#app/lib/view-transition.ts";
 import { FileIcon } from "#app/recipes/code-block/file-icon.react.tsx";
@@ -107,6 +111,14 @@ function codeFileQuery(url: string) {
  */
 export function prefetchPreviewCodeFile(file: PreviewCodeFile) {
   void queryClient.prefetchQuery(codeFileQuery(file.url));
+}
+
+/**
+ * Starts to load the names of the CLI before the code shows, so the command
+ * shows with it. After a failed request, the next call asks again.
+ */
+export function prefetchCliNames() {
+  void queryClient.prefetchQuery(cliNamesQuery);
 }
 
 interface CodePanelProps {
@@ -186,6 +198,8 @@ export interface PreviewCardCodeProps {
   /** The title of the preview, which names the dialog. */
   title: string;
   files: PreviewCodeFile[];
+  /** The name of the example in the CLI. Other previews have none. */
+  cliName?: string;
 }
 
 /**
@@ -194,7 +208,11 @@ export interface PreviewCardCodeProps {
  * loads from its partial page when its tab is selected, or earlier when the
  * pointer moves over its tab.
  */
-export function PreviewCardCode({ title, files }: PreviewCardCodeProps) {
+export function PreviewCardCode({
+  title,
+  files,
+  cliName,
+}: PreviewCardCodeProps) {
   // The cards of a page can have files with the same name, so the tab ids are
   // unique to the card.
   const baseId = useId();
@@ -216,6 +234,11 @@ export function PreviewCardCode({ title, files }: PreviewCardCodeProps) {
           </DialogHeaderContent>
           <DialogClose />
         </DialogHeader>
+        {cliName && (
+          <div className="flex text-sm empty:hidden">
+            <PreviewCardCommand name={cliName} />
+          </div>
+        )}
         {/* The dialog is a flex column with a maximum height, so the frame
             and the block take the height that the header leaves, and long code
             scrolls inside. */}
@@ -555,6 +578,8 @@ export interface PreviewCardCodePanelProps {
   /** The title of the preview. */
   title: string;
   files: PreviewCodeFile[];
+  /** The name of the example in the CLI. Other previews have none. */
+  cliName?: string;
 }
 
 /**
@@ -566,6 +591,7 @@ export const PreviewCardCodePanel = memo(function PreviewCardCodePanel({
   sectionId,
   title,
   files,
+  cliName,
 }: PreviewCardCodePanelProps) {
   const ref = useRef<HTMLDivElement>(null);
   const [expanded, setExpanded] = useState(false);
@@ -607,6 +633,7 @@ export const PreviewCardCodePanel = memo(function PreviewCardCodePanel({
         </div>
         <div className="-mt-2 flex flex-wrap gap-2 text-sm">
           <CopyLinkButton sectionId={sectionId} />
+          {cliName && <PreviewCardCommand name={cliName} />}
         </div>
         <SidebarCode
           files={files}

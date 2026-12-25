@@ -32,6 +32,10 @@ import {
   getPreviewCodeFileUrl,
   getPreviewCodeLines,
 } from "#app/lib/preview-code.ts";
+import {
+  COMPONENTS_PREVIEW_KIND,
+  RECIPES_PREVIEW_KIND,
+} from "#app/lib/preview-config.ts";
 import { PREVIEW_FRAME_MARGIN } from "#app/lib/preview-frames.ts";
 import {
   previewInlineStageScript,
@@ -116,6 +120,13 @@ const boundingBox = !!tile && !!Astro.locals.galleryBoundingBoxes;
 // keeps its width, even when a narrow grid gives each tile its own row.
 const wide = className?.split(/\s+/).includes("col-span-full");
 const resizable = tile ? !!(wide || fullscreen) : undefined;
+// A version of the CLI has the React examples of these pages. See
+// `examplePreviewConfig`, which this page can't import, because its module
+// needs the build tools.
+const kind = preview?.data.source;
+const isCliExample =
+  framework === "react" &&
+  (kind === RECIPES_PREVIEW_KIND || kind === COMPONENTS_PREVIEW_KIND);
 // The page gets only the icons of its files. An example can show dozens of
 // files in a few languages, so the card gets each icon once, and each file
 // names its icon. Files of a language share the object of their icon.
@@ -214,6 +225,7 @@ const files = Object.entries(source.files).map(([name, file]) => {
       {boundingBox}
       {files}
       {fileIcons}
+      cliName={isCliExample ? source.name : undefined}
     >
       {
         /* An example with a size container gets a width in pixels before the
