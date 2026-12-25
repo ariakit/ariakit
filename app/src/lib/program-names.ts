@@ -9,57 +9,6 @@
  */
 import type { Name } from "ariakit/protocol";
 
-/**
- * What people call a component, and the names that we have for it, the best one
- * first. A word needs a line only when no name starts like it, or when the ones
- * that do are about something else.
- */
-export const namesByWord: Record<string, Name[]> = {
-  accordion: ["ui/disclosure", "navigation/accordion-sections"],
-  alert: ["ui/callout"],
-  "alert-dialog": ["dialog/destructive-confirmation"],
-  autocomplete: ["ui/combobox"],
-  banner: ["ui/callout"],
-  card: ["ui/frame"],
-  chip: ["ui/badge", "checkbox/filter-chips"],
-  collapsible: ["ui/disclosure"],
-  confirm: ["dialog/destructive-confirmation"],
-  "confirm-dialog": ["dialog/destructive-confirmation"],
-  copy: ["copy-button", "ui/copy-button"],
-  "data-grid": ["ui/table"],
-  "data-table": ["ui/table"],
-  details: ["ui/disclosure"],
-  divider: ["ui/separator"],
-  drawer: ["dialog/side-sheet"],
-  dropdown: ["ui/combobox", "ui/popover"],
-  field: ["text-field", "ui/input"],
-  form: ["ui/input", "text-field/controls"],
-  "icon-button": ["ui/button"],
-  label: ["ui/input"],
-  layout: ["ui/shell"],
-  listbox: ["ui/combobox"],
-  loader: ["ui/progress", "ui/skeleton"],
-  loading: ["ui/progress", "ui/skeleton"],
-  modal: ["dialog", "ui/dialog"],
-  navbar: ["navigation/top-bar", "ui/nav"],
-  pill: ["ui/badge"],
-  popup: ["ui/popover", "ui/dialog"],
-  quote: ["blockquote", "ui/blockquote"],
-  range: ["ui/slider"],
-  select: ["ui/combobox"],
-  sheet: ["dialog/side-sheet"],
-  sidebar: ["app-shell", "ui/shell", "ui/nav"],
-  spinner: ["ui/progress"],
-  step: ["list/horizontal-steps", "list/ordered-steps"],
-  stepper: ["list/horizontal-steps", "list/ordered-steps"],
-  tag: ["ui/badge"],
-  "text-input": ["text-field", "ui/input"],
-  textarea: ["ui/input", "text-field/auto-growing-textarea"],
-  timeline: ["list/activity-timeline"],
-  toggle: ["toggle-button"],
-  "toggle-group": ["radio/segmented-control", "toggle-button"],
-};
-
 /** The last part of a name as one word: `ui/Alert-Dialog` is `alertdialog`. */
 function getWord(name: Name) {
   const part = name.slice(name.lastIndexOf("/") + 1);
@@ -90,7 +39,7 @@ function countMistakes(a: string, b: string, limit: number): number {
   );
 }
 
-/** The names, and the ones for other words, that are the word with a typo. */
+/** The names that are the word with a typo. */
 function getNamesWithTypo(names: Name[], word: string) {
   // Too many short words are close to each other, such as `tab` and `tag`.
   if (word.length < 4) return [];
@@ -98,10 +47,6 @@ function getNamesWithTypo(names: Name[], word: string) {
     names.toSorted((a, b) => a.length - b.length),
     getWord,
   );
-  // As without a typo, these win over the names that have the word.
-  for (const [key, targets] of Object.entries(namesByWord)) {
-    namesByKey.set(getWord(key), targets);
-  }
   return Array.from(namesByKey)
     .flatMap(([key, targets]) => {
       const limit = Math.min(word.length, key.length) < 8 ? 1 : 2;
@@ -111,18 +56,12 @@ function getNamesWithTypo(names: Name[], word: string) {
       return mistakes > limit ? [] : { mistakes, targets };
     })
     .sort((a, b) => a.mistakes - b.mistakes)
-    .flatMap(({ targets }) => targets.filter((name) => names.includes(name)));
+    .flatMap(({ targets }) => targets);
 }
 
 function getSimilarToOne(names: Name[], unknown: Name) {
   const word = getWord(unknown);
   if (!word) return [];
-  const entry = Object.entries(namesByWord).find(([key]) =>
-    ["", "s", "es"].some((ending) => `${getWord(key)}${ending}` === word),
-  );
-  // The version that the person asks for can miss some of them. The names that
-  // start like the word stay wrong then, so there is no hint.
-  if (entry) return entry[1].filter((name) => names.includes(name));
   const getDistance = (name: Name) =>
     Math.abs(getWord(name).length - word.length);
   const similar = names.filter((name) => {
@@ -137,7 +76,11 @@ function getSimilarToOne(names: Name[], unknown: Name) {
   );
 }
 
-/** The names that a person can mean with the unknown ones. */
+/**
+ * The names that a person can mean with the unknown ones: the ones that start
+ * alike, or else the ones with a typo. It knows no words that mean the same,
+ * such as `modal` for `dialog`. The program says how to list all names.
+ */
 export function getSimilar(names: Name[], unknown: Name[]) {
   const similar = unknown.flatMap((name) => getSimilarToOne(names, name));
   return Array.from(new Set(similar));

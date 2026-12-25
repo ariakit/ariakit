@@ -73,6 +73,12 @@ type PreviewOpen = boolean | "hover";
 interface PreviewMetadata {
   title?: string;
   description?: string;
+  /**
+   * When to use the component of Ariakit UI that has the name of the folder,
+   * for the CLI. A component without an example has a folder with only this
+   * file, and such a folder is no preview, so the site does not show it.
+   */
+  componentDescription?: string;
   fullscreen?: boolean;
   open?: PreviewOpen;
   minHeight?: string;
@@ -86,6 +92,7 @@ interface PreviewMetadata {
 const PREVIEW_METADATA_KEYS = [
   "title",
   "description",
+  "componentDescription",
   "fullscreen",
   "open",
   "minHeight",
@@ -171,6 +178,15 @@ function parseFrameworks(value: unknown, id: string) {
   return frameworks;
 }
 
+function parseStrings(value: unknown, key: string, id: string) {
+  if (value === undefined) return undefined;
+  invariant(
+    Array.isArray(value) && value.every((item) => typeof item === "string"),
+    `Invalid ${key} metadata for ${id}`,
+  );
+  return value;
+}
+
 function parsePreviewMetadata(value: unknown, id: string) {
   invariant(isRecord(value), `Invalid preview metadata for ${id}`);
   for (const key of Object.keys(value)) {
@@ -180,8 +196,8 @@ function parsePreviewMetadata(value: unknown, id: string) {
     );
   }
   const metadata: PreviewMetadata = {};
-  const { title, description, fullscreen, open, minHeight, plus, aliases } =
-    value;
+  const { title, description, componentDescription } = value;
+  const { fullscreen, open, minHeight, plus } = value;
   if (title !== undefined) {
     invariant(typeof title === "string", `Invalid title metadata for ${id}`);
     metadata.title = title;
@@ -192,6 +208,13 @@ function parsePreviewMetadata(value: unknown, id: string) {
       `Invalid description metadata for ${id}`,
     );
     metadata.description = description;
+  }
+  if (componentDescription !== undefined) {
+    invariant(
+      typeof componentDescription === "string",
+      `Invalid componentDescription metadata for ${id}`,
+    );
+    metadata.componentDescription = componentDescription;
   }
   if (fullscreen !== undefined) {
     invariant(
@@ -222,18 +245,14 @@ function parsePreviewMetadata(value: unknown, id: string) {
     invariant(typeof plus === "boolean", `Invalid plus metadata for ${id}`);
     metadata.plus = plus;
   }
-  if (aliases !== undefined) {
-    invariant(
-      Array.isArray(aliases) &&
-        aliases.every((alias) => typeof alias === "string"),
-      `Invalid aliases metadata for ${id}`,
-    );
+  const aliases = parseStrings(value.aliases, "aliases", id);
+  if (aliases) {
     metadata.aliases = aliases;
   }
   return metadata;
 }
 
-async function readPreviewMetadata(file: string, id: string) {
+export async function readPreviewMetadata(file: string, id: string) {
   let json: string;
   try {
     json = await fs.readFile(file, "utf8");
@@ -242,8 +261,13 @@ async function readPreviewMetadata(file: string, id: string) {
     if (code === "ENOENT") return undefined;
     throw error;
   }
-  const parsed: unknown = JSON.parse(json);
-  return parsePreviewMetadata(parsed, id);
+  try {
+    return parsePreviewMetadata(JSON.parse(json), id);
+  } catch (error) {
+    throw new Error(`Error in ${file}: ${getErrorMessage(error)}`, {
+      cause: error,
+    });
+  }
 }
 
 function isDirectoryIgnored(name: string) {
