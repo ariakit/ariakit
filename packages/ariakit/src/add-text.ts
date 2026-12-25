@@ -1,5 +1,8 @@
 import { posix } from "node:path";
 import { CONFIG_FILE } from "./config.ts";
+import { getCwdArguments } from "./list-text.ts";
+import { getCommand } from "./next-steps.ts";
+import type { CwdOptions } from "./output.ts";
 import type { Plan } from "./protocol.ts";
 import type { PlanOutcome } from "./run-plan.ts";
 
@@ -40,6 +43,13 @@ function getLicenseText({ items }: Plan) {
   return `Ariakit Plus for ${names.join(", ")}`;
 }
 
+/** The command that shows how to use what is there now. */
+function getDocsCommand([item, other]: Plan["items"], cwd?: string) {
+  const args = ["docs", ...getCwdArguments(cwd)];
+  if (other) return `${getCommand(...args)} <name>`;
+  return item && getCommand(...args, item.name);
+}
+
 /** The folder of our files. An example can come without a component. */
 function getFolder({ write, css, folders }: Plan) {
   const { examples, components, styles, utils } = folders;
@@ -56,8 +66,8 @@ function getFolder({ write, css, folders }: Plan) {
 }
 
 /** Says what `add` did, or what it would do. */
-export function getAddText(outcome: PlanOutcome) {
-  const { plan, isDryRun, isInstalled } = outcome;
+export function getAddText(outcome: PlanOutcome & CwdOptions) {
+  const { plan, isDryRun, isInstalled, cwd } = outcome;
   const { items, write, css, folders, to, kept, notes } = plan;
   const names = items.map(({ name }) => name).join(", ");
   const settings = [css, CONFIG_FILE];
@@ -78,7 +88,12 @@ export function getAddText(outcome: PlanOutcome) {
   const urls = items.flatMap(({ url }) => url ?? []);
   const packages = Object.keys(plan.packages.missing).sort();
   const rows = getRows([
-    ["Start at", examples.join(", ")],
+    [
+      examples.length > 1 ? "Examples" : "Example",
+      examples.length
+        ? `${examples.join(", ")} (import it in a page to see it)`
+        : undefined,
+    ],
     [
       "Kept",
       kept.length ? `${kept.join(", ")} (different from ours)` : undefined,
@@ -86,7 +101,8 @@ export function getAddText(outcome: PlanOutcome) {
     ["Styles", isCssChanged ? `imported in ${css}` : undefined],
     ["Packages", isInstalled ? `added: ${packages.join(", ")}` : undefined],
     ["License", getLicenseText(plan)],
-    ["Examples", [...new Set(urls)].join(", ")],
+    ["Docs", examples.length ? undefined : getDocsCommand(items, cwd)],
+    ["Website", [...new Set(urls)].join(", ")],
   ]);
   const parts = [
     `${getTitle()}\n${rows}`,
@@ -94,7 +110,7 @@ export function getAddText(outcome: PlanOutcome) {
     ...notes.map(({ message }) => message),
     !isInstalled && getInstallText(outcome),
     hasNewColors &&
-      `To change the brand color, set --color-brand in ${css} after our import.`,
+      `To change the brand color, add this to ${css} after our import:\n  :root { --color-brand: #c2410c; }`,
   ];
   return parts.filter(Boolean).join("\n\n");
 }

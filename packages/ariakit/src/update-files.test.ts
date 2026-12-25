@@ -1199,11 +1199,83 @@ test("a file that the person keeps has a note for each gone name", async () => {
     old: { "components/card.tsx": card, "utils/number.ts": numberText },
     next: { "utils/number.ts": "export const space = 2;\n" },
     project: {
+      "src/app.ts": `import { card } from "./ui/card.tsx";\n`,
       [path]: `import { size } from "./utils/number.ts";\nexport const card = size + 1;\n`,
     },
     sides: { mine: [path], new: [] },
   });
   expect(notes).toMatchObject([{ code: "GONE", path }]);
+});
+
+test("a file that the person keeps has a note when nothing imports it", async () => {
+  const path = "src/ui/button.styles.ts";
+  const importStyles = `import { size } from "./button.styles.ts";\n`;
+  const params = {
+    old: {
+      "components/button.styles.ts": numberText,
+      "components/button.tsx": `${importStyles}export const button = size;\n`,
+      "utils/other.ts": "export const other = 0;\n",
+    },
+    next: {
+      "components/button.tsx": `${numberText}export const button = size;\n`,
+      "utils/other.ts": "export const other = 0;\n",
+    },
+    sides: { mine: [path], new: [] },
+  };
+  const mine = numberText.replace("size = 1", "size = 10");
+  const { notes, texts } = await update({
+    ...params,
+    project: { [path]: mine },
+  });
+  expect(texts).toHaveProperty([path], mine);
+  expect(notes).toEqual([
+    {
+      code: "UNUSED",
+      path,
+      message:
+        "No file of this project seems to import src/ui/button.styles.ts now. If nothing else uses it, make your edit in src/ui/button.tsx, and then delete src/ui/button.styles.ts.",
+    },
+  ]);
+
+  // The project does not get a new file that nothing needs.
+  const split = await update({
+    ...params,
+    old: { "components/button.styles.ts": numberText },
+    next: {
+      "utils/size.ts": "export const size = 1;\n",
+      "utils/space.ts": "export const space = 2;\n",
+    },
+    project: { [path]: mine },
+  });
+  expect(split.texts).toEqual({ [path]: mine });
+  expect(split.notes).toMatchObject([
+    { message: expect.stringMatching(/ uses it, you can delete it\.$/) },
+  ]);
+
+  // A name of the person is only in this file.
+  const used = await update({
+    ...params,
+    project: {
+      [path]: `${numberText}export const mine = 1;\n`,
+      "src/app.ts": `import { mine } from "./ui/button.styles.ts";\n`,
+    },
+  });
+  expect(used.notes).toEqual([]);
+});
+
+test("a style that the person keeps stays in use", async () => {
+  const path = "src/ui/card.css";
+  const { notes, kept } = await update({
+    old: { "styles/card.css": ".card {\n  color: red;\n}\n" },
+    next: {},
+    project: {
+      [path]: ".card {\n  color: blue;\n}\n",
+      "src/ui/index.css": `@import "./card.css";\n`,
+    },
+    sides: { mine: [path], new: [] },
+  });
+  expect(kept).toEqual([path]);
+  expect(notes).toEqual([]);
 });
 
 test("the imports in the settings of Storybook change too", async () => {

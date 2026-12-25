@@ -93,7 +93,13 @@ function getDoneText({ plan, isInstalled, sides }: UpdateOutcome) {
   lines.push("Now run the type check of this project.");
   const isRemoved = (side: string) =>
     plan.remove.some(({ path }) => `/${path}`.endsWith(`/${side}`));
-  const files = [...new Set(sides)].filter((side) => !isRemoved(side));
+  const isUnused = (side: string) =>
+    plan.notes.some(
+      ({ code, path }) => code === "UNUSED" && `/${path}`.endsWith(`/${side}`),
+    );
+  const files = [...new Set(sides)].filter(
+    (side) => !isRemoved(side) && !isUnused(side),
+  );
   if (count && files.length) {
     // The other side of a conflict can have an import that the code needs.
     lines.push(`Imports can be missing or double in ${files.join(", ")}.`);
@@ -187,9 +193,10 @@ export function getUpdateText(outcome: UpdateOutcome) {
   const isChanged = hasChanges(plan);
   if (isChanged && !isDryRun) return getDoneText(outcome);
   const texts = [
+    // The difference can be long, so what a person must know is after it.
+    getDiffText(plan),
     getPlanText(plan),
     getNotesText(plan),
-    getDiffText(plan),
     isChanged && "Nothing was written.",
   ];
   return texts.filter(Boolean).join("\n\n");

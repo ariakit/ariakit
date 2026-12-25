@@ -802,6 +802,11 @@ export type NoteCode =
   /** A name is gone. The message has the hint of the manifest. */
   | "GONE"
   /**
+   * The person keeps a file that the new version does not have, but we found no
+   * import of it in this project. So the edit in it can have no effect.
+   */
+  | "UNUSED"
+  /**
    * A file looks like the one of an earlier version. The person can also have
    * undone our later changes, so the message always has the file and the
    * version.

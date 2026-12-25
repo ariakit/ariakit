@@ -703,6 +703,7 @@ export async function updateFiles({
   const neededIds = new Set<FileId>();
   // The files that stay because something imports them.
   const stayingPaths = new Set<string>();
+  const importedPaths = new Set<string>();
   const addMovedNote = (
     path: string,
     { from, to, names }: MovedImport,
@@ -746,6 +747,11 @@ export async function updateFiles({
     ({ format, formatOnly = format }) => formatOnly,
   );
   const indexCss = posix.join(settings.folders.styles, "index.css");
+  const indexText = texts.get(indexCss) ?? "";
+  const indexImports = getImportedFiles(indexCss, indexText, findImported);
+  for (const path of indexImports.keys()) {
+    importedPaths.add(path);
+  }
   // A file that stays can import another one, so the list can grow.
   const importers = [...texts.keys()].filter(
     (path) => !unused.has(path) && path !== indexCss,
@@ -779,6 +785,9 @@ export async function updateFiles({
     const explained = addGoneNotes(path, before);
     const imported = getImportedFiles(path, result.text, findImported);
     for (const [file, importText] of imported) {
+      if (file !== path) {
+        importedPaths.add(file);
+      }
       if (unused.delete(file)) {
         importers.push(file);
         stayingPaths.add(file);
@@ -844,6 +853,21 @@ export async function updateFiles({
     if (!Object.hasOwn(manifest.files, id)) continue;
     const path = getPath(id, settings);
     addNote("NOT_FOUND", path, `${path} is not there, so it is not updated.`);
+  }
+  for (const { file } of removedFiles) {
+    const { id, path, text } = file;
+    if (!ownedPaths.has(path) || importedPaths.has(path)) continue;
+    const { homes } = findHomes(text, nameMoves.get(id));
+    const places = homes
+      .filter((home) => allIds.has(home))
+      .map((home) => getPath(home, settings))
+      .join(", ");
+    // Another package can import it, and this program reads only the project.
+    const nextStep = places
+      ? `make your edit in ${places}, and then delete ${path}`
+      : "you can delete it";
+    const message = `No file of this project seems to import ${path} now. If nothing else uses it, ${nextStep}.`;
+    addNote("UNUSED", path, message);
   }
   const newIds = [...allIds].filter((id) => !updatedIds.has(id)).sort();
   const inWay: string[] = [];

@@ -160,16 +160,17 @@ test("--dry-run shows the difference and writes nothing", async () => {
   const files = project.readAll();
   const { exitCode, stdout, stderr } = await update(project, "--dry-run");
   expect({ exitCode, stderr }).toEqual({ exitCode: 0, stderr: "" });
-  expect(stdout).toMatch(
-    new RegExp(`^Version ${newVersion} \\(from ${oldVersion}\\) changes 4`),
-  );
   expect(stdout).toContain(`
 --- a/src/components/ui/edge.ts
 +++ /dev/null
 @@ -1,6 +0,0 @@
 -import { cv } from "clava";
 `);
-  expect(stdout).toMatch(/\n\nNothing was written\.\n$/);
+  // The difference is long, so the short text comes after it.
+  const [, end] = stdout.split(`\n\nVersion ${newVersion} (from `);
+  expect(end).toMatch(/^2026-12-01\) changes 4 files\.\n/);
+  expect(end).toMatch(/\n\nNothing was written\.\n$/);
+  expect(end).not.toContain("@@");
   expect(project.readAll()).toEqual(files);
 });
 

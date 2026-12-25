@@ -85,7 +85,7 @@ package.json of the project and of the other packages in its monorepo.`,
             useClient,
             ...params,
           }),
-        getText: getAddText,
+        getText: (outcome) => getAddText({ ...outcome, cwd: options.cwd }),
       });
     });
 }

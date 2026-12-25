@@ -5,6 +5,7 @@ import {
   symlinkSync,
   writeFileSync,
 } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, test, vi } from "vitest";
 import { acquireLock } from "../lock.ts";
@@ -53,14 +54,15 @@ test("adds an example with its components", async () => {
   expect({ exitCode, stderr }).toEqual({ exitCode: 0, stderr: "" });
   expect(stdout)
     .toBe(`Added dialog to src/components/ui (10 files, version 2026-12-15)
-Start at  src/components/dialog-example.tsx
+Example   src/components/dialog-example.tsx (import it in a page to see it)
 Styles    imported in src/index.css
-Examples  ${context.server.url}/react/recipes/dialog/
+Website   ${context.server.url}/react/recipes/dialog/
 
 Now install the packages:
 npm install "@ariakit/react@^0.4.45" "@ariakit/tailwind@^0.3.0" "clava@^0.7.5"
 
-To change the brand color, set --color-brand in src/index.css after our import.
+To change the brand color, add this to src/index.css after our import:
+  :root { --color-brand: #c2410c; }
 `);
   const after = readAll(project);
   expect(getChanges(before, after)).toEqual(
@@ -156,7 +158,7 @@ test("an example file that is there stays", async () => {
   const { exitCode, stdout } = await add(project, "dialog");
   expect(exitCode).toBe(0);
   expect(stdout).toContain(`\nKept      ${path} (different from ours)\n`);
-  expect(stdout).not.toContain("Start at");
+  expect(stdout).not.toMatch(/^Example /m);
   expect(project.read(path)).toBe("// Mine.\n");
 });
 
@@ -168,6 +170,16 @@ test("takes a link to a page, and capital letters", async () => {
   const { stdout } = await add(project, ...names, "--dry-run", "--json");
   const { items } = JSON.parse(stdout).value;
   expect(items).toHaveLength(3);
+  const text = await add(project, "ui/button", "dialog/side-sheet");
+  expect(text.stdout).toContain("\nExample   src/components/dialog-side");
+  expect(text.stdout).not.toMatch(/^Docs /m);
+  const components = await runProgram(
+    ["add", "ui/button", "ui/dialog", "--no-install", "--cwd", project.path],
+    { cwd: tmpdir() },
+  );
+  expect(components.stdout).toContain(
+    `\nDocs      npx ariakit@latest docs --cwd '${project.path}' <name>\n`,
+  );
   expect(items).toMatchObject([
     { name: "dialog/side-sheet" },
     { name: "dialog" },
@@ -437,7 +449,7 @@ test.each([
   const before = readAll(project);
   const { exitCode, stdout } = await add(project, "dialog");
   expect(exitCode).toBe(0);
-  expect(stdout).toMatch(/^dialog: all files are there already\.\nStart at /);
+  expect(stdout).toMatch(/^dialog: all files are there already\.\nExample /);
   expect(stdout).not.toMatch(/^(Kept|Styles)/m);
   expect(readAll(project)).toEqual(before);
 });

@@ -45,9 +45,11 @@ test("installs what is missing before it writes the files", async () => {
     stdout: `Added ui/button to src/components/ui (5 files, version 2026-12-15)
 Styles    imported in src/index.css
 Packages  added: @ariakit/react, @ariakit/tailwind, clava
-Examples  ${context.server.url}/react/components/button/
+Docs      npx ariakit@latest docs ui/button
+Website   ${context.server.url}/react/components/button/
 
-To change the brand color, set --color-brand in src/index.css after our import.
+To change the brand color, add this to src/index.css after our import:
+  :root { --color-brand: #c2410c; }
 `,
   });
   expect(stderr)

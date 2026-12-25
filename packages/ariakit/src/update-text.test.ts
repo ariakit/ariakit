@@ -132,6 +132,13 @@ test("warns about the imports of a file with a chosen side", () => {
   expect(getDoneText(plan, true, sides)).toBe(`Updated 2 files to version 2.
 Now run the type check of this project.
 Imports can be missing or double in a.ts, ui/b.ts.`);
+  const message = "No file seems to import src/ui/b.ts now.";
+  const notes = [{ code: "UNUSED" as const, path: "src/ui/b.ts", message }];
+  expect(getDoneText({ ...plan, notes }, true, sides))
+    .toBe(`Updated 2 files to version 2.
+No file seems to import src/ui/b.ts now.
+Now run the type check of this project.
+Imports can be missing or double in a.ts.`);
   // Without a new text, no side was in use.
   const install = { manager: "npm" as const, commands: ["npm install a"] };
   for (const text of [
@@ -156,9 +163,7 @@ test("shows the difference as git does", () => {
   ];
   const remove = [{ path: "d.ts", before: "one\n" }];
   const plan = { ...emptyPlan, write, remove };
-  expect(getDryRunText(plan)).toBe(`${getPlanText(plan)}
-
---- a/a.ts
+  expect(getDryRunText(plan)).toBe(`--- a/a.ts
 +++ b/a.ts
 @@ -1,10 +1,10 @@
  line 1
@@ -196,6 +201,8 @@ Only the line breaks are different.
 +++ /dev/null
 @@ -1,1 +0,0 @@
 -one
+
+${getPlanText(plan)}
 
 Nothing was written.`);
 });

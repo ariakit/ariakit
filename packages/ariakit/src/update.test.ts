@@ -498,7 +498,11 @@ test("a removed file with an edit is a conflict", async () => {
     },
   ]);
   const mine = getValue(await plan(project, { mine: ["edge.ts"] }));
-  expect(mine).toMatchObject({ kept: [path], remove: [], notes: [] });
+  expect(mine).toMatchObject({
+    kept: [path],
+    remove: [],
+    notes: [{ code: "UNUSED", path }],
+  });
   const next = getValue(await plan(project, { new: ["edge.ts"] }));
   expect(next).toMatchObject({ kept: [], remove: [{ path }] });
 });

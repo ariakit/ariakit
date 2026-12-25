@@ -263,6 +263,21 @@ export * from "./components/ui/button-group";
   );
 });
 
+test("an `export type *` does not stand for an `export *`", () => {
+  const names = new Map([["ButtonGroup", group]]);
+  const files = new Map([[button, { names, exportAll: [group] }]]);
+  const moveText = (text: string) => move(text, "src/index.ts", files).text;
+  const oldLine = `export * from "./components/ui/button";\n`;
+  const newLine = `export * from "./components/ui/button-group";\n`;
+  const oldTypes = oldLine.replace("*", "type *");
+  const newTypes = newLine.replace("*", "type *");
+  expect(moveText(newTypes + oldLine)).toBe(newTypes + newLine);
+  expect(moveText(oldTypes + oldLine)).toBe(newTypes + newLine);
+  // The other way around, the types are there already.
+  expect(moveText(newLine + oldTypes)).toBe(newLine);
+  expect(moveText(newTypes + oldTypes)).toBe(newTypes);
+});
+
 test("each import changes when all names of a file are in another one", () => {
   const files = new Map<string, MovedFile>([
     [
@@ -563,12 +578,13 @@ export * from "../components/ui/utils/button-part";`,
   );
   // The other code does not go to another line than its own.
   const both = `import { Button, ButtonGroup } from "../components/ui/button";`;
-  const newBoth = `import { Button } from "../components/ui/button";\n${newOurs}`;
+  const newButton = `import { Button } from "../components/ui/button";`;
+  const newBoth = `${newButton}\n${newOurs}`;
   expectMove(`${both} ${mine}`, `${newBoth} ${mine}`);
   expectMove(`${both} const text = \`\n\`;`, `${newBoth} const text = \`\n\`;`);
   expectMove(
     `${both} /* Ours\nand mine */`,
-    newBoth.replace("\n", " /* Ours\nand mine */\n"),
+    `${newButton} /* Ours\nand mine */\n${newOurs}`,
   );
 });
 

@@ -347,8 +347,8 @@ interface Declaration {
   inBraces?: string;
   /** The name after `* as`. */
   namespace?: string;
-  /** Whether it is an `export *`. */
-  isStar: boolean;
+  /** What an `export *` exports. */
+  star?: "all" | "types";
   importText: string;
   /** Where `importText` starts. */
   textStart: number;
@@ -370,6 +370,7 @@ function getDeclarations(text: string, { code, starts }: CodeText) {
     const end = start + all.length;
     const textStart = start + all.lastIndexOf(string + match[3]);
     const names = namesPattern.exec(clause);
+    const [star, starType] = /^(\s+type)?\s*\*\s*$/.exec(clause) ?? [];
     const [, type = "", defaultName, inBraces] = names ?? [];
     const bracesStart = start + keyword.length + clause.indexOf("{") + 1;
     return [
@@ -384,7 +385,7 @@ function getDeclarations(text: string, { code, starts }: CodeText) {
             ? undefined
             : text.slice(bracesStart, bracesStart + inBraces.length),
         namespace: /\*\s*as\s+([\w$]+)/.exec(clause)?.[1],
-        isStar: /^(?:\s+type)?\s*\*\s*$/.test(clause),
+        star: star == null ? undefined : starType ? "types" : "all",
         importText: text.slice(textStart, textStart + string.length),
         textStart,
       },
@@ -605,20 +606,26 @@ export function moveImports({
     editLines(declaration, lines);
   };
 
-  // A file has its own names already.
-  const exported = new Set([path]);
-  for (const { isStar, importText } of declarations) {
-    if (!isStar) continue;
+  // The files that an `export *` has already. A file has its own names too.
+  const exported = { all: new Set([path]), types: new Set<string>() };
+  for (const { star, importText } of declarations) {
+    if (!star) continue;
     for (const file of findImported(path, importText).paths) {
-      exported.add(file);
+      exported[star].add(file);
     }
   }
+  /** An `export type *` does not export the values that an `export *` needs. */
+  const isExported = (file: string, star: Declaration["star"]) =>
+    exported.all.has(file) || (star === "types" && exported.types.has(file));
   /** The names of an `export *` that are in other files now. */
-  const getStarMoves = (file: FoundFile, importText: string) => {
+  const getStarMoves = (
+    file: FoundFile,
+    { star, importText }: Pick<Declaration, "star" | "importText">,
+  ) => {
     const { from, names, exportAll, getText } = file;
     return exportAll.flatMap((to): MovedImport[] => {
       if (to === from) return [];
-      if (exported.has(to) && exportAll.includes(from)) return [];
+      if (isExported(to, star) && exportAll.includes(from)) return [];
       if (getText(to) === importText) return [];
       const movedNames = [...names.keys()].filter(
         (name) => !file.to && names.get(name) === to,
@@ -628,8 +635,8 @@ export function moveImports({
   };
   const moveStar = (declaration: Declaration, file: FoundFile) => {
     const { from, isSure, exportAll, getText } = file;
-    const { start, end, importText, textStart } = declaration;
-    const moves = getStarMoves(file, importText);
+    const { start, end, star = "all", importText, textStart } = declaration;
+    const moves = getStarMoves(file, declaration);
     if (!isSure) return addUnsafe(moves, importText);
     moved.push(...moves);
     const write = (newText: string) =>
@@ -638,8 +645,8 @@ export function moveImports({
       text.slice(textStart + importText.length, end);
     const lines = exportAll.includes(from) ? [write(importText)] : [];
     for (const to of exportAll) {
-      if (exported.has(to)) continue;
-      exported.add(to);
+      if (isExported(to, star)) continue;
+      exported[star].add(to);
       lines.push(write(getText(to)));
     }
     editLines(declaration, lines);
@@ -660,9 +667,9 @@ export function moveImports({
   /** Where the paths start that need no other look. */
   const done = new Set<number>();
   for (const declaration of declarations) {
-    const { inBraces, namespace, isStar, importText, textStart } = declaration;
-    if (inBraces != null || isStar) {
-      const move = isStar ? moveStar : moveNames;
+    const { inBraces, namespace, star, importText, textStart } = declaration;
+    if (inBraces != null || star) {
+      const move = star ? moveStar : moveNames;
       for (const file of findMoved(importText)) {
         move(declaration, file);
       }
@@ -696,7 +703,8 @@ export function moveImports({
     for (const file of findMoved(importText)) {
       // This one has no names that the file can use.
       if (before.startsWith("export")) {
-        addUnsafe(getStarMoves(file, importText), importText);
+        const star = /^export\s+type\b/.test(before) ? "types" : "all";
+        addUnsafe(getStarMoves(file, { star, importText }), importText);
         continue;
       }
       for (const [name, to] of file.names) {
