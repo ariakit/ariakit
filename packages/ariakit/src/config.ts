@@ -63,10 +63,10 @@ function isNewerFormat(value: unknown) {
 }
 
 /**
- * Reads `ariakit.json`. The value is null when the project does not have it.
+ * Parses the text of `ariakit.json`. The value is null when the project does
+ * not have the file.
  */
-export function readConfig(project: string): Result<ProjectConfig | null> {
-  const text = readTextFile(join(project, CONFIG_FILE));
+export function parseConfig(text: string | null): Result<ProjectConfig | null> {
   if (text == null) return { ok: true, value: null };
   let document: JsonDocument;
   try {
@@ -91,6 +91,11 @@ export function readConfig(project: string): Result<ProjectConfig | null> {
     return getConfigFailure(line, "components and utils need two folders");
   }
   return { ok: true, value: config.data };
+}
+
+/** Does the same with the file of a project. */
+export function readConfig(project: string) {
+  return parseConfig(readTextFile(join(project, CONFIG_FILE)));
 }
 
 /** The text of `ariakit.json`. */

@@ -11,6 +11,7 @@ export function getTestProject(path: string): Project {
     packageManager: "pnpm",
     hasYarn1: false,
     config: null,
+    configText: null,
   };
 }
 

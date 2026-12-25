@@ -76,6 +76,30 @@ Packages  ${install}
   });
 });
 
+test("an edit of ariakit.json during the request stays", async () => {
+  await using context = await startSignedInServer();
+  using project = createOldProject();
+  const config = project.readConfig();
+  config.folders.examples = "src/demo";
+  const text = JSON.stringify(config);
+  const before = project.readAll();
+  const { server } = context;
+  server.heldPath = "/api/cli/v1/files";
+  const updating = update(project, "--no-install");
+  // The program must start first, which is slow on a busy machine.
+  await expect.poll(() => server.requests, { timeout: 5_000 }).toHaveLength(1);
+  project.write("ariakit.json", text);
+  server.heldPath = null;
+  expect(await updating).toEqual({
+    exitCode: 1,
+    stdout: "",
+    stderr: `error: ariakit.json changed in the meantime, so nothing was written.
+Run the command again.
+`,
+  });
+  expect(project.readAll()).toEqual({ ...before, "ariakit.json": text });
+});
+
 test("installs the packages before it writes the files", async () => {
   await using _context = await startSignedInServer();
   using project = createOldProject();

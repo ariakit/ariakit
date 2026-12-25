@@ -1,5 +1,6 @@
 import { spawn } from "node:child_process";
 import { once } from "node:events";
+import { PassThrough } from "node:stream";
 import { setTimeout as wait } from "node:timers/promises";
 import { expect, test } from "vitest";
 import { TestClient } from "./test-client.ts";
@@ -89,12 +90,14 @@ test.skipIf(process.platform === "win32")(
   "a signal ends a server whose answers nobody reads",
   async () => {
     const { child, getErrors } = startProgram();
-    const client = new TestClient(child.stdin, child.stdout, {
+    const output = child.stdout.pipe(new PassThrough());
+    const client = new TestClient(child.stdin, output, {
       standard: "2025-11-25",
     });
     await client.open();
-    // Together, the answers are longer than what a pipe holds.
-    child.stdout.pause();
+    // Together, the answers are longer than what a pipe holds. The signal cuts
+    // one in the middle, and the client must not get this half line.
+    child.stdout.unpipe(output);
     for (let i = 0; i < 100; i++) {
       void client.callTool("list");
     }
