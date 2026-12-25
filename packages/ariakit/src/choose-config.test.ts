@@ -429,6 +429,81 @@ test("takes the include of the tsconfig.json that it extends", () => {
   expect(getEndings(folder.path, "src/components/ui")).toBe("remove");
 });
 
+/** Two projects: the first one is for tools, and only it allows endings. */
+function createToolsProject(tools: object) {
+  const folder = createProject("vite");
+  const compilerOptions = { allowImportingTsExtensions: true };
+  folder.write(
+    "tsconfig.json",
+    '{ "files": [], "references": [{ "path": "./tools" }, { "path": "./tsconfig.app.json" }] }',
+  );
+  folder.write(
+    "tools/tsconfig.json",
+    JSON.stringify({ compilerOptions, ...tools }),
+  );
+  folder.write("tsconfig.app.json", '{ "include": ["src"] }');
+  return folder;
+}
+
+// `tsc --listFilesOnly` gives the same results.
+test.each([
+  ["../src", true],
+  ["../src/", true],
+  ["../src/*", true],
+  ["../src/**", true],
+  ["../src/comp*", true],
+  ["../**/ui", true],
+  ["../**/*.tsx", true],
+  ["../src/components/ui/button", false],
+  ["../src/components/ui/*.ts", false],
+  ["../**/*.test.tsx", false],
+  ["src", false],
+])("the exclude %s takes the components out: %s", (pattern, expected) => {
+  using folder = createToolsProject({
+    include: ["../**/*"],
+    exclude: [pattern],
+  });
+  expect(getEndings(folder.path, "src/components/ui")).toBe(
+    expected ? "remove" : "keep",
+  );
+});
+
+test("takes the exclude of the tsconfig.json that it extends", () => {
+  using folder = createToolsProject({
+    extends: "../configs/base.json",
+    include: ["../**/*"],
+  });
+  const endings = () => getEndings(folder.path, "src/components/ui");
+  const writeBase = (exclude: string) =>
+    folder.write("configs/base.json", JSON.stringify({ exclude: [exclude] }));
+  writeBase("../src");
+  expect(endings()).toBe("remove");
+  writeBase("${configDir}/../src");
+  expect(endings()).toBe("remove");
+  writeBase("src");
+  expect(endings()).toBe("keep");
+  // An exclude of its own replaces the other one.
+  writeBase("../src");
+  const text = folder.read("tools/tsconfig.json");
+  folder.write(
+    "tools/tsconfig.json",
+    JSON.stringify({ ...JSON.parse(text), exclude: [] }),
+  );
+  expect(endings()).toBe("keep");
+});
+
+test("without an include, a tsconfig.json has the files around it", () => {
+  using folder = createToolsProject({});
+  const endings = () => getEndings(folder.path, "src/components/ui");
+  expect(endings()).toBe("remove");
+  const setting = '"compilerOptions": { "allowImportingTsExtensions": true }';
+  folder.write("tsconfig.json", `{ ${setting} }`);
+  expect(endings()).toBe("keep");
+  folder.write("tsconfig.json", `{ "extends": "./configs/base.json" }`);
+  folder.write("configs/base.json", `{ ${setting} }`);
+  expect(endings()).toBe("keep");
+});
+
 test("a broken tsconfig.json, or one that extends itself, is no error", () => {
   using folder = createProject("vite");
   folder.write("tsconfig.json", "{");

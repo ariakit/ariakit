@@ -1,7 +1,7 @@
 import { createRequire } from "node:module";
 import { dirname, isAbsolute, join, resolve, sep } from "node:path";
 import { z } from "zod";
-import { readTextFile } from "./files.ts";
+import { getFolders, readTextFile } from "./files.ts";
 import { parseJson } from "./json.ts";
 import type { ProjectConfig } from "./protocol.ts";
 
@@ -9,6 +9,7 @@ const tsConfigSchema = z.object({
   extends: z.union([z.string(), z.array(z.string())]).optional(),
   files: z.array(z.string()).optional(),
   include: z.array(z.string()).optional(),
+  exclude: z.array(z.string()).optional(),
   references: z.array(z.object({ path: z.string() })).optional(),
   compilerOptions: z
     .object({ allowImportingTsExtensions: z.boolean().optional() })
@@ -21,6 +22,8 @@ interface TsConfig {
   hasFiles?: boolean;
   /** Absolute, with `/`. */
   include?: string[];
+  /** Absolute, with `/`. It only takes files out of `include`. */
+  exclude?: string[];
   /** Absolute. */
   references: string[];
 }
@@ -61,7 +64,7 @@ function readTsConfig(path: string, seen: string[] = []): TsConfig | null {
     const basePath = resolveExtends(path, name);
     const base = basePath && readTsConfig(basePath, [...seen, path]);
     if (!base) continue;
-    const { allowsEndings, hasFiles, include } = base;
+    const { allowsEndings, hasFiles, include, exclude } = base;
     // A later one replaces only what it has itself.
     if (allowsEndings != null) {
       result.allowsEndings = allowsEndings;
@@ -72,8 +75,11 @@ function readTsConfig(path: string, seen: string[] = []): TsConfig | null {
     if (include) {
       result.include = include;
     }
+    if (exclude) {
+      result.exclude = exclude;
+    }
   }
-  const { files, include, references = [], compilerOptions } = config;
+  const { files, include, exclude, references = [], compilerOptions } = config;
   const allowsEndings = compilerOptions?.allowImportingTsExtensions;
   if (allowsEndings != null) {
     result.allowsEndings = allowsEndings;
@@ -81,13 +87,20 @@ function readTsConfig(path: string, seen: string[] = []): TsConfig | null {
   if (files) {
     result.hasFiles = true;
   }
+  const [project = path] = seen;
+  const getPattern = (pattern: string) => {
+    const name = pattern.replace("${configDir}", dirname(project));
+    return resolve(dirname(path), name).split(sep).join("/");
+  };
   if (include) {
-    const [project = path] = seen;
-    result.include = include.map((pattern) => {
-      const folder = dirname(path);
-      const name = pattern.replace("${configDir}", dirname(project));
-      return resolve(folder, name).split(sep).join("/");
-    });
+    result.include = include.map(getPattern);
+  }
+  if (exclude) {
+    result.exclude = exclude.map(getPattern);
+  }
+  // Without both, TypeScript takes all files in the folder of the project.
+  if (path === project && !result.include && !result.hasFiles) {
+    result.include = [getPattern("**/*")];
   }
   result.references = references.map((reference) => {
     const target = resolve(dirname(path), reference.path);
@@ -96,8 +109,8 @@ function readTsConfig(path: string, seen: string[] = []): TsConfig | null {
   return result;
 }
 
-/** Whether a pattern of `include` has the file. Both are absolute, with `/`. */
-function matches(pattern: string, file: string) {
+/** Whether a pattern has the path. Both are absolute, with `/`. */
+function matches(pattern: string, path: string) {
   const lastPart = pattern.slice(pattern.lastIndexOf("/") + 1);
   // The name of a folder means all files in it.
   const glob = /[*?.]/.test(lastPart) ? pattern : `${pattern}/**/*`;
@@ -107,13 +120,16 @@ function matches(pattern: string, file: string) {
     if (part === "?") return "[^/]";
     return `\\${part}`;
   });
-  return new RegExp(`^${source}$`).test(file);
+  return new RegExp(`^${source}$`).test(path);
 }
 
-function hasFile({ hasFiles, include }: TsConfig, file: string) {
-  if (include) return include.some((pattern) => matches(pattern, file));
-  // Without both, TypeScript takes all files.
-  return !hasFiles;
+function hasFile({ include = [], exclude = [] }: TsConfig, file: string) {
+  if (!include.some((pattern) => matches(pattern, file))) return false;
+  // Here, a pattern that has a folder also has all files in it.
+  const paths = getFolders(file);
+  return !exclude.some((pattern) =>
+    paths.some((path) => matches(pattern, path)),
+  );
 }
 
 /**
