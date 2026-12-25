@@ -1,8 +1,14 @@
-import { readFileSync } from "node:fs";
+import { appendFileSync, readFileSync } from "node:fs";
 import { runCIGate, runCIPlan } from "./ci.ts";
 import { assertDeployOrder } from "./deploy-order.ts";
 import { runPerfBaselineCommit } from "./perf-baseline.ts";
 import { assertPreviewResources } from "./preview-resources.ts";
+import { hasNewBeta, publishBeta } from "./publish-beta.ts";
+
+const betaOptions = {
+  dir: "packages/ariakit",
+  registry: "https://registry.npmjs.org",
+};
 
 function getEnvironmentVariable(name: string) {
   const value = process.env[name];
@@ -49,6 +55,19 @@ async function runCICommand(command: string | undefined) {
       repository: getEnvironmentVariable("GITHUB_REPOSITORY"),
       token: getEnvironmentVariable("GITHUB_TOKEN"),
     });
+    return;
+  }
+
+  if (command === "find-beta") {
+    const isNew = await hasNewBeta(betaOptions);
+    appendFileSync(getEnvironmentVariable("GITHUB_OUTPUT"), `new=${isNew}\n`);
+    console.log(isNew ? "npm does not have this beta" : "No new beta");
+    return;
+  }
+
+  if (command === "publish-beta") {
+    const isPublished = await publishBeta(betaOptions);
+    console.log(isPublished ? "Published the beta" : "npm has it already");
     return;
   }
 

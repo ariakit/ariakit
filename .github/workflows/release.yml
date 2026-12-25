@@ -54,6 +54,45 @@ jobs:
           publish-script: pnpm run publish
           push-with-git-cli: true
 
+  # Changesets ignores `packages/ariakit` until 3.0.0, because it would publish
+  # the beta with the tag `latest`. No other job waits for this one, so a beta
+  # that fails does not stop the other packages.
+  beta:
+    name: Publish the beta of ariakit
+    runs-on: ubuntu-latest
+    concurrency: ${{ github.workflow }}-beta
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Set up Node
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: package.json
+
+      - name: Look for a new beta
+        id: beta
+        run: node packages/ariakit-scripts/src/ci-run.ts find-beta
+
+      - name: Set up environment
+        if: steps.beta.outputs.new == 'true'
+        uses: ./.github/workflows/setup
+        with:
+          filters: ariakit...
+
+      - name: Build
+        if: steps.beta.outputs.new == 'true'
+        run: pnpm -F ariakit run build
+
+      - name: Publish to npm
+        if: steps.beta.outputs.new == 'true'
+        run: node packages/ariakit-scripts/src/ci-run.ts publish-beta
+
   # The site goes out from the same commit as the packages, after the approval
   # of the Production environment.
   deploy:
