@@ -142,14 +142,18 @@ export function getNextStep(
       return "Run the command again in a minute. If it fails again, tell us: https://github.com/ariakit/ariakit/issues";
     case "NETWORK":
       return "Check your network, and then run the command again.";
-    case "NAME":
+    case "NAME": {
+      const { unknown, similar } = failure.data;
+      // No group has a `/`, but most names have one.
+      const name = unknown.find((name) => name.includes("/"));
       return joinLines(
-        getSimilarText(
-          failure.data.similar,
-          command === "list" ? "groups" : "names",
-        ),
+        getSimilarText(similar, command === "list" ? "groups" : "names"),
+        command === "list" &&
+          name &&
+          `To read an example or a component, run: ${getCommand("docs", ...cwd, name)}`,
         `For all names, run: ${getCommand("list", ...cwd)}`,
       );
+    }
     case "NEEDS_UPDATE":
       return joinLines(
         `To update the project, run: ${getCommand("update", ...cwd)}`,

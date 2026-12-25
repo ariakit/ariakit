@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 import http from "node:http";
+import { Socket } from "node:net";
 import { Command, CommanderError } from "commander";
 import type { Failure } from "./api.ts";
 import { exit } from "./exit.ts";
@@ -51,6 +52,15 @@ const commands: Record<string, CommandEntry> = {
 };
 
 const args = process.argv.slice(2);
+
+for (const stream of [process.stdout, process.stderr]) {
+  // The help ends as usual when its reader is gone, such as `head`. For a file,
+  // an error is a full disk, and then the help fails. `getStopSignal` does more
+  // for the commands.
+  if (stream instanceof Socket) {
+    stream.on("error", () => {});
+  }
+}
 
 const program = new Command("ariakit")
   .description("Add Ariakit examples and components to your project")

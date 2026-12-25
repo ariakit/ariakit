@@ -18,6 +18,7 @@ export function configure(command: Command) {
       let found: OptionalProject = {};
       return runCommand({
         json,
+        isReadOnly: true,
         run: async (signal) => {
           const result = findOptionalProject(cwd);
           if (!result.ok) return result;

@@ -141,6 +141,20 @@ For all names, run: npx ariakit@beta list
   });
 });
 
+test("list names the command for a name that is no group", async () => {
+  await using _context = await startSignedInServer();
+  using project = createProject("vite");
+  const args = ["list", "Dialog/Settings", "--cwd", "."];
+  expect(await runProgram(args, { cwd: project.path })).toEqual({
+    exitCode: 1,
+    stdout: "",
+    stderr: `error: Unknown group: dialog/settings
+To read an example or a component, run: npx ariakit@beta docs --cwd . dialog/settings
+For all names, run: npx ariakit@beta list --cwd .
+`,
+  });
+});
+
 test("list starts the sign-in", async () => {
   await using context = await startSignedInServer();
   context.writeLogin({});
