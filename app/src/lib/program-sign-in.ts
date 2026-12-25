@@ -8,7 +8,11 @@
  * SPDX-License-Identifier: UNLICENSED
  */
 import { CLIENT_ID } from "ariakit/protocol";
-import type { BetterAuthPlugin } from "better-auth";
+import type {
+  BetterAuthOptions,
+  BetterAuthPlugin,
+  DBAdapter,
+} from "better-auth";
 import { APIError, createAuthMiddleware } from "better-auth/api";
 import type { DeviceAuthorizationGrant } from "better-auth/plugins/device-authorization";
 import { deviceAuthorization } from "better-auth/plugins/device-authorization";
@@ -34,6 +38,28 @@ function endsPrograms({ path }: { path?: string }) {
   if (path === "/revoke-sessions") return true;
   if (path === "/revoke-other-sessions") return true;
   return path === APPROVE_PATH;
+}
+
+type CreateAdapter = (options: BetterAuthOptions) => DBAdapter;
+
+/**
+ * Hides the sessions of programs from the sign-in library when it looks for one
+ * session. It does that with the token of each request, so no route of the
+ * website accepts the token of a program. A list of sessions still has them, so
+ * that "Sign out on all devices" ends them too.
+ */
+export function hidePrograms(createAdapter: CreateAdapter): CreateAdapter {
+  return (options) => {
+    const adapter = createAdapter(options);
+    return {
+      ...adapter,
+      findOne(query) {
+        if (query.model !== "session") return adapter.findOne(query);
+        const where = [...query.where, { field: "program", value: null }];
+        return adapter.findOne({ ...query, where });
+      },
+    };
+  };
 }
 
 /**
