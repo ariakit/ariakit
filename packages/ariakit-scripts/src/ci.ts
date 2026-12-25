@@ -174,7 +174,6 @@ function isCLIServerPath(file: string) {
     // Each request goes through this file.
     file === "app/src/worker.ts" ||
     file.startsWith("app/migrations/") ||
-    file.startsWith("app/scripts/cli-") ||
     file.startsWith("app/src/docs/components/") ||
     file.startsWith("app/src/pages/api/auth/") ||
     file.startsWith("app/src/pages/api/cli/") ||
@@ -191,6 +190,11 @@ function isCLIServerPath(file: string) {
       file,
     )
   );
+}
+
+// Only the CLI uses these commands, so a change to them needs no full CI.
+function isCLIScriptPath(file: string) {
+  return file.startsWith("packages/ariakit-scripts/src/cli-");
 }
 
 function isFullCIPath(file: string) {
@@ -368,7 +372,19 @@ function addCLIPackageReasons(plan: CIPlan, file: string) {
   }
 }
 
+function addCLIScriptReasons(plan: CIPlan, file: string) {
+  addReason(plan, "app", `App input: ${file}`);
+  if (isTestFile(file)) return;
+  addReason(plan, "perf", `Performance-sensitive runtime: ${file}`);
+  addReason(plan, "cli", `CLI input: ${file}`);
+}
+
 function addFileReasons(plan: CIPlan, file: string) {
+  if (isCLIScriptPath(file)) {
+    addCLIScriptReasons(plan, file);
+    return;
+  }
+
   if (isFullCIPath(file)) {
     addFullCIReason(plan, file);
     return;

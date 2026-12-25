@@ -1,12 +1,3 @@
-/**
- * @license
- * Copyright 2025-present Ariakit FZ-LLC. All Rights Reserved.
- *
- * This software is proprietary. See the license.md file in the root of this
- * package for licensing terms.
- *
- * SPDX-License-Identifier: UNLICENSED
- */
 // Proves that a version of our files works in a new project of Vite and of
 // Next.js, with all examples and components in it:
 //
@@ -17,8 +8,7 @@
 // - `--keep` keeps the projects, and prints where they are.
 import fs from "node:fs";
 import os from "node:os";
-import { join, resolve } from "node:path";
-import { parseArgs } from "node:util";
+import { join } from "node:path";
 import { manifestSchema, versionFilesSchema } from "ariakit/protocol";
 import { packWorkspace } from "./packages.ts";
 import { checkPages } from "./pages.ts";
@@ -27,25 +17,10 @@ import type { Project, ProjectKind, TestVersion } from "./projects.ts";
 import { CommandError, run } from "./run.ts";
 import { getUnknownUtilities } from "./utilities.ts";
 
-function getOptions() {
-  const { values } = parseArgs({
-    options: {
-      dir: { type: "string" },
-      packages: { type: "string" },
-      keep: { type: "boolean", default: false },
-    },
-  });
-  const { dir, packages, keep } = values;
-  if (!dir) throw new Error("--dir needs the folder of a version");
-  if (packages !== "workspace" && packages !== "npm") {
-    throw new Error("--packages needs workspace or npm");
-  }
-  // pnpm runs this in the folder of the app, and the person can be elsewhere.
-  return {
-    dir: resolve(process.env.INIT_CWD ?? process.cwd(), dir),
-    packages,
-    keep,
-  };
+interface CLIVersionTestOptions {
+  dir: string;
+  packages: "workspace" | "npm";
+  keep?: boolean;
 }
 
 function readVersion(dir: string): TestVersion {
@@ -110,54 +85,59 @@ async function checkVite(project: Project, files: Record<string, string>) {
   return { isBuilt, isRight: hasUtilities && results.every(Boolean) };
 }
 
-const { dir, packages, keep } = getOptions();
-const version = readVersion(dir);
-const root = fs.mkdtempSync(join(os.tmpdir(), "ariakit-version-"));
-process.on("exit", () => {
-  if (keep) return console.log(`The projects are in ${root}`);
-  fs.rmSync(root, { recursive: true, force: true, maxRetries: 5 });
-});
-// Without this listener, Ctrl+C would skip the listeners of `exit`, which clean
-// up. The commands get the signal too.
-process.on("SIGINT", () => process.exit(130));
+export async function runCLIVersionTest({
+  dir,
+  packages,
+  keep,
+}: CLIVersionTestOptions) {
+  const version = readVersion(dir);
+  const root = fs.mkdtempSync(join(os.tmpdir(), "ariakit-version-"));
+  process.on("exit", () => {
+    if (keep) return console.log(`The projects are in ${root}`);
+    fs.rmSync(root, { recursive: true, force: true, maxRetries: 5 });
+  });
+  // Without this listener, Ctrl+C would skip the listeners of `exit`, which
+  // clean up. The commands get the signal too.
+  process.on("SIGINT", () => process.exit(130));
 
-const packageNames = Object.keys(version.manifest.packages);
-const archives =
-  packages === "workspace"
-    ? await packWorkspace(packageNames, join(root, "archives"))
-    : {};
-const createProjectOf = (kind: ProjectKind) =>
-  createProject({ kind, dir: join(root, kind), version, archives });
-const vite = createProjectOf("vite");
-const next = createProjectOf("next");
-// One after the other, because an install that still runs when the other one
-// fails would write into the folder again after the cleanup.
-for (const { dir } of [vite, next]) {
-  const install = () => run("pnpm", ["install"], dir);
-  // A request to npm can fail.
-  await install().catch(install);
-}
+  const packageNames = Object.keys(version.manifest.packages);
+  const archives =
+    packages === "workspace"
+      ? await packWorkspace(packageNames, join(root, "archives"))
+      : {};
+  const createProjectOf = (kind: ProjectKind) =>
+    createProject({ kind, dir: join(root, kind), version, archives });
+  const vite = createProjectOf("vite");
+  const next = createProjectOf("next");
+  // One after the other, because an install that still runs when the other one
+  // fails would write into the folder again after the cleanup.
+  for (const { dir } of [vite, next]) {
+    const install = () => run("pnpm", ["install"], dir);
+    // A request to npm can fail.
+    await install().catch(install);
+  }
 
-const [{ isBuilt, isRight }, isNextBuilt, isNextRight] = await Promise.all([
-  checkVite(vite, version.files),
-  // It also checks the types.
-  checkTool(next, "next", "build"),
-  // The rule asks for the image component of Next.js, and our examples are for
-  // all frameworks.
-  checkTool(
-    next,
-    "eslint",
-    "--max-warnings=0",
-    "--rule=@next/next/no-img-element: off",
-  ),
-]);
-const names = getExamples(version.manifest).map(([name]) => name);
-const hasPages =
-  isBuilt &&
-  isNextBuilt &&
-  (await check(`${names.length} pages (vite and next)`, () =>
-    checkPages(vite, next, names),
-  ));
-if (!isRight || !isNextRight || !hasPages) {
-  process.exitCode = 1;
+  const [{ isBuilt, isRight }, isNextBuilt, isNextRight] = await Promise.all([
+    checkVite(vite, version.files),
+    // It also checks the types.
+    checkTool(next, "next", "build"),
+    // The rule asks for the image component of Next.js, and our examples are for
+    // all frameworks.
+    checkTool(
+      next,
+      "eslint",
+      "--max-warnings=0",
+      "--rule=@next/next/no-img-element: off",
+    ),
+  ]);
+  const names = getExamples(version.manifest).map(([name]) => name);
+  const hasPages =
+    isBuilt &&
+    isNextBuilt &&
+    (await check(`${names.length} pages (vite and next)`, () =>
+      checkPages(vite, next, names),
+    ));
+  if (!isRight || !isNextRight || !hasPages) {
+    process.exitCode = 1;
+  }
 }

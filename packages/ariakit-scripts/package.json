@@ -12,13 +12,16 @@
   "dependencies": {
     "@jridgewell/trace-mapping": "0.3.31",
     "@playwright/test": "1.66.1",
+    "ariakit": "workspace:*",
+    "aws4fetch": "1.0.20",
     "chokidar": "6.0.1",
     "commander": "15.1.0",
     "rolldown": "1.5.1",
     "rolldown-plugin-dts": "0.31.3",
     "ts-morph": "28.0.0",
     "typescript": "7.1.2",
-    "vite-plugin-solid": "2.11.17"
+    "vite-plugin-solid": "2.11.17",
+    "zod": "4.6.7"
   },
   "devDependencies": {
     "react": "19.3.1",

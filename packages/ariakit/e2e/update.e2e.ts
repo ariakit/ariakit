@@ -1,6 +1,6 @@
 import { cpSync } from "node:fs";
 import { join } from "node:path";
-import { run } from "../../../app/scripts/cli-version-test/run.ts";
+import { run } from "../../ariakit-scripts/src/cli-version-test/run.ts";
 import type { Plan } from "../src/protocol.ts";
 import { projectConfigSchema } from "../src/protocol.ts";
 import { checkDialog, viteApp } from "./utils/dialog.ts";

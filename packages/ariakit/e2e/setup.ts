@@ -12,9 +12,9 @@ import {
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import { chromium } from "@playwright/test";
-import { packWorkspace } from "../../../app/scripts/cli-version-test/packages.ts";
-import { getFreePort } from "../../../app/scripts/cli-version-test/pages.ts";
-import { run } from "../../../app/scripts/cli-version-test/run.ts";
+import { packWorkspace } from "../../ariakit-scripts/src/cli-version-test/packages.ts";
+import { getFreePort } from "../../ariakit-scripts/src/cli-version-test/pages.ts";
+import { run } from "../../ariakit-scripts/src/cli-version-test/run.ts";
 import { buildProgram } from "../src/build.ts";
 import { manifestSchema } from "../src/protocol.ts";
 import { rootPath, saveContext } from "./utils/context.ts";

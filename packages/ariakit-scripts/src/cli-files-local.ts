@@ -1,0 +1,71 @@
+// Puts versions of our files for the CLI into the store of the development
+// server, in place of the ones that it has:
+//
+//   pnpm -F app run cli-files-local <folder> [<folder>...]
+//
+// `cli-version` writes such a folder, and packages/ariakit/fixtures/versions
+// has two small ones. The last folder is the latest version, so an older one in
+// this place is a rollback. The server can run meanwhile.
+import { execFile } from "node:child_process";
+import fs from "node:fs";
+import os from "node:os";
+import { join, resolve } from "node:path";
+import { promisify } from "node:util";
+import type { VersionList } from "ariakit/protocol";
+import { readVersionFolder } from "./cli-files/folder.ts";
+
+// The name in app/cloudflare.config.ts. `cf` never uses the network with
+// `--local`.
+const BUCKET = "ariakit-component-files-local";
+
+const appDir = resolve(import.meta.dirname, "../../../app");
+const run = promisify(execFile);
+
+async function putFile(key: string, file: string) {
+  const options = ["--local", "--bucket-name", BUCKET, "--file", file];
+  await run("cf", ["r2", "objects", "put", key, ...options], { cwd: appDir });
+}
+
+export async function runCLIFilesLocal(dirs: string[]) {
+  const versions = dirs.map((dir) => ({ dir, ...readVersionFolder(dir) }));
+  const latest = versions.at(-1);
+  if (!latest) throw new Error("Name one or more folders with a version");
+  if (new Set(versions.map(({ id }) => id)).size < versions.length) {
+    throw new Error("Two folders have the same version");
+  }
+
+  const uploads = versions
+    .flatMap(({ dir, id, files }) =>
+      Array.from(
+        files.keys(),
+        (file) => [`versions/${id}/${file}`, join(dir, file)] as const,
+      ),
+    )
+    .values();
+  // Each upload is a process, so only a few run at the same time. All loops
+  // take the next one from the same iterator.
+  await Promise.all(
+    Array.from({ length: 8 }, async () => {
+      for (const [key, file] of uploads) {
+        await putFile(key, file);
+      }
+    }),
+  );
+  // The last one, so that the server never knows a version without its files.
+  const list: VersionList = {
+    format: 1,
+    latest: latest.id,
+    versions: versions
+      .map(({ id, commit }) => ({ id, commit }))
+      .sort((a, b) => a.id.localeCompare(b.id, "en", { numeric: true })),
+  };
+  using tempDir = fs.mkdtempDisposableSync(
+    join(os.tmpdir(), "cli-files-local-"),
+  );
+  const listFile = join(tempDir.path, "versions.json");
+  fs.writeFileSync(listFile, JSON.stringify(list));
+  await putFile("versions.json", listFile);
+  console.log(
+    `The development server has ${list.versions.map(({ id }) => id).join(", ")}, and the latest version is ${latest.id}`,
+  );
+}

@@ -1,18 +1,9 @@
-/**
- * @license
- * Copyright 2025-present Ariakit FZ-LLC. All Rights Reserved.
- *
- * This software is proprietary. See the license.md file in the root of this
- * package for licensing terms.
- *
- * SPDX-License-Identifier: UNLICENSED
- */
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import { join, resolve } from "node:path";
 import { run } from "./run.ts";
 
-const packagesDir = resolve(import.meta.dirname, "../../../packages");
+const packagesDir = resolve(import.meta.dirname, "../../..");
 
 interface PackageJson {
   name: string;
