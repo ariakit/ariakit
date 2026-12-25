@@ -614,6 +614,9 @@ importers:
       ariakit:
         specifier: workspace:*
         version: link:../packages/ariakit
+      aws4fetch:
+        specifier: 1.0.20
+        version: 1.0.20
       axe-core:
         specifier: 4.14.1
         version: 4.14.1

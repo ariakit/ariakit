@@ -16,11 +16,14 @@ const packagesDir = resolve(import.meta.dirname, "../../../packages");
 
 interface PackageJson {
   name: string;
+  version: string;
+  private?: boolean;
   dependencies?: Record<string, string>;
   scripts?: Record<string, string>;
 }
 
-function readPackages() {
+/** The packages of the workspace by their names. */
+export function readPackages() {
   const names = fs.readdirSync(packagesDir);
   const packages = names.map((folder): [string, PackageJson] => {
     const path = join(packagesDir, folder, "package.json");

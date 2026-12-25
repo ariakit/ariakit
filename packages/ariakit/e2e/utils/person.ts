@@ -48,7 +48,10 @@ async function preparePage(page: Page) {
   );
 }
 
-/** Creates an account behind an address that asks for a sign-in. */
+/**
+ * Creates an account behind an address that asks for a sign-in, and returns its
+ * email.
+ */
 export async function signUp(page: Page, url: string) {
   const email = `${crypto.randomUUID()}@example.com`;
   await preparePage(page);
@@ -64,6 +67,7 @@ export async function signUp(page: Page, url: string) {
   const code = await readEmailCode(email);
   await page.getByRole("textbox", { name: "Code" }).fill(code);
   await page.getByRole("button", { name: "Continue" }).click();
+  return email;
 }
 
 /** A code can be shown in two halves, such as `WDJB-MJHT`. */

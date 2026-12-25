@@ -21,34 +21,13 @@ import os from "node:os";
 import { join, resolve } from "node:path";
 import { parseArgs, promisify } from "node:util";
 import type { VersionList } from "ariakit/protocol";
-import {
-  manifestSchema,
-  versionDocsSchema,
-  versionFilesSchema,
-} from "ariakit/protocol";
+import { readVersionFolder } from "./cli-files/folder.ts";
 
 // The name in cloudflare.config.ts. `cf` never uses the network with `--local`.
 const BUCKET = "ariakit-component-files-local";
 
 const appDir = resolve(import.meta.dirname, "..");
 const run = promisify(execFile);
-
-function readJson(path: string): unknown {
-  return JSON.parse(fs.readFileSync(path, "utf8"));
-}
-
-function readVersion(dir: string) {
-  const { version, commit } = manifestSchema.parse(
-    readJson(join(dir, "manifest.json")),
-  );
-  versionDocsSchema.parse(readJson(join(dir, "docs.json")));
-  const plusFiles = fs.globSync("plus/**/*.json", { cwd: dir });
-  for (const file of ["files.json", ...plusFiles]) {
-    versionFilesSchema.parse(readJson(join(dir, file)));
-  }
-  const files = ["manifest.json", "docs.json", "files.json", ...plusFiles];
-  return { dir, id: version, commit, files };
-}
 
 async function putFile(key: string, file: string) {
   const options = ["--local", "--bucket-name", BUCKET, "--file", file];
@@ -58,7 +37,10 @@ async function putFile(key: string, file: string) {
 const { positionals } = parseArgs({ allowPositionals: true });
 // pnpm runs this in the folder of the app, and the person can be elsewhere.
 const cwd = process.env.INIT_CWD ?? process.cwd();
-const versions = positionals.map((dir) => readVersion(resolve(cwd, dir)));
+const versions = positionals.map((path) => {
+  const dir = resolve(cwd, path);
+  return { dir, ...readVersionFolder(dir) };
+});
 const latest = versions.at(-1);
 if (!latest) throw new Error("Name one or more folders with a version");
 if (new Set(versions.map(({ id }) => id)).size < versions.length) {
@@ -67,7 +49,10 @@ if (new Set(versions.map(({ id }) => id)).size < versions.length) {
 
 const uploads = versions
   .flatMap(({ dir, id, files }) =>
-    files.map((file) => [`versions/${id}/${file}`, join(dir, file)] as const),
+    Array.from(
+      files.keys(),
+      (file) => [`versions/${id}/${file}`, join(dir, file)] as const,
+    ),
   )
   .values();
 // Each upload is a process, so only a few run at the same time. All loops take

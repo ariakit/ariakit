@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { test as base } from "@playwright/test";
 import { getContext } from "./context.ts";
 import type { Machine } from "./machine.ts";
-import { createMachine } from "./machine.ts";
+import { createMachine, killCommands } from "./machine.ts";
 
 export { expect } from "@playwright/test";
 
@@ -21,6 +21,7 @@ export const test = base.extend<Fixtures>({
     // With a space, as many people have in the name of a folder.
     const folder = mkdtempSync(join(getContext().path, "a test "));
     await use(folder);
+    killCommands();
     rmSync(folder, { recursive: true, force: true, maxRetries: 5 });
   },
   machine: async ({ folder }, use) => {

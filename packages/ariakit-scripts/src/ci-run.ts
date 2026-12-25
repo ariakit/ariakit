@@ -1,7 +1,8 @@
-import { appendFileSync } from "node:fs";
+import { appendFileSync, readFileSync } from "node:fs";
 import { runCIGate, runCIPlan } from "./ci.ts";
 import { assertDeployOrder } from "./deploy-order.ts";
 import { runPerfBaselineCommit } from "./perf-baseline.ts";
+import { assertPreviewResources } from "./preview-resources.ts";
 import { hasNewBeta, publishBeta } from "./publish-beta.ts";
 
 const betaOptions = {
@@ -67,6 +68,15 @@ async function runCICommand(command: string | undefined) {
   if (command === "publish-beta") {
     const isPublished = await publishBeta(betaOptions);
     console.log(isPublished ? "Published the beta" : "npm has it already");
+    return;
+  }
+
+  if (command === "preview-resources") {
+    const path = getEnvironmentVariable("WORKER_CONFIG");
+    assertPreviewResources(JSON.parse(readFileSync(path, "utf8")), {
+      database: getEnvironmentVariable("STAGING_DATABASE_ID"),
+      bucket: process.env.STAGING_BUCKET,
+    });
     return;
   }
 

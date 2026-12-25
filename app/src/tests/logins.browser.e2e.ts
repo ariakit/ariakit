@@ -7,15 +7,21 @@
  *
  * SPDX-License-Identifier: UNLICENSED
  */
-import { expect } from "@playwright/test";
 import { test } from "#app/test-utils/fixtures.ts";
-import { createVisitor, mockSession, signUp } from "./account.e2e-helper.ts";
+import {
+  createVisitor,
+  expect,
+  mockSession,
+  signUp,
+} from "./account.e2e-helper.ts";
 import { signInProgram } from "./program.e2e-helper.ts";
 
 test("a person signs out programs on the account page", async ({
   page,
   request,
 }) => {
+  // The sign-up takes long on CI.
+  test.slow();
   await signUp(page, await createVisitor(page));
   const heading = page.getByRole("heading", {
     name: "Ariakit on your machines",
