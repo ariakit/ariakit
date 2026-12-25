@@ -1,7 +1,11 @@
 import { expect, test } from "vitest";
 import type { z } from "zod";
 import type { ApiExample } from "./api-examples.ts";
-import { apiExamples, errorExamples } from "./api-examples.ts";
+import {
+  apiExamples,
+  errorExamples,
+  plusWithoutComponents,
+} from "./api-examples.ts";
 import {
   CLIENT_HEADER,
   deviceCodeAnswerSchema,
@@ -64,6 +68,9 @@ test("each example answer passes its schema and loses nothing", () => {
     expect(answer.code).toBe(code);
     expect(status, code).toBe(serverCodes[answer.code]);
   }
+  const { answer, status } = plusWithoutComponents;
+  expect(errorAnswerSchema.parse(answer)).toEqual(answer);
+  expect(status).toBe(serverCodes.PLUS);
 });
 
 test("an error with an unknown code keeps its message", () => {
@@ -95,4 +102,6 @@ test("the test server gives each example answer", async () => {
     server.error = forced.includes(code) ? code : null;
     await expectAnswer(example);
   }
+  server.error = null;
+  await expectAnswer(plusWithoutComponents);
 });

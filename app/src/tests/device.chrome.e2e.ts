@@ -82,13 +82,15 @@ test("only the account that opens a code first can answer it", async ({
   const otherPage = await context.newPage();
   await signUpTwo(page, otherPage);
   const code = await startProgram(request);
-  // A person who types the code can write it like this.
+  // A person who types the code can write it like this. The form opens a link
+  // with the same text, and a link of a stranger can have other signs too.
   const { user_code } = code;
-  const typed = `${user_code.slice(0, 4)}-${user_code.slice(4)}`.toLowerCase();
+  const typed =
+    `${user_code.slice(0, 4)}-${user_code.slice(4)}é中`.toLowerCase();
   await page.goto(code.verification_uri);
   await page.getByRole("textbox", { name: "Code" }).fill(typed);
   await page.getByRole("button", { name: "Continue" }).click();
-  await expect(page.getByText(user_code)).toBeVisible();
+  await expect(page.getByText(user_code, { exact: true })).toBeVisible();
   await expect(page.getByText(wrongAccount)).toBeVisible();
 
   await otherPage.goto(code.verification_uri_complete);

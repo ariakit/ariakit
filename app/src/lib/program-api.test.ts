@@ -8,77 +8,16 @@
  * SPDX-License-Identifier: UNLICENSED
  */
 import { DatabaseSync } from "node:sqlite";
-import type { ApiExample } from "ariakit/api-examples";
 import { apiExamples, errorExamples } from "ariakit/api-examples";
-import { CLIENT_HEADER, CLIENT_ID } from "ariakit/protocol";
+import { CLIENT_HEADER } from "ariakit/protocol";
 import { afterEach, expect, test, vi } from "vitest";
-import { session, user } from "./auth-schema.ts";
-import { createDatabase } from "./database.test-helper.ts";
 import { purchase } from "./db-schema.ts";
-import { answerProgram } from "./program-api.ts";
-
-const DAY = 24 * 60 * 60 * 1000;
-const now = Date.UTC(2027, 0, 14);
-const token = "token-mac";
+import { createProgramApi, DAY, now } from "./program-api.test-helper.ts";
 
 afterEach(() => {
   vi.useRealTimers();
   vi.restoreAllMocks();
 });
-
-/** Ada with two programs and a browser, and the requests of a program. */
-async function createApi(client: DatabaseSync) {
-  vi.useFakeTimers({ toFake: ["Date"], now });
-  let isDown = false;
-  const database = createDatabase(client, async () => {
-    if (isDown) throw new Error("No connection for ada@example.com");
-  });
-  const email = "ada@example.com";
-  await database.insert(user).values({ id: "ada", name: "", email });
-  for (const [id, program] of [
-    ["mac", CLIENT_ID],
-    ["linux", CLIENT_ID],
-    ["browser", null],
-  ] as const) {
-    await database.insert(session).values({
-      id,
-      token: `token-${id}`,
-      userId: "ada",
-      program,
-      createdAt: new Date(now),
-      updatedAt: new Date(now),
-      expiresAt: new Date(now + 30 * DAY),
-    });
-  }
-
-  const send = async (
-    { method, path, signedIn }: ApiExample<unknown>["request"],
-    headers: Record<string, string> = {},
-  ) => {
-    const response = await answerProgram(
-      new Request(`https://next.ariakit.com${path}`, {
-        method,
-        headers: {
-          [CLIENT_HEADER]: "cli",
-          ...(signedIn && { authorization: `Bearer ${token}` }),
-          ...headers,
-        },
-      }),
-      { database },
-    );
-    const text = await response.text();
-    return { status: response.status, answer: text ? JSON.parse(text) : null };
-  };
-
-  const getSession = async (id: string) =>
-    (await database.select().from(session)).find((row) => row.id === id);
-
-  const stop = () => {
-    isDown = true;
-  };
-
-  return { database, send, getSession, stop };
-}
 
 const { request, status, answer } = apiExamples.session;
 const signInError = {
@@ -88,10 +27,10 @@ const signInError = {
 
 test("a program reads whose account it uses", async () => {
   using client = new DatabaseSync(":memory:");
-  const { database, send } = await createApi(client);
+  const { database, send } = await createProgramApi(client);
   expect(await send(request)).toEqual({ status, answer });
   // HTTP does not care about the letters of this word.
-  const headers = { authorization: `bearer ${token}` };
+  const headers = { authorization: "bearer token-mac" };
   expect(await send(request, headers)).toEqual({ status, answer });
 
   await database.insert(purchase).values({
@@ -109,16 +48,16 @@ test("a program reads whose account it uses", async () => {
 
 test("only the token of a program that is signed in counts", async () => {
   using client = new DatabaseSync(":memory:");
-  const { send, getSession } = await createApi(client);
+  const { send, getSession } = await createProgramApi(client);
   expect(await send(errorExamples.SIGN_IN.request)).toEqual(signInError);
   const forms: Record<string, string>[] = [
     { authorization: "Bearer another-token" },
-    { authorization: token },
-    { authorization: `Basic ${token}` },
+    { authorization: "token-mac" },
+    { authorization: "Basic token-mac" },
     // The one of a browser, and a cookie as a browser sends it.
     { authorization: "Bearer token-browser" },
     { authorization: "", cookie: "better-auth.session_token=token-browser" },
-    { authorization: "", cookie: `better-auth.session_token=${token}` },
+    { authorization: "", cookie: "better-auth.session_token=token-mac" },
   ];
   for (const headers of forms) {
     expect(await send(request, headers)).toEqual(signInError);
@@ -145,7 +84,7 @@ test("only the token of a program that is signed in counts", async () => {
 
 test("a program signs out only itself", async () => {
   using client = new DatabaseSync(":memory:");
-  const { send, getSession } = await createApi(client);
+  const { send, getSession } = await createProgramApi(client);
   const { request: end, status, answer } = apiExamples.endSession;
   const browser = { authorization: "Bearer token-browser" };
   expect(await send(end, browser)).toEqual({ status, answer });
@@ -161,9 +100,53 @@ test("a program signs out only itself", async () => {
   expect((await send(request, other)).status).toBe(200);
 });
 
+test("an account can make 60 requests in a minute", async () => {
+  using client = new DatabaseSync(":memory:");
+  const { ask, send } = await createProgramApi(client);
+  const linux = { authorization: "Bearer token-linux" };
+  // All machines of a person count together.
+  for (let i = 0; i < 30; i++) {
+    vi.setSystemTime(now + i * 1000);
+    expect((await send(request)).status).toBe(200);
+    expect((await send(request, linux)).status).toBe(200);
+  }
+  const limitError = {
+    status: errorExamples.LIMIT.status,
+    answer: errorExamples.LIMIT.answer,
+  };
+  vi.setSystemTime(now + 45_500);
+  expect(await send(request)).toEqual(limitError);
+  const refused = await ask(request, linux);
+  expect(refused.status).toBe(429);
+  expect(refused.headers.get("retry-after")).toBe("15");
+  const bob = { authorization: "Bearer token-bob" };
+  expect((await send(request, bob)).status).toBe(200);
+  // The person can still sign out.
+  expect((await send(apiExamples.endSession.request, linux)).status).toBe(204);
+
+  // The requests that were refused do not make the time longer.
+  vi.setSystemTime(now + 60_000 - 1);
+  expect(await send(request)).toEqual(limitError);
+  vi.setSystemTime(now + 60_000);
+  expect((await send(request)).status).toBe(200);
+});
+
+test("a program that is too old learns how to update", async () => {
+  using client = new DatabaseSync(":memory:");
+  const { send, getSession } = await createProgramApi(client);
+  const old = { "user-agent": "ariakit/2.0.4 (macOS)" };
+  const { status, answer } = errorExamples.UPGRADE;
+  expect(await send(request, old)).toEqual({ status, answer });
+  // Also without a sign-in.
+  const { request: signedOutRequest } = errorExamples.SIGN_IN;
+  expect(await send(signedOutRequest, old)).toEqual({ status, answer });
+  expect((await send(apiExamples.endSession.request, old)).status).toBe(204);
+  expect(await getSession("mac")).toBeUndefined();
+});
+
 test("each problem has an answer of the contract", async () => {
   using client = new DatabaseSync(":memory:");
-  const { send, stop } = await createApi(client);
+  const { send, stop } = await createProgramApi(client);
   expect(await send(request, { [CLIENT_HEADER]: "website" })).toEqual({
     status: 400,
     answer: {
