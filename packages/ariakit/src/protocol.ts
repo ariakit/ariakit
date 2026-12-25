@@ -535,10 +535,10 @@ export interface ErrorAnswer {
    */
   similar?: Name[];
   /**
-   * For `NAME`, when the newest version has all names: the first version after
-   * the asked one that has them. The newest is the one of `Answer.latest`, so
-   * after a rollback, `update` always finds what this promises. Never there for
-   * an unknown `group`.
+   * For `NAME`, when the newest version has all names: a later version than the
+   * asked one that has them, normally the first one. The newest is the one of
+   * `Answer.latest`, so after a rollback, `update` always finds what this
+   * promises. Never there for an unknown `group`.
    */
   since?: string;
 }
