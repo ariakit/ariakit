@@ -349,8 +349,8 @@ importers:
         specifier: 6.3.1
         version: 6.3.1
       lucide-react:
-        specifier: 1.94.0
-        version: 1.94.0(@types/react@19.3.4)(react@19.3.1)
+        specifier: 1.95.0
+        version: 1.95.0(@types/react@19.3.4)(react@19.3.1)
       react:
         specifier: 19.3.1
         version: 19.3.1
@@ -383,8 +383,8 @@ importers:
         specifier: 19.3.0
         version: 19.3.0(@types/react@19.3.4)
       cf:
-        specifier: 1.2.0
-        version: 1.2.0(@types/node@24.19.5)
+        specifier: 1.3.0
+        version: 1.3.0(@types/node@24.19.5)
       tailwindcss:
         specifier: 4.3.5
         version: 4.3.5
@@ -509,11 +509,11 @@ importers:
         specifier: 4.18.1
         version: 4.18.1
       lucide-react:
-        specifier: 1.94.0
-        version: 1.94.0(@types/react@19.3.4)(react@19.3.1)
+        specifier: 1.95.0
+        version: 1.95.0(@types/react@19.3.4)(react@19.3.1)
       match-sorter:
-        specifier: 8.4.0
-        version: 8.4.0
+        specifier: 8.4.1
+        version: 8.4.1
       motion:
         specifier: 15.0.3
         version: 15.0.3(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -618,8 +618,8 @@ importers:
         specifier: 4.14.1
         version: 4.14.1
       cf:
-        specifier: 1.2.0
-        version: 1.2.0(@types/node@24.19.5)
+        specifier: 1.3.0
+        version: 1.3.0(@types/node@24.19.5)
       cross-env:
         specifier: 10.1.0
         version: 10.1.0
@@ -675,8 +675,8 @@ importers:
         specifier: 4.18.1
         version: 4.18.1
       match-sorter:
-        specifier: 8.4.0
-        version: 8.4.0
+        specifier: 8.4.1
+        version: 8.4.1
       motion:
         specifier: 15.0.3
         version: 15.0.3(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -1091,8 +1091,8 @@ importers:
         specifier: 0.7.5
         version: 0.7.5
       lucide-react:
-        specifier: 1.94.0
-        version: 1.94.0(@types/react@19.3.4)(react@19.3.1)
+        specifier: 1.95.0
+        version: 1.95.0(@types/react@19.3.4)(react@19.3.1)
       react:
         specifier: 19.3.1
         version: 19.3.1
@@ -6948,8 +6948,8 @@ packages:
   ccount@2.0.1:
     resolution: {integrity: sha512-eyrF0jiFpY+3drT6383f1qhkbGsLSifNAjA61IUjZjmLCWjItY6LB9ft9YhoDgwfmclB2zhu51Lc7+95b8NRAg==}
 
-  cf@1.2.0:
-    resolution: {integrity: sha512-9/FlEmSS5seV1udpDOh5kqBEZaHpqfRWFFbIGTB/jVpExG5EkvrMHS8kgzooarF//NBndvDmuZISMM5CFmm3iQ==}
+  cf@1.3.0:
+    resolution: {integrity: sha512-rY1iTrwsIwTEo2nH1JnOWjlU9+qp1Q/i+7RnfCComYIrRAhuDn4Dbjk8unkejfWyfzfZkVRiy9mWmJyTGhTbfg==}
     engines: {node: '>=22.19.0'}
     hasBin: true
 
@@ -8438,8 +8438,8 @@ packages:
   lru-cache@5.1.1:
     resolution: {integrity: sha512-KpNARQA3Iwv+jTA0utUVVbrh+Jlrr1Fv0e56GGzAFOXN7dk/FviaDW8LHmK52DlcH4WP2n6gI8vN1aesBFgo9w==}
 
-  lucide-react@1.94.0:
-    resolution: {integrity: sha512-24k8ZpNKUwjFWDVjNwywaE6Do7tWZNidqAk2oRWxvRd8u6xVOnmrcqUHpnwAJey76Kv3HHGZb0F/doLvuunJSQ==}
+  lucide-react@1.95.0:
+    resolution: {integrity: sha512-fPg1dm4dSJH0dxfjPSm08KfAXWxOm4p/uUJABiN4usg3fYueVD7pMkp7ndtHigv84aKGSTQFnpdN41f8cP0Bfg==}
     peerDependencies:
       '@types/react': '*'
       react: ^16.5.1 || ^17.0.0 || ^18.0.0 || ^19.0.0
@@ -8480,8 +8480,8 @@ packages:
   match-sorter@8.2.0:
     resolution: {integrity: sha512-qRVB7wYMJXizAWR4TKo5UYwgW7oAVzA8V9jve0wGzRvV91ou9dcqL+/2gJtD0PZ/Pm2Fq6cVT4VHXHmDFVMGRA==}
 
-  match-sorter@8.4.0:
-    resolution: {integrity: sha512-J2IUQRilMMT/+rbVAMQkfONxSEwVudu/ipNI1uQMM35aZA9LlHI7xL8v9oj1MufS1mw5laddnPsnP0pSDbLJWQ==}
+  match-sorter@8.4.1:
+    resolution: {integrity: sha512-33ivN2UwKK9pIDTvjlzHRnY2TcnDNiYtcNk+y2g7+6oHAk3V6hZRd5pjMZ+gvVk8Y6sRoc3Kb2PHLNDjVNh2eg==}
 
   math-intrinsics@1.1.0:
     resolution: {integrity: sha512-/IXtbwEk5HTPyEwyKX6hGkYXxM9nbj64B+ilVJnC/R6B0pH5G4V3b0pVbL7DBj4tkhBAppbQUlf6F6Xl9LHu1g==}
@@ -16672,7 +16672,7 @@ snapshots:
 
   ccount@2.0.1: {}
 
-  cf@1.2.0(@types/node@24.19.5):
+  cf@1.3.0(@types/node@24.19.5):
     dependencies:
       '@cloudflare/build-output-utils': 1.0.2
       '@cloudflare/config': 1.1.1
@@ -18145,7 +18145,7 @@ snapshots:
     dependencies:
       yallist: 3.1.1
 
-  lucide-react@1.94.0(@types/react@19.3.4)(react@19.3.1):
+  lucide-react@1.95.0(@types/react@19.3.4)(react@19.3.1):
     dependencies:
       react: 19.3.1
     optionalDependencies:
@@ -18180,7 +18180,7 @@ snapshots:
       '@babel/runtime': 7.29.7
       remove-accents: 0.5.0
 
-  match-sorter@8.4.0:
+  match-sorter@8.4.1:
     dependencies:
       '@babel/runtime': 7.29.7
       remove-accents: 0.5.0
