@@ -7,7 +7,8 @@ import {
   getSpacingValue,
 } from "../utils/styles.ts";
 import { button, buttonSlot } from "./button.ts";
-import { edge, getEdgeColorValue, getEdgeWeightValue } from "./edge.ts";
+import { edge, getEdgeWeightValue, isEdgeColor } from "./edge.ts";
+import type { EdgeColorValues } from "./edge.ts";
 import { frame } from "./frame.ts";
 import { hover } from "./hover.ts";
 import { getStructuralLayer, hasLayerBackground, layer } from "./layer.ts";
@@ -20,16 +21,28 @@ import {
 import { textFrame } from "./text-frame.ts";
 import { text } from "./text.ts";
 
+// Classes and not styles, because Tailwind CSS writes no variable for a color
+// of an inline theme or of a JavaScript config.
+const tableEdgeColorClasses = {
+  canvas: "[--table-edge-color:--theme(--color-canvas)]",
+  brand: "[--table-edge-color:--theme(--color-brand)]",
+  secondary: "[--table-edge-color:--theme(--color-secondary)]",
+  success: "[--table-edge-color:--theme(--color-success)]",
+  warning: "[--table-edge-color:--theme(--color-warning)]",
+  danger: "[--table-edge-color:--theme(--color-danger)]",
+} satisfies Record<EdgeColorValues, string>;
+
 /**
  * Returns the edge settings as custom properties. Each table part resolves them
  * on its own surface so grid lines keep matching hovered and selected rows.
  */
-function getTableEdgeStyle(variants: VariantProps<typeof edge>) {
-  const color = getEdgeColorValue(variants.$edge);
+function getTableEdge(variants: VariantProps<typeof edge>) {
+  const color = variants.$edge;
   const weight = getEdgeWeightValue(variants.$edgeWeight);
   const push = variants.$edgePush;
   const style: Record<string, string> = {};
-  if (color != null) {
+  const isNamed = isEdgeColor(color);
+  if (color != null && color !== "unset" && !isNamed) {
     style["--table-edge-color"] = color;
   }
   if (weight != null) {
@@ -42,7 +55,7 @@ function getTableEdgeStyle(variants: VariantProps<typeof edge>) {
   } else if (variants.$edgeRaw) {
     style["--table-edge-push"] = "0";
   }
-  return style;
+  return { class: isNamed ? tableEdgeColorClasses[color] : undefined, style };
 }
 
 function hasEdgeModifier(variants: VariantProps<typeof edge>) {
@@ -223,7 +236,7 @@ export const table = cv({
     $p: 3,
   },
   refine({ variants }) {
-    return { style: getTableEdgeStyle(variants) };
+    return getTableEdge(variants);
   },
 });
 
@@ -272,7 +285,7 @@ export const tableContainer = cv({
     if (hasVisibleEdges(variants)) {
       addClass("ui-table-container--edges");
     }
-    return { style: getTableEdgeStyle(variants) };
+    return getTableEdge(variants);
   },
 });
 
@@ -382,13 +395,13 @@ export const tableRow = cv({
     },
   },
   refine({ variants, addClass }) {
-    const style = variants.$border ? undefined : getTableEdgeStyle(variants);
+    const tableEdge = variants.$border ? undefined : getTableEdge(variants);
     // Keep a custom item border color out of the grid lines and hover shadow.
     if (!variants.$border) {
       addClass("[--table-grid-edge:var(--ak-edge)]");
     }
     if (!variants.$focus && !variants.$border) {
-      return { style };
+      return tableEdge;
     }
     addClass([
       "ui-focus-visible:outline-none",
@@ -415,7 +428,7 @@ export const tableRow = cv({
         "ak-outline ak-outline-brand ui-focus-visible:after:border-(--ak-outline)",
       );
     }
-    return { style };
+    return tableEdge;
   },
 });
 

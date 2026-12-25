@@ -50,13 +50,14 @@ jobs:
           PREVIEW_NAME: pr-${{ github.event.pull_request.number }}
         # `cf previews delete` works for any Worker, including the Next.js
         # Worker that Wrangler deploys. A pull request that never deployed has
-        # no Preview, and the API answers with code 10025.
+        # no Preview, and the API answers with code 10025. cf prints it as
+        # `[10025]` or, in CI, as JSON.
         run: |
           status=0
           for worker in ariakit-preview ariakit-nextjs; do
             if output=$(pnpm exec cf previews delete "$PREVIEW_NAME" --worker "$worker" --force 2>&1); then
               echo "Deleted Preview $PREVIEW_NAME of $worker"
-            elif grep -q "\[10025\]" <<< "$output"; then
+            elif grep -qE '\[10025\]|"code":10025\b' <<< "$output"; then
               echo "$worker has no Preview named $PREVIEW_NAME"
             else
               printf '%s\n' "$output" >&2

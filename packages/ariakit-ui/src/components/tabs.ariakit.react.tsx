@@ -958,7 +958,10 @@ export function TabList({
     // Paint the padded segmented list's frame on the carousel so the strip
     // fades without fading the surface. Keep the layer fade separate and apply
     // the gap between tabs.
-    const [{ $fade, $gap, ...surfaceProps }] = splitProps(variants, frame);
+    const [surfaceProps] = splitProps(
+      { ...variants, $fade: undefined, $gap: undefined },
+      frame,
+    );
     const { className, style, ...listProps } = variantProps;
     return (
       <Carousel

@@ -24,6 +24,7 @@ function shouldIgnoreWatchPath(path) {
 
 /** @param {string} path */
 async function processDevPackage(path) {
+  if (path.includes("packages/ariakit/")) return;
   if (path.includes("ariakit-tailwind")) return;
   if (path.includes("ariakit-scripts")) return;
   const match = path.match(/packages\/(.*)\/src/);

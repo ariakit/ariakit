@@ -17,6 +17,10 @@ export const CHECKOUT_PATH = "/plus/checkout/";
 export const CHECKOUT_RETURN_PATH = "/plus/checkout/complete/";
 /** The page where the owner manages a team, whose id is the parameter `id`. */
 export const TEAM_PATH = "/plus/team/";
+/** The page `/install/` as Markdown, for agents. */
+export const INSTALL_MARKDOWN_PATH = "/install.md";
+/** The page where a person allows the sign-in of a program. */
+export const DEVICE_PATH = "/device/";
 
 /** The parameter of the page that a sign-in returns to. */
 export const NEXT_PARAM = "next";

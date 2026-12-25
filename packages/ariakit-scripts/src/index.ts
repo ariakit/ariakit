@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 
-import { InvalidArgumentError, program } from "commander";
+import { resolve } from "node:path";
+import { InvalidArgumentError, Option, program } from "commander";
 import { build, clean } from "./build.ts";
 import { dev } from "./dev.ts";
 import { react18 } from "./react18.ts";
@@ -11,6 +12,14 @@ function parseCount(value: string, min: number) {
   const count = Number(value);
   if (Number.isInteger(count) && count >= min) return count;
   throw new InvalidArgumentError(`Use a whole number from ${min}.`);
+}
+
+/**
+ * pnpm runs a command in the folder of its package. The person can be
+ * elsewhere.
+ */
+function resolvePath(path: string) {
+  return resolve(process.env.INIT_CWD ?? process.cwd(), path);
 }
 
 program
@@ -179,6 +188,94 @@ program
   .action(async (file, expectedCount) => {
     const { checkNodeBenchmarkResults } = await import("./perf-compare.ts");
     checkNodeBenchmarkResults(file, expectedCount);
+  });
+
+program
+  .command("cli-version")
+  .description("Build a version of the files for the CLI")
+  .requiredOption("--version <date>", "Name of the version, such as 2027-01-14")
+  .requiredOption("--out <path>", "Folder to write", resolvePath)
+  .option("--previous <path>", "Folder of the last saved version", resolvePath)
+  .option("--source <path>", "Another checkout to read", resolvePath)
+  .action(async (options) => {
+    const { runCLIVersion } = await import("./cli-version.ts");
+    await runCLIVersion(options);
+  });
+
+program
+  .command("cli-version-test")
+  .description("Test a version of the files for the CLI in new projects")
+  .requiredOption("--dir <path>", "Folder of the version", resolvePath)
+  .addOption(
+    new Option("--packages <source>", "Where our packages come from")
+      .choices(["workspace", "npm"])
+      .makeOptionMandatory(),
+  )
+  .option("--keep", "Keep the projects, and print where they are")
+  .action(async (options) => {
+    const { runCLIVersionTest } = await import("./cli-version-test/index.ts");
+    await runCLIVersionTest(options);
+  });
+
+const cliFiles = program
+  .command("cli-files")
+  .description("Save a version of the files for the CLI");
+
+cliFiles
+  .command("wait")
+  .description("Wait until npm has the packages of this checkout")
+  .action(async () => {
+    const { wait } = await import("./cli-files/index.ts");
+    await wait();
+  });
+
+cliFiles
+  .command("build")
+  .description("Build the version of the commit")
+  .requiredOption("--dir <path>", "Folder to write", resolvePath)
+  .option("--hash <hash>", "Fail when the files have another hash")
+  .action(async ({ dir, hash }) => {
+    const files = await import("./cli-files/index.ts");
+    await files.build(dir, hash);
+  });
+
+cliFiles
+  .command("upload")
+  .description("Save the files, which no program sees yet")
+  .requiredOption("--dir <path>", "Folder of the version", resolvePath)
+  .action(async ({ dir }) => {
+    const { upload } = await import("./cli-files/index.ts");
+    await upload(dir);
+  });
+
+cliFiles
+  .command("list")
+  .description("Make the version the newest one for everybody")
+  .requiredOption("--dir <path>", "Folder of the version", resolvePath)
+  .action(async ({ dir }) => {
+    const { list } = await import("./cli-files/index.ts");
+    await list(dir);
+  });
+
+cliFiles
+  .command("verify")
+  .description("Wait until the server has a saved version, or its successor")
+  .requiredOption("--version <id>", "Id of the version")
+  .requiredOption("--site <url>", "Address of the site")
+  .action(async ({ version, site }) => {
+    const { verify } = await import("./cli-files/index.ts");
+    await verify(version, site);
+  });
+
+program
+  .command("cli-files-local")
+  .description(
+    "Put versions of the files for the CLI on the development server",
+  )
+  .argument("<paths...>", "Folders of the versions, with the latest one last")
+  .action(async (paths: string[]) => {
+    const { runCLIFilesLocal } = await import("./cli-files-local.ts");
+    await runCLIFilesLocal(paths.map(resolvePath));
   });
 
 await program.parseAsync();

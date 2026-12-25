@@ -15,7 +15,8 @@ import Layout from "./_layout.astro";
 
 interface Props {
   title: string;
-  description: string;
+  /** A page can also fill the slot `description`. */
+  description?: string;
 }
 
 const { title, description } = Astro.props;
@@ -27,7 +28,9 @@ const { title, description } = Astro.props;
     before its script runs. */}
 <Layout {title}>
   <PageIntro slot="intro" {title}>
-    <HeadingDescription>{description}</HeadingDescription>
+    <HeadingDescription>
+      <slot name="description">{description}</slot>
+    </HeadingDescription>
   </PageIntro>
   <div class="max-w-sm">
     <noscript>This page needs JavaScript.</noscript>

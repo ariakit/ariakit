@@ -13,7 +13,8 @@
     "**/__tests__/**",
     "**/test/**",
     "**/tests/**",
-    "**/__fixtures__/**"
+    "**/__fixtures__/**",
+    "packages/ariakit/fixtures/**"
   ],
   "packageRules": [
     {
@@ -34,6 +35,19 @@
     {
       "matchPackageNames": ["tailwindcss"],
       "matchCurrentVersion": "/^3\\./",
+      "enabled": false
+    },
+    {
+      "description": "The CLI has these only for their license texts, because @modelcontextprotocol/server has their code built into its own files. An update of that package changes them, and the build says to which version.",
+      "matchFileNames": ["packages/ariakit/package.json"],
+      "matchPackageNames": [
+        "ajv",
+        "ajv-formats",
+        "content-type",
+        "fast-deep-equal",
+        "fast-uri",
+        "json-schema-traverse"
+      ],
       "enabled": false
     },
     {

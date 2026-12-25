@@ -1,0 +1,35 @@
+import { setTimeout } from "node:timers/promises";
+
+export interface RetryOptions {
+  /** In milliseconds. */
+  timeout: number;
+  /** The time between two checks, in milliseconds. */
+  interval: number;
+}
+
+/**
+ * Runs a check again after each failure. When it still fails after the timeout,
+ * throws the last failure.
+ */
+export async function retry<T>(
+  check: (signal: AbortSignal) => Promise<T>,
+  { timeout, interval }: RetryOptions,
+) {
+  const signal = AbortSignal.timeout(timeout);
+  let failure: unknown = new Error("No answer");
+  while (true) {
+    try {
+      return await check(signal);
+    } catch (error) {
+      // The timeout is no answer to the check.
+      if (!signal.aborted) {
+        failure = error;
+      }
+    }
+    try {
+      await setTimeout(interval, undefined, { signal });
+    } catch {
+      throw failure;
+    }
+  }
+}

@@ -431,11 +431,13 @@ export interface ComboboxItemCheckProps
  */
 export function ComboboxItemCheck({
   checked,
-  store: _store,
   "aria-hidden": ariaHidden = true,
   ...props
 }: ComboboxItemCheckProps) {
-  const [variantProps, rest] = splitProps(props, comboboxItemCheck);
+  // The item gives the state, so only take the store out of the HTML props.
+  const [variantProps, , rest] = splitProps(props, comboboxItemCheck, [
+    "store",
+  ]);
   return (
     <ak.ComboboxItemSelected>
       {(selected) => (

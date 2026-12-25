@@ -1,0 +1,3 @@
+{
+  "examples/dialog/wizard.tsx": "import { useState } from \"react\";\nimport { Button } from \"../../components/button.tsx\";\nimport {\n  Dialog,\n  DialogDisclosure,\n  DialogHeading,\n  DialogProvider,\n} from \"../../components/dialog.tsx\";\n\nexport default function Example() {\n  const [step, setStep] = useState(1);\n  return (\n    <DialogProvider>\n      <DialogDisclosure>Create project</DialogDisclosure>\n      <Dialog>\n        <DialogHeading>Step {step}</DialogHeading>\n        <Button onClick={() => setStep(step + 1)}>Next step</Button>\n      </Dialog>\n    </DialogProvider>\n  );\n}\n"
+}

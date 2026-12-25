@@ -46,12 +46,15 @@ export interface CIGateResult {
   result?: string;
 }
 
-export interface RunCIGateOptions {
+export interface GitHubOptions {
+  repository: string;
+  token: string;
+}
+
+export interface RunCIGateOptions extends GitHubOptions {
   plan?: string;
   results: string;
-  repository: string;
   runId: string;
-  token: string;
 }
 
 type CIResults = Record<string, CIGateResult | undefined>;
@@ -96,6 +99,7 @@ const publicPackageWorkflows = [
   "release_preview",
   "docs",
   "og_images",
+  "cli",
 ] as const satisfies readonly CIWorkflowName[];
 
 // Root tools outside this reviewed set can affect any workspace, so they
@@ -117,7 +121,7 @@ const rootMainDependencies = new Set([
 const workspaceDependencyWorkflows = new Map<string, readonly CIWorkflowName[]>(
   [
     ["admin/package.json", []],
-    ["app/package.json", ["app", "perf", "og_images"]],
+    ["app/package.json", ["app", "perf", "og_images", "cli"]],
     ["examples/package.json", []],
     ["guide/package.json", ["plus"]],
     ["nextjs/package.json", ["app", "perf"]],
@@ -146,23 +150,51 @@ function isCLIPackagePath(file: string) {
   return file.startsWith("packages/ariakit/");
 }
 
-// The app imports only these files of the CLI.
-const cliFilesInApp = new Set([
-  "packages/ariakit/src/api-examples.ts",
-  "packages/ariakit/src/place-files.ts",
-  "packages/ariakit/src/protocol.ts",
-]);
+// The app and its tests import only these files of the CLI.
+function isCLIFileInApp(file: string) {
+  return (
+    file === "packages/ariakit/src/api-examples.ts" ||
+    file === "packages/ariakit/src/place-files.ts" ||
+    file === "packages/ariakit/src/protocol.ts" ||
+    file.startsWith("packages/ariakit/fixtures/versions/")
+  );
+}
 
-// The CLI gets its sign-in, its answers, and the component files from these
-// files.
+// The CLI gets its sign-in, its answers, and the files of the examples and
+// components from these files. Its jobs also test the pages of the account, and
+// the examples and components in new projects, with the packages that they
+// install.
 function isCLIServerPath(file: string) {
   if (isMarkdown(file)) return false;
   if (isTestFile(file)) return false;
   return (
+    // The order of the styles.
+    file === "app/src/styles/base.css" ||
+    file === "app/src/pages/api/plus/logins.ts" ||
+    // Each request goes through this file.
+    file === "app/src/worker.ts" ||
+    file.startsWith("app/migrations/") ||
+    file.startsWith("app/src/docs/components/") ||
+    file.startsWith("app/src/pages/api/auth/") ||
     file.startsWith("app/src/pages/api/cli/") ||
-    /^app\/src\/lib\/(?:auth|cli-version|program|versions)[^/]*$/.test(file) ||
-    file.startsWith("packages/ariakit-ui/src/")
+    file.startsWith("app/src/recipes/") ||
+    /^app\/src\/(?:components|pages)\/(?:_account-layout|account|action-button|auth-|bot-check|device|logins|plus|provider-sign-in|sign-in|sign-up)[^/]*$/.test(
+      file,
+    ) ||
+    /^app\/src\/lib\/(?:auth|bot-check|cli|db-schema|email|framework|license|log-error|logins|nextjs|offer|path|plus|preview-config|preview-discovery|private-route|source|versions)[^/]*$/.test(
+      file,
+    ) ||
+    // The examples that are pages of a Next.js app.
+    /^nextjs\/app\/[^/]+\/nextjs\//.test(file) ||
+    /^packages\/ariakit-(?:components|react|react-components|react-store|react-utils|store|tailwind|ui|utils)\/src\//.test(
+      file,
+    )
   );
+}
+
+// Only the CLI uses these commands, so a change to them needs no full CI.
+function isCLIScriptPath(file: string) {
+  return file.startsWith("packages/ariakit-scripts/src/cli-");
 }
 
 function isFullCIPath(file: string) {
@@ -335,12 +367,24 @@ function addFullCIReason(plan: CIPlan, file: string) {
 
 function addCLIPackageReasons(plan: CIPlan, file: string) {
   addReason(plan, "cli", `CLI input: ${file}`);
-  if (cliFilesInApp.has(file)) {
+  if (isCLIFileInApp(file)) {
     addReason(plan, "app", `App input: ${file}`);
   }
 }
 
+function addCLIScriptReasons(plan: CIPlan, file: string) {
+  addReason(plan, "app", `App input: ${file}`);
+  if (isTestFile(file)) return;
+  addReason(plan, "perf", `Performance-sensitive runtime: ${file}`);
+  addReason(plan, "cli", `CLI input: ${file}`);
+}
+
 function addFileReasons(plan: CIPlan, file: string) {
+  if (isCLIScriptPath(file)) {
+    addCLIScriptReasons(plan, file);
+    return;
+  }
+
   if (isFullCIPath(file)) {
     addFullCIReason(plan, file);
     return;
@@ -406,6 +450,25 @@ function addFileReasons(plan: CIPlan, file: string) {
   if (!matched && !safelyCoveredByMain) {
     addFullCIReason(plan, file);
   }
+}
+
+/**
+ * The program runs on macOS and Windows only before a release, because we have
+ * few machines with macOS, and when the test for these systems changes.
+ */
+export function needsAllSystems(
+  changedFiles: string[],
+  packageJSONChanges: PackageJSONChange[],
+) {
+  const files = changedFiles.map(normalizeCIPath);
+  if (files.includes("packages/ariakit/src/test-package.ts")) return true;
+  const change = packageJSONChanges.find(({ file }) => {
+    return normalizeCIPath(file) === "packages/ariakit/package.json";
+  });
+  if (!change) return false;
+  const { base, head } = change;
+  // The first release can keep the version, and only remove `private`.
+  return base.version !== head.version || base.private !== head.private;
 }
 
 export function createCIPlan(
@@ -690,7 +753,7 @@ function parseJSON(value: string, label: string) {
   }
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
+export function isRecord(value: unknown): value is Record<string, unknown> {
   return Boolean(value) && typeof value === "object" && !Array.isArray(value);
 }
 
@@ -777,7 +840,7 @@ function hasCIResult(results: CIResults, value: string) {
 }
 
 async function requestGitHub(
-  options: RunCIGateOptions,
+  options: GitHubOptions,
   path: string,
   init: RequestInit = {},
 ) {
@@ -792,7 +855,7 @@ async function requestGitHub(
   });
 }
 
-async function fetchGitHubJSON(options: RunCIGateOptions, path: string) {
+export async function fetchGitHubJSON(options: GitHubOptions, path: string) {
   const response = await requestGitHub(options, path);
   if (!response.ok) {
     throw new Error(`GitHub API request failed (${response.status}): ${path}`);
@@ -873,6 +936,11 @@ export function serializeCIGatePlan(plan: CIPlan) {
 
 export function runCIPlan(options: RunCIPlanOptions) {
   const files = getChangedFiles(options.base, options.head);
+  const packageJSONChanges = getPackageJSONChanges(
+    options.base,
+    options.head,
+    files,
+  );
   const plan = createCIPlan(files, {
     baseRef: options.baseRef,
     changedLockfileImporters: getLockfileImporterChanges(
@@ -880,18 +948,16 @@ export function runCIPlan(options: RunCIPlanOptions) {
       options.head,
       files,
     ),
-    packageJSONChanges: getPackageJSONChanges(
-      options.base,
-      options.head,
-      files,
-    ),
+    packageJSONChanges,
   });
+  const allSystems = needsAllSystems(files, packageJSONChanges);
   for (const workflow of ciWorkflowNames) {
     appendFileSync(
       options.output,
       `${workflow}=${String(plan.workflows[workflow])}\n`,
     );
   }
+  appendFileSync(options.output, `cli_all_systems=${allSystems}\n`);
   appendFileSync(options.output, `plan=${serializeCIGatePlan(plan)}\n`);
 
   console.log(`Changed files (${files.length}):`);

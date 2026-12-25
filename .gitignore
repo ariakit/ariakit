@@ -47,6 +47,9 @@ yarn-error.log*
 *.tsbuildinfo
 .typescript
 
+# files for the CLI
+.cli-version
+
 # generated types
 .astro/
 # Wrangler types that older checkouts generated before cf

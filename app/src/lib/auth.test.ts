@@ -8,12 +8,16 @@
  * SPDX-License-Identifier: UNLICENSED
  */
 import { DatabaseSync } from "node:sqlite";
+import type { DeviceCodeAnswer, DeviceTokenError } from "ariakit/protocol";
+import { CLIENT_HEADER, CLIENT_ID } from "ariakit/protocol";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import type { EmailMessage } from "./auth.ts";
 import { createAuth, handleAuthRequest } from "./auth.ts";
 import { BOT_CHECK_HEADER } from "./bot-check.ts";
+import { answerCli } from "./cli-api.ts";
 import { createDatabase } from "./database.test-helper.ts";
 import { passTeam } from "./teams.ts";
+import { createBucketStore } from "./versions.ts";
 
 const origin = "https://next.ariakit.com";
 const email = "ada@example.com";
@@ -22,6 +26,7 @@ const leakedPassword = "a password from a leak";
 // The SHA-1 hash of that password, without the first five characters.
 const leakedHashEnd = "A892A57A50C925481EB469649A95C8AC03C";
 const botToken = "a token of a person";
+const secret = "a secret that only this test uses";
 
 // Answers for the services that the server asks. At GitHub, the code of a
 // sign-in is the address of the person.
@@ -67,6 +72,7 @@ interface FetchInit {
 beforeEach(() => stubServices());
 
 afterEach(() => {
+  vi.useRealTimers();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
@@ -102,7 +108,7 @@ function createClient() {
     // Each request gets its own instance, as on the site.
     const auth = createAuth({
       baseURL: origin,
-      secret: "a secret that only this test uses",
+      secret,
       turnstileSecretKey: "a secret key that only this test uses",
       github: { clientId: "github", clientSecret: "not a secret" },
       google: { clientId: "google", clientSecret: "not a secret" },
@@ -402,6 +408,11 @@ test("change or delete an account only with a code or the password", async () =>
   for (const path of ["/change-password", "/unlink-account"]) {
     expect((await send(path, {})).status).toBe(404);
   }
+  // These would send or take the token of each session, also of a program.
+  expect((await send("/revoke-session", { token: "" })).status).toBe(404);
+  const cookie = client.getCookie(session);
+  const list = await client.request("/list-sessions", undefined, { cookie });
+  expect(list.status).toBe(404);
 
   expect((await send("/delete-user", {})).status).toBe(400);
   // The server cannot check whether there is a password.
@@ -720,4 +731,368 @@ test("limit the tries of a visitor who fakes another address", async () => {
   }
   expect(await tryToSignIn("192.0.2.1", "198.51.100.4")).toBe(429);
   expect(await tryToSignIn("192.0.2.2", "198.51.100.1")).toBe(401);
+});
+
+const newPassword = "another long password for ada";
+
+// A signed-in person, and what a program and the page for its code send.
+async function createCli() {
+  const client = createClient();
+  await client.signUp(password);
+  await client.askForCode();
+  const session = await client.savePassword(password);
+  const cookie = client.getCookie(session);
+
+  const start = async (body = {}, headers = {}): Promise<DeviceCodeAnswer> => {
+    const fields = { client_id: CLIENT_ID, ...body };
+    const response = await client.request("/device/code", fields, headers);
+    expect(response.status).toBe(200);
+    return response.json();
+  };
+
+  const open = (code: DeviceCodeAnswer, headers = {}) => {
+    const path = `/device?user_code=${code.user_code}`;
+    return client.request(path, undefined, { cookie, ...headers });
+  };
+
+  const answer = async (code: DeviceCodeAnswer, path = "/device/approve") => {
+    expect((await open(code)).status).toBe(200);
+    const body = { userCode: code.user_code };
+    expect((await client.request(path, body, { cookie })).status).toBe(200);
+  };
+
+  const getToken = (code: DeviceCodeAnswer, headers = {}) => {
+    const { device_code } = code;
+    const grant_type = "urn:ietf:params:oauth:grant-type:device_code";
+    const fields = { grant_type, device_code, client_id: CLIENT_ID };
+    return client.request("/device/token", fields, headers);
+  };
+
+  const getSessions = () =>
+    client.query("SELECT token, program FROM session WHERE program NOT NULL");
+
+  return { client, cookie, start, open, answer, getToken, getSessions };
+}
+
+test("a program gets a session after the person allows it", async () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  const cli = await createCli();
+  const { client } = cli;
+  const code = await cli.start();
+  const page = `${origin}/device/`;
+  expect(code).toMatchObject({
+    verification_uri: page,
+    verification_uri_complete: `${page}?user_code=${code.user_code}`,
+    expires_in: 30 * 60,
+    interval: 5,
+  });
+  const waiting = await cli.getToken(code);
+  expect(waiting.status).toBe(400);
+  expect(await waiting.json()).toMatchObject({
+    error: "authorization_pending",
+  } satisfies DeviceTokenError);
+
+  await cli.answer(code);
+  vi.setSystemTime(Date.now() + code.interval * 1000);
+  const response = await cli.getToken(code);
+  expect(response.status).toBe(200);
+  // A cookie would sign in to the website.
+  expect(response.headers.getSetCookie()).toEqual([]);
+  const { access_token, ...answer } = await response.json();
+  expect(answer).toMatchObject({
+    token_type: "Bearer",
+    expires_in: 30 * 24 * 60 * 60,
+  });
+  expect(cli.getSessions()).toEqual([
+    { token: access_token, program: CLIENT_ID },
+  ]);
+  // The code works once, and nothing of it stays.
+  expect((await cli.getToken(code)).status).toBe(400);
+  expect(client.query("SELECT * FROM device_code")).toEqual([]);
+
+  const refused = await cli.start();
+  await cli.answer(refused, "/device/deny");
+  expect(await (await cli.getToken(refused)).json()).toMatchObject({
+    error: "access_denied",
+  } satisfies DeviceTokenError);
+  expect(cli.getSessions()).toHaveLength(1);
+});
+
+test("the page shows which program asks, and the program cannot change it", async () => {
+  const cli = await createCli();
+  const { client } = cli;
+  const getPlace = async (
+    userAgent: string,
+    country: string,
+    clientName: string,
+  ) => {
+    const code = await cli.start(
+      { user_id: "bob", scope: "Your own computer" },
+      {
+        "user-agent": userAgent,
+        "cf-ipcountry": country,
+        [CLIENT_HEADER]: clientName,
+      },
+    );
+    const { scope } = await (await cli.open(code)).json();
+    return JSON.parse(scope);
+  };
+  const userAgent = "ariakit/3.0.0-beta.1 (macOS)";
+  for (const clientName of ["cli", "mcp"]) {
+    expect(await getPlace(userAgent, "BR", clientName)).toEqual({
+      client: clientName,
+      system: "macOS",
+      country: "BR",
+    });
+  }
+  // Cloudflare writes XX for an unknown country.
+  expect(
+    await getPlace("ariakit/3.0.0 (your own computer)", "XX", "website"),
+  ).toEqual({});
+
+  // The library reads such a body again after our code.
+  const fields = `client_id=${CLIENT_ID}&user_id=bob`;
+  for (const type of [
+    "application/x-www-form-urlencoded",
+    "Application/JSON; a=application/X-www-form-urlencoded",
+  ]) {
+    const body = { client_id: CLIENT_ID, text: `&${fields}&text=` };
+    const headers = { "content-type": type };
+    const response = await client.request("/device/code", body, headers);
+    expect(response.status).toBe(415);
+  }
+  const other = await client.request("/device/code", { client_id: "other" });
+  expect(await other.json()).toMatchObject({ error: "invalid_client" });
+});
+
+// Each way to end all sign-ins of a person.
+const ends = {
+  "a new password": async ({ client }) => {
+    await client.askForCode();
+    return client.savePassword(newPassword);
+  },
+  "a sign-out on all devices": ({ client, cookie }) =>
+    client.request("/revoke-sessions", {}, { cookie }),
+  "a sign-out on all other devices": ({ client, cookie }) =>
+    client.request("/revoke-other-sessions", {}, { cookie }),
+  "the end of the account": ({ client, cookie }) =>
+    client.request("/delete-user", { password }, { cookie }),
+} satisfies Record<
+  string,
+  (cli: Awaited<ReturnType<typeof createCli>>) => Promise<Response>
+>;
+
+test.each(Object.entries(ends))(
+  "%s ends a program at each step of its sign-in",
+  async (_name, end) => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    // After the program got its token.
+    const ready = await createCli();
+    const code = await ready.start();
+    await ready.answer(code);
+    expect((await ready.getToken(code)).status).toBe(200);
+    expect((await end(ready)).status).toBe(200);
+    expect(ready.getSessions()).toEqual([]);
+
+    // After the person allowed the code.
+    const allowed = await createCli();
+    const allowedCode = await allowed.start();
+    await allowed.answer(allowedCode);
+    expect((await end(allowed)).status).toBe(200);
+    expect((await allowed.getToken(allowedCode)).status).toBe(400);
+    expect(allowed.getSessions()).toEqual([]);
+
+    // While the program gets its token.
+    for (const query of [
+      'insert into "device_code"',
+      'delete from "device_code"',
+      'insert into "session"',
+    ]) {
+      const cli = await createCli();
+      const { client } = cli;
+      const code = await cli.start();
+      await cli.answer(code);
+      let ended = new Response(null, { status: 500 });
+      client.runBefore(query, async () => {
+        ended = await end(cli);
+      });
+      const response = await cli.getToken(code);
+      expect(response.ok).toBe(false);
+      expect(ended.status).toBe(200);
+      expect(cli.getSessions()).toEqual([]);
+    }
+  },
+);
+
+test.each(Object.entries(ends))(
+  "%s ends a program that the person allows at the same time",
+  async (_name, end) => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const cli = await createCli();
+    const { client } = cli;
+    const code = await cli.start();
+    // Another device opens the code and allows it. Both requests check the
+    // session before it ends, and write after that.
+    const cookie = client.getCookie(await client.signIn(password));
+    let ended = new Response(null, { status: 500 });
+    client.runBefore('select "id", "device_code"', async () => {
+      client.runBefore('update "device_code"', async () => {
+        ended = await end(cli);
+      });
+      await cli.open(code, { cookie });
+    });
+    const body = { userCode: code.user_code };
+    const allowed = await client.request("/device/approve", body, { cookie });
+    expect(ended.status).toBe(200);
+    expect(allowed.ok).toBe(false);
+    expect((await cli.getToken(code)).status).toBe(400);
+    expect(cli.getSessions()).toEqual([]);
+  },
+);
+
+test("a program asks again when the person allows its code during a request", async () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  const cli = await createCli();
+  const code = await cli.start();
+  // The library read the code before the person allowed it, so this request has
+  // no claim. A token now would skip that check.
+  cli.client.runAfter('select "id", "device_code"', () => cli.answer(code));
+  expect(await (await cli.getToken(code)).json()).toMatchObject({
+    error: "authorization_pending",
+  } satisfies DeviceTokenError);
+  expect(cli.getSessions()).toEqual([]);
+
+  vi.setSystemTime(Date.now() + code.interval * 1000);
+  expect((await cli.getToken(code)).status).toBe(200);
+  expect(cli.getSessions()).toHaveLength(1);
+});
+
+test.each(["/revoke-sessions", "/revoke-other-sessions"])(
+  "%s ends a program that signs in before the sessions end",
+  async (path) => {
+    for (const hasToken of [true, false]) {
+      const cli = await createCli();
+      const { client, cookie } = cli;
+      const other = await cli.start();
+      await cli.answer(other);
+      expect((await cli.getToken(other)).status).toBe(200);
+
+      const code = await cli.start();
+      client.runBefore('delete from "session"', async () => {
+        await cli.answer(code);
+        if (!hasToken) return;
+        expect((await cli.getToken(code)).status).toBe(200);
+      });
+      expect((await client.request(path, {}, { cookie })).status).toBe(200);
+      expect((await cli.getToken(code)).status).toBe(400);
+      expect(cli.getSessions()).toEqual([]);
+    }
+  },
+);
+
+/** Signs a cookie as the library does. */
+async function signCookie(name: string, value: string) {
+  const encoder = new TextEncoder();
+  const key = await crypto.subtle.importKey(
+    "raw",
+    encoder.encode(secret),
+    { name: "HMAC", hash: "SHA-256" },
+    false,
+    ["sign"],
+  );
+  const text = encoder.encode(value);
+  const signature = await crypto.subtle.sign("HMAC", key, text);
+  const base64 = Buffer.from(signature).toString("base64");
+  return `${name}=${encodeURIComponent(`${value}.${base64}`)}`;
+}
+
+test("the token of a program never opens the website", async () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  const cli = await createCli();
+  const { client } = cli;
+  const code = await cli.start();
+  await cli.answer(code);
+  const { access_token: token } = await (await cli.getToken(code)).json();
+  const [name = ""] = cli.cookie.split("=");
+  const [browser] = client.query(
+    "SELECT token FROM session WHERE program IS NULL",
+  );
+  // So the signature below is a good one.
+  expect(await signCookie(name, String(browser?.token))).toBe(cli.cookie);
+
+  // The library renews a session after a day.
+  for (const days of [0, 2]) {
+    vi.setSystemTime(Date.now() + days * 24 * 60 * 60 * 1000);
+    const headers = {
+      authorization: `Bearer ${token}`,
+      [CLIENT_HEADER]: "cli",
+    };
+    const answer = await answerCli(
+      new Request(`${origin}/api/cli/v1/session`, { headers }),
+      { database: client.database, store: createBucketStore(undefined) },
+    );
+    expect(await answer.json()).toEqual({ email, plus: false });
+    expect(Object.fromEntries(answer.headers)).toEqual({
+      "cache-control": "private, no-store",
+      "content-type": "application/json",
+    });
+
+    const { user_code } = await cli.start();
+    const forms: Record<string, string>[] = [
+      { authorization: `Bearer ${token}` },
+      { cookie: `${name}=${token}` },
+      { cookie: await signCookie(name, token) },
+    ];
+    for (const headers of forms) {
+      const session = await client.request("/get-session", undefined, headers);
+      expect(await session.json()).toBeNull();
+      for (const [path, body] of [
+        ["/revoke-sessions", {}],
+        ["/delete-user", { password }],
+        ["/device/approve", { userCode: user_code }],
+      ] as const) {
+        const response = await client.request(path, body, headers);
+        expect(response.status).toBe(401);
+      }
+    }
+  }
+  expect(cli.getSessions()).toHaveLength(1);
+  expect(await client.getUser(await client.signIn(password))).toBeDefined();
+});
+
+test("20 people in one office sign in at the same time", async () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  const cli = await createCli();
+  const office = { "cf-connecting-ip": "198.51.100.1" };
+  const codes: DeviceCodeAnswer[] = [];
+  for (let i = 0; i < 20; i++) {
+    const code = await cli.start({}, office);
+    codes.push(code);
+    // The page loads again after the sign-in.
+    expect((await cli.open(code, office)).status).toBe(200);
+    expect((await cli.open(code, office)).status).toBe(200);
+  }
+  // Each program asks 360 times in the 30 minutes of its code. The time between
+  // two requests never lets the count start again.
+  const askAll = async () => {
+    for (const code of codes) {
+      vi.setSystemTime(Date.now() + 250);
+      expect((await cli.getToken(code, office)).status).toBe(400);
+    }
+  };
+  await askAll();
+  cli.client.execute(
+    `UPDATE rate_limit SET count = 359 * 20 WHERE key LIKE '%/device/token'`,
+  );
+  await askAll();
+});
+
+test("a new code deletes the old ones", async () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  const cli = await createCli();
+  await cli.start();
+  vi.setSystemTime(Date.now() + 2 * 60 * 60 * 1000);
+  const { user_code } = await cli.start();
+  const codes = cli.client.query("SELECT user_code FROM device_code");
+  expect(codes).toEqual([{ user_code }]);
 });

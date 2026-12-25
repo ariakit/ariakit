@@ -239,7 +239,7 @@ export function Table<K extends string | number>({
   const renderRow = (row: TableRow<K>, index: number) => {
     const rowElement = getRowElement(row);
     // Keep explicit keys separate from positions in mixed keyed/unkeyed rows.
-    const key = row.key == null ? `index:${index}` : `key:${row.key}`;
+    const key = row.key == null ? `index:${index}` : `key:${String(row.key)}`;
     return (
       <ak.Role key={key} render={rowElement}>
         {columns.map(({ key, props: columnProps }) => {
@@ -478,13 +478,13 @@ export interface TableCellProps
  */
 export function TableCell({
   numeric,
-  header,
+  header: headerProp,
   sort,
   sortButton,
   ...props
 }: TableCellProps) {
   const group = React.useContext(TableRowGroupContext);
-  header = header ?? (group === "head" ? "column" : false);
+  const header = headerProp ?? (group === "head" ? "column" : false);
   // Explicit header kinds override the row group's default.
   const isColumnHeader =
     header === "column" || (header === true && group === "head");

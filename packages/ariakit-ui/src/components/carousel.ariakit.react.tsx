@@ -162,7 +162,7 @@ function getRowStepTarget(viewport: HTMLElement, side: CarouselSide) {
     const next =
       side === "end"
         ? targets.find((target) => target >= offset + minStep)
-        : targets.findLast((target) => target <= offset - minStep);
+        : targets.reverse().find((target) => target <= offset - minStep);
     if (next == null) return side === "end" ? getMaxOffset(viewport) : 0;
     return next;
   }
@@ -605,9 +605,9 @@ function useCarousel({
       const next =
         side === "end"
           ? slides.find((slide) => getSlideOffset(slide) > from + END_TOLERANCE)
-          : slides.findLast(
-              (slide) => getSlideOffset(slide) < from - END_TOLERANCE,
-            );
+          : slides
+              .reverse()
+              .find((slide) => getSlideOffset(slide) < from - END_TOLERANCE);
       if (!next) return;
       scrollToSlide(next.id);
     },
@@ -1039,7 +1039,7 @@ export function CarouselFrame<
   const variants = styles.getVariants(variantProps);
   // The root paints the surface of the frame. The gap is between the items, not
   // the parts of the carousel.
-  const [{ $gap, ...surfaceProps }] = splitProps(variants, frame);
+  const [surfaceProps] = splitProps({ ...variants, $gap: undefined }, frame);
   return (
     <Carousel
       recipe={carouselFrame}

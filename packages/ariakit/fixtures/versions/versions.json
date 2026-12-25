@@ -1,0 +1,14 @@
+{
+  "format": 1,
+  "latest": "2026-12-15",
+  "versions": [
+    {
+      "id": "2026-12-01",
+      "commit": "1f0c5d2a7b3e4968c1d0f2a35b6c7d8e9f001122"
+    },
+    {
+      "id": "2026-12-15",
+      "commit": "8a4b6c0d1e2f3a5b7c9d0e1f2a3b4c5d6e7f8091"
+    }
+  ]
+}

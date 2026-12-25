@@ -8,43 +8,25 @@
  * SPDX-License-Identifier: UNLICENSED
  */
 import { once } from "node:events";
-import { globSync, readFileSync } from "node:fs";
+import { globSync } from "node:fs";
 import { createServer } from "node:http";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import type { Page } from "@playwright/test";
 import { expect } from "@playwright/test";
 import { test } from "#app/test-utils/fixtures.ts";
+import {
+  createVisitor,
+  mockSession,
+  password,
+  readCode,
+  readEmail,
+  signUpTwo,
+} from "./account.e2e-helper.ts";
 
-// The local servers write each email to a file instead of sending it.
-const inbox = join(import.meta.dirname, "../../.cloudflare/tmp/email");
-// They keep one database file for the preview site and one for production.
+// The local servers keep one database file for the preview site and one for
+// production.
 const databases = join(import.meta.dirname, "../../.cloudflare/state/v3/d1");
-const password = "orchid lantern 7 gravel";
-
-/** Waits for an email that starts with the given line, and returns its text. */
-async function readEmail(firstLine: string) {
-  let text = "";
-  const findEmail = () => {
-    text =
-      globSync(join(inbox, "*/email-text/*.txt"))
-        .map((path) => readFileSync(path, "utf8"))
-        .find((text) => text.startsWith(firstLine)) ?? "";
-    return text;
-  };
-  await expect.poll(findEmail).not.toBe("");
-  return text;
-}
-
-/**
- * Waits for the email to the given address and returns the code in it.
- */
-async function readCode(email: string) {
-  const text = await readEmail(
-    `Enter this code to confirm ${email} and save your password:`,
-  );
-  return text.match(/^\d{6}$/m)?.[0] ?? "";
-}
 
 /**
  * Gives a team license to an account, as a payment does, and seats to it and
@@ -82,56 +64,6 @@ function addTeam(name: string, [email, ...members]: [string, ...string[]]) {
     return;
   }
   throw new Error("The account is in no local database");
-}
-
-interface VisitorOptions {
-  /** Cloudflare asks the visitor to click in each check. */
-  suspicious?: boolean;
-}
-
-// Each test is a new visitor with a new address, so the tests can run at the
-// same time, and a retry does not meet the limits or the account of the first
-// try.
-async function createVisitor(
-  page: Page,
-  { suspicious = false }: VisitorOptions = {},
-) {
-  const id = crypto.randomUUID();
-  const [a, b] = crypto.getRandomValues(new Uint8Array(2));
-  await page.setExtraHTTPHeaders({ "cf-connecting-ip": `198.18.${a}.${b}` });
-  // The real check needs seconds on CI, and these tests need many of them.
-  await page.route("https://challenges.cloudflare.com/**", (route) =>
-    route.fulfill({
-      contentType: "text/javascript",
-      body: `window.turnstile = {
-        render(element, options) {
-          const pass = () => options.callback("XXXX.DUMMY.TOKEN.XXXX");
-          if (!${suspicious}) return pass();
-          const button = document.createElement("button");
-          button.type = "button";
-          button.textContent = "I am human";
-          button.onclick = pass;
-          element.append(button);
-          options["before-interactive-callback"]();
-        },
-        remove() {},
-      };`,
-    }),
-  );
-  return `${id}@example.com`;
-}
-
-/** Creates an account with a confirmed address, and opens it. */
-async function signUp(page: Page, email: string) {
-  await page.goto("/sign-up/");
-  await page.getByRole("textbox", { name: "Email" }).fill(email);
-  await page.getByRole("textbox", { name: "Password" }).fill(password);
-  await page.getByRole("button", { name: "Create account" }).click();
-  await page.getByRole("textbox", { name: "Code" }).fill(await readCode(email));
-  await page.getByRole("button", { name: "Continue" }).click();
-  await expect(
-    page.getByText("You do not have Ariakit Plus yet."),
-  ).toBeVisible();
 }
 
 test("create an account, sign out, sign in, and delete it", async ({
@@ -295,22 +227,6 @@ test("a payment stays on the page when the session cannot be read again", async 
   await expect.poll(() => licenses).toEqual(["team", "personal"]);
 });
 
-/** Signs in without an account, for a page whose answers a test mocks. */
-async function mockSession(page: Page) {
-  const now = new Date().toISOString();
-  const dates = { createdAt: now, updatedAt: now };
-  const user = { id: "ada", email: "ada@example.com", emailVerified: true };
-  await page.route("**/api/auth/get-session*", (route) =>
-    route.fulfill({
-      json: {
-        session: { id: "1", userId: user.id, expiresAt: now, ...dates },
-        user: { ...user, name: "", ...dates },
-      },
-    }),
-  );
-  return user;
-}
-
 test("the checkout shows what a personal license takes off a team", async ({
   page,
 }) => {
@@ -352,16 +268,6 @@ test("the checkout shows what a personal license takes off a team", async ({
   await expect(summary).toHaveText(["$267.00", "−$53.40", "$213.60"]);
   await expect(upgrade).toBeHidden();
 });
-
-/** Creates two accounts at the same time, because each one takes seconds. */
-async function signUpTwo(page: Page, otherPage: Page) {
-  const signUpNew = async (page: Page) => {
-    const email = await createVisitor(page);
-    await signUp(page, email);
-    return email;
-  };
-  return Promise.all([signUpNew(page), signUpNew(otherPage)]);
-}
 
 test("a person joins a team with the invitation of its owner", async ({
   page,

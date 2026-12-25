@@ -56,6 +56,13 @@ jobs:
           # Publish the workspace dependencies of the affected packages too.
           # Otherwise, a preview depends on their npm versions, which don't have
           # the code that is on the base branch but not released yet.
-          packages=$(pnpm list --depth -1 --parseable $filters)
+          # A private package has no preview, and the upload fails when no other
+          # package is left.
+          packages=$(pnpm list --depth -1 --json $filters | jq -r '.[] | select(.private | not) | .path')
+
+          if [ -z "$packages" ]; then
+            echo "No public packages to publish"
+            exit 0
+          fi
 
           pnpm exec pkg-pr-new publish --pnpm --compact --template './templates/*' $packages

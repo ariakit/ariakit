@@ -4,12 +4,15 @@ on:
   push:
     branches: [main]
 
-concurrency: ${{ github.workflow }}-${{ github.ref }}
-
 jobs:
   version:
     name: Version or publish
     runs-on: ubuntu-latest
+    # Only for this job, because the deploy waits for an approval, and the next
+    # release must not wait with it.
+    concurrency: ${{ github.workflow }}-${{ github.ref }}
+    outputs:
+      published: ${{ steps.changesets.outputs.published }}
     permissions:
       id-token: write
       contents: read
@@ -41,6 +44,7 @@ jobs:
           git config user.email "283989922+ariakito[bot]@users.noreply.github.com"
 
       - name: Create PR or publish to npm
+        id: changesets
         uses: changesets/action@8e7ff653316c02f4d48119ea3c54515d9625d65a # v2.2.0
         with:
           github-token: ${{ steps.app-token.outputs.token }}
@@ -49,3 +53,33 @@ jobs:
           version-script: pnpm run version
           publish-script: pnpm run publish
           push-with-git-cli: true
+
+      # Without changesets, the step publishes, and does not only update the pull
+      # request. A second try with nothing to publish starts no deploy.
+      - name: Say what to do
+        if: failure() && steps.changesets.outcome == 'failure' && steps.changesets.outputs.has-changesets == 'false'
+        run: |
+          cat >> "$GITHUB_STEP_SUMMARY" <<'EOF'
+          ### The release did not finish
+
+          Did an earlier run publish the new versions a few minutes ago, and start the deploy? Then this one tried it again before npm showed them, and there is nothing to do.
+
+          Did npm refuse the package `ariakit`? Then the packages that depend on others wait too. Make this workflow a trusted publisher of `ariakit` on npm, and start this job again.
+
+          If not, wait 5 minutes, because npm needs time to show a new version. Then start this job again. It publishes what npm does not have yet, and then the deploy starts. If npm has all versions already, no deploy starts. Then start the workflow "deploy" by hand.
+          EOF
+
+  # The site goes out from the same commit as the packages, after the approval
+  # of the Production environment.
+  deploy:
+    name: Deploy
+    needs: version
+    if: needs.version.outputs.published == 'true'
+    permissions:
+      actions: read
+      contents: read
+      deployments: read
+    # On purpose without `save-files`, until production has a bucket for the
+    # files of the CLI.
+    uses: ./.github/workflows/deploy.yml
+    secrets: inherit

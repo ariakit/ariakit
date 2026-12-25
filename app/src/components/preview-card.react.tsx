@@ -215,6 +215,11 @@ export interface PreviewCardProps {
    * The icons of the file tabs, by the names that the files give.
    */
   fileIcons?: Map<string, FileIconData>;
+  /**
+   * The name of the example in the CLI, for the command that shows with the
+   * code. A preview that never gets into the CLI has none.
+   */
+  cliName?: string;
 }
 
 /** A file of `PreviewCardProps`, with the name of its icon. */
@@ -257,6 +262,7 @@ export function PreviewCard({
   children,
   files: fileProps,
   fileIcons,
+  cliName,
 }: PreviewCardProps) {
   const files = useMemo(
     () =>
@@ -294,6 +300,9 @@ export function PreviewCard({
   const prepareCode = async () => {
     const code = await loadCode();
     if (!code) return;
+    if (cliName) {
+      code.prefetchCliNames();
+    }
     if (!files[0]) return;
     code.prefetchPreviewCodeFile(files[0]);
   };
@@ -335,7 +344,8 @@ export function PreviewCard({
         setOpen={(open) => {
           setCodeOpen(open);
           if (!open) return;
-          void loadCode();
+          // The keyboard opens the code without a pointer over the button.
+          void prepareCode();
         }}
       >
         <Frame
@@ -551,7 +561,7 @@ export function PreviewCard({
               aria-hidden
               data-preview-ring
               data-active={active || undefined}
-              className="pointer-events-none absolute inset-0 z-2 not-data-active:hidden ring-1 ring-(--color-brand) ring-inset"
+              className="pointer-events-none absolute inset-0 z-2 not-data-active:hidden ring-1 ring-brand ring-inset"
             />
           )}
         </Frame>
@@ -560,10 +570,15 @@ export function PreviewCard({
             sectionId={sectionId}
             title={title}
             files={files}
+            cliName={cliName}
           />
         ) : (
           codeModule && (
-            <codeModule.PreviewCardCode title={title} files={files} />
+            <codeModule.PreviewCardCode
+              title={title}
+              files={files}
+              cliName={cliName}
+            />
           )
         )}
       </DialogProvider>
@@ -669,6 +684,7 @@ interface PreviewCardCodeCellProps {
   sectionId: string;
   title: string;
   files: PreviewCodeFile[];
+  cliName?: string;
 }
 
 /**
@@ -680,6 +696,7 @@ function PreviewCardCodeCell({
   sectionId,
   title,
   files,
+  cliName,
 }: PreviewCardCodeCellProps) {
   const hasPanel = useCodeSidebar((state) => state.panels.has(sectionId));
   const codeModule = useCodeModule();
@@ -707,6 +724,7 @@ function PreviewCardCodeCell({
       sectionId={sectionId}
       title={title}
       files={files}
+      cliName={cliName}
     />,
     cell,
   );

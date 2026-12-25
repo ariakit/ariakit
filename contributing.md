@@ -533,6 +533,41 @@ GitHub will run the checks for your changes. If a check fails, inspect the logs 
 
 <br>
 
+## Using the local CLI and MCP server
+
+The `ariakit` package adds our components and examples to other projects. While you work on this repository, you can use it with the components and examples of your checkout, without a build or an account:
+
+```bash
+pnpm -w ariakit list
+pnpm -w ariakit add dialog --cwd ../my-app
+```
+
+It has the same commands as the package, and `-w` makes it work from each folder of the repository. The first one builds the files of your checkout, which takes about 10 seconds. After that, only a change of the source builds them again.
+
+Coding agents get the same from the MCP server `ariakit-local`. The setup is in `.mcp.json`, which Claude Code, GitHub Copilot, and Grok Build read, and in `.codex/config.toml` for Codex. Most of them first ask if you trust the folder or the server. Each worktree has its own server and its own files.
+
+- Run `pnpm install` before you start the agent. Otherwise, the first start of the server can take too long. If it failed, connect the server again, such as with `/mcp` in Claude Code.
+- After you change `packages/ariakit`, connect the server again too. A change of a component or an example needs no new start.
+- A project keeps the version of the files that it got first, as with the published package. To get the newest ones, run `pnpm -w ariakit update --cwd <project>`.
+- Packages such as `@ariakit/react` still come from npm, not from your checkout.
+
+For each recipe example and each Ariakit UI component, `list` with a group, such as `pnpm -w ariakit list ui`, shows a sentence that starts with "Use it". It comes from `app/src/recipes/<name>/preview.json`. In this file, `description` is the text of the example, and `componentDescription` is the text of the component with the name of the folder:
+
+`app/src/recipes/button/preview.json`
+
+```json
+{
+  "title": "Button",
+  "componentDescription": "Use it for an action on the page, such as saving a form or opening a dialog, and use a link to go to another page."
+}
+```
+
+A new component needs this file even when it has no example. A folder with only this file isn't on the site.
+
+<div align="right">
+    <a href="#advanced-tutorial">&uarr; back to top</a></b>
+</div>
+
 ## Versioning
 
 When adding new features or fixing bugs, we'll need to bump the package versions. We use [Changesets](https://github.com/changesets/changesets) to do this.
@@ -559,6 +594,8 @@ Added `MyComponent` component.
 ```
 
 Once the change lands on `main`, the `Publish` PR will be automatically created/updated with the new changes. Once we merge this PR, the affected packages will be automatically published to npm and the [changelog](packages/ariakit-react/CHANGELOG.md) will be updated.
+
+The `ariakit` package in `packages/ariakit` is a beta. It gets changesets as every other package, but there, `patch` and `minor` both make the next beta, such as `3.0.0-beta.2`. A `major` changeset ends the beta and releases version `3.0.0`.
 
 <div align="right">
     <a href="#advanced-tutorial">&uarr; back to top</a></b>

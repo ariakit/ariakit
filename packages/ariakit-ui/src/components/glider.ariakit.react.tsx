@@ -462,7 +462,8 @@ function getTransitionTime(element: HTMLElement) {
 function createElement(parent: HTMLElement, className: string) {
   const element = parent.ownerDocument.createElement("span");
   element.className = className;
-  parent.append(element);
+  // The types of Cloudflare Workers have an `append` that takes no elements.
+  parent.appendChild(element);
   return element;
 }
 

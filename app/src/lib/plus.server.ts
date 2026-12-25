@@ -10,9 +10,15 @@
 import { env } from "cloudflare:workers";
 import { drizzle } from "drizzle-orm/d1";
 import { getAuth } from "./auth.server.ts";
+import { createBucketStore } from "./versions.ts";
 
 export function getDatabase() {
   return drizzle(env.DB);
+}
+
+/** The saved versions of the files that programs get. */
+export function getVersionStore() {
+  return createBucketStore(env.COMPONENT_FILES);
 }
 
 /**

@@ -5,6 +5,7 @@ import {
   assertCIGate,
   ciWorkflowNames,
   createCIPlan,
+  needsAllSystems,
   parseLockfileImporterChanges,
   parseChangedFiles,
   runCIGate,
@@ -200,7 +201,7 @@ test.each([
   { file: "admin/package.json", workflows: ["main"] },
   {
     file: "app/package.json",
-    workflows: ["main", "app", "perf", "og_images"],
+    workflows: ["main", "app", "perf", "og_images", "cli"],
   },
   { file: "examples/package.json", workflows: ["main"] },
   { file: "guide/package.json", workflows: ["main", "plus"] },
@@ -271,6 +272,7 @@ test("selects consumer CI for public package runtime dependencies", () => {
     "release_preview",
     "docs",
     "og_images",
+    "cli",
   ]);
 });
 
@@ -380,7 +382,14 @@ test("unions dependency CI with ordinary file heuristics", () => {
     },
   );
 
-  expectSelectedWorkflows(plan, ["main", "app", "perf", "plus", "og_images"]);
+  expectSelectedWorkflows(plan, [
+    "main",
+    "app",
+    "perf",
+    "plus",
+    "og_images",
+    "cli",
+  ]);
 });
 
 test("fails closed when the lockfile changes an unrelated importer", () => {
@@ -574,31 +583,104 @@ test("runs only core and CLI checks for the CLI package", () => {
 });
 
 test("runs app checks for the CLI files that the app imports", () => {
-  for (const name of ["api-examples", "place-files", "protocol"]) {
-    const file = `packages/ariakit/src/${name}.ts`;
+  for (const file of [
+    "packages/ariakit/fixtures/versions/2026-12-15/files.json",
+    "packages/ariakit/src/api-examples.ts",
+    "packages/ariakit/src/place-files.ts",
+    "packages/ariakit/src/protocol.ts",
+  ]) {
     expectSelectedWorkflows(createCIPlan([file]), ["main", "app", "cli"]);
   }
 });
 
-test("runs CLI checks for the server of the CLI", () => {
+test("runs CLI checks for the server and the files of the CLI", () => {
   for (const file of [
+    "app/migrations/0009_device_code.sql",
+    "app/src/docs/components/button/index.react.tsx",
+    "app/src/components/action-button.react.tsx",
+    "app/src/components/auth-emails.react.tsx",
+    "app/src/components/auth-form.react.tsx",
+    "app/src/components/logins.react.tsx",
+    "app/src/components/sign-up-form.react.tsx",
+    "app/src/pages/_account-layout.astro",
+    "app/src/pages/device.astro",
+    "app/src/pages/api/auth/[...all].ts",
     "app/src/pages/api/cli/v1/list.ts",
+    "app/src/pages/api/plus/logins.ts",
+    "app/src/worker.ts",
     "app/src/lib/auth.ts",
     "app/src/lib/auth-client.ts",
+    "app/src/lib/bot-check.ts",
+    "app/src/lib/cli.ts",
     "app/src/lib/cli-version.ts",
-    "app/src/lib/program.ts",
+    "app/src/lib/db-schema.ts",
+    "app/src/lib/email.ts",
+    "app/src/lib/framework.ts",
+    "app/src/lib/license.ts",
+    "app/src/lib/log-error.ts",
+    "app/src/lib/logins.ts",
+    "app/src/lib/nextjs.ts",
+    "app/src/lib/offer.ts",
+    "app/src/lib/path.ts",
+    "app/src/lib/plus-client.react.ts",
+    "app/src/lib/plus.server.ts",
+    "app/src/lib/plus.ts",
+    "app/src/lib/preview-config.ts",
+    "app/src/lib/preview-discovery.ts",
+    "app/src/lib/private-route.ts",
+    "app/src/lib/source.ts",
     "app/src/lib/versions.ts",
+    "app/src/recipes/callout/preview.json",
+    "app/src/styles/base.css",
+    "nextjs/app/tabs/nextjs/page.tsx",
+    "packages/ariakit-react-components/src/tab/tab.tsx",
+    "packages/ariakit-tailwind/src/output.css",
+    "packages/ariakit-ui/src/styles/badge.ts",
+    "packages/ariakit-utils/src/dom.ts",
   ]) {
     expect(createCIPlan([file]).workflows.cli, file).toBe(true);
   }
   for (const file of [
+    "app/src/docs/styles/index.mdx",
     "app/src/lib/auth.test.ts",
-    "app/src/lib/source.ts",
+    "app/src/lib/schemas.ts",
+    "app/src/pages/api/plus/billing.ts",
     "app/src/pages/index.astro",
+    "app/src/recipes/callout/browser.test.ts",
+    "app/src/recipes/callout/index.mdx",
+    "app/src/styles/global.css",
+    "nextjs/app/dialog-nextjs-app-router/page.tsx",
+    "packages/ariakit-solid-components/src/tab/tab.tsx",
+    "packages/ariakit-tailwind/src/output.test.ts",
     "packages/ariakit-ui/src/readme.md",
   ]) {
     expect(createCIPlan([file]).workflows.cli, file).toBe(false);
   }
+});
+
+test("runs app, performance, and CLI checks for the scripts of the CLI", () => {
+  for (const file of [
+    "packages/ariakit-scripts/src/cli-files-local.ts",
+    "packages/ariakit-scripts/src/cli-files/index.ts",
+    "packages/ariakit-scripts/src/cli-version.ts",
+    "packages/ariakit-scripts/src/cli-version-test/index.ts",
+  ]) {
+    expectSelectedWorkflows(createCIPlan([file]), [
+      "main",
+      "app",
+      "perf",
+      "cli",
+    ]);
+  }
+  expectSelectedWorkflows(
+    createCIPlan(["packages/ariakit-scripts/src/cli-files/save.test.ts"]),
+    ["main", "app"],
+  );
+  // The command line of all scripts.
+  expectSelectedWorkflows(
+    createCIPlan(["packages/ariakit-scripts/src/index.ts"]),
+    ciWorkflowNames,
+  );
 });
 
 test("keeps checks required by other files alongside the CLI package", () => {
@@ -1040,6 +1122,32 @@ test("passes the gate when planned workflows succeed", async () => {
   expect(log).toHaveBeenCalledWith(
     "All planned CI workflows completed with the expected result.",
   );
+});
+
+test("runs the CLI on all systems before a release", () => {
+  const file = "packages/ariakit/package.json";
+  const base = { version: "3.0.0-beta.1", dependencies: {} };
+  const release = { ...base, version: "3.0.0-beta.2" };
+  const other = { ...base, dependencies: { zod: "4.0.0" } };
+  const unpublished = { ...base, private: true };
+  expect(needsAllSystems([file], [{ file, base, head: release }])).toBe(true);
+  expect(
+    needsAllSystems([file], [{ file, base: unpublished, head: base }]),
+  ).toBe(true);
+  expect(needsAllSystems([file], [{ file, base, head: other }])).toBe(false);
+  // The package is new or gone.
+  expect(needsAllSystems([file], [])).toBe(false);
+  const otherFile = "packages/ariakit-react/package.json";
+  expect(
+    needsAllSystems([otherFile], [{ file: otherFile, base, head: release }]),
+  ).toBe(false);
+});
+
+test("runs the CLI on all systems when their test changes", () => {
+  expect(needsAllSystems(["packages/ariakit/src/test-package.ts"], [])).toBe(
+    true,
+  );
+  expect(needsAllSystems(["packages/ariakit/src/index.ts"], [])).toBe(false);
 });
 
 test("passes the gate when the base branch does not plan the CLI", async () => {

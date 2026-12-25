@@ -27,6 +27,7 @@ import type { EmailContent } from "#app/components/auth-emails.react.tsx";
 import { createCodeEmail } from "#app/components/auth-emails.react.tsx";
 import * as authSchema from "./auth-schema.ts";
 import { botCheckedPaths } from "./bot-check.ts";
+import { cliSignIn, hideCliSessions } from "./cli-sign-in.ts";
 import { purchase, team } from "./db-schema.ts";
 import { logError } from "./log-error.ts";
 
@@ -140,10 +141,9 @@ export function createAuth({
       // Where a person returns after a problem at GitHub or Google.
       errorURL: `${baseURL}/sign-in/`,
     },
-    database: drizzleAdapter(database, {
-      provider: "sqlite",
-      schema: authSchema,
-    }),
+    database: hideCliSessions(
+      drizzleAdapter(database, { provider: "sqlite", schema: authSchema }),
+    ),
     // A code always comes with a password, which replaces the old one. Anyone
     // can sign up with the address of another person, so a code that only
     // confirms the address would keep the password of the stranger.
@@ -162,6 +162,10 @@ export function createAuth({
       "/get-access-token",
       "/refresh-token",
       "/account-info",
+      // The account page has its own list of programs. These send or take the
+      // token of each session, and no page must get the token of a program.
+      "/list-sessions",
+      "/revoke-session",
     ],
     hooks: {
       // The library deletes an account without a password when the session is
@@ -343,6 +347,7 @@ export function createAuth({
           await sendEmail({ to: email, ...createCodeEmail(email, otp) });
         },
       }),
+      ...cliSignIn(database),
       sameAnswers,
       haveIBeenPwned(),
     ],
