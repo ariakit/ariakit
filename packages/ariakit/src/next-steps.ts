@@ -165,12 +165,19 @@ export function getNextStep(
           `This guide of Tailwind CSS helps: ${failure.data.url}`,
         `What a project needs: ${installUrl}#requirements`,
       );
-    case "CONFIG":
+    case "CONFIG": {
+      // The first add has no such file yet, but one of its paths can be a link
+      // out of the project.
+      const withoutFile =
+        command === "add"
+          ? "choose paths in the project: --css <file> for the stylesheet, and --folder components=<path> and --folder examples=<path> for the folders"
+          : "run add first";
       return joinLines(
-        "The first add writes ariakit.json, with the version and the folders of the project. Without that file, run add first. Otherwise, check it, and then run the command again.",
+        `The first add writes ariakit.json, with the version and the folders of the project. Without that file, ${withoutFile}. Otherwise, check it, and then run the command again.`,
         ("css" in values || "folder" in values) &&
           "To use the paths in that file, leave out --css and --folder.",
       );
+    }
     case "CSS":
       return getCssText(failure.data);
     case "EXISTS":
@@ -196,6 +203,10 @@ export function getNextStep(
           "Add your other options to it.",
       );
     case "WRITE":
+      // This message says what to do already.
+      if (failure.message.includes("is not in UTF-8")) {
+        return "Then run the command again.";
+      }
       return joinLines(
         "Check the permissions and the free space of the disk, and then run the command again.",
         (command === "add" || command === "update") &&
