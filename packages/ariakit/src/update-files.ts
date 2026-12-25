@@ -1,0 +1,937 @@
+// Decides what each file of a project becomes in another version of our files.
+// It reads the code of the project, and it writes nothing.
+import { existsSync } from "node:fs";
+import { join, posix } from "node:path";
+import { diffIndices } from "node-diff3";
+import { getSourceFolders, readFolder, readTextFile } from "./files.ts";
+import type { FormatText, Formatter } from "./format.ts";
+import { mergeFile, readText, writeText } from "./merge.ts";
+import type { MergeResult, Side, VersionText } from "./merge.ts";
+import { findFilesInWay, readOwnFiles } from "./own-files.ts";
+import { placeFiles, placePath } from "./place-files.ts";
+import type {
+  Conflict,
+  FileId,
+  FilesAnswer,
+  Manifest,
+  NoteCode,
+  Plan,
+  ProjectConfig,
+  Result,
+} from "./protocol.ts";
+import {
+  createFindImported,
+  getExportedNames,
+  getImportedFiles,
+  getNamedImports,
+  hideImports,
+  moveImports,
+  removeEnding,
+} from "./update-imports.ts";
+import type { FindImported, MovedFile, MovedImport } from "./update-imports.ts";
+
+export type Version = Pick<FilesAnswer, "version" | "manifest" | "files">;
+
+/** How our files are written in the project. */
+export type Settings = Pick<ProjectConfig, "folders" | "endings" | "client">;
+
+/** One of our files, as the project has it now. */
+interface ProjectFile {
+  id: FileId;
+  path: string;
+  text: string;
+}
+
+/** Folders with code of the project that `getSourceFolders` leaves out. */
+const settingsFolders = [".storybook"];
+
+const codePattern = /\.(?:[cm]?[jt]sx?|astro|css|html|mdx?|svelte|vue)$/;
+
+/** Reads all code of a project, but not the one of its packages. */
+function readCode(project: string) {
+  const texts = new Map<string, string>();
+  const visit = (folder: string) => {
+    const path = join(project, folder);
+    for (const { name } of readFolder(path)) {
+      if (!codePattern.test(name)) continue;
+      const file = posix.join(folder, name);
+      const text = readTextFile(join(project, file));
+      if (text == null) continue;
+      texts.set(file, text);
+    }
+    const settings = settingsFolders.filter((name) =>
+      existsSync(join(path, name)),
+    );
+    for (const name of [...getSourceFolders(path), ...settings]) {
+      // Another package of a monorepo is another project.
+      if (existsSync(join(path, name, "package.json"))) continue;
+      visit(posix.join(folder, name));
+    }
+  };
+  visit("");
+  return texts;
+}
+
+/** The ids of a record, whose keys are strings for TypeScript. */
+export function getIds(record: Record<FileId, unknown>) {
+  return Object.keys(record) as FileId[];
+}
+
+/** The path of a file that is not under `examples/`. */
+export function getPath(id: FileId, { folders }: Pick<Settings, "folders">) {
+  return placePath({ id, folders, manifest: { items: {} } });
+}
+
+interface PlaceVersionParams {
+  version: Version;
+  settings: Settings;
+  packages: string[];
+  existing: Record<FileId, string>;
+}
+
+/** Our texts of one version, as they are in the project without an edit. */
+function placeVersion({
+  version: { manifest, files },
+  settings,
+  packages,
+  existing,
+}: PlaceVersionParams) {
+  const texts = placeFiles({
+    ...settings,
+    manifest,
+    files,
+    packages,
+    existing,
+  });
+  return (id: FileId) =>
+    Object.hasOwn(files, id) ? texts[getPath(id, settings)] : undefined;
+}
+
+/** The files that a file needs, without the ones that these need. */
+function getNeededFiles(id: FileId, manifest: Manifest) {
+  const info = manifest.files[id];
+  return [...Object.values(info?.imports ?? {}), ...(info?.styles ?? [])];
+}
+
+/** Where the names are that a file had in an earlier version. */
+interface NameMoves {
+  moved: Map<string, FileId>;
+  gone: Set<string>;
+}
+
+/** Compares the names of our files in the earlier versions with the new one. */
+function findNameMoves(versions: Version[], next: Manifest) {
+  const homes = new Map<string, FileId>();
+  for (const id of getIds(next.files)) {
+    for (const name of next.files[id]?.exports ?? []) {
+      homes.set(name, id);
+    }
+  }
+  const moves = new Map<FileId, NameMoves>();
+  for (const { manifest } of versions) {
+    for (const id of getIds(manifest.files)) {
+      for (const name of manifest.files[id]?.exports ?? []) {
+        const home = homes.get(name);
+        if (home === id) continue;
+        const file = moves.get(id) ?? { moved: new Map(), gone: new Set() };
+        moves.set(id, file);
+        if (home) {
+          file.moved.set(name, home);
+        } else {
+          file.gone.add(name);
+        }
+      }
+    }
+  }
+  return moves;
+}
+
+/** The files that have our names of a file of the project now. */
+function findHomes(text: string, moves?: NameMoves) {
+  // An earlier update already did this for the other names of earlier versions.
+  const names = [...getExportedNames(text)];
+  const homes = names.flatMap((name) => moves?.moved.get(name) ?? []);
+  const hasGone = names.some((name) => moves?.gone.has(name));
+  return { homes: [...new Set(homes)], hasGone };
+}
+
+/** The lines that the person changed in a file of ours. */
+function findEdits(text: string, ourTexts: string[]): Conflict["parts"] {
+  const lines = text.split("\n");
+  const edits = ourTexts.map((ourText) =>
+    diffIndices(ourText.split("\n"), lines).map(({ buffer1, buffer2 }) => ({
+      start: buffer2[0],
+      end: buffer2[0] + buffer2[1],
+      count: buffer1[1] + buffer2[1],
+    })),
+  );
+  const count = (parts: { count: number }[]) =>
+    parts.reduce((sum, part) => sum + part.count, 0);
+  const [closest = []] = edits.sort((a, b) => count(a) - count(b));
+  return closest.map(({ start, end }) => ({
+    line: start + 1,
+    mine: lines.slice(start, end).join("\n"),
+    new: "",
+  }));
+}
+
+/** Runs each formatter only once for a text, because it starts a process. */
+function rememberFormats(formatters: Formatter[]) {
+  return formatters.map((formatter): Formatter => {
+    const remember = (format: Formatter["format"]): Formatter["format"] => {
+      const results = new Map<string, ReturnType<Formatter["format"]>>();
+      return (path, text) => {
+        const key = `${path}\n${text}`;
+        const result = results.get(key) ?? format(path, text);
+        results.set(key, result);
+        return result;
+      };
+    };
+    const { name, format, formatOnly } = formatter;
+    if (!formatOnly) return { name, format: remember(format) };
+    return {
+      name,
+      format: remember(format),
+      formatOnly: remember(formatOnly),
+    };
+  });
+}
+
+function hasCrlf(text: string) {
+  return text.includes("\r\n");
+}
+
+/** For a text without the line breaks and the mark of its file. */
+function getText(raw: string) {
+  return readText(raw).text;
+}
+
+/** Finds the side that the person chose for each conflict. */
+function chooseSides(
+  paths: string[],
+  options: Record<Side, string[]>,
+): Result<Map<string, Side>> {
+  const sides = new Map<string, Side>();
+  for (const side of ["mine", "new"] as const) {
+    for (const name of options[side]) {
+      const path = posix.normalize(name);
+      const found = paths.includes(path)
+        ? [path]
+        : paths.filter((other) => posix.basename(other) === path);
+      const [first, second] = found;
+      if (!first) {
+        const message = `There is no conflict in ${name}.`;
+        return { ok: false, code: "REQUEST", message };
+      }
+      if (second) {
+        const message = `More than one conflict is in a file with the name ${name}: ${found.join(", ")}.`;
+        return { ok: false, code: "REQUEST", message };
+      }
+      if ((sides.get(first) ?? side) !== side) {
+        const message = `Both sides were chosen for ${name}.`;
+        return { ok: false, code: "REQUEST", message };
+      }
+      sides.set(first, side);
+    }
+  }
+  return { ok: true, value: sides };
+}
+
+export interface UpdateFilesParams {
+  /** The absolute path of the project. */
+  project: string;
+  config: ProjectConfig;
+  /** How our files are written after the update. */
+  settings: Settings;
+  /** The names of all dependencies of the project. */
+  packages: string[];
+  /** The version of `config`. */
+  current: Version;
+  next: Version;
+  /** Returns the versions before `current`, from the oldest to the newest. */
+  getEarlier: () => Promise<Version[]>;
+  formatters: Formatter[];
+  /** The files whose conflicts get one side, as in `UpdateOptions`. */
+  sides: Record<Side, string[]>;
+}
+
+export interface UpdatedFiles extends Pick<
+  Plan,
+  "write" | "remove" | "kept" | "conflicts" | "notes"
+> {
+  /** As in `ProjectConfig`, after the update. */
+  files: FileId[];
+  mine: FileId[];
+  /** Without the files that the person deleted, which `files` still has. */
+  presentFiles: FileId[];
+  /** The CSS files that `index.css` must import, and the ones that go away. */
+  addedStyles: FileId[];
+  removedStyles: FileId[];
+  /** The files of somebody else that are in the way of a new file. */
+  inWay: string[];
+}
+
+/** A file of ours that the new version has, maybe in another place. */
+interface FileUpdate {
+  file: ProjectFile;
+  /** The id and the path after the update. */
+  id: FileId;
+  path: string;
+  result: MergeResult;
+}
+
+/** A file of ours that the new version does not have. */
+interface GoneFile {
+  file: ProjectFile;
+  edits: Conflict["parts"];
+  isEdited: boolean;
+  /** As in `ConflictingMerge`. */
+  onlyFormat: boolean;
+  earlier?: string;
+}
+
+export async function updateFiles({
+  project,
+  config,
+  settings,
+  packages,
+  current,
+  next,
+  getEarlier,
+  formatters: projectFormatters,
+  sides: sideOptions,
+}: UpdateFilesParams): Promise<Result<UpdatedFiles>> {
+  const { manifest } = next;
+  const formatters = rememberFormats(projectFormatters);
+  const notes: Plan["notes"] = [];
+  const addNote = (code: NoteCode, path: string, message: string) => {
+    if (notes.some((note) => note.message === message)) return;
+    notes.push({ code, path, message });
+  };
+
+  // ---------------------------------------------------------------------------
+  // What the project has, and our texts of each version
+  // ---------------------------------------------------------------------------
+
+  const code = readCode(project);
+  const ourFiles: ProjectFile[] = [];
+  const existing = readOwnFiles(project, config, { items: {} });
+  const missing = new Set<FileId>();
+  const configIds = new Set(config.files);
+  const ourPaths = new Set<string>();
+  for (const id of configIds) {
+    const path = getPath(id, settings);
+    const text = existing[id];
+    ourPaths.add(path);
+    if (text == null) {
+      missing.add(id);
+      continue;
+    }
+    ourFiles.push({ id, path, text });
+    // The folder can be one that `readCode` leaves out.
+    code.set(path, text);
+  }
+  const oldPaths = [...code.keys()];
+  // The code of the person means the files from before the update.
+  const findOldImported = createFindImported({ paths: oldPaths, packages });
+
+  // The person can use their own file or a package in place of our file, also
+  // one with the same name. This is an edit, and no way to import our file. So
+  // an import that can mean something else counts as an edit too.
+  const getImportName = (path: string) =>
+    removeEnding(path).replace(/\/index$/, "");
+  const ourNames = new Set([...ourPaths].map(getImportName));
+  for (const { id, path, text } of ourFiles) {
+    existing[id] = hideImports(text, (importText) => {
+      const names = findOldImported(path, importText).map(getImportName);
+      return !names.length || names.some((name) => !ourNames.has(name));
+    });
+  }
+
+  const place = (version: Version, settings: Settings) =>
+    placeVersion({ version, settings, packages, existing });
+  const getCurrentText = place(current, config);
+  const getNextText = place(next, settings);
+
+  const loadEarlier = async () => {
+    const versions = await getEarlier();
+    return versions.map((version) => ({
+      ...version,
+      getText: place(version, config),
+    }));
+  };
+  let earlierVersions: ReturnType<typeof loadEarlier> | undefined;
+  const getEarlierVersions = () => {
+    earlierVersions ??= loadEarlier();
+    return earlierVersions;
+  };
+  const getEarlierTexts = async (id: FileId) =>
+    (await getEarlierVersions()).flatMap(({ version, getText }) => {
+      const text = getText(id);
+      return text == null ? [] : [{ version, text } satisfies VersionText];
+    });
+
+  // ---------------------------------------------------------------------------
+  // The merge of each file
+  // ---------------------------------------------------------------------------
+
+  const chosenIds = new Set(config.mine);
+  const merge = (file: ProjectFile, nextText: string, path = file.path) => {
+    const text = getCurrentText(file.id);
+    const isChosen = chosenIds.has(file.id);
+    return mergeFile({
+      path,
+      mine: file.text,
+      base: text == null ? undefined : { version: current.version, text },
+      getEarlier: isChosen ? undefined : () => getEarlierTexts(file.id),
+      next: nextText,
+      formatters,
+    });
+  };
+
+  const getFormats = async (path: string, text: string) => {
+    const formats = formatters.map(({ format }) => format(path, text));
+    const texts = await Promise.all(formats);
+    return texts.flatMap((text) => (text == null ? [] : [getText(text)]));
+  };
+
+  const readGoneFile = async (file: ProjectFile): Promise<GoneFile> => {
+    // Each edit is a conflict with an empty new version.
+    const result = await merge(file, "");
+    const { earlier } = result;
+    if (result.ok) {
+      const { edited: isEdited } = result;
+      return { file, edits: [], isEdited, onlyFormat: false, earlier };
+    }
+    const { onlyFormat } = result;
+    const ourText =
+      getCurrentText(file.id) ?? (await getEarlierTexts(file.id)).at(-1)?.text;
+    const texts = ourText == null ? [] : [ourText];
+    const formats = await Promise.all(
+      texts.map((text) => getFormats(file.path, text)),
+    );
+    const edits = findEdits(getText(file.text), [...texts, ...formats.flat()]);
+    return { file, edits, isEdited: true, onlyFormat, earlier };
+  };
+
+  const updates: FileUpdate[] = [];
+  const goneFiles: GoneFile[] = [];
+  const results = ourFiles.map(async (file) => {
+    const nextText = getNextText(file.id);
+    if (nextText == null) return readGoneFile(file);
+    const { id, path } = file;
+    return { file, id, path, result: await merge(file, nextText) };
+  });
+  for (const result of await Promise.all(results)) {
+    if ("result" in result) {
+      updates.push(result);
+    } else {
+      goneFiles.push(result);
+    }
+  }
+
+  // After a Git merge, new code of the person can import a name from the file
+  // that had it in an earlier version.
+  const hasUnknownImport = () => {
+    const exported = new Map<string, Set<string>>();
+    const isUnknown = (path: string, name: string) => {
+      const names =
+        exported.get(path) ?? getExportedNames(code.get(path) ?? "");
+      exported.set(path, names);
+      return !names.has(name);
+    };
+    return [...code].some(([path, text]) =>
+      getNamedImports(text).some(({ name, importText }) => {
+        const [from, other] = findOldImported(path, importText);
+        if (!from || other) return false;
+        return ourPaths.has(from) && isUnknown(from, name);
+      }),
+    );
+  };
+  if (!earlierVersions && hasUnknownImport()) {
+    await getEarlierVersions();
+  }
+
+  const versions = [...((await earlierVersions) ?? []), current];
+  const nameMoves = findNameMoves(versions, manifest);
+
+  // An edited file that only has another name now. The edits go there.
+  const removedFiles: GoneFile[] = [];
+  for (const goneFile of goneFiles) {
+    const { file, isEdited } = goneFile;
+    const { homes, hasGone } = findHomes(file.text, nameMoves.get(file.id));
+    const [id, other] = homes;
+    const text = id && getNextText(id);
+    const isTaken =
+      id && (missing.has(id) || updates.some((update) => update.id === id));
+    const canMove = isEdited && !hasGone && !other && !isTaken;
+    if (!canMove || !id || text == null) {
+      removedFiles.push(goneFile);
+      continue;
+    }
+    const path = getPath(id, settings);
+    const result = await merge(file, text, path);
+    updates.push({ file, id, path, result });
+  }
+
+  // ---------------------------------------------------------------------------
+  // The sides of the person
+  // ---------------------------------------------------------------------------
+
+  const conflicts: Conflict[] = [];
+  for (const { file, result } of updates) {
+    if (result.ok) continue;
+    conflicts.push({ path: file.path, kind: "lines", parts: result.parts });
+  }
+  for (const { file, edits, isEdited } of removedFiles) {
+    if (!isEdited) continue;
+    const { homes } = findHomes(file.text, nameMoves.get(file.id));
+    conflicts.push({
+      path: file.path,
+      kind: "removed",
+      ...(homes.length ? { to: homes } : {}),
+      parts: edits,
+    });
+  }
+  const chosen = chooseSides(
+    conflicts.map(({ path }) => path),
+    sideOptions,
+  );
+  if (!chosen.ok) return chosen;
+  const sides = chosen.value;
+
+  /** Finds the formatter that ran on our files, from the ones without edits. */
+  const findProjectFormatter = async () => {
+    let candidates = formatters;
+    let isFormatted = false;
+    for (const { file, result } of updates) {
+      if (!result.ok || result.edited) continue;
+      const text = getCurrentText(file.id);
+      if (text == null) continue;
+      const mine = getText(file.text);
+      const formats = await Promise.all(
+        candidates.map(({ format }) => format(file.path, text)),
+      );
+      candidates = candidates.filter((_formatter, index) => {
+        const format = formats[index];
+        return format == null || getText(format) === mine;
+      });
+      if (mine !== text) {
+        isFormatted = true;
+      }
+      if (!candidates.length) return;
+      // Both ways of Biome give the same text for most files.
+      if (isFormatted && candidates.length === 1) break;
+    }
+    return candidates[0];
+  };
+
+  /**
+   * Formats a text as the file was before. Returns nothing when the file had
+   * none of these formats. A formatter that cannot read the file from before
+   * says nothing about it.
+   */
+  const formatLike = async (
+    before: string,
+    formats: FormatText[],
+    path: string,
+    text: string,
+  ) => {
+    const file = readText(before);
+    for (const format of formats) {
+      const formatted = await format(path, file.text);
+      if (formatted != null && getText(formatted) !== file.text) continue;
+      const result = await format(path, getText(text));
+      if (result == null) continue;
+      return writeText(getText(result), file);
+    }
+    return;
+  };
+
+  // The text of each file after the update. Without a side, a conflict has our
+  // text here, but then nobody writes the plan.
+  const texts = new Map(code);
+  const kept: string[] = [];
+  const addEarlierNote = (path: string, version: string | undefined) => {
+    if (!version) return;
+    // The text alone does not show which of the two reasons it is.
+    const message = `${path} looks like our file of the version ${version}, so the update starts there. If you took out our later changes by hand, this edit is lost, but Git has your text.`;
+    addNote("EARLIER", path, message);
+  };
+  const addFormatNote = (path: string) => {
+    if (sides.has(path)) return;
+    if (formatters.length) return;
+    const message = `Only the format of ${path} differs from our text, and this project has no formatter that we know.`;
+    addNote("FORMAT", path, message);
+  };
+  const getConflictText = ({ file, id, result }: FileUpdate, side: Side) => {
+    if (result.ok) return result.text;
+    if (side === "mine") return result.texts.mine;
+    if (!result.onlyFormat) return result.texts.new;
+    if (formatters.length) return result.texts.new;
+    // Only our whole text has one format again.
+    return writeText(getNextText(id) ?? "", readText(file.text));
+  };
+  // A file can have the same text with and without the formatter. The other
+  // files then show if the formatter also ran on this one.
+  const formatter = await findProjectFormatter();
+  const getUneditedText = async ({ file, id, path }: FileUpdate) => {
+    const text = getNextText(id);
+    if (!formatter || text == null) return;
+    return formatLike(file.text, [formatter.format], path, text);
+  };
+  for (const update of updates) {
+    const { file, id, path, result } = update;
+    const side = sides.get(file.path);
+    const isEdited = !result.ok || result.edited;
+    const uneditedText = isEdited ? undefined : await getUneditedText(update);
+    const newText = uneditedText ?? getConflictText(update, side ?? "new");
+    texts.delete(file.path);
+    texts.set(path, newText);
+    addEarlierNote(file.path, result.earlier);
+    if (result.ok) {
+      if (!result.edited) continue;
+      kept.push(path);
+      continue;
+    }
+    if (result.onlyFormat) {
+      addFormatNote(file.path);
+    }
+    if (!side) continue;
+    const nextText = getNextText(id) ?? "";
+    const ourTexts = [nextText, ...(await getFormats(path, nextText))];
+    // The file can have more edits than the one in the conflict.
+    if (ourTexts.includes(getText(newText))) continue;
+    kept.push(path);
+  }
+
+  // ---------------------------------------------------------------------------
+  // The imports in all code of the project
+  // ---------------------------------------------------------------------------
+
+  // The files that go away when nothing imports them.
+  const unused = new Set<string>();
+  const ownedPaths = new Set<string>();
+  // The file that an import without its ending means in the new version.
+  const nextImports = new Map(
+    getIds(manifest.files).map((id) => [
+      removeEnding(getPath(id, settings)),
+      id,
+    ]),
+  );
+  for (const { file, isEdited, onlyFormat, earlier } of removedFiles) {
+    addEarlierNote(file.path, earlier);
+    if (onlyFormat) {
+      addFormatNote(file.path);
+    }
+    if (!isEdited && nextImports.has(removeEnding(file.path))) {
+      // The same import now means a new file, such as for `.ts` and `.tsx`.
+      texts.delete(file.path);
+    } else if (!isEdited) {
+      unused.add(file.path);
+    } else if (sides.get(file.path) === "mine") {
+      ownedPaths.add(file.path);
+      kept.push(file.path);
+    } else {
+      texts.delete(file.path);
+    }
+  }
+
+  const deletedPaths = ourFiles
+    .map(({ path }) => path)
+    .filter((path) => !texts.has(path));
+
+  const updatedPaths = new Set(updates.map(({ path }) => path));
+  const ids = new Map<string, FileId>();
+  const movedFiles = new Map<string, MovedFile>();
+  for (const [id, moves] of nameMoves) {
+    const path = getPath(id, settings);
+    // The person chose to keep this file with all of its names, now or before.
+    if (ownedPaths.has(path)) continue;
+    if (code.has(path) && !configIds.has(id)) continue;
+    ids.set(path, id);
+    const isGone = !Object.hasOwn(manifest.files, id);
+    // It stays when something still needs it.
+    const canStay = isGone && texts.has(path);
+    // The person can keep a name in the old file too.
+    const exported = getExportedNames(isGone ? "" : (texts.get(path) ?? ""));
+    const names = new Map<string, string>();
+    // The person can have kept their own lines in the new file, without this
+    // name. The imports then still need the old file.
+    const isLeft = (name: string, homePath: string) => {
+      if (!canStay) return false;
+      if (!updatedPaths.has(homePath)) return false;
+      return !getExportedNames(texts.get(homePath) ?? "").has(name);
+    };
+    for (const [name, home] of moves.moved) {
+      const homePath = getPath(home, settings);
+      ids.set(homePath, home);
+      if (exported.has(name)) continue;
+      if (isLeft(name, homePath)) continue;
+      names.set(name, homePath);
+    }
+    // An earlier update already did this for the other names of earlier
+    // versions.
+    const oldNames = [...getExportedNames(code.get(path) ?? "")];
+    const homePaths = oldNames.flatMap((name) => names.get(name) ?? []);
+    const paths = [...new Set(homePaths)];
+    if (!isGone) {
+      movedFiles.set(path, { names, exportAll: [path, ...paths] });
+      continue;
+    }
+    // Something can still need a name that is in no other file.
+    const isReplaced = oldNames.every((name) => names.has(name));
+    movedFiles.set(path, {
+      names,
+      to: isReplaced && paths.length === 1 ? paths[0] : undefined,
+      exportAll: paths.length && (isReplaced || !canStay) ? paths : [path],
+    });
+  }
+
+  // An updated file can also import our new files.
+  const nextPaths = getIds(manifest.files).map((id) => getPath(id, settings));
+  const findNewImported = createFindImported({
+    paths: [...new Set([...oldPaths, ...nextPaths])],
+    packages,
+  });
+  const findImported: FindImported = (path, importText) => {
+    const find = updatedPaths.has(path) ? findNewImported : findOldImported;
+    return find(path, importText);
+  };
+
+  const neededIds = new Set<FileId>();
+  // The files that stay because something imports them.
+  const stayingPaths = new Set<string>();
+  const addMovedNote = (
+    path: string,
+    { from, to, names }: MovedImport,
+    isSafe: boolean,
+  ) => {
+    const what = names.length ? `${names.join(", ")} from` : "All of";
+    const verb = names.length > 1 ? "are" : "is";
+    const place = `${what} ${from} ${verb} in ${to} now.`;
+    const message = isSafe
+      ? `${place} The import in ${path} is different.`
+      : `${place} Check the imports of the old file in ${path} by hand, also in a mock.`;
+    addNote("MOVED", path, message);
+  };
+
+  /** Returns the files that have a note now. */
+  const addGoneNotes = (path: string, text: string) => {
+    const files = new Set<string>();
+    for (const { name, importText } of getNamedImports(text)) {
+      const [from, other] = findImported(path, importText);
+      if (!from || other) continue;
+      const id = ids.get(from);
+      if (!id || !nameMoves.get(id)?.gone.has(name)) continue;
+      // The person can have the name in our file.
+      const isGone = !Object.hasOwn(manifest.files, id);
+      const names = getExportedNames(texts.get(from) ?? "");
+      // Two files that stay still work together.
+      const isThere = !isGone || stayingPaths.has(path);
+      if (isThere && names.has(name)) continue;
+      const hint = manifest.gone.findLast(
+        (gone) => gone.file === id && gone.names.includes(name),
+      )?.hint;
+      const message = `${path} imports ${name}, which the new version does not have.`;
+      addNote("GONE", path, hint ? `${message} ${hint}` : message);
+      files.add(from);
+    }
+    return files;
+  };
+
+  const codeFormats = formatters.map(
+    ({ format, formatOnly = format }) => formatOnly,
+  );
+  const indexCss = posix.join(settings.folders.styles, "index.css");
+  // A file that stays can import another one, so the list can grow.
+  const importers = [...texts.keys()].filter(
+    (path) => !unused.has(path) && path !== indexCss,
+  );
+  for (const path of importers) {
+    const before = texts.get(path) ?? "";
+    const result = moveImports({
+      path,
+      text: before,
+      findImported,
+      movedFiles,
+    });
+    if (result.text !== before) {
+      const { text } = result;
+      const newText = await formatLike(before, codeFormats, path, text);
+      texts.set(path, newText ?? text);
+    }
+    for (const { to } of [...result.moved, ...result.unsafe]) {
+      const id = ids.get(to);
+      if (!id) continue;
+      neededIds.add(id);
+    }
+    for (const moved of result.moved) {
+      addMovedNote(path, moved, true);
+    }
+    for (const moved of result.unsafe) {
+      addMovedNote(path, moved, false);
+    }
+    const explained = addGoneNotes(path, before);
+    const imported = getImportedFiles(path, result.text, findImported);
+    for (const [file, importText] of imported) {
+      if (unused.delete(file)) {
+        importers.push(file);
+        stayingPaths.add(file);
+        const message = `The new version does not have ${file}. It stays, because ${path} seems to import it.`;
+        addNote("GONE", file, message);
+      }
+      if (!deletedPaths.includes(file)) continue;
+      const id = nextImports.get(removeEnding(file));
+      if (id && !importText.endsWith(posix.extname(file))) {
+        neededIds.add(id);
+      } else if (!explained.has(file)) {
+        const message = `${path} seems to import ${file}, which the new version does not have.`;
+        addNote("GONE", path, message);
+      }
+    }
+  }
+  for (const path of unused) {
+    texts.delete(path);
+  }
+
+  // ---------------------------------------------------------------------------
+  // The new files
+  // ---------------------------------------------------------------------------
+
+  const crlfCount = ourFiles.filter(({ text }) => hasCrlf(text)).length;
+  const isCrlf = crlfCount > ourFiles.length / 2;
+  const updatedIds = new Set(updates.map(({ id }) => id));
+  const allIds = new Set(updatedIds);
+  /** Returns the files of somebody else that are in the way of a new file. */
+  const findInWay = (path: string, text: string) => {
+    const paths = findFilesInWay(project, [{ path, text }]);
+    // A file of ours that goes away is not in the way.
+    return paths.filter((path) => texts.has(path) || !code.has(path));
+  };
+  const addFile = (id: FileId) => {
+    if (allIds.has(id)) return;
+    // The person can have moved the file, such as to a folder with its name.
+    if (missing.has(id) && findInWay(getPath(id, settings), "").length) return;
+    allIds.add(id);
+    for (const other of getNeededFiles(id, manifest)) {
+      addFile(other);
+    }
+  };
+  for (const id of neededIds) {
+    addFile(id);
+  }
+  for (const { file, id, path } of updates) {
+    const before = getNeededFiles(file.id, current.manifest);
+    const text = texts.get(path) ?? "";
+    const imported = getImportedFiles(path, text, findNewImported);
+    for (const other of getNeededFiles(id, manifest)) {
+      // The person can have deleted the file, because an edit made it useless.
+      const isUseless =
+        missing.has(other) &&
+        before.includes(other) &&
+        !imported.has(getPath(other, settings));
+      if (isUseless) continue;
+      addFile(other);
+    }
+  }
+  for (const id of missing) {
+    if (allIds.has(id)) continue;
+    if (!Object.hasOwn(manifest.files, id)) continue;
+    const path = getPath(id, settings);
+    addNote("NOT_FOUND", path, `${path} is not there, so it is not updated.`);
+  }
+  const newIds = [...allIds].filter((id) => !updatedIds.has(id)).sort();
+  const inWay: string[] = [];
+  /** Returns true when the project has our new text there already. */
+  const checkNewPath = async (path: string, ourText: string) => {
+    const other = readTextFile(join(project, path));
+    if (other != null) {
+      const ourTexts = [ourText, ...(await getFormats(path, ourText))];
+      if (ourTexts.includes(getText(other))) return true;
+    }
+    inWay.push(...findInWay(path, ourText));
+    return false;
+  };
+  for (const { file, id, path } of updates) {
+    if (path === file.path) continue;
+    await checkNewPath(path, getNextText(id) ?? "");
+  }
+  for (const id of newIds) {
+    const path = getPath(id, settings);
+    const ourText = getNextText(id);
+    if (ourText == null) {
+      throw new Error(`The new version has no text of ${id}`);
+    }
+    if (await checkNewPath(path, ourText)) continue;
+    const formatted = await formatter?.format(path, ourText);
+    const text = getText(formatted ?? ourText);
+    texts.set(path, isCrlf ? text.replaceAll("\n", "\r\n") : text);
+  }
+
+  /**
+   * Whether the next update would take the file for one of an earlier version.
+   */
+  const looksEarlier = async (id: FileId, path: string) => {
+    const mine = texts.get(path);
+    const nextText = getNextText(id);
+    if (mine == null || nextText == null) return false;
+    const getEarlier = async () => {
+      const texts = await getEarlierTexts(id);
+      const text = getCurrentText(id);
+      if (text == null || current.version === next.version) return texts;
+      return [...texts, { version: current.version, text }];
+    };
+    const base = { version: next.version, text: nextText };
+    const { earlier } = await mergeFile({
+      path,
+      mine,
+      base,
+      getEarlier,
+      next: nextText,
+      formatters,
+    });
+    return earlier != null;
+  };
+  const mine: FileId[] = [];
+  for (const { file, id, path } of updates) {
+    const isChosen = chosenIds.has(file.id) || sides.get(file.path) === "mine";
+    if (!isChosen) continue;
+    if (!(await looksEarlier(id, path))) continue;
+    mine.push(id);
+  }
+
+  const write: Plan["write"] = [];
+  for (const [path, text] of texts) {
+    const before = code.get(path) ?? null;
+    if (text === before) continue;
+    write.push({ path, text, before });
+  }
+  const remove: Plan["remove"] = [];
+  for (const [path, before] of code) {
+    if (texts.has(path)) continue;
+    remove.push({ path, before });
+  }
+  const isStyle = (id: FileId) => id.startsWith("styles/");
+  const missingIds = [...missing].filter((id) =>
+    Object.hasOwn(manifest.files, id),
+  );
+  return {
+    ok: true,
+    value: {
+      write,
+      remove,
+      kept: kept.sort(),
+      conflicts: conflicts.filter(({ path }) => !sides.has(path)),
+      notes,
+      files: [...new Set([...allIds, ...missingIds])].sort(),
+      mine: mine.sort(),
+      presentFiles: [...allIds],
+      addedStyles: newIds.filter(isStyle),
+      removedStyles: ourFiles
+        .filter(({ id, path }) => isStyle(id) && !texts.has(path))
+        .map(({ id }) => id),
+      inWay,
+    },
+  };
+}

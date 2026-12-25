@@ -63,7 +63,7 @@ export type MergeResult = CleanMerge | ConflictingMerge;
 
 export type Side = "mine" | "new";
 
-interface FileText {
+export interface FileText {
   /** The text as it is in the project. */
   raw: string;
   /** With LF, without a byte order mark, and with a last line break. */
@@ -75,7 +75,7 @@ interface FileText {
 
 const MARK = "\uFEFF";
 
-function readText(raw: string): FileText {
+export function readText(raw: string): FileText {
   const hasMark = raw.startsWith(MARK);
   const content = hasMark ? raw.slice(MARK.length) : raw;
   const crlfCount = content.split("\r\n").length - 1;
@@ -92,7 +92,7 @@ function readText(raw: string): FileText {
 }
 
 /** Writes a text with the line breaks and the mark of the file. */
-function writeText(text: string, file: FileText) {
+export function writeText(text: string, file: FileText) {
   // The file can have mixed line breaks, and without a change it keeps them.
   if (text === file.text) return file.raw;
   const content = file.hasLastBreak ? text : text.replace(/\n$/, "");

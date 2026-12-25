@@ -1,0 +1,271 @@
+// Makes the plan for `update`, which brings our files in a project to another
+// version. It writes nothing.
+import { join, posix } from "node:path";
+import { CONFIG_FILE, formatConfig } from "./config.ts";
+import { catchFileFailure } from "./file-failure.ts";
+import { readTextFile } from "./files.ts";
+import { findFormatters } from "./format.ts";
+import { getInstallCommand } from "./install-command.ts";
+import { checkRequirements, comparePackages } from "./packages.ts";
+import type { PackageProblems } from "./packages.ts";
+import { LICENSE_TEXT, placeIndexCss } from "./place-files.ts";
+import { readProject } from "./project.ts";
+import type { Project } from "./project.ts";
+import type {
+  FileId,
+  FilesAnswer,
+  Manifest,
+  Plan,
+  PlanUpdate,
+  ProjectConfig,
+  Result,
+  UpdateOptions,
+} from "./protocol.ts";
+import { getFiles } from "./requests.ts";
+import type { GetFilesParams } from "./requests.ts";
+import { getEndings } from "./tsconfig.ts";
+import { updateFiles } from "./update-files.ts";
+import type { Settings, UpdatedFiles, Version } from "./update-files.ts";
+
+/**
+ * How many earlier versions the program asks for. Each one is a request, and
+ * the server allows `MAX_REQUESTS_PER_MINUTE`.
+ */
+const MAX_EARLIER = 10;
+
+type Failure = Extract<Result<FilesAnswer>, { ok: false }>;
+
+/** A request that failed while the program merged the files. */
+class RequestError extends Error {
+  readonly failure: Failure;
+  constructor(failure: Failure) {
+    super(failure.message);
+    this.failure = failure;
+  }
+}
+
+/** The packages that these files need, with the ones for development apart. */
+function getPackages(files: FileId[], manifest: Manifest) {
+  const pick = (type: "packages" | "devPackages") => {
+    const names = files.flatMap((id) => manifest.files[id]?.[type] ?? []);
+    const result: Record<string, string> = {};
+    for (const name of [...new Set(names)].sort()) {
+      const range = manifest.packages[name];
+      if (!range) throw new Error(`The new version has no range for ${name}`);
+      result[name] = range;
+    }
+    return result;
+  };
+  return { normal: pick("packages"), dev: pick("devPackages") };
+}
+
+function hasCrlf(text: string | null) {
+  return !!text?.includes("\r\n");
+}
+
+interface PlanTextsParams {
+  project: Project;
+  config: ProjectConfig;
+  settings: Settings;
+  next: Version;
+  updated: UpdatedFiles;
+}
+
+/** The files that are in no version: `index.css`, the license, the config. */
+function planOtherFiles({
+  project,
+  config,
+  settings,
+  next,
+  updated,
+}: PlanTextsParams) {
+  const write: Plan["write"] = [];
+  const notes: Plan["notes"] = [];
+  const read = (path: string) => readTextFile(join(project.path, path));
+  const add = (path: string, text: string) => {
+    const before = read(path);
+    const newText =
+      hasCrlf(before) && !hasCrlf(text) ? text.replaceAll("\n", "\r\n") : text;
+    if (newText === before) return;
+    write.push({ path, text: newText, before });
+  };
+
+  const { folders } = config;
+  const { addedStyles, removedStyles } = updated;
+  if (addedStyles.length || removedStyles.length) {
+    const path = posix.join(folders.styles, "index.css");
+    const existing = read(path);
+    if (existing == null) {
+      const message = `${path} is not there, so it is not updated.`;
+      notes.push({ code: "NOT_FOUND", path, message });
+    } else {
+      const text = placeIndexCss({
+        manifest: next.manifest,
+        files: addedStyles,
+        folders,
+        existing,
+        removed: removedStyles,
+      });
+      add(path, text);
+    }
+  }
+
+  add(posix.join(folders.components, "ariakit-license.txt"), LICENSE_TEXT);
+
+  const isNewVersion = next.version !== config.version;
+  const earlier = isNewVersion
+    ? [
+        ...config.earlier.filter(
+          (version) => version !== config.version && version !== next.version,
+        ),
+        config.version,
+      ]
+    : config.earlier;
+  const newConfig: ProjectConfig = {
+    ...config,
+    version: next.version,
+    earlier,
+    endings: settings.endings,
+    client: settings.client,
+    files: updated.files,
+    mine: updated.mine,
+  };
+  // The person can write this file in another format.
+  if (formatConfig(newConfig) !== formatConfig(config)) {
+    add(CONFIG_FILE, formatConfig(newConfig));
+  }
+  return { write, notes };
+}
+
+async function makePlan({
+  client,
+  project: path,
+  version,
+  mine = [],
+  new: newSide = [],
+  signal,
+}: UpdateOptions): Promise<Result<Plan>> {
+  const projectResult = readProject(path);
+  if (!projectResult.ok) return projectResult;
+  const project = projectResult.value;
+  const { config } = project;
+  if (!config) {
+    const message = `There is no ${CONFIG_FILE} in ${path}, so there is nothing to update.`;
+    return { ok: false, code: "CONFIG", message };
+  }
+
+  const getAllFiles = (params: Pick<GetFilesParams, "version" | "from">) =>
+    getFiles({ client, names: ["ui/*"], signal, ...params });
+
+  // The answer about the version of the project says which one is the newest.
+  const current = await getAllFiles({ version: config.version });
+  if (!current.ok) return current;
+  const nextVersion = version ?? current.value.latest;
+  const next =
+    nextVersion === config.version
+      ? current
+      : await getAllFiles({ version: nextVersion, from: config.version });
+  if (!next.ok) return next;
+  const { notice } = next;
+  const { manifest } = next.value;
+
+  const requirements = checkRequirements(project, manifest.requires);
+  if (!requirements.ok) return { ...requirements, notice };
+
+  const getEarlier = async () => {
+    const answers = config.earlier
+      .filter((earlier) => earlier !== config.version)
+      .slice(-MAX_EARLIER)
+      .map((earlier) => getAllFiles({ version: earlier }));
+    return (await Promise.all(answers)).flatMap((answer) => {
+      if (answer.ok) return [answer.value];
+      // A person can edit `ariakit.json`, and the other versions still help.
+      if (answer.code === "VERSION") return [];
+      throw new RequestError(answer);
+    });
+  };
+
+  const settings: Settings = {
+    folders: config.folders,
+    endings: getEndings(path, config.folders.components),
+    client: project.framework === "next",
+  };
+  // After an error, many texts can still wait for a formatter.
+  const controller = new AbortController();
+  const signals = [controller.signal, ...(signal ? [signal] : [])];
+  let result: Result<UpdatedFiles>;
+  try {
+    result = await updateFiles({
+      project: path,
+      config,
+      settings,
+      packages: Object.keys(project.dependencies),
+      current: current.value,
+      next: next.value,
+      getEarlier,
+      formatters: findFormatters(path, { signal: AbortSignal.any(signals) }),
+      sides: { mine, new: newSide },
+    });
+  } catch (error) {
+    controller.abort();
+    if (!(error instanceof RequestError)) throw error;
+    return error.failure;
+  }
+  if (!result.ok) return { ...result, notice };
+  const updated = result.value;
+  const { inWay: paths, conflicts } = updated;
+  if (paths.length) {
+    const files = paths.length > 1 ? "These files are" : "This file is";
+    const message = `${files} in the way of a new file of ours: ${paths.join(", ")}.`;
+    return { ok: false, code: "EXISTS", message, data: { paths }, notice };
+  }
+
+  const others = planOtherFiles({
+    project,
+    config,
+    settings,
+    next: next.value,
+    updated,
+  });
+  const { normal, dev } = getPackages(updated.presentFiles, manifest);
+  const problems = comparePackages(project, { ...normal, ...dev });
+  const packages: PackageProblems = {
+    missing: problems.missing,
+    tooOld: { ...problems.tooOld, ...requirements.value },
+  };
+  const plan: Plan = {
+    project: path,
+    items: [],
+    from: config.version,
+    to: next.value.version,
+    css: config.css,
+    folders: config.folders,
+    write: [...updated.write, ...others.write],
+    remove: updated.remove,
+    kept: updated.kept,
+    conflicts,
+    packages,
+    install: getInstallCommand({
+      project,
+      manifest,
+      packages: { ...packages.missing, ...packages.tooOld },
+    }),
+    notes: [...updated.notes, ...others.notes],
+  };
+  const tooOld = Object.entries(requirements.value);
+  if (tooOld.length) {
+    const names = tooOld.map(([name, range]) => `${name} ${range}`).join(", ");
+    const message = `This project has a package that is too old. Our files need ${names}.`;
+    return { ok: false, code: "PACKAGES", message, data: plan, notice };
+  }
+  if (conflicts.length) {
+    const count = conflicts.length;
+    const files = count > 1 ? `${count} files` : "1 file";
+    const message = `The edits in ${files} do not fit the new version.`;
+    return { ok: false, code: "CONFLICT", message, data: plan, notice };
+  }
+  return { ok: true, value: plan, notice };
+}
+
+export const planUpdate: PlanUpdate = (options) =>
+  catchFileFailure(() => makePlan(options));

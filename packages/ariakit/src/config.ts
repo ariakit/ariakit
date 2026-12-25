@@ -94,7 +94,10 @@ export function readConfig(project: string): Result<ProjectConfig | null> {
 }
 
 /** The text of `ariakit.json`. */
-export function formatConfig(config: ProjectConfig) {
-  const files = [...config.files].sort();
-  return `${JSON.stringify({ ...config, files }, null, 2)}\n`;
+export function formatConfig({ mine = [], ...config }: ProjectConfig) {
+  const value: ProjectConfig = { ...config, files: [...config.files].sort() };
+  if (mine.length) {
+    value.mine = [...mine].sort();
+  }
+  return `${JSON.stringify(value, null, 2)}\n`;
 }
