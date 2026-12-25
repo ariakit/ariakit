@@ -29,6 +29,14 @@ function getList(search = ""): Promise<ListAnswer> {
   return ask(`list${search}`);
 }
 
+/** One name of each kind, so that a new fixture changes no text. */
+async function getShortList(): Promise<ListAnswer> {
+  const answer = await getList();
+  const names = ["dialog", "dialog/wizard", "tabs/nextjs", "ui/button"];
+  const items = answer.items.filter(({ name }) => names.includes(name));
+  return { ...answer, items };
+}
+
 function getDocs(name: Name): Promise<DocsAnswer> {
   return ask(`docs?name=${name}`);
 }
@@ -56,23 +64,16 @@ test("a person reads who starts the server", () => {
 
 describe("list", () => {
   test("all names", async () => {
-    const answer = await getList();
+    const answer = await getShortList();
     const text = getListText({ answer, notice: BETA_NOTICE });
     expect(text).toMatchInlineSnapshot(`
-      "Ariakit 2026-12-15: 7 examples and 4 components, as "name: title".
+      "Ariakit 2026-12-15: 3 examples and 1 component, as "name: title".
       Call list with a group, such as "dialog", to see when to use each one.
 
-      code-block: Code block
       dialog: Dialog
-      dialog/side-sheet: Side sheet
       dialog/wizard: Wizard (needs Ariakit Plus)
-      navigation: Navigation
-      navigation/top-bar: Top bar
       tabs/nextjs: Tabs with the Next.js App Router (only to read)
       ui/button: Button
-      ui/button-group: Button group
-      ui/dialog: Dialog
-      ui/separator: Separator
 
       The MCP server is free during the beta. From 3.0.0 on, it needs Ariakit Plus."
     `);
@@ -116,10 +117,10 @@ describe("list", () => {
   });
 
   test("a project without a version", async () => {
-    const answer = await getList();
+    const answer = await getShortList();
     const text = getListText({ answer, project: "/Users/ada", config: null });
     expect(text.split("\n")[0]).toMatchInlineSnapshot(
-      `"Ariakit 2026-12-15, the newest version, because this project has no ariakit.json: 7 examples and 4 components, as "name: title"."`,
+      `"Ariakit 2026-12-15, the newest version, because this project has no ariakit.json: 3 examples and 1 component, as "name: title"."`,
     );
   });
 

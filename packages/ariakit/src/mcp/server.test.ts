@@ -5,6 +5,7 @@ import { formatConfig, readConfig } from "../config.ts";
 import type { ProjectConfig } from "../protocol.ts";
 import { getDocs, getList } from "../requests.ts";
 import { continueSignIn } from "../sign-in.ts";
+import { getVersion } from "../test-utils/fixtures.ts";
 import { createFolder } from "../test-utils/project.ts";
 import { startSignInServer } from "../test-utils/sign-in.ts";
 import { getByteLength, MAX_ANSWER_BYTES } from "./pages.ts";
@@ -377,7 +378,8 @@ test("each name has docs and a source that fit the limit", async () => {
   site.writeLogin({ token: site.server.addLogin() });
   const { text: list } = await client.callTool("list");
   const names = [...list.matchAll(/^(\S+): /gm)].flatMap(([, name]) => name);
-  expect(names).toHaveLength(11);
+  const { manifest } = getVersion("2026-12-15");
+  expect(names).toEqual(Object.keys(manifest.items));
   for (const name of names) {
     for (const part of ["docs", "source"]) {
       const { text, isError } = await client.callTool("read", { name, part });
