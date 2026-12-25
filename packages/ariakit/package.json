@@ -51,9 +51,11 @@
     "access": "public"
   },
   "scripts": {
-    "build": "node src/build.ts"
+    "build": "node src/build.ts",
+    "test-e2e": "playwright test"
   },
   "devDependencies": {
+    "@playwright/test": "1.66.1",
     "@types/semver": "7.8.0",
     "commander": "15.1.0",
     "rolldown": "1.5.1",

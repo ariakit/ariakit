@@ -770,6 +770,9 @@ importers:
 
   packages/ariakit:
     devDependencies:
+      '@playwright/test':
+        specifier: 1.66.1
+        version: 1.66.1
       '@types/semver':
         specifier: 7.8.0
         version: 7.8.0
