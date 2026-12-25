@@ -8,10 +8,10 @@
  * SPDX-License-Identifier: UNLICENSED
  */
 import type { Page } from "@playwright/test";
-import { expect } from "@playwright/test";
 import { test } from "#app/test-utils/fixtures.ts";
 import {
   createVisitor,
+  expect,
   fillSignUp,
   mockSession,
   signUpTwo,

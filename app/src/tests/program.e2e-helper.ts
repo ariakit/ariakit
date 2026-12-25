@@ -8,9 +8,9 @@
  * SPDX-License-Identifier: UNLICENSED
  */
 import type { APIRequestContext, Page } from "@playwright/test";
-import { expect } from "@playwright/test";
 import type { DeviceCodeAnswer } from "ariakit/protocol";
 import { CLIENT_ID } from "ariakit/protocol";
+import { expect } from "./account.e2e-helper.ts";
 
 function getUserAgent(system: string) {
   return `ariakit/3.0.0-beta.1 (${system})`;
