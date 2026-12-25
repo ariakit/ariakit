@@ -33,6 +33,28 @@ test("changes nothing, and has the texts of all files", async () => {
   });
 });
 
+test.each([
+  ["ui/button", "button.tsx, dialog.tsx", "ui/button to ariakit/button"],
+  // It brings the button too, but nobody asked for that.
+  ["ui/dialog", "dialog.tsx, button.tsx", "ui/dialog to ariakit/dialog"],
+] as const)(
+  "says how to use our %s in place of the one that is there",
+  async (name, list, change) => {
+    await using _context = await startSignedInServer();
+    using project = createProject("vite");
+    project.write("src/components/ui/button.tsx", "");
+    project.write("src/components/ui/dialog.tsx", "");
+    const plan = await getPlan(project, { client: "mcp", names: [name] });
+    const message = `src/components/ui already has ${list}, so our files go into src/components/ariakit. To use ours in place of yours, change your imports outside of src/components/ui, such as ${change}. Some props differ, so run your type check after that.`;
+    const path = "src/components/ariakit";
+    expect(plan.notes).toEqual([{ code: "FOLDER", path, message }]);
+    const [, to] = change.split(" to ");
+    expect(plan.write.map((file) => file.path)).toContain(
+      `src/components/${to}.tsx`,
+    );
+  },
+);
+
 test("needs one request, and asks for the version of the project", async () => {
   await using context = await startSignedInServer();
   using project = createProject("vite");
