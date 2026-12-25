@@ -1,6 +1,9 @@
 #!/usr/bin/env node
+import http from "node:http";
 import { Command, CommanderError } from "commander";
-import type { Result } from "./protocol.ts";
+import type { Failure } from "./api.ts";
+import { getFileFailure } from "./file-failure.ts";
+import { formatJson, removeControls } from "./terminal.ts";
 import { version } from "./version.ts";
 
 interface CommandModule {
@@ -49,6 +52,14 @@ const args = process.argv.slice(2);
 const program = new Command("ariakit")
   .description("Add Ariakit examples and components to your project")
   .version(version)
+  .addHelpText(
+    "after",
+    `
+Exit codes:
+  0  all done
+  1  something is wrong, and nothing was written
+  2  a person must act first, such as sign in`,
+  )
   // Each command copies this setting when it is added.
   .exitOverride();
 
@@ -60,15 +71,54 @@ for (const [name, { summary, load }] of Object.entries(commands)) {
   configure(command);
 }
 
+/** Commander only shows the help for a wrong name after `help`. */
+function checkHelpName() {
+  const [first, name] = args.filter((arg) => !arg.startsWith("-"));
+  if (first !== "help") return;
+  if (!name) return;
+  if (Object.hasOwn(commands, name)) return;
+  program.error(`error: unknown command '${name}'`);
+}
+
+/** `fetch` does not use a proxy without this. */
+function useProxy() {
+  try {
+    // Older versions of Node.js, such as 22, do not have it.
+    http.setGlobalProxyFromEnv?.();
+  } catch {
+    // The address can have a password, so the message does not have it.
+    const message = `The address of the proxy in HTTP_PROXY or HTTPS_PROXY is not valid. It must start with http:// or https://. A special character in the password must be encoded, such as %23 for #.`;
+    throw new Error(message);
+  }
+}
+
+// `--help` and `--version` need no network.
+program.hook("preAction", useProxy);
+
+function getFailure(message: string): Failure {
+  return { ok: false, code: "REQUEST", message };
+}
+
+function fail(failure: Failure) {
+  process.exitCode = 1;
+  if (!args.includes("--json")) return;
+  console.log(formatJson(failure));
+}
+
 try {
+  checkHelpName();
   await program.parseAsync();
 } catch (error) {
-  if (!(error instanceof CommanderError)) throw error;
-  // Commander printed the text already, but only for a person.
-  if (error.exitCode && args.includes("--json")) {
-    const message = error.message.replace(/^error: /, "");
-    const result: Result<never> = { ok: false, code: "REQUEST", message };
-    console.log(JSON.stringify(result));
+  if (error instanceof CommanderError) {
+    // Commander printed the text for a person already.
+    if (error.exitCode) {
+      fail(getFailure(error.message.replace(/^error: /, "")));
+    }
+  } else {
+    const failure =
+      getFileFailure(error) ??
+      getFailure(error instanceof Error ? error.message : String(error));
+    console.error(`error: ${removeControls(failure.message)}`);
+    fail(failure);
   }
-  process.exitCode = error.exitCode;
 }

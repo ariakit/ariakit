@@ -1,10 +1,15 @@
 import { z } from "zod";
-import { getUnreadable, request, send } from "./api.ts";
-import type { ApiResponse, Failure } from "./api.ts";
-import { acquireLock } from "./lock.ts";
 import {
-  createLoginFolder,
-  getLoginPath,
+  getAccountOrigin,
+  getUnreadable,
+  parseWebAddress,
+  request,
+  send,
+} from "./api.ts";
+import type { ApiResponse, Failure } from "./api.ts";
+import {
+  LOGIN_REQUEST_TIMEOUT,
+  lockLogin,
   readLogin,
   writeLogin,
 } from "./login-file.ts";
@@ -24,12 +29,6 @@ import {
 } from "./protocol.ts";
 
 const GRANT_TYPE = "urn:ietf:params:oauth:grant-type:device_code";
-
-/** The answers of the sign-in are small. */
-const REQUEST_TIMEOUT = 10_000;
-
-/** The process that has the lock sends at most three requests in a row. */
-const LOCK_TIMEOUT = 3.5 * REQUEST_TIMEOUT;
 
 /**
  * The longest time until the next check. A longer one in the login file means
@@ -98,6 +97,14 @@ function savePending({
   return getWaiting(pending, message);
 }
 
+/** The link of the sign-in, or undefined when it goes to another site. */
+function getSignInUrl(text: string) {
+  const url = parseWebAddress(text);
+  if (!url) return;
+  if (getAccountOrigin(url.origin) !== getAccountOrigin()) return;
+  return url.href;
+}
+
 /** Starts a sign-in with a new code. */
 async function startSignIn(
   client: Client,
@@ -109,7 +116,7 @@ async function startSignIn(
     path: "/api/auth/device/code",
     method: "POST",
     body: { client_id: CLIENT_ID },
-    timeout: REQUEST_TIMEOUT,
+    timeout: LOGIN_REQUEST_TIMEOUT,
   });
   if (!result.ok) return result;
   const response = result.value;
@@ -117,11 +124,16 @@ async function startSignIn(
   const answer = deviceCodeAnswerSchema.safeParse(response.body);
   if (!answer.success) return getUnreadable(response);
   const { device_code, user_code, expires_in, interval } = answer.data;
+  const url = getSignInUrl(answer.data.verification_uri_complete);
+  if (!url) {
+    const message = "The server sent a sign-in link to another site.";
+    return { ok: false, code: "SERVER", message };
+  }
   const now = Date.now();
   const pending: PendingSignIn = {
     deviceCode: device_code,
     userCode: user_code,
-    url: answer.data.verification_uri_complete,
+    url,
     expiresAt: now + expires_in * 1000,
     interval,
     nextCheckAt: now + interval * 1000,
@@ -138,10 +150,13 @@ async function checkSignIn(
   const oldCode = `The code ${userCode} is too old, so there is a new one.`;
   if (Date.now() >= pending.expiresAt) return startSignIn(client, oldCode);
 
-  const waitAgain = (interval: number, seconds = interval) => {
+  const waitAgain = (
+    interval: number,
+    seconds = interval,
+    message = `Nobody allowed the code ${userCode} yet.`,
+  ) => {
     const delay = Math.min(seconds * 1000, MAX_CHECK_DELAY);
     const nextCheckAt = Date.now() + delay;
-    const message = `Nobody allowed the code ${userCode} yet.`;
     return savePending({
       pending: { ...pending, interval, nextCheckAt },
       message,
@@ -157,7 +172,7 @@ async function checkSignIn(
       device_code: deviceCode,
       client_id: CLIENT_ID,
     },
-    timeout: REQUEST_TIMEOUT,
+    timeout: LOGIN_REQUEST_TIMEOUT,
   });
   if (!result.ok) {
     // RFC 8628 asks for fewer checks after a timeout.
@@ -173,6 +188,12 @@ async function checkSignIn(
     return { ok: true, token };
   }
 
+  const { status } = response;
+  if (status >= 500) {
+    // Such as during a deployment. The code is still open.
+    const message = `The server could not check the code ${userCode} (status ${status}).`;
+    return waitAgain(interval, interval + SLOW_DOWN, message);
+  }
   const retryAfter = getRetryAfter(response);
   if (retryAfter) return waitAgain(interval, Math.max(retryAfter, interval));
   const answer = deviceTokenErrorSchema.safeParse(response.body);
@@ -205,7 +226,7 @@ function isTooEarly({ nextCheckAt, expiresAt }: PendingSignIn) {
 
 function getSession(client: Client, token: string) {
   const path = "/api/cli/v1/session";
-  const timeout = REQUEST_TIMEOUT;
+  const timeout = LOGIN_REQUEST_TIMEOUT;
   return request({ client, path, token, timeout }, sessionAnswerSchema);
 }
 
@@ -253,12 +274,9 @@ export async function signIn(client: Client): Promise<Result<SignedIn>> {
   const login = await checkLogin();
   if (login) return login;
 
-  createLoginFolder();
   // Without the lock, two processes can get two codes. That is better than no
   // sign-in at all.
-  await using _lock = await acquireLock(`${getLoginPath()}.lock`, {
-    timeout: LOCK_TIMEOUT,
-  });
+  await using _lock = await lockLogin();
   while (true) {
     // Another process can have changed the file while this one waited. After a
     // step that worked, the file has a new token.

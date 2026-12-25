@@ -185,8 +185,10 @@ function findExample(id: FileId, manifest: Pick<Manifest, "items">) {
 }
 
 // `import … from "…"`, `export … from "…"`, `import "…"`, and `import("…")`.
+// The search for `from` ends at the next `import` or `export`. Without this, a
+// long file without quotes and semicolons takes seconds.
 const importPattern =
-  /(^[ \t]*(?:import|export)\b[^;'"`]*?\bfrom\s*|^[ \t]*import\s*|\bimport\(\s*)(["'])([^"'\n]+)\2/gm;
+  /(^[ \t]*(?:import|export)\b(?:(?!\n[ \t]*(?:import|export)\b)[^;'"`])*?\bfrom\s*|^[ \t]*import\s*|\bimport\(\s*)(["'])([^"'\n]+)\2/gm;
 
 /** The names in the braces of `import { button as b, type Button } from`. */
 function getImportedNames(clause: string) {

@@ -150,26 +150,33 @@ function isCLIPackagePath(file: string) {
   return file.startsWith("packages/ariakit/");
 }
 
-// The app imports only these files of the CLI.
-const cliFilesInApp = new Set([
-  "packages/ariakit/src/api-examples.ts",
-  "packages/ariakit/src/place-files.ts",
-  "packages/ariakit/src/protocol.ts",
-]);
+// The app and its tests import only these files of the CLI.
+function isCLIFileInApp(file: string) {
+  return (
+    file === "packages/ariakit/src/api-examples.ts" ||
+    file === "packages/ariakit/src/place-files.ts" ||
+    file === "packages/ariakit/src/protocol.ts" ||
+    file.startsWith("packages/ariakit/fixtures/versions/")
+  );
+}
 
 // The CLI gets its sign-in, its answers, and the files of the examples and
-// components from these files. Its job also tests the examples and components
-// in new projects, with the packages that they install.
+// components from these files. Its jobs also test the pages of the account, and
+// the examples and components in new projects, with the packages that they
+// install.
 function isCLIServerPath(file: string) {
   if (isMarkdown(file)) return false;
   if (isTestFile(file)) return false;
   return (
     // The order of the styles.
     file === "app/src/styles/base.css" ||
-    file.startsWith("app/scripts/cli-version") ||
+    file.startsWith("app/scripts/cli-") ||
     file.startsWith("app/src/docs/components/") ||
     file.startsWith("app/src/pages/api/cli/") ||
     file.startsWith("app/src/recipes/") ||
+    /^app\/src\/(?:components|pages)\/(?:_account-layout|account|auth-form|bot-check|device|plus|provider-sign-in|sign-in|sign-up)[^/]*$/.test(
+      file,
+    ) ||
     /^app\/src\/lib\/(?:auth|cli-version|framework|nextjs|path|preview-config|preview-discovery|program|source|versions)[^/]*$/.test(
       file,
     ) ||
@@ -349,7 +356,7 @@ function addFullCIReason(plan: CIPlan, file: string) {
 
 function addCLIPackageReasons(plan: CIPlan, file: string) {
   addReason(plan, "cli", `CLI input: ${file}`);
-  if (cliFilesInApp.has(file)) {
+  if (isCLIFileInApp(file)) {
     addReason(plan, "app", `App input: ${file}`);
   }
 }

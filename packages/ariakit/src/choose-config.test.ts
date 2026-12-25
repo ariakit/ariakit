@@ -320,6 +320,7 @@ test("our classes do not work with a prefix", () => {
 
 test.each([
   '@import "tailwindcss";',
+  '@import"tailwindcss";',
   "@import 'tailwindcss';",
   "@import url(tailwindcss);",
   '@import url("tailwindcss") layer(tailwind);',

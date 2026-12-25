@@ -12,7 +12,7 @@ const commentPattern =
 // The import of Tailwind CSS, or only of its classes. The import of its theme
 // alone brings none of our classes.
 const importPattern =
-  /@import\s+(?:url\(\s*)?["']?tailwindcss(?:\/(?:index|utilities))?(?:\.css)?["')\s;][^;]*;?/g;
+  /@import\s*(?:url\(\s*)?["']?tailwindcss(?:\/(?:index|utilities))?(?:\.css)?["')\s;][^;]*;?/g;
 
 export interface TailwindImport {
   /** The index of the text after the import. */
