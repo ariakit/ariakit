@@ -1,4 +1,4 @@
-import { placeFiles } from "../place-files.ts";
+import type { Project } from "../project.ts";
 import type {
   DocsAnswer,
   FileId,
@@ -6,8 +6,8 @@ import type {
   ListAnswer,
   ListItem,
   Name,
-  ProjectConfig,
 } from "../protocol.ts";
+import { getImportConfig, getLicense, getSource } from "../source.ts";
 import type { AnswerText } from "./answer.ts";
 import {
   addNotice,
@@ -34,38 +34,18 @@ export function getTerminalText(siteUrl: string) {
   return `Your editor starts this server. See ${url}`;
 }
 
-/** How the files of a project import each other. */
-type ImportConfig = Pick<ProjectConfig, "folders" | "endings" | "client">;
-
-/** For no project. `add` writes the imports for the one that it changes. */
-const defaultConfig: ImportConfig = {
-  folders: {
-    examples: "src/components",
-    components: "src/components/ui",
-    styles: "src/components/ui",
-    utils: "src/components/ui/utils",
-  },
-  endings: "remove",
-  client: false,
-};
-
 function getAddCall(names: Name[], project = "<folder of the app>") {
   return getCall("add", { names, project });
 }
 
-interface GetVersionTextParams {
-  answer: Pick<ListAnswer, "version" | "latest">;
-  project?: string;
-  config?: object | null;
-}
-
-function getVersionText({ answer, project, config }: GetVersionTextParams) {
-  const { version, latest } = answer;
+function getVersionText(
+  { version, latest }: Pick<ListAnswer, "version" | "latest">,
+  project?: Pick<Project, "config">,
+) {
   if (version !== latest) {
     return `Ariakit ${version}, the version of this project (the newest is ${latest})`;
   }
-  // The folder can be a wrong one, such as the root of a monorepo.
-  if (project && !config) {
+  if (project && !project.config) {
     return `Ariakit ${version}, the newest version, because this project has no ariakit.json`;
   }
   return `Ariakit ${version}`;
@@ -86,10 +66,7 @@ function getItemText({ name, title, plus, readOnly, use }: ListItem) {
 export interface GetListTextParams {
   answer: ListAnswer;
   group?: string;
-  /** The one of the call. */
-  project?: string;
-  /** Null when the project has no `ariakit.json`. */
-  config?: object | null;
+  project?: Pick<Project, "path" | "config">;
   notice?: string;
 }
 
@@ -97,7 +74,6 @@ export function getListText({
   answer,
   group,
   project,
-  config,
   notice,
 }: GetListTextParams) {
   const { items, groups } = answer;
@@ -106,22 +82,30 @@ export function getListText({
     examples && count(examples, "example"),
     items.length - examples && count(items.length - examples, "component"),
   ];
-  const version = getVersionText({ answer, project, config });
-  const header = group
+  const version = getVersionText(answer, project);
+  const title = group
     ? `${version}. The group "${group}":`
-    : `${version}: ${total.filter(Boolean).join(" and ")}, as "name: title".\nCall list with a group, such as "dialog", to see when to use each one.`;
-  const footer = group
-    ? `To read one: ${getCall("read", { name: items[0]?.name ?? group, project })}`
-    : undefined;
+    : `${version}: ${total.filter(Boolean).join(" and ")}, as "name: title".`;
+  const header = [
+    title,
+    !group &&
+      'Call list with a group, such as "dialog", to see when to use each one.',
+    answer.version !== answer.latest &&
+      "The newest version can have more names. They come with an update.",
+  ];
+  const firstCall = getCall("read", {
+    name: items[0]?.name ?? group,
+    project: project?.path,
+  });
   const groupNames = Object.keys(groups).join(", ");
   const next = group
     ? "Call list without a group for all names."
     : `Call list with a group to see the rest: ${groupNames}`;
   return getLimitedText({
-    header,
+    header: header.filter(Boolean).join("\n"),
     body: items.map(getItemText).join(""),
     cut: `The list is longer than one answer. ${next}`,
-    footer,
+    footer: group ? `To read one: ${firstCall}` : undefined,
     notice,
   });
 }
@@ -180,38 +164,12 @@ function getHint(answer: DocsAnswer, item: Item, project?: string) {
   return `To get it: ${getAddCall([answer.name], project)}`;
 }
 
-/** The code of all own files, with the path of each one above it. */
-function getSource(
-  { name, manifest, source }: DocsAnswer,
-  { folders, endings, client }: ImportConfig,
-) {
-  if (!source) return null;
-  const files = placeFiles({
-    manifest,
-    files: source,
-    folders,
-    endings,
-    client,
-    packages: [],
-    examples: manifest.items[name]?.type === "example" ? [name] : [],
-  });
-  return Object.entries(files)
-    .filter(([path]) => /\.tsx?$/.test(path))
-    .map(([path, text]) => `// ${path}\n\n${text}`)
-    .join("\n");
-}
-
 export interface GetReadTextParams {
   answer: DocsAnswer;
   part: "docs" | "source";
   page: number;
-  /** The one of the call, for the calls that the answer names. */
-  project?: string;
-  /**
-   * The one of the project, so that the imports are the ones of its files. Null
-   * when the project has no `ariakit.json`.
-   */
-  config?: ImportConfig | null;
+  /** The code has the imports that `add` writes in it. */
+  project?: Project;
   siteUrl: string;
   notice?: string;
 }
@@ -221,18 +179,18 @@ export function getReadText({
   part,
   page,
   project,
-  config,
   siteUrl,
   notice,
 }: GetReadTextParams): AnswerText {
   const { name, manifest, docs } = answer;
   const item = manifest.items[name];
   if (!item) throw new Error(`The answer has no item ${name}`);
-  const hint = getHint(answer, item, project);
-  const content =
-    part === "docs" ? docs : getSource(answer, config ?? defaultConfig);
+  const path = project?.path;
+  const hint = getHint(answer, item, path);
+  const config = getImportConfig(answer, project);
+  const content = part === "docs" ? docs : getSource(answer, config);
   if (content == null) {
-    const docsCall = getCall("read", { name, project });
+    const docsCall = getCall("read", { name, project: path });
     const text = `The source of "${name}" needs Ariakit Plus. Its docs are free: ${docsCall}`;
     return { text: addNotice(joinBlocks(text, hint), notice), isError: true };
   }
@@ -242,20 +200,21 @@ export function getReadText({
   );
   const getHeader = (partText = "") => {
     const lines = [
-      `${getVersionText({ answer, project, config })}. The ${part} of the ${item.type} "${name}"${partText}.`,
+      `${getVersionText(answer, project)}. The ${part} of the ${item.type} "${name}"${partText}.`,
       item.use,
       item.url && `Page: ${new URL(item.url, siteUrl)}`,
       packages.length > 0 && `Packages: ${packages.join(", ")}`,
+      part === "source" && `License: ${getLicense(answer)}`,
       item.readOnly,
-      config?.client ? (item.note?.next ?? item.note?.any) : item.note?.any,
+      config.client ? (item.note?.next ?? item.note?.any) : item.note?.any,
     ];
     return lines.filter(Boolean).join("\n");
   };
   const getNextCall = (nextPage: number) =>
-    getCall("read", { name, part, page: nextPage, project });
+    getCall("read", { name, part, page: nextPage, project: path });
   const sourceHint =
     part === "docs"
-      ? `The code: ${getCall("read", { name, part: "source", project })}`
+      ? `The code: ${getCall("read", { name, part: "source", project: path })}`
       : undefined;
   const lastFooter = [hint, sourceHint].filter(Boolean).join("\n");
   // The numbers of the parts are not known yet, so this takes long ones.

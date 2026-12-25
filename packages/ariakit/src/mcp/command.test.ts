@@ -1,16 +1,21 @@
 import { spawn } from "node:child_process";
 import { once } from "node:events";
+import { createServer } from "node:net";
+import type { AddressInfo } from "node:net";
+import { setTimeout as wait } from "node:timers/promises";
 import { describe, expect, test } from "vitest";
 import { getProgram, runProgram } from "../test-utils/program.ts";
+import { createFolder } from "../test-utils/project.ts";
 import { startSignInServer } from "../test-utils/sign-in.ts";
 import { standards, TestClient } from "./test-client.ts";
 
 /** Starts the program as an editor does, in a folder that is no project. */
-async function startProgram() {
+async function startProgram(env: Record<string, string> = {}) {
+  const noProxy = { NO_PROXY: "127.0.0.1", no_proxy: "127.0.0.1" };
   const child = spawn(process.execPath, [await getProgram(), "mcp"], {
     cwd: "/",
     // The proxy of a developer cannot reach the server of a test.
-    env: { ...process.env, NO_PROXY: "127.0.0.1", no_proxy: "127.0.0.1" },
+    env: { ...process.env, ...noProxy, ...env },
   });
   const exit = once(child, "close");
   let errors = "";
@@ -78,6 +83,59 @@ describe.for(standards)("with the standard %s", (standard) => {
       expect(program.getErrors()).toBe("");
     },
   );
+});
+
+test("the program ends while a connection is not open yet", async () => {
+  // A server that never answers the start of TLS.
+  const site = createServer();
+  site.listen(0, "127.0.0.1");
+  await once(site, "listening");
+  // A server with a port has an address of this type.
+  const { port } = site.address() as AddressInfo;
+  const url = `https://127.0.0.1:${port}`;
+  using home = createFolder();
+  const logins = { [url]: { token: "token-1" } };
+  home.write("ariakit/login.json", JSON.stringify({ format: 1, logins }));
+  using program = await startProgram({
+    ARIAKIT_URL: url,
+    XDG_CONFIG_HOME: home.path,
+  });
+  const client = new TestClient(program.input, program.output, {
+    standard: "2025-11-25",
+  });
+  await client.open();
+  const connection = once(site, "connection");
+  void client.callTool("list");
+  const [socket] = await connection;
+  const start = performance.now();
+  expect(await program.close()).toBe(0);
+  // Node.js gives up such a connection after 10 seconds.
+  expect(performance.now() - start).toBeLessThan(5000);
+  expect(program.getErrors()).toBe("");
+  socket.destroy();
+  site.close();
+});
+
+test("the program saves a login that comes after the editor closed it", async () => {
+  await using site = await startSignInServer();
+  using program = await startProgram();
+  const client = new TestClient(program.input, program.output, {
+    standard: "2025-11-25",
+  });
+  await client.open();
+  await client.callTool("list");
+  site.server.signIn = "allowed";
+  site.server.heldPath = "/api/auth/device/token";
+  void client.callTool("list");
+  await expect
+    .poll(() => site.getRequests())
+    .toContain("POST /api/auth/device/token");
+  const exitCode = program.close();
+  // Now the program knows that nobody waits for the answer.
+  await wait(300);
+  site.server.heldPath = null;
+  expect(await exitCode).toBe(0);
+  expect(site.readLogin()).toMatchObject({ token: expect.any(String) });
 });
 
 test("the program starts without a network", async () => {

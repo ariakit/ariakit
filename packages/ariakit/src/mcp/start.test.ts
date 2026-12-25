@@ -1,24 +1,28 @@
 import { spawn } from "node:child_process";
 import { once } from "node:events";
+import { setTimeout as wait } from "node:timers/promises";
 import { expect, test } from "vitest";
 import { TestClient } from "./test-client.ts";
 
 // Another part of the program, or one of its packages, prints a line: at once,
 // and during a call.
 const program = `
-  import { startServer } from ${JSON.stringify(new URL("start.ts", import.meta.url).href)};
+  import { serveEditor } from ${JSON.stringify(new URL("start.ts", import.meta.url).href)};
 
   const getAnswer = async () => {
     console.log("a line during a call");
-    return { ok: false, code: "SERVER", message: "Something went wrong." };
+    const message = "Something went wrong.".padEnd(10_000);
+    return { ok: false, code: "SERVER", message };
   };
-  startServer({
+  serveEditor({
     getList: getAnswer,
     getDocs: getAnswer,
-    readConfig: () => ({ ok: true, value: null }),
+    readProject: getAnswer,
     siteUrl: "https://next.ariakit.com",
   });
   console.log("a line after the start");
+  // Such as a connection that is not open yet.
+  setInterval(() => {}, 1000);
 `;
 
 function startProgram() {
@@ -47,7 +51,7 @@ test("only messages go to stdout", async () => {
   expect(getErrors()).toBe("a line after the start\na line during a call\n");
 });
 
-test("an editor can stop to read before it closes the input", async () => {
+test("an editor that only stops to read ends the process", async () => {
   const { child, exit, getErrors } = startProgram();
   const client = new TestClient(child.stdin, child.stdout, {
     standard: "2025-11-25",
@@ -57,6 +61,25 @@ test("an editor can stop to read before it closes the input", async () => {
   // Nobody gets the answer.
   void client.callTool("list");
   await expect.poll(getErrors).toContain("EPIPE");
-  child.stdin.end();
   expect(await exit).toEqual([0, null]);
+});
+
+test("an editor gets the last answers after it closed the input", async () => {
+  const { child, exit, getErrors } = startProgram();
+  const client = new TestClient(child.stdin, child.stdout, {
+    standard: "2025-11-25",
+  });
+  await client.open();
+  // Together, the answers are longer than what a pipe holds.
+  child.stdout.pause();
+  const calls = Array.from({ length: 100 }, () => client.callTool("list"));
+  await expect
+    .poll(() => getErrors().match(/a line during a call/g))
+    .toHaveLength(calls.length);
+  child.stdin.end();
+  await wait(300);
+  child.stdout.resume();
+  expect(await exit).toEqual([0, null]);
+  // One more for the first message.
+  expect(client.lines).toHaveLength(calls.length + 1);
 });

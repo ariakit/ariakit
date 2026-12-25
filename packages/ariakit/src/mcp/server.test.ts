@@ -2,12 +2,17 @@ import { PassThrough } from "node:stream";
 import { setTimeout as wait } from "node:timers/promises";
 import { StdioServerTransport } from "@modelcontextprotocol/server/stdio";
 import { describe, expect, test, vi } from "vitest";
-import { formatConfig, readConfig } from "../config.ts";
+import { formatConfig } from "../config.ts";
+import { readProject } from "../project.ts";
 import type { ProjectConfig } from "../protocol.ts";
 import { getDocs, getList } from "../requests.ts";
 import { continueSignIn } from "../sign-in.ts";
 import { getVersion } from "../test-utils/fixtures.ts";
-import { createFolder } from "../test-utils/project.ts";
+import {
+  createFolder,
+  createProject,
+  installPackage,
+} from "../test-utils/project.ts";
 import { startSignInServer } from "../test-utils/sign-in.ts";
 import { getByteLength, MAX_ANSWER_BYTES } from "./pages.ts";
 import type { ServerParams } from "./server.ts";
@@ -18,8 +23,25 @@ import { standards, TestClient } from "./test-client.ts";
 const functions: ServerParams = {
   getList,
   getDocs,
-  readConfig,
+  readProject,
   siteUrl: "https://next.ariakit.com",
+};
+
+/** The settings of a project with an older version. */
+const projectConfig: ProjectConfig = {
+  format: 1,
+  version: "2026-12-01",
+  css: "app/globals.css",
+  earlier: [],
+  folders: {
+    examples: "app/parts",
+    components: "app/ui",
+    styles: "app/ui",
+    utils: "app/ui/lib",
+  },
+  endings: "keep",
+  client: true,
+  files: [],
 };
 
 /** Connects an editor to a server in this process. */
@@ -205,6 +227,7 @@ test("an agent reads what each tool and each input is for", async () => {
               },
               "project": {
                 "description": "The absolute path of the folder with the package.json of the app. With it, the answer fits the Ariakit version of the project.",
+                "maxLength": 1000,
                 "type": "string",
               },
             },
@@ -244,6 +267,7 @@ test("an agent reads what each tool and each input is for", async () => {
               },
               "project": {
                 "description": "The absolute path of the folder with the package.json of the app. With it, the answer fits the Ariakit version of the project.",
+                "maxLength": 1000,
                 "type": "string",
               },
             },
@@ -366,24 +390,9 @@ test("a project gets its version and its imports", async () => {
   await using site = await startSignInServer();
   site.writeLogin({ token: site.server.addLogin() });
   await using client = await openClient({ standard: "2026-07-28" });
-  using folder = createFolder();
+  using folder = createProject("next");
   const project = folder.path;
-  const config: ProjectConfig = {
-    format: 1,
-    version: "2026-12-01",
-    css: "app/globals.css",
-    earlier: [],
-    folders: {
-      examples: "app/parts",
-      components: "app/ui",
-      styles: "app/ui",
-      utils: "app/ui/lib",
-    },
-    endings: "keep",
-    client: true,
-    files: [],
-  };
-  folder.write("ariakit.json", formatConfig(config));
+  folder.write("ariakit.json", formatConfig(projectConfig));
   const list = await client.callTool("list", { project });
   expect(list.text).toContain(
     "Ariakit 2026-12-01, the version of this project",
@@ -398,16 +407,105 @@ test("a project gets its version and its imports", async () => {
   expect(wrong.text).toContain(
     `Call list({ "project": ${JSON.stringify(project)} }) for all names.`,
   );
-  // Without the file, a project is a new one.
-  using newFolder = createFolder();
-  const newProject = await client.callTool("list", { project: newFolder.path });
-  expect(newProject.text).toContain(
-    "Ariakit 2026-12-15, the newest version, because this project has no ariakit.json",
-  );
   folder.write("ariakit.json", "{");
   const broken = await client.callTool("list", { project });
   expect(broken.isError).toBe(true);
   expect(broken.text).toContain("ariakit.json is broken. Line 1: ");
+});
+
+test("a project without ariakit.json gets the imports that add writes", async () => {
+  await using site = await startSignInServer();
+  site.writeLogin({ token: site.server.addLogin() });
+  await using client = await openClient({ standard: "2026-07-28" });
+  using folder = createProject("next");
+  const input = { name: "code-block", part: "source", project: folder.path };
+  const { text } = await client.callTool("read", input);
+  expect(text).toContain(
+    "Ariakit 2026-12-15, the newest version, because this project has no ariakit.json",
+  );
+  expect(text).toContain("// components/code-block-example/index.tsx\n");
+  expect(text).toContain('"use client";');
+  expect(text).toContain('in a function with "use cache"');
+});
+
+test("a project with packages that are too old can read", async () => {
+  await using site = await startSignInServer();
+  site.writeLogin({ token: site.server.addLogin() });
+  await using client = await openClient({ standard: "2026-07-28" });
+  using folder = createProject("next");
+  // Here, add stops.
+  installPackage(folder, "react", "17.0.2");
+  installPackage(folder, "tailwindcss", "3.4.17");
+  const project = folder.path;
+  const input = { name: "ui/button", part: "source", project };
+  const list = await client.callTool("list", { project });
+  const read = await client.callTool("read", input);
+  expect([list.isError, read.isError]).toEqual([false, false]);
+  expect(read.text).toContain("// components/ui/button.tsx\n");
+});
+
+test("ariakit.json can break while a call waits for the server", async () => {
+  await using site = await startSignInServer();
+  site.writeLogin({ token: site.server.addLogin() });
+  site.server.heldPath = "/api/cli/v1/docs";
+  await using client = await openClient({ standard: "2026-07-28" });
+  using folder = createProject("next");
+  folder.write("ariakit.json", formatConfig(projectConfig));
+  const input = { name: "dialog", part: "source", project: folder.path };
+  const result = client.callTool("read", input);
+  await expect.poll(() => site.server.requests).toHaveLength(1);
+  folder.write("ariakit.json", "{");
+  site.server.heldPath = null;
+  const { text } = await result;
+  expect(text).toContain("Ariakit 2026-12-01, the version of this project");
+  expect(text).toContain("// app/parts/dialog-example.tsx\n");
+});
+
+test("a very long project does not make an answer too long", async () => {
+  await using site = await startSignInServer();
+  site.writeLogin({ token: site.server.addLogin() });
+  await using client = await openClient({ standard: "2026-07-28" });
+  const read = (project: string) =>
+    client.callTool("read", { name: "dialog", project });
+  const tooLong = await read("/".repeat(12_000));
+  expect(tooLong.isError).toBe(true);
+  expect(tooLong.text).toMatch(/^The input "project" is wrong\. /);
+  using folder = createProject("next");
+  const slashes = "/".repeat(400);
+  const { text } = await read(`${slashes}${folder.path}${slashes}`);
+  expect(text).toContain(`"project": ${JSON.stringify(folder.path)} })`);
+  expect(text).not.toContain("//tmp");
+});
+
+test("a wrong folder is an error, also without a sign-in", async () => {
+  await using site = await startSignInServer();
+  await using client = await openClient({ standard: "2026-07-28" });
+  using folder = createProject("next");
+  const project = `${folder.path}/shop`;
+  const answers = [
+    await client.callTool("list", { project }),
+    await client.callTool("read", { name: "dialog", project }),
+  ];
+  for (const { text, isError } of answers) {
+    expect(isError).toBe(true);
+    expect(text.replaceAll(folder.path, "/Users/ada")).toMatchInlineSnapshot(`
+      "There is no package.json in /Users/ada/shop.
+      The nearest package.json is in /Users/ada. Pass that folder as "project" if it is the app."
+    `);
+  }
+  expect(site.getRequests()).toEqual([]);
+});
+
+test("a call with a login makes one request", async () => {
+  await using site = await startSignInServer();
+  site.writeLogin({ token: site.server.addLogin() });
+  await using client = await openClient({ standard: "2026-07-28" });
+  await client.callTool("list");
+  await client.callTool("read", { name: "dialog" });
+  expect(site.getRequests()).toEqual([
+    "GET /api/cli/v1/list?",
+    "GET /api/cli/v1/docs?name=dialog",
+  ]);
 });
 
 test("read takes links, capital letters, and old names", async () => {
@@ -433,6 +531,21 @@ test("read takes links, capital letters, and old names", async () => {
     const { text } = await client.callTool("read", { name: input });
     expect(text).toContain(` "${name}".\n`);
   }
+});
+
+test("a link to the page of a component leads to its name", async () => {
+  await using site = await startSignInServer();
+  site.writeLogin({ token: site.server.addLogin() });
+  await using client = await openClient({ standard: "2026-07-28" });
+  // Some of these pages have examples with names such as components/separator.
+  const name = "https://next.ariakit.com/react/components/button/";
+  const { text, isError } = await client.callTool("read", { name });
+  expect(isError).toBe(true);
+  expect(text).toMatchInlineSnapshot(`
+    "Unknown name: components/button
+    Similar names: ui/button, ui/button-group
+    Call list({}) for all names."
+  `);
 });
 
 test("null is an input that the agent does not use", async () => {

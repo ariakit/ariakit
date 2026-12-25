@@ -1,5 +1,12 @@
 import { describe, expect, test } from "vitest";
-import type { DocsAnswer, ErrorData, ListAnswer, Name } from "../protocol.ts";
+import type { Project } from "../project.ts";
+import type {
+  DocsAnswer,
+  ErrorData,
+  ListAnswer,
+  Name,
+  ProjectConfig,
+} from "../protocol.ts";
 import { BETA_NOTICE, CLIENT_HEADER } from "../protocol.ts";
 import { startServer } from "../test-utils/server.ts";
 import type { ErrorResult } from "./error-texts.ts";
@@ -40,6 +47,33 @@ async function getShortList(): Promise<ListAnswer> {
 function getDocs(name: Name): Promise<DocsAnswer> {
   return ask(`docs?name=${name}`);
 }
+
+const config: ProjectConfig = {
+  format: 1,
+  version: "2026-12-15",
+  css: "app/globals.css",
+  earlier: [],
+  folders: {
+    examples: "components",
+    components: "components/ui",
+    styles: "components/ui",
+    utils: "components/ui/utils",
+  },
+  endings: "remove",
+  client: false,
+  files: [],
+};
+
+/** A new project with Vite. There is no folder with this path. */
+const newProject: Project = {
+  path: "/Users/ada/shop",
+  framework: "vite",
+  dependencies: {},
+  devPackages: [],
+  packageManager: "pnpm",
+  hasYarn1: false,
+  config: null,
+};
 
 type ReadOptions = Omit<Partial<GetReadTextParams>, "answer">;
 
@@ -100,10 +134,11 @@ describe("list", () => {
 
   test("the version of a project that is not the newest one", async () => {
     const answer = await getList("?group=ui&version=2026-12-01");
-    const project = "/Users/ada/shop";
-    const text = getListText({ answer, group: "ui", project, config: {} });
+    const project = { ...newProject, config };
+    const text = getListText({ answer, group: "ui", project });
     expect(text).toMatchInlineSnapshot(`
       "Ariakit 2026-12-01, the version of this project (the newest is 2026-12-15). The group "ui":
+      The newest version can have more names. They come with an update.
 
       ui/button: Button
         Use it for an action on the page.
@@ -118,7 +153,7 @@ describe("list", () => {
 
   test("a project without a version", async () => {
     const answer = await getShortList();
-    const text = getListText({ answer, project: "/Users/ada", config: null });
+    const text = getListText({ answer, project: newProject });
     expect(text.split("\n")[0]).toMatchInlineSnapshot(
       `"Ariakit 2026-12-15, the newest version, because this project has no ariakit.json: 3 examples and 1 component, as "name: title"."`,
     );
@@ -197,7 +232,7 @@ describe("read", () => {
   test("the source of an example, for a project", async () => {
     const answer = await read("dialog", {
       part: "source",
-      project: "/Users/ada/shop",
+      project: newProject,
     });
     expect(answer.isError).toBeUndefined();
     expect(answer.text).toMatchInlineSnapshot(`
@@ -205,6 +240,7 @@ describe("read", () => {
       Use it to ask a person before you delete something.
       Page: https://next.ariakit.com/react/recipes/dialog/
       Packages: @ariakit/react@^0.4.45, clava@^0.7.5
+      License: MIT
 
       // src/components/dialog-example.tsx
 
@@ -237,23 +273,14 @@ describe("read", () => {
   test("an example for a project with Next.js", async () => {
     const { text } = await read("code-block", {
       part: "source",
-      project: "/Users/ada/shop",
-      config: {
-        folders: {
-          examples: "components",
-          components: "components/ui",
-          styles: "components/ui",
-          utils: "components/ui/utils",
-        },
-        endings: "remove",
-        client: true,
-      },
+      project: { ...newProject, config: { ...config, client: true } },
     });
     expect(text).toMatchInlineSnapshot(`
       "Ariakit 2026-12-15. The source of the example "code-block".
       Use it to show code with colors that the server prepared.
       Page: https://next.ariakit.com/react/recipes/code-block/
       Packages: @types/hast@^3.0.5, hast-util-to-html@^9.0.7
+      License: MIT
       Call load() of index.server.ts in a function with "use cache", and pass its result to the example as props.
 
       // components/code-block-example/index.tsx
@@ -305,6 +332,7 @@ describe("read", () => {
       Use it for an action on the page.
       Page: https://next.ariakit.com/react/components/button/
       Packages: @ariakit/react@^0.4.45, clava@^0.7.5
+      License: MIT
 
       // src/components/ui/button.styles.ts
 
@@ -352,6 +380,7 @@ describe("read", () => {
       Use it to show code with colors that the server prepared.
       Page: https://next.ariakit.com/react/recipes/code-block/
       Packages: @types/hast@^3.0.5, hast-util-to-html@^9.0.7
+      License: MIT
       Call load() of index.server.ts on the server, and pass its result to the example as props.
 
       // src/components/code-block-example/index.tsx
@@ -455,7 +484,7 @@ describe("a long text", () => {
         answer,
         part: "docs",
         page,
-        project: "/Users/ada/shop",
+        project: newProject,
         siteUrl,
         notice: BETA_NOTICE,
       });

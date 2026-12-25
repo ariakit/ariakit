@@ -9,7 +9,8 @@ import {
   writeLogin,
 } from "./login-file.ts";
 import type { DeviceCodeAnswer } from "./protocol.ts";
-import { continueSignIn, signIn } from "./sign-in.ts";
+import { getList } from "./requests.ts";
+import { continueSignIn } from "./sign-in.ts";
 import { runInProcess, startSignInServer } from "./test-utils/sign-in.ts";
 
 const codePath = "POST /api/auth/device/code";
@@ -372,15 +373,11 @@ test("a call that waits takes the login of another one", async () => {
   expect(results).toEqual(results.map(() => ({ ok: true, value: session })));
 });
 
-test.each([
-  ["a new code", "/api/auth/device/code", {}],
-  ["the login", "/api/cli/v1/session", { token: "token-1" }],
-])("a stopped call does not wait for %s", async (_name, path, login) => {
+test("a stopped call does not wait for a new code", async () => {
   await using context = await startSignInServer();
-  context.writeLogin(login);
-  context.server.heldPath = path;
+  context.server.heldPath = "/api/auth/device/code";
   const controller = new AbortController();
-  const result = signIn("mcp", controller.signal);
+  const result = getList({ client: "mcp", signal: controller.signal });
   await expect.poll(() => context.server.requests).toHaveLength(1);
   const reason = new Error("The editor closed");
   controller.abort(reason);
@@ -391,7 +388,7 @@ test("a stopped call does not wait for the lock", async () => {
   await using _context = await startSignInServer();
   await using _lock = await lockLogin();
   const controller = new AbortController();
-  const result = signIn("mcp", controller.signal);
+  const result = getList({ client: "mcp", signal: controller.signal });
   // Now it waits. Nothing shows that from the outside.
   await wait(100);
   const reason = new Error("The editor closed");
@@ -406,7 +403,7 @@ test("a stopped call keeps the login that the person just allowed", async () => 
   server.signIn = "allowed";
   server.heldPath = "/api/auth/device/token";
   const controller = new AbortController();
-  const result = signIn("mcp", controller.signal);
+  const result = getList({ client: "mcp", signal: controller.signal });
   await expect.poll(getRequests).toContain(tokenPath);
   const reason = new Error("The editor closed");
   controller.abort(reason);

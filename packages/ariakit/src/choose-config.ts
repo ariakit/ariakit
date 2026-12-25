@@ -156,6 +156,29 @@ function chooseFolders({
   return { folders: chosen, notes };
 }
 
+/** What the imports of our files need. */
+export interface ChosenImports extends Pick<
+  ProjectConfig,
+  "folders" | "endings" | "client"
+> {
+  notes: Plan["notes"];
+}
+
+/**
+ * The part of the settings for a first `add` that needs no stylesheet. So the
+ * docs of an example can show its imports in each project.
+ */
+export function chooseImports(params: ChooseConfigParams): ChosenImports {
+  const { path, dependencies } = params.project;
+  const { folders, notes } = chooseFolders(params);
+  return {
+    folders,
+    endings: getEndings(path, folders.components),
+    client: Object.hasOwn(dependencies, "next"),
+    notes,
+  };
+}
+
 /**
  * The settings for an `add`: the ones in `ariakit.json`, or new ones for a
  * project without it.
@@ -171,8 +194,8 @@ export function chooseConfig(params: ChooseConfigParams): Result<ChosenConfig> {
     if (message) return { ok: false, code: "CONFIG", message };
     return { ok: true, value: { config: project.config, notes: [] } };
   }
-  const { folders, notes } = chooseFolders(params);
-  if (hasEqualFolders(folders)) {
+  const { notes, ...imports } = chooseImports(params);
+  if (hasEqualFolders(imports.folders)) {
     const message = "The components and the utils need two folders.";
     return { ok: false, code: "REQUEST", message };
   }
@@ -183,9 +206,7 @@ export function chooseConfig(params: ChooseConfigParams): Result<ChosenConfig> {
     version: manifest.version,
     css: stylesheet.value,
     earlier: [],
-    folders,
-    endings: getEndings(project.path, folders.components),
-    client: Object.hasOwn(project.dependencies, "next"),
+    ...imports,
     files: [],
   };
   return { ok: true, value: { config, notes } };

@@ -879,7 +879,9 @@ export interface UpdateOptions {
 
 /**
  * One check, and it never waits. Without a login, it starts one, or goes on
- * with `pending`. Each function below calls it first.
+ * with `pending`. The functions below make their request with the saved login
+ * first. They do this check only without a login, or when the server refuses
+ * it.
  *
  * When the person did not allow the code, or it is too old, the same call
  * starts a new one. The result is `SIGN_IN` with the new `userCode`, and

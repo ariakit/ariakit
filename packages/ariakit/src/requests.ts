@@ -15,7 +15,7 @@ import {
   filesAnswerSchema,
   listAnswerSchema,
 } from "./protocol.ts";
-import { signIn } from "./sign-in.ts";
+import { requestWithLogin } from "./sign-in.ts";
 
 type Search = Record<string, string | undefined>;
 
@@ -50,22 +50,15 @@ async function requestAnswer<T extends Answer>({
   schema,
   signal,
 }: RequestAnswerParams<T>): Promise<Result<T>> {
-  // The login can end between the check and the request. The second check then
-  // starts a new sign-in.
-  for (let i = 0; i < 2; i++) {
-    const login = await signIn(client, signal);
-    if (!login.ok) return login;
-    const config = project == null ? undefined : readConfig(project);
-    if (config?.ok === false) return config;
-    const version = config?.value?.version;
-    const path = getPath(name, { version, ...search });
-    const { token } = login.value;
-    const answer = await request({ client, path, token, signal }, schema);
-    if (answer.ok) return { ...answer, notice: answer.value.notice };
-    if (answer.code !== "SIGN_IN") return answer;
-  }
-  const message = "The server refused a login that it just gave.";
-  return { ok: false, code: "SERVER", message };
+  const config = project == null ? undefined : readConfig(project);
+  if (config?.ok === false) return config;
+  const version = config?.value?.version;
+  const path = getPath(name, { version, ...search });
+  const answer = await requestWithLogin({ client, signal }, (token) =>
+    request({ client, path, token, signal }, schema),
+  );
+  if (!answer.ok) return answer;
+  return { ...answer, notice: answer.value.notice };
 }
 
 export async function getList({

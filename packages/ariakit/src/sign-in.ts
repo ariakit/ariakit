@@ -6,7 +6,7 @@ import {
   request,
   send,
 } from "./api.ts";
-import type { ApiResponse, Failure } from "./api.ts";
+import type { ApiResponse, ApiResult, Failure } from "./api.ts";
 import {
   LOGIN_REQUEST_TIMEOUT,
   lockLogin,
@@ -18,7 +18,6 @@ import type {
   ContinueSignIn,
   PendingSignIn,
   Result,
-  SessionAnswer,
 } from "./protocol.ts";
 import {
   CLIENT_ID,
@@ -39,13 +38,8 @@ const MAX_CHECK_DELAY = 2 * 60 * 1000;
 /** What `slow_down` adds to the interval, in seconds, by RFC 8628. */
 const SLOW_DOWN = 5;
 
-export interface SignedIn {
-  token: string;
-  session: SessionAnswer;
-}
-
 /** Who asks the server, and what stops the requests. */
-interface Caller {
+export interface Caller {
   client: Client;
   signal?: AbortSignal;
 }
@@ -232,40 +226,21 @@ function isTooEarly({ nextCheckAt, expiresAt }: PendingSignIn) {
   return delay > 0 && delay <= MAX_CHECK_DELAY;
 }
 
-function getSession(caller: Caller, token: string) {
-  const path = "/api/cli/v1/session";
-  const timeout = LOGIN_REQUEST_TIMEOUT;
-  return request({ ...caller, path, token, timeout }, sessionAnswerSchema);
-}
-
 /**
- * Returns the token and the account. Without a login, it checks the open
- * sign-in one time, or starts one.
+ * Returns the saved token. Without one, or when the server refused it, it
+ * checks the open sign-in one time, or starts one.
  *
  * The command line and the MCP server share the login file, and an agent can
  * run two commands at once. A code works only one time, and a second code would
  * make the first one useless. So only one process at a time asks for them.
- *
- * When the signal aborts, the promise rejects with its reason. Only the check
- * of a code goes on, and its result can still come.
  */
-export async function signIn(
-  client: Client,
-  signal?: AbortSignal,
-): Promise<Result<SignedIn>> {
-  const caller: Caller = { client, signal };
-  let refusedToken: string | undefined;
-
-  const checkLogin = async (): Promise<Result<SignedIn> | undefined> => {
+async function getToken(
+  caller: Caller,
+  refusedToken?: string,
+): Promise<Result<string>> {
+  const findLogin = (): Result<string> | undefined => {
     const { token, pending } = readLogin();
-    if (token && token !== refusedToken) {
-      const session = await getSession(caller, token);
-      if (session.ok) {
-        return { ok: true, value: { token, session: session.value } };
-      }
-      if (session.code !== "SIGN_IN") return session;
-      refusedToken = token;
-    }
+    if (token && token !== refusedToken) return { ok: true, value: token };
     if (token) return;
     if (!pending) return;
     if (!isTooEarly(pending)) return;
@@ -286,26 +261,57 @@ export async function signIn(
   };
 
   // A home folder that nobody can write to is no problem for this part.
-  const login = await checkLogin();
+  const login = findLogin();
   if (login) return login;
 
   // Without the lock, two processes can get two codes. That is better than no
   // sign-in at all.
-  await using _lock = await lockLogin(signal);
-  while (true) {
-    // Another process can have changed the file while this one waited. After a
-    // step that worked, the file has a new token.
-    const newLogin = await checkLogin();
-    if (newLogin) return newLogin;
-    const step = await takeStep();
-    if (!step.ok) return step;
+  await using _lock = await lockLogin(caller.signal);
+  // Another process can have changed the file while this one waited.
+  const newLogin = findLogin();
+  if (newLogin) return newLogin;
+  const step = await takeStep();
+  return step.ok ? { ok: true, value: step.token } : step;
+}
+
+/**
+ * Runs a request with the login of the person. The request itself checks the
+ * login, so a call with a login makes only one. When the server refuses it, or
+ * without one, it starts the sign-in.
+ *
+ * When the signal aborts, the promise rejects with its reason. Only the check
+ * of a code goes on, and its result can still come.
+ */
+export async function requestWithLogin<T>(
+  caller: Caller,
+  run: (token: string) => Promise<ApiResult<T>>,
+): Promise<Result<T>> {
+  let refusedToken: string | undefined;
+  // After a refused login, another process can have a new one already.
+  for (let i = 0; i < 2; i++) {
+    const token = await getToken(caller, refusedToken);
+    if (!token.ok) return token;
+    const result = await run(token.value);
+    if (result.ok) return result;
+    if (result.code !== "SIGN_IN") return result;
+    refusedToken = token.value;
   }
+  const message = "The server refused a login that it just gave.";
+  return { ok: false, code: "SERVER", message };
 }
 
 export async function continueSignIn(
   client: Client,
 ): ReturnType<ContinueSignIn> {
-  const result = await signIn(client);
-  if (!result.ok) return result;
-  return { ok: true, value: result.value.session };
+  return requestWithLogin({ client }, (token) =>
+    request(
+      {
+        client,
+        path: "/api/cli/v1/session",
+        token,
+        timeout: LOGIN_REQUEST_TIMEOUT,
+      },
+      sessionAnswerSchema,
+    ),
+  );
 }
