@@ -24,6 +24,7 @@ import { readVersionFolder } from "./folder.ts";
 import {
   findVersionId,
   listVersion,
+  readLatestVersion,
   readPreviousManifest,
   uploadVersion,
 } from "./save.ts";
@@ -109,6 +110,12 @@ test("shows a version only when all of its files are there", async () => {
     expect(await readLatest(bucket)).toBe(second.id);
     expect(bucket.written).toHaveLength(writes - i);
   }
+});
+
+test("has no latest version before the first one", async () => {
+  await expect(readLatestVersion(new MemoryBucket())).rejects.toThrow(
+    "The bucket has no version yet",
+  );
 });
 
 test("lists no version without a complete upload", async () => {
@@ -215,6 +222,10 @@ test("keeps a rollback when a deploy runs again", async () => {
   bucket.files.set("versions.json", list);
   await saveVersion(bucket, second);
   expect(bucket.files.get("versions.json")).toBe(list);
+  expect(await readLatestVersion(bucket)).toEqual({
+    id: "2027-01-14",
+    commit: "a",
+  });
 
   await saveVersion(bucket, createVersion("2027-01-16", "c"));
   expect(await readLatest(bucket)).toBe("2027-01-16");

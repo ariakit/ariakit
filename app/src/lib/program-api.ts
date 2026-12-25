@@ -28,7 +28,6 @@ import { hasPlus } from "./plus.ts";
 import { privateJson } from "./private-route.ts";
 import type { AnswerParams } from "./program-answers.ts";
 import {
-  emptyNames,
   getDocsAnswer,
   getFilesAnswer,
   getListAnswer,
@@ -136,9 +135,10 @@ export async function answerProgram(request: Request, api: ProgramApi) {
     // Not for a program, but for the site and for a release.
     if (address === `GET ${API_PATH}names`) {
       const { isPublic = isCliPublic, store } = api;
-      const names = isPublic ? await getNamesAnswer(store) : emptyNames;
+      const answer = await getNamesAnswer(store);
+      const names = isPublic ? answer.names : {};
       const headers = { "cache-control": "public, max-age=300" };
-      return Response.json(names, { headers });
+      return Response.json({ ...answer, names }, { headers });
     }
     return privateJson(await getAnswer(request, api));
   } catch (error) {

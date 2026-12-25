@@ -10,7 +10,7 @@
 
 /**
  * Whether everybody can use the CLI. While it is off, the list of names for the
- * site is empty, also when there is a version.
+ * site is empty. A release can still read which version the server has.
  */
 export const isCliPublic: boolean = false;
 

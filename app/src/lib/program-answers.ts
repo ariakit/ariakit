@@ -342,17 +342,11 @@ export async function getFilesAnswer(
   };
 }
 
-export const emptyNames: NamesAnswer = {
-  version: null,
-  commit: null,
-  names: {},
-};
-
 export async function getNamesAnswer(
   store: VersionStore,
 ): Promise<NamesAnswer> {
   const list = await readVersionList(store);
-  if (!list) return emptyNames;
+  if (!list) return { version: null, commit: null, names: {} };
   const { version, commit, items } = await readManifest(store, list.latest);
   const names: NamesAnswer["names"] = {};
   for (const [name, { readOnly }] of Object.entries(items)) {

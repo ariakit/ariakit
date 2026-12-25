@@ -13,15 +13,26 @@ import { readVersionList } from "../../src/lib/versions.ts";
 import type { Bucket } from "./bucket.ts";
 import type { VersionFolder } from "./folder.ts";
 
-/** The versions that programs can get, from the oldest to the newest. */
-async function readVersions(bucket: Bucket) {
-  const list = await readVersionList({
+function readList(bucket: Bucket) {
+  return readVersionList({
     async read(path) {
       const text = await bucket.read(path);
       return text === null ? null : JSON.parse(text);
     },
   });
-  return list?.versions ?? [];
+}
+
+/** The versions that programs can get, from the oldest to the newest. */
+async function readVersions(bucket: Bucket) {
+  return (await readList(bucket))?.versions ?? [];
+}
+
+/** The version that programs get, which is an older one after a rollback. */
+export async function readLatestVersion(bucket: Bucket) {
+  const list = await readList(bucket);
+  const latest = list?.versions.find(({ id }) => id === list.latest);
+  if (!latest) throw new Error("The bucket has no version yet");
+  return latest;
 }
 
 /** Returns null for a version that is not there, or not complete. */

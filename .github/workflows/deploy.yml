@@ -2,15 +2,111 @@ name: deploy
 
 on:
   workflow_dispatch:
+    inputs:
+      save-files:
+        description: Also save the files for the CLI
+        type: boolean
+        default: false
   # The release calls it for the commit that it published.
   workflow_call:
+    inputs:
+      save-files:
+        type: boolean
+        default: false
 
 jobs:
+  # It needs no approval, so its result is there before the approval of the
+  # deploy. When it fails, the site still goes out, and the CLI keeps its last
+  # version.
+  check-files:
+    name: Check the files for the CLI
+    if: ${{ inputs.save-files && github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    environment:
+      name: Release check
+      # Reads the environment's secrets without a deployment record. Its key can
+      # only read the bucket.
+      deployment: false
+    permissions:
+      contents: read
+    outputs:
+      hash: ${{ steps.build.outputs.hash }}
+    defaults:
+      run:
+        # With pipefail, a step fails when the command before `tee` fails.
+        shell: bash
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Set up environment
+        uses: ./.github/workflows/setup
+        with:
+          filters: app...
+
+      - name: Install Playwright
+        uses: ./.github/workflows/install-playwright
+        with:
+          workspace: app
+          engines: chromium
+
+      - name: Wait until npm has our packages
+        run: pnpm -F app run cli-files wait 2>&1 | tee "$RUNNER_TEMP/files.log"
+
+      # Only this step gets the key, because the next one installs packages.
+      - name: Build the files
+        id: build
+        env:
+          COMPONENT_FILES_ENDPOINT: https://${{ secrets.CLOUDFLARE_ACCOUNT_ID }}.r2.cloudflarestorage.com
+          COMPONENT_FILES_ACCESS_KEY_ID: ${{ secrets.APP_COMPONENT_FILES_ACCESS_KEY_ID }}
+          COMPONENT_FILES_SECRET_ACCESS_KEY: ${{ secrets.APP_COMPONENT_FILES_SECRET_ACCESS_KEY }}
+        run: pnpm -F app run cli-files build --dir .cli-version 2>&1 | tee "$RUNNER_TEMP/files.log"
+
+      # Its own limit, because GitHub cancels a job at its limit, and then the
+      # last step does not run.
+      - name: Test the files in new projects
+        timeout-minutes: 20
+        run: pnpm -F app run cli-version-test --dir .cli-version --packages npm 2>&1 | tee "$RUNNER_TEMP/files.log"
+
+      # The log starts with the first check that failed. When an earlier step
+      # failed, it is the end of the log of that step.
+      - name: Say what to do
+        if: failure()
+        run: |
+          log="$RUNNER_TEMP/files.log"
+          touch "$log"
+          sed -i 's/\x1b\[[0-9;]*m//g' "$log"
+          first=$(awk '/: FAILED$/ { print NR; exit }' "$log")
+          {
+            cat <<'EOF'
+          ### The CLI keeps its last version
+
+          The site can still go out, so you can approve the deploy. Then fix the problem on `main`, and start the workflow "deploy" by hand, with the box "Also save the files for the CLI".
+
+          Did npm only need more time? Then there is nothing to fix.
+
+          ~~~text
+          EOF
+            if [ -n "$first" ]; then
+              sed -n "$first,$((first + 59))p" "$log"
+            else
+              tail -n 120 "$log"
+            fi | cut -c 1-500
+            echo '~~~'
+          } >> "$GITHUB_STEP_SUMMARY"
+
   deploy-production:
     name: Deploy to production
-    if: ${{ github.ref == 'refs/heads/main' }}
+    needs: check-files
+    # Also when there are no files to check, or when their check failed.
+    if: ${{ !cancelled() && github.ref == 'refs/heads/main' }}
     runs-on: ubuntu-latest
     environment: Production
+    outputs:
+      listed-files: ${{ steps.list-files.outcome == 'success' }}
     # Two runs at the same time could deploy older code after newer migrations.
     # Without the queue, a third run would cancel the one that waits, which can
     # be the deploy of a release.
@@ -41,6 +137,20 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}
         run: node packages/ariakit-scripts/src/ci-run.ts deploy-order
+
+      # The repository is public, so the files cannot be an artifact of the job
+      # that tested them. This builds them again, and compares the hash.
+      - name: Build the files for the CLI
+        id: build-files
+        if: needs.check-files.result == 'success'
+        # With pipefail, it fails when the command before `tee` fails.
+        shell: bash
+        env:
+          COMPONENT_FILES_ENDPOINT: https://${{ secrets.CLOUDFLARE_ACCOUNT_ID }}.r2.cloudflarestorage.com
+          COMPONENT_FILES_ACCESS_KEY_ID: ${{ secrets.APP_COMPONENT_FILES_ACCESS_KEY_ID }}
+          COMPONENT_FILES_SECRET_ACCESS_KEY: ${{ secrets.APP_COMPONENT_FILES_SECRET_ACCESS_KEY }}
+          HASH: ${{ needs.check-files.outputs.hash }}
+        run: pnpm -F app run cli-files build --dir .cli-version --hash "$HASH" 2>&1 | tee "$RUNNER_TEMP/files.log"
 
       - name: Build app
         run: pnpm run build-app
@@ -97,6 +207,15 @@ jobs:
             exit 1
           fi
 
+      # No program sees them before the step that lists them.
+      - name: Upload the files for the CLI
+        if: needs.check-files.result == 'success'
+        env:
+          COMPONENT_FILES_ENDPOINT: https://${{ secrets.CLOUDFLARE_ACCOUNT_ID }}.r2.cloudflarestorage.com
+          COMPONENT_FILES_ACCESS_KEY_ID: ${{ secrets.APP_COMPONENT_FILES_ACCESS_KEY_ID }}
+          COMPONENT_FILES_SECRET_ACCESS_KEY: ${{ secrets.APP_COMPONENT_FILES_SECRET_ACCESS_KEY }}
+        run: pnpm -F app run cli-files upload --dir .cli-version
+
       # The running version must also work with the changed tables: it answers
       # requests until the deploy ends, and again after a rollback, which does
       # not undo a migration. `cf d1 time-travel restore` with the bookmark from
@@ -131,6 +250,17 @@ jobs:
           CF_SEND_TELEMETRY: "false"
         run: pnpm exec cf deploy --prebuilt --secrets-file "$RUNNER_TEMP/app-secrets.json"
 
+      # After the site, because its server must know the format of the files, and
+      # before the dashboard, because a failure there must not stop the CLI.
+      - name: Give the files to the CLI
+        id: list-files
+        if: needs.check-files.result == 'success'
+        env:
+          COMPONENT_FILES_ENDPOINT: https://${{ secrets.CLOUDFLARE_ACCOUNT_ID }}.r2.cloudflarestorage.com
+          COMPONENT_FILES_ACCESS_KEY_ID: ${{ secrets.APP_COMPONENT_FILES_ACCESS_KEY_ID }}
+          COMPONENT_FILES_SECRET_ACCESS_KEY: ${{ secrets.APP_COMPONENT_FILES_SECRET_ACCESS_KEY }}
+        run: pnpm -F app run cli-files list --dir .cli-version
+
       # The dashboard at admin.ariakit.com reads and changes both databases,
       # so it deploys after the migrations. This step only reads: it stops the
       # deploy when production differs from app/migrations, and only warns for
@@ -155,3 +285,72 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           CF_SEND_TELEMETRY: "false"
         run: pnpm exec cf deploy --prebuilt --force --secrets-file "$RUNNER_TEMP/admin-secrets.json"
+
+      # The message of an error ends where the list of its functions starts. An
+      # error without such a list has another format, so then the end of the log
+      # has to do. pnpm and the program that starts the build add errors of their
+      # own, which do not say the reason.
+      - name: Say what to do
+        if: failure() && needs.check-files.result == 'success'
+        env:
+          BUILD: ${{ steps.build-files.outcome }}
+        run: |
+          if [ "$BUILD" = failure ]; then
+            log="$RUNNER_TEMP/files.log"
+            message=$(awk '/^[A-Za-z]*Error( \[[A-Z_]+\])?: / && !/ERR_PNPM_|: Command failed: / { found = 1 } found && /^    at / { exit } found' "$log")
+            if [ -z "$message" ]; then
+              message=$(tail -n 60 "$log")
+            fi
+            {
+              cat <<'EOF'
+          ### This try changed nothing in production
+
+          The second build of the files for the CLI failed. Did another release save its files after the check? Then these files must also fit that version.
+
+          ~~~text
+          EOF
+              echo "$message" | head -n 60 | cut -c 1-500
+              echo '~~~'
+              echo
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
+          cat >> "$GITHUB_STEP_SUMMARY" <<'EOF'
+          ### The deploy did not finish
+
+          Start the failed job again. It does no harm to the steps that worked, and it skips the files that are saved already.
+
+          Does it stop at the same step again, or does production have a newer commit? Then start the workflow "deploy" by hand, with the box "Also save the files for the CLI". If that stops too, start it without the box, so that at least the site goes out.
+          EOF
+
+  # Not a step of the deploy. An older deploy that waits for its approval would
+  # not see a newer one that failed only here, and would replace it.
+  verify-files:
+    name: Check that the site has the new files
+    needs: deploy-production
+    # Also when the dashboard failed.
+    if: ${{ !cancelled() && needs.deploy-production.outputs.listed-files == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment:
+      name: Release check
+      deployment: false
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Set up environment
+        uses: ./.github/workflows/setup
+        with:
+          filters: app...
+
+      # The answer of the server can be 5 minutes old, so this can take a while.
+      - name: Ask the site for its version
+        env:
+          COMPONENT_FILES_ENDPOINT: https://${{ secrets.CLOUDFLARE_ACCOUNT_ID }}.r2.cloudflarestorage.com
+          COMPONENT_FILES_ACCESS_KEY_ID: ${{ secrets.APP_COMPONENT_FILES_ACCESS_KEY_ID }}
+          COMPONENT_FILES_SECRET_ACCESS_KEY: ${{ secrets.APP_COMPONENT_FILES_SECRET_ACCESS_KEY }}
+        run: pnpm -F app run cli-files verify --site https://next.ariakit.com

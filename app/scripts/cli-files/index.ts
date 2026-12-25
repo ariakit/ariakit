@@ -16,32 +16,41 @@
 // - `cli-files upload --dir <folder>` saves its files. No program sees them
 //   yet.
 // - `cli-files list --dir <folder>` makes it the newest version for everybody.
+// - `cli-files verify --site <address>` waits until the live server has it.
+//
+// `build` prints a hash, and `build --hash <hash>` fails when the hash is
+// another one. So a job can build the files again that another job tested,
+// because nobody else can get them from a job.
 //
 // Each of them can run again after a failure. When `build` stopped while it
 // wrote the files, delete the folder first. All but `wait` need the bucket:
 //
 // - `COMPONENT_FILES_ENDPOINT`, such as
 //   https://<account>.r2.cloudflarestorage.com
-// - `COMPONENT_FILES_BUCKET`
 // - `COMPONENT_FILES_ACCESS_KEY_ID` and `COMPONENT_FILES_SECRET_ACCESS_KEY`.
 //   For `build`, a key that can only read is enough.
 //
-// `NPM_REGISTRY` is another address for npm, for tests.
+// The name of the bucket is the one of production in `cloudflare.config.ts`.
+// `COMPONENT_FILES_BUCKET` is another one, and `NPM_REGISTRY` is another
+// address for npm, for tests.
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";
+import cloudflareConfig from "../../cloudflare.config.ts";
 import { readPackages } from "../cli-version-test/packages.ts";
 import { createBucket } from "./bucket.ts";
-import { readVersionFolder } from "./folder.ts";
+import { getVersionHash, readVersionFolder } from "./folder.ts";
 import {
   findVersionId,
   listVersion,
+  readLatestVersion,
   readPreviousManifest,
   uploadVersion,
 } from "./save.ts";
 import { waitForPackages } from "./wait-for-packages.ts";
+import { waitForServer } from "./wait-for-server.ts";
 
 const rootDir = resolve(import.meta.dirname, "../../..");
 
@@ -51,10 +60,23 @@ function getEnvironmentVariable(name: string) {
   return value;
 }
 
+function getBucketName() {
+  const name = process.env.COMPONENT_FILES_BUCKET;
+  if (name) return name;
+  const context = { mode: "production", isPreview: false };
+  const { env } = cloudflareConfig(context).worker;
+  if ("COMPONENT_FILES" in env && env.COMPONENT_FILES?.name) {
+    return env.COMPONENT_FILES.name;
+  }
+  throw new Error(
+    "Production has no bucket yet. Add COMPONENT_FILES to app/cloudflare.config.ts.",
+  );
+}
+
 function getBucket() {
   return createBucket({
     endpoint: getEnvironmentVariable("COMPONENT_FILES_ENDPOINT"),
-    name: getEnvironmentVariable("COMPONENT_FILES_BUCKET"),
+    name: getBucketName(),
     accessKeyId: getEnvironmentVariable("COMPONENT_FILES_ACCESS_KEY_ID"),
     secretAccessKey: getEnvironmentVariable(
       "COMPONENT_FILES_SECRET_ACCESS_KEY",
@@ -62,13 +84,14 @@ function getBucket() {
   });
 }
 
+function git(...args: string[]) {
+  const options = { cwd: rootDir, encoding: "utf8" } as const;
+  return execFileSync("git", args, options).trim();
+}
+
 function getCommit() {
-  const output = execFileSync(
-    "git",
-    ["-C", rootDir, "show", "--no-patch", "--format=%H %cI", "HEAD"],
-    { encoding: "utf8" },
-  );
-  const [commit, date] = output.trim().split(" ");
+  const output = git("show", "--no-patch", "--format=%H %cI", "HEAD");
+  const [commit, date] = output.split(" ");
   if (!commit || !date) throw new Error("Git returned no commit");
   return { commit, date: new Date(date) };
 }
@@ -86,7 +109,11 @@ async function wait() {
   console.log(`npm has all ${packages.length} packages`);
 }
 
-async function build(dir: string) {
+async function build(dir: string, expectedHash?: string) {
+  // A saved version never changes, so its files must be the ones of the commit.
+  if (git("status", "--porcelain")) {
+    throw new Error("The checkout has changes without a commit");
+  }
   const bucket = getBucket();
   const commit = getCommit();
   const id = await findVersionId(bucket, commit);
@@ -100,6 +127,16 @@ async function build(dir: string) {
   }
   const script = resolve(import.meta.dirname, "../cli-version.ts");
   execFileSync(process.execPath, [script, ...args], { stdio: "inherit" });
+  const hash = getVersionHash(readVersionFolder(dir));
+  if (expectedHash !== undefined && hash !== expectedHash) {
+    throw new Error(
+      `These files are not the ones of the test: ${hash} is not ${expectedHash}`,
+    );
+  }
+  console.log(`The hash of the files is ${hash}`);
+  const output = process.env.GITHUB_OUTPUT;
+  if (!output) return;
+  fs.appendFileSync(output, `hash=${hash}\n`);
 }
 
 async function upload(dir: string) {
@@ -114,9 +151,23 @@ async function list(dir: string) {
   console.log(`Version ${id} is in the list`);
 }
 
+async function verify(site: string) {
+  const latest = await readLatestVersion(getBucket());
+  await waitForServer(latest, {
+    site,
+    timeout: 10 * 60 * 1000,
+    interval: 15 * 1000,
+  });
+  console.log(`${site} has version ${latest.id}`);
+}
+
 const { values, positionals } = parseArgs({
   allowPositionals: true,
-  options: { dir: { type: "string" } },
+  options: {
+    dir: { type: "string" },
+    hash: { type: "string" },
+    site: { type: "string" },
+  },
 });
 
 function getDir() {
@@ -129,11 +180,14 @@ const [command] = positionals;
 if (command === "wait") {
   await wait();
 } else if (command === "build") {
-  await build(getDir());
+  await build(getDir(), values.hash);
 } else if (command === "upload") {
   await upload(getDir());
 } else if (command === "list") {
   await list(getDir());
+} else if (command === "verify") {
+  if (!values.site) throw new Error("--site needs the address of the site");
+  await verify(values.site);
 } else {
-  throw new Error("Expected the command wait, build, upload, or list");
+  throw new Error("Expected the command wait, build, upload, list, or verify");
 }

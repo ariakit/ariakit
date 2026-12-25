@@ -54,6 +54,19 @@ jobs:
           publish-script: pnpm run publish
           push-with-git-cli: true
 
+      # Without changesets, the step publishes, and does not only update the pull
+      # request. A second try with nothing to publish starts no deploy.
+      - name: Say what to do
+        if: failure() && steps.changesets.outcome == 'failure' && steps.changesets.outputs.has-changesets == 'false'
+        run: |
+          cat >> "$GITHUB_STEP_SUMMARY" <<'EOF'
+          ### The release did not finish
+
+          Did an earlier run publish the new versions a few minutes ago, and start the deploy? Then this one tried it again before npm showed them, and there is nothing to do.
+
+          If not, wait 5 minutes, because npm needs time to show a new version. Then start this job again. It publishes what npm does not have yet, and then the deploy starts. If npm has all versions already, no deploy starts. Then start the workflow "deploy" by hand.
+          EOF
+
   # Changesets ignores `packages/ariakit` until 3.0.0, because it would publish
   # the beta with the tag `latest`. No other job waits for this one, so a beta
   # that fails does not stop the other packages.

@@ -7,6 +7,7 @@
  *
  * SPDX-License-Identifier: UNLICENSED
  */
+import { createHash } from "node:crypto";
 import fs from "node:fs";
 import { join } from "node:path";
 import {
@@ -40,4 +41,24 @@ export function readVersionFolder(dir: string): VersionFolder {
   versionDocsSchema.parse(read("docs.json"));
   const { version, commit } = manifestSchema.parse(read("manifest.json"));
   return { id: version, commit, files };
+}
+
+/**
+ * Two builds of one commit have the same hash. It leaves out the id and the
+ * names that are gone, because they also depend on the versions that the bucket
+ * had at the time of the build.
+ */
+export function getVersionHash({ files }: VersionFolder) {
+  const hash = createHash("sha256");
+  for (const [name, text] of files) {
+    let content = text;
+    if (name === "manifest.json") {
+      const { version, gone, ...manifest } = manifestSchema.parse(
+        JSON.parse(text),
+      );
+      content = JSON.stringify(manifest);
+    }
+    hash.update(JSON.stringify([name, content]));
+  }
+  return hash.digest("hex");
 }

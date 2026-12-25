@@ -7,21 +7,18 @@
  *
  * SPDX-License-Identifier: UNLICENSED
  */
-import { setTimeout } from "node:timers/promises";
 import { z } from "zod";
+import type { RetryOptions } from "./retry.ts";
+import { retry } from "./retry.ts";
 
 export interface ReleasedPackage {
   name: string;
   version: string;
 }
 
-export interface WaitForPackagesOptions {
+export interface WaitForPackagesOptions extends RetryOptions {
   /** The address of npm, without a slash at the end. */
   registry: string;
-  /** In milliseconds. */
-  timeout: number;
-  /** The time between two questions for a package, in milliseconds. */
-  interval: number;
 }
 
 const packageSchema = z.object({
@@ -62,36 +59,21 @@ async function checkPackage(
  */
 export async function waitForPackages(
   packages: ReleasedPackage[],
-  { registry, timeout, interval }: WaitForPackagesOptions,
+  { registry, ...options }: WaitForPackagesOptions,
 ) {
-  const signal = AbortSignal.timeout(timeout);
-  const problems = new Map<string, string>();
+  const problems: string[] = [];
   const waitForPackage = async (item: ReleasedPackage) => {
-    const id = `${item.name}@${item.version}`;
-    while (true) {
-      try {
-        await checkPackage(item, registry, signal);
-        problems.delete(id);
-        return;
-      } catch (error) {
-        // Any failure means "not yet", because npm can have a problem for a
-        // moment. The timeout is no answer of npm.
-        if (!signal.aborted) problems.set(id, String(error));
-      }
-      await setTimeout(interval, undefined, { signal });
+    try {
+      // Any failure means "not yet", because npm can have a problem for a
+      // moment.
+      await retry((signal) => checkPackage(item, registry, signal), options);
+    } catch (error) {
+      problems.push(`- ${item.name}@${item.version}: ${String(error)}`);
     }
   };
-  try {
-    await Promise.all(packages.map(waitForPackage));
-  } catch (cause) {
-    if (!signal.aborted) throw cause;
-    const lines = Array.from(
-      problems,
-      ([id, problem]) => `- ${id}: ${problem}`,
-    );
-    throw new Error(
-      `npm still does not have all packages:\n${lines.join("\n")}`,
-      { cause },
-    );
-  }
+  await Promise.all(packages.map(waitForPackage));
+  if (!problems.length) return;
+  throw new Error(
+    `npm still does not have all packages:\n${problems.join("\n")}`,
+  );
 }
