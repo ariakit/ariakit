@@ -35,7 +35,7 @@ import { Button } from "./ui/button.tsx";
 
 Copy this example with: npx ariakit@latest add dialog
 
-Or read it, write your own code, and add only its components with: npx ariakit@latest add ui/button ui/dialog
+Or read it, write your own code, and add only its UI components with: npx ariakit@latest add ui/button ui/dialog
 `);
 });
 

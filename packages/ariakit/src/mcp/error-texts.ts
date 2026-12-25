@@ -35,7 +35,7 @@ function getNameText(
   const name = unknown.find((name) => name.includes("/"));
   if (isList && name) {
     const call = getCall("read", { name, project });
-    lines.unshift(`To read an example or a component, call ${call}`);
+    lines.unshift(`To read an example or a UI component, call ${call}`);
   }
   return lines.filter(Boolean).join("\n");
 }
@@ -142,7 +142,7 @@ function getNextStep(
     case "CSS":
       return 'Call add again with another "css".';
     case "REQUIREMENT":
-      return "Tell the user that the Ariakit components work only without a prefix.";
+      return "Tell the user that the Ariakit UI components work only without a prefix.";
     case "EXISTS":
       if (tool === "update") {
         return "This tool replaces only the Ariakit files. Move or rename these files, and then call update again.";

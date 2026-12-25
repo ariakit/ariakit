@@ -78,7 +78,7 @@ function getHint({ value, manifest, cwd }: GetDocsTextParams) {
   }
   if (source && !item.readOnly) {
     const own = components.length
-      ? `Or read it, write your own code, and add only its components with: ${getAddCommand(...components)}`
+      ? `Or read it, write your own code, and add only its UI components with: ${getAddCommand(...components)}`
       : "Or read it, and write your own code.";
     return `Copy this example with: ${getAddCommand(name)}\n\n${own}`;
   }
@@ -87,7 +87,7 @@ function getHint({ value, manifest, cwd }: GetDocsTextParams) {
     helpers.length > 0 &&
       `The command add does not bring ${helpers.join(", ")}, so write your own.`,
     components.length > 0 &&
-      `Add the components with: ${getAddCommand(...components)}`,
+      `Add the UI components with: ${getAddCommand(...components)}`,
   ];
   return parts.filter(Boolean).join(" ");
 }

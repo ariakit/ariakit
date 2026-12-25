@@ -122,7 +122,7 @@ const list: ApiExample<ListAnswer> = {
       dialog: { title: "Dialog" },
       navigation: { title: "Navigation" },
       tabs: { title: "Tabs" },
-      ui: { title: "Components" },
+      ui: { title: "UI components" },
     },
     items: [
       {

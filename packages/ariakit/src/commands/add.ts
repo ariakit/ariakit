@@ -35,7 +35,7 @@ export function configure(command: Command) {
   command
     .argument(
       "<names...>",
-      "such as dialog for an example, or ui/dialog for a component",
+      "such as dialog for an example, or ui/dialog for a UI component",
     )
     .option("--css <file>", "the stylesheet of the app with Tailwind CSS")
     .option(

@@ -225,7 +225,7 @@ export function getInstallGuide(site: string | URL): InstallGuide {
         blocks: [
           "Run this in the folder of your app:",
           shell(getCliCommand("add dialog")),
-          "The first time, it asks you to [sign in](#sign-in). Then it copies the [Dialog](/react/recipes/dialog/) example, with the components that it uses, into your project.",
+          "The first time, it asks you to [sign in](#sign-in). Then it copies the [Dialog](/react/recipes/dialog/) example, with the UI components that it uses, into your project.",
           "In a new Vite project, remove the rule for `h1` from the stylesheet, because it wins over our classes and makes the title of the dialog too large.",
         ],
       },
@@ -264,7 +264,7 @@ export function getInstallGuide(site: string | URL): InstallGuide {
         id: "mcp-server",
         title: "MCP server",
         blocks: [
-          "With the Ariakit MCP server, your agent finds an example, reads its docs and its source, and adds the components to your project. It runs on your machine, for all of your projects.",
+          "With the Ariakit MCP server, your agent finds an example, reads its docs and its source, and adds the UI components to your project. It runs on your machine, for all of your projects.",
         ],
         tabs: editors,
         parts: [otherEditors],
@@ -277,10 +277,10 @@ export function getInstallGuide(site: string | URL): InstallGuide {
           {
             type: "list",
             items: [
-              `\`${getCliCommand("list")}\` shows the names of all examples and components.`,
+              `\`${getCliCommand("list")}\` shows the names of all examples and UI components.`,
               `\`${getCliCommand("docs dialog")}\` prints the docs and the source of an example.`,
-              `\`${getCliCommand("add ui/dialog")}\` adds only the component, without an example.`,
-              `\`${getCliCommand("update")}\` moves the components to the newest version, and keeps your edits.`,
+              `\`${getCliCommand("add ui/dialog")}\` adds only the UI component, without an example.`,
+              `\`${getCliCommand("update")}\` moves the UI components to the newest version, and keeps your edits.`,
             ],
           },
         ],

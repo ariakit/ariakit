@@ -93,7 +93,7 @@ describe("list", () => {
     const answer = await getShortList();
     const text = getListText({ answer, notice: BETA_NOTICE });
     expect(text).toMatchInlineSnapshot(`
-      "Ariakit 2026-12-15: 3 examples and 1 component, as "name: title".
+      "Ariakit 2026-12-15: 3 examples and 1 UI component, as "name: title".
       Call list with a group, such as "dialog", to see when to use each one.
 
       dialog: Dialog
@@ -150,7 +150,7 @@ describe("list", () => {
     const answer = await getShortList();
     const text = getListText({ answer, project: newProject });
     expect(text.split("\n")[0]).toMatchInlineSnapshot(
-      `"Ariakit 2026-12-15, the newest version, because this project has no ariakit.json: 3 examples and 1 component, as "name: title"."`,
+      `"Ariakit 2026-12-15, the newest version, because this project has no ariakit.json: 3 examples and 1 UI component, as "name: title"."`,
     );
   });
 
@@ -217,7 +217,7 @@ describe("read", () => {
 
       A dialog that asks before it deletes a project. The description is connected to the dialog.
 
-      This example is only to read, and add does not write it. To get the components that it uses: add({ "names": ["ui/button", "ui/dialog"], "project": "<folder of the app>" })
+      This example is only to read, and add does not write it. To get the UI components that it uses: add({ "names": ["ui/button", "ui/dialog"], "project": "<folder of the app>" })
       The code: read({ "name": "dialog", "part": "source" })
 
       The MCP server is free during the beta. From 3.0.0 on, it needs Ariakit Plus."
@@ -260,7 +260,7 @@ describe("read", () => {
         );
       }
 
-      This example is only to read, and add does not write it. To get the components that it uses: add({ "names": ["ui/button", "ui/dialog"], "project": "/projects/shop", "folders": { "components": "<folder>" }, "css": "<stylesheet>", "useClient": "<true or false>" })"
+      This example is only to read, and add does not write it. To get the UI components that it uses: add({ "names": ["ui/button", "ui/dialog"], "project": "/projects/shop", "folders": { "components": "<folder>" }, "css": "<stylesheet>", "useClient": "<true or false>" })"
     `);
   });
 
@@ -454,7 +454,7 @@ describe("read", () => {
     expect(answer.text).toMatchInlineSnapshot(`
       "The source of "dialog/wizard" needs Ariakit Plus. Its docs are free: read({ "name": "dialog/wizard" })
 
-      This example is only to read, and add does not write it. To get the components that it uses: add({ "names": ["ui/button", "ui/dialog"], "project": "<folder of the app>" })"
+      This example is only to read, and add does not write it. To get the UI components that it uses: add({ "names": ["ui/button", "ui/dialog"], "project": "<folder of the app>" })"
     `);
   });
 
@@ -854,7 +854,7 @@ describe("the errors", () => {
     expect(getErrorText({ result, tool: "list", project, now }))
       .toMatchInlineSnapshot(`
         "Unknown group: dialog/settings
-        To read an example or a component, call read({ "name": "dialog/settings", "project": "/projects/shop" })
+        To read an example or a UI component, call read({ "name": "dialog/settings", "project": "/projects/shop" })
         Similar groups: dialog
         Call list({ "project": "/projects/shop" }) for all names."
       `);

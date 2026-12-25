@@ -57,7 +57,7 @@ describe("add", () => {
       kept: ["src/components/ui/button.tsx"],
     });
     expect(getAddText(plan)).toMatchInlineSnapshot(`
-      "Added ui/separator and the components of dialog to /projects/shop (Ariakit 2026-12-15).
+      "Added ui/separator and the UI components of dialog to /projects/shop (Ariakit 2026-12-15).
 
       New files:
       src/components/ui/button.tsx
@@ -88,7 +88,7 @@ describe("add", () => {
     const items: Plan["items"] = [{ name: "dialog", license: "MIT" }];
     const examplePlan = getTestPlan({ write: [], items });
     expect(getAddText(examplePlan)).toMatchInlineSnapshot(`
-      "Nothing to add. /projects/shop has the components of dialog already (Ariakit 2026-12-15).
+      "Nothing to add. /projects/shop has the UI components of dialog already (Ariakit 2026-12-15).
 
       The files need these npm packages: react@>=19, tailwindcss@>=4.3.3, @ariakit/react@^0.4.45, clava@^0.7.5
 
@@ -556,7 +556,7 @@ describe("the errors", () => {
       REQUIREMENT
       src/index.css gives the classes of Tailwind CSS a prefix, and our files have none.
       This tool changed nothing.
-      Tell the user that the Ariakit components work only without a prefix.
+      Tell the user that the Ariakit UI components work only without a prefix.
 
       EXISTS
       These files are in the way of ours: src/components/ui/button.tsx.

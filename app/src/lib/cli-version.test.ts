@@ -435,7 +435,7 @@ describe("a small repository", () => {
     expect(manifest.groups).toEqual({
       card: { title: "Card" },
       components: { title: "Component pages" },
-      ui: { title: "Components" },
+      ui: { title: "UI components" },
     });
     expect(manifest.files["components/card.tsx"]).toMatchObject({
       imports: { "./edge.ts": "components/edge.ts" },

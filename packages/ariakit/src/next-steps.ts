@@ -177,7 +177,7 @@ export function getNextStep(
         getSimilarText(similar, command === "list" ? "groups" : "names"),
         command === "list" &&
           name &&
-          `To read an example or a component, run: ${getCommand("docs", ...cwd, name)}`,
+          `To read an example or a UI component, run: ${getCommand("docs", ...cwd, name)}`,
         `For all names, run: ${getCommand("list", ...cwd)}`,
       );
     }

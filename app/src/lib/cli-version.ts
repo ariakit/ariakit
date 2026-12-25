@@ -495,7 +495,7 @@ function getComponentUrl(source: string, name: Name) {
 }
 
 function getGroupTitle(source: string, group: string) {
-  if (group === "ui") return "Components";
+  if (group === "ui") return "UI components";
   if (group === "components") return "Component pages";
   const page = readPage(source, group);
   if (page) return page.title;

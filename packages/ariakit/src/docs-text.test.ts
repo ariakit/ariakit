@@ -43,14 +43,14 @@ test("a file that no component brings is missing for an example to read", () => 
   const readOnly = "This is only to read.";
   const items = { ...manifest.items, "code-block": { ...item, readOnly } };
   expect(getHint({ manifest: { ...manifest, items } })).toBe(
-    `${readOnly} The command add does not bring utils/highlight.server.ts, so write your own. Add the components with: npx ariakit@latest add ui/code-block`,
+    `${readOnly} The command add does not bring utils/highlight.server.ts, so write your own. Add the UI components with: npx ariakit@latest add ui/code-block`,
   );
 });
 
 test("without the source, add cannot bring the example", () => {
   expect(getHint({})).toContain("add code-block");
   expect(getHint({ value: { ...value, source: null } })).toBe(
-    "Add the components with: npx ariakit@latest add ui/code-block",
+    "Add the UI components with: npx ariakit@latest add ui/code-block",
   );
   const other = { ...value, source: null, components: [] };
   expect(getDocsText({ value: other, manifest, found: {} })).toBe(

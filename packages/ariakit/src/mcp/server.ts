@@ -285,7 +285,7 @@ export function createServer(
   server.registerTool(
     "list",
     {
-      title: "List Ariakit examples and components",
+      title: "List Ariakit examples and UI components",
       description: LIST_DESCRIPTION,
       inputSchema: getToolSchema(listInput),
       annotations: { readOnlyHint: true, openWorldHint: true },
@@ -318,7 +318,7 @@ export function createServer(
   server.registerTool(
     "read",
     {
-      title: "Read an Ariakit example or component",
+      title: "Read an Ariakit example or UI component",
       description: READ_DESCRIPTION,
       inputSchema: getToolSchema(readInput),
       annotations: { readOnlyHint: true, openWorldHint: true },
@@ -344,7 +344,7 @@ export function createServer(
   server.registerTool(
     "add",
     {
-      title: "Add Ariakit components",
+      title: "Add Ariakit UI components",
       description: ADD_DESCRIPTION,
       inputSchema: getToolSchema(addInput),
       annotations: {
@@ -393,7 +393,7 @@ export function createServer(
   server.registerTool(
     "update",
     {
-      title: "Update Ariakit components",
+      title: "Update Ariakit UI components",
       description: UPDATE_DESCRIPTION,
       inputSchema: getToolSchema(updateInput),
       annotations: {

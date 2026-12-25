@@ -149,7 +149,7 @@ test("list names the command for a name that is no group", async () => {
     exitCode: 1,
     stdout: "",
     stderr: `error: Unknown group: dialog/settings
-To read an example or a component, run: npx ariakit@latest docs --cwd . dialog/settings
+To read an example or a UI component, run: npx ariakit@latest docs --cwd . dialog/settings
 For all names, run: npx ariakit@latest list --cwd .
 `,
   });

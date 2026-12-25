@@ -30,19 +30,19 @@ const commands: Record<string, CommandEntry> = {
     load: () => import("./commands/logout.ts"),
   },
   list: {
-    summary: "Show the names of all examples and components",
+    summary: "Show the names of all examples and UI components",
     load: () => import("./commands/list.ts"),
   },
   docs: {
-    summary: "Print the docs and the source of an example or a component",
+    summary: "Print the docs and the source of an example or a UI component",
     load: () => import("./commands/docs.ts"),
   },
   add: {
-    summary: "Add examples and components to a project",
+    summary: "Add examples and UI components to a project",
     load: () => import("./commands/add.ts"),
   },
   update: {
-    summary: "Move the component files of a project to the newest version",
+    summary: "Move the UI components of a project to the newest version",
     load: () => import("./update-command.ts"),
   },
   mcp: {
@@ -63,7 +63,7 @@ for (const stream of [process.stdout, process.stderr]) {
 }
 
 const program = new Command("ariakit")
-  .description("Add Ariakit examples and components to your project")
+  .description("Add Ariakit examples and UI components to your project")
   .version(version)
   .addHelpText(
     "after",
@@ -136,7 +136,7 @@ function printAddCommand({ code }: CommanderError) {
   if (!name || args.length > 1) return;
   if (code !== "commander.unknownCommand") return;
   console.error(
-    `If it is an example or a component, run: ${getCommand("add", name)}`,
+    `If it is an example or a UI component, run: ${getCommand("add", name)}`,
   );
 }
 

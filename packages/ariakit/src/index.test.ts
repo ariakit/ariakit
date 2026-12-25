@@ -72,14 +72,14 @@ const helpLine = "For help, run: npx ariakit@latest --help\n";
 test.each([
   [
     ["ui/dialog"],
-    `error: unknown command 'ui/dialog'\n${helpLine}If it is an example or a component, run: npx ariakit@latest add ui/dialog\n`,
+    `error: unknown command 'ui/dialog'\n${helpLine}If it is an example or a UI component, run: npx ariakit@latest add ui/dialog\n`,
   ],
   // The first word can be another mistake.
   [["remove", "dialog"], `error: unknown command 'remove'\n${helpLine}`],
   // Commander guesses too, but this person can mean `ui/link`.
   [
     ["link"],
-    `error: unknown command 'link'\n(Did you mean list?)\n${helpLine}If it is an example or a component, run: npx ariakit@latest add link\n`,
+    `error: unknown command 'link'\n(Did you mean list?)\n${helpLine}If it is an example or a UI component, run: npx ariakit@latest add link\n`,
   ],
 ])("an unknown command fails (%j)", async (args, stderr) => {
   expect(await runProgram(args)).toEqual({ exitCode: 1, stdout: "", stderr });

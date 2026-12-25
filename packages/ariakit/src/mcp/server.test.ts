@@ -278,7 +278,7 @@ test("an agent reads what each tool and each input is for", async () => {
             "openWorldHint": true,
             "readOnlyHint": true,
           },
-          "description": "List the Ariakit examples and components for React. Call it first, and once. Without a group, it returns all names and titles. With a group, such as "dialog", it also says when to use each one. The group "ui" has the components alone, without an example. Pass a name from this list to read or add.",
+          "description": "List the Ariakit examples and UI components for React. Call it first, and once. Without a group, it returns all names and titles. With a group, such as "dialog", it also says when to use each one. The group "ui" has the UI components alone, without an example. Pass a name from this list to read or add.",
           "inputSchema": {
             "$schema": "https://json-schema.org/draft/2020-12/schema",
             "properties": {
@@ -296,14 +296,14 @@ test("an agent reads what each tool and each input is for", async () => {
             "type": "object",
           },
           "name": "list",
-          "title": "List Ariakit examples and components",
+          "title": "List Ariakit examples and UI components",
         },
         {
           "annotations": {
             "openWorldHint": true,
             "readOnlyHint": true,
           },
-          "description": "Read one Ariakit example or component for React. The part "docs" explains when to use it, its components and props, and its accessibility. The part "source" is the code. To put the components into the project, call add, which also brings their styles and helpers.",
+          "description": "Read one Ariakit example or UI component for React. The part "docs" explains when to use it, its components and props, and its accessibility. The part "source" is the code. To put the components into the project, call add, which also brings their styles and helpers.",
           "inputSchema": {
             "$schema": "https://json-schema.org/draft/2020-12/schema",
             "properties": {
@@ -339,7 +339,7 @@ test("an agent reads what each tool and each input is for", async () => {
             "type": "object",
           },
           "name": "read",
-          "title": "Read an Ariakit example or component",
+          "title": "Read an Ariakit example or UI component",
         },
         {
           "annotations": {
@@ -348,7 +348,7 @@ test("an agent reads what each tool and each input is for", async () => {
             "openWorldHint": true,
             "readOnlyHint": false,
           },
-          "description": "Add Ariakit components to a React project. It creates the component files with everything that they need, and one import in the stylesheet. The first add in a project needs "folders", "css", and "useClient", and ariakit.json keeps them. For the name of an example, it adds the components that the example uses, and not the example. It never replaces a file. It runs the formatter and the linter that the project has installed. It does not install npm packages: the answer has their names and versions.",
+          "description": "Add Ariakit UI components to a React project. It creates the component files with everything that they need, and one import in the stylesheet. The first add in a project needs "folders", "css", and "useClient", and ariakit.json keeps them. For the name of an example, it adds the components that the example uses, and not the example. It never replaces a file. It runs the formatter and the linter that the project has installed. It does not install npm packages: the answer has their names and versions.",
           "inputSchema": {
             "$schema": "https://json-schema.org/draft/2020-12/schema",
             "properties": {
@@ -411,7 +411,7 @@ test("an agent reads what each tool and each input is for", async () => {
             "type": "object",
           },
           "name": "add",
-          "title": "Add Ariakit components",
+          "title": "Add Ariakit UI components",
         },
         {
           "annotations": {
@@ -420,7 +420,7 @@ test("an agent reads what each tool and each input is for", async () => {
             "openWorldHint": true,
             "readOnlyHint": false,
           },
-          "description": "Update the Ariakit component files of a React project to the newest version, and keep the edits of the user. It changes only the Ariakit files: when a name moves to another file, the answer says it, and you change the imports in your other files. It runs the formatter that the project has installed. Call it when the user wants the newest version, or after they said yes to an update, such as for a component that only the newest version has. You do not need the number of a version. Without apply, it changes nothing and returns the plan. Show the plan to the user, and then call it again with apply: true. When the user and Ariakit changed the same lines, it changes nothing, and the user chooses which ones to keep.",
+          "description": "Update the Ariakit UI components of a React project to the newest version, and keep the edits of the user. It changes only the Ariakit files: when a name moves to another file, the answer says it, and you change the imports in your other files. It runs the formatter that the project has installed. Call it when the user wants the newest version, or after they said yes to an update, such as for a component that only the newest version has. You do not need the number of a version. Without apply, it changes nothing and returns the plan. Show the plan to the user, and then call it again with apply: true. When the user and Ariakit changed the same lines, it changes nothing, and the user chooses which ones to keep.",
           "inputSchema": {
             "$schema": "https://json-schema.org/draft/2020-12/schema",
             "properties": {
@@ -459,7 +459,7 @@ test("an agent reads what each tool and each input is for", async () => {
             "type": "object",
           },
           "name": "update",
-          "title": "Update Ariakit components",
+          "title": "Update Ariakit UI components",
         },
       ],
     }
