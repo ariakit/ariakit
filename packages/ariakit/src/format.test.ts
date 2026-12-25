@@ -3,7 +3,7 @@ import { symlinkSync } from "node:fs";
 import { join } from "node:path";
 import { promisify } from "node:util";
 import { expect, test } from "vitest";
-import { findFormatters, findFormatterTitles } from "./format.ts";
+import { findFormatters, findFormatterTitles, findLinters } from "./format.ts";
 import {
   createFormatProject,
   getFakePrettier,
@@ -463,3 +463,272 @@ test("Prettier reads the same files as its command", async () => {
   expect(await formatter.format("src/ignored.ts", text)).toBe(text);
   expect(await formatter.format("dist/a.ts", text)).toBe(text);
 });
+
+/**
+ * `no-debugger` only has a suggestion, and for Oxlint also
+ * `no-extra-boolean-cast`. The command `--fix` uses none of them.
+ */
+const lintRules = {
+  "no-extra-boolean-cast": "error",
+  "no-debugger": "error",
+  "no-var": "error",
+  curly: "error",
+};
+
+const badCode = `export function f(a) {
+  debugger;
+  var b = a;
+  if (!!b) return "ü";
+  if (a) if (b) return a;
+}
+`;
+
+// The inner braces need a second run.
+const bracedCode = badCode
+  .replace('return "ü";', '{return "ü";}')
+  .replace("if (b) return a;", "{if (b) {return a;}}");
+
+test.each([
+  {
+    title: "ESLint",
+    packageName: "eslint",
+    goodCode: bracedCode.replace("var b", "let b").replace("!!b", "b"),
+    options: {
+      "eslint.config.mjs": `export default [
+        { rules: ${JSON.stringify(lintRules)} },
+        { ignores: ["src/other/**"] },
+      ];`,
+    },
+  },
+  {
+    title: "Oxlint",
+    packageName: "oxlint",
+    goodCode: bracedCode.replace("var b", "const b"),
+    options: {
+      ".oxlintrc.json": {
+        categories: { correctness: "off" },
+        rules: lintRules,
+        ignorePatterns: ["src/other/**"],
+      },
+    },
+  },
+])(
+  "$title fixes texts that are not on the disk, and changes no file",
+  async ({ title, packageName, goodCode, options }) => {
+    using project = createFormatProject(
+      {
+        "package.json": { devDependencies: { [packageName]: "*" } },
+        ...options,
+      },
+      [packageName],
+    );
+    const before = project.read();
+    const [linter] = findLinters(project.path);
+    expect(linter?.title).toBe(title);
+    expect(await linter?.fix("src/a.js", badCode)).toBe(goodCode);
+    expect(await linter?.fixWithTypes("src/a.js", badCode)).toBe(goodCode);
+    expect(await linter?.fix("src/a.js", goodCode)).toBe(goodCode);
+    expect(await linter?.fix("src/other/a.js", badCode)).toBe(badCode);
+    const css = "a{color:red}";
+    expect(await linter?.fix("src/a.css", css)).toBe(css);
+    expect(project.read()).toEqual(before);
+  },
+);
+
+test("ESLint cannot fix a text that it cannot read", async () => {
+  using project = createFormatProject(
+    {
+      "package.json": { devDependencies: { eslint: "*" } },
+      "eslint.config.mjs": "export default [{ rules: { curly: 'error' } }];",
+    },
+    ["eslint"],
+  );
+  const [linter] = findLinters(project.path);
+  expect(await linter?.fix("a.js", "if (a")).toBeUndefined();
+});
+
+test("ESLint leaves out the types for a new file", async () => {
+  // As the parser of typescript-eslint, also when no rule needs the types.
+  const config = `
+    import { existsSync } from "node:fs";
+    import { createRequire } from "node:module";
+    const require = createRequire(import.meta.url);
+    const espree = createRequire(require.resolve("eslint"))("espree");
+    const parser = {
+      parseForESLint(code, options) {
+        const { projectService, filePath } = options;
+        if (projectService && !existsSync(filePath)) throw new Error("No");
+        return { ast: espree.parse(code, options) };
+      },
+    };
+    const parserOptions = { projectService: true };
+    export default [{
+      languageOptions: { parser, parserOptions },
+      rules: { "no-var": "error" },
+    }];
+  `;
+  using project = createFormatProject(
+    {
+      "package.json": { devDependencies: { eslint: "*" } },
+      "eslint.config.mjs": config,
+    },
+    ["eslint"],
+  );
+  const [linter] = findLinters(project.path);
+  expect(await linter?.fix("a.js", "var a;")).toBe("let a;");
+  expect(await linter?.fixWithTypes("a.js", "var a;")).toBeUndefined();
+});
+
+test("finds both linters in the root of a monorepo", async () => {
+  const ignores = ["packages/app/src/other.js"];
+  using repository = createFormatProject(
+    {
+      ".git/HEAD": "",
+      "package.json": { devDependencies: { eslint: "*", oxlint: "*" } },
+      "eslint.config.mjs": `export default [
+        { rules: { curly: "error" } },
+        { ignores: ${JSON.stringify(ignores)} },
+      ];`,
+      ".oxlintrc.json": {
+        categories: { correctness: "off" },
+        rules: { curly: "error" },
+        ignorePatterns: ignores,
+      },
+      "packages/app/package.json": {},
+    },
+    ["eslint", "oxlint"],
+  );
+  const linters = findLinters(join(repository.path, "packages/app"));
+  // Oxlint is faster, so it is first.
+  expect(linters.map(({ title }) => title)).toEqual(["Oxlint", "ESLint"]);
+  for (const { fix } of linters) {
+    expect(await fix("src/a.js", "if (a) b;")).toBe("if (a) {b;}");
+    expect(await fix("src/other.js", "if (a) b;")).toBe("if (a) b;");
+  }
+});
+
+test("ESLint leaves out the rules with types for a new file", async () => {
+  // As a real one, it fails for a file that is not on the disk. Not each plugin
+  // says that a rule needs types.
+  const plugin = `
+    import { existsSync } from "node:fs";
+    const rule = {
+      meta: { fixable: "code" },
+      create: (context) => ({
+        Program(node) {
+          if (!existsSync(context.filename)) throw new Error("Not found");
+          if (context.sourceCode.text.startsWith("// types")) return;
+          const fix = (fixer) => fixer.insertTextBefore(node, "// types\\n");
+          context.report({ node, message: "types", fix });
+        },
+      }),
+    };
+    export default [{
+      plugins: { "@a/b": { rules: { types: rule } } },
+      rules: { "@a/b/types": "error", "no-var": "error" },
+    }];
+  `;
+  using project = createFormatProject(
+    {
+      "package.json": { devDependencies: { eslint: "*" } },
+      "eslint.config.mjs": plugin,
+      "old.js": "",
+    },
+    ["eslint"],
+  );
+  const [linter] = findLinters(project.path);
+  const text = "var a = 1;\na;\n";
+  const fixed = "let a = 1;\na;\n";
+  expect(await linter?.fix("new.js", text)).toBe(fixed);
+  expect(await linter?.fixWithTypes("new.js", text)).toBeUndefined();
+  expect(await linter?.fix("old.js", text)).toBe(fixed);
+  expect(await linter?.fixWithTypes("old.js", text)).toBe(`// types\n${fixed}`);
+});
+
+test("ESLint uses the form of the options that the project has", async () => {
+  // As version 8, where the class of the package knows only the old form. The
+  // command, and so `loadESLint`, takes the form that the project has.
+  const getPackage = (configType: string, option: string) => `
+    class ESLint {
+      static configType = "${configType}";
+      constructor({ overrideConfig = {} }) {
+        const { rules, ...options } = overrideConfig;
+        this.rules = rules;
+        this.keys = Object.keys(options);
+        this.isBroken = this.keys.some((key) => key !== "${option}");
+      }
+      async calculateConfigForFile() {
+        const parserOptions = { project: "tsconfig.json" };
+        return ${option === "parserOptions" ? "{ parserOptions }" : "{ languageOptions: { parserOptions } }"};
+      }
+      async lintText(text) {
+        if (this.isBroken) throw new Error("Unexpected property");
+        if (!this.keys.length) throw new Error("No types");
+        if (this.rules["a/b"] !== 0) {
+          throw new Error("Error while loading rule 'a/b': It needs types");
+        }
+        return [{ output: text + ";", fatalErrorCount: 0 }];
+      }
+    }
+    exports.ESLint = class { constructor() { throw new Error("Old"); } };
+    exports.loadESLint = async () => ESLint;
+  `;
+  for (const [configType, option] of [
+    ["eslintrc", "parserOptions"],
+    ["flat", "languageOptions"],
+  ] as const) {
+    using project = createFormatProject({
+      "package.json": { devDependencies: { eslint: "*" } },
+      "node_modules/eslint/package.json": { main: "./index.js" },
+      "node_modules/eslint/index.js": getPackage(configType, option),
+    });
+    const [linter] = findLinters(project.path);
+    expect(await linter?.fix("a.ts", "a")).toBe("a;");
+    expect(await linter?.fix("b.ts", "b")).toBe("b;");
+    // Only the new form can name other files than scripts.
+    const css = configType === "flat" ? "c {};" : "c {}";
+    expect(await linter?.fix("c.css", "c {}")).toBe(css);
+  }
+});
+
+test("a program that always ends does not start for each text", async () => {
+  using project = createFormatProject({
+    "package.json": { devDependencies: { eslint: "*" } },
+    "node_modules/eslint/package.json": { main: "./index.js" },
+    "node_modules/eslint/index.js": `
+      require("node:fs").appendFileSync("starts", "a");
+      exports.ESLint = class {
+        async calculateConfigForFile() {}
+        async lintText(text) {
+          if (text === "ok") return [{ output: "fixed", fatalErrorCount: 0 }];
+          process.exit(1);
+        }
+      };
+    `,
+  });
+  const [linter] = findLinters(project.path);
+  const fix = async (count: number) => {
+    for (let i = 0; i < count; i++) {
+      expect(await linter?.fix(`${i}.js`, "a")).toBeUndefined();
+    }
+  };
+  await fix(2);
+  // It works for this text, so it can start again.
+  expect(await linter?.fix("ok.js", "ok")).toBe("fixed");
+  await fix(6);
+  expect(project.read().starts).toHaveLength(5);
+});
+
+test.each(["eslint", "oxlint"])(
+  "returns nothing when %s is broken",
+  async (name) => {
+    using project = createFormatProject({
+      "package.json": { devDependencies: { [name]: "*" } },
+      [`node_modules/${name}/package.json`]: { bin: "./index.js" },
+      [`node_modules/${name}/index.js`]: "throw new Error('No')",
+    });
+    const [linter] = findLinters(project.path);
+    expect(await linter?.fix("a.js", "a")).toBeUndefined();
+    expect(await linter?.fix("b.js", "b")).toBeUndefined();
+  },
+);

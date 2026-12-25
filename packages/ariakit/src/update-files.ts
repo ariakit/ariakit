@@ -1012,7 +1012,12 @@ export async function updateFiles({
       throw new Error(`The new version has no text of ${id}`);
     }
     if (await checkNewPath(path, ourText)) continue;
-    const formatted = await formatter?.format(path, ourText);
+    let formatted = await formatter?.format(path, ourText);
+    if (formatter && formatted == null) {
+      // Such as when the linter of this form fails, but not the formatter.
+      const formats = await getFormats(path, ourText);
+      formatted = formats[0];
+    }
     const text = getText(formatted ?? ourText);
     texts.set(path, isCrlf ? text.replaceAll("\n", "\r\n") : text);
   }

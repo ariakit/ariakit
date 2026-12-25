@@ -1723,6 +1723,20 @@ test("a file in another format does not stop the format of a new one", async () 
   });
   expect(texts["src/ui/new.ts"]).toBe("export const d = 1\n");
 
+  // Such as a linter that fails for the new file, with the formatter after it.
+  const [first] = params.formatters;
+  const partial: Formatter = {
+    name: "d",
+    format: async (path, text) =>
+      text.includes("const d") ? undefined : first?.format(path, text),
+  };
+  const other = await update({
+    ...params,
+    formatters: [partial, ...params.formatters],
+    project: formattedProject,
+  });
+  expect(other.texts["src/ui/new.ts"]).toBe("export const d = 1\n");
+
   // Here, most files have our own format.
   const plain = await update({
     ...params,

@@ -333,12 +333,10 @@ export async function mergeFile({
     if (!formatter.formatOnly) return { format, formatOnly: format };
     return { format, formatOnly: createFormat(formatter.formatOnly, path) };
   });
+  const ownFormats = projectFormats.map(({ format }) => format);
   // Of two formats with the same result, the last one counts. That must be the
   // first one of the project, which also our new files get.
-  const allFormats = [
-    keepFormat,
-    ...projectFormats.map(({ format }) => format).toReversed(),
-  ];
+  const allFormats = [keepFormat, ...ownFormats.toReversed()];
 
   const getCandidates = async (versions: VersionText[], formats: Format[]) => {
     const candidates = versions.flatMap(({ version, text }) =>
@@ -375,8 +373,8 @@ export async function mergeFile({
 
   // From here on, each step takes more time than the one before it.
   const current = base ? [base] : [];
-  for (const formats of [[keepFormat], allFormats]) {
-    const candidates = await getCandidates(current, formats);
+  for (const format of [keepFormat, ...ownFormats]) {
+    const candidates = await getCandidates(current, [format]);
     const same = candidates.findLast(({ text }) => text === file.text);
     if (same) return getCleanMerge(same.next, false, same);
   }

@@ -325,7 +325,11 @@ async function makePlan({
   const items = getItems(answer, config);
   const examples = items.filter((item) => item.example).map(({ name }) => name);
   const ownFiles = readOwnFiles(project.path, config, manifest);
-  const fileFormat = createFileFormat(project.path, { signal, onFormat });
+  const fileFormat = createFileFormat(project.path, {
+    client,
+    signal,
+    onFormat,
+  });
   const params = { project, config, answer, ownFiles, fileFormat };
   const planned = await planFiles({ ...params, examples });
   const { taken, kept } = planned;

@@ -59,8 +59,9 @@ export interface RunPlanParams {
 }
 
 /**
- * Says that a formatter runs, when it needs more than a moment. Between its
- * runs, the program can wait for a request, and this time does not count.
+ * Says which program of the project runs, when it needs more than a moment.
+ * Between its runs, the program can wait for a request, and this time does not
+ * count.
  */
 function createFormatNote(): FindFormattersOptions["onFormat"] {
   let restTime = WAITING_TIME;
@@ -68,11 +69,11 @@ function createFormatNote(): FindFormattersOptions["onFormat"] {
   let startTime = 0;
   let timer: NodeJS.Timeout | undefined;
   let isPrinted = false;
-  return (title) => {
+  return (message) => {
     if (!running++ && !isPrinted) {
       startTime = performance.now();
       timer = setTimeout(() => {
-        printNote(`Formatting the files with ${title}.`);
+        printNote(message);
         isPrinted = true;
       }, restTime);
     }

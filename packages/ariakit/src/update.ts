@@ -8,7 +8,7 @@ import { CONFIG_FILE, formatConfig } from "./config.ts";
 import { catchFileFailure } from "./file-failure.ts";
 import { readTextFile } from "./files.ts";
 import { formatLike } from "./format-files.ts";
-import { findFormatters } from "./format.ts";
+import { findForms } from "./format-forms.ts";
 import type { FindFormattersOptions, FormatText } from "./format.ts";
 import { getInstallCommand } from "./install-command.ts";
 import { checkRanges, checkRequirements, comparePackages } from "./packages.ts";
@@ -220,7 +220,7 @@ async function makePlan({
   // After an error, many texts can still wait for a formatter.
   const controller = new AbortController();
   const signals = [controller.signal, ...(signal ? [signal] : [])];
-  const formatters = findFormatters(path, {
+  const formatters = findForms(path, {
     signal: AbortSignal.any(signals),
     onFormat,
   });

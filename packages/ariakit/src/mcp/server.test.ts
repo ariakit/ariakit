@@ -348,7 +348,7 @@ test("an agent reads what each tool and each input is for", async () => {
             "openWorldHint": true,
             "readOnlyHint": false,
           },
-          "description": "Add Ariakit components to a React project. It creates the component files with everything that they need, and one import in the stylesheet. The first add in a project needs "folders", "css", and "useClient", and ariakit.json keeps them. For the name of an example, it adds the components that the example uses, and not the example. It never replaces a file. It runs the formatter that the project has installed. It does not install npm packages: the answer has their names and versions.",
+          "description": "Add Ariakit components to a React project. It creates the component files with everything that they need, and one import in the stylesheet. The first add in a project needs "folders", "css", and "useClient", and ariakit.json keeps them. For the name of an example, it adds the components that the example uses, and not the example. It never replaces a file. It runs the formatter and the linter that the project has installed. It does not install npm packages: the answer has their names and versions.",
           "inputSchema": {
             "$schema": "https://json-schema.org/draft/2020-12/schema",
             "properties": {

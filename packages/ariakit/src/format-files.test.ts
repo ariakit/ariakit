@@ -8,11 +8,15 @@ import { createFileFormat } from "./format-files.ts";
 import { planAdd } from "./plan-add.ts";
 import type { PlanAddOptions } from "./plan-add.ts";
 import type { Result } from "./protocol.ts";
-import { linkFormatter } from "./test-utils/format-project.ts";
+import {
+  createFormatProject,
+  getFakePrettier,
+  linkFormatter,
+} from "./test-utils/format-project.ts";
 import { createProject, readAll } from "./test-utils/project.ts";
 import type { TestFolder } from "./test-utils/project.ts";
 import { startSignedInServer } from "./test-utils/sign-in.ts";
-import { addFakePrettier } from "./test-utils/update-project.ts";
+import { addFakeEslint, addFakePrettier } from "./test-utils/update-project.ts";
 import { planUpdate } from "./update.ts";
 
 const require = createRequire(import.meta.url);
@@ -41,10 +45,11 @@ function getValue<T>(result: Result<T>) {
   return result.value;
 }
 
-/** Creates a project that names these formatters. */
+/** Creates a project that names these formatters, and no linter. */
 function createProjectWith(...names: string[]) {
   const project = createProject("vite");
   const packageJson = JSON.parse(project.read("package.json"));
+  delete packageJson.devDependencies.oxlint;
   for (const name of names) {
     packageJson.devDependencies[name] = "*";
   }
@@ -231,6 +236,21 @@ test("says when a difference can be only the format", async () => {
   }
 });
 
+test("says when a missing fix can be the only difference", async () => {
+  await using _context = await startSignedInServer();
+  using project = createProjectWith();
+  addFakeEslint(
+    project,
+    `(text, { path }) =>
+      path.endsWith(".json") ? text : text.replaceAll('"', "'")`,
+  );
+  await add(project, ["ui/separator"]);
+  addFakeEslint(project, `() => { throw new Error("No plugin"); }`);
+  const { kept, notes } = getValue(await add(project, ["ui/separator"]));
+  const message = `ESLint did not run on ${kept.length} files, such as ${kept[0]}, so a difference there can be only the format.`;
+  expect(notes).toEqual([{ code: "FORMAT", message }]);
+});
+
 test("files from before the project had a formatter stay as they are", async () => {
   await using _context = await startSignedInServer();
   using project = createProjectWith();
@@ -254,7 +274,10 @@ test("stops when the signal aborts", async () => {
   using project = createProjectWith();
   addFakePrettier(project, `(text) => text`);
   const signal = AbortSignal.abort(new Error("Stopped"));
-  const fileFormat = createFileFormat(project.path, { signal });
+  const fileFormat = createFileFormat(project.path, {
+    client: "cli",
+    signal,
+  });
   const files = [{ path: "a.ts", text: "a" }];
   await expect(fileFormat.format(files)).rejects.toThrow("Stopped");
   const file = { path: "a.ts", text: "a", before: "b" };
@@ -294,7 +317,10 @@ test("all files keep our text when the time is over", async () => {
       return "formatted";
     }`,
   );
-  const fileFormat = createFileFormat(project.path, { timeout: 2_000 });
+  const fileFormat = createFileFormat(project.path, {
+    client: "cli",
+    times: { fix: 2_000, format: 2_000 },
+  });
   const files = ["a", "b", "c"].map((text) => ({ path: `${text}.ts`, text }));
   expect(await fileFormat.format(files)).toEqual(
     new Map(files.map(({ path, text }) => [path, text])),
@@ -309,7 +335,10 @@ test("all files keep our text when the time is over", async () => {
 test("a file is no format of ours when the time is over", async () => {
   using project = createProjectWith();
   addFakePrettier(project, `(text) => { for (;;); }`);
-  const fileFormat = createFileFormat(project.path, { timeout: 1_000 });
+  const fileFormat = createFileFormat(project.path, {
+    client: "cli",
+    times: { fix: 1_000, format: 1_000 },
+  });
   const file = { path: "a.ts", text: "a", before: "b" };
   expect(await fileFormat.isFormatted(file)).toBe(false);
   expect(await fileFormat.isFormatted({ ...file, before: null })).toBe(false);
@@ -321,7 +350,7 @@ test("a file is no format of ours when the time is over", async () => {
 test("index.css gets a format only when it had the same one before", async () => {
   using project = createProjectWith();
   addFakePrettier(project, `(text) => text.replaceAll('"', "'")`);
-  const fileFormat = createFileFormat(project.path);
+  const fileFormat = createFileFormat(project.path, { client: "cli" });
   const path = "index.css";
   const text = `@import "a";\n@import "b";\n`;
   const formatted = text.replaceAll('"', "'");
@@ -401,3 +430,203 @@ test.each([
   },
   FORMAT_TIMEOUT,
 );
+
+/** Uses single quotes, as many people do with a linter. */
+const useSingleQuotes = `(text, { path }) =>
+  path.endsWith(".json") ? text : text.replaceAll('"', "'")`;
+
+/** Moves the lines, so that a merge cannot find ours without this form. */
+const usePrettierStyle = `(text) => text.replace(/^(?:  )+/gm, (spaces) => "\\t".repeat(spaces.length / 2))`;
+
+test.each([
+  { by: "add", hasFixes: true, hasFormat: true },
+  { by: "a person, who ran only the linter", hasFixes: true },
+  { by: "add, when the linter failed", hasFormat: true },
+  { by: "an earlier version of add" },
+  {
+    by: "a person, with types",
+    hasFixes: true,
+    hasFormat: true,
+    hasTypes: true,
+  },
+])(
+  "an update knows our files as written by $by",
+  async ({ hasFixes = false, hasFormat = false, hasTypes = false }) => {
+    await using context = await startSignedInServer();
+    context.server.latest = "2026-12-01";
+    using project = createProjectWith();
+    addFakePrettier(project, usePrettierStyle);
+    addFakeEslint(
+      project,
+      `(text, { path, hasTypes }) => {
+        if (path.endsWith(".json")) return text;
+        const fixed = text.replaceAll('"', "'");
+        return hasTypes ? fixed.replace(/ = (?! )/g, " =  ") : fixed;
+      }`,
+    );
+    const isCode = (path: string) => path.startsWith("src/components/ui/");
+    const getForm = (text: string) => {
+      let result = text;
+      if (hasFixes) result = result.replaceAll('"', "'");
+      if (hasTypes) result = result.replaceAll(" = ", " =  ");
+      if (!hasFormat) return result;
+      return result.replace(/^(?: {2})+/gm, (spaces) =>
+        "\t".repeat(spaces.length / 2),
+      );
+    };
+    const createWithForm = async () => {
+      using plain = createProjectWith();
+      await add(plain);
+      return readAll(plain);
+    };
+    const write = (files: Record<string, string>) => {
+      for (const [path, text] of Object.entries(files)) {
+        if (isCode(path)) project.write(path, getForm(text));
+      }
+    };
+    await add(project);
+    write(await createWithForm());
+    const path = "src/components/ui/button.tsx";
+    project.write(path, `// mine\n${project.read(path)}`);
+
+    context.server.latest = "2026-12-15";
+    const result = await changeProject({
+      project: project.path,
+      plan: () => planUpdate({ client: "cli", project: project.path }),
+    });
+    // Only the real edit is one.
+    expect(getValue(result)).toMatchObject({ conflicts: [], kept: [path] });
+    const next = await createWithForm();
+    for (const [file, text] of Object.entries(next)) {
+      if (!isCode(file) || file.endsWith("index.css")) continue;
+      const edit = file === path ? "// mine\n" : "";
+      expect(project.read(file)).toBe(edit + getForm(text));
+    }
+  },
+);
+
+test("add fixes and formats our files, and says so", async () => {
+  await using _context = await startSignedInServer();
+  using project = createProjectWith();
+  addFakePrettier(project, usePrettierStyle);
+  addFakeEslint(project, useSingleQuotes);
+  const css = project.read("src/index.css");
+  const message = "Fixed with ESLint and formatted with Prettier.";
+  const result = await add(project);
+  expect(getFormatNotes(result)).toEqual([{ code: "FORMAT", message }]);
+  const text = project.read("src/components/ui/button.tsx");
+  expect(text).toMatch(/^\t/m);
+  expect(text).not.toMatch(/^ {2}/m);
+  expect(text).not.toContain('"');
+  // A stylesheet of the person gets no fixes.
+  expect(project.read("src/index.css")).toContain(css.trim());
+  const again = getValue(await add(project));
+  expect(again).toMatchObject({ write: [], kept: [], notes: [] });
+});
+
+test("the linter wins when the formatter undoes its fixes", async () => {
+  using project = createProjectWith();
+  addFakePrettier(project, `(text) => text.replaceAll("'", '"') + ";"`);
+  addFakeEslint(project, useSingleQuotes);
+  const fileFormat = createFileFormat(project.path, { client: "cli" });
+  const files = [{ path: "a.ts", text: `"a"` }];
+  expect((await fileFormat.format(files)).get("a.ts")).toMatch(/^'a';+$/);
+});
+
+test("a file that the linter cannot fix still gets the format", async () => {
+  using project = createProjectWith();
+  addFakePrettier(project, `(text) => text.trim() + ";"`);
+  addFakeEslint(
+    project,
+    `(text) => {
+      if (text.startsWith("a")) throw new Error("No");
+      return text.replace("b", "c");
+    }`,
+  );
+  const fileFormat = createFileFormat(project.path, { client: "cli" });
+  const files = [
+    { path: "a.ts", text: "a " },
+    { path: "b.ts", text: "b " },
+  ];
+  const texts = await fileFormat.format(files);
+  expect(texts.get("a.ts")).toMatch(/^a;+$/);
+  expect(texts.get("b.ts")).toMatch(/^c;+$/);
+  expect(fileFormat.getMessage(["a.ts", "b.ts"])).toBe(
+    "Fixed with ESLint and formatted with Prettier. ESLint did not run on a.ts. You can run it later.",
+  );
+});
+
+test("no file has the fixes of a linter that is too slow", async () => {
+  using project = createProjectWith();
+  addFakePrettier(project, `(text) => text + ";"`);
+  addFakeEslint(
+    project,
+    `(text) => {
+      if (text === "b") for (;;);
+      return "fixed";
+    }`,
+  );
+  const fileFormat = createFileFormat(project.path, {
+    client: "cli",
+    times: { fix: 1_500, format: 20_000 },
+  });
+  const files = ["a", "b", "c"].map((text) => ({ path: `${text}.ts`, text }));
+  const texts = await fileFormat.format(files);
+  for (const text of ["a", "b", "c"]) {
+    expect(texts.get(`${text}.ts`)).toMatch(new RegExp(`^${text};+$`));
+  }
+  // The next files do not get the fixes too.
+  const later = await fileFormat.format([{ path: "d.ts", text: "d" }]);
+  expect(later.get("d.ts")).toMatch(/^d;+$/);
+  expect(fileFormat.getMessage([...texts.keys(), "d.ts"])).toBe(
+    "Formatted with Prettier. ESLint did not run on 4 files, such as a.ts. You can run it later.",
+  );
+});
+
+test("says when a linter was too slow to know our files", async () => {
+  using project = createProjectWith();
+  addFakePrettier(project, `(text) => text`);
+  addFakeEslint(
+    project,
+    `(text) => {
+      if (text === "new") for (;;);
+      return text + " fixed";
+    }`,
+  );
+  const fileFormat = createFileFormat(project.path, {
+    client: "cli",
+    times: { fix: 1_500, format: 20_000 },
+  });
+  await fileFormat.format([{ path: "new.ts", text: "new" }]);
+  const file = { path: "old.ts", text: "old", before: "old fixed" };
+  expect(await fileFormat.isFormatted(file)).toBe(false);
+  expect(fileFormat.getMessage(["new.ts"])).toBe(
+    "Formatted with Prettier. ESLint did not run on new.ts. You can run it later. ESLint or Prettier did not run on old.ts, so a difference there can be only the format.",
+  );
+});
+
+test("says nothing about a linter that is not installed", async () => {
+  using project = createProject("next");
+  expect(project.read("package.json")).toContain("eslint");
+  const fileFormat = createFileFormat(project.path, { client: "cli" });
+  const texts = await fileFormat.format([{ path: "a.ts", text: "a" }]);
+  expect(texts.get("a.ts")).toBe("a");
+  expect(fileFormat.getMessage(["a.ts"])).toBeUndefined();
+});
+
+test("uses the formatter of the closest package.json", async () => {
+  using root = createFormatProject({
+    ".git/HEAD": "",
+    "package.json": { devDependencies: { prettier: "*" } },
+    "app/package.json": { devDependencies: { oxfmt: "*" } },
+    "app/node_modules/oxfmt/package.json": { bin: "./index.js" },
+    "app/node_modules/oxfmt/index.js": "console.log('oxfmt')",
+    ...getFakePrettier(`() => "prettier"`),
+  });
+  const fileFormat = createFileFormat(join(root.path, "app"), {
+    client: "cli",
+  });
+  const texts = await fileFormat.format([{ path: "a.ts", text: "a" }]);
+  expect(texts.get("a.ts")).toBe("oxfmt\n");
+  expect(fileFormat.getMessage(["a.ts"])).toBe("Formatted with Oxfmt.");
+});

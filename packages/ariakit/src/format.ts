@@ -5,7 +5,11 @@ import type { ChildProcess } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { extname, join, relative } from "node:path";
 import { getFolders, getRepositoryFolders } from "./files.ts";
-import type { FormatAnswer, FormatRequest } from "./format-worker.ts";
+import type {
+  FormatAnswer,
+  FormatRequest,
+  WorkerName,
+} from "./format-worker.ts";
 
 /**
  * Returns the text as the formatter saves it at this path, which starts at the
@@ -48,6 +52,21 @@ interface FormatterProgram {
    */
   hasWorker?: boolean;
 }
+
+interface LinterProgram {
+  title: string;
+  packageName: string;
+  /** What `format-worker.ts` loads. */
+  worker: WorkerName;
+  /** Some rules need the types of the project. */
+  hasTypes?: boolean;
+}
+
+// People who have both let Oxlint run first, because it is faster.
+const linterPrograms: LinterProgram[] = [
+  { title: "Oxlint", packageName: "oxlint", worker: "oxlint" },
+  { title: "ESLint", packageName: "eslint", worker: "eslint", hasTypes: true },
+];
 
 // Biome is here two times, because `check` also sorts the imports and fixes
 // lint errors. Nobody can see which of the two a person runs.
@@ -94,6 +113,9 @@ const MAX_PROCESSES = 4;
 /** In milliseconds. */
 const DEFAULT_TIMEOUT = 30_000;
 
+/** After so many processes without an answer, a program is broken. */
+const MAX_ENDS = 3;
+
 /** How long a process waits for the next text, in milliseconds. */
 const IDLE_TIME = 1_000;
 
@@ -121,6 +143,15 @@ function hasDependency(dir: string, name: string) {
     const dependencies = packageJson?.[field];
     return isRecord(dependencies) && Object.hasOwn(dependencies, name);
   });
+}
+
+/** The closest folder with a package that somebody installed. */
+function findPackage(dir: string, packageName: string) {
+  for (const parent of getFolders(dir)) {
+    const packageDir = join(parent, "node_modules", packageName);
+    if (existsSync(join(packageDir, "package.json"))) return packageDir;
+  }
+  return;
 }
 
 /** The program is a file that Node.js can run, without a shell. */
@@ -202,6 +233,7 @@ function createLimit(max: number) {
 }
 
 interface CreateWorkerParams {
+  name: WorkerName;
   packageDir: string;
   cwd: string;
   timeout: number;
@@ -213,6 +245,7 @@ interface CreateWorkerParams {
  * starts with the first text, and stops after the last one.
  */
 function createWorker({
+  name,
   packageDir,
   cwd,
   timeout,
@@ -222,6 +255,8 @@ function createWorker({
   let worker: ChildProcess | undefined;
   let idleTimer: NodeJS.Timeout | undefined;
   let isStuck = false;
+  /** How many processes ended one after the other, without an answer. */
+  let endCount = 0;
   let lastId = 0;
 
   const stop = (child: ChildProcess) => {
@@ -234,8 +269,8 @@ function createWorker({
 
   const start = () => {
     // The built program has the same two files, but in JavaScript.
-    const name = `format-worker${extname(import.meta.filename)}`;
-    const child = fork(join(import.meta.dirname, name), [packageDir], {
+    const file = `format-worker${extname(import.meta.filename)}`;
+    const child = fork(join(import.meta.dirname, file), [name, packageDir], {
       cwd,
       execArgv: [],
       // A plugin can print something.
@@ -271,10 +306,17 @@ function createWorker({
       const onMessage = (answer?: Partial<FormatAnswer> | null) => {
         // A plugin can send something too, and so does `node --watch`.
         if (answer?.id !== id) return;
+        endCount = 0;
         end();
         resolve(answer.text);
       };
       const onEnd = () => {
+        // One text can end the process, but a program that always ends is
+        // broken, and each start takes time.
+        endCount++;
+        if (endCount === MAX_ENDS) {
+          isStuck = true;
+        }
         end();
         stop(child);
         resolve(undefined);
@@ -307,21 +349,21 @@ export interface FindFormattersOptions {
   /** When it aborts, each format rejects with its reason. */
   signal?: AbortSignal;
   /**
-   * Gets the title of the formatter at the start of each run, and returns what
-   * to call at its end.
+   * Gets a text for the person at the start of each run, such as "Formatting
+   * the files with Prettier.", and returns what to call at its end.
    */
-  onFormat?: (title: string) => () => void;
+  onFormat?: (message: string) => () => void;
 }
 
-/** Runs a formatter only once for each text, and tells when it runs. */
+/** Runs a program only once for each text, and tells when it runs. */
 function createFormatText(
   run: FormatText,
-  title: string,
+  message: string,
   onFormat: FindFormattersOptions["onFormat"],
 ): FormatText {
   const results = new Map<string, ReturnType<FormatText>>();
   const format: FormatText = async (path, text) => {
-    const end = onFormat?.(title);
+    const end = onFormat?.(message);
     try {
       // A formatter that fails can print nothing.
       return (await run(path, text)) || undefined;
@@ -384,14 +426,21 @@ export function findFormatters(
     const found = findProgram(cwd, program);
     if (!found) return [];
     const { name, title, args, pathOption, formatOnlyArgs } = program;
+    const message = `Formatting the files with ${title}.`;
     // The project can be a link, but the folders are not.
     const [folder = project] = dirs;
     if (program.hasWorker) {
       const { packageDir } = found;
-      const worker = createWorker({ packageDir, cwd, timeout, signal });
+      const worker = createWorker({
+        name: "prettier",
+        packageDir,
+        cwd,
+        timeout,
+        signal,
+      });
       const format = createFormatText(
         (path, text) => worker({ path: join(folder, path), text }),
-        title,
+        message,
         onFormat,
       );
       return [
@@ -414,7 +463,7 @@ export function findFormatters(
           }),
         );
       };
-      return createFormatText(format, title, onFormat);
+      return createFormatText(format, message, onFormat);
     };
     const formatter: ProjectFormatter = {
       name,
@@ -425,5 +474,41 @@ export function findFormatters(
       formatter.formatOnly = createFormat([...args, ...formatOnlyArgs]);
     }
     return [formatter];
+  });
+}
+
+export interface Linter {
+  title: string;
+  /** Works for each file. */
+  fix: FormatText;
+  /**
+   * Also runs the rules that need the types of the project. It works only for a
+   * file that is on the disk. The same as `fix` when the linter has no types.
+   */
+  fixWithTypes: FormatText;
+}
+
+/** Finds the linters that the project names and that are installed. */
+export function findLinters(
+  project: string,
+  { timeout = DEFAULT_TIMEOUT, signal, onFormat }: FindFormattersOptions = {},
+) {
+  const dirs = getRepositoryFolders(project);
+  const [folder = project] = dirs;
+  return linterPrograms.flatMap((program): Linter[] => {
+    const { title, packageName, worker: name, hasTypes } = program;
+    const cwd = dirs.find((dir) => hasDependency(dir, packageName));
+    if (!cwd) return [];
+    const packageDir = findPackage(cwd, packageName);
+    if (!packageDir) return [];
+    const worker = createWorker({ name, packageDir, cwd, timeout, signal });
+    const message = `Fixing the files with ${title}.`;
+    const createFix = (hasTypes: boolean) => {
+      const fix: FormatText = (path, text) =>
+        worker({ path: join(folder, path), text, hasTypes });
+      return createFormatText(fix, message, onFormat);
+    };
+    const fix = createFix(false);
+    return [{ title, fix, fixWithTypes: hasTypes ? createFix(true) : fix }];
   });
 }

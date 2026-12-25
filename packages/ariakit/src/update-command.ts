@@ -21,7 +21,7 @@ nothing and shows the lines of both sides. Then choose one side for these lines:
 Both options can be there more than once. The name of the file is enough when
 only one conflict has it. A longer path starts at the folder of the project.
 
-It runs the formatter that your project has installed.`;
+It runs the formatter and the linter that your project has installed.`;
 
 interface UpdateCommandOptions extends PlanOptions {
   mine?: string[];

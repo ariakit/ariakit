@@ -1,8 +1,11 @@
-// Formats texts with a package of the project. Each start of such a package is
-// slow, so this process stays and gets one text after the other. It is a
-// process of its own because the package and its plugins can do anything, such
-// as never end. `format.ts` starts it.
+// Formats or fixes texts with a package of the project. Each start of such a
+// package is slow, so this process stays and gets one text after the other. It
+// is a process of its own because the package and its plugins can do anything,
+// such as never end. `format.ts` starts it.
 import { createRequire } from "node:module";
+import { loadEslint } from "./worker-eslint.ts";
+import { loadOxlint } from "./worker-oxlint.ts";
+import { loadPrettier } from "./worker-prettier.ts";
 
 export interface FormatRequest {
   /** The answer has the same one. */
@@ -10,66 +13,41 @@ export interface FormatRequest {
   /** Absolute. */
   path: string;
   text: string;
+  /**
+   * Also use the rules of ESLint that need types. They work only for a file
+   * that is on the disk.
+   */
+  hasTypes?: boolean;
 }
 
 export interface FormatAnswer {
   id: number;
-  /** Undefined when the package cannot format the text. */
+  /** Undefined when the package cannot read the text. */
   text?: string;
 }
 
-type Format = (request: FormatRequest) => Promise<string>;
+/** Returns nothing when the package cannot read the text. */
+export type FormatRequestText = (
+  request: FormatRequest,
+) => Promise<string | undefined>;
 
-/** The parts of the package that this process uses. */
-interface Prettier {
-  version: string;
-  getFileInfo: (
-    path: string,
-    options: { ignorePath: string; resolveConfig: boolean },
-  ) => Promise<{ ignored: boolean }>;
-  resolveConfig: (
-    path: string,
-    options: { editorconfig: boolean },
-  ) => Promise<object | null>;
-  format: (
-    text: string,
-    options: { filepath: string },
-  ) => string | Promise<string>;
-}
+const loaders = {
+  eslint: loadEslint,
+  oxlint: loadOxlint,
+  prettier: loadPrettier,
+};
 
-/** Does the same as the command `prettier --stdin-filepath`. */
-function createPrettierFormat(prettier: Prettier): Format {
-  const isOld = Number.parseInt(prettier.version, 10) < 3;
-  const ignorePaths = isOld
-    ? [".prettierignore"]
-    : [".gitignore", ".prettierignore"];
-  return async ({ path, text }) => {
-    for (const ignorePath of ignorePaths) {
-      const options = { ignorePath, resolveConfig: false };
-      const { ignored } = await prettier.getFileInfo(path, options);
-      if (ignored) return text;
-    }
-    const config = await prettier.resolveConfig(path, { editorconfig: true });
-    return prettier.format(text, { ...config, filepath: path });
-  };
-}
+export type WorkerName = keyof typeof loaders;
 
-/** Undefined when the package is broken, and then no text gets a format. */
-function loadFormat(packagePath: string) {
-  try {
-    const prettier: Prettier = createRequire(import.meta.url)(packagePath);
-    return createPrettierFormat(prettier);
-  } catch {
-    return;
-  }
-}
-
-const [, , packagePath = ""] = process.argv;
-const format = loadFormat(packagePath);
+const [, , name = "", packagePath = ""] = process.argv;
+const load = Object.entries(loaders).find(([key]) => key === name)?.[1];
+let format: FormatRequestText | undefined;
 
 process.on("message", async (request: FormatRequest) => {
   const answer: FormatAnswer = { id: request.id };
   try {
+    // A broken package fails for each text.
+    format ??= await load?.(packagePath, createRequire(import.meta.url));
     answer.text = await format?.(request);
   } catch {
     // Such as a text that it cannot read.

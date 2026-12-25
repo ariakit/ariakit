@@ -9,7 +9,11 @@ import { projectConfigSchema } from "../protocol.ts";
 import { getEndings } from "../tsconfig.ts";
 import { getFiles, getVersion } from "./fixtures.ts";
 import type { Version } from "./fixtures.ts";
-import { getFakePrettier, linkFormatter } from "./format-project.ts";
+import {
+  getFakeEslint,
+  getFakePrettier,
+  linkFormatter,
+} from "./format-project.ts";
 import { createProject, readAll } from "./project.ts";
 import type { TestFolder, TestProjectName } from "./project.ts";
 
@@ -63,6 +67,19 @@ export function addFakePrettier(
   packageJson.devDependencies.prettier = "*";
   write("package.json", JSON.stringify(packageJson));
   for (const [path, text] of Object.entries(getFakePrettier(format))) {
+    write(path, text);
+  }
+}
+
+/** Installs a package that takes the place of ESLint. */
+export function addFakeEslint(
+  { read, write }: Pick<TestFolder, "read" | "write">,
+  fix: string,
+) {
+  const packageJson = JSON.parse(read("package.json"));
+  packageJson.devDependencies.eslint = "*";
+  write("package.json", JSON.stringify(packageJson));
+  for (const [path, text] of Object.entries(getFakeEslint(fix))) {
     write(path, text);
   }
 }
