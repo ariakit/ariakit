@@ -10,12 +10,21 @@
 import { globSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Page } from "@playwright/test";
-import { expect } from "@playwright/test";
+import { expect as baseExpect } from "@playwright/test";
+
+/**
+ * Waits longer than the default 5 seconds. On CI, a page in Safari can take
+ * that long until its script asks the server for the account.
+ */
+export const expect = baseExpect.configure({ timeout: 20_000 });
 
 // The local servers write each email to a file instead of sending it.
 const inbox = join(import.meta.dirname, "../../.cloudflare/tmp/email");
 
 export const password = "orchid lantern 7 gravel";
+
+/** The script with which Cloudflare checks that a visitor is a person. */
+const checkUrl = "https://challenges.cloudflare.com/**";
 
 /** Waits for an email that starts with the given line, and returns its text. */
 export async function readEmail(firstLine: string) {
@@ -57,7 +66,7 @@ export async function createVisitor(
   const [a, b] = crypto.getRandomValues(new Uint8Array(2));
   await page.setExtraHTTPHeaders({ "cf-connecting-ip": `198.18.${a}.${b}` });
   // The real check needs seconds on CI, and these tests need many of them.
-  await page.route("https://challenges.cloudflare.com/**", (route) =>
+  await page.route(checkUrl, (route) =>
     route.fulfill({
       contentType: "text/javascript",
       body: `window.turnstile = {
@@ -84,6 +93,9 @@ export async function fillSignUp(page: Page, email: string) {
   await page.getByRole("textbox", { name: "Password" }).fill(password);
   await page.getByRole("button", { name: "Create account" }).click();
   await page.getByRole("textbox", { name: "Code" }).fill(await readCode(email));
+  // A route turns off the cache of the browser, so each further page would load
+  // all of its scripts again. After the code, no page has the check.
+  await page.unroute(checkUrl);
   await page.getByRole("button", { name: "Continue" }).click();
 }
 

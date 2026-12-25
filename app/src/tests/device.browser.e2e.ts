@@ -8,10 +8,10 @@
  * SPDX-License-Identifier: UNLICENSED
  */
 import type { Page } from "@playwright/test";
-import { expect } from "@playwright/test";
 import { test } from "#app/test-utils/fixtures.ts";
 import {
   createVisitor,
+  expect,
   fillSignUp,
   mockSession,
   signUpTwo,
@@ -34,6 +34,8 @@ test("a person without an account allows a program", async ({
   page,
   request,
 }) => {
+  // The sign-up takes long on CI.
+  test.slow();
   const email = await createVisitor(page);
   const code = await startProgram(request);
   await page.goto(code.verification_uri_complete);
