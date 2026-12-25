@@ -24,19 +24,34 @@ function takeStdout() {
   });
 }
 
-function createTransport() {
-  return new StdioServerTransport(process.stdin, takeStdout());
-}
-
-/**
- * Serves one editor, with the standard that it speaks, until it closes stdin.
- */
-export function startServer(
-  params: ServerParams,
-  transport: Transport = createTransport(),
-) {
+/** Serves one editor, with the standard that it speaks. */
+export function startServer(params: ServerParams, transport: Transport) {
   return serveStdio((context) => createServer(params, context), {
     transport,
     onerror: (error) => console.error(error.message),
   });
+}
+
+/** Serves the editor that started this process, and ends with it. */
+export function serveEditor(params: Omit<ServerParams, "onCall">) {
+  const calls = new Set<Promise<unknown>>();
+  const onCall = async (call: Promise<unknown>) => {
+    calls.add(call);
+    await Promise.allSettled([call]);
+    calls.delete(call);
+  };
+  const output = takeStdout();
+  const transport = new StdioServerTransport(process.stdin, output);
+  startServer({ ...params, onCall }, transport);
+  // The one of the library. It stops all calls.
+  const { onclose } = transport;
+  // Also when a write to stdout fails, because the editor closed it.
+  transport.onclose = async () => {
+    onclose?.();
+    // A stopped call can still save a login.
+    await Promise.allSettled(calls);
+    // Without an exit, a connection that is not open yet holds the process. An
+    // exit too early loses the answers that the editor did not read yet.
+    output.end(() => process.exit());
+  };
 }

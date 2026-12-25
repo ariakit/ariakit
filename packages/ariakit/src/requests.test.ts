@@ -78,6 +78,7 @@ test("asks for the version of the project", async () => {
   context.server.requests.length = 0;
   const result = await getList({ client: "cli", project: project.path });
   expect(result).toMatchObject({ ok: false, code: "CONFIG" });
+  expect(context.server.requests).toEqual([]);
 });
 
 test("asks for the files of an update", async () => {
@@ -112,23 +113,45 @@ test("without a login, it only starts the sign-in", async () => {
   expect(context.getRequests()).toEqual(["POST /api/auth/device/code"]);
 });
 
-test("starts a new sign-in when the login ends before the request", async () => {
-  await using _context = await startSignedIn();
-  const { fetch } = globalThis;
-  using _spy = vi
-    .spyOn(globalThis, "fetch")
-    .mockImplementation(async (url, init) => {
-      const response = await fetch(url, init);
-      if (url instanceof URL && url.pathname.endsWith("/session")) {
-        // The person signs out on another machine.
-        await fetch(url, { ...init, method: "DELETE" });
-      }
-      return response;
-    });
+test("a call with a login makes one request", async () => {
+  await using context = await startSignedIn();
+  await getList({ client: "cli" });
+  await getDocs({ client: "cli", name: "dialog" });
+  await getFiles({ client: "cli", names: ["dialog"] });
+  expect(context.getRequests()).toEqual([
+    "GET /api/cli/v1/list?",
+    "GET /api/cli/v1/docs?name=dialog",
+    "GET /api/cli/v1/files?names=dialog",
+  ]);
+});
+
+test("starts a new sign-in when the server refuses the login", async () => {
+  await using context = await startSignInServer();
+  context.writeLogin({ token: "old-token" });
   expect(await getList({ client: "cli" })).toMatchObject({
     code: "SIGN_IN",
+    message: "Your login ended, so sign in again.",
     data: { userCode: "BCDFGHJK" },
   });
+  expect(context.getRequests()).toEqual([
+    "GET /api/cli/v1/list?",
+    "POST /api/auth/device/code",
+  ]);
+});
+
+test("takes the new login of another process", async () => {
+  await using context = await startSignInServer();
+  context.writeLogin({ token: "old-token" });
+  context.server.heldPath = "/api/cli/v1/list";
+  const result = getList({ client: "cli" });
+  await expect.poll(() => context.server.requests).toHaveLength(1);
+  context.writeLogin({ token: context.server.addLogin() });
+  context.server.heldPath = null;
+  expect(await result).toMatchObject({ ok: true });
+  expect(context.getRequests()).toEqual([
+    "GET /api/cli/v1/list?",
+    "GET /api/cli/v1/list?",
+  ]);
 });
 
 test("a name that only a newer version has needs an update", async () => {
@@ -211,7 +234,7 @@ test.each(Object.entries(stoppedRequests))(
     context.server.heldPath = `/api/cli/v1/${name}`;
     const controller = new AbortController();
     const result = run(controller.signal);
-    await expect.poll(() => context.server.requests).toHaveLength(2);
+    await expect.poll(() => context.server.requests).toHaveLength(1);
     const reason = new Error("The editor closed");
     controller.abort(reason);
     await expect(result).rejects.toBe(reason);

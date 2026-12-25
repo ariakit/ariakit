@@ -1,4 +1,4 @@
-import { isAbsolute } from "node:path";
+import { isAbsolute, resolve } from "node:path";
 import type { StandardSchemaWithJSON } from "@modelcontextprotocol/server";
 import { z } from "zod";
 
@@ -9,7 +9,10 @@ const name = z
 
 const versionProject = z
   .string()
+  // The texts repeat it, and an answer has a limit.
+  .max(1000)
   .refine((path) => isAbsolute(path))
+  .transform((path) => resolve(path))
   .optional()
   .describe(
     "The absolute path of the folder with the package.json of the app. With it, the answer fits the Ariakit version of the project.",

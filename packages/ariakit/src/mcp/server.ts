@@ -11,7 +11,8 @@ import {
 } from "@modelcontextprotocol/server";
 import { z } from "zod";
 import { getFileFailure } from "../file-failure.ts";
-import type { GetDocs, GetList, ProjectConfig, Result } from "../protocol.ts";
+import type { Project } from "../project.ts";
+import type { GetDocs, GetList, Result } from "../protocol.ts";
 import { version } from "../version.ts";
 import type { AnswerText } from "./answer.ts";
 import { addNotice } from "./answer.ts";
@@ -31,8 +32,7 @@ import {
 export interface ServerParams {
   getList: GetList;
   getDocs: GetDocs;
-  /** Null when the project has no `ariakit.json`. */
-  readConfig: (project: string) => Result<ProjectConfig | null>;
+  readProject: (path: string) => Result<Project>;
   /** The address of the site, for the links to its pages. */
   siteUrl: string;
   /**
@@ -43,6 +43,8 @@ export interface ServerParams {
   callTimeout?: number;
   /** In milliseconds. How long a call waits for a click in the window. */
   windowTimeout?: number;
+  /** Gets the promise of each call, which ends after all that the call does. */
+  onCall?: (call: Promise<unknown>) => void;
 }
 
 /**
@@ -73,10 +75,11 @@ export function createServer(
   {
     getList,
     getDocs,
-    readConfig,
+    readProject,
     siteUrl,
     callTimeout = 45_000,
     windowTimeout = 20_000,
+    onCall,
   }: ServerParams,
   { era }: Pick<McpRequestContext, "era">,
 ) {
@@ -96,13 +99,20 @@ export function createServer(
     },
   });
 
+  interface GetTextParams<T> {
+    answer: T;
+    project?: Project;
+    notice?: string;
+  }
+
   interface RunParams<T> {
     tool: Tool;
+    /** The path of the call. */
     project?: string;
     context: ServerContext;
     /** Rejects with the reason of the signal when it aborts. */
     getResult: (signal: AbortSignal) => Promise<Result<T>>;
-    getText: (value: T, notice?: string) => AnswerText;
+    getText: (params: GetTextParams<T>) => AnswerText;
   }
 
   const getAnswer = async <T>({
@@ -112,6 +122,9 @@ export function createServer(
     getResult,
     getText,
   }: RunParams<T>): Promise<CallToolResult | InputRequiredResult> => {
+    // A wrong folder needs no sign-in and no request.
+    const found = project == null ? undefined : readProject(project);
+    if (found?.ok === false) return getFailureResult({ tool, project }, found);
     const { signal } = context.mcpReq;
     let timeLeft = callTimeout;
     // The window can come between two of these.
@@ -130,17 +143,12 @@ export function createServer(
     };
     const result = await signInWindow.run(context, getResultInTime);
     if (isInputRequiredResult(result)) return result;
-    if (result.ok) return getToolResult(getText(result.value, result.notice));
-    return getFailureResult({ tool, project }, result);
+    if (!result.ok) return getFailureResult({ tool, project }, result);
+    const { value: answer, notice } = result;
+    return getToolResult(getText({ answer, project: found?.value, notice }));
   };
 
-  /** The shared functions answered with a broken `ariakit.json` already. */
-  const getConfig = (project?: string) => {
-    const config = project ? readConfig(project) : null;
-    return config?.ok ? config.value : null;
-  };
-
-  const run = async <T>(params: RunParams<T>) => {
+  const getSafeAnswer = async <T>(params: RunParams<T>) => {
     try {
       return await getAnswer(params);
     } catch (error) {
@@ -152,6 +160,12 @@ export function createServer(
       console.error(error);
       return getToolResult({ text: getUnknownErrorText(error), isError: true });
     }
+  };
+
+  const run = <T>(params: RunParams<T>) => {
+    const call = getSafeAnswer(params);
+    onCall?.(call);
+    return call;
   };
 
   server.registerTool(
@@ -172,12 +186,7 @@ export function createServer(
         context,
         getResult: (signal) =>
           getList({ client: "mcp", group, project, signal }),
-        getText: (answer, notice) => {
-          const config = getConfig(project);
-          return {
-            text: getListText({ answer, group, project, config, notice }),
-          };
-        },
+        getText: (params) => ({ text: getListText({ ...params, group }) }),
       });
     },
   );
@@ -200,16 +209,7 @@ export function createServer(
         context,
         getResult: (signal) =>
           getDocs({ client: "mcp", name, project, signal }),
-        getText: (answer, notice) =>
-          getReadText({
-            answer,
-            part,
-            page,
-            project,
-            config: getConfig(project),
-            siteUrl,
-            notice,
-          }),
+        getText: (params) => getReadText({ ...params, part, page, siteUrl }),
       });
     },
   );
