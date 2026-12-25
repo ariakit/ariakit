@@ -4,6 +4,7 @@ import { waitForServer } from "./wait-for-server.ts";
 const site = "https://site.example.com";
 const options = { site, timeout: 5000, interval: 1 };
 const version = { id: "2027-01-15", commit: "b" };
+const readVersion = async () => ({ listed: version, latest: version });
 
 /** The server goes through its answers, and stays at the last one. */
 function stubServer(...answers: (() => Response)[]) {
@@ -35,10 +36,35 @@ test("waits until the server has the version", async () => {
     () => new Response("<html>"),
     names(version.id, version.commit),
   );
-  await waitForServer(version, options);
+  expect(await waitForServer(readVersion, options)).toBe(version);
   expect(fetchMock.mock.calls.map(([url]) => url)).toEqual(
     Array.from({ length: 5 }, () => `${site}/api/cli/v1/names`),
   );
+});
+
+test.for([
+  { event: "a later release", next: { id: "2027-01-16", commit: "c" } },
+  { event: "a rollback", next: { id: "2027-01-14", commit: "a" } },
+])("takes the version of $event", async ({ next }) => {
+  let latest = version;
+  const fetchMock = stubServer(
+    () => {
+      // The server still has the version of before.
+      latest = next;
+      return names("2027-01-13", "0")();
+    },
+    names(next.id, next.commit),
+  );
+  const readVersions = async () => ({ listed: version, latest });
+  expect(await waitForServer(readVersions, options)).toBe(next);
+  expect(fetchMock).toHaveBeenCalledTimes(2);
+});
+
+test("takes its own version when the server does not have the next one yet", async () => {
+  stubServer(names(version.id, version.commit));
+  const latest = { id: "2027-01-16", commit: "c" };
+  const readVersions = async () => ({ listed: version, latest });
+  expect(await waitForServer(readVersions, options)).toBe(version);
 });
 
 test.for([
@@ -51,8 +77,17 @@ test.for([
 ])("says after the timeout: $problem", async ({ answer, problem }) => {
   stubServer(answer);
   await expect(
-    waitForServer(version, { ...options, timeout: 100 }),
+    waitForServer(readVersion, { ...options, timeout: 100 }),
   ).rejects.toThrow(problem);
+});
+
+test("names both versions when the site has none of them", async () => {
+  stubServer(names("2027-01-14", "a"));
+  const latest = { id: "2027-01-16", commit: "c" };
+  const readVersions = async () => ({ listed: version, latest });
+  await expect(
+    waitForServer(readVersions, { ...options, timeout: 100 }),
+  ).rejects.toThrow("and not 2027-01-15 of b or 2027-01-16 of c");
 });
 
 test("stops a request that gets no answer", async () => {
@@ -64,6 +99,6 @@ test("stops a request that gets no answer", async () => {
   );
   vi.stubGlobal("fetch", fetchMock);
   await expect(
-    waitForServer(version, { ...options, timeout: 100 }),
+    waitForServer(readVersion, { ...options, timeout: 100 }),
   ).rejects.toThrow("No answer");
 });

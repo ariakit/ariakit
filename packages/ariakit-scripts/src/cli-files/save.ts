@@ -18,12 +18,18 @@ async function readVersions(bucket: Bucket) {
   return (await readList(bucket))?.versions ?? [];
 }
 
-/** The version that programs get, which is an older one after a rollback. */
-export async function readLatestVersion(bucket: Bucket) {
+/**
+ * Returns the version with this id, and the one that programs get now. That is
+ * another one after a later release, and after a rollback.
+ */
+export async function readListedVersions(bucket: Bucket, id: string) {
   const list = await readList(bucket);
-  const latest = list?.versions.find(({ id }) => id === list.latest);
-  if (!latest) throw new Error("The bucket has no version yet");
-  return latest;
+  const listed = list?.versions.find((version) => version.id === id);
+  const latest = list?.versions.find((version) => version.id === list.latest);
+  if (!listed || !latest) {
+    throw new Error(`The list of the bucket does not have version ${id}`);
+  }
+  return { listed, latest };
 }
 
 /** Returns null for a version that is not there, or not complete. */

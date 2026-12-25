@@ -11,8 +11,8 @@ export interface RetryOptions {
  * Runs a check again after each failure. When it still fails after the timeout,
  * throws the last failure.
  */
-export async function retry(
-  check: (signal: AbortSignal) => Promise<void>,
+export async function retry<T>(
+  check: (signal: AbortSignal) => Promise<T>,
   { timeout, interval }: RetryOptions,
 ) {
   const signal = AbortSignal.timeout(timeout);
