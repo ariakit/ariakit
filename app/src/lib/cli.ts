@@ -12,9 +12,9 @@
  * The npm package of the command line and the MCP server, with the npm tag that
  * each command on the site uses.
  */
-export const CLI_PACKAGE = "ariakit@beta";
+export const CLI_PACKAGE = "ariakit@latest";
 
-/** Returns a command to copy, such as `npx ariakit@beta add dialog`. */
+/** Returns a command to copy, such as `npx ariakit@latest add dialog`. */
 export function getCliCommand(args: string) {
   return `npx ${CLI_PACKAGE} ${args}`;
 }

@@ -20,7 +20,7 @@ function joinCommand(program: string, args: string[]) {
   return [program, ...args.map(quote)].join(" ");
 }
 
-/** A command to copy, such as `npx ariakit@beta add dialog`, or its start. */
+/** A command to copy, such as `npx ariakit@latest add dialog`, or its start. */
 export function getCommand(...args: string[]) {
   return joinCommand(programCommand, args);
 }
