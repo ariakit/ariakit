@@ -322,6 +322,123 @@ test("a new version does not change the old ones", async () => {
   ).toMatchObject({ version: middleVersion, latest: middleVersion });
 });
 
+const addedName = "ui/button-group";
+
+interface HistoryParams {
+  length: number;
+  /** The index of the first version with `addedName`. */
+  first: number;
+  latest?: number;
+  /** The indexes of the versions whose files are gone. */
+  gone?: number[];
+}
+
+/** Saves versions of which the later ones have one name more. */
+function saveHistory(
+  { files, paths }: Api["store"],
+  { length, first, latest = length - 1, gone = [] }: HistoryParams,
+) {
+  const ids = Array.from({ length }, (_, i) => `2027-01-14-${i + 1}`);
+  const { manifest } = getVersion(newVersion);
+  const { [addedName]: _, ...items } = manifest.items;
+  for (const [i, version] of ids.entries()) {
+    files[`versions/${version}/manifest.json`] = gone.includes(i)
+      ? null
+      : { ...manifest, version, ...(i < first && { items }) };
+  }
+  files["versions.json"] = {
+    format: 1,
+    latest: ids[latest],
+    versions: ids.map((id) => ({ id, commit: id })),
+  };
+  return {
+    getPath: (index: number) => `docs?name=${addedName}&version=${ids[index]}`,
+    getIndex: (id: string) => ids.indexOf(id),
+    /** The indexes of the manifests that something read. */
+    getReads: () =>
+      paths.flatMap((path) => {
+        const [, id = "", name] = path.split("/");
+        return name === "manifest.json" ? ids.indexOf(id) : [];
+      }),
+  };
+}
+
+test("reads only a few versions to find the first one with a name", async () => {
+  for (const first of [1, 2, 24, 25, 26, 48, 49]) {
+    using client = new DatabaseSync(":memory:");
+    const { store, get } = await createProgramApi(client);
+    const { getPath, getIndex, getReads } = saveHistory(store, {
+      length: 50,
+      first,
+    });
+    const { status, answer } = await get(getPath(0));
+    expect(status).toBe(404);
+    expect(answer).toMatchObject({ code: "NAME", names: [addedName] });
+    expect(getIndex(answer.since)).toBe(first);
+    // The asked version, the latest one, and halves of the 48 between them.
+    expect(getReads().length).toBeLessThanOrEqual(8);
+  }
+});
+
+test.each([
+  { title: "before", first: 3, gone: [2], since: 3 },
+  { title: "two before", first: 4, gone: [2, 3], since: 4 },
+  { title: "the first one with the name", first: 2, gone: [2], since: 3 },
+  // Not the first one, but a project can get it.
+  { title: "after", first: 1, gone: [3], since: 4 },
+  { title: "each one between", first: 2, gone: [1, 2, 3, 4], since: 5 },
+])(
+  "names a version that has its files: $title is gone",
+  async ({ first, gone, since }) => {
+    using client = new DatabaseSync(":memory:");
+    const { store, get } = await createProgramApi(client);
+    const history = saveHistory(store, { length: 6, first, gone });
+    const { status, answer } = await get(history.getPath(0));
+    expect({ status, code: answer.code }).toEqual({
+      status: 404,
+      code: "NAME",
+    });
+    expect(history.getIndex(answer.since)).toBe(since);
+  },
+);
+
+test("names no version that an update does not reach", async () => {
+  using client = new DatabaseSync(":memory:");
+  const { store, get } = await createProgramApi(client);
+  const history = saveHistory(store, { length: 6, first: 4, latest: 2 });
+  // The asked version is older than the latest one, the same, and newer.
+  for (const index of [0, 2, 3]) {
+    const { status, answer } = await get(history.getPath(index));
+    expect(status).toBe(404);
+    expect(answer).toMatchObject({ code: "NAME", similar: ["ui/button"] });
+    expect(answer).not.toHaveProperty("since");
+  }
+});
+
+test("a problem with a version between is an error", async () => {
+  using client = new DatabaseSync(":memory:");
+  const { store, get } = await createProgramApi(client);
+  const log = vi.spyOn(console, "error").mockImplementation(() => {});
+  const { getPath } = saveHistory(store, { length: 3, first: 2 });
+  const path = "versions/2027-01-14-2/manifest.json";
+  const { read } = store;
+  store.files[path] = {};
+  expect(await get(getPath(0))).toMatchObject({
+    status: 500,
+    answer: { code: "SERVER" },
+  });
+  store.read = async (file) => {
+    if (file === path) throw new Error("The storage is down");
+    return read(file);
+  };
+  expect(await get(getPath(0))).toMatchObject({
+    status: 500,
+    answer: { code: "SERVER" },
+  });
+  expect(log).toHaveBeenCalledTimes(2);
+  log.mockRestore();
+});
+
 test("there is a clear answer before the first version", async () => {
   using client = new DatabaseSync(":memory:");
   const { api, send, get } = await createProgramApi(client);

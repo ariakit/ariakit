@@ -503,7 +503,7 @@ test.skipIf(!supportsScrollAnimations)(
 );
 
 test.skipIf(!supportsScrollAnimations)(
-  "scrolls a row to the next item",
+  "scrolls a row to the next and the previous item",
   examples("Row steps"),
   async () => {
     await reduceMotion();
@@ -520,6 +520,18 @@ test.skipIf(!supportsScrollAnimations)(
     await expect.poll(() => getScrollLeft(byItem)).not.toBe(0);
     const nextItem = itemOffsets.find((offset) => offset >= padding);
     expect(getScrollLeft(byItem)).toBe(nextItem);
+
+    // Far enough from the start that a step back does not reach it.
+    await box.getByRole("button", { name: "Scroll forward" }).click();
+    await expect.poll(() => getScrollLeft(byItem)).not.toBe(nextItem);
+    const left = getScrollLeft(byItem);
+    const previousItem = itemOffsets
+      .filter((offset) => offset <= left - padding)
+      .at(-1);
+    expect(previousItem).toBeGreaterThan(padding);
+    await box.getByRole("button", { name: "Scroll backward" }).click();
+    await expect.poll(() => getScrollLeft(byItem)).not.toBe(left);
+    expect(getScrollLeft(byItem)).toBe(previousItem);
   },
 );
 

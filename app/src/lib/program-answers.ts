@@ -24,6 +24,7 @@ import { ProgramError } from "./program-error.ts";
 import { getSimilar } from "./program-names.ts";
 import type { VersionStore } from "./versions.ts";
 import {
+  findManifest,
   readDocs,
   readFiles,
   readManifest,
@@ -112,17 +113,33 @@ function findName({ items }: Manifest, name: Name) {
   return entries.find(([, item]) => item.aliases?.includes(name))?.[0];
 }
 
-/** The first version after the asked one that has all of these names. */
+/**
+ * A version after the asked one that has all of these names: the first one,
+ * unless files are gone, or a name went away and came back. The asked one
+ * misses a name, and the latest one has all of them. A manifest is large, so
+ * this halves the versions between them, and does not read each one.
+ */
 async function getSince(
   { store, version, latest, ids }: AskedVersion,
   names: Name[],
 ) {
-  const between = ids.slice(ids.indexOf(version) + 1, ids.indexOf(latest));
-  for (const id of between) {
-    const manifest = await readManifest(store, id);
-    if (names.every((name) => findName(manifest, name))) return id;
+  let since = latest;
+  let between = ids.slice(ids.indexOf(version) + 1, ids.indexOf(latest));
+  while (between.length) {
+    const middle = Math.floor(between.length / 2);
+    const id = between[middle];
+    if (!id) break;
+    const manifest = await findManifest(store, id);
+    // A version whose files are gone counts as one without the names, because
+    // no project can get it. So the answer always has its files and all names.
+    if (manifest && names.every((name) => findName(manifest, name))) {
+      since = id;
+      between = between.slice(0, middle);
+    } else {
+      between = between.slice(middle + 1);
+    }
   }
-  return latest;
+  return since;
 }
 
 /** Returns the names of today, or throws when the version misses one. */
