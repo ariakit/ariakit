@@ -15,6 +15,18 @@ function isOnce(lines: string[], line: string) {
   return lines.indexOf(line) === lines.lastIndexOf(line);
 }
 
+/** The end of the code before a line, when an empty line is between them. */
+function getCodeBefore(lines: string[], line: string) {
+  const index = lines.indexOf(line);
+  if (lines[index - 1] !== "") return;
+  // More than one line, because most declarations have the same last line.
+  return lines.slice(Math.max(0, index - 5), index).join("\n");
+}
+
+function getImports(lines: string[]) {
+  return lines.join("\n").match(/^import [^;]*;$/gm) ?? [];
+}
+
 /** The files of the dialog, with their lines in both versions. */
 function getDialogFiles() {
   const first = readVersion("first");
@@ -30,17 +42,20 @@ function getDialogFiles() {
 
 /**
  * Makes one edit in each of five files. Four of them are different in the
- * second version, and one is a CSS file. The new code goes between two
- * declarations that both versions have, so an update must keep it.
+ * second version, and one is a CSS file. The new code goes to a place with the
+ * same code before it in both versions, so an update must keep it.
  */
 export function getSafeEdits() {
   const start = /^(?:export|function|const|\/\*|@)/;
   const edits = getDialogFiles().flatMap((file) => {
     const { id, lines, newLines, isChanged } = file;
-    const line = lines.find((line, index) => {
-      if (lines[index - 1] !== "") return false;
-      if (newLines[newLines.indexOf(line) - 1] !== "") return false;
-      return start.test(line) && isOnce(lines, line) && isOnce(newLines, line);
+    const line = lines.find((line) => {
+      if (!start.test(line)) return false;
+      if (!isOnce(lines, line)) return false;
+      if (!isOnce(newLines, line)) return false;
+      const codeBefore = getCodeBefore(lines, line);
+      if (codeBefore == null) return false;
+      return codeBefore === getCodeBefore(newLines, line);
     });
     if (!line) return [];
     const isCss = id.endsWith(".css");
@@ -57,9 +72,16 @@ export function getSafeEdits() {
   );
 }
 
-/** Edits a line that the second version changes too. */
+/**
+ * Edits a line of code that the second version changes too. The imports of the
+ * file are the same in both versions, because a conflict in them needs a second
+ * edit of the person before the file works again.
+ */
 export function getConflictEdit(): Edit {
   for (const { id, lines, newLines } of getDialogFiles()) {
+    // A line in a comment of a CSS file can look like code.
+    if (id.endsWith(".css")) continue;
+    if (getImports(lines).join() !== getImports(newLines).join()) continue;
     const line = lines.find(
       (line) =>
         // Not a line of a comment.
@@ -69,7 +91,9 @@ export function getConflictEdit(): Edit {
     );
     if (line) return { id, line, text: line.replace(/\S/, "/* mine */ $&") };
   }
-  throw new Error("Both versions of the dialog have the same lines");
+  throw new Error(
+    "The second version changes no line in a code file with the same imports",
+  );
 }
 
 /** The path of one of our files in a project. */

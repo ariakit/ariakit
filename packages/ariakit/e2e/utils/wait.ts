@@ -1,8 +1,8 @@
 import { setImmediate, setTimeout } from "node:timers/promises";
 
 /**
- * Fails when something does not happen in time. A mark expects an error, and
- * the timeout of a whole test is not one.
+ * Fails when something does not happen in time, and names it. The timeout of a
+ * whole test does not.
  */
 export async function waitAtMost<T>(
   seconds: number,
