@@ -155,10 +155,10 @@ interface GetScaledStyleClassParams {
   allowZero?: boolean;
 }
 
-interface GetScaledStyleValueOptions extends Pick<
+type GetScaledStyleValueOptions = Pick<
   GetScaledStyleClassParams,
   "multiplier" | "unit"
-> {}
+>;
 
 export function getScaledStyleValue(
   value: StyleValue,

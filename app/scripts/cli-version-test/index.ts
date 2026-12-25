@@ -138,10 +138,18 @@ for (const { dir } of [vite, next]) {
   await install().catch(install);
 }
 
-const [{ isBuilt, isRight }, isNextBuilt] = await Promise.all([
+const [{ isBuilt, isRight }, isNextBuilt, isNextRight] = await Promise.all([
   checkVite(vite, version.files),
   // It also checks the types.
   checkTool(next, "next", "build"),
+  // The rule asks for the image component of Next.js, and our examples are for
+  // all frameworks.
+  checkTool(
+    next,
+    "eslint",
+    "--max-warnings=0",
+    "--rule=@next/next/no-img-element: off",
+  ),
 ]);
 const names = getExamples(version.manifest).map(([name]) => name);
 const hasPages =
@@ -150,6 +158,6 @@ const hasPages =
   (await check(`${names.length} pages (vite and next)`, () =>
     checkPages(vite, next, names),
   ));
-if (!isRight || !hasPages) {
+if (!isRight || !isNextRight || !hasPages) {
   process.exitCode = 1;
 }

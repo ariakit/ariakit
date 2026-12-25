@@ -478,13 +478,13 @@ export interface TableCellProps
  */
 export function TableCell({
   numeric,
-  header,
+  header: headerProp,
   sort,
   sortButton,
   ...props
 }: TableCellProps) {
   const group = React.useContext(TableRowGroupContext);
-  header = header ?? (group === "head" ? "column" : false);
+  const header = headerProp ?? (group === "head" ? "column" : false);
   // Explicit header kinds override the row group's default.
   const isColumnHeader =
     header === "column" || (header === true && group === "head");

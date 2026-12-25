@@ -84,13 +84,13 @@ export default function Example() {
                   <a href={`#${heading.slug}`}>{heading.text}</a>
                 </Heading>
                 <p>
-                  Take your time with this step. The dough tells you when it's
-                  ready better than the clock does, so look at it and feel it
-                  before you move on.
+                  Take your time with this step. The dough tells you when
+                  it&apos;s ready better than the clock does, so look at it and
+                  feel it before you move on.
                 </p>
                 <p>
                   Keep the kitchen warm and the bowl covered, so the dough
-                  doesn't dry out.
+                  doesn&apos;t dry out.
                 </p>
                 <p>
                   When the step is done, clean the bench and the tools, so they

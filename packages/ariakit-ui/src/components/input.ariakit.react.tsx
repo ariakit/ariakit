@@ -1,5 +1,4 @@
 import * as ak from "@ariakit/react";
-import { mergeProps } from "@ariakit/react-utils";
 import {
   getWindow,
   isElement,
@@ -64,14 +63,20 @@ export interface InputGroupProps
  *   <Input aria-label="Amount in dollars" type="number" />
  * </InputGroup>
  */
-export function InputGroup(props: InputGroupProps) {
+export function InputGroup({
+  onMouseDown,
+  onClick,
+  ...props
+}: InputGroupProps) {
   const [variantProps, rest] = splitProps(props, input);
   const mouseDownRef = useRef<[number, number] | null>(null);
-  const onMouseDown = (event: MouseEvent<HTMLDivElement>) => {
+  const handleMouseDown = (event: MouseEvent<HTMLDivElement>) => {
+    onMouseDown?.(event);
     if (isPortalEvent(event)) return;
     mouseDownRef.current = [event.clientX, event.clientY];
   };
-  const onClick = (event: MouseEvent<HTMLDivElement>) => {
+  const handleClick = (event: MouseEvent<HTMLDivElement>) => {
+    onClick?.(event);
     const mouseDown = mouseDownRef.current;
     mouseDownRef.current = null;
     if (event.defaultPrevented) return;
@@ -100,9 +105,14 @@ export function InputGroup(props: InputGroupProps) {
     ).find(isFocusable);
     field?.focus();
   };
-  // oxlint-disable-next-line react/refs -- mergeProps wraps handlers without calling them.
-  const mergedProps = mergeProps({ onMouseDown, onClick }, rest);
-  return <ak.Role.div {...input.jsx(variantProps)} {...mergedProps} />;
+  return (
+    <ak.Role.div
+      {...input.jsx(variantProps)}
+      {...rest}
+      onMouseDown={handleMouseDown}
+      onClick={handleClick}
+    />
+  );
 }
 
 export interface InputSlotProps
