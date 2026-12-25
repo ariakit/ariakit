@@ -44,9 +44,10 @@ export interface TestServer extends AsyncDisposable {
   readonly requests: TestRequest[];
   /**
    * What the person did with the code. With `limited`, the library refuses the
-   * request because there were too many.
+   * request because there were too many. With `broken`, nobody can read its
+   * answer.
    */
-  signIn: "waiting" | "allowed" | "denied" | "expired" | "limited";
+  signIn: "waiting" | "allowed" | "denied" | "expired" | "limited" | "broken";
   /** In seconds. Zero lets a test ask again without a wait. */
   interval: number;
   /** Whether the account has Ariakit Plus. */
@@ -455,6 +456,7 @@ export async function startServer(): Promise<TestServer> {
         const message = "Too many requests. Please try again later.";
         return send(429, { message }, { "x-retry-after": "10" });
       }
+      if (state.signIn === "broken") return send(400, { message: "Broken" });
       const [contentType = ""] = (headers["content-type"] ?? "").split(";");
       if (contentType.trim().toLowerCase() !== "application/json") {
         const message = `Content-Type "${contentType}" is not allowed.`;

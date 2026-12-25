@@ -304,11 +304,13 @@ export async function requestWithLogin<T>(
 
 export async function continueSignIn(
   client: Client,
+  signal?: AbortSignal,
 ): ReturnType<ContinueSignIn> {
-  return requestWithLogin({ client }, (token) =>
+  return requestWithLogin({ client, signal }, (token) =>
     request(
       {
         client,
+        signal,
         path: "/api/cli/v1/session",
         token,
         timeout: LOGIN_REQUEST_TIMEOUT,

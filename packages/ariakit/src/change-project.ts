@@ -1,3 +1,4 @@
+import { isUtf8 } from "node:buffer";
 import {
   existsSync,
   mkdirSync,
@@ -217,7 +218,11 @@ function startChange(project: string) {
  * a file or replace a folder meanwhile, so each write needs this directly
  * before it.
  */
-function checkPlan({ project, write, remove }: Plan): Failure | undefined {
+export function checkPlan({
+  project,
+  write,
+  remove,
+}: Plan): Failure | undefined {
   for (const { path, before } of [...write, ...remove]) {
     if (!isInside(project, path)) {
       const message = `${path} leads out of the project, so nothing was written.`;
@@ -228,8 +233,14 @@ function checkPlan({ project, write, remove }: Plan): Failure | undefined {
       return { ok: false, code: "CHANGED", message };
     }
   }
-  for (const { path } of write) {
+  for (const { path, before } of write) {
     checkFileAccess(join(project, path));
+    if (before == null) continue;
+    // The plan has a text, and some characters are lost in it already.
+    if (!isUtf8(readBytes(join(project, path)) ?? Buffer.of())) {
+      const message = `${path} is not in UTF-8, so nothing was written. Save it in UTF-8 first.`;
+      return { ok: false, code: "WRITE", message };
+    }
   }
   for (const { path } of remove) {
     checkFolderAccess(dirname(join(project, path)));
@@ -286,7 +297,7 @@ async function applyPlan({
     const isInstalled = await install(plan.install);
     signal?.throwIfAborted();
     if (!isInstalled) {
-      const message = `${plan.install.manager} could not install the packages, so nothing was written.`;
+      const message = `${plan.install.manager} could not install the packages, so nothing was written. One reason can be a setting that refuses new versions of packages.`;
       return { ok: false, code: "INSTALL", message };
     }
     const newFailure = checkPlan(plan);

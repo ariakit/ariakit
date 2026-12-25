@@ -8,11 +8,11 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
-import { existsSync } from "node:fs";
+import { existsSync, rmSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { text } from "node:stream/consumers";
 import { standards, TestClient } from "./mcp/test-client.ts";
-import { createFolder } from "./test-utils/project.ts";
+import { createFolder, readAll } from "./test-utils/project.ts";
 import { startServer } from "./test-utils/server.ts";
 import { version } from "./version.ts";
 
@@ -101,6 +101,43 @@ for (const standard of standards) {
   });
 }
 
+const project = createFolder();
+const button = "src/components/ui/button.tsx";
+project.write(
+  "package.json",
+  '{ "dependencies": { "react": "^19.0.0", "tailwindcss": "^4.3.3" } }',
+);
+project.write("tsconfig.json", "{}");
+project.write("src/index.css", '@import "tailwindcss";\r\n');
+
+function runAdd(...names: string[]) {
+  return run("add", ...names, "--cwd", `"${project.path}"`, "--json");
+}
+
+await check("add writes nothing when the install fails", async () => {
+  // Only the npm that `add` starts reads it.
+  project.write(".npmrc", "offline=true\n");
+  const before = readAll(project);
+  const { exitCode, stdout } = await runAdd("ui/button");
+  assert.equal(exitCode, 1, stdout);
+  assert.equal(JSON.parse(stdout).code, "INSTALL");
+  assert.deepEqual(readAll(project), before);
+});
+
+await check("add installs the packages and writes the files", async () => {
+  rmSync(join(project.path, ".npmrc"));
+  const { exitCode, stdout } = await runAdd("ui/button", "dialog");
+  assert.equal(exitCode, 0, stdout);
+  assert.match(project.read("package.json"), /"@ariakit\/react"/);
+  assert(existsSync(join(project.path, "node_modules/@ariakit/react")));
+  assert(existsSync(join(project.path, button)), `There is no ${button}`);
+  assert.equal(
+    project.read("src/index.css"),
+    '@import "tailwindcss";\r\n@import "./components/ui/index.css";\r\n',
+  );
+  assert(!existsSync(join(project.path, ".ariakit.lock")));
+});
+
 await check("logout", async () => {
   const { exitCode, stdout } = await run("logout");
   assert.equal(exitCode, 0, stdout);
@@ -109,4 +146,5 @@ await check("logout", async () => {
 
 await server[Symbol.asyncDispose]();
 folder[Symbol.dispose]();
+project[Symbol.dispose]();
 home[Symbol.dispose]();

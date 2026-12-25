@@ -48,7 +48,9 @@ for (const name of ["add", "update"] as const) {
     machine,
   }) => {
     const isUpdate = name === "update";
-    waitForAreas("CLI", ...(isUpdate ? (["Update"] as const) : []));
+    if (isUpdate) {
+      waitForAreas("Update");
+    }
     await saveVersions(isUpdate ? "first" : "second");
     const { path } = await createProject({
       kind: "vite",
@@ -177,7 +179,6 @@ for (const name of ["add", "update"] as const) {
 }
 
 test("Ctrl+C during the install", async ({ page, folder, machine }) => {
-  waitForAreas("CLI");
   await saveVersions("second");
   const project = await createProject({
     kind: "vite",
@@ -214,7 +215,6 @@ test("a command waits for another one only while that one lives", async ({
   folder,
   machine,
 }) => {
-  waitForAreas("CLI");
   await saveVersions("second");
   const { path } = await createProject({
     kind: "vite",

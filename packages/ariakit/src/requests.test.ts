@@ -7,16 +7,14 @@ import { BETA_NOTICE, serverCodes } from "./protocol.ts";
 import type { ServerCode } from "./protocol.ts";
 import { getDocs, getFiles, getList } from "./requests.ts";
 import { createFolder } from "./test-utils/project.ts";
-import { startFixedServer, startSignInServer } from "./test-utils/sign-in.ts";
-
-async function startSignedIn() {
-  const context = await startSignInServer();
-  context.writeLogin({ token: context.server.addLogin() });
-  return context;
-}
+import {
+  startFixedServer,
+  startSignInServer,
+  startSignedInServer,
+} from "./test-utils/sign-in.ts";
 
 test("returns the answers of the server", async () => {
-  await using _context = await startSignedIn();
+  await using _context = await startSignedInServer();
   expect(await getList({ client: "cli", group: "dialog" })).toEqual({
     ok: true,
     value: apiExamples.list.answer,
@@ -32,7 +30,7 @@ test("returns the answers of the server", async () => {
 });
 
 test("sends the headers of the contract", async () => {
-  await using context = await startSignedIn();
+  await using context = await startSignedInServer();
   await getList({ client: "mcp" });
   for (const { headers } of context.server.requests) {
     expect(headers.authorization).toBe("Bearer token-1");
@@ -44,13 +42,13 @@ test("sends the headers of the contract", async () => {
 });
 
 test("puts the notice next to the value", async () => {
-  await using _context = await startSignedIn();
+  await using _context = await startSignedInServer();
   const list = await getList({ client: "mcp" });
   expect(list).toMatchObject({ ok: true, notice: BETA_NOTICE });
 });
 
 test("asks for the version of the project", async () => {
-  await using context = await startSignedIn();
+  await using context = await startSignedInServer();
   using project = createFolder();
   const getVersions = async () => {
     const options = { client: "cli", project: project.path } as const;
@@ -82,7 +80,7 @@ test("asks for the version of the project", async () => {
 });
 
 test("asks for the files of an update", async () => {
-  await using context = await startSignedIn();
+  await using context = await startSignedInServer();
   const result = await getFiles({
     client: "cli",
     names: ["ui/*", "dialog"],
@@ -114,7 +112,7 @@ test("without a login, it only starts the sign-in", async () => {
 });
 
 test("a call with a login makes one request", async () => {
-  await using context = await startSignedIn();
+  await using context = await startSignedInServer();
   await getList({ client: "cli" });
   await getDocs({ client: "cli", name: "dialog" });
   await getFiles({ client: "cli", names: ["dialog"] });
@@ -155,7 +153,7 @@ test("takes the new login of another process", async () => {
 });
 
 test("a name that only a newer version has needs an update", async () => {
-  await using _context = await startSignedIn();
+  await using _context = await startSignedInServer();
   const version = "2026-12-01";
   const names = ["ui/button-group"];
   expect(await getFiles({ client: "cli", names, version })).toEqual({
@@ -167,7 +165,7 @@ test("a name that only a newer version has needs an update", async () => {
 });
 
 test("says which names nobody knows", async () => {
-  await using _context = await startSignedIn();
+  await using _context = await startSignedInServer();
   expect(await getDocs({ client: "cli", name: "dialogs" })).toEqual({
     ok: false,
     code: "NAME",
@@ -177,7 +175,7 @@ test("says which names nobody knows", async () => {
 });
 
 test("makes a full address for Plus", async () => {
-  await using context = await startSignedIn();
+  await using context = await startSignedInServer();
   expect(await getFiles({ client: "cli", names: ["dialog/wizard"] })).toEqual({
     ok: false,
     code: "PLUS",
@@ -193,7 +191,7 @@ test("makes a full address for Plus", async () => {
 const codes = Object.keys(serverCodes) as ServerCode[];
 
 test.each(codes)("understands the error %s of the login", async (code) => {
-  await using context = await startSignedIn();
+  await using context = await startSignedInServer();
   context.server.error = code;
   const result = await getList({ client: "cli" });
   const { message } = errorExamples[code].answer;
@@ -230,7 +228,7 @@ const stoppedRequests = {
 test.each(Object.entries(stoppedRequests))(
   "a stopped request is no problem of the network (%s)",
   async (name, run) => {
-    await using context = await startSignedIn();
+    await using context = await startSignedInServer();
     context.server.heldPath = `/api/cli/v1/${name}`;
     const controller = new AbortController();
     const result = run(controller.signal);
@@ -242,7 +240,7 @@ test.each(Object.entries(stoppedRequests))(
 );
 
 test("a request with a signal still has its own limit", async () => {
-  await using context = await startSignedIn();
+  await using context = await startSignedInServer();
   const path = "/api/cli/v1/list";
   context.server.heldPath = path;
   const { signal } = new AbortController();
@@ -255,7 +253,7 @@ test("a request with a signal still has its own limit", async () => {
 });
 
 test("does not read an answer that is far too long", async () => {
-  await using _context = await startSignedIn();
+  await using _context = await startSignedInServer();
   const { fetch } = globalThis;
   const useLength = (length: number) =>
     vi.spyOn(globalThis, "fetch").mockImplementation(async (url, init) => {

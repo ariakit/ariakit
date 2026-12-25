@@ -1,0 +1,220 @@
+import { once } from "node:events";
+import { setTimeout as wait } from "node:timers/promises";
+import { expect, test } from "vitest";
+import { createPackageManager } from "../test-utils/package-manager.ts";
+import { runAndStop, runProgram, startProgram } from "../test-utils/program.ts";
+import { createProject, readAll } from "../test-utils/project.ts";
+import type { TestFolder } from "../test-utils/project.ts";
+import { startSignedInServer } from "../test-utils/sign-in.ts";
+
+const packages = [
+  "@ariakit/react@^0.4.45",
+  "@ariakit/tailwind@^0.3.0",
+  "clava@^0.7.5",
+];
+
+/** What a package manager changes, also before it fails. */
+const changeFiles = `
+  writeFileSync("package.json", "{}");
+  writeFileSync("package-lock.json", "{}");
+`;
+
+function add(folder: TestFolder, ...args: string[]) {
+  return runProgram(["add", ...args], { cwd: folder.path });
+}
+
+test("installs what is missing before it writes the files", async () => {
+  await using context = await startSignedInServer();
+  using project = createProject("vite");
+  using npm = createPackageManager(
+    "npm",
+    `
+      log(existsSync("ariakit.json") || existsSync("src/components"));
+      const names = args.slice(1).map((arg) => arg.replace(/@[^@]+$/, ""));
+      const dependencies = { react: "^19.0.0", tailwindcss: "^4.3.3" };
+      for (const name of [...names, "typescript"]) {
+        dependencies[name] = "*";
+      }
+      writeFileSync("package.json", JSON.stringify({ dependencies }));
+      console.log("added 3 packages");
+    `,
+  );
+  const { exitCode, stdout, stderr } = await add(project, "ui/button");
+  expect({ exitCode, stdout }).toEqual({
+    exitCode: 0,
+    stdout: `Added ui/button to src/components/ui (6 files, version 2026-12-15)
+Styles    imported in src/index.css
+Packages  added: @ariakit/react, @ariakit/tailwind, clava
+License   MIT, in src/components/ui/ariakit-license.txt
+Examples  ${context.server.url}/react/components/button/
+
+To change the brand color, set it in src/index.css after our import.
+`,
+  });
+  expect(stderr)
+    .toBe(`$ npm install ${packages.map((name) => `"${name}"`).join(" ")}
+added 3 packages
+`);
+  expect(npm.getLog()).toEqual([["install", ...packages], false]);
+
+  // Then nothing is missing.
+  const again = await add(project, "ui/button");
+  expect(again).toMatchObject({ exitCode: 0, stderr: "" });
+  expect(npm.getLog()).toHaveLength(2);
+});
+
+test("installs dev packages with a command of their own", async () => {
+  await using _context = await startSignedInServer();
+  using project = createProject("vite");
+  using npm = createPackageManager("npm");
+  const { exitCode, stdout } = await add(project, "code-block", "--json");
+  expect(exitCode).toBe(0);
+  // Nothing of the package manager is in the JSON.
+  expect(JSON.parse(stdout)).toMatchObject({ ok: true });
+  expect(npm.getLog()).toEqual([
+    ["install", "hast-util-to-html@^9.0.7"],
+    ["install", "--save-dev", "@types/hast@^3.0.5"],
+  ]);
+});
+
+test("writes nothing when the install fails", async () => {
+  await using _context = await startSignedInServer();
+  using project = createProject("vite");
+  const before = readAll(project);
+  using _npm = createPackageManager(
+    "npm",
+    `${changeFiles}
+    console.error("npm error code E404");
+    process.exit(1);`,
+  );
+  const { exitCode, stdout, stderr } = await add(project, "ui/button");
+  expect({ exitCode, stdout }).toEqual({ exitCode: 1, stdout: "" });
+  expect(stderr).toMatch(/^\$ npm install .+\nnpm error code E404\nerror: /);
+  expect(stderr).toContain(
+    "error: npm could not install the packages, so nothing was written.",
+  );
+  expect(readAll(project)).toEqual(before);
+});
+
+test("a new file with the settings of pnpm goes away too", async () => {
+  await using _context = await startSignedInServer();
+  using project = createProject("vite");
+  project.write("pnpm-lock.yaml", "");
+  const before = readAll(project);
+  // For a package of the last day, pnpm writes this and goes on.
+  using _pnpm = createPackageManager(
+    "pnpm",
+    `writeFileSync("pnpm-workspace.yaml", "minimumReleaseAgeExclude:\\n  - clava\\n");
+    process.exit(1);`,
+  );
+  const { exitCode, stderr } = await add(project, "ui/button");
+  expect(exitCode).toBe(1);
+  expect(stderr).toContain("error: pnpm could not install the packages");
+  expect(readAll(project)).toEqual(before);
+});
+
+test.skipIf(process.platform === "win32")(
+  "Ctrl+C stops the install, and puts all files back",
+  async () => {
+    await using _context = await startSignedInServer();
+    using project = createProject("vite");
+    const before = readAll(project);
+    using npm = createPackageManager(
+      "npm",
+      `${changeFiles}
+    console.log("ready");
+    setTimeout(() => log("still runs"), 1_000);`,
+    );
+    const { exitCode, stdout, stderr } = await runAndStop(
+      ["add", "ui/button", "--json"],
+      { cwd: project.path, isReady: (output) => output.includes("ready") },
+    );
+    expect({ exitCode, stdout }).toEqual({ exitCode: 130, stdout: "" });
+    expect(stderr).toMatch(/\nStopped, and nothing was written\.\n$/);
+    expect(readAll(project)).toEqual(before);
+    await wait(1_500);
+    expect(npm.getLog()).toHaveLength(1);
+  },
+);
+
+// Such as a script of a package that npm started.
+test.skipIf(process.platform === "win32").each([
+  ["needs some time to stop", "writeFileSync('package.json', '[]');", false],
+  ["does not want to stop", "return;", false],
+  // Then it gets no signal, but its output is still open.
+  ["has a group of its own", "", true],
+])(
+  "Ctrl+C ends an install with a program that %s",
+  async (_name, onStop, detached) => {
+    await using _context = await startSignedInServer();
+    using project = createProject("vite");
+    const before = readAll(project);
+    const code = `
+      const { writeFileSync } = require("node:fs");
+      process.on("SIGTERM", () => setTimeout(() => {
+        ${onStop}
+        process.exit();
+      }, 500));
+      // Longer than the test, and so that nobody must stop it.
+      setTimeout(() => process.exit(), 12_000);
+      console.log("ready");`;
+    using _npm = createPackageManager(
+      "npm",
+      `const { spawn } = await import("node:child_process");
+      const childArgs = ["-e", ${JSON.stringify(code)}];
+      spawn(process.execPath, childArgs, {
+        stdio: "inherit",
+        detached: ${detached},
+      });`,
+    );
+    const { exitCode } = await runAndStop(["add", "ui/button"], {
+      cwd: project.path,
+      isReady: (output) => output.endsWith("\nready\n"),
+    });
+    expect(exitCode).toBe(130);
+    // The program of the install would be done now.
+    await wait(700);
+    expect(readAll(project)).toEqual(before);
+  },
+  10_000,
+);
+
+test("goes on when nobody reads its output any more", async () => {
+  await using _context = await startSignedInServer();
+  using project = createProject("vite");
+  using _npm = createPackageManager(
+    "npm",
+    `console.log("ready");
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    console.log("x".repeat(1_000_000));`,
+  );
+  // As with `ariakit add ui/button 2>&1 | head -1`.
+  using child = await startProgram(["add", "ui/button"], { cwd: project.path });
+  child.stdout.destroy();
+  child.stderr.once("data", () => child.stderr.destroy());
+  const [exitCode] = await once(child, "close");
+  expect(exitCode).toBe(0);
+  expect(project.read("ariakit.json")).toContain("components/button.tsx");
+  expect(readAll(project)).not.toHaveProperty([".ariakit.lock"]);
+});
+
+test("a second command says that it waits for the first one", async () => {
+  await using _context = await startSignedInServer();
+  using project = createProject("vite");
+  using npm = createPackageManager(
+    "npm",
+    `console.log("ready");
+    await new Promise((resolve) => setTimeout(resolve, 2_500));`,
+  );
+  const first = add(project, "ui/button");
+  await expect.poll(() => npm.getLog(), { timeout: 5_000 }).toHaveLength(1);
+  const second = await add(project, "ui/separator", "--no-install");
+  expect(second).toMatchObject({
+    exitCode: 0,
+    stderr: "Another command changes this project. Waiting.\n",
+  });
+  expect(await first).toMatchObject({ exitCode: 0 });
+  const { files } = JSON.parse(project.read("ariakit.json"));
+  expect(files).toContain("components/button.tsx");
+  expect(files).toContain("components/separator.tsx");
+});

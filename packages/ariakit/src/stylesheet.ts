@@ -14,25 +14,74 @@ const commentPattern =
 const importPattern =
   /@import\s*(?:url\(\s*)?["']?tailwindcss(?:\/(?:index|utilities))?(?:\.css)?["')\s;][^;]*;?/g;
 
+// A path in quotes can have spaces and brackets, such as `src/app/(site)`.
+const anyImportPattern =
+  /@import\s*(?:url\(\s*)?(?:"([^"\n]+)"|'([^'\n]+)'|([^"')\s;]+))/g;
+
 export interface TailwindImport {
   /** The index of the text after the import. */
   end: number;
   hasPrefix: boolean;
 }
 
-/** Finds the import of Tailwind CSS in the text of a stylesheet. */
-export function findTailwindImport(css: string): TailwindImport | null {
-  // The same length, so that the index is right in the original text too.
-  const code = css.replace(commentPattern, (match) =>
+/** The text without its comments, and with the same length. */
+function hideComments(css: string) {
+  return css.replace(commentPattern, (match) =>
     match.startsWith("/*") ? " ".repeat(match.length) : match,
   );
-  const match = [...code.matchAll(importPattern)].at(-1);
+}
+
+/** Finds the import of Tailwind CSS in the text of a stylesheet. */
+export function findTailwindImport(css: string): TailwindImport | null {
+  const match = [...hideComments(css).matchAll(importPattern)].at(-1);
   if (!match) return null;
   const text = match[0].trimEnd();
   return {
     end: match.index + text.length,
     hasPrefix: /\bprefix\(/.test(text),
   };
+}
+
+export interface AddStylesheetImportParams {
+  /** The text of the stylesheet. */
+  css: string;
+  /** Its path from the project folder. */
+  path: string;
+  /** The path of the CSS file to import, also from the project folder. */
+  target: string;
+}
+
+/**
+ * Adds an import directly after the one of Tailwind CSS. A stylesheet that has
+ * it stays as it is. Returns null when nothing imports Tailwind CSS.
+ */
+export function addStylesheetImport({
+  css,
+  path,
+  target,
+}: AddStylesheetImportParams) {
+  const folder = posix.dirname(path);
+  const imports = [...hideComments(css).matchAll(anyImportPattern)];
+  const hasImport = imports.some(([, double, single, bare = ""]) => {
+    const importedPath = double ?? single ?? bare;
+    return posix.join(folder, importedPath) === posix.normalize(target);
+  });
+  if (hasImport) return css;
+  const tailwindImport = findTailwindImport(css);
+  if (!tailwindImport) return null;
+  const { end } = tailwindImport;
+  const start = css.slice(0, end);
+  const lineEnd = css.includes("\r\n") ? "\r\n" : "\n";
+  const relativePath = posix.relative(folder, target);
+  const importPath = relativePath.startsWith(".")
+    ? relativePath
+    : `./${relativePath}`;
+  return [
+    start.endsWith(";") ? start : `${start};`,
+    lineEnd,
+    `@import "${importPath}";`,
+    css.slice(end),
+  ].join("");
 }
 
 function readTailwindImport(project: string, path: string) {
@@ -88,11 +137,15 @@ export function getStylesheet(
     if (css != null && findTailwindImport(css)) {
       return checkPrefix(project, path);
     }
-    const message =
+    const found = findStylesheets(project);
+    const problem =
       css == null
-        ? `There is no file ${path}.`
+        ? `There is no file ${path} in the project.`
         : `${path} does not import Tailwind CSS.`;
-    return getCssFailure(message, findStylesheets(project));
+    const message = found.length
+      ? `${problem} These import Tailwind CSS: ${found.join(", ")}.`
+      : problem;
+    return getCssFailure(message, found);
   }
   const found = findStylesheets(project);
   const [path] = found;

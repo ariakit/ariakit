@@ -96,8 +96,9 @@ export interface Manifest {
   /**
    * Checked, such as `typescript` with `>=5.9`. A program never installs them
    * itself, but the command in the data of `PACKAGES` raises what is too old.
-   * Only React before 19 is `REQUIREMENT`. A project with a `tsconfig.json` can
-   * have no `typescript`, because then nothing checks our types there.
+   * Only React before 19 and an older major version of Tailwind CSS are
+   * `REQUIREMENT`. A project with a `tsconfig.json` can have no `typescript`,
+   * because then nothing checks our types there.
    */
   requires: Record<string, string>;
   /**
@@ -775,7 +776,7 @@ export interface ErrorData {
   CSS: { found: string[] };
   /**
    * What is missing. `url` is the guide of Tailwind CSS for the framework of
-   * the project.
+   * the project, or its upgrade guide.
    */
   REQUIREMENT: { missing: string[]; url?: string };
   EXISTS: { paths: string[] };
@@ -787,8 +788,10 @@ export type ProjectCode =
   /** No `package.json`, or the root of a monorepo. */
   | "PROJECT"
   /**
-   * No React or Tailwind CSS at all, React before 19, or neither `typescript`
-   * nor a `tsconfig.json`. A new Astro project has only the second one.
+   * No React or Tailwind CSS at all, React before 19, an older major version of
+   * Tailwind CSS, or neither `typescript` nor a `tsconfig.json`. A new Astro
+   * project has only the second one. The files of a project for Tailwind CSS 3
+   * must change first, so a newer package alone would break it.
    */
   | "REQUIREMENT"
   /**

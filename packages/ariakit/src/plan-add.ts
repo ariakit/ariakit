@@ -1,0 +1,280 @@
+import { existsSync } from "node:fs";
+import { join, posix } from "node:path";
+import { getOrigin } from "./api.ts";
+import { checkPlan } from "./change-project.ts";
+import { chooseConfig } from "./choose-config.ts";
+import { CONFIG_FILE, formatConfig } from "./config.ts";
+import { catchFileFailure } from "./file-failure.ts";
+import { isInside, readTextFile } from "./files.ts";
+import { getInstallCommand } from "./install-command.ts";
+import { findFilesInWay, readOwnFiles } from "./own-files.ts";
+import { checkRequirements, comparePackages } from "./packages.ts";
+import { placeFiles, placeIndexCss, placePath } from "./place-files.ts";
+import { readProject } from "./project.ts";
+import type { Project } from "./project.ts";
+import type {
+  AddOptions,
+  FileId,
+  FilesAnswer,
+  Name,
+  Plan,
+  PlanAdd,
+  PlanItem,
+  ProjectConfig,
+  Result,
+} from "./protocol.ts";
+import { getFiles } from "./requests.ts";
+import { addStylesheetImport } from "./stylesheet.ts";
+
+type Write = Plan["write"][number];
+
+interface PlanFilesParams {
+  project: Project;
+  config: ProjectConfig;
+  answer: FilesAnswer;
+  /** The names of the examples whose files go into the project. */
+  examples: Name[];
+}
+
+interface PlannedFiles {
+  /** Also the files that do not change. */
+  files: Write[];
+  kept: string[];
+  /** The files of somebody else that are in the way. */
+  taken: string[];
+}
+
+// The keys of a record are strings for TypeScript.
+function getIds(files: FilesAnswer["files"]) {
+  return Object.keys(files) as FileId[];
+}
+
+function isExampleFile(id: FileId) {
+  return id.startsWith("examples/");
+}
+
+/** Decides for each file of the answer if it is written. */
+function planFiles({
+  project,
+  config,
+  answer,
+  examples,
+}: PlanFilesParams): PlannedFiles {
+  const { manifest } = answer;
+  const { folders } = config;
+  const placed = placeFiles({
+    manifest,
+    files: answer.files,
+    folders,
+    endings: config.endings,
+    client: config.client,
+    packages: Object.keys(project.dependencies),
+    examples,
+    existing: readOwnFiles(project.path, config, manifest),
+  });
+  const ids = new Map(
+    getIds(answer.files)
+      .filter((id) => !isExampleFile(id))
+      .map((id) => [placePath({ id, manifest, folders }), id]),
+  );
+  const licensePath = posix.join(
+    posix.normalize(folders.components),
+    "ariakit-license.txt",
+  );
+  const files: Write[] = [];
+  const newFiles: Write[] = [];
+  const kept: string[] = [];
+  for (const [path, placedText] of Object.entries(placed)) {
+    const before = readTextFile(join(project.path, path));
+    // Git can change the line ends on Windows, and this is no edit.
+    const isSame = before?.replaceAll("\r\n", "\n") === placedText;
+    const text = isSame ? before : placedText;
+    const file = { path, text, before };
+    const isThere = existsSync(join(project.path, path));
+    const id = ids.get(path);
+    if (id && !(isThere && config.files.includes(id))) {
+      newFiles.push(file);
+    } else if (isThere && file.before !== text && path !== licensePath) {
+      kept.push(path);
+      continue;
+    }
+    files.push(file);
+  }
+  return { files, kept, taken: findFilesInWay(project.path, newFiles) };
+}
+
+/** Plans the two stylesheets and `ariakit.json`. */
+function planSettings(
+  { project, config, answer }: Omit<PlanFilesParams, "examples">,
+  taken: string[],
+): Result<Write[]> {
+  const { manifest, files } = answer;
+  const { folders } = config;
+  const newIds = getIds(files).filter((id) => !isExampleFile(id));
+  const ids = [...new Set([...config.files, ...newIds])].sort();
+  // Without the file, an import of its styles would break the stylesheet.
+  const ownFiles = readOwnFiles(project.path, config, manifest);
+  const existingIds = ids.filter(
+    (id) => newIds.includes(id) || Object.hasOwn(ownFiles, id),
+  );
+  const readFile = (path: string) => readTextFile(join(project.path, path));
+
+  const indexPath = posix.join(posix.normalize(folders.styles), "index.css");
+  const index = readFile(indexPath);
+  if (index != null && !project.config) {
+    taken.push(indexPath);
+  }
+  const indexText = placeIndexCss({
+    manifest,
+    files: existingIds,
+    folders,
+    existing: index ?? undefined,
+  });
+
+  const css = readFile(config.css);
+  const newCss =
+    css == null
+      ? null
+      : addStylesheetImport({ css, path: config.css, target: indexPath });
+  if (newCss == null) {
+    const problem =
+      css == null ? "is not there" : "does not import Tailwind CSS";
+    const message = `${CONFIG_FILE} has ${config.css} as the stylesheet, but this file ${problem}.`;
+    return { ok: false, code: "CONFIG", message };
+  }
+
+  const configBefore = readFile(CONFIG_FILE);
+  // A formatter can have another format, so only a new list is a change.
+  const isConfigSame =
+    configBefore != null && ids.every((id) => config.files.includes(id));
+  const configText = isConfigSame
+    ? configBefore
+    : formatConfig({ ...config, files: ids });
+
+  const value = [
+    { path: indexPath, text: indexText, before: index },
+    { path: config.css, text: newCss, before: css },
+    { path: CONFIG_FILE, text: configText, before: configBefore },
+  ];
+  return { ok: true, value };
+}
+
+function getItems(
+  { manifest, files }: FilesAnswer,
+  config: ProjectConfig,
+): PlanItem[] {
+  return Object.entries(manifest.items).map(([name, item]) => {
+    // Without the file, the example is not a part of this project.
+    const hasExample = item.type === "example" && !!files[item.entry];
+    const licenses = item.own.map((id) => manifest.files[id]?.license);
+    const { folders } = config;
+    return {
+      name,
+      license:
+        hasExample && licenses.includes("Ariakit Plus")
+          ? "Ariakit Plus"
+          : "MIT",
+      url: item.url && new URL(item.url, getOrigin()).href,
+      example: hasExample
+        ? placePath({ id: item.entry, manifest, folders, example: name })
+        : undefined,
+    };
+  });
+}
+
+function getNotes({ manifest, files }: FilesAnswer, project: Project) {
+  const messages = Object.values(manifest.items).flatMap(({ note, entry }) => {
+    if (!note) return [];
+    // The note is about a file that the project does not get.
+    if (!files[entry]) return [];
+    const isNext = Object.hasOwn(project.dependencies, "next");
+    return (isNext && note.next) || note.any;
+  });
+  return [...new Set(messages)].map(
+    (message) => ({ code: "NOTE", message }) as const,
+  );
+}
+
+async function makePlan({
+  client,
+  names,
+  project: path,
+  css,
+  folders,
+  signal,
+}: AddOptions): ReturnType<PlanAdd> {
+  const projectResult = readProject(path);
+  if (!projectResult.ok) return projectResult;
+  const project = projectResult.value;
+  const files = await getFiles({
+    client,
+    names,
+    version: project.config?.version,
+    examples: client === "cli",
+    signal,
+  });
+  if (!files.ok) return files;
+  const { value: answer, notice } = files;
+  const { manifest } = answer;
+
+  const requirements = checkRequirements(project, manifest.requires);
+  if (!requirements.ok) return { ...requirements, notice };
+  const chosen = chooseConfig({ project, manifest, css, folders });
+  if (!chosen.ok) return { ...chosen, notice };
+  const { config, notes } = chosen.value;
+
+  const items = getItems(answer, config);
+  const examples = items.filter((item) => item.example).map(({ name }) => name);
+  const planned = planFiles({ project, config, answer, examples });
+  const { taken, kept } = planned;
+  const settings = planSettings({ project, config, answer }, taken);
+  if (!settings.ok) return { ...settings, notice };
+  const write = [...planned.files, ...settings.value];
+  const outside = write.find((file) => !isInside(project.path, file.path));
+  if (outside) {
+    const message = `${outside.path} leads out of the project.`;
+    return { ok: false, code: "CONFIG", message, notice };
+  }
+  if (taken.length) {
+    const paths = [...new Set(taken)].sort();
+    const message = `These files are in the way of ours: ${paths.join(", ")}.`;
+    return { ok: false, code: "EXISTS", message, data: { paths }, notice };
+  }
+
+  const problems = comparePackages(project, manifest.packages);
+  const { missing } = problems;
+  const tooOld = { ...requirements.value, ...problems.tooOld };
+  const plan: Plan = {
+    project: project.path,
+    items,
+    from: project.config?.version ?? null,
+    to: manifest.version,
+    css: config.css,
+    folders: config.folders,
+    write: write.filter((file) => file.text !== file.before),
+    remove: [],
+    kept,
+    conflicts: [],
+    packages: { missing, tooOld },
+    install: getInstallCommand({
+      project,
+      manifest,
+      packages: { ...missing, ...tooOld },
+    }),
+    notes: [...notes, ...getNotes(answer, project)],
+  };
+  const oldNames = Object.keys(tooOld);
+  if (oldNames.length) {
+    const message = `These packages are too old for our files: ${oldNames.join(", ")}.`;
+    return { ok: false, code: "PACKAGES", message, data: plan, notice };
+  }
+  // So that `--dry-run` only shows a plan that can be written.
+  const failure = checkPlan(plan);
+  if (failure) return { ...failure, notice };
+  return { ok: true, value: plan, notice };
+}
+
+/** Plans everything that `add` does, and changes nothing. */
+export function planAdd(options: AddOptions) {
+  return catchFileFailure(() => makePlan(options));
+}

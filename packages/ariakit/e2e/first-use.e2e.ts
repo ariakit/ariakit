@@ -8,7 +8,7 @@ import {
   viteApp,
 } from "./utils/dialog.ts";
 import { readFile, readFolder, readJson, writeFile } from "./utils/files.ts";
-import { expect, test, waitForAreas } from "./utils/fixtures.ts";
+import { expect, test } from "./utils/fixtures.ts";
 import { allowCode, getCodePattern, signUp } from "./utils/person.ts";
 import {
   createProject,
@@ -25,7 +25,6 @@ test("a person without an account adds a component to a Vite project", async ({
   folder,
   machine,
 }) => {
-  waitForAreas("CLI");
   await saveVersions("second");
   const project = await createProject({
     kind: "vite",
@@ -88,7 +87,6 @@ test("a server component of Next.js calls a style recipe", async ({
   folder,
   machine,
 }) => {
-  waitForAreas("CLI");
   await saveVersions("second");
   const project = await createProject({
     kind: "next",
@@ -133,7 +131,6 @@ test("add installs the packages that a project does not have", async ({
   folder,
   machine,
 }) => {
-  waitForAreas("CLI");
   await saveVersions("second");
   const project = await createProject({
     kind: "vite",

@@ -18,6 +18,7 @@ const requirementNames: Record<string, string> = {
   typescript: "TypeScript",
 };
 
+const TAILWIND_UPGRADE_GUIDE = "https://tailwindcss.com/docs/upgrade-guide";
 const TAILWIND_GUIDES = "https://tailwindcss.com/docs/installation";
 
 const tailwindGuides: Record<Project["framework"], string> = {
@@ -119,10 +120,10 @@ function getName(name: string) {
 
 /**
  * Checks what a project must have itself. The value has what is there but too
- * old, for the packages of a plan. Only an old React is an error, because it is
- * no small step for a project. TypeScript can be missing when the project has a
- * `tsconfig.json`, such as a new Astro project, because then nothing checks our
- * types.
+ * old, for the packages of a plan. Only an old React and an older major version
+ * of Tailwind CSS are errors, because a new package is not enough for them.
+ * TypeScript can be missing when the project has a `tsconfig.json`, such as a
+ * new Astro project, because then nothing checks our types.
  */
 export function checkRequirements(
   project: Project,
@@ -148,11 +149,19 @@ export function checkRequirements(
     const message = `This project has no ${missing.map(getName).join(" and no ")}.`;
     return { ok: false, code: "REQUIREMENT", message, data: { missing, url } };
   }
-  const { react } = tooOld;
+  const { react, tailwindcss } = tooOld;
   if (react) {
     const message = `The React of this project is too old. Our files need ${react}.`;
     const data = { missing: ["react"] };
     return { ok: false, code: "REQUIREMENT", message, data };
+  }
+  if (tailwindcss) {
+    const major = `${minVersion(tailwindcss)?.major}`;
+    if (getPackageState(project, "tailwindcss", major) === "too-old") {
+      const message = `The Tailwind CSS of this project is too old. Our files need ${tailwindcss}.`;
+      const data = { missing: ["tailwindcss"], url: TAILWIND_UPGRADE_GUIDE };
+      return { ok: false, code: "REQUIREMENT", message, data };
+    }
   }
   return { ok: true, value: tooOld };
 }

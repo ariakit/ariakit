@@ -601,7 +601,7 @@ test.runIf(canLockFolder)(
     });
     expect(result).toMatchObject({
       code: "WRITE",
-      message: `npm could not install the packages, so nothing was written. These files could not be put back: ${path}.`,
+      message: `npm could not install the packages, so nothing was written. One reason can be a setting that refuses new versions of packages. These files could not be put back: ${path}.`,
     });
     expect(readAll(other)).toEqual({ a: "a\n", b: "b\n" });
   },
@@ -654,7 +654,7 @@ test("keeps the copy of a file that it cannot put back", async () => {
   expect(folder.read(copy)).toBe("{}\n");
   expect(result).toMatchObject({
     code: "WRITE",
-    message: `npm could not install the packages, so nothing was written. These files could not be put back: ${path} (its old text is in ${join(folder.path, copy)}).`,
+    message: `npm could not install the packages, so nothing was written. One reason can be a setting that refuses new versions of packages. These files could not be put back: ${path} (its old text is in ${join(folder.path, copy)}).`,
   });
 });
 

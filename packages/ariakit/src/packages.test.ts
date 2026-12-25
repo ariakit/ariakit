@@ -242,3 +242,19 @@ test("an old React is an error, and other old packages are not", () => {
     data: { missing: ["react"] },
   });
 });
+
+test("an older major version of Tailwind CSS is an error", () => {
+  using folder = createFolder();
+  const dependencies = { react: "19", tailwindcss: "^3.4.0", typescript: "6" };
+  const project = setDependencies(folder, dependencies);
+  expect(checkRequirements(project, requires)).toEqual({
+    ok: false,
+    code: "REQUIREMENT",
+    message:
+      "The Tailwind CSS of this project is too old. Our files need >=4.3.3.",
+    data: {
+      missing: ["tailwindcss"],
+      url: "https://tailwindcss.com/docs/upgrade-guide",
+    },
+  });
+});

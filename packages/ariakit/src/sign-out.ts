@@ -24,13 +24,18 @@ function hasNoSpace(error: unknown) {
 }
 
 /** Returns the problem, or undefined when the server ended the login. */
-async function endLogin(client: Client, token: string) {
+async function endLogin(
+  client: Client,
+  token: string,
+  signal: AbortSignal | undefined,
+) {
   const result = await send({
     client,
     path: "/api/cli/v1/session",
     method: "DELETE",
     token,
     timeout: LOGIN_REQUEST_TIMEOUT,
+    signal,
   });
   if (!result.ok) return result.message;
   if (result.value.status === 204) return;
@@ -40,19 +45,25 @@ async function endLogin(client: Client, token: string) {
   return failure.message;
 }
 
-/** Ends the login of this machine, and an open sign-in. */
-export async function signOut(client: Client): Promise<SignOutValue> {
+/**
+ * Ends the login of this machine, and an open sign-in. When the signal aborts,
+ * the promise rejects with its reason, and the login stays.
+ */
+export async function signOut(
+  client: Client,
+  signal?: AbortSignal,
+): Promise<SignOutValue> {
   const { token, pending } = readLogin();
   if (!token && !pending) return { wasSignedIn: false };
   // The login can go away without space for the lock. After any other error, it
   // would maybe stay here, but the server would not know it any more.
-  await using _lock = await lockLogin().catch((error: unknown) => {
+  await using _lock = await lockLogin(signal).catch((error: unknown) => {
     if (hasNoSpace(error)) return null;
     throw error;
   });
   // Another process can have finished the sign-in while this one waited.
   const login = readLogin();
-  const problem = login.token && (await endLogin(client, login.token));
+  const problem = login.token && (await endLogin(client, login.token, signal));
   removeLogin();
   return { wasSignedIn: !!login.token, problem };
 }

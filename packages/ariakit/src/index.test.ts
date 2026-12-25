@@ -14,7 +14,7 @@ const packagePath = join(import.meta.dirname, "..");
 const commands = ["login", "logout", "list", "docs", "add", "update", "mcp"];
 
 /** The commands that nobody wrote yet. */
-const standIns = ["list", "docs", "add", "update"];
+const standIns = ["list", "docs", "update"];
 
 test("prints the version and the commands", async () => {
   expect(await runProgram(["--version"])).toEqual({
@@ -131,7 +131,7 @@ test
   },
 );
 
-test.each(["login", "logout"])("%s has a help text", async (command) => {
+test.each(["login", "logout", "add"])("%s has a help text", async (command) => {
   const { exitCode, stdout } = await runProgram([command, "--help"]);
   expect(exitCode).toBe(0);
   expect(stdout).toContain(`Usage: ariakit ${command}`);

@@ -41,6 +41,13 @@ export async function startSignInServer() {
   };
 }
 
+/** The same, with a login that works. */
+export async function startSignedInServer() {
+  const context = await startSignInServer();
+  context.writeLogin({ token: context.server.addLogin() });
+  return context;
+}
+
 /**
  * Starts a server that has the same answer for each request, and lets the
  * program use it with a login.
