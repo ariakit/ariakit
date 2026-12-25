@@ -19,6 +19,10 @@ function getProject(packageManager: InstallCommand["manager"] = "npm") {
   };
 }
 
+function getCommands(result: ReturnType<typeof getInstallCommand>) {
+  return result.ok ? result.value?.commands : result;
+}
+
 test.each([
   ["npm", "npm install", "npm install --save-dev"],
   ["yarn", "yarn add", "yarn add --dev"],
@@ -31,18 +35,21 @@ test.each([
 ] as const)("%s has one command for each type", (manager, normal, dev) => {
   const project = getProject(manager);
   expect(getInstallCommand({ project, manifest, packages })).toEqual({
-    manager,
-    commands: [
-      `${normal} "@acme/b@^1.2.0" "a@0.4.5-beta.1"`,
-      `${dev} "types@^6"`,
-    ],
+    ok: true,
+    value: {
+      manager,
+      commands: [
+        `${normal} "@acme/b@^1.2.0" "a@0.4.5-beta.1"`,
+        `${dev} "types@^6"`,
+      ],
+    },
   });
 });
 
 test("Yarn 1 can change the root of a workspace too", () => {
   const project = { ...getProject("yarn"), hasYarn1: true };
   const command = getInstallCommand({ project, manifest, packages });
-  expect(command?.commands).toEqual([
+  expect(getCommands(command)).toEqual([
     'yarn add --ignore-workspace-root-check "@acme/b@^1.2.0" "a@0.4.5-beta.1"',
     'yarn add --ignore-workspace-root-check --dev "types@^6"',
   ]);
@@ -52,7 +59,7 @@ test("a package that no code needs is for the development", () => {
   // Such as when only the root of a monorepo has it, and it is too old.
   const tooOld = { typescript: "^5.9.0" };
   const params = { project: getProject(), manifest, packages: tooOld };
-  expect(getInstallCommand(params)?.commands).toEqual([
+  expect(getCommands(getInstallCommand(params))).toEqual([
     'npm install --save-dev "typescript@^5.9.0"',
   ]);
 });
@@ -64,7 +71,7 @@ test("a package that the project has stays where it is", () => {
     devPackages: ["a"],
   };
   const command = getInstallCommand({ project, manifest, packages });
-  expect(command?.commands).toEqual([
+  expect(getCommands(command)).toEqual([
     'npm install "@acme/b@^1.2.0" "types@^6"',
     'npm install --save-dev "a@0.4.5-beta.1"',
   ]);
@@ -72,7 +79,7 @@ test("a package that the project has stays where it is", () => {
 
 test("nothing to install has no command", () => {
   const params = { project: getProject(), manifest, packages: {} };
-  expect(getInstallCommand(params)).toBeNull();
+  expect(getInstallCommand(params)).toEqual({ ok: true, value: null });
 });
 
 test.each([
@@ -85,7 +92,11 @@ test.each([
   ["a", "https://example.com/a.tgz"],
 ])("refuses the package %s with %s", (name, range) => {
   const params = { project: getProject(), manifest };
-  expect(() =>
+  expect(
     getInstallCommand({ ...params, packages: { [name]: range } }),
-  ).toThrow("The server sent a wrong package");
+  ).toMatchObject({
+    ok: false,
+    code: "SERVER",
+    message: `The server sent a wrong package: ${name}@${range}.`,
+  });
 });

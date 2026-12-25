@@ -271,6 +271,18 @@ test("the CSS of an example comes also without the example", async () => {
   expect(Object.keys(answer.files)).toEqual(["styles/button.css"]);
 });
 
+test("the error for an example that is only to read names it", async () => {
+  using client = new DatabaseSync(":memory:");
+  const { store, get } = await createProgramApi(client);
+  const { manifest } = getVersion(newVersion);
+  const item = manifest.items["tabs/nextjs"];
+  if (!item) throw new Error("The fixtures have no tabs/nextjs example");
+  item.aliases = ["tabs/pages"];
+  store.files[`versions/${newVersion}/manifest.json`] = manifest;
+  const { answer } = await get("files?names=dialog,tabs/pages");
+  expect(answer).toEqual(REQUEST.answer);
+});
+
 test("a new version does not change the old ones", async () => {
   using client = new DatabaseSync(":memory:");
   const { store, get } = await createProgramApi(client);

@@ -1,5 +1,5 @@
 import type { Project } from "./project.ts";
-import type { FileInfo, InstallCommand } from "./protocol.ts";
+import type { FileInfo, InstallCommand, Result } from "./protocol.ts";
 
 // Without this, pnpm and Yarn 1 refuse to change the root of a workspace.
 const rootOption = "--ignore-workspace-root-check";
@@ -71,14 +71,14 @@ export function getInstallCommand({
   project,
   manifest,
   packages,
-}: GetInstallCommandParams): InstallCommand | null {
+}: GetInstallCommandParams): Result<InstallCommand | null> {
   const normal: string[] = [];
   const dev: string[] = [];
   for (const name of Object.keys(packages).sort()) {
     const range = getInstallRange(packages[name] ?? "");
     if (!namePattern.test(name) || !rangePattern.test(range)) {
       const message = `The server sent a wrong package: ${name}@${range}.`;
-      throw new Error(message);
+      return { ok: false, code: "SERVER", message };
     }
     // Without quotes, Windows removes the `^`.
     const type = isDevPackage(name, { project, manifest }) ? dev : normal;
@@ -93,5 +93,6 @@ export function getInstallCommand({
   if (dev.length) {
     result.push([commands.dev, ...dev].join(" "));
   }
-  return result.length ? { manager, commands: result } : null;
+  const value = result.length ? { manager, commands: result } : null;
+  return { ok: true, value };
 }
