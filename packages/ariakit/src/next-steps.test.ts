@@ -329,7 +329,7 @@ test("each error says what to do next", () => {
     What a project needs: https://next.ariakit.com/install/#requirements
 
     CONFIG: ariakit.json is broken. Line 3: "css" is missing.
-    The first add writes ariakit.json, with the version and the folders of the project. Without that file, run add first. Otherwise, check it, and then run the command again.
+    The first add writes ariakit.json, with the version and the folders of the project. Without that file, choose paths in the project: --css <file> for the stylesheet, and --folder components=<path> and --folder examples=<path> for the folders. Otherwise, check it, and then run the command again.
 
     CSS: More than one stylesheet imports Tailwind CSS: src/index.css, src/my admin.css.
     Run the command again with the stylesheet that your app loads:
@@ -382,6 +382,14 @@ test("list has groups, and the other commands have names", () => {
   expect(getNextStep(failure, ["list", "dialogs", "--cwd=../shop"])).toBe(
     `Similar groups: dialog, ui/dialog, a, b, c
 For all names, run: npx ariakit@beta list --cwd ../shop`,
+  );
+});
+
+test("only add can choose the paths of a project without ariakit.json", () => {
+  const [failure] = failures.CONFIG;
+  if (!failure) throw new Error("There is no example");
+  expect(getNextStep(failure, ["update"])).toBe(
+    "The first add writes ariakit.json, with the version and the folders of the project. Without that file, run add first. Otherwise, check it, and then run the command again.",
   );
 });
 

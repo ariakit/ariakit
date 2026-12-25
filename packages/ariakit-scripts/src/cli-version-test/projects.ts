@@ -84,12 +84,10 @@ function getServerFile(name: Name, { note, own }: Item) {
 
 /** One page for all examples, with the name in its address. */
 function writeVitePages(dir: string, examples: ExamplePaths[]) {
-  const getImport = (path: string) =>
-    `import(${JSON.stringify(path.replace(/^src/, "."))})`;
+  const getImport = (path: string) => `import("${path.replace(/^src/, ".")}")`;
   const pages = examples.map(({ name, entry, server }) => {
-    const key = JSON.stringify(name);
-    if (!server) return `  ${key}: lazy(() => ${getImport(entry)}),`;
-    return `  ${key}: lazy(async () => {
+    if (!server) return `  "${name}": lazy(() => ${getImport(entry)}),`;
+    return `  "${name}": lazy(async () => {
     const { default: Example } = await ${getImport(entry)};
     const { load } = await ${getImport(server)};
     const props = load();
@@ -122,10 +120,10 @@ export default function App() {
 /** One server page for each example. */
 function writeNextPages(dir: string, examples: ExamplePaths[]) {
   for (const { name, entry, server } of examples) {
-    const from = JSON.stringify(`@/${removeEnding(entry)}`);
+    const importExample = `import Example from "@/${removeEnding(entry)}";`;
     const text = server
-      ? `import Example from ${from};
-import { load } from ${JSON.stringify(`@/${removeEnding(server)}`)};
+      ? `${importExample}
+import { load } from "@/${removeEnding(server)}";
 
 async function getProps() {
   "use cache";
@@ -141,7 +139,7 @@ export default async function Page() {
   );
 }
 `
-      : `import Example from ${from};
+      : `${importExample}
 
 export default function Page() {
   return (

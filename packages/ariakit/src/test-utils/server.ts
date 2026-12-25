@@ -525,7 +525,8 @@ export async function startServer(): Promise<TestServer> {
       if (error instanceof ServerError) {
         return send(serverCodes[error.answer.code], error.answer);
       }
-      const message = String(error);
+      console.error(error);
+      const message = "The test server has a problem.";
       return send(500, { code: "SERVER", message } satisfies ErrorAnswer);
     }
   });

@@ -362,7 +362,7 @@ test("does not change a stylesheet that is not UTF-8", async () => {
     exitCode: 1,
     stdout: "",
     stderr: expect.stringContaining(
-      "error: src/index.css is not in UTF-8, so nothing was written. Save it in UTF-8 first.\n",
+      "error: src/index.css is not in UTF-8, so nothing was written. Save it in UTF-8 first.\nThen run the command again.\n",
     ),
   };
   expect(await add(project, "ui/button", "--dry-run")).toEqual(result);
@@ -529,6 +529,11 @@ test("never writes through a link out of the project", async () => {
   expect(exitCode).toBe(1);
   expect(stderr).toContain("leads out of the project.");
   expect(readAll(project)).toEqual(before);
+  // What the error says to do.
+  const folders = ["components=src/ui", "examples=src/examples"];
+  const args = folders.flatMap((folder) => ["--folder", folder]);
+  expect(await add(project, "dialog", ...args)).toMatchObject({ exitCode: 0 });
+  expect(readAll(project)).toHaveProperty(["src/ui/dialog.tsx"]);
   expect(readAll(other)).toEqual({});
 });
 
