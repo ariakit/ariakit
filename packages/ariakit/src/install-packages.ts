@@ -1,5 +1,6 @@
 import { spawn } from "node:child_process";
 import { once } from "node:events";
+import { setTimeout as wait } from "node:timers/promises";
 import type { InstallCommand } from "./protocol.ts";
 
 /** How long a package manager can take to stop. */
@@ -13,9 +14,12 @@ export interface InstallPackagesParams {
 }
 
 /** Ends a program with all programs that it started. */
-function stop(pid: number, signal: NodeJS.Signals) {
+async function stop(pid: number, signal: NodeJS.Signals) {
   if (process.platform === "win32") {
-    spawn("taskkill", ["/pid", String(pid), "/t", "/f"], { stdio: "ignore" });
+    const args = ["/pid", String(pid), "/t", "/f"];
+    const taskkill = spawn("taskkill", args, { stdio: "ignore" });
+    // An error means that there is no such program, so nothing can stop them.
+    await once(taskkill, "close").catch(() => {});
     return;
   }
   try {
@@ -25,11 +29,32 @@ function stop(pid: number, signal: NodeJS.Signals) {
   }
 }
 
+/** Whether a program of the group still runs. Windows has no such groups. */
+function isRunning(pid: number) {
+  if (process.platform === "win32") return false;
+  try {
+    return process.kill(-pid, 0);
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Waits for the programs that do not print here, because they can still run.
+ * After the kill, this could be endless: some containers never remove an ended
+ * program from the group.
+ */
+async function waitForGroup(pid: number, killed: AbortSignal) {
+  while (!killed.aborted && isRunning(pid)) {
+    await wait(20);
+  }
+}
+
 /**
  * Runs one command, shows what it prints, and returns if it worked. It ends
- * only after the last program of the command, also when the signal aborts,
- * because this program then puts files back that a package manager could still
- * change.
+ * only after the last program of the command when it failed or the signal
+ * aborts, because this program then puts files back that a package manager
+ * could still change.
  */
 async function run(
   command: string,
@@ -52,25 +77,38 @@ async function run(
     stream.on("data", (chunk: Buffer) => process.stderr.write(chunk));
   }
   let timer: NodeJS.Timeout | undefined;
-  const onAbort = () => {
+  let stopping: Promise<void> | undefined;
+  const killed = new AbortController();
+  const stopAll = () => {
     const { pid } = child;
     if (pid == null) return;
-    stop(pid, "SIGTERM");
+    if (timer) return;
+    stopping = stop(pid, "SIGTERM");
     timer = setTimeout(() => {
-      stop(pid, "SIGKILL");
+      void stop(pid, "SIGKILL");
+      killed.abort();
       // A program that left the group can keep them open.
       child.stdout.destroy();
       child.stderr.destroy();
     }, STOP_TIMEOUT);
   };
-  signal?.addEventListener("abort", onAbort);
+  signal?.addEventListener("abort", stopAll);
   try {
     await once(child, "close");
+    if (child.exitCode !== 0 && process.platform !== "win32") {
+      // npm does not wait for the other scripts when one fails. On Windows,
+      // nothing finds the programs of a shell that ended.
+      stopAll();
+    }
+    await stopping;
+    if (stopping && child.pid != null) {
+      await waitForGroup(child.pid, killed.signal);
+    }
   } catch (error) {
     // There is no shell, or the folder of the project is gone.
     console.error(String(error));
   } finally {
-    signal?.removeEventListener("abort", onAbort);
+    signal?.removeEventListener("abort", stopAll);
     clearTimeout(timer);
   }
   return child.exitCode === 0;

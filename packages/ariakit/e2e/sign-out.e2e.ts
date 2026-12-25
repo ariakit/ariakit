@@ -2,7 +2,7 @@ import { join } from "node:path";
 import { CLIENT_HEADER } from "../src/protocol.ts";
 import { getContext } from "./utils/context.ts";
 import { readFile } from "./utils/files.ts";
-import { expect, test, waitForAreas } from "./utils/fixtures.ts";
+import { expect, test } from "./utils/fixtures.ts";
 import { createMachine } from "./utils/machine.ts";
 import { ageLogin, signCookie, signOutOneMachine } from "./utils/person.ts";
 import { getSignIn, getValue } from "./utils/results.ts";
@@ -55,7 +55,6 @@ test("a machine that is signed out must sign in again", async ({
   folder,
   machine,
 }) => {
-  waitForAreas("CLI");
   await saveVersions("second");
   const otherMachine = createMachine(join(folder, "other config"));
   await signIn({ page, machine, path: folder });

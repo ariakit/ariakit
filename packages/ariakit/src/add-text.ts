@@ -80,7 +80,10 @@ export function getAddText(outcome: PlanOutcome) {
   const packages = Object.keys(plan.packages.missing).sort();
   const rows = getRows([
     ["Start at", examples.join(", ")],
-    ["Kept", kept.join(", ")],
+    [
+      "Kept",
+      kept.length ? `${kept.join(", ")} (with your changes)` : undefined,
+    ],
     ["Styles", isCssChanged ? `imported in ${css}` : undefined],
     ["Packages", isInstalled ? `added: ${packages.join(", ")}` : undefined],
     ["License", getLicenseText(plan)],
