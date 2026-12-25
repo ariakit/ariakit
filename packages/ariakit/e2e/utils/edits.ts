@@ -29,8 +29,8 @@ function getDialogFiles() {
 }
 
 /**
- * Makes one edit in each of five files. Four of them are different in the
- * second version, and one is a CSS file. The new code goes between two
+ * Makes one edit in each of five files, one of them a CSS file. Code files that
+ * are different in the second version come first. The new code goes between two
  * declarations that both versions have, so an update must keep it.
  */
 export function getSafeEdits() {
@@ -50,7 +50,12 @@ export function getSafeEdits() {
     const edit: Edit = { id, line, text: `${code}\n\n${line}` };
     return { edit, isCss, isChanged };
   });
-  const codeEdits = edits.filter(({ isCss, isChanged }) => !isCss && isChanged);
+  const codeEdits = edits
+    .filter(({ isCss }) => !isCss)
+    .sort((a, b) => Number(b.isChanged) - Number(a.isChanged));
+  if (!codeEdits[0]?.isChanged) {
+    throw new Error("Both versions of the dialog have the same code");
+  }
   const cssEdits = edits.filter(({ isCss }) => isCss);
   return [...codeEdits.slice(0, 4), ...cssEdits.slice(0, 1)].map(
     ({ edit }) => edit,
@@ -62,8 +67,9 @@ export function getConflictEdit(): Edit {
   for (const { id, lines, newLines } of getDialogFiles()) {
     const line = lines.find(
       (line) =>
-        // Not a line of a comment.
-        /^ +[^\s*/]/.test(line) &&
+        // Not a line of a comment, and no import, because the path in it can be
+        // another one in a project.
+        /^(?: +[^\s*/]|export )/.test(line) &&
         isOnce(lines, line) &&
         !newLines.includes(line),
     );

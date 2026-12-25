@@ -3,17 +3,14 @@
 import { spawn } from "node:child_process";
 import {
   cpSync,
-  existsSync,
   mkdirSync,
   mkdtempSync,
   openSync,
   readFileSync,
   rmSync,
-  writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
-import { pathToFileURL } from "node:url";
 import { chromium } from "@playwright/test";
 import { packWorkspace } from "../../ariakit-scripts/src/cli-version-test/packages.ts";
 import { getFreePort } from "../../ariakit-scripts/src/cli-version-test/pages.ts";
@@ -27,30 +24,9 @@ import { rootPath, saveContext } from "./utils/context.ts";
  * commit when the packages of this one no longer install, or when an update
  * from it has conflicts in lines that nobody edited.
  */
-const firstCommit = "3abba21a6cad65054792bcf88dd0eb5182d46513";
+const firstCommit = "60acd37ae80ca090583b6d59cb050dec710624a7";
 
 const secret = "a secret that only these tests use";
-
-/**
- * Writes the texts of the first commit to where the builder reads them today.
- * That commit has them in one list. Remove this when the first commit has a
- * `componentDescription` in the `preview.json` file of each component.
- */
-async function writeComponentTexts(path: string) {
-  const list = join(path, "packages/ariakit-ui/src/component-texts.ts");
-  const { componentTexts } = await import(pathToFileURL(list).href);
-  const texts = Object.entries<{ title: string; use: string }>(componentTexts);
-  for (const [name, { title, use }] of texts) {
-    const folder = join(path, "app/src/recipes", name);
-    const file = join(folder, "preview.json");
-    mkdirSync(folder, { recursive: true });
-    const metadata = existsSync(file)
-      ? JSON.parse(readFileSync(file, "utf8"))
-      : { title };
-    metadata.componentDescription = use;
-    writeFileSync(file, JSON.stringify(metadata));
-  }
-}
 
 /**
  * Gets the commit of the first version, with its packages. It has a repository
@@ -61,7 +37,6 @@ async function checkOutFirstCommit(path: string) {
   await run("git", ["init", "--quiet", path], rootPath);
   await run("git", ["fetch", "--depth", "1", url, firstCommit], path);
   await run("git", ["checkout", "--quiet", "FETCH_HEAD"], path);
-  await writeComponentTexts(path);
   const args = ["--frozen-lockfile", "--ignore-scripts", "--no-runtime"];
   await run("pnpm", ["install", ...args, "--filter", "app..."], path);
 }
