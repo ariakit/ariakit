@@ -80,6 +80,12 @@ export class TestClient {
     return result;
   }
 
+  /** Stops the last call, as when a person presses Escape. */
+  stopCall() {
+    const params = { requestId: this.#lastId };
+    this.#send({ method: "notifications/cancelled", params });
+  }
+
   /**
    * The first message of an editor. Returns what the server says about itself.
    */

@@ -53,11 +53,13 @@ function createLoginFolder() {
 
 /**
  * Lets only one process at a time change the login. Returns null when the
- * others take too long. Then it is better to go on without the lock.
+ * others take too long. Then it is better to go on without the lock. When the
+ * signal aborts, the promise rejects with its reason.
  */
-export function lockLogin() {
+export function lockLogin(signal?: AbortSignal) {
   createLoginFolder();
-  return acquireLock(`${getLoginPath()}.lock`, { timeout: LOCK_TIMEOUT });
+  const path = `${getLoginPath()}.lock`;
+  return acquireLock(path, { timeout: LOCK_TIMEOUT, signal });
 }
 
 /**

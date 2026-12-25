@@ -44,6 +44,12 @@ export interface SignedIn {
   session: SessionAnswer;
 }
 
+/** Who asks the server, and what stops the requests. */
+interface Caller {
+  client: Client;
+  signal?: AbortSignal;
+}
+
 const limitSchema = z.object({ message: z.string() });
 
 /**
@@ -107,12 +113,12 @@ function getSignInUrl(text: string) {
 
 /** Starts a sign-in with a new code. */
 async function startSignIn(
-  client: Client,
+  caller: Caller,
   message: string,
   refusedToken?: string,
 ): Promise<SignInStep> {
   const result = await send({
-    client,
+    ...caller,
     path: "/api/auth/device/code",
     method: "POST",
     body: { client_id: CLIENT_ID },
@@ -143,12 +149,12 @@ async function startSignIn(
 
 /** Asks one time if the person allowed the code. */
 async function checkSignIn(
-  client: Client,
+  caller: Caller,
   pending: PendingSignIn,
 ): Promise<SignInStep> {
   const { userCode, deviceCode, interval } = pending;
   const oldCode = `The code ${userCode} is too old, so there is a new one.`;
-  if (Date.now() >= pending.expiresAt) return startSignIn(client, oldCode);
+  if (Date.now() >= pending.expiresAt) return startSignIn(caller, oldCode);
 
   const waitAgain = (
     interval: number,
@@ -163,8 +169,10 @@ async function checkSignIn(
     });
   };
 
+  // This request gets no signal. A code works only one time, so without the
+  // answer, the login is lost, and the person must sign in again.
   const result = await send({
-    client,
+    client: caller.client,
     path: "/api/auth/device/token",
     method: "POST",
     body: {
@@ -204,7 +212,7 @@ async function checkSignIn(
       return waitAgain(interval + SLOW_DOWN);
     case "access_denied":
       return startSignIn(
-        client,
+        caller,
         `Somebody refused the code ${userCode}, so there is a new one.`,
       );
     case "expired_token":
@@ -212,7 +220,7 @@ async function checkSignIn(
       // A code works only one time. Another process can have the token already.
       const { token } = readLogin();
       if (token) return { ok: true, token };
-      return startSignIn(client, oldCode);
+      return startSignIn(caller, oldCode);
     }
     default:
       return getDeviceFailure(response);
@@ -224,10 +232,10 @@ function isTooEarly({ nextCheckAt, expiresAt }: PendingSignIn) {
   return delay > 0 && delay <= MAX_CHECK_DELAY;
 }
 
-function getSession(client: Client, token: string) {
+function getSession(caller: Caller, token: string) {
   const path = "/api/cli/v1/session";
   const timeout = LOGIN_REQUEST_TIMEOUT;
-  return request({ client, path, token, timeout }, sessionAnswerSchema);
+  return request({ ...caller, path, token, timeout }, sessionAnswerSchema);
 }
 
 /**
@@ -237,14 +245,21 @@ function getSession(client: Client, token: string) {
  * The command line and the MCP server share the login file, and an agent can
  * run two commands at once. A code works only one time, and a second code would
  * make the first one useless. So only one process at a time asks for them.
+ *
+ * When the signal aborts, the promise rejects with its reason. Only the check
+ * of a code goes on, and its result can still come.
  */
-export async function signIn(client: Client): Promise<Result<SignedIn>> {
+export async function signIn(
+  client: Client,
+  signal?: AbortSignal,
+): Promise<Result<SignedIn>> {
+  const caller: Caller = { client, signal };
   let refusedToken: string | undefined;
 
   const checkLogin = async (): Promise<Result<SignedIn> | undefined> => {
     const { token, pending } = readLogin();
     if (token && token !== refusedToken) {
-      const session = await getSession(client, token);
+      const session = await getSession(caller, token);
       if (session.ok) {
         return { ok: true, value: { token, session: session.value } };
       }
@@ -264,10 +279,10 @@ export async function signIn(client: Client): Promise<Result<SignedIn>> {
     const { token, pending } = readLogin();
     if (token) {
       const message = "Your login ended, so sign in again.";
-      return startSignIn(client, message, token);
+      return startSignIn(caller, message, token);
     }
-    if (pending) return checkSignIn(client, pending);
-    return startSignIn(client, "You are not signed in.");
+    if (pending) return checkSignIn(caller, pending);
+    return startSignIn(caller, "You are not signed in.");
   };
 
   // A home folder that nobody can write to is no problem for this part.
@@ -276,7 +291,7 @@ export async function signIn(client: Client): Promise<Result<SignedIn>> {
 
   // Without the lock, two processes can get two codes. That is better than no
   // sign-in at all.
-  await using _lock = await lockLogin();
+  await using _lock = await lockLogin(signal);
   while (true) {
     // Another process can have changed the file while this one waited. After a
     // step that worked, the file has a new token.

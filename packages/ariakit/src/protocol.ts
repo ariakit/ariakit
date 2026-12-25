@@ -855,6 +855,8 @@ export interface AddOptions {
   css?: string;
   /** The same rules as for `css`. */
   folders?: Partial<Folders>;
+  /** When it aborts, the promise rejects with its reason. */
+  signal?: AbortSignal;
 }
 
 export interface UpdateOptions {
@@ -868,6 +870,8 @@ export interface UpdateOptions {
    */
   mine?: string[];
   new?: string[];
+  /** When it aborts, the promise rejects with its reason. */
+  signal?: AbortSignal;
 }
 
 /**
@@ -888,13 +892,16 @@ export type GetList = (options: {
   client: Client;
   group?: string;
   project?: string;
+  /** When it aborts, the promise rejects with its reason. */
+  signal?: AbortSignal;
 }) => Promise<Result<ListAnswer>>;
 
-/** `project` works as in `GetList`. */
+/** `project` and `signal` work as in `GetList`. */
 export type GetDocs = (options: {
   client: Client;
   name: Name;
   project?: string;
+  signal?: AbortSignal;
 }) => Promise<Result<DocsAnswer>>;
 
 export type PlanAdd = (options: AddOptions) => Promise<Result<Plan>>;
