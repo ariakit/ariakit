@@ -285,6 +285,13 @@ export interface ProjectConfig {
    * here, also when the person keeps it.
    */
   files: FileId[];
+  /**
+   * The files in which the person chose their own lines in a conflict, sorted,
+   * and only the ones that look like an earlier version now. `update` compares
+   * them only with our text of `version`. Without this list, the same conflict
+   * would come back with each update. Not there when it is empty.
+   */
+  mine?: FileId[];
 }
 
 /**
@@ -300,6 +307,11 @@ export const projectPathSchema = z
     "Expected a path from the project folder, with / and without .. or quotes",
   );
 
+const projectFileIdSchema = fileIdSchema.refine(
+  (id) => !id.startsWith("examples/"),
+  "An example belongs to the person",
+);
+
 // Strict, because a person can edit this file.
 export const projectConfigSchema = z.strictObject({
   format: z.literal(1),
@@ -314,12 +326,8 @@ export const projectConfigSchema = z.strictObject({
   }),
   endings: z.enum(["keep", "remove"]),
   client: z.boolean(),
-  files: z.array(
-    fileIdSchema.refine(
-      (id) => !id.startsWith("examples/"),
-      "An example belongs to the person",
-    ),
-  ),
+  files: z.array(projectFileIdSchema),
+  mine: z.array(projectFileIdSchema).optional(),
 }) satisfies z.ZodType<ProjectConfig>;
 
 /**
@@ -728,11 +736,18 @@ export interface PlanItem {
 }
 
 export type NoteCode =
-  /** An import line was changed, because a name is in another file now. */
+  /**
+   * A name is in another file now. The message says that the import line is
+   * different, or that the person must check it by hand.
+   */
   | "MOVED"
   /** A name is gone. The message has the hint of the manifest. */
   | "GONE"
-  /** A file was from an earlier version. */
+  /**
+   * A file looks like the one of an earlier version. The person can also have
+   * undone our later changes, so the message always has the file and the
+   * version.
+   */
   | "EARLIER"
   /** Only the format differs, and the program found no formatter. */
   | "FORMAT"

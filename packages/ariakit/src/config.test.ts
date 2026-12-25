@@ -49,6 +49,28 @@ test("writes and reads ariakit.json", () => {
   expect(readConfig(folder.path)).toEqual({ ok: true, value: config });
 });
 
+test("writes and reads the files with the lines of the person", () => {
+  using folder = createFolder();
+  expect(formatConfig({ ...config, mine: [] })).toBe(text);
+  const mine: ProjectConfig["mine"] = ["styles/ui.css", "components/edge.ts"];
+  const mineText = text.replace(
+    /\n}\n$/,
+    `,
+  "mine": [
+    "components/edge.ts",
+    "styles/ui.css"
+  ]
+}
+`,
+  );
+  expect(formatConfig({ ...config, mine })).toBe(mineText);
+  folder.write("ariakit.json", mineText);
+  expect(readConfig(folder.path)).toEqual({
+    ok: true,
+    value: { ...config, mine: [...mine].sort() },
+  });
+});
+
 test("a project without ariakit.json is no error", () => {
   using folder = createFolder();
   expect(readConfig(folder.path)).toEqual({ ok: true, value: null });

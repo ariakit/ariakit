@@ -1,0 +1,1542 @@
+import { expect, test } from "vitest";
+import type { Formatter } from "./format.ts";
+import type { FileId, FileInfo, Manifest, ProjectConfig } from "./protocol.ts";
+import { createFolder } from "./test-utils/project.ts";
+import { updateFiles } from "./update-files.ts";
+import type { UpdateFilesParams, Version } from "./update-files.ts";
+
+type Files = Record<FileId, string>;
+
+/**
+ * Creates a version, with the imports and the exports of these texts. A file
+ * with `className="edge"` needs `styles/edge.css`.
+ */
+function createVersion(version: string, files: Files): Version {
+  // The keys of a record are strings for TypeScript.
+  const ids = Object.keys(files) as FileId[];
+  const infos: Record<FileId, FileInfo> = {};
+  for (const id of ids) {
+    const text = files[id] ?? "";
+    const imports: FileInfo["imports"] = {};
+    for (const [, path = ""] of text.matchAll(/from "(\.[^"]+)"/g)) {
+      const name = path.slice(path.lastIndexOf("/"));
+      const target = ids.find((other) => other.endsWith(name));
+      if (!target) throw new Error(`${version} has no ${path}`);
+      imports[path] = target;
+    }
+    const styles = ids.filter((other) => {
+      const [, name] = /^styles\/(\w+)\.css$/.exec(other) ?? [];
+      return name && text.includes(`className="${name}"`);
+    });
+    const names = text.matchAll(/export (?:const|function) (\w+)/g);
+    infos[id] = {
+      hash: "",
+      license: "MIT",
+      imports,
+      styles,
+      exports: [...names].map(([, name = ""]) => name),
+    };
+  }
+  return {
+    version,
+    files,
+    manifest: {
+      format: 1,
+      version,
+      commit: "",
+      groups: {},
+      items: {},
+      files: infos,
+      styleOrder: [],
+      packages: {},
+      requires: {},
+      gone: [],
+    },
+  };
+}
+
+const folders: ProjectConfig["folders"] = {
+  examples: "src/examples",
+  components: "src/ui",
+  styles: "src/ui",
+  utils: "src/ui/utils",
+};
+
+function getPath(id: string) {
+  return id
+    .replace(/^utils/, "src/ui/utils")
+    .replace(/^(?:components|styles)/, "src/ui");
+}
+
+const settings = { folders, endings: "keep", client: false } as const;
+
+/** Creates the config of a project that has these files in the version 1. */
+function createConfig(files: Files): ProjectConfig {
+  return {
+    format: 1,
+    version: "1",
+    css: "src/index.css",
+    earlier: [],
+    files: Object.keys(files) as FileId[],
+    ...settings,
+  };
+}
+
+interface RunUpdateParams extends Partial<
+  Pick<UpdateFilesParams, "formatters" | "packages" | "sides">
+> {
+  config: ProjectConfig;
+  /** All code of the project. */
+  texts: Record<string, string>;
+  /** Our files in the version 1, 2, and so on. The last one is the newest. */
+  versions: Files[];
+  /** What the newest version says about the names that are gone. */
+  gone?: Manifest["gone"];
+}
+
+/** Returns the plan, and the project after it. */
+async function runUpdate({
+  config,
+  texts: before,
+  versions: allFiles,
+  formatters = [],
+  packages = [],
+  sides = { mine: [], new: [] },
+  gone = [],
+}: RunUpdateParams) {
+  using folder = createFolder();
+  for (const [path, text] of Object.entries(before)) {
+    folder.write(path, text);
+  }
+  const versions = allFiles.map((files, index) =>
+    createVersion(`${index + 1}`, files),
+  );
+  const current = versions.find(({ version }) => version === config.version);
+  const next = versions.at(-1);
+  if (!current || !next) throw new Error(`No version ${config.version}`);
+  next.manifest.gone = gone;
+  const result = await updateFiles({
+    project: folder.path,
+    config,
+    settings: { ...settings, folders: config.folders },
+    packages,
+    current,
+    next,
+    getEarlier: async () =>
+      versions.filter(({ version }) => config.earlier.includes(version)),
+    formatters,
+    sides,
+  });
+  if (!result.ok) throw new Error(result.message);
+  const plan = result.value;
+  const texts = { ...before };
+  for (const { path } of plan.remove) {
+    delete texts[path];
+  }
+  for (const { path, text } of plan.write) {
+    texts[path] = text;
+  }
+  const { version } = next;
+  const earlier =
+    version === config.version
+      ? config.earlier
+      : [...config.earlier, config.version];
+  const { files, mine } = plan;
+  return {
+    ...plan,
+    texts,
+    config: { ...config, version, earlier, files, mine },
+  };
+}
+
+interface UpdateParams extends Pick<
+  RunUpdateParams,
+  "formatters" | "packages" | "sides" | "gone"
+> {
+  /** Our files in the first and in the second version. */
+  old: Files;
+  next: Files;
+  /** What the project has at these paths, in place of our files. */
+  project?: Record<string, string>;
+}
+
+/** Brings a project from the first to the second version. */
+function update({ old, next, project, ...options }: UpdateParams) {
+  const texts: Record<string, string> = {};
+  for (const [id, text] of Object.entries(old)) {
+    texts[getPath(id)] = text;
+  }
+  Object.assign(texts, project);
+  const versions = [old, next];
+  return runUpdate({ config: createConfig(old), texts, versions, ...options });
+}
+
+const numberText = `export const size = 1;
+
+// The space around it.
+
+export const space = 2;
+`;
+
+const secondText = numberText.replace(
+  "size = 1;",
+  "size = 2;\nexport const half = 1;",
+);
+
+const app = `import { size } from "./ui/utils/number";\n`;
+
+test("the edits of a file go with it when it has another name", async () => {
+  const old: Files = {
+    "components/text.tsx": `import { size } from "../utils/number.ts";\n`,
+    "utils/number.ts": numberText,
+  };
+  const next: Files = {
+    "components/text.tsx": `import { size } from "../utils/number-parts.ts";\n`,
+    "utils/number-parts.ts": numberText.replace("space = 2", "space = 3"),
+  };
+  const nextTexts = {
+    "src/app.tsx": app.replace("number", "number-parts"),
+    // The project has `utils` in the folder of the components.
+    "src/ui/text.tsx": `import { size } from "./utils/number-parts.ts";\n`,
+    "src/ui/utils/number-parts.ts": next["utils/number-parts.ts"],
+  };
+  const project = {
+    "src/app.tsx": app,
+    "src/ui/text.tsx": `import { size } from "./utils/number.ts";\n`,
+  };
+  const files = ["components/text.tsx", "utils/number-parts.ts"];
+  const unedited = await update({ old, next, project });
+  expect(unedited.texts).toEqual(nextTexts);
+  expect(unedited).toMatchObject({ files, kept: [], conflicts: [] });
+  // The new name can still be an edit of the import, such as in a new file.
+  expect(unedited.notes.map(({ code, path }) => [code, path])).toEqual([
+    ["MOVED", "src/app.tsx"],
+  ]);
+
+  const edit = (text = "") => text.replace("size = 1", "size = 10");
+  const edited = await update({
+    old,
+    next,
+    project: { ...project, "src/ui/utils/number.ts": edit(numberText) },
+  });
+  const path = "src/ui/utils/number-parts.ts";
+  expect(edited.texts).toEqual({ ...nextTexts, [path]: edit(nextTexts[path]) });
+  expect(edited).toMatchObject({ files, kept: [path], conflicts: [] });
+
+  // The conflict is in the file that the project has.
+  const text = numberText.replace("space = 2", "space = 4");
+  const { conflicts } = await update({
+    old,
+    next,
+    project: { ...project, "src/ui/utils/number.ts": text },
+  });
+  const mine = "export const space = 4;";
+  expect(conflicts).toEqual([
+    {
+      path: "src/ui/utils/number.ts",
+      kind: "lines",
+      parts: [{ line: 5, mine, new: "export const space = 3;" }],
+    },
+  ]);
+});
+
+test("a file with another name does not replace one of the person", async () => {
+  const params: UpdateParams = {
+    old: { "utils/number.ts": numberText },
+    next: { "utils/number-parts.ts": numberText },
+  };
+  const edited = numberText.replace("size = 1", "size = 10");
+  const path = "src/ui/utils/number.ts";
+  const newPath = "src/ui/utils/number-parts.ts";
+  for (const other of [newPath, newPath.replace(".ts", ".js")]) {
+    const project = { [path]: edited, [other]: "export const parts = 1;\n" };
+    expect((await update({ ...params, project })).inWay).toEqual([other]);
+  }
+  // Our own new text is not in the way, such as after a Git merge.
+  const project = { [path]: edited, [newPath]: numberText };
+  const { inWay, texts } = await update({ ...params, project });
+  expect(inWay).toEqual([]);
+  expect(texts).toEqual({ [newPath]: edited });
+});
+
+test("a file can get another ending", async () => {
+  const path = "src/ui/utils/number.ts";
+  const edited = numberText.replace("size = 1", "size = 10");
+  for (const text of [numberText, edited]) {
+    const result = await update({
+      old: { "utils/number.ts": numberText },
+      next: { "utils/number.tsx": numberText },
+      project: { [path]: text, "src/app.tsx": app },
+    });
+    // The old file goes away, so it is not in the way of the new one.
+    expect(result).toMatchObject({ inWay: [], conflicts: [], notes: [] });
+    expect(result.texts).toEqual({ [`${path}x`]: text, "src/app.tsx": app });
+  }
+});
+
+test("an import that means the file with another ending stays", async () => {
+  const old: Files = { "utils/number.ts": numberText };
+  const [size = "", space = ""] = numberText.split(
+    "\n\n// The space around it.\n\n",
+  );
+  const all = `export * from "./ui/utils/number";\n`;
+  const lazy = `const load = () => import("./ui/utils/number");\n`;
+  const project = { "src/index.ts": all, "src/lazy.ts": lazy };
+  const same = await update({
+    old,
+    next: { "utils/number.tsx": numberText },
+    project,
+  });
+  const path = "src/ui/utils/number.tsx";
+  expect(same.texts).toEqual({ ...project, [path]: numberText });
+
+  // The new file can have only a part of the names.
+  const sizeText = `${size}\n`;
+  for (const [name, text] of Object.entries(project)) {
+    const part = await update({
+      old,
+      next: { "utils/number.tsx": sizeText },
+      project: { [name]: text },
+    });
+    expect(part.texts).toEqual({ [name]: text, [path]: sizeText });
+  }
+
+  const split = await update({
+    old,
+    next: { "utils/number.tsx": sizeText, "utils/space.ts": space },
+    project,
+  });
+  expect(split.texts).toEqual({
+    "src/index.ts": `${all}export * from "./ui/utils/space";\n`,
+    "src/lazy.ts": lazy,
+    [path]: sizeText,
+    "src/ui/utils/space.ts": space,
+  });
+});
+
+test.each<{ name: string; next: Files; to?: FileId[] }>([
+  {
+    name: "two new files",
+    next: {
+      "utils/size.ts": "export const size = 1;\n",
+      "utils/space.ts": "export const space = 2;\n",
+    },
+    to: ["utils/size.ts", "utils/space.ts"],
+  },
+  {
+    name: "a file that the project has",
+    next: { "utils/other.ts": `export const other = 0;\n${numberText}` },
+    to: ["utils/other.ts"],
+  },
+  {
+    name: "a new file, but not all of them",
+    next: { "utils/size.ts": "export const size = 1;\n" },
+    to: ["utils/size.ts"],
+  },
+  { name: "no file", next: {} },
+])(
+  "an edited file is a conflict when its names are in $name",
+  async ({ next, to }) => {
+    const other: Files = { "utils/other.ts": "export const other = 0;\n" };
+    const path = "src/ui/utils/number.ts";
+    const { conflicts, texts } = await update({
+      old: { ...other, "utils/number.ts": numberText },
+      next: { ...other, ...next },
+      project: { [path]: numberText.replace("size = 1", "size = 10") },
+    });
+    const parts = [{ line: 1, mine: "export const size = 10;", new: "" }];
+    expect(conflicts).toEqual([
+      { path, kind: "removed", ...(to ? { to } : {}), parts },
+    ]);
+    expect(texts).not.toHaveProperty(["src/ui/utils/size.ts"]);
+  },
+);
+
+test("a file that nobody imports is not a new one", async () => {
+  const old: Files = { "components/text.tsx": "export const text = 1;\n" };
+  const next: Files = {
+    "components/text.tsx": `import { size } from "../utils/size.ts";\n`,
+    "components/other.tsx": "export const other = 1;\n",
+    "utils/size.ts": `import { space } from "./space.ts";\n`,
+    "utils/space.ts": "export const space = 2;\n",
+  };
+  const { files } = await update({ old, next });
+  expect(files).toEqual([
+    "components/text.tsx",
+    "utils/size.ts",
+    "utils/space.ts",
+  ]);
+});
+
+test("a file without an edit does not bring the file of its names", async () => {
+  const result = await update({
+    old: { "utils/number.ts": numberText },
+    next: { "utils/size.ts": numberText },
+  });
+  expect(result).toMatchObject({ texts: {}, files: [] });
+});
+
+test("the edits of a file do not go to one that the person deleted", async () => {
+  const path = "src/ui/utils/number.ts";
+  const old: Files = {
+    "utils/number.ts": numberText,
+    "utils/other.ts": "export const other = 0;\n",
+  };
+  const next: Files = {
+    "utils/other.ts": `${old["utils/other.ts"]}${numberText}`,
+  };
+  const texts = { [path]: numberText.replace("size = 1", "size = 10") };
+  const versions = [old, next];
+  const result = await runUpdate({
+    config: createConfig(old),
+    texts,
+    versions,
+  });
+  expect(result.conflicts).toMatchObject([{ path, kind: "removed" }]);
+  expect(result.notes).toMatchObject([{ code: "NOT_FOUND" }]);
+});
+
+test("a file that the person deleted comes back when something needs it", async () => {
+  const other = "export const other = 1;\n";
+  const card = "export const card = 1;\n";
+  const old: Files = {
+    "components/card.tsx": card,
+    "utils/number.ts": numberText,
+    "utils/other.ts": other,
+  };
+  const config = createConfig(old);
+  const texts = {
+    "src/ui/card.tsx": card,
+    "src/ui/utils/number.ts": numberText,
+    "src/app.tsx": app,
+  };
+  const path = "src/ui/utils/other.ts";
+  const run = (next: Files) =>
+    runUpdate({ config, texts, versions: [old, { ...old, ...next }] });
+
+  // The name that `src/app.tsx` imports is there now.
+  const moved = await run({
+    "utils/number.ts": "export const space = 2;\n",
+    "utils/other.ts": `${other}export const size = 1;\n`,
+  });
+  expect(moved.texts).toHaveProperty(
+    [path],
+    `${other}export const size = 1;\n`,
+  );
+  expect(moved.notes).toMatchObject([{ code: "MOVED" }]);
+
+  const needed = await run({
+    "components/card.tsx": `import { other } from "../utils/other.ts";\n${card}`,
+  });
+  expect(needed.texts).toHaveProperty([path], other);
+  expect(needed.notes).toEqual([]);
+
+  // Our new file needs it too.
+  const newFile = await run({
+    "components/card.tsx": `import { half } from "../utils/half.ts";\n${card}`,
+    "utils/half.ts": `import { other } from "./other.ts";\nexport const half = 1;\n`,
+  });
+  expect(newFile.texts).toHaveProperty([path], other);
+
+  // The person took it out of a file that had it before.
+  const versions = [old, old].map((files) => ({
+    ...files,
+    "components/card.tsx": `import { other } from "../utils/other.ts";\n${card}`,
+  }));
+  const edited = await runUpdate({ config, texts, versions });
+  expect(edited.texts).toEqual(texts);
+  expect(edited.notes).toMatchObject([{ code: "NOT_FOUND", path }]);
+});
+
+test("a deleted file comes back for a new import in our file", async () => {
+  const size = "export const size = 1;\n";
+  const card = `import { size } from "../utils/number.ts";\nexport const card = size;\n`;
+  const old: Files = { "components/card.tsx": card, "utils/number.ts": size };
+  const config = createConfig(old);
+  // The person has the value in the file now.
+  const texts = {
+    "src/ui/card.tsx": "const size = 10;\nexport const card = size;\n",
+  };
+  const path = "src/ui/utils/number.ts";
+  const last = `\n// The end.\n`;
+  const run = (oldCard: string, nextFiles: Files, text: string) => {
+    const oldFiles: Files = { ...old, "components/card.tsx": oldCard };
+    return runUpdate({
+      config,
+      texts: { "src/ui/card.tsx": text },
+      versions: [oldFiles, { "utils/number.ts": size, ...nextFiles }],
+    });
+  };
+  const edited = `${texts["src/ui/card.tsx"]}${last}`;
+  const again = `${last}export { size } from "../utils/number.ts";\n`;
+  const exported = await run(
+    card + last,
+    { "components/card.tsx": card + again },
+    edited,
+  );
+  expect(exported.conflicts).toEqual([]);
+  expect(exported.texts).toHaveProperty([path], size);
+  expect(exported.notes).toEqual([]);
+
+  // The file has another name now, but it needs the same files.
+  const renamed = await run(
+    card + last,
+    { "components/panel.tsx": card + last },
+    edited,
+  );
+  expect(renamed.texts).toEqual({ "src/ui/panel.tsx": edited });
+  expect(renamed.notes).toMatchObject([{ code: "NOT_FOUND", path }]);
+});
+
+test("a deleted stylesheet comes back for a file that did not need it", async () => {
+  const card = "export const card = 1;\n";
+  const old: Files = {
+    "components/card.tsx": card,
+    "components/edge.tsx": `export const edge = <i className="edge" />;\n`,
+    "styles/edge.css": "edge {}\n",
+  };
+  const nextCard = card.replace("1", `<i className="edge" />`);
+  const { texts, notes } = await runUpdate({
+    config: createConfig(old),
+    texts: { "src/ui/card.tsx": card },
+    versions: [old, { ...old, "components/card.tsx": nextCard }],
+  });
+  expect(texts).toEqual({
+    "src/ui/card.tsx": nextCard,
+    "src/ui/edge.css": "edge {}\n",
+  });
+  expect(notes).toMatchObject([{ code: "NOT_FOUND", path: "src/ui/edge.tsx" }]);
+});
+
+test.each(["src/ui/utils/number/index.ts", "src/ui/utils/number.js"])(
+  "a deleted file does not come back next to %s",
+  async (path) => {
+    const card = "export const card = 1;\n";
+    const old: Files = {
+      "components/card.tsx": card,
+      "utils/number.ts": numberText,
+    };
+    const nextCard = `import { size } from "../utils/number.ts";\n${card}`;
+    const { inWay, notes, texts } = await runUpdate({
+      config: createConfig(old),
+      texts: {
+        "src/ui/card.tsx": card,
+        [path]: numberText,
+        "src/app.tsx": app,
+      },
+      versions: [old, { ...old, "components/card.tsx": nextCard }],
+    });
+    expect(inWay).toEqual([]);
+    expect(notes).toMatchObject([
+      { code: "NOT_FOUND", path: "src/ui/utils/number.ts" },
+    ]);
+    expect(texts).toEqual({
+      "src/ui/card.tsx": nextCard.replace("../", "./"),
+      [path]: numberText,
+      "src/app.tsx": app,
+    });
+  },
+);
+
+test.each<{ importText: string } & Pick<UpdateParams, "packages" | "project">>([
+  { importText: "../lib/number.ts", project: { "src/lib/number.ts": "" } },
+  { importText: "@/lib/number", project: { "src/lib/number.ts": "" } },
+  // The alias can mean our file or the one of the person.
+  { importText: "@lib/number", project: { "src/lib/number.ts": "" } },
+  // The folder has another name than the alias.
+  { importText: "@/lib/number", project: { "src/app/_lib/number.ts": "" } },
+  // The file is not in the project.
+  { importText: "../../../shared/number.ts" },
+  { importText: "@acme/ui/number", packages: ["@acme/ui"] },
+  // The file of the person has the name of ours, but another ending.
+  {
+    importText: "./utils/number.js",
+    project: { "src/ui/utils/number.js": "" },
+  },
+  // Vite takes the file of the person here, and TypeScript takes ours.
+  {
+    importText: "@/ui/utils/number",
+    project: { "src/ui/utils/number.js": "" },
+  },
+  // TypeScript and Vite take the file of the person.
+  {
+    importText: "./utils/number.mjs",
+    project: { "src/ui/utils/number.mts": "" },
+  },
+])("the import $importText in our file is an edit", async (params) => {
+  const { importText, packages, project } = params;
+  const card = `import { size } from "../utils/number.ts";\nexport const card = size;\n`;
+  const old: Files = {
+    "components/card.tsx": card,
+    "utils/number.ts": numberText,
+  };
+  const path = "src/ui/card.tsx";
+  const mine = card.replace("../utils/number.ts", importText);
+  const options = { old, packages, project: { ...project, [path]: mine } };
+
+  const added = "\nexport const added = 1;\n";
+  const kept = await update({
+    ...options,
+    next: { ...old, "components/card.tsx": card + added },
+  });
+  expect(kept.texts).toHaveProperty([path], mine + added);
+  expect(kept.kept).toEqual([path]);
+
+  const moved = await update({
+    ...options,
+    next: {
+      "components/card.tsx": card.replace("number.ts", "number-parts.ts"),
+      "utils/number-parts.ts": numberText,
+    },
+  });
+  expect(moved.conflicts).toMatchObject([{ path, parts: [{ line: 1 }] }]);
+
+  const renamed = await update({
+    ...options,
+    next: { "components/panel.tsx": card, "utils/number.ts": numberText },
+    project: { ...options.project, [path]: mine + added },
+  });
+  expect(renamed.texts).toHaveProperty(["src/ui/panel.tsx"], mine + added);
+});
+
+test.each([
+  // The project can have compiled files next to ours.
+  {
+    importText: "./utils/number.ts",
+    project: { "src/ui/utils/number.js": "" },
+  },
+  // Some projects write `.js` for a TypeScript file.
+  { importText: "./utils/number.js" },
+  { importText: "@/ui/utils/number" },
+])("the import $importText of our file is no edit", async (params) => {
+  const { importText, project } = params;
+  const card = `import { size } from "../utils/number.ts";\nexport const card = size;\n`;
+  const old: Files = {
+    "components/card.tsx": card,
+    "utils/number.ts": numberText,
+  };
+  const text = card.replace("../utils/number.ts", importText);
+  const { kept, conflicts } = await update({
+    old,
+    next: { ...old, "components/card.tsx": `${card}\nexport const a = 1;\n` },
+    project: { ...project, "src/ui/card.tsx": text },
+  });
+  expect(kept).toEqual([]);
+  expect(conflicts).toEqual([]);
+});
+
+test("a deleted file that the new version does not have needs no note", async () => {
+  const old: Files = { "utils/number.ts": numberText };
+  const result = await runUpdate({
+    config: createConfig(old),
+    texts: {},
+    versions: [old, {}],
+  });
+  expect(result).toMatchObject({ notes: [], files: [], write: [], remove: [] });
+});
+
+test("an edited file that only an earlier version has shows its edits", async () => {
+  // A Git merge can bring back a file and its line in `ariakit.json`.
+  const path = "src/ui/utils/number.ts";
+  const { conflicts, notes } = await runUpdate({
+    config: {
+      ...createConfig({ "utils/number.ts": "" }),
+      version: "2",
+      earlier: ["1"],
+    },
+    texts: { [path]: numberText.replace("space = 2", "space = 20") },
+    versions: [{ "utils/number.ts": numberText }, {}],
+  });
+  const parts = [{ line: 5, mine: "export const space = 20;", new: "" }];
+  expect(conflicts).toEqual([{ path, kind: "removed", parts }]);
+  expect(notes).toMatchObject([{ code: "EARLIER", path }]);
+});
+
+test("a removed file stays with the files that it needs", async () => {
+  const old: Files = {
+    "utils/a.ts": "export const a = 1;\n",
+    "utils/b.ts": `import { a } from "./a.ts";\nexport const b = a;\n`,
+  };
+  const project = { "src/app.ts": `import { b } from "./ui/utils/b.ts";\n` };
+  const { remove, notes } = await update({ old, next: {}, project });
+  expect(remove).toEqual([]);
+  expect(notes).toMatchObject([
+    { code: "GONE", path: "src/app.ts" },
+    { code: "GONE", path: "src/ui/utils/b.ts" },
+    { code: "GONE", path: "src/ui/utils/a.ts" },
+  ]);
+
+  const { texts } = await update({ old, next: {} });
+  expect(texts).toEqual({});
+});
+
+test("a removed file that stays has a note for each gone name", async () => {
+  const names = ["b"];
+  const path = "src/ui/card.tsx";
+  const card = `import { a } from "../utils/a.ts";\nimport { b } from "../utils/b.ts";\nexport const card = a + b;\n`;
+  const { texts, notes } = await update({
+    old: {
+      "components/card.tsx": card,
+      "utils/a.ts": "export const a = 1;\n",
+      "utils/b.ts": "export const b = 1;\nexport const c = 1;\n",
+    },
+    next: { "utils/b.ts": "export const c = 1;\n" },
+    project: {
+      "src/app.ts": `import { card } from "./ui/card.tsx";\n`,
+      [path]: card.replaceAll("../", "./"),
+    },
+    gone: [{ file: "utils/b.ts", names, hint: "Use c.", since: "2" }],
+  });
+  // The other file that goes away stays too, so its name is still there.
+  expect(texts).toHaveProperty(["src/ui/utils/a.ts"]);
+  expect(notes.filter((note) => note.path === path)).toMatchObject([
+    { message: expect.stringContaining("It stays, because src/app.ts") },
+    {
+      message: `${path} imports b, which the new version does not have. Use c.`,
+    },
+  ]);
+});
+
+test("the names of earlier versions do not stop a move", async () => {
+  const file = "utils/number.ts";
+  const path = "src/ui/utils/number.ts";
+  const size = "export const size = 1;\n\n// The end.\n";
+  const other = "export const other = 1;\n";
+  const old: Files = {
+    [file]: `${size}export const half = 1;\nexport const old = 1;\n`,
+    "utils/other.ts": other,
+  };
+  // `half` moved in the second version, and `old` is gone.
+  const half: Files = { "utils/half.ts": "export const half = 1;\n" };
+  const current: Files = { ...half, [file]: size, "utils/other.ts": "" };
+  const next: Files = { ...half, "utils/size.ts": size, "utils/other.ts": "" };
+  const project = {
+    "src/index.ts": `export * from "./ui/utils/number";\n`,
+    "src/lazy.ts": `const load = () => import("./ui/utils/number");\n`,
+    // From another branch. The import had no such name before the update.
+    "src/old.ts": `import { old } from "./ui/utils/number";\n`,
+  };
+  const run = (text: string) =>
+    runUpdate({
+      config: { ...createConfig(current), version: "2", earlier: ["1"] },
+      texts: {
+        ...project,
+        [path]: text,
+        "src/ui/utils/half.ts": half["utils/half.ts"] ?? "",
+        // The program loads the first version for this file.
+        "src/ui/utils/other.ts": other,
+      },
+      versions: [old, current, next],
+    });
+  const same = await run(size);
+  expect(same.texts).toEqual({
+    "src/index.ts": `export * from "./ui/utils/size";\n`,
+    "src/lazy.ts": `const load = () => import("./ui/utils/size");\n`,
+    "src/old.ts": `import { old } from "./ui/utils/size";\n`,
+    "src/ui/utils/size.ts": size,
+    "src/ui/utils/half.ts": half["utils/half.ts"],
+    "src/ui/utils/other.ts": "",
+  });
+  expect(same.notes).toContainEqual({
+    code: "GONE",
+    path: "src/old.ts",
+    message: "src/old.ts imports old, which the new version does not have.",
+  });
+
+  const edited = size.replace("size = 1", "size = 10");
+  const moved = await run(edited);
+  expect(moved.conflicts).toEqual([]);
+  expect(moved.texts).toEqual({
+    ...same.texts,
+    "src/ui/utils/size.ts": edited,
+  });
+});
+
+test("the import of a name of the person has a note, not another path", async () => {
+  const path = "src/ui/utils/number.ts";
+  const all = "export const all = 1;\n";
+  const text = `import { mine, size } from "./ui/utils/number";\n`;
+  const { texts, notes } = await update({
+    old: { "utils/number.ts": numberText, "utils/all.ts": all },
+    next: { "utils/all.ts": all + numberText },
+    project: {
+      "src/app.tsx": text,
+      [path]: `${numberText}export const mine = 1;\n`,
+    },
+    sides: { mine: [], new: [path] },
+  });
+  expect(texts["src/app.tsx"]).toBe(
+    `import { mine } from "./ui/utils/number";\nimport { size } from "./ui/utils/all";\n`,
+  );
+  expect(notes).toMatchObject([
+    { code: "MOVED", path: "src/app.tsx" },
+    {
+      code: "GONE",
+      message: `src/app.tsx seems to import ${path}, which the new version does not have.`,
+    },
+  ]);
+});
+
+test("only an import with another text has a note", async () => {
+  const card = "export const card = 1;\n";
+  const { notes } = await update({
+    old: { "components/card.ts": card, "utils/number.ts": numberText },
+    next: { "components/card.tsx": card, "utils/size.ts": numberText },
+    project: {
+      "src/app.tsx": `import { card } from "./ui/card";\n${app}`,
+      "src/index.ts": `export * from "./ui/card";\nexport * from "./ui/utils/number";\n`,
+    },
+  });
+  expect(notes).toMatchObject([
+    { code: "MOVED", path: "src/app.tsx" },
+    { code: "MOVED", path: "src/index.ts" },
+  ]);
+});
+
+test("index.css does not keep a stylesheet that goes away", async () => {
+  const { remove, removedStyles, notes } = await update({
+    old: { "styles/a.css": "a {}\n" },
+    next: {},
+    project: { "src/ui/index.css": `@import "./a.css";\n` },
+  });
+  expect(remove).toMatchObject([{ path: "src/ui/a.css" }]);
+  expect(removedStyles).toEqual(["styles/a.css"]);
+  expect(notes).toEqual([]);
+});
+
+test("a name that is gone has the newest hint, and only once", async () => {
+  const names = ["space"];
+  const file = "utils/number.ts";
+  const importText = `import { space } from "./ui/utils/number";\n`;
+  const { notes } = await update({
+    old: { [file]: numberText },
+    next: { [file]: "export const size = 1;\n" },
+    project: {
+      "src/app.ts": `${importText}${importText.replace("import", "export")}`,
+    },
+    gone: [
+      { file, names: ["other"], hint: "Other hint.", since: "3" },
+      { file, names, hint: "Old hint.", since: "1" },
+      { file, names, hint: "Use a gap.", since: "2" },
+      { file, names: ["other"], hint: "Other hint.", since: "3" },
+    ],
+  });
+  expect(notes).toEqual([
+    {
+      code: "GONE",
+      path: "src/app.ts",
+      message:
+        "src/app.ts imports space, which the new version does not have. Use a gap.",
+    },
+  ]);
+});
+
+test("the imports of a file that the person keeps stay", async () => {
+  const old: Files = { "utils/number.ts": numberText };
+  const next: Files = {
+    "utils/size.ts": "export const size = 1;\n",
+    "utils/space.ts": "export const space = 2;\n",
+  };
+  const path = "src/ui/utils/number.ts";
+  const project = {
+    "src/app.tsx": app,
+    [path]: numberText.replace("size = 1", "size = 10"),
+  };
+  const sides = { mine: [path], new: [] };
+  const mine = await update({ old, next, project, sides });
+  expect(mine).toMatchObject({ kept: [path], notes: [], files: [] });
+  expect(mine.texts).toEqual(project);
+
+  const { texts } = await update({
+    old,
+    next,
+    project,
+    sides: { mine: [], new: [path] },
+  });
+  expect(texts).toEqual({
+    "src/app.tsx": app.replace("number", "size"),
+    "src/ui/utils/size.ts": next["utils/size.ts"],
+  });
+});
+
+test("a later update leaves the files of the person alone", async () => {
+  const other: Files = { "utils/other.ts": "export const other = 1;\n" };
+  const versions: Files[] = [
+    { ...other, "utils/number.ts": numberText, "utils/card.ts": secondText },
+    {
+      ...other,
+      "utils/size.ts": "export const size = 1;\n",
+      "utils/half.ts": "export const half = 1;\n",
+    },
+  ];
+  const path = "src/ui/utils/number.ts";
+  const card = "src/ui/utils/card.ts";
+  const texts = {
+    "src/app.tsx": `import { size, space } from "./ui/utils/number";
+import { half } from "./ui/utils/card";
+`,
+    // An edited file asks for the names of the earlier versions.
+    "src/ui/utils/other.ts": "// Mine.\nexport const other = 1;\n",
+    [path]: numberText.replace("size = 1", "size = 10"),
+    // This one was never ours.
+    [card]: "export const half = 0.5;\n",
+  };
+  const first = await runUpdate({
+    config: createConfig({ ...other, "utils/number.ts": numberText }),
+    texts,
+    versions,
+    sides: { mine: [path], new: [] },
+  });
+  expect(first.texts).toEqual(texts);
+  const second = await runUpdate({ ...first, versions });
+  expect(second).toMatchObject({ write: [], remove: [], notes: [] });
+  expect(second.files).toEqual(["utils/other.ts"]);
+});
+
+test("an import does not go to a file without the name", async () => {
+  const other = "export const other = 1;\n";
+  const old: Files = {
+    "utils/number.ts": "export const size = 1;\n",
+    "utils/other.ts": other,
+  };
+  const path = "src/ui/utils/other.ts";
+  const project = {
+    "src/app.tsx": app,
+    "src/index.ts": `export * from "./ui/utils/number";\n`,
+    [path]: other.replace("1", "10"),
+  };
+  const params: UpdateParams = {
+    old,
+    next: {
+      "utils/other.ts": `export const other = 2;\nexport const size = 1;\n`,
+    },
+    project,
+  };
+  const mine = await update({ ...params, sides: { mine: [path], new: [] } });
+  const oldPath = "src/ui/utils/number.ts";
+  expect(mine.texts).toEqual({ ...project, [oldPath]: old["utils/number.ts"] });
+  expect(mine.notes).toMatchObject([{ code: "GONE", path: oldPath }]);
+
+  // The name is nowhere here, and only the note explains it.
+  const { notes } = await update({
+    ...params,
+    next: { ...params.next, "utils/number.ts": "export const half = 1;\n" },
+    sides: { mine: [path], new: [] },
+  });
+  expect(notes).toContainEqual(
+    expect.objectContaining({ code: "MOVED", path: "src/app.tsx" }),
+  );
+
+  const next = await update({ ...params, sides: { mine: [], new: [path] } });
+  expect(next.texts["src/app.tsx"]).toBe(app.replace("number", "other"));
+  expect(next.texts).not.toHaveProperty([oldPath]);
+
+  // Only one of two names has a new file.
+  const part = await update({
+    ...params,
+    old: { ...old, "utils/number.ts": numberText },
+    next: { ...params.next, "utils/space.ts": "export const space = 2;\n" },
+    sides: { mine: [path], new: [] },
+  });
+  expect(part.texts["src/index.ts"]).toBe(project["src/index.ts"]);
+  expect(part.texts).toHaveProperty([oldPath], numberText);
+});
+
+test("a removed name that the person keeps needs no note", async () => {
+  const path = "src/ui/utils/number.ts";
+  const params: UpdateParams = {
+    old: { "utils/number.ts": numberText },
+    next: { "utils/number.ts": "export const size = 1;\n" },
+    project: {
+      "src/app.tsx": `import { space } from "./ui/utils/number";\n`,
+      [path]: numberText.replace("space = 2", "space = 20"),
+    },
+  };
+  const mine = await update({ ...params, sides: { mine: [path], new: [] } });
+  expect(mine).toMatchObject({ notes: [], kept: [path] });
+  const other = await update({ ...params, sides: { mine: [], new: [path] } });
+  expect(other.notes).toMatchObject([{ code: "GONE", path: "src/app.tsx" }]);
+});
+
+test("says that a name is gone when the person deletes its file", async () => {
+  const path = "src/ui/utils/number.ts";
+  const names = ["size", "space"];
+  const { texts, notes } = await update({
+    old: { "utils/number.ts": numberText },
+    next: {},
+    project: {
+      "src/app.tsx": app,
+      [path]: numberText.replace("size = 1", "size = 10"),
+    },
+    sides: { mine: [], new: [path] },
+    gone: [{ file: "utils/number.ts", names, hint: "Use a gap.", since: "2" }],
+  });
+  expect(texts).toEqual({ "src/app.tsx": app });
+  expect(notes).toEqual([
+    {
+      code: "GONE",
+      path: "src/app.tsx",
+      message:
+        "src/app.tsx imports size, which the new version does not have. Use a gap.",
+    },
+  ]);
+});
+
+test.each([
+  `const load = () => import("./ui/utils/number");\n`,
+  `import * as numbers from "./ui/utils/number";\n`,
+  `import number from "./ui/utils/number";\n`,
+  `export * from "./ui/utils/number";\n`,
+  `vi.mock("./ui/utils/number");\n`,
+])("says that the file of an import goes away: %s", async (text) => {
+  const path = "src/ui/utils/number.ts";
+  const params: UpdateParams = {
+    old: { "utils/number.ts": numberText },
+    next: {},
+    project: {
+      "src/app.tsx": text,
+      [path]: numberText.replace("size = 1", "size = 10"),
+    },
+  };
+  const sides = { mine: [], new: [path] };
+  const { texts, notes } = await update({ ...params, sides });
+  expect(texts).toEqual({ "src/app.tsx": text });
+  expect(notes).toEqual([
+    {
+      code: "GONE",
+      path: "src/app.tsx",
+      message: `src/app.tsx seems to import ${path}, which the new version does not have.`,
+    },
+  ]);
+});
+
+test("a mock of an edited file with another name has a note", async () => {
+  const path = "src/ui/utils/number.ts";
+  const text = `vi.mock("./ui/utils/number");\n`;
+  const { notes } = await update({
+    old: { "utils/number.ts": numberText },
+    next: { "utils/number-parts.ts": numberText },
+    project: {
+      "src/app.test.ts": text,
+      [path]: numberText.replace("size = 1", "size = 10"),
+    },
+  });
+  expect(notes).toMatchObject([{ code: "GONE", path: "src/app.test.ts" }]);
+});
+
+test("the names of a deleted file get their new files", async () => {
+  const path = "src/ui/utils/number.ts";
+  const size = "export const size = 1;\n";
+  const project = {
+    "src/app.tsx": app,
+    "src/index.ts": `export * from "./ui/utils/number";\n`,
+    [path]: numberText.replace("size = 1", "size = 10"),
+  };
+  const params = { old: { "utils/number.ts": numberText }, project };
+  const { texts } = await update({
+    ...params,
+    next: { "utils/size.ts": size },
+    sides: { mine: [], new: [path] },
+  });
+  expect(texts).toEqual({
+    "src/app.tsx": app.replace("number", "size"),
+    "src/index.ts": `export * from "./ui/utils/size";\n`,
+    "src/ui/utils/size.ts": size,
+  });
+
+  // The person keeps a file that does not have the name.
+  const other = "export const other = 1;\n";
+  const otherPath = "src/ui/utils/other.ts";
+  const { notes } = await update({
+    old: { ...params.old, "utils/other.ts": other },
+    project: { ...project, [otherPath]: other.replace("1", "10") },
+    next: { "utils/other.ts": other.replace("1", "2") + numberText },
+    sides: { mine: [otherPath], new: [path] },
+  });
+  expect(notes).toMatchObject([
+    { code: "MOVED", path: "src/app.tsx" },
+    { code: "MOVED", path: "src/index.ts" },
+  ]);
+});
+
+test("a word that is the name of a file does not keep the file", async () => {
+  const project = { "src/app.ts": `export const runtime = "number";\n` };
+  const { texts, notes } = await update({
+    old: { "utils/number.ts": numberText },
+    next: {},
+    project,
+  });
+  expect(texts).toEqual(project);
+  expect(notes).toEqual([]);
+});
+
+test("an export of all names follows them, or keeps the old file", async () => {
+  const old: Files = { "utils/number.ts": numberText };
+  const size = "export const size = 1;\n";
+  const getExport = (name: string) => `export * from "./ui/utils/${name}";\n`;
+  const path = "src/index.ts";
+  const project = { [path]: getExport("number") };
+  const params = { old, project };
+  const splitFiles: Files = {
+    "utils/size.ts": size,
+    "utils/space.ts": "export const space = 2;\n",
+  };
+  const split = await update({ ...params, next: splitFiles });
+  expect(split.texts[path]).toBe(getExport("size") + getExport("space"));
+  expect(split.texts).not.toHaveProperty(["src/ui/utils/number.ts"]);
+
+  // One path cannot mean two files.
+  const lazy = {
+    "src/lazy.ts": `const load = () => import("./ui/utils/number");\n`,
+  };
+  const two = await update({ old, next: splitFiles, project: lazy });
+  expect(two.texts).toMatchObject(lazy);
+  expect(two.texts).toHaveProperty(["src/ui/utils/number.ts"], numberText);
+
+  const other = await update({ ...params, next: { "utils/size.ts": size } });
+  expect(other.texts).toEqual({
+    ...project,
+    "src/ui/utils/number.ts": numberText,
+  });
+  expect(other.notes).toMatchObject([
+    { code: "GONE", path: "src/ui/utils/number.ts" },
+  ]);
+});
+
+test("a later update does not add an export again", async () => {
+  const path = "src/index.ts";
+  const text = `export * from "./ui/utils/number";\n`;
+  const old: Files = { "utils/number.ts": numberText };
+  const [size = "", space = ""] = numberText.split(/\n\n.*\n\n/);
+  const next: Files = {
+    "utils/number.ts": `${size}\n`,
+    "utils/space.ts": space,
+  };
+  const edited = `// mine\n${numberText}`;
+  const project = { [path]: text, "src/ui/utils/number.ts": edited };
+  const first = await update({ old, next, project });
+  expect(first.texts[path]).toBe(`${text}export * from "./ui/utils/space";\n`);
+
+  // The person does not want it.
+  const texts = { ...first.texts, [path]: text };
+  const versions = [old, next, { ...next, "utils/space.ts": `\n${space}` }];
+  const second = await runUpdate({ config: first.config, texts, versions });
+  expect(second.texts[path]).toBe(text);
+});
+
+test("the ending of an import says which file it means", async () => {
+  const edited = numberText.replace("size = 1", "size = 10");
+  const { texts, notes } = await update({
+    old: { "utils/number.ts": numberText },
+    next: { "utils/number.tsx": numberText },
+    project: {
+      "src/lazy.ts": `const load = () => import("./ui/utils/number.ts");\n`,
+      "src/app.test.ts": `vi.mock("./ui/utils/number.ts");\n`,
+      "src/ui/utils/number.ts": edited,
+    },
+  });
+  expect(texts).toEqual({
+    "src/lazy.ts": `const load = () => import("./ui/utils/number.tsx");\n`,
+    "src/app.test.ts": `vi.mock("./ui/utils/number.ts");\n`,
+    "src/ui/utils/number.tsx": edited,
+  });
+  expect(notes).toMatchObject([
+    { code: "GONE", path: "src/app.test.ts" },
+    { code: "MOVED", path: "src/lazy.ts" },
+  ]);
+});
+
+test("an import in the code of the person means a file of before", async () => {
+  const size = "export const size = 1;\n";
+  const half = "export const half = 1;\n";
+  const card = "export const card = 1;\n";
+  // `number` is another file in each version.
+  const old: Files = { "utils/number.ts": size, "utils/half.ts": half };
+  const next: Files = {
+    "utils/number.tsx": half,
+    "utils/size.ts": size,
+    "components/card.tsx": `import { half } from "../utils/number.tsx";\n${card}`,
+  };
+  const project = {
+    "src/index.ts": `export * from "./ui/utils/number";\nexport * from "./ui/utils/half";\n`,
+    "src/app.tsx": `import { size } from "./ui/utils/number";\n`,
+    "src/ui/utils/half.ts": `// mine\n${half}`,
+    "src/ui/card.tsx": card,
+  };
+  const cardFile: Files = { "components/card.tsx": card };
+  const { texts } = await update({
+    old: { ...old, ...cardFile },
+    next,
+    project,
+  });
+  expect(texts).toEqual({
+    "src/index.ts": `export * from "./ui/utils/size";\nexport * from "./ui/utils/number";\n`,
+    "src/app.tsx": `import { size } from "./ui/utils/size";\n`,
+    "src/ui/utils/number.tsx": `// mine\n${half}`,
+    "src/ui/utils/size.ts": size,
+    "src/ui/card.tsx": `import { half } from "./utils/number.tsx";\n${card}`,
+  });
+
+  // An earlier version had `number.tsx`, and the project has `number.ts`.
+  const later = await runUpdate({
+    config: { ...createConfig(old), version: "2", earlier: ["1"] },
+    texts: {
+      "src/app.tsx": project["src/app.tsx"],
+      "src/ui/utils/number.ts": size,
+      "src/ui/utils/half.ts": project["src/ui/utils/half.ts"],
+    },
+    versions: [{ "utils/number.tsx": size }, old, next],
+  });
+  expect(later.texts["src/app.tsx"]).toBe(
+    `import { size } from "./ui/utils/size";\n`,
+  );
+});
+
+test("a file that the person keeps has a note for each gone name", async () => {
+  const card = `import { size } from "../utils/number.ts";\nexport const card = size;\n`;
+  const path = "src/ui/card.tsx";
+  const { notes } = await update({
+    old: { "components/card.tsx": card, "utils/number.ts": numberText },
+    next: { "utils/number.ts": "export const space = 2;\n" },
+    project: {
+      [path]: `import { size } from "./utils/number.ts";\nexport const card = size + 1;\n`,
+    },
+    sides: { mine: [path], new: [] },
+  });
+  expect(notes).toMatchObject([{ code: "GONE", path }]);
+});
+
+test("the imports in the settings of Storybook change too", async () => {
+  const path = ".storybook/preview.tsx";
+  const text = `import { size } from "../src/ui/utils/number";\n`;
+  const { texts } = await update({
+    old: { "utils/number.ts": numberText },
+    next: { "utils/number-parts.ts": numberText },
+    project: { [path]: text },
+  });
+  expect(texts[path]).toBe(text.replace("number", "number-parts"));
+});
+
+test("a file that is two times in the list is one file", async () => {
+  const files: Files = { "utils/number.ts": numberText };
+  const config = createConfig(files);
+  const path = "src/ui/utils/number.ts";
+  const { conflicts } = await runUpdate({
+    config: { ...config, files: [...config.files, ...config.files] },
+    texts: { [path]: numberText.replace("size = 1", "size = 10") },
+    versions: [files, { "utils/number.ts": secondText }],
+  });
+  expect(conflicts).toMatchObject([{ path }]);
+});
+
+test("a new file that is there already is not in the way", async () => {
+  const next: Files = {
+    "utils/number.ts": `import { a } from "./a.ts";\n${numberText}`,
+    "utils/a.ts": "export const a = 1;\n",
+  };
+  const params = { old: { "utils/number.ts": numberText }, next };
+  const path = "src/ui/utils/a.ts";
+  const same = { [path]: "export const a = 1;\r\n" };
+  const result = await update({ ...params, project: same });
+  expect(result).toMatchObject({ inWay: [], texts: same });
+  expect(result.files).toContain("utils/a.ts");
+  const project = { [path]: "export const a = 2;\n" };
+  const other = await update({ ...params, project });
+  expect(other.inWay).toEqual([path]);
+});
+
+test("a name that two conflicts share needs its folder", async () => {
+  const files: Files = {
+    "components/number.ts": numberText,
+    "utils/number.ts": numberText,
+  };
+  const edited = numberText.replace("size = 1", "size = 10");
+  const paths = ["src/ui/number.ts", "src/ui/utils/number.ts"];
+  const params: UpdateParams = {
+    old: files,
+    next: { "components/number.ts": secondText, "utils/number.ts": secondText },
+    project: Object.fromEntries(paths.map((path) => [path, edited])),
+  };
+  await expect(
+    update({ ...params, sides: { mine: ["number.ts"], new: [] } }),
+  ).rejects.toThrow(paths.join(", "));
+  const [first = "", second = ""] = paths;
+  const sides = { mine: [first], new: [second] };
+  expect(await update({ ...params, sides })).toMatchObject({
+    conflicts: [],
+    kept: [first],
+  });
+});
+
+test("our files can be in a folder that usually has no code", async () => {
+  const files: Files = { "utils/number.ts": numberText };
+  const config = createConfig(files);
+  const { write } = await runUpdate({
+    config: { ...config, folders: { ...folders, utils: "build/utils" } },
+    texts: { "build/utils/number.ts": numberText },
+    versions: [files, { "utils/number.ts": secondText }],
+  });
+  expect(write).toMatchObject([{ before: numberText, text: secondText }]);
+});
+
+const removeSemicolons = (text: string) => text.replaceAll(";\n", "\n");
+
+/** Two ways of the same formatter, such as the ones of Biome. */
+const formatters: Formatter[] = [
+  { name: "format", format: async (_path, text) => removeSemicolons(text) },
+  {
+    name: "check",
+    format: async (_path, text) =>
+      removeSemicolons(text).replaceAll("{ b, a }", "{ a, b }"),
+  },
+];
+
+test.each(formatters)(
+  "the other files show that $name ran",
+  async ({ format }) => {
+    const importText = `import { b, a } from "./names.ts";\n`;
+    const old: Files = {
+      // No formatter changes this text.
+      "components/a.css": "a {}\n",
+      // Both change this one in the same way.
+      "components/b.ts": "export const c = 1;\n",
+      "components/c.ts": importText,
+      "components/names.ts": "export const a = 1;\nexport const b = 1;\n",
+    };
+    const next: Files = {
+      ...old,
+      "components/a.css": `@import "tailwindcss";\na {}\n`,
+      "components/b.ts": importText,
+      "components/c.ts": `import { d } from "./d.ts";\n${importText}`,
+      "components/d.ts": `${importText}export const d = 1;\n`,
+    };
+    const formatAll = async (files: Files) => {
+      const texts: Record<string, string> = {};
+      for (const [id, text] of Object.entries(files)) {
+        const path = getPath(id);
+        texts[path] = (await format(path, text)) ?? text;
+      }
+      return texts;
+    };
+    const project = await formatAll(old);
+    const { texts, kept } = await update({ old, next, project, formatters });
+    expect(texts).toEqual(await formatAll(next));
+    expect(kept).toEqual([]);
+
+    // It did not run on our files here, so it does not run now.
+    const plain = await update({ old, next, formatters });
+    expect(plain.texts).toEqual(
+      Object.fromEntries(
+        Object.entries(next).map(([id, text]) => [getPath(id), text]),
+      ),
+    );
+  },
+);
+
+test("a new file gets the format of the other files", async () => {
+  const importText = `import { a } from "./new.ts";\n`;
+  const old: Files = {
+    "components/a.css": "a {}\n",
+    "components/b.ts": "export const b = 1;\n",
+    "components/c.ts": "export const c = 1;\n",
+  };
+  const next: Files = {
+    ...old,
+    "components/c.ts": `${importText}${old["components/c.ts"]}`,
+    "components/new.ts": "export const a = 1;\n",
+  };
+  const formatter: Formatter = {
+    name: "format",
+    // Biome does not read our CSS.
+    format: async (path, text) =>
+      path.endsWith(".css") ? undefined : removeSemicolons(text),
+  };
+  const project = {
+    // An edit says nothing about the format, and it stays.
+    "src/ui/b.ts": "export const b = 10\r\n",
+    "src/ui/c.ts": "export const c = 1\r\n",
+    "src/ui/a.css": "a {}\r\n",
+  };
+  const formatted = { old, next, project, formatters: [formatter] };
+  expect((await update(formatted)).texts).toEqual({
+    ...project,
+    "src/ui/c.ts": `import { a } from "./new.ts"\r\nexport const c = 1\r\n`,
+    "src/ui/new.ts": "export const a = 1\r\n",
+  });
+
+  // The first file has the same text with and without the formatter.
+  const unchanged: Formatter = {
+    name: "format",
+    format: async (path, text) =>
+      path.endsWith("b.ts") ? text : removeSemicolons(text),
+  };
+  const plain = await update({ old, next, formatters: [unchanged] });
+  expect(plain.texts["src/ui/new.ts"]).toBe(next["components/new.ts"]);
+});
+
+test("a format that the formatter does not write is not explained", async () => {
+  const files = { "utils/number.ts": numberText };
+  const params: UpdateParams = {
+    old: files,
+    next: { "utils/number.ts": secondText },
+    project: { "src/ui/utils/number.ts": numberText.replaceAll(" ", "  ") },
+  };
+  const { conflicts, notes } = await update({ ...params, formatters });
+  expect(conflicts).toHaveLength(1);
+  expect(notes).toEqual([]);
+  const plain = await update(params);
+  expect(plain.notes).toMatchObject([{ code: "FORMAT" }]);
+
+  // Without a formatter, the next update needs our whole text.
+  const path = "src/ui/utils/number.ts";
+  const sides = { mine: [], new: [path] };
+  const chosen = await update({ ...params, formatters, sides });
+  expect(chosen.texts[path]).toContain("export const half = 1");
+  expect(chosen.texts[path]).toContain("export  const  space  =  2;");
+  const chosenPlain = await update({ ...params, sides });
+  expect(chosenPlain).toMatchObject({ texts: { [path]: secondText } });
+  expect(chosenPlain.notes).toEqual([]);
+});
+
+test("a formatter runs once for each text", async () => {
+  const texts: string[] = [];
+  const counted = formatters.map((formatter): Formatter => ({
+    ...formatter,
+    format: (path, text) => {
+      texts.push(`${formatter.name} ${path} ${text}`);
+      return formatter.format(path, text);
+    },
+  }));
+  const { conflicts } = await update({
+    old: { "utils/number.ts": numberText, "utils/other.ts": numberText },
+    next: { "utils/other.ts": secondText },
+    // The format is no edit, so it is not a part of the conflict.
+    project: {
+      "src/ui/utils/number.ts": removeSemicolons(
+        numberText.replace("size = 1", "size = 10"),
+      ),
+      "src/ui/utils/other.ts": removeSemicolons(numberText),
+    },
+    formatters: counted,
+  });
+  const path = "src/ui/utils/number.ts";
+  const parts = [{ line: 1, mine: "export const size = 10", new: "" }];
+  expect(conflicts).toMatchObject([{ path, kind: "removed", parts }]);
+  expect(texts.length).toBeGreaterThan(0);
+  expect(new Set(texts).size).toBe(texts.length);
+});
+
+test("the code of a person keeps its format when an import moves", async () => {
+  const wrap = (text: string) =>
+    text.replace(/{ (\w+) } from "(.{20,})"/g, `{\n  $1,\n} from "$2"`);
+  const formatter: Formatter = {
+    name: "wrap",
+    formatOnly: async (_path, text) => wrap(text),
+    // The lines that this one sorts are not ours.
+    format: async (_path, text) => wrap(text).replace("{ b, a }", "{ a, b }"),
+  };
+  const importText = `import { size } from "./ui/utils/number";\n`;
+  const long = `import { a } from "./a-name-with-many-words";\n`;
+  const project = {
+    "src/formatted.ts": `import { b, a } from "b";\n${importText}`,
+    "src/other.ts": `${long}${importText}`,
+  };
+  const { texts } = await update({
+    old: { "utils/number.ts": numberText },
+    next: { "utils/number-parts.ts": numberText },
+    project,
+    formatters: [formatter],
+  });
+  const newPath = "./ui/utils/number-parts";
+  expect(texts).toMatchObject({
+    "src/formatted.ts": `import { b, a } from "b";\nimport {\n  size,\n} from "${newPath}";\n`,
+    // Nobody ran the formatter on this file.
+    "src/other.ts": `${long}import { size } from "${newPath}";\n`,
+  });
+});
+
+test("an import of another package is not one of ours", async () => {
+  const old: Files = { "utils/number.ts": numberText };
+  const next: Files = { "utils/number-parts.ts": numberText };
+  const text = `import { size } from "../../src/ui/utils/number";\n`;
+  const project = {
+    "packages/site/package.json": "{}",
+    "packages/site/index.ts": text,
+    "node_modules/other/index.ts": text,
+    "scripts/index.ts": `import { size } from "../src/ui/utils/number";\n`,
+  };
+  const { write } = await update({ old, next, project });
+  expect(write.map(({ path }) => path).sort()).toEqual([
+    "scripts/index.ts",
+    "src/ui/utils/number-parts.ts",
+  ]);
+});
+
+/** Creates one version for each text of the file. */
+function createNumberVersions(...texts: string[]) {
+  return texts.map((text): Files => ({ "utils/number.ts": text }));
+}
+
+/** The person keeps their own lines in the update to the second version. */
+async function chooseMine() {
+  const path = getPath("utils/number.ts");
+  const versions = createNumberVersions(numberText, secondText);
+  const texts = { [path]: numberText.replace("size = 1", "size = 10") };
+  const chosen = await runUpdate({
+    config: createConfig({ "utils/number.ts": "" }),
+    texts,
+    versions,
+    sides: { mine: [path], new: [] },
+  });
+  const mine = ["utils/number.ts"];
+  expect(chosen).toMatchObject({ texts, mine, kept: [path], conflicts: [] });
+  return { config: chosen.config, texts, path };
+}
+
+test.each([
+  { name: "no new version", later: [], mine: ["utils/number.ts"] },
+  { name: "the same file", later: [secondText], mine: ["utils/number.ts"] },
+  {
+    name: "a change in another place",
+    later: [secondText.replace("space = 2", "space = 3")],
+    // With this change of ours, the file does not look like an old one.
+    mine: [],
+  },
+])(
+  "a conflict with a chosen side does not come back with $name",
+  async ({ later, mine }) => {
+    let { config, texts, path } = await chooseMine();
+    const versions = createNumberVersions(numberText, secondText, ...later);
+    const expected = (later.at(-1) ?? secondText).replace(
+      "size = 2;\nexport const half = 1;",
+      "size = 10;",
+    );
+    for (const _time of ["first", "second", "third"]) {
+      const result = await runUpdate({ config, texts, versions });
+      expect(result).toMatchObject({ conflicts: [], notes: [], kept: [path] });
+      expect(result.texts).toEqual({ [path]: expected });
+      expect(result.mine).toEqual(mine);
+      ({ config, texts } = result);
+    }
+  },
+);
+
+test("a file with our lines again leaves the list", async () => {
+  const { config, texts, path } = await chooseMine();
+  const edited = secondText.replace("space = 2", "space = 20");
+  const byHand = await runUpdate({
+    config,
+    texts: { [path]: edited },
+    versions: createNumberVersions(numberText, secondText),
+  });
+  expect(byHand).toMatchObject({ mine: [], kept: [path], write: [] });
+
+  // A new conflict in the same lines, and our side this time.
+  const next = secondText.replace("size = 2", "size = 3");
+  const versions = createNumberVersions(numberText, secondText, next);
+  const { conflicts } = await runUpdate({ config, texts, versions });
+  expect(conflicts).toMatchObject([{ path, kind: "lines" }]);
+  const sides = { mine: [], new: [path] };
+  const chosen = await runUpdate({ config, texts, versions, sides });
+  expect(chosen).toMatchObject({ texts: { [path]: next }, mine: [], kept: [] });
+});

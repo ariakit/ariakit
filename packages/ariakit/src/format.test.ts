@@ -1,3 +1,4 @@
+import { symlinkSync } from "node:fs";
 import { join } from "node:path";
 import { expect, test } from "vitest";
 import { findFormatters } from "./format.ts";
@@ -190,6 +191,22 @@ test("finds a formatter that npm installed in the root of a monorepo", () => {
   getFormatter(join(project.path, "site"), "prettier");
 });
 
+test("finds the options of a monorepo for a link to a project", async () => {
+  using project = createFormatProject(
+    {
+      "repo/package.json": { devDependencies: { prettier: "*" } },
+      "repo/pnpm-lock.yaml": "",
+      "repo/.prettierrc": { semi: false },
+      "repo/site/package.json": {},
+    },
+    ["prettier"],
+  );
+  const link = join(project.path, "site");
+  symlinkSync(join(project.path, "repo/site"), link, "junction");
+  const { format } = getFormatter(link, "prettier");
+  expect(await format("src/a.ts", "a( );\n")).toBe("a()\n");
+});
+
 test("finds no formatter in a folder around the repository", () => {
   using home = createFormatProject(
     {
@@ -226,6 +243,18 @@ test.each([
   // More than a pipe holds, so a program that does not read it closes it.
   const text = code.repeat(10_000);
   expect(await formatter.format(path, text)).toBeUndefined();
+});
+
+test("rejects when the signal aborts", async () => {
+  using project = createFakeProject("setInterval(() => {}, 1000)");
+  const controller = new AbortController();
+  const [formatter] = findFormatters(project.path, {
+    signal: controller.signal,
+  });
+  const reason = new Error("Stopped");
+  setTimeout(() => controller.abort(reason), 100);
+  await expect(formatter?.format(path, code)).rejects.toBe(reason);
+  await expect(formatter?.format(path, code)).rejects.toBe(reason);
 });
 
 test("runs at most four processes at the same time", async () => {
