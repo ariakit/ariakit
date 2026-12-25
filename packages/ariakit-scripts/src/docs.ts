@@ -3,8 +3,10 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, extname, isAbsolute, join, resolve } from "node:path";
 import { Node, Project, SyntaxKind } from "ts-morph";
 import type {
+  BindingName,
   FunctionDeclaration,
   InterfaceDeclaration,
+  ParameterDeclaration,
   SourceFile,
   TypeAliasDeclaration,
 } from "ts-morph";
@@ -382,11 +384,107 @@ function formatReturnType(declaration: FunctionDeclaration) {
   return `: ${text}`;
 }
 
+function hasBindingInitializer(node: BindingName): boolean {
+  if (Node.isObjectBindingPattern(node)) {
+    return node.getElements().some((element) => {
+      if (element.getInitializer()) return true;
+      return hasBindingInitializer(element.getNameNode());
+    });
+  }
+  if (Node.isArrayBindingPattern(node)) {
+    return node.getElements().some((element) => {
+      if (Node.isOmittedExpression(element)) return false;
+      if (element.getInitializer()) return true;
+      return hasBindingInitializer(element.getNameNode());
+    });
+  }
+  return false;
+}
+
+function formatBindingName(node: BindingName): string {
+  if (Node.isObjectBindingPattern(node)) {
+    const elements = node.getElements().map((element) => {
+      const rest = element.getDotDotDotToken() ? "..." : "";
+      const propertyName = element.getPropertyNameNode();
+      const prefix = propertyName ? `${propertyName.getText()}: ` : "";
+      return `${rest}${prefix}${formatBindingName(element.getNameNode())}`;
+    });
+    if (node.getText().includes("\n")) {
+      return `{\n  ${elements.join(",\n  ")},\n}`;
+    }
+    return `{ ${elements.join(", ")} }`;
+  }
+  if (Node.isArrayBindingPattern(node)) {
+    const elements = node.getElements().map((element) => {
+      if (Node.isOmittedExpression(element)) return "";
+      const rest = element.getDotDotDotToken() ? "..." : "";
+      return `${rest}${formatBindingName(element.getNameNode())}`;
+    });
+    return `[${elements.join(", ")}]`;
+  }
+  return node.getText();
+}
+
+function allowsUndefinedType(parameter: ParameterDeclaration) {
+  const type = parameter.getType();
+  if (type.isAny() || type.isUnknown() || type.isUndefined()) return true;
+  return (
+    type.isUnion() &&
+    type.getUnionTypes().some((member) => member.isUndefined())
+  );
+}
+
+function formatFunctionParameter(
+  parameter: ParameterDeclaration,
+  hasRequiredParameterAfter: boolean,
+) {
+  const hasInitializer = parameter.hasInitializer();
+  const nameNode = parameter.getNameNode();
+  if (!hasInitializer && !hasBindingInitializer(nameNode)) {
+    return parameter.getText();
+  }
+
+  const rest = parameter.isRestParameter() ? "..." : "";
+  const name = formatBindingName(nameNode);
+  const isOptional =
+    parameter.hasQuestionToken() ||
+    (hasInitializer && !hasRequiredParameterAfter);
+  const typeNode = parameter.getTypeNode();
+  let typeText = typeNode
+    ? typeNode.getText()
+    : parameter.getType().getText(parameter);
+
+  if (
+    hasInitializer &&
+    hasRequiredParameterAfter &&
+    typeText &&
+    !allowsUndefinedType(parameter)
+  ) {
+    const needsParens = typeNode
+      ? Node.isFunctionTypeNode(typeNode) ||
+        Node.isConstructorTypeNode(typeNode) ||
+        Node.isConditionalTypeNode(typeNode)
+      : typeText.includes("=>");
+    typeText = needsParens
+      ? `(${typeText}) | undefined`
+      : `${typeText} | undefined`;
+  }
+
+  const optionalToken = isOptional ? "?" : "";
+  const typeAnnotation = typeText ? `: ${typeText}` : "";
+  return `${rest}${name}${optionalToken}${typeAnnotation}`;
+}
+
 function formatFunctionSignature(declaration: FunctionDeclaration) {
   const name = declaration.getName() || "default";
-  const parameters = declaration
-    .getParameters()
-    .map((parameter) => parameter.getText())
+  const parameterNodes = declaration.getParameters();
+  const parameters = parameterNodes
+    .map((parameter, index) => {
+      const hasRequiredParameterAfter = parameterNodes
+        .slice(index + 1)
+        .some((next) => !next.isOptional() && !next.isRestParameter());
+      return formatFunctionParameter(parameter, hasRequiredParameterAfter);
+    })
     .join(", ");
 
   return [

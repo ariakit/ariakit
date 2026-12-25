@@ -184,7 +184,7 @@ toArray(["a"]); // ["a"]
 function addItemToArray<T extends any[]>(
   array: T,
   item: T[number],
-  index = -1,
+  index?: number,
 ): T;
 ```
 
@@ -319,7 +319,7 @@ interface GetActiveElementOptions {
 ```ts
 function getActiveElement(
   node?: Node | null,
-  { frame = true, activeDescendant = false }: GetActiveElementOptions = {},
+  { frame, activeDescendant }?: GetActiveElementOptions,
 ): HTMLElement | null;
 ```
 
@@ -610,7 +610,7 @@ interface GetScrollingElementOptions {
 ```ts
 function getScrollingElement(
   element?: Element | null,
-  options: GetScrollingElementOptions = {},
+  options?: GetScrollingElementOptions,
 ): HTMLElement | Element | null;
 ```
 
@@ -1515,7 +1515,7 @@ Returns the same argument.
 #### `beforePaint`
 
 ```ts
-function beforePaint(cb: () => void = noop): () => void;
+function beforePaint(cb?: () => void): () => void;
 ```
 
 Runs right before the next paint.
@@ -1527,7 +1527,7 @@ Runs right before the next paint.
 #### `afterPaint`
 
 ```ts
-function afterPaint(cb: () => void = noop): () => void;
+function afterPaint(cb?: () => void): () => void;
 ```
 
 Runs after the next paint.
@@ -2099,7 +2099,7 @@ interface CreateUndoManagerOptions {
   limit?: number;
 }
 
-function createUndoManager({ limit = 100 }: CreateUndoManagerOptions = {}): {
+function createUndoManager({ limit }?: CreateUndoManagerOptions): {
   canUndo: () => boolean;
   canRedo: () => boolean;
   undo: () => Promise<void>;
