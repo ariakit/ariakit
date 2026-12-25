@@ -223,7 +223,11 @@ async function makePlan({
   if (wrongRange) return { ...wrongRange, notice };
   const requirements = checkRequirements(project, manifest.requires);
   if (!requirements.ok) return { ...requirements, notice };
-  const chosen = chooseConfig({ project, manifest, css, folders });
+  const ownIds = Object.values(manifest.items).flatMap(({ own }) => own);
+  const newFiles = getIds(answer.files).sort(
+    (a, b) => Number(ownIds.includes(b)) - Number(ownIds.includes(a)),
+  );
+  const chosen = chooseConfig({ project, manifest, newFiles, css, folders });
   if (!chosen.ok) return { ...chosen, notice };
   const { config, notes } = chosen.value;
 
