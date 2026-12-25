@@ -21,6 +21,8 @@ export function getProgram() {
   return program;
 }
 
+const noProxy = { NO_PROXY: "127.0.0.1", no_proxy: "127.0.0.1" };
+
 export interface RunProgramOptions {
   cwd?: string;
   /** Added to the environment of the test. */
@@ -38,7 +40,8 @@ export async function runProgram(
       const child = execFile(
         process.execPath,
         [path, ...args],
-        { cwd, env: { ...process.env, ...env } },
+        // The proxy of a developer cannot reach the server of a test.
+        { cwd, env: { ...process.env, ...noProxy, ...env } },
         (error, stdout, stderr) => {
           if (child.exitCode == null) return reject(error);
           resolve({ exitCode: child.exitCode, stdout, stderr });
