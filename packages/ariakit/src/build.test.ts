@@ -24,6 +24,7 @@ test("licenses.txt has the license of each package in the program", async () => 
     "json-schema-traverse, in @modelcontextprotocol/server",
     "@opentelemetry/api",
     "commander",
+    "node-diff3",
     "semver",
     "zod",
   ]);

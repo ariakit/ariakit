@@ -1,4 +1,4 @@
-import { existsSync, symlinkSync } from "node:fs";
+import { existsSync, renameSync, symlinkSync } from "node:fs";
 import { join } from "node:path";
 import { expect, test, vi } from "vitest";
 import { formatConfig } from "./config.ts";
@@ -9,6 +9,7 @@ import type {
   Result,
   UpdateOptions,
 } from "./protocol.ts";
+import { createFolder } from "./test-utils/project.ts";
 import { startSignInServer } from "./test-utils/sign-in.ts";
 import { createUpdateProject } from "./test-utils/update-project.ts";
 import type {
@@ -342,6 +343,20 @@ test("a person chooses a side for a conflict", async () => {
   });
   other.write("src/App.tsx", app.replace("button.tsx", "button-group.tsx"));
   expect(project.readAll()).toEqual(readNew(other));
+});
+
+test("has no plan that nobody can write", async () => {
+  await using _context = await startSignedIn();
+  using project = createUpdateProject({ version: oldVersion, ids });
+  using folder = createFolder();
+  const source = join(project.path, "src/components");
+  const target = join(folder.path, "components");
+  renameSync(source, target);
+  symlinkSync(target, source, "junction");
+  expect(await plan(project)).toMatchObject({
+    code: "CONFIG",
+    message: expect.stringContaining("leads out of the project"),
+  });
 });
 
 test("refuses a side that fits no conflict", async () => {

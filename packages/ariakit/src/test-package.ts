@@ -9,10 +9,12 @@ import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
 import { existsSync, rmSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { join, normalize, resolve } from "node:path";
 import { text } from "node:stream/consumers";
 import { standards, TestClient } from "./mcp/test-client.ts";
-import { createFolder, readAll } from "./test-utils/project.ts";
+import type { Version } from "./test-utils/fixtures.ts";
+import { createFolder, createProject, readAll } from "./test-utils/project.ts";
+import type { TestFolder } from "./test-utils/project.ts";
 import { startServer } from "./test-utils/server.ts";
 import { version } from "./version.ts";
 
@@ -82,6 +84,66 @@ await check("login", async () => {
   const second = await run("login", "--json");
   assert.equal(second.exitCode, 0, second.stdout);
   assert(existsSync(loginPath), `There is no ${loginPath}`);
+});
+
+const oldVersion = "2026-12-01";
+const newVersion = "2026-12-15";
+
+function runIn({ path }: TestFolder, ...args: string[]) {
+  // The path has a space.
+  return run(...args, "--json", "--no-install", "--cwd", `"${path}"`);
+}
+
+/** Creates a project with our files, as they were when this was the newest. */
+async function addTo(version: Version) {
+  const project = createProject("vite");
+  server.latest = version;
+  const { exitCode, stdout } = await runIn(project, "add", "dialog");
+  server.latest = newVersion;
+  assert.equal(exitCode, 0, stdout);
+  return project;
+}
+
+await check("update keeps an edit and the line ends", async () => {
+  const project = await addTo(oldVersion);
+  const other = await addTo(newVersion);
+  const path = "src/components/ui/dialog.tsx";
+  for (const folder of [project, other]) {
+    folder.write(path, `// mine\n${folder.read(path)}`);
+    // Git for Windows writes each file with these line ends.
+    for (const [path, text] of Object.entries(readAll(folder))) {
+      folder.write(path, text.replaceAll(/\r?\n/g, "\r\n"));
+    }
+  }
+  const { exitCode, stdout } = await runIn(project, "update");
+  assert.equal(exitCode, 0, stdout);
+  assert.deepEqual(JSON.parse(stdout).value.kept, [path]);
+  const { "ariakit.json": config, ...files } = readAll(project);
+  const { "ariakit.json": _config, ...otherFiles } = readAll(other);
+  assert.deepEqual(files, otherFiles);
+  assert.match(config ?? "", new RegExp(`"version": "${newVersion}",\r\n`));
+  project[Symbol.dispose]();
+  other[Symbol.dispose]();
+});
+
+await check("update writes nothing with a conflict", async () => {
+  const project = await addTo(oldVersion);
+  // The new version has this function in another file.
+  const path = "src/components/ui/button.tsx";
+  const text = project.read(path).replace(`role="group"`, `role="toolbar"`);
+  project.write(path, text);
+  const files = readAll(project);
+  const first = await runIn(project, "update");
+  assert.equal(first.exitCode, 2, first.stdout);
+  const { code, data } = JSON.parse(first.stdout);
+  assert.equal(code, "CONFLICT");
+  assert.equal(data.conflicts[0].path, path);
+  assert.deepEqual(readAll(project), files);
+  // On Windows, a person writes this path with `\\`.
+  const second = await runIn(project, "update", "--mine", normalize(path));
+  assert.equal(second.exitCode, 0, second.stdout);
+  assert.match(project.read(path), /role="toolbar"/);
+  project[Symbol.dispose]();
 });
 
 for (const standard of standards) {

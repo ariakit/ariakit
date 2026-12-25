@@ -241,7 +241,7 @@ export * from "./components/ui/button-group";
   expect(move(oldLine + lines, path, files).text).toBe(lines);
 
   // The comment of a line stays.
-  const comment = oldLine.replace("\n", " // ours\n");
+  const comment = `${oldLine.trimEnd()} // ours\n`;
   expect(move(comment + lines, path, files).text).toBe(` // ours\n${lines}`);
   // Two files can have names in the same new file.
   const twoFiles = new Map(files).set(part, {
@@ -282,6 +282,77 @@ const Lazy = lazy(() => import("../components/ui/button"));
     })),
     unsafe: [],
   });
+});
+
+test("a file does not import the names that it declares now", () => {
+  const files = new Map<string, MovedFile>([
+    [
+      part,
+      {
+        names: new Map([
+          ["getPart", button],
+          ["Part", button],
+          ["ButtonGroup", group],
+        ]),
+        exportAll: [button, group],
+      },
+    ],
+  ]);
+  const code = `export function getPart() {}\nexport interface Part {}\n`;
+  const expectButton = (text: string, expected: string) => {
+    expect(move(text + code, button, files).text).toBe(expected + code);
+  };
+  expectButton(
+    `import { cv } from "clava";
+import {
+  getPart, // ours
+  type Part,
+} from "./utils/button-part";
+import { useMemo } from "react";
+`,
+    `import { cv } from "clava";
+import { useMemo } from "react";
+`,
+  );
+  expectButton(
+    `import { getPart } from "./utils/button-part"; // mine\n`,
+    `// mine\n`,
+  );
+  expectButton(`import type { Part } from "./utils/button-part";\r\n`, "");
+  expectButton(
+    `import { getPart, ButtonGroup } from "./utils/button-part";\n`,
+    `import { ButtonGroup } from "./button-group";\n`,
+  );
+  expectButton(`export { getPart } from "./utils/button-part";\n`, "");
+  // The new version does not know this name.
+  expectButton(
+    `import { mine, getPart } from "./utils/button-part";\n`,
+    `import { mine } from "./utils/button-part";\n`,
+  );
+  // This name is not in the file already.
+  expectButton(
+    `import { getPart as get } from "./utils/button-part";\n`,
+    `import { getPart as get } from "./button";\n`,
+  );
+  expectButton(
+    `export * from "./utils/button-part";\n`,
+    `export * from "./button-group";\n`,
+  );
+  // Ours is in another file, so the person must choose one of the two.
+  const doubleName = `import { ButtonGroup } from "./utils/button-part";
+export function ButtonGroup() {}
+`;
+  expect(move(doubleName, button, files).text).toBe(
+    doubleName.replace("./utils/button-part", "./button-group"),
+  );
+  // Another file still imports them.
+  const line = `import { getPart } from "../components/ui/utils/button-part";\n`;
+  expect(move(line, page, files).text).toBe(
+    `import { getPart } from "../components/ui/button";\n`,
+  );
+  // Without the new lines, the file does not have the name.
+  const own = `import { getPart } from "./utils/button-part";\nexport { getPart };\n`;
+  expect(move(own, button, files).text).toContain("import { getPart }");
 });
 
 test("says which names a person has to change", () => {
@@ -379,6 +450,36 @@ const Dialog = lazy(() => import("button"));
   ]).toEqual(["src/components/ui/index.css", button]);
 });
 
+test("reads long lines", () => {
+  // These are over the time limit when each part looks for its end.
+  const css = `${"url(".repeat(200_000)}"./components/ui/button"`;
+  expect(getImportedFiles("src/index.css", css, findImported).size).toBe(1);
+  const spaces = " ".repeat(200_000);
+  const line = `import { ButtonGroup } from "../components/ui/button";`;
+  const rest = `${spaces}mine();`;
+  expect(move(line + rest).text).toBe(
+    `import { ButtonGroup } from "../components/ui/button-group";${rest}`,
+  );
+  const both = `import { Button, ButtonGroup } from "../components/ui/button";`;
+  expect(move(both + rest).text).toBe(
+    `import { Button } from "../components/ui/button";${rest}
+import { ButtonGroup } from "../components/ui/button-group";`,
+  );
+  const star = `export * from "../components/ui/button";${rest}`;
+  expect(move(star).text).toBe(
+    `${star}
+export * from "../components/ui/button-group";
+export * from "../components/ui/utils/button-part";`,
+  );
+  const names = `ButtonGroup,${spaces}Button,\n`;
+  expect(move(`import { ${names}} from "../components/ui/button";`).text).toBe(
+    `import { Button,\n} from "../components/ui/button";
+import { ButtonGroup } from "../components/ui/button-group";`,
+  );
+  const code = `export function${spaces};\nexport { a, ${"/* ".repeat(200_000)} };`;
+  expect([...getExportedNames(code)]).toEqual(["a"]);
+});
+
 test("reads the names of the imports", () => {
   const text = `import react, { useState, type FC } from "react";
 import { button as b } from "./button";
@@ -403,9 +504,10 @@ export interface D {}
 export type { E, F as G } from "./e";
 export { h as i, type J };
 export default function K() {}
-export * from "./l";
-const m = "export const n = 1";
-// export const o = 1;
+export function* L() {}
+export * from "./m";
+const n = "export const o = 1";
+// export const p = 1;
 `;
-  expect([...getExportedNames(text)].join("")).toBe("abcDEGiJK");
+  expect([...getExportedNames(text)].join("")).toBe("abcDEGiJKL");
 });

@@ -1,4 +1,4 @@
-import { globSync, mkdirSync, rmSync, symlinkSync } from "node:fs";
+import { mkdirSync, rmSync, symlinkSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import { formatConfig } from "../config.ts";
@@ -10,7 +10,7 @@ import { projectConfigSchema } from "../protocol.ts";
 import { getEndings } from "../tsconfig.ts";
 import { getFiles, getVersion } from "./fixtures.ts";
 import type { Version } from "./fixtures.ts";
-import { createProject } from "./project.ts";
+import { createProject, readAll } from "./project.ts";
 import type { TestFolder, TestProjectName } from "./project.ts";
 
 const require = createRequire(import.meta.url);
@@ -126,19 +126,7 @@ export function createUpdateProject({
     getPath,
     readConfig,
     change,
-    readAll: () =>
-      Object.fromEntries(
-        globSync("**/*", {
-          cwd: folder.path,
-          withFileTypes: true,
-          exclude: (entry) => entry.name === "node_modules",
-        })
-          .filter((entry) => entry.isFile())
-          .map((entry) => join(entry.parentPath, entry.name))
-          .map((path) => path.slice(folder.path.length + 1))
-          .sort()
-          .map((path) => [path, folder.read(path)]),
-      ),
+    readAll: () => readAll(folder),
     async format(name) {
       const formatter = findFormatters(folder.path).find(
         (formatter) => formatter.name === name,
