@@ -344,6 +344,16 @@ test("rejects invalid description metadata", async () => {
   );
 });
 
+test("rejects a file that is not valid JSON, and names it", async () => {
+  const dir = await createDir();
+  const file = join(dir, "recipes/menu/preview.json");
+  await writeFile(file, `{ "title": "Menu", }`);
+
+  const promise = discoverPreviews({ roots: [getRecipesRoot(dir)] });
+
+  await expect(promise).rejects.toThrow(`Error in ${file}: `);
+});
+
 test("rejects unknown preview metadata keys", async () => {
   const dir = await createDir();
   await writeFile(join(dir, "recipes/menu/index.react.tsx"));
@@ -363,7 +373,12 @@ test("rejects unknown preview metadata keys", async () => {
 
 test("reads what the CLI needs to know about an example", async () => {
   const dir = await createDir();
-  const metadata = { title: "Menu", plus: true, aliases: ["old-menu"] };
+  const metadata = {
+    title: "Menu",
+    componentDescription: "Use it for a list of actions.",
+    plus: true,
+    aliases: ["old-menu"],
+  };
   await writeFile(join(dir, "recipes/menu/index.react.tsx"));
   await writeFile(
     join(dir, "recipes/menu/preview.json"),
@@ -376,6 +391,7 @@ test("reads what the CLI needs to know about an example", async () => {
 });
 
 test.each([
+  ["componentDescription", ["Use it."]],
   ["plus", "yes"],
   ["aliases", "old-menu"],
   ["aliases", ["old-menu", 1]],
@@ -621,6 +637,34 @@ test("preview loader stores description metadata", async () => {
   await loader.load(context);
 
   expect(entries.get("menu")?.data.description).toBe("A menu button.");
+});
+
+test("preview loader has no entry for a folder with only the texts of a component", async () => {
+  const dir = await createDir();
+  const loader = previewLoader({
+    roots: [{ ...getRecipesRoot(dir), descriptionRequired: true }],
+  });
+  const { context, entries, watcher } = getPreviewStoreContext(dir);
+  const metadata = { title: "Menu", componentDescription: "Use it." };
+  const metadataFile = join(dir, "recipes/menu/preview.json");
+  await writeFile(metadataFile, JSON.stringify(metadata));
+
+  await loader.load(context);
+  await watcher.emit("change", metadataFile);
+
+  expect(entries.size).toBe(0);
+  // With an example, the page does not get the text of the component.
+  await writeFile(
+    metadataFile,
+    JSON.stringify({ ...metadata, description: "A menu button." }),
+  );
+  await writeFile(join(dir, "recipes/menu/index.react.tsx"));
+  await watcher.emit("change", metadataFile);
+
+  expect(entries.get("menu")?.data).toMatchObject({
+    description: "A menu button.",
+  });
+  expect(entries.get("menu")?.data).not.toHaveProperty("componentDescription");
 });
 
 test("preview loader reloads watched entry file changes", async () => {

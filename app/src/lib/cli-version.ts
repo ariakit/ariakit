@@ -10,7 +10,6 @@
 import { createHash } from "node:crypto";
 import fs from "node:fs";
 import { basename, join, posix, relative } from "node:path";
-import { pathToFileURL } from "node:url";
 import { placeFiles, placePath } from "ariakit/place-files";
 import { manifestSchema, nameSchema } from "ariakit/protocol";
 import type {
@@ -46,7 +45,7 @@ import { goneNames } from "./cli-version-gone.ts";
 import type { GoneEntry } from "./cli-version-gone.ts";
 import { readOnlyExamples, serverFileNote } from "./cli-version-notes.ts";
 import { toPosixPath } from "./path.ts";
-import { discoverPreviews } from "./preview-discovery.ts";
+import { discoverPreviews, readPreviewMetadata } from "./preview-discovery.ts";
 import type { DiscoveredPreview } from "./preview-discovery.ts";
 import {
   getInlinedCompanionFiles,
@@ -120,7 +119,10 @@ interface Example extends Entry {
 }
 
 interface Component extends Entry {
-  text: ComponentText;
+  title: string;
+  description: string;
+  /** The sentence of the description that says when to use it. */
+  use: string;
 }
 
 /** Compares by characters. `localeCompare` depends on the computer. */
@@ -388,33 +390,56 @@ async function getExamples(source: string) {
   return examples;
 }
 
-interface ComponentText {
-  title: string;
-  use: string;
+/**
+ * Reads the texts of a component. They are in the folder of the recipe with its
+ * name, also when it has no recipe.
+ */
+async function getComponentTexts(source: string, stem: string) {
+  const path = getPreviewPath(stem);
+  const metadata = await readPreviewMetadata(join(source, path), path);
+  const { title, componentDescription } = metadata ?? {};
+  if (title && componentDescription) {
+    return { title, description: componentDescription };
+  }
+  throw new Error(
+    `${path} needs a "title" and a "componentDescription" for the component ui/${stem}`,
+  );
 }
 
-async function getComponentTexts(source: string) {
-  const path = join(source, "packages/ariakit-ui/src/component-texts.ts");
-  const { componentTexts } = await import(pathToFileURL(path).href);
-  // The type check of that file says that each value has both texts.
-  return new Map(Object.entries<ComponentText>(componentTexts));
+/** Fails for a text that is in no file of a component, so nobody reads it. */
+async function assertComponentTexts(source: string, stems: string[]) {
+  const paths = stems.map(getPreviewPath);
+  const pattern = "app/src/{recipes,docs/components}/**/preview.json";
+  for (const file of fs.globSync(pattern, { cwd: source })) {
+    const path = toPosixPath(file);
+    if (paths.includes(path)) continue;
+    const metadata = await readPreviewMetadata(join(source, path), path);
+    if (!metadata?.componentDescription) continue;
+    throw new Error(
+      `${path} has a "componentDescription", but it is not the file of a component`,
+    );
+  }
 }
 
 async function getComponents(source: string) {
   const sourceDir = join(source, "packages/ariakit-ui/src");
   const pattern = "components/*.ariakit.react.tsx";
   const files = fs.globSync(pattern, { cwd: sourceDir });
-  const texts = await getComponentTexts(source);
+  const getStem = (file: string) => basename(file, ".ariakit.react.tsx");
+  await assertComponentTexts(source, files.map(getStem));
   const components: Component[] = [];
   for (const file of files.sort(compare)) {
-    const stem = basename(file, ".ariakit.react.tsx");
-    const text = texts.get(stem);
-    if (!text) throw new Error(`The component ${stem} has no texts`);
+    const stem = getStem(file);
+    const texts = await getComponentTexts(source, stem);
     const entry = join(sourceDir, file);
     const styles = join(sourceDir, "styles", `${stem}.ts`);
     components.push({
       name: `ui/${stem}`,
-      text,
+      ...texts,
+      use: getUse(
+        texts.description,
+        `componentDescription in ${getPreviewPath(stem)}`,
+      ),
       own: fs.existsSync(styles) ? [entry, styles] : [entry],
       source: await collectSource({ entry, separateFiles: true }),
     });
@@ -422,8 +447,8 @@ async function getComponents(source: string) {
   return components;
 }
 
-/** Returns the sentence that says when to use an example. */
-function getUse(name: Name, description = "") {
+/** Returns the sentence that says when to use an example or a component. */
+function getUse(description: string, place: string) {
   // Not at each dot, because a name such as Next.js has one.
   const sentences = description.split(/(?<=\.)\s+(?=[A-Z$`])/);
   const [use, ...others] = sentences.filter((sentence) =>
@@ -431,8 +456,14 @@ function getUse(name: Name, description = "") {
   );
   if (use?.endsWith(".") && !others.length) return use;
   throw new Error(
-    `The description of ${name} needs one sentence that starts with "Use it" and ends with a period`,
+    `The ${place} needs one sentence that starts with "Use it" and ends with a period`,
   );
+}
+
+/** The path of the file with the texts of an example. */
+function getPreviewPath(name: Name) {
+  const dir = name.startsWith("components/") ? "docs" : "recipes";
+  return `app/src/${dir}/${name}/preview.json`;
 }
 
 function getGroup(name: Name) {
@@ -710,7 +741,7 @@ export async function buildVersion({
       type: "example",
       title,
       group,
-      use: getUse(name, description),
+      use: getUse(description, `description in ${getPreviewPath(name)}`),
       ...(plus ? { plus: true } : {}),
       ...(readOnly ? { readOnly } : {}),
       ...(hasNote && !readOnly ? { note: serverFileNote } : {}),
@@ -731,21 +762,22 @@ export async function buildVersion({
     });
   }
 
-  for (const { name, own, text } of components) {
+  for (const { name, own, title, use } of components) {
     const url = getComponentUrl(source, name);
     items[name] = {
       type: "component",
-      title: text.title,
+      title,
       group: "ui",
-      use: text.use,
+      use,
       ...(url ? { url } : {}),
       ...fileSet.getItemFiles(own),
     };
   }
   const componentDocs = getComponentDocs(
     source,
-    components.map(({ own, text }) => ({
-      ...text,
+    components.map(({ own, title, description }) => ({
+      title,
+      description,
       file: own[0],
       examples: examples.flatMap((example) => {
         const item = items[example.name];

@@ -1,4 +1,5 @@
 {
   "title": "Pattern",
-  "description": "Baseline decorative pattern: a hero section rendered by Pattern with the cells prop, where the heading, the summary, and the button each sit in a PatternCell that rounds its size up to whole squares, so the lines of a grid that fades out from the center through $fade=\"radial\" run between them, and $space leaves an empty square before the button. Use it as the starting point for a section with a pattern behind its content, before reaching for a specific kind, fade, surface, or custom tile."
+  "description": "Baseline decorative pattern: a hero section rendered by Pattern with the cells prop, where the heading, the summary, and the button each sit in a PatternCell that rounds its size up to whole squares, so the lines of a grid that fades out from the center through $fade=\"radial\" run between them, and $space leaves an empty square before the button. Use it as the starting point for a section with a pattern behind its content, before reaching for a specific kind, fade, surface, or custom tile.",
+  "componentDescription": "Use it as decoration, to draw dots, lines, or another repeating pattern behind the content of a section."
 }

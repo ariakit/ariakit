@@ -17,7 +17,6 @@ import { readCode } from "./cli-version-code.ts";
 import type { GoneEntry } from "./cli-version-gone.ts";
 import { buildVersion, VersionFileSet } from "./cli-version.ts";
 import type { Version } from "./cli-version.ts";
-import { getSimilar, namesByWord } from "./program-names.ts";
 
 const rootDir = resolve(import.meta.dirname, "../../..");
 const version = "2027-01-14";
@@ -104,16 +103,6 @@ describe("the version of this repository", () => {
       );
     expect(components.length).toBeGreaterThan(40);
     expect(names).toEqual([...examples, ...components].sort());
-  });
-
-  test("has the names that a common word leads to", () => {
-    const names = Object.keys(result.manifest.items);
-    for (const [word, targets] of Object.entries(namesByWord)) {
-      expect(getSimilar(names, [word]), word).toEqual(targets);
-      // With a component of this name, the word needs no line there.
-      expect(names, word).not.toContain(word);
-      expect(names, word).not.toContain(`ui/${word}`);
-    }
   });
 
   test("has the CSS files in the order of the site", () => {
@@ -221,11 +210,13 @@ const linkedPackages = [
   "react-dom",
 ];
 const packageJson = JSON.stringify({ type: "module", exports: {} });
+const cardPreview = {
+  title: "Card",
+  description: "A card. Use it for Next.js pages. $size sets its size.",
+  componentDescription: "Use it for a box.",
+};
 const previews: Record<string, object> = {
-  "recipes/card": {
-    title: "Card",
-    description: "A card. Use it for Next.js pages. $size sets its size.",
-  },
+  "recipes/card": cardPreview,
   "recipes/card/two-files": {
     title: "Two Files",
     description: "A card with a helper. Use it for more.",
@@ -319,10 +310,6 @@ export default function Example() {
     },
     include: ["src"],
   }),
-  "packages/ariakit-ui/src/component-texts.ts": `export const componentTexts = {
-  card: { title: "Card", use: "Use it for a box." },
-};
-`,
   "packages/ariakit-ui/src/components/card.ariakit.react.tsx": `import type { ComponentProps } from "react";
 import { cardClass } from "../styles/card.ts";
 
@@ -792,7 +779,7 @@ export default function Example() {
 });
 
 describe("stops for", () => {
-  test.each<[string, CreateRepositoryParams, string]>([
+  test.each<[string, CreateRepositoryParams, string | RegExp]>([
     [
       "an import of a missing file",
       { files: { [example]: `import "./missing.ts";\n` } },
@@ -854,14 +841,67 @@ export const cardClass = \`ui-card \${other}\`;
       "components/card.tsx and utils/card.ts have the same name",
     ],
     [
-      "a component without texts",
+      "a component without its texts",
       {
         files: {
-          "packages/ariakit-ui/src/component-texts.ts":
-            "export const componentTexts = {};\n",
+          "packages/ariakit-ui/src/components/new.ariakit.react.tsx": "",
         },
       },
-      "The component card has no texts",
+      'app/src/recipes/new/preview.json needs a "title" and a "componentDescription" for the component ui/new',
+    ],
+    [
+      "a component with only the texts of its example",
+      {
+        previews: {
+          "recipes/card": { title: "Card", description: "Use it in a page." },
+        },
+      },
+      'app/src/recipes/card/preview.json needs a "title" and a "componentDescription" for the component ui/card',
+    ],
+    [
+      "texts that are not valid JSON",
+      { files: { "app/src/recipes/new/preview.json": `{ "title": "New", }` } },
+      /^Error in .*new[\\/]preview\.json: /,
+    ],
+    [
+      "a component with a list of sentences",
+      {
+        previews: {
+          "recipes/new": { title: "New", componentDescription: ["Use it."] },
+        },
+      },
+      /^Error in .*new[\\/]preview\.json: .*componentDescription/,
+    ],
+    [
+      "a component without the sentence",
+      {
+        previews: {
+          "recipes/card": { ...cardPreview, componentDescription: "A box." },
+        },
+      },
+      'The componentDescription in app/src/recipes/card/preview.json needs one sentence that starts with "Use it"',
+    ],
+    [
+      "the texts of a component that is gone",
+      {
+        previews: {
+          "recipes/old": { title: "Old", componentDescription: "Use it." },
+        },
+      },
+      'app/src/recipes/old/preview.json has a "componentDescription", but it is not the file of a component',
+    ],
+    [
+      "the text of a component in the folder of its page",
+      {
+        previews: {
+          "docs/components/card": {
+            title: "Card",
+            description: "The page of the card. Use it to read about it.",
+            componentDescription: "Use it.",
+          },
+        },
+      },
+      'app/src/docs/components/card/preview.json has a "componentDescription", but it is not the file of a component',
     ],
     [
       "an example of Next.js pages without the reason",
@@ -884,22 +924,29 @@ export const cardClass = \`ui-card \${other}\`;
       "an example without the sentence",
       {
         previews: {
-          "recipes/card": { title: "Card", description: "A card." },
+          "recipes/card": { ...cardPreview, description: "A card." },
         },
       },
-      'The description of card needs one sentence that starts with "Use it"',
+      'The description in app/src/recipes/card/preview.json needs one sentence that starts with "Use it"',
     ],
     [
       "an example with two of these sentences",
       {
         previews: {
           "recipes/card": {
-            title: "Card",
+            ...cardPreview,
             description: "Use it here. Use it there.",
           },
         },
       },
-      'The description of card needs one sentence that starts with "Use it"',
+      'The description in app/src/recipes/card/preview.json needs one sentence that starts with "Use it"',
+    ],
+    [
+      "an example of a component page without the sentence",
+      {
+        previews: { "docs/components/card": { title: "Card" } },
+      },
+      "The description in app/src/docs/components/card/preview.json needs",
     ],
     [
       "a CSS file that the site does not import",

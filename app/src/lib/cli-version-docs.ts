@@ -401,7 +401,7 @@ function getPropKey({ name, type, docs }: Prop) {
 
 interface DocsComponent {
   title: string;
-  use: string;
+  description: string;
   /** The path of the component file. */
   file: string;
   /** The examples that use it. */
@@ -535,7 +535,7 @@ export function getComponentDocs(source: string, components: DocsComponent[]) {
     );
     return joinDocs([
       `# ${component.title}`,
-      component.use,
+      component.description,
       ...sections,
       ...(types.length
         ? ["## Types", `\`\`\`ts\n${types.join("\n")}\n\`\`\``]

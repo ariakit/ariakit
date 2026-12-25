@@ -26,7 +26,6 @@
     "clean": "ariakit-scripts clean"
   },
   "exports": {
-    "./component-texts": "./src/component-texts.ts",
     "./components/avatar.ariakit.react": "./src/components/avatar.ariakit.react.tsx",
     "./components/badge.ariakit.react": "./src/components/badge.ariakit.react.tsx",
     "./components/blockquote.ariakit.react": "./src/components/blockquote.ariakit.react.tsx",
