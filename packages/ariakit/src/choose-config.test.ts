@@ -185,7 +185,7 @@ test.each([
     change: "ui/dialog to ariakit/dialog",
   },
   {
-    // Only the style recipe of the button comes.
+    // Only a style recipe comes, as with the real `layer.styles.ts`.
     files: ["button.tsx", "dialog.tsx"],
     newFiles: ["components/button.styles.ts", "components/dialog.tsx"],
     list: "dialog.tsx, button.tsx",

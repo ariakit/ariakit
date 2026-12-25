@@ -62,12 +62,12 @@ function getComponentsFolder(project: Project) {
   return folders.find((path) => existsSync(join(project.path, path))) ?? folder;
 }
 
-/** The name of a file without its endings: `button` for `button.styles.ts`. */
+/** The name of a file without its endings: `layer` for `layer.styles.ts`. */
 function getStem(name: string) {
   return name.split(".")[0] ?? name;
 }
 
-/** The names of our components, such as `button` for `button.styles.ts`. */
+/** The names of our components, such as `layer` for `layer.styles.ts`. */
 function getComponentStems(files: FileId[]) {
   const components = files.filter((id) => id.startsWith("components/"));
   return new Set(components.map((id) => getStem(posix.basename(id))));
@@ -112,8 +112,8 @@ interface FolderMessageParams {
  */
 function getFolderMessage(params: FolderMessageParams) {
   const { folder, other, sameNames, newFiles } = params;
-  // Many components bring only the style recipe of another one, such as
-  // `button.styles.ts`, and then there is no component to import.
+  // Many components bring `layer.styles.ts` without `layer.tsx`, and then there
+  // is no component to import.
   const components = newFiles.filter((id) => id.endsWith(".tsx"));
   const files = sameNames.filter((name) => !name.endsWith(".css"));
   const replaced = [...getComponentStems(components)].flatMap((stem) =>
