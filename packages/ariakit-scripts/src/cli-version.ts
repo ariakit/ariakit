@@ -26,6 +26,11 @@ function git(dir: string, ...args: string[]) {
   return execFileSync("git", ["-C", dir, ...args], { encoding: "utf8" }).trim();
 }
 
+/** The commit that the checkout has now. */
+export function getCommit(dir: string) {
+  return git(dir, "rev-parse", "HEAD");
+}
+
 function readManifest(dir: string) {
   const text = fs.readFileSync(join(dir, "manifest.json"), "utf8");
   return manifestSchema.parse(JSON.parse(text));
@@ -46,7 +51,10 @@ function clearVersion(dir: string) {
   }
 }
 
-function writeVersion(dir: string, { manifest, files, docs, plus }: Version) {
+export function writeVersion(
+  dir: string,
+  { manifest, files, docs, plus }: Version,
+) {
   const write = (name: string, data: unknown) => {
     const path = join(dir, name);
     fs.mkdirSync(dirname(path), { recursive: true });
@@ -71,7 +79,7 @@ export async function runCLIVersion({
     throw new Error("--version needs a date, such as 2027-01-14");
   }
   const previousManifest = previous ? readManifest(previous) : undefined;
-  const commit = git(source, "rev-parse", "HEAD");
+  const commit = getCommit(source);
   // Before the version, which can be in the checkout.
   const hasChanges = git(source, "status", "--porcelain") !== "";
   const result = await buildVersion({

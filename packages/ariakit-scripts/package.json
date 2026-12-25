@@ -9,6 +9,9 @@
   "exports": {
     "./perf": "./src/perf.ts"
   },
+  "scripts": {
+    "ariakit": "node src/cli-local/index.ts"
+  },
   "dependencies": {
     "@jridgewell/trace-mapping": "0.3.31",
     "@playwright/test": "1.66.1",

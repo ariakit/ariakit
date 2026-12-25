@@ -8,6 +8,7 @@
     "#app/*": "./src/*"
   },
   "scripts": {
+    "ariakit": "node ../packages/ariakit-scripts/src/cli-local/index.ts",
     "dev": "pnpm run db-migrate-local && cross-env TURNSTILE_SECRET_KEY=1x0000000000000000000000000000000AA astro dev",
     "listen-stripe": "stripe listen --forward-to http://localhost:4321/api/stripe-webhook",
     "dev-stripe": "pnpm run '/^(dev|listen-.*)$/'",
