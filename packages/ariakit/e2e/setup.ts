@@ -20,11 +20,16 @@ import { manifestSchema } from "../src/protocol.ts";
 import { rootPath, saveContext } from "./utils/context.ts";
 
 /**
- * The commit of the first version. The second one is this checkout. Use a newer
- * commit when the packages of this one no longer install, or when an update
- * from it has conflicts in lines that nobody edited.
+ * The commit of the first version. The second one is this checkout. In this
+ * commit, a component and its style recipe have two files, and an update must
+ * put them together. Use a newer commit when the packages of this one no longer
+ * install, or when an update from it has conflicts in lines that nobody edited.
+ *
+ * GitHub keeps this commit in the history of a pull request, also after a
+ * squash or without the branch that it was on.
+ * https://github.com/ariakit/ariakit/pull/9101
  */
-const firstCommit = "60acd37ae80ca090583b6d59cb050dec710624a7";
+const firstCommit = "3abba21a6cad65054792bcf88dd0eb5182d46513";
 
 const secret = "a secret that only these tests use";
 
@@ -41,9 +46,10 @@ async function checkOutFirstCommit(path: string) {
   await run("pnpm", ["install", ...args, "--filter", "app..."], path);
 }
 
+/** Builds a version of a checkout with the builder that this checkout has. */
 async function buildVersion(version: string, path: string, source = rootPath) {
-  const args = ["--version", version, "--out", path, "--source", source];
-  await run("pnpm", ["-F", "app", "run", "cli-version", ...args], rootPath);
+  const args = ["--version", version, "--out", path];
+  await run("pnpm", ["-F", "app", "run", "cli-version", ...args], source);
   return path;
 }
 
