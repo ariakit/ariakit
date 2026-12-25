@@ -1,6 +1,6 @@
 import type { Failure } from "../api.ts";
 import { getSimilarText, isGitConflict } from "../next-steps.ts";
-import type { Code, ErrorData } from "../protocol.ts";
+import type { Code, Conflict, ErrorData } from "../protocol.ts";
 import { addNotice, count, getCall } from "./answer.ts";
 import type { UpdateChoices } from "./change-texts.ts";
 import { getConflictsText } from "./change-texts.ts";
@@ -81,6 +81,8 @@ export interface GetErrorTextParams {
   now: number;
   /** The ones of a call of `update`. */
   choices?: UpdateChoices;
+  /** Gets each conflict of which the text has all lines. */
+  onShow?: (conflict: Conflict) => void;
   notice?: string;
 }
 
@@ -151,7 +153,7 @@ function getNextStep(
       return "This tool never replaces a file. Move or rename these files, or keep them and leave out this name.";
     case "CHANGED":
       if (tool === "update") {
-        return "Call update again without apply, because the plan can be a different one now.";
+        return 'Call update again without "apply" and "version", because the plan can be a different one now.';
       }
       return "Call this tool again.";
     case "BUSY":
@@ -188,7 +190,7 @@ function getMessage({ code, message }: Failure, tool: Tool) {
 
 /** What is wrong, and what the agent or the person does next. */
 export function getErrorText({ result, ...params }: GetErrorTextParams) {
-  const { tool, now, choices = {}, notice } = params;
+  const { tool, now, choices = {}, onShow, notice } = params;
   if (result.code === "SIGN_IN") {
     return addNotice(getSignInText(result, now), notice);
   }
@@ -196,7 +198,7 @@ export function getErrorText({ result, ...params }: GetErrorTextParams) {
   const text = getMessage({ ...result, message }, tool);
   if (result.code === "CONFLICT") {
     const plan = result.data;
-    return getConflictsText({ message: text, plan, choices, notice });
+    return getConflictsText({ message: text, plan, choices, onShow, notice });
   }
   return addNotice(`${text}\n${getNextStep(result, params)}`, notice);
 }

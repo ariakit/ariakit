@@ -622,6 +622,19 @@ describe("the tools that change a project", () => {
       command:
         "update --cwd /projects/shop --mine src/a.tsx --new src/b.tsx --new src/c.tsx --dry-run\nThe same command without --dry-run writes the update. It also changes imports in the other files, and installs the packages.",
     },
+    // The terminal does not know which lines an answer had.
+    ...[
+      { choices: { new: ["src/b.tsx"] }, end: " --new src/b.tsx --dry-run" },
+      { choices: { mine: ["src/b.tsx"] }, end: " --mine src/b.tsx" },
+    ].map(({ choices, end }) => ({
+      tool: "update",
+      input: { ...choices, version: "2026-12-15", apply: true },
+      command: `update --cwd /projects/shop${end}\n${
+        choices.new
+          ? "The same command without --dry-run writes the update."
+          : "This command takes the newest version of Ariakit."
+      } It also changes imports in the other files, and installs the packages.`,
+    })),
   ])(
     "after its time, $tool names the same command",
     async ({ tool, input, command }) => {
@@ -695,9 +708,10 @@ describe("the tools that change a project", () => {
     expect(done.isError).toBe(false);
     expect(done.text).toContain(`Updated ${project}`);
     expect(params.changeProject).toHaveBeenCalledOnce();
+    const isShown = expect.any(Function);
     expect(params.planUpdate.mock.calls).toEqual([
-      [{ client: "mcp", project, ...choices, signal }],
-      [{ client: "mcp", ...input, signal }],
+      [{ client: "mcp", project, ...choices, isShown, signal }],
+      [{ client: "mcp", ...input, isShown, signal }],
     ]);
   });
 
@@ -832,6 +846,54 @@ describe("the changes in a folder", () => {
     expect(last).toEqual({ ...input, new: [path], apply: true });
     await client.callTool("update", last);
     expect(readAll(folder)).toEqual({ ...before, [path]: "b {}\n" });
+  });
+
+  test("an update deletes only lines of the user that an answer had", async () => {
+    using folder = createProject();
+    const project = folder.path;
+    const path = "src/index.css";
+    const version = "2026-12-15";
+    const planUpdate: PlanUpdate = async (options) => {
+      const before = folder.read(path);
+      const part = { line: 1, mine: before, new: "b {}\n" };
+      const conflict: Conflict = { path, kind: "lines", parts: [part] };
+      const write = [{ path, text: "b {}\n", before }];
+      const plan = getTestPlan({ project, write });
+      if (options.new?.length && options.isShown?.(conflict)) {
+        return { ok: true, value: plan };
+      }
+      const message = "The edits in 1 file do not fit the new version.";
+      const data = { ...plan, conflicts: [conflict] };
+      return { ok: false, code: "CONFLICT", message, data };
+    };
+    await using client = await openClient(
+      { standard: "2026-07-28" },
+      { changeProject, planUpdate },
+    );
+    const input = { project, version, new: [path] };
+    const apply = { ...input, apply: true };
+
+    // The choice comes before the lines, such as after a restart.
+    const early = await client.callTool("update", apply);
+    expect(early.isError).toBe(true);
+    expect(early.text).toContain("mine:\n  a {}\n");
+    expect(early.text).toContain(`This call has "new" for ${path}, but`);
+    // The next call needs the choice again.
+    expect(early.text).toContain(
+      `changes nothing: update({ "project": ${JSON.stringify(project)}, "version": "${version}" })`,
+    );
+    const plan = await client.callTool("update", input);
+    expect(plan.isError).toBe(false);
+
+    // The user edits the file after the plan.
+    folder.write(path, "a {}\nc {}\n");
+    const changed = await client.callTool("update", apply);
+    expect(changed.isError).toBe(true);
+    expect(changed.text).toContain("mine:\n  a {}\n  c {}\n");
+    expect(folder.read(path)).toBe("a {}\nc {}\n");
+    const done = await client.callTool("update", apply);
+    expect(done.isError).toBe(false);
+    expect(folder.read(path)).toBe("b {}\n");
   });
 
   test("a call that takes too long changes nothing", async () => {

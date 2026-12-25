@@ -297,6 +297,7 @@ describe("conflicts", () => {
       to: ["utils/border.ts"],
       parts: [
         { line: 5, mine: `  class: "grid border border-current/20",`, new: "" },
+        { line: 9, mine: "", new: "" },
       ],
     },
   ];
@@ -336,6 +337,7 @@ describe("conflicts", () => {
       The new version does not have this file, and the user changed it. Its code is in src/components/ui/utils/border.ts now. "mine" keeps the file, and "new" deletes it. The lines of the user:
       Line 5
           class: "grid border border-current/20",
+      Line 9: no lines, or only empty ones
 
       Show the lines to the user, and ask which ones to keep in each file. Do not choose for the user, because "new" deletes the lines of the user.
 
@@ -348,7 +350,7 @@ describe("conflicts", () => {
   test("a note says what a person needs for the choice", () => {
     const [conflict] = conflicts;
     const message =
-      "Only the format of src/components/ui/ui.css differs from our text, and this project has no formatter that we know.";
+      "Only the format of src/components/ui/ui.css seems to differ from our text, and this project has no formatter that we know.";
     const text = getErrorText({
       result: getResult({
         conflicts: conflicts.slice(0, 1),
@@ -365,37 +367,101 @@ describe("conflicts", () => {
     expect(text).not.toContain("Mine is gone.");
   });
 
-  test("too many lines for one answer", () => {
-    const part = { line: 1, mine: "one\n".repeat(900), new: "two\n" };
-    const many = Array.from({ length: 12 }, (_, i) => ({
-      path: `src/components/ui/component-${i}.tsx`,
-      kind: "lines" as const,
-      parts: [part],
-    }));
+  test("an answer has all lines of a file or none", () => {
+    const getConflict = (name: string, count: number): Conflict => ({
+      path: `src/components/ui/${name}.tsx`,
+      kind: "lines",
+      parts: [{ line: 1, mine: `${name}\n`.repeat(count), new: "two\n" }],
+    });
+    const conflicts = [
+      getConflict("button", 1500),
+      getConflict("long", 5000),
+      getConflict("dialog", 1500),
+      getConflict("input", 10),
+    ];
     // The notes of other files do not take the place of the lines.
     const message = "The import in src/app.tsx is different.";
     const notes = Array.from({ length: 900 }, () => {
       return { code: "MOVED" as const, path: "src/app.tsx", message };
     });
-    const result = getResult({ conflicts: many, notes });
-    const text = getErrorText({
-      result,
-      tool: "update",
-      now: 0,
-      choices: { mine: ["src/components/ui/ui.css"] },
-      notice: BETA_NOTICE,
-    });
-    expectFullAnswer(text);
-    for (const { path } of many) {
-      expect(text).toContain(path);
-    }
-    expect(text).toContain("component-0.tsx\nLine 1\nmine:\n  one\n");
+    const getText = (conflicts: Conflict[], shown: string[]) =>
+      getErrorText({
+        result: getResult({ conflicts, notes }),
+        tool: "update",
+        now: 0,
+        choices: { mine: ["src/components/ui/ui.css"] },
+        onShow: ({ path }) => shown.push(path),
+        notice: BETA_NOTICE,
+      });
+    const shown: string[] = [];
+    const text = getText(conflicts, shown);
+    expect(getByteLength(text)).toBeLessThanOrEqual(MAX_ANSWER_BYTES);
+    // A small file after a long one still fits.
+    expect(shown).toEqual([
+      "src/components/ui/button.tsx",
+      "src/components/ui/input.tsx",
+    ]);
+    expect(text.match(/^ {2}button$/gm)).toHaveLength(1500);
+    expect(text.match(/^ {2}input$/gm)).toHaveLength(10);
+    expect(text).not.toMatch(/^ {2}(long|dialog)$/m);
     expect(text).not.toContain(message);
-    expect(text).toContain(
-      "npx ariakit@latest update --cwd /projects/shop --mine src/components/ui/ui.css --dry-run",
-    );
     expect(text).toContain("Do not choose for the user");
     expect(text.endsWith(`\n\n${BETA_NOTICE}`)).toBe(true);
+    const start = text.indexOf("This answer would be too long");
+    expect(text.slice(start, text.indexOf("\n\nShow the lines")))
+      .toMatchInlineSnapshot(`
+        "This answer would be too long with the lines of the files below. Do not choose a side for them yet. When each file above has a side, the next answer has more lines:
+        src/components/ui/dialog.tsx
+
+        These files have too many lines for an answer, so this tool takes only "mine" for them, which keeps the lines of the user. When the user wants the new lines, they look at their own lines in these files first, and then run this in the terminal: npx ariakit@latest update --cwd /projects/shop --mine src/components/ui/ui.css --new src/components/ui/long.tsx
+        src/components/ui/long.tsx"
+      `);
+
+    // The user sees the only file in the terminal.
+    const onlyShown: string[] = [];
+    const only = getText(conflicts.slice(1, 2), onlyShown);
+    expect(onlyShown).toEqual([]);
+    expect(only).toMatchInlineSnapshot(`
+      "2 files have lines that the user and Ariakit both changed.
+      This tool changed nothing.
+
+      These files have too many lines for an answer, so this tool takes only "mine" for them, which keeps the lines of the user. When the user wants the new lines, they look at their own lines in these files first, and then run this in the terminal: npx ariakit@latest update --cwd /projects/shop --mine src/components/ui/ui.css --new src/components/ui/long.tsx
+      src/components/ui/long.tsx
+
+      Ask the user what they want.
+
+      To keep the lines of the user, add the files to "mine", and call update again.
+
+      The MCP server is free during the beta. From 3.0.0 on, it needs Ariakit Plus."
+    `);
+
+    // The text about a long file takes the place of another one.
+    for (let count = 2100; count < 2300; count += 1) {
+      const paths: string[] = [];
+      const almost = getConflict("dialog", count);
+      const text = getText([getConflict("long", 5000), almost], paths);
+      expect(paths.length > 0).toBe(!text.includes("Ask the user what"));
+      expect(text.includes("each file above")).toBe(false);
+    }
+  });
+
+  test("a conflict with only empty lines says so", () => {
+    const parts = [{ line: 3, mine: "\n", new: "" }];
+    const path = "src/components/ui/edge.ts";
+    const text = getErrorText({
+      result: getResult({ conflicts: [{ path, kind: "removed", parts }] }),
+      tool: "update",
+      now: 0,
+    });
+    expect(text).toContain("\nLine 3: no lines, or only empty ones\n");
+    const linesText = getErrorText({
+      result: getResult({ conflicts: [{ path, kind: "lines", parts }] }),
+      tool: "update",
+      now: 0,
+    });
+    expect(linesText).toContain(
+      "\nLine 3: only the empty lines are different\n",
+    );
   });
 });
 
@@ -599,7 +665,7 @@ describe("the errors", () => {
 
       CHANGED
       src/index.css changed in the meantime, so nothing was written.
-      Call update again without apply, because the plan can be a different one now.
+      Call update again without "apply" and "version", because the plan can be a different one now.
 
       WRITE
       Cannot write src/index.css (EACCES).

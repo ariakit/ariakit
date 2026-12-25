@@ -17,6 +17,7 @@ import type { Project } from "../project.ts";
 import type {
   Answer,
   ChangeProject,
+  Conflict,
   GetDocs,
   GetList,
   PlanAdd,
@@ -146,6 +147,16 @@ export function createServer(
     },
   });
 
+  // The conflicts of which an answer had all lines. The user can edit a file
+  // after that, so a choice counts only for the same lines.
+  const shownConflicts = new Set<string>();
+  const getConflictKey = (project: string, conflict: Conflict) => {
+    const { path, kind, parts } = conflict;
+    // Another edit can move the lines, so their numbers do not count.
+    const lines = parts.map((part) => [part.mine, part.new]);
+    return JSON.stringify([project, path, kind, lines]);
+  };
+
   // The paths of the projects. An agent must not ask a person again and again,
   // also not after an error that says to ask, or after a plan.
   const suggested = new Set<string>();
@@ -230,7 +241,13 @@ export function createServer(
       if (project != null && result.code === "NEEDS_UPDATE") {
         suggested.add(project);
       }
-      return getFailureResult({ tool, project, isFirstAdd, choices }, result);
+      const onShow = (conflict: Conflict) => {
+        shownConflicts.add(getConflictKey(project ?? "", conflict));
+      };
+      return getFailureResult(
+        { tool, project, isFirstAdd, choices, onShow },
+        result,
+      );
     }
     const { value: answer, notice } = result;
     return getToolResult(getText({ answer, project: found, notice }));
@@ -393,16 +410,22 @@ export function createServer(
       const { project } = options;
       const choices = { mine: options.mine, new: options.new };
       suggested.add(project);
+      // The terminal takes "new" also for lines that no answer had.
+      const isDryRun = !apply || !!choices.new?.length;
       return run({
         tool: "update",
         project,
         context,
         choices,
-        command: getUpdateCommand({ project, choices, isDryRun: !apply }),
-        commandHint: getUpdateCommandHint(apply),
+        command: getUpdateCommand({ project, choices, isDryRun }),
+        commandHint: getUpdateCommandHint(isDryRun),
         getResult: (signal) => {
+          const isShown = (conflict: Conflict) =>
+            shownConflicts.has(getConflictKey(project, conflict));
           const plan = () =>
-            trackPlan(planUpdate({ client: "mcp", ...options, signal }));
+            trackPlan(
+              planUpdate({ client: "mcp", ...options, isShown, signal }),
+            );
           if (!apply) return plan();
           return changeProject({ project, plan, signal });
         },

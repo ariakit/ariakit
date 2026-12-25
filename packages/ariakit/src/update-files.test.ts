@@ -1,6 +1,12 @@
 import { describe, expect, test } from "vitest";
 import type { Formatter } from "./format.ts";
-import type { FileId, FileInfo, Manifest, ProjectConfig } from "./protocol.ts";
+import type {
+  Conflict,
+  FileId,
+  FileInfo,
+  Manifest,
+  ProjectConfig,
+} from "./protocol.ts";
 import { createFolder } from "./test-utils/project.ts";
 import { updateFiles } from "./update-files.ts";
 import type { UpdateFilesParams, Version } from "./update-files.ts";
@@ -83,7 +89,10 @@ function createConfig(files: Files): ProjectConfig {
 }
 
 interface RunUpdateParams extends Partial<
-  Pick<UpdateFilesParams, "client" | "formatters" | "packages" | "sides">
+  Pick<
+    UpdateFilesParams,
+    "client" | "formatters" | "packages" | "sides" | "isShown"
+  >
 > {
   config: ProjectConfig;
   /** All code of the project. */
@@ -103,6 +112,7 @@ async function runUpdate({
   formatters = [],
   packages = [],
   sides = { mine: [], new: [] },
+  isShown,
   gone = [],
 }: RunUpdateParams) {
   using folder = createFolder();
@@ -128,6 +138,7 @@ async function runUpdate({
       versions.filter(({ version }) => config.earlier.includes(version)),
     formatters,
     sides,
+    isShown,
   });
   if (!result.ok) throw new Error(result.message);
   const plan = result.value;
@@ -153,7 +164,7 @@ async function runUpdate({
 
 interface UpdateParams extends Pick<
   RunUpdateParams,
-  "client" | "formatters" | "packages" | "sides" | "gone"
+  "client" | "formatters" | "packages" | "sides" | "isShown" | "gone"
 > {
   /** Our files in the first and in the second version. */
   old: Files;
@@ -652,6 +663,213 @@ test("an edited file that only an earlier version has shows its edits", async ()
   const parts = [{ line: 5, mine: "export const space = 20;", new: "" }];
   expect(conflicts).toEqual([{ path, kind: "removed", parts }]);
   expect(notes).toMatchObject([{ code: "EARLIER", path }]);
+});
+
+test("the edits of a file from an earlier version have no lines of ours", async () => {
+  const { conflicts } = await runUpdate({
+    config: {
+      ...createConfig({ "utils/number.ts": "" }),
+      version: "2",
+      earlier: ["1"],
+    },
+    texts: {
+      "src/ui/utils/number.ts": numberText.replace(/^.*\n/, ""),
+    },
+    versions: [
+      { "utils/number.ts": numberText },
+      { "utils/number.ts": "export const size = 1;\n" },
+      {},
+    ],
+  });
+  expect(conflicts).toMatchObject([{ parts: [{ line: 1, mine: "" }] }]);
+});
+
+test("a removed file without some of our lines shows where they were", async () => {
+  const path = "src/ui/utils/number.ts";
+  const { conflicts } = await update({
+    old: { "utils/number.ts": numberText },
+    next: {},
+    project: { [path]: numberText.replace("export const size = 1;\n", "") },
+  });
+  const parts = [{ line: 1, mine: "", new: "" }];
+  expect(conflicts).toEqual([{ path, kind: "removed", parts }]);
+});
+
+test("an import changes when its name moved in an earlier version", async () => {
+  const path = "src/ui/utils/number.ts";
+  const size = "export const size = 1;\n";
+  const spaces = "export const space = 2;\nexport const spaces = 3;\n";
+  const old = `${size}\n// The names below can go to other files.\n\n${spaces}`;
+  const app = (name: string) =>
+    `import { space } from "./ui/utils/${name}.ts";\n`;
+  const versions: Files[] = [
+    { "utils/number.ts": old },
+    { "utils/number.ts": size, "utils/space.ts": spaces },
+    {
+      "utils/number.ts": `${size}\nexport const other = 1;\n`,
+      "utils/space.ts": spaces,
+    },
+  ];
+  const kept = await runUpdate({
+    config: createConfig({ "utils/number.ts": old }),
+    texts: {
+      [path]: old.replace("spaces = 3", "spaces = 30"),
+      "src/app.ts": app("number"),
+    },
+    versions: versions.slice(0, 2),
+    sides: { mine: [path], new: [] },
+  });
+  expect(kept.config.mine).toEqual(["utils/number.ts"]);
+  expect(kept.texts).toMatchObject({ "src/app.ts": app("number") });
+  const { texts } = await runUpdate({
+    config: kept.config,
+    texts: kept.texts,
+    versions,
+    sides: { mine: [], new: [path] },
+  });
+  expect(texts).toMatchObject({
+    "src/app.ts": app("space"),
+    "src/ui/utils/space.ts": spaces,
+  });
+});
+
+test("a word of the code is no name that moved in an earlier version", async () => {
+  const size = "export const size = 1;\n";
+  const space = "export const space = 2;\n";
+  const other = "export const other = 1;\n";
+  const project = {
+    "src/ui/utils/number.ts": size,
+    // The version of this file is still the first one.
+    "src/ui/utils/other.ts": other,
+    // The app has a variable with the name of ours.
+    "src/app.ts": `import { size } from "./ui/utils/number.ts";
+vi.mock("./ui/utils/number.ts");
+const space = size;
+`,
+  };
+  const { texts, notes } = await runUpdate({
+    config: {
+      ...createConfig({ "utils/number.ts": "", "utils/other.ts": "" }),
+      version: "2",
+      earlier: ["1"],
+      mine: ["utils/other.ts"],
+    },
+    texts: project,
+    versions: [
+      { "utils/number.ts": size + space, "utils/other.ts": other },
+      {
+        "utils/number.ts": size,
+        "utils/space.ts": space,
+        "utils/other.ts": other.replace("1", "2"),
+      },
+    ],
+  });
+  expect(texts).toMatchObject(project);
+  expect(Object.keys(texts)).not.toContain("src/ui/utils/space.ts");
+  expect(notes).toEqual([]);
+});
+
+test("a conflict has all lines that the new side replaces", async () => {
+  const path = "src/ui/utils/number.ts";
+  const old = `export const size = 1;
+
+// The space around it.
+
+export const space = (size + 1) * 2;
+`;
+  const getParts = async (space: string) => {
+    const { conflicts, notes } = await update({
+      old: { "utils/number.ts": old },
+      next: { "utils/number.ts": old.replace("size = 1", "size = 2") },
+      // The project has no formatter that we know.
+      project: {
+        [path]: old.replaceAll(";", "").replace("(size + 1) * 2", space),
+      },
+    });
+    expect(notes).toMatchObject([{ code: "FORMAT", path }]);
+    return conflicts.flatMap(({ parts }) => parts);
+  };
+  const size = {
+    line: 1,
+    mine: "export const size = 1",
+    new: "export const size = 2;",
+  };
+  const newSpace = "export const space = (size + 1) * 2;";
+  for (const space of ["(size + 1) * 2", "size + 1 * 2"]) {
+    const mine = `export const space = ${space}`;
+    const part = { line: 5, mine, new: newSpace };
+    expect(await getParts(space)).toEqual([size, part]);
+  }
+
+  // The empty line that is gone does not hide the line after it.
+  const mine = "export const size = 1;\n\nexport const space = (2);\n";
+  const next = "export const size = 1;\nexport const space = 2;\n";
+  const { conflicts } = await update({
+    old: { "utils/number.ts": mine.replace("(2)", "2") },
+    next: { "utils/number.ts": next },
+    project: { [path]: mine },
+  });
+  const text = "export const space";
+  expect(conflicts.flatMap(({ parts }) => parts)).toEqual([
+    { line: 2, mine: "", new: `${text} = 2;` },
+    { line: 3, mine: `${text} = (2);\n`, new: "" },
+  ]);
+});
+
+test("a file that no known version has shows all of its lines", async () => {
+  const { conflicts } = await runUpdate({
+    // Such as after a Git merge that has the files of both sides.
+    config: { ...createConfig({ "utils/number.ts": "" }), version: "1" },
+    texts: { "src/ui/utils/number.ts": "export const size = 1;\n" },
+    versions: [{}, {}],
+  });
+  const [part] = conflicts.flatMap(({ parts }) => parts);
+  expect(part?.mine).toContain("export const size = 1;");
+});
+
+test("the new side needs a conflict that the person saw", async () => {
+  const names = ["number", "other"];
+  const paths = names.map((name) => `src/ui/utils/${name}.ts`);
+  const getFiles = (space: number) => {
+    const text = numberText.replace("space = 2", `space = ${space}`);
+    return names.map((name) => [`utils/${name}.ts`, text] as const);
+  };
+  const mine = numberText.replace("space = 2", "space = 4");
+  const params = {
+    old: Object.fromEntries(getFiles(2)),
+    // The new version does not have the second file.
+    next: Object.fromEntries(getFiles(3).slice(0, 1)),
+    project: Object.fromEntries(paths.map((path) => [path, mine])),
+    sides: { mine: [], new: paths },
+  };
+  for (const shown of [[], paths.slice(0, 1), paths]) {
+    const isShown = ({ path }: Conflict) => shown.includes(path);
+    const { conflicts } = await update({ ...params, isShown });
+    const left = paths.filter((path) => !shown.includes(path));
+    expect(conflicts.map(({ path }) => path)).toEqual(left);
+  }
+});
+
+test("a chosen side in a renamed file has a note", async () => {
+  const path = "src/ui/utils/number.ts";
+  const params = {
+    old: { "utils/number.ts": numberText },
+    next: {
+      "utils/number-parts.ts": numberText.replace("space = 2", "space = 3"),
+    },
+    project: { [path]: numberText.replace("space = 2", "space = 4") },
+  };
+  const mine = await update({ ...params, sides: { mine: [path], new: [] } });
+  expect(mine.notes).toEqual([
+    {
+      code: "MOVED",
+      path,
+      message: `${path} is src/ui/utils/number-parts.ts now. Imports can be missing or double in it.`,
+    },
+  ]);
+  // Our own text has all of its imports.
+  const next = await update({ ...params, sides: { mine: [], new: [path] } });
+  expect(next.notes).toEqual([]);
 });
 
 test("a removed file stays with the files that it needs", async () => {
@@ -1716,14 +1934,21 @@ export const GroupLabel = 1;
     const mine = `${buttonText}\n// mine\n`;
     const params = {
       client: "mcp",
-      old: { [button]: buttonText },
+      old: { [button]: buttonText, "components/other.tsx": "export {};\n" },
       next: { ...group, "components/other.tsx": buttonOnly },
       project: { [path]: mine },
     } as const;
     const sides = { mine: [path], new: [] };
     const { texts, notes } = await update({ ...params, sides });
-    expect(texts).toEqual({ [path]: mine });
-    expect(notes).toEqual([]);
+    expect(texts).toMatchObject({ [path]: mine });
+    const message = `No file of this project seems to import ${path} now. If nothing else uses it, make the edit of the user in src/ui/other.tsx, and then delete ${path}.`;
+    expect(notes).toEqual([{ code: "UNUSED", path, message }]);
+
+    // An import in the other code of the project also counts.
+    const project = { [path]: mine, "src/app.tsx": app };
+    const used = await update({ ...params, project, sides });
+    expect(used.texts).toMatchObject(project);
+    expect(used.notes).toEqual([]);
   });
 
   test("a name of the person is gone with their lines", async () => {

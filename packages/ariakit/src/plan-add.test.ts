@@ -117,7 +117,7 @@ test("our own stylesheet cannot get our styles", async () => {
     expect(await planAdd(params)).toMatchObject({
       ok: false,
       code: "CONFIG",
-      message: `ariakit.json has ${css} as the stylesheet, but this is a file of ours. Write the stylesheet that your app loads there.`,
+      message: `ariakit.json has ${css} as the stylesheet, but this is a file of ours. Change "css" to the stylesheet that your app loads.`,
     });
   }
 });

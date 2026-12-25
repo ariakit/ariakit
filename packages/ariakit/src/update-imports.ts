@@ -263,6 +263,8 @@ function getImportText(params: GetImportTextParams) {
 export interface MovedFile {
   /** From each name that is in another file now to the path of that file. */
   names: Map<string, string>;
+  /** The names that the file of the project had before this update. */
+  oldNames?: Set<string>;
   /** The file with all of the names, when the old file goes away. */
   to?: string;
   /**
@@ -708,6 +710,9 @@ export function moveImports({
         continue;
       }
       for (const [name, to] of file.names) {
+        // Without a declaration, a word of the code only looks like the name.
+        const isOld = file.oldNames?.has(name) ?? true;
+        if (!declaration && !isOld) continue;
         const usage = declaration ? `${declaration.namespace}.${name}` : name;
         const isUsed = words.some(
           (word) => word === usage || word.endsWith(`.${usage}`),

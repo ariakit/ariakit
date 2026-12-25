@@ -1,7 +1,8 @@
 import { getCommand } from "../next-steps.ts";
 import type { AddOptions, Conflict, Plan } from "../protocol.ts";
-import { getPath } from "../update-files.ts";
+import { getPath, isChosenPath } from "../update-files.ts";
 import { addNotice, getCall, getLimitedText, joinBlocks } from "./answer.ts";
+import { getByteLength, MAX_ANSWER_BYTES } from "./pages.ts";
 
 export const ADD_DESCRIPTION =
   'Add Ariakit components to a React project. It creates the component files with everything that they need, and one import in the stylesheet. The first add in a project needs "folders", "css", and "useClient", and ariakit.json keeps them. For the name of an example, it adds the components that the example uses, and not the example. It never replaces a file. It does not install npm packages: the answer has their names and versions.';
@@ -180,7 +181,7 @@ export function getUpdateCommand({
 /** The other side of a conflict can have an import that the code needs. */
 function getSidesText({ remove }: Plan, choices: UpdateChoices) {
   const isRemoved = (side: string) =>
-    remove.some(({ path }) => `/${path}`.endsWith(`/${side}`));
+    remove.some(({ path }) => isChosenPath(path, side));
   const sides = [...(choices.mine ?? []), ...(choices.new ?? [])];
   const files = [...new Set(sides)].filter((side) => !isRemoved(side));
   if (!files.length) return;
@@ -188,10 +189,10 @@ function getSidesText({ remove }: Plan, choices: UpdateChoices) {
 }
 
 /** What a person must know about the command in place of this tool. */
-export function getUpdateCommandHint(apply: boolean) {
-  const first = apply
-    ? "This command takes the newest version of Ariakit."
-    : "The same command without --dry-run writes the update.";
+export function getUpdateCommandHint(isDryRun: boolean) {
+  const first = isDryRun
+    ? "The same command without --dry-run writes the update."
+    : "This command takes the newest version of Ariakit.";
   return `${first} It also changes imports in the other files, and installs the packages.`;
 }
 
@@ -269,12 +270,19 @@ function getRemovedText({ to = [], parts }: Conflict, plan: Plan) {
     '"mine" keeps the file, and "new" deletes it.',
     parts.length && "The lines of the user:",
   ];
-  const lines = parts.map(({ line, mine }) => `Line ${line}\n${indent(mine)}`);
+  const lines = parts.map(({ line, mine }) =>
+    mine.trim()
+      ? `Line ${line}\n${indent(mine)}`
+      : `Line ${line}: no lines, or only empty ones`,
+  );
   return [sentences.filter(Boolean).join(" "), ...lines].join("\n");
 }
 
 function getLinesText({ parts }: Conflict) {
   const texts = parts.map(({ line, ...part }) => {
+    if (!`${part.mine}${part.new}`.trim()) {
+      return `Line ${line}: only the empty lines are different`;
+    }
     const mine = part.mine ? `mine:\n${indent(part.mine)}` : "mine: no lines";
     const next = part.new ? `new:\n${indent(part.new)}` : "new: no lines";
     return `Line ${line}\n${mine}\n${next}`;
@@ -304,35 +312,103 @@ export interface GetConflictsTextParams {
   message: string;
   plan: Plan;
   choices: UpdateChoices;
+  onShow?: (conflict: Conflict) => void;
   notice?: string;
 }
 
+/**
+ * Has all lines of a file or none, so that nobody takes the new version of a
+ * file after they saw only a part of their own lines.
+ */
 export function getConflictsText({
   message,
   plan,
   choices,
+  onShow,
   notice,
 }: GetConflictsTextParams) {
   const { project, conflicts } = plan;
-  const paths = conflicts.map(({ path }) => path);
-  const command = getUpdateCommand({ project, choices, isDryRun: true });
-  return getLimitedText({
-    header: message,
-    body: joinBlocks(
-      ...conflicts.map((conflict) => getConflictText(conflict, plan)),
-    ),
-    cut: joinBlocks(
-      `There are more lines than one answer can have. When the user chose for the files above, the next answer has the other ones. The user can also see all of these files in the terminal: ${command}`,
-      getPathList("All files with a conflict:", paths),
-    ),
+  const isOpen = (choice: string) =>
+    conflicts.some(({ path }) => isChosenPath(path, choice));
+  // These have a conflict again, so the next call needs a new choice.
+  const refused = choices.new?.filter(isOpen) ?? [];
+  const taken = {
+    ...choices,
+    new: choices.new?.filter((choice) => !isOpen(choice)),
+  };
+
+  const steps = [
+    'Show the lines to the user, and ask which ones to keep in each file. Do not choose for the user, because "new" deletes the lines of the user.',
+    'Then call update again. Add each file to "mine" to keep the lines of the user, or to "new" to take the new lines. When the user wants both, add the file to "mine", and write the new lines into it after the update.',
     // Without `apply`, because nobody saw a plan with these choices yet.
     // Without the files of this answer, the same call only gives this answer
     // again.
-    footer: joinBlocks(
-      'Show the lines to the user, and ask which ones to keep in each file. Do not choose for the user, because "new" deletes the lines of the user.',
-      'Then call update again. Add each file to "mine" to keep the lines of the user, or to "new" to take the new lines. When the user wants both, add the file to "mine", and write the new lines into it after the update.',
-      `This call returns the plan, and changes nothing: ${getNextCall(plan, choices)}`,
-    ),
-    notice,
-  });
+    `This call returns the plan, and changes nothing: ${getNextCall(plan, taken)}`,
+  ];
+  const longSteps = [
+    "Ask the user what they want.",
+    'To keep the lines of the user, add the files to "mine", and call update again.',
+  ];
+
+  const getAnswer = (shown: Conflict[], tooLong: Conflict[] = []) => {
+    const left = conflicts.filter(
+      (conflict) => !shown.includes(conflict) && !tooLong.includes(conflict),
+    );
+    const tooLongPaths = tooLong.map(({ path }) => path);
+    const command = getUpdateCommand({
+      project,
+      choices: { ...taken, new: [...(taken.new ?? []), ...tooLongPaths] },
+    });
+    const getPaths = (title: string, list: Conflict[]) =>
+      getPathList(
+        title,
+        list.map(({ path }) => path),
+      );
+    const early = refused.filter(
+      (choice) => !tooLongPaths.some((path) => isChosenPath(path, choice)),
+    );
+    return addNotice(
+      joinBlocks(
+        message,
+        early.length
+          ? `This call has "new" for ${early.join(", ")}, but no answer had these lines of the user yet. Ask the user again.`
+          : undefined,
+        ...shown.map((conflict) => getConflictText(conflict, plan)),
+        getPaths(
+          "This answer would be too long with the lines of the files below. Do not choose a side for them yet. When each file above has a side, the next answer has more lines:",
+          left,
+        ),
+        getPaths(
+          `These files have too many lines for an answer, so this tool takes only "mine" for them, which keeps the lines of the user. When the user wants the new lines, they look at their own lines in these files first, and then run this in the terminal: ${command}`,
+          tooLong,
+        ),
+        ...(shown.length ? steps : longSteps),
+      ),
+      notice,
+    );
+  };
+  const fits = (shown: Conflict[], tooLong?: Conflict[]) =>
+    getByteLength(getAnswer(shown, tooLong)) <= MAX_ANSWER_BYTES;
+
+  const tooLong: Conflict[] = [];
+  // Each file in this list makes the answer longer, so another file can be too
+  // long after that.
+  for (let count = -1; count < tooLong.length;) {
+    count = tooLong.length;
+    for (const conflict of conflicts) {
+      if (tooLong.includes(conflict)) continue;
+      if (fits([conflict], tooLong)) continue;
+      tooLong.push(conflict);
+    }
+  }
+  const shown: Conflict[] = [];
+  for (const conflict of conflicts) {
+    if (tooLong.includes(conflict)) continue;
+    if (!fits([...shown, conflict], tooLong)) continue;
+    shown.push(conflict);
+  }
+  for (const conflict of shown) {
+    onShow?.(conflict);
+  }
+  return getAnswer(shown, tooLong);
 }

@@ -152,6 +152,16 @@ function findHomes(text: string, moves?: NameMoves) {
   return { homes: [...new Set(homes)], hasGone };
 }
 
+/** Finds all lines that differ, with the lines of both texts. */
+function findChanges(mine: string, next: string): Conflict["parts"] {
+  const changes = diffIndices(mine.split("\n"), next.split("\n"));
+  return changes.map(({ buffer1, buffer1Content, buffer2Content }) => ({
+    line: buffer1[0] + 1,
+    mine: buffer1Content.join("\n"),
+    new: buffer2Content.join("\n"),
+  }));
+}
+
 /** The lines that the person changed in a file of ours. */
 function findEdits(text: string, ourTexts: string[]): Conflict["parts"] {
   const lines = text.split("\n");
@@ -201,6 +211,11 @@ function hasCrlf(text: string) {
 /** For a text without the line breaks and the mark of its file. */
 function getText(raw: string) {
   return readText(raw).text;
+}
+
+/** Finds if a path of `--mine` or `--new` means this file. */
+export function isChosenPath(path: string, choice: string) {
+  return `/${path}`.endsWith(`/${posix.normalize(choice)}`);
 }
 
 /** Finds the side that the person chose for each conflict. */
@@ -255,6 +270,8 @@ export interface UpdateFilesParams {
   formatters: Formatter[];
   /** The files whose conflicts get one side, as in `UpdateOptions`. */
   sides: Record<Side, string[]>;
+  /** As in `UpdateOptions`. */
+  isShown?: (conflict: Conflict) => boolean;
 }
 
 export interface UpdatedFiles extends Pick<
@@ -303,6 +320,7 @@ export async function updateFiles({
   getEarlier,
   formatters: projectFormatters,
   sides: sideOptions,
+  isShown = () => true,
 }: UpdateFilesParams): Promise<Result<UpdatedFiles>> {
   const { manifest } = next;
   const formatters = rememberFormats(projectFormatters);
@@ -405,14 +423,19 @@ export async function updateFiles({
     // Each edit is a conflict with an empty new version.
     const result = await merge(file, "");
     const { earlier } = result;
-    if (result.ok) {
-      const { edited: isEdited } = result;
-      return { file, edits: [], isEdited, onlyFormat: false, earlier };
+    if (result.ok && !result.edited) {
+      return { file, edits: [], isEdited: false, onlyFormat: false, earlier };
     }
-    const { onlyFormat } = result;
+    // The merge can also be fine with an edit, such as one that only removes
+    // lines. The file goes away all the same, so the person must see the edit.
+    const onlyFormat = !result.ok && result.onlyFormat;
+    const earlierTexts = await getEarlierTexts(file.id);
     const ourText =
-      getCurrentText(file.id) ?? (await getEarlierTexts(file.id)).at(-1)?.text;
-    const texts = ourText == null ? [] : [ourText];
+      earlierTexts.find(({ version }) => version === earlier)?.text ??
+      getCurrentText(file.id) ??
+      earlierTexts.at(-1)?.text;
+    // Without any text of ours, each line can be an edit.
+    const texts = [ourText ?? ""];
     const formats = await Promise.all(
       texts.map((text) => getFormats(file.path, text)),
     );
@@ -455,8 +478,8 @@ export async function updateFiles({
     );
   };
   // A file with the lines of the person can still have a name that moved in an
-  // earlier version, and an agent gets a note for each name.
-  const hasOldNames = client === "mcp" && chosenIds.size > 0;
+  // earlier version.
+  const hasOldNames = chosenIds.size > 0;
   if (!earlierVersions && (hasOldNames || hasUnknownImport())) {
     await getEarlierVersions();
   }
@@ -488,9 +511,15 @@ export async function updateFiles({
   // ---------------------------------------------------------------------------
 
   const conflicts: Conflict[] = [];
-  for (const { file, result } of updates) {
+  for (const { file, id, result } of updates) {
     if (result.ok) continue;
-    conflicts.push({ path: file.path, kind: "lines", parts: result.parts });
+    let { parts } = result;
+    if (result.onlyFormat && !formatters.length) {
+      // The new side is our whole text then, so the person must see all lines
+      // that differ. An edit can also look like a format, such as parentheses.
+      parts = findChanges(getText(file.text), getNextText(id) ?? "");
+    }
+    conflicts.push({ path: file.path, kind: "lines", parts });
   }
   for (const { file, edits, isEdited } of removedFiles) {
     if (!isEdited) continue;
@@ -508,6 +537,11 @@ export async function updateFiles({
   );
   if (!chosen.ok) return chosen;
   const sides = chosen.value;
+  for (const conflict of conflicts) {
+    if (sides.get(conflict.path) !== "new") continue;
+    if (isShown(conflict)) continue;
+    sides.delete(conflict.path);
+  }
 
   /** Finds the formatter that ran on our files, from the ones without edits. */
   const findProjectFormatter = async () => {
@@ -570,7 +604,7 @@ export async function updateFiles({
   const addFormatNote = (path: string) => {
     if (sides.has(path)) return;
     if (formatters.length) return;
-    const message = `Only the format of ${path} differs from our text, and this project has no formatter that we know.`;
+    const message = `Only the format of ${path} seems to differ from our text, and this project has no formatter that we know.`;
     addNote("FORMAT", path, message);
   };
   const getConflictText = ({ file, id, result }: FileUpdate, side: Side) => {
@@ -607,15 +641,14 @@ export async function updateFiles({
       addFormatNote(file.path);
     }
     if (!side) continue;
-    if (client === "mcp" && path !== file.path) {
-      const message = `${file.path} is ${path} now. Imports can be missing or double in it.`;
-      addNote("MOVED", file.path, message);
-    }
     const nextText = getNextText(id) ?? "";
     const ourTexts = [nextText, ...(await getFormats(path, nextText))];
     // The file can have more edits than the one in the conflict.
     if (ourTexts.includes(getText(newText))) continue;
     kept.push(path);
+    if (path === file.path) continue;
+    const message = `${file.path} is ${path} now. Imports can be missing or double in it.`;
+    addNote("MOVED", file.path, message);
   }
 
   // ---------------------------------------------------------------------------
@@ -686,17 +719,18 @@ export async function updateFiles({
     }
     // An earlier update already did this for the other names of earlier
     // versions.
-    const oldNames = [...getExportedNames(code.get(path) ?? "")];
-    const homePaths = oldNames.flatMap((name) => names.get(name) ?? []);
+    const oldNames = getExportedNames(code.get(path) ?? "");
+    const homePaths = [...oldNames].flatMap((name) => names.get(name) ?? []);
     const paths = [...new Set(homePaths)];
     if (!isGone) {
-      movedFiles.set(path, { names, exportAll: [path, ...paths] });
+      movedFiles.set(path, { names, oldNames, exportAll: [path, ...paths] });
       continue;
     }
     // Something can still need a name that is in no other file.
-    const isReplaced = oldNames.every((name) => names.has(name));
+    const isReplaced = [...oldNames].every((name) => names.has(name));
     movedFiles.set(path, {
       names,
+      oldNames,
       to: isReplaced && paths.length === 1 ? paths[0] : undefined,
       exportAll: paths.length && (isReplaced || !canStay) ? paths : [path],
     });
@@ -819,6 +853,17 @@ export async function updateFiles({
       } else if (!explained.has(file)) {
         const message = `${path} seems to import ${file}, which the new version does not have.`;
         addNote("GONE", path, message);
+      }
+    }
+  }
+  // The other code of the project stays as it is for an agent. It still says
+  // which of the kept files something uses.
+  if (client === "mcp" && ownedPaths.size) {
+    const read = new Set([...importers, ...unused, indexCss]);
+    for (const [path, text] of texts) {
+      if (read.has(path)) continue;
+      for (const file of getImportedFiles(path, text, findImported).keys()) {
+        importedPaths.add(file);
       }
     }
   }
@@ -966,8 +1011,9 @@ export async function updateFiles({
       .map((home) => getPath(home, settings))
       .join(", ");
     // Another package can import it, and this program reads only the project.
+    const edit = client === "mcp" ? "the edit of the user" : "your edit";
     const nextStep = places
-      ? `make your edit in ${places}, and then delete ${path}`
+      ? `make ${edit} in ${places}, and then delete ${path}`
       : "you can delete it";
     const message = `No file of this project seems to import ${path} now. If nothing else uses it, ${nextStep}.`;
     addNote("UNUSED", path, message);

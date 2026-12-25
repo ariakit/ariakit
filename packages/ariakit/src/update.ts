@@ -140,6 +140,7 @@ async function makePlan({
   version,
   mine = [],
   new: newSide = [],
+  isShown,
   signal,
 }: UpdateOptions): Promise<Result<Plan>> {
   const projectResult = readProject(path, client);
@@ -219,6 +220,7 @@ async function makePlan({
       getEarlier,
       formatters: findFormatters(path, { signal: AbortSignal.any(signals) }),
       sides: { mine, new: newSide },
+      isShown,
     });
   } catch (error) {
     controller.abort();

@@ -3,7 +3,7 @@ import { diffIndices } from "node-diff3";
 import { readText } from "./merge.ts";
 import type { Conflict, NoteCode, Plan } from "./protocol.ts";
 import type { PlanOutcome } from "./run-plan.ts";
-import { getPath } from "./update-files.ts";
+import { getPath, isChosenPath } from "./update-files.ts";
 
 /** How many lines of each side a conflict shows. `--json` has all of them. */
 const MAX_LINES = 20;
@@ -92,10 +92,11 @@ function getDoneText({ plan, isInstalled, sides }: UpdateOutcome) {
   // No program finds a prop that is different now.
   lines.push("Now run the type check of this project.");
   const isRemoved = (side: string) =>
-    plan.remove.some(({ path }) => `/${path}`.endsWith(`/${side}`));
+    plan.remove.some(({ path }) => isChosenPath(path, side));
   const isUnused = (side: string) =>
     plan.notes.some(
-      ({ code, path }) => code === "UNUSED" && `/${path}`.endsWith(`/${side}`),
+      ({ code, path }) =>
+        code === "UNUSED" && path != null && isChosenPath(path, side),
     );
   const files = [...new Set(sides)].filter(
     (side) => !isRemoved(side) && !isUnused(side),

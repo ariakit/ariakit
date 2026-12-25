@@ -797,9 +797,9 @@ export interface PlanItem {
 
 export type NoteCode =
   /**
-   * A name is in another file now. The message says that the import line is
-   * different, or that the person must check it by hand. For `mcp`, it only
-   * says where the name is.
+   * A name is in another file now, or a file has another name. The message says
+   * where, and that an import line is different, or that the person must check
+   * it by hand. For `mcp`, the import lines stay as they are.
    */
   | "MOVED"
   /** A name is gone. The message has the hint of the manifest. */
@@ -976,6 +976,12 @@ export interface UpdateOptions {
    */
   mine?: string[];
   new?: string[];
+  /**
+   * Whether an answer had all lines of a conflict that the person loses with
+   * `new`. After a no, the file stays a conflict. Only `mcp` has it, because
+   * the agent chooses for the person.
+   */
+  isShown?: (conflict: Conflict) => boolean;
   /** When it aborts, the promise rejects with its reason. */
   signal?: AbortSignal;
 }

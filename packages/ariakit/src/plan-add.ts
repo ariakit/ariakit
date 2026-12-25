@@ -133,7 +133,7 @@ function planSettings(
 
   // The file would import itself, and the app would get none of our styles.
   if (project.config && posix.normalize(config.css) === indexPath) {
-    const message = `${CONFIG_FILE} has ${config.css} as the stylesheet, but this is a file of ours. Write the stylesheet that your app loads there.`;
+    const message = `${CONFIG_FILE} has ${config.css} as the stylesheet, but this is a file of ours. Change "css" to the stylesheet that your app loads.`;
     return { ok: false, code: "CONFIG", message };
   }
   const css = readFile(config.css);

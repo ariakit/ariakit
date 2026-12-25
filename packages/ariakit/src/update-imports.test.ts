@@ -269,8 +269,8 @@ test("an `export type *` does not stand for an `export *`", () => {
   const moveText = (text: string) => move(text, "src/index.ts", files).text;
   const oldLine = `export * from "./components/ui/button";\n`;
   const newLine = `export * from "./components/ui/button-group";\n`;
-  const oldTypes = oldLine.replace("*", "type *");
-  const newTypes = newLine.replace("*", "type *");
+  const oldTypes = oldLine.replaceAll("*", "type *");
+  const newTypes = newLine.replaceAll("*", "type *");
   expect(moveText(newTypes + oldLine)).toBe(newTypes + newLine);
   expect(moveText(oldTypes + oldLine)).toBe(newTypes + newLine);
   // The other way around, the types are there already.
