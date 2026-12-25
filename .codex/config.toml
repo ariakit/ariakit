@@ -1,0 +1,4 @@
+[mcp_servers.ariakit-local]
+command = "pnpm"
+args = ["--workspace-root", "--silent", "ariakit", "mcp"]
+startup_timeout_sec = 60

@@ -12,6 +12,7 @@
     "dev-app-lite": "cross-env DISABLE_SYNTAX_HIGHLIGHTING=true pnpm run dev-app",
     "build-app": "pnpm -F app -F nextjs --no-sort run build",
     "preview-app": "pnpm -F app -F nextjs run preview",
+    "ariakit": "node packages/ariakit-scripts/src/cli-local/index.ts",
     "react18": "ariakit-scripts react18",
     "style-compare": "ariakit-scripts style-compare",
     "test": "vitest",
