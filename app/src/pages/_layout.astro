@@ -396,6 +396,21 @@ const hasSidebar = sidebar && navigation.length > 0;
           () => {
             for (const [element, { left, top }] of scrolls) {
               element.scrollTo({ left, top, behavior: "instant" });
+              if (!top) continue;
+              if (!(element instanceof HTMLElement)) continue;
+              // Hiding a scrollbar that takes room would change the layout.
+              if (element.offsetWidth !== element.clientWidth) continue;
+              // The move makes a new scrollbar. Where scrollbars show only
+              // during a scroll, the browser would show it for a moment, so it
+              // stays hidden until the person scrolls the element.
+              const { scrollTop } = element;
+              element.style.scrollbarWidth = "none";
+              element.onscroll = () => {
+                // The scroll above sends an event too.
+                if (element.scrollTop === scrollTop) return;
+                element.onscroll = null;
+                element.style.scrollbarWidth = "";
+              };
             }
           },
           { once: true },
