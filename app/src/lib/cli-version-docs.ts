@@ -8,7 +8,7 @@
  * SPDX-License-Identifier: UNLICENSED
  */
 import fs from "node:fs";
-import { basename, join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import type { Name } from "ariakit/protocol";
 import { Project, ts } from "ts-morph";
 import { toPosixPath } from "./path.ts";
@@ -268,7 +268,7 @@ class ComponentReader {
     const file = declaration.getSourceFile().fileName;
     // People know the types of React and of other packages.
     if (!isInlinedFile(file)) return true;
-    if (!file.includes("/packages/ariakit-ui/src/components/")) return false;
+    if (basename(dirname(file)) !== "components") return false;
     const flags = ts.getCombinedModifierFlags(declaration);
     return Boolean(flags & ts.ModifierFlags.Export);
   }

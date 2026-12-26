@@ -67,8 +67,8 @@ test("centers the outer squares of the tiles on the lines of the rulers", async 
   page,
 }) => {
   await page.setViewportSize({ width: 1440, height: 1000 });
-  await gotoAndSettle(page, "/react/recipes/pattern/");
-  const tileBox = await getTileBoundingBox(page, "Pattern");
+  await gotoAndSettle(page, "/react/recipes/table/");
+  const tileBox = await getTileBoundingBox(page, "Table");
   // The squares center on the lines between the rulers and the gallery, half a
   // square and half a line past the tile.
   const start = await getBox(page, '[data-app-ruler="start"]');
@@ -85,10 +85,10 @@ test("keeps the outer squares of the tiles on a narrow screen", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 390, height: 800 });
-  await gotoAndSettle(page, "/react/recipes/pattern/");
+  await gotoAndSettle(page, "/react/recipes/table/");
   // Each tile takes the whole width, and the squares stick to the edges of the
   // screen.
-  for (const title of ["Pattern", "Hatched Unavailable Slots"]) {
+  for (const title of ["Table", "Sortable Columns with Pagination"]) {
     const tileBox = await getTileBoundingBox(page, title);
     expect(tileBox.left).toBe(0);
     expect(tileBox.right).toBe(390);
@@ -101,8 +101,10 @@ test("selects the bounding box of an active tile in place of the ring", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1440, height: 1000 });
-  await gotoAndSettle(page, "/react/recipes/pattern/");
-  const tile = page.getByRole("region", { name: "Hatched Unavailable Slots" });
+  await gotoAndSettle(page, "/react/recipes/table/");
+  const tile = page.getByRole("region", {
+    name: "Sortable Columns with Pagination",
+  });
   await tile.scrollIntoViewIfNeeded();
   await expect
     .poll(() => getEdges(tile))
@@ -111,7 +113,7 @@ test("selects the bounding box of an active tile in place of the ring", async ({
       boxBrand: false,
       ring: "hidden",
     });
-  await tile.getByText("Thursday, May 14").click();
+  await tile.getByText("Payments", { exact: true }).click();
   await expect
     .poll(() => getEdges(tile))
     .toEqual({
@@ -137,12 +139,15 @@ test("hides the bounding boxes while the code sidebar is open", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1440, height: 1000 });
-  await gotoAndSettle(page, "/react/recipes/pattern/");
-  const tile = page.getByRole("region", { name: "Pattern", exact: true });
+  await gotoAndSettle(page, "/react/recipes/table/");
+  const tile = page.getByRole("region", { name: "Table", exact: true });
   const boundingBox = tile.locator("[data-tile-bounding-box]");
   const getCode = tile.getByRole("button", { name: "Get code" });
   await expect(boundingBox).toHaveAttribute("aria-hidden", "true");
   await expect(boundingBox).toHaveCSS("visibility", "visible");
+  // Astro removes the ssr attribute once the island hydrates, and the button
+  // ignores clicks before that.
+  await expect(tile.locator("astro-island").first()).not.toHaveAttribute("ssr");
   await getCode.click();
   await expect(boundingBox).toHaveCSS("visibility", "hidden");
   // The rows draw their own lines, and the grid isn't a stacking context, as
@@ -164,7 +169,7 @@ test("leaves the tiles of a component gallery without bounding boxes", async ({
 
 for (const [path, title, divider] of [
   // A tile that spans the row resizes its preview.
-  ["/react/recipes/pattern/", "Pattern", true],
+  ["/react/recipes/table/", "Table", true],
   // A page that fills its tile.
   ["/react/recipes/app-shell/", "App Shell", true],
   // Tiles that share their row, inline and in a frame.

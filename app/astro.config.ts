@@ -18,7 +18,8 @@ import type { AstroIntegration } from "astro";
 import { defineConfig } from "astro/config";
 import { Features } from "lightningcss";
 import rehypeAutolinkHeadings from "rehype-autolink-headings";
-import { hasPlusExamples } from "./src/lib/plus-folder.ts";
+import { hasPlusExamples, plusStylesPlugin } from "./src/lib/plus-folder.ts";
+import { missingPlusPlugin } from "./src/lib/plus-missing.ts";
 import { previewConfig } from "./src/lib/preview-config.ts";
 import { resolvePreviewRoots } from "./src/lib/preview-discovery.ts";
 import { previewFenceSourceIntegration } from "./src/lib/preview-fence-source.ts";
@@ -129,7 +130,12 @@ export default defineConfig({
       sourcemap: process.env.PERF_SOURCE_MAP === "true",
       rolldownOptions: { output: { sourcemapExcludeSources: true } },
     },
-    plugins: [tailwindcss(), sourcePlugin(previewRoots)],
+    plugins: [
+      missingPlusPlugin(srcDir),
+      plusStylesPlugin(srcDir),
+      tailwindcss(),
+      sourcePlugin(previewRoots),
+    ],
     optimizeDeps: {
       // Keep the linked workspace @ariakit/react package out of Vite's
       // optimizer when bundling @wordpress/components. Otherwise Vite's

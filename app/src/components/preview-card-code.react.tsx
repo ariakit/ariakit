@@ -14,13 +14,6 @@ import {
   ButtonSlot,
 } from "@ariakit/ui/components/button.ariakit.react";
 import {
-  CodeBlock,
-  CodeBlockPanel,
-  CodeBlockSkeleton,
-  CodeBlockTab,
-  CodeBlockTabList,
-} from "@ariakit/ui/components/code-block.ariakit.react";
-import {
   Dialog,
   DialogClose,
   DialogHeader,
@@ -47,6 +40,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { FileIcon } from "#app/components/file-icon.react.tsx";
 import {
   cliNamesQuery,
   PreviewCardCommand,
@@ -56,7 +50,13 @@ import type { PlusCodeError } from "#app/lib/plus-code.server.ts";
 import type { PreviewCodeFile } from "#app/lib/preview-code.ts";
 import { getPreviewCodeLines } from "#app/lib/preview-code.ts";
 import { getViewTransitionEnd } from "#app/lib/view-transition.ts";
-import { FileIcon } from "#app/recipes/code-block/file-icon.react.tsx";
+import {
+  CodeBlock,
+  CodeBlockPanel,
+  CodeBlockSkeleton,
+  CodeBlockTab,
+  CodeBlockTabList,
+} from "#app/plus/ui/components/code-block.ariakit.react.tsx";
 
 // The tabs and the code move half a step from the frame around the block in the
 // opposite direction of their default lighten, which the offset replaces. In

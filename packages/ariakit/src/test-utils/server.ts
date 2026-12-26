@@ -28,7 +28,7 @@ import {
   clientSchema,
   serverCodes,
 } from "../protocol.ts";
-import { getVersion, versionList, versions } from "./fixtures.ts";
+import { getVersion, lockFiles, versionList, versions } from "./fixtures.ts";
 import type { Version } from "./fixtures.ts";
 
 export interface TestRequest {
@@ -52,6 +52,8 @@ export interface TestServer extends AsyncDisposable {
   interval: number;
   /** Whether the account has Ariakit Plus. */
   plus: boolean;
+  /** The components that are free only in the first version. */
+  lockedIds: FileId[];
   /**
    * The newest version. The first one stands for the time before the second.
    */
@@ -96,6 +98,11 @@ function isOlder(version: string, other: string) {
 
 function isExample(id: FileId) {
   return id.startsWith("examples/");
+}
+
+/** Whether a file that is not under `examples/` needs Ariakit Plus. */
+function isPlusPart(manifest: Manifest, id: FileId) {
+  return !isExample(id) && manifest.files[id]?.license === "Ariakit Plus";
 }
 
 /** All files that are not under `examples/`. */
@@ -190,6 +197,7 @@ export async function startServer(): Promise<TestServer> {
     signIn: "waiting" as TestServer["signIn"],
     interval: 5,
     plus: false,
+    lockedIds: [] as FileId[],
     latest: versions[1] as Version | null,
     error: null as ServerCode | null,
     heldPath: null as string | null,
@@ -205,8 +213,9 @@ export async function startServer(): Promise<TestServer> {
         : "There is no version yet.";
       throw new ServerError({ code: "VERSION", message });
     }
+    const data = getVersion(version);
     return {
-      ...getVersion(version),
+      ...(version === versions[0] ? data : lockFiles(data, state.lockedIds)),
       answer: {
         version,
         latest: isOlder(newest, version) ? version : newest,
@@ -332,10 +341,16 @@ export async function startServer(): Promise<TestServer> {
     }
     const hasExamples = search.get("examples") !== "false";
     const locked = names.filter((name) => manifest.items[name]?.plus);
-    if (hasExamples && locked.length && !state.plus) {
-      const free = names.flatMap((name) =>
-        locked.includes(name) ? getImportedComponents(manifest, name) : name,
-      );
+    const hasPlusPart = items.some((item) =>
+      item.files.some((id) => isPlusPart(manifest, id)),
+    );
+    const needsPlus = hasPlusPart || (hasExamples && locked.length > 0);
+    if (needsPlus && !state.plus) {
+      const free = names
+        .flatMap((name) =>
+          locked.includes(name) ? getImportedComponents(manifest, name) : name,
+        )
+        .filter((name) => !manifest.items[name]?.plus);
       const others = free.filter((name) => !hasAll || !name.startsWith("ui/"));
       const all = [...new Set(hasAll ? ['"ui/*"', ...others] : others)];
       const command = all.length ? `add ${all.join(" ")}` : "list";
@@ -349,6 +364,7 @@ export async function startServer(): Promise<TestServer> {
     const ids = new Set(items.flatMap((item) => item.files));
     if (hasAll) {
       for (const id of getComponentFiles(manifest)) {
+        if (!state.plus && isPlusPart(manifest, id)) continue;
         ids.add(id);
       }
     }

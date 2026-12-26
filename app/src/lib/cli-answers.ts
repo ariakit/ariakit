@@ -19,9 +19,13 @@ import type {
   VersionFiles,
 } from "ariakit/protocol";
 import { MAX_NAMES } from "ariakit/protocol";
-import { CliError } from "./cli-error.ts";
+import { CliError, getUpgradeError } from "./cli-error.ts";
 import { getSimilar } from "./cli-names.ts";
-import { getCliCommand } from "./cli.ts";
+import {
+  getCliCommand,
+  isOlderCli,
+  OLDEST_CLI_WITH_PLUS_PARTS,
+} from "./cli.ts";
 import type { VersionStore } from "./versions.ts";
 import {
   findManifest,
@@ -35,6 +39,8 @@ import {
 export interface AnswerParams {
   store: VersionStore;
   search: URLSearchParams;
+  /** The header with the version of the program. */
+  userAgent?: string | null;
   /** Asks whether the person has Ariakit Plus. */
   hasPlus: () => Promise<boolean>;
 }
@@ -90,6 +96,11 @@ async function getAskedVersion({
 
 function isExample(id: FileId) {
   return id.startsWith("examples/");
+}
+
+/** Whether a file that is not under `examples/` needs Ariakit Plus. */
+function isPlusPart({ files }: Manifest, id: FileId) {
+  return !isExample(id) && files[id]?.license === "Ariakit Plus";
 }
 
 /** All files that are not under `examples/`. */
@@ -221,14 +232,21 @@ function pickManifest({ manifest, names, ids, gone = [] }: PickManifestParams) {
 
 /**
  * Reads the texts of files. `names` are the names whose examples the person can
- * have. Only for them, this reads the files of Plus examples.
+ * have. Only for them, this reads the files of Plus examples. The caller checks
+ * that the person can have the components of `ids`.
  */
 async function readTexts(
   { store, version, manifest }: AskedVersion,
   names: Name[],
   ids: FileId[],
 ) {
-  const plusNames = names.filter((name) => getItem(manifest, name).plus);
+  const plusNames = names.filter((name) => {
+    const { type, plus } = getItem(manifest, name);
+    return plus && type === "example";
+  });
+  if (ids.some((id) => isPlusPart(manifest, id))) {
+    plusNames.push("ui");
+  }
   const texts = await Promise.all([
     readFiles(store, version),
     ...plusNames.map((name) => readPlusFiles(store, version, name)),
@@ -293,12 +311,14 @@ export async function getDocsAnswer(params: AnswerParams): Promise<DocsAnswer> {
   };
 }
 
-/** Says how to add everything but the Plus examples themselves. */
+/** Says how to add everything that is free. */
 function getPlusError(manifest: Manifest, names: Name[], hasAll: boolean) {
   const isPlus = (name: Name) => !!getItem(manifest, name).plus;
-  const freeNames = names.flatMap((name) =>
-    isPlus(name) ? getImportedComponents(manifest, name) : name,
-  );
+  const freeNames = names
+    .flatMap((name) =>
+      isPlus(name) ? getImportedComponents(manifest, name) : name,
+    )
+    .filter((name) => !isPlus(name));
   const otherNames = freeNames.filter(
     (name) => !hasAll || !name.startsWith("ui/"),
   );
@@ -342,14 +362,24 @@ export async function getFilesAnswer(
     throw new CliError({ code: "REQUEST", message });
   }
   const hasExamples = search.get("examples") !== "false";
-  const needsPlus = hasExamples && items.some(({ plus }) => plus);
+  const files = items.flatMap((item) => item.files);
+  const isPlusId = (id: FileId) => isPlusPart(manifest, id);
+  const needsPlus =
+    files.some(isPlusId) || (hasExamples && items.some(({ plus }) => plus));
   if (needsPlus && !(await params.hasPlus())) {
     throw getPlusError(manifest, names, hasAll);
   }
 
-  const files = items.flatMap((item) => item.files);
   if (hasAll) {
-    files.push(...getComponentFiles(manifest));
+    const allFiles = getComponentFiles(manifest);
+    // A project can have a file from the time when it was free. So this is no
+    // error, and the program sees in the manifest why the text is missing.
+    const canHaveAll = !allFiles.some(isPlusId) || (await params.hasPlus());
+    const { userAgent = null } = params;
+    if (!canHaveAll && isOlderCli(userAgent, OLDEST_CLI_WITH_PLUS_PARTS)) {
+      throw getUpgradeError();
+    }
+    files.push(...allFiles.filter((id) => canHaveAll || !isPlusId(id)));
   }
   const styles = files.flatMap((id) => manifest.files[id]?.styles ?? []);
   // Without the examples, their CSS files stay, because the person can use the

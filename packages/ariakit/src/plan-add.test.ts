@@ -141,6 +141,38 @@ test("the license says if an example needs Plus", async () => {
   ]);
 });
 
+test("a component can need Plus too, also for an agent", async () => {
+  await using context = await startSignedInServer();
+  const { server } = context;
+  server.lockedIds = [
+    "components/separator.tsx",
+    "components/separator.styles.ts",
+  ];
+  using project = createProject("vite");
+  const options = {
+    names: ["ui/separator", "ui/dialog"],
+    project: project.path,
+    client: "cli" as const,
+  };
+  expect(await planAdd(options)).toMatchObject({
+    ok: false,
+    code: "PLUS",
+    data: { command: "npx ariakit@latest add ui/dialog" },
+  });
+  // It gets no file of the example, but the component of it.
+  const agent = { names: ["dialog/side-sheet"], client: "mcp" as const };
+  expect(await planAdd({ ...options, ...agent })).toMatchObject({
+    ok: false,
+    code: "PLUS",
+  });
+  server.plus = true;
+  const { items } = await getPlan(project, options);
+  expect(items).toMatchObject([
+    { name: "ui/separator", license: "Ariakit Plus" },
+    { name: "ui/dialog", license: "MIT" },
+  ]);
+});
+
 test.each([
   ["packages", "clava", "wrong"],
   ["requires", "react", "wrong"],

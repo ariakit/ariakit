@@ -66,9 +66,11 @@ export const nameSchema = z
 //
 // - `versions.json`: `VersionList`
 // - `versions/2027-01-14/manifest.json`: `Manifest`
-// - `versions/2027-01-14/files.json`: `VersionFiles`, none of a Plus example
+// - `versions/2027-01-14/files.json`: `VersionFiles`, only with the free files
 // - `versions/2027-01-14/docs.json`: `VersionDocs`
 // - `versions/2027-01-14/plus/<name>.json`: `VersionFiles` of one Plus example
+// - `versions/2027-01-14/plus/ui.json`: `VersionFiles` of all other files with
+//   the license of Ariakit Plus, when the version has some
 //
 // The same commit gives the same bytes, and a saved version never changes.
 // `versions.json` is the only object that changes. It is written last, and
@@ -128,6 +130,7 @@ export interface Item {
   group: string;
   /** One sentence that says when to use it. */
   use: string;
+  /** An example or a component whose own files need Ariakit Plus. */
   plus?: true;
   /** `list` and `docs` show it, and `add` refuses it with this sentence. */
   readOnly?: string;
@@ -420,8 +423,11 @@ export const DEFAULT_COMPONENTS = {
 //
 // The name `ui/*` means each file of the version that is not under `examples/`,
 // also a helper that only examples use. `examples=false` leaves out the files
-// under `examples/`, and then a Plus example is no error. Without `version`,
-// the server uses the newest one.
+// under `examples/`, and then a Plus example is no error when all of its other
+// files are free. Without Ariakit Plus, `ui/*` is no error either, and leaves
+// out the texts that need it. Only a program before `3.0.0-beta.2`, which would
+// remove these files from the project, gets `UPGRADE`. Without `version`, the
+// server uses the newest one.
 
 /** The program that asks. */
 export type Client = "cli" | "mcp";
@@ -526,7 +532,10 @@ export interface FilesAnswer extends Answer {
    * complete. For all other names, `gone` is empty.
    */
   manifest: Manifest;
-  /** The texts of what the names need. */
+  /**
+   * The texts of what the names need. For `ui/*`, a person without Ariakit Plus
+   * does not get the ones with this license in `Manifest.files`.
+   */
   files: VersionFiles;
 }
 
@@ -539,7 +548,7 @@ export interface DocsAnswer extends Answer {
   docs: string;
   /**
    * The files of `Item.own`, as stored. `placeFiles` writes their imports. Null
-   * when the example needs Plus.
+   * when the example or the component needs Plus.
    */
   source: VersionFiles | null;
   /**
@@ -603,7 +612,8 @@ export interface ErrorAnswer {
 
 /**
  * The status of each error, in the order in which the server checks them. Only
- * the sentence of a read-only name, also a `REQUEST`, comes after `NAME`.
+ * the sentence of a read-only name, also a `REQUEST`, comes after `NAME`, and
+ * the `UPGRADE` for `ui/*` comes last.
  */
 export const serverCodes = {
   /**
@@ -819,6 +829,8 @@ export type NoteCode =
   | "FORMAT"
   /** A file of ours is not in its place any more, so it was not updated. */
   | "NOT_FOUND"
+  /** Files of the project were free, and need Ariakit Plus now. They stay. */
+  | "PLUS"
   /** Our files go into `ariakit`, because `ui` has a file with such a name. */
   | "FOLDER"
   /** Our files start with "use client", because of another package. */

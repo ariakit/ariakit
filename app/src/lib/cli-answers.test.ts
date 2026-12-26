@@ -13,9 +13,9 @@ import {
   errorExamples,
   plusWithoutComponents,
 } from "ariakit/api-examples";
-import type { Manifest } from "ariakit/protocol";
+import type { FileId, Manifest } from "ariakit/protocol";
 import { BETA_NOTICE, CLIENT_HEADER, manifestSchema } from "ariakit/protocol";
-import { getVersion, versions } from "ariakit/test-utils/fixtures";
+import { getVersion, lockFiles, versions } from "ariakit/test-utils/fixtures";
 import { startServer } from "ariakit/test-utils/server";
 import { eq } from "drizzle-orm";
 import { afterEach, expect, test, vi } from "vitest";
@@ -81,6 +81,27 @@ test.each(Object.entries(answers))(
   },
 );
 
+const plusComponents: FileId[] = [
+  "components/separator.tsx",
+  "components/separator.styles.ts",
+  // A Plus example uses this one, so its error cannot suggest it.
+  "components/dialog.tsx",
+  "components/dialog.styles.ts",
+  "styles/dialog.css",
+];
+
+/** Changes the newest version, so that these components need Ariakit Plus. */
+function lockComponents({ store }: Api, ids: FileId[]) {
+  if (!ids.length) return;
+  const { manifest, files, plus } = lockFiles(getVersion(newVersion), ids);
+  const path = `versions/${newVersion}`;
+  store.files[`${path}/manifest.json`] = manifest;
+  store.files[`${path}/files.json`] = files;
+  store.files[`${path}/plus/ui.json`] = Object.fromEntries(
+    Object.entries(plus).filter(([id]) => !id.startsWith("examples/")),
+  );
+}
+
 /** Requests with each name and each option of the contract. */
 function getPaths() {
   const names = versions.flatMap((version) =>
@@ -125,16 +146,21 @@ test.each([
   { plus: true, client: "mcp", latest: newVersion },
   // Before the second version, and after a rollback.
   { plus: false, client: "mcp", latest: oldVersion },
+  // Components that were free in the first version.
+  { plus: false, client: "cli", latest: newVersion, lockedIds: plusComponents },
+  { plus: true, client: "cli", latest: newVersion, lockedIds: plusComponents },
 ])(
   "all answers are the ones of the server of the contract: %o",
-  async ({ plus, client: clientName, latest }) => {
+  async ({ plus, client: clientName, latest, lockedIds = [] }) => {
     using client = new DatabaseSync(":memory:");
     const api = await createCliApi(client);
     if (plus) await givePlus(api);
     const list = await api.store.read("versions.json");
     api.store.files["versions.json"] = Object.assign({}, list, { latest });
+    lockComponents(api, lockedIds);
     await using server = await startServer();
     server.plus = plus;
+    server.lockedIds = lockedIds;
     server.latest = latest;
     const headers = { [CLIENT_HEADER]: clientName };
     const authorization = `Bearer ${server.addLogin()}`;
@@ -240,6 +266,54 @@ test("no answer for a free person has the text of a Plus example", async () => {
   await givePlus(api);
   const { answer } = await get(`files?names=${oldName}`);
   expect(answer.files[plusFile]).toBe(marker);
+});
+
+test("no answer for a free person has the text of a Plus component", async () => {
+  using client = new DatabaseSync(":memory:");
+  const api = await createCliApi(client);
+  const { store, get } = api;
+  lockComponents(api, plusComponents);
+  for (const path of getPaths()) {
+    if (path.includes(`version=${oldVersion}`)) continue;
+    waitForLimit();
+    await get(path);
+  }
+  const plusPath = `versions/${newVersion}/plus/ui.json`;
+  // The server never even read it.
+  expect(store.paths).not.toContain(plusPath);
+  const free = await get("files?names=ui/*");
+  expect(free.status).toBe(200);
+  // An update sees that the files are there, and why it has no text of them.
+  const info = { license: "Ariakit Plus" };
+  for (const id of plusComponents) {
+    expect(free.answer.manifest.files[id]).toMatchObject(info);
+    expect(free.answer.files).not.toHaveProperty([id]);
+  }
+  await givePlus(api);
+  const { answer } = await get("files?names=ui/*");
+  expect(Object.keys(answer.files)).toEqual(
+    expect.arrayContaining(plusComponents),
+  );
+});
+
+test("an old program updates before it can remove a file that needs Plus", async () => {
+  using client = new DatabaseSync(":memory:");
+  const api = await createCliApi(client);
+  const { send } = api;
+  const request = { ...files.request, path: "/api/cli/v1/files?names=ui/*" };
+  const old = { "user-agent": "ariakit/3.0.0-beta.1 (macOS)" };
+  const { status, answer } = errorExamples.UPGRADE;
+  // Nothing needs Ariakit Plus yet.
+  expect((await send(request, old)).status).toBe(200);
+  lockComponents(api, plusComponents);
+  expect(await send(request, old)).toEqual({ status, answer });
+  const next = { "user-agent": "ariakit/3.0.0-beta.2 (macOS)" };
+  expect((await send(request, next)).status).toBe(200);
+  // It can still add what is free, and a person with Plus gets all files.
+  const button = { ...request, path: "/api/cli/v1/files?names=ui/button" };
+  expect((await send(button, old)).status).toBe(200);
+  await givePlus(api);
+  expect((await send(request, old)).status).toBe(200);
 });
 
 test("no address answers with a cookie or a token", async () => {

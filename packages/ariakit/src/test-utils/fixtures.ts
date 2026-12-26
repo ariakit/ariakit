@@ -39,6 +39,37 @@ export function getVersion(version: Version) {
   };
 }
 
+/** Changes a version, so that these components need Ariakit Plus in it. */
+export function lockFiles(
+  version: ReturnType<typeof getVersion>,
+  ids: FileId[],
+): ReturnType<typeof getVersion> {
+  const { manifest, docs, plus } = version;
+  const files = { ...version.files };
+  const locked: Record<FileId, string> = {};
+  const infos = { ...manifest.files };
+  for (const id of ids) {
+    const info = infos[id];
+    const text = files[id];
+    if (!info || text == null) throw new Error(`There is no ${id}`);
+    infos[id] = { ...info, license: "Ariakit Plus" };
+    locked[id] = text;
+    delete files[id];
+  }
+  const items = Object.fromEntries(
+    Object.entries(manifest.items).map(([name, item]) => {
+      const isLocked = ids.includes(item.entry);
+      return [name, isLocked ? { ...item, plus: true as const } : item];
+    }),
+  );
+  return {
+    manifest: { ...manifest, items, files: infos },
+    docs,
+    files,
+    plus: { ...plus, ...locked },
+  };
+}
+
 /** The files with these ids, also the ones of Plus examples. */
 export function getFiles(version: Version, ids: Iterable<FileId>) {
   const { files, plus } = getVersion(version);

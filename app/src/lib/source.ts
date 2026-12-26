@@ -30,6 +30,7 @@ import {
   isNextjsConventionFile,
 } from "./nextjs.ts";
 import { isInDirectory } from "./path.ts";
+import { isFreeFile, isPlusFile } from "./plus-folder.ts";
 import { getPreviewCodeLines } from "./preview-code.ts";
 import { getPreviewIdFromDir, isPlusPreview } from "./preview-discovery.ts";
 import type { ResolvedPreviewRoot } from "./preview-discovery.ts";
@@ -337,6 +338,7 @@ interface CachedFileData {
 
 // The files that one `?source` module collects.
 interface SourceCollection {
+  entry: string;
   source: CollectedSource;
   graph: Map<string, CachedFileData>;
 }
@@ -697,7 +699,17 @@ async function processFile({
   const data = await loadSourceFileCached(context, id);
   collection.source.sources[id] = data.file;
   collection.graph.set(id, data);
+  const { entry } = collection;
   for (const depId of data.localDeps) {
+    // The site itself can import a private part, but its code would show with
+    // the entry, which everybody can read.
+    const freeId = isFreeFile(id) ? id : !isPlusFile(entry) && entry;
+    if (freeId && isPlusFile(depId)) {
+      const through = freeId === id ? "" : ` through ${id}`;
+      throw new Error(
+        `${freeId} is free, but it imports ${depId}${through}, which needs Ariakit Plus`,
+      );
+    }
     if (!processedModules.has(depId)) {
       await processFile({ context, collection, id: depId, processedModules });
     }
@@ -837,6 +849,14 @@ async function buildInlinedCodeFiles(
     if (options.separateFiles && previous) {
       throw new Error(
         `Duplicate filename: ${fileName} (from ${previous.id} and ${id})`,
+      );
+    }
+    // A shown file is either free or private, so it cannot have code of both
+    // kinds.
+    const other = parts.find((part) => isPlusFile(part.id) !== isPlusFile(id));
+    if (other) {
+      throw new Error(
+        `Only one of ${other.id} and ${id} needs Ariakit Plus, but both show as ${fileName}`,
       );
     }
     parts.push({ id, content: data.file.content, imports: data.imports });
@@ -1149,7 +1169,7 @@ export async function collectSource({
     devDependencies: {},
     files: {},
   };
-  const collection: SourceCollection = { source, graph: new Map() };
+  const collection: SourceCollection = { entry, source, graph: new Map() };
 
   // Process the entry file first
   await processFile({ context, collection, id: entry });
@@ -1193,13 +1213,15 @@ export async function collectSource({
 
 /**
  * Takes the code of an example out of its source, and keeps the names of its
- * files. The shared files stay, because everybody can have them.
+ * files. The shared files of the free `@ariakit/ui` stay, because everybody can
+ * have them.
  */
 function hidePlusCode(source: Source): Source {
   const files = Object.entries(source.files).map(([name, file]) => {
-    if (file.sharedId) return [name, file] as const;
+    if (file.sharedId && !isPlusFile(file.id)) return [name, file] as const;
+    const { sharedId, ...rest } = file;
     const plusLines = getPreviewCodeLines(file.content);
-    return [name, { ...file, content: "", plusLines }] as const;
+    return [name, { ...rest, content: "", plusLines }] as const;
   });
   return { ...source, sources: {}, files: Object.fromEntries(files) };
 }
@@ -1251,9 +1273,10 @@ export function sourcePlugin(roots: ResolvedPreviewRoot[] = []) {
       const entry = id.replace(queryString, "");
       const collected = await collectSource({ entry, context: this });
       const source = { name: getSourceName(dirname(id)), ...collected };
-      // Its mark decides if the module can have the code.
+      // Its folder or its mark decides if the module can have the code.
       this.addWatchFile(join(dirname(entry), "preview.json"));
-      const isPlus = await isPlusPreview(roots, source.name);
+      const isPlus =
+        isPlusFile(entry) || (await isPlusPreview(roots, source.name));
       return getSourceModuleCode(isPlus ? hidePlusCode(source) : source);
     },
   };

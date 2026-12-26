@@ -518,6 +518,49 @@ test("a removed file stays when the project still imports it", async () => {
   expect(getValue(await plan(project))).toMatchObject({ write: [], notes: [] });
 });
 
+test("a file that needs Ariakit Plus now stays, and gets an update with it", async () => {
+  await using context = await startSignedIn();
+  const { server } = context;
+  const id = "components/button.tsx";
+  server.lockedIds = [id, "components/button.styles.ts", "styles/button.css"];
+  using project = createUpdateProject({ version: oldVersion, ids: [id] });
+  using other = createUpdateProject({ version: newVersion, ids: [id] });
+  const path = project.getPath(id);
+  project.write(
+    "src/App.tsx",
+    `import { Button } from "./components/ui/button";`,
+  );
+  other.write("src/App.tsx", project.read("src/App.tsx"));
+  const before = project.readAll();
+  const free = getValue(await plan(project));
+  const edge = project.getPath("components/edge.ts");
+  const lockedPaths = [...server.lockedIds].sort().map(project.getPath);
+  // The file that stays still needs one that the new version does not have.
+  expect(free.notes).toMatchObject([
+    { code: "GONE", path },
+    { code: "GONE", path: edge },
+    {
+      code: "PLUS",
+      message: `${lockedPaths.join(", ")} need Ariakit Plus now, so the last free versions stay.`,
+    },
+  ]);
+  expect(free.remove).toEqual([]);
+  project.apply(free);
+  expect(project.read(path)).toBe(before[path]);
+  expect(project.read(path)).not.toBe(other.read(path));
+  // The list still has them, so nobody takes them for files of the person.
+  expect(project.readConfig()).toMatchObject({ version: newVersion });
+  expect(project.readConfig().files).toEqual(
+    expect.arrayContaining(server.lockedIds),
+  );
+
+  // The same version, but now with Ariakit Plus.
+  server.plus = true;
+  project.apply(getValue(await plan(project)));
+  expect(project.read(path)).toBe(other.read(path));
+  expect(getValue(await plan(project))).toMatchObject({ write: [], notes: [] });
+});
+
 test("a removed file with an edit is a conflict", async () => {
   await using _context = await startSignedIn();
   using project = createUpdateProject({ version: oldVersion, ids });

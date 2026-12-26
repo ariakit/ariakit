@@ -1,7 +1,11 @@
 import type { Locator } from "@playwright/test";
 import { expect as baseExpect } from "@playwright/test";
 import { test } from "#app/test-utils/fixtures.ts";
+import { withoutPlus } from "#app/test-utils/plus.ts";
 import { flushFrames, gotoAndSettle } from "#app/test-utils/preview.ts";
+
+// The code comes from Code Block.
+test.skip(...withoutPlus);
 
 // The sidebar lays out beside the content of main from 80rem.
 test.use({ viewport: { width: 1512, height: 900 } });
@@ -112,8 +116,8 @@ test("the code sidebar shows the code of each example beside it", async ({
 test("a card keeps its height and sticks beside its expanded code", async ({
   page,
 }) => {
-  await gotoAndSettle(page, "/react/recipes/code-block/");
-  const card = page.getByRole("region", { name: "File Tabs", exact: true });
+  await gotoAndSettle(page, "/react/recipes/navigation/");
+  const card = page.getByRole("region", { name: "Compact Rows", exact: true });
   await waitForCardHydration(card);
 
   await card.getByRole("button", { name: "Get code" }).click();

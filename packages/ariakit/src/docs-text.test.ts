@@ -52,6 +52,25 @@ test("without the source, add cannot bring the example", () => {
   expect(getHint({ value: { ...value, source: null } })).toBe(
     "Add the UI components with: npx ariakit@latest add ui/code-block",
   );
+  const files = { ...manifest.files };
+  const info = files["components/button.tsx"];
+  if (!info) throw new Error("There is no ui/button");
+  files["components/button.tsx"] = { ...info, license: "Ariakit Plus" };
+  // The person cannot add this component either.
+  expect(
+    getHint({
+      manifest: { ...manifest, files },
+      value: {
+        ...value,
+        source: null,
+        components: ["ui/button", "ui/dialog"],
+      },
+    }),
+  ).toBe("Add the UI components with: npx ariakit@latest add ui/dialog");
+  const component = { ...value, name: "ui/button", source: null };
+  expect(getDocsText({ value: component, manifest, found: {} })).toMatch(
+    /The source of this component needs Ariakit Plus\.(?![\s\S]*Add it with)/,
+  );
   const other = { ...value, source: null, components: [] };
   expect(getDocsText({ value: other, manifest, found: {} })).toBe(
     "# Code block\n\nThe source of this example needs Ariakit Plus.",

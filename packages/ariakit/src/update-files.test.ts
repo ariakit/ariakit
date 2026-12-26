@@ -101,6 +101,8 @@ interface RunUpdateParams extends Partial<
   versions: Files[];
   /** What the newest version says about the names that are gone. */
   gone?: Manifest["gone"];
+  /** The files that need Ariakit Plus in the newest version. */
+  locked?: FileId[];
 }
 
 /** Returns the plan, and the project after it. */
@@ -114,6 +116,7 @@ async function runUpdate({
   sides = { mine: [], new: [] },
   isShown,
   gone = [],
+  locked = [],
 }: RunUpdateParams) {
   using folder = createFolder();
   for (const [path, text] of Object.entries(before)) {
@@ -126,6 +129,14 @@ async function runUpdate({
   const next = versions.at(-1);
   if (!current || !next) throw new Error(`No version ${config.version}`);
   next.manifest.gone = gone;
+  next.files = { ...next.files };
+  for (const id of locked) {
+    const info = next.manifest.files[id];
+    if (!info) throw new Error(`The new version has no ${id}`);
+    info.license = "Ariakit Plus";
+    // The server does not send its text to a person without Ariakit Plus.
+    delete next.files[id];
+  }
   const result = await updateFiles({
     client,
     project: folder.path,
@@ -164,7 +175,7 @@ async function runUpdate({
 
 interface UpdateParams extends Pick<
   RunUpdateParams,
-  "client" | "formatters" | "packages" | "sides" | "isShown" | "gone"
+  "client" | "formatters" | "packages" | "sides" | "isShown" | "gone" | "locked"
 > {
   /** Our files in the first and in the second version. */
   old: Files;
@@ -1998,6 +2009,71 @@ test("the kept lines import no name that the file declares now", async () => {
   const { texts } = await update({ old, next, project, sides });
   expect(texts).toEqual({
     [path]: `import { a } from "a";\n\nexport const size = 2;\n${code}`,
+  });
+});
+
+describe("a file that needs Ariakit Plus now", () => {
+  const card = `export const card = 1;\n`;
+  const old = { "components/card.ts": card, "components/box.ts": card };
+  const next = { ...old, "components/card.ts": `export const card = 2;\n` };
+  const locked: FileId[] = ["components/card.ts"];
+  const path = "src/ui/card.ts";
+  const message = `${path} needs Ariakit Plus now, so the last free version stays.`;
+
+  test.each(["cli", "mcp"] as const)(
+    "stays, and says why (%s)",
+    async (client) => {
+      const project = {
+        [path]: card.replace("1", "1; // My edit"),
+        "src/app.ts": `import { card } from "./ui/card";\n`,
+      };
+      const plan = await update({ old, next, locked, project, client });
+      // No import of it is a problem, and an edit is no conflict.
+      expect(plan.notes).toEqual([{ code: "PLUS", message }]);
+      expect(plan).toMatchObject({ write: [], remove: [], conflicts: [] });
+      expect(plan.config.files).toContain("components/card.ts");
+      // It has its packages already, and the new ones can be others.
+      expect(plan.presentFiles).not.toContain("components/card.ts");
+    },
+  );
+
+  test("stays also when nothing seems to import it", async () => {
+    const plan = await update({ old, next, locked });
+    expect(plan.remove).toEqual([]);
+    expect(plan.texts[path]).toBe(card);
+  });
+
+  test("does not come back after the person deleted it", async () => {
+    const config = createConfig(old);
+    const texts = { "src/ui/box.ts": card };
+    const versions = [old, next];
+    const plan = await runUpdate({ config, texts, versions, locked });
+    expect(plan).toMatchObject({ write: [], notes: [] });
+    expect(plan.config.files).toEqual(["components/box.ts"]);
+  });
+
+  test("is no new place of a name that was free", async () => {
+    const plan = await update({
+      old: { "components/box.ts": `export const card = 1;\n` },
+      next: {
+        "components/box.ts": `export const box = 1;\n`,
+        "components/card.ts": card,
+      },
+      locked,
+      project: { "src/app.ts": `import { card } from "./ui/box";\n` },
+    });
+    expect(plan.texts["src/app.ts"]).toContain("./ui/box");
+    expect(plan.notes).toMatchObject([{ code: "GONE", path: "src/app.ts" }]);
+    expect(plan.texts[path]).toBeUndefined();
+  });
+
+  test("gets the new text with Ariakit Plus", async () => {
+    const first = await update({ old, next, locked });
+    const versions = [old, next];
+    const { config, texts } = first;
+    const plan = await runUpdate({ config, texts, versions });
+    expect(plan.texts[path]).toBe(next["components/card.ts"]);
+    expect(plan.conflicts).toEqual([]);
   });
 });
 

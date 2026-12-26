@@ -8,10 +8,6 @@
  * SPDX-License-Identifier: UNLICENSED
  */
 import { Callout } from "@ariakit/ui/components/callout.ariakit.react";
-import {
-  CodeBlock,
-  CodeBlockCode,
-} from "@ariakit/ui/components/code-block.ariakit.react";
 import { Code } from "@ariakit/ui/components/code.ariakit.react";
 import { Frame } from "@ariakit/ui/components/frame.ariakit.react";
 import {
@@ -29,7 +25,6 @@ import {
   Example,
   ExampleGrid,
 } from "#app/components/ariakit-ui-example.react.tsx";
-import type { load } from "./index.server.ts";
 
 // The short column each box that changes one Prose setting reuses, so the
 // setting is the only difference between those boxes.
@@ -50,17 +45,13 @@ function renderColumn(title: string) {
   );
 }
 
-// A table right after a code block, so two boxes sit in a row.
 const partRows: TableRows<"part" | "role"> = [
   { group: "head", part: "Part", role: "Role" },
   { part: "DisclosureProvider", role: "Holds the open state" },
   { part: "Disclosure", role: "Toggles the content" },
 ];
 
-export default function ProseExamples({
-  install,
-  provider,
-}: ReturnType<typeof load>) {
+export default function ProseExamples() {
   return (
     <ExampleGrid>
       {/*
@@ -239,20 +230,17 @@ export default function ProseExamples({
 
       <Example
         title="Boxes between paragraphs"
-        description="A callout, a code block, and a table take the leading of the text on each side, so they sit as far from the text as two paragraphs, and as far from each other. A list row spaces its blocks the same way, and a box after a separator sits as far from it as a paragraph."
+        description="A callout and a table take the leading of the text on each side, so they sit as far from the text as two paragraphs, and as far from each other. A list row spaces its blocks the same way, and a box after a separator sits as far from it as a paragraph."
         stretch
         code={`
           <Prose>
             …
             <Callout type="note">…</Callout>
             …
-            <CodeBlock title="disclosure.tsx">…</CodeBlock>
             <Table rows={…} />
             …
             <List ordered>
               <ListItem>
-                …
-                <CodeBlock>…</CodeBlock>
                 …
                 <Separator />
                 <Callout type="note">…</Callout>
@@ -268,10 +256,7 @@ export default function ProseExamples({
           <Callout type="note">
             <p>The provider holds the open state of both parts.</p>
           </Callout>
-          <p>The two boxes below are in a row:</p>
-          <CodeBlock title="disclosure.tsx">
-            <CodeBlockCode html={provider.html} copy={provider.text} />
-          </CodeBlock>
+          <p>A table comes after this paragraph:</p>
           <Table
             aria-label="Parts"
             $border
@@ -281,14 +266,7 @@ export default function ProseExamples({
           <p>A list row with blocks spaces them the same way.</p>
           <List ordered>
             <ListItem>
-              <p>Install the package:</p>
-              <CodeBlock>
-                <CodeBlockCode
-                  html={install.html}
-                  copy={install.text}
-                  aria-label="Install command"
-                />
-              </CodeBlock>
+              <p>Install the package.</p>
               <p>Then restart the development server.</p>
               <Separator />
               <Callout type="note">

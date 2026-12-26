@@ -1,5 +1,6 @@
 import { expect } from "@playwright/test";
 import { test } from "#app/test-utils/fixtures.ts";
+import { withoutPlus } from "#app/test-utils/plus.ts";
 import { gotoAndSettle } from "#app/test-utils/preview.ts";
 
 test.use({ viewport: { width: 1440, height: 900 } });
@@ -24,6 +25,7 @@ test("reading pages set the default text in a 42em column beside smaller bars", 
 test("reading pages pop code fences out of the 42em column", async ({
   page,
 }) => {
+  test.skip(...withoutPlus);
   await gotoAndSettle(page, "/react/components/styling/");
   const content = page
     .getByRole("main")
@@ -43,6 +45,7 @@ test("reading pages pop code fences out of the 42em column", async ({
 test("reading pages name the scroll area of untitled code", async ({
   page,
 }) => {
+  test.skip(...withoutPlus);
   await gotoAndSettle(page, "/react/components/styling/");
   // The first fence of the guide is an untitled jsx fence. Its scroll area is a
   // tab stop, so its language names it.

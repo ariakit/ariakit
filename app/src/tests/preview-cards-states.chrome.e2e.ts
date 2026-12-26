@@ -1,5 +1,6 @@
 import { expect } from "@playwright/test";
 import { test } from "#app/test-utils/fixtures.ts";
+import { withoutPlus } from "#app/test-utils/plus.ts";
 import { gotoAndSettle } from "#app/test-utils/preview.ts";
 import {
   COMBOBOX_GROUP_GUIDE,
@@ -135,6 +136,7 @@ for (const framework of ["react", "solid"]) {
   test(`${framework} separator page uses its framework preview`, async ({
     page,
   }) => {
+    test.skip(...withoutPlus);
     await gotoAndSettle(page, `/${framework}/components/separator/`);
     // The site navigation also links to the Separator page, so the preview link
     // is queried within the preview card region.

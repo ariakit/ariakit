@@ -571,7 +571,7 @@ A new component needs this file even when it has no example. A folder with only 
 
 ## Changing Plus examples
 
-The recipes and the examples that need Ariakit Plus are in a private repository, `ariakit/plus`. It is a Git submodule in the folder `app/src/plus`. Without access to it, the folder is empty, and everything else works: the site leaves out the cards of these examples, and all other tests run.
+The recipes, the examples, and the styles and components that need Ariakit Plus are in a private repository, `ariakit/plus`. It is a Git submodule in the folder `app/src/plus`. Without access to it, the folder is empty, and everything else works: the site leaves out the cards of these examples and shows its own code and page titles without their design, and only the tests that need the folder skip.
 
 With access, work in a clone of this repository, and not of a fork. In a fork, `pnpm plus` does not find the private repository, and the CI of its pull requests gets no private files.
 
@@ -618,6 +618,22 @@ import { source as s1 } from "#app/plus/recipes/dialog/steps/preview.astro";
 ```
 
 The page of a recipe is always public, in `app/src/recipes`. When all examples of the recipe need Ariakit Plus, its `index.mdx` has `plus: true`.
+
+### Styles and components with Ariakit Plus
+
+The folder of a style recipe or a component decides its license. The ones in `packages/ariakit-ui` are MIT, and the ones in `app/src/plus/ui`, which has the same folders, need Ariakit Plus. Only their import path is different:
+
+```tsx
+import { Button } from "@ariakit/ui/components/button.ariakit.react";
+import { RollingNumber } from "#app/plus/ui/components/rolling-number.ariakit.react.tsx";
+```
+
+- **They can use the free ones, but not the other way around.** The build stops when a free recipe, a component page, a public sandbox, or a file of `packages/ariakit-ui` imports one of them, also through a file of the site.
+- **The site itself can use their components**, such as `CodeBlock` for the code on its pages. In a checkout without access, each one shows only its content. Import them by name, and take a type from `ComponentProps`, because a missing file has no types. A test that needs the real component starts with `test.skip(...withoutPlus)`.
+- **Add each new CSS file to `app/src/plus/ui/index.css`.** The site and the CLI import its files after the free ones, in this order.
+- **The other files are private too.** The `componentDescription` of `ui/rolling-number` is in `app/src/plus/recipes/rolling-number/preview.json`, and its sandbox is in `app/src/plus/sandbox`.
+- **The compiled CSS and JavaScript of a preview are public**, because each browser needs them. So everybody can see the class names and the rules of a style recipe. Their docs are public too: `ariakit docs` shows the comments of the components and their props. A check after each build makes sure that the source is in no file of the site.
+- **To move a free one here**, also move its examples, its sandbox, and its tests. The versions that are public already keep the MIT license. In a project of a person without Ariakit Plus, `ariakit update` keeps the last free file, and says why.
 
 <div align="right">
     <a href="#advanced-tutorial">&uarr; back to top</a></b>

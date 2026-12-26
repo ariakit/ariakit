@@ -40,6 +40,12 @@ export const mcpNeedsPlus: boolean = false;
 export const OLDEST_CLI = "3.0.0-beta.0";
 
 /**
+ * An older `ariakit` does not know that a component can need Ariakit Plus. It
+ * takes a file without its text for one that is gone, and removes it.
+ */
+export const OLDEST_CLI_WITH_PLUS_PARTS = "3.0.0-beta.2";
+
+/**
  * Returns the system of a program from a header such as
  * `User-Agent: ariakit/3.0.0 (macOS)`. People read it before they allow a
  * sign-in, and anyone can send the header, so other texts do not count.

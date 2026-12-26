@@ -213,14 +213,13 @@ function getItems(
   return Object.entries(manifest.items).map(([name, item]) => {
     // Without the file, the example is not a part of this project.
     const hasExample = item.type === "example" && !!files[item.entry];
-    const licenses = item.own.map((id) => manifest.files[id]?.license);
+    const licenses = item.files
+      .filter((id) => files[id] != null)
+      .map((id) => manifest.files[id]?.license);
     const { folders } = config;
     return {
       name,
-      license:
-        hasExample && licenses.includes("Ariakit Plus")
-          ? "Ariakit Plus"
-          : "MIT",
+      license: licenses.includes("Ariakit Plus") ? "Ariakit Plus" : "MIT",
       url: item.url && new URL(item.url, getOrigin()).href,
       example: hasExample
         ? placePath({ id: item.entry, manifest, folders, example: name })

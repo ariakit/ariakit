@@ -29,11 +29,10 @@ import {
   getListAnswer,
   getNamesAnswer,
 } from "./cli-answers.ts";
-import { CliError } from "./cli-error.ts";
+import { CliError, getUpgradeError } from "./cli-error.ts";
 import { countRequest } from "./cli-limit.ts";
 import { endCliSession, getCliUser } from "./cli-user.ts";
 import {
-  CLI_PACKAGE,
   getCliCommand,
   isCliPublic,
   isOlderCli,
@@ -73,18 +72,13 @@ function getVersionAnswer(
   throw new CliError({ code: "REQUEST", message });
 }
 
-/** The checks have the order of `serverCodes`. */
+/** The checks have the order of `serverCodes`, which names the exceptions. */
 async function getAnswer(
   request: Request,
   { database, store, needsPlusForMCP = mcpNeedsPlus }: CliApi,
 ): Promise<ListAnswer | DocsAnswer | FilesAnswer | SessionAnswer> {
-  if (isOlderCli(request.headers.get("user-agent"), OLDEST_CLI)) {
-    throw new CliError({
-      code: "UPGRADE",
-      message: "This version of ariakit is too old.",
-      command: `npx ${CLI_PACKAGE}`,
-    });
-  }
+  const userAgent = request.headers.get("user-agent");
+  if (isOlderCli(userAgent, OLDEST_CLI)) throw getUpgradeError();
   const user = await getCliUser(database, request);
   if (!user) {
     const message = "Sign in to your Ariakit account.";
@@ -107,7 +101,7 @@ async function getAnswer(
   if (address === `GET ${API_PATH}session`) {
     return { email: user.email, plus: await askPlus() };
   }
-  const params = { store, search, hasPlus: askPlus };
+  const params = { store, search, userAgent, hasPlus: askPlus };
   const answer = await getVersionAnswer(address, params);
   if (client.data === "cli") return answer;
   if (!needsPlusForMCP) return { ...answer, notice: BETA_NOTICE };

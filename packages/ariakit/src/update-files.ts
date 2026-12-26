@@ -105,6 +105,19 @@ function placeVersion({
     Object.hasOwn(files, id) ? texts[getPath(id, settings)] : undefined;
 }
 
+/**
+ * The files of the new version whose text this person does not get, because
+ * they need Ariakit Plus. The project can have them from before that.
+ */
+function getPlusOnlyIds({ manifest, files }: Version) {
+  const ids = getIds(manifest.files).filter(
+    (id) =>
+      manifest.files[id]?.license === "Ariakit Plus" &&
+      !Object.hasOwn(files, id),
+  );
+  return new Set(ids);
+}
+
 /** The files that a file needs, without the ones that these need. */
 function getNeededFiles(id: FileId, manifest: Manifest) {
   const info = manifest.files[id];
@@ -301,7 +314,17 @@ export async function updateFiles({
   sides: sideOptions,
   isShown = () => true,
 }: UpdateFilesParams): Promise<Result<UpdatedFiles>> {
-  const { manifest } = next;
+  // For this person, a file without its text is not in the new version.
+  const plusOnlyIds = getPlusOnlyIds(next);
+  const manifest: Manifest = {
+    ...next.manifest,
+    files: Object.fromEntries(
+      Object.entries(next.manifest.files).filter(
+        // The keys of a record are strings for TypeScript.
+        ([id]) => !plusOnlyIds.has(id as FileId),
+      ),
+    ),
+  };
   const notes: Plan["notes"] = [];
   const addNote = (code: NoteCode, path: string, message: string) => {
     if (notes.some((note) => note.message === message)) return;
@@ -421,9 +444,14 @@ export async function updateFiles({
     return { file, edits, isEdited: true, onlyFormat, earlier };
   };
 
+  // They stay as they are, also in `ariakit.json`. So an update brings the new
+  // ones when the person has Ariakit Plus one day.
+  const plusOnlyFiles = ourFiles.filter(({ id }) => plusOnlyIds.has(id));
+
   const updates: FileUpdate[] = [];
   const goneFiles: GoneFile[] = [];
-  const results = ourFiles.map(async (file) => {
+  const updatable = ourFiles.filter((file) => !plusOnlyFiles.includes(file));
+  const results = updatable.map(async (file) => {
     const nextText = getNextText(file.id);
     if (nextText == null) return readGoneFile(file);
     const { id, path } = file;
@@ -633,7 +661,7 @@ export async function updateFiles({
 
   // The files that go away when nothing imports them.
   const unused = new Set<string>();
-  const ownedPaths = new Set<string>();
+  const ownedPaths = new Set(plusOnlyFiles.map(({ path }) => path));
   // The file that an import without its ending means in the new version.
   const nextImports = new Map(
     getIds(manifest.files).map((id) => [
@@ -977,6 +1005,12 @@ export async function updateFiles({
       addFile(other);
     }
   }
+  if (plusOnlyFiles.length) {
+    const paths = plusOnlyFiles.map(({ path }) => path).join(", ");
+    const isOne = plusOnlyFiles.length === 1;
+    const message = `${paths} ${isOne ? "needs" : "need"} Ariakit Plus now, so the last free ${isOne ? "version stays" : "versions stay"}.`;
+    notes.push({ code: "PLUS", message });
+  }
   for (const id of missing) {
     if (allIds.has(id)) continue;
     if (!Object.hasOwn(manifest.files, id)) continue;
@@ -1073,6 +1107,9 @@ export async function updateFiles({
     if (texts.has(path)) continue;
     remove.push({ path, before });
   }
+  mine.push(
+    ...plusOnlyFiles.flatMap(({ id }) => (chosenIds.has(id) ? id : [])),
+  );
   const isStyle = (id: FileId) => id.startsWith("styles/");
   const missingIds = [...missing].filter((id) =>
     Object.hasOwn(manifest.files, id),
@@ -1085,7 +1122,13 @@ export async function updateFiles({
       kept: kept.sort(),
       conflicts: conflicts.filter(({ path }) => !sides.has(path)),
       notes,
-      files: [...new Set([...allIds, ...missingIds])].sort(),
+      files: [
+        ...new Set([
+          ...allIds,
+          ...missingIds,
+          ...plusOnlyFiles.map(({ id }) => id),
+        ]),
+      ].sort(),
       mine: mine.sort(),
       presentFiles: [...allIds],
       addedStyles: newIds.filter(isStyle),
