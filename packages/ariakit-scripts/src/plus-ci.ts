@@ -73,6 +73,8 @@ export function fetchPlusFiles(root: string, access: PlusAccess) {
   const commit = assertRecordedCommit(root, "HEAD");
   const dir = join(root, PLUS_DIR);
   git(root, ["init", "--quiet", dir]);
+  // The last step of actions/checkout reads the address of each submodule.
+  git(dir, ["remote", "add", "origin", access.url]);
   fetchPrivate(dir, access, ["--depth=1", access.url, commit]);
   git(dir, ["checkout", "--quiet", "--detach", commit]);
   return commit;

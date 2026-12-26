@@ -205,4 +205,6 @@ test("a job gets the files of the recorded commit", () => {
   expect(existsSync(join(plus, "recipes/steps/index.react.tsx"))).toBe(true);
   // Steps that commit generated files must not see a change.
   expect(git(root, "status", "--porcelain")).toBe("");
+  // The last step of actions/checkout fails for a submodule without it.
+  expect(git(plus, "config", "--local", "remote.origin.url")).toBe(access.url);
 });
