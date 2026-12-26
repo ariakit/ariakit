@@ -363,7 +363,7 @@ export const controlFieldError = cv({
     // padding beyond md widens the gap only once.
     if (autoGap && padded) {
       addClass(
-        "[--gap:var(--field-error-icon-gap,calc(max(0.375em,calc(var(--py)+(1lh-var(--field-error-icon-size,1.125em))/2-var(--gap-step)))+var(--px-extra)-var(--slot-excess)))] gap-(--gap)",
+        "[--gap:var(--field-error-icon-gap,calc(max(0.375em,calc(var(--py)+(1lh-var(--field-error-icon-size,1.125em))/2-var(--gap-step)-var(--slot-excess)))+var(--px-extra)))] gap-(--gap)",
       );
     }
     // Unpadded icons align with labels and hints. Scale the gap back from
