@@ -87,13 +87,16 @@ export const slotFrame = cv({
   ],
   variants: {
     /**
-     * Sets the gap between the element's content and its siblings. Side padding
-     * beyond `md` widens the room between a slot that moves into the side
-     * padding and the text next to it by the same amount. That room is also at
-     * least 0.8 of the room that text has at an end of the element, including
-     * the room of a round end with `$balanceRoundEnds`, less `0.15em` for the
-     * blank space at the sides of icons and glyphs, so it stays in proportion
-     * in compact elements, such as badges. Each step moves this least room by
+     * Sets the gap between the element's content and its siblings. It grows
+     * with the padding. Beyond the padding that controls have by default, it
+     * grows by half as much as the padding, so an icon stays with its label in
+     * a large element. Side padding beyond `md` counts too for the room between
+     * a slot that moves into the side padding and the text next to it. That
+     * room is also at least 0.8 of the room that text has at an end of the
+     * element, including the room of a round end with `$balanceRoundEnds`, less
+     * `0.15em` for the blank space at the sides of icons and glyphs, so it
+     * stays in proportion in compact elements, such as badges. This least room
+     * leaves out the same half of a larger padding, and each step moves it by
      * `0.15em`. Text next to text, including text slots, keeps the room that it
      * has with the `md` side padding. Text slots read this variant, so set the
      * gap with it, not with a gap class. With `$p="none"`, `md` is `0.4375em`,
@@ -107,8 +110,9 @@ export const slotFrame = cv({
     },
     /**
      * Sets the vertical gap between the element's label and description. `auto`
-     * and `true` are a quarter of the gap next to text, and `unset` leaves it
-     * to `$gap`. Other values work as in `$gap`.
+     * and `true` are a quarter of the gap next to text, but this gap grows with
+     * the whole padding, and `unset` leaves it to `$gap`. Other values work as
+     * in `$gap`.
      * @default "auto"
      */
     $gapY(value?: GapValue) {
@@ -550,13 +554,14 @@ export const slotFrameText = cv({
      * text without it, or with `false`, keeps its room, but unlike with
      * `$show={false}`, screen readers skip it too. Beside an icon, the spaces
      * around a shorter text grow by the same factor, so the row keeps its
-     * proportions, until the text is in the middle of the frame. The slot of
-     * the icon must be next to the label, so swap icons inside one slot with
-     * its `$stack` variant. With `$grow` or in a frame with `$p="none"`, every
-     * text starts at the same place. One text leaves before the next one comes,
-     * unless the person prefers reduced motion. Long texts wrap, because
-     * `$truncate` has no effect here. Wrap a text that contains other elements
-     * in one more element.
+     * proportions. When the gap is as wide as the icon, the space at the other
+     * side starts to grow twice as fast, until the text is in the middle of the
+     * frame. The slot of the icon must be next to the label, so swap icons
+     * inside one slot with its `$stack` variant. With `$grow` or in a frame
+     * with `$p="none"`, every text starts at the same place. One text leaves
+     * before the next one comes, unless the person prefers reduced motion. Long
+     * texts wrap, because `$truncate` has no effect here. Wrap a text that
+     * contains other elements in one more element.
      */
     $stack: "ui-slot-frame-text--stack",
     /**

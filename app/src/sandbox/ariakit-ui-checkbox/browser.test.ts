@@ -222,8 +222,11 @@ test(
     expect(offset).toBeGreaterThan(5);
 
     // The checks of Marketing and Sales are at the end. A floating badge
-    // follows the check of Sales.
-    for (const name of ["Docs", "Engineering", "Marketing", /^Sales/]) {
+    // follows the check of Sales. Support has a gap with a length, wider sides,
+    // and more space around its check.
+    // https://github.com/ariakit/ariakit/pull/9206#discussion_r5062847120
+    const names = ["Docs", "Engineering", "Marketing", /^Sales/, "Support"];
+    for (const name of names) {
       const checkbox = group.getByRole("checkbox", { name });
       await expect.element(checkbox).not.toBeChecked();
       expect(getTextOffCenter(checkbox)).toBeCloseTo(0, 1);

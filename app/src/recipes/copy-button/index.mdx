@@ -20,7 +20,7 @@ Without children, the button shows only an icon. `label` names it and goes in it
 
 Children become a visible label, and the button has no tooltip. The feedback shows in place of the label. The `$stack` variant of `ButtonLabel` keeps both texts in one place, so the button keeps its width after a copy. A failed copy can change the width, because its text takes the place of the copied text. The button then keeps that width until the next copy.
 
-The shorter text has free space around it. `$stack` keeps the icon still, and the spaces on both sides of the text grow by the same factor. The button then keeps the proportions that it has around the longer text. In a much wider button, the text stops in the middle. Use `$stack` in your own buttons when the label or the icon changes. Put each text in an element, and set `data-show` on the text and the icon that apply now:
+The shorter text has free space around it. `$stack` keeps the icon still, and the spaces on both sides of the text grow by the same factor. The button then keeps the proportions that it has around the longer text. When the gap is as wide as the icon, the space at the other side starts to grow twice as fast, so the text moves toward the middle of the button. In a much wider button, it stops there. Use `$stack` in your own buttons when the label or the icon changes. Put each text in an element, and set `data-show` on the text and the icon that apply now:
 
 ```tsx
 <Button onClick={save}>

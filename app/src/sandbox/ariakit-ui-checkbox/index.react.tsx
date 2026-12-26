@@ -1259,7 +1259,7 @@ export default function CheckboxExamples() {
 
       <Example
         title="Centered filter chips"
-        description="Each check shows only while its chip is checked and keeps its space, so a chip keeps its width. The label of an unchecked chip sits in the middle and slides back when the check grows. The last two chips have their checks at the end, one before a floating badge, and the second row is right to left."
+        description="Each check shows only while its chip is checked and keeps its space, so a chip keeps its width. The label of an unchecked chip sits in the middle and slides back when the check grows. Marketing and Sales have their checks at the end, one before a floating badge. Support has a gap with a length and wider sides, and the second row is right to left."
         code={`
           <CheckboxCard value="design" defaultChecked $rounded="full" $size="sm">
             <CheckboxCardCheck $off="centered" />
@@ -1282,7 +1282,7 @@ export default function CheckboxExamples() {
           <div
             role="group"
             aria-label="Centered tags"
-            className="flex flex-wrap gap-2"
+            className="flex flex-wrap items-start gap-2"
           >
             {["Design", "Docs", "Engineering"].map((tag, index) => (
               <CheckboxCard
@@ -1308,6 +1308,17 @@ export default function CheckboxExamples() {
               <CheckboxCardSlot $kind="box" $floating>
                 <Badge $kind="solid">New</Badge>
               </CheckboxCardSlot>
+            </CheckboxCard>
+            <CheckboxCard
+              value="support"
+              $rounded="full"
+              $size="sm"
+              $p={4}
+              $px="lg"
+              $gap={2}
+            >
+              <CheckboxCardCheck $off="centered" $mx="2xl" />
+              <CheckboxCardLabel>Support</CheckboxCardLabel>
             </CheckboxCard>
           </div>
           <div

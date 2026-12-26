@@ -455,6 +455,34 @@ export default function InputExamples() {
       </Example>
 
       <Example
+        title="Error on a panel with a large icon"
+        description="An icon taller than its line leaves little room above it. The gap after it follows that room, but it keeps a minimum, also with more padding."
+        code={`
+          <InputField className="[--field-error-icon-size:3em]">
+            <InputError $layer="danger" $mix={15} $p={4}>…</InputError>
+          </InputField>
+        `}
+      >
+        <InputField className="w-56 max-w-full [--field-error-icon-size:3em]">
+          <InputLabel htmlFor="input-error-panel-large">Card number</InputLabel>
+          <Input
+            id="input-error-panel-large"
+            defaultValue="4000 0000"
+            aria-invalid
+            aria-describedby="input-error-panel-large-error"
+          />
+          <InputError
+            id="input-error-panel-large-error"
+            $layer="danger"
+            $mix={15}
+            $p={4}
+          >
+            The number is too short.
+          </InputError>
+        </InputField>
+      </Example>
+
+      <Example
         title="Error in centered text"
         description="In a centered field, the error text centers in the space after the icon, like the label and the hint."
         code={`

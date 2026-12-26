@@ -325,8 +325,8 @@ export const controlFieldError = cv({
      * text lines up with the label of a checkbox or radio field. With padding,
      * the fallback is the icon's distance from the top edge, less one step of
      * the gap scale, like the space after the icon of a control, and at least
-     * `0.375em`. Side padding beyond `md` widens it by the same amount. Other
-     * values work as in the slot frame `$gap`.
+     * `0.375em`. Padding beyond that of a control widens it by half as much.
+     * Other values work as in the slot frame `$gap`.
      */
     $gap(value?: SlotFrameGapStep | GapValue) {
       // The refine picks the gap for the padding.
@@ -363,7 +363,7 @@ export const controlFieldError = cv({
     // padding beyond md widens the gap only once.
     if (autoGap && padded) {
       addClass(
-        "[--gap:var(--field-error-icon-gap,calc(max(0.375em,calc(var(--py)+(1lh-var(--field-error-icon-size,1.125em))/2-var(--gap-step)))+var(--px-extra)))] gap-(--gap)",
+        "[--gap:var(--field-error-icon-gap,calc(max(0.375em,calc(var(--py)+(1lh-var(--field-error-icon-size,1.125em))/2-var(--gap-step)-var(--slot-excess)))+var(--px-extra)))] gap-(--gap)",
       );
     }
     // Unpadded icons align with labels and hints. Scale the gap back from

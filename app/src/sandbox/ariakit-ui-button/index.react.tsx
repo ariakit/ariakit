@@ -148,6 +148,10 @@ function StackedLabels() {
         {icon}
         <StackedLabel />
       </Button>
+      <Button $border $p={4}>
+        {icon}
+        <StackedLabel />
+      </Button>
       <Button $border className="w-56">
         {icon}
         <StackedLabel $grow />
@@ -3389,8 +3393,39 @@ export default function ButtonExamples() {
       </Example>
 
       <Example
+        title="Larger padding"
+        description="Beyond the default padding, the gaps in the row grow by half as much as the padding, so the icon and the count stay with the label. In the last button, only the padding above and below is larger, and the lines keep their small gap."
+        code={`
+          <Button $border $p={4}>
+            <ButtonSlot><FileText /></ButtonSlot>
+            <ButtonLabel>Drafts</ButtonLabel>
+            <ButtonSlot $kind="text">12</ButtonSlot>
+          </Button>
+        `}
+      >
+        <div className="grid justify-items-start gap-2">
+          {[2, 4, 6].map((padding) => (
+            <Button key={padding} $border $p={padding}>
+              <ButtonSlot>
+                <FileText />
+              </ButtonSlot>
+              <ButtonLabel>Drafts</ButtonLabel>
+              <ButtonSlot $kind="text">12</ButtonSlot>
+            </Button>
+          ))}
+          <Button $border $p={4} $px="0.25rem" $gapY="auto">
+            <ButtonContent>
+              <ButtonLabel>Drafts</ButtonLabel>
+              <ButtonDescription>Not sent yet</ButtonDescription>
+            </ButtonContent>
+            <ButtonSlot $kind="text">12</ButtonSlot>
+          </Button>
+        </div>
+      </Example>
+
+      <Example
         title="Stacked labels"
-        description="The longer text sets the width of each label. Around the shorter text, the spaces grow by the same factor."
+        description="The longer text sets the width of each label. Around the shorter text, the spaces grow in proportion until the gap is as wide as the icon. From there, the text moves toward the middle."
         code={`
           <Button $border>
             <ButtonSlot><FileText /></ButtonSlot>
