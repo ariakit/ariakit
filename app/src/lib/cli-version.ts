@@ -714,6 +714,21 @@ function assertServerFiles({ files }: Manifest, texts: VersionFiles) {
   }
 }
 
+/**
+ * Fails when a component with Ariakit Plus has its style recipe in a file of
+ * its own. The site shows both as one file, but `plus-code.server.ts` reads
+ * only the one of the component.
+ */
+function assertPlusStyles({ files }: Manifest) {
+  for (const [id, { license }] of Object.entries(files)) {
+    if (license !== "Ariakit Plus") continue;
+    if (!/^components\/.+\.styles\.ts$/.test(id)) continue;
+    throw new Error(
+      `The code panel of the site cannot show ${id}, which needs Ariakit Plus. A server file uses this style recipe, so move what it needs to another file.`,
+    );
+  }
+}
+
 /** Fails when a program could not write a file into a project. */
 function assertPlaces(manifest: Manifest, files: VersionFiles) {
   const items = Object.entries(manifest.items);
@@ -870,6 +885,7 @@ export async function buildVersion({
   assertAliases(items);
   assertStyleOrder(manifest);
   assertServerFiles(manifest, texts);
+  assertPlusStyles(manifest);
   assertPlaces(manifest, texts);
 
   const plus: Version["plus"] = {};
