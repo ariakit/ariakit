@@ -67,7 +67,9 @@ export const getStaticPaths = (async () => {
   const paths = await Promise.all(
     loaders.map(async ([framework, load]) => {
       const source = await load();
-      return Object.entries(source.files).map(([name, file]) => {
+      return Object.entries(source.files).flatMap(([name, file]) => {
+        // The code of an example that needs Ariakit Plus is in no page.
+        if (file.plusLines != null) return [];
         const url = getPreviewCodeFileUrl({
           framework,
           sourceName: source.name,
@@ -76,7 +78,7 @@ export const getStaticPaths = (async () => {
         });
         // The folder of this route is the partials path.
         const params = { source: url.replace(/^\/partials\//, "") };
-        return { params, props: { name, file } };
+        return [{ params, props: { name, file } }];
       });
     }),
   );

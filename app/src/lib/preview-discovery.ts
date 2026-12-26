@@ -373,6 +373,21 @@ export function getPreviewIdFromDir(roots: ResolvedPreviewRoot[], dir: string) {
 }
 
 /**
+ * Whether the code of a preview needs Ariakit Plus. The page of a Next.js
+ * example is in another folder, so this takes the id of the preview.
+ */
+export async function isPlusPreview(roots: ResolvedPreviewRoot[], id: string) {
+  for (const { dir, idPrefix } of roots) {
+    const start = idPrefix ? `${idPrefix}/` : "";
+    if (!id.startsWith(start)) continue;
+    const file = join(dir, id.slice(start.length), "preview.json");
+    const metadata = await readPreviewMetadata(file, id);
+    if (metadata) return !!metadata.plus;
+  }
+  return false;
+}
+
+/**
  * Returns the file that an import specifier points to when it is an absolute
  * path, an `#app/*` path in `srcDir`, or a path relative to the importer. A
  * package specifier has no file here. Query strings, such as `?source`, are
@@ -421,6 +436,10 @@ function addPreview({
       `Preview "${id}" declares "${framework}" without an index.${framework} entry file`,
     );
   }
+  invariant(
+    !metadata.plus || frameworks.every((framework) => framework === "react"),
+    `Preview "${id}" needs Ariakit Plus, but the saved versions have only React`,
+  );
   const existing = context.previews.get(id);
   invariant(!existing, `Duplicate preview id: ${id}`);
   context.previews.set(id, {

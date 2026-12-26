@@ -695,3 +695,18 @@ test("preview loader reloads watched entry file changes", async () => {
 
   expect(entries.has("menu")).toBe(false);
 });
+
+test("a Plus example can only have React", async () => {
+  const dir = await createDir();
+  await writeFile(
+    join(dir, "recipes/steps/preview.json"),
+    JSON.stringify({ title: "Steps", plus: true }),
+  );
+  await writeFile(join(dir, "recipes/steps/index.solid.tsx"));
+  await expect(
+    discoverPreviews({
+      srcDir: dir,
+      roots: [{ kind: "recipes", dir: "recipes", metadataRequired: true }],
+    }),
+  ).rejects.toThrow("the saved versions have only React");
+});
