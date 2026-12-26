@@ -52,6 +52,7 @@
 | `app/src/recipes` (except Plus) | [**MIT License**](app/src/recipes/license.md)                | Permissive open-source.                                                    |
 | `app/src/docs/components`       | [**MIT License**](app/src/docs/components/license.md)        | Permissive open-source.                                                    |
 | `app/src/recipes` (Plus)        | [**Ariakit Plus License**](https://ariakit.com/plus/license) | License granted to [**Ariakit Plus**](https://ariakit.com/plus) customers. |
+| `app/src/plus`                  | [**Ariakit Plus License**](https://ariakit.com/plus/license) | License granted to [**Ariakit Plus**](https://ariakit.com/plus) customers. |
 | `app`                           | [**Proprietary**](app/license.md)                            | No license granted.                                                        |
 
 Each of these directories contains its own license file with the full terms. Always refer to the most specific license file that applies to the code you are using.

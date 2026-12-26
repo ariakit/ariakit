@@ -10,6 +10,10 @@ pre-commit:
   # so it has to finish first, and a failed job has to stop the ones after it.
   piped: true
   jobs:
+    # A copy of a private file would be public with the next push.
+    - name: plus
+      run: node packages/ariakit-scripts/src/plus.ts check
+
     - name: clean
       glob: "**/package.json"
       run: pnpm -r run --if-present clean
