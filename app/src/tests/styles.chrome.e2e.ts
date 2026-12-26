@@ -10,6 +10,7 @@
 import { expect } from "@playwright/test";
 import type { Locator } from "@playwright/test";
 import { test } from "#app/test-utils/fixtures.ts";
+import { withoutPlus } from "#app/test-utils/plus.ts";
 import { gotoAndSettle } from "#app/test-utils/preview.ts";
 
 test("the main navigation lists Styles after Components", async ({ page }) => {
@@ -94,6 +95,7 @@ test("the phone menu shows the Styles groups without disclosures", async ({
 test("an html preview fence renders its markup with its code", async ({
   page,
 }) => {
+  test.skip(...withoutPlus);
   await gotoAndSettle(page, "/tailwind/styles/ak-layer/");
   const card = page.locator("[data-example-card]").first();
   const stage = card.locator("[data-example-stage]");
@@ -183,6 +185,7 @@ test("a wide table scrolls inside its own scroller with its column headers", asy
 test("the code blocks in the setup steps have the corners of the setup prompt", async ({
   page,
 }) => {
+  test.skip(...withoutPlus);
   await gotoAndSettle(page, "/tailwind/styles/getting-started/");
   const getBlock = (locator: Locator) =>
     locator.evaluate((element) => {
@@ -207,6 +210,7 @@ test("the code blocks in the setup steps have the corners of the setup prompt", 
 });
 
 test("the setup prompt copies its text", async ({ context, page }) => {
+  test.skip(...withoutPlus);
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
   await gotoAndSettle(page, "/tailwind/styles/getting-started/");
   const prompt = "Set up Ariakit Tailwind in this project.";

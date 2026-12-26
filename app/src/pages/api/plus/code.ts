@@ -18,7 +18,7 @@ import { privateRoute } from "#app/lib/private-route.ts";
 
 export const prerender = false;
 
-/** The code of the examples that need Ariakit Plus, for the code panel. */
+/** The code of the examples that need Ariakit Plus, for the panel of a card. */
 export const GET = privateRoute(async ({ request, url }) => {
   const { user, headers } = await getRequestUser(request);
   return answerPlusCode({

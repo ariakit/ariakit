@@ -48,8 +48,7 @@ function placeCode(answer: DocsAnswer, params: ImportParams) {
 
 /**
  * The files of an example or a component, from the path of each one to its
- * text, as `add` would write them into this project. Null when the example
- * needs Plus.
+ * text, as `add` would write them into this project. Null when it needs Plus.
  */
 export function placeSource(answer: DocsAnswer, project?: Project) {
   if (!project) return placeCode(answer, defaultImports);
@@ -71,7 +70,7 @@ export function getSource(answer: DocsAnswer, imports: ImportConfig) {
     .join("\n");
 }
 
-/** Whether the code of an example is under the license of Ariakit Plus. */
+/** Whether the code of a name is under the license of Ariakit Plus. */
 export function isPlusSource({ name, manifest }: DocsAnswer) {
   const own = manifest.items[name]?.own ?? [];
   return own.some((id) => manifest.files[id]?.license === "Ariakit Plus");
@@ -95,6 +94,22 @@ function getComponentFiles({ manifest, components }: ComponentsAnswer) {
       .forEach(visit);
   }
   return found;
+}
+
+/**
+ * The components of a name that the person can add. Without the source, the
+ * person has no Ariakit Plus, so these are only the free ones.
+ */
+export function getAddableComponents({
+  source,
+  manifest,
+  components,
+}: ComponentsAnswer & { source: object | null }) {
+  if (source) return components;
+  return components.filter((name) => {
+    const id: FileId = `components/${name.replace(/^ui\//, "")}.tsx`;
+    return manifest.files[id]?.license !== "Ariakit Plus";
+  });
 }
 
 /** The files of ours that an example needs, and that no component brings. */

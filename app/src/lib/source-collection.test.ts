@@ -18,9 +18,9 @@ import {
   writeFile,
 } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { dirname, join, relative } from "node:path";
 import nextjsTabs from "nextjs/pages/tabs/nextjs?source";
-import { expect, test } from "vitest";
+import { expect, onTestFinished, test } from "vitest";
 import separator from "#app/docs/components/separator/index.react.tsx?source";
 import separatorSolid from "#app/docs/components/separator/index.solid.tsx?source";
 import {
@@ -101,12 +101,16 @@ test("shows the layout of a Next.js example", () => {
 });
 
 test("shows the import of a util in the folder of the utils", async () => {
-  const entry = join(
-    RECIPES_DIR,
-    "rolling-number/billing-toggle/index.react.tsx",
-  );
+  const root = await createRoot();
+  onTestFinished(() => rm(root, { recursive: true }));
+  // The fixture resolves its packages like the app.
+  const modules = join(APP_SRC_DIR, "../node_modules");
+  await symlink(modules, join(root, "node_modules"));
+  const entry = join(root, "index.react.tsx");
+  const util = join(APP_SRC_DIR, "../../packages/ariakit-ui/src/utils/keys.ts");
+  await writeFile(entry, `import "${relative(root, util)}";\n`);
   const { code } = await loadEntry(entry);
-  expect(code).toContain('from "./ui/utils/rolling-number-parts.ts";');
+  expect(code).toContain('import "./ui/utils/keys.ts";');
 });
 
 test("collects the files and packages of an example", async () => {
@@ -192,9 +196,7 @@ test("points the comments of the CSS files to the files of the example", async (
 });
 
 test("collects the CSS files in the order they need", async () => {
-  // The code that this example shows in a string looks like an import of a file
-  // that does not exist.
-  const entry = join(RECIPES_DIR, "code-block/file-tabs/index.react.tsx");
+  const entry = join(RECIPES_DIR, "dialog/settings/index.react.tsx");
   const { files } = await collectSource({ entry });
   const cssNames = Object.keys(files).filter((name) => name.endsWith(".css"));
   expect(cssNames[0]).toBe("ui.css");
@@ -206,6 +208,25 @@ test("collects the CSS files in the order they need", async () => {
       expect(cssNames.slice(0, position), `before ${name}`).toContain(before);
     }
   }
+});
+
+test("takes no code in a string for an import", async () => {
+  const root = await createRoot();
+  onTestFinished(() => rm(root, { recursive: true }));
+  // The fixture resolves its packages like the app.
+  const modules = join(APP_SRC_DIR, "../node_modules");
+  await symlink(modules, join(root, "node_modules"));
+  const entry = join(root, "index.react.tsx");
+  // The file does not exist, so its import would be an error.
+  const content = `const code = \`import { useToggle } from "./use-toggle.ts";\`;
+
+export default function Example() {
+  return code;
+}
+`;
+  await writeFile(entry, content);
+  const { files } = await collectSource({ entry });
+  expect(Object.keys(files)).toEqual(["index.tsx"]);
 });
 
 test("each file of @ariakit/ui has its own name", () => {

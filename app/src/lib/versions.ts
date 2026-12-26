@@ -84,12 +84,15 @@ export function readDocs(store: VersionStore, version: string) {
   return readFile(store, `${version}/docs.json`, versionDocsSchema);
 }
 
-/** The files of a version. The ones of Plus examples are not there. */
+/** The files of a version, without the ones that need Ariakit Plus. */
 export function readFiles(store: VersionStore, version: string) {
   return readFile(store, `${version}/files.json`, versionFilesSchema);
 }
 
-/** The files of one Plus example, only for a person who has Ariakit Plus. */
+/**
+ * The files of one Plus example, or for the name `ui` the ones of all
+ * components with Ariakit Plus. They are only for a person who has it.
+ */
 export function readPlusFiles(
   store: VersionStore,
   version: string,

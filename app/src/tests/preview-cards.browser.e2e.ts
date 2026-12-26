@@ -1,12 +1,12 @@
 import type { Locator, Page } from "@playwright/test";
 import { expect } from "@playwright/test";
 import { test } from "#app/test-utils/fixtures.ts";
+import { withoutPlus } from "#app/test-utils/plus.ts";
 import { flushFrames, gotoAndSettle } from "#app/test-utils/preview.ts";
 import {
   getCard,
   getCode,
   getCodeButton,
-  openCode,
 } from "./preview-card-panel.e2e-helper.ts";
 import {
   COMBOBOX_GROUP_GUIDE,
@@ -80,6 +80,7 @@ async function addNativePopups(container: Locator) {
 }
 
 test("combobox preview cards work in their iframes", async ({ page }) => {
+  test.skip(...withoutPlus);
   await gotoAndSettle(page, "/react/recipes/combobox-group/");
 
   for (const title of ["Combobox Group", "Custom Items"]) {
@@ -586,7 +587,7 @@ test("preview cards show the popup of their example open", async ({ page }) => {
   // Interactions on the docs page do not close the popup in the frame, also
   // while the panel of the card covers it.
   const card = await getCard(page, "Combobox Group");
-  await openCode(card);
+  await getCodeButton(card).click();
   await expect(iframe).toBeHidden();
   expect(await combobox.getAttribute("aria-expanded")).toBe("true");
   // Escape on the docs page closes the panel, and the frame doesn't get it.
@@ -1154,18 +1155,18 @@ test("inline previews keep their padding around an example taller than the card"
   expect(end.bottom).toBeCloseTo(padding, 0);
 });
 
-// The inline examples hide until their cards have widths, and only the Billing
-// Toggle example has a size container, which keeps its width in pixels. The
-// others follow their cards in CSS again, which spares a layout on each frame
-// of a resize. Firefox reports the cards to their observer before their first
-// frame callback, so they need another report to be checked.
+// The inline examples hide until their cards have widths, and only the
+// Collapsing Labels example has a size container, which keeps its width in
+// pixels. The others follow their cards in CSS again, which spares a layout on
+// each frame of a resize. Firefox reports the cards to their observer before
+// their first frame callback, so they need another report to be checked.
 test("inline previews keep widths in pixels only for size containers", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
-  await gotoAndSettle(page, "/react/recipes/rolling-number/");
+  await gotoAndSettle(page, "/react/recipes/tooltip/");
   await expect(
-    page.getByRole("region", { name: "Billing Toggle Without JavaScript" }),
+    page.getByRole("region", { name: "Collapsing Labels" }),
   ).toBeVisible();
   const getStyledStages = () =>
     page.evaluate(() => {
@@ -1176,7 +1177,7 @@ test("inline previews keep widths in pixels only for size containers", async ({
         .filter((stage) => stage.style.width || stage.style.display)
         .map((stage) => stage.closest("section")?.id);
     });
-  await expect.poll(getStyledStages).toEqual(["billing-toggle"]);
+  await expect.poll(getStyledStages).toEqual(["responsive"]);
 });
 
 test("inline previews stay active when focus falls back to the page", async ({
@@ -1236,7 +1237,7 @@ test("preview card links clicked while the page loads move focus to the card", a
     const response = await route.fetch();
     const html = await response.text();
     const body = html.replace(
-      '<section id="truncated"',
+      '<section id="sidebar"',
       '<script src="/held-parser.js"></script>$&',
     );
     await route.fulfill({ response, body });
@@ -1250,17 +1251,17 @@ test("preview card links clicked while the page loads move focus to the card", a
   await expect(page).toHaveURL(/#shortcuts$/);
   // The card of the last link clicked takes the focus, even when its section
   // arrives after the click.
-  await toc.getByRole("link", { name: "Truncated Text" }).click();
-  await expect(page).toHaveURL(/#truncated$/);
+  await toc.getByRole("link", { name: "Collapsed Sidebar" }).click();
+  await expect(page).toHaveURL(/#sidebar$/);
   await expect(
-    page.getByRole("region", { name: "Truncated Text" }),
+    page.getByRole("region", { name: "Collapsed Sidebar" }),
   ).toHaveCount(0);
   release(undefined);
   // The card takes focus once the page loads, which waits for resources such as
   // the example scripts and preview frames. On a slow runner, that can take
   // longer than the assertion timeout, so the wait uses the test budget.
   await page.waitForLoadState("load");
-  await expect(getCard("Truncated Text")).toBeFocused();
+  await expect(getCard("Collapsed Sidebar")).toBeFocused();
 });
 
 test("preview cards keep the docs page in place when a link in the frame scrolls to a heading", async ({

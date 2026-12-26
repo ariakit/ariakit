@@ -10,6 +10,7 @@
 import { expect } from "@playwright/test";
 import { getExamplePrompt } from "#app/lib/example-prompt.ts";
 import { test } from "#app/test-utils/fixtures.ts";
+import { withoutPlus } from "#app/test-utils/plus.ts";
 import { flushFrames, gotoAndSettle } from "#app/test-utils/preview.ts";
 import { largestStyleRecalculation } from "#app/test-utils/style.ts";
 import {
@@ -23,9 +24,12 @@ import {
   routeNames,
 } from "./preview-card-panel.e2e-helper.ts";
 
-const codeFiles = "**/partials/react/previews/code-block/*/";
+const codeFiles = "**/partials/react/previews/navigation/*/";
 const newExampleNote =
   "Your agent and the command line get this example with the next release.";
+
+// The panel shows the command and the code in Code Block.
+test.skip(...withoutPlus);
 
 // Most of these tests are about what a person with Ariakit Plus sees.
 test.beforeEach(({ page }) => routeAccess(page, "plus"));
@@ -40,8 +44,8 @@ test("the panel shows the code of the entry file and copies it", async ({
     if (!request.url().includes("/partials/")) return;
     requests.push(request.url());
   });
-  await gotoAndSettle(page, "/react/recipes/code-block/");
-  const card = await getCard(page, "Code Block");
+  await gotoAndSettle(page, "/react/recipes/navigation/");
+  const card = await getCard(page, "Navigation");
   // No state shows a request that didn't start, so the wait crosses the frame
   // in which the island runs its effects, where an eager load would start.
   await flushFrames(page);
@@ -49,7 +53,7 @@ test("the panel shows the code of the entry file and copies it", async ({
 
   await openCode(card);
   // The components are where the command puts them.
-  await expect(getCode(card)).toContainText('from "./ui/code-block.tsx";');
+  await expect(getCode(card)).toContainText('from "./ui/nav.tsx";');
   expect(requests).toHaveLength(1);
   await getCode(card).getByRole("button", { name: "Copy code" }).click();
   await expect(
@@ -228,9 +232,9 @@ test("the panel says when an example comes with the next release", async ({
   page,
 }) => {
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
-  await routeNames(page, { "code-block": "add" });
-  await gotoAndSettle(page, "/react/recipes/code-block/");
-  const card = await getCard(page, "File Tabs");
+  await routeNames(page, { navigation: "add" });
+  await gotoAndSettle(page, "/react/recipes/navigation/");
+  const card = await getCard(page, "Compact Rows");
   await page.evaluate(() => navigator.clipboard.writeText("Before"));
   const copyPrompt = card.getByRole("button", { name: "Copy prompt" });
   // The pointer over the button loads the names before the click.
@@ -260,11 +264,11 @@ test("a press waits to know if the last release has the example", async ({
   const { promise: released, resolve: release } = Promise.withResolvers<void>();
   await page.route("**/api/cli/v1/names", async (route) => {
     await released;
-    const names = { "code-block": "add" };
+    const names = { navigation: "add" };
     return route.fulfill({ json: { version: "1", commit: null, names } });
   });
-  await gotoAndSettle(page, "/react/recipes/code-block/");
-  const card = await getCard(page, "File Tabs");
+  await gotoAndSettle(page, "/react/recipes/navigation/");
+  const card = await getCard(page, "Compact Rows");
   await page.evaluate(() => navigator.clipboard.writeText("Before"));
   const access = page.waitForResponse("**/api/plus/access");
   await card.getByRole("button", { name: "Copy prompt" }).click();
@@ -280,7 +284,7 @@ test("a press waits to know if the last release has the example", async ({
 
 // In a card of a full row, the code has a column of its own beside the row that
 // stays.
-for (const name of ["File Tabs", "Code Blocks in Prose"]) {
+for (const name of ["Compact Rows", "Section Tabs on a Divider"]) {
   for (const start of ["Copy prompt", "Code"]) {
     test(`the panel of ${name} stays in place when the names come after ${start} opened it`, async ({
       page,
@@ -289,11 +293,11 @@ for (const name of ["File Tabs", "Code Blocks in Prose"]) {
         Promise.withResolvers<void>();
       await page.route("**/api/cli/v1/names", async (route) => {
         await released;
-        const names = { "code-block": "add" };
+        const names = { navigation: "add" };
         return route.fulfill({ json: { version: "1", commit: null, names } });
       });
       await page.setViewportSize({ width: 1440, height: 900 });
-      await gotoAndSettle(page, "/react/recipes/code-block/");
+      await gotoAndSettle(page, "/react/recipes/navigation/");
       const card = await getCard(page, name);
       await card
         .getByRole("button", { name: start, exact: true })
@@ -309,7 +313,7 @@ for (const name of ["File Tabs", "Code Blocks in Prose"]) {
       await expect(
         card.getByRole("heading", { name: "Code", exact: true }),
       ).toBeInViewport({ ratio: 1 });
-      if (start === "Copy prompt" || name === "Code Blocks in Prose") {
+      if (start === "Copy prompt" || name === "Section Tabs on a Divider") {
         await expect(note).toBeInViewport({ ratio: 1 });
       }
       // The focus is still in the card, so Escape goes back to the preview.
@@ -337,9 +341,9 @@ test("the panel has no command for an example that the CLI can't add", async ({
 test("the last release decides if the panel has the command", async ({
   page,
 }) => {
-  await routeNames(page, { "code-block": "read" });
-  await gotoAndSettle(page, "/react/recipes/code-block/");
-  const card = await getCard(page, "Code Block");
+  await routeNames(page, { navigation: "read" });
+  await gotoAndSettle(page, "/react/recipes/navigation/");
+  const card = await getCard(page, "Navigation");
   await openCode(card);
   await expect(getCommand(card)).toHaveCount(0);
   await expect(card.getByRole("button", { name: "Copy prompt" })).toBeVisible();
@@ -349,8 +353,8 @@ test("the panel has the prompt and the command without the names", async ({
   page,
 }) => {
   await routeNames(page, null);
-  await gotoAndSettle(page, "/react/recipes/code-block/");
-  const card = await getCard(page, "Code Block");
+  await gotoAndSettle(page, "/react/recipes/navigation/");
+  const card = await getCard(page, "Navigation");
   const response = page.waitForResponse("**/api/cli/v1/names");
   await card.getByRole("button", { name: "Copy prompt" }).click();
   await expect(getCode(card)).toContainText("export default");
@@ -385,8 +389,8 @@ test("the panel keeps the focus in the code when it arrives", async ({
     await released;
     return route.fallback();
   });
-  await gotoAndSettle(page, "/react/recipes/code-block/");
-  const card = await getCard(page, "Code Block");
+  await gotoAndSettle(page, "/react/recipes/navigation/");
+  const card = await getCard(page, "Navigation");
   await getCodeButton(card).click();
   const code = getCode(card);
   await expect(code).toHaveAttribute("aria-busy", "true");
@@ -407,8 +411,8 @@ test("the panel tries the code again after a failed request", async ({
     if (!failing) return route.fallback();
     return route.fulfill({ status: 500 });
   });
-  await gotoAndSettle(page, "/react/recipes/code-block/");
-  const card = await getCard(page, "Code Block");
+  await gotoAndSettle(page, "/react/recipes/navigation/");
+  const card = await getCard(page, "Navigation");
   await getCodeButton(card).click();
   await getCode(card).focus();
   release();
@@ -428,8 +432,8 @@ test("the panel tries the code again after a failed request", async ({
   await expect(getCode(card)).toBeFocused();
 });
 
-// The examples that need Ariakit Plus are in a private folder, so the test
-// answers in place of the server.
+// A checkout can have no Plus example, so the test answers in place of the
+// server.
 for (const { error, status, text, links } of [
   {
     error: "signedOut",
@@ -456,8 +460,8 @@ for (const { error, status, text, links } of [
     await page.route(codeFiles, (route) =>
       route.fulfill({ status, json: { error } }),
     );
-    await gotoAndSettle(page, "/react/recipes/code-block/");
-    const card = await getCard(page, "Code Block");
+    await gotoAndSettle(page, "/react/recipes/navigation/");
+    const card = await getCard(page, "Navigation");
     await getCodeButton(card).click();
     const reason = card.getByRole("status").filter({ hasText: text });
     await expect(reason).toBeVisible();
@@ -477,12 +481,12 @@ test("a sign-in from the panel goes back to the card", async ({ page }) => {
   await page.route(codeFiles, (route) =>
     route.fulfill({ status: 401, json: { error: "signedOut" } }),
   );
-  await gotoAndSettle(page, "/react/recipes/code-block/");
-  const card = await getCard(page, "Code Block");
+  await gotoAndSettle(page, "/react/recipes/navigation/");
+  const card = await getCard(page, "Navigation");
   await getCodeButton(card).click();
   await expect(card.getByRole("link", { name: "Sign in" })).toHaveAttribute(
     "href",
-    "/sign-in/?next=%2Freact%2Frecipes%2Fcode-block%2F%23code-block",
+    "/sign-in/?next=%2Freact%2Frecipes%2Fnavigation%2F%23navigation",
   );
 });
 
@@ -503,8 +507,8 @@ test("the panel doesn't load failed code again on its own", async ({
     requests++;
     return route.fulfill({ status: 500 });
   });
-  await gotoAndSettle(page, "/react/recipes/code-block/");
-  const card = await getCard(page, "Code Block");
+  await gotoAndSettle(page, "/react/recipes/navigation/");
+  const card = await getCard(page, "Navigation");
   await getCodeButton(card).click();
   const tryAgain = card.getByRole("button", { name: "Try again" });
   await tryAgain.focus();
@@ -549,8 +553,8 @@ test("the card stays when the panel can't load, and the next press tries again",
     await failed;
     return route.abort();
   });
-  await gotoAndSettle(page, "/react/recipes/code-block/");
-  const card = await getCard(page, "Code Block");
+  await gotoAndSettle(page, "/react/recipes/navigation/");
+  const card = await getCard(page, "Navigation");
   const codeButton = getCodeButton(card);
   await codeButton.click();
   await expect(codeButton).toHaveAttribute("aria-pressed", "true");
@@ -579,8 +583,8 @@ test("a press doesn't open the panel after the person took it back", async ({
     await released;
     return route.fallback();
   });
-  await gotoAndSettle(page, "/react/recipes/code-block/");
-  const card = await getCard(page, "Code Block");
+  await gotoAndSettle(page, "/react/recipes/navigation/");
+  const card = await getCard(page, "Navigation");
   const codeButton = getCodeButton(card);
   await codeButton.click();
   await expect(codeButton).toHaveAttribute("aria-pressed", "true");
@@ -595,7 +599,7 @@ test("a press doesn't open the panel after the person took it back", async ({
   // where they are by then.
   await card.getByRole("button", { name: "Copy prompt" }).click();
   await expect(getBackButton(card)).toBeVisible();
-  const otherButton = getCodeButton(await getCard(page, "File Name Header"));
+  const otherButton = getCodeButton(await getCard(page, "Custom Current Link"));
   await otherButton.focus();
   // The result of the copy waits for the panel, also for longer than it shows,
   // which no other state tracks.

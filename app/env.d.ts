@@ -16,6 +16,12 @@ declare module "*?source" {
   export default source;
 }
 
+// A checkout without the private folder doesn't have these files, and their
+// values are `any`. A file that is there wins over this. A type can't come from
+// a missing file, so use `ComponentProps<typeof Component>` in place of its
+// props. See `src/lib/plus-missing.ts`.
+declare module "#app/plus/*";
+
 type Framework = import("./src/lib/schemas.ts").Framework;
 
 declare namespace App {

@@ -78,6 +78,7 @@ test.each([
   ["a name of all objects", "constructor"],
   ["a path out of the example", "dialog/wizard/../side-sheet"],
   ["no name", ""],
+  ["a component", "ui/button"],
 ])("says that no version has %s", async (_, name) => {
   const answer = await ask(name);
   expect(answer).toMatchObject({ status: 404, body: '{"error":"unsaved"}' });

@@ -1,3 +1,4 @@
+import { withoutPlus } from "#app/test-utils/plus.ts";
 import { withFramework } from "#app/test-utils/preview.ts";
 import {
   getBackButton,
@@ -75,6 +76,8 @@ withFramework(import.meta.dirname, async ({ test }) => {
   test("a person with Plus sees the prompt, the command, and the code", async ({
     page,
   }) => {
+    // The panel shows the command and the code in Code Block.
+    test.skip(...withoutPlus);
     await routeAccess(page, "plus");
     // The example is only in this sandbox, so no release has it.
     await routeNames(page, { "dialog/wizard": "add" });

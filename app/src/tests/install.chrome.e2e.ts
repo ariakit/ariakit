@@ -11,6 +11,7 @@ import { expect } from "@playwright/test";
 import { MCP_COMMAND } from "#app/lib/cli.ts";
 import { INSTALL_PATH } from "#app/lib/paths.ts";
 import { test } from "#app/test-utils/fixtures.ts";
+import { withoutPlus } from "#app/test-utils/plus.ts";
 import { gotoAndSettle } from "#app/test-utils/preview.ts";
 
 test("the page and its Markdown have the same commands", async ({ page }) => {
@@ -47,6 +48,7 @@ test("copies the command of an editor from its tab", async ({
   context,
   page,
 }) => {
+  test.skip(...withoutPlus);
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
   await gotoAndSettle(page, INSTALL_PATH);
   const editors = page.getByRole("tablist", { name: "Editors" });

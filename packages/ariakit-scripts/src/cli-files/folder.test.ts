@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import os from "node:os";
 import { join } from "node:path";
-import { getVersion } from "ariakit/test-utils/fixtures";
+import { getVersion, lockFiles } from "ariakit/test-utils/fixtures";
 import { expect, test } from "vitest";
 import type { VersionFolder } from "./folder.ts";
 import { getVersionHash, readVersionFolder } from "./folder.ts";
@@ -48,6 +48,22 @@ test("has the manifest as the last file", () => {
     "docs.json",
     "manifest.json",
   ]);
+});
+
+test("needs the files of the components with Ariakit Plus", () => {
+  using tempDir = fs.mkdtempDisposableSync(join(os.tmpdir(), "folder-test-"));
+  const dir = tempDir.path;
+  fs.cpSync(versionDir, dir, { recursive: true });
+  const id = "components/separator.tsx";
+  const locked = lockFiles(getVersion("2026-12-15"), [id]);
+  const write = (name: string, data: object) =>
+    fs.writeFileSync(join(dir, name), JSON.stringify(data));
+  write("manifest.json", locked.manifest);
+  expect(() => readVersionFolder(dir)).toThrow(`files.json has ${id}`);
+  write("files.json", locked.files);
+  expect(() => readVersionFolder(dir)).toThrow("plus/ui.json");
+  write("plus/ui.json", { [id]: "" });
+  expect([...readVersionFolder(dir).files.keys()]).toContain("plus/ui.json");
 });
 
 test.each([

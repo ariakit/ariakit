@@ -14,11 +14,12 @@ import { ts } from "ts-morph";
 import { removeFrameworkSuffix } from "./framework.ts";
 
 // An example shows the files of the private package @ariakit/ui as its own
-// files, so that people can have all the code that it needs. The folder comes
-// from the path of a file, because a version for the CLI can come from another
+// files, so that people can have all the code that it needs. The ones that need
+// Ariakit Plus have the same folders in app/src/plus/ui. The folder comes from
+// the path of a file, because a version for the CLI can come from another
 // checkout.
 const INLINED_SOURCE_PATTERN =
-  /^(?<sourceDir>.*[\\/]packages[\\/]ariakit-ui[\\/]src)[\\/]/;
+  /^(?<sourceDir>(?<rootDir>.*[\\/])(?:packages[\\/]ariakit-ui[\\/]src|app[\\/]src[\\/]plus[\\/]ui))[\\/]/;
 const STYLE_COMPONENT_SUFFIX = ".ariakit.react.tsx";
 
 export interface InlineOptions {
@@ -48,15 +49,21 @@ export function isInlinedFile(id: string) {
   return INLINED_SOURCE_PATTERN.test(id);
 }
 
+function getInlinedDirs(id: string) {
+  const { sourceDir, rootDir } = INLINED_SOURCE_PATTERN.exec(id)?.groups ?? {};
+  if (!sourceDir || !rootDir) {
+    throw new Error(`${id} is not a file of @ariakit/ui`);
+  }
+  return { sourceDir, freeDir: join(rootDir, "packages/ariakit-ui/src") };
+}
+
 function getInlinedSourceDir(id: string) {
-  const sourceDir = INLINED_SOURCE_PATTERN.exec(id)?.groups?.sourceDir;
-  if (!sourceDir) throw new Error(`${id} is not a file of @ariakit/ui`);
-  return sourceDir;
+  return getInlinedDirs(id).sourceDir;
 }
 
 /** The CSS file that every example with style recipes needs first. */
 export function getInlinedBaseCssFile(id: string) {
-  return join(getInlinedSourceDir(id), "styles/ui.css");
+  return join(getInlinedDirs(id).freeDir, "styles/ui.css");
 }
 
 /**
@@ -202,12 +209,16 @@ export function getInlinedCssContent(
   content: string,
   options: InlineOptions,
 ) {
-  const { sourceDir } = parseInlinedPath(id);
+  // The comment of a private file can also name a free one.
+  const { sourceDir, freeDir } = getInlinedDirs(id);
   const result = content
     .replace(/\b([\w-]+)\.ariakit\.react\.tsx\b/g, "$1.tsx")
     .replace(/\b([\w-]+)\.ts\b/g, (match, stem: string) => {
-      const file = getStyleRecipeFile(sourceDir, stem);
-      if (!fs.existsSync(file)) return match;
+      const [file] = existingFiles(
+        getStyleRecipeFile(sourceDir, stem),
+        getStyleRecipeFile(freeDir, stem),
+      );
+      if (!file) return match;
       return getInlinedFileName(file, options);
     });
   return result.replace(/^\/\*[\s\S]*?\*\//, wrapLongCommentParagraphs);

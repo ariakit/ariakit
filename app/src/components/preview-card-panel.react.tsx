@@ -8,11 +8,6 @@
  * SPDX-License-Identifier: UNLICENSED
  */
 import { Button } from "@ariakit/ui/components/button.ariakit.react";
-import {
-  CodeBlock,
-  CodeBlockCode,
-  CodeBlockSkeleton,
-} from "@ariakit/ui/components/code-block.ariakit.react";
 import { Frame } from "@ariakit/ui/components/frame.ariakit.react";
 import { Text } from "@ariakit/ui/components/text.ariakit.react";
 import { isObject } from "@ariakit/utils";
@@ -50,6 +45,11 @@ import type { PlusAccess } from "#app/lib/plus-access.ts";
 import { isPlusAccessAnswer, PLUS_ACCESS_PATH } from "#app/lib/plus-access.ts";
 import type { PlusCodeError } from "#app/lib/plus-code.server.ts";
 import type { PreviewCode } from "#app/lib/preview-code.ts";
+import {
+  CodeBlock,
+  CodeBlockCode,
+  CodeBlockSkeleton,
+} from "#app/plus/ui/components/code-block.ariakit.react.tsx";
 
 // The cards of a page share what they loaded, and it loads once for the whole
 // visit, as the client router keeps this module.

@@ -251,22 +251,6 @@ test("preview card frames judge the direction of a whole wheel gesture", async (
   await expect(html).toHaveAttribute("data-preview-active", "");
 });
 
-test("inline preview cards fit an expanded code block", async ({ page }) => {
-  await gotoAndSettle(page, "/react/recipes/code-block/");
-  const article = page.getByRole("region", { name: "Collapsed Long Code" });
-  await article.scrollIntoViewIfNeeded();
-
-  // Astro removes the ssr attribute once the island hydrates, and the buttons
-  // ignore clicks before that.
-  await expect(article.locator("astro-island[ssr]")).toHaveCount(0);
-  await article.getByRole("button", { name: "Show all 36 lines" }).click();
-  // The example scrolls in the card, so the button only shows in full when the
-  // expanded block fits in the card.
-  await expect(
-    article.getByRole("button", { name: "Show fewer lines" }),
-  ).toBeInViewport({ ratio: 1 });
-});
-
 /**
  * Returns how much wider the stage of the inline example in a card is than the
  * card, from one layout. The stage holds the example viewport and its resize
@@ -369,11 +353,6 @@ async function recordStage(card: Locator) {
 // https://issues.chromium.org/issues/578117951
 // https://github.com/ariakit/ariakit/issues/8122
 const containerExamples = [
-  {
-    path: "/react/recipes/rolling-number/",
-    id: "billing-toggle",
-    title: "Billing Toggle Without JavaScript",
-  },
   {
     path: "/react/recipes/tooltip/",
     id: "responsive",
@@ -564,17 +543,17 @@ test("inline preview cards give size containers their widths before the client r
   page,
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
-  await recordContainerStage(page, "billing-toggle");
+  await recordContainerStage(page, "responsive");
   await gotoAndSettle(page, "/react/recipes/avatar/");
   const root = page.locator("html");
   const navigation = page.getByRole("navigation", { name: "Site" });
-  await navigation.getByRole("link", { name: "Rolling Number" }).click();
-  await expect(page).toHaveURL(/\/react\/recipes\/rolling-number\/$/);
+  await navigation.getByRole("link", { name: "Tooltip" }).click();
+  await expect(page).toHaveURL(/\/react\/recipes\/tooltip\/$/);
   await expect(root).toHaveAttribute("data-stage-at-swap", "pixels");
-  await expectStageWidth(page, "billing-toggle", "pixels");
+  await expectStageWidth(page, "responsive", "pixels");
 
   const tile = page.getByRole("region", {
-    name: "Billing Toggle Without JavaScript",
+    name: "Collapsing Labels",
   });
   await tile.scrollIntoViewIfNeeded();
   const getScrollY = () => page.evaluate(() => window.scrollY);
@@ -583,10 +562,10 @@ test("inline preview cards give size containers their widths before the client r
   await expect(page).toHaveURL(/\/react\/recipes\/avatar\/$/);
   await expect(root).toHaveAttribute("data-stage-at-swap", "none");
   await page.goBack();
-  await expect(page).toHaveURL(/\/react\/recipes\/rolling-number\/$/);
+  await expect(page).toHaveURL(/\/react\/recipes\/tooltip\/$/);
   await expect(root).toHaveAttribute("data-stage-at-swap", "pixels");
   await expect.poll(getScrollY).toBeGreaterThan(0);
-  await expectStageWidth(page, "billing-toggle", "pixels");
+  await expectStageWidth(page, "responsive", "pixels");
 });
 
 // A page without preview cards doesn't load their page script. After a reload
@@ -597,11 +576,11 @@ test("inline preview cards give size containers their widths when the client rou
   page,
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
-  await recordContainerStage(page, "billing-toggle");
-  await gotoAndSettle(page, "/react/recipes/rolling-number/");
+  await recordContainerStage(page, "responsive");
+  await gotoAndSettle(page, "/react/recipes/tooltip/");
   const root = page.locator("html");
   const tile = page.getByRole("region", {
-    name: "Billing Toggle Without JavaScript",
+    name: "Collapsing Labels",
   });
   await tile.scrollIntoViewIfNeeded();
   const getScrollY = () => page.evaluate(() => window.scrollY);
@@ -611,39 +590,10 @@ test("inline preview cards give size containers their widths when the client rou
   await page.reload();
   await expect(root).not.toHaveAttribute("data-stage-at-swap");
   await page.goBack();
-  await expect(page).toHaveURL(/\/react\/recipes\/rolling-number\/$/);
+  await expect(page).toHaveURL(/\/react\/recipes\/tooltip\/$/);
   await expect(root).toHaveAttribute("data-stage-at-swap", "pixels");
   await expect.poll(getScrollY).toBeGreaterThan(0);
-  await expectStageWidth(page, "billing-toggle", "pixels");
-});
-
-test("inline preview cards load the files of an example again after a reload", async ({
-  page,
-}) => {
-  await gotoAndSettle(page, "/react/recipes/code-block/");
-  const article = page.getByRole("region", {
-    name: "Files Loaded on Tab Change",
-  });
-  await article.scrollIntoViewIfNeeded();
-
-  // Astro removes the ssr attribute once the island hydrates, and the tabs
-  // ignore clicks before that.
-  await expect(article.locator("astro-island[ssr]")).toHaveCount(0);
-  await article
-    .getByRole("checkbox", { name: "Simulate a slow network" })
-    .click();
-  await article.getByRole("tab", { name: "toggle.css" }).click();
-  await expect(
-    article.getByRole("tabpanel", { name: "toggle.css" }),
-  ).toContainText(".toggle {");
-
-  // The example keeps its requests in its state, so the reload loads the file
-  // again, after the delay of the slow network, which is on again.
-  await article.getByRole("button", { name: "Reload preview" }).click();
-  await article.getByRole("tab", { name: "toggle.css" }).click();
-  const panel = article.getByRole("tabpanel", { name: "toggle.css" });
-  await expect(panel).toHaveAttribute("aria-busy", "true");
-  await expect(panel).toContainText(".toggle {");
+  await expectStageWidth(page, "responsive", "pixels");
 });
 
 // A card near the height of its row grows to the row, with calc-size(), which

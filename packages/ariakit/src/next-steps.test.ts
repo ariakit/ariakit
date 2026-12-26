@@ -191,7 +191,7 @@ const failures: { [C in Code]: Extract<Failure, { code: C }>[] } = {
       ok: false,
       code: "CONFIG",
       message:
-        'ariakit.json has a Git conflict in line 3. Keep the "files" of both sides. If the "version" is different too, keep the older one, and then run update.',
+        'ariakit.json has a Git conflict in line 3. Keep the "files" and the "pinned" of both sides. If the "version" is different too, keep the older one, and then run update.',
     },
   ],
   CSS: [
@@ -350,7 +350,7 @@ test("each error says what to do next", () => {
     CONFIG: ariakit.json is broken. Line 3: "css" is missing.
     The first add writes ariakit.json, with the version and the folders of the project. Without that file, choose paths in the project: --css <file> for the stylesheet, and --folder components=<path> and --folder examples=<path> for the folders. Otherwise, check it, and then run the command again.
 
-    CONFIG: ariakit.json has a Git conflict in line 3. Keep the "files" of both sides. If the "version" is different too, keep the older one, and then run update.
+    CONFIG: ariakit.json has a Git conflict in line 3. Keep the "files" and the "pinned" of both sides. If the "version" is different too, keep the older one, and then run update.
     To update the project, run: npx ariakit@latest update --cwd apps/shop
 
     CSS: More than one stylesheet imports Tailwind CSS: src/index.css, src/my admin.css.

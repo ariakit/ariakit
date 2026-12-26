@@ -1,8 +1,12 @@
 import type { Locator, Page } from "@playwright/test";
 import { expect } from "@playwright/test";
 import { test } from "#app/test-utils/fixtures.ts";
+import { withoutPlus } from "#app/test-utils/plus.ts";
 import { gotoAndSettle } from "#app/test-utils/preview.ts";
 import { getBoundingBoxSquares } from "./bounding-box.e2e-helper.ts";
+
+// The cells and their boxes come from Pattern.
+test.skip(...withoutPlus);
 
 const INTRO_BOXES = ".ui-shell-main-intro .ui-pattern-cells .ui-bounding-box";
 
@@ -47,10 +51,7 @@ async function getIntroBoxes(page: Page) {
   }));
 }
 
-for (const path of [
-  "/react/recipes/pattern/",
-  "/react/components/separator/",
-]) {
+for (const path of ["/react/recipes/table/", "/react/components/separator/"]) {
   for (const width of [390, 701, 1100, 1440]) {
     test(`outlines the cells of the intro of ${path} at ${width}px`, async ({
       page,
@@ -139,7 +140,7 @@ test("keeps the title of the intro in line without bounding boxes", async ({
 test("hides the bounding boxes of the intro in print and forced colors", async ({
   page,
 }) => {
-  await gotoAndSettle(page, "/react/recipes/pattern/");
+  await gotoAndSettle(page, "/react/recipes/table/");
   const boxes = page.locator(INTRO_BOXES);
   const getDisplays = () =>
     boxes.evaluateAll((elements) =>
@@ -159,7 +160,7 @@ test("keeps the brand line of the title over the shared lines", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
-  await gotoAndSettle(page, "/react/recipes/pattern/");
+  await gotoAndSettle(page, "/react/recipes/table/");
   const [, title] = await getIntroBoxes(page);
   if (!title) throw new Error("The intro has no bounding box for the title");
   // The start line of the title is its own. The bottom line is in the gutter

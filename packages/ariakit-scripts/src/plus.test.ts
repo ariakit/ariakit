@@ -485,12 +485,24 @@ test("hides the private lines of a log", () => {
     join(plus, "recipes/steps/width.ts"),
     `${part}\n"A text of its own",\n`,
   );
+  // Two style recipes can have the same line of CSS.
+  write(
+    join(root, "packages/ariakit-ui/src/styles/box.css"),
+    "  display: inline-block;\n",
+  );
+  write(
+    join(plus, "ui/styles/steps.css"),
+    "  display: inline-block;\n  --steps-size: 2rem;\n",
+  );
   const filterAgain = createLogFilter(root);
   const escaped = part.replaceAll("%", "%25");
   expect(filterAgain(`::error::Failed%0A 1 | ${escaped}`)).toBe(
     `::error::Failed%0A${hidden}`,
   );
   expect(filterAgain(`  2 | "A text of its own",`)).toBe(hidden);
+  expect(filterAgain("  1 |   --steps-size: 2rem;")).toBe(hidden);
+  const freeCss = "  1 |   display: inline-block;";
+  expect(filterAgain(freeCss)).toBe(freeCss);
   // A free example has this line too.
   const free = "  2 | export default function Example() {";
   expect(filter(free)).toBe(free);

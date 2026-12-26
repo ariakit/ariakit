@@ -142,11 +142,12 @@ test("keeps the table of contents styles cached when the site navigation closes 
 // The first example of each gallery row at 1600px, and then the first section
 // after the gallery.
 const tocSteps = [
-  { id: "disabled", link: "Disabled Action" },
-  { id: "sidebar", link: "Collapsed Sidebar" },
-  { id: "copy", link: "Copy Feedback" },
-  { id: "exact-timestamp", link: "Exact Timestamp" },
-  { id: "appearance", link: "Colors and Shapes" },
+  { id: "select-all", link: "Select All" },
+  { id: "floating-check", link: "Floating Check" },
+  { id: "card-badges", link: "Card Badges" },
+  { id: "selection-limit", link: "Selection Limit" },
+  { id: "error-message", link: "Error Message" },
+  { id: "switch", link: "12 Switch" },
   { id: "overview", link: "Overview" },
 ];
 
@@ -185,7 +186,7 @@ test("keeps the table of contents styles cached when the current link moves", as
   page,
 }) => {
   await page.setViewportSize({ width: 1600, height: 1000 });
-  await gotoAndSettle(page, "/react/recipes/tooltip/");
+  await gotoAndSettle(page, "/react/recipes/checkbox/");
   const toc = page.getByRole("navigation", { name: "On this page" });
   // The table of contents is an island, which marks a current link once it
   // hydrates.

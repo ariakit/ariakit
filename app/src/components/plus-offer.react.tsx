@@ -9,12 +9,12 @@
  */
 import { Button } from "@ariakit/ui/components/button.ariakit.react";
 import { Frame } from "@ariakit/ui/components/frame.ariakit.react";
-import { Pattern } from "@ariakit/ui/components/pattern.ariakit.react";
 import { Text } from "@ariakit/ui/components/text.ariakit.react";
 import { cx } from "clava";
 import type { Ref } from "react";
 import { LogoIcon, Logotype } from "#app/icons/logo.react.tsx";
 import { PlusIcon } from "#app/icons/plus.react.tsx";
+import { Pattern } from "#app/plus/ui/components/pattern.ariakit.react.tsx";
 
 /**
  * The member card of Ariakit Plus. It straightens a little under a pointer. Its

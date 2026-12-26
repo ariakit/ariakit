@@ -7,18 +7,17 @@
  *
  * SPDX-License-Identifier: UNLICENSED
  */
+import { useId } from "react";
+import { FileIcon } from "#app/components/file-icon.react.tsx";
+import type { FileIconData } from "#app/lib/file-icons.ts";
+import { InstallBlock } from "#app/plus/recipes/code-block/code-blocks-in-prose/install-block.react.tsx";
 import {
   CodeBlock,
   CodeBlockCode,
   CodeBlockPanel,
   CodeBlockTab,
   CodeBlockTabList,
-} from "@ariakit/ui/components/code-block.ariakit.react";
-import { useId } from "react";
-import type { InstallBlockProps } from "#app/recipes/code-block/code-blocks-in-prose/install-block.react.tsx";
-import { InstallBlock } from "#app/recipes/code-block/code-blocks-in-prose/install-block.react.tsx";
-import { FileIcon } from "#app/recipes/code-block/file-icon.react.tsx";
-import type { FileIconData } from "#app/recipes/code-block/file-icons.ts";
+} from "#app/plus/ui/components/code-block.ariakit.react.tsx";
 
 /** The code of one fence, highlighted at build time. */
 export interface CodeFenceFile {
@@ -35,10 +34,18 @@ export interface CodeFenceFile {
   prompt?: boolean;
 }
 
+/** A command in the words of one package manager. */
+export interface CodeFenceCommand {
+  packageManager: string;
+  icon: FileIconData | undefined;
+  html: string;
+  text: string;
+}
+
 export type CodeFenceProps =
   | { kind: "code"; file: CodeFenceFile; maxLines?: number }
   | { kind: "tabs"; files: CodeFenceFile[]; maxLines?: number }
-  | { kind: "install"; commands: InstallBlockProps["commands"] };
+  | { kind: "install"; commands: CodeFenceCommand[] };
 
 function getTitle(file: CodeFenceFile) {
   if (!file.title) return;

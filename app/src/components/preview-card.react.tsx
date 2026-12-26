@@ -24,7 +24,6 @@ import {
   InputGroup,
   InputSlot,
 } from "@ariakit/ui/components/input.ariakit.react";
-import { Pattern } from "@ariakit/ui/components/pattern.ariakit.react";
 import { TextFrame } from "@ariakit/ui/components/text-frame.ariakit.react";
 import { Tooltip } from "@ariakit/ui/components/tooltip.ariakit.react";
 import { cx } from "clava";
@@ -72,6 +71,7 @@ import {
   postToFrame,
 } from "#app/lib/preview-frames.ts";
 import { reloadPreview } from "#app/lib/preview-hydration.ts";
+import { Pattern } from "#app/plus/ui/components/pattern.ariakit.react.tsx";
 
 // Chrome scrolls about 40 pixels for each line of a line-based wheel event.
 const WHEEL_LINE_HEIGHT = 40;

@@ -10,6 +10,7 @@
 import type { Locator } from "@playwright/test";
 import { expect } from "@playwright/test";
 import { test } from "#app/test-utils/fixtures.ts";
+import { withoutPlus } from "#app/test-utils/plus.ts";
 import { flushFrames, gotoAndSettle } from "#app/test-utils/preview.ts";
 import {
   getBackButton,
@@ -38,6 +39,9 @@ async function getBarPlaces(card: Locator) {
     return { x: box.x - cardBox.x, y: box.y - cardBox.y, width, height };
   });
 }
+
+// The panel shows the command and the code in Code Block.
+test.skip(...withoutPlus);
 
 // These tests are about what a person with Ariakit Plus sees.
 test.beforeEach(({ page }) => routeAccess(page, "plus"));

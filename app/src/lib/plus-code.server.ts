@@ -72,7 +72,8 @@ async function readCode(store: VersionStore, name: Name) {
   if (!list) return null;
   const manifest = await readManifest(store, list.latest);
   const item = Object.hasOwn(manifest.items, name) && manifest.items[name];
-  if (!item) return null;
+  // The manifest also has the components, which no card shows.
+  if (!item || item.type !== "example") return null;
   const { entry } = item;
   const { license, imports = {} } = manifest.files[entry] ?? {};
   // The example can be free in the saved version, and need Plus since then.

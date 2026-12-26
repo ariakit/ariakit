@@ -10,7 +10,7 @@ for (const width of [390, 1100]) {
     page,
   }) => {
     await page.setViewportSize({ width, height: 800 });
-    await gotoAndSettle(page, "/react/recipes/pattern/");
+    await gotoAndSettle(page, "/react/recipes/table/");
     // The client width leaves out a vertical scrollbar that takes room, so the
     // page scrolls sideways only when its content is wider than that.
     const overflow = await page

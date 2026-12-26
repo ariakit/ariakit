@@ -52,8 +52,16 @@ export function readVersionFolder(dir: string): VersionFolder {
     versionFilesSchema.parse(read("files.json")),
     freeFiles,
   );
+  const plusParts = Object.entries(manifest.files)
+    .filter(([, { license }]) => license !== "MIT")
+    .map(([id]) => id)
+    .filter((id) => !id.startsWith("examples/"));
+  if (plusParts.length) {
+    const file = "plus/ui.json";
+    assertSameNames(file, versionFilesSchema.parse(read(file)), plusParts);
+  }
   for (const [name, item] of Object.entries(manifest.items)) {
-    if (!item.plus) continue;
+    if (!item.plus || item.type !== "example") continue;
     const file = `plus/${name}.json`;
     assertSameNames(
       file,

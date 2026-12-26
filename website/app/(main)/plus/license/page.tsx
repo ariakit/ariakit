@@ -24,8 +24,9 @@ export default function Page() {
           the{" "}
           <InlineLink render={<Link href="/tags/plus" />}>
             Ariakit Plus examples
-          </InlineLink>{" "}
-          (the Materials) available on the Ariakit website.
+          </InlineLink>
+          , styles, and components (the Materials) available on the Ariakit
+          website.
         </PageParagraph>
         <PageParagraph>
           The license is meant for personal use by one individual (the

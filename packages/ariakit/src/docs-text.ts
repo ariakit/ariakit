@@ -5,7 +5,7 @@ import { getPackagesText } from "./optional-project.ts";
 import type { OptionalProject } from "./optional-project.ts";
 import type { Project } from "./project.ts";
 import type { DocsAnswer, Manifest, Name } from "./protocol.ts";
-import { getHelpers, placeSource } from "./source.ts";
+import { getAddableComponents, getHelpers, placeSource } from "./source.ts";
 
 /** What `ariakit docs <name> --json` prints as the value of its result. */
 export interface DocsValue {
@@ -17,7 +17,7 @@ export interface DocsValue {
   docs: string;
   /**
    * From the path of each file to its text, as `add` would write them into this
-   * project. Null when the example needs Ariakit Plus.
+   * project. Null when it needs Ariakit Plus.
    */
   source: Record<string, string> | null;
   /** The names of the components that an example uses. */
@@ -65,11 +65,14 @@ export interface GetDocsTextParams {
 
 /** Says what to do with an example or a component. */
 function getHint({ value, manifest, cwd }: GetDocsTextParams) {
-  const { name, source, components } = value;
+  const { name, source } = value;
+  const components = getAddableComponents({ ...value, manifest });
   const item = manifest.items[name];
   const getAddCommand = (...names: Name[]) =>
     getCommand("add", ...names, ...getCwdArguments(cwd));
-  if (item?.type !== "example") return `Add it with: ${getAddCommand(name)}`;
+  if (item?.type !== "example") {
+    return source && `Add it with: ${getAddCommand(name)}`;
+  }
   const helpers = source ? getHelpers({ manifest, components }, item) : [];
   // Only the name of the example brings its helpers, and `add` refuses an
   // example that is only to read.
@@ -108,7 +111,7 @@ export function getDocsText(params: GetDocsTextParams) {
     docs,
     source
       ? `## Source\n\n${getSourceText(source)}`
-      : "The source of this example needs Ariakit Plus.",
+      : `The source of this ${params.manifest.items[value.name]?.type ?? "example"} needs Ariakit Plus.`,
     // The docs can have a heading `Components` too.
     getListText("Components of the source", components),
     getListText("Packages of the source", packageNames),

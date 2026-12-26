@@ -11,7 +11,11 @@ import { configDefaults, defineConfig } from "vitest/config";
 import type { BrowserConfigOptions } from "vitest/node";
 import { getPreviewLoadContext } from "./app/src/lib/code-files.ts";
 import type { PreviewLoadContext } from "./app/src/lib/code-files.ts";
-import { hasPlusExamples } from "./app/src/lib/plus-folder.ts";
+import {
+  hasPlusExamples,
+  plusStylesPlugin,
+} from "./app/src/lib/plus-folder.ts";
+import { missingPlusPlugin } from "./app/src/lib/plus-missing.ts";
 import { previewConfig } from "./app/src/lib/preview-config.ts";
 import {
   getPreviewIdFromDir,
@@ -39,7 +43,7 @@ const isReact18 = reactVersion.startsWith("18.");
 const react19Tests = [
   // These previews use React 19 APIs or depend on React Router 8.
   "app/src/docs/styles/utilities/ak-frame/{concentric-radius,glider-radius}/**",
-  "app/src/recipes/code-block/browser-highlighting/**",
+  "app/src/plus/recipes/code-block/browser-highlighting/**",
   "app/src/recipes/navigation/**",
   "app/src/recipes/tabs/react-router/**",
   "app/src/sandbox/button-form-status-4540/**",
@@ -55,17 +59,17 @@ function frameworkPlugins(framework: Framework) {
   return [
     isReact18 &&
       reactForwardRef({
-        include: "packages/ariakit-ui/src/components/**/*.react.tsx",
-        elementFactories: [
-          {
-            source: "../react-utils/create-render.react.ts",
-            imported: "createRender",
-          },
-          {
-            source: "../react-utils/create-render.react.ts",
-            imported: "createOptionalRender",
-          },
+        include: [
+          "packages/ariakit-ui/src/components/**/*.react.tsx",
+          "app/src/plus/ui/components/**/*.react.tsx",
         ],
+        elementFactories: [
+          "../react-utils/create-render.react.ts",
+          "@ariakit/ui/react-utils/create-render.react",
+        ].flatMap((source) => [
+          { source, imported: "createRender" },
+          { source, imported: "createOptionalRender" },
+        ]),
       }),
     reactPlugin(),
   ];
@@ -201,7 +205,12 @@ export default defineConfig({
       })),
       ...frameworks.map((framework) => ({
         extends: true as const,
-        plugins: [...frameworkPlugins(framework), tailwindcss()],
+        plugins: [
+          ...frameworkPlugins(framework),
+          missingPlusPlugin(srcDir),
+          plusStylesPlugin(srcDir),
+          tailwindcss(),
+        ],
         publicDir: "app/public",
         resolve: {
           alias: {
