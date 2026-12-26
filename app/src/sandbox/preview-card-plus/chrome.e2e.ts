@@ -1,5 +1,5 @@
 import { withoutPlus } from "#app/test-utils/plus.ts";
-import { withFramework } from "#app/test-utils/preview.ts";
+import { flushFrames, withFramework } from "#app/test-utils/preview.ts";
 import {
   getBackButton,
   getCode,
@@ -92,6 +92,37 @@ withFramework(import.meta.dirname, async ({ test }) => {
       .expect(card.getByRole("button", { name: "Copy prompt" }))
       .toBeVisible();
     await test.expect(offer).toHaveCount(0);
+  });
+
+  test("a person who got Plus in another tab can copy the prompt from the bar", async ({
+    context,
+    page,
+  }) => {
+    await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+    await routeAccess(page, "signedOut");
+    await routeNames(page, { "dialog/wizard": "add" });
+    const card = page.getByRole("region", { name: "Wizard" });
+    const offer = card.getByRole("heading", {
+      name: "Let your agent build it",
+    });
+    const copyPrompt = card.getByRole("button", { name: "Copy prompt" });
+    await copyPrompt.click();
+    await test.expect(offer).toBeVisible();
+    await getBackButton(card).click();
+    await test.expect(offer).toHaveCount(0);
+
+    await routeAccess(page, "plus");
+    const answer = page.waitForResponse("**/api/plus/access");
+    await leaveAndReturn(page);
+    await answer;
+    // A closed card doesn't show that the page read the answer.
+    await flushFrames(page);
+    await copyPrompt.click();
+    await test
+      .expect(card.getByRole("button", { name: "Copied" }))
+      .toBeVisible();
+    const copied = await page.evaluate(() => navigator.clipboard.readText());
+    test.expect(copied).toContain("(dialog/wizard)");
   });
 
   test("a person with Plus sees the prompt, the command, and the code", async ({

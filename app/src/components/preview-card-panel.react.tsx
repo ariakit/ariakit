@@ -12,6 +12,7 @@ import { Frame } from "@ariakit/ui/components/frame.ariakit.react";
 import { Text } from "@ariakit/ui/components/text.ariakit.react";
 import { isObject } from "@ariakit/utils";
 import {
+  focusManager,
   QueryClient,
   QueryClientProvider,
   queryOptions,
@@ -148,15 +149,22 @@ async function fetchPlusAccess() {
 }
 
 // Unlike what the others load, it can change during a visit, such as after a
-// purchase in another tab. A person who comes back from there without Plus in
-// the last answer can have it now, so an open panel asks again right away.
+// purchase in another tab.
 const plusAccessQuery = queryOptions({
   queryKey: ["plus-access"],
   queryFn: fetchPlusAccess,
   staleTime: 60 * 1000,
   gcTime: Infinity,
   retry: false,
-  refetchOnWindowFocus: ({ state }) => (isLocked(state.data) ? "always" : true),
+});
+
+// A person who comes back to the browser tab can have Ariakit Plus since the
+// last answer. A closed card needs the new answer too, because its next press
+// only copies the prompt for a person who can use it.
+focusManager.subscribe((focused) => {
+  if (!focused) return;
+  if (!isLocked(queryClient.getQueryData(plusAccessQuery.queryKey))) return;
+  void queryClient.prefetchQuery({ ...plusAccessQuery, staleTime: 0 });
 });
 
 /**
