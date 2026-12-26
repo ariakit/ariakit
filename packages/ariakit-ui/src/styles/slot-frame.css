@@ -151,11 +151,83 @@
   initial-value: 0px;
 }
 
+/* The padding that the gaps leave out. Many values read it, and Chrome needs more
+   time for a longer value. As lengths, these two are short there. */
+@property --gap-excess {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
+
+@property --slot-excess {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+/* The least extra space of a slot beside text. It's negative in a frame with side
+   padding beyond md, and resolves in the frame's font for slots to inherit. */
+@property --text-room-min {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
+
 /* Resolve the round-end text inset in the frame's font. Each frame with
    $balanceRoundEnds provides its own value to its items. */
 @property --px-round {
   syntax: "<length>";
   inherits: true;
+  initial-value: 0px;
+}
+
+/* The parts of the spaces around a stacked text. They read each other, so as
+   lengths they are short too. */
+@property --stack-edge {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+@property --stack-gap {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+@property --stack-room {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+@property --stack-shift {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+@property --stack-growth {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 0;
+}
+
+@property --stack-near {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+@property --stack-far {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+@property --stack-rest {
+  syntax: "<length>";
+  inherits: false;
   initial-value: 0px;
 }
 
@@ -175,6 +247,15 @@
      items, so that md adds nothing. */
   --px-extra: max(0px, var(--text-frame-inset) - (1lh - 1cap) * var(--stretch-px-scale, 0.5));
 
+  /* In a large frame, an icon as far from its label as from the side would look
+     loose. So beyond the default padding of controls, the gaps grow by half as
+     much as the padding. This is the half that they leave out. The default
+     rounds like the padding steps of a frame. */
+  --gap-excess: calc(max(0px, var(--py, 0px) - round(var(--spacing) * 2, 1px)) / 2);
+  /* The same with the side padding beyond md, for a slot beside text. */
+  --slot-excess: calc(max(0px, var(--py, 0px) + var(--px-extra) - round(var(--spacing) * 2, 1px)) / 2);
+  --text-room-min: calc(var(--gap-excess) - var(--slot-excess));
+
   /* Keep text gaps at their md padding values as side padding grows. Reset
      nested frames without a step to their own gap. */
   --gap-text: initial;
@@ -185,7 +266,7 @@
      button's optical gap of 80% of the text-to-edge distance. Subtract 0.15em
      for the fixed whitespace beside icons and glyphs. Other minimum gaps differ
      by one step. */
-  --slot-room: calc(var(--side-room) * 0.8 - 0.15em);
+  --slot-room: calc(var(--side-room) * 0.8 - 0.15em - var(--slot-excess));
 
   &:where(.ui-slot-frame--balance-round-ends) {
     /* Use the radius r after concentric adjustment, capped at the pill's half
@@ -230,7 +311,7 @@
   }
 
   &:where(.ui-slot-frame--gap-sm) {
-    --gap-text: var(--py);
+    --gap-text: calc(var(--py) - var(--gap-excess));
     --slot-mx-min: calc(var(--slot-room) - var(--gap-step) - var(--gap));
 
     &.ui-slot-frame--flush {
@@ -239,7 +320,7 @@
   }
 
   &:where(.ui-slot-frame--gap-md) {
-    --gap-text: max(var(--spacing), calc(var(--px) - var(--px-extra) - var(--gap-step)));
+    --gap-text: max(var(--spacing), calc(var(--px) - var(--px-extra) - var(--gap-step) - var(--gap-excess)));
     --slot-mx-min: calc(var(--slot-room) - var(--gap));
 
     &.ui-slot-frame--flush {
@@ -248,7 +329,7 @@
   }
 
   &:where(.ui-slot-frame--gap-lg) {
-    --gap-text: max(var(--spacing), calc(var(--px) - var(--px-extra)));
+    --gap-text: max(var(--spacing), calc(var(--px) - var(--px-extra) - var(--gap-excess)));
     --slot-mx-min: calc(var(--slot-room) + var(--gap-step) - var(--gap));
 
     &.ui-slot-frame--flush {
@@ -257,7 +338,7 @@
   }
 
   &:where(.ui-slot-frame--gap-xl) {
-    --gap-text: max(var(--spacing), calc(var(--px) - var(--px-extra) + var(--gap-step)));
+    --gap-text: max(var(--spacing), calc(var(--px) - var(--px-extra) + var(--gap-step) - var(--gap-excess)));
     --slot-mx-min: calc(var(--slot-room) + var(--gap-step) * 2 - var(--gap));
 
     &.ui-slot-frame--flush {
@@ -278,7 +359,8 @@
   }
 
   &:where(.ui-slot-frame--gap-y-auto) {
-    --gap-y: calc(var(--gap-text, var(--gap)) / 4);
+    /* Only the gaps in a row leave out padding. */
+    --gap-y: calc((var(--gap-text, calc(var(--gap) - var(--gap-excess))) + var(--gap-excess)) / 4);
   }
 }
 
@@ -402,11 +484,20 @@
   /* Preserve minimum clearance beside visible, nonempty text. Flush frames,
      text slots and floating slots don't pull into the padding. */
   .ui-slot-frame:where(.ui-slot-frame--gap-sm, .ui-slot-frame--gap-md, .ui-slot-frame--gap-lg, .ui-slot-frame--gap-xl):where(:not(.ui-slot-frame--flush)) > :where(:is(.ui-text, .ui-slot-frame-content):not([hidden], .ui-slot-frame-text--show-false, :empty)) + &:where(:not(.ui-slot-frame-slot--kind-text, .ui-slot-frame-floating)) {
-    --text-room-start: max(0px, calc((var(--slot-mx-min) - var(--mx-room)) * var(--control-inline, 1) - var(--mx)));
+    --text-room-start: max(calc(var(--text-room-min) * var(--control-inline, 1)), calc((var(--slot-mx-min) - var(--mx-room)) * var(--control-inline, 1) - var(--mx)));
   }
 
   .ui-slot-frame:where(.ui-slot-frame--gap-sm, .ui-slot-frame--gap-md, .ui-slot-frame--gap-lg, .ui-slot-frame--gap-xl):where(:not(.ui-slot-frame--flush)) > &:where(:not(.ui-slot-frame-slot--kind-text, .ui-slot-frame-floating)):where(:has(+ :is(.ui-text, .ui-slot-frame-content):not([hidden], .ui-slot-frame-text--show-false, :empty))) {
-    --text-room-end: max(0px, calc((var(--slot-mx-min) - var(--mx-room)) * var(--control-inline, 1) - var(--mx)));
+    --text-room-end: max(calc(var(--text-room-min) * var(--control-inline, 1)), calc((var(--slot-mx-min) - var(--mx-room)) * var(--control-inline, 1) - var(--mx)));
+  }
+
+  /* Beside a text slot there's no minimum clearance. */
+  .ui-slot-frame:where(.ui-slot-frame--gap-sm, .ui-slot-frame--gap-md, .ui-slot-frame--gap-lg, .ui-slot-frame--gap-xl) > :where(.ui-slot-frame-slot--kind-text:not([hidden], .ui-slot-frame-floating)) + &:where(:not(.ui-slot-frame-slot--kind-text, .ui-slot-frame-floating)) {
+    --text-room-start: calc(var(--text-room-min) * var(--control-inline, 1));
+  }
+
+  .ui-slot-frame:where(.ui-slot-frame--gap-sm, .ui-slot-frame--gap-md, .ui-slot-frame--gap-lg, .ui-slot-frame--gap-xl) > &:where(:not(.ui-slot-frame-slot--kind-text, .ui-slot-frame-floating)):where(:has(+ .ui-slot-frame-slot--kind-text:not([hidden], .ui-slot-frame-floating))) {
+    --text-room-end: calc(var(--text-room-min) * var(--control-inline, 1));
   }
 
   /* Remove extra slot spacing next to text. For adjacent text slots only the
@@ -704,35 +795,51 @@
 
   /* Around the longest text, the row has a gap to the icon and room at the other
      side. Around a shorter text, both grow by the same factor, so the button
-     keeps its proportions. When that puts the text in the middle of the frame,
-     it stays there. Flex spacers do this, because only the browser knows the
-     length of the texts. */
+     keeps its proportions. When the gap is as wide as the icon, the text reads
+     as a part of its own, so it moves toward the middle of the frame: the other
+     side then takes two of each three pixels. In the middle, it stays there.
+     Flex spacers do this, because only the browser knows the length of the
+     texts. */
   .ui-slot-frame:where(:not(.ui-slot-frame--flush)) > &:where(:not(.ui-slot-frame-text--grow)) {
     /* The space from the side of the frame to an icon of the default size. */
     --stack-edge: calc(var(--py, 0px) + (1lh - 1em) / 2);
-    --stack-gap: calc(var(--gap, 0px) + max(var(--stack-edge) - var(--px, 0px), var(--slot-mx-min)));
+    --stack-gap: calc(var(--gap, 0px) + max(var(--stack-edge) - var(--px, 0px) + var(--text-room-min), var(--slot-mx-min)));
     --stack-room: var(--side-room, 0px);
-    /* The growth that puts the text in the middle, where gap * (1 + growth) +
-       icon + edge equals room * (1 + growth). A room that isn't larger than the
-       gap never gets there. tan(atan2(a,b)) gives a / b where calc() can't
+    /* The other side needs this much more growth than the gap to put the text in
+       the middle. */
+    --stack-shift: calc(var(--stack-edge) + 1em + var(--stack-gap) - var(--stack-room));
+    /* The growth that makes the gap as wide as the icon, or the one that puts
+       the text in the middle if that comes first. A room that isn't larger than
+       the gap never gets there. tan(atan2(a,b)) gives a / b where calc() can't
        divide lengths. */
-    --stack-growth: tan(atan2(var(--stack-edge) + 1em + var(--stack-gap) - var(--stack-room), max(var(--stack-room) - var(--stack-gap), 1px)));
+    --stack-growth: max(0, min(tan(atan2(1em - var(--stack-gap), var(--stack-gap))), tan(atan2(var(--stack-shift), max(var(--stack-room) - var(--stack-gap), 1px)))));
+    --stack-near: calc(var(--stack-gap) * var(--stack-growth));
+    --stack-far: calc(var(--stack-room) * var(--stack-growth));
+    /* From there to the middle, the gap grows by this much and the other side by
+       twice as much. */
+    --stack-rest: max(0px, var(--stack-shift) + var(--stack-near) - var(--stack-far));
     /* With a slot on both sides or on none, both sides are equal. */
-    --stack-before: 0px;
-    --stack-after: 0px;
+    --stack-before: none;
+    --stack-before-max: 0px;
+    --stack-after: none;
+    --stack-after-max: 0px;
   }
 
   /* The label holds the result of each :has() for its texts. A :has() or a
      [hidden] check before a universal selector makes Chrome restyle whole
      subtrees elsewhere on the page. */
   .ui-slot-frame > .ui-slot-frame-slot:where(:not(.ui-slot-frame-slot--kind-text, .ui-slot-frame-floating, [hidden])) + &:where(:not(:has(+ .ui-slot-frame-slot:not(.ui-slot-frame-floating, [hidden])))) {
-    --stack-before: calc(var(--stack-gap) * var(--stack-growth));
-    --stack-after: calc(var(--stack-room) * var(--stack-growth));
+    --stack-before: 1 99999 var(--stack-near);
+    --stack-before-max: calc(var(--stack-near) + var(--stack-rest));
+    --stack-after: 2 99999 var(--stack-far);
+    --stack-after-max: calc(var(--stack-far) + var(--stack-rest) * 2);
   }
 
   .ui-slot-frame > &:where(:not(.ui-slot-frame-slot:not(.ui-slot-frame-floating, [hidden]) + &)):where(:has(+ .ui-slot-frame-slot:not(.ui-slot-frame-slot--kind-text, .ui-slot-frame-floating, [hidden]))) {
-    --stack-before: calc(var(--stack-room) * var(--stack-growth));
-    --stack-after: calc(var(--stack-gap) * var(--stack-growth));
+    --stack-before: 2 99999 var(--stack-far);
+    --stack-before-max: calc(var(--stack-far) + var(--stack-rest) * 2);
+    --stack-after: 1 99999 var(--stack-near);
+    --stack-after-max: calc(var(--stack-near) + var(--stack-rest));
   }
 
   .ui-slot-frame:where(:not(.ui-slot-frame--flush)) > &:where(:not(.ui-slot-frame-text--grow)) > * {
@@ -740,17 +847,20 @@
     justify-content: center;
   }
 
-  /* Flex items shrink in proportion to their basis, so the spacers keep the
-     proportion of the row. They shrink before the text, which would wrap.
-     Centering divides the space beyond their basis. */
+  /* With less space than their basis, the spacers shrink in proportion to it, so
+     they keep the proportion of the row. They shrink before the text, which
+     would wrap. With more space, they grow, and centering divides what is left
+     after their maximum. */
   .ui-slot-frame:where(:not(.ui-slot-frame--flush)) > &:where(:not(.ui-slot-frame-text--grow)) > *::before {
     content: "";
-    flex: 0 99999 var(--stack-before);
+    flex: var(--stack-before);
+    max-width: var(--stack-before-max);
   }
 
   .ui-slot-frame:where(:not(.ui-slot-frame--flush)) > &:where(:not(.ui-slot-frame-text--grow)) > *::after {
     content: "";
-    flex: 0 99999 var(--stack-after);
+    flex: var(--stack-after);
+    max-width: var(--stack-after-max);
   }
 }
 

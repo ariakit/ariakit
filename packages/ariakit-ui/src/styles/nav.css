@@ -322,7 +322,7 @@
       white-space: nowrap;
       /* The wider row gap lines up labels in a column, which a row lacks, so
          rows use the button gap. */
-      --gap-text: calc(var(--px) - var(--px-extra) - var(--gap-step));
+      --gap-text: calc(var(--px) - var(--px-extra) - var(--gap-step) - var(--gap-excess));
       --gap: calc(var(--gap-text) + var(--px-extra) * 2);
       gap: var(--gap);
     }
@@ -762,7 +762,7 @@
 @utility ui-nav-link-content {
   /* Restore the content gaps because navLink disables the control gap
      variant. */
-  --gap-text: calc(var(--px) - var(--px-extra) - var(--gap-step));
+  --gap-text: calc(var(--px) - var(--px-extra) - var(--gap-step) - var(--gap-excess));
   --gap: calc(var(--gap-text) + var(--px-extra) * 2);
   --gap-y: min(var(--py) / 2, --spacing(2));
 }

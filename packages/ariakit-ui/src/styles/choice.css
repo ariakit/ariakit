@@ -360,7 +360,7 @@
        $mx adds to its neighbor and the gap. */
     --choice-off-room: calc(
       var(--choice-off-mx) * 2 + var(--choice-off-size) +
-        max(0px, var(--slot-mx-min) - var(--choice-off-step) - var(--choice-off-mx)) * var(--choice-off-pull) +
+        max(var(--text-room-min), var(--slot-mx-min) - var(--choice-off-step) - var(--choice-off-mx)) * var(--choice-off-pull) +
         var(--choice-off-step) + var(--gap)
     );
     /* Halve the space remaining after the opposite round-end inset. */
