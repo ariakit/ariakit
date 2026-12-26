@@ -105,6 +105,7 @@ function Sections({ label, fill, unmountOnHide }: SectionsProps) {
         <Button onClick={() => show("Recipe 1")}>
           First recipe of {label}
         </Button>
+        <Button onClick={() => setCurrent("")}>No page of {label}</Button>
       </div>
       <Frame
         $border

@@ -14,6 +14,18 @@ const CURRENT_SELECTOR =
 
 const MAIN_SELECTOR = "main, [role='main']";
 
+// Browsers run the transitions of these properties outside the main thread, and
+// they can jump there when their time changes. They don't change the layout.
+const COMPOSITED_PROPERTIES = [
+  "backdrop-filter",
+  "filter",
+  "opacity",
+  "rotate",
+  "scale",
+  "transform",
+  "translate",
+];
+
 function getCurrentLinks(root: HTMLElement) {
   return [...root.querySelectorAll<HTMLElement>(CURRENT_SELECTOR)];
 }
@@ -41,11 +53,15 @@ function getScrollBox(link: HTMLElement) {
 function getDistance(box: HTMLElement, link: HTMLElement) {
   const style = getWindow(box).getComputedStyle(box);
   const height = box.clientHeight;
-  // Rects include the CSS zoom of the box, unlike its lengths.
-  const zoom = box.currentCSSZoom || 1;
-  const boxTop = box.getBoundingClientRect().top / zoom + box.clientTop;
+  const boxRect = box.getBoundingClientRect();
   const linkRect = link.getBoundingClientRect();
-  const middle = (linkRect.top + linkRect.bottom) / 2 / zoom - boxTop;
+  // Rects include the CSS zoom of the box and a transform, such as that of an
+  // opening dialog, unlike the lengths of the box. The length of the box is
+  // rounded, so a smaller difference is no scale.
+  const isScaled = Math.abs(boxRect.height - box.offsetHeight) >= 1;
+  const scale = isScaled ? boxRect.height / box.offsetHeight : 1;
+  const linkMiddle = (linkRect.top + linkRect.bottom) / 2;
+  const middle = (linkMiddle - boxRect.top) / scale - box.clientTop;
   const start = getScrollPadding(style.scrollPaddingTop, height);
   const end = height - getScrollPadding(style.scrollPaddingBottom, height);
   if (middle > start && middle < end) return 0;
@@ -88,10 +104,38 @@ function isSectionButtonFocused(link: HTMLElement, box: HTMLElement) {
   return !!section?.contains(link);
 }
 
-function getTransitions(root: HTMLElement) {
-  return root
+function isTransition(animation: Animation): animation is CSSTransition {
+  return "transitionProperty" in animation;
+}
+
+// Only a keyframe effect has a target. The check also takes an effect from
+// another realm.
+function isKeyframeEffect(
+  effect: AnimationEffect | null,
+): effect is KeyframeEffect {
+  return !!effect && "target" in effect;
+}
+
+/**
+ * Returns the running transitions that can move the link, such as those of an
+ * opening section. A decoration out of the flow, such as a glider, moves none,
+ * so its travel goes on untouched.
+ */
+function getLayoutTransitions(root: HTMLElement, link: HTMLElement) {
+  const win = getWindow(root);
+  const transitions = root
     .getAnimations({ subtree: true })
-    .filter((animation) => "transitionProperty" in animation);
+    .filter(isTransition);
+  return transitions.filter(({ transitionProperty, effect }) => {
+    if (COMPOSITED_PROPERTIES.includes(transitionProperty)) return false;
+    if (!isKeyframeEffect(effect)) return false;
+    const { target, pseudoElement } = effect;
+    if (!target) return false;
+    // The navigation itself can be out of the flow, such as a fixed menu.
+    if (!pseudoElement && target.contains(link)) return true;
+    const { position } = win.getComputedStyle(target, pseudoElement);
+    return position !== "absolute" && position !== "fixed";
+  });
 }
 
 /**
@@ -178,10 +222,10 @@ export function useScrollToCurrent({
     if (!root) return;
     const win = getWindow(root);
     let link: HTMLElement | null = null;
-    // A link without a box, such as in a closed disclosure or a hidden sidebar,
+    // A link without a box, such as in a closed section or a hidden sidebar,
     // comes into view once it has one.
     let pending = false;
-    // Whether the navigation had a box in the last report.
+    // Whether the navigation was on the screen in the last frame.
     let shown = false;
     let stopScroll: (() => void) | null = null;
 
@@ -196,7 +240,7 @@ export function useScrollToCurrent({
       pending = false;
       hydratedRef.current = false;
       stopScroll?.();
-      const transitions = getTransitions(root);
+      const transitions = getLayoutTransitions(root, target);
       const params = measureFinalLayout(transitions, () => {
         const box = getScrollBox(target);
         if (!box) return null;
@@ -220,20 +264,23 @@ export function useScrollToCurrent({
     };
 
     // Reports the link before the first paint, without an extra layout, and
-    // when the link or the navigation gets or loses its box. A dialog can focus
-    // the button of an open section when the navigation shows in it.
+    // when it gets or loses its box.
     const resizeObserver = new win.ResizeObserver(() => {
-      if (!isVisible(root)) {
+      if (link && !isVisible(link)) {
         pending = true;
-        shown = false;
         return;
       }
       reveal(shown);
-      shown = true;
     });
-    // The first report of a link in a closed section can come only when the
-    // section opens, so the navigation reports that it shows.
-    resizeObserver.observe(root);
+
+    // A dialog can focus the button of an open section when the navigation
+    // shows in it. Reports after the resize observer in the same frame. A
+    // resize observer on the navigation would run on each frame of an opening
+    // section, which makes Firefox report a resize loop error.
+    const intersectionObserver = new win.IntersectionObserver((entries) => {
+      shown = entries.at(-1)?.isIntersecting ?? false;
+    });
+    intersectionObserver.observe(root);
 
     const update = () => {
       // A current section comes before the current page in it.
@@ -244,6 +291,9 @@ export function useScrollToCurrent({
       }
       link = current;
       pending = true;
+      // An earlier scroll must not hold the list for a link that is no longer
+      // current.
+      stopScroll?.();
       if (link) {
         resizeObserver.observe(link);
       }
@@ -285,6 +335,7 @@ export function useScrollToCurrent({
     return () => {
       stopScroll?.();
       resizeObserver.disconnect();
+      intersectionObserver.disconnect();
       mutationObserver.disconnect();
     };
   }, [rootRef, enabled]);

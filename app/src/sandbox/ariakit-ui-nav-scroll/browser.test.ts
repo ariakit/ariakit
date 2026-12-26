@@ -3,7 +3,7 @@ import { hydrateRoot } from "react-dom/client";
 import { renderToString } from "react-dom/server";
 import { expect, onTestFinished, test, vi } from "vitest";
 import { page } from "vitest/browser";
-import { flushFrames } from "#app/test-utils/browser.ts";
+import { addStyle, flushFrames } from "#app/test-utils/browser.ts";
 import { Docs } from "./index.react.tsx";
 
 function getNav(name: string) {
@@ -147,6 +147,84 @@ test("leaves the list to the person who scrolls it while a section opens", async
   await scrolled;
   await expect.poll(() => nav.getAnimations({ subtree: true }).length).toBe(0);
   expect(list?.scrollTop).toBe(0);
+});
+
+test("shows the current link in a section that opens again without its button", async () => {
+  const button = getNav("Plain").getByRole("button", { name: "Guides" });
+  await expect.element(getLink("Plain", "Guide 28")).toBeInViewport();
+  await button.click();
+  await expect.element(getLink("Plain", "Guide 28")).not.toBeInTheDocument();
+  const element = button.element() as HTMLElement;
+  // The app opens the section, so the focus is not on its button.
+  element.blur();
+  element.click();
+  await expect.element(getLink("Plain", "Guide 28")).toBeInViewport();
+});
+
+test("leaves the list alone when a section opens and its link is no longer current", async () => {
+  const nav = getNav("Plain").element();
+  const list = nav.parentElement;
+  const button = page.getByRole("button", { name: "No page of Plain" });
+  const scrolled = new Promise<void>((resolve) => {
+    const onTransitionRun = async () => {
+      (button.element() as HTMLElement).click();
+      await expect
+        .element(getLink("Plain", "Component 25"))
+        .not.toHaveAttribute("aria-current");
+      list?.scrollTo({ top: 0, behavior: "instant" });
+      resolve();
+    };
+    nav.addEventListener("transitionrun", onTransitionRun, { once: true });
+  });
+  await click("Last component of Plain");
+  await scrolled;
+  await expect.poll(() => nav.getAnimations({ subtree: true }).length).toBe(0);
+  expect(list?.scrollTop).toBe(0);
+});
+
+// A dialog can scale while it opens.
+test("shows the new current link in a scaled list", async () => {
+  const list = getNav("Docs").element().parentElement;
+  list?.style.setProperty("scale", "0.5");
+  await click("First docs");
+  await expect.element(getLink("Docs", "Page 2")).toBeInViewport();
+  await click("Last docs");
+  await expect.element(getLink("Docs", "Page 25")).toBeInViewport();
+});
+
+test("puts the new current link in the middle of a list with a fractional height", async () => {
+  const list = getNav("Docs").element().parentElement;
+  if (!list) throw new Error("The navigation has no list");
+  list.style.setProperty("height", "240.5px");
+  await click("First docs");
+  await expect.element(getLink("Docs", "Page 2")).toBeInViewport();
+  await click("Previous docs");
+  const link = getLink("Docs", "Page 24");
+  await expect.element(link).toBeInViewport();
+  expect(Math.abs(getMiddle(link.element()) - getMiddle(list))).toBeLessThan(1);
+});
+
+test("shows the current link in the middle of a fixed navigation that grows", async () => {
+  // The navigation starts to grow each time it shows.
+  addStyle(`[aria-label="Docs"] {
+    position: fixed;
+    height: 240px;
+    overflow-y: auto;
+    transition: height 200ms;
+    @starting-style {
+      height: 0;
+    }
+  }`);
+  await click("Toggle docs");
+  await expect.element(getNav("Docs")).not.toBeInTheDocument();
+  await click("Previous docs");
+  await click("Toggle docs");
+  const nav = getNav("Docs").element();
+  const link = getLink("Docs", "Page 24");
+  await expect.element(link).toBeInViewport();
+  await expect.poll(() => nav.clientHeight).toBe(240);
+  await flushFrames();
+  expect(Math.abs(getMiddle(link.element()) - getMiddle(nav))).toBeLessThan(1);
 });
 
 test("shows the current link of a navigation that replaces a scrolled one", async () => {
