@@ -1,7 +1,7 @@
 import type { Locator, Page } from "@playwright/test";
+import { slugify } from "#app/lib/string.ts";
 import {
   captureInView,
-  capturePage,
   forEachColorScheme,
   forEachColorSchemeOf,
   withCaptures,
@@ -223,17 +223,22 @@ withCaptures(import.meta.dirname, async ({ test }) => {
       .toEqual({ bar: takesRoom ? BAR : 0, end: fits.end, overflow: 0 });
   });
 
-  test("page @visual", async ({ page, visual }) => {
+  // Not a capture of the whole page: in Chrome, a capture of more than the
+  // viewport removes every scrollbar for good, so the page gets shorter.
+  test("cards @visual", async ({ page, visual }) => {
+    test.setTimeout(test.info().timeout * 2);
     await forEachColorScheme(page, async (colorScheme) => {
-      // A capture of the whole page leaves out the scrollbar of the page. The
-      // page is wider then, which moves the cards.
-      await page.addStyleTag({ content: "html { scrollbar-width: none; }" });
-      await capturePage({
-        page,
-        visual,
-        colorScheme,
-        item: "ariakit-ui-scrollbar/page",
-      });
+      const boxes = page.getByRole("main").locator(":scope > article");
+      await test.expect(boxes.first()).toBeVisible();
+      for (const box of await boxes.all()) {
+        const title = await box.getByRole("heading", { level: 2 }).innerText();
+        await captureInView({
+          visual,
+          box,
+          colorScheme,
+          item: `ariakit-ui-scrollbar/page/${slugify(title)}`,
+        });
+      }
     });
   });
 
