@@ -19,7 +19,6 @@ import { useEffect, useState } from "react";
 const FEEDBACK_DURATION = 2000;
 
 const feedbackLabels = { copied: "Copied", failed: "Couldn't copy" };
-const feedbackIcons = { copied: CheckIcon, failed: XIcon };
 const feedbackLayers = { copied: "success", failed: "danger" } as const;
 
 export type CopyPromptFeedback = keyof typeof feedbackLabels;
@@ -118,20 +117,16 @@ export function CopyPromptButton({
   labelClassName,
   ...props
 }: CopyPromptButtonProps) {
-  const FeedbackIcon = feedback && feedbackIcons[feedback];
   return (
     <Button
       {...props}
       {...(feedback && { $layer: feedbackLayers[feedback], $ink: undefined })}
     >
-      <ButtonSlot aria-hidden>
-        {FeedbackIcon ? (
-          <FeedbackIcon className="transition-[scale] duration-200 ease-[cubic-bezier(0.34,1.56,0.64,1)] motion-safe:starting:scale-0" />
-        ) : open ? (
-          <EyeIcon />
-        ) : (
-          <CopyIcon />
-        )}
+      <ButtonSlot $stack aria-hidden>
+        <CopyIcon data-show={!open && !feedback} />
+        {open != null && <EyeIcon data-show={open && !feedback} />}
+        <CheckIcon data-show={feedback === "copied"} />
+        <XIcon data-show={feedback === "failed"} />
       </ButtonSlot>
       {/* All labels are always there, so the button keeps its width. Only the
           one that shows names it. */}

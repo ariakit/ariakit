@@ -27,7 +27,10 @@ export default function Example() {
           onClick={() => setMuted(!muted)}
           $layer={muted ? "danger" : undefined}
         >
-          <ButtonSlot>{muted ? <MicOffIcon /> : <MicIcon />}</ButtonSlot>
+          <ButtonSlot $stack>
+            <MicIcon data-show={!muted} />
+            <MicOffIcon data-show={muted} />
+          </ButtonSlot>
         </Button>
       </Tooltip>
       <Tooltip text={handRaised ? "Lower hand" : "Raise hand"}>

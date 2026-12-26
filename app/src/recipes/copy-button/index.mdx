@@ -18,13 +18,16 @@ Set the text to copy in `value`. A function runs on each click, for text that on
 
 Without children, the button shows only an icon. `label` names it and goes in its tooltip, and it defaults to "Copy". Set `tooltip` to pass props to the `Tooltip`, such as `placement`.
 
-Children become a visible label, and the button has no tooltip. The feedback shows in place of the label. The `$stack` variant of `ButtonLabel` keeps both texts in one place, so the button keeps its width after a copy. A failed copy can change the width, because its text takes the place of the copied text.
+Children become a visible label, and the button has no tooltip. The feedback shows in place of the label. The `$stack` variant of `ButtonLabel` keeps both texts in one place, so the button keeps its width after a copy. A failed copy can change the width, because its text takes the place of the copied text. The button then keeps that width until the next copy.
 
-The shorter text has free space around it. `$stack` keeps the icon still, and the spaces on both sides of the text grow by the same factor. The button then keeps the proportions that it has around the longer text. In a much wider button, the text stops in the middle. Use `$stack` in your own buttons when the label changes. Put each text in an element, and set `data-show` on the one that applies now:
+The shorter text has free space around it. `$stack` keeps the icon still, and the spaces on both sides of the text grow by the same factor. The button then keeps the proportions that it has around the longer text. In a much wider button, the text stops in the middle. Use `$stack` in your own buttons when the label or the icon changes. Put each text in an element, and set `data-show` on the text and the icon that apply now:
 
 ```tsx
 <Button onClick={save}>
-  <ButtonSlot>{saved ? <CheckIcon /> : <SaveIcon />}</ButtonSlot>
+  <ButtonSlot $stack>
+    <SaveIcon data-show={!saved} />
+    <CheckIcon data-show={saved} />
+  </ButtonSlot>
   <ButtonLabel $stack>
     <span data-show={!saved}>Save changes</span>
     <span data-show={saved}>Saved</span>
@@ -32,7 +35,7 @@ The shorter text has free space around it. `$stack` keeps the icon still, and th
 </Button>
 ```
 
-The icon changes to a check after a copy and to an X after a failed copy. `copiedLabel` and `failedLabel` set the feedback text, and `feedbackDuration` sets how long it stays. Each copy restarts this time.
+The icon changes to a check after a copy and to an X after a failed copy. `$stack` also animates the change of the icon and of the text. If the person prefers reduced motion, they change at once. `copiedLabel` and `failedLabel` set the feedback text, and `feedbackDuration` sets how long it stays. Each copy restarts this time.
 
 ## Accessibility
 

@@ -363,6 +363,11 @@
     min-width: 0;
   }
 
+  &:where(.ui-slot-frame-slot--stack) {
+    display: grid;
+    justify-items: center;
+  }
+
   &:where(.ui-slot-frame-slot--round-end-inset) {
     /* Scale the inset with the corner radius and full slot size. On a painted
        slot the surface meets the curve, even if the mark is smaller. */
@@ -600,6 +605,39 @@
   }
 }
 
+/* These rules aren't in ui-slot-frame-slot. Tailwind sorts a utility by the
+   properties inside it, so visibility would move that class before the margin
+   utilities. */
+@utility ui-slot-frame-slot--stack {
+  & > * {
+    grid-area: 1 / 1;
+  }
+
+  /* The icon that leaves shrinks into the one that comes, and the blur hides that
+     they are two drawings. React writes a false data attribute as text. */
+  & > :not([data-show]),
+  & > [data-show="false"] {
+    visibility: hidden;
+    opacity: 0;
+    scale: 0.25;
+    filter: blur(2px);
+  }
+
+  /* Only the icon that leaves needs to stay visible for a moment. On the one
+     that shows, this transition would also run when an ancestor hides. */
+  @variant motion-safe {
+    & > * {
+      @apply transition-[opacity,scale,filter] duration-150 ease-in-out;
+    }
+
+    /* Zero specificity for the state lets a caller class replace the transition
+       of both icons. */
+    & > :where(:not([data-show]), [data-show="false"]) {
+      transition-property: opacity, scale, filter, visibility;
+    }
+  }
+}
+
 @utility ui-slot-frame-content {
   flex: 1;
   min-width: 0;
@@ -634,6 +672,26 @@
   & > :not([data-show]),
   & > [data-show="false"] {
     visibility: hidden;
+    opacity: 0;
+    translate: 0 var(--spacing);
+  }
+
+  /* One text leaves in the first half of the time that a stacked slot takes, and
+     the next one comes in the second half, so the texts never overlap. The next
+     one waits to become visible too, because both would name the button until
+     then. It does so at once after the delay, so it also hides sooner with an
+     ancestor. */
+  @variant motion-safe {
+    & > * {
+      @apply transition-[opacity,translate,visibility] delay-75 ease-out;
+      transition-duration: 75ms, 75ms, 0s;
+    }
+
+    & > :not([data-show]),
+    & > [data-show="false"] {
+      transition-duration: 75ms;
+      transition-delay: 0s;
+    }
   }
 
   /* A flush frame has no side padding to balance, so its texts line up with the

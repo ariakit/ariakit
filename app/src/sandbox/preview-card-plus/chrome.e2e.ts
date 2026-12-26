@@ -62,6 +62,9 @@ withFramework(import.meta.dirname, async ({ test }) => {
     await routeNames(page, { "dialog/wizard": "add" });
     const card = page.getByRole("region", { name: "Wizard" });
     await getCodeButton(card).click();
+    // The old label in the bar takes a moment to leave, and until then the bar
+    // also has a "Copy prompt" button.
+    await test.expect(getBackButton(card)).toBeVisible();
     // The panel doesn't wait longer for the access.
     const copyPrompt = card.getByRole("button", { name: "Copy prompt" });
     await test.expect(copyPrompt).toBeVisible();
