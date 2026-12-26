@@ -139,7 +139,10 @@ function getPieces(name: string, code: string) {
 function createSearch(pieces: Iterable<string>) {
   const piecesByPart = new Map<string, Set<string>>();
   for (const piece of pieces) {
-    for (let i = 0; i + PART_LENGTH <= piece.length; i++) {
+    // The search reads one part of the text after the other, so one of them
+    // starts in the first part of a piece. More parts would take minutes for a
+    // file with a long list.
+    for (let i = 0; i < PART_LENGTH; i++) {
       const part = piece.slice(i, i + PART_LENGTH);
       const others = piecesByPart.get(part) ?? new Set();
       piecesByPart.set(part, others.add(piece));

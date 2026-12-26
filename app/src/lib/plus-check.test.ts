@@ -174,6 +174,41 @@ window.name = steps.join();
   expect(problems).toEqual(["code.html has code of steps/saved (names.ts)"]);
 });
 
+test("finds the code after a long list in a short time", async () => {
+  const items = Array.from(
+    { length: 2000 },
+    (_, i) => `  "City ${i} of ${i}",`,
+  );
+  const code = `const cities = [\n${items.join("\n")}\n];
+window.name = cities.join();
+export default function getCityNames() {}
+`;
+  const end = code.slice(code.indexOf(`  "City 1990`));
+  const app = createApp({ "code.html": highlight(end, "tsx").html });
+  const dir = join(app.srcDir, "recipes/steps/saved");
+  writeFileSync(join(dir, "cities.ts"), code);
+  const entry = `import "./cities.ts";\n${plusCode}`;
+  writeFileSync(join(dir, "index.react.tsx"), entry);
+  const { problems } = await findPlusCode(app);
+  expect(problems).toEqual(["code.html has code of steps/saved (cities.ts)"]);
+});
+
+test("finds a private line before many lines of a free example", async () => {
+  const items = Array.from({ length: 200 }, (_, i) => `  "City ${i} of 200",`);
+  const createCode = (lines: string[]) =>
+    `const cities = [\n${lines.join("\n")}\n];
+window.name = cities.join();
+export default function Example() {}
+`;
+  const code = createCode(items.toSpliced(50, 0, "  getSavedCity(),"));
+  const app = createApp({ "code.html": highlight(code, "tsx").html });
+  const dir = join(app.srcDir, "recipes/steps");
+  writeFileSync(join(dir, "index.react.tsx"), createCode(items));
+  writeFileSync(join(dir, "saved/index.react.tsx"), code);
+  const { problems } = await findPlusCode(app);
+  expect(problems).toEqual(["code.html has code of steps/saved (index.tsx)"]);
+});
+
 test("finds a page for the code of a Plus example", async () => {
   const page = "partials/react/previews/steps/saved/files/index.tsx/index.html";
   const { problems } = await findPlusCode(createApp({ [page]: "" }));
