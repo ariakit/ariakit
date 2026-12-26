@@ -235,7 +235,7 @@ withCaptures(import.meta.dirname, async ({ test }) => {
 
   test("follows the scrollbar setting of the system", async ({ page }) => {
     // Scrollbars take room on Linux and Windows, and on macOS only when the
-    // system always shows them.
+    // system always shows them. Playwright's WebKit never gives them room.
     const takesRoom = await page.evaluate(() => {
       const probe = document.createElement("div");
       probe.style.cssText = "position: fixed; width: 50px; overflow: scroll";

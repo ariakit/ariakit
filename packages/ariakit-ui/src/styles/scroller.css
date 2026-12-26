@@ -192,6 +192,22 @@
         animation-name: ui-scroller-pill, none, none, var(--scroller-nested);
       }
 
+      @supports (-webkit-hyphens: none) {
+        /* Only WebKit supports this property. Safari 27 reads the scroll of the
+           area, not of the hidden box, so the pill would show in areas that
+           scroll sideways, whatever the setting of the system. Keep the bar of
+           the system. */
+        animation-name: none, ui-scroller-room, ui-scroller-room-x, var(--scroller-nested);
+
+        &::before {
+          content: none;
+        }
+
+        &:where(.ak-frame-row) {
+          animation-name: none, none, none, var(--scroller-nested);
+        }
+      }
+
       /* A covering frame reaches the padding edge of the area, so it needs the
          smaller end padding too. The query reads the room of the parent, so a
          frame keeps its own margin while the area has no bar. A row keeps its
