@@ -1,6 +1,12 @@
 /*
   Content-Security-Policy: frame-ancestors 'self';
   X-Frame-Options: SAMEORIGIN
+  # The client router fetches a page when the pointer is over its link, and again
+  # on click. The browser reuses the first copy only while it is fresh. This also
+  # limits how long an old page can show after a deploy, so keep it short.
+  Cache-Control: public, max-age=60
 
 /_astro/*
+  # Without this, Cloudflare joins the value above with this one.
+  ! Cache-Control
   Cache-Control: public, max-age=31536000, immutable
