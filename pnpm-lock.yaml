@@ -561,8 +561,8 @@ importers:
         specifier: 3.1.0
         version: 3.1.0
       ts-morph:
-        specifier: 29.0.1
-        version: 29.0.1
+        specifier: 29.1.0
+        version: 29.1.0
       unified:
         specifier: 11.0.5
         version: 11.0.5
@@ -969,8 +969,8 @@ importers:
         specifier: 0.31.3
         version: 0.31.3(rolldown@1.5.1)(typescript@7.1.2)
       ts-morph:
-        specifier: 29.0.1
-        version: 29.0.1
+        specifier: 29.1.0
+        version: 29.1.0
       typescript:
         specifier: 7.1.2
         version: 7.1.2
@@ -10513,8 +10513,8 @@ packages:
   ts-morph@27.0.2:
     resolution: {integrity: sha512-fhUhgeljcrdZ+9DZND1De1029PrE+cMkIP7ooqkLRTrRLTqcki2AstsyJm0vRNbTbVCNJ0idGlbBrfqc7/nA8w==}
 
-  ts-morph@29.0.1:
-    resolution: {integrity: sha512-4ETdNsqIwDVdn9t28qxSLvn3hcvBU6TQ8pWq/vJ9J8ZWjORNyAd0nHAI7DYGQpza9BXpZRC0QH1cOLN/Ntrinw==}
+  ts-morph@29.1.0:
+    resolution: {integrity: sha512-RZzXwnYyWvrgAkuDwom7zz6WsSjzY3/P6kw5cAhhl8efMpsKvC0DMZ4KgKJj2oWVmsIvCDGjrsfFPKNntm1zYg==}
 
   ts-tqdm@0.8.6:
     resolution: {integrity: sha512-3X3M1PZcHtgQbnwizL+xU8CAgbYbeLHrrDwL9xxcZZrV5J+e7loJm1XrXozHjSkl44J0Zg0SgA8rXbh83kCkcQ==}
@@ -20894,7 +20894,7 @@ snapshots:
       '@ts-morph/common': 0.28.1
       code-block-writer: 13.0.3
 
-  ts-morph@29.0.1:
+  ts-morph@29.1.0:
     dependencies:
       '@ts-morph/common': 0.30.0
       code-block-writer: 13.0.3
