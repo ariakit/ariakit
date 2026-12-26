@@ -13,7 +13,6 @@ import {
   ButtonLabel,
   ButtonSlot,
 } from "@ariakit/ui/components/button.ariakit.react";
-import { cx } from "clava";
 import { CheckIcon, CopyIcon, EyeIcon, XIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 
@@ -119,43 +118,31 @@ export function CopyPromptButton({
   labelClassName,
   ...props
 }: CopyPromptButtonProps) {
-  const Icon = feedback && feedbackIcons[feedback];
+  const FeedbackIcon = feedback && feedbackIcons[feedback];
   return (
     <Button
       {...props}
       {...(feedback && { $layer: feedbackLayers[feedback], $ink: undefined })}
     >
-      {/* The result covers the label, so the button keeps its width. Only the
-          one that shows names it. */}
-      <ButtonSlot aria-hidden className={cx(feedback && "invisible")}>
-        {open ? <EyeIcon /> : <CopyIcon />}
+      <ButtonSlot aria-hidden>
+        {FeedbackIcon ? (
+          <FeedbackIcon className="transition-[scale] duration-200 ease-[cubic-bezier(0.34,1.56,0.64,1)] motion-safe:starting:scale-0" />
+        ) : open ? (
+          <EyeIcon />
+        ) : (
+          <CopyIcon />
+        )}
       </ButtonSlot>
-      <ButtonLabel
-        $truncate={false}
-        className={cx(
-          "grid text-start *:[grid-area:1/1]",
-          feedback && "invisible",
-          labelClassName,
-        )}
-      >
-        <span className={cx((open || feedback) && "invisible")}>
-          Copy prompt
-        </span>
+      {/* All labels are always there, so the button keeps its width. Only the
+          one that shows names it. */}
+      <ButtonLabel $stack className={labelClassName}>
+        <span data-show={!open && !feedback}>Copy prompt</span>
         {open != null && (
-          <span className={cx((!open || feedback) && "invisible")}>
-            Show preview
-          </span>
+          <span data-show={open && !feedback}>Show preview</span>
         )}
+        <span data-show={feedback === "copied"}>{feedbackLabels.copied}</span>
+        <span data-show={feedback === "failed"}>{feedbackLabels.failed}</span>
       </ButtonLabel>
-      {Icon && (
-        <span className="ui-slot-frame-floating absolute inset-0 flex items-center justify-center gap-[0.4em]">
-          <Icon
-            aria-hidden
-            className="size-[1.15em] flex-none transition-[scale] duration-200 ease-[cubic-bezier(0.34,1.56,0.64,1)] motion-safe:starting:scale-0"
-          />
-          <span className={labelClassName}>{feedbackLabels[feedback]}</span>
-        </span>
-      )}
     </Button>
   );
 }
