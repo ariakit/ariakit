@@ -192,8 +192,8 @@ function isCLIServerPath(file: string) {
   );
 }
 
-// The folder of the Plus examples can be a submodule, which is one path without
-// its files.
+// The folder of the Plus examples is a submodule, which is one path without its
+// files.
 function isPlusPath(file: string) {
   return file === "app/src/plus" || file.startsWith("app/src/plus/");
 }
@@ -839,6 +839,12 @@ export function assertCIGate(plan: CIGatePlan, results: CIResults) {
   const planFailure = getCIPlanFailure(results);
   if (planFailure) {
     failures.push(planFailure);
+  }
+
+  // The check of the Plus examples needs no plan, because it always runs.
+  const plusResult = results.plus_examples?.result;
+  if (plusResult !== "success") {
+    failures.push(`plus_examples: expected success, received ${plusResult}`);
   }
 
   for (const workflow of ciWorkflowNames) {

@@ -22,6 +22,7 @@ jobs:
       - name: Set up environment
         uses: ./.github/workflows/setup
         with:
+          plus-key: ${{ secrets.PLUS_READ_KEY }}
           filters: app...
 
       - name: Build app
@@ -30,7 +31,7 @@ jobs:
           # `cf deploy` refuses it. Pull requests deploy Workers Previews, and
           # main deploys the staging Worker.
           CLOUDFLARE_PREVIEW_BUILD: ${{ github.event_name == 'pull_request' && 'true' || 'false' }}
-        run: pnpm -F app run build --mode preview
+        run: node packages/ariakit-scripts/src/ci-run.ts plus-log -- pnpm -F app run build --mode preview
 
       - name: Upload app artifact
         uses: actions/upload-artifact@v7
@@ -109,6 +110,7 @@ jobs:
       - name: Set up environment
         uses: ./.github/workflows/setup
         with:
+          plus-key: ${{ secrets.PLUS_READ_KEY }}
           filters: app...
 
       # TODO: Run these steps in parallel again when the runner stops
@@ -136,14 +138,17 @@ jobs:
 
       - name: Test
         id: test
-        run: ${{ matrix.test }} --project ${{ matrix.project }} --pass-with-no-tests --grep-invert @visual
+        run: node packages/ariakit-scripts/src/ci-run.ts plus-log -- ${{ matrix.test }} --project ${{ matrix.project }} --pass-with-no-tests --grep-invert @visual
 
+      # The results of a Plus example can have the code of its test.
       - name: Upload test results to GitHub
         if: failure() && steps.test.outcome == 'failure'
         uses: actions/upload-artifact@v7
         with:
           name: app-${{ matrix.name }}-test-results
-          path: app/test-results
+          path: |
+            app/test-results
+            !app/test-results/**/plus-*/**
           retention-days: 7
 
   # Visonaut accepts only pull requests to main. Without the captures, GitHub
@@ -191,6 +196,7 @@ jobs:
       - name: Set up environment
         uses: ./.github/workflows/setup
         with:
+          plus-key: ${{ secrets.PLUS_READ_KEY }}
           filters: |
             app...
             root
@@ -271,7 +277,7 @@ jobs:
           VISUAL_PROJECT: ${{ matrix.project }}
         # The invocation must match discovery.expectedInvocation in
         # app/playwright.config.ts exactly.
-        run: ${{ matrix.test }} --project ${{ matrix.project }} --grep @visual --output test-results/test-visual
+        run: node packages/ariakit-scripts/src/ci-run.ts plus-log -- ${{ matrix.test }} --project ${{ matrix.project }} --grep @visual --output test-results/test-visual
 
       - name: Upload captures
         uses: actions/upload-artifact@v7
@@ -283,12 +289,15 @@ jobs:
           # be older than one day.
           retention-days: ${{ github.event_name == 'push' && 7 || 1 }}
 
+      # The results of a Plus example can have the code of its test.
       - name: Upload test results to GitHub
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v7
         with:
           name: app-visual-${{ matrix.project }}-test-results
-          path: app/test-results
+          path: |
+            app/test-results
+            !app/test-results/**/plus-*/**
           if-no-files-found: ignore
           retention-days: 7
 

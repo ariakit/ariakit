@@ -19,6 +19,7 @@ function getResults(
 ) {
   const results: Record<string, CIGateResult> = {
     plan: { result: "success" },
+    plus_examples: { result: "success" },
   };
   for (const workflow of ciWorkflowNames) {
     results[workflow] = {
@@ -1004,6 +1005,16 @@ test("rejects failed selected workflows", () => {
   expect(() =>
     assertCIGate(plan, getResults(plan, { main: { result: "failure" } })),
   ).toThrow("main: expected success, received failure");
+});
+
+test("rejects a failed or missing check of the Plus examples", () => {
+  const plan = createCIPlan(["readme.md"]);
+
+  for (const result of ["failure", "skipped", undefined]) {
+    expect(() =>
+      assertCIGate(plan, getResults(plan, { plus_examples: { result } })),
+    ).toThrow(`plus_examples: expected success, received ${result}`);
+  }
 });
 
 test("rejects workflows that run outside the plan", () => {

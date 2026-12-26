@@ -45,6 +45,7 @@ jobs:
       - name: Set up environment
         uses: ./.github/workflows/setup
         with:
+          plus-key: ${{ secrets.PLUS_READ_KEY }}
           filters: app...
 
       - name: Install Playwright
@@ -63,13 +64,13 @@ jobs:
           COMPONENT_FILES_ENDPOINT: https://${{ secrets.CLOUDFLARE_ACCOUNT_ID }}.r2.cloudflarestorage.com
           COMPONENT_FILES_ACCESS_KEY_ID: ${{ secrets.APP_COMPONENT_FILES_ACCESS_KEY_ID }}
           COMPONENT_FILES_SECRET_ACCESS_KEY: ${{ secrets.APP_COMPONENT_FILES_SECRET_ACCESS_KEY }}
-        run: pnpm -F app run cli-files build --dir .cli-version 2>&1 | tee "$RUNNER_TEMP/files.log"
+        run: node packages/ariakit-scripts/src/ci-run.ts plus-log -- pnpm -F app run cli-files build --dir .cli-version 2>&1 | tee "$RUNNER_TEMP/files.log"
 
       # Its own limit, because GitHub cancels a job at its limit, and then the
       # last step does not run.
       - name: Test the files in new projects
         timeout-minutes: 20
-        run: pnpm -F app run cli-version-test --dir .cli-version --packages npm 2>&1 | tee "$RUNNER_TEMP/files.log"
+        run: node packages/ariakit-scripts/src/ci-run.ts plus-log -- pnpm -F app run cli-version-test --dir .cli-version --packages npm 2>&1 | tee "$RUNNER_TEMP/files.log"
 
       # The log starts with the first check that failed. When an earlier step
       # failed, it is the end of the log of that step.
@@ -126,6 +127,7 @@ jobs:
       - name: Set up environment
         uses: ./.github/workflows/setup
         with:
+          plus-key: ${{ secrets.PLUS_READ_KEY }}
           # `app...` already selects `nextjs` through `app`'s `workspace:*`
           # devDependency, so a separate `nextjs...` entry is redundant.
           filters: |
@@ -150,10 +152,10 @@ jobs:
           COMPONENT_FILES_ACCESS_KEY_ID: ${{ secrets.APP_COMPONENT_FILES_ACCESS_KEY_ID }}
           COMPONENT_FILES_SECRET_ACCESS_KEY: ${{ secrets.APP_COMPONENT_FILES_SECRET_ACCESS_KEY }}
           HASH: ${{ needs.check-files.outputs.hash }}
-        run: pnpm -F app run cli-files build --dir .cli-version --hash "$HASH" 2>&1 | tee "$RUNNER_TEMP/files.log"
+        run: node packages/ariakit-scripts/src/ci-run.ts plus-log -- pnpm -F app run cli-files build --dir .cli-version --hash "$HASH" 2>&1 | tee "$RUNNER_TEMP/files.log"
 
       - name: Build app
-        run: pnpm run build-app
+        run: node packages/ariakit-scripts/src/ci-run.ts plus-log -- pnpm run build-app
 
       - name: Build admin dashboard
         run: pnpm -F admin build

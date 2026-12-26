@@ -158,6 +158,41 @@ jobs:
     uses: ./.github/workflows/cli.yml
     with:
       all-systems: ${{ needs.plan.outputs.cli_all_systems == 'true' }}
+    secrets: inherit
+
+  # The Plus examples are in a private repository, and a pull request has only
+  # the number of its commit. This checks that the number has the newest private
+  # main in it, and that no private file is in this repository. It also links
+  # the private change, for the people who can open it.
+  plus_examples:
+    name: Plus examples
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      statuses: write
+    steps:
+      # The merge commit and its parents, because the number of the branch alone
+      # can be old when the pull request does not change it.
+      - name: Checkout repository
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+
+      - name: Set up Node
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: package.json
+
+      - name: Check the Plus examples
+        env:
+          PLUS_KEY: ${{ secrets.PLUS_READ_KEY }}
+          IS_FORK: ${{ github.event.pull_request.head.repo.full_name != github.repository }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node packages/ariakit-scripts/src/ci-run.ts plus-change
 
   gate:
     name: Gate
@@ -172,6 +207,7 @@ jobs:
       - docs
       - og_images
       - cli
+      - plus_examples
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:

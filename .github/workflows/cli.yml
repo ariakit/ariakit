@@ -24,6 +24,8 @@ jobs:
 
       - name: Set up environment
         uses: ./.github/workflows/setup
+        with:
+          plus-key: ${{ secrets.PLUS_READ_KEY }}
 
       - name: Install Playwright
         uses: ./.github/workflows/install-playwright
@@ -33,10 +35,10 @@ jobs:
 
       # Nothing saves this version, so its date only has to be valid.
       - name: Build a version of the files
-        run: pnpm -F app run cli-version --version "$(date -u +%F)" --out .cli-version
+        run: node packages/ariakit-scripts/src/ci-run.ts plus-log -- pnpm -F app run cli-version --version "$(date -u +%F)" --out .cli-version
 
       - name: Test the version in new projects
-        run: pnpm -F app run cli-version-test --dir .cli-version --packages workspace
+        run: node packages/ariakit-scripts/src/ci-run.ts plus-log -- pnpm -F app run cli-version-test --dir .cli-version --packages workspace
 
   e2e:
     name: Test the CLI from start to end

@@ -8,6 +8,12 @@ inputs:
   install:
     description: Whether to install dependencies
     default: "true"
+  plus-key:
+    description: >
+      The key that reads the private repository with the Plus examples. A job
+      that passes it gets these files, in the version that the commit records.
+      Its later steps then fail without them. Other jobs run without them.
+    default: none
 
 runs:
   using: "composite"
@@ -19,6 +25,18 @@ runs:
       uses: actions/setup-node@v7
       with:
         node-version-file: package.json
+
+    # A pull request from a fork gets no secrets, so its key is empty, and it
+    # runs without these files. Run the commands of such a job with `plus-log`,
+    # because everybody can read its log, and never put the files in a cache or
+    # an artifact.
+    - name: Get the Plus examples
+      if: inputs.plus-key != 'none'
+      shell: bash
+      env:
+        PLUS_KEY: ${{ inputs.plus-key }}
+        IS_FORK: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository }}
+      run: node packages/ariakit-scripts/src/ci-run.ts plus-files
 
     - name: Disable Git hooks
       shell: bash

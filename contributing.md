@@ -28,11 +28,12 @@ This guide is intended to help you get started with contributing to the project.
 
 This guide covers more advanced topics. Pick the topics based on your needs.
 
-16. [Versioning](#versioning)
-17. [Writing end-to-end tests](#writing-end-to-end-tests)
-18. [Writing performance tests](#writing-performance-tests)
-19. [Reviewing visual changes](#reviewing-visual-changes)
-20. [Linting and formatting](#linting-and-formatting)
+16. [Changing Plus examples](#changing-plus-examples)
+17. [Versioning](#versioning)
+18. [Writing end-to-end tests](#writing-end-to-end-tests)
+19. [Writing performance tests](#writing-performance-tests)
+20. [Reviewing visual changes](#reviewing-visual-changes)
+21. [Linting and formatting](#linting-and-formatting)
 
 <br>
 
@@ -563,6 +564,60 @@ For each recipe example and each Ariakit UI component, `list` with a group, such
 ```
 
 A new component needs this file even when it has no example. A folder with only this file isn't on the site.
+
+<div align="right">
+    <a href="#advanced-tutorial">&uarr; back to top</a></b>
+</div>
+
+## Changing Plus examples
+
+The recipes and the examples that need Ariakit Plus are in a private repository, `ariakit/plus`. It is a Git submodule in the folder `app/src/plus`. Without access to it, the folder is empty, and everything else works: the site leaves out the cards of these examples, and all other tests run.
+
+With access, work in a clone of this repository, and not of a fork. In a fork, `pnpm plus` does not find the private repository, and the CI of its pull requests gets no private files.
+
+Get the folder in each checkout and in each worktree:
+
+```sh
+pnpm plus
+```
+
+It puts the folder on a branch with the same name as yours. Commit in the folder first, and then commit here. One push sends both parts:
+
+```sh
+# 1. The private part
+git -C app/src/plus add --all
+git -C app/src/plus commit -m "Update the example"
+
+# 2. The public part, with the number of the private commit
+git add --all
+git commit -m "Update the button"
+
+# 3. Git pushes the private part first
+git push -u origin my-change
+```
+
+Open one pull request, here. It shows the private part as one changed line, and the status "Plus examples (private change)" links to it. After the merge, a workflow moves the `main` branch of the private repository to this commit, and deletes the private branch.
+
+- **After you switch to another branch**, run `pnpm plus` again.
+- **When the pull request has a conflict in `app/src/plus`**, another pull request with a private part came first. Run `pnpm plus main`, and push again. It brings the newest `main` into both repositories.
+- **To revert a change of `main`**, create a branch, and run `pnpm plus revert <commit>`. The button on GitHub reverts only the public part, and a check stops that pull request.
+- **Before you remove a worktree**, run `pnpm plus remove` in it. Git refuses to remove a worktree with these files, and with `--force` it also deletes private changes that have no commit. The private branches stay, because all worktrees share one clone.
+- **After you change a private commit that you pushed already**, such as with `git commit --amend`, first run `git -C app/src/plus push --force-with-lease`.
+
+Never copy a private file to another folder of this repository, and never paste private code into a pull request, a comment, or an issue. The checks can't find everything:
+
+- A hook before each commit and a check in CI find exact copies only, and no files of less than 100 bytes. The hook does nothing when the folder is empty, and CI does not look for copies in a pull request from a fork.
+- The logs of CI hide a line of private code only when a tool prints it on a line of its own. Parts of a line, a line after other text, such as `Error:`, and very short lines, such as `return 42;`, stay visible.
+
+Everybody who can push a branch to this repository can read the private files through CI, also without access to `ariakit/plus`, because the tests of a pull request run its code next to these files. Give write access here only to people who may read them, and replace the key `PLUS_READ_KEY` when one of them loses it, because a run could have saved the key. A pull request from a fork gets no private files.
+
+A recipe can be free and have Plus examples. Then only the folder of the example is private, such as `app/src/plus/recipes/dialog/steps`, and the public gallery of the recipe imports it:
+
+```mdx
+import { source as s1 } from "#app/plus/recipes/dialog/steps/preview.astro";
+```
+
+The page of a recipe is always public, in `app/src/recipes`. When all examples of the recipe need Ariakit Plus, its `index.mdx` has `plus: true`.
 
 <div align="right">
     <a href="#advanced-tutorial">&uarr; back to top</a></b>

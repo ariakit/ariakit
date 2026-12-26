@@ -24,9 +24,11 @@ jobs:
 
       - name: Set up environment
         uses: ./.github/workflows/setup
+        with:
+          plus-key: ${{ secrets.PLUS_READ_KEY }}
 
       - name: Lint
-        run: pnpm run lint
+        run: node packages/ariakit-scripts/src/ci-run.ts plus-log -- pnpm run lint
 
       - name: Check database migrations
         run: pnpm -F app run db-check
@@ -43,9 +45,11 @@ jobs:
 
       - name: Set up environment
         uses: ./.github/workflows/setup
+        with:
+          plus-key: ${{ secrets.PLUS_READ_KEY }}
 
       - name: Type check
-        run: pnpm run tsc -v
+        run: node packages/ariakit-scripts/src/ci-run.ts plus-log -- pnpm run tsc -v
 
   build:
     name: Build packages
@@ -77,6 +81,8 @@ jobs:
 
       - name: Set up environment
         uses: ./.github/workflows/setup
+        with:
+          plus-key: ${{ secrets.PLUS_READ_KEY }}
 
       # The package tests that need a DOM run in Chromium. They run here because
       # the browser matrix doesn't start when only package tests change.
@@ -87,7 +93,7 @@ jobs:
           engines: chromium
 
       - name: Test
-        run: pnpm test-unit
+        run: node packages/ariakit-scripts/src/ci-run.ts plus-log -- pnpm test-unit
 
       # The dashboard runs its tests in the Workers runtime with its own
       # config, so the projects of the root config leave it out.
@@ -129,20 +135,20 @@ jobs:
           - name: Chrome
             os: ubuntu-latest
             engine: chromium
-            test: pnpm test --project='*-chrome'
+            test: node packages/ariakit-scripts/src/ci-run.ts plus-log -- pnpm test --project='*-chrome'
           - name: Firefox
             os: ubuntu-latest
             engine: firefox
-            test: pnpm test --project='*-firefox'
+            test: node packages/ariakit-scripts/src/ci-run.ts plus-log -- pnpm test --project='*-firefox'
           - name: Safari
             os: macos-latest
             engine: webkit
-            test: pnpm test --project='*-safari'
+            test: node packages/ariakit-scripts/src/ci-run.ts plus-log -- pnpm test --project='*-safari'
           - name: React 18
             os: ubuntu-latest
             engine: chromium
             # Vite can only save screenshots inside the React 18 workspace.
-            test: TMPDIR="$RUNNER_TEMP" pnpm test-react18
+            test: TMPDIR="$RUNNER_TEMP" node packages/ariakit-scripts/src/ci-run.ts plus-log -- pnpm test-react18
 
     steps:
       - name: Checkout repository
@@ -152,6 +158,8 @@ jobs:
 
       - name: Set up environment
         uses: ./.github/workflows/setup
+        with:
+          plus-key: ${{ secrets.PLUS_READ_KEY }}
 
       - name: Install Playwright
         uses: ./.github/workflows/install-playwright
