@@ -1,5 +1,51 @@
 # @ariakit/react
 
+## 0.4.46
+
+### Faster menus, tabs, and forms
+
+The items of a [`Menu`](https://ariakit.com/reference/menu) or a [`Select`](https://ariakit.com/reference/select), and hidden [`TabPanel`](https://ariakit.com/reference/tab-panel) elements, usually no longer render again right after they mount, and typing in a form does less work. In our benchmarks:
+
+- Opening a [`Menu`](https://ariakit.com/reference/menu) with 200 items takes **10% less time**.
+- Showing 200 tabs with a [`TabPanel`](https://ariakit.com/reference/tab-panel) for each one takes **15% less time**.
+- Typing in a [`Form`](https://ariakit.com/reference/form) with 200 required fields takes **15% less time**.
+
+### Component tests in jsdom and happy-dom
+
+Components no longer have workarounds for jsdom and happy-dom. Nothing changes for your users, but tests can fail. We recommend running component tests in a real browser with [Vitest Browser Mode](https://vitest.dev/guide/browser/).
+
+If you can't move them yet:
+
+- In jsdom, define `ResizeObserver`, `IntersectionObserver`, and `Element.prototype.scrollIntoView` in the test setup. Older versions, such as the one in Jest 30, also need `PointerEvent` and `CSS.supports`.
+- In Vitest with jsdom, also set `document.defaultView` to `jsdom.window`, and define these APIs on it.
+
+In every environment, a simulated hover must move the pointer, such as with a new `screenX` value. With Playwright, `userEvent` from `vitest/browser` does this.
+
+### Correct popover positions in more cases
+
+A [`Popover`](https://ariakit.com/reference/popover) no longer opens away from its anchor, or over it, in these cases:
+
+- It has a [`PopoverArrow`](https://ariakit.com/reference/popover-arrow), a small anchor, and little space.
+- The `html` element has a margin, such as for a site toolbar.
+- An element around it has the `zoom` CSS property, in Chrome and Safari.
+- It renders inside a web component that positions its content.
+- It is [`fixed`](https://ariakit.com/reference/popover#fixed) inside an element with `content-visibility`, or with `filter` in recent Safari versions.
+
+This applies to all components built on [`Popover`](https://ariakit.com/reference/popover), such as [`Menu`](https://ariakit.com/reference/menu) and [`Tooltip`](https://ariakit.com/reference/tooltip).
+
+### Other updates
+
+- Removed the `@floating-ui/dom` dependency from [`Popover`](https://ariakit.com/reference/popover) and all components built on it, which keep their props and CSS variables. If your code imports `@floating-ui/dom`, make sure that it's in your own dependencies.
+- Fixed [`Combobox`](https://ariakit.com/reference/combobox) with inline autocompletion keeping the previous text when the [`value`](https://ariakit.com/reference/combobox-item#value) of the active [`ComboboxItem`](https://ariakit.com/reference/combobox-item) changes.
+- Fixed [`Combobox`](https://ariakit.com/reference/combobox) with [`autoSelect`](https://ariakit.com/reference/combobox#autoselect) sometimes moving back to the first item, or losing the active item, when the items change during the first arrow key press after typing. Thanks to [@aaqilmohamedkt](https://github.com/aaqilmohamedkt).
+- Fixed [`Combobox`](https://ariakit.com/reference/combobox) with inline autocompletion completing a value that was just deselected when the app then changes the other selected values.
+- Fixed [`Composite`](https://ariakit.com/reference/composite) with [`virtualFocus`](https://ariakit.com/reference/composite-provider#virtualfocus) sending a second `focus` event to the active item on the first key press after a click. This applies to all components built on [`Composite`](https://ariakit.com/reference/composite), such as [`Combobox`](https://ariakit.com/reference/combobox).
+- Fixed [`Composite`](https://ariakit.com/reference/composite) losing the active item when the `id` of that item changes. This applies to all components built on [`Composite`](https://ariakit.com/reference/composite), such as [`Combobox`](https://ariakit.com/reference/combobox), [`Menu`](https://ariakit.com/reference/menu), and [`Toolbar`](https://ariakit.com/reference/toolbar). Thanks to [@mayank99](https://github.com/mayank99) and [@Pablo-aps](https://github.com/Pablo-aps).
+- Fixed items staying in the tab order when they hydrate after their container, such as inside a `Suspense` boundary. In a list with virtual focus, this could keep <kbd>Tab</kbd> from leaving the list. This applies to all components built on [`Composite`](https://ariakit.com/reference/composite), such as [`Select`](https://ariakit.com/reference/select), [`Tab`](https://ariakit.com/reference/tab), and [`Toolbar`](https://ariakit.com/reference/toolbar).
+- Fixed [`MenuButton`](https://ariakit.com/reference/menu-button) opening the menu without moving the focus into it when keys are pressed before React 18 hydrates the page. Thanks to [@Pablo-aps](https://github.com/Pablo-aps).
+- Fixed the missing or incorrect `role` of [`SelectItem`](https://ariakit.com/reference/select-item) and [`SelectRow`](https://ariakit.com/reference/select-row) elements in the HTML from the server.
+- Updated dependencies: `@ariakit/react-components@0.8.1`
+
 ## 0.4.45
 
 ### `Dialog` makes elements inert after it paints

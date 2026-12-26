@@ -1,5 +1,10 @@
 # @ariakit/utils
 
+## 0.2.5
+
+- Removed the jsdom workarounds from `fireClickEvent`, `focusIntoView`, and `scrollIntoViewIfNeeded`, which now expect the APIs of a real browser. To test code that calls them, we recommend [Vitest Browser Mode](https://vitest.dev/guide/browser/).
+- Fixed `removeUndefinedValues` to keep properties with symbol keys.
+
 ## 0.2.4
 
 - Added `supportsInert` to `@ariakit/utils`, along with `orchestrate`, `setAttribute`, `setProperty`, `assignStyle`, and `setCSSProperty`, which change an element and return a function that undoes the change.

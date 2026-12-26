@@ -1,5 +1,22 @@
 # @ariakit/react-utils
 
+## 0.2.11
+
+### Component tests in jsdom and happy-dom
+
+Components no longer have workarounds for jsdom and happy-dom. Nothing changes for your users, but tests can fail. We recommend running component tests in a real browser with [Vitest Browser Mode](https://vitest.dev/guide/browser/).
+
+If you can't move them yet:
+
+- In jsdom, define `ResizeObserver`, `IntersectionObserver`, and `Element.prototype.scrollIntoView` in the test setup. Older versions, such as the one in Jest 30, also need `PointerEvent` and `CSS.supports`.
+- In Vitest with jsdom, also set `document.defaultView` to `jsdom.window`, and define these APIs on it.
+
+In every environment, a simulated hover must move the pointer, such as with a new `screenX` value. With Playwright, `userEvent` from `vitest/browser` does this.
+
+### Other updates
+
+- Updated dependencies: `@ariakit/store@0.1.14`, `@ariakit/utils@0.2.5`
+
 ## 0.2.10
 
 - Reduced the renders of components with props that depend on the tag of their element. `createElement` can now get these props from the component hook before the first render.
