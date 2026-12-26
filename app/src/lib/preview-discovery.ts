@@ -47,6 +47,8 @@ export interface PreviewRootOptions {
    * collide with the previews of a root that uses the same folder names.
    */
   idPrefix?: string;
+  /** Whether all previews in this root need Ariakit Plus, without a mark. */
+  plus?: boolean;
 }
 
 export interface PreviewDiscoveryOptions {
@@ -62,6 +64,7 @@ export interface ResolvedPreviewRoot {
   metadataRequired: boolean;
   descriptionRequired?: boolean;
   idPrefix?: string;
+  plus?: boolean;
 }
 
 /**
@@ -129,6 +132,7 @@ export const PreviewDataSchema = z.object({
   minHeight: z.string().optional(),
   frameworks: FrameworkSchema.array(),
   source: z.string(),
+  plus: z.boolean().optional(),
 });
 
 interface DiscoverRootContext {
@@ -154,6 +158,7 @@ export function resolvePreviewRoots(options: PreviewDiscoveryOptions) {
     metadataRequired: root.metadataRequired,
     descriptionRequired: root.descriptionRequired,
     idPrefix: root.idPrefix,
+    plus: root.plus,
   }));
 }
 
@@ -377,12 +382,13 @@ export function getPreviewIdFromDir(roots: ResolvedPreviewRoot[], dir: string) {
  * example is in another folder, so this takes the id of the preview.
  */
 export async function isPlusPreview(roots: ResolvedPreviewRoot[], id: string) {
-  for (const { dir, idPrefix } of roots) {
+  for (const { dir, idPrefix, plus } of roots) {
     const start = idPrefix ? `${idPrefix}/` : "";
     if (!id.startsWith(start)) continue;
     const file = join(dir, id.slice(start.length), "preview.json");
     const metadata = await readPreviewMetadata(file, id);
-    if (metadata) return !!metadata.plus;
+    // A folder can have only the texts of a component, and be no preview.
+    if (metadata && (plus ?? metadata.plus)) return true;
   }
   return false;
 }
@@ -430,6 +436,7 @@ function addPreview({
   );
   const frameworks = metadata.frameworks ?? entryFrameworks;
   if (frameworks.length === 0) return;
+  const plus = context.root.plus ?? metadata.plus;
   for (const framework of frameworks) {
     invariant(
       entryFrameworks.length === 0 || !!entryFiles[framework],
@@ -437,7 +444,7 @@ function addPreview({
     );
   }
   invariant(
-    !metadata.plus || frameworks.every((framework) => framework === "react"),
+    !plus || frameworks.every((framework) => framework === "react"),
     `Preview "${id}" needs Ariakit Plus, but the saved versions have only React`,
   );
   const existing = context.previews.get(id);
@@ -449,7 +456,7 @@ function addPreview({
     frameworks,
     entryFiles,
     ...(serverFile && { serverFile }),
-    metadata,
+    metadata: { ...metadata, ...(plus && { plus }) },
   });
 }
 
@@ -553,6 +560,7 @@ async function updatePreviewStore(
       minHeight: preview.metadata.minHeight,
       frameworks: preview.frameworks,
       source: preview.source,
+      plus: preview.metadata.plus,
     };
     const data = await context.parseData({ id: preview.id, data: rawData });
     const hasEntryFiles = Object.keys(preview.entryFiles).length > 0;

@@ -161,7 +161,7 @@ const exampleHeadings = examples.flatMap((example, index) => {
   if (!slug) return [];
   const tile = galleryTiles.get(example.previewId);
   const number = formatGalleryNumber(tile?.number ?? index + 1);
-  return { slug, text: example.title, depth: 3, number };
+  return { slug, text: example.title, depth: 3, number, plus: example.plus };
 });
 const tocHeadings = [
   ...(examples.length > 0
@@ -249,6 +249,7 @@ const getEntryLinks = async (type: EntrySection) => {
         category: recipe?.category,
         icon: recipe?.icon,
         count: examples.length,
+        plus: recipe?.plus,
       };
     }),
   );

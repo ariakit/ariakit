@@ -11,6 +11,7 @@ import { configDefaults, defineConfig } from "vitest/config";
 import type { BrowserConfigOptions } from "vitest/node";
 import { getPreviewLoadContext } from "./app/src/lib/code-files.ts";
 import type { PreviewLoadContext } from "./app/src/lib/code-files.ts";
+import { hasPlusExamples } from "./app/src/lib/plus-folder.ts";
 import { previewConfig } from "./app/src/lib/preview-config.ts";
 import {
   getPreviewIdFromDir,
@@ -29,6 +30,8 @@ import { browserStallReporter } from "./vitest.browser-stall.ts";
 const rootDir = process.cwd();
 const srcDir = join(rootDir, "app/src");
 const previewRoots = resolvePreviewRoots({ ...previewConfig, srcDir });
+// It throws in CI when the tests would run without the Plus examples.
+hasPlusExamples(srcDir);
 const previewDirs = previewConfig.roots.map(({ dir }) => dir);
 const previews = `app/src/{${previewDirs.join(",")}}/**`;
 const isReact18 = reactVersion.startsWith("18.");

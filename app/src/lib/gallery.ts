@@ -40,6 +40,7 @@ export async function getGalleryExamples(
       {
         previewId: preview.id,
         title: preview.data.title,
+        plus: preview.data.plus,
         fullscreen: preview.data.fullscreen,
         tile: tile.has(preview.id),
         wide: wide.has(preview.id),

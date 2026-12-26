@@ -219,6 +219,7 @@ const files = Object.entries(source.files).map(([name, file]) => {
       {inline}
       {browser}
       {fullscreen}
+      plus={preview?.data.plus}
       minHeight={preview?.data.minHeight}
       tile={!!tile}
       number={tile && formatGalleryNumber(tile.number)}

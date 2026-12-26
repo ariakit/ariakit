@@ -658,6 +658,18 @@ test("runs CLI checks for the server and the files of the CLI", () => {
   }
 });
 
+test("runs app and CLI checks for the Plus examples", () => {
+  for (const file of [
+    // A submodule is one path.
+    "app/src/plus",
+    "app/src/plus/recipes/dialog/steps/index.react.tsx",
+  ]) {
+    const { workflows } = createCIPlan([file]);
+    const planned = Object.entries(workflows).filter(([, runs]) => runs);
+    expect(planned.map(([name]) => name)).toEqual(["main", "app", "cli"]);
+  }
+});
+
 test("runs app, performance, and CLI checks for the scripts of the CLI", () => {
   for (const file of [
     "packages/ariakit-scripts/src/cli-files-local.ts",

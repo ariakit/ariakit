@@ -18,6 +18,7 @@ import type { AstroIntegration } from "astro";
 import { defineConfig } from "astro/config";
 import { Features } from "lightningcss";
 import rehypeAutolinkHeadings from "rehype-autolink-headings";
+import { hasPlusExamples } from "./src/lib/plus-folder.ts";
 import { previewConfig } from "./src/lib/preview-config.ts";
 import { resolvePreviewRoots } from "./src/lib/preview-discovery.ts";
 import { previewFenceSourceIntegration } from "./src/lib/preview-fence-source.ts";
@@ -33,6 +34,7 @@ const port = Number(process.env.APP_PORT) || 4321;
 const inspectorPort = Number(process.env.APP_INSPECTOR_PORT) || 0;
 const srcDir = join(import.meta.dirname, "src");
 const previewRoots = resolvePreviewRoots({ ...previewConfig, srcDir });
+const hasPlus = hasPlusExamples(srcDir);
 
 // The MDX of guides, recipes, component pages, and Styles pages renders in the
 // main body. Descriptions, galleries, and previews render elsewhere. These
@@ -145,7 +147,7 @@ export default defineConfig({
         // GitHub alerts must be at the top level of the page, which the code
         // fence plugin wraps in JSX elements, so this plugin runs first.
         remarkCallouts,
-        [remarkGalleryExamples, { roots: previewRoots, srcDir }],
+        [remarkGalleryExamples, { roots: previewRoots, srcDir, hasPlus }],
         // The preview plugin removes its word from the info string, which the
         // code fence plugin would report as an unknown option.
         remarkPreviewFences,

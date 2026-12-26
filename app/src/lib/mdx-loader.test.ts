@@ -13,12 +13,12 @@ import os from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import type { LoaderContext } from "astro/loaders";
-import { afterEach, expect, test, vi } from "vitest";
+import { afterEach, expect, onTestFinished, test, vi } from "vitest";
 import { recipeLoader } from "./mdx-loader.ts";
 
 // The glob loader needs the Astro content runtime. This one parses the single
 // recipe that the test writes, which is all the framework inference reads.
-const globEntry = vi.hoisted(() => ({ filePath: "" }));
+const globEntry = vi.hoisted(() => ({ filePath: "", data: {} }));
 
 vi.mock("astro/loaders", () => ({
   glob: () => ({
@@ -26,7 +26,7 @@ vi.mock("astro/loaders", () => ({
     async load(context: LoaderContext) {
       await context.parseData({
         id: "recipe",
-        data: {},
+        data: globEntry.data,
         filePath: globEntry.filePath,
       });
     },
@@ -40,6 +40,19 @@ afterEach(async () => {
     await fs.rm(dir, { force: true, recursive: true });
   }
 });
+
+async function loadRecipe(dir: string, data: Record<string, unknown>) {
+  globEntry.filePath = join(dir, "index.mdx");
+  globEntry.data = data;
+  onTestFinished(() => {
+    globEntry.data = {};
+  });
+  const parseData = vi.fn(async (options: { data: unknown }) => options.data);
+  const context = { parseData, config: { root: new URL("file:///") } };
+  // The loader reads only these fields without a watcher.
+  await recipeLoader({ base: dir }).load(context as unknown as LoaderContext);
+  return parseData.mock.lastCall?.[0].data;
+}
 
 async function writeMetadata(dir: string, frameworks: string[]) {
   const metadata = { title: "Recipe", frameworks };
@@ -77,4 +90,17 @@ test("recipes reload when preview.json changes their frameworks", async () => {
     .poll(() => parseData.mock.lastCall?.[0].data)
     .toEqual({ frameworks: ["react", "solid"] });
   expect(logger.error).not.toHaveBeenCalled();
+});
+
+test("a Plus recipe needs no example in its folder", async () => {
+  const dir = await fs.mkdtemp(join(os.tmpdir(), "ariakit-mdx-loader-"));
+  dirs.push(dir);
+  const data = { title: "Steps", plus: true };
+  expect(await loadRecipe(dir, data)).toEqual({
+    ...data,
+    frameworks: ["react"],
+  });
+  await expect(loadRecipe(dir, { title: "Steps" })).rejects.toThrow(
+    "Missing framework entry file for recipe",
+  );
 });

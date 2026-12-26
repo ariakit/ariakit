@@ -48,7 +48,8 @@ function expectComplete({ manifest, files, docs, plus }: Version) {
     expect(info.hash, id).toBe(getHash(text));
     expect(id in files, id).toBe(info.license === "MIT");
     for (const [path, target] of Object.entries(info.imports)) {
-      expect(text, id).toContain(`"${path}"`);
+      // Not `toContain`, which would print a whole file in the log.
+      expect(text.includes(`"${path}"`), `${id} ${path}`).toBe(true);
       expect(manifest.files, id).toHaveProperty([target]);
     }
     const names = [...(info.packages ?? []), ...(info.devPackages ?? [])];
@@ -68,6 +69,12 @@ function expectComplete({ manifest, files, docs, plus }: Version) {
   }
 }
 
+function getExampleNames(dir: string, prefix = "") {
+  return fs
+    .globSync("**/index.react.tsx", { cwd: join(rootDir, dir) })
+    .map((path) => prefix + dirname(path).replaceAll("\\", "/"));
+}
+
 describe("the version of this repository", () => {
   let result: Version;
 
@@ -78,22 +85,18 @@ describe("the version of this repository", () => {
   test("is complete", () => {
     expectComplete(result);
     expect(result.manifest).toMatchObject({ format: 1, version, commit });
-    expect(result.plus).toEqual({});
+    // Only the names, because everybody can read the logs of CI.
+    const plusNames = getExampleNames("app/src/plus/recipes");
+    expect(Object.keys(result.plus).sort()).toEqual(plusNames.sort());
   });
 
   test("has all React examples and all components", () => {
     const names = Object.keys(result.manifest.items);
-    const getNames = (pattern: string, cwd: string, prefix = "") =>
-      fs
-        .globSync(pattern, { cwd: join(rootDir, cwd) })
-        .map((path) => prefix + dirname(path).replaceAll("\\", "/"));
     const examples = [
-      ...getNames("**/index.react.tsx", "app/src/recipes"),
-      ...getNames(
-        "**/index.react.tsx",
-        "app/src/docs/components",
-        "components/",
-      ),
+      ...getExampleNames("app/src/recipes"),
+      // A checkout without access has none.
+      ...getExampleNames("app/src/plus/recipes"),
+      ...getExampleNames("app/src/docs/components", "components/"),
       "tabs/nextjs",
     ];
     const components = fs
@@ -134,8 +137,8 @@ describe("the version of this repository", () => {
 
   test("says how to use the examples with a server file", () => {
     const items = Object.entries(result.manifest.items);
-    const names = items.flatMap(([name, { own }]) =>
-      own.some((id) => id.endsWith(".server.ts")) ? name : [],
+    const names = items.flatMap(([name, { own, plus }]) =>
+      !plus && own.some((id) => id.endsWith(".server.ts")) ? name : [],
     );
     expect(names).toHaveLength(13);
     for (const name of names) {
@@ -927,7 +930,7 @@ export const cardClass = \`ui-card \${other}\`;
           "recipes/card": { ...cardPreview, description: "A card." },
         },
       },
-      'The description in app/src/recipes/card/preview.json needs one sentence that starts with "Use it"',
+      'The description of the example card needs one sentence that starts with "Use it"',
     ],
     [
       "an example with two of these sentences",
@@ -939,14 +942,14 @@ export const cardClass = \`ui-card \${other}\`;
           },
         },
       },
-      'The description in app/src/recipes/card/preview.json needs one sentence that starts with "Use it"',
+      'The description of the example card needs one sentence that starts with "Use it"',
     ],
     [
       "an example of a component page without the sentence",
       {
         previews: { "docs/components/card": { title: "Card" } },
       },
-      "The description in app/src/docs/components/card/preview.json needs",
+      "The description of the example components/card needs",
     ],
     [
       "a CSS file that the site does not import",
