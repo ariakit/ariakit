@@ -166,7 +166,7 @@ const textPattern =
   /(\b(?:from|(?:import|require)(?:\s*\()?)\s*)?(["'`])([^"'`\n]+)\2|url\(([^"'()\n]+)\)/g;
 
 /**
- * The files that a code file or a stylesheet can need, with the text of the
+ * The files that a code file or a stylesheet may need, with the text of the
  * import. It looks at each string, because `vi.mock("./button")` needs the file
  * too.
  */

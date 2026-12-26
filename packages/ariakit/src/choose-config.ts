@@ -142,7 +142,7 @@ function getFolderMessage(params: FolderMessageParams) {
   const [example] = replaced;
   if (!example) return reason;
   // An import has an alias or a relative path before these two names. The files
-  // next to the one of the person can need their own version.
+  // next to the one of the person may need their own version.
   const stem = getStem(example);
   const from = `${posix.basename(folder)}/${stem}`;
   const to = `${posix.basename(other)}/${stem.toLowerCase()}`;

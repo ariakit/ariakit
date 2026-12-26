@@ -651,7 +651,7 @@ import { ButtonGroup } from "../components/ui/button";
   }
 });
 
-test("finds the files that a file can need", () => {
+test("finds the files that a file may need", () => {
   const text = `import { Menu } from "../lib/menu";
 import "../index.css";
 vi.mock('@/components/ui/dialog');
@@ -667,7 +667,7 @@ import { cx } from "@acme/ui/button";
       page,
     ],
   );
-  // An import that is not clear can need each of them.
+  // An import that is not clear may need each of them.
   const alias = `import { cx } from "@ui/button";`;
   expect([...getImportedFiles(page, alias, findImported).keys()]).toEqual([
     button,

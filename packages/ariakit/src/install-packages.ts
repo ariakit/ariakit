@@ -58,7 +58,7 @@ async function waitForGroup(pid: number, killed: AbortSignal) {
  * failed or the signal aborts, this stops all of its programs and waits for
  * them, because our program then puts files back that they could still change.
  * A program that stays after a command that worked can go on, because a package
- * can need it, such as a server.
+ * may need it, such as a server.
  */
 async function run(
   command: string,

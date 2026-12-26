@@ -1753,7 +1753,7 @@ export interface CollectionRendererOptions<
    * value will override the `padding` prop if it is explicitly provided.
    *
    * In a horizontal list without `itemSize`, a last item without a width of its
-   * own can need many updates to reach its full width. To avoid this, set its
+   * own may need many updates to reach its full width. To avoid this, set its
    * width to `max-content`. The item then ignores the width of the list. If the
    * renderer element has a limited width, such as `maxWidth: "100%"`, set a
    * width that fits instead.

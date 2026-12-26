@@ -520,7 +520,7 @@ test("everybody can read the names when the CLI is public", async () => {
   expect(response.headers.get("cache-control")).toBe("public, max-age=300");
 });
 
-test("the MCP server can need Plus", async () => {
+test("the MCP server needs Plus when needsPlusForMCP is set", async () => {
   using client = new DatabaseSync(":memory:");
   const api = await createCliApi(client);
   const { get } = api;
