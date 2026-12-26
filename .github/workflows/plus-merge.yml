@@ -5,7 +5,7 @@ name: plus-merge
 # to the commit that the public one records, and deletes the merged branch.
 on:
   push:
-    branches: [main]
+    branches: [main, plus-rehearsal]
     paths: [app/src/plus]
   # To try again after a failure.
   workflow_dispatch:
@@ -21,7 +21,7 @@ concurrency:
 jobs:
   merge:
     name: Merge the private part
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/plus-rehearsal'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     environment:
