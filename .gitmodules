@@ -1,0 +1,7 @@
+# The Plus examples are in a private repository. Most people and tools have no
+# access to it, so Git leaves the folder empty, and everything else works.
+# "pnpm plus" gets it.
+[submodule "app/src/plus"]
+	path = app/src/plus
+	url = ../plus.git
+	update = none
