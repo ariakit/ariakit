@@ -60,31 +60,47 @@ export function ScrollerThumb({
       const scroller = scrollerRef.current;
       if (!scroller) return;
       if (event.button !== 0) return;
-      // How far the area scrolls for each pixel that the thumb moves. It can
-      // change during a drag, such as in a list that loads more items.
-      const getRatio = () => {
+      const getDistance = () =>
+        horizontal
+          ? scroller.scrollWidth - scroller.clientWidth
+          : scroller.scrollHeight - scroller.clientHeight;
+      // How far the area scrolls for each pixel that the thumb moves.
+      const getRatio = (distance: number) => {
         const style = getWindow(thumb).getComputedStyle(thumb);
         // The free space of the track, which the thumb crosses while the area
         // scrolls from its start to its end.
         const space = horizontal
           ? parseFloat(style.left) + parseFloat(style.right)
           : parseFloat(style.top) + parseFloat(style.bottom);
-        const distance = horizontal
-          ? scroller.scrollWidth - scroller.clientWidth
-          : scroller.scrollHeight - scroller.clientHeight;
         return space > 0 ? distance / space : 0;
       };
-      const ratio = getRatio();
-      if (!ratio) return;
-      // Where the pointer would be at the start of the scroll.
-      const startX = event.clientX - scroller.scrollLeft / ratio;
-      const startY = event.clientY - scroller.scrollTop / ratio;
-      const onPointerMove = ({ clientX, clientY }: PointerEvent) => {
-        const position = horizontal
-          ? { left: (clientX - startX) * getRatio() }
-          : { top: (clientY - startY) * getRatio() };
+      const getPosition = () =>
+        horizontal ? scroller.scrollLeft : scroller.scrollTop;
+      const getPointer = ({ clientX, clientY }: PointerEvent) =>
+        horizontal ? clientX : clientY;
+      let distance = getDistance();
+      let position = getPosition();
+      let pointer = getPointer(event);
+      const onPointerMove = (moveEvent: PointerEvent) => {
+        const nextDistance = getDistance();
+        // The thumb gets its new length one frame after the content changes.
+        // With the smaller distance, a move in between can't go too far.
+        const ratio = getRatio(Math.min(distance, nextDistance));
+        if (nextDistance !== distance) {
+          // The content changed, such as in a list that loads more items. Go on
+          // from the place that shows, so it doesn't jump.
+          distance = nextDistance;
+          position = getPosition();
+        }
+        const nextPointer = getPointer(moveEvent);
+        // It can go past the ends, so the thumb waits there for the pointer.
+        position += (nextPointer - pointer) * ratio;
+        pointer = nextPointer;
         // The area can have a smooth scroll, which would lag behind.
-        scroller.scrollTo({ ...position, behavior: "instant" });
+        scroller.scrollTo({
+          [horizontal ? "left" : "top"]: position,
+          behavior: "instant",
+        });
       };
       thumb.setPointerCapture(event.pointerId);
       thumb.addEventListener("pointermove", onPointerMove, { signal });

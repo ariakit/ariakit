@@ -149,24 +149,150 @@ for (const orientation of ["vertical", "horizontal"] as const) {
   });
 }
 
-test("stays under the pointer when the content grows during a drag", async () => {
+test("goes on from the same place when the content grows during a drag", async () => {
   const area = getArea("Overlay");
   await area.hover();
   const thumb = getThumb(area);
   await expect.element(thumb).toBeVisible();
-  const from = center(thumb);
-  const middle = { x: from.x, y: from.y + 20 };
-  const to = { x: from.x, y: from.y + 60 };
-  await userEvent.pointer({ keys: "[MouseLeft>]", coords: from });
-  await movePointer(from, middle, 2);
+  const node = area.element();
+  const { x, y } = center(thumb);
+  await userEvent.pointer({ keys: "[MouseLeft>]", coords: { x, y } });
+  await movePointer({ x, y }, { x, y: y + 20 }, 2);
   await expect.poll(() => getSpace(area).start).toBe(26);
-  // As a list that loads more items does.
-  const content = area.element().firstElementChild;
+  const { scrollTop } = node;
+  // As a list that loads more items does. The scrollbar moves back, as it's now
+  // nearer to the start.
+  const content = node.firstElementChild;
   if (!content) throw new Error("Missing content");
   content.append(...Array.from(content.children, (row) => row.cloneNode(true)));
-  await movePointer(middle, to, 4);
-  await expect.poll(() => getSpace(area).start).toBe(66);
-  await userEvent.pointer({ keys: "[/MouseLeft]", coords: to });
+  await expect.poll(() => getSpace(area).start).toBeLessThan(20);
+  const { start } = getSpace(area);
+  await userEvent.pointer({ coords: { x, y: y + 21 } });
+  await expect.poll(() => node.scrollTop).toBeGreaterThan(scrollTop);
+  expect(node.scrollTop).toBeLessThan(scrollTop + 10);
+  await movePointer({ x, y: y + 21 }, { x, y: y + 60 }, 4);
+  // Less than a pixel is missing, as the first move used the size from before.
+  await expect
+    .poll(() => Math.abs(getSpace(area).start - start - 40))
+    .toBeLessThanOrEqual(1);
+  await userEvent.pointer({ keys: "[/MouseLeft]", coords: { x, y: y + 60 } });
+});
+
+test("doesn't jump when the pointer moves right after the content grows", async () => {
+  const area = getArea("Overlay");
+  const node = area.element();
+  if (!(node instanceof HTMLElement)) throw new Error("Not an element");
+  // Only 10px don't fit, so the scrollbar has almost no space to move.
+  node.style.height = `${node.scrollHeight - 10}px`;
+  await area.hover();
+  const thumb = getThumb(area);
+  await expect.element(thumb).toBeVisible();
+  const { x, y } = center(thumb);
+  await userEvent.pointer({ keys: "[MouseLeft>]", coords: { x, y } });
+  // In the same frame as the move, before the scrollbar gets shorter.
+  const grow = () => {
+    const rows = Array.from(node.firstElementChild?.children ?? []);
+    rows.at(-1)?.after(...rows.map((row) => row.cloneNode(true)));
+  };
+  window.addEventListener("pointermove", grow, { capture: true, once: true });
+  await userEvent.pointer({ coords: { x, y: y + 1 } });
+  await expect.poll(() => node.scrollTop).toBeGreaterThan(0);
+  expect(node.scrollTop).toBeLessThan(10);
+  await userEvent.pointer({ keys: "[/MouseLeft]", coords: { x, y: y + 1 } });
+});
+
+test("doesn't jump when the content gets shorter during a drag", async () => {
+  const area = getArea("Overlay");
+  const node = area.element();
+  const content = node.firstElementChild;
+  if (!content) throw new Error("Missing content");
+  const rows = Array.from(content.children);
+  for (let i = 0; i < 20; i++) {
+    content.append(...rows.map((row) => row.cloneNode(true)));
+  }
+  await area.hover();
+  const thumb = getThumb(area);
+  await expect.element(thumb).toBeVisible();
+  // The shortest scrollbar, which gets longer below.
+  await expect.poll(() => getSpace(area).end).toBe(158);
+  const { x, y } = center(thumb);
+  await userEvent.pointer({ keys: "[MouseLeft>]", coords: { x, y } });
+  await movePointer({ x, y }, { x, y: y + 5 }, 2);
+  await expect.poll(() => node.scrollTop).toBeGreaterThan(100);
+  // As a list that gets a filter does.
+  content.replaceChildren(...rows);
+  node.scrollTo(0, 0);
+  await expect.poll(() => getSpace(area).end).toBe(114);
+  await userEvent.pointer({ coords: { x, y: y + 8 } });
+  await expect.poll(() => node.scrollTop).toBeGreaterThan(0);
+  expect(node.scrollTop).toBeLessThan(15);
+  await userEvent.pointer({ keys: "[/MouseLeft]", coords: { x, y: y + 8 } });
+});
+
+test("follows the pointer while the content grows all the time", async () => {
+  const area = getArea("Overlay");
+  await area.hover();
+  const thumb = getThumb(area);
+  await expect.element(thumb).toBeVisible();
+  const node = area.element();
+  const content = node.firstElementChild;
+  if (!content) throw new Error("Missing content");
+  const rows = Array.from(content.children);
+  const { x, y } = center(thumb);
+  await userEvent.pointer({ keys: "[MouseLeft>]", coords: { x, y } });
+  content.replaceChildren(...rows.slice(0, 2));
+  await expect.element(thumb).not.toBeVisible();
+  await movePointer({ x, y }, { x, y: y + 5 }, 2);
+  for (let i = 1; i <= 4; i++) {
+    content.append(...rows.map((row) => row.cloneNode(true)));
+    await expect.element(thumb).toBeVisible();
+    await userEvent.pointer({ coords: { x, y: y + 5 + i * 5 } });
+  }
+  await expect.poll(() => node.scrollTop).toBeGreaterThan(20);
+  await userEvent.pointer({ keys: "[/MouseLeft]", coords: { x, y: y + 25 } });
+});
+
+test("starts again from the pointer when the content fit during a drag", async () => {
+  const area = getArea("Overlay");
+  await area.hover();
+  const thumb = getThumb(area);
+  await expect.element(thumb).toBeVisible();
+  const node = area.element();
+  const content = node.firstElementChild;
+  if (!content) throw new Error("Missing content");
+  const { x, y } = center(thumb);
+  await userEvent.pointer({ keys: "[MouseLeft>]", coords: { x, y } });
+  await movePointer({ x, y }, { x, y: y + 5 }, 1);
+  await expect.poll(() => node.scrollTop).toBeGreaterThan(0);
+  // As a list that loads again does.
+  const rows = Array.from(content.children);
+  content.replaceChildren(...rows.slice(0, 2));
+  await expect.element(thumb).not.toBeVisible();
+  await movePointer({ x, y: y + 5 }, { x, y: y + 50 }, 3);
+  content.replaceChildren(...rows);
+  await expect.element(thumb).toBeVisible();
+  await movePointer({ x, y: y + 50 }, { x, y: y + 52 }, 2);
+  await expect.poll(() => node.scrollTop).toBeGreaterThan(0);
+  expect(node.scrollTop).toBeLessThan(10);
+  await userEvent.pointer({ keys: "[/MouseLeft]", coords: { x, y: y + 52 } });
+});
+
+test("waits for the pointer that went past the end", async () => {
+  const area = getArea("Overlay");
+  await area.hover();
+  const thumb = getThumb(area);
+  await expect.element(thumb).toBeVisible();
+  const { end } = getSpace(area);
+  const { x, y } = center(thumb);
+  const past = { x, y: y + end + 40 };
+  await userEvent.pointer({ keys: "[MouseLeft>]", coords: { x, y } });
+  await movePointer({ x, y }, past, 4);
+  await expect.poll(() => getSpace(area).end).toBe(6);
+  // The way back to the end is 46px, as the track ends 6px before the area.
+  await movePointer(past, { x, y: past.y - 56 }, 4);
+  await expect.poll(() => getSpace(area).end).toBe(16);
+  const back = { x, y: past.y - 56 };
+  await userEvent.pointer({ keys: "[/MouseLeft]", coords: back });
 });
 
 test("scrolls sideways with a drag on a right-to-left page", async () => {
