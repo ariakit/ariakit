@@ -148,8 +148,9 @@ const files = Object.entries(source.files).map(([name, file]) => {
       sourceName: source.name,
       fileName: name,
       sharedId: file.sharedId,
+      plus: file.plusLines != null,
     }),
-    lines: getPreviewCodeLines(file.content),
+    lines: file.plusLines ?? getPreviewCodeLines(file.content),
     icon,
   };
 });

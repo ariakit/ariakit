@@ -11,6 +11,9 @@ import type { HighlightLanguage } from "@ariakit/ui/utils/highlight.server";
 import type { FileIconData } from "#app/recipes/code-block/file-icons.ts";
 import type { Framework } from "./schemas.ts";
 
+/** The route with the code of the examples that need Ariakit Plus. */
+export const PLUS_CODE_PATH = "/api/plus/code";
+
 const languagesByExtension: Record<string, HighlightLanguage> = {
   cjs: "js",
   css: "css",
@@ -35,7 +38,10 @@ const languagesByExtension: Record<string, HighlightLanguage> = {
 export interface PreviewCodeFile {
   /** The path of the file in the source, such as `index.tsx`. */
   name: string;
-  /** The URL of the partial page with the highlighted lines of the file. */
+  /**
+   * The URL of the highlighted lines of the file. It is a partial page, or a
+   * route that asks for Ariakit Plus first.
+   */
   url: string;
   /** The number of lines, so the placeholder can take the final height. */
   lines: number;
@@ -51,6 +57,8 @@ export interface GetPreviewCodeFileUrlParams {
   fileName: string;
   /** The `sharedId` of a file that many sources show, from the source. */
   sharedId?: string;
+  /** Whether the code of the file needs Ariakit Plus. */
+  plus?: boolean;
 }
 
 /**
@@ -58,14 +66,20 @@ export interface GetPreviewCodeFileUrlParams {
  * file. A `files` segment separates the source name from the file path, so the
  * file `b/c.tsx` of the source `a` and the file `c.tsx` of the source `a/b` get
  * different URLs. A file that many sources show, such as `button.tsx` of
- * `@ariakit/ui`, has one page for all of them.
+ * `@ariakit/ui`, has one page for all of them. A file that needs Ariakit Plus
+ * has no page, but a route that checks who asks.
  */
 export function getPreviewCodeFileUrl({
   framework,
   sourceName,
   fileName,
   sharedId,
+  plus,
 }: GetPreviewCodeFileUrlParams) {
+  if (plus) {
+    const params = new URLSearchParams({ name: sourceName, file: fileName });
+    return `${PLUS_CODE_PATH}?${params}`;
+  }
   if (sharedId) return `/partials/shared/${sharedId}/${fileName}/`;
   return `/partials/${framework}/previews/${sourceName}/files/${fileName}/`;
 }

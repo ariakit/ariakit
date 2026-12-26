@@ -1,0 +1,246 @@
+/**
+ * @license
+ * Copyright 2025-present Ariakit FZ-LLC. All Rights Reserved.
+ *
+ * This software is proprietary. See the license.md file in the root of this
+ * package for licensing terms.
+ *
+ * SPDX-License-Identifier: UNLICENSED
+ */
+import {
+  mkdirSync,
+  mkdtempSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import { highlight } from "@ariakit/ui/utils/highlight.server";
+import { expect, onTestFinished, test } from "vitest";
+import { findPlusCode } from "./plus-check.ts";
+import type { PreviewRootOptions } from "./preview-discovery.ts";
+import { sourcePlugin } from "./source.ts";
+
+const roots: PreviewRootOptions[] = [
+  { kind: "recipes", dir: "recipes", metadataRequired: true },
+  { kind: "sandbox", dir: "sandbox", metadataRequired: false },
+];
+
+const imports = `import { Button } from "@ariakit/ui/components/button.ariakit.react";
+import { useState } from "react";
+import type { ReactNode } from "react";
+`;
+
+/** Both examples import it. */
+const helperCode = `/** The number of the step after this one, which can be the last one. */
+export function getNextStep(step: number, count: number) {
+  return Math.min(step + 1, count);
+}
+`;
+
+const plusCode = `${imports}import { getSavedStep } from "../saved-step.ts";
+import { getNextStep } from "../steps.ts";
+
+interface StepsProps {
+  children: ReactNode;
+}
+
+function Steps({ children }: StepsProps) {
+  return <ol className="flex gap-4">{children}</ol>;
+}
+
+// Remembers the step of the person, also after a reload of the page.
+export default function Example() {
+  const [step, setStep] = useState(() => getSavedStep(null));
+  return (
+    <Steps>
+      <li>
+        <Button onClick={() => setStep(getNextStep(step, 3))}>
+          Step {step} & more
+        </Button>
+      </li>
+    </Steps>
+  );
+}
+`;
+
+const freeCode = `${imports}import { getNextStep } from "./steps.ts";
+
+export default function Example() {
+  const [step, setStep] = useState(1);
+  return <Button onClick={() => setStep(getNextStep(step, 9))}>{step}</Button>;
+}
+`;
+
+/** Only the Plus example imports it. */
+const plusHelperCode = `/** Reads the step that the person saw last, or the first one. */
+export function getSavedStep(value: string | null) {
+  return Math.max(Number(value), 1);
+}
+`;
+
+function escapeHTML(text: string) {
+  return text
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll('"', "&quot;");
+}
+
+/** Creates an app with a free and a Plus example, and the files of a build. */
+function createApp(build: Record<string, string>) {
+  const dir = mkdtempSync(join(tmpdir(), "ariakit-plus-"));
+  onTestFinished(() => rmSync(dir, { recursive: true, force: true }));
+  const write = (path: string, content: string) => {
+    mkdirSync(dirname(join(dir, path)), { recursive: true });
+    writeFileSync(join(dir, path), content);
+  };
+  // The examples import React.
+  const modules = join(import.meta.dirname, "../../node_modules");
+  symlinkSync(modules, join(dir, "node_modules"));
+  const recipes = "src/recipes/steps";
+  write(`${recipes}/preview.json`, `{ "title": "Steps" }`);
+  write(`${recipes}/index.react.tsx`, freeCode);
+  write(`${recipes}/steps.ts`, helperCode);
+  write(`${recipes}/saved-step.ts`, plusHelperCode);
+  write(
+    `${recipes}/saved/preview.json`,
+    `{ "title": "Saved Steps", "plus": true }`,
+  );
+  write(`${recipes}/saved/index.react.tsx`, plusCode);
+  write("build/index.html", "<h1>Steps</h1>");
+  for (const [path, content] of Object.entries(build)) {
+    write(`build/${path}`, content);
+  }
+  const srcDir = join(dir, "src");
+  return { srcDir, roots, buildDir: join(dir, "build") };
+}
+
+test.each([
+  ["a page", "code.html", highlight(plusCode, "tsx").html],
+  ["an attribute", "code.html", `<p title="${plusCode}"></p>`],
+  ["a module", "code.js", `export default ${JSON.stringify(plusCode)};`],
+  ["data", "code.json", JSON.stringify(highlight(plusCode, "tsx"))],
+  ["a source map", "code.js.map", JSON.stringify({ sources: [plusCode] })],
+  [
+    "the props of an island",
+    "code.html",
+    `<astro-island props="${escapeHTML(JSON.stringify(highlight(plusCode, "tsx")))}">`,
+  ],
+  [
+    "escaped data",
+    "code.js",
+    JSON.stringify(highlight(plusCode, "tsx")).replaceAll("<", "\\u003C"),
+  ],
+])("finds the code of a Plus example in %s", async (_, path, content) => {
+  const { problems } = await findPlusCode(createApp({ [path]: content }));
+  expect(problems).toEqual([`${path} has code of steps/saved (index.tsx)`]);
+});
+
+test("finds a helper that only a Plus example has", async () => {
+  const page = { "code.html": highlight(plusHelperCode, "ts").html };
+  const { problems } = await findPlusCode(createApp(page));
+  expect(problems).toEqual([
+    "code.html has code of steps/saved (saved-step.ts)",
+  ]);
+});
+
+test("finds the code of a Plus example that a sandbox shows", async () => {
+  const app = createApp({ "code.html": highlight(plusCode, "tsx").html });
+  const dir = join(app.srcDir, "sandbox/steps-copy");
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(
+    join(dir, "index.react.tsx"),
+    `export { default } from "../../recipes/steps/saved/index.react.tsx";\n`,
+  );
+  const { problems } = await findPlusCode(app);
+  expect(problems).toEqual(["code.html has code of steps/saved (index.tsx)"]);
+});
+
+test("finds a comment before a string", async () => {
+  // Only the comment is no part of the live preview.
+  const code = `const steps = [
+  // The first step asks for the name of the team and for its address.
+  "Name",
+];
+window.name = steps.join();
+`;
+  const app = createApp({ "code.html": highlight(code, "tsx").html });
+  const dir = join(app.srcDir, "recipes/steps/saved");
+  writeFileSync(join(dir, "names.ts"), code);
+  const entry = `import "./names.ts";\n${plusCode}`;
+  writeFileSync(join(dir, "index.react.tsx"), entry);
+  const { problems } = await findPlusCode(app);
+  expect(problems).toEqual(["code.html has code of steps/saved (names.ts)"]);
+});
+
+test("finds a page for the code of a Plus example", async () => {
+  const page = "partials/react/previews/steps/saved/files/index.tsx/index.html";
+  const { problems } = await findPlusCode(createApp({ [page]: "" }));
+  expect(problems).toEqual([
+    `${page} is a page with the code of a Plus example`,
+  ]);
+});
+
+test("allows the code of a free example, and the live preview", async () => {
+  const app = createApp({
+    // It has the same imports as the Plus example.
+    "free.html": highlight(freeCode, "tsx").html,
+    // The site shows other paths than the source has.
+    "shown.html": highlight(
+      freeCode.replace(
+        "@ariakit/ui/components/button.ariakit.react",
+        "./button.tsx",
+      ),
+      "tsx",
+    ).html,
+    "helper.html": highlight(helperCode, "ts").html,
+    "preview.js": `function a({children:b}){return c("ol",{className:"flex gap-4",children:b})}`,
+    "preview.html": `<ol class="flex gap-4"><li><button>Step 1 &amp; more</button></li></ol>`,
+  });
+  expect(await findPlusCode(app)).toEqual({ examples: 1, problems: [] });
+});
+
+test("allows code that a Plus example shows as its content", async () => {
+  const content = `import { Button } from "./ui/button.tsx";
+import { Dialog } from "./ui/dialog.tsx";
+import { Menu } from "./ui/menu.tsx";`;
+  const app = createApp({ "preview.js": `var a=${JSON.stringify(content)}` });
+  const file = join(app.srcDir, "recipes/steps/saved/index.react.tsx");
+  writeFileSync(file, `${plusCode}\nexport const content = \`${content}\`;\n`);
+  expect(await findPlusCode(app)).toEqual({ examples: 1, problems: [] });
+});
+
+test("does not pass without a build", async () => {
+  const app = createApp({});
+  const params = { ...app, buildDir: join(app.buildDir, "missing") };
+  await expect(findPlusCode(params)).rejects.toThrow("There is no build");
+});
+
+test("the source of a Plus example has the names of its files only", async () => {
+  const { srcDir } = createApp({});
+  const { load } = sourcePlugin([
+    { kind: "recipes", dir: join(srcDir, "recipes"), metadataRequired: true },
+  ]);
+  if (typeof load !== "function") throw new TypeError("Expected a function");
+  const loadSource = (path: string) => {
+    const id = join(srcDir, "recipes/steps", path, "index.react.tsx?source");
+    const context = {
+      addWatchFile() {},
+      resolve: (path: string, importer: string) => ({
+        id: join(dirname(importer), path),
+      }),
+    };
+    return Reflect.apply(load, context, [id]);
+  };
+  const free = await loadSource("");
+  expect(free).toContain("setStep(getNextStep(step, 9))");
+  const plus = await loadSource("saved");
+  expect(plus).toContain('"index.tsx"');
+  expect(plus).toContain('"steps.ts"');
+  expect(plus).toContain(
+    `"plusLines":${plusCode.trimEnd().split("\n").length}`,
+  );
+  expect(plus).not.toContain("setStep");
+  expect(plus).not.toContain("StepsProps");
+});

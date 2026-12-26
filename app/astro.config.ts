@@ -122,8 +122,10 @@ export default defineConfig({
       },
     },
     build: {
-      // Perf CI enables this so CDP script profiles can resolve source maps.
+      // Perf CI enables this so CDP script profiles can resolve source maps. It
+      // uploads the build, so the maps have only positions, and not the code.
       sourcemap: process.env.PERF_SOURCE_MAP === "true",
+      rolldownOptions: { output: { sourcemapExcludeSources: true } },
     },
     plugins: [tailwindcss(), sourcePlugin(previewRoots)],
     optimizeDeps: {

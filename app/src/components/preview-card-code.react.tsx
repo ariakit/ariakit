@@ -29,6 +29,7 @@ import {
 } from "@ariakit/ui/components/dialog.ariakit.react";
 import { Frame } from "@ariakit/ui/components/frame.ariakit.react";
 import { TabPanel, TabPanels } from "@ariakit/ui/components/tabs.ariakit.react";
+import { isObject } from "@ariakit/utils";
 import {
   QueryClient,
   QueryClientProvider,
@@ -50,7 +51,10 @@ import {
   cliNamesQuery,
   PreviewCardCommand,
 } from "#app/components/preview-card-command.react.tsx";
+import { ACCOUNT_PATH, SIGN_IN_PATH, withNext } from "#app/lib/paths.ts";
+import type { PlusCodeError } from "#app/lib/plus-code.server.ts";
 import type { PreviewCodeFile } from "#app/lib/preview-code.ts";
+import { getPreviewCodeLines } from "#app/lib/preview-code.ts";
 import { getViewTransitionEnd } from "#app/lib/view-transition.ts";
 import { FileIcon } from "#app/recipes/code-block/file-icon.react.tsx";
 
@@ -74,9 +78,42 @@ const MIN_SIDEBAR_LINES = 16;
 // for the whole visit, as the client router keeps this module.
 const queryClient = new QueryClient();
 
+const plusCodeTexts: Record<PlusCodeError, string> = {
+  signedOut: "This code comes with Ariakit Plus.",
+  plus: "This code comes with Ariakit Plus.",
+  unsaved: "This code shows here after the next release.",
+};
+
+function isPlusCodeError(value: unknown): value is PlusCodeError {
+  return typeof value === "string" && Object.hasOwn(plusCodeTexts, value);
+}
+
+/** The server has a reason not to send the code, so nothing failed. */
+class PlusCodeRefusal extends Error {
+  reason: PlusCodeError;
+
+  constructor(reason: PlusCodeError) {
+    super(plusCodeTexts[reason]);
+    this.reason = reason;
+  }
+}
+
+/** Reads the reason from the answer of the route for Ariakit Plus. */
+async function readRefusal(response: Response) {
+  try {
+    const body: unknown = await response.json();
+    const error = isObject(body) && body.error;
+    return isPlusCodeError(error) ? new PlusCodeRefusal(error) : null;
+  } catch {
+    return null;
+  }
+}
+
 async function fetchCodeFile(url: string) {
   const response = await fetch(url);
   if (!response.ok) {
+    const refusal = await readRefusal(response);
+    if (refusal) throw refusal;
     throw new Error(`Couldn't load ${url}: ${response.status}`);
   }
   const html = await response.text();
@@ -85,7 +122,9 @@ async function fetchCodeFile(url: string) {
   const template = document.createElement("template");
   template.innerHTML = html;
   const text = template.content.textContent ?? "";
-  return { html, text };
+  // The code of a saved version can have another number of lines than the file
+  // of the build.
+  return { html, text, lines: getPreviewCodeLines(text) };
 }
 
 function codeFileQuery(url: string) {
@@ -127,12 +166,41 @@ interface CodePanelProps {
 }
 
 interface FailedPanelProps extends CodePanelProps {
+  error: Error;
   onRetry: () => void;
   /** Whether the panel is in the code sidebar, where it's square. */
   sidebar?: boolean;
 }
 
-function FailedPanel({ tabId, file, onRetry, sidebar }: FailedPanelProps) {
+/** Says why the server keeps the code, and what a person can do. */
+function RefusalContent({ reason }: Pick<PlusCodeRefusal, "reason">) {
+  return (
+    <>
+      <span role="status">{plusCodeTexts[reason]}</span>
+      {reason !== "unsaved" && (
+        <Button $size="sm" $kind="bevel" render={<a href={ACCOUNT_PATH} />}>
+          Get Ariakit Plus
+        </Button>
+      )}
+      {reason === "signedOut" && (
+        <Button
+          $size="sm"
+          render={<a href={withNext(SIGN_IN_PATH, window.location.pathname)} />}
+        >
+          Sign in
+        </Button>
+      )}
+    </>
+  );
+}
+
+function FailedPanel({
+  tabId,
+  file,
+  error,
+  onRetry,
+  sidebar,
+}: FailedPanelProps) {
   return (
     <TabPanel
       tabId={tabId}
@@ -143,11 +211,19 @@ function FailedPanel({ tabId, file, onRetry, sidebar }: FailedPanelProps) {
         sidebar && squareCode,
       )}
     >
-      {/* An alert, so screen readers announce the failure when it shows. */}
-      <span role="alert">Couldn't load {file.name}.</span>
-      <Button $size="sm" onClick={onRetry}>
-        Try again
-      </Button>
+      {error instanceof PlusCodeRefusal ? (
+        <RefusalContent reason={error.reason} />
+      ) : (
+        <>
+          {/*
+           * An alert, so screen readers announce the failure when it shows.
+           */}
+          <span role="alert">Couldn't load {file.name}.</span>
+          <Button $size="sm" onClick={onRetry}>
+            Try again
+          </Button>
+        </>
+      )}
     </TabPanel>
   );
 }
@@ -166,7 +242,14 @@ function CodePanel({ tabId, file }: CodePanelProps) {
       tab?.move(tabId);
       void query.refetch();
     };
-    return <FailedPanel tabId={tabId} file={file} onRetry={retry} />;
+    return (
+      <FailedPanel
+        tabId={tabId}
+        file={file}
+        error={query.error}
+        onRetry={retry}
+      />
+    );
   }
   const code = query.data;
   // The same panel shows the skeleton and then the code, so the focus stays in
@@ -394,14 +477,23 @@ function SidebarTabPanel({
       tab?.move(tabId);
       void query.refetch();
     };
-    return <FailedPanel tabId={tabId} file={file} onRetry={retry} sidebar />;
+    return (
+      <FailedPanel
+        tabId={tabId}
+        file={file}
+        error={query.error}
+        onRetry={retry}
+        sidebar
+      />
+    );
   }
   const code = query.data;
   // Collapsed code renders only the lines that show, and one more that keeps
   // the expand button. Each line takes several elements to style, and a page
   // has many files. The gutter fits the number of the last line of the file, so
   // the code doesn't move when it expands.
-  const shownLines = expanded ? file.lines : Math.min(file.lines, maxLines + 1);
+  const lines = code?.lines ?? file.lines;
+  const shownLines = expanded ? lines : Math.min(lines, maxLines + 1);
   // The same panel shows empty lines and then the code, so the focus stays in
   // the code when the file arrives. Empty lines keep the height of the code. A
   // skeleton would show more, but each of its lines has several elements to
@@ -420,7 +512,7 @@ function SidebarTabPanel({
           code && (expanded ? code.html : getFirstLines(code.html, shownLines))
         }
         copy={code ? code.text : { value: "", disabled: true }}
-        $lineNumbers={file.lines}
+        $lineNumbers={lines}
         className={squareCode}
       >
         {!code && "\n".repeat(shownLines - 1)}
@@ -469,6 +561,12 @@ function SidebarCode({
     return selected && getTabId(selected);
   });
   const selectedFile = files.find((file) => getTabId(file) === selectedId);
+  // The panel loads the file, and this only reads its number of lines.
+  const { data: selectedCode } = useQuery({
+    ...codeFileQuery(selectedFile?.url ?? ""),
+    enabled: false,
+  });
+  const selectedLines = selectedCode?.lines ?? selectedFile?.lines;
   const selectFile = (id: string | null | undefined) => {
     setSelectedId(id ?? undefined);
     const selected = files.find((file) => getTabId(file) === id);
@@ -485,7 +583,7 @@ function SidebarCode({
       maxLines={maxLines}
       // The block renders only the first lines of collapsed code, so it would
       // count those. The button names the lines of the whole file.
-      expand={selectedFile && `Show all ${selectedFile.lines} lines`}
+      expand={selectedFile && `Show all ${selectedLines} lines`}
       // The bar under expanded code is the collapse button. Its own padding
       // makes the space above and below the label.
       collapse={{

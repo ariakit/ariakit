@@ -224,6 +224,102 @@ test("preview card code tries a file again after a failed request", async ({
   await expect(card.getByRole("tab", { name: "index.tsx" })).toBeFocused();
 });
 
+// No example needs Ariakit Plus yet, so the test answers in place of the
+// server.
+for (const { error, status, text, links } of [
+  {
+    error: "signedOut",
+    status: 401,
+    text: "This code comes with Ariakit Plus.",
+    links: ["Get Ariakit Plus", "Sign in"],
+  },
+  {
+    error: "plus",
+    status: 403,
+    text: "This code comes with Ariakit Plus.",
+    links: ["Get Ariakit Plus"],
+  },
+  {
+    error: "unsaved",
+    status: 404,
+    text: "This code shows here after the next release.",
+    links: [],
+  },
+]) {
+  test(`preview card code says why the server keeps it: ${error}`, async ({
+    page,
+  }) => {
+    await page.route(
+      "**/partials/react/previews/code-block/files/index.tsx/",
+      (route) => route.fulfill({ status, json: { error } }),
+    );
+    await gotoAndSettle(page, "/react/recipes/code-block/");
+    const card = page.getByRole("region", { name: "Code Block", exact: true });
+    await waitForCardHydration(card);
+
+    await card.getByRole("button", { name: "Get code" }).click();
+    const panel = card.getByRole("tabpanel", { name: "index.tsx" });
+    await expect(panel.getByRole("status")).toHaveText(text);
+    await expect(panel.getByRole("link")).toHaveText(links);
+    // Nothing failed, so another try would give the same answer.
+    await expect(card.getByRole("alert")).toHaveCount(0);
+    await expect(card.getByRole("button", { name: "Try again" })).toHaveCount(
+      0,
+    );
+  });
+}
+
+test("preview card code goes back to the page after a sign-in", async ({
+  page,
+}) => {
+  await page.route(
+    "**/partials/react/previews/code-block/files/index.tsx/",
+    (route) => route.fulfill({ status: 401, json: { error: "signedOut" } }),
+  );
+  await gotoAndSettle(page, "/react/recipes/code-block/");
+  const card = page.getByRole("region", { name: "Code Block", exact: true });
+  await waitForCardHydration(card);
+
+  await card.getByRole("button", { name: "Get code" }).click();
+  await expect(card.getByRole("link", { name: "Sign in" })).toHaveAttribute(
+    "href",
+    "/sign-in/?next=%2Freact%2Frecipes%2Fcode-block%2F",
+  );
+});
+
+test("preview card code counts the lines that the server sends", async ({
+  page,
+}) => {
+  // The code of a saved version can be longer than the file of the build.
+  const lines = Array.from(
+    { length: 40 },
+    (_, index) => `<span class="line">// line ${index + 1}</span>`,
+  );
+  await page.route(
+    "**/partials/react/previews/code-block/files/index.tsx/",
+    (route) =>
+      route.fulfill({ contentType: "text/html", body: lines.join("\n") }),
+  );
+  await gotoAndSettle(page, "/react/recipes/code-block/");
+  const card = page.getByRole("region", { name: "Code Block", exact: true });
+  await waitForCardHydration(card);
+
+  await card.getByRole("button", { name: "Get code" }).click();
+  await card.getByRole("button", { name: "Show all 40 lines" }).click();
+  const code = card.getByRole("region", { name: "index.tsx" });
+  await expect(code).toContainText("// line 40");
+});
+
+test("the server sends no Plus code to a person who is signed out", async ({
+  request,
+}) => {
+  const response = await request.get(
+    "/api/plus/code?name=code-block&file=index.tsx",
+  );
+  expect(response.status()).toBe(401);
+  expect(await response.json()).toEqual({ error: "signedOut" });
+});
+
 test("preview card code shows when its module loads after a failed request", async ({
   page,
 }) => {
