@@ -61,7 +61,13 @@ function getShownName(name: Name, { entry }: Item, id: FileId) {
   if (id === entry) return "index.tsx";
   if (id === `examples/${name}.server.ts`) return "index.server.ts";
   const start = `examples/${name}/`;
-  return id.startsWith(start) ? id.slice(start.length) : splitPath(id).base;
+  if (id.startsWith(start)) return id.slice(start.length);
+  const { base } = splitPath(id);
+  // The site has all helpers in one file, and a component in one file with its
+  // style recipe. See `getInlinedFileName`.
+  if (id.startsWith("utils/") && !base.includes(".server.")) return "utils.ts";
+  if (!id.startsWith("components/")) return base;
+  return base.replace(/\.styles\.ts$/, ".tsx");
 }
 
 interface ReplaceImportsParams {

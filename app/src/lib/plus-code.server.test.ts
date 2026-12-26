@@ -124,6 +124,36 @@ test("reads an example that is free in the saved version", async () => {
   expect(answer.code).toContain("export default function Example()");
 });
 
+test("writes the names that the site gives to shared files", async () => {
+  const store = createTestStore();
+  const path = `versions/${latest}/manifest.json`;
+  const manifest = (await store.read(path)) as Manifest;
+  const id = "examples/dialog/wizard.tsx";
+  const imports = {
+    "../../utils/keys.ts": "utils/keys.ts",
+    "../../utils/highlight.server.ts": "utils/highlight.server.ts",
+    "../../components/layer.styles.ts": "components/layer.styles.ts",
+    "../../components/dialog.tsx": "components/dialog.tsx",
+  } as const;
+  const file = manifest.files[id];
+  if (!file) throw new Error(`The fixtures have no ${id}`);
+  file.imports = imports;
+  store.files[path] = manifest;
+  store.files[`versions/${latest}/plus/dialog/wizard.json`] = {
+    [id]: Object.keys(imports)
+      .map((path) => `import "${path}";`)
+      .join("\n"),
+  };
+  const answer = await ask("dialog/wizard", "index.tsx", { store });
+  // A saved version has each helper and style recipe in a file of its own.
+  expect(answer.code.split("\n")).toEqual([
+    'import "./utils.ts";',
+    'import "./highlight.server.ts";',
+    'import "./layer.tsx";',
+    'import "./dialog.tsx";',
+  ]);
+});
+
 test("writes the imports of a file in a folder from there", async () => {
   const store = createTestStore();
   const path = `versions/${latest}/manifest.json`;
