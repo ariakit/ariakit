@@ -1,0 +1,37 @@
+---
+title: Toolbar
+category: forms
+icon: tool-case
+---
+
+## Overview
+
+These examples build toolbars with the Ariakit UI `Toolbar` components. A toolbar groups the controls of one part of a page, such as the formatting controls of an editor, and the page Tab order stops on it once.
+
+The gallery starts with a formatting toolbar at the top of an editor. Then it shows a tool picker that floats over a canvas, a bar of actions for the selected files, a toolbar with actions at its end, a toolbar with a search field, and a toolbar that moves the items that don't fit into a menu.
+
+## Components
+
+`Toolbar` is the row of items. It is flush by default: it has no surface, border, or padding, so its items line up with the content around it. `$border` draws an outline around it, and `$layer` with `$darken` gives it a tray. With a border or a layer, the toolbar pads its items. A `FloatingFrame` around a flush toolbar makes it float over the page, as in the Floating Tool Picker with Shortcuts example.
+
+`$size` on `Toolbar` sets the size of the items, such as `$size="sm"` in the baseline example. `orientation="vertical"` stacks the items, and the Up and Down arrow keys move between them. `$layout="wrap"` moves the items that don't fit to the next row.
+
+`ToolbarItem` is a button. With `render`, it can be another control with the look of a button, such as a menu button. Put an icon in a `ToolbarSlot` and the text in a `ToolbarLabel`. A text field is an item too, as in the Toolbar with a Search Field example, but it keeps the look of a field, so `ak.ToolbarItem` renders it.
+
+`ToolbarToggle` turns a setting on and off, such as Bold. It tells its state with `aria-pressed`. Pass `pressed` and `setPressed` to control the state, or `defaultPressed` to set the first state. `ToolbarRadioGroup` holds `ToolbarRadio` items where one is checked, such as the text alignment. It takes `value` and `setValue`, or `defaultValue`.
+
+A pressed toggle and a checked radio have an inverted surface: dark on a light page and light on a dark one. `$selectedLayer` replaces it with a color, such as `$selectedLayer="brand"` in the Floating Tool Picker with Shortcuts example, and `$selectedInvert={false}` turns it off.
+
+`ToolbarGroup` names a group of items, and `ToolbarSeparator` draws a line between two groups. The line is as far from the icon on each side as two icons in a group are from each other, at each size. In a vertical toolbar, it is a short horizontal line.
+
+## Keyboard
+
+The toolbar is one stop in the Tab order. The arrow keys move between all its items, the radios too, without checking a radio. Space or Enter presses a toggle or checks a radio. In a text field, the arrow keys move the caret, and they leave the field at the ends of its text.
+
+A disabled item leaves the arrow key order. Set `accessibleWhenDisabled` to keep it there, so people find it and its tooltip says what it does, as the Redo item of the baseline example and the Send item of the Toolbar with Actions at the End example do.
+
+Give each item a name that stays the same in both states, such as Bold, and give an icon-only item an `aria-label` and a tooltip.
+
+## Overflow
+
+A toolbar that can grow taller wraps with `$layout="wrap"`. A toolbar that must keep one row can scroll in a `Carousel` row, as the chips in the Filter Chips example of the Carousel recipe do, or move the items that don't fit into a More menu, as in the Toolbar with Overflow Menu example. In the menu, a toggle becomes a checkbox menu item and a radio a radio menu item, with the same state.

@@ -1,0 +1,4 @@
+{
+  "title": "Toolbar with a Search Field",
+  "description": "A Toolbar above a list of issues with a search field that an ak.ToolbarItem renders, a status filter menu with checkbox items, a list or board view switch with ToolbarRadio items, and a New issue item. The arrow keys move the caret in the field and leave it at the ends of its text, and typing, the filter, and the view change the list. Use it above tables and lists; use the baseline Toolbar when the toolbar has no field."
+}

@@ -1,0 +1,4 @@
+{
+  "title": "Floating Tool Picker with Shortcuts",
+  "description": "A Toolbar in a FloatingFrame over a canvas, where ToolbarRadio items pick the one active tool and a ToolbarToggle shows the comments. Each tool has a letter shortcut that works while the focus is in the canvas, announced with aria-keyshortcuts and shown in its Tooltip, and $selectedLayer=\"brand\" replaces the inverted look of the on items. Use it for tool rails and canvas editors; use the baseline Toolbar for text formatting."
+}

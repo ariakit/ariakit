@@ -1,0 +1,4 @@
+{
+  "title": "Toolbar",
+  "description": "A formatting toolbar at the top of an editor frame, with ToolbarToggle items for Bold, Italic, Underline, and Strikethrough, ToolbarRadio items in a ToolbarRadioGroup for the alignment, a ToolbarItem that opens a block type menu, and ToolbarSeparator lines between the groups. The toolbar is flush, uses $size=\"sm\", and wraps with $layout=\"wrap\", and the selected text follows its state. Use it as the baseline for any toolbar with items that turn on and off."
+}
