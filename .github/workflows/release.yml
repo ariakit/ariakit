@@ -66,7 +66,7 @@ jobs:
 
           Did npm refuse the package `ariakit`? Then the packages that depend on others wait too. Make this workflow a trusted publisher of `ariakit` on npm, and start this job again.
 
-          If not, wait 5 minutes, because npm needs time to show a new version. Then start this job again. It publishes what npm does not have yet, and then the deploy starts. If npm has all versions already, no deploy starts. Then start the workflow "deploy" by hand.
+          If not, wait 5 minutes, because npm needs time to show a new version. Then start this job again. It publishes what npm does not have yet, and then the deploy starts. If npm has all versions already, no deploy starts. Then start the workflow "deploy" by hand, with the box "Also save the files for the CLI".
           EOF
 
   # The site goes out from the same commit as the packages, after the approval
@@ -79,7 +79,7 @@ jobs:
       actions: read
       contents: read
       deployments: read
-    # On purpose without `save-files`, until production has a bucket for the
-    # files of the CLI.
     uses: ./.github/workflows/deploy.yml
+    with:
+      save-files: true
     secrets: inherit

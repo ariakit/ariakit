@@ -31,23 +31,6 @@ test.for([
   );
 });
 
-test.for([undefined, ""])(
-  "refuses each bucket when the previews have none (%o)",
-  (bucket) => {
-    const { FILES, ...others } = env;
-    const resources = { ...allowed, bucket };
-    expect(() =>
-      assertPreviewResources({ env: others }, resources),
-    ).not.toThrow();
-    for (const binding of [FILES, { type: "r2" }, { type: "r2", name: "" }]) {
-      const config = { env: { ...others, FILES: binding } };
-      expect(() => assertPreviewResources(config, resources)).toThrow(
-        "FILES is not the bucket of the previews",
-      );
-    }
-  },
-);
-
 test("refuses a binding that it cannot read", () => {
   const config = { env: { ...env, OLD_DB: "live-id" } };
   expect(() => assertPreviewResources(config, allowed)).toThrow(

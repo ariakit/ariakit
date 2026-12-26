@@ -49,7 +49,7 @@ async function runCICommand(command: string | undefined) {
     const path = getEnvironmentVariable("WORKER_CONFIG");
     assertPreviewResources(JSON.parse(readFileSync(path, "utf8")), {
       database: getEnvironmentVariable("STAGING_DATABASE_ID"),
-      bucket: process.env.STAGING_BUCKET,
+      bucket: getEnvironmentVariable("STAGING_BUCKET"),
     });
     return;
   }
