@@ -188,6 +188,8 @@ test("the code button opens the panel at the code", async ({ page }) => {
   const heading = card.getByRole("heading", { name: "Code", exact: true });
   const copyPrompt = card.getByRole("button", { name: "Copy prompt" });
   await openCode(card);
+  // Until the old label in the bar leaves, the bar also has this name.
+  await expect(getBackButton(card)).toBeVisible();
   // The code starts below the row with the button that copies the prompt.
   const getSpace = async () => {
     const row = await copyPrompt.boundingBox();

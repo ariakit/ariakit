@@ -145,6 +145,8 @@ withFramework(import.meta.dirname, async ({ test }) => {
     const card = page.getByRole("region", { name: "Wizard" });
     await getCodeButton(card).click();
     await test.expect(getCode(card)).toContainText("function Wizard()");
+    // Until the old label in the bar leaves, the bar also has this name.
+    await test.expect(getBackButton(card)).toBeVisible();
     await test
       .expect(card.getByRole("button", { name: "Copy prompt" }))
       .toBeVisible();
